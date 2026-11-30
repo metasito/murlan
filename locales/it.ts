@@ -243,6 +243,8 @@ export const it: Record<keyof typeof en, string> = {
   "legal.privacyPolicy": "Informativa sulla privacy",
   "legal.terms": "Termini d'uso",
   "legal.opensInBrowserA11yHint": "Si apre nel browser",
+  "legal.openFailedTitle": "Impossibile aprire la pagina",
+  "legal.openFailedBody": "Nessun browser l'ha aperta. Riprova tra un momento.",
   "legal.agreeOnRegister": "Creando un account accetti i Termini d'uso e l'Informativa sulla privacy.",
 
   // ----------------------------------------------------------------- home.*

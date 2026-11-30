@@ -259,6 +259,8 @@ export const sq: Record<keyof typeof en, string> = {
   "legal.privacyPolicy": "Politika e privatësisë",
   "legal.terms": "Kushtet e përdorimit",
   "legal.opensInBrowserA11yHint": "Hapet në shfletues",
+  "legal.openFailedTitle": "Faqja nuk u hap",
+  "legal.openFailedBody": "Asnjë shfletues nuk e hapi. Provo përsëri pas pak.",
   "legal.agreeOnRegister": "Duke krijuar një llogari, pranon Kushtet e përdorimit dhe Politikën e privatësisë.",
 
   // ----------------------------------------------------------------- home.*

@@ -250,6 +250,8 @@ export const en = {
   "legal.privacyPolicy": "Privacy policy",
   "legal.terms": "Terms of use",
   "legal.opensInBrowserA11yHint": "Opens in your browser",
+  "legal.openFailedTitle": "Couldn't open the page",
+  "legal.openFailedBody": "No browser opened it. Please try again in a moment.",
   "legal.agreeOnRegister": "By creating an account you agree to the Terms of use and the Privacy policy.",
 
   // ----------------------------------------------------------------- home.*

@@ -2,8 +2,8 @@
 // to, and opens each document on the server's own host.
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Linking, Text } from 'react-native';
 
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
@@ -11,6 +11,7 @@ jest.mock('expo-router', () => ({
 }));
 
 import AuthScreen from '@/app/auth';
+import { useBanner } from '@/context/NotificationContext';
 import { getApiUrl } from '@/lib/query-client';
 import { en as locale } from '@/locales/en';
 import { renderApp } from './harness/renderApp';
@@ -22,8 +23,17 @@ beforeEach(() => {
   opened = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
 });
 
+function Banner() {
+  return <Text testID="banner">{useBanner().notification?.title ?? 'none'}</Text>;
+}
+
 async function registerTab() {
-  const view = await renderApp(<AuthScreen />);
+  const view = await renderApp(
+    <>
+      <Banner />
+      <AuthScreen />
+    </>
+  );
   await act(async () => {
     fireEvent.press(screen.getByRole('tab', { name: locale['auth.tabRegister'] }));
   });
@@ -57,4 +67,16 @@ describe('the sign-up form', () => {
       await view.unmount();
     });
   }
+
+  it('says so when the page cannot be opened', async () => {
+    opened.mockRejectedValue(new Error('no browser'));
+    const view = await registerTab();
+    expect(screen.getByTestId('banner').props.children).toBe('none');
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(locale['legal.terms']));
+    });
+    expect(opened).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByTestId('banner').props.children).toBe(locale['legal.openFailedTitle']));
+    await view.unmount();
+  });
 });

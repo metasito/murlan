@@ -88,9 +88,20 @@ describe('the legal pages', () => {
         const url = String(opened.mock.calls[0]![0]);
         expect(new URL(url).pathname).toBe(path);
         expect(new URL(url).origin).toBe(new URL(getApiUrl()).origin);
+        expect(screen.getByTestId('banner').props.children).toBe('none');
       });
     }
   }
+
+  it('says so when the page cannot be opened', async () => {
+    opened.mockRejectedValue(new Error('no browser'));
+    await mount(SIGNED_IN);
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(locale['legal.privacyPolicy']));
+    });
+    expect(opened).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByTestId('banner').props.children).toBe(locale['legal.openFailedTitle']));
+  });
 });
 
 describe('downloading my data', () => {
