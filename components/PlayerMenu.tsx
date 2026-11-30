@@ -56,36 +56,36 @@ export function PlayerMenu({
   const { busy: blocking, submit: block } = useGuardedSubmit(async () => {
     try {
       await api("POST blocks/:userId", { params: { userId: player.id } });
-      close();
-      markStale(qc, stale.afterBlock);
-      showNotification({
-        type: "game_info",
-        title: t("playerMenu.blockedTitle"),
-        message: t("playerMenu.blockedBody", { username }),
-      });
-      onBlocked?.();
     } catch (e: unknown) {
       notifyError(serverErrorMessage(e, t("friends.actionFailed")));
+      return;
     }
+    close();
+    markStale(qc, stale.afterBlock);
+    showNotification({
+      type: "game_info",
+      title: t("playerMenu.blockedTitle"),
+      message: t("playerMenu.blockedBody", { username }),
+    });
+    onBlocked?.();
   });
 
   const { busy: reporting, submit: report } = useGuardedSubmit(async () => {
+    const text = details.trim();
+    const body = text ? { reason, details: text } : { reason };
     try {
-      const text = details.trim();
-      await api("POST player-reports/:userId", {
-        params: { userId: player.id },
-        body: { reason, ...(text ? { details: text } : {}) },
-      });
-      close();
-      setDetails("");
-      showNotification({
-        type: "game_info",
-        title: t("playerMenu.reportedTitle"),
-        message: t("playerMenu.reportedBody"),
-      });
+      await api("POST player-reports/:userId", { params: { userId: player.id }, body });
     } catch (e: unknown) {
       notifyError(serverErrorMessage(e, t("friends.actionFailed")));
+      return;
     }
+    close();
+    setDetails("");
+    showNotification({
+      type: "game_info",
+      title: t("playerMenu.reportedTitle"),
+      message: t("playerMenu.reportedBody"),
+    });
   });
 
   const reasons: Choice<PlayerReportReason>[] = PLAYER_REPORT_REASONS.map((value) => ({
