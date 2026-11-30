@@ -49,6 +49,16 @@ export const pushLimiter = routeLimiter({
   message: payload("RATE_LIMITED"),
 });
 
+// No password is asked for: production sends no mail, so a player who forgot theirs could
+// never leave (App Store 5.1.1(v)). Keyed by account, which is what a stolen session spends.
+export const deleteAccountLimiter = routeLimiter({
+  name: "deleteAccount",
+  windowMs: 15 * 60 * 1000,
+  defaultMax: 5,
+  keyBy: "session",
+  message: payload("RATE_LIMITED"),
+});
+
 export function mountAccount(app: Express): void {
   // The token rides the session so /api/auth/logout can withdraw it: a client
   // cold-started since registering no longer knows it.
@@ -105,7 +115,7 @@ export function mountAccount(app: Express): void {
     res.json({ ok: true });
   });
 
-  onSignedIn(app, "DELETE /api/users/me", async (req, res, userId) => {
+  onSignedIn(app, "DELETE /api/users/me", deleteAccountLimiter, async (req, res, userId) => {
     try {
       const shownTo = await friendships.shownTo(userId);
       const seatedRoomIds = await deleteUser(userId);
