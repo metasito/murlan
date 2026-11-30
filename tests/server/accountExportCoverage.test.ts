@@ -7,7 +7,7 @@ import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import * as schema from "../../shared/schema.ts";
 import { EXPORT_SECTIONS, NOT_EXPORTED } from "../../server/http/exportAccount.ts";
 
-const tables = Object.values(schema).filter((v): v is PgTable => v instanceof PgTable);
+const tables = (Object.values(schema) as unknown[]).filter((v): v is PgTable => v instanceof PgTable);
 
 function namesAnAccount(table: PgTable): boolean {
   return getTableConfig(table).foreignKeys.some((fk) => fk.reference().foreignTable === schema.users);

@@ -6,6 +6,7 @@ import { onSignedIn } from "../mount.ts";
 import { validate } from "../validate.ts";
 import { sessionUser } from "../accountSession.ts";
 import { deleteUser } from "../deleteAccount.ts";
+import { exportAccount } from "../exportAccount.ts";
 import { logger } from "../../shared/logger.ts";
 import { userStore, UsernameTakenError } from "../../store/userStore.ts";
 import { savePushToken } from "../../socket/push.ts";
@@ -54,6 +55,15 @@ export const pushLimiter = routeLimiter({
 export const deleteAccountLimiter = routeLimiter({
   name: "deleteAccount",
   windowMs: 15 * 60 * 1000,
+  defaultMax: 5,
+  keyBy: "session",
+  message: payload("RATE_LIMITED"),
+});
+
+// Every table the account touches, read in one request: generous for a person, tight for a script.
+export const accountExportLimiter = routeLimiter({
+  name: "accountExport",
+  windowMs: 60 * 60 * 1000,
   defaultMax: 5,
   keyBy: "session",
   message: payload("RATE_LIMITED"),
@@ -113,6 +123,12 @@ export function mountAccount(app: Express): void {
     await userStore.markTutorialSeen(userId);
     if (before && !before.tutorialSeenAt) trackEvent("tutorial.started", userId);
     res.json({ ok: true });
+  });
+
+  onSignedIn(app, "GET /api/users/me/export", accountExportLimiter, async (_req, res, userId) => {
+    const data = await exportAccount(userId);
+    logger.info({ userId }, "Account data exported");
+    res.set("Cache-Control", "no-store").json(data);
   });
 
   onSignedIn(app, "DELETE /api/users/me", deleteAccountLimiter, async (req, res, userId) => {

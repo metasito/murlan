@@ -129,6 +129,12 @@ export interface FriendRequestSent {
 
 export type Ok = { ok: true };
 
+/** Every row that names the caller, by table name — server/http/exportAccount.ts decides the sections. */
+export interface AccountExportDto {
+  exportedAt: string;
+  tables: Record<string, Record<string, unknown>[]>;
+}
+
 /** Every body built by server/shared/payload.ts — a refusal, or a 2xx notice — plus validate()'s field errors. */
 export interface ErrorBody {
   code: string;
@@ -177,6 +183,7 @@ export const HTTP = {
   "PATCH /api/users/me": ep<SessionUserDto>()({ body: S.RenameSchema }),
   "POST /api/users/me/tutorial-seen": ep<Ok>()(),
   "DELETE /api/users/me": ep<ErrorBody>()(),
+  "GET /api/users/me/export": ep<AccountExportDto>()(),
   "GET /api/friends": ep<FriendInfo[]>()(),
   "GET /api/friends/requests": ep<FriendRequestInfo[]>()(),
   "GET /api/friends/invites": ep<GameInviteDto[]>()(),
