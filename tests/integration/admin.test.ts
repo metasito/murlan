@@ -263,6 +263,37 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
     assert.ok(!body.includes("<img src=x"), "a player's markup reached the admin page raw");
   });
 
+  test("a player report is listed newest first, by the name it was filed against, escaped", async () => {
+    const hostile = `<img src=x onerror=1> "'&`;
+    const { user: reported, cookie: reportedCookie } = await register(server, "reported_gone");
+    await server.query(
+      `INSERT INTO "${server.schema}".player_reports (reporter_id, reported_id, reported_username, reason, details, created_at)
+       SELECT id, $1, 'reported_gone', 'harassment', $2, now() - interval '1 hour'
+         FROM "${server.schema}".users WHERE username = 'a_player'`,
+      [reported.id, `older ${hostile}`]
+    );
+    await server.query(
+      `INSERT INTO "${server.schema}".player_reports (reporter_id, reported_id, reported_username, reason, details)
+       SELECT id, $1, 'reported_gone', 'cheating', 'newer report'
+         FROM "${server.schema}".users WHERE username = 'a_player'`,
+      [reported.id]
+    );
+    const deleted = await fetch(`${server.url}/api/users/me`, { method: "DELETE", headers: { cookie: reportedCookie } });
+    assert.equal(deleted.status, 200, await deleted.text());
+
+    const body = await (await get(ownerCookie)).text();
+    const at = body.indexOf("Player reports");
+    assert.ok(at >= 0, "the page has no player reports panel");
+    const panel = body.slice(at, body.indexOf("<h2", at) < 0 ? undefined : body.indexOf("<h2", at));
+    const newer = panel.indexOf("newer report");
+    const older = panel.indexOf("older &lt;img src=x onerror=1&gt; &quot;&#39;&amp;");
+    assert.ok(newer >= 0 && older >= 0, `a report is missing or unescaped: ${panel}`);
+    assert.ok(newer < older, "the reports are not newest first");
+    assert.ok(panel.includes("a_player"), "the reporter is not named");
+    assert.ok(panel.includes("reported_gone (account deleted)"), "a report about a deleted account does not say so");
+    assert.ok(!body.includes("<img src=x"), "a player's markup reached the admin page raw");
+  });
+
   test("a server error becomes a row, is shown on the page and ages out", async () => {
     const rows = (message: string) =>
       server.query<{ context: { roomId?: string } }>(`SELECT context FROM "${server.schema}".server_errors WHERE message = $1`, [message]);
