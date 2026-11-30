@@ -257,7 +257,7 @@ Expected result: 4+ (under Apple's current 4+/9+/13+/16+/18+ scale). Answer each
 |---|---|---|
 | Parental controls / age assurance (capabilities) | None | No such feature |
 | Unrestricted web access | No | The app opens no in-app browser; links go to the system |
-| User-generated content | No (see note) | Users choose a username and send fixed emoji; no free text, images or uploads |
+| User-generated content | Yes (see note) | The username is the only content a player writes that others see; it is filtered, and players can report and block one another. Otherwise fixed emoji only; no free text, images or uploads |
 | Messaging and chat | No | Eight fixed emoji reactions only (`ReactionLayer.tsx`); no free-text message exists |
 | Advertising | No | No ad SDK |
 | In-app purchases / loot boxes | No | None exist (`docs/BRIEF.md` §5, #694 deferred) |
@@ -274,9 +274,22 @@ Expected result: 4+ (under Apple's current 4+/9+/13+/16+/18+ scale). Answer each
 | Real gambling and contests | None | No wagering, no prizes |
 
 Note on usernames: a player's chosen username is shown to other players (tables, friends,
-leaderboard). If App Review reads that as user-generated content, answer "Yes", and be ready for
-Guideline 1.2 (filtering, reporting, blocking). The code has no report-user or block-user feature
-(searched `app/`, `components/`, `server/`); see the open items at the end.
+leaderboard), so it is answered as user-generated content, and Guideline 1.2's three safeguards
+exist for it:
+
+- **Filtering.** A username carrying a slur or obscenity (English, Italian, Albanian, read through
+  case, separators and leetspeak) is refused at sign-up and on rename (`shared/username.ts`
+  `isOffensiveUsername`, applied by `shared/httpSchemas.ts`).
+- **Reporting.** Report, under the "…" beside a player on the Friends screen
+  (`components/PlayerMenu.tsx`), with a reason and optional words; the owner reads reports on
+  `/admin` (`server/http/adminPage.ts`).
+- **Blocking.** Block, under the same "…"; it ends the friendship, hides the pair from each other's
+  search and friend requests, and keeps quick match from seating them at one table
+  (`server/socket/friendships.ts`, `server/store/roomStore.ts`). Unblock is in the Friends
+  screen's BLOCKED section.
+
+`docs/TERMS.md` carries the zero-tolerance clause Apple asks for. Re-check the computed rating in
+App Store Connect after answering "Yes".
 
 ### 2.3 Google Play content rating (IARC)
 
@@ -286,7 +299,7 @@ Category: Game. Answers:
 |---|---|
 | Violence, blood, fear, sexuality, language, controlled substances | No to all |
 | Gambling (real or simulated) | No |
-| Users can interact or exchange content with each other | Yes: online tables, friend lists and fixed emoji reactions. No free text, images or files |
+| Users can interact or exchange content with each other | Yes: online tables, friend lists and fixed emoji reactions; usernames are filtered, and players can report and block one another. No free text, images or files |
 | Shares the user's location with other users | No |
 | Allows users to buy digital goods | No |
 | Unrestricted internet access | No |
@@ -331,7 +344,7 @@ Collected data types (all "linked to the user's identity", none used for trackin
 | Identifiers: User ID | Yes | Yes | No | App Functionality | Username (the screen name other players see) and the internal account id; session cookie |
 | Identifiers: Device ID | Yes | Yes | No | App Functionality | The Expo push token, stored with platform and app language so friend-invite notifications can be sent. See the reasoning below |
 | User Content: Gameplay Content | Yes | Yes | No | App Functionality | Rooms and seats, the round in progress (cards), match history, replays kept 14 days, ratings, stats, achievements, streaks |
-| User Content: Other User Content | Yes | Yes | No | App Functionality | Friends list and invites; the text of an in-app bug report, unless it is declared under Customer Support below |
+| User Content: Other User Content | Yes | Yes | No | App Functionality | Friends list and invites; the players a user has blocked; a player report (the reason chosen, the words added, the reported username); the text of an in-app bug report, unless it is declared under Customer Support below |
 | User Content: Customer Support | Yes | Yes | No | App Functionality | The in-app "report a bug" form (what the user types, plus screen, app version, platform, language). Select this if you want the report text labelled as support rather than Other User Content; either, not both |
 | Diagnostics: Crash Data | Yes | Yes | No | App Functionality, Analytics | Error message, stack trace, app version, platform, screen. Linked because reporting needs a signed-in session. Kept 90 days. Never cards or game state |
 | Usage Data: Product Interaction | Yes | Yes | No | Analytics | Server-recorded events (entering the lobby, joining a room, starting the tutorial, first move of a match, match abandoned, connection closed, an email failing to send; `shared/events.ts`). Kept 90 days |
@@ -404,9 +417,10 @@ This action is irreversible."). Deletion is immediate and permanent (`docs/PRIVA
 your control"), behind a per-session rate limit and no password prompt. Exceptions to declare in
 the form's description or the policy: server logs held by the hosting provider; daily database
 backups until they expire (at most 14 days, the newest always kept); replays are anonymised rather
-than deleted, and the account id is erased from other players' match history; server error
-records are purged by a best-effort search after the deletion commits, and any it misses age out
-at 90 days. Because accounts can be created in-app, Google also requires a **web URL for
+than deleted, and the account id is erased from other players' match history; a report another
+player made about the account keeps the username it was made against until its 90 days are up;
+server error records are purged by a best-effort search after the deletion commits, and any it
+misses age out at 90 days. Because accounts can be created in-app, Google also requires a **web URL for
 requesting deletion** outside the app: `https://$PUBLIC_HOST`, the web build of the same app — sign
 in, then Settings → "Delete account". The privacy policy at `https://$PUBLIC_HOST/privacy` names
 the same path and the contact address.
@@ -424,8 +438,8 @@ for online play. Purposes use Google's wording.
 | Personal info | Email address | Yes | No | No | Required for an account | Account management, App functionality |
 | Personal info | User IDs (username, account id) | Yes | No | No | Required for an account | Account management, App functionality |
 | App activity | App interactions (server-recorded usage events, match history, ratings, achievements, streaks) | Yes | No | No | Required for online play | Analytics, App functionality |
-| App activity | Other user-generated content (bug-report text) | Yes | No | No | Optional | App functionality |
-| App activity | Other actions (friends list, invites, rooms, round in progress) | Yes | No | Partly (an in-progress round is deleted within 24 hours) | Required for online play | App functionality |
+| App activity | Other user-generated content (bug-report text; a player report's reason and words) | Yes | No | No | Optional | App functionality |
+| App activity | Other actions (friends list, invites, blocks, rooms, round in progress) | Yes | No | Partly (an in-progress round is deleted within 24 hours) | Required for online play | App functionality |
 | App info and performance | Crash logs | Yes | No | No | Required once signed in | App functionality, Analytics |
 | Device or other IDs | Push token (Expo) | Yes | No | No | Optional (only if notifications are enabled) | App functionality |
 
@@ -482,14 +496,21 @@ Notifications are optional and requested only from the Friends screen or Setting
 app sends is a friend's game invite.
 
 The only communication between players is a fixed set of eight emoji reactions at the table. There
-is no free-text chat.
+is no free-text chat. The only content a player writes that others see is their username, which is
+checked against a filter of slurs and obscenities at sign-up and on every rename.
+
+Report and Block: on the Friends screen, tap the "..." beside any player row (a friend, a search
+result, or an incoming friend request) and choose Report (pick a reason, optionally add words) or
+Block. Every report is reviewed, and accounts that break the terms of use may be removed. A blocked
+player cannot find the blocker in search, send them friend requests or game invites, or be seated
+at the same table by quick match. Unblock is in the BLOCKED section of the Friends screen.
 
 Contact for review questions: [OWNER FILLS IN: name, phone, email].
 ```
 
 Check before sending: the push permission claim reflects that
 `registerForPush` is called from `app/(online)/friends.tsx` and `components/SettingsModal.tsx` only. If
-Apple asks about Guideline 1.2, see the open items.
+Apple asks about Guideline 1.2, the note under section 2.2 names where each safeguard lives.
 
 ---
 
@@ -512,15 +533,17 @@ Apple asks about Guideline 1.2, see the open items.
 - App icon and Play feature graphic if they differ from `assets/images/icon.png`.
 - Confirmation that the production host serves HTTPS only (Data safety "encrypted in transit").
 - A native Albanian read-through of section 1.3, and a native Italian read of section 1.2.
-- Decision on in-app report/block (open item below) before submitting to Apple, if usernames count
-  as user-generated content.
+- Who reads player reports on `/admin`, and how soon: Guideline 1.2 expects a report acted on
+  promptly (Apple's wording has been "within 24 hours"), and nothing in the service pages anyone
+  when one arrives.
 - Version and build numbers in EAS (`eas.json`) for the first submission.
 
 ## 7. Open items and things not verified from code
 
-- No report-user, block-user or content-filter feature exists. Usernames and emoji are the only
-  user content; whether Apple treats that as Guideline 1.2 user-generated content is a judgement
-  call, not something the code settles.
+- Usernames are answered as Guideline 1.2 user-generated content (section 2.2); whether Apple
+  agrees is a judgement the code does not settle. The safeguards exist either way. A player can be
+  reported and blocked only from the Friends screen, not from a seat at the table; a stranger met
+  at a quick-match table is reached through Friends search by their username.
 - The Apple App Privacy "Device ID" classification of the Expo push token is a judgement, explained
   in section 3.
 - HTTPS-only on the production host is assumed, not verified: the host is undecided (#1107).
