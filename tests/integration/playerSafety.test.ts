@@ -108,6 +108,24 @@ describe("blocking and reporting a player", { skip: hasDatabase() ? false : skip
     assert.equal((await call(null, "POST", `/api/player-reports/${reported.user.id}`, { reason: "other" })).status, 401);
   });
 
+  test("a report outlives the account it is about, and goes with the account that filed it", async () => {
+    const reporter = await register(server, "evidence_from");
+    const reported = await register(server, "evidence_about");
+    assert.equal((await call(reporter, "POST", `/api/player-reports/${reported.user.id}`, { reason: "harassment" })).status, 201);
+    const filed = eq(playerReports.reporterId, reporter.user.id);
+    assert.equal((await db().select().from(playerReports).where(filed))[0]?.reportedId, reported.user.id);
+
+    assert.equal((await call(reported, "DELETE", "/api/users/me")).status, 200);
+    const kept = await db().select().from(playerReports).where(filed);
+    assert.equal(kept.length, 1, "deleting the reported account took the report with it");
+    assert.equal(kept[0]!.reportedId, null);
+    assert.equal(kept[0]!.reportedUsername, "evidence_about");
+    assert.equal(kept[0]!.reason, "harassment");
+
+    assert.equal((await call(reporter, "DELETE", "/api/users/me")).status, 200);
+    assert.deepEqual(await db().select().from(playerReports).where(filed), []);
+  });
+
   test("a report older than its retention is swept, a newer one stays", async () => {
     const from = await register(server, "sweep_from");
     const about = await register(server, "sweep_about");
