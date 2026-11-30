@@ -4,7 +4,7 @@ import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { and, eq, sql } from "drizzle-orm";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
-import { register } from "../helpers/client.ts";
+import { connectAs, leaveRooms, register, waitFor } from "../helpers/client.ts";
 import { db } from "../../server/store/db.ts";
 import { playerReports, userBlocks } from "../../shared/schema.ts";
 import { userStore } from "../../server/store/userStore.ts";
@@ -60,6 +60,39 @@ describe("blocking and reporting a player", { skip: hasDatabase() ? false : skip
     assert.equal((await call(ana, "DELETE", `/api/blocks/${besi.user.id}`)).status, 200);
     assert.deepEqual(await (await call(ana, "GET", "/api/blocks")).json(), []);
     assert.equal(await search(besi, "block_ana"), 200, "unblocking lifts it");
+  });
+
+  test("quick match never seats a player with someone they blocked or who blocked them", async () => {
+    const [ana, besi, cara, dora] = await Promise.all(
+      ["qm_ana", "qm_besi", "qm_cara", "qm_dora"].map((name) => connectAs(server, name))
+    );
+    const sockets = [ana, besi, cara, dora].map((p) => p!.socket);
+    try {
+      assert.equal((await call(ana!, "POST", `/api/blocks/${besi!.user.id}`)).status, 200);
+      assert.equal((await call(dora!, "POST", `/api/blocks/${cara!.user.id}`)).status, 200);
+      const quick = (who: (typeof sockets)[number]) => {
+        const seated = waitFor(who, "room:state");
+        who.emit("room:quickmatch", { maxPlayers: 4, gameMode: "free_for_all" });
+        return seated;
+      };
+      const names = (state: Awaited<ReturnType<typeof quick>>) => state.players.map((p) => p.username).sort();
+
+      const first = await quick(ana!.socket);
+      const second = await quick(besi!.socket);
+      assert.notEqual(second.roomId, first.roomId, "the blocked player was seated at the blocker's table");
+      assert.deepEqual(names(second), ["qm_besi"], "the blocked player did not get a table of their own");
+
+      const third = await quick(cara!.socket);
+      assert.equal(third.roomId, first.roomId, "a player with no block was not seated at the oldest table");
+      assert.deepEqual(names(third), ["qm_ana", "qm_cara"]);
+
+      const fourth = await quick(dora!.socket);
+      assert.equal(fourth.roomId, second.roomId, "the blocker was seated at the table of the player they blocked");
+      assert.deepEqual(names(fourth), ["qm_besi", "qm_dora"]);
+    } finally {
+      await leaveRooms(sockets);
+      for (const socket of sockets) socket.close();
+    }
   });
 
   test("a block refuses oneself and a player who does not exist", async () => {
