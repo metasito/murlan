@@ -17,7 +17,7 @@ import { installServerErrorRecorder } from "./http/serverErrors.ts";
 import { mountApi } from "./http/routes/index.ts";
 import { connectRateLimits } from "./http/rateLimit.ts";
 import { ensureSchema } from "./store/schemaDdl.ts";
-import { allowedOrigins, isAllowedOrigin, trustProxySetting } from "./http/cors.ts";
+import { ALLOWED_METHODS, allowedOrigins, isAllowedOrigin, trustProxySetting } from "./http/cors.ts";
 import { checkMailConfigOnBoot } from "./http/mail.ts";
 import { ANSWERED_BY_SHELL, CONTENT_HASHED } from "./http/staticPaths.ts";
 import { testOnlyEnv } from "./http/testOnlyEnv.ts";
@@ -91,10 +91,7 @@ function setupCors(app: express.Application) {
     res.header("Vary", "Origin");
     if (origin && isAllowedOrigin(origin)) {
       res.header("Access-Control-Allow-Origin", origin);
-      res.header(
-        "Access-Control-Allow-Methods",
-        "GET, POST, PUT, DELETE, OPTIONS"
-      );
+      res.header("Access-Control-Allow-Methods", ALLOWED_METHODS);
       res.header("Access-Control-Allow-Headers", "Content-Type");
       res.header("Access-Control-Allow-Credentials", "true");
     }
