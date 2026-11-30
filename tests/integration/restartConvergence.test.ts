@@ -24,6 +24,7 @@ import { connectSocket, eventually, nothingArrives, settled, waitFor, type TestS
 import { boot as bootInstance, stopInstance } from "../helpers/instance.ts";
 import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage } from "../helpers/testServer.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
 /** The serving instance's, which a replacement changes. */
@@ -185,9 +186,8 @@ describe(
 
       server = await boot(scoped);
 
-      const tag = Date.now().toString(36);
       for (const who of ["t1", "t2", "l1", "l2", "l3"]) {
-        const name = `rc${who}${tag}`;
+        const name = uniqueUsername(`rc${who}`);
         const cookie = await register(name);
         const socket = await connect(cookie);
         const client: Client = { name, cookie, socket, game: null, room: null };
@@ -324,9 +324,8 @@ describe(
 
       server = await boot(scoped, SHORT_GRACE);
 
-      const tag = Date.now().toString(36);
       for (const who of ["a", "b", "c"]) {
-        const name = `rv${who}${tag}`;
+        const name = uniqueUsername(`rv${who}`);
         const cookie = await register(name);
         const socket = await connect(cookie);
         const client: Client = { name, cookie, socket, game: null, room: null };
@@ -422,7 +421,7 @@ describe(
       // them, and the row's vacated seats are the only thing that still does.
       server = await replaceServer(server, [a, b], scoped, SHORT_GRACE);
 
-      const stranger = await connect(await register(`rvx${Date.now().toString(36)}`));
+      const stranger = await connect(await register(uniqueUsername("rvx")));
       try {
         const failed = waitFor(stranger, "game:rejoin_failed", 10_000);
         stranger.emit("game:rejoin", { roomId: table.roomId });

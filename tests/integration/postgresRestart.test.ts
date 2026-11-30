@@ -7,6 +7,7 @@ import { connectSocket as connectTo, eventually, waitFor, type TestSocket } from
 import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage } from "../helpers/testServer.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
 import { boot, type Instance } from "../helpers/instance.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { FORCED_EXIT_MS } from "../../server/http/shutdown.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
@@ -58,7 +59,6 @@ describe("the server survives its Postgres backends being terminated", {
   const schema = `pgrestart_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   const baseUrl = process.env.DATABASE_URL!;
   const scoped = scopedDatabaseUrl(baseUrl, schema);
-  const tag = Date.now().toString(36);
   const watched: Watched[] = [];
   const sockets: TestSocket[] = [];
   let admin: pg.Pool;
@@ -120,8 +120,8 @@ describe("the server survives its Postgres backends being terminated", {
   });
 
   test("a game dealt across the instances claims its room", { timeout: 90_000 }, async () => {
-    const host = await join(PORTS[0], `pa${tag}`);
-    const guest = await join(PORTS[1], `pb${tag}`);
+    const host = await join(PORTS[0], uniqueUsername("pa"));
+    const guest = await join(PORTS[1], uniqueUsername("pb"));
     const created = waitFor(host, "room:state");
     host.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });
     const room = await created;
@@ -156,8 +156,8 @@ describe("the server survives its Postgres backends being terminated", {
   });
 
   test("a room made after the restart still reaches the other instance", { timeout: 60_000 }, async () => {
-    const host = await join(PORTS[0], `pc${tag}`);
-    const guest = await join(PORTS[1], `pd${tag}`);
+    const host = await join(PORTS[0], uniqueUsername("pc"));
+    const guest = await join(PORTS[1], uniqueUsername("pd"));
     const created = waitFor(host, "room:state");
     host.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });
     const room = await created;

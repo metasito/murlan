@@ -14,6 +14,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { connectAs, leaveRooms, nothingArrives, type TestSocket, waitFor } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { autoStartDelayMs } from "../../server/game/gameTimers.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
@@ -21,7 +22,6 @@ import { fakeClock } from "../helpers/fakeClock.ts";
 describe("a matchmade table deals itself", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
   const sockets: TestSocket[] = [];
-  let n = 0;
 
   before(async () => {
     process.env.MURLAN_AUTOSTART_DELAY_MS = "150";
@@ -35,7 +35,7 @@ describe("a matchmade table deals itself", { skip: hasDatabase() ? false : skipM
   });
 
   async function player(tag: string) {
-    const client = await connectAs(server, `as_${tag}_${Date.now().toString(36)}_${n++}`);
+    const client = await connectAs(server, uniqueUsername(`as_${tag}`));
     sockets.push(client.socket);
     return client;
   }

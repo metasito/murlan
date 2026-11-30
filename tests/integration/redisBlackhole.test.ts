@@ -11,6 +11,7 @@ import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage } from "../help
 import { boot, type Instance } from "../helpers/instance.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
 const REPLACED_WITHIN_MS = 15_000;
@@ -55,9 +56,8 @@ describe("a half-open Redis link", { skip: hasDatabase() ? false : skipMessage()
   });
 
   test("is replaced within 15 s, and the other instance's broadcast reaches it again", { timeout: 90_000 }, async () => {
-    const tag = Date.now().toString(36);
-    const onA = await connectSocket(`http://127.0.0.1:${ports[0]}`, { cookie: await register(ports[0], `ba${tag}`) });
-    const onB = await connectSocket(`http://127.0.0.1:${ports[1]}`, { cookie: await register(ports[1], `bb${tag}`) });
+    const onA = await connectSocket(`http://127.0.0.1:${ports[0]}`, { cookie: await register(ports[0], uniqueUsername("ba")) });
+    const onB = await connectSocket(`http://127.0.0.1:${ports[1]}`, { cookie: await register(ports[1], uniqueUsername("bb")) });
     sockets.push(onA, onB);
 
     const live = proxy.links.filter((l) => !l.dead).length;

@@ -4,6 +4,7 @@ import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { connectAs, waitFor } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { pool } from "../../server/store/db.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
@@ -184,7 +185,7 @@ describe("store reads select only what their callers use", { skip: hasDatabase()
     const open = await room("OPEN01", 60);
     await server.query("INSERT INTO room_players (room_id, user_id, seat_index) VALUES ($1, $2, 0)", [open, waiting]);
 
-    const arrival = await connectAs(server, `rp_arrival_${Date.now().toString(36)}`);
+    const arrival = await connectAs(server, uniqueUsername("rp_arrival_"));
     t.after(() => arrival.socket.close());
     const landed = waitFor(arrival.socket, "room:state");
     arrival.socket.emit("room:quickmatch", { maxPlayers: 4, gameMode: "teams" });

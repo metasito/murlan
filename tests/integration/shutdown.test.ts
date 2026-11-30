@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { connectAs, waitFor } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { shutdown } from "../../server/http/shutdown.ts";
 import { DatabaseNotOpenError, pool } from "../../server/store/db.ts";
 
@@ -49,7 +50,7 @@ describe("graceful shutdown", { skip: hasDatabase() ? false : skipMessage() }, (
 
   test("disconnects sockets, lets their writes land, ends the pool and exits 0", { timeout: 60_000 }, async () => {
 
-    const { socket, user } = await connectAs(server, `shutdown_${Date.now()}`);
+    const { socket, user } = await connectAs(server, uniqueUsername("shutdown_"));
 
     // A room with this one player in it. Its teardown on disconnect
     // (handleLeaveRoom_lobby) is four queries deep and only starts after

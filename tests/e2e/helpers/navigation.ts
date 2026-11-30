@@ -5,7 +5,6 @@
 import type { Page } from "@playwright/test";
 import { TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
 import { it } from "../../../locales/it.ts";
-import { isOffensiveUsername } from "../../../shared/username.ts";
 
 /**
  * How long the home screen has to become interactive.
@@ -101,19 +100,10 @@ export async function dismissStartAnnouncement(page: Page): Promise<void> {
 }
 
 /**
- * A username no other run holds. Registration is the one step in this suite
- * that writes to a database shared with every other spec and every earlier
- * run, so a fixed name passes once and 409s forever after.
+ * Registration is the one step in this suite that writes to a database shared with every other
+ * spec and every earlier run, so a fixed name passes once and 409s forever after.
  */
-let usernameCount = 0;
-// Names minted in one loop share a millisecond: the count keeps a worker's apart, the random tail other workers'.
-// The username filter reads leetspeak, so about 3 random names in 100,000 spell a refused word.
-export function uniqueUsername(prefix: string): string {
-  usernameCount += 1;
-  const tail = Math.floor(Math.random() * 36 ** 4).toString(36).padStart(4, "0");
-  const name = `${prefix}${Date.now().toString(36).slice(-6)}${usernameCount.toString(36)}${tail}`;
-  return isOffensiveUsername(name) ? uniqueUsername(prefix) : name;
-}
+export { uniqueUsername } from "../../helpers/uniqueUsername.ts";
 
 /** Registers a brand-new account through the UI and lands back on the home screen. */
 export async function registerNewAccount(page: Page, username: string): Promise<void> {

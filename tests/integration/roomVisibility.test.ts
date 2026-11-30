@@ -15,6 +15,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { connectAs, leaveRooms, type TestSocket, waitFor } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { befriend } from "../helpers/friends.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { db } from "../../server/store/db.ts";
@@ -24,7 +25,6 @@ import { sql } from "drizzle-orm";
 describe("room visibility", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
   const sockets: TestSocket[] = [];
-  let n = 0;
 
   before(async () => {
     server = await startTestServer();
@@ -37,7 +37,7 @@ describe("room visibility", { skip: hasDatabase() ? false : skipMessage() }, () 
 
   /** A fresh account per caller: usernames are unique across the whole database. */
   async function player(tag: string) {
-    const client = await connectAs(server, `vis_${tag}_${Date.now().toString(36)}_${n++}`);
+    const client = await connectAs(server, uniqueUsername(`vis_${tag}`));
     sockets.push(client.socket);
     return client;
   }

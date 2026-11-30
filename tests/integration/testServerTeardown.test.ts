@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hasDatabase, skipMessage, startTestServer } from "../helpers/testServer.ts";
 import { register } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 
 /**
  * Ten seconds against the harness's two-minute keep-alive — outside any honest
@@ -14,7 +15,7 @@ test("stop() does not wait out a response nobody read", { timeout: 10_000 }, asy
   }
 
   const server = await startTestServer();
-  const { cookie } = await register(server, `teardown_${`${Date.now()}`.slice(-8)}`);
+  const { cookie } = await register(server, uniqueUsername("teardown_"));
   // Asserting on a status and never reading the body is ordinary, and it leaves
   // the socket busy rather than idle.
   await fetch(`${server.url}/api/client-errors`, {

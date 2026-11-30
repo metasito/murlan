@@ -14,6 +14,7 @@ import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage } from "../help
 import { dropKeyspace } from "../helpers/redisKeys.ts";
 import { keyspace } from "../../server/store/redis.ts";
 import { accountOn, at, befriendOn, boot, stopInstance, type Instance } from "../helpers/instance.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
 const PORTS: number[] = [];
@@ -25,7 +26,6 @@ describe("an instance killed outright", { skip: hasDatabase() ? false : skipMess
   const ks = keyspace(scoped);
   const instances: Instance[] = [];
   const sockets: TestSocket[] = [];
-  const tag = Date.now().toString(36);
 
   before(async () => {
     // Creates the schema the child-process servers are then pointed at.
@@ -48,8 +48,8 @@ describe("an instance killed outright", { skip: hasDatabase() ? false : skipMess
   });
 
   test("a killed instance's players read offline and their friends are told, and online players cost no periodic writes", { timeout: 150_000 }, async () => {
-    const watcherName = `cw${tag}`;
-    const lostName = `cl${tag}`;
+    const watcherName = uniqueUsername("cw");
+    const lostName = uniqueUsername("cl");
     const watcher = await accountOn(PORTS[0], watcherName);
     const lost = await accountOn(PORTS[0], lostName);
     await befriendOn(PORTS[0], watcher, lost, lostName);

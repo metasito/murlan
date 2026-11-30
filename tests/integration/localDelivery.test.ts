@@ -8,6 +8,7 @@ import { register } from "@prometheus-io/client";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { connectAs, waitFor, type TestSocket } from "../helpers/client.ts";
 import { playRoundOut } from "../helpers/gameDriver.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import type { WireGameState } from "../../shared/protocol.ts";
 
 async function clusterMessages(): Promise<number> {
@@ -29,9 +30,8 @@ describe("a round on one instance", { skip: hasDatabase() ? false : skipMessage(
   });
 
   test("puts no message on the cluster for any move", async () => {
-    const tag = Date.now().toString(36);
-    const a = await connectAs(server, `ld_a_${tag}`);
-    const b = await connectAs(server, `ld_b_${tag}`);
+    const a = await connectAs(server, uniqueUsername("ld_a_"));
+    const b = await connectAs(server, uniqueUsername("ld_b_"));
     sockets.push(a.socket, b.socket);
     const created = waitFor(a.socket, "room:state");
     a.socket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });

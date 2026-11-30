@@ -22,7 +22,7 @@ const redisUrl = process.env.REDIS_URL;
 const baseUrl = process.env.DATABASE_URL;
 const skip = hasDatabase() ? false : skipMessage();
 // Only the keyspace is read from it: no database is opened.
-process.env.DATABASE_URL = `postgres://x@localhost/x?options=-c%20search_path%3Dpresence_${Date.now().toString(36)}`;
+process.env.DATABASE_URL = `postgres://x@localhost/x?options=-c%20search_path%3Dpresence_${Date.now()}`;
 const scoped = process.env.DATABASE_URL;
 const ns = keyspace(scoped);
 

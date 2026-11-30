@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hasDatabase, skipMessage, startTestServer } from "../helpers/testServer.ts";
 import { register } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 
 test("a second server boots in the process after the first one stops", { timeout: 60_000 }, async (t) => {
   if (!hasDatabase()) {
@@ -10,12 +11,12 @@ test("a second server boots in the process after the first one stops", { timeout
   }
 
   const first = await startTestServer();
-  await register(first, `first_${`${Date.now()}`.slice(-8)}`);
+  await register(first, uniqueUsername("first_"));
   await first.stop();
 
   const second = await startTestServer();
   try {
-    const username = `second_${`${Date.now()}`.slice(-8)}`;
+    const username = uniqueUsername("second_");
     const { cookie } = await register(second, username);
     const me = await fetch(`${second.url}/api/auth/me`, { headers: { cookie } });
     assert.equal(me.status, 200, "the second server's session store is not on a live pool");

@@ -16,6 +16,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import * as schemaModule from "../../shared/schema.ts";
 import { hasDatabase, skipMessage, startTestServer } from "../helpers/testServer.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { applySchema, ensureSchema, openDdlClient } from "../../server/store/schemaDdl.ts";
 import { is } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
@@ -33,7 +34,7 @@ test("a fresh database is usable on the first boot", async (t) => {
   const admin = new pg.Pool({ connectionString: baseUrl });
 
   try {
-    const username = `fresh_${Date.now()}`;
+    const username = uniqueUsername("fresh_");
     const credentials = { username, password: "murlan-test-pw", email: `${username}@example.test` };
     let cookie = "";
 

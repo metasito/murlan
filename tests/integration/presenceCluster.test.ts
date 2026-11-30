@@ -15,6 +15,7 @@ import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage } from "../help
 import { dropKeyspace } from "../helpers/redisKeys.ts";
 import { keyspace } from "../../server/store/redis.ts";
 import { accountOn, at, befriendOn, boot, stopInstance, type Instance } from "../helpers/instance.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
 const PORTS: number[] = [];
@@ -38,7 +39,6 @@ describe("presence across two instances", { skip: hasDatabase() ? false : skipMe
   const published: { at: number; text: string; type: number | undefined }[] = [];
   const instances: Instance[] = [];
   const sockets: TestSocket[] = [];
-  const tag = Date.now().toString(36);
 
   /** Everything instances sent each other since `from`: the adapter's stream, its replies, and every inbox. */
   async function sentSince(from: number) {
@@ -98,10 +98,10 @@ describe("presence across two instances", { skip: hasDatabase() ? false : skipMe
     const onB: { cookie: string; id: string }[] = [];
     // Registered through both instances at once: the password hash is the slow part.
     for (let i = 0; i < ON_B; i += 20) {
-      onB.push(...(await Promise.all(Array.from({ length: 20 }, (_, j) => accountOn(PORTS[j % 2], `pb${tag}${i + j}`)))));
+      onB.push(...(await Promise.all(Array.from({ length: 20 }, (_, j) => accountOn(PORTS[j % 2], uniqueUsername("pb"))))));
     }
     sockets.push(...(await Promise.all(onB.map((u) => connectTo(at(PORTS[1]), { cookie: u.cookie })))));
-    const visitorName = `pa${tag}`;
+    const visitorName = uniqueUsername("pa");
     const visitor = await accountOn(PORTS[0], visitorName);
     await befriendOn(PORTS[0], onB[0]!, visitor, visitorName);
 
@@ -124,7 +124,7 @@ describe("presence across two instances", { skip: hasDatabase() ? false : skipMe
   });
 
   test("a revocation is one cluster message, and cuts the socket on the other instance", async () => {
-    const name = `rv${tag}`;
+    const name = uniqueUsername("rv");
     const account = await accountOn(PORTS[0], name);
     const socket = await connectTo(at(PORTS[1]), { cookie: account.cookie });
     sockets.push(socket);

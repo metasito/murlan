@@ -4,6 +4,7 @@ import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { connectAs, eventually, register, waitFor } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { holdRowLock } from "../helpers/userLock.ts";
 import { setUpRoom, type Client } from "../helpers/table.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
@@ -15,7 +16,6 @@ import { activeGameStore } from "../../server/store/activeGameStore.ts";
 describe("room lifecycle races", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
   const clients: Client[] = [];
-  let n = 0;
 
   before(async () => {
     server = await startTestServer();
@@ -28,7 +28,7 @@ describe("room lifecycle races", { skip: hasDatabase() ? false : skipMessage() }
   async function players(count: number) {
     const made: Client[] = [];
     for (let i = 0; i < count; i++) {
-      const c = await connectAs(server, `race_${n++}_${Date.now().toString(36)}`);
+      const c = await connectAs(server, uniqueUsername("race_"));
       clients.push(c);
       made.push(c);
     }
@@ -248,7 +248,7 @@ describe("room lifecycle races", { skip: hasDatabase() ? false : skipMessage() }
     const [host, guest] = await players(2);
     const room = await setUpRoom(hold ? [host!] : [host!, guest!], 4, gameMode);
     if (hold) {
-      const { user: invitee } = await register(server, `race_inv_${n++}_${Date.now().toString(36)}`);
+      const { user: invitee } = await register(server, uniqueUsername("race_inv_"));
       await server.query(
         "INSERT INTO game_invites (room_id, inviter_id, invitee_id) VALUES ($1, $2, $3)",
         [room.roomId, host!.user.id, invitee.id]
@@ -258,7 +258,7 @@ describe("room lifecycle races", { skip: hasDatabase() ? false : skipMessage() }
     const free = 2;
     const claimants = [];
     for (let i = 0; i < free + 1; i++) {
-      claimants.push((await register(server, `race_cl_${n++}_${Date.now().toString(36)}`)).user.id);
+      claimants.push((await register(server, uniqueUsername("race_cl_"))).user.id);
     }
     const lock = await lockRoom(room.roomId);
     let settled: Promise<PromiseSettledResult<Awaited<ReturnType<typeof roomStore.claimRoomSeat>>>[]>;

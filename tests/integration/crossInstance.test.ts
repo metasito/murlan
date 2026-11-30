@@ -29,6 +29,7 @@ import { keyspace } from "../../server/store/redis.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
 import { boot, stopInstance, type Instance } from "../helpers/instance.ts";
 import { playRoundOut } from "../helpers/gameDriver.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { userStore } from "../../server/store/userStore.ts";
 import { mintAuthToken } from "../../server/http/authTokens.ts";
 import { closeDatabase, openDatabase } from "../../server/store/db.ts";
@@ -93,9 +94,8 @@ describe("broadcasts cross server instances", {
     }));
     PORTS.push(...instances.map((i) => i.port));
 
-    const tag = Date.now().toString(36);
-    aName = `xa${tag}`;
-    bName = `xb${tag}`;
+    aName = uniqueUsername("xa");
+    bName = uniqueUsername("xb");
     aCookie = await register(PORTS[0], aName);
     bCookie = await register(PORTS[1], bName);
     aSocket = await connectSocket(PORTS[0], aCookie);
@@ -181,7 +181,7 @@ describe("broadcasts cross server instances", {
     // `io.sockets.sockets`, both of which only know this process — so a second
     // connection elsewhere was simply not seen, and the account held two live
     // sockets. Its own game screen would then be driven by two servers.
-    const extraCookie = await register(PORTS[0], `xc${Date.now().toString(36)}`);
+    const extraCookie = await register(PORTS[0], uniqueUsername("xc"));
     const first = await connectSocket(PORTS[0], extraCookie);
     sockets.push(first);
 
@@ -236,7 +236,7 @@ describe("broadcasts cross server instances", {
 
   /** Signed in over instance 1, socket on instance 2. */
   async function accountOnSecond(tag: string) {
-    const name = `x${tag}${Date.now().toString(36)}`;
+    const name = uniqueUsername(`x${tag}`);
     const cookie = await register(PORTS[0], name);
     const socket = await connectSocket(PORTS[1], cookie);
     sockets.push(socket);
@@ -284,7 +284,7 @@ describe("broadcasts cross server instances", {
   });
 
   test("a ticket is single-use across instances, and dies with its session", async () => {
-    const cookie = await register(PORTS[0], `xtk${Date.now().toString(36)}`);
+    const cookie = await register(PORTS[0], uniqueUsername("xtk"));
     const ticket = await ticketFor(cookie);
     const first = await connectTicket(PORTS[0], ticket);
     assert.ok(first, "a fresh ticket must connect");
@@ -426,10 +426,9 @@ describe("broadcasts cross server instances", {
   });
 
   test("a friend with no presence entry costs no message", async () => {
-    const tag = Date.now().toString(36);
-    const offlineName = `xo${tag}`;
+    const offlineName = uniqueUsername("xo");
     const offlineCookie = await register(PORTS[0], offlineName);
-    const notifierCookie = await register(PORTS[0], `xn${tag}`);
+    const notifierCookie = await register(PORTS[0], uniqueUsername("xn"));
     assert.equal((await post(PORTS[0], "/api/friends/add", notifierCookie, { username: offlineName })).status, 200);
     const requests = (await (await fetch(`${at(PORTS[0])}/api/friends/requests`, { headers: { cookie: offlineCookie } })).json()) as { id: string }[];
     assert.equal(requests.length, 1, "the friend request never landed");

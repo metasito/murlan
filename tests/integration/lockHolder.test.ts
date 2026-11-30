@@ -10,8 +10,8 @@ import { closeDatabase, openDatabase } from "../../server/store/db.ts";
 describe("the room's lock holder", { skip: hasDatabase() ? false : skipMessage() }, () => {
   const base = new URL(process.env.DATABASE_URL!);
   const otherDatabase = `${base.pathname.slice(1)}_lockholder`;
-  const tag = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-  const room = (name: string) => `lockholder-${name}-${tag}`;
+  const runId = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  const room = (name: string) => `lockholder-${name}-${runId}`;
   const sessions: pg.Client[] = [];
 
   /** A session that is not this process's ownership connection, holding `roomId`'s lock in `database`. */
