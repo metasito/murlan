@@ -43,6 +43,11 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
       { seatIndex: 1, userId: other.id, vacatedBy: null, name: other.username },
     ];
     await recordRound([], "free_for_all", new Date(), { roomId: "export-room", seats, moves: [{ seat: 0, combo: null, handCounts: [1, 1] }] });
+    const left: ReplaySeat[] = [
+      { seatIndex: 0, userId: null, vacatedBy: me.id, name: me.username },
+      { seatIndex: 1, userId: other.id, vacatedBy: null, name: other.username },
+    ];
+    await recordRound([], "free_for_all", new Date(), { roomId: "export-left", seats: left, moves: [{ seat: 1, combo: null, handCounts: [1, 1] }] });
 
     const { status, body } = await exportOf(cookie);
     assert.equal(status, 200);
@@ -60,10 +65,13 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
     }
     assert.deepEqual(body.tables.friends!.map((f) => f.username), [other.username, other.username]);
     assert.deepEqual(body.tables.round_history![0]!.opponents, [other.username, "bot"]);
-    assert.deepEqual(body.tables.round_replays![0]!.seats, [
-      { seatIndex: 0, name: me.username },
-      { seatIndex: 1, name: other.username },
-    ]);
+    assert.equal(body.tables.round_replays!.length, 2, "a round the caller left mid-match is missing");
+    for (const replay of body.tables.round_replays!) {
+      assert.deepEqual(replay.seats, [
+        { seatIndex: 0, name: me.username },
+        { seatIndex: 1, name: other.username },
+      ]);
+    }
     assert.deepEqual(body.tables.bug_reports!.map((r) => r.description), [`report by ${me.id}`]);
 
     assert.equal(text.includes(other.id), false, "the other player's account id is in the export");
