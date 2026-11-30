@@ -315,8 +315,9 @@ export const userBlocks = pgTable("user_blocks", {
 export const playerReports = pgTable("player_reports", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   reporterId: varchar("reporter_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  reportedId: varchar("reported_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  // The name as it read when reported: a rename would otherwise erase what an
+  // Null once the reported account is deleted: the report is still evidence until its retention ends.
+  reportedId: varchar("reported_id").references(() => users.id, { onDelete: "set null" }),
+  // The name as it read when reported: a rename or a deletion would otherwise erase what an
   // offensive-username report was about.
   reportedUsername: text("reported_username").notNull(),
   reason: text("reason").$type<PlayerReportReason>().notNull(),

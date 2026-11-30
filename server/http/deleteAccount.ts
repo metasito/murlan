@@ -45,8 +45,9 @@ export async function deleteUser(userId: string): Promise<string[]> {
 
     await roomStore.purgeRooms(tx, hosted.map((r) => r.id));
 
-    // Every other table that names a user carries a cascading foreign key, but
-    // for two jsonb columns. round_history.opponents is another player's row:
+    // Every other table that names a user carries a foreign key that cascades
+    // (player_reports.reported_id sets null instead, so a report outlives the
+    // account it is about), but for two jsonb columns. round_history.opponents is another player's row:
     // the id becomes "", keeping its position, which the history view reads
     // as a seat it cannot name.
     await tx
