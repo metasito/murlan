@@ -53,7 +53,13 @@
         }
       ],
       "expo-localization",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#C9A84C"
+        }
+      ],
       [
         "react-native-audio-api",
         {
