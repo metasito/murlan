@@ -30,3 +30,17 @@ test("each set-aside table says why", () => {
   const overlap = Object.keys(NOT_EXPORTED).filter((name) => name in EXPORT_SECTIONS);
   assert.deepEqual(overlap, []);
 });
+
+test("a set-aside column names an exported table's own reference to an account", () => {
+  const columnKeys = Object.keys(NOT_EXPORTED).filter((key) => key.includes("."));
+  assert.ok(columnKeys.includes("player_reports.reported_id"), "the reports against a player are no longer set aside");
+  for (const key of columnKeys) {
+    const [tableName, columnName] = key.split(".");
+    const table = tables.find((t) => getTableConfig(t).name === tableName);
+    assert.ok(table && tableName! in EXPORT_SECTIONS, `${key}: ${tableName} is not an exported table`);
+    const accountColumns = getTableConfig(table)
+      .foreignKeys.filter((fk) => fk.reference().foreignTable === schema.users)
+      .flatMap((fk) => fk.reference().columns.map((c) => c.name));
+    assert.ok(accountColumns.includes(columnName!), `${key}: ${columnName} is not a column of ${tableName} naming an account`);
+  }
+});

@@ -81,4 +81,32 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
     const theirs = await exportOf(otherCookie);
     assert.equal(JSON.stringify(theirs.body).includes(me.id), false, "the caller's id is in the other player's export");
   });
+
+  test("holds the blocks the caller made and the reports they filed, never those made against them", async () => {
+    const { user: me, cookie } = await register(server, "export_safe_me");
+    const { user: other } = await register(server, "export_safe_other");
+    await server.query(`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2), ($2, $1)`, [me.id, other.id]);
+    await server.query(
+      `INSERT INTO player_reports (reporter_id, reported_id, reported_username, reason, details) VALUES
+        ($1, $2, $3, 'cheating', 'filed by me'), ($2, $1, $4, 'harassment', 'filed about me')`,
+      [me.id, other.id, other.username, me.username]
+    );
+
+    const { status, body } = await exportOf(cookie);
+    assert.equal(status, 200);
+    const text = JSON.stringify(body);
+
+    const blocks = body.tables.user_blocks ?? [];
+    assert.deepEqual(blocks.map((b) => b.username), [other.username], "the caller's block is missing, or one against them is in");
+    assert.ok(blocks[0]!.createdAt, "a block carries its date");
+    const reports = body.tables.player_reports ?? [];
+    assert.deepEqual(
+      reports.map(({ reportedUsername, reason, details }) => ({ reportedUsername, reason, details })),
+      [{ reportedUsername: other.username, reason: "cheating", details: "filed by me" }]
+    );
+    assert.ok(reports[0]!.createdAt, "a report carries its date");
+    assert.equal(text.includes("filed about me"), false, "a report about the caller is in their export");
+    assert.equal(text.includes("harassment"), false, "a report about the caller is in their export");
+    assert.equal(text.includes(other.id), false, "the other player's account id is in the export");
+  });
 });
