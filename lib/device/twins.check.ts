@@ -12,6 +12,8 @@ import type * as musicTracks from "./musicTracks";
 import * as musicTracksWeb from "./musicTracks.web";
 import type * as flushSync from "../flushSync";
 import * as flushSyncWeb from "../flushSync.web";
+import type * as saveAccountExport from "../saveAccountExport";
+import * as saveAccountExportWeb from "../saveAccountExport.web";
 
 export const twins: [
   typeof audioEngine,
@@ -20,4 +22,5 @@ export const twins: [
   typeof inviteTaps,
   typeof musicTracks,
   typeof flushSync,
-] = [audioEngineWeb, fontsWeb, hapticsEngineWeb, inviteTapsWeb, musicTracksWeb, flushSyncWeb];
+  typeof saveAccountExport,
+] = [audioEngineWeb, fontsWeb, hapticsEngineWeb, inviteTapsWeb, musicTracksWeb, flushSyncWeb, saveAccountExportWeb];
