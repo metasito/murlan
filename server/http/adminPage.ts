@@ -9,21 +9,7 @@ import { WINDOW_DAYS } from "./admin.ts";
 import { CLIENT_ERROR_RETENTION_DAYS } from "./clientErrors.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "./bugReports.ts";
 import { ERROR_GROUP_WINDOW_DAYS, SERVER_ERROR_RETENTION_DAYS } from "./serverErrors.ts";
-
-/**
- * Everything interpolated below goes through this. Nothing here is written by
- * a player today, but a dashboard is exactly where someone's chosen text ends
- * up eventually, and a page that escapes only what it currently needs to is a
- * page that stops escaping the day it grows a column.
- */
-function escapeHtml(value: unknown): string {
-  return String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+import { escapeHtml } from "./escapeHtml.ts";
 
 function table(headers: string[], rows: (string | number)[][]): string {
   if (rows.length === 0) return `<p class="empty">No rows yet.</p>`;

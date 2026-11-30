@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { mountedRoutes } from "../helpers/mountedRoutes.ts";
 import { HTTP } from "../../shared/http.ts";
+import { LEGAL_PAGES } from "../../shared/legalPages.ts";
 
 /** Every route outside the player API, each answered on purpose without the contract. */
 const NON_API = new Set([
@@ -14,6 +15,7 @@ const NON_API = new Set([
   "GET /metrics",
   "GET /.well-known/apple-app-site-association",
   "GET /.well-known/assetlinks.json",
+  ...Object.values(LEGAL_PAGES).map((path) => `GET ${path}`),
   "GET /admin",
   "GET /api/admin/version",
   // configureWebBuild mounts one or the other, as dist/ exists or not.
