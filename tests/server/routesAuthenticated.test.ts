@@ -30,6 +30,7 @@ const SIGNED_IN = [
   "PATCH /api/users/me",
   "POST /api/users/me/tutorial-seen",
   "DELETE /api/users/me",
+  "GET /api/users/me/export",
   "GET /api/friends",
   "GET /api/friends/requests",
   "GET /api/friends/invites",
