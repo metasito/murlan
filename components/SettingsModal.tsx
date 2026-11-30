@@ -28,7 +28,7 @@ import { Colors, Spacing, Radius, FontSize, Type, Shadow, TOUCH_TARGET_MIN } fro
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation, type Locale, type TranslationKey } from "@/lib/i18n";
 import { registerForPush } from "@/lib/device/pushRegistration";
-import { openLegalPage } from "@/lib/legalLinks";
+import { useOpenLegalPage } from "./useOpenLegalPage";
 import { saveAccountExport } from "@/lib/saveAccountExport";
 import type { LegalPage } from "@/shared/legalPages";
 import type { MotionPreference } from "@/lib/accessibility";
@@ -130,6 +130,7 @@ export function SettingsModal({ visible, onClose }: Props) {
   const [exporting, setExporting] = useState(false);
   const appVersion = Constants.expoConfig?.version;
   const { showNotification, notifyError } = useNotification();
+  const openLegalPage = useOpenLegalPage();
   const { notification, dismissNotification } = useBanner();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const router = useRouter();
@@ -220,7 +221,7 @@ export function SettingsModal({ visible, onClose }: Props) {
 
   function showLegalPage(page: LegalPage) {
     uiFeedback("selection");
-    openLegalPage(page);
+    void openLegalPage(page);
   }
 
   function confirmLogout() {

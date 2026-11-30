@@ -23,7 +23,7 @@ import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { EmptyBlock } from "@/components/StateBlock";
 import { destinationAfterAuth } from "@/lib/authRedirect";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
-import { openLegalPage } from "@/lib/legalLinks";
+import { useOpenLegalPage } from "@/components/useOpenLegalPage";
 
 type Tab = "login" | "register";
 
@@ -38,6 +38,7 @@ export default function AuthScreen() {
   const emailHint = useA11yHint(t("auth.emailA11yHint"));
   const passwordHint = useA11yHint(t("auth.passwordA11yHint"));
   const { login, register, user } = useAuth();
+  const openLegalPage = useOpenLegalPage();
   const params = useLocalSearchParams<{ notice?: string; next?: string }>();
   const afterAuth = destinationAfterAuth(params.next);
   const [tab, setTab] = useState<Tab>("login");
@@ -262,14 +263,14 @@ export default function AuthScreen() {
                 <View style={styles.legalLinks}>
                   <MenuButton
                     label={t("legal.terms")}
-                    onPress={() => openLegalPage("terms")}
+                    onPress={() => void openLegalPage("terms")}
                     variant="ghost"
                     size="sm"
                     accessibilityLabel={t("legal.terms")}
                   />
                   <MenuButton
                     label={t("legal.privacyPolicy")}
-                    onPress={() => openLegalPage("privacy")}
+                    onPress={() => void openLegalPage("privacy")}
                     variant="ghost"
                     size="sm"
                     accessibilityLabel={t("legal.privacyPolicy")}
