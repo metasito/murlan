@@ -382,7 +382,7 @@ jobs:
       - name: What the app logged as it failed
         if: failure()
         run: |
-          xcrun simctl spawn "$SIMULATOR_UDID" log show --last 30m --style compact --predicate 'process == "Murlan"' > "$RUNNER_TEMP/app-log.txt" 2>&1 || :
+          xcrun simctl spawn "$SIMULATOR_UDID" log show --last 30m --style compact --predicate 'process == "MurlanRoyale"' > "$RUNNER_TEMP/app-log.txt" 2>&1 || :
           grep -iE "terminat|JSError|\[Worklets\]|exception|com\.facebook\.react\.log" "$RUNNER_TEMP/app-log.txt" | grep -v "com.apple.dt.xctest" | tail -80 || :
 
       - name: Upload crash reports
