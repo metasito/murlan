@@ -14,6 +14,15 @@ jest.mock('@/lib/device/pushRegistration', () => ({
   registerForPush: async () => {},
   forgetPushRegistration: () => {},
 }));
+// jest-expo's Constants carries no version, and its expoConfig cannot be redefined after load.
+jest.mock('expo-constants', () => {
+  const actual = jest.requireActual<{ default: { expoConfig?: object } }>('expo-constants');
+  const constants = new Proxy(actual.default, {
+    get: (target, prop, receiver) =>
+      prop === 'expoConfig' ? { ...target.expoConfig, version: '9.8.7' } : Reflect.get(target, prop, receiver),
+  });
+  return { ...actual, __esModule: true, default: constants };
+});
 jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: jest.fn() }),
   usePathname: () => '/lobby',
@@ -27,6 +36,7 @@ import { en as locale } from '@/locales/en';
 import { setWindow } from './harness/env';
 
 const SIGNED_IN = { id: 'u1', username: 'Ana', tutorialSeenAt: null };
+const VERSION = '9.8.7';
 const EXPORT = { exportedAt: '2026-11-30T12:00:00.000Z', tables: { users: [{ username: 'Ana' }] } };
 
 function Probe() {
@@ -58,8 +68,8 @@ let shared: jest.SpiedFunction<typeof Share.share>;
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
-  opened = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
-  shared = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
+  opened = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  shared = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
   route('GET', '/api/users/me/export', { body: EXPORT });
 });
 
@@ -68,9 +78,8 @@ describe('the legal pages', () => {
     [locale['legal.privacyPolicy'], '/privacy'],
     [locale['legal.terms'], '/terms'],
   ] as const) {
-    it(`opens ${path} on the server's host, signed in or not`, async () => {
-      for (const user of [SIGNED_IN, null]) {
-        opened.mockClear();
+    for (const user of [SIGNED_IN, null]) {
+      it(`opens ${path} on the server's host, ${user ? 'signed in' : 'signed out'}`, async () => {
         await mount(user);
         await act(async () => {
           fireEvent.press(screen.getByLabelText(label));
@@ -79,9 +88,8 @@ describe('the legal pages', () => {
         const url = String(opened.mock.calls[0]![0]);
         expect(new URL(url).pathname).toBe(path);
         expect(new URL(url).origin).toBe(new URL(getApiUrl()).origin);
-        screen.unmount();
-      }
-    });
+      });
+    }
   }
 });
 
@@ -115,14 +123,8 @@ describe('downloading my data', () => {
 
 describe('the version line', () => {
   it("names the app's version", async () => {
-    const original = Object.getOwnPropertyDescriptor(Constants, 'expoConfig');
-    const config = { ...(Constants.expoConfig ?? {}), version: '9.8.7' };
-    Object.defineProperty(Constants, 'expoConfig', { configurable: true, get: () => config });
-    try {
-      await mount(SIGNED_IN);
-      expect(screen.getByText(locale['settings.version'].replace('{{version}}', '9.8.7'))).toBeTruthy();
-    } finally {
-      if (original) Object.defineProperty(Constants, 'expoConfig', original);
-    }
+    expect(Constants.expoConfig?.version).toBe(VERSION);
+    await mount(SIGNED_IN);
+    expect(screen.getByText(locale['settings.version'].replace('{{version}}', VERSION))).toBeTruthy();
   });
 });

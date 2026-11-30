@@ -28,6 +28,9 @@ import { Colors, Spacing, Radius, FontSize, Type, Shadow, TOUCH_TARGET_MIN } fro
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation, type Locale, type TranslationKey } from "@/lib/i18n";
 import { registerForPush } from "@/lib/device/pushRegistration";
+import { openLegalPage } from "@/lib/legalLinks";
+import { saveAccountExport } from "@/lib/saveAccountExport";
+import type { LegalPage } from "@/shared/legalPages";
 import type { MotionPreference } from "@/lib/accessibility";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import Constants from "expo-constants";
@@ -69,6 +72,39 @@ function SettingRow({
   );
 }
 
+/** A one-tap action under the settings: its glyph and label, busy while it runs. */
+function ActionRow({
+  icon,
+  label,
+  hint,
+  onPress,
+  busy = false,
+  busyLabel,
+}: {
+  icon: React.ComponentProps<typeof Feather>["name"];
+  label: string;
+  hint: string;
+  onPress: () => void;
+  busy?: boolean;
+  busyLabel?: string;
+}) {
+  const a11yHint = useA11yHint(hint);
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={busy}
+      accessibilityLabel={label}
+      {...a11yHint.props}
+      {...a11yState({ role: "button", disabled: busy, busy })}
+      style={({ pressed }) => [styles.bugBtn, pressed && !busy && { opacity: 0.8 }, busy && styles.accountBtnDisabled]}
+    >
+      {a11yHint.node}
+      <Feather name={icon} size={FontSize.md} color={Colors.gold} {...a11yHidden()} />
+      <Text style={styles.bugBtnText} {...a11yHidden()}>{busy && busyLabel ? busyLabel : label}</Text>
+    </Pressable>
+  );
+}
+
 const MOTION_CHOICES: MotionPreference[] = ["system", "on", "off"];
 const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
   system: "settings.motionSystem",
@@ -90,7 +126,9 @@ export function SettingsModal({ visible, onClose }: Props) {
     setScreenShake,
     setMotion,
   } = useSettings();
-  const { logout, forgetSession } = useAuth();
+  const { logout, forgetSession, user } = useAuth();
+  const [exporting, setExporting] = useState(false);
+  const appVersion = Constants.expoConfig?.version;
   const { showNotification, notifyError } = useNotification();
   const { notification, dismissNotification } = useBanner();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
@@ -167,6 +205,22 @@ export function SettingsModal({ visible, onClose }: Props) {
     onClose();
     await forgetSession();
     router.replace("/auth");
+  }
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      await saveAccountExport(await api("GET users/me/export"));
+      setExporting(false);
+    } catch {
+      setExporting(false);
+      notifyError(t("settings.exportFailedBody"), { title: t("settings.exportFailedTitle") });
+    }
+  }
+
+  function showLegalPage(page: LegalPage) {
+    uiFeedback("selection");
+    void openLegalPage(page).catch(() => {});
   }
 
   function confirmLogout() {
@@ -358,6 +412,31 @@ export function SettingsModal({ visible, onClose }: Props) {
               </KeyboardAvoidingView>
             )}
 
+            <View style={styles.actions}>
+              {user && (
+                <ActionRow
+                  icon="download"
+                  label={t("settings.exportData")}
+                  hint={t("settings.exportDataA11yHint")}
+                  onPress={handleExport}
+                  busy={exporting}
+                  busyLabel={t("settings.exporting")}
+                />
+              )}
+              <ActionRow
+                icon="shield"
+                label={t("legal.privacyPolicy")}
+                hint={t("legal.opensInBrowserA11yHint")}
+                onPress={() => showLegalPage("privacy")}
+              />
+              <ActionRow
+                icon="file-text"
+                label={t("legal.terms")}
+                hint={t("legal.opensInBrowserA11yHint")}
+                onPress={() => showLegalPage("terms")}
+              />
+            </View>
+
             <View style={styles.divider} />
 
             <Pressable
@@ -393,6 +472,8 @@ export function SettingsModal({ visible, onClose }: Props) {
                 {deleting ? t("settings.deleting") : t("settings.deleteAccount")}
               </Text>
             </Pressable>
+
+            {appVersion && <Text style={styles.version}>{t("settings.version", { version: appVersion })}</Text>}
           </ScrollView>
         </View>
         {/* A Modal is its own stacking context, so the root banners cannot
@@ -479,6 +560,8 @@ const styles = StyleSheet.create({
   },
   bugBtnText: { ...Type.body, fontSize: FontSize.md, color: Colors.text },
   bugForm: { gap: Spacing.sm, marginTop: Spacing.sm },
+  actions: { gap: Spacing.sm, marginTop: Spacing.sm },
+  version: { ...Type.caption, textAlign: "center", marginTop: Spacing.sm },
   bugHint: { ...Type.body, fontSize: FontSize.sm, color: Colors.textMuted },
   bugInput: {
     ...Type.body,
