@@ -23,6 +23,7 @@ import {
 import type { AccountExportDto } from "../../shared/http.ts";
 import { isBotSeatKey } from "../../lib/game/botSeat.ts";
 import { namesOf } from "../game/userNames.ts";
+import { now } from "./clock.ts";
 
 type Rows = Record<string, unknown>[];
 
@@ -126,8 +127,8 @@ export const NOT_EXPORTED: Record<string, string> = {
     "Holds only a hash of an outstanding email code, which cannot be turned back into the code, and is deleted minutes after the code expires.",
 };
 
-export async function exportAccount(userId: string, now: Date = new Date()): Promise<AccountExportDto> {
+export async function exportAccount(userId: string): Promise<AccountExportDto> {
   const tables: AccountExportDto["tables"] = {};
   for (const [name, read] of Object.entries(EXPORT_SECTIONS)) tables[name] = await read(userId);
-  return { exportedAt: now.toISOString(), tables };
+  return { exportedAt: new Date(now()).toISOString(), tables };
 }
