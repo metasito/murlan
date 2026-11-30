@@ -47,6 +47,13 @@ see your own progress. Each finished round is also kept as a replay for 14 days 
 it can review it — a match of several hands leaves several replays — after which it is deleted
 automatically.
 
+**Blocks and reports.** If you block a player, we keep a record of the block until you unblock
+them or either account is deleted. If you report a player, we keep the reason you chose, any words
+you add, and the reported account and its username as it read at the time, so that an
+administrator of the service can review the report and act on it.
+Player reports are deleted after 90 days, or sooner if you delete your account. A report about an
+account deleted since is kept, with the username it was made against, until its 90 days are up.
+
 **Crash and bug reports.** When the app errors — or loses its connection in a way only your
 device can see — it sends us a report containing the error message, a stack trace (including
 which components were on screen), your app version, platform, and the screen you were on — never
@@ -118,10 +125,12 @@ neither exists in the app.
 
 You can delete your account at any time from Settings. It is permanent and immediate, with no
 recovery period: your account, friends list, invites, seat in any room, any room you host along
-with the round being played in it, match history, stats, ratings, achievements, crash and bug
-reports, usage events, push tokens, outstanding email codes, and sessions are all deleted in one
-step. Your account number is also removed from other players' match history, where the seat you
-sat in stays as an unnamed one. Server logs are the exception, to the limited extent described
+with the round being played in it, match history, stats, ratings, achievements, blocks you made
+and blocks against you, the player reports you made, crash and bug reports, usage events, push
+tokens, outstanding email codes, and sessions are all deleted in one step. Your account number is
+also removed from other players' match history, where the seat you sat in stays as an unnamed one,
+and from any report another player made about you, which keeps the username it was made against
+until its 90 days are up. Server logs are the exception, to the limited extent described
 above. So are our daily database backups: a deleted account stays in the backups taken before it
 was deleted until each is deleted, 14 days after it was made; the newest backup is always kept,
 however old.
@@ -140,9 +149,11 @@ outright.
 You can download a copy of your data at any time, while signed in, from Settings → "Download my
 data": a file holding your account details (never your password), friends and invites, any room
 you host and your seats, stats, ratings, achievements, match history, the replays you played in,
-push tokens, usage events, and crash and bug reports. Other players appear in it by username
-only. Outstanding email codes are left out: only a hash of each is stored, which cannot be turned
-back into the code. If you cannot sign in, write to us at the address below and we will send you
+push tokens, usage events, crash and bug reports, the players you have blocked, and the player
+reports you made. Other players appear in it by username only. Outstanding email codes are left
+out: only a hash of each is stored, which cannot be turned back into the code. So are a block or a
+report another player made against you: it is theirs, and handing it over would tell you who
+blocked or reported you. If you cannot sign in, write to us at the address below and we will send you
 the same copy.
 
 ## Retention summary
@@ -155,6 +166,8 @@ the same copy.
 | Game messages passed between our servers | Only while the service runs on more than one server: about the newest 120,000 per server are kept, older ones dropped as new ones arrive; all are deleted within 2 minutes of that server stopping |
 | Replays | 14 days after the round |
 | Crash reports, server error records, bug reports, usage events | 90 days, or until you delete your account; a server error record the deletion's search misses stays its 90 days |
+| Blocks | Until the block is lifted, or either account is deleted |
+| Player reports | 90 days, or until the account that made the report is deleted; a report about an account deleted since stays its 90 days |
 | Rate-limit counts | Each is kept twice, against your IP address, email address, username or account: in the store our servers share, until its window ends, 24 hours at most, under a keyed hash of that value and never the value itself; and in that server's own memory, for up to twice its window, 48 hours at most, under the value itself |
 | Email confirmation and password-reset codes | Until they expire, minutes after being sent |
 | Database backups | 14 days after each is made, except that the newest is always kept; deleted accounts included until then |
