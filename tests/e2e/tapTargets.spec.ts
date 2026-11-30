@@ -401,15 +401,16 @@ for (const size of SIZES.filter((s) => s.width > s.height)) {
 // UI-01: a plain View with no ScrollView/maxHeight overflowed the backdrop on
 // any viewport shorter than ~725pt — every phone in landscape, an iPhone SE
 // in portrait, a laptop browser window. 568pt is inside that range.
-test("settings scrolls to the delete-account button at a short viewport", async ({ page, baseURL }) => {
+// Signed out, so its last control is Terms; the account buttons show only to an account.
+test("settings scrolls to its last control at a short viewport", async ({ page, baseURL }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1200, height: 568 });
   await openApp(page, baseURL!);
   await page.getByRole("button", { name: "Impostazioni" }).click();
 
-  const deleteBtn = page.getByRole("button", { name: "Elimina account" });
-  await deleteBtn.scrollIntoViewIfNeeded();
-  await expect(deleteBtn).toBeInViewport();
+  const last = page.getByRole("button", { name: "Termini d'uso" });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
 });
 
 // The home's quiet row is pinned to the bottom edge (`marginTop: "auto"`),

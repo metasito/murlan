@@ -68,7 +68,7 @@ appId: "${MAESTRO_APP_ID}"
 # appended, with no separate text node to match the shorter string against.
 - assertVisible: "Offline"
 - assertVisible: "Gioca online. Accedi per giocare"
-- assertVisible: "Il mio profilo"
+- assertVisible: "Personalizza"
 # The settings modal is where #389 crashed: Fabric converts accessibilityValue
 # to int while mounting the host view, and the music slider's default volume is
 # a fraction — so the screen died on open, on device, against a green CI.
