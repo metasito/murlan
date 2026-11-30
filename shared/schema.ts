@@ -226,6 +226,8 @@ export const roundHistory = pgTable("round_history", {
   // The admin page's windows over every player. Rows arrive in `finished_at` order, which is
   // what a BRIN index needs, at a fraction of a b-tree's size on a table this hot.
   index("round_history_finished_idx").using("brin", t.finishedAt),
+  // Account deletion finds the departing id in other players' rows, which no foreign key reaches.
+  index("round_history_opponents_idx").using("gin", t.opponents),
 ]);
 
 /**

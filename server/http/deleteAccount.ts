@@ -8,6 +8,7 @@ import {
   rooms,
   roomPlayers,
   friends,
+  roundHistory,
   roundReplays,
   serverErrors,
 } from "../../shared/schema.ts";
@@ -43,8 +44,21 @@ export async function deleteUser(userId: string): Promise<string[]> {
 
     await roomStore.purgeRooms(tx, hosted.map((r) => r.id));
 
-    // Every other table that names a user carries a cascading foreign key.
-    // round_replays cannot: a replay belongs to up to four players, so it
+    // Every other table that names a user carries a cascading foreign key, but
+    // for two jsonb columns. round_history.opponents is another player's row:
+    // the id becomes "", keeping its position, which the history view reads
+    // as a seat it cannot name.
+    await tx
+      .update(roundHistory)
+      .set({
+        opponents: sql`(SELECT jsonb_agg(
+            CASE WHEN opponent = to_jsonb(${userId}::text) THEN '""'::jsonb ELSE opponent END
+            ORDER BY position)
+          FROM jsonb_array_elements(${roundHistory.opponents}) WITH ORDINALITY AS o(opponent, position))`,
+      })
+      .where(sql`${roundHistory.opponents} @> ${JSON.stringify([userId])}::jsonb`);
+
+    // round_replays: a replay belongs to up to four players, so it
     // holds their ids and display names inside jsonb instead. Deleting the
     // rows outright would take other players' replays with it, so a replay
     // nobody else is left to open is removed, and the departing player is
