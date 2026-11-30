@@ -103,7 +103,7 @@ describe("session regeneration on login and registration", { skip: hasDatabase()
     const res = await fetch(`${server.url}/api/auth/login`, {
       method: "POST",
       headers: { "content-type": "application/json", cookie: cookie1 },
-      body: JSON.stringify({ username, password: "password123" }),
+      body: JSON.stringify({ username, password: "murlan-test-pw" }),
     });
     const text = await res.text();
     assert.equal(res.status, 200, text);
@@ -125,7 +125,7 @@ describe("session regeneration on login and registration", { skip: hasDatabase()
     const res = await fetch(`${server.url}/api/auth/register`, {
       method: "POST",
       headers: { "content-type": "application/json", cookie: cookie1 },
-      body: JSON.stringify({ username: "sid_reg_victim", password: "password123", email: "sid_reg_victim@example.test" }),
+      body: JSON.stringify({ username: "sid_reg_victim", password: "murlan-test-pw", email: "sid_reg_victim@example.test" }),
     });
     const text = await res.text();
     assert.equal(res.status, 202, text);
@@ -158,7 +158,7 @@ describe("session regeneration on login and registration", { skip: hasDatabase()
       const res = await fetch(`${server.url}/api/auth/register`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ username, password: "password123", email: `${username}@example.test` }),
+        body: JSON.stringify({ username, password: "murlan-test-pw", email: `${username}@example.test` }),
       });
       const text = await res.text();
       assert.notEqual(res.status, 202, `registration must fail when the session cannot be saved: ${text}`);
@@ -171,7 +171,7 @@ describe("session regeneration on login and registration", { skip: hasDatabase()
     const retry = await fetch(`${server.url}/api/auth/register`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ username, password: "password123", email: `${username}@example.test` }),
+      body: JSON.stringify({ username, password: "murlan-test-pw", email: `${username}@example.test` }),
     });
     const retryText = await retry.text();
     assert.equal(retry.status, 202, `the rolled-back username must be free again: ${retryText}`);
@@ -184,7 +184,7 @@ describe("session regeneration on login and registration", { skip: hasDatabase()
     const res = await fetch(`${server.url}/api/auth/login`, {
       method: "POST",
       headers: { "content-type": "application/json", cookie: cookie1 },
-      body: JSON.stringify({ username, password: "password123" }),
+      body: JSON.stringify({ username, password: "murlan-test-pw" }),
     });
     const text = await res.text();
     assert.equal(res.status, 200, text);
@@ -198,7 +198,7 @@ describe("username case", { skip: hasDatabase() ? false : skipMessage() }, () =>
     return fetch(`${server.url}/api/auth/login`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ username, password: "password123" }),
+      body: JSON.stringify({ username, password: "murlan-test-pw" }),
     });
   }
 
@@ -206,7 +206,7 @@ describe("username case", { skip: hasDatabase() ? false : skipMessage() }, () =>
     return fetch(`${server.url}/api/auth/register`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ username, password: "password123", email: `${username}@example.test` }),
+      body: JSON.stringify({ username, password: "murlan-test-pw", email: `${username}@example.test` }),
     });
   }
 
@@ -274,7 +274,7 @@ describe("login rate limiting", { skip: hasDatabase() ? false : skipMessage() },
 
     const bystander = "ratelimit_bystander";
     await register(server, bystander);
-    const res = await login(bystander, "password123");
+    const res = await login(bystander, "murlan-test-pw");
     const body = await res.text();
     assert.equal(res.status, 200, `a second account on the same IP was blocked: ${body}`);
   });
@@ -289,7 +289,7 @@ describe("login rate limiting", { skip: hasDatabase() ? false : skipMessage() },
 
     // Over budget now — even the correct password must not get through,
     // because the limiter runs before the credential check, not after it.
-    const res = await login(username, "password123");
+    const res = await login(username, "murlan-test-pw");
     const body = await res.text();
     assert.equal(res.status, 401, `a limited account logged in anyway: ${body}`);
     assert.deepEqual(JSON.parse(body), {
@@ -351,7 +351,7 @@ describe("email at signup", { skip: hasDatabase() ? false : skipMessage() }, () 
   test("registration requires a well-formed email", async () => {
     const res = await registerRaw({
       username: "email_missing",
-      password: "password123",
+      password: "murlan-test-pw",
       email: "not-an-email",
     });
     assert.equal(res.status, 400, await res.text());
@@ -391,7 +391,7 @@ describe("email at signup", { skip: hasDatabase() ? false : skipMessage() }, () 
     const { user: owner } = await register(server, "email_dup_owner");
     const res = await registerRaw({
       username: "email_dup_other",
-      password: "password123",
+      password: "murlan-test-pw",
       email: "EMAIL_DUP_OWNER@Example.Test",
     });
     const text = await res.text();
@@ -487,7 +487,7 @@ describe("email at signup", { skip: hasDatabase() ? false : skipMessage() }, () 
     // the actual "no config" path sendMail() takes in this suite, not a mock.
     const res = await registerRaw({
       username: "email_no_provider",
-      password: "password123",
+      password: "murlan-test-pw",
       email: "email_no_provider@example.test",
     });
     assert.equal(res.status, 202, await res.text());
@@ -512,7 +512,7 @@ describe("email at signup", { skip: hasDatabase() ? false : skipMessage() }, () 
 
     const res = await registerRaw({
       username: "email_loud_failure",
-      password: "password123",
+      password: "murlan-test-pw",
       email: "email_loud_failure@example.test",
     });
     assert.equal(res.status, 202, await res.text());

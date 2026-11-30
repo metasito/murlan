@@ -15,7 +15,7 @@ describe("register is rate limited per address", { skip: hasDatabase() ? false :
     return fetch(`${server.url}/api/auth/register`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ username, password: "password123", email }),
+      body: JSON.stringify({ username, password: "murlan-test-pw", email }),
     });
   }
 

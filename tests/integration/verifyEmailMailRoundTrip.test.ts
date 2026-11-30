@@ -34,7 +34,7 @@ describe("register -> mail -> verify-email, end to end", { skip: hasDatabase() ?
     const registerRes = await fetch(`${server.url}/api/auth/register`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ username, password: "password123", email }),
+      body: JSON.stringify({ username, password: "murlan-test-pw", email }),
     });
     assert.equal(registerRes.status, 202, await registerRes.text());
 
@@ -57,7 +57,7 @@ describe("register -> mail -> verify-email, end to end", { skip: hasDatabase() ?
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-    const registerRes = await post("register", { username, password: "password123", email, locale: "it" });
+    const registerRes = await post("register", { username, password: "murlan-test-pw", email, locale: "it" });
     assert.equal(registerRes.status, 202, await registerRes.text());
     const code = await readMailToken(email, "Verifica la tua email Murlan");
     const verifyRes = await post("verify-email", { email, code });

@@ -59,7 +59,7 @@ describe("Redis unreachable", { skip: hasDatabase() ? false : skipMessage() }, (
     const { cookie } = await register(server, name);
     proxy.refuse(true);
     const changed = await post(cookie, "/api/auth/change-password", {
-      currentPassword: "password123",
+      currentPassword: "murlan-test-pw",
       newPassword: "newpassword456",
     });
     assert.equal(changed.status, 200, await changed.text());

@@ -34,7 +34,7 @@ test("a fresh database is usable on the first boot", async (t) => {
 
   try {
     const username = `fresh_${Date.now()}`;
-    const credentials = { username, password: "password123", email: `${username}@example.test` };
+    const credentials = { username, password: "murlan-test-pw", email: `${username}@example.test` };
     let cookie = "";
 
     await t.test("registration and login both succeed", async () => {
