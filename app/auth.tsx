@@ -23,6 +23,7 @@ import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { EmptyBlock } from "@/components/StateBlock";
 import { destinationAfterAuth } from "@/lib/authRedirect";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
+import { openLegalPage } from "@/lib/legalLinks";
 
 type Tab = "login" | "register";
 
@@ -255,7 +256,26 @@ export default function AuthScreen() {
             )}
 
             {tab === "register" && (
-              <Text style={styles.hint}>{t("auth.hint")}</Text>
+              <>
+                <Text style={styles.hint}>{t("auth.hint")}</Text>
+                <Text style={styles.hint}>{t("legal.agreeOnRegister")}</Text>
+                <View style={styles.legalLinks}>
+                  <MenuButton
+                    label={t("legal.terms")}
+                    onPress={() => openLegalPage("terms")}
+                    variant="ghost"
+                    size="sm"
+                    accessibilityLabel={t("legal.terms")}
+                  />
+                  <MenuButton
+                    label={t("legal.privacyPolicy")}
+                    onPress={() => openLegalPage("privacy")}
+                    variant="ghost"
+                    size="sm"
+                    accessibilityLabel={t("legal.privacyPolicy")}
+                  />
+                </View>
+              </>
             )}
           </View>
           </>
@@ -311,4 +331,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 18,
   },
+  legalLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", marginTop: -Spacing.sm },
 });

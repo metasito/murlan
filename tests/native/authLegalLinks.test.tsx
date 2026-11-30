@@ -18,6 +18,7 @@ import { renderApp } from './harness/renderApp';
 let opened: jest.SpiedFunction<typeof Linking.openURL>;
 
 beforeEach(() => {
+  jest.clearAllMocks();
   opened = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
 });
 
