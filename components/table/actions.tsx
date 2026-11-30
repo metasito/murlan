@@ -40,7 +40,7 @@ function usePressScale(enabled: boolean) {
   const scale = useDerivedValue(() => 1 - press.value * (1 - BTN_PRESS_SCALE));
   return { pressed, setPress, scale };
 }
-const BTN_RADIUS = 16;
+const BTN_RADIUS = 14;
 const BTN_LABEL_FS = 14;
 const BTN_SUB_FS = 10;
 const CAPS_TRACKING_EM = 0.14;
