@@ -63,6 +63,13 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
     await recordRound([], "free_for_all", new Date(), { roomId, seats, moves: [{ seat: 0, combo: null, handCounts: [1] }] });
   }
 
+  async function history(userId: string, opponents: string[]) {
+    await server.query(
+      `INSERT INTO round_history (user_id, game_mode, placement, player_count, points, opponents) VALUES ($1, 'free_for_all', 1, $2, 3, $3::jsonb)`,
+      [userId, opponents.length + 1, JSON.stringify(opponents)]
+    );
+  }
+
   test("every index the deletion and the admin page read exists", async () => {
     const rows = await server.query<{ indexname: string; indexdef: string }>(
       `SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = $1`,
@@ -77,6 +84,7 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
       ["round_replays_seats_idx", /ON \S*round_replays USING gin \(seats\)$/],
       ["session_user_id_idx", /ON \S*session USING btree \(\(\(sess ->> 'userId'::text\)\)\)$/],
       ["round_history_finished_idx", /ON \S*round_history USING brin \(finished_at\)$/],
+      ["round_history_opponents_idx", /ON \S*round_history USING gin \(opponents\)$/],
     ];
     assert.deepEqual(expected.filter(([name]) => !def.has(name)).map(([name]) => name), []);
     for (const [name, shape] of expected) assert.match(def.get(name)!, shape, name);
@@ -86,12 +94,13 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
     const { user: leaver } = await register(server, "plan_leaver");
     const { user: stayer } = await register(server, "plan_stayer");
     await replay("plan-room", [seat(0, stayer.id, stayer.username), seat(1, null, leaver.username, leaver.id)]);
+    await history(stayer.id, [leaver.id]);
 
     const seen = recordStatements(t);
     await deleteUser(leaver.id);
     t.mock.restoreAll();
 
-    const own = insideTransaction(seen).filter((s) => /\b(round_replays|session)\b/.test(s.text));
+    const own = insideTransaction(seen).filter((s) => /\b(round_replays|round_history|session)\b/.test(s.text));
     const cascades: Statement[] = [
       ["events", "user_id"],
       ["client_errors", "user_id"],
@@ -103,7 +112,10 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
       text: `DELETE FROM ONLY "${table}" WHERE $1 OPERATOR(pg_catalog.=) "${column}"`,
       values: [leaver.id],
     }));
-    assert.ok(own.some((s) => /round_replays/.test(s.text)) && own.some((s) => /\bsession\b/.test(s.text)), own.map((s) => s.text).join("\n"));
+    assert.ok(
+      own.some((s) => /round_replays/.test(s.text)) && own.some((s) => /round_history/.test(s.text)) && own.some((s) => /\bsession\b/.test(s.text)),
+      own.map((s) => s.text).join("\n")
+    );
 
     const client = await pool().connect();
     try {
@@ -111,6 +123,7 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
       await client.query("SET LOCAL enable_seqscan = off");
       const expected = (text: string) =>
         /round_replays/.test(text) ? ["round_replays_player_ids_idx", "round_replays_seats_idx"]
+        : /round_history/.test(text) ? ["round_history_opponents_idx"]
         : /\bsession\b/.test(text) ? ["session_user_id_idx"]
         : [`${/"(\w+)"/.exec(text)![1]}_${/"(\w+)"$/.exec(text)![1]}_idx`];
       for (const s of [...own, ...cascades]) {
@@ -160,6 +173,29 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
       });
     }
     assert.deepEqual(byRoom.get("untouched")!.seats, [seat(0, stayer.id, stayer.username)]);
+  });
+
+  test("a deleted player's id leaves every other player's match history, and the seat keeps its place", async () => {
+    const { user: leaver } = await register(server, "hist_leaver");
+    const { user: stayer } = await register(server, "hist_stayer");
+    const { user: third } = await register(server, "hist_third");
+    await history(stayer.id, [leaver.id, "bot:2", third.id]);
+    await history(third.id, [stayer.id, leaver.id, "bot:2"]);
+    await history(stayer.id, [third.id]);
+    const naming = async () =>
+      (await server.query(`SELECT 1 FROM round_history WHERE opponents::text LIKE $1`, [`%${leaver.id}%`])).length;
+    assert.equal(await naming(), 2);
+
+    await deleteUser(leaver.id);
+
+    assert.equal(await naming(), 0, "a history row still names the deleted account");
+    const rows = await server.query<{ user_id: string; opponents: string[] }>(
+      `SELECT user_id, opponents FROM round_history WHERE user_id IN ($1, $2) ORDER BY user_id, jsonb_array_length(opponents)`,
+      [stayer.id, third.id]
+    );
+    const of = (id: string) => rows.filter((r) => r.user_id === id).map((r) => r.opponents);
+    assert.deepEqual(of(stayer.id), [[third.id], ["", "bot:2", third.id]]);
+    assert.deepEqual(of(third.id), [[stayer.id, "", "bot:2"]]);
   });
 
   test("the server_errors purge runs after the deletion commits, in batches", async (t) => {
