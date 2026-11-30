@@ -2,10 +2,10 @@
 
 > **Host status:** Replit is no longer the host, and the next one is undecided
 > (`docs/adr/0006-the-host-is-no-longer-replit.md`, #1107). This file keeps only what holds on
-> any host — the database procedure, the env contract, and the app-store build numbers. Every
-> step that depended on Replit specifically (the shell, the Deploy button, the Scheduled
-> Deployment, redeploying a previous build) is cut to a stub below, to be rewritten once #1107
-> lands.
+> any host — the database procedure, the env contract, the app-store build numbers and what a
+> native build needs. Every step that depended on Replit specifically (the shell, the Deploy
+> button, the Scheduled Deployment, redeploying a previous build) is cut to a stub below, to be
+> rewritten once #1107 lands.
 
 ## Before a destructive schema change
 
@@ -291,6 +291,20 @@ state this section exists to avoid. Revert it once you have read the numbers.
 
 `version` is unrelated and stays local. It is what the product calls itself, and it moves
 when the product does — not when a build does.
+
+## Native builds
+
+- `EXPO_PUBLIC_DOMAIN` — a native build has no page origin to fall back on, so
+  `lib/query-client.ts` throws without it. Set it on expo.dev as an EAS environment variable
+  for the environment each store profile builds with, once the host exists (#1107). A bare
+  host gets `https://`.
+- `EXPO_PUBLIC_DIAGNOSTICS` and any `EXPO_PUBLIC_E2E_*` never reach a store build:
+  diagnostics adds cleartext traffic and a microphone prompt to the native project
+  (`modules/murlan-diagnostics/app.plugin.js`), and the e2e flags inline test-only behaviour.
+  `tests/tooling/appVersions.test.ts` keeps them out of `eas.json`'s store profiles; nothing
+  can check the EAS environment variables, so never set them there.
+- `.github/workflows/eas-build.yml` waits for EAS to finish, so its run's outcome is the
+  build's; the binary itself is on expo.dev.
 
 ## Host-specific steps: pending #1107 (ADR-0006)
 

@@ -150,7 +150,6 @@ runs:
       env:
         EXPO_PUBLIC_E2E_FAST: ${{ steps.build.outputs.e2e }}
         EXPO_PUBLIC_DIAGNOSTICS: ${{ steps.build.outputs.diagnostics }}
-        SDK: ${{ inputs.sdk }}
       run: |
         # --no-install skips CocoaPods as well as npm, so the pods are installed below.
         npx expo prebuild --platform ios --no-install
@@ -165,10 +164,6 @@ runs:
         [ -n "$project" ] || { echo "::error::expo prebuild produced no ios/*.xcodeproj."; exit 1; }
         scheme=$(basename "$project" .xcodeproj)
         workspace="ios/$scheme.xcworkspace"
-        # Plain http to the PC's LAN address: Metro on 8081, the game server on 5000, the bench collector on 5099.
-        if [ "$SDK" = device ]; then
-          plutil -replace NSAppTransportSecurity.NSAllowsLocalNetworking -bool YES "ios/$scheme/Info.plist"
-        fi
         echo "IOS_WORKSPACE=$workspace" >> "$GITHUB_ENV"
         echo "IOS_SCHEME=$scheme" >> "$GITHUB_ENV"
 

@@ -1,4 +1,5 @@
-// tests/tooling/appVersions.test.ts — the store build counters stay out of app.json.
+// tests/tooling/appVersions.test.ts — the store build counters stay out of app.json, and
+// the store profiles carry no test-only flag.
 //
 // eas.json sets `appVersionSource: "remote"`, under which Expo ignores
 // `ios.buildNumber` and `android.versionCode` in app config entirely. A value
@@ -52,6 +53,30 @@ test("app.json carries no build counter", () => {
     "EAS ignores these under `appVersionSource: \"remote\"`. Delete them and read the " +
       "counter with `eas build:version:sync`, reverting the file after"
   );
+});
+
+const STORE_PROFILES = ["preview", "production"];
+
+/** Test-only flags a store profile would bake into the bundle; diagnostics also adds cleartext and a microphone prompt. */
+function testOnlyFlags(easJson: Record<string, any>): string[] {
+  return STORE_PROFILES.flatMap((name) => {
+    const profile = easJson.build?.[name];
+    assert.ok(profile, `eas.json has no \`${name}\` build profile`);
+    return Object.keys(profile.env ?? {})
+      .filter((key) => key === "EXPO_PUBLIC_DIAGNOSTICS" || key.startsWith("EXPO_PUBLIC_E2E_"))
+      .map((key) => `${name}.env.${key}`);
+  });
+}
+
+test("no store profile sets a diagnostics or e2e flag", () => {
+  assert.deepEqual(testOnlyFlags(config("eas.json")), []);
+});
+
+test("a flag planted in a store profile is what that check reports", () => {
+  const planted = config("eas.json");
+  planted.build.production.env = { EXPO_PUBLIC_DIAGNOSTICS: "1", EXPO_PUBLIC_DOMAIN: "x" };
+  planted.build.preview.env = { EXPO_PUBLIC_E2E_FAST: "1" };
+  assert.deepEqual(testOnlyFlags(planted), ["preview.env.EXPO_PUBLIC_E2E_FAST", "production.env.EXPO_PUBLIC_DIAGNOSTICS"]);
 });
 
 // The floor: without this, the test above passes just as happily against a
