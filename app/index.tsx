@@ -509,7 +509,7 @@ function HomeTopBar() {
           uiFeedback("light");
           goProfile();
         }}
-        accessibilityLabel={t("profile.title")}
+        accessibilityLabel={`${user.username}, ${t("profile.title")}`}
         {...a11yState({ role: "button" })}
         style={({ pressed }) => [styles.profileChip, pressed && styles.pressed]}
       >
@@ -561,7 +561,7 @@ function HomePlayerUnit() {
           uiFeedback("light");
           goProfile();
         }}
-        accessibilityLabel={t("profile.title")}
+        accessibilityLabel={`${user.username}, ${t("profile.title")}`}
         {...a11yState({ role: "button" })}
         style={({ pressed }) => [styles.avatarBtn, pressed && styles.pressed]}
         testID="home-account-avatar"
@@ -1023,7 +1023,7 @@ const styles = StyleSheet.create({
   playBlock: { paddingHorizontal: Spacing.lg, gap: Spacing.cosy },
   portraitNav: { paddingHorizontal: Spacing.lg, marginTop: Spacing.md },
 
-  heroShell: { borderRadius: Radius.full, ...Shadow.gold },
+  heroShell: { borderRadius: Radius.full, ...Shadow.button },
   hero: {
     minHeight: HERO_DISC + 2 * Spacing.sm,
     flexDirection: "row",

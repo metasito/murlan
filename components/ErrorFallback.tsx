@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing.xs,
-    ...Shadow.gold,
+    ...Shadow.button,
   },
   title: {
     fontFamily: "Rajdhani_700Bold",

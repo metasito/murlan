@@ -288,7 +288,7 @@ for (const size of SIZES) {
 
     await openApp(page, baseURL!);
     await registerNewAccount(page, uniqueUsername("tapp"));
-    await page.getByRole("button", { name: copy["profile.title"], exact: true }).click();
+    await page.getByRole("button", { name: copy["profile.title"] }).click();
     await settled(page, 3000);
     await expectNoBuriedControls(page, "profile", 2);
     await sweepSizes(page, "profile");
@@ -452,7 +452,7 @@ test("every menu screen stays capped at 1920 wide", async ({ page, baseURL }) =>
 
   // Profile and leaderboard are reached from the home menu, before ever
   // visiting the online lobby.
-  await page.getByRole("button", { name: copy["profile.title"], exact: true }).click();
+  await page.getByRole("button", { name: copy["profile.title"] }).click();
   await settled(page, 1500);
   await page.getByRole("button", { name: /classifica/i }).first().click();
   await settled(page, 1500);

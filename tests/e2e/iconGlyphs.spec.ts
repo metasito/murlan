@@ -96,7 +96,7 @@ test("online screens render every icon glyph, across the states reachable once s
   await page.goto(baseURL!);
   await page.waitForLoadState("networkidle");
 
-  await page.getByRole("button", { name: "Profilo", exact: true }).click();
+  await page.getByRole("button", { name: "Profilo" }).click();
   await expect(page.getByText("Ancora nessuna partita", { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Nessuna partita ancora", { exact: true })).toBeVisible({ timeout: 15_000 });
   await assertAllGlyphsRender(page, "profile — empty state", 15);

@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
 });
 
 const shellShadows = StyleSheet.create({
-  primary: Shadow.gold,
+  primary: Shadow.button,
   secondary: Shadow.dark,
   danger: Shadow.dark,
   ghost: Shadow.dark,
