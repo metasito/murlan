@@ -135,9 +135,11 @@ describe("stats persistence (Task 8)", { skip: hasDatabase() ? false : skipMessa
 
       const human = hand.participants.find((p) => !p.bot);
       assert.equal(human?.name, dan.user.username, "a human seat reads as their account name");
+      assert.equal(human?.userId, dan.user.id, "a human seat names the account a report or block reaches");
 
       const bot = hand.participants.find((p) => p.bot);
       assert.ok(bot, "the bot seat must still be listed");
+      assert.equal(bot.userId, null, "a bot seat names no account");
       assert.ok(
         bot.name && !bot.name.startsWith("bot:"),
         `a bot seat must read as its name, got ${JSON.stringify(bot.name)}`
@@ -180,8 +182,8 @@ describe("stats persistence (Task 8)", { skip: hasDatabase() ? false : skipMessa
 
     assert.equal(hand.replayId, null, "no replay pairs it, so nothing offers to play it");
     assert.deepEqual(hand.participants, [
-      { name: null, bot: true },
-      { name: null, bot: true },
+      { name: null, bot: true, userId: null },
+      { name: null, bot: true, userId: null },
     ]);
   });
 
@@ -191,6 +193,19 @@ describe("stats persistence (Task 8)", { skip: hasDatabase() ? false : skipMessa
    * `bot:<seat>` and every write here filters it out. A losing round cost
    * nothing to walk away from.
    */
+  test("a deleted account's seat names neither the player nor the account", async () => {
+    const { user } = await register(server, "view_deleted");
+    const { user: gone } = await register(server, "view_gone");
+    await server.query(
+      `INSERT INTO round_history (user_id, game_mode, placement, player_count, points, opponents)
+       VALUES ($1, 'free_for_all', 1, 2, 2, $2::jsonb)`,
+      [user.id, JSON.stringify([gone.id])]
+    );
+    assert.deepEqual((await getRoundHistoryView(user.id))[0]!.participants, [{ name: gone.username, bot: false, userId: gone.id }]);
+    await server.query(`DELETE FROM users WHERE id = $1`, [gone.id]);
+    assert.deepEqual((await getRoundHistoryView(user.id))[0]!.participants, [{ name: null, bot: false, userId: null }]);
+  });
+
   test("a player who leaves mid-round is recorded as a last-place finish and earns nothing", async () => {
     const clients = [];
     for (const name of ["quit_ada", "quit_bea", "quit_cleo", "quit_dora"]) {
