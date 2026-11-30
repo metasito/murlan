@@ -22,10 +22,11 @@ export function friendRow(friend: FriendUser): FriendInfo {
  */
 export function friendRequestRow(
   request: Pick<Friend, "id" | "createdAt">,
-  other: Pick<User, "username">
+  other: Pick<User, "id" | "username">
 ): FriendRequestInfo {
   return {
     id: request.id,
+    userId: other.id,
     username: other.username,
     createdAt: request.createdAt ? request.createdAt.toISOString() : null,
   };

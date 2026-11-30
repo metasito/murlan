@@ -2,7 +2,7 @@ import { now } from "../http/clock.ts";
 import { eq, and, or, sql, desc, inArray, getTableColumns } from "drizzle-orm";
 import { db, transaction, type Database } from "./db.ts";
 import { uniqueViolation } from "./userStore.ts";
-import { users, rooms, roomPlayers, friends, gameInvites } from "../../shared/schema.ts";
+import { users, rooms, roomPlayers, friends, gameInvites, userBlocks } from "../../shared/schema.ts";
 import type { User, Friend } from "../../shared/schema.ts";
 
 /** `db`, or the handle inside `db.transaction` — the same read surface. */
@@ -321,6 +321,42 @@ export const friendStore = {
         .returning({ roomId: gameInvites.roomId });
       return [...new Set(withdrawn.map((r) => r.roomId))];
     });
+  },
+
+  /** Idempotent: blocking someone already blocked changes nothing. */
+  async block(blockerId: string, blockedId: string): Promise<void> {
+    await db().insert(userBlocks).values({ blockerId, blockedId }).onConflictDoNothing();
+  },
+
+  async unblock(blockerId: string, blockedId: string): Promise<void> {
+    await db()
+      .delete(userBlocks)
+      .where(and(eq(userBlocks.blockerId, blockerId), eq(userBlocks.blockedId, blockedId)));
+  },
+
+  /** Whom this player has blocked, newest first. */
+  async getBlocked(blockerId: string): Promise<{ id: string; username: string }[]> {
+    return db()
+      .select({ id: users.id, username: users.username })
+      .from(userBlocks)
+      .innerJoin(users, eq(userBlocks.blockedId, users.id))
+      .where(eq(userBlocks.blockerId, blockerId))
+      .orderBy(desc(userBlocks.createdAt));
+  },
+
+  /** Whether either of the two has blocked the other. */
+  async blockedBetween(a: string, b: string): Promise<boolean> {
+    const [row] = await db()
+      .select({ blockerId: userBlocks.blockerId })
+      .from(userBlocks)
+      .where(
+        or(
+          and(eq(userBlocks.blockerId, a), eq(userBlocks.blockedId, b)),
+          and(eq(userBlocks.blockerId, b), eq(userBlocks.blockedId, a))
+        )
+      )
+      .limit(1);
+    return !!row;
   },
 
   /** Only the recipient may decline a pending request. Returns its sender, or null when there was none. */

@@ -54,6 +54,8 @@ export const stale = {
   /** A push to a socket that was down reaches nobody and is never retried. */
   onReconnect: [...friendLists, queryKey("friends/invites")],
   friendAccepted: friendLists,
+  /** A block ends the friendship, its pending requests and its invites. */
+  afterBlock: [...friendLists, queryKey("friends/invites"), queryKey("blocks"), ladderBoards.friends],
 } as const satisfies Record<string, readonly ApiKey[]>;
 
 export function markStale(qc: QueryClient, keys: readonly ApiKey[]): void {

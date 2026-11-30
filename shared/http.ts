@@ -52,6 +52,8 @@ export interface FriendInfo {
 /** One pending friend request, as `/api/friends/requests` and `/api/friends/sent` serve it. */
 export interface FriendRequestInfo {
   id: string;
+  /** The account at the far end, which a block or report names. */
+  userId: string;
   username: string;
   createdAt: string | null;
 }
@@ -113,6 +115,12 @@ export interface GameInviteDto {
 }
 
 export interface UserSearchHit {
+  id: string;
+  username: string;
+}
+
+/** One player the viewer has blocked, as `/api/blocks` serves it. */
+export interface BlockedPlayer {
   id: string;
   username: string;
 }
@@ -188,6 +196,10 @@ export const HTTP = {
   "POST /api/friends/accept/:id": ep<Ok>()(),
   "POST /api/friends/decline/:id": ep<Ok>()(),
   "DELETE /api/friends/:friendUserId": ep<Ok>()(),
+  "GET /api/blocks": ep<BlockedPlayer[]>()(),
+  "POST /api/blocks/:userId": ep<Ok>()(),
+  "DELETE /api/blocks/:userId": ep<Ok>()(),
+  "POST /api/player-reports/:userId": ep<Ok>()({ body: S.PlayerReportSchema }),
   "GET /api/stats/me": ep<UserStatsDto>()(),
   "GET /api/stats/history": ep<RoundHistoryDto[]>()(),
   "GET /api/stats/achievements": ep<AchievementStatusDto[]>()(),

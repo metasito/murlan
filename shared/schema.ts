@@ -3,6 +3,7 @@ import { pgTable, pgSequence, text, varchar, timestamp, integer, bigint, boolean
 import type { LastMove } from "../lib/game/gameEngine.ts";
 import type { PersistedEnvelope } from "./persistedEnvelope.ts";
 import type { ReplayMove, ReplaySeat } from "../lib/game/replay.ts";
+import type { PlayerReportReason } from "./httpSchemas.ts";
 
 export const users = pgTable(
   "users",
@@ -292,6 +293,37 @@ export const bugReports = pgTable("bug_reports", {
 }, (t) => [
   index("bug_reports_created_idx").on(t.createdAt),
   index("bug_reports_user_id_idx").on(t.userId),
+]);
+
+/**
+ * Who has blocked whom. A block stands either way: neither player finds the other in search or
+ * can send them a friend request (`server/socket/friendships.ts`), and making one ends the
+ * friendship between them.
+ */
+export const userBlocks = pgTable("user_blocks", {
+  blockerId: varchar("blocker_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  blockedId: varchar("blocked_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.blockerId, t.blockedId] }),
+  index("user_blocks_blocked_id_idx").on(t.blockedId),
+]);
+
+/** One player reporting another, kept for PLAYER_REPORT_RETENTION_DAYS (server/store/playerReports.ts). */
+export const playerReports = pgTable("player_reports", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  reporterId: varchar("reporter_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  reportedId: varchar("reported_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  // The name as it read when reported: a rename would otherwise erase what an
+  // offensive-username report was about.
+  reportedUsername: text("reported_username").notNull(),
+  reason: text("reason").$type<PlayerReportReason>().notNull(),
+  details: text("details"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  index("player_reports_created_idx").on(t.createdAt),
+  index("player_reports_reporter_id_idx").on(t.reporterId),
+  index("player_reports_reported_id_idx").on(t.reportedId),
 ]);
 
 /**
