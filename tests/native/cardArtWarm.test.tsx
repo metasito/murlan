@@ -8,6 +8,7 @@ import { describe, it, expect, jest } from "@jest/globals";
 import { CARD_BACK_IDS } from "@/lib/cosmetics";
 
 const COURT_FIGURES = 12;
+const JOKERS = 2;
 const STOCK = 1;
 const GLOSS_SPOT = 1;
 
@@ -25,7 +26,7 @@ describe("warmCardArt", () => {
 
     expect(loadAsync).toHaveBeenCalledTimes(1);
     const [modules] = loadAsync.mock.calls[0];
-    expect(new Set(modules).size).toBe(COURT_FIGURES + 2 * CARD_BACK_IDS.length + STOCK + GLOSS_SPOT);
+    expect(new Set(modules).size).toBe(COURT_FIGURES + JOKERS + 2 * CARD_BACK_IDS.length + STOCK + GLOSS_SPOT);
   });
 
   it("swallows a rejected load instead of throwing into the table", async () => {
