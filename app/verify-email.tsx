@@ -109,7 +109,7 @@ export default function VerifyEmailScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="email-address"
-                  accessibilityLabel={t("auth.emailA11yLabel")}
+                  accessibilityLabel={t("auth.emailLabel")}
                   testID="input-verify-email-address"
                 />
               </FormField>

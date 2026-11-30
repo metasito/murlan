@@ -59,14 +59,6 @@ const CODE_ICON = 15;
 const MODE_ICON = 13;
 const INVITE_ICON = 16;
 
-/** The tracked gold label every section of the room opens with — `MenuCard`'s own title. */
-const SECTION_LABEL = {
-  color: Colors.gold,
-  fontFamily: "Rajdhani_600SemiBold",
-  fontSize: FontSize.sm,
-  letterSpacing: 1.5,
-} as const;
-
 /** Long enough to read as a confirmation rather than as a flicker. */
 const COPIED_FOR_MS = 1200;
 
@@ -213,7 +205,7 @@ function MatchLengthControls({
 
 const formatStyles = StyleSheet.create({
   section: { gap: Spacing.sm },
-  label: SECTION_LABEL,
+  label: Type.sectionLabel,
 });
 
 
@@ -798,7 +790,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   codeLight: { ...TopEdgeLight },
-  codeLabel: { ...SECTION_LABEL, color: Colors.textSecondary },
+  codeLabel: { ...Type.sectionLabel, color: Colors.textSecondary },
   codeText: {
     fontFamily: "Rajdhani_700Bold",
     fontSize: FontSize.hero,
@@ -841,7 +833,7 @@ const styles = StyleSheet.create({
   },
   modePillText: { ...Type.caption, color: Colors.textSecondary },
 
-  slotsSectionTitle: SECTION_LABEL,
+  slotsSectionTitle: Type.sectionLabel,
   portraitBody: { flex: 1 },
   portraitScroll: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.md, paddingBottom: Spacing.lg, gap: Spacing.cosy },
   scrollFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: Spacing.lg },

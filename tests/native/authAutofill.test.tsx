@@ -19,12 +19,12 @@ import { renderApp } from './harness/renderApp';
 
 const mount = () => renderApp(<AuthScreen />);
 
-const password = () => screen.getByLabelText(locale['auth.passwordA11yLabel']);
+const password = () => screen.getByLabelText(locale['auth.passwordLabel']);
 
 describe('the login form offers itself to the password manager', () => {
   it('names the username field', async () => {
     const view = await mount();
-    const field = screen.getByLabelText(locale['auth.usernameA11yLabel']);
+    const field = screen.getByLabelText(locale['auth.usernameLabel']);
     expect(field.props.autoComplete).toBe('username');
     expect(field.props.textContentType).toBe('username');
     await view.unmount();

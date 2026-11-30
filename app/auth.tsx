@@ -110,7 +110,7 @@ export default function AuthScreen() {
 
   return (
     <MenuLayout scrollable centered={false}>
-      <ScreenHeader />
+      <ScreenHeader title={tab === "login" ? t("auth.tabLogin") : t("auth.tabRegister")} />
 
       <View style={[styles.contentWrapper, isLandscape && styles.contentWrapperWide]}>
         <View style={[styles.header, isLandscape && styles.headerWide]}>
@@ -166,7 +166,7 @@ export default function AuthScreen() {
                   autoComplete="username"
                   textContentType="username"
                   {...usernameReturn}
-                  accessibilityLabel={t("auth.usernameA11yLabel")}
+                  accessibilityLabel={t("auth.usernameLabel")}
                   {...usernameHint.props}
                 />
                 {usernameHint.node}
@@ -187,7 +187,7 @@ export default function AuthScreen() {
                     autoComplete="email"
                     textContentType="emailAddress"
                     {...emailReturn}
-                    accessibilityLabel={t("auth.emailA11yLabel")}
+                    accessibilityLabel={t("auth.emailLabel")}
                     {...emailHint.props}
                   />
                   {emailHint.node}
@@ -205,7 +205,7 @@ export default function AuthScreen() {
                   autoComplete={tab === "login" ? "current-password" : "new-password"}
                   textContentType={tab === "login" ? "password" : "newPassword"}
                   returnKeyType="done"
-                  accessibilityLabel={t("auth.passwordA11yLabel")}
+                  accessibilityLabel={t("auth.passwordLabel")}
                   {...passwordHint.props}
                   {...submitField}
                 />
@@ -274,19 +274,20 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     gap: Spacing.md,
   },
-  contentWrapperWide: { maxWidth: WIDE_MAX_W, flexDirection: "row", alignItems: "center", gap: Spacing.xl },
+  contentWrapperWide: { maxWidth: WIDE_MAX_W, flexDirection: "row", alignItems: "flex-start", gap: Spacing.xl },
   card: { marginBottom: 0 },
   cardWide: { flex: 1, marginBottom: 0 },
   header: { alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.sm, marginTop: Spacing.xs },
-  headerWide: { flex: 1, marginBottom: 0 },
+  headerWide: { flex: 1, marginBottom: 0, marginTop: Spacing.xxl },
   subtitle: { ...Type.body, textAlign: "center" },
   form: { gap: Spacing.md },
-  // Reaches into the row's own padding, so the full target leaves the password row as tall as the email row.
+  // Overlaps the input's right padding (components/FormField.tsx), so the glyph sits where the row's edge would put it.
   eyeBtn: {
     width: TOUCH_TARGET_MIN,
     height: TOUCH_TARGET_MIN,
-    marginVertical: -Spacing.cosy,
-    marginRight: -Spacing.snug,
+    alignSelf: "center",
+    marginLeft: Spacing.snug - Spacing.wide,
+    marginRight: Spacing.wide - Spacing.snug,
     alignItems: "center",
     justifyContent: "center",
   },

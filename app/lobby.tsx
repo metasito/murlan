@@ -281,13 +281,7 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
   },
   section: { gap: Spacing.sm },
-  sectionLabel: {
-    fontFamily: "Rajdhani_600SemiBold",
-    fontSize: FontSize.sm,
-    color: Colors.gold,
-    letterSpacing: 1.5,
-    textTransform: "uppercase",
-  },
+  sectionLabel: Type.sectionLabel,
   note: { flexDirection: "row", alignItems: "center", gap: Spacing.slim },
   noteText: { ...Type.caption, flexShrink: 1 },
   playerRow: {

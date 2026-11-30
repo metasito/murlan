@@ -14,9 +14,9 @@ const BODY_LINE_H = FontSize.sm * 1.4;
  * carry more than the input — a reveal-password toggle, an `useA11yHint`
  * node — and those sit inside the same bordered box.
  *
- * Style the field itself with `fieldStyles.input`: the row is a flex
- * container, so an input that does not claim the remaining width collapses
- * to its content.
+ * Style the field itself with `fieldStyles.input`: the input is the row's
+ * whole box, glyph column and edges included, so a tap anywhere on the row
+ * lands in it. A trailing control after it overlaps its right padding.
  */
 export function FormField({
   label,
@@ -31,8 +31,10 @@ export function FormField({
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.row}>
-        <Ionicons name={icon} size={ICON} color={Colors.textMuted} {...a11yHidden()} />
         {children}
+        <View style={styles.glyph} pointerEvents="none">
+          <Ionicons name={icon} size={ICON} color={Colors.textMuted} {...a11yHidden()} />
+        </View>
       </View>
     </View>
   );
@@ -94,10 +96,16 @@ const ICON = 18;
 const NOTICE_ICON = 14;
 /** One step above the touch floor: a form row is typed into, not just tapped. */
 const FIELD_H = 52;
+const TEXT_INSET = Spacing.wide + ICON + Spacing.snug;
 
 export const fieldStyles = StyleSheet.create({
   input: {
     flex: 1,
+    // A web <input> will not shrink below its intrinsic width, which pushes a trailing control out of the row.
+    minWidth: 0,
+    alignSelf: "stretch",
+    paddingLeft: TEXT_INSET,
+    paddingRight: Spacing.wide,
     fontFamily: "Inter_400Regular",
     fontSize: FontSize.md,
     color: Colors.text,
@@ -115,11 +123,9 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Colors.borderStrong,
-    paddingHorizontal: Spacing.wide,
-    paddingVertical: Spacing.cosy,
     minHeight: FIELD_H,
-    gap: Spacing.snug,
   },
+  glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },
   link: {
     alignSelf: "center",
     minHeight: TOUCH_TARGET_MIN,

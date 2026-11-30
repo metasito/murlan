@@ -33,8 +33,8 @@ const mount = () => {
 };
 
 async function signIn() {
-  await fireEvent.changeText(screen.getByLabelText(locale['auth.usernameA11yLabel']), 'ana');
-  await fireEvent.changeText(screen.getByLabelText(locale['auth.passwordA11yLabel']), 'secret1');
+  await fireEvent.changeText(screen.getByLabelText(locale['auth.usernameLabel']), 'ana');
+  await fireEvent.changeText(screen.getByLabelText(locale['auth.passwordLabel']), 'secret1');
   await fireEvent.press(screen.getByRole('button', { name: locale['auth.submitLogin'] }));
 }
 

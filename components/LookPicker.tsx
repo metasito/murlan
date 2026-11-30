@@ -18,7 +18,7 @@ import {
   type CardBackId,
   type TableFeltId,
 } from "@/lib/cosmetics";
-import { Colors, FontSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, FontSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 /**
  * The card back is drawn by `CardView` itself rather than by a swatch that
@@ -153,11 +153,7 @@ export function LookPicker() {
 
 const styles = StyleSheet.create({
   groupLabel: {
-    color: Colors.gold,
-    fontFamily: "Rajdhani_600SemiBold",
-    fontSize: FontSize.sm,
-    letterSpacing: 1.5,
-    textTransform: "uppercase",
+    ...Type.sectionLabel,
     marginTop: Spacing.sm,
     marginBottom: Spacing.xs,
     paddingLeft: Spacing.xs,

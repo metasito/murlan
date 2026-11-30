@@ -37,7 +37,7 @@ const PX = {
   ringBorder: 1.5,
   between: 6,
   ringBelow: 4,
-  labelTracking: FontSize.xxs * CAPS_TRACKING_EM,
+  labelTracking: FontSize.xs * CAPS_TRACKING_EM,
   nameTracking: 0.5,
   nameGlow: 14,
   btnH: 30,
@@ -70,7 +70,7 @@ function ratingSpoken(rating: MatchRating | undefined, t: ReturnType<typeof useT
 
 function MatchRatingSlot({ rating, unit: u }: { rating: MatchRating; unit: number }) {
   const { t } = useTranslation();
-  const small = { fontSize: tableFontSize(FontSize.xxs, u), letterSpacing: PX.labelTracking * u };
+  const small = { fontSize: tableFontSize(FontSize.xs, u), letterSpacing: PX.labelTracking * u };
   return (
     <View
       testID="match-rating-slot"
@@ -110,7 +110,7 @@ function winnerLabel(winner: MatchWinner, t: ReturnType<typeof useTranslation>["
 
 export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinner; unit: number; height: number }) {
   const { t } = useTranslation();
-  const label = tableFontSize(FontSize.xxs, u);
+  const label = tableFontSize(FontSize.xs, u);
   return (
     <View {...a11yHidden()} testID="match-winner" style={[styles.box, { width: PX.box * u, height, gap: PX.between * u }]}>
       <View
@@ -174,7 +174,7 @@ export function MatchBoardButtons({ actions, unit: u, live }: { actions: MatchBo
           live={live}
         />
       ) : (
-        <TableText style={[styles.label, { fontSize: tableFontSize(FontSize.xxs, u), letterSpacing: PX.labelTracking * u }]}>
+        <TableText style={[styles.label, { fontSize: tableFontSize(FontSize.xs, u), letterSpacing: PX.labelTracking * u }]}>
           {t("result.tableStops")}
         </TableText>
       )}

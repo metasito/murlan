@@ -17,6 +17,7 @@ import { useAuth } from "@/context/AuthContext";
 import NotificationBanner from "@/components/NotificationBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { Slider } from "@/components/Slider";
+import { volumeText } from "@/lib/audioLevel";
 import { Toggle } from "@/components/Toggle";
 import { ChoiceChips } from "@/components/ChoiceChips";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
@@ -171,8 +172,6 @@ export function SettingsModal({ visible, onClose }: Props) {
   const [loggingOut, setLoggingOut] = useState(false);
   const { t, locale, setLocale, locales, localeLabels } = useTranslation();
   // "0%" reads as a level, not as off.
-  const volumeText = (v: number) =>
-    v === 0 ? t("settings.muted") : t("settings.volumePercent", { percent: Math.round(v * 100) });
   const deleteHint = useA11yHint(t("settings.deleteAccountA11yHint"));
   const bugHint = useA11yHint(t("settings.reportBugA11yHint"));
   const [bugOpen, setBugOpen] = useState(false);
@@ -337,7 +336,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                   value={soundVolume}
                   onValueChange={setSoundVolume}
                   a11yLabel={t("settings.volumeA11yLabel")}
-                  valueText={volumeText(soundVolume)}
+                  valueText={volumeText(t, soundVolume)}
                 />
               </SettingRow>
               <SettingRow icon="music" label={t("settings.music")} sublabel={t("settings.musicSubtitle")} stacked>
@@ -345,7 +344,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                   value={musicVolume}
                   onValueChange={setMusicVolume}
                   a11yLabel={t("settings.musicVolumeA11yLabel")}
-                  valueText={volumeText(musicVolume)}
+                  valueText={volumeText(t, musicVolume)}
                 />
               </SettingRow>
             </Group>
@@ -572,7 +571,7 @@ const styles = StyleSheet.create({
   },
   rowLeft: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   icon: { width: ICON_W, textAlign: "center" },
-  label: { ...Type.bodyStrong, color: Colors.text },
+  label: { ...Type.subheading, color: Colors.text },
   sublabel: { ...Type.caption },
   stackRow: { gap: Spacing.sm, paddingVertical: Spacing.cosy },
   rowLabels: { flexShrink: 1 },
@@ -584,7 +583,7 @@ const styles = StyleSheet.create({
     marginHorizontal: -Spacing.cosy,
     paddingHorizontal: Spacing.cosy,
   },
-  actionLabel: { ...Type.bodyStrong, color: Colors.text, flex: 1 },
+  actionLabel: { ...Type.subheading, color: Colors.text, flex: 1 },
   rowPressed: { backgroundColor: Colors.goldGhost },
   rowBusy: { opacity: Opacity.disabled },
   bugForm: { gap: Spacing.sm, paddingBottom: Spacing.cosy },
@@ -604,7 +603,7 @@ const styles = StyleSheet.create({
   },
   // Leaving is reversible and deleting is not, so only one of the two is
   // allowed to read as an alarm.
-  logoutLabel: { ...Type.bodyStrong, color: Colors.text, flex: 1 },
+  logoutLabel: { ...Type.subheading, color: Colors.text, flex: 1 },
   deletePressed: { backgroundColor: Colors.redMuted },
-  deleteLabel: { ...Type.bodyStrong, color: Colors.dangerDim, flex: 1 },
+  deleteLabel: { ...Type.subheading, color: Colors.dangerDim, flex: 1 },
 });

@@ -39,13 +39,13 @@ async function fillAndSubmitRegister() {
     fireEvent.press(screen.getByRole('tab', { name: locale['auth.tabRegister'] }));
   });
   await act(async () => {
-    fireEvent.changeText(screen.getByLabelText(locale['auth.usernameA11yLabel']), 'newplayer');
+    fireEvent.changeText(screen.getByLabelText(locale['auth.usernameLabel']), 'newplayer');
   });
   await act(async () => {
-    fireEvent.changeText(screen.getByLabelText(locale['auth.emailA11yLabel']), 'newplayer@example.test');
+    fireEvent.changeText(screen.getByLabelText(locale['auth.emailLabel']), 'newplayer@example.test');
   });
   await act(async () => {
-    fireEvent.changeText(screen.getByLabelText(locale['auth.passwordA11yLabel']), 'river-lantern-42');
+    fireEvent.changeText(screen.getByLabelText(locale['auth.passwordLabel']), 'river-lantern-42');
   });
   await act(async () => {
     fireEvent.press(screen.getByRole('button', { name: locale['auth.submitRegister'] }));
@@ -115,7 +115,7 @@ describe('registering to an address this device did not end up signed in with', 
     });
 
     expect(mockReplace).not.toHaveBeenCalled();
-    expect(screen.getByLabelText(locale['auth.usernameA11yLabel'])).toBeTruthy();
+    expect(screen.getByLabelText(locale['auth.usernameLabel'])).toBeTruthy();
     expect(
       screen.getByRole('tab', { name: locale['auth.tabLogin'] }).props.accessibilityState.selected
     ).toBe(true);

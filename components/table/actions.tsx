@@ -21,7 +21,7 @@ import { useTranslation } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { cardSpokenName } from "@/lib/cardNames";
-import { Colors, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Scrim, Shadow, Spacing, TopEdgeLight } from "@/lib/theme";
+import { Colors, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Shadow, Spacing, TopEdgeLight } from "@/lib/theme";
 import type { Card } from "@/lib/game/gameEngine";
 import { tableFontSize } from "@/components/cardFaceModel";
 
@@ -294,11 +294,13 @@ const styles = StyleSheet.create({
   // gradient happens one level in, on the face.
   actionBtn: { ...Shadow.dark },
   // Off the viewer's turn a key is dark rather than a faded version of its lit
-  // self: muted ink on a heavy scrim, the pair held to 3:1 by
-  // tests/ui-rules/contrast.test.ts, with no gradient behind it to fight. The
-  // hairline edge is what keeps it a key on the black beside the felt.
+  // self: muted ink on an opaque surface, the pair held to 3:1 by
+  // tests/native/tableTextContrast.test.tsx, with no gradient behind it to fight.
+  // The surface, not an edge, keeps it a key on the black beside the felt: a
+  // rounded hairline there lands on the screen's bottom edge and renders
+  // differently per pixel density.
   passBtnOnlyMove: { borderWidth: 2, borderColor: Colors.goldStrong },
-  btnDimFace: { backgroundColor: Scrim.heavy, borderWidth: 1, borderColor: Colors.goldSoft },
+  btnDimFace: { backgroundColor: Colors.bgSurface },
   btnDimLabel: { color: Colors.textMuted },
   actionBtnInner: { flex: 1 },
   actionBtnFace: {

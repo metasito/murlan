@@ -116,7 +116,7 @@ describe('the turn pill', () => {
   const S = 1.2;
   const at = (px: number) => mockupPx(px, S);
   const TURN = {
-    neutral: { lit: false, edge: Colors.goldBorder, label: Colors.textMuted, dot: Colors.gold, count: Colors.gold, glow: null, dotGlow: null },
+    neutral: { lit: false, edge: Colors.goldBorder, label: Colors.textSecondary, dot: Colors.gold, count: Colors.gold, glow: null, dotGlow: null },
     lit: {
       lit: true,
       edge: 'rgba(243,224,166,0.8)',
@@ -210,7 +210,7 @@ describe('the turn pill', () => {
   for (const [state, edge, ink, dot, active] of [
     ['offline', Colors.offlineEdge, Colors.offlineInk, Colors.offlineDot, true],
     ['reconnected', Colors.onlineEdge, Colors.onlineInk, Colors.onlineDot, false],
-    ['reconnecting', Colors.goldBorder, Colors.textMuted, Colors.gold, true],
+    ['reconnecting', Colors.goldBorder, Colors.textSecondary, Colors.gold, true],
     ['back', Colors.onlineEdge, Colors.onlineInk, Colors.onlineDot, true],
     ['lost', Colors.offlineEdge, Colors.offlineInk, Colors.offlineDot, true],
   ] as const) {

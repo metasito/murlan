@@ -599,13 +599,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingLeft: Spacing.xs,
   },
-  sectionTitle: {
-    color: Colors.gold,
-    fontFamily: "Rajdhani_600SemiBold",
-    fontSize: FontSize.sm,
-    letterSpacing: 1.5,
-    textTransform: "uppercase",
-  },
+  sectionTitle: Type.sectionLabel,
   badge: {
     minWidth: COUNT_MIN_W,
     alignItems: "center",

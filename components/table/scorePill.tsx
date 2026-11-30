@@ -76,7 +76,7 @@ const GLOW = withAlpha(Colors.goldLit, 0.55);
 const GLOW_BLUR = 18;
 const GAIN_FROM_SCALE = 0.5;
 const DISC_GLOW = withAlpha(Colors.goldLit, 0.6);
-const CAPS_TRACKING = FontSize.xxs * 0.14;
+const CAPS_TRACKING = FontSize.xs * 0.14;
 
 // The mockup's px, multiplied by `anchor.unit`.
 const PX = {
@@ -233,7 +233,7 @@ export function ScorePill({
     ...standings.rows.map((row) => tn("scorePill.a11yRow", row.total, { place: row.place, name: nameOf(row) })),
   ].join(" ");
 
-  const small = tableFontSize(FontSize.xxs, u);
+  const small = tableFontSize(FontSize.xs, u);
   const progress01 = (total: number) => `${(Math.min(total, target) / target) * 100}%` as const;
 
   return (
@@ -440,7 +440,7 @@ function StandingRowView({
           won && [styles.discWon, { boxShadow: `0px 0px ${PX.discGlow * u}px ${DISC_GLOW}` }],
         ]}
       >
-        <TableText numberOfLines={1} style={[styles.discText, { fontSize: tableFontSize(FontSize.xxs, u) }]}>
+        <TableText numberOfLines={1} style={[styles.discText, { fontSize: tableFontSize(FontSize.xs, u) }]}>
           {initial}
         </TableText>
       </LinearGradient>
@@ -460,7 +460,7 @@ function StandingRowView({
       </View>
       <Animated.View style={popStyle}>
         <TableText
-          style={[styles.gain, row.gain === 0 && styles.gainNone, { width: PX.cell * u, fontSize: tableFontSize(FontSize.xxs, u) }]}
+          style={[styles.gain, row.gain === 0 && styles.gainNone, { width: PX.cell * u, fontSize: tableFontSize(FontSize.xs, u) }]}
         >
           +{row.gain}
         </TableText>
@@ -526,6 +526,6 @@ const styles = StyleSheet.create({
   glow: { borderWidth: 1, borderColor: Colors.goldLit },
   tick: { position: "absolute", right: -1, width: 1, backgroundColor: Colors.goldStrong },
   gain: { fontFamily: "Rajdhani_700Bold", color: Colors.goldLit, textAlign: "right", fontVariant: ["tabular-nums"] },
-  gainNone: { color: Colors.textMuted },
+  gainNone: { color: Colors.textSecondary },
   rowTotal: { fontFamily: "Rajdhani_700Bold", color: Colors.text, textAlign: "right", fontVariant: ["tabular-nums"] },
 });

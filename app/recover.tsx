@@ -82,7 +82,7 @@ export default function RecoverScreen() {
                   textContentType="emailAddress"
                   returnKeyType="done"
                   {...request.field}
-                  accessibilityLabel={t("recover.emailA11yLabel")}
+                  accessibilityLabel={t("recover.emailLabel")}
                   testID="input-recover-email"
                 />
               </FormField>
@@ -133,7 +133,7 @@ export default function RecoverScreen() {
                   textContentType="newPassword"
                   returnKeyType="done"
                   {...reset.field}
-                  accessibilityLabel={t("recover.newPasswordA11yLabel")}
+                  accessibilityLabel={t("recover.newPasswordLabel")}
                   testID="input-recover-new-password"
                 />
               </FormField>

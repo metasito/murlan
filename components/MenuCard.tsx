@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle, DimensionValue } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Colors, Spacing, Radius, FontSize, Gradient, Highlight, Shadow } from '@/lib/theme';
+import { Colors, Spacing, Radius, Gradient, Highlight, Shadow, Type } from '@/lib/theme';
 import { takesSlack } from './MenuLayout';
 
 type Padding = 'sm' | 'md' | 'lg';
@@ -51,11 +51,7 @@ const CARD_GRADIENT = Gradient.menuCard;
 const styles = StyleSheet.create({
   wrapper: { marginBottom: Spacing.md },
   title: {
-    color: Colors.gold,
-    fontFamily: 'Rajdhani_600SemiBold',
-    fontSize: FontSize.sm,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
+    ...Type.sectionLabel,
     marginBottom: Spacing.xs,
     paddingLeft: Spacing.xs,
   },

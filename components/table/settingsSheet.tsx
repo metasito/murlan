@@ -14,6 +14,8 @@ import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
 import { Colors, FontSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
 import { SwitchVisual } from "@/components/SwitchVisual";
+import { Slider } from "@/components/Slider";
+import { volumeText } from "@/lib/audioLevel";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { useSettings } from "@/context/SettingsContext";
@@ -116,7 +118,7 @@ function SheetRow({
             {...a11yHidden()}
           />
           <View style={sheetStyles.rowLabels}>
-            <TableText numberOfLines={1} style={[sheetStyles.rowLabel, { fontSize: tableFontSize(FontSize.sm, scale) }]}>
+            <TableText numberOfLines={1} style={[sheetStyles.rowLabel, { fontSize: tableFontSize(FontSize.md, scale) }]}>
               {label}
             </TableText>
             {hint && (
@@ -130,6 +132,47 @@ function SheetRow({
       </Pressable>
       {a11y.node}
     </>
+  );
+}
+
+/** A volume, set with the same `Slider` the settings menu uses; the slider is the row's one accessible node. */
+function SheetSlider({
+  label,
+  icon,
+  a11yLabel,
+  value,
+  onChange,
+  scale,
+}: {
+  label: string;
+  icon: ComponentProps<typeof Feather>["name"];
+  a11yLabel: string;
+  value: number;
+  onChange: (next: number) => void;
+  scale: number;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View
+      testID={`settings-row-${label}`}
+      style={{ paddingHorizontal: ROW_PAD_H * scale, paddingTop: Spacing.sm * scale }}
+    >
+      <View style={[sheetStyles.rowLeft, { gap: ROW_GAP * scale }]} {...a11yHidden()}>
+        <Feather
+          name={icon}
+          size={tableFontSize(ROW_ICON, scale)}
+          color={Colors.textSecondary}
+          style={{ width: ROW_ICON_GUTTER * scale, textAlign: "center" }}
+          {...a11yHidden()}
+        />
+        <TableText numberOfLines={1} style={[sheetStyles.rowLabel, { fontSize: tableFontSize(FontSize.md, scale) }]}>
+          {label}
+        </TableText>
+      </View>
+      <View style={{ marginLeft: (ROW_ICON_GUTTER + ROW_GAP) * scale }}>
+        <Slider value={value} onValueChange={onChange} a11yLabel={a11yLabel} valueText={volumeText(t, value)} />
+      </View>
+    </View>
   );
 }
 
@@ -195,10 +238,10 @@ export function GameSettingsSheet({
   // subtree that exists solely while the player has it open — depends on the
   // provider being mounted above it.
   const {
-    soundsEnabled,
-    setSoundsEnabled,
-    musicEnabled,
-    setMusicEnabled,
+    soundVolume,
+    setSoundVolume,
+    musicVolume,
+    setMusicVolume,
     hapticsEnabled,
     setHapticsEnabled,
   } = useSettings();
@@ -213,24 +256,22 @@ export function GameSettingsSheet({
   const footSize = tableFontSize(FontSize.xs, scale);
 
   const rows = [
-    <SheetRow
+    <SheetSlider
       key="sounds"
       label={t("settings.sounds")}
-      icon={soundsEnabled ? "volume-2" : "volume-x"}
-      a11yLabel={t("settings.soundsA11yLabel")}
-      a11yHint={t("settings.soundsA11yHint")}
-      on={soundsEnabled}
-      onToggle={() => setSoundsEnabled(!soundsEnabled)}
+      icon={soundVolume === 0 ? "volume-x" : "volume-2"}
+      a11yLabel={t("settings.volumeA11yLabel")}
+      value={soundVolume}
+      onChange={setSoundVolume}
       scale={scale}
     />,
-    <SheetRow
+    <SheetSlider
       key="music"
       label={t("settings.music")}
       icon="music"
-      a11yLabel={t("settings.musicA11yLabel")}
-      a11yHint={t("settings.musicA11yHint")}
-      on={musicEnabled}
-      onToggle={() => setMusicEnabled(!musicEnabled)}
+      a11yLabel={t("settings.musicVolumeA11yLabel")}
+      value={musicVolume}
+      onChange={setMusicVolume}
       scale={scale}
     />,
     hapticsAvailable && (
@@ -429,7 +470,7 @@ const sheetStyles = StyleSheet.create({
   rowPressed: { backgroundColor: Colors.goldGhost },
   rowLeft: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
   rowLabels: { flexShrink: 1 },
-  rowLabel: { fontFamily: "Inter_500Medium", color: Colors.text },
+  rowLabel: { fontFamily: "Rajdhani_600SemiBold", color: Colors.text },
   rowHint: { fontFamily: "Inter_400Regular", color: Colors.textMuted },
   exit: {
     flexShrink: 0,

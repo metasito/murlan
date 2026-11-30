@@ -4,7 +4,9 @@
 
 import type { Page } from "@playwright/test";
 import { TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
+import { en } from "../../../locales/en.ts";
 import { it } from "../../../locales/it.ts";
+import { sq } from "../../../locales/sq.ts";
 import { usernameProblem } from "../../../shared/username.ts";
 
 /**
@@ -38,9 +40,11 @@ export async function openApp(page: Page, baseURL: string): Promise<void> {
   await page.goto(baseURL);
   // `networkidle` is the bundle arriving, not the app being interactive. The
   // offline tile is the one home entry rendered unconditionally — the resume
-  // hero appears only with a saved game.
-  await page
-    .getByRole("button", { name: it["lobby.titleVsBot"] })
+  // hero appears only with a saved game. Callers open the app in any locale.
+  const tile = (name: string) => page.getByRole("button", { name, exact: true });
+  await tile(en["lobby.titleVsBot"])
+    .or(tile(it["lobby.titleVsBot"]))
+    .or(tile(sq["lobby.titleVsBot"]))
     .waitFor({ state: "visible", timeout: HOME_SCREEN_MS });
 }
 

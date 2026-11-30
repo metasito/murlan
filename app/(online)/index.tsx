@@ -389,7 +389,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   body: { gap: Spacing.lg },
-  bodyPortrait: { flexGrow: 1, paddingTop: Spacing.sm },
+  bodyPortrait: { flexGrow: 1, justifyContent: "center", paddingTop: Spacing.sm },
   // No gap: the two spacers are the composition, and a gap between them and
   // the block is height taken off a body that cannot scroll.
   // `flexGrow`, not `flex: 1`: this is a scroll container's content, and a zero
@@ -414,13 +414,7 @@ const styles = StyleSheet.create({
   compactCard: { marginBottom: Spacing.xs, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm },
   optSection: { gap: Spacing.snug, marginBottom: Spacing.md },
   optSectionLandscape: { gap: Spacing.xs, marginBottom: Spacing.sm },
-  optLabelSmall: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: FontSize.xs,
-    color: Colors.textMuted,
-    letterSpacing: 2,
-    marginBottom: Spacing.xxs,
-  },
+  optLabelSmall: { ...Type.sectionLabel, marginBottom: Spacing.xxs },
   sectionFlex: { flex: 1 },
   divider: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   divLine: { flex: 1, height: 1, backgroundColor: Colors.border },

@@ -167,7 +167,7 @@ function CardField({ cards }: { cards: FloatingCardSpec[] }) {
   // A pushed screen leaves home mounted underneath it, still animating.
   const covered = !useIsFocused();
   return (
-    <View testID="card-field" style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
+    <View testID="card-field" style={styles.cardField} pointerEvents="none" {...a11yHidden()}>
       {cards.map((spec) => (
         <FloatingCard key={`${spec.depth}-${spec.x}`} spec={spec} covered={covered} />
       ))}
@@ -915,14 +915,18 @@ export default function HomeScreen() {
 
       {/* Logo and play are one group, centred in what the bars leave: the
           slack falls above the logo and below the tiles, never between. */}
-      <View style={styles.portraitBody}>
+      <ScrollView
+        style={styles.portraitBody}
+        contentContainerStyle={styles.portraitBodyContent}
+        showsVerticalScrollIndicator={false}
+      >
         {wordmark}
         <View style={styles.playBlock}>
           {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
           {hero}
           {tiles}
         </View>
-      </View>
+      </ScrollView>
 
       <View style={styles.portraitNav}>{nav}</View>
       <SettingsModal visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
@@ -1014,7 +1018,8 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
 
-  portraitBody: { flex: 1, justifyContent: "center", gap: Spacing.lg },
+  portraitBody: { flex: 1 },
+  portraitBodyContent: { flexGrow: 1, justifyContent: "center", gap: Spacing.lg },
   playBlock: { paddingHorizontal: Spacing.lg, gap: Spacing.cosy },
   portraitNav: { paddingHorizontal: Spacing.lg, marginTop: Spacing.md },
 
@@ -1207,6 +1212,8 @@ const styles = StyleSheet.create({
     color: Colors.white,
   },
 
+  // The field clips, never a card: a card past the edge widens the page into a sideways scroll.
+  cardField: { ...StyleSheet.absoluteFill, overflow: "hidden" },
   floatingCard: {
     position: "absolute",
     borderRadius: Radius.sm,

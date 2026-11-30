@@ -284,7 +284,7 @@ export const CardGlow = { color: '#FFD27A', alpha: 0.7, blur: 18 } as const;
 // its one reader). Edges map the mockup's onto the gold scale (#1259 Q4); the lit edge is `goldLitEdge`.
 export const NoticePalette = {
   pill: {
-    neutral: { fill: Colors.chipFill, edge: Colors.goldBorder, ink: Colors.textMuted, strong: Colors.gold, warn: Colors.dangerDim, dot: { color: Colors.gold } },
+    neutral: { fill: Colors.chipFill, edge: Colors.goldBorder, ink: Colors.textSecondary, strong: Colors.gold, warn: Colors.dangerDim, dot: { color: Colors.gold } },
     lit: {
       fill: Colors.chipFill,
       edge: Colors.goldLitEdge,
@@ -490,6 +490,7 @@ export const Type = {
   bodyStrong: { fontFamily: 'Inter_500Medium',      fontSize: FontSize.sm,   color: Colors.text },
   label:      { fontFamily: 'Rajdhani_600SemiBold', fontSize: FontSize.sm,   color: Colors.textSecondary },
   caption:    { fontFamily: 'Inter_400Regular',     fontSize: FontSize.xs,   color: Colors.textMuted },
+  sectionLabel: { fontFamily: 'Rajdhani_600SemiBold', fontSize: FontSize.sm, color: Colors.gold, letterSpacing: 1.5, textTransform: 'uppercase' },
 } as const satisfies Record<string, TextStyle>;
 
 

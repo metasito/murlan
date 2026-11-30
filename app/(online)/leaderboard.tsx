@@ -65,7 +65,6 @@ export default function LeaderboardScreen() {
           onSelect={setScope}
         />
       </View>
-      {isLandscape && <Text style={styles.note}>{t("ladder.rankedOnlyNote")}</Text>}
     </View>
   );
 
@@ -163,7 +162,7 @@ export default function LeaderboardScreen() {
         </MenuCard>
       </View>
 
-      {!isLandscape && <Text style={styles.note}>{t("ladder.rankedOnlyNote")}</Text>}
+      <Text style={styles.note}>{t("ladder.rankedOnlyNote")}</Text>
     </MenuLayout>
   );
 }
@@ -172,7 +171,7 @@ const styles = StyleSheet.create({
   body: takesSlack,
   // Side by side on a short window: stacked, the standing alone takes the
   // first screenful and the board starts below the fold.
-  bodyLandscape: { ...takesSlack, flexDirection: "row", alignItems: "flex-start", gap: Spacing.lg },
+  bodyLandscape: { ...takesSlack, flexDirection: "row", gap: Spacing.lg },
   asideLandscape: { width: ASIDE_W },
   selfBlock: { paddingTop: Spacing.md },
   scope: { marginBottom: Spacing.md },
