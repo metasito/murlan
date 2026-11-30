@@ -95,6 +95,7 @@ function UserCard({ user }: { user: { username: string } }) {
     tooShort: "profile.renameTooShort",
     tooLong: "profile.renameTooLong",
     invalidChars: "profile.renameInvalidChars",
+    notAllowed: "server.USERNAME_NOT_ALLOWED",
   };
 
   const { busy: saving, submit: save, field: saveField } = useGuardedSubmit(async () => {

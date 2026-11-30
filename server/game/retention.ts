@@ -13,6 +13,7 @@ import {
   roundReplays,
   authTokens,
   bugReports,
+  playerReports,
   serverErrors,
   socketTicketNonces,
   rooms,
@@ -23,6 +24,7 @@ import { CLIENT_ERROR_RETENTION_DAYS } from "../http/clientErrors.ts";
 import { SERVER_ERROR_RETENTION_DAYS } from "../http/serverErrors.ts";
 import { REPLAY_RETENTION_DAYS } from "../../lib/game/replay.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "../http/bugReports.ts";
+import { PLAYER_REPORT_RETENTION_DAYS } from "../store/playerReports.ts";
 import { TICKET_TTL_MS } from "../socket/ticket.ts";
 import { logger } from "../shared/logger.ts";
 
@@ -157,6 +159,9 @@ export async function sweepRetention(): Promise<void> {
   );
   await pruneOlderThan("bug_reports", () =>
     deleteInBatches(bugReports, lt(bugReports.createdAt, daysAgo(BUG_REPORT_RETENTION_DAYS)))
+  );
+  await pruneOlderThan("player_reports", () =>
+    deleteInBatches(playerReports, lt(playerReports.createdAt, daysAgo(PLAYER_REPORT_RETENTION_DAYS)))
   );
   await pruneOlderThan("socket_ticket_nonces", () =>
     deleteInBatches(socketTicketNonces, lt(socketTicketNonces.expiresAt, new Date(now() - TICKET_TTL_MS)))

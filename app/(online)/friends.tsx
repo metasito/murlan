@@ -24,6 +24,7 @@ import { MenuLayout, takesSlack } from "@/components/MenuLayout";
 import { Avatar } from "@/components/Avatar";
 import { ErrorBlock, EmptyBlock } from "@/components/StateBlock";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
+import { PlayerMenu } from "@/components/PlayerMenu";
 import { useTranslation } from "@/lib/i18n";
 import { relativeTime } from "@/lib/relativeTime";
 import { registerForPush } from "@/lib/device/pushRegistration";
@@ -98,6 +99,8 @@ export default function FriendsScreen() {
 
   const pendingCount = requests.length + sentRequests.length;
 
+  const blocked = useApi(queryKey("blocks")).data ?? [];
+
   // A row leaves its list at once and comes back if the server refuses.
   const dropRow = <P extends ListRead>(key: ApiKey<P>) => ({
     onMutate: async (id: string) => {
@@ -144,6 +147,20 @@ export default function FriendsScreen() {
     onSuccess: () => markStale(qc, [queryKey("friends")]),
   });
 
+  const unblockMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      await api("DELETE blocks/:userId", { params: { userId } });
+    },
+    ...dropRow(queryKey("blocks")),
+    onSuccess: () => markStale(qc, [queryKey("blocks")]),
+  });
+
+  function clearSearch() {
+    setSearchQuery("");
+    setSearchResult(null);
+    setSearchDone(false);
+  }
+
   function handleRemoveFriend(friend: FriendInfo) {
     setConfirming({
       title: t("friends.removeConfirmTitle"),
@@ -183,9 +200,7 @@ export default function FriendsScreen() {
         title: t("friends.requestSentTitle"),
         message: t("friends.requestSentBody", { username: data.username }),
       });
-      setSearchQuery("");
-      setSearchResult(null);
-      setSearchDone(false);
+      clearSearch();
       markStale(qc, [queryKey("friends/sent")]);
     } catch (e: unknown) {
       notifyError(serverErrorMessage(e, t("common.error")));
@@ -285,6 +300,7 @@ export default function FriendsScreen() {
               <View style={styles.rowInfo}>
                 <Text style={styles.rowName}>{searchResult.username}</Text>
               </View>
+              <PlayerMenu player={searchResult} onBlocked={clearSearch} />
               <Pressable
                 onPress={handleSendRequestToFound}
                 disabled={addLoading}
@@ -348,6 +364,7 @@ export default function FriendsScreen() {
                       {statusText}
                     </Text>
                   </View>
+                  <PlayerMenu player={item} />
                   <Pressable
                     onPress={() => handleRemoveFriend(item)}
                     style={styles.iconBtn}
@@ -447,6 +464,7 @@ export default function FriendsScreen() {
                     <Text style={styles.rowName}>{r.username}</Text>
                   </View>
                   <View style={styles.actionRow}>
+                    <PlayerMenu player={{ id: r.userId, username: r.username }} />
                     <Pressable
                       onPress={() => declineMutation.mutate(r.id)}
                       style={styles.iconBtn}
@@ -502,6 +520,31 @@ export default function FriendsScreen() {
           </>
         )}
         </View>
+
+        {/* ── SECTION 5: Bloccati ── only once there is someone to unblock. */}
+        {blocked.length > 0 && (
+          <>
+            <SectionHeader title={t("friends.sectionBlocked")} count={blocked.length} />
+            <View style={[styles.bandSurface, styles.listBlock]}>
+              {blocked.map((b) => (
+                <View key={b.id} style={styles.row}>
+                  <Avatar name={b.username} />
+                  <View style={styles.rowInfo}>
+                    <Text style={styles.rowName}>{b.username}</Text>
+                  </View>
+                  <Pressable
+                    onPress={() => unblockMutation.mutate(b.id)}
+                    style={styles.unblockBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("friends.unblockA11yLabel", { username: b.username })}
+                  >
+                    <Text style={styles.unblockText} {...a11yHidden()}>{t("friends.unblock")}</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
 
       </View>
 
@@ -630,6 +673,20 @@ const styles = StyleSheet.create({
     fontFamily: "Rajdhani_700Bold",
     fontSize: FontSize.sm,
     color: Colors.bgCard,
+  },
+  unblockBtn: {
+    minHeight: TOUCH_TARGET_MIN,
+    minWidth: TOUCH_TARGET_MIN,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: Spacing.wide,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  unblockText: {
+    ...Type.bodyStrong,
+    color: Colors.textSecondary,
   },
 
   inputCard: {

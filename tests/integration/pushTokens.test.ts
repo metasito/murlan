@@ -124,7 +124,7 @@ describe("push token registry", { skip: hasDatabase() ? false : skipMessage() },
       const secondPhone = await fetch(`${server.url}/api/auth/login`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ username: "push_out", password: "password123" }),
+        body: JSON.stringify({ username: "push_out", password: "murlan-test-pw" }),
       });
       assert.equal(secondPhone.status, 200, await secondPhone.clone().text());
       await post(ana.cookie, { token: TOKEN_A, platform: "ios" });

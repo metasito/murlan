@@ -57,7 +57,7 @@ describe("owner password reset", { skip: hasDatabase() ? false : skipMessage() }
     const withNew = await login("LockedOut", temporary);
     assert.equal(withNew.status, 200, await withNew.text());
 
-    const withOld = await login("LockedOut", "password123");
+    const withOld = await login("LockedOut", "murlan-test-pw");
     assert.equal(withOld.status, 401);
   });
 
@@ -186,7 +186,7 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
       fetch(`${server.url}/api/auth/register`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ username, password: "password123", email }),
+        body: JSON.stringify({ username, password: "murlan-test-pw", email }),
       });
 
     // Registers first — an older row this account's email lookup could sort
@@ -303,7 +303,7 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
     const direct = await redeemAuthToken(token, "password_reset");
     assert.equal(direct, null, "an expired token must not redeem via the module either");
 
-    const stillOld = await login(user.username, "password123");
+    const stillOld = await login(user.username, "murlan-test-pw");
     assert.equal(stillOld.status, 200, "an expired-token attempt must not have changed the password");
   });
 
@@ -316,7 +316,7 @@ describe("password reset", { skip: hasDatabase() ? false : skipMessage() }, () =
 
   test("a successful reset clears every session for that user, but not another user's", async () => {
     const { user, cookie: deviceA } = await verifiedUser("reset_clears_sessions");
-    const loginRes = await login("reset_clears_sessions", "password123");
+    const loginRes = await login("reset_clears_sessions", "murlan-test-pw");
     const deviceB = loginRes.headers.get("set-cookie");
     assert.ok(deviceB, "second login must set its own session cookie");
 

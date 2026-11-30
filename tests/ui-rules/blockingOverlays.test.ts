@@ -26,6 +26,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
  */
 const BLOCKING_OVERLAYS: [string, string][] = [
   ["components/ConfirmDialog.tsx", "StyleSheet.absoluteFill"],
+  ["components/PlayerMenu.tsx", "StyleSheet.absoluteFill"],
   ["components/SettingsModal.tsx", "StyleSheet.absoluteFill"],
   ["components/ErrorFallback.tsx", "styles.modalOverlay"],
   ["components/SessionReplacedNotice.tsx", "styles.overlay"],

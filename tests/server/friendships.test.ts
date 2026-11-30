@@ -28,6 +28,9 @@ function harness(over: { online?: string[]; shown?: string[]; store?: Partial<Fr
       areFriends: async () => true,
       recordGameInvite: async () => undefined,
       counterparts: async () => ["carol", "dan"],
+      block: async () => undefined,
+      unblock: async () => undefined,
+      blockedBetween: async () => false,
       ...over.store,
     },
     userStore: {
@@ -204,4 +207,51 @@ test("a renamed or deleted account's counterparts are who is told", async () => 
   assert.deepEqual(bumped, [["carol", "dan"]]);
   const failing = harness({ store: { counterparts: async () => { throw new Error("db down"); } } });
   assert.deepEqual(await failing.friendships.shownTo("alice"), []);
+});
+
+/** A store where `blocker` has blocked `blocked`, recording what is written in order. */
+function blockingHarness(blocker: string, blocked: string) {
+  const writes: string[] = [];
+  const h = harness({
+    store: {
+      blockedBetween: async (a, b) => (a === blocker && b === blocked) || (a === blocked && b === blocker),
+      block: async (a, b) => void writes.push(`block ${a} ${b}`),
+      removeFriend: async (a, b) => (writes.push(`remove ${a} ${b}`), ["room1"]),
+      addFriend: async () => (writes.push("addFriend"), { ok: true, request: undefined }),
+    },
+  });
+  return { ...h, writes };
+}
+
+test("a block either way answers a friend request as an unknown player, and writes nothing", async () => {
+  for (const [blocker, blocked] of [["alice", "bob"], ["bob", "alice"]] as const) {
+    const { friendships, sent, writes, bumped } = blockingHarness(blocker, blocked);
+    assert.deepEqual(await friendships.request("alice", "Bob"), { ok: false, code: "USER_NOT_FOUND" });
+    assert.deepEqual([writes, sent, bumped], [[], [], []], `${blocker} blocked ${blocked}`);
+    assert.equal(await friendships.hidden("alice", "bob"), true);
+    assert.equal(await friendships.hidden("bob", "alice"), true);
+  }
+  const { friendships } = harness();
+  assert.equal(await friendships.hidden("alice", "bob"), false, "no block, nothing hidden");
+});
+
+test("block is written before the friendship goes, which frees its invites' rooms and tells both lists", async () => {
+  const { friendships, writes, announced, bumped } = blockingHarness("alice", "bob");
+  assert.deepEqual(await friendships.block("alice", "bob"), { ok: true });
+  assert.deepEqual(writes, ["block alice bob", "remove alice bob"]);
+  assert.deepEqual(announced, ["room1"]);
+  assert.deepEqual(bumped, [["alice", "bob"]]);
+});
+
+test("block refuses oneself and an account that does not exist, writing nothing", async () => {
+  const { friendships, writes } = blockingHarness("alice", "bob");
+  assert.deepEqual(await friendships.block("alice", "alice"), { ok: false, code: "CANNOT_BLOCK_SELF" });
+  assert.deepEqual(await friendships.block("alice", "ghost"), { ok: false, code: "USER_NOT_FOUND" });
+  assert.deepEqual(writes, []);
+});
+
+test("an invite after a block is refused, because the block ended the friendship", async () => {
+  const { friendships, sent } = harness({ store: { areFriends: async () => false } });
+  assert.deepEqual(await friendships.invite("bob", "alice", "ABCDEF"), { ok: false, code: "NOT_FRIENDS" });
+  assert.deepEqual(sent, []);
 });

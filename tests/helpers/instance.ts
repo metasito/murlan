@@ -78,7 +78,7 @@ export async function accountOn(port: number, username: string): Promise<{ cooki
   const res = await fetch(`${at(port)}/api/auth/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ username, password: "password123", email: `${username}@example.test` }),
+    body: JSON.stringify({ username, password: "murlan-test-pw", email: `${username}@example.test` }),
   });
   assert.equal(res.status, 202, `register ${username}: ${await res.text()}`);
   const cookie = (res.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");

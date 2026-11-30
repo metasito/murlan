@@ -22,6 +22,7 @@ import { logger } from "../../shared/logger.ts";
 import {
   mintAuthToken,
   redeemAuthToken,
+  authTokenOwner,
   replaceEmailVerifyCode,
   redeemAuthCode,
   invalidateAuthTokens,
@@ -34,6 +35,7 @@ import { revokeAccountSockets } from "../../socket/socketRegistry.ts";
 import { mintSocketTicket } from "../../socket/ticket.ts";
 import { payload } from "../../shared/payload.ts";
 import { track } from "../../shared/inFlight.ts";
+import { passwordProblem } from "../../../shared/password.ts";
 
 /**
  * An integration suite registers one throwaway account per seat and burns the
@@ -356,6 +358,10 @@ export function mountAuth(app: Express): void {
       res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
       return;
     }
+    if (passwordProblem(newPassword, user.username) === "matchesUsername") {
+      res.status(400).json({ ...payload("PASSWORD_MATCHES_USERNAME") });
+      return;
+    }
 
     const passwordHash = await hashPassword(newPassword);
     await userStore.changePassword(userId, passwordHash, req.sessionID);
@@ -495,6 +501,12 @@ export function mountAuth(app: Express): void {
     validate(ResetPasswordSchema),
     async (req, res) => {
       const { token, newPassword } = req.body;
+      const ownerId = await authTokenOwner(token, "password_reset");
+      const owner = ownerId ? await userStore.getUser(ownerId) : undefined;
+      if (owner && passwordProblem(newPassword, owner.username) === "matchesUsername") {
+        res.status(400).json({ ...payload("PASSWORD_MATCHES_USERNAME") });
+        return;
+      }
       const userId = await redeemAuthToken(token, "password_reset");
       const user = userId ? await userStore.getUser(userId) : undefined;
       if (!user?.emailVerifiedAt) {

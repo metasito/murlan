@@ -19,6 +19,8 @@ export const LIMITERS: Record<string, string[]> = {
   "DELETE /api/users/me": ["deleteAccountLimiter"],
   "GET /api/users/me/export": ["accountExportLimiter"],
   "POST /api/friends/add": ["friendLimiter"],
+  "POST /api/blocks/:userId": ["friendLimiter"],
+  "POST /api/player-reports/:userId": ["playerReportLimiter"],
   "POST /api/client-errors": ["errorReportLimiter"],
   "POST /api/bug-reports": ["bugReportLimiter"],
 };

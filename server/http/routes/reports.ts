@@ -1,10 +1,12 @@
 import type { Express } from "express";
-import { BugReportSchema, ClientErrorSchema } from "../../../shared/httpSchemas.ts";
+import { BugReportSchema, ClientErrorSchema, PlayerReportSchema } from "../../../shared/httpSchemas.ts";
 import { routeLimiter } from "../rateLimit.ts";
 import { onSignedIn } from "../mount.ts";
-import { validate } from "../validate.ts";
+import { readParam, validate } from "../validate.ts";
 import { recordClientError } from "../clientErrors.ts";
 import { recordBugReport } from "../bugReports.ts";
+import { recordPlayerReport } from "../../store/playerReports.ts";
+import { userStore } from "../../store/userStore.ts";
 import { logger } from "../../shared/logger.ts";
 import { payload } from "../../shared/payload.ts";
 
@@ -25,6 +27,14 @@ export const errorReportLimiter = routeLimiter({
 // report the player then sends about it.
 export const bugReportLimiter = routeLimiter({
   name: "bugReport",
+  windowMs: 60 * 1000,
+  defaultMax: 5,
+  keyBy: "session",
+  message: payload("RATE_LIMITED"),
+});
+
+export const playerReportLimiter = routeLimiter({
+  name: "playerReport",
   windowMs: 60 * 1000,
   defaultMax: 5,
   keyBy: "session",
@@ -92,6 +102,31 @@ export function mountReports(app: Express): void {
         logger.error({ err, userId }, "Failed to store a bug report");
         res.status(500).json({ ...payload("INTERNAL_SERVER_ERROR") });
       }
+    }
+  );
+
+  onSignedIn(
+    app,
+    "POST /api/player-reports/:userId",
+    playerReportLimiter,
+    validate(PlayerReportSchema),
+    async (req, res, userId) => {
+      const reportedId = readParam(res, req.params.userId);
+      if (reportedId === null) return;
+      const reported = reportedId === userId ? undefined : await userStore.getUser(reportedId);
+      if (!reported) {
+        res.status(404).json({ ...payload("USER_NOT_FOUND") });
+        return;
+      }
+      await recordPlayerReport({
+        reporterId: userId,
+        reportedId,
+        reportedUsername: reported.username,
+        reason: req.body.reason,
+        details: req.body.details,
+      });
+      logger.info({ reporterId: userId, reportedId, reason: req.body.reason }, "Player reported");
+      res.status(201).json({ ok: true });
     }
   );
 }
