@@ -43,7 +43,22 @@ test("the notification icon is white on transparent, with the shape in its alpha
   const { coloured, clear, solid } = census(png.data);
   assert.equal(coloured, 0, "every pixel's colour must be white; only alpha carries the shape");
   assert.ok(clear > 0 && solid > 0, "an icon with no transparent or no opaque pixel draws no shape");
+  const span = glyphSpan(png.data, png.width, png.height);
+  assert.ok(span >= 0.75, `the glyph spans ${(span * 100).toFixed(0)}% of the canvas; under 75% it reads tiny at 24dp`);
 });
+
+/** The larger of the glyph's alpha bounding-box width and height, as a fraction of the canvas's. */
+function glyphSpan(data: Buffer, width: number, height: number): number {
+  let x0 = width, y0 = height, x1 = -1, y1 = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] === 0) continue;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+  }
+  return x1 < 0 ? 0 : Math.max((x1 - x0 + 1) / width, (y1 - y0 + 1) / height);
+}
 
 test("a coloured or shapeless icon is what that check reports", () => {
   const grey = Buffer.from([128, 128, 128, 255, 255, 255, 255, 0]);
