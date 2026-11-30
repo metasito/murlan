@@ -76,9 +76,18 @@ export interface FriendRequestAccepted {
   friend?: FriendInfo;
 }
 
+/** One of the other seats at a round the reader played. */
 export interface HistoryParticipantDto {
+  /**
+   * Null where nothing stored can name the seat: a bot at a round whose replay
+   * has expired, or an account deleted since. The two are different sentences
+   * to a reader, which is what `bot` is for — the server picks neither,
+   * because it does not know the reader's language.
+   */
   name: string | null;
   bot: boolean;
+  /** The account a report or block reaches: null for a bot and for an account deleted since. */
+  userId: string | null;
 }
 
 export interface RoundHistoryDto {
