@@ -82,6 +82,59 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
     assert.equal(JSON.stringify(theirs.body).includes(me.id), false, "the caller's id is in the other player's export");
   });
 
+  async function linkOf(cookie?: string): Promise<{ status: number; path: string }> {
+    const res = await fetch(`${server.url}/api/users/me/export/link`, { method: "POST", headers: cookie ? { cookie } : {} });
+    const body = (await res.json()) as { path?: string };
+    return { status: res.status, path: body.path ?? "" };
+  }
+
+  const download = (path: string) => fetch(new URL(path, server.url));
+
+  test("a download link answers the caller's export once, as a file, with no session", async () => {
+    assert.equal((await linkOf()).status, 401);
+    const { user: me, cookie } = await register(server, "export_link");
+    const { status, path } = await linkOf(cookie);
+    assert.equal(status, 200);
+    assert.match(path, /^\/api\/users\/me\/export\/download\?token=[\w-]{20,}$/);
+
+    const first = await download(path);
+    assert.equal(first.status, 200);
+    assert.match(first.headers.get("content-disposition") ?? "", /^attachment; filename="murlan-data-\d{4}-\d{2}-\d{2}\.json"$/);
+    assert.equal(first.headers.get("cache-control"), "no-store");
+    const body = (await first.json()) as Export;
+    assert.deepEqual(body.tables.users!.map((u) => u.username), [me.username]);
+
+    const second = await download(path);
+    assert.equal(second.status, 400);
+    assert.equal(((await second.json()) as { code: string }).code, "INVALID_TOKEN");
+  });
+
+  test("an expired link answers nothing", async () => {
+    const { user: me, cookie } = await register(server, "export_expired");
+    const { path } = await linkOf(cookie);
+    const backdated = await server.query(
+      `UPDATE auth_tokens SET expires_at = now() - interval '1 second' WHERE user_id = $1 AND purpose = 'account_export' RETURNING id`,
+      [me.id]
+    );
+    assert.equal(backdated.length, 1);
+    const res = await download(path);
+    assert.equal(res.status, 400);
+    assert.equal(((await res.json()) as { code: string }).code, "INVALID_TOKEN");
+  });
+
+  test("a link reads only the account that minted it, whoever opens it", async () => {
+    const { user: me, cookie } = await register(server, "export_link_me");
+    const { user: other, cookie: otherCookie } = await register(server, "export_link_other");
+    const { path } = await linkOf(otherCookie);
+    const res = await fetch(new URL(path, server.url), { headers: { cookie } });
+    assert.equal(res.status, 200);
+    const text = await res.text();
+    assert.deepEqual((JSON.parse(text) as Export).tables.users!.map((u) => u.username), [other.username]);
+    assert.equal(text.includes(me.id), false, "the opener's account is in another player's export");
+    const forged = await download("/api/users/me/export/download?token=not-a-token-anyone-minted");
+    assert.equal(forged.status, 400);
+  });
+
   test("holds the blocks the caller made and the reports they filed, never those made against them", async () => {
     const { user: me, cookie } = await register(server, "export_safe_me");
     const { user: other } = await register(server, "export_safe_other");

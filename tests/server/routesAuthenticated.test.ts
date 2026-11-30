@@ -18,6 +18,8 @@ const PUBLIC = [
   "POST /api/auth/verify-email",
   "POST /api/auth/request-password-reset",
   "POST /api/auth/reset-password",
+  // The single-use token it carries is the credential: a native client hands the link to the browser, which holds no session.
+  "GET /api/users/me/export/download",
 ];
 
 const SIGNED_IN = [
@@ -31,6 +33,7 @@ const SIGNED_IN = [
   "POST /api/users/me/tutorial-seen",
   "DELETE /api/users/me",
   "GET /api/users/me/export",
+  "POST /api/users/me/export/link",
   "GET /api/friends",
   "GET /api/friends/requests",
   "GET /api/friends/invites",

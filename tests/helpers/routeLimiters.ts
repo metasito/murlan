@@ -18,6 +18,7 @@ export const LIMITERS: Record<string, string[]> = {
   "PATCH /api/users/me": ["renameLimiter"],
   "DELETE /api/users/me": ["deleteAccountLimiter"],
   "GET /api/users/me/export": ["accountExportLimiter"],
+  "POST /api/users/me/export/link": ["accountExportLimiter"],
   "POST /api/friends/add": ["friendLimiter"],
   "POST /api/blocks/:userId": ["friendLimiter"],
   "DELETE /api/blocks/:userId": ["friendLimiter"],
