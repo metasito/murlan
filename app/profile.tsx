@@ -12,12 +12,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
-import { Colors, Spacing, Radius, FontSize, Type, Motion, Shadow, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Spacing, Radius, FontSize, Type, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
 import { Avatar } from "@/components/Avatar";
 import { MenuCard } from "@/components/MenuCard";
-import { AppModal } from "@/components/AppModal";
+import { AppModal, modalSurface } from "@/components/AppModal";
 import { markStale, queryKey, stale, useApi } from "@/lib/queries";
 import {
   recentForm,
@@ -57,7 +57,8 @@ const GLYPH = 18;
 const READABLE_ROW_H = 44;
 const FORM_KEY_W = 34;
 const FORM_VALUE_W = 28;
-const MODAL_MAX_W = 340;
+const MODAL_MAX_W = 360;
+const MODAL_INPUT_H = 52;
 
 
 function StatTile({ icon, value, label }: { icon: IconName; value: string; label: string }) {
@@ -554,7 +555,7 @@ export default function ProfileScreen() {
         {user && shouldShowAddEmailCard(user) && <AddEmailCard />}
         {user && shouldShowVerifyEmailCard(user) && <VerifyEmailCard email={user.email!} />}
 
-        <SectionHeading label={t("profile.lookTitle")} />
+        {!signedOut && <SectionHeading label={t("profile.lookTitle")} />}
         <LookPicker />
         {signedOut && <SignInCard />}
 
@@ -814,12 +815,11 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   sectionHeading: {
-    fontFamily: "Rajdhani_700Bold",
+    ...Type.heading,
     fontSize: FontSize.lg,
-    letterSpacing: 2,
-    color: Colors.gold,
-    textTransform: "uppercase",
-    marginTop: Spacing.sm,
+    letterSpacing: 0.5,
+    marginTop: Spacing.md,
+    paddingLeft: Spacing.xs,
   },
   addEmailBody: {
     fontFamily: "Rajdhani_500Medium",
@@ -830,12 +830,7 @@ const styles = StyleSheet.create({
   },
   verifyEmailResentNotice: { ...Type.caption, color: Colors.accent, marginBottom: Spacing.sm },
   signedOut: { gap: Spacing.md },
-  signedOutBody: {
-    fontFamily: "Rajdhani_500Medium",
-    fontSize: FontSize.md,
-    lineHeight: FontSize.md * 1.5,
-    color: Colors.textSecondary,
-  },
+  signedOutBody: { ...Type.body, fontSize: FontSize.md, lineHeight: FontSize.md * 1.5 },
   contentWrapper: {
     gap: Spacing.sm,
   },
@@ -876,36 +871,15 @@ const styles = StyleSheet.create({
   renameAction: { flex: 1 },
   username: { ...Type.heading, fontSize: FontSize.lg },
 
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: Colors.overlay,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: Spacing.lg,
-  },
-  modalCard: {
-    width: "100%",
-    maxWidth: MODAL_MAX_W,
-    backgroundColor: Colors.bgCard,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-    ...Shadow.overlay,
-  },
-  modalTitle: {
-    ...Type.heading,
-    color: Colors.gold,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-  },
+  modalBackdrop: modalSurface.backdrop,
+  modalCard: { ...modalSurface.card, maxWidth: MODAL_MAX_W },
+  modalTitle: modalSurface.title,
   modalInput: {
-    minHeight: TOUCH_TARGET_MIN,
-    paddingHorizontal: Spacing.sm,
+    minHeight: MODAL_INPUT_H,
+    paddingHorizontal: Spacing.wide,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
-    borderRadius: Radius.sm,
+    borderColor: Colors.borderStrong,
+    borderRadius: Radius.md,
     backgroundColor: Colors.bgSurface,
     fontFamily: "Inter_400Regular",
     fontSize: FontSize.md,

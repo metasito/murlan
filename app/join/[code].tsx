@@ -1,12 +1,14 @@
 import { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { useInvites } from "@/context/SocketContext";
 import { joinCode, joinRouteFor } from "@/lib/deepLink";
-import { Colors } from "@/lib/theme";
+import { MenuLayout } from "@/components/MenuLayout";
+import { LoadingBlock } from "@/components/StateBlock";
+import { useTranslation } from "@/lib/i18n";
 
 export default function JoinScreen() {
+  const { t } = useTranslation();
   const { code } = useLocalSearchParams<{ code: string }>();
   const { user, loading } = useAuth();
   const { accept: acceptInvite } = useInvites();
@@ -19,9 +21,9 @@ export default function JoinScreen() {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, backgroundColor: Colors.bg, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator color={Colors.gold} />
-      </View>
+      <MenuLayout scrollable={false}>
+        <LoadingBlock label={t("common.loading")} />
+      </MenuLayout>
     );
   }
   if (!roomCode) return <Redirect href="/" />;

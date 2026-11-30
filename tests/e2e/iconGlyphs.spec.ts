@@ -26,7 +26,7 @@ test("menu screens render every icon glyph, across the states reachable with no 
   await openApp(page, baseURL!);
   await assertAllGlyphsRender(page, "home", 9);
 
-  await page.getByRole("button", { name: "Offline" }).click();
+  await page.getByRole("button", { name: "Gioca contro l'IA" }).click();
   // Four players is what reveals the game-mode row (app/lobby.tsx) — both its
   // options render at once, so both the "person" and "people" mode icons and
   // all four avatar icons are already on screen with no further click. #904
@@ -34,7 +34,7 @@ test("menu screens render every icon glyph, across the states reachable with no 
   // DifficultyLadder's own bar glyph, which draws Views rather than an icon
   // font glyph, so the bot seats no longer add to this count.
   await page.getByRole("radio", { name: "4 giocatori", exact: true }).click();
-  await assertAllGlyphsRender(page, "offline lobby — 4 players", 8);
+  await assertAllGlyphsRender(page, "offline lobby — 4 players", 7);
   await page.goBack();
 
   await page.goto(`${baseURL}/rules`);
@@ -80,7 +80,7 @@ test("online screens render every icon glyph, across the states reachable once s
   await assertAllGlyphsRender(page, "online lobby — room creator", 5);
   await page.goBack();
 
-  await page.getByRole("button", { name: "Online" }).click();
+  await page.getByRole("button", { name: "Gioca online" }).click();
   await page.waitForLoadState("networkidle");
   // All four MODES render at once (mode.icon), but the "selected mode" chip
   // (selectedMode.icon) only exists after a card is tapped.
@@ -96,7 +96,7 @@ test("online screens render every icon glyph, across the states reachable once s
   await page.goto(baseURL!);
   await page.waitForLoadState("networkidle");
 
-  await page.getByRole("button", { name: "Il mio profilo" }).click();
+  await page.getByRole("button", { name: "Profilo", exact: true }).click();
   await expect(page.getByText("Ancora nessuna partita", { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Nessuna partita ancora", { exact: true })).toBeVisible({ timeout: 15_000 });
   await assertAllGlyphsRender(page, "profile — empty state", 15);

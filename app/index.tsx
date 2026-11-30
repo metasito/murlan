@@ -6,7 +6,7 @@ import {
   Pressable,
   ScrollView,
 } from "react-native";
-import { useIsLandscape } from "@/lib/device/orientation";
+import { useIsLandscape, useOrientedWindow } from "@/lib/device/orientation";
 import { router, useIsFocused } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
@@ -34,7 +34,6 @@ import {
 import { homeMenu, type HomeAction, type HomeTile } from "@/components/homeMenuModel";
 import { holdsLiveTable } from "@/lib/tableHandles";
 import { uiFeedback } from "@/lib/device/feedback";
-import Feather from "@expo/vector-icons/Feather";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { queryKey, useApi } from "@/lib/queries";
 import { useAuth } from "@/context/AuthContext";
@@ -43,7 +42,21 @@ import { useInvites } from "@/context/SocketContext";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useLoop, type Loop } from "@/lib/motion";
 import { useEntrance } from "@/lib/useEntrance";
-import { Colors, FontSize, makeShadow, Motion, motionMs, Radius, Spacing, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import {
+  Colors,
+  FontSize,
+  Gradient,
+  Highlight,
+  makeShadow,
+  Motion,
+  motionMs,
+  Opacity,
+  Radius,
+  Shadow,
+  Spacing,
+  TOUCH_TARGET_MIN,
+  Type,
+} from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { SettingsModal } from "@/components/SettingsModal";
 import { Wordmark } from "@/components/Wordmark";
@@ -53,7 +66,7 @@ import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
 
 /** The field borrows the lattice of the back a fresh install deals with. */
 const LATTICE_SPACING = CardBacks[DEFAULT_CARD_BACK].lattice;
-const LATTICE_INK = 0.16;
+const LATTICE_INK = 0.22;
 const LATTICE_STROKE = 0.6;
 
 /**
@@ -182,6 +195,8 @@ function usePressScale() {
 
 const PRESS_SCALE = 0.96;
 
+type IconName = React.ComponentProps<typeof Ionicons>["name"];
+
 /**
  * The one thing on the screen worth doing next. Never two, never absent —
  * which of the ways to play is promoted is `homeMenu`'s decision, not this
@@ -196,7 +211,7 @@ function HomeHero({
 }: {
   label: string;
   sublabel?: string;
-  icon: React.ComponentProps<typeof Ionicons>["name"];
+  icon: IconName;
   onPress: () => void;
   step: number;
 }) {
@@ -204,7 +219,7 @@ function HomeHero({
   const { style: pressed, press } = usePressScale();
 
   return (
-    <Animated.View style={[entrance, pressed]}>
+    <Animated.View style={[styles.heroShell, entrance, pressed]}>
       <Pressable
         testID="home-hero"
         onPress={() => {
@@ -214,30 +229,43 @@ function HomeHero({
         }}
         accessibilityLabel={sublabel ? `${label}. ${sublabel}` : label}
         {...a11yState({ role: "button" })}
-        style={({ pressed: down }) => [styles.hero, down && { opacity: 0.9 }]}
+        style={({ pressed: down }) => [styles.hero, down && styles.pressed]}
       >
         <LinearGradient
-          colors={[Colors.gold, Colors.goldDark]}
+          colors={Gradient.menuButton}
           start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroFill}
+          end={{ x: 0.35, y: 1 }}
+          style={StyleSheet.absoluteFill}
           {...a11yHidden()}
-        >
-          <Ionicons name={icon} size={HERO_ICON} color={Colors.bgCard} {...a11yHidden()} />
-          <View>
-            <Text style={styles.heroLabel}>{label}</Text>
-            {sublabel ? <Text style={styles.heroSublabel}>{sublabel}</Text> : null}
-          </View>
-          <Ionicons name="chevron-forward" size={HERO_CHEVRON} color={Colors.bgCard} {...a11yHidden()} />
-        </LinearGradient>
+        />
+        <View pointerEvents="none" style={styles.heroHighlight} />
+        <View style={styles.heroDisc} {...a11yHidden()}>
+          <Ionicons name={icon} size={HERO_ICON} color={Colors.gold} {...a11yHidden()} />
+        </View>
+        <View style={styles.heroText} {...a11yHidden()}>
+          <Text style={styles.heroLabel} numberOfLines={1}>
+            {label}
+          </Text>
+          {sublabel ? (
+            <Text style={styles.heroSublabel} numberOfLines={1}>
+              {sublabel}
+            </Text>
+          ) : null}
+        </View>
+        <Ionicons name="chevron-forward" size={HERO_CHEVRON} color={Colors.bg} {...a11yHidden()} />
       </Pressable>
     </Animated.View>
   );
 }
 
-const HERO_ICON = 26;
-const HERO_CHEVRON = 20;
-const TILE_ICON = 24;
+const HERO_ICON = 24;
+const HERO_CHEVRON = 22;
+const HERO_DISC = 48;
+const HERO_TRACKING = 0.5;
+const TILE_ICON = 22;
+const TILE_DISC = 44;
+const TILE_MIN_H = 104;
+const LOCK_ICON = 12;
 
 /** A way to play that is not the hero: icon over label, and nowhere to look next. */
 function HomeModeTile({
@@ -248,10 +276,10 @@ function HomeModeTile({
   step,
 }: {
   label: string;
-  /** Why it cannot be taken — spoken only; sighted players read it off the
-      dimmed tile and the hero's "Sign in to play" above it. */
+  /** Why it cannot be taken — spoken only; sighted players read the lock and
+      the hero's "Sign in to play" above it. */
   reason?: string;
-  icon: React.ComponentProps<typeof Ionicons>["name"];
+  icon: IconName;
   onPress: () => void;
   step: number;
 }) {
@@ -274,18 +302,35 @@ function HomeModeTile({
         style={({ pressed: down }) => [
           styles.tile,
           disabled && styles.tileDisabled,
-          down && { opacity: 0.85 },
+          down && styles.pressed,
         ]}
       >
-        <Ionicons
-          name={icon}
-          size={TILE_ICON}
-          color={disabled ? Colors.textMuted : Colors.gold}
-          {...a11yHidden()}
-        />
+        {disabled ? null : (
+          <LinearGradient
+            colors={Gradient.menuCard}
+            start={{ x: 0.2, y: 0 }}
+            end={{ x: 0.8, y: 1 }}
+            style={StyleSheet.absoluteFill}
+            {...a11yHidden()}
+          />
+        )}
+        <View pointerEvents="none" style={styles.tileHighlight} />
+        {disabled ? (
+          <View style={styles.tileLock} {...a11yHidden()}>
+            <Ionicons name="lock-closed" size={LOCK_ICON} color={Colors.textSecondary} {...a11yHidden()} />
+          </View>
+        ) : null}
+        <View style={[styles.tileDisc, disabled && styles.tileDiscDisabled]} {...a11yHidden()}>
+          <Ionicons
+            name={icon}
+            size={TILE_ICON}
+            color={disabled ? Colors.textMuted : Colors.gold}
+            {...a11yHidden()}
+          />
+        </View>
         <Text
           {...a11yHidden()}
-          style={[styles.tileLabel, disabled && { color: Colors.textMuted }]}
+          style={[styles.tileLabel, disabled && styles.tileLabelDisabled]}
           numberOfLines={2}
         >
           {label}
@@ -295,63 +340,20 @@ function HomeModeTile({
   );
 }
 
-/**
- * The quietest thing that is still a destination — no fill, a hairline, and
- * the chevron that says you are coming back.
- */
-function HomeQuietRow({
-  label,
-  icon,
-  onPress,
-  step,
-}: {
-  label: string;
-  icon: React.ComponentProps<typeof Ionicons>["name"];
-  onPress: () => void;
-  step: number;
-}) {
-  const entrance = useEntrance(step);
-
-  return (
-    <Animated.View style={[styles.quietRowSlot, entrance]}>
-      <Pressable
-        testID="home-how-to-play"
-        onPress={() => {
-          uiFeedback("light");
-          onPress();
-        }}
-        accessibilityLabel={label}
-        {...a11yState({ role: "button" })}
-        style={({ pressed }) => [styles.quietRow, pressed && { opacity: 0.8 }]}
-      >
-        <Ionicons name={icon} size={QUIET_ICON} color={Colors.textMuted} {...a11yHidden()} />
-        <Text {...a11yHidden()} style={styles.quietLabel}>
-          {label}
-        </Text>
-        <Ionicons name="chevron-forward" size={QUIET_CHEVRON} color={Colors.textMuted} {...a11yHidden()} />
-      </Pressable>
-    </Animated.View>
-  );
-}
-
-const QUIET_ICON = 16;
-const QUIET_CHEVRON = 14;
+const NAV_ICON = 20;
 const ACCOUNT_ICON = 20;
+const PILL_ICON = 16;
 
-/** A place you land on rather than pass through, which is why it has no chevron. */
-function HomeAccountButton({
+/** One of the quiet destinations along the bottom: icon over word, no fill. */
+function HomeNavItem({
   label,
   icon,
-  badge,
   testID,
   onPress,
 }: {
   label: string;
-  /** Drawn by the caller: an icon named through a prop is a name the subset
-      builder cannot follow, and an unbuilt glyph renders as a blank box. */
   icon: React.ReactNode;
-  badge?: number;
-  testID?: string;
+  testID: string;
   onPress: () => void;
 }) {
   return (
@@ -363,7 +365,73 @@ function HomeAccountButton({
       }}
       accessibilityLabel={label}
       {...a11yState({ role: "button" })}
-      style={({ pressed }) => [styles.accountBtn, pressed && { opacity: 0.8 }]}
+      style={({ pressed }) => [styles.navItem, pressed && styles.pressed]}
+    >
+      <View {...a11yHidden()}>{icon}</View>
+      <Text {...a11yHidden()} style={styles.navLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Everything that is not a way to play. Signed out, Customize stands here for
+ * the profile there is none of: the same screen, which carries the card back
+ * and the felt, local and needing no account (#98).
+ */
+function HomeNav({ onSettings, step }: { onSettings: () => void; step: number }) {
+  const { user } = useAuth();
+  const { t } = useTranslation();
+  const entrance = useEntrance(step);
+
+  return (
+    <Animated.View style={[styles.nav, entrance]}>
+      <HomeNavItem
+        label={t("home.howToPlay")}
+        testID="home-how-to-play"
+        icon={<Ionicons name="book-outline" size={NAV_ICON} color={Colors.textSecondary} />}
+        onPress={() => router.push("/rules")}
+      />
+      {user ? null : (
+        <HomeNavItem
+          label={t("home.customize")}
+          testID="home-account-profile"
+          icon={<Ionicons name="color-palette-outline" size={NAV_ICON} color={Colors.textSecondary} />}
+          onPress={goProfile}
+        />
+      )}
+      <HomeNavItem
+        label={t("home.settingsA11yLabel")}
+        testID="home-account-settings"
+        icon={<Ionicons name="settings-outline" size={NAV_ICON} color={Colors.textSecondary} />}
+        onPress={onSettings}
+      />
+    </Animated.View>
+  );
+}
+
+/** A place you land on rather than pass through, which is why it has no chevron. */
+function HomeAccountButton({
+  label,
+  icon,
+  badge,
+  onPress,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  badge?: number;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={() => {
+        uiFeedback("light");
+        onPress();
+      }}
+      accessibilityLabel={label}
+      {...a11yState({ role: "button" })}
+      style={({ pressed }) => [styles.accountBtn, pressed && styles.pressed]}
     >
       <View {...a11yHidden()}>{icon}</View>
       {badge ? (
@@ -393,74 +461,86 @@ const FRIEND_REQUEST_STALE_MS = 15000;
 const goProfile = () => router.push("/profile");
 const goFriends = () => router.push("/(online)/friends");
 const goRanking = () => router.push("/(online)/leaderboard");
+const goSignIn = () => router.push("/auth");
 
-/** Portrait: who you are and the four places that are about you, top right. */
-function HomeAccountBar({ onSettings }: { onSettings: () => void }) {
+/** Signed out, the one account action there is, named in words. */
+function HomeSignIn() {
+  const { t } = useTranslation();
+  return (
+    <Pressable
+      onPress={() => {
+        uiFeedback("light");
+        goSignIn();
+      }}
+      accessibilityLabel={t("auth.tabLogin")}
+      {...a11yState({ role: "button" })}
+      style={({ pressed }) => [styles.signIn, pressed && styles.pressed]}
+    >
+      <View {...a11yHidden()}>
+        <Ionicons name="log-in-outline" size={PILL_ICON} color={Colors.gold} {...a11yHidden()} />
+      </View>
+      <Text {...a11yHidden()} style={styles.signInText}>
+        {t("auth.tabLogin")}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Portrait: who you are on the left, the places about other people on the right. */
+function HomeTopBar() {
   const { user } = useAuth();
   const { t, tn } = useTranslation();
   const requests = useFriendRequestCount();
   const entrance = useEntrance(0);
 
+  if (!user) {
+    return (
+      <Animated.View style={[styles.topBar, styles.topBarEnd, entrance]}>
+        <HomeSignIn />
+      </Animated.View>
+    );
+  }
+
   return (
-    <View style={styles.accountControls}>
-      {/* Signed out it is Customize, not a profile there is none of: the same
-          screen, which carries the card back and the felt, local and needing no
-          account (#98). */}
-      <Animated.View style={[styles.profileCorner, entrance]}>
-        {user ? (
-          <HomeAccountButton
-            label={t("home.modeProfile")}
-            testID="home-account-profile"
-            icon={<Ionicons name="person-circle-outline" size={ACCOUNT_ICON} color={Colors.gold} {...a11yHidden()} />}
-            onPress={goProfile}
-          />
-        ) : (
-          <HomeAccountButton
-            label={t("home.customize")}
-            testID="home-account-profile"
-            icon={<Ionicons name="color-palette-outline" size={ACCOUNT_ICON} color={Colors.gold} {...a11yHidden()} />}
-            onPress={goProfile}
-          />
-        )}
-      </Animated.View>
-      <Animated.View style={[styles.accountBar, entrance]}>
-        {user ? (
-          <>
-            <HomeAccountButton
-              label={requests > 0 ? tn("home.friendsA11yLabel", requests) : t("home.friendsLabel")}
-              icon={<Ionicons name="people" size={ACCOUNT_ICON} color={Colors.gold} {...a11yHidden()} />}
-              badge={requests}
-              onPress={goFriends}
-            />
-            <HomeAccountButton
-              label={t("home.leaderboard")}
-              icon={<Ionicons name="podium-outline" size={ACCOUNT_ICON} color={Colors.gold} {...a11yHidden()} />}
-              onPress={goRanking}
-            />
-          </>
-        ) : (
-          <HomeAccountButton
-            label={t("home.signIn")}
-            icon={<Ionicons name="log-in-outline" size={ACCOUNT_ICON} color={Colors.gold} {...a11yHidden()} />}
-            onPress={() => router.push("/auth")}
-          />
-        )}
+    <Animated.View style={[styles.topBar, entrance]}>
+      <Pressable
+        testID="home-account-profile"
+        onPress={() => {
+          uiFeedback("light");
+          goProfile();
+        }}
+        accessibilityLabel={t("profile.title")}
+        {...a11yState({ role: "button" })}
+        style={({ pressed }) => [styles.profileChip, pressed && styles.pressed]}
+      >
+        <Avatar name={user.username} size="sm" ring />
+        <Text {...a11yHidden()} style={styles.profileName} numberOfLines={1}>
+          {user.username}
+        </Text>
+      </Pressable>
+      <View style={styles.topBarActions}>
         <HomeAccountButton
-          label={t("home.settingsA11yLabel")}
-          icon={<Feather name="settings" size={ACCOUNT_ICON} color={Colors.gold} {...a11yHidden()} />}
-          onPress={onSettings}
+          label={requests > 0 ? tn("home.friendsA11yLabel", requests) : t("home.friendsLabel")}
+          icon={<Ionicons name="people-outline" size={ACCOUNT_ICON} color={Colors.gold} />}
+          badge={requests}
+          onPress={goFriends}
         />
-      </Animated.View>
-    </View>
+        <HomeAccountButton
+          label={t("ladder.title")}
+          icon={<Ionicons name="podium-outline" size={ACCOUNT_ICON} color={Colors.gold} />}
+          onPress={goRanking}
+        />
+      </View>
+    </Animated.View>
   );
 }
 
 /**
  * Landscape: the same entries, composed down the brand column rather than
  * along one line. Friends and Ranking are both about other people and read as
- * a pair; Settings is app configuration and is deliberately quieter.
+ * a pair under the player they belong to.
  */
-function HomePlayerUnit({ onSettings }: { onSettings: () => void }) {
+function HomePlayerUnit() {
   const { user } = useAuth();
   const { t, tn } = useTranslation();
   const requests = useFriendRequestCount();
@@ -469,31 +549,7 @@ function HomePlayerUnit({ onSettings }: { onSettings: () => void }) {
   if (!user) {
     return (
       <Animated.View style={[styles.playerUnit, entrance]}>
-        <View style={styles.pillPair}>
-          <HomePill
-            label={t("home.signIn")}
-            text={t("home.signIn")}
-            icon={<Ionicons name="log-in-outline" size={PILL_ICON} color={Colors.gold} {...a11yHidden()} />}
-            onPress={() => router.push("/auth")}
-          />
-          <HomePill
-            label={t("home.customize")}
-            text={t("home.customize")}
-            icon={
-              <Ionicons name="color-palette-outline" size={PILL_ICON} color={Colors.gold} {...a11yHidden()} />
-            }
-            testID="home-account-profile"
-            onPress={goProfile}
-          />
-        </View>
-        <HomePill
-          label={t("home.settingsA11yLabel")}
-          text={t("home.settingsA11yLabel")}
-          icon={<Feather name="settings" size={PILL_ICON} color={Colors.textMuted} {...a11yHidden()} />}
-          quiet
-          testID="home-account-settings"
-          onPress={onSettings}
-        />
+        <HomeSignIn />
       </Animated.View>
     );
   }
@@ -505,12 +561,12 @@ function HomePlayerUnit({ onSettings }: { onSettings: () => void }) {
           uiFeedback("light");
           goProfile();
         }}
-        accessibilityLabel={t("home.modeProfile")}
+        accessibilityLabel={t("profile.title")}
         {...a11yState({ role: "button" })}
-        style={({ pressed }) => [styles.avatarBtn, pressed && { opacity: 0.85 }]}
+        style={({ pressed }) => [styles.avatarBtn, pressed && styles.pressed]}
         testID="home-account-avatar"
       >
-        <Avatar name={user.username} size="xl" ring />
+        <Avatar name={user.username} size="lg" ring />
         <Text {...a11yHidden()} style={styles.playerName} numberOfLines={1}>
           {user.username}
         </Text>
@@ -520,67 +576,48 @@ function HomePlayerUnit({ onSettings }: { onSettings: () => void }) {
         <HomePill
           label={requests > 0 ? tn("home.friendsA11yLabel", requests) : t("home.friendsLabel")}
           text={t("home.friendsLabel")}
-          icon={<Ionicons name="people" size={PILL_ICON} color={Colors.gold} {...a11yHidden()} />}
+          icon={<Ionicons name="people-outline" size={PILL_ICON} color={Colors.gold} />}
           badge={requests}
           onPress={goFriends}
         />
         <HomePill
-          label={t("home.leaderboard")}
-          text={t("home.leaderboard")}
-          icon={<Ionicons name="podium-outline" size={PILL_ICON} color={Colors.gold} {...a11yHidden()} />}
+          label={t("ladder.title")}
+          text={t("ladder.title")}
+          icon={<Ionicons name="podium-outline" size={PILL_ICON} color={Colors.gold} />}
           onPress={goRanking}
         />
       </View>
-
-      <HomePill
-        label={t("home.settingsA11yLabel")}
-        text={t("home.settingsA11yLabel")}
-        icon={<Feather name="settings" size={PILL_ICON} color={Colors.textMuted} {...a11yHidden()} />}
-        quiet
-        testID="home-account-settings"
-        onPress={onSettings}
-      />
     </Animated.View>
   );
 }
-
-const PILL_ICON = 16;
 
 function HomePill({
   label,
   text,
   icon,
   badge,
-  quiet = false,
-  testID,
   onPress,
 }: {
   label: string;
-  /** The word on the pill, when it carries one. */
-  text?: string;
+  text: string;
   icon: React.ReactNode;
   badge?: number;
-  quiet?: boolean;
-  testID?: string;
   onPress: () => void;
 }) {
   return (
     <Pressable
-      testID={testID}
       onPress={() => {
         uiFeedback("light");
         onPress();
       }}
       accessibilityLabel={label}
       {...a11yState({ role: "button" })}
-      style={({ pressed }) => [styles.pill, quiet && styles.pillQuiet, pressed && { opacity: 0.8 }]}
+      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
     >
       <View {...a11yHidden()}>{icon}</View>
-      {text ? (
-        <Text {...a11yHidden()} style={[styles.pillText, quiet && { color: Colors.textMuted }]}>
-          {text}
-        </Text>
-      ) : null}
+      <Text {...a11yHidden()} style={styles.pillText}>
+        {text}
+      </Text>
       {badge ? (
         <View style={styles.pillBadge} {...a11yHidden()}>
           <Text style={styles.badgeText}>{badge > BADGE_MAX ? `${BADGE_MAX}+` : String(badge)}</Text>
@@ -628,7 +665,7 @@ function HomeInviteCard({
         }}
         accessibilityLabel={t("home.inviteJoin")}
         {...a11yState({ role: "button" })}
-        style={({ pressed }) => [styles.inviteJoin, pressed && { opacity: 0.85 }]}
+        style={({ pressed }) => [styles.inviteJoin, pressed && styles.pressed]}
       >
         <Text {...a11yHidden()} style={styles.inviteJoinText}>
           {t("home.inviteJoin")}
@@ -640,14 +677,28 @@ function HomeInviteCard({
 
 const INVITE_ICON = 18;
 
-const TILE_ICONS: Record<HomeAction, React.ComponentProps<typeof Ionicons>["name"]> = {
-  returnToTable: "arrow-undo",
-  resume: "play-circle",
-  offline: "game-controller",
-  friends: "people",
+const TILE_ICONS: Record<HomeAction, IconName> = {
+  returnToTable: "arrow-undo-outline",
+  resume: "play-outline",
+  offline: "person-outline",
+  friends: "people-outline",
   online: "earth-outline",
   passAndPlay: "phone-portrait-outline",
 };
+
+/**
+ * Explicit rows, not `flexWrap`: Yoga's line-breaking for a `flexWrap` row
+ * combining a percentage `flexBasis` with `gap` has gone stale mid-session on
+ * device and dropped every tile to its own line. A row the code builds itself
+ * never depends on that wrap decision. Four tiles make a square in portrait
+ * and one line in landscape; otherwise rows hold three.
+ */
+function tileRows(tiles: HomeTile[], landscape: boolean): HomeTile[][] {
+  const perRow = tiles.length === 4 ? (landscape ? 4 : 2) : 3;
+  const rows: HomeTile[][] = [];
+  for (let i = 0; i < tiles.length; i += perRow) rows.push(tiles.slice(i, i + perRow));
+  return rows;
+}
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -657,6 +708,7 @@ export default function HomeScreen() {
   const { invites: gameInvites } = useInvites();
   const { t } = useTranslation();
   const isLandscape = useIsLandscape();
+  const { width: windowWidth } = useOrientedWindow();
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [activeRoom, setActiveRoom] = useState(false);
   // Re-read on focus rather than from a context: `OnlineGameContext` holds the
@@ -734,6 +786,7 @@ export default function HomeScreen() {
   // The most recent, because an invitation that has just arrived is the one
   // the player is looking for. `SocketContext` appends.
   const invite = gameInvites.at(-1) ?? null;
+  const openSettings = () => setSettingsVisible(true);
 
   // Resuming restores the context first; the table renders from what it finds.
   const go: Record<HomeAction, () => void> = {
@@ -747,20 +800,20 @@ export default function HomeScreen() {
     passAndPlay: () => router.push({ pathname: "/lobby", params: { mode: "local" } }),
   };
 
+  // Each way to play is called what its destination calls itself, read from
+  // the destination's own key.
   const label: Record<HomeAction, string> = {
     returnToTable: t("home.returnToTable"),
     resume: t("home.resumeGame"),
-    offline: t("home.modeOffline"),
-    friends: t("home.modePlayWithFriends"),
-    online: t("home.modeOnline"),
-    passAndPlay: t("home.modePassAndPlay"),
+    offline: t("lobby.titleVsBot"),
+    friends: t("onlineLobby.title"),
+    online: t("quickmatch.title"),
+    passAndPlay: t("lobby.titlePassPlay"),
   };
 
-  // The signed-out hero says where it leads rather than redirecting silently.
-  const heroLabel = menu.hero === "online" ? t("home.playOnline") : label[menu.hero];
   const hero = (
     <HomeHero
-      label={heroLabel}
+      label={label[menu.hero]}
       sublabel={
         menu.heroNeedsAccount
           ? t("home.playOnlineSignedOut")
@@ -778,17 +831,10 @@ export default function HomeScreen() {
     />
   );
 
-  // Explicit rows of at most two, not `flexWrap`: Yoga's line-breaking for a
-  // `flexWrap` row combining a percentage `flexBasis` with `gap` has gone
-  // stale mid-session on device (#link-pending) and dropped every tile to its
-  // own line — full-width pills stacked instead of the intended 2-then-1
-  // grid. A row the code builds itself never depends on that wrap decision.
-  const tileRows: HomeTile[][] = [];
-  for (let i = 0; i < menu.tiles.length; i += 2) tileRows.push(menu.tiles.slice(i, i + 2));
-
+  const rows = tileRows(menu.tiles, isLandscape);
   const tiles = (
     <View style={styles.tileGrid}>
-      {tileRows.map((row, r) => (
+      {rows.map((row, r) => (
         <View key={row.map((tile) => tile.action).join("-")} style={styles.tileRow}>
           {row.map((tile, i) => (
             <HomeModeTile
@@ -797,7 +843,7 @@ export default function HomeScreen() {
               reason={tile.disabled ? t("home.requiresAccount") : undefined}
               icon={TILE_ICONS[tile.action]}
               onPress={go[tile.action]}
-              step={STEP_TILES + r * 2 + i}
+              step={STEP_TILES + r * rows[0].length + i}
             />
           ))}
         </View>
@@ -805,26 +851,28 @@ export default function HomeScreen() {
     </View>
   );
 
-  const howToPlay = (
-    <HomeQuietRow
-      label={t("home.howToPlay")}
-      icon="book-outline"
-      onPress={() => router.push("/rules")}
-      step={STEP_TILES + menu.tiles.length}
-    />
-  );
+  const nav = <HomeNav onSettings={openSettings} step={STEP_TILES + menu.tiles.length} />;
 
   const wordmark = (
-    <Animated.View style={[titleStyle, { alignItems: "center" }]}>
-      <View style={styles.wordmarkRow}>
-        <Wordmark width={isLandscape ? WORDMARK_W_LANDSCAPE : WORDMARK_W} />
-        {__DEV__ && (
-          <View style={styles.devBadge}>
-            <Text style={styles.devBadgeText}>DEV</Text>
-          </View>
-        )}
-      </View>
+    <Animated.View style={[titleStyle, styles.wordmarkRow]}>
+      <Wordmark width={isLandscape ? WORDMARK_W_LANDSCAPE : Math.min(WORDMARK_W, windowWidth - 2 * Spacing.xl)} />
+      {__DEV__ && (
+        <View style={styles.devBadge}>
+          <Text style={styles.devBadgeText}>DEV</Text>
+        </View>
+      )}
     </Animated.View>
+  );
+
+  const backdrop = (
+    <>
+      <LinearGradient
+        colors={[Colors.bg, Colors.bgCard, Colors.feltDark]}
+        locations={GRADIENT_STOPS}
+        style={StyleSheet.absoluteFill}
+      />
+      <CardField cards={isLandscape ? LANDSCAPE_CARDS : PORTRAIT_CARDS} />
+    </>
   );
 
   if (isLandscape) {
@@ -835,17 +883,11 @@ export default function HomeScreen() {
           { paddingTop: topPad, paddingBottom: bottomPad, paddingLeft: leftPad, paddingRight: rightPad },
         ]}
       >
-        <LinearGradient
-          colors={[Colors.bg, Colors.bgCard, Colors.feltDark]}
-          locations={GRADIENT_STOPS}
-          style={StyleSheet.absoluteFill}
-        />
-        <CardField cards={LANDSCAPE_CARDS} />
-
+        {backdrop}
         <View style={styles.landscapeRow}>
           <View style={styles.brandColumn}>
             {wordmark}
-            <HomePlayerUnit onSettings={() => setSettingsVisible(true)} />
+            <HomePlayerUnit />
           </View>
 
           <ScrollView
@@ -853,12 +895,12 @@ export default function HomeScreen() {
             contentContainerStyle={styles.playColumnContent}
             showsVerticalScrollIndicator={false}
           >
-            {invite && (
-        <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />
-      )}
-            {hero}
-            {tiles}
-            {howToPlay}
+            <View style={styles.playGroup}>
+              {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
+              {hero}
+              {tiles}
+            </View>
+            {nav}
           </ScrollView>
         </View>
         <SettingsModal visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
@@ -868,27 +910,21 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: topPad, paddingBottom: bottomPad }]}>
-      <LinearGradient
-        colors={[Colors.bg, Colors.bgCard, Colors.feltDark]}
-        locations={GRADIENT_STOPS}
-        style={StyleSheet.absoluteFill}
-      />
-      <CardField cards={PORTRAIT_CARDS} />
+      {backdrop}
+      <HomeTopBar />
 
-      <HomeAccountBar onSettings={() => setSettingsVisible(true)} />
-
-      <View style={styles.header}>{wordmark}</View>
-
-      {invite && (
-        <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />
-      )}
-
-      <View style={styles.playBlock}>
-        {hero}
-        {tiles}
+      {/* Logo and play are one group, centred in what the bars leave: the
+          slack falls above the logo and below the tiles, never between. */}
+      <View style={styles.portraitBody}>
+        {wordmark}
+        <View style={styles.playBlock}>
+          {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
+          {hero}
+          {tiles}
+        </View>
       </View>
 
-      {howToPlay}
+      <View style={styles.portraitNav}>{nav}</View>
       <SettingsModal visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
     </View>
   );
@@ -902,34 +938,41 @@ const STEP_HERO = 2;
 const STEP_TILES = 3;
 
 // The logo's width: the one thing on the screen that is not text to read.
-const WORDMARK_W = 290;
-const WORDMARK_W_LANDSCAPE = 190;
+const WORDMARK_W = 330;
+const WORDMARK_W_LANDSCAPE = 200;
 const HAIRLINE = 1;
 const BADGE_SIZE = 18;
 const BADGE_OFFSET = -4;
 const BADGE_RING = 1.5;
 const CARD_EDGE = 1.5;
+const PROFILE_NAME_MAX = 160;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bg },
+  pressed: { opacity: Opacity.pressed },
 
-  accountBar: {
+  topBar: {
     flexDirection: "row",
-    alignSelf: "flex-end",
     alignItems: "center",
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.md,
-  },
-  accountControls: {
-    width: "100%",
+    justifyContent: "space-between",
     minHeight: TOUCH_TARGET_MIN,
-    position: "relative",
+    paddingHorizontal: Spacing.lg,
   },
-  profileCorner: {
-    position: "absolute",
-    left: Spacing.md,
-    top: 0,
+  topBarEnd: { justifyContent: "flex-end" },
+  topBarActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  profileChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    minHeight: TOUCH_TARGET_MIN,
+    paddingLeft: Spacing.xs,
+    paddingRight: Spacing.md,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.bgSurface,
+    borderWidth: HAIRLINE,
+    borderColor: Colors.goldSoft,
   },
+  profileName: { ...Type.bodyStrong, maxWidth: PROFILE_NAME_MAX },
   accountBtn: {
     width: TOUCH_TARGET_MIN,
     height: TOUCH_TARGET_MIN,
@@ -940,15 +983,29 @@ const styles = StyleSheet.create({
     borderWidth: HAIRLINE,
     borderColor: Colors.goldSoft,
   },
+  signIn: {
+    minHeight: TOUCH_TARGET_MIN,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.slim,
+    paddingHorizontal: Spacing.roomy,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.bgSurface,
+    borderWidth: HAIRLINE,
+    borderColor: Colors.goldBorder,
+  },
+  signInText: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.md, color: Colors.gold },
 
-  header: { alignItems: "center", paddingTop: Spacing.lg, paddingBottom: Spacing.cosy },
-  wordmarkRow: { flexDirection: "row", alignItems: "center", gap: Spacing.snug },
+  wordmarkRow: { alignSelf: "center" },
   devBadge: {
+    position: "absolute",
+    top: 0,
+    right: 0,
     backgroundColor: Colors.danger,
     borderRadius: Radius.sm,
     paddingHorizontal: Spacing.slim,
     paddingVertical: Spacing.xxs,
-    alignSelf: "center",
   },
   devBadgeText: {
     fontFamily: "Inter_600SemiBold",
@@ -957,86 +1014,132 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
 
-  playBlock: { flex: 1, justifyContent: "center", paddingHorizontal: Spacing.lg, gap: Spacing.cosy },
+  portraitBody: { flex: 1, justifyContent: "center", gap: Spacing.lg },
+  playBlock: { paddingHorizontal: Spacing.lg, gap: Spacing.cosy },
+  portraitNav: { paddingHorizontal: Spacing.lg, marginTop: Spacing.md },
 
+  heroShell: { borderRadius: Radius.full, ...Shadow.gold },
   hero: {
-    minHeight: TOUCH_TARGET_MIN,
-    borderRadius: Radius.md,
-    overflow: "hidden",
-    borderWidth: HAIRLINE,
-    borderColor: Colors.gold,
-  },
-  heroFill: {
+    minHeight: HERO_DISC + 2 * Spacing.sm,
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.roomy,
     gap: Spacing.wide,
+    paddingLeft: Spacing.sm,
+    paddingRight: Spacing.roomy,
+    borderRadius: Radius.full,
+    overflow: "hidden",
+    backgroundColor: Colors.gold,
   },
+  heroHighlight: {
+    position: "absolute",
+    top: 0,
+    left: Spacing.xl,
+    right: Spacing.xl,
+    height: HAIRLINE,
+    backgroundColor: Highlight.clear,
+  },
+  heroDisc: {
+    width: HERO_DISC,
+    height: HERO_DISC,
+    borderRadius: Radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.bgCard,
+  },
+  heroText: { flex: 1 },
   heroLabel: {
     fontFamily: "Rajdhani_700Bold",
     fontSize: FontSize.xl,
-    color: Colors.bgCard,
-    letterSpacing: 0.5,
+    color: Colors.bg,
+    letterSpacing: HERO_TRACKING,
   },
-  heroSublabel: { fontFamily: "Inter_500Medium", fontSize: FontSize.xs, color: Colors.bgCard },
+  heroSublabel: { fontFamily: "Inter_500Medium", fontSize: FontSize.xs, color: Colors.bg },
 
   tileGrid: { gap: Spacing.cosy },
   tileRow: { flexDirection: "row", gap: Spacing.cosy },
   tileSlot: { flex: 1 },
   tile: {
     flexGrow: 1,
-    minHeight: TOUCH_TARGET_MIN,
+    minHeight: TILE_MIN_H,
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.sm,
-    backgroundColor: Colors.bgCard,
-    borderRadius: Radius.md,
     paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.snug,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.lg,
+    overflow: "hidden",
+    backgroundColor: Colors.felt,
     borderWidth: HAIRLINE,
     borderColor: Colors.goldBorder,
   },
-  tileDisabled: { borderColor: Colors.border, opacity: 0.6 },
+  tileDisabled: { backgroundColor: Colors.bgCard, borderColor: Colors.border },
+  tileHighlight: {
+    position: "absolute",
+    top: 0,
+    left: Spacing.md,
+    right: Spacing.md,
+    height: HAIRLINE,
+    backgroundColor: Highlight.soft,
+  },
+  tileLock: { position: "absolute", top: Spacing.cosy, right: Spacing.cosy },
+  tileDisc: {
+    width: TILE_DISC,
+    height: TILE_DISC,
+    borderRadius: Radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.goldGhost,
+    borderWidth: HAIRLINE,
+    borderColor: Colors.goldSoft,
+  },
+  tileDiscDisabled: { backgroundColor: "transparent", borderColor: Colors.border },
   tileLabel: {
     fontFamily: "Rajdhani_600SemiBold",
     fontSize: FontSize.md,
     color: Colors.text,
     textAlign: "center",
   },
-  quietRowSlot: { marginTop: "auto", paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
-  quietRow: {
-    minHeight: TOUCH_TARGET_MIN,
+  tileLabelDisabled: { color: Colors.textSecondary },
+
+  nav: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.cosy,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: HAIRLINE,
-    borderColor: Colors.border,
+    alignSelf: "stretch",
+    paddingTop: Spacing.sm,
+    borderTopWidth: HAIRLINE,
+    borderTopColor: Colors.border,
   },
-  quietLabel: { ...Type.label, flex: 1 },
+  navItem: {
+    flex: 1,
+    minHeight: TOUCH_TARGET_MIN,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
+    borderRadius: Radius.md,
+  },
+  navLabel: { ...Type.label },
 
   inviteCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.cosy,
-    marginHorizontal: Spacing.lg,
-    padding: Spacing.cosy,
-    borderRadius: Radius.md,
+    paddingVertical: Spacing.sm,
+    paddingLeft: Spacing.md,
+    paddingRight: Spacing.sm,
+    borderRadius: Radius.full,
     backgroundColor: Colors.bgSurface,
     borderWidth: HAIRLINE,
-    borderColor: Colors.gold,
+    borderColor: Colors.goldBorder,
   },
   inviteText: { ...Type.bodyStrong, flex: 1 },
   inviteJoin: {
     minHeight: TOUCH_TARGET_MIN,
     justifyContent: "center",
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.roomy,
+    borderRadius: Radius.full,
     backgroundColor: Colors.gold,
   },
-  inviteJoinText: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.md, color: Colors.bgCard },
+  inviteJoinText: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.md, color: Colors.bg },
 
   landscapeRow: { flex: 1, flexDirection: "row" },
   brandColumn: {
@@ -1044,19 +1147,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: Spacing.md,
-    gap: Spacing.md,
-    borderRightWidth: HAIRLINE,
-    borderRightColor: Colors.border,
+    gap: Spacing.lg,
   },
   playColumn: { flex: 1 },
   playColumnContent: {
     flexGrow: 1,
-    padding: Spacing.md,
-    gap: Spacing.cosy,
-    justifyContent: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    gap: Spacing.md,
   },
+  playGroup: { flexGrow: 1, justifyContent: "center", gap: Spacing.cosy },
 
-  playerUnit: { alignItems: "center", gap: Spacing.sm, alignSelf: "stretch" },
+  playerUnit: { alignItems: "center", gap: Spacing.cosy, alignSelf: "stretch" },
   avatarBtn: { alignItems: "center", gap: Spacing.xs, minHeight: TOUCH_TARGET_MIN },
   playerName: { ...Type.bodyStrong, maxWidth: "100%" },
 
@@ -1069,12 +1171,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: Spacing.slim,
     paddingHorizontal: Spacing.snug,
-    borderRadius: Radius.md,
+    borderRadius: Radius.full,
     backgroundColor: Colors.bgSurface,
     borderWidth: HAIRLINE,
     borderColor: Colors.goldSoft,
   },
-  pillQuiet: { backgroundColor: "transparent", borderColor: Colors.border, alignSelf: "stretch" },
   pillText: { ...Type.label, color: Colors.text },
   pillBadge: {
     minWidth: BADGE_SIZE,

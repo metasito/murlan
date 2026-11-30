@@ -42,7 +42,7 @@ export interface DepthBand {
 export const DEPTH_BANDS: Record<Depth, DepthBand> = {
   far: {
     scale: 0.6,
-    opacity: 0.13,
+    opacity: 0.2,
     rise: 0.9 * EM,
     sway: 0.18 * EM,
     tilt: 4.5,
@@ -52,7 +52,7 @@ export const DEPTH_BANDS: Record<Depth, DepthBand> = {
   },
   mid: {
     scale: 0.75,
-    opacity: 0.2,
+    opacity: 0.28,
     rise: 1.5 * EM,
     sway: 0.34 * EM,
     tilt: 6.5,
@@ -62,7 +62,7 @@ export const DEPTH_BANDS: Record<Depth, DepthBand> = {
   },
   near: {
     scale: 0.95,
-    opacity: 0.3,
+    opacity: 0.4,
     rise: 2.4 * EM,
     sway: 0.55 * EM,
     tilt: 9,

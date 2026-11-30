@@ -7,15 +7,15 @@ import { Platform, StyleSheet, View, type KeyDownEvent, type LayoutChangeEvent }
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
-import { physicalTouchTarget } from "@/components/cardFaceModel";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { a11yHidden, a11yState, a11yValue } from "@/lib/a11y";
-import { Colors, Motion, Radius, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Motion, Radius, Shadow, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 const TRACK_H = 4;
-// The floor is physical size, not a fraction of the track — same rule as the
-// control rail's knobs (components/cardFaceModel.ts).
-const THUMB = physicalTouchTarget(1);
+// Only what is drawn. The touch target is the whole full-width, 44pt-tall row
+// the gesture is attached to, so the disc can be sized for the eye.
+const THUMB = 22;
+const THUMB_RING = 2;
 /** The range the 0..1 position is announced over: `accessibilityValue` holds
  * whole numbers only (lib/a11y.tsx). */
 const PERCENT = 100;
@@ -190,6 +190,9 @@ const styles = StyleSheet.create({
     width: THUMB,
     height: THUMB,
     borderRadius: Radius.full,
-    backgroundColor: Colors.gold,
+    backgroundColor: Colors.goldLit,
+    borderWidth: THUMB_RING,
+    borderColor: Colors.gold,
+    ...Shadow.raised,
   },
 });

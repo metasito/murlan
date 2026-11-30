@@ -24,9 +24,18 @@ export function RatingSummary({ rating, style }: { rating: RatingDto; style?: St
   );
 }
 
+/** One step past `FontSize.hero`: the rating is the screen's whole subject wherever it stands. */
+const VALUE_SIZE = FontSize.hero + FontSize.sm;
+
 const styles = StyleSheet.create({
   block: { alignItems: "center", gap: Spacing.xxs, paddingBottom: Spacing.md },
-  value: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.hero, color: Colors.gold },
-  season: { ...Type.label },
+  value: {
+    fontFamily: "Rajdhani_700Bold",
+    fontSize: VALUE_SIZE,
+    lineHeight: VALUE_SIZE,
+    color: Colors.gold,
+    fontVariant: ["tabular-nums"],
+  },
+  season: { ...Type.label, color: Colors.text },
   rounds: { ...Type.caption, textAlign: "center" },
 });

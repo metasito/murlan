@@ -87,7 +87,7 @@ describe('in-game settings sheet rows', () => {
   it('flips the sound glyph when the row mutes', async () => {
     const view = await mount();
     expect(glyphsOf(view)).toEqual(
-      charsFor(['volume-2', 'music', 'smartphone', 'eye', 'corner-down-left'])
+      charsFor(['volume-2', 'music', 'smartphone', 'eye', 'corner-down-left', 'log-out'])
     );
 
     await act(async () => {

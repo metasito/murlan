@@ -93,9 +93,11 @@ jest.mock('react-native-gesture-handler/lib/module/GestureHandlerRootViewContext
 // A Modal is its own native window, outside that root: what it holds needs its own.
 jest.mock('@/components/AppModal', () => {
   const React = require('react') as typeof import('react');
-  const { AppModal } = jest.requireActual<typeof import('@/components/AppModal')>('@/components/AppModal');
+  const actual = jest.requireActual<typeof import('@/components/AppModal')>('@/components/AppModal');
+  const { AppModal } = actual;
   const RootContext = require('react-native-gesture-handler/lib/module/GestureHandlerRootViewContext').default;
   return {
+    ...actual,
     AppModal: (props: React.ComponentProps<typeof AppModal>) =>
       React.createElement(AppModal, props, React.createElement(RootContext, { value: false }, props.children)),
   };

@@ -9,7 +9,6 @@ import {
   Colors,
   FontSize,
   Motion,
-  Scrim,
   Spacing,
   Layer,
 } from "@/lib/theme";
@@ -128,7 +127,7 @@ const railStyles = StyleSheet.create({
   knob: {
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Scrim.heavy,
+    backgroundColor: Colors.chipFill,
     borderWidth: 1,
     borderColor: Colors.goldBorder,
   },
@@ -154,7 +153,7 @@ export const portraitOverlayStyles = StyleSheet.create({
     fontFamily: "Rajdhani_700Bold",
     fontSize: FontSize.xl,
     color: Colors.text,
-    letterSpacing: 1,
+    letterSpacing: 0.5,
     textAlign: "center",
   },
   sub: {

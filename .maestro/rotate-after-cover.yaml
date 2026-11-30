@@ -20,13 +20,13 @@ appId: "${MAESTRO_APP_ID}"
       - extendedWaitUntil:
           notVisible: "Salta il tutorial"
           timeout: 30000
-- assertVisible: "Offline"
-- tapOn: "Offline"
+- assertVisible: "Gioca contro l'IA"
+- tapOn: "Gioca contro l'IA"
 - assertVisible: "Manche secca.*"
 - tapOn: "Manche secca.*"
-- assertVisible: "Inizia Partita"
+- assertVisible: "Inizia partita"
 - tapOn:
-    text: "Inizia Partita"
+    text: "Inizia partita"
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:

@@ -4,9 +4,35 @@
 // iOS, so one opened in landscape rotates the whole app and leaves the screen
 // underneath laid out for the old size — every tap then lands on nothing.
 import React from "react";
-import { Modal } from "react-native";
+import { Modal, StyleSheet } from "react-native";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { OrientationProvider } from "@/lib/device/orientation";
+import { Colors, FontSize, Radius, Shadow, Spacing, Type } from "@/lib/theme";
+
+const CARD_MAX_W = 360;
+
+/** The one look every dialog drawn inside an AppModal shares: its dimmed backdrop, its card, its title. */
+export const modalSurface = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: Colors.overlay,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.lg,
+  },
+  card: {
+    width: "100%",
+    maxWidth: CARD_MAX_W,
+    backgroundColor: Colors.bgCard,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderStrong,
+    padding: Spacing.lg,
+    gap: Spacing.cosy,
+    ...Shadow.overlay,
+  },
+  title: { ...Type.heading, fontSize: FontSize.xl, letterSpacing: 0.5 },
+});
 
 export function AppModal({
   visible = true,

@@ -69,7 +69,7 @@ test("Friends and Ranking read as one word each, in every locale, at a tight lan
     await setLocale(page, key);
 
     const friends = copy["home.friendsLabel"];
-    const ranking = copy["home.leaderboard"];
+    const ranking = copy["ladder.title"];
 
     expect(await lineCount(page, friends), `"${friends}" (${key}) wraps`).toBe(1);
     expect(await lineCount(page, ranking), `"${ranking}" (${key}) wraps`).toBe(1);

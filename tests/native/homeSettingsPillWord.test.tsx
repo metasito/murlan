@@ -79,15 +79,14 @@ describe('the landscape Settings pill', () => {
     await r.unmount();
   });
 
-  // Portrait's account bar is icon-only for every entry, and #826 does not
-  // touch it — a word there would be the only one in a uniform row.
-  it('is not what portrait draws', async () => {
+  // The bottom nav is one row in both orientations, every entry icon over word.
+  it('carries the word in portrait too', async () => {
     mockLandscape = false;
     authUser = { id: 'u1', username: 'Ana', tutorialSeenAt: null };
     const r = await mount();
 
-    expect(screen.queryByTestId('home-account-settings')).toBeNull();
-    expect(screen.queryByText(t('home.settingsA11yLabel'), HIDDEN)).toBeNull();
+    const pill = screen.getByTestId('home-account-settings');
+    expect(within(pill).getByText(t('home.settingsA11yLabel'), HIDDEN)).toBeTruthy();
 
     await r.unmount();
   });

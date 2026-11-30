@@ -9,7 +9,7 @@ import { a11yHidden } from "@/lib/a11y";
 
 export type AvatarSize = "sm" | "md" | "lg" | "xl";
 
-const DIAMETER: Record<AvatarSize, number> = { sm: 30, md: 36, lg: 42, xl: 52 };
+export const DIAMETER: Record<AvatarSize, number> = { sm: 30, md: 36, lg: 42, xl: 52 };
 const INITIAL: Record<AvatarSize, number> = {
   sm: FontSize.sm,
   md: FontSize.md,
@@ -21,6 +21,9 @@ const GLYPH_RATIO = 0.44;
 const RING = 1;
 const DOT_RATIO = 0.26;
 const DOT_BORDER = 2;
+const BADGE_RATIO = 0.42;
+const BADGE_GLYPH_RATIO = 0.62;
+const BADGE_OVERHANG = -2;
 
 export function Avatar({
   name,
@@ -28,6 +31,7 @@ export function Avatar({
   ring = false,
   /** Undefined draws no dot at all — an avatar with no presence to report. */
   online,
+  bot = false,
   style,
 }: {
   /** Absent for a seat still waiting: the circle then carries the invite glyph. */
@@ -35,17 +39,21 @@ export function Avatar({
   size?: AvatarSize;
   /** The hairline that marks the signed-in account's own avatar. */
   ring?: boolean;
+  /** A bot has no presence, so its mark takes the corner the online dot would. */
   online?: boolean;
+  bot?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const diameter = DIAMETER[size];
   const dot = Math.round(diameter * DOT_RATIO);
+  const badge = Math.round(diameter * BADGE_RATIO);
   return (
     <View
       style={[
         styles.circle,
         { width: diameter, height: diameter },
         name === undefined && styles.vacant,
+        bot && styles.bot,
         ring && styles.ring,
         style,
       ]}
@@ -59,11 +67,15 @@ export function Avatar({
           {...a11yHidden()}
         />
       ) : (
-        <Text style={[styles.initial, { fontSize: INITIAL[size] }]}>
+        <Text style={[styles.initial, bot && styles.botInitial, { fontSize: INITIAL[size] }]}>
           {name.charAt(0).toUpperCase()}
         </Text>
       )}
-      {online !== undefined && (
+      {bot ? (
+        <View style={[styles.badge, { width: badge, height: badge }]}>
+          <Ionicons name="sparkles" size={Math.round(badge * BADGE_GLYPH_RATIO)} color={Colors.gold} {...a11yHidden()} />
+        </View>
+      ) : online !== undefined && (
         <View
           style={[
             styles.dot,
@@ -85,8 +97,21 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   vacant: { backgroundColor: Colors.bgCard },
+  bot: { backgroundColor: Colors.bgElevated, borderWidth: RING, borderColor: Colors.goldSoft },
   ring: { borderWidth: RING, borderColor: Colors.gold },
   initial: { fontFamily: "Rajdhani_700Bold", color: Colors.gold },
+  botInitial: { color: Colors.text },
+  badge: {
+    position: "absolute",
+    bottom: BADGE_OVERHANG,
+    right: BADGE_OVERHANG,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.bgCard,
+    borderWidth: RING,
+    borderColor: Colors.goldBorder,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   dot: {
     position: "absolute",
     bottom: 0,

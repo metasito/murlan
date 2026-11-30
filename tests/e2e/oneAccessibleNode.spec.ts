@@ -147,7 +147,7 @@ test("a revisited room screen carries the room code on exactly one accessible no
     await registerNewAccount(page, uniqueUsername(username));
     await goToOnlineLobby(page);
     await page.getByRole("radio", { name: "2 giocatori", exact: true }).click();
-    await page.getByRole("button", { name: "Crea Stanza" }).click();
+    await page.getByRole("button", { name: "Crea stanza" }).click();
     await page.waitForURL(/\/room/);
   }
 
@@ -162,7 +162,7 @@ test("a revisited room screen carries the room code on exactly one accessible no
   await page.getByRole("button", { name: "Impostazioni" }).first().click();
   await page.getByTestId("settings-exit").click();
   await page.getByTestId("confirm-accept").click();
-  await page.getByRole("button", { name: "Crea Stanza" }).waitFor();
+  await page.getByRole("button", { name: "Crea stanza" }).waitFor();
   await page.goto(baseURL!);
   await page.getByRole("button", { name: "Impostazioni" }).first().click();
   await page.getByRole("button", { name: "Esci da questo account" }).click();

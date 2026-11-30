@@ -24,7 +24,8 @@ import { api } from "@/lib/query-client";
 import { reportablePlatform } from "@/lib/errorReporting";
 import { hapticsAvailable } from "@/lib/platform";
 import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, Spacing, Radius, FontSize, Type, Shadow, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Spacing, Radius, FontSize, Opacity, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { MenuButton } from "@/components/MenuButton";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation, type Locale, type TranslationKey } from "@/lib/i18n";
 import { registerForPush } from "@/lib/device/pushRegistration";
@@ -34,7 +35,7 @@ import type { LegalPage } from "@/shared/legalPages";
 import type { MotionPreference } from "@/lib/accessibility";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import Constants from "expo-constants";
-import { AppModal } from "./AppModal";
+import { AppModal, modalSurface } from "./AppModal";
 
 interface Props {
   visible: boolean;
@@ -43,6 +44,14 @@ interface Props {
 
 /** Room for a couple of sentences without the send button leaving the screen. */
 const BUG_INPUT_MIN_H = 96;
+const CARD_MAX_W = 400;
+const ROW_H = 52;
+const HEADER_H = 56;
+const ICON = 18;
+const ICON_W = 22;
+const TRAILING_ICON = 16;
+/** Hairlines start where the labels do, past the glyph column. */
+const HAIRLINE_INSET = ICON_W + Spacing.cosy;
 
 /** A setting: its glyph, label and sublabel, then its control beside them or, `stacked`, below them. */
 function SettingRow({
@@ -61,8 +70,8 @@ function SettingRow({
   return (
     <View style={stacked ? styles.stackRow : styles.row}>
       <View style={styles.rowLeft}>
-        <Feather name={icon} size={FontSize.lg} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
-        <View style={stacked ? styles.rowLabels : undefined}>
+        <Feather name={icon} size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
+        <View style={styles.rowLabels}>
           <Text style={styles.label}>{label}</Text>
           <Text style={styles.sublabel}>{sublabel}</Text>
         </View>
@@ -72,12 +81,28 @@ function SettingRow({
   );
 }
 
-/** A one-tap action under the settings: its label, busy while it runs. */
+/** Rows that belong together, on one inset surface with a hairline between each. */
+function Group({ children }: { children: React.ReactNode }) {
+  const rows = React.Children.toArray(children).filter(Boolean);
+  return (
+    <View style={styles.group}>
+      {rows.map((row, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && <View style={styles.hairline} />}
+          {row}
+        </React.Fragment>
+      ))}
+    </View>
+  );
+}
+
+/** A one-tap action: its label, busy while it runs, and where it leads. */
 function ActionRow({
   icon,
   label,
   hint,
   onPress,
+  leaves = false,
   busy = false,
   busyLabel,
 }: {
@@ -85,6 +110,8 @@ function ActionRow({
   label: string;
   hint: string;
   onPress: () => void;
+  /** Opens outside the app, so the trailing glyph says so. */
+  leaves?: boolean;
   busy?: boolean;
   busyLabel?: string;
 }) {
@@ -96,11 +123,17 @@ function ActionRow({
       accessibilityLabel={label}
       {...a11yHint.props}
       {...a11yState({ role: "button", disabled: busy, busy })}
-      style={({ pressed }) => [styles.bugBtn, pressed && !busy && { opacity: 0.8 }, busy && styles.accountBtnDisabled]}
+      style={({ pressed }) => [styles.actionRow, pressed && !busy && styles.rowPressed, busy && styles.rowBusy]}
     >
       {a11yHint.node}
-      <Feather name={icon} size={FontSize.md} color={Colors.gold} {...a11yHidden()} />
-      <Text style={styles.bugBtnText} {...a11yHidden()}>{busy && busyLabel ? busyLabel : label}</Text>
+      <Feather name={icon} size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
+      <Text style={styles.actionLabel} {...a11yHidden()}>{busy && busyLabel ? busyLabel : label}</Text>
+      <Feather
+        name={leaves ? "external-link" : "chevron-right"}
+        size={TRAILING_ICON}
+        color={Colors.textMuted}
+        {...a11yHidden()}
+      />
     </Pressable>
   );
 }
@@ -281,139 +314,132 @@ export function SettingsModal({ visible, onClose }: Props) {
               accessibilityRole="button"
               accessibilityLabel={t("settings.closeA11yLabel")}
               hitSlop={Spacing.xs}
-              style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.6 : 1 }]}
+              style={({ pressed }) => [styles.closeBtn, pressed && { opacity: Opacity.pressed }]}
             >
               <Feather name="x" size={FontSize.xl} color={Colors.text} {...a11yHidden()} />
             </Pressable>
           </View>
 
-          <ScrollView testID="settings-scroll" style={styles.body} showsVerticalScrollIndicator>
-            <SettingRow
-              icon={soundVolume === 0 ? "volume-x" : "volume-2"}
-              label={t("settings.sounds")}
-              sublabel={t("settings.soundsSubtitle")}
-              stacked
-            >
-              <Slider
-                value={soundVolume}
-                onValueChange={setSoundVolume}
-                a11yLabel={t("settings.volumeA11yLabel")}
-                valueText={volumeText(soundVolume)}
-              />
-            </SettingRow>
-
-            <SettingRow icon="music" label={t("settings.music")} sublabel={t("settings.musicSubtitle")} stacked>
-              <Slider
-                value={musicVolume}
-                onValueChange={setMusicVolume}
-                a11yLabel={t("settings.musicVolumeA11yLabel")}
-                valueText={volumeText(musicVolume)}
-              />
-            </SettingRow>
-
-            {hapticsAvailable && (
-              <SettingRow icon="smartphone" label={t("settings.haptics")} sublabel={t("settings.hapticsSubtitle")}>
-                <Toggle
-                  value={hapticsEnabled}
-                  onValueChange={toggleHaptics}
-                  a11yLabel={t("settings.hapticsA11yLabel")}
-                  a11yHint={t("settings.hapticsA11yHint")}
+          <ScrollView
+            testID="settings-scroll"
+            style={styles.body}
+            contentContainerStyle={styles.bodyContent}
+            showsVerticalScrollIndicator
+          >
+            <Group>
+              <SettingRow
+                icon={soundVolume === 0 ? "volume-x" : "volume-2"}
+                label={t("settings.sounds")}
+                sublabel={t("settings.soundsSubtitle")}
+                stacked
+              >
+                <Slider
+                  value={soundVolume}
+                  onValueChange={setSoundVolume}
+                  a11yLabel={t("settings.volumeA11yLabel")}
+                  valueText={volumeText(soundVolume)}
                 />
               </SettingRow>
-            )}
-
-            <SettingRow icon="activity" label={t("settings.screenShake")} sublabel={t("settings.screenShakeSubtitle")}>
-              <Toggle
-                value={screenShake}
-                onValueChange={setScreenShake}
-                a11yLabel={t("settings.screenShakeA11yLabel")}
-                a11yHint={t("settings.screenShakeA11yHint")}
-              />
-            </SettingRow>
-
-            <SettingRow icon="film" label={t("settings.motion")} sublabel={t("settings.motionSubtitle")} stacked>
-              <ChoiceChips
-                choices={MOTION_CHOICES.map((v) => ({ value: v, label: t(MOTION_LABELS[v]) }))}
-                value={motion}
-                onChange={setMotion}
-                weight="caption"
-                a11yLabel={t("settings.motionA11yLabel")}
-              />
-            </SettingRow>
-
-            <SettingRow icon="globe" label={t("settings.language")} sublabel={t("settings.languageSubtitle")}>
-              <ChoiceChips
-                choices={locales.map((code) => ({
-                  value: code,
-                  label: code.toUpperCase(),
-                  a11yLabel: localeLabels[code],
-                }))}
-                value={locale}
-                onChange={handleSelectLocale}
-                weight="caption"
-                fill={false}
-              />
-            </SettingRow>
-
-            <View style={styles.divider} />
-
-            {/* Opened in place rather than in a Modal of its own: this screen
-                is already a Modal, and a second one over it is unreliable on
-                iOS. One tap either way. */}
-            <Pressable
-              onPress={() => {
-                uiFeedback("selection");
-                setBugOpen((open) => !open);
-              }}
-              accessibilityLabel={t("settings.reportBug")}
-              {...bugHint.props}
-              {...a11yState({ role: "button", expanded: bugOpen })}
-              style={({ pressed }) => [styles.bugBtn, pressed && { opacity: 0.8 }]}
-            >
-              {bugHint.node}
-              <Feather name="alert-circle" size={FontSize.md} color={Colors.gold} {...a11yHidden()} />
-              <Text style={styles.bugBtnText} {...a11yHidden()}>{t("settings.reportBug")}</Text>
-            </Pressable>
-
-            {bugOpen && (
-              <KeyboardAvoidingView
-                behavior={keyboardBehavior({ contentAdjustsInsets: false })}
-                style={styles.bugForm}
-              >
-                <Text style={styles.bugHint}>{t("settings.reportBugPrompt")}</Text>
-                <TextInput
-                  value={bugText}
-                  onChangeText={setBugText}
-                  multiline
-                  editable={!sendingBug}
-                  placeholder={t("settings.reportBugPlaceholder")}
-                  placeholderTextColor={Colors.textMuted}
-                  accessibilityLabel={t("settings.reportBugFieldA11yLabel")}
-                  style={styles.bugInput}
+              <SettingRow icon="music" label={t("settings.music")} sublabel={t("settings.musicSubtitle")} stacked>
+                <Slider
+                  value={musicVolume}
+                  onValueChange={setMusicVolume}
+                  a11yLabel={t("settings.musicVolumeA11yLabel")}
+                  valueText={volumeText(musicVolume)}
                 />
-                <Pressable
-                  onPress={handleSendBugReport}
-                  disabled={sendingBug || bugText.trim().length === 0}
-                  accessibilityLabel={t("settings.reportBugSend")}
-                  {...a11yState({
-                    role: "button",
-                    disabled: sendingBug || bugText.trim().length === 0,
-                    busy: sendingBug,
-                  })}
-                  style={({ pressed }) => [
-                    styles.bugSend,
-                    (sendingBug || bugText.trim().length === 0) && styles.bugSendDisabled,
-                    pressed && !sendingBug && { opacity: 0.85 },
-                  ]}
-                >
-                  <Text style={styles.bugSendText} {...a11yHidden()}>
-                    {sendingBug ? t("settings.reportBugSending") : t("settings.reportBugSend")}
-                  </Text>
-                </Pressable>
-              </KeyboardAvoidingView>
-            )}
+              </SettingRow>
+            </Group>
 
-            <View style={styles.actions}>
+            <Group>
+              {hapticsAvailable && (
+                <SettingRow icon="smartphone" label={t("settings.haptics")} sublabel={t("settings.hapticsSubtitle")}>
+                  <Toggle
+                    value={hapticsEnabled}
+                    onValueChange={toggleHaptics}
+                    a11yLabel={t("settings.hapticsA11yLabel")}
+                    a11yHint={t("settings.hapticsA11yHint")}
+                  />
+                </SettingRow>
+              )}
+              <SettingRow icon="activity" label={t("settings.screenShake")} sublabel={t("settings.screenShakeSubtitle")}>
+                <Toggle
+                  value={screenShake}
+                  onValueChange={setScreenShake}
+                  a11yLabel={t("settings.screenShakeA11yLabel")}
+                  a11yHint={t("settings.screenShakeA11yHint")}
+                />
+              </SettingRow>
+              <SettingRow icon="film" label={t("settings.motion")} sublabel={t("settings.motionSubtitle")} stacked>
+                <ChoiceChips
+                  choices={MOTION_CHOICES.map((v) => ({ value: v, label: t(MOTION_LABELS[v]) }))}
+                  value={motion}
+                  onChange={setMotion}
+                  weight="caption"
+                  a11yLabel={t("settings.motionA11yLabel")}
+                />
+              </SettingRow>
+              <SettingRow icon="globe" label={t("settings.language")} sublabel={t("settings.languageSubtitle")} stacked>
+                <ChoiceChips
+                  choices={locales.map((code) => ({ value: code, label: localeLabels[code] }))}
+                  value={locale}
+                  onChange={handleSelectLocale}
+                  weight="caption"
+                />
+              </SettingRow>
+            </Group>
+
+            <Group>
+              {/* Opened in place rather than in a Modal of its own: this screen
+                  is already a Modal, and a second one over it is unreliable on
+                  iOS. One tap either way. */}
+              <View>
+                <Pressable
+                  onPress={() => {
+                    uiFeedback("selection");
+                    setBugOpen((open) => !open);
+                  }}
+                  accessibilityLabel={t("settings.reportBug")}
+                  {...bugHint.props}
+                  {...a11yState({ role: "button", expanded: bugOpen })}
+                  style={({ pressed }) => [styles.actionRow, pressed && styles.rowPressed]}
+                >
+                  {bugHint.node}
+                  <Feather name="alert-circle" size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
+                  <Text style={styles.actionLabel} {...a11yHidden()}>{t("settings.reportBug")}</Text>
+                  <Feather
+                    name={bugOpen ? "chevron-up" : "chevron-down"}
+                    size={TRAILING_ICON}
+                    color={Colors.textMuted}
+                    {...a11yHidden()}
+                  />
+                </Pressable>
+
+                {bugOpen && (
+                  <KeyboardAvoidingView
+                    behavior={keyboardBehavior({ contentAdjustsInsets: false })}
+                    style={styles.bugForm}
+                  >
+                    <Text style={styles.bugHint}>{t("settings.reportBugPrompt")}</Text>
+                    <TextInput
+                      value={bugText}
+                      onChangeText={setBugText}
+                      multiline
+                      editable={!sendingBug}
+                      placeholder={t("settings.reportBugPlaceholder")}
+                      placeholderTextColor={Colors.textMuted}
+                      accessibilityLabel={t("settings.reportBugFieldA11yLabel")}
+                      style={styles.bugInput}
+                    />
+                    <MenuButton
+                      label={sendingBug ? t("settings.reportBugSending") : t("settings.reportBugSend")}
+                      accessibilityLabel={t("settings.reportBugSend")}
+                      onPress={handleSendBugReport}
+                      disabled={sendingBug || bugText.trim().length === 0}
+                      size="sm"
+                    />
+                  </KeyboardAvoidingView>
+                )}
+              </View>
               {user && (
                 <ActionRow
                   icon="download"
@@ -429,30 +455,31 @@ export function SettingsModal({ visible, onClose }: Props) {
                 label={t("legal.privacyPolicy")}
                 hint={t("legal.opensInBrowserA11yHint")}
                 onPress={() => showLegalPage("privacy")}
+                leaves
               />
               <ActionRow
                 icon="file-text"
                 label={t("legal.terms")}
                 hint={t("legal.opensInBrowserA11yHint")}
                 onPress={() => showLegalPage("terms")}
+                leaves
               />
-            </View>
+            </Group>
 
             {user && (
-              <>
-                <View style={styles.divider} />
-
+              <Group>
                 <Pressable
                   onPress={confirmLogout}
                   disabled={loggingOut}
                   accessibilityLabel={t("settings.logoutA11yLabel")}
                   {...a11yState({ role: "button", disabled: loggingOut, busy: loggingOut })}
                   style={({ pressed }) => [
-                    styles.accountBtn,
-                    pressed && !loggingOut && styles.logoutPressed,
-                    loggingOut && styles.accountBtnDisabled,
+                    styles.actionRow,
+                    pressed && !loggingOut && styles.rowPressed,
+                    loggingOut && styles.rowBusy,
                   ]}
                 >
+                  <Feather name="log-out" size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
                   <Text style={styles.logoutLabel} {...a11yHidden()}>
                     {t("settings.logout")}
                   </Text>
@@ -465,17 +492,18 @@ export function SettingsModal({ visible, onClose }: Props) {
                   {...deleteHint.props}
                   {...a11yState({ role: "button", disabled: deleting, busy: deleting })}
                   style={({ pressed }) => [
-                    styles.accountBtn,
+                    styles.actionRow,
                     pressed && !deleting && styles.deletePressed,
-                    deleting && styles.accountBtnDisabled,
+                    deleting && styles.rowBusy,
                   ]}
                 >
                   {deleteHint.node}
+                  <Feather name="trash-2" size={ICON} color={Colors.dangerDim} style={styles.icon} {...a11yHidden()} />
                   <Text style={styles.deleteLabel} {...a11yHidden()}>
                     {deleting ? t("settings.deleting") : t("settings.deleteAccount")}
                   </Text>
                 </Pressable>
-              </>
+              </Group>
             )}
 
             {appVersion && <Text style={styles.version}>{t("settings.version", { version: appVersion })}</Text>}
@@ -497,109 +525,86 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.overlay,
     justifyContent: "center",
     alignItems: "center",
-    padding: Spacing.lg,
+    padding: Spacing.md,
   },
   card: {
-    width: "100%",
-    maxWidth: 340,
-    backgroundColor: Colors.bgCard,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-    maxHeight: "90%",
-    ...Shadow.overlay,
+    ...modalSurface.card,
+    maxWidth: CARD_MAX_W,
+    maxHeight: "92%",
+    paddingHorizontal: 0,
+    paddingTop: Spacing.sm,
+    paddingBottom: 0,
+    gap: Spacing.xs,
   },
-  body: {
-    flexShrink: 1,
-  },
+  body: { flexShrink: 1 },
+  bodyContent: { gap: Spacing.cosy, paddingHorizontal: Spacing.md, paddingBottom: Spacing.md },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: Spacing.sm,
+    minHeight: HEADER_H,
+    paddingLeft: Spacing.lg,
+    paddingRight: Spacing.md,
   },
-  title: {
-    ...Type.heading,
-    color: Colors.gold,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-  },
+  title: modalSurface.title,
   closeBtn: {
     width: TOUCH_TARGET_MIN,
     height: TOUCH_TARGET_MIN,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: -Spacing.sm,
   },
+  group: {
+    backgroundColor: Colors.bgSurface,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: Spacing.cosy,
+    overflow: "hidden",
+  },
+  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.borderStrong, marginLeft: HAIRLINE_INSET },
   row: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    minHeight: TOUCH_TARGET_MIN,
-    paddingVertical: Spacing.slim,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    gap: Spacing.sm,
+    minHeight: ROW_H,
+    paddingVertical: Spacing.sm,
   },
-  rowLeft: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
-  icon: { width: 24, textAlign: "center" },
+  rowLeft: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
+  icon: { width: ICON_W, textAlign: "center" },
   label: { ...Type.bodyStrong, color: Colors.text },
   sublabel: { ...Type.caption },
-  stackRow: { gap: Spacing.slim, paddingVertical: Spacing.slim },
+  stackRow: { gap: Spacing.sm, paddingVertical: Spacing.cosy },
   rowLabels: { flexShrink: 1 },
-  divider: {
-    height: 1,
-    backgroundColor: Colors.border,
-    marginTop: Spacing.md,
-    marginBottom: Spacing.sm,
-  },
-  bugBtn: {
+  actionRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
-    minHeight: TOUCH_TARGET_MIN,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    gap: Spacing.cosy,
+    minHeight: ROW_H,
+    marginHorizontal: -Spacing.cosy,
+    paddingHorizontal: Spacing.cosy,
   },
-  bugBtnText: { ...Type.bodyStrong, color: Colors.text },
-  bugForm: { gap: Spacing.sm, marginTop: Spacing.sm },
-  actions: { gap: Spacing.sm, marginTop: Spacing.sm },
-  version: { ...Type.caption, textAlign: "center", marginTop: Spacing.sm },
-  bugHint: { ...Type.body, fontSize: FontSize.sm, color: Colors.textMuted },
+  actionLabel: { ...Type.bodyStrong, color: Colors.text, flex: 1 },
+  rowPressed: { backgroundColor: Colors.goldGhost },
+  rowBusy: { opacity: Opacity.disabled },
+  bugForm: { gap: Spacing.sm, paddingBottom: Spacing.cosy },
+  version: { ...Type.caption, textAlign: "center", marginTop: Spacing.xs },
+  bugHint: { ...Type.body, color: Colors.textMuted },
   bugInput: {
     ...Type.body,
     fontSize: FontSize.md,
     color: Colors.text,
     minHeight: BUG_INPUT_MIN_H,
-    padding: Spacing.md,
+    padding: Spacing.cosy,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.borderStrong,
+    backgroundColor: Colors.bgCard,
     textAlignVertical: "top",
   },
-  bugSend: {
-    minHeight: TOUCH_TARGET_MIN,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: Radius.md,
-    backgroundColor: Colors.goldMuted,
-  },
-  bugSendDisabled: { opacity: 0.5 },
-  bugSendText: { ...Type.body, fontSize: FontSize.md, color: Colors.goldLit },
-  accountBtn: {
-    minHeight: TOUCH_TARGET_MIN,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: Radius.sm,
-    paddingVertical: Spacing.sm,
-  },
-  accountBtnDisabled: { opacity: 0.5 },
-  logoutPressed: { backgroundColor: Colors.goldGhost },
   // Leaving is reversible and deleting is not, so only one of the two is
   // allowed to read as an alarm.
-  logoutLabel: { ...Type.body, color: Colors.text, textAlign: "center" },
-  deletePressed: { backgroundColor: Colors.dangerDim + "1A" },
-  deleteLabel: { ...Type.body, color: Colors.dangerDim, textAlign: "center" },
+  logoutLabel: { ...Type.bodyStrong, color: Colors.text, flex: 1 },
+  deletePressed: { backgroundColor: Colors.redMuted },
+  deleteLabel: { ...Type.bodyStrong, color: Colors.dangerDim, flex: 1 },
 });

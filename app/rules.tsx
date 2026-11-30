@@ -14,14 +14,18 @@ import Animated, {
   withTiming,
   ReduceMotion,
 } from "react-native-reanimated";
-import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, FontSize, motionMs, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, FontSize, motionMs, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
+import { MenuCard } from "@/components/MenuCard";
+import { MenuButton } from "@/components/MenuButton";
+import { CardView } from "@/components/CardView";
+import { CARD_H } from "@/components/cardFaceModel";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useIsLandscape } from "@/lib/device/orientation";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
-import { dealCards } from "@/lib/game/gameEngine";
+import { dealCards, type Card, type CombinationType, type Rank, type Suit } from "@/lib/game/gameEngine";
 import { a11yHidden, a11yState, a11yVeiled } from "@/lib/a11y";
 import { spokenComboName } from "@/lib/comboName";
 import { Wordmark } from "@/components/Wordmark";
@@ -39,8 +43,16 @@ const HEADS_UP_UNDEALT = dealCards(2).excluded.length;
 
 const CTA_ICON = 18;
 const FAQ_ICON = 16;
-const NAV_ICON = 22;
-const WORDMARK_W = 200;
+const WORDMARK_W = 220;
+const WORDMARK_W_LANDSCAPE = 170;
+const CTA_MAX_W = 360;
+const STRENGTH_SCALE = 0.62;
+const STRENGTH_ITEM_W = 56;
+const COMBO_SCALE = 0.5;
+/** How much of each card the next one in a combo fan covers; the corner index stays clear. */
+const FAN_OVERLAP = -18;
+const FAN_W = 88;
+const FAQ_LINE = 20;
 
 function useFaqs(): FAQ[] {
   const { t } = useTranslation();
@@ -114,37 +126,52 @@ function FAQItem({ item, isLast, index }: { item: FAQ; isLast: boolean; index: n
 export default function RulesScreen() {
   const { t } = useTranslation();
   const faqs = useFaqs();
+  const isLandscape = useIsLandscape();
+
+  const strength: { card: Card; label: string }[] = [
+    { card: card("joker_colored", null), label: t("rules.strengthJokerColored") },
+    { card: card("joker_bw", null), label: t("rules.strengthJokerBlack") },
+    { card: card("2", "hearts"), label: t("rules.strengthTwo") },
+    { card: card("A", "spades"), label: t("rules.strengthAce") },
+    { card: card("K", "diamonds"), label: t("rules.strengthKing") },
+    { card: card("Q", "clubs"), label: t("rules.strengthQueen") },
+    { card: card("J", "hearts"), label: t("rules.strengthJack") },
+    { card: card("10", "spades"), label: t("rules.strengthTen") },
+  ];
+  const weakest = { card: card("3", "clubs"), label: t("rules.strengthThree") };
+
+  const combos = [
+    { type: "single" as const, desc: t("rules.comboSingleDesc") },
+    { type: "pair" as const, desc: t("rules.comboPairDesc") },
+    { type: "triple" as const, desc: t("rules.comboTripleDesc") },
+    { type: "straight" as const, desc: t("rules.comboStraightDesc") },
+    { type: "bomb" as const, desc: t("rules.comboBombDesc") },
+    { type: "royal_straight" as const, desc: t("rules.comboRoyalDesc") },
+  ];
 
   return (
     <MenuLayout scrollable centered={false}>
       <ScreenHeader title={t("rules.headerTitle")} />
 
       <View style={styles.contentWrapper}>
-        <View style={styles.heroBanner}>
-          <LinearGradient
-            colors={[Colors.bgSurface, Colors.bgElevated]}
-            style={StyleSheet.absoluteFill}
-          />
-          <Wordmark width={WORDMARK_W} />
-          <Text style={styles.heroSubtitle}>{t("rules.heroSubtitle")}</Text>
-          <Pressable
-            onPress={() => router.push("/tutorial")}
-            style={styles.startTutorial}
-            accessibilityRole="button"
-            accessibilityLabel={t("rules.startTutorialA11yLabel")}
-          >
-            <Ionicons name="school-outline" size={CTA_ICON} color={Colors.gold} {...a11yHidden()} />
-            <View style={styles.startTutorialCopy} {...a11yHidden()}>
-              <Text style={styles.startTutorialTitle}>{t("rules.startTutorial")}</Text>
-              <Text style={styles.startTutorialSubtitle}>{t("rules.startTutorialSubtitle")}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={CTA_ICON} color={Colors.gold} {...a11yHidden()} />
-          </Pressable>
+        <View style={[styles.hero, isLandscape && styles.heroLandscape]}>
+          <View style={styles.heroBrand}>
+            <Wordmark width={isLandscape ? WORDMARK_W_LANDSCAPE : WORDMARK_W} />
+            <Text style={styles.heroSubtitle}>{t("rules.heroSubtitle")}</Text>
+          </View>
+          <View style={[styles.heroCta, isLandscape && styles.heroCtaLandscape]}>
+            <MenuButton
+              label={t("rules.startTutorial")}
+              onPress={() => router.push("/tutorial")}
+              accessibilityLabel={t("rules.startTutorialA11yLabel")}
+              icon={<Ionicons name="school" size={CTA_ICON} color={Colors.bg} />}
+            />
+            <Text style={styles.heroCtaNote}>{t("rules.startTutorialSubtitle")}</Text>
+          </View>
         </View>
 
-        <View style={styles.quickRef}>
-          <Text style={styles.sectionLabel}>{t("rules.strengthSectionLabel")}</Text>
-          {/* Bounded, or the row sizes to its nine cards and takes the page
+        <MenuCard title={t("rules.strengthSectionLabel")} padding="sm" style={styles.section}>
+          {/* Bounded, or the row sizes to its cards and takes the page
               sideways with it instead of scrolling inside it: React Native
               defaults `flexShrink` to 0, so a child wider than its parent
               overflows rather than shrinking (`MenuLayout`'s `bounded` carries
@@ -152,63 +179,73 @@ export default function RulesScreen() {
           <ScrollView
             horizontal
             style={styles.strengthScroller}
-            showsHorizontalScrollIndicator
+            showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.strengthRow}
           >
-            {[
-              { rank: "JKR★", color: Colors.bombText, label: t("rules.strengthJokerColored") },
-              { rank: "JKR☆", color: Colors.textMuted, label: t("rules.strengthJokerBlack") },
-              { rank: "2", color: Colors.text, label: t("rules.strengthTwo") },
-              { rank: "A", color: Colors.text, label: t("rules.strengthAce") },
-              { rank: "K", color: Colors.text, label: t("rules.strengthKing") },
-              { rank: "Q", color: Colors.text, label: t("rules.strengthQueen") },
-              { rank: "J", color: Colors.text, label: t("rules.strengthJack") },
-              { rank: "10", color: Colors.text, label: t("rules.strengthTen") },
-              { rank: "3", color: Colors.textMuted, label: t("rules.strengthThree") },
-            ].map((item) => (
-              <View key={item.rank} style={styles.strengthCard}>
-                <Text style={[styles.strengthRank, { color: item.color }]}>{item.rank}</Text>
-                <Text style={styles.strengthLabel}>{item.label}</Text>
-              </View>
+            {strength.map((item) => (
+              <StrengthCard key={item.card.id} {...item} />
             ))}
+            <View style={styles.strengthGap} {...a11yHidden()}>
+              <Ionicons name="ellipsis-horizontal" size={CTA_ICON} color={Colors.textMuted} {...a11yHidden()} />
+            </View>
+            <StrengthCard {...weakest} />
           </ScrollView>
-        </View>
+        </MenuCard>
 
-        <View style={styles.combosSection}>
-          <Text style={styles.sectionLabel}>{t("rules.combosSectionLabel")}</Text>
-          <View style={styles.comboGrid}>
-            {[
-              { type: "single" as const, name: spokenComboName("single", t), desc: t("rules.comboSingleDesc"), icon: "card" },
-              { type: "pair" as const, name: spokenComboName("pair", t), desc: t("rules.comboPairDesc"), icon: "copy" },
-              { type: "triple" as const, name: spokenComboName("triple", t), desc: t("rules.comboTripleDesc"), icon: "layers" },
-              { type: "straight" as const, name: spokenComboName("straight", t), desc: t("rules.comboStraightDesc"), icon: "trending-up" },
-              { type: "bomb" as const, name: spokenComboName("bomb", t), desc: t("rules.comboBombDesc"), icon: "flash" },
-              { type: "royal_straight" as const, name: spokenComboName("royal_straight", t), desc: t("rules.comboRoyalDesc"), icon: "star" },
-            ].map((c) => (
-              <View key={c.type} style={styles.comboCard}>
-                <Ionicons
-                  name={c.icon as React.ComponentProps<typeof Ionicons>["name"]}
-                  size={NAV_ICON}
-                  color={Colors.gold}
-                  {...a11yHidden()}
-                />
-                <Text style={styles.comboName}>{c.name}</Text>
+        <MenuCard title={t("rules.combosSectionLabel")} padding="sm" style={styles.section}>
+          {combos.map((c, i) => (
+            <View key={c.type} style={[styles.comboRow, i < combos.length - 1 && styles.divided]}>
+              <ComboFan cards={COMBO_CARDS[c.type]} />
+              <View style={styles.comboCopy}>
+                <Text style={styles.comboName}>{spokenComboName(c.type, t)}</Text>
                 <Text style={styles.comboDesc}>{c.desc}</Text>
               </View>
-            ))}
-          </View>
-        </View>
+            </View>
+          ))}
+        </MenuCard>
 
-        <View style={styles.faqSection}>
-          <Text style={styles.sectionLabel}>{t("rules.faqSectionLabel")}</Text>
-          <View style={styles.faqList}>
-            {faqs.map((item, i) => (
-              <FAQItem key={i} item={item} isLast={i === faqs.length - 1} index={i} />
-            ))}
-          </View>
-        </View>
+        <MenuCard title={t("rules.faqSectionLabel")} padding="sm" style={styles.section}>
+          {faqs.map((item, i) => (
+            <FAQItem key={i} item={item} isLast={i === faqs.length - 1} index={i} />
+          ))}
+        </MenuCard>
       </View>
     </MenuLayout>
+  );
+}
+
+function card(rank: Rank, suit: Suit | null): Card {
+  return { id: `${rank}_${suit ?? "joker"}`, rank, suit, isJoker: suit === null };
+}
+
+const run = (ranks: Rank[], suits: Suit[]): Card[] =>
+  ranks.map((rank, i) => card(rank, suits[i % suits.length]));
+
+const COMBO_CARDS: Record<CombinationType, Card[]> = {
+  single: run(["K"], ["spades"]),
+  pair: run(["9", "9"], ["hearts", "clubs"]),
+  triple: run(["7", "7", "7"], ["diamonds", "spades", "hearts"]),
+  straight: run(["5", "6", "7", "8", "9"], ["clubs", "diamonds", "spades", "hearts"]),
+  bomb: run(["Q", "Q", "Q", "Q"], ["spades", "hearts", "diamonds", "clubs"]),
+  royal_straight: run(["9", "10", "J", "Q", "K"], ["hearts"]),
+};
+
+function StrengthCard({ card: c, label }: { card: Card; label: string }) {
+  return (
+    <View style={styles.strengthItem}>
+      <CardView card={c} scale={STRENGTH_SCALE} decorative />
+      <Text style={styles.strengthLabel} numberOfLines={2}>{label}</Text>
+    </View>
+  );
+}
+
+function ComboFan({ cards }: { cards: Card[] }) {
+  return (
+    <View style={styles.fan} {...a11yHidden()}>
+      {cards.map((c, i) => (
+        <CardView key={c.id} card={c} scale={COMBO_SCALE} compact decorative style={i > 0 ? styles.fanOverlap : undefined} />
+      ))}
+    </View>
   );
 }
 
@@ -217,140 +254,60 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 800,
     alignSelf: "center",
-    gap: Spacing.lg,
+    gap: Spacing.xl,
   },
+  section: { marginBottom: 0 },
 
-  heroBanner: {
-    borderRadius: Radius.md,
-    overflow: "hidden",
-    padding: Spacing.lg,
-    alignItems: "center",
-    gap: Spacing.slim,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
+  hero: { alignItems: "center", gap: Spacing.roomy, paddingTop: Spacing.sm },
+  heroLandscape: { flexDirection: "row", justifyContent: "center", gap: Spacing.xl, paddingTop: 0 },
+  heroBrand: { alignItems: "center", gap: Spacing.slim },
   heroSubtitle: {
-    fontFamily: "Inter_400Regular",
+    fontFamily: "Inter_500Medium",
     fontSize: FontSize.xs,
     color: Colors.gold,
     letterSpacing: 3,
     textTransform: "uppercase",
   },
-  startTutorial: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.cosy,
-    marginTop: Spacing.cosy,
-    paddingHorizontal: Spacing.cosy,
-    paddingVertical: Spacing.sm,
-    minHeight: TOUCH_TARGET_MIN,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.goldMuted,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  startTutorialCopy: {
-    flexShrink: 1,
-    gap: Spacing.xxs,
-  },
-  startTutorialTitle: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: FontSize.sm,
-    color: Colors.gold,
-  },
-  startTutorialSubtitle: {
-    ...Type.caption,
-    // Not caption's own `textMuted`: this sits on a translucent gold chip over
-    // the hero gradient, and that composite drops it to 4.45:1, under AA.
-    // `tests/ui-rules/contrast.test.ts` pairs tokens with flat surfaces and cannot see it.
-    color: Colors.textSecondary,
-  },
+  heroCta: { width: "100%", maxWidth: CTA_MAX_W, alignItems: "center", gap: Spacing.xs },
+  heroCtaLandscape: { flex: 1 },
+  heroCtaNote: { ...Type.body, textAlign: "center" },
 
-  quickRef: {
-    gap: Spacing.cosy,
-  },
-  sectionLabel: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: FontSize.xs,
-    color: Colors.textMuted,
-    letterSpacing: 2,
-    textTransform: "uppercase",
-  },
   strengthScroller: {
     width: "100%",
     flexGrow: 0,
     flexShrink: 1,
   },
   strengthRow: {
-    gap: Spacing.sm,
-    paddingVertical: Spacing.xs,
-  },
-  strengthCard: {
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radius.sm,
-    padding: Spacing.cosy,
-    alignItems: "center",
-    gap: Spacing.xs,
-    minWidth: 58,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  strengthRank: {
-    fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.md,
-  },
-  strengthLabel: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.xs,
-    color: Colors.textMuted,
-    textAlign: "center",
-  },
-
-  combosSection: {
-    gap: Spacing.cosy,
-  },
-  comboGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.snug,
-  },
-  comboCard: {
-    flex: 1,
-    minWidth: "44%",
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    gap: Spacing.slim,
-    borderWidth: 1,
-    borderColor: Colors.border,
     alignItems: "flex-start",
+    gap: Spacing.xs,
+    padding: Spacing.xs,
   },
+  strengthItem: { width: STRENGTH_ITEM_W, alignItems: "center", gap: Spacing.slim },
+  strengthGap: { height: CARD_H(STRENGTH_SCALE), justifyContent: "center" },
+  strengthLabel: { ...Type.caption, color: Colors.textSecondary, textAlign: "center" },
+
+  comboRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    paddingVertical: Spacing.cosy,
+    paddingHorizontal: Spacing.sm,
+  },
+  divided: { borderBottomWidth: 1, borderBottomColor: Colors.border },
+  fan: { width: FAN_W, flexDirection: "row" },
+  fanOverlap: { marginLeft: FAN_OVERLAP },
+  comboCopy: { flex: 1, gap: Spacing.xxs },
   comboName: {
     fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.md,
+    fontSize: FontSize.lg,
     color: Colors.text,
   },
-  comboDesc: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.xs,
-    color: Colors.textSecondary,
-    lineHeight: 16,
-  },
+  comboDesc: { ...Type.body, lineHeight: FAQ_LINE },
 
-  faqSection: {
-    gap: Spacing.cosy,
-  },
-  faqList: {
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radius.md,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
   faqItem: {
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.sm,
   },
   faqItemLast: {
     borderBottomWidth: 0,

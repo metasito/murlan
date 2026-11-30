@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     ...Type.heading,
     fontSize: FontSize.xl,
-    letterSpacing: 3,
+    letterSpacing: 0.5,
   },
   fill: { flex: 1 },
   balance: { width: TOUCH_TARGET_MIN },

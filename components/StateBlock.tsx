@@ -4,22 +4,33 @@ import React from "react";
 import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MenuButton } from "@/components/MenuButton";
-import { Colors, Spacing, Type } from "@/lib/theme";
+import { Colors, FontSize, Radius, Spacing, Type } from "@/lib/theme";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
-const BODY_LINE_H = 18;
+const BODY_LINE_H = 19;
 /** Holds the sentence to roughly two lines on a phone, so it reads as one thought. */
 const BODY_MAX_W = 280;
 
-const STATE_ICON = 28;
+const STATE_ICON = 24;
+const STATE_DISC = 52;
 const RETRY_ICON = 16;
+const LOADING_MIN_H = 96;
+
+/** The one mark every state block opens with: a glyph seated in a rimmed disc. */
+function StateDisc({ alert = false, children }: { alert?: boolean; children: React.ReactNode }) {
+  return (
+    <View style={[styles.disc, alert && styles.discAlert]} {...a11yHidden()}>
+      {children}
+    </View>
+  );
+}
 
 export function LoadingBlock({ label }: { label: string }) {
   return (
-    <View style={styles.block}>
+    <View style={[styles.block, styles.loading]}>
       <ActivityIndicator color={Colors.gold} accessibilityLabel={label} />
     </View>
   );
@@ -61,12 +72,9 @@ export function ErrorBlock({
   }
   return (
     <View style={styles.block}>
-      <Ionicons
-        name="alert-circle-outline"
-        size={STATE_ICON}
-        color={Colors.textMuted}
-        {...a11yHidden()}
-      />
+      <StateDisc alert>
+        <Ionicons name="alert-circle-outline" size={STATE_ICON} color={Colors.dangerDim} {...a11yHidden()} />
+      </StateDisc>
       <Text style={styles.title}>{title}</Text>
       {body !== undefined && <Text style={styles.body}>{body}</Text>}
       <MenuButton
@@ -86,12 +94,9 @@ export function ErrorBlock({
 export function TerminalErrorBlock({ title, body }: { title: string; body: string }) {
   return (
     <View style={styles.block} {...a11yGroup(`${title}. ${body}`)}>
-      <Ionicons
-        name="alert-circle-outline"
-        size={STATE_ICON}
-        color={Colors.textMuted}
-        {...a11yHidden()}
-      />
+      <StateDisc alert>
+        <Ionicons name="alert-circle-outline" size={STATE_ICON} color={Colors.dangerDim} {...a11yHidden()} />
+      </StateDisc>
       <Text style={styles.title} {...a11yHidden()}>
         {title}
       </Text>
@@ -113,7 +118,9 @@ export function EmptyBlock({
 }) {
   return (
     <View style={styles.block} {...a11yGroup(body ? `${title}. ${body}` : title)}>
-      <Ionicons name={icon} size={STATE_ICON} color={Colors.textMuted} {...a11yHidden()} />
+      <StateDisc>
+        <Ionicons name={icon} size={STATE_ICON} color={Colors.gold} {...a11yHidden()} />
+      </StateDisc>
       <Text style={styles.title} {...a11yHidden()}>
         {title}
       </Text>
@@ -127,8 +134,21 @@ export function EmptyBlock({
 }
 
 const styles = StyleSheet.create({
-  block: { alignItems: "center", paddingVertical: Spacing.lg, gap: Spacing.sm },
+  block: { alignItems: "center", justifyContent: "center", paddingVertical: Spacing.lg, gap: Spacing.sm },
+  loading: { minHeight: LOADING_MIN_H },
   staleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.xs },
-  title: { ...Type.label, textAlign: "center" },
-  body: { ...Type.caption, textAlign: "center", lineHeight: BODY_LINE_H, maxWidth: BODY_MAX_W },
+  disc: {
+    width: STATE_DISC,
+    height: STATE_DISC,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.goldGhost,
+    borderWidth: 1,
+    borderColor: Colors.goldSoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.xs,
+  },
+  discAlert: { backgroundColor: Colors.redMuted, borderColor: Colors.dangerDim },
+  title: { ...Type.subheading, fontSize: FontSize.lg, color: Colors.text, textAlign: "center", maxWidth: BODY_MAX_W },
+  body: { ...Type.body, textAlign: "center", lineHeight: BODY_LINE_H, maxWidth: BODY_MAX_W },
 });

@@ -524,11 +524,11 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/seats.tsx:seatStyles.countBubbleTextLast": { plate: "seatStyles.countBubbleLast" },
   "components/table/seats.tsx:seatStyles.oppName": MEASURED,
   "components/table/seats.tsx:seatStyles.oppNameActive": MEASURED,
-  "components/table/settingsSheet.tsx:sheetStyles.rowLabel": { gradient: SHEET },
-  "components/table/settingsSheet.tsx:sheetStyles.rowHint": { gradient: SHEET },
+  "components/table/settingsSheet.tsx:sheetStyles.rowLabel": { gradient: SHEET, plate: "sheetStyles.group" },
+  "components/table/settingsSheet.tsx:sheetStyles.rowHint": { gradient: SHEET, plate: "sheetStyles.group" },
   "components/table/settingsSheet.tsx:sheetStyles.header": { gradient: SHEET },
   "components/table/settingsSheet.tsx:sheetStyles.foot": { gradient: SHEET },
-  "components/table/settingsSheet.tsx:sheetStyles.exitLabel": { gradient: Gradient.garnet },
+  "components/table/settingsSheet.tsx:sheetStyles.exitLabel": { gradient: SHEET, plate: "sheetStyles.exit" },
 };
 
 /** A disabled control's label is held to the large-text bar, WCAG's floor for inactive UI. */

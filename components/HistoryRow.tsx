@@ -4,13 +4,27 @@ import React from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, FontSize, Highlight, Radius, Spacing, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { relativeTime } from "@/lib/relativeTime";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { positionLabelKey } from "@/lib/placement";
 import { modeLabel } from "@/lib/modeLabel";
 import type { RoundHistoryDto } from "@/shared/http";
+
+/**
+ * The menus' one list row: history, ladder and friends stand on this height
+ * and this hairline, so a column of rows reads as one list rather than as a
+ * stack of separate cards. The room's seats share the hairline but keep their
+ * own compact heights, which its no-scroll landscape column is measured against.
+ */
+export const LIST_ROW_MIN_H = 56;
+/** The leading mark of a list row — an avatar's or a placing's — so names start on one line. */
+export const LIST_ROW_LEAD = 36;
+
+export function ListDivider() {
+  return <View style={styles.divider} {...a11yHidden()} />;
+}
 
 const PLAY_ICON = 28;
 
@@ -39,27 +53,30 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   ]
     .filter(Boolean)
     .join(", ");
+  const won = hand.placement === 1;
+  const pointsTone = hand.points > 0 ? styles.pointsUp : hand.points < 0 ? styles.pointsDown : undefined;
 
   const body = (
     <>
-      <View
-        style={[styles.posBadge, hand.placement === 1 && styles.posBadgeWinner]}
-        {...a11yHidden()}
-      >
-        <Text
-          style={[styles.posBadgeText, hand.placement === 1 && styles.posBadgeTextWinner]}
-        >
-          {posText}
-        </Text>
+      <View style={[styles.posBadge, won && styles.posBadgeWinner]} {...a11yHidden()}>
+        <Text style={[styles.posBadgeText, won && styles.posBadgeTextWinner]}>{posText}</Text>
       </View>
       <View style={styles.rowInfo} {...a11yHidden()}>
-        <Text style={styles.rowName}>{modeText} · {playersText}</Text>
-        <Text style={styles.rowSub}>{timeText}</Text>
+        <Text style={styles.rowName} numberOfLines={1}>
+          {modeText} · {playersText}
+        </Text>
         {withText !== "" && (
           <Text style={styles.rowSub} numberOfLines={1}>{withText}</Text>
         )}
       </View>
-      <Text style={styles.rowPoints} {...a11yHidden()}>{pointsText}</Text>
+      <View style={styles.tally} {...a11yHidden()}>
+        <Text style={[styles.rowPoints, pointsTone]}>{pointsText}</Text>
+        <Text style={styles.rowSub} numberOfLines={1}>{timeText}</Text>
+      </View>
+      {/* Held open on a row with no replay too, so every row's points share one right edge. */}
+      <View style={styles.trail} {...a11yHidden()}>
+        {hand.replayId !== null && <Ionicons name="play-circle" size={PLAY_ICON} color={Colors.gold} {...a11yHidden()} />}
+      </View>
     </>
   );
 
@@ -71,7 +88,7 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   }
   return (
     <Pressable
-      style={styles.row}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       onPress={() =>
         router.push({ pathname: "/(online)/replay", params: { id: hand.replayId! } })
       }
@@ -79,41 +96,48 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
       accessibilityLabel={t("history.watchA11yLabel", { summary })}
     >
       {body}
-      <Ionicons name="play-circle" size={PLAY_ICON} color={Colors.gold} {...a11yHidden()} />
     </Pressable>
   );
 }
 
-/** The badge reads at its own size, independent of the row's touch floor. */
-const POS_BADGE = 32;
 const POS_BADGE_BORDER = 1.5;
+const POINTS_MIN_W = 48;
 
 const styles = StyleSheet.create({
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.borderStrong },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.bgSurface,
+    minHeight: LIST_ROW_MIN_H,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
+    gap: Spacing.cosy,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.sm,
-    gap: Spacing.sm,
-    minHeight: TOUCH_TARGET_MIN,
   },
+  rowPressed: { backgroundColor: Highlight.soft },
   posBadge: {
-    width: POS_BADGE,
-    height: POS_BADGE,
+    width: LIST_ROW_LEAD,
+    height: LIST_ROW_LEAD,
     borderRadius: Radius.full,
     borderWidth: POS_BADGE_BORDER,
-    borderColor: Colors.border,
+    borderColor: Colors.borderStrong,
     alignItems: "center",
     justifyContent: "center",
   },
-  posBadgeWinner: { borderColor: Colors.gold },
-  posBadgeText: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.sm, color: Colors.textSecondary },
+  posBadgeWinner: { borderColor: Colors.gold, backgroundColor: Colors.goldMuted },
+  posBadgeText: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.md, color: Colors.textSecondary },
   posBadgeTextWinner: { color: Colors.gold },
   rowInfo: { flex: 1, gap: Spacing.xxs },
-  rowName: { ...Type.bodyStrong },
+  rowName: { ...Type.bodyStrong, fontSize: FontSize.md },
   rowSub: { ...Type.caption },
-  rowPoints: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.md, color: Colors.gold },
+  tally: { alignItems: "flex-end", minWidth: POINTS_MIN_W, gap: Spacing.xxs },
+  rowPoints: {
+    fontFamily: "Rajdhani_700Bold",
+    fontSize: FontSize.lg,
+    color: Colors.textSecondary,
+    fontVariant: ["tabular-nums"],
+  },
+  pointsUp: { color: Colors.gold },
+  pointsDown: { color: Colors.copper },
+  trail: { width: PLAY_ICON, alignItems: "center" },
 });

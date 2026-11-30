@@ -87,7 +87,7 @@ test("signed out, the account-only tiles are refused rather than redirected", as
   const labels = await page.locator(TILE).evaluateAll((els) =>
     els.map((el) => el.getAttribute("aria-label") ?? "")
   );
-  for (const name of [copy["home.modePlayWithFriends"], copy["home.modeOnline"]]) {
+  for (const name of [copy["onlineLobby.title"], copy["quickmatch.title"]]) {
     const label = labels.find((l) => l.startsWith(name));
     expect(label, `${name} is not offered at all`).toBeTruthy();
     expect(label, `${name} is offered with no reason it cannot be taken`).toContain(

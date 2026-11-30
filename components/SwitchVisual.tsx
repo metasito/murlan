@@ -13,12 +13,14 @@ import { a11yHidden } from "@/lib/a11y";
 const TRACK_W = 52;
 const TRACK_H = 32;
 const THUMB = 24;
+const TRACK_EDGE = 1;
 
 export function SwitchVisual({ on, scale = 1 }: { on: boolean; scale?: number }) {
   const w = TRACK_W * scale;
   const h = TRACK_H * scale;
   const thumb = THUMB * scale;
-  const inset = (h - thumb) / 2;
+  // An absolute child is placed inside the border, so the edge comes off the inset.
+  const inset = (h - thumb) / 2 - TRACK_EDGE;
   return (
     <View
       {...a11yHidden()}
@@ -40,7 +42,7 @@ export function SwitchVisual({ on, scale = 1 }: { on: boolean; scale?: number })
 }
 
 const styles = StyleSheet.create({
-  track: { justifyContent: "center", backgroundColor: Colors.bgElevated },
-  trackOn: { backgroundColor: Colors.gold },
+  track: { justifyContent: "center", backgroundColor: Colors.bgElevated, borderWidth: TRACK_EDGE, borderColor: Colors.borderStrong },
+  trackOn: { backgroundColor: Colors.gold, borderColor: Colors.gold },
   thumb: { position: "absolute" },
 });

@@ -26,7 +26,7 @@ test("skipping the first-run tutorial lands on the home screen", async ({ page, 
 
   await skip.click();
 
-  await expect(page.getByRole("button", { name: "Offline" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Gioca contro l'IA" })).toBeVisible({ timeout: 15_000 });
   await expect(skip).toHaveCount(0);
 
   // And it stays gone. The title screen re-offers the tutorial on every mount

@@ -40,10 +40,11 @@ function usePressScale(enabled: boolean) {
   const scale = useDerivedValue(() => 1 - press.value * (1 - BTN_PRESS_SCALE));
   return { pressed, setPress, scale };
 }
-const BTN_RADIUS = 14;
-const BTN_LABEL_FS = 12;
+const BTN_RADIUS = 16;
+const BTN_LABEL_FS = 14;
 const BTN_SUB_FS = 10;
-const BTN_TRACKING = 1.9;
+const CAPS_TRACKING_EM = 0.14;
+const BTN_TRACKING = BTN_LABEL_FS * CAPS_TRACKING_EM;
 const BTN_GLOW = 26;
 
 // Raked light across the gold surface: bright at the top-left corner, dropping
@@ -294,9 +295,10 @@ const styles = StyleSheet.create({
   actionBtn: { ...Shadow.dark },
   // Off the viewer's turn a key is dark rather than a faded version of its lit
   // self: muted ink on a heavy scrim, the pair held to 3:1 by
-  // tests/ui-rules/contrast.test.ts, with no gradient and no border behind it to fight.
+  // tests/ui-rules/contrast.test.ts, with no gradient behind it to fight. The
+  // hairline edge is what keeps it a key on the black beside the felt.
   passBtnOnlyMove: { borderWidth: 2, borderColor: Colors.goldStrong },
-  btnDimFace: { backgroundColor: Scrim.heavy },
+  btnDimFace: { backgroundColor: Scrim.heavy, borderWidth: 1, borderColor: Colors.goldSoft },
   btnDimLabel: { color: Colors.textMuted },
   actionBtnInner: { flex: 1 },
   actionBtnFace: {
@@ -340,7 +342,8 @@ const styles = StyleSheet.create({
   // gold-on-gold pairing.
   playBtnLabel: { color: Colors.bg },
   playBtnSub: {
-    fontFamily: "Rajdhani_500Medium",
+    fontFamily: "Rajdhani_600SemiBold",
     color: Colors.bg,
+    fontVariant: ["tabular-nums"],
   },
 });

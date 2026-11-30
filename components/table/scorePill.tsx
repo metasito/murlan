@@ -76,13 +76,14 @@ const GLOW = withAlpha(Colors.goldLit, 0.55);
 const GLOW_BLUR = 18;
 const GAIN_FROM_SCALE = 0.5;
 const DISC_GLOW = withAlpha(Colors.goldLit, 0.6);
+const CAPS_TRACKING = FontSize.xxs * 0.14;
 
 // The mockup's px, multiplied by `anchor.unit`.
 const PX = {
   padH: 10,
   between: 6,
   icon: 11,
-  youTracking: 1.6,
+  youTracking: CAPS_TRACKING,
   sepH: 11,
   badgeRadius: 4,
   badgePadH: 4,
@@ -92,8 +93,8 @@ const PX = {
   progInset: 11,
   progBottom: 2.5,
   progH: 1.5,
-  headTracking: 2,
-  subTracking: 1.5,
+  headTracking: CAPS_TRACKING,
+  subTracking: CAPS_TRACKING,
   headRule: 7,
   rowRadius: 6,
   rowPadL: 6,
@@ -346,7 +347,7 @@ export function ScorePill({
               row={row}
               shown={shownOf(pos)}
               name={nameOf(row)}
-              initial={row.mine && !standings.teams ? t("scorePill.you") : row.initial}
+              initial={row.initial}
               pos={pos}
               board={boardProgress}
               ending={clock}
@@ -496,7 +497,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.goldStrong,
   },
   chip: { position: "absolute", left: 0, top: 0, right: 0, flexDirection: "row", alignItems: "center" },
-  you: { fontFamily: "Rajdhani_600SemiBold", color: Colors.textMuted },
+  you: { fontFamily: "Rajdhani_600SemiBold", color: Colors.textMuted, textTransform: "uppercase" },
   total: { fontFamily: "Rajdhani_700Bold", color: Colors.goldLit, fontVariant: ["tabular-nums"] },
   of: { fontFamily: "Rajdhani_600SemiBold", color: Colors.textMuted },
   sep: { width: StyleSheet.hairlineWidth, backgroundColor: Colors.goldBorder },
@@ -512,7 +513,7 @@ const styles = StyleSheet.create({
   row: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center", overflow: "hidden" },
   rowMine: { backgroundColor: Colors.goldMuted },
   rowMineBar: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: Colors.gold },
-  place: { fontFamily: "Rajdhani_700Bold", color: Colors.textSecondary, textAlign: "center" },
+  place: { fontFamily: "Rajdhani_700Bold", color: Colors.textSecondary, textAlign: "center", fontVariant: ["tabular-nums"] },
   placeWon: { color: Colors.goldLit },
   disc: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: Colors.goldBorder },
   discWon: { borderColor: Colors.goldLit },
@@ -524,7 +525,7 @@ const styles = StyleSheet.create({
   barFill: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, overflow: "hidden" },
   glow: { borderWidth: 1, borderColor: Colors.goldLit },
   tick: { position: "absolute", right: -1, width: 1, backgroundColor: Colors.goldStrong },
-  gain: { fontFamily: "Rajdhani_700Bold", color: Colors.goldLit, textAlign: "right" },
-  gainNone: { color: Colors.textSecondary },
+  gain: { fontFamily: "Rajdhani_700Bold", color: Colors.goldLit, textAlign: "right", fontVariant: ["tabular-nums"] },
+  gainNone: { color: Colors.textMuted },
   rowTotal: { fontFamily: "Rajdhani_700Bold", color: Colors.text, textAlign: "right", fontVariant: ["tabular-nums"] },
 });

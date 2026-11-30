@@ -1,8 +1,8 @@
 import React, { ReactNode } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, Pressable } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { a11yHidden } from "@/lib/a11y";
-import { Colors, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { a11yHidden, a11yState } from "@/lib/a11y";
+import { Colors, FontSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -58,8 +58,42 @@ export function FormNotice({ tone, text }: { tone: "error" | "success"; text: st
   );
 }
 
-const ICON = 16;
+/**
+ * The quiet way out of a form: a detour (forgot password, already have a
+ * code, the legal pages), never the form's own action, which is the gold
+ * MenuButton above it.
+ */
+export function FormLink({
+  label,
+  onPress,
+  disabled = false,
+  busyLabel,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  /** Shown instead of the label while the action runs; the spoken name stays `label`. */
+  busyLabel?: string;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityLabel={label}
+      {...a11yState({ role: "button", disabled, busy: !!busyLabel })}
+      style={({ pressed }) => [styles.link, pressed && styles.linkPressed, disabled && styles.linkDisabled]}
+    >
+      <Text style={styles.linkText} {...a11yHidden()}>
+        {busyLabel ?? label}
+      </Text>
+    </Pressable>
+  );
+}
+
+const ICON = 18;
 const NOTICE_ICON = 14;
+/** One step above the touch floor: a form row is typed into, not just tapped. */
+const FIELD_H = 52;
 
 export const fieldStyles = StyleSheet.create({
   input: {
@@ -72,25 +106,29 @@ export const fieldStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  field: { gap: Spacing.sm },
-  label: {
-    ...Type.label,
-    fontSize: FontSize.xs,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-  },
+  field: { gap: Spacing.slim },
+  label: { ...Type.label, color: Colors.textSecondary, paddingLeft: Spacing.xxs },
   row: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: Colors.bgCard,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.borderStrong,
     paddingHorizontal: Spacing.wide,
-    paddingVertical: Spacing.wide,
-    minHeight: TOUCH_TARGET_MIN,
+    paddingVertical: Spacing.cosy,
+    minHeight: FIELD_H,
     gap: Spacing.snug,
   },
+  link: {
+    alignSelf: "center",
+    minHeight: TOUCH_TARGET_MIN,
+    paddingHorizontal: Spacing.sm,
+    justifyContent: "center",
+  },
+  linkPressed: { opacity: Opacity.pressed },
+  linkDisabled: { opacity: Opacity.disabled },
+  linkText: { fontFamily: "Inter_500Medium", fontSize: FontSize.sm, color: Colors.goldLight, textAlign: "center" },
   notice: {
     flexDirection: "row",
     alignItems: "center",

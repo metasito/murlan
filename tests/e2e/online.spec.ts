@@ -129,7 +129,7 @@ test("online — watching a room that does not exist keeps the player in the lob
   await expect(
     page.getByRole("alert").filter({ hasText: "Stanza non trovata" })
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Crea Stanza" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Crea stanza" })).toBeVisible();
   expect(page.url()).not.toMatch(/\/game/);
 });
 
@@ -167,7 +167,7 @@ test("online — a room can be created on a phone in portrait", async ({ page, b
   await expect(invitePanel).toBeInViewport();
 
   // The start button stays pinned outside the scroll area regardless — still
-  // "waiting for players" with three empty seats, not yet "Inizia Partita".
+  // "waiting for players" with three empty seats, not yet "Inizia partita".
   // The room screen renders both its landscape and portrait branches at
   // once (shown/hidden by CSS), so more than one copy can match.
   await expect(

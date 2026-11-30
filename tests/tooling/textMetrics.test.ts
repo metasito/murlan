@@ -136,7 +136,7 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
   "app/tutorial.tsx": {
     why: "the tutorial's own card words; its chip text is CHIP_KEYS, measured through its owner",
     keys: [
-      "tutorial.progressText", "tutorial.skip", "tutorial.cardTitleComplete", "tutorial.cardTitleQuickGuide", "tutorial.onTable", "tutorial.yourHand", "tutorial.pass",
+      "tutorial.progressText", "tutorial.skip", "tutorial.onTable", "tutorial.yourHand", "tutorial.pass",
       "tutorial.playCombination", "tutorial.continue", "tutorial.yourHandAfterReceiving", "tutorial.justReceived", "tutorial.giveback", "tutorial.rereadRules", "tutorial.backToHome", "tutorial.backA11yLabel", "tutorial.skipA11yLabel", "gameTable.a11yYourTurn",
     ],
     opaque: ["renderBody: t(CHIP_KEYS.yourTurn)"],

@@ -11,8 +11,8 @@ import { it } from "../../../locales/it.ts";
  * the create-room button is the reliable signal that the screen mounted.
  */
 export async function goToOnlineLobby(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Gioca con amici" }).click();
-  await page.getByRole("button", { name: "Crea Stanza" }).waitFor();
+  await page.getByRole("button", { name: it["onlineLobby.title"] }).click();
+  await page.getByRole("button", { name: it["onlineLobby.createRoom"] }).waitFor();
 }
 
 export interface RoomSetup {
@@ -29,7 +29,7 @@ export async function createRoom(page: Page, setup: RoomSetup): Promise<string> 
       .click();
   }
   await page.getByRole("radio", { name: `${setup.playerCount} giocatori`, exact: true }).click();
-  await page.getByRole("button", { name: "Crea Stanza" }).click();
+  await page.getByRole("button", { name: it["onlineLobby.createRoom"] }).click();
   await page.waitForURL(/\/room/);
 
   // The code itself carries no label or testid of its own; it is the next
@@ -65,11 +65,11 @@ export async function fillWithBotsAndStart(page: Page): Promise<void> {
   // react-native-web's Switch renders both a wrapping div and an inner
   // checkbox input under the same role/label.
   await page.getByRole("switch", { name: "Riempi i posti liberi con bot" }).first().click();
-  await page.getByRole("button", { name: "Inizia Partita" }).click();
+  await page.getByRole("button", { name: it["room.startGame"] }).click();
   await page.waitForURL(/\/game/);
 }
 
 export async function startRoom(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Inizia Partita" }).click();
+  await page.getByRole("button", { name: it["room.startGame"] }).click();
   await page.waitForURL(/\/game/);
 }

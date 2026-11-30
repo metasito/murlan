@@ -19,10 +19,13 @@ import { useOnlineConnection, useServerError } from "@/context/onlineGameHooks";
 import { ApiError, serverErrorMessage } from "@/lib/apiError";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, Spacing, FontSize, Radius, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { Colors, Spacing, FontSize, Opacity, Radius, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { MenuLayout, takesSlack } from "@/components/MenuLayout";
+import { MenuCard } from "@/components/MenuCard";
+import { MenuButton } from "@/components/MenuButton";
 import { Avatar } from "@/components/Avatar";
-import { ErrorBlock, EmptyBlock } from "@/components/StateBlock";
+import { ErrorBlock, EmptyBlock, LoadingBlock } from "@/components/StateBlock";
+import { ListDivider, LIST_ROW_MIN_H } from "@/components/HistoryRow";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { useTranslation } from "@/lib/i18n";
@@ -227,6 +230,9 @@ export default function FriendsScreen() {
     acceptInvite(roomCode);
   }
 
+
+  const searchEmpty = !searchQuery.trim();
+
   return (
     <MenuLayout scrollable centered={false}>
       <ScreenHeader title={t("friends.title")} />
@@ -242,185 +248,187 @@ export default function FriendsScreen() {
       )}
 
       <View style={styles.contentWrapper}>
-        {/* ── SECTION 1: Aggiungi Amico ── */}
         <SectionHeader title={t("friends.sectionAddFriend")} />
-
-        {/* Username search */}
-        <View style={styles.inputCard}>
-          <Text style={styles.inputCardLabel}>{t("friends.searchByUsername")}</Text>
-          <View style={styles.inputRow}>
-            <TextInput
-              style={styles.input}
-              value={searchQuery}
-              onChangeText={(v) => {
-                setSearchQuery(v);
-                setSearchDone(false);
-                setSearchResult(null);
-                setSearchError(null);
-              }}
-              placeholder={t("friends.usernamePlaceholder")}
-              placeholderTextColor={Colors.textMuted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              maxLength={30}
-              returnKeyType="search"
-              accessibilityLabel={t("friends.searchA11yLabel")}
-              {...searchHint.props}
-              {...searchField}
-            />
-            {searchHint.node}
-            <Pressable
-              onPress={handleSearchUsername}
-              disabled={searchLoading || !searchQuery.trim()}
-              style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.85 }, (!searchQuery.trim()) && styles.addBtnDim]}
-              accessibilityLabel={t("friends.searchButtonA11yLabel")}
-              {...a11yState({ role: "button", disabled: searchLoading || !searchQuery.trim() })}
-            >
-              {searchLoading ? (
-                <ActivityIndicator color={Colors.bgCard} size="small" />
-              ) : (
-                <Ionicons name="search" size={18} color={(!searchQuery.trim()) ? Colors.textMuted : Colors.bgCard} {...a11yHidden()} />
-              )}
-            </Pressable>
-          </View>
-
-          <A11yStatus
-            nonce={searchNonce}
-            label={
-              !searchDone
-                ? ""
-                : searchResult
-                  ? t("friends.foundA11yLabel", { username: searchResult.username })
-                  : (searchError ?? "")
-            }
-          />
-          {searchDone && searchResult && (
-            <View style={styles.searchResultCard}>
-              <Avatar name={searchResult.username} />
-              <View style={styles.rowInfo}>
-                <Text style={styles.rowName}>{searchResult.username}</Text>
-              </View>
-              <PlayerMenu player={searchResult} onBlocked={clearSearch} />
+        <MenuCard style={styles.section}>
+          <View style={styles.searchBody}>
+            <Text style={styles.inputCardLabel}>{t("friends.searchByUsername")}</Text>
+            <View style={styles.inputRow}>
+              <TextInput
+                style={styles.input}
+                value={searchQuery}
+                onChangeText={(v) => {
+                  setSearchQuery(v);
+                  setSearchDone(false);
+                  setSearchResult(null);
+                  setSearchError(null);
+                }}
+                placeholder={t("friends.usernamePlaceholder")}
+                placeholderTextColor={Colors.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={30}
+                returnKeyType="search"
+                accessibilityLabel={t("friends.searchA11yLabel")}
+                {...searchHint.props}
+                {...searchField}
+              />
+              {searchHint.node}
               <Pressable
-                onPress={handleSendRequestToFound}
-                disabled={addLoading}
-                style={styles.sendBtn}
-                accessibilityRole="button"
-                accessibilityLabel={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
+                onPress={handleSearchUsername}
+                disabled={searchLoading || searchEmpty}
+                style={({ pressed }) => [
+                  styles.searchBtn,
+                  searchEmpty && styles.searchBtnIdle,
+                  pressed && { opacity: Opacity.pressed },
+                ]}
+                accessibilityLabel={t("friends.searchButtonA11yLabel")}
+                {...a11yState({ role: "button", disabled: searchLoading || searchEmpty })}
               >
-                {addLoading ? (
-                  <ActivityIndicator color={Colors.bgCard} size="small" />
+                {searchLoading ? (
+                  <ActivityIndicator color={Colors.bg} size="small" />
                 ) : (
-                  <Ionicons name="person-add" size={16} color={Colors.bgCard} {...a11yHidden()} />
+                  <Ionicons name="search" size={ACTION_ICON} color={searchEmpty ? Colors.textMuted : Colors.bg} {...a11yHidden()} />
                 )}
               </Pressable>
             </View>
-          )}
 
-          {searchDone && searchError && (
-            <View style={styles.searchErrorRow} {...a11yHidden()}>
-              <Ionicons name="alert-circle-outline" size={14} color={Colors.textMuted} {...a11yHidden()} />
-              <Text style={styles.searchErrorText}>{searchError}</Text>
-            </View>
-          )}
-        </View>
-        {/* ── SECTION 2: Amici ── */}
+            <A11yStatus
+              nonce={searchNonce}
+              label={
+                !searchDone
+                  ? ""
+                  : searchResult
+                    ? t("friends.foundA11yLabel", { username: searchResult.username })
+                    : (searchError ?? "")
+              }
+            />
+            {searchDone && searchResult && (
+              <View style={[styles.row, styles.searchResult]}>
+                <Avatar name={searchResult.username} />
+                <View style={styles.rowInfo}>
+                  <Text style={styles.rowName} numberOfLines={1}>{searchResult.username}</Text>
+                </View>
+                <PlayerMenu player={searchResult} onBlocked={clearSearch} />
+                <Pressable
+                  onPress={handleSendRequestToFound}
+                  disabled={addLoading}
+                  style={styles.iconBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
+                >
+                  <View style={[styles.disc, styles.discGold]}>
+                    {addLoading ? (
+                      <ActivityIndicator color={Colors.bg} size="small" />
+                    ) : (
+                      <Ionicons name="person-add" size={ACTION_ICON} color={Colors.bg} {...a11yHidden()} />
+                    )}
+                  </View>
+                </Pressable>
+              </View>
+            )}
+
+            {searchDone && searchError && (
+              <View style={styles.searchErrorRow} {...a11yHidden()}>
+                <Ionicons name="alert-circle-outline" size={ACTION_ICON} color={Colors.dangerDim} {...a11yHidden()} />
+                <Text style={styles.searchErrorText}>{searchError}</Text>
+              </View>
+            )}
+          </View>
+        </MenuCard>
+
         <SectionHeader
           title={t("friends.sectionFriends")}
           count={friends.length > 0 ? friends.length : undefined}
         />
-        <View style={[styles.bandSurface, styles.band, styles.friendsBand]}>
-        {friendsLoading && (
-          <ActivityIndicator
-            color={Colors.gold}
-            style={{ marginVertical: Spacing.md }}
-            accessibilityLabel={t("common.loading")}
-          />
-        )}
-        {!friendsLoading && friendsErrored && (
-          <ErrorBlock
-            stale={friendsData !== undefined}
-            title={t("friends.loadErrorTitle")}
-            retry={{ label: t("common.retry"), a11yLabel: t("friends.loadRetryA11yLabel"), onPress: () => refetchFriends() }}
-          />
-        )}
-        {!friendsLoading && !friendsErrored && friends.length === 0 && (
-          <EmptyBlock icon="people-outline" title={t("friends.emptyFriends")} />
-        )}
-        {friends.length > 0 && (
-          <View style={styles.listBlock}>
-            {friends.map(item => {
+        {/* The two lists are what grows with the account, so they are what takes
+            a tall window's spare height: two shares to friends, one to pending. */}
+        <MenuCard grow padding="sm" style={{ ...styles.section, ...styles.friendsBand }}>
+          <View style={[styles.band, friends.length === 0 && styles.bandCentred]}>
+            {friendsLoading && <LoadingBlock label={t("common.loading")} />}
+            {!friendsLoading && friendsErrored && (
+              <ErrorBlock
+                stale={friendsData !== undefined}
+                title={t("friends.loadErrorTitle")}
+                retry={{ label: t("common.retry"), a11yLabel: t("friends.loadRetryA11yLabel"), onPress: () => refetchFriends() }}
+              />
+            )}
+            {!friendsLoading && !friendsErrored && friends.length === 0 && (
+              <EmptyBlock icon="people-outline" title={t("friends.emptyFriends")} />
+            )}
+            {friends.map((item, i) => {
               const isOnline = onlineIds.has(item.id);
               const statusText = isOnline ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(item.lastSeen, t, tn) });
               // Not grouped: the row holds a control of its own, and
               // `accessible` would make it a leaf on iOS with that control
               // sealed inside.
               return (
-                <View key={item.id} style={styles.row}>
-                  <Avatar name={item.username} size="lg" online={isOnline} />
-                  <View style={styles.rowInfo}>
-                    <Text style={styles.rowName}>{item.username}</Text>
-                    <Text style={[styles.rowSub, isOnline && { color: Colors.success }]}>
-                      {statusText}
-                    </Text>
+                <React.Fragment key={item.id}>
+                  {i > 0 && <ListDivider />}
+                  <View style={styles.row}>
+                    <Avatar name={item.username} online={isOnline} />
+                    <View style={styles.rowInfo}>
+                      <Text style={styles.rowName} numberOfLines={1}>{item.username}</Text>
+                      <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={1}>
+                        {statusText}
+                      </Text>
+                    </View>
+                    <PlayerMenu player={item} />
+                    <Pressable
+                      onPress={() => handleRemoveFriend(item)}
+                      style={styles.iconBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={t("friends.removeA11yLabel", { username: item.username })}
+                    >
+                      <Ionicons name="person-remove-outline" size={ACTION_ICON} color={Colors.textMuted} {...a11yHidden()} />
+                    </Pressable>
                   </View>
-                  <PlayerMenu player={item} />
-                  <Pressable
-                    onPress={() => handleRemoveFriend(item)}
-                    style={styles.iconBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("friends.removeA11yLabel", { username: item.username })}
-                    hitSlop={Spacing.cosy}
-                  >
-                    <Ionicons name="person-remove-outline" size={16} color={Colors.textMuted} {...a11yHidden()} />
-                  </Pressable>
-                </View>
+                </React.Fragment>
               );
             })}
           </View>
-        )}
-        </View>
+        </MenuCard>
 
-        {/* ── SECTION 3: Inviti a Giocare ── */}
         {gameInvites.length > 0 && (
           <>
             <SectionHeader title={t("friends.sectionGameInvites")} count={gameInvites.length} />
-            <View style={[styles.bandSurface, styles.listBlock]}>
-              {gameInvites.map((invite) => (
-                <View key={invite.roomCode} style={styles.row}>
-                  <Avatar name={invite.from} size="lg" online />
-                  <View style={styles.rowInfo}>
-                    <Text style={styles.rowName}>{invite.from}</Text>
-                    <Text style={styles.rowSub}>{t("friends.roomLabel", { code: invite.roomCode })}</Text>
-                  </View>
-                  <View style={styles.actionRow}>
-                    <Pressable
-                      onPress={() => dismissGameInvite(invite.roomCode)}
-                      style={styles.iconBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("friends.dismissInviteA11yLabel", { username: invite.from })}
-                    >
-                      <View style={styles.declineBtn}>
-                        <Ionicons name="close" size={16} color={Colors.textMuted} {...a11yHidden()} />
+            <MenuCard padding="sm" style={styles.section}>
+              <View style={styles.band}>
+                {gameInvites.map((invite, i) => (
+                  <React.Fragment key={invite.roomCode}>
+                    {i > 0 && <ListDivider />}
+                    <View style={styles.row}>
+                      <Avatar name={invite.from} online />
+                      <View style={styles.rowInfo}>
+                        <Text style={styles.rowName} numberOfLines={1}>{invite.from}</Text>
+                        <Text style={styles.rowSub} numberOfLines={1}>{t("friends.roomLabel", { code: invite.roomCode })}</Text>
                       </View>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => handleJoinGameInvite(invite.roomCode)}
-                      style={styles.joinBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("friends.joinInviteA11yLabel", { username: invite.from })}
-                    >
-                      <Text style={styles.joinBtnText} {...a11yHidden()}>{t("friends.join")}</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              ))}
-            </View>
+                      <Pressable
+                        onPress={() => dismissGameInvite(invite.roomCode)}
+                        style={styles.iconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("friends.dismissInviteA11yLabel", { username: invite.from })}
+                      >
+                        <View style={styles.disc}>
+                          <Ionicons name="close" size={ACTION_ICON} color={Colors.textSecondary} {...a11yHidden()} />
+                        </View>
+                      </Pressable>
+                      <MenuButton
+                        label={t("friends.join")}
+                        onPress={() => handleJoinGameInvite(invite.roomCode)}
+                        size="sm"
+                        fullWidth={false}
+                        style={styles.rowPill}
+                        accessibilityLabel={t("friends.joinInviteA11yLabel", { username: invite.from })}
+                      />
+                    </View>
+                  </React.Fragment>
+                ))}
+              </View>
+            </MenuCard>
           </>
         )}
 
-        {/* ── SECTION 4: In Sospeso ──
-            Always rendered, in both directions: a request that only has a home
+        {/* Always rendered, in both directions: a request that only has a home
             once it exists is a place nobody can find before they need it.
 
             The count is everything in the section, both ways, like the friends
@@ -431,127 +439,134 @@ export default function FriendsScreen() {
           title={t("friends.sectionPending")}
           count={pendingCount > 0 ? pendingCount : undefined}
         />
-        <View style={[styles.bandSurface, styles.band]}>
-        {pendingLoading && (
-          <ActivityIndicator
-            color={Colors.gold}
-            style={{ marginVertical: Spacing.md }}
-            accessibilityLabel={t("common.loading")}
-          />
-        )}
-        {!pendingLoading && pendingErrored && (
-          <ErrorBlock
-            stale={pendingStale}
-            title={t("friends.pendingLoadErrorTitle")}
-            retry={{
-              label: t("common.retry"),
-              a11yLabel: t("friends.pendingLoadRetryA11yLabel"),
-              onPress: () => { requestsQuery.refetch(); sentQuery.refetch(); },
-            }}
-          />
-        )}
-        {!pendingLoading && !pendingErrored && requests.length === 0 && sentRequests.length === 0 && (
-          <EmptyBlock icon="hourglass-outline" title={t("friends.emptyPending")} />
-        )}
-        {requests.length > 0 && (
-          <>
-            <GroupLabel text={t("friends.pendingIncoming")} />
-            <View style={styles.listBlock}>
-              {requests.map(r => (
-                <View key={r.id} style={styles.row}>
-                  <Avatar name={r.username} />
-                  <View style={styles.rowInfo}>
-                    <Text style={styles.rowName}>{r.username}</Text>
-                  </View>
-                  <View style={styles.actionRow}>
-                    <PlayerMenu player={{ id: r.userId, username: r.username }} />
-                    <Pressable
-                      onPress={() => declineMutation.mutate(r.id)}
-                      style={styles.iconBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("friends.declineRequestA11yLabel", { username: r.username })}
-                    >
-                      <View style={styles.declineBtn}>
-                        <Ionicons name="close" size={16} color={Colors.textMuted} {...a11yHidden()} />
+        <MenuCard grow padding="sm" style={styles.section}>
+          <View style={[styles.band, pendingCount === 0 && styles.bandCentred]}>
+            {pendingLoading && <LoadingBlock label={t("common.loading")} />}
+            {!pendingLoading && pendingErrored && (
+              <ErrorBlock
+                stale={pendingStale}
+                title={t("friends.pendingLoadErrorTitle")}
+                retry={{
+                  label: t("common.retry"),
+                  a11yLabel: t("friends.pendingLoadRetryA11yLabel"),
+                  onPress: () => { requestsQuery.refetch(); sentQuery.refetch(); },
+                }}
+              />
+            )}
+            {!pendingLoading && !pendingErrored && requests.length === 0 && sentRequests.length === 0 && (
+              <EmptyBlock icon="hourglass-outline" title={t("friends.emptyPending")} />
+            )}
+            {requests.length > 0 && (
+              <>
+                <GroupLabel text={t("friends.pendingIncoming")} />
+                {requests.map((r, i) => (
+                  <React.Fragment key={r.id}>
+                    {i > 0 && <ListDivider />}
+                    <View style={styles.row}>
+                      <Avatar name={r.username} />
+                      <View style={styles.rowInfo}>
+                        <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
                       </View>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => acceptMutation.mutate(r.id)}
-                      style={styles.iconBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("friends.acceptRequestA11yLabel", { username: r.username })}
-                    >
-                      <View style={styles.acceptBtn}>
-                        <Ionicons name="checkmark" size={16} color={Colors.bgCard} {...a11yHidden()} />
+                      <PlayerMenu player={{ id: r.userId, username: r.username }} />
+                      <Pressable
+                        onPress={() => declineMutation.mutate(r.id)}
+                        style={styles.iconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("friends.declineRequestA11yLabel", { username: r.username })}
+                      >
+                        <View style={styles.disc}>
+                          <Ionicons name="close" size={ACTION_ICON} color={Colors.textSecondary} {...a11yHidden()} />
+                        </View>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => acceptMutation.mutate(r.id)}
+                        style={styles.iconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("friends.acceptRequestA11yLabel", { username: r.username })}
+                      >
+                        <View style={[styles.disc, styles.discGold]}>
+                          <Ionicons name="checkmark" size={ACTION_ICON} color={Colors.bg} {...a11yHidden()} />
+                        </View>
+                      </Pressable>
+                    </View>
+                  </React.Fragment>
+                ))}
+              </>
+            )}
+
+            {sentRequests.length > 0 && (
+              <>
+                <GroupLabel text={t("friends.pendingOutgoing")} />
+                {sentRequests.map((r, i) => (
+                  <React.Fragment key={r.id}>
+                    {i > 0 && <ListDivider />}
+                    <View style={styles.row}>
+                      <Avatar name={r.username} />
+                      <View style={styles.rowInfo}>
+                        <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
+                        <Text style={styles.rowSub} numberOfLines={1}>
+                          {t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) })}
+                        </Text>
                       </View>
-                    </Pressable>
-                  </View>
-                </View>
-              ))}
-            </View>
-          </>
-        )}
+                      <Pressable
+                        onPress={() => cancelMutation.mutate(r.id)}
+                        style={styles.iconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("friends.cancelRequestA11yLabel", { username: r.username })}
+                      >
+                        <View style={styles.disc}>
+                          <Ionicons name="close" size={ACTION_ICON} color={Colors.textSecondary} {...a11yHidden()} />
+                        </View>
+                      </Pressable>
+                    </View>
+                  </React.Fragment>
+                ))}
+              </>
+            )}
+          </View>
+        </MenuCard>
 
-        {sentRequests.length > 0 && (
-          <>
-            <GroupLabel text={t("friends.pendingOutgoing")} />
-            <View style={styles.listBlock}>
-              {sentRequests.map(r => (
-                <View key={r.id} style={styles.row}>
-                  <Avatar name={r.username} />
-                  <View style={styles.rowInfo}>
-                    <Text style={styles.rowName}>{r.username}</Text>
-                    <Text style={styles.rowSub}>
-                      {t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) })}
-                    </Text>
-                  </View>
-                  <Pressable
-                    onPress={() => cancelMutation.mutate(r.id)}
-                    style={styles.iconBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("friends.cancelRequestA11yLabel", { username: r.username })}
-                    hitSlop={Spacing.cosy}
-                  >
-                    <Ionicons name="close-circle-outline" size={18} color={Colors.textMuted} {...a11yHidden()} />
-                  </Pressable>
-                </View>
-              ))}
-            </View>
-          </>
-        )}
-        </View>
-
-        {/* ── SECTION 5: Bloccati ── only once there is someone to unblock. */}
+        {/* Only once there is someone to unblock. */}
         {blocked.length > 0 && (
           <>
             <SectionHeader title={t("friends.sectionBlocked")} count={blocked.length} />
-            <View style={[styles.bandSurface, styles.listBlock]}>
-              {blocked.map((b) => (
-                <View key={b.id} style={styles.row}>
-                  <Avatar name={b.username} />
-                  <View style={styles.rowInfo}>
-                    <Text style={styles.rowName}>{b.username}</Text>
-                  </View>
-                  <Pressable
-                    onPress={() => unblockMutation.mutate(b.id)}
-                    style={styles.unblockBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("friends.unblockA11yLabel", { username: b.username })}
-                  >
-                    <Text style={styles.unblockText} {...a11yHidden()}>{t("friends.unblock")}</Text>
-                  </Pressable>
-                </View>
-              ))}
-            </View>
+            <MenuCard padding="sm" style={styles.section}>
+              <View style={styles.band}>
+                {blocked.map((b, i) => (
+                  <React.Fragment key={b.id}>
+                    {i > 0 && <ListDivider />}
+                    <View style={styles.row}>
+                      <Avatar name={b.username} />
+                      <View style={styles.rowInfo}>
+                        <Text style={styles.rowName} numberOfLines={1}>{b.username}</Text>
+                      </View>
+                      <MenuButton
+                        label={t("friends.unblock")}
+                        onPress={() => unblockMutation.mutate(b.id)}
+                        variant="secondary"
+                        size="sm"
+                        fullWidth={false}
+                        style={styles.rowPill}
+                        accessibilityLabel={t("friends.unblockA11yLabel", { username: b.username })}
+                      />
+                    </View>
+                  </React.Fragment>
+                ))}
+              </View>
+            </MenuCard>
           </>
         )}
-
       </View>
 
       <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
     </MenuLayout>
   );
 }
+
+const ACTION_ICON = 18;
+/** An action's visible disc, seated inside its 44pt target. */
+const ACTION_DISC = 36;
+const COUNT_MIN_W = 22;
 
 const styles = StyleSheet.create({
   joiningBanner: {
@@ -573,178 +588,103 @@ const styles = StyleSheet.create({
     ...takesSlack,
     gap: Spacing.sm,
   },
-  // A band with nothing in it has to read as a region waiting to be filled; an
-  // empty state centred on the backdrop reads as a screen with a hole in it.
-  // `bgCard` rather than the rows' own `bgSurface`, which would leave every
-  // row dissolved into the band it sits in with a tenth-alpha outline as the
-  // only thing between them.
-  bandSurface: {
-    gap: Spacing.sm,
-    backgroundColor: Colors.bgCard,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.md,
-  },
-  // The two lists are what grows with the account, so they are what takes a
-  // tall window's spare height — two shares to friends, one to pending.
-  band: { ...takesSlack, justifyContent: "center" },
+  section: { marginBottom: Spacing.sm },
   friendsBand: { flexGrow: 2 },
+  band: { ...takesSlack, paddingHorizontal: Spacing.xs },
+  bandCentred: { justifyContent: "center" },
+
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.xs,
+    paddingLeft: Spacing.xs,
   },
   sectionTitle: {
-    ...Type.label,
-    fontSize: FontSize.xs,
-    letterSpacing: 2,
+    color: Colors.gold,
+    fontFamily: "Rajdhani_600SemiBold",
+    fontSize: FontSize.sm,
+    letterSpacing: 1.5,
+    textTransform: "uppercase",
   },
   badge: {
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radius.md,
+    minWidth: COUNT_MIN_W,
+    alignItems: "center",
+    backgroundColor: Colors.goldMuted,
+    borderRadius: Radius.full,
     paddingHorizontal: Spacing.slim,
     paddingVertical: Spacing.xxs,
-    borderWidth: 1,
-    borderColor: Colors.border,
   },
   badgeText: {
     fontFamily: "Rajdhani_700Bold",
     fontSize: FontSize.xs,
-    color: Colors.textSecondary,
+    color: Colors.gold,
+    fontVariant: ["tabular-nums"],
   },
-
   groupLabel: {
     ...Type.caption,
-    letterSpacing: 1.5,
-    marginTop: Spacing.xs,
+    color: Colors.textSecondary,
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.xxs,
   },
-
-  listBlock: { gap: Spacing.sm },
 
   row: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.cosy,
+    minHeight: LIST_ROW_MIN_H,
     gap: Spacing.cosy,
-    minHeight: TOUCH_TARGET_MIN,
   },
   rowInfo: { flex: 1, gap: Spacing.xxs },
-  rowName: { ...Type.bodyStrong },
+  rowName: { ...Type.bodyStrong, fontSize: FontSize.md },
   rowSub: { ...Type.caption },
+  rowSubOnline: { color: Colors.success },
+  rowPill: { paddingHorizontal: Spacing.md },
 
   iconBtn: { width: TOUCH_TARGET_MIN, height: TOUCH_TARGET_MIN, alignItems: "center", justifyContent: "center" },
-
-  actionRow: { flexDirection: "row" },
-  declineBtn: {
-    width: 36,
-    height: 36,
+  disc: {
+    width: ACTION_DISC,
+    height: ACTION_DISC,
     borderRadius: Radius.full,
-    backgroundColor: Colors.bgCard,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.borderStrong,
     alignItems: "center",
     justifyContent: "center",
   },
-  acceptBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.success,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  joinBtn: {
-    minHeight: TOUCH_TARGET_MIN,
-    minWidth: TOUCH_TARGET_MIN,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.gold,
-    paddingHorizontal: Spacing.wide,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  joinBtnText: {
-    fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.sm,
-    color: Colors.bgCard,
-  },
-  unblockBtn: {
-    minHeight: TOUCH_TARGET_MIN,
-    minWidth: TOUCH_TARGET_MIN,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: Spacing.wide,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  unblockText: {
-    ...Type.bodyStrong,
-    color: Colors.textSecondary,
-  },
+  discGold: { backgroundColor: Colors.gold, borderColor: Colors.gold },
 
-  inputCard: {
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.md,
-    gap: Spacing.snug,
-  },
-  inputCardLabel: {
-    ...Type.caption,
-    letterSpacing: 1.5,
-  },
-  inputRow: { flexDirection: "row", gap: Spacing.snug },
+  searchBody: { gap: Spacing.sm },
+  inputCardLabel: { ...Type.caption, color: Colors.textSecondary },
+  inputRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   input: {
     flex: 1,
     backgroundColor: Colors.bgCard,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.goldBorder,
     color: Colors.text,
     fontFamily: "Inter_400Regular",
     fontSize: FontSize.md,
     minHeight: TOUCH_TARGET_MIN,
-    paddingVertical: Spacing.cosy,
-    paddingHorizontal: Spacing.wide,
+    paddingHorizontal: Spacing.cosy,
   },
-  addBtn: {
-    width: 48,
-    minHeight: TOUCH_TARGET_MIN,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.gold,
-    borderRadius: Radius.sm,
-  },
-  addBtnDim: {
-    backgroundColor: Colors.bgCard,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  sendBtn: {
+  searchBtn: {
     width: TOUCH_TARGET_MIN,
     height: TOUCH_TARGET_MIN,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.gold,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: Colors.gold,
+    borderRadius: Radius.full,
   },
-  searchResultCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.bgCard,
-    borderRadius: Radius.sm,
+  searchBtnIdle: {
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: Colors.borderStrong,
+  },
+  searchResult: {
+    backgroundColor: Colors.goldGhost,
+    borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Colors.goldBorder,
-    padding: Spacing.snug,
-    gap: Spacing.snug,
+    paddingLeft: Spacing.sm,
   },
   searchErrorRow: {
     flexDirection: "row",
@@ -753,5 +693,6 @@ const styles = StyleSheet.create({
   },
   searchErrorText: {
     ...Type.caption,
+    color: Colors.textSecondary,
   },
 });
