@@ -279,6 +279,7 @@ export const sq: Record<keyof typeof en, string> = {
   "home.modeOnline": "Online",
   "home.modePassAndPlay": "Kalo dhe luaj",
   "home.modeProfile": "Profili im",
+  "home.customize": "Personalizo",
   "home.leaderboard": "Renditja",
   "home.signIn": "Hyr",
   "home.howToPlay": "Si luhet",
@@ -641,13 +642,12 @@ export const sq: Record<keyof typeof en, string> = {
   "lobby.formatSingle": "Një dorë",
   "lobby.formatSingleSub": "Vetëm një dorë",
   "lobby.formatA11yLabel": "{{format}}: {{detail}}",
-  "lobby.playersLabel": "LOJTARËT",
+  "lobby.playersLabel": "NË TRYEZË",
   "lobby.titleVsBot": "Luaj kundër AI",
   "lobby.titlePassPlay": "Kalo & Luaj",
 
   // ------------------------------------------------------------------ rules.*
   "rules.headerTitle": "Si luhet",
-  "rules.heroTitle": "MURLAN",
   "rules.heroSubtitle": "Udhëzuesi i Lojës",
   "rules.startTutorial": "Fillo tutorialin",
   "rules.startTutorialSubtitle": "Mëso duke luajtur një dorë të udhëzuar.",

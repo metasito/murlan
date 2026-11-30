@@ -115,7 +115,7 @@ function FloatingCard({ spec, covered }: { spec: FloatingCardSpec; covered: bool
     transform: [
       { translateY: -lift.value * band.rise },
       { translateX: swing.value * band.sway },
-      { rotate: `${swing.value * band.tilt}deg` },
+      { rotate: `${spec.angle + swing.value * band.tilt}deg` },
     ],
   }));
 
@@ -124,7 +124,7 @@ function FloatingCard({ spec, covered }: { spec: FloatingCardSpec; covered: bool
       testID="floating-card"
       style={[
         styles.floatingCard,
-        { left: `${spec.x * 100}%`, width, height, opacity: band.opacity },
+        { left: `${spec.x * 100}%`, top: `${spec.y * 100}%`, width, height, opacity: band.opacity },
         makeShadow(Colors.shadow, 0, band.shadow.offsetY, band.shadow.opacity, band.shadow.radius, band.shadow.elevation),
         animStyle,
       ]}
@@ -248,7 +248,8 @@ function HomeModeTile({
   step,
 }: {
   label: string;
-  /** Why it cannot be taken — drawn on the tile, and folded into the spoken name. */
+  /** Why it cannot be taken — spoken only; sighted players read it off the
+      dimmed tile and the hero's "Sign in to play" above it. */
   reason?: string;
   icon: React.ComponentProps<typeof Ionicons>["name"];
   onPress: () => void;
@@ -289,11 +290,6 @@ function HomeModeTile({
         >
           {label}
         </Text>
-        {disabled ? (
-          <Text {...a11yHidden()} style={styles.tileReason} numberOfLines={1}>
-            {reason}
-          </Text>
-        ) : null}
       </Pressable>
     </Animated.View>
   );
@@ -407,17 +403,25 @@ function HomeAccountBar({ onSettings }: { onSettings: () => void }) {
 
   return (
     <View style={styles.accountControls}>
-      {/* Signed out too: Profile carries the card back and the felt, which are
-          local and need no account (#98). Behind the sign-in wall they would be
-          unreachable without one, which is the regression moving the screen out
-          of the `(online)` group exists to prevent. */}
+      {/* Signed out it is Customize, not a profile there is none of: the same
+          screen, which carries the card back and the felt, local and needing no
+          account (#98). */}
       <Animated.View style={[styles.profileCorner, entrance]}>
-        <HomeAccountButton
-          label={t("home.modeProfile")}
-          testID="home-account-profile"
-          icon={<Ionicons name="person-circle-outline" size={ACCOUNT_ICON} color={Colors.gold} {...a11yHidden()} />}
-          onPress={goProfile}
-        />
+        {user ? (
+          <HomeAccountButton
+            label={t("home.modeProfile")}
+            testID="home-account-profile"
+            icon={<Ionicons name="person-circle-outline" size={ACCOUNT_ICON} color={Colors.gold} {...a11yHidden()} />}
+            onPress={goProfile}
+          />
+        ) : (
+          <HomeAccountButton
+            label={t("home.customize")}
+            testID="home-account-profile"
+            icon={<Ionicons name="color-palette-outline" size={ACCOUNT_ICON} color={Colors.gold} {...a11yHidden()} />}
+            onPress={goProfile}
+          />
+        )}
       </Animated.View>
       <Animated.View style={[styles.accountBar, entrance]}>
         {user ? (
@@ -465,21 +469,23 @@ function HomePlayerUnit({ onSettings }: { onSettings: () => void }) {
   if (!user) {
     return (
       <Animated.View style={[styles.playerUnit, entrance]}>
-        <HomePill
-          label={t("home.signIn")}
-          text={t("home.signIn")}
-          icon={<Ionicons name="log-in-outline" size={PILL_ICON} color={Colors.gold} {...a11yHidden()} />}
-          onPress={() => router.push("/auth")}
-        />
-        <HomePill
-          label={t("home.modeProfile")}
-          text={t("home.modeProfile")}
-          icon={
-            <Ionicons name="person-circle-outline" size={PILL_ICON} color={Colors.gold} {...a11yHidden()} />
-          }
-          testID="home-account-profile"
-          onPress={goProfile}
-        />
+        <View style={styles.pillPair}>
+          <HomePill
+            label={t("home.signIn")}
+            text={t("home.signIn")}
+            icon={<Ionicons name="log-in-outline" size={PILL_ICON} color={Colors.gold} {...a11yHidden()} />}
+            onPress={() => router.push("/auth")}
+          />
+          <HomePill
+            label={t("home.customize")}
+            text={t("home.customize")}
+            icon={
+              <Ionicons name="color-palette-outline" size={PILL_ICON} color={Colors.gold} {...a11yHidden()} />
+            }
+            testID="home-account-profile"
+            onPress={goProfile}
+          />
+        </View>
         <HomePill
           label={t("home.settingsA11yLabel")}
           text={t("home.settingsA11yLabel")}
@@ -896,7 +902,7 @@ const STEP_HERO = 2;
 const STEP_TILES = 3;
 
 // The logo's width: the one thing on the screen that is not text to read.
-const WORDMARK_W = 260;
+const WORDMARK_W = 290;
 const WORDMARK_W_LANDSCAPE = 190;
 const HAIRLINE = 1;
 const BADGE_SIZE = 18;
@@ -979,6 +985,7 @@ const styles = StyleSheet.create({
   tileRow: { flexDirection: "row", gap: Spacing.cosy },
   tileSlot: { flex: 1 },
   tile: {
+    flexGrow: 1,
     minHeight: TOUCH_TARGET_MIN,
     alignItems: "center",
     justifyContent: "center",
@@ -991,7 +998,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.goldBorder,
   },
   tileDisabled: { borderColor: Colors.border, opacity: 0.6 },
-  tileReason: { ...Type.caption, textAlign: "center" },
   tileLabel: {
     fontFamily: "Rajdhani_600SemiBold",
     fontSize: FontSize.md,
@@ -1102,7 +1108,6 @@ const styles = StyleSheet.create({
 
   floatingCard: {
     position: "absolute",
-    top: "12%",
     borderRadius: Radius.sm,
     backgroundColor: Colors.felt,
   },

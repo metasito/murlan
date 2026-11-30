@@ -270,6 +270,7 @@ export const en = {
   "home.modeOnline": "Online",
   "home.modePassAndPlay": "Pass and play",
   "home.modeProfile": "My profile",
+  "home.customize": "Customize",
   "home.leaderboard": "Ranking",
   "home.signIn": "Sign in",
   "home.howToPlay": "How to play",
@@ -640,13 +641,12 @@ export const en = {
   "lobby.formatSingle": "Single hand",
   "lobby.formatSingleSub": "One hand only",
   "lobby.formatA11yLabel": "{{format}}: {{detail}}",
-  "lobby.playersLabel": "PLAYERS",
+  "lobby.playersLabel": "AT THE TABLE",
   "lobby.titleVsBot": "Play vs AI",
   "lobby.titlePassPlay": "Pass & Play",
 
   // ------------------------------------------------------------------ rules.*
   "rules.headerTitle": "How to play",
-  "rules.heroTitle": "MURLAN",
   "rules.heroSubtitle": "Game Guide",
   "rules.startTutorial": "Start the tutorial",
   "rules.startTutorialSubtitle": "Learn by playing a guided hand.",

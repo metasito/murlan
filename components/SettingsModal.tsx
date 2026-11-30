@@ -438,41 +438,45 @@ export function SettingsModal({ visible, onClose }: Props) {
               />
             </View>
 
-            <View style={styles.divider} />
+            {user && (
+              <>
+                <View style={styles.divider} />
 
-            <Pressable
-              onPress={confirmLogout}
-              disabled={loggingOut}
-              accessibilityLabel={t("settings.logoutA11yLabel")}
-              {...a11yState({ role: "button", disabled: loggingOut, busy: loggingOut })}
-              style={({ pressed }) => [
-                styles.accountBtn,
-                pressed && !loggingOut && styles.logoutPressed,
-                loggingOut && styles.accountBtnDisabled,
-              ]}
-            >
-              <Text style={styles.logoutLabel} {...a11yHidden()}>
-                {t("settings.logout")}
-              </Text>
-            </Pressable>
+                <Pressable
+                  onPress={confirmLogout}
+                  disabled={loggingOut}
+                  accessibilityLabel={t("settings.logoutA11yLabel")}
+                  {...a11yState({ role: "button", disabled: loggingOut, busy: loggingOut })}
+                  style={({ pressed }) => [
+                    styles.accountBtn,
+                    pressed && !loggingOut && styles.logoutPressed,
+                    loggingOut && styles.accountBtnDisabled,
+                  ]}
+                >
+                  <Text style={styles.logoutLabel} {...a11yHidden()}>
+                    {t("settings.logout")}
+                  </Text>
+                </Pressable>
 
-            <Pressable
-              onPress={confirmDelete}
-              disabled={deleting}
-              accessibilityLabel={t("settings.deleteAccount")}
-              {...deleteHint.props}
-              {...a11yState({ role: "button", disabled: deleting, busy: deleting })}
-              style={({ pressed }) => [
-                styles.accountBtn,
-                pressed && !deleting && styles.deletePressed,
-                deleting && styles.accountBtnDisabled,
-              ]}
-            >
-              {deleteHint.node}
-              <Text style={styles.deleteLabel} {...a11yHidden()}>
-                {deleting ? t("settings.deleting") : t("settings.deleteAccount")}
-              </Text>
-            </Pressable>
+                <Pressable
+                  onPress={confirmDelete}
+                  disabled={deleting}
+                  accessibilityLabel={t("settings.deleteAccount")}
+                  {...deleteHint.props}
+                  {...a11yState({ role: "button", disabled: deleting, busy: deleting })}
+                  style={({ pressed }) => [
+                    styles.accountBtn,
+                    pressed && !deleting && styles.deletePressed,
+                    deleting && styles.accountBtnDisabled,
+                  ]}
+                >
+                  {deleteHint.node}
+                  <Text style={styles.deleteLabel} {...a11yHidden()}>
+                    {deleting ? t("settings.deleting") : t("settings.deleteAccount")}
+                  </Text>
+                </Pressable>
+              </>
+            )}
 
             {appVersion && <Text style={styles.version}>{t("settings.version", { version: appVersion })}</Text>}
           </ScrollView>
@@ -559,7 +563,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.goldBorder,
   },
-  bugBtnText: { ...Type.body, fontSize: FontSize.md, color: Colors.text },
+  bugBtnText: { ...Type.bodyStrong, color: Colors.text },
   bugForm: { gap: Spacing.sm, marginTop: Spacing.sm },
   actions: { gap: Spacing.sm, marginTop: Spacing.sm },
   version: { ...Type.caption, textAlign: "center", marginTop: Spacing.sm },

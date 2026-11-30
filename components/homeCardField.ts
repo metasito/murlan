@@ -77,29 +77,38 @@ export interface FloatingCardSpec {
   /** Left edge, as a fraction of the screen's width — a fixed pixel column
    * that fits a 390pt phone puts the last card off a narrower one. */
   x: number;
+  /** Top edge, as a fraction of the screen's height. */
+  y: number;
+  /** The angle it drifts about, in degrees: cards dealt onto felt never land square. */
+  angle: number;
   /** How far through its first leg the card already is, so the field is in
    * motion on first paint instead of leaving rest together. */
   driftPhase: number;
   tiltPhase: number;
 }
 
-/** Spread across the bands and across the width. */
+/**
+ * Every card runs off a screen edge and under the menu, three a side at
+ * staggered heights, so the field frames the column instead of standing in it.
+ * A whole card floating in open felt reads as an empty slot, and on a short
+ * phone the gap it was given closes under the logo.
+ */
 export const PORTRAIT_CARDS: FloatingCardSpec[] = [
-  { depth: "near", x: 0.04, driftPhase: 0.12, tiltPhase: 0.55 },
-  { depth: "far", x: 0.21, driftPhase: 0.68, tiltPhase: 0.21 },
-  { depth: "mid", x: 0.39, driftPhase: 0.35, tiltPhase: 0.87 },
-  { depth: "near", x: 0.56, driftPhase: 0.81, tiltPhase: 0.06 },
-  { depth: "far", x: 0.71, driftPhase: 0.47, tiltPhase: 0.63 },
-  { depth: "mid", x: 0.84, driftPhase: 0.93, tiltPhase: 0.38 },
+  { depth: "near", x: -0.08, y: 0.3, angle: -18, driftPhase: 0.12, tiltPhase: 0.55 },
+  { depth: "far", x: -0.05, y: 0.56, angle: 8, driftPhase: 0.68, tiltPhase: 0.21 },
+  { depth: "mid", x: -0.04, y: 0.8, angle: 12, driftPhase: 0.47, tiltPhase: 0.63 },
+  { depth: "mid", x: 0.85, y: 0.27, angle: 16, driftPhase: 0.81, tiltPhase: 0.06 },
+  { depth: "far", x: 0.91, y: 0.5, angle: -9, driftPhase: 0.35, tiltPhase: 0.87 },
+  { depth: "near", x: 0.86, y: 0.76, angle: -14, driftPhase: 0.93, tiltPhase: 0.38 },
 ];
 
-/** Four, and all of them in the left column the wordmark stands in — the
- * landscape menu owns the rest of the width. */
+/** Four, in the corners of the column the wordmark stands in — the landscape
+ * menu owns the rest of the width. */
 export const LANDSCAPE_CARDS: FloatingCardSpec[] = [
-  { depth: "mid", x: 0.02, driftPhase: 0.28, tiltPhase: 0.71 },
-  { depth: "far", x: 0.08, driftPhase: 0.74, tiltPhase: 0.15 },
-  { depth: "near", x: 0.14, driftPhase: 0.05, tiltPhase: 0.49 },
-  { depth: "far", x: 0.2, driftPhase: 0.59, tiltPhase: 0.92 },
+  { depth: "far", x: 0.02, y: 0.05, angle: -9, driftPhase: 0.28, tiltPhase: 0.71 },
+  { depth: "mid", x: 0.29, y: 0.03, angle: 12, driftPhase: 0.74, tiltPhase: 0.15 },
+  { depth: "near", x: -0.04, y: 0.78, angle: -16, driftPhase: 0.05, tiltPhase: 0.49 },
+  { depth: "far", x: 0.3, y: 0.84, angle: 10, driftPhase: 0.59, tiltPhase: 0.92 },
 ];
 
 /** A band's card, at the face's own proportions rather than a ratio by eye. */

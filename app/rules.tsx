@@ -23,7 +23,8 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { dealCards } from "@/lib/game/gameEngine";
 import { a11yHidden, a11yState, a11yVeiled } from "@/lib/a11y";
-import { comboName } from "@/lib/comboName";
+import { spokenComboName } from "@/lib/comboName";
+import { Wordmark } from "@/components/Wordmark";
 
 interface FAQ {
   question: string;
@@ -39,6 +40,7 @@ const HEADS_UP_UNDEALT = dealCards(2).excluded.length;
 const CTA_ICON = 18;
 const FAQ_ICON = 16;
 const NAV_ICON = 22;
+const WORDMARK_W = 200;
 
 function useFaqs(): FAQ[] {
   const { t } = useTranslation();
@@ -123,17 +125,7 @@ export default function RulesScreen() {
             colors={[Colors.bgSurface, Colors.bgElevated]}
             style={StyleSheet.absoluteFill}
           />
-          <View style={styles.heroSuits}>
-            {["♠", "♥", "♦", "♣"].map((s) => (
-              <Text
-                key={s}
-                style={[styles.heroSuit, { color: s === "♥" ? Colors.heart : s === "♦" ? Colors.diamond : Colors.textMuted }]}
-              >
-                {s}
-              </Text>
-            ))}
-          </View>
-          <Text style={styles.heroTitle}>{t("rules.heroTitle")}</Text>
+          <Wordmark width={WORDMARK_W} />
           <Text style={styles.heroSubtitle}>{t("rules.heroSubtitle")}</Text>
           <Pressable
             onPress={() => router.push("/tutorial")}
@@ -186,12 +178,12 @@ export default function RulesScreen() {
           <Text style={styles.sectionLabel}>{t("rules.combosSectionLabel")}</Text>
           <View style={styles.comboGrid}>
             {[
-              { type: "single" as const, name: comboName("single", t), desc: t("rules.comboSingleDesc"), icon: "card" },
-              { type: "pair" as const, name: comboName("pair", t), desc: t("rules.comboPairDesc"), icon: "copy" },
-              { type: "triple" as const, name: comboName("triple", t), desc: t("rules.comboTripleDesc"), icon: "layers" },
-              { type: "straight" as const, name: comboName("straight", t), desc: t("rules.comboStraightDesc"), icon: "trending-up" },
-              { type: "bomb" as const, name: comboName("bomb", t), desc: t("rules.comboBombDesc"), icon: "flash" },
-              { type: "royal_straight" as const, name: comboName("royal_straight", t), desc: t("rules.comboRoyalDesc"), icon: "star" },
+              { type: "single" as const, name: spokenComboName("single", t), desc: t("rules.comboSingleDesc"), icon: "card" },
+              { type: "pair" as const, name: spokenComboName("pair", t), desc: t("rules.comboPairDesc"), icon: "copy" },
+              { type: "triple" as const, name: spokenComboName("triple", t), desc: t("rules.comboTripleDesc"), icon: "layers" },
+              { type: "straight" as const, name: spokenComboName("straight", t), desc: t("rules.comboStraightDesc"), icon: "trending-up" },
+              { type: "bomb" as const, name: spokenComboName("bomb", t), desc: t("rules.comboBombDesc"), icon: "flash" },
+              { type: "royal_straight" as const, name: spokenComboName("royal_straight", t), desc: t("rules.comboRoyalDesc"), icon: "star" },
             ].map((c) => (
               <View key={c.type} style={styles.comboCard}>
                 <Ionicons
@@ -236,21 +228,6 @@ const styles = StyleSheet.create({
     gap: Spacing.slim,
     borderWidth: 1,
     borderColor: Colors.border,
-  },
-  heroSuits: {
-    flexDirection: "row",
-    gap: Spacing.cosy,
-    marginBottom: Spacing.sm,
-  },
-  heroSuit: {
-    fontSize: FontSize.lg,
-    opacity: 0.8,
-  },
-  heroTitle: {
-    fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.hero,
-    color: Colors.text,
-    letterSpacing: 8,
   },
   heroSubtitle: {
     fontFamily: "Inter_400Regular",

@@ -522,6 +522,7 @@ export default function ProfileScreen() {
   const reduceMotion = usePrefersReducedMotion();
 
   const signedIn = !!user;
+  const signedOut = !user && !loading;
   const statsQuery = useApi(queryKey("stats/me"), { enabled: signedIn });
   const historyQuery = useApi(queryKey("stats/history"), { enabled: signedIn });
   const achievementsQuery = useApi(queryKey("stats/achievements"), { enabled: signedIn });
@@ -542,17 +543,20 @@ export default function ProfileScreen() {
 
   return (
     <MenuLayout scrollable centered={false}>
-      <ScreenHeader title={t("profile.title")} />
+      {/* Signed out, home's door here is Customize, so the screen is that: the
+          look first, and what an account adds after it. */}
+      <ScreenHeader title={signedOut ? t("home.customize") : t("profile.title")} />
 
       <View style={styles.contentWrapper}>
-        <SectionHeading label={t("profile.youTitle")} />
-        {user ? <UserCard user={user} /> : loading ? null : <SignInCard />}
+        {!signedOut && <SectionHeading label={t("profile.youTitle")} />}
+        {user && <UserCard user={user} />}
         {user && <ChangePasswordCard />}
         {user && shouldShowAddEmailCard(user) && <AddEmailCard />}
         {user && shouldShowVerifyEmailCard(user) && <VerifyEmailCard email={user.email!} />}
 
         <SectionHeading label={t("profile.lookTitle")} />
         <LookPicker />
+        {signedOut && <SignInCard />}
 
         {/* ── Classifica ── */}
         {/* Ahead of Statistiche: it's the one card whose control (open the

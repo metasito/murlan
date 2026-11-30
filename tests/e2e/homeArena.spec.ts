@@ -95,16 +95,27 @@ test("signed out, the account-only tiles are refused rather than redirected", as
     );
   }
 
-  // The ticket asks for a *visible* reason, and the spoken name is not one: a
-  // reason folded only into `accessibilityLabel` leaves a sighted player with
-  // two greyed tiles and no explanation, which is the state this replaced.
+  // The reason is spoken, not drawn: a caption under one tile of a row made it
+  // taller than its neighbour, and the hero's "Sign in to play" already says it.
   const drawn = await page.locator(TILE).evaluateAll((els) =>
     els.map((el) => (el as HTMLElement).innerText.replace(/\s+/g, " ").trim())
   );
   expect(
     drawn.filter((text) => text.includes(copy["home.requiresAccount"])),
-    "a disabled tile does not draw its reason, only speaks it"
-  ).toHaveLength(2);
+    "a disabled tile draws its reason"
+  ).toHaveLength(0);
+  const rows = await page.locator(TILE).evaluateAll((els) => {
+    const byTop = new Map<number, number[]>();
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      const top = Math.round(r.top);
+      byTop.set(top, [...(byTop.get(top) ?? []), Math.round(r.height)]);
+    }
+    return [...byTop.values()];
+  });
+  for (const row of rows) {
+    expect(new Set(row).size, `tiles sharing a row drawn at different heights: ${row}`).toBe(1);
+  }
 
   // The redirect is the defect: clicking a refused tile must leave the player
   // where they are.

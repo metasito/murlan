@@ -263,6 +263,7 @@ export const it: Record<keyof typeof en, string> = {
   "home.modeOnline": "Online",
   "home.modePassAndPlay": "Passa e gioca",
   "home.modeProfile": "Il mio profilo",
+  "home.customize": "Personalizza",
   "home.leaderboard": "Classifica",
   "home.signIn": "Accedi",
   "home.howToPlay": "Come si gioca",
@@ -634,13 +635,12 @@ export const it: Record<keyof typeof en, string> = {
   "lobby.formatSingle": "Manche secca",
   "lobby.formatSingleSub": "Una sola mano",
   "lobby.formatA11yLabel": "{{format}}: {{detail}}",
-  "lobby.playersLabel": "GIOCATORI",
+  "lobby.playersLabel": "AL TAVOLO",
   "lobby.titleVsBot": "Gioca vs AI",
   "lobby.titlePassPlay": "Passa e Gioca",
 
   // ------------------------------------------------------------------ rules.*
   "rules.headerTitle": "Come si gioca",
-  "rules.heroTitle": "MURLAN",
   "rules.heroSubtitle": "Guida al Gioco",
   "rules.startTutorial": "Inizia il tutorial",
   "rules.startTutorialSubtitle": "Impara giocando una manche guidata.",
