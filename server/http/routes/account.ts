@@ -1,9 +1,11 @@
 import type { Express } from "express";
-import { PushTokenSchema, RenameSchema } from "../../../shared/httpSchemas.ts";
+import { AccountExportDownloadQuery, PushTokenSchema, RenameSchema } from "../../../shared/httpSchemas.ts";
+import { accountExportName } from "../../../shared/accountExportName.ts";
 import { DEFAULT_LOCALE } from "../../../shared/i18n.ts";
 import { routeLimiter } from "../rateLimit.ts";
-import { onSignedIn } from "../mount.ts";
-import { validate } from "../validate.ts";
+import { on, onSignedIn } from "../mount.ts";
+import { validate, validateQuery } from "../validate.ts";
+import { ACCOUNT_EXPORT_LINK_TTL_MS, mintAuthToken, redeemAuthToken } from "../authTokens.ts";
 import { sessionUser } from "../accountSession.ts";
 import { deleteUser } from "../deleteAccount.ts";
 import { exportAccount } from "../exportAccount.ts";
@@ -130,6 +132,30 @@ export function mountAccount(app: Express): void {
     logger.info({ userId }, "Account data exported");
     res.set("Cache-Control", "no-store").json(data);
   });
+
+  onSignedIn(app, "POST /api/users/me/export/link", accountExportLimiter, async (_req, res, userId) => {
+    const token = await mintAuthToken(userId, "account_export", ACCOUNT_EXPORT_LINK_TTL_MS);
+    res.set("Cache-Control", "no-store").json({ path: `/api/users/me/export/download?token=${token}` });
+  });
+
+  on(
+    app,
+    "GET /api/users/me/export/download",
+    validateQuery(AccountExportDownloadQuery, "INVALID_TOKEN"),
+    async (req, res) => {
+      const userId = await redeemAuthToken(req.query.token, "account_export");
+      if (!userId) {
+        res.status(400).json({ ...payload("INVALID_TOKEN") });
+        return;
+      }
+      const data = await exportAccount(userId);
+      logger.info({ userId }, "Account data exported by link");
+      res
+        .set("Cache-Control", "no-store")
+        .attachment(accountExportName(data))
+        .json(data);
+    }
+  );
 
   onSignedIn(app, "DELETE /api/users/me", deleteAccountLimiter, async (req, res, userId) => {
     try {

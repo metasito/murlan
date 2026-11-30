@@ -1,8 +1,8 @@
-import { Share } from "react-native";
-import type { AccountExportDto } from "@/shared/http";
-import { accountExportName } from "./accountExportName";
+import { Linking } from "react-native";
+import { api, getApiUrl } from "./query-client";
 
-/** Native has no download folder to write to without a file-system module, so the JSON goes through the share sheet. */
-export async function saveAccountExport(data: AccountExportDto): Promise<void> {
-  await Share.share({ message: JSON.stringify(data, null, 2), title: accountExportName(data) });
+/** Not the share sheet: it carries the JSON in one Binder transaction, which Android caps near 1 MB. The browser downloads it from a single-use link. */
+export async function saveAccountExport(): Promise<void> {
+  const { path } = await api("POST users/me/export/link");
+  await Linking.openURL(new URL(path, getApiUrl()).href);
 }

@@ -426,7 +426,8 @@ in, then Settings → "Delete account". The privacy policy at `https://$PUBLIC_H
 the same path and the contact address.
 
 **Data access.** Settings → "Download my data" (signed in) answers `GET /api/users/me/export`
-(`server/http/exportAccount.ts`) as a JSON file on the web and through the share sheet on a phone.
+(`server/http/exportAccount.ts`) as a JSON file on the web; a phone opens the same file in the
+browser through `POST /api/users/me/export/link`'s single-use, five-minute download link.
 
 **Data types.** All collected data is "Collected", not "Shared"; processing is "Required" for the
 online service, and the app works without any of it for offline play, so mark each as *optional*

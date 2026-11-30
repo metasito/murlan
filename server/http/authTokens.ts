@@ -8,9 +8,8 @@ import { authTokens } from "../../shared/schema.ts";
 import type { AuthTokenPurpose } from "../../shared/schema.ts";
 
 /**
- * Proof-of-mailbox-control credentials — see the `authTokens` table doc in
- * shared/schema.ts. Read by two plain HTTP routes only; never by the socket
- * handshake.
+ * Single-use credentials — see the `authTokens` table doc in shared/schema.ts.
+ * Read by plain HTTP routes only; never by the socket handshake.
  */
 
 // #925: long enough to fetch the mail without feeling rushed, short enough
@@ -18,6 +17,8 @@ import type { AuthTokenPurpose } from "../../shared/schema.ts";
 // actually bounds a brute force, this just bounds how long one is live.
 export const EMAIL_VERIFY_CODE_TTL_MS = 15 * 60 * 1000;
 export const PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
+// Long enough for a browser to open the link the app just handed it.
+export const ACCOUNT_EXPORT_LINK_TTL_MS = 5 * 60 * 1000;
 
 /** #925: wrong guesses against one live code, resends included. */
 export const MAX_CODE_ATTEMPTS = 5;

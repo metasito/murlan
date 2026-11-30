@@ -37,7 +37,7 @@ import { setWindow } from './harness/env';
 
 const SIGNED_IN = { id: 'u1', username: 'Ana', tutorialSeenAt: null };
 const VERSION = '9.8.7';
-const EXPORT = { exportedAt: '2026-11-30T12:00:00.000Z', tables: { users: [{ username: 'Ana' }] } };
+const LINK = '/api/users/me/export/download?token=abc123';
 
 function Probe() {
   const { notification } = useBanner();
@@ -70,7 +70,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   opened = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   shared = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
-  route('GET', '/api/users/me/export', { body: EXPORT });
+  route('POST', '/api/users/me/export/link', { body: { path: LINK } });
 });
 
 describe('the legal pages', () => {
@@ -105,25 +105,27 @@ describe('the legal pages', () => {
 });
 
 describe('downloading my data', () => {
-  it('shares the export the server answered', async () => {
+  it("opens the server's single-use link in the browser, never the share sheet", async () => {
     await mount(SIGNED_IN);
     await act(async () => {
       fireEvent.press(screen.getByLabelText(locale['settings.exportData']));
     });
-    await waitFor(() => expect(shared).toHaveBeenCalledTimes(1));
-    const message = (shared.mock.calls[0]![0] as { message: string }).message;
-    expect(JSON.parse(message)).toEqual(EXPORT);
+    await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
+    const url = new URL(String(opened.mock.calls[0]![0]));
+    expect(url.origin).toBe(new URL(getApiUrl()).origin);
+    expect(url.pathname + url.search).toBe(LINK);
+    expect(shared).not.toHaveBeenCalled();
     expect(screen.getByTestId('banner').props.children).toBe('none');
   });
 
   it('says so when the server refuses', async () => {
-    route('GET', '/api/users/me/export', { status: 500, body: 'nope' });
+    route('POST', '/api/users/me/export/link', { status: 500, body: 'nope' });
     await mount(SIGNED_IN);
     await act(async () => {
       fireEvent.press(screen.getByLabelText(locale['settings.exportData']));
     });
     await waitFor(() => expect(screen.getByTestId('banner').props.children).toBe(locale['settings.exportFailedTitle']));
-    expect(shared).not.toHaveBeenCalled();
+    expect(opened).not.toHaveBeenCalled();
   });
 
   it('is not offered to a signed-out player', async () => {

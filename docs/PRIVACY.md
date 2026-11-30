@@ -150,8 +150,10 @@ You can download a copy of your data at any time, while signed in, from Settings
 data": a file holding your account details (never your password), friends and invites, any room
 you host and your seats, stats, ratings, achievements, match history, the replays you played in,
 push tokens, usage events, crash and bug reports, the players you have blocked, and the player
-reports you made. Other players appear in it by username only. Outstanding email codes are left
-out: only a hash of each is stored, which cannot be turned back into the code. So are a block or a
+reports you made. On a phone the app opens the file in your browser through a link that works
+once and for five minutes. Other players appear in it by username only. Outstanding email codes
+and download links are left out: only a hash of each is stored, which cannot be turned back into
+the code. So are a block or a
 report another player made against you: it is theirs, and handing it over would tell you who
 blocked or reported you. If you cannot sign in, write to us at the address below and we will send you
 the same copy.

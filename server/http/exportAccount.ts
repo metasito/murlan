@@ -139,7 +139,7 @@ export const EXPORT_SECTIONS: Record<string, (userId: string) => Promise<Rows>> 
 /** A whole table, or `table.column` for the rows an exported table holds about the caller under that column. */
 export const NOT_EXPORTED: Record<string, string> = {
   auth_tokens:
-    "Holds only a hash of an outstanding email code, which cannot be turned back into the code, and is deleted minutes after the code expires.",
+    "Holds only a hash of an outstanding email code or download link, which cannot be turned back into it, and is deleted minutes after it expires.",
   "user_blocks.blocked_id":
     "A block against the caller is the other player's, and a blocked player is never told they were blocked.",
   "player_reports.reported_id":

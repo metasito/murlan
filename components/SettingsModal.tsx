@@ -211,7 +211,7 @@ export function SettingsModal({ visible, onClose }: Props) {
   async function handleExport() {
     setExporting(true);
     try {
-      await saveAccountExport(await api("GET users/me/export"));
+      await saveAccountExport();
       setExporting(false);
     } catch {
       setExporting(false);

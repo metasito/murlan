@@ -143,6 +143,11 @@ export interface AccountExportDto {
   tables: Record<string, Record<string, unknown>[]>;
 }
 
+/** Relative to the API host; the token in it opens the export once, without a session. */
+export interface AccountExportLinkDto {
+  path: string;
+}
+
 /** Every body built by server/shared/payload.ts — a refusal, or a 2xx notice — plus validate()'s field errors. */
 export interface ErrorBody {
   code: string;
@@ -192,6 +197,8 @@ export const HTTP = {
   "POST /api/users/me/tutorial-seen": ep<Ok>()(),
   "DELETE /api/users/me": ep<ErrorBody>()(),
   "GET /api/users/me/export": ep<AccountExportDto>()(),
+  "POST /api/users/me/export/link": ep<AccountExportLinkDto>()(),
+  "GET /api/users/me/export/download": ep<AccountExportDto>()({ query: S.AccountExportDownloadQuery }),
   "GET /api/friends": ep<FriendInfo[]>()(),
   "GET /api/friends/requests": ep<FriendRequestInfo[]>()(),
   "GET /api/friends/invites": ep<GameInviteDto[]>()(),

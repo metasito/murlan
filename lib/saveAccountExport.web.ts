@@ -1,7 +1,8 @@
-import type { AccountExportDto } from "@/shared/http";
-import { accountExportName } from "./accountExportName";
+import { accountExportName } from "@/shared/accountExportName";
+import { api } from "./query-client";
 
-export async function saveAccountExport(data: AccountExportDto): Promise<void> {
+export async function saveAccountExport(): Promise<void> {
+  const data = await api("GET users/me/export");
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;

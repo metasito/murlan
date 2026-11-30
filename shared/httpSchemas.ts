@@ -165,3 +165,5 @@ export const RouteParam = z.string().min(1).max(64);
 export const RoomCodeParam = z.string().length(6);
 
 export const UserSearchQuery = z.object({ username: z.string().min(1).max(USERNAME_MAX) });
+
+export const AccountExportDownloadQuery = z.object({ token: z.string().min(1).max(128) });

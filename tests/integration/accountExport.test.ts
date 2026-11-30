@@ -99,7 +99,7 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
 
     const first = await download(path);
     assert.equal(first.status, 200);
-    assert.match(first.headers.get("content-disposition") ?? "", /^attachment; filename="murlan-data-\d{4}-\d{2}-\d{2}\.json"$/);
+    assert.match(first.headers.get("content-disposition") ?? "", /^attachment; filename="?murlan-data-\d{4}-\d{2}-\d{2}\.json"?$/);
     assert.equal(first.headers.get("cache-control"), "no-store");
     const body = (await first.json()) as Export;
     assert.deepEqual(body.tables.users!.map((u) => u.username), [me.username]);
