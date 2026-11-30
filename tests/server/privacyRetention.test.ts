@@ -16,6 +16,7 @@ import { STALE_ROOM_MAX_AGE_MS, ABANDONED_GAME_MAX_AGE_MS } from "../../server/g
 import { SESSION_MAX_AGE_MS } from "../../server/http/session.ts";
 import { MAX_DEVICES_PER_USER } from "../../server/socket/push.ts";
 import { limiterRetentionMs } from "../../server/http/rateLimit.ts";
+import { CLUSTER_GAP_SECONDS, streamMaxLen } from "../../server/store/redis.ts";
 import "../../server/http/routes/index.ts";
 
 const POLICY = readFileSync("docs/PRIVACY.md", "utf8");
@@ -35,6 +36,8 @@ describe("docs/PRIVACY.md states the retention the code enforces", () => {
     ["the session cookie", () => `${days(SESSION_MAX_AGE_MS)} days`],
     ["rate-limit counts shared between servers", () => `in the store our servers share, until its window ends, ${hours(limiterRetentionMs().shared)} hours at most`],
     ["rate-limit counts in a server's memory", () => `in that server's own memory, for up to twice its window, ${hours(limiterRetentionMs().local)} hours at most`],
+    ["game messages between servers, by count", () => `about the newest ${streamMaxLen().toLocaleString("en-US")} per server`],
+    ["game messages between servers, once their server stops", () => `deleted within ${CLUSTER_GAP_SECONDS / 60} minutes of that server stopping`],
   ];
 
   for (const [what, figure] of cases) {

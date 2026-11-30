@@ -159,6 +159,24 @@ paths are in `configureWebBuild()`.
 `ALLOW_RESET=1 node scripts/reset-password.mjs <username>` sets a new random password on one
 account and prints it once.
 
+Nothing in the app grants `/admin`; an account becomes an administrator by hand:
+
+```bash
+psql "$DATABASE_URL" -c "UPDATE users SET is_admin = true WHERE username = '<username>';"
+```
+
+`/privacy` and `/terms` serve `docs/PRIVACY.md` and `docs/TERMS.md`, read once at boot from the
+`docs/` folder beside `server_dist/` (`server/http/legalPages.ts`). A deploy ships `docs/` with
+the bundle, or the server refuses to start.
+
+## Store listings
+
+- **Privacy-policy URL**, for both App Store Connect and Google Play: `https://$PUBLIC_HOST/privacy`.
+  The terms of use are at `https://$PUBLIC_HOST/terms`.
+- **Account-deletion URL** (Google Play's Data safety form): `https://$PUBLIC_HOST`, the web build
+  of the app. A player signs in there and deletes the account from Settings → "Delete account".
+- The questionnaire answers and listing copy are `docs/STORE-LISTING.md`.
+
 ## Key-value store memory
 
 Size the plan's `maxmemory` to the streams at their cap, with `maxmemory-policy noeviction`: a
