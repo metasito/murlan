@@ -61,6 +61,7 @@ export const SEAT_CLAIM_REFUSAL = {
   already_joined: "ALREADY_IN_ROOM",
   not_public: "ROOM_NOT_FOUND",
   empty: "ROOM_NOT_FOUND",
+  blocked: "ROOM_NOT_FOUND",
 } as const satisfies Record<SeatClaimReason, ServerCode>;
 
 type ClaimedRoom = Extract<SeatClaim, { ok: true }>["room"];
@@ -205,6 +206,7 @@ export async function quickmatchIntent(
     const claim = await port.store.claimRoomSeat(roomId, port.userId, port.seatHoldMs(), {
       requirePublic: true,
       requireOccupied: true,
+      avoidBlocked: true,
     });
     if (!claim.ok) continue;
 

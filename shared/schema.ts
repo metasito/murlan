@@ -299,8 +299,9 @@ export const bugReports = pgTable("bug_reports", {
 
 /**
  * Who has blocked whom. A block stands either way: neither player finds the other in search or
- * can send them a friend request (`server/socket/friendships.ts`), and making one ends the
- * friendship between them.
+ * can send them a friend request (`server/socket/friendships.ts`), quick match never seats them
+ * at one table (`server/store/roomStore.ts` `claimRoomSeat`), and making one ends the friendship
+ * between them.
  */
 export const userBlocks = pgTable("user_blocks", {
   blockerId: varchar("blocker_id").references(() => users.id, { onDelete: "cascade" }).notNull(),

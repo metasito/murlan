@@ -16,6 +16,22 @@ export type FriendUser = Pick<User, "id" | "username" | "lastSeen">;
 
 const friendUser = { id: users.id, username: users.username, lastSeen: users.lastSeen };
 
+/** Whether `userId` and any of `others` has blocked the other, either way. */
+async function blockedAmong(userId: string, others: readonly string[], executor: Executor = db()): Promise<boolean> {
+  if (others.length === 0) return false;
+  const [row] = await executor
+    .select({ blockerId: userBlocks.blockerId })
+    .from(userBlocks)
+    .where(
+      or(
+        and(eq(userBlocks.blockerId, userId), inArray(userBlocks.blockedId, [...others])),
+        and(inArray(userBlocks.blockerId, [...others]), eq(userBlocks.blockedId, userId))
+      )
+    )
+    .limit(1);
+  return !!row;
+}
+
 export type AddFriendResult =
   | { ok: true; request: Friend | undefined }
   | { ok: false; reason: AddFriendRefusal };
@@ -346,18 +362,10 @@ export const friendStore = {
 
   /** Whether either of the two has blocked the other. */
   async blockedBetween(a: string, b: string): Promise<boolean> {
-    const [row] = await db()
-      .select({ blockerId: userBlocks.blockerId })
-      .from(userBlocks)
-      .where(
-        or(
-          and(eq(userBlocks.blockerId, a), eq(userBlocks.blockedId, b)),
-          and(eq(userBlocks.blockerId, b), eq(userBlocks.blockedId, a))
-        )
-      )
-      .limit(1);
-    return !!row;
+    return blockedAmong(a, [b]);
   },
+
+  blockedAmong,
 
   /** Only the recipient may decline a pending request. Returns its sender, or null when there was none. */
   async declineFriendRequest(id: string, recipientId: string): Promise<string | null> {
