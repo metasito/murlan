@@ -235,6 +235,18 @@ export const en = {
   "settings.deleteConfirmBody": "All data, friends and games will be permanently deleted. This action is irreversible.",
   "settings.deleteFailedTitle": "Error",
   "settings.deleteFailedBody": "Account deletion failed. Please try again later.",
+  "settings.exportData": "Download my data",
+  "settings.exportDataA11yHint": "Saves a copy of everything Murlan keeps about your account",
+  "settings.exporting": "Preparing your data…",
+  "settings.exportFailedTitle": "Download failed",
+  "settings.exportFailedBody": "Your data could not be fetched. Please try again later.",
+  "settings.version": "Version {{version}}",
+
+  // ---------------------------------------------------------------- legal.*
+  "legal.privacyPolicy": "Privacy policy",
+  "legal.terms": "Terms of use",
+  "legal.opensInBrowserA11yHint": "Opens in your browser",
+  "legal.agreeOnRegister": "By creating an account you agree to the Terms of use and the Privacy policy.",
 
   // ----------------------------------------------------------------- home.*
   "home.subtitle": "The Card Game",

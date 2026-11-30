@@ -228,6 +228,18 @@ export const it: Record<keyof typeof en, string> = {
   "settings.deleteConfirmBody": "Tutti i dati, gli amici e le partite verranno eliminati definitivamente. L'operazione è irreversibile.",
   "settings.deleteFailedTitle": "Errore",
   "settings.deleteFailedBody": "Eliminazione dell'account fallita. Riprova più tardi.",
+  "settings.exportData": "Scarica i miei dati",
+  "settings.exportDataA11yHint": "Salva una copia di tutto ciò che Murlan conserva sul tuo account",
+  "settings.exporting": "Preparazione dei dati…",
+  "settings.exportFailedTitle": "Download non riuscito",
+  "settings.exportFailedBody": "Non è stato possibile recuperare i tuoi dati. Riprova più tardi.",
+  "settings.version": "Versione {{version}}",
+
+  // ---------------------------------------------------------------- legal.*
+  "legal.privacyPolicy": "Informativa sulla privacy",
+  "legal.terms": "Termini d'uso",
+  "legal.opensInBrowserA11yHint": "Si apre nel browser",
+  "legal.agreeOnRegister": "Creando un account accetti i Termini d'uso e l'Informativa sulla privacy.",
 
   // ----------------------------------------------------------------- home.*
   "home.subtitle": "Il Gioco di Carte",

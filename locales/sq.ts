@@ -244,6 +244,18 @@ export const sq: Record<keyof typeof en, string> = {
   "settings.deleteConfirmBody": "Të gjitha të dhënat, miqtë dhe lojërat do të fshihen përgjithmonë. Veprimi është i pakthyeshëm.",
   "settings.deleteFailedTitle": "Gabim",
   "settings.deleteFailedBody": "Fshirja e llogarisë dështoi. Provo përsëri më vonë.",
+  "settings.exportData": "Shkarko të dhënat e mia",
+  "settings.exportDataA11yHint": "Ruan një kopje të gjithçkaje që Murlan mban për llogarinë tënde",
+  "settings.exporting": "Po përgatiten të dhënat…",
+  "settings.exportFailedTitle": "Shkarkimi dështoi",
+  "settings.exportFailedBody": "Të dhënat e tua nuk u morën dot. Provo përsëri më vonë.",
+  "settings.version": "Versioni {{version}}",
+
+  // ---------------------------------------------------------------- legal.*
+  "legal.privacyPolicy": "Politika e privatësisë",
+  "legal.terms": "Kushtet e përdorimit",
+  "legal.opensInBrowserA11yHint": "Hapet në shfletues",
+  "legal.agreeOnRegister": "Duke krijuar një llogari, pranon Kushtet e përdorimit dhe Politikën e privatësisë.",
 
   // ----------------------------------------------------------------- home.*
   "home.subtitle": "Loja e Letrave",
