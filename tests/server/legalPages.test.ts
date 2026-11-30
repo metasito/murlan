@@ -1,0 +1,101 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { fileURLToPath } from "node:url";
+import express from "express";
+import { __testables } from "../../server/app.ts";
+import { renderLegalPage } from "../../server/http/legalPages.ts";
+import { LEGAL_PAGES, type LegalPage } from "../../shared/legalPages.ts";
+
+const SHELL = "<!doctype html><title>the SPA shell</title>";
+const repoRoot = path.resolve(import.meta.dirname, "..", "..");
+const SOURCES: Record<LegalPage, string> = { privacy: "docs/PRIVACY.md", terms: "docs/TERMS.md" };
+const roots: string[] = [];
+const servers: http.Server[] = [];
+const ports = { web: 0, bare: 0 };
+
+async function listen(withWebBuild: boolean) {
+  const root = mkdtempSync(path.join(tmpdir(), "murlan-legal-pages-"));
+  roots.push(root);
+  if (withWebBuild) {
+    mkdirSync(path.join(root, "dist"));
+    writeFileSync(path.join(root, "dist", "index.html"), SHELL);
+  }
+  process.chdir(root);
+  const app = express();
+  __testables.configureWebBuild(app);
+  const server = app.listen(0);
+  servers.push(server);
+  await new Promise((resolve) => server.once("listening", resolve));
+  return (server.address() as AddressInfo).port;
+}
+
+before(async () => {
+  ports.web = await listen(true);
+  ports.bare = await listen(false);
+  process.chdir(repoRoot);
+});
+
+after(async () => {
+  for (const server of servers) await new Promise((resolve) => server.close(resolve));
+  for (const root of roots) rmSync(root, { recursive: true, force: true });
+});
+
+/** `agent: false`, as in `tests/server/logRedaction.test.ts`: a pooled socket aborts `--test-force-exit`. */
+function get(port: number, target: string) {
+  return new Promise<{ status: number; type: string; body: string }>((resolve, reject) => {
+    const req = http.get({ host: "127.0.0.1", port, path: target, agent: false }, (res) => {
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", (chunk: string) => (body += chunk));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, type: res.headers["content-type"] ?? "", body }));
+    });
+    req.on("error", reject);
+  });
+}
+
+const escaped = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+test("the fixture's SPA shell answers an unknown path, so a fall-through would show", async () => {
+  const res = await get(ports.web, "/no-such-page");
+  assert.equal(res.body, SHELL);
+});
+
+for (const page of Object.keys(LEGAL_PAGES) as LegalPage[]) {
+  const source = readFileSync(path.join(repoRoot, SOURCES[page]), "utf8");
+  const headings = [...source.matchAll(/^#{1,2} (.+)$/gm)].map((m) => m[1]!);
+
+  for (const [label, port] of [["with a web build", "web"], ["without a web build", "bare"]] as const) {
+    test(`${label}, ${LEGAL_PAGES[page]} serves ${SOURCES[page]} as a readable page`, async () => {
+      assert.ok(headings.length >= 3, `${SOURCES[page]} has ${headings.length} headings; the check would read nothing`);
+      const res = await get(ports[port], LEGAL_PAGES[page]);
+      assert.equal(res.status, 200);
+      assert.match(res.type, /^text\/html/);
+      assert.notEqual(res.body, SHELL);
+      assert.match(res.body, /<meta name="viewport"/);
+      for (const heading of headings) assert.ok(res.body.includes(escaped(heading)), `${LEGAL_PAGES[page]} is missing "${heading}"`);
+      assert.equal(/<script/i.test(res.body), false);
+    });
+  }
+}
+
+test("markup in a document reaches the page as text", () => {
+  const html = renderLegalPage("# A <b>title</b>\n\n<script>alert(1)</script> & more");
+  assert.match(html, /<title>A &lt;b&gt;title&lt;\/b&gt;<\/title>/);
+  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt; &amp; more"));
+  assert.equal(/<script|<b>/.test(html), false);
+});
+
+test("app.ts sits at the bundle's depth, so its path to docs/ holds in server_dist/ too", () => {
+  const build = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")).scripts["server:build"] as string;
+  const outdir = /--outdir=(\S+)/.exec(build)?.[1];
+  assert.ok(outdir, "server:build names no --outdir");
+  const depth = (p: string) => p.split(/[\\/]/).filter(Boolean).length;
+  const appDir = path.relative(repoRoot, path.dirname(fileURLToPath(import.meta.resolve("../../server/app.ts"))));
+  assert.equal(depth(appDir), 1);
+  assert.equal(depth(outdir), depth(appDir), `server:build writes to ${outdir}, but app.ts sits in ${appDir}`);
+});
