@@ -34,8 +34,8 @@ test("every icon name the app uses exists in its family's glyphmap", () => {
   }
 });
 
-// Measured on this branch: Ionicons is 21,912 B of 389,724 B (5.6%) over 80
-// glyphs, Feather 4,084 B of 55,596 B (7.3%) over 16. Ionicons has room for
+// Measured on this branch: Ionicons is 23,720 B of 389,724 B (6.1%) over 83
+// glyphs, Feather 4,336 B of 55,596 B (7.8%) over 18. Ionicons has room for
 // hundreds more names; **Feather has about five**, at the ~250 B a glyph it
 // costs here. So this ceiling is no longer only catching a subset that stopped
 // subsetting — the next handful of Feather icons will reach it, and the answer

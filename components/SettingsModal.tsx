@@ -74,12 +74,14 @@ function SettingRow({
 
 /** A one-tap action under the settings: its label, busy while it runs. */
 function ActionRow({
+  icon,
   label,
   hint,
   onPress,
   busy = false,
   busyLabel,
 }: {
+  icon: React.ComponentProps<typeof Feather>["name"];
   label: string;
   hint: string;
   onPress: () => void;
@@ -97,6 +99,7 @@ function ActionRow({
       style={({ pressed }) => [styles.bugBtn, pressed && !busy && { opacity: 0.8 }, busy && styles.accountBtnDisabled]}
     >
       {a11yHint.node}
+      <Feather name={icon} size={FontSize.md} color={Colors.gold} {...a11yHidden()} />
       <Text style={styles.bugBtnText} {...a11yHidden()}>{busy && busyLabel ? busyLabel : label}</Text>
     </Pressable>
   );
@@ -367,7 +370,7 @@ export function SettingsModal({ visible, onClose }: Props) {
               style={({ pressed }) => [styles.bugBtn, pressed && { opacity: 0.8 }]}
             >
               {bugHint.node}
-              <Feather name="alert-circle" size={16} color={Colors.gold} {...a11yHidden()} />
+              <Feather name="alert-circle" size={FontSize.md} color={Colors.gold} {...a11yHidden()} />
               <Text style={styles.bugBtnText} {...a11yHidden()}>{t("settings.reportBug")}</Text>
             </Pressable>
 
@@ -412,6 +415,7 @@ export function SettingsModal({ visible, onClose }: Props) {
             <View style={styles.actions}>
               {user && (
                 <ActionRow
+                  icon="download"
                   label={t("settings.exportData")}
                   hint={t("settings.exportDataA11yHint")}
                   onPress={handleExport}
@@ -420,11 +424,13 @@ export function SettingsModal({ visible, onClose }: Props) {
                 />
               )}
               <ActionRow
+                icon="shield"
                 label={t("legal.privacyPolicy")}
                 hint={t("legal.opensInBrowserA11yHint")}
                 onPress={() => showLegalPage("privacy")}
               />
               <ActionRow
+                icon="file-text"
                 label={t("legal.terms")}
                 hint={t("legal.opensInBrowserA11yHint")}
                 onPress={() => showLegalPage("terms")}
