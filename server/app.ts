@@ -177,7 +177,7 @@ function configureWebBuild(app: express.Application) {
   }
 }
 
-export const __testables = { cspDirectives, configureWebBuild };
+export const __testables = { cspDirectives, configureWebBuild, setupCors };
 
 export interface CreatedApp {
   app: express.Express;
