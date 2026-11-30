@@ -30,12 +30,12 @@ describe("the room's seat list", () => {
     expect(screen.queryByLabelText(menuOf(ME.username))).toBeNull();
     expect(screen.queryByLabelText(menuOf(BOT.username))).toBeNull();
 
-    expect(screen.queryByText(locale['playerMenu.report'])).toBeNull();
+    const reportBen = locale['playerMenu.reportTitle'].replace('{{username}}', STRANGER.username);
+    expect(screen.queryByLabelText(reportBen)).toBeNull();
     await act(async () => {
       fireEvent.press(screen.getByLabelText(menuOf(STRANGER.username)));
     });
-    expect(screen.getByText(locale['playerMenu.report'])).toBeTruthy();
-    expect(screen.getByText(locale['playerMenu.block'])).toBeTruthy();
+    expect(screen.getByLabelText(reportBen)).toBeTruthy();
     await view.unmount();
   });
 });

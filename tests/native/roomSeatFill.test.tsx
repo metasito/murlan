@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach } from "@jest/globals";
 import React from "react";
 import { render, screen } from "@testing-library/react-native";
 import { getAnimatedStyle } from "./harness/animatedStyle";
+import { renderApp } from "./harness/renderApp";
 
 import { RoomSeatList } from "@/components/RoomSeatList";
 import { bootFeedback, sounds } from "./helpers/feedback";
@@ -47,14 +48,14 @@ describe("a seat filling in the room", () => {
   });
 
   it("is silent for the seats already taken when the room opens", async () => {
-    const view = await render(seatList([ANA, BEN]));
+    const view = await renderApp(seatList([ANA, BEN]));
     expect(fills()).toBe(0);
     expect(fulls()).toBe(0);
     await view.unmount();
   });
 
   it("clacks once per update that fills a seat, however many it fills, and stings once when the last one does", async () => {
-    const view = await render(seatList([ANA]));
+    const view = await renderApp(seatList([ANA]));
 
     await view.rerender(seatList([ANA, BEN]));
     expect(fills()).toBe(1);
@@ -71,7 +72,7 @@ describe("a seat filling in the room", () => {
   });
 
   it("counts a new player in a vacated seat as a fill, and a leaver as none", async () => {
-    const view = await render(seatList([ANA, BEN]));
+    const view = await renderApp(seatList([ANA, BEN]));
 
     await view.rerender(seatList([ANA]));
     expect(fills()).toBe(0);

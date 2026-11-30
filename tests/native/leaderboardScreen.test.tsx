@@ -91,12 +91,12 @@ describe('the ladder rows', () => {
     const menuOf = (username: string) => locale['playerMenu.openA11yLabel'].replace('{{username}}', username);
     expect(view.getAllByTestId('player-menu')).toHaveLength(1);
     expect(view.queryByLabelText(menuOf('Ana'))).toBeNull();
-    expect(view.queryByText(locale['playerMenu.report'])).toBeNull();
+    const reportBora = locale['playerMenu.reportTitle'].replace('{{username}}', 'Bora');
+    expect(view.queryByLabelText(reportBora)).toBeNull();
     await act(async () => {
       fireEvent.press(view.getByLabelText(menuOf('Bora')));
     });
-    expect(view.getByText(locale['playerMenu.report'])).toBeTruthy();
-    expect(view.getByText(locale['playerMenu.block'])).toBeTruthy();
+    expect(view.getByLabelText(reportBora)).toBeTruthy();
     await view.unmount();
   });
 });

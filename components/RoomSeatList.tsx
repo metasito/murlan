@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import Animated from "react-native-reanimated";
 import { Avatar } from "@/components/Avatar";
+import { PlayerMenu } from "@/components/PlayerMenu";
 import { teamForSeat } from "@/lib/game/gameEngine";
+import { isBotSeatKey } from "@/lib/game/botSeat";
 import { Colors, Spacing, Radius, FontSize } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -147,6 +149,9 @@ export function RoomSeatList({
                 </View>
                 {team && (
                   <Text style={[styles.teamBadge, { color: TEAM_COLORS[team] }]}>{team}</Text>
+                )}
+                {player.userId !== myUserId && !isBotSeatKey(player.userId) && (
+                  <PlayerMenu player={{ id: player.userId, username: player.username }} />
                 )}
               </>
             ) : (
