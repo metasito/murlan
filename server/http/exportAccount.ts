@@ -19,6 +19,8 @@ import {
   roundReplays,
   userRatings,
   pushTokens,
+  userBlocks,
+  playerReports,
 } from "../../shared/schema.ts";
 import type { AccountExportDto } from "../../shared/http.ts";
 import { isBotSeatKey } from "../../lib/game/botSeat.ts";
@@ -90,6 +92,15 @@ async function historyRows(userId: string): Promise<Rows> {
   }));
 }
 
+async function blockRows(userId: string): Promise<Rows> {
+  const rows = await db()
+    .select({ blockedId: userBlocks.blockedId, createdAt: userBlocks.createdAt })
+    .from(userBlocks)
+    .where(eq(userBlocks.blockerId, userId));
+  const names = await namesOf(rows.map((r) => r.blockedId));
+  return rows.map((r) => ({ username: names.get(r.blockedId) ?? null, createdAt: r.createdAt }));
+}
+
 async function replayRows(userId: string): Promise<Rows> {
   const rows = await db()
     .select({
@@ -121,11 +132,18 @@ export const EXPORT_SECTIONS: Record<string, (userId: string) => Promise<Rows>> 
   events: own(events, events.userId, "id", "userId"),
   client_errors: own(clientErrors, clientErrors.userId, "id", "userId"),
   bug_reports: own(bugReports, bugReports.userId, "id", "userId"),
+  user_blocks: blockRows,
+  player_reports: own(playerReports, playerReports.reporterId, "id", "reporterId", "reportedId"),
 };
 
+/** A whole table, or `table.column` for the rows an exported table holds about the caller under that column. */
 export const NOT_EXPORTED: Record<string, string> = {
   auth_tokens:
     "Holds only a hash of an outstanding email code, which cannot be turned back into the code, and is deleted minutes after the code expires.",
+  "user_blocks.blocked_id":
+    "A block against the caller is the other player's, and a blocked player is never told they were blocked.",
+  "player_reports.reported_id":
+    "A report about the caller is the reporter's: handing it over would tell the reported player who reported them and what they said.",
 };
 
 export async function exportAccount(userId: string): Promise<AccountExportDto> {
