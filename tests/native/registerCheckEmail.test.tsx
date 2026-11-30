@@ -45,7 +45,7 @@ async function fillAndSubmitRegister() {
     fireEvent.changeText(screen.getByLabelText(locale['auth.emailA11yLabel']), 'newplayer@example.test');
   });
   await act(async () => {
-    fireEvent.changeText(screen.getByLabelText(locale['auth.passwordA11yLabel']), 'password123');
+    fireEvent.changeText(screen.getByLabelText(locale['auth.passwordA11yLabel']), 'river-lantern-42');
   });
   await act(async () => {
     fireEvent.press(screen.getByRole('button', { name: locale['auth.submitRegister'] }));
