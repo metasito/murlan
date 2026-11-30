@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, TextInput, View, Pressable } from "react-native";
+import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View, Pressable } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
 import { ChoiceChips, type Choice } from "@/components/ChoiceChips";
@@ -8,6 +8,7 @@ import { MenuButton } from "@/components/MenuButton";
 import { useNotification } from "@/context/NotificationContext";
 import { serverErrorMessage } from "@/lib/apiError";
 import { a11yHidden } from "@/lib/a11y";
+import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation } from "@/lib/i18n";
 import { markStale, stale } from "@/lib/queries";
 import { api } from "@/lib/query-client";
@@ -102,7 +103,7 @@ export function PlayerMenu({
         testID="player-menu"
       />
       <AppModal visible={step !== null} onRequestClose={close}>
-        <View style={styles.backdrop}>
+        <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={close} {...a11yHidden()} />
           <View style={styles.card} accessibilityViewIsModal accessibilityRole="none">
             {step === "menu" && (
@@ -190,7 +191,7 @@ export function PlayerMenu({
               </>
             )}
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </AppModal>
     </>
   );
