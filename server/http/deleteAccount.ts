@@ -13,6 +13,7 @@ import {
   serverErrors,
 } from "../../shared/schema.ts";
 import { track } from "../shared/inFlight.ts";
+import { replaysNaming } from "../game/replays.ts";
 
 /**
  * Apple requires in-app account deletion to actually work. Every row that
@@ -64,13 +65,9 @@ export async function deleteUser(userId: string): Promise<string[]> {
     // nobody else is left to open is removed, and the departing player is
     // erased from the rest — id out of the ownership filter, name out of the
     // seat.
-    const own = JSON.stringify([userId]);
-    // A seat left mid-match keeps the person's name without their id ever
-    // reaching `player_ids`, so the ownership filter alone never finds it.
-    const named = sql`(${roundReplays.playerIds} @> ${own}::jsonb
-      OR ${roundReplays.seats} @> ${JSON.stringify([{ vacatedBy: userId }])}::jsonb)`;
+    const named = replaysNaming(userId);
 
-    await tx.delete(roundReplays).where(sql`${named} AND ${roundReplays.playerIds} <@ ${own}::jsonb`);
+    await tx.delete(roundReplays).where(sql`${named} AND ${roundReplays.playerIds} <@ ${JSON.stringify([userId])}::jsonb`);
     // An empty name is the signal to the client to render its own localized
     // "deleted player" label — the row itself keeps no wording.
     await tx

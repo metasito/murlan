@@ -1,7 +1,7 @@
 // A player's own copy of what the service holds about them (GDPR access and portability): every
 // row that names the account, by table. Another player appears by username only, never by id,
 // email or anything they keep to themselves.
-import { eq, getTableColumns, or, sql } from "drizzle-orm";
+import { eq, getTableColumns, or } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { db } from "../store/db.ts";
 import {
@@ -23,6 +23,7 @@ import {
 import type { AccountExportDto } from "../../shared/http.ts";
 import { isBotSeatKey } from "../../lib/game/botSeat.ts";
 import { namesOf } from "../game/userNames.ts";
+import { replaysNaming } from "../game/replays.ts";
 import { now } from "./clock.ts";
 
 type Rows = Record<string, unknown>[];
@@ -100,7 +101,7 @@ async function replayRows(userId: string): Promise<Rows> {
       finishingOrder: roundReplays.finishingOrder,
     })
     .from(roundReplays)
-    .where(sql`${roundReplays.playerIds} @> ${JSON.stringify([userId])}::jsonb`);
+    .where(replaysNaming(userId));
   return rows.map((r) => ({ ...r, seats: r.seats.map((s) => ({ seatIndex: s.seatIndex, name: s.name })) }));
 }
 
