@@ -24,6 +24,7 @@ const { shown, BannerLog } = bannerLog();
 
 const REQUEST: FriendRequestInfo = {
   id: 'req-1',
+  userId: 'u-blerim',
   username: 'Blerim',
   createdAt: '2026-09-02T10:00:00.000Z',
 };
@@ -60,6 +61,7 @@ describe('a friend request carries its row', () => {
     const { qc, view } = await harness();
     const existing: FriendRequestInfo = {
       id: 'req-0',
+      userId: 'u-dea',
       username: 'Dea',
       createdAt: '2026-09-01T10:00:00.000Z',
     };
