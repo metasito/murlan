@@ -24,6 +24,7 @@ const snapshot: AdminSnapshot = {
   serverErrorGroups: [],
   serverErrorsDropped: 0,
   bugReports: [],
+  playerReports: [],
   funnel: [],
   mail: { configured: true, attempted: 0, succeeded: 0, failed: 0 },
 };

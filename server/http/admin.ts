@@ -18,6 +18,7 @@ import { funnel, type FunnelStep } from "../shared/events.ts";
 import { recentClientErrorGroups, topFrame, type ClientErrorGroup } from "./clientErrors.ts";
 import { recentServerErrorGroups, serverErrorsDropped, serverErrorsThisWeek, type ServerErrorGroup } from "./serverErrors.ts";
 import { recentBugReports } from "./bugReports.ts";
+import { recentPlayerReports } from "../store/playerReports.ts";
 import { symbolicate } from "./sourceMaps.ts";
 import { mailHealth, type MailHealth } from "./mail.ts";
 import { seasonKey } from "../../lib/game/rating.ts";
@@ -59,6 +60,7 @@ export interface AdminSnapshot {
   serverErrorsDropped: number;
   serverErrorGroups: ServerErrorGroup[];
   bugReports: { at: string; who: string; description: string; where: string; build: string }[];
+  playerReports: { at: string; reporter: string; reported: string; reason: string; details: string }[];
   funnel: FunnelStep[];
   mail: MailHealth;
 }
@@ -275,6 +277,7 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
     bugReportRows,
     serverWeek,
     serverGroupRows,
+    playerReportRows,
   ] = await allLimited(adminQueryLimit(), [
     () => signups(database),
     () => totalUsers(database),
@@ -294,6 +297,7 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
     () => recentBugReports(database, ROW_LIMIT),
     () => serverErrorsThisWeek(database),
     () => recentServerErrorGroups(database, ROW_LIMIT),
+    () => recentPlayerReports(database, ROW_LIMIT),
   ]);
 
   return {
@@ -327,6 +331,13 @@ async function gatherSnapshot(provisionalRounds: number): Promise<AdminSnapshot>
       description: r.description,
       where: r.screen ?? "",
       build: [r.appVersion, r.platform, r.locale].filter(Boolean).join(" · "),
+    })),
+    playerReports: playerReportRows.map((r) => ({
+      at: r.createdAt.toISOString(),
+      reporter: r.reporter,
+      reported: r.reportedDeleted ? `${r.reportedUsername} (account deleted)` : r.reportedUsername,
+      reason: r.reason,
+      details: r.details ?? "",
     })),
   };
 }

@@ -8,6 +8,7 @@ import type { AdminSnapshot } from "./admin.ts";
 import { WINDOW_DAYS } from "./admin.ts";
 import { CLIENT_ERROR_RETENTION_DAYS } from "./clientErrors.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "./bugReports.ts";
+import { PLAYER_REPORT_RETENTION_DAYS } from "../store/playerReports.ts";
 import { ERROR_GROUP_WINDOW_DAYS, SERVER_ERROR_RETENTION_DAYS } from "./serverErrors.ts";
 import { escapeHtml } from "./escapeHtml.ts";
 
@@ -154,6 +155,17 @@ export function renderAdminPage(snapshot: AdminSnapshot): string {
         `<p class="meta">Every server log line at error level or above, one row per message. ` +
         `Count and last-seen are over the last ${ERROR_GROUP_WINDOW_DAYS} days; rows are kept ` +
         `${SERVER_ERROR_RETENTION_DAYS} days. The full line is in the server_errors table.</p>`
+    ),
+    panel(
+      13,
+      "Player reports",
+      table(
+        ["When", "Reporter", "Reported", "Reason", "Their words"],
+        snapshot.playerReports.map((r) => [r.at, r.reporter, r.reported, r.reason, r.details])
+      ) +
+        `<p class="meta">One player reporting another, newest first, kept for ` +
+        `${PLAYER_REPORT_RETENTION_DAYS} days. The reported name is as it read when the report was ` +
+        `made.</p>`
     ),
   ].join("");
 
