@@ -902,7 +902,7 @@ export const sq: Record<keyof typeof en, string> = {
   "playerMenu.block": "Blloko",
   "playerMenu.blockA11yLabel": "Blloko {{username}}",
   "playerMenu.blockConfirmTitle": "Ta bllokosh {{username}}?",
-  "playerMenu.blockConfirmBody": "{{username}} do të hiqet nga miqtë e tu. Asnjëri nga ju nuk do ta gjejë tjetrin në kërkim dhe nuk do të mund t'i dërgojë kërkesa miqësie apo ftesa për lojë. Mund ta zhbllokosh nga ekrani Miqtë.",
+  "playerMenu.blockConfirmBody": "{{username}} do të hiqet nga miqtë e tu. Asnjëri nga ju nuk do ta gjejë tjetrin në kërkim dhe nuk do të mund t'i dërgojë kërkesa miqësie apo ftesa për lojë, dhe matchmaking-u nuk do t'ju ulë në të njëjtën tavolinë. Mund ta zhbllokosh nga ekrani Miqtë.",
   "playerMenu.blockConfirmA11yLabel": "Konfirmo bllokimin e {{username}}",
   "playerMenu.blockedTitle": "Lojtari u bllokua",
   "playerMenu.blockedBody": "Nuk do të marrësh më asgjë nga {{username}}.",

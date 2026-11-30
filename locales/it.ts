@@ -895,7 +895,7 @@ export const it: Record<keyof typeof en, string> = {
   "playerMenu.block": "Blocca",
   "playerMenu.blockA11yLabel": "Blocca {{username}}",
   "playerMenu.blockConfirmTitle": "Bloccare {{username}}?",
-  "playerMenu.blockConfirmBody": "{{username}} non sarà più tra i tuoi amici. Nessuno dei due troverà l'altro nella ricerca né potrà inviare richieste di amicizia o inviti a giocare. Puoi annullare il blocco dalla schermata Amici.",
+  "playerMenu.blockConfirmBody": "{{username}} non sarà più tra i tuoi amici. Nessuno dei due troverà l'altro nella ricerca né potrà inviare richieste di amicizia o inviti a giocare, e il matchmaking non vi farà sedere allo stesso tavolo. Puoi annullare il blocco dalla schermata Amici.",
   "playerMenu.blockConfirmA11yLabel": "Conferma il blocco di {{username}}",
   "playerMenu.blockedTitle": "Giocatore bloccato",
   "playerMenu.blockedBody": "Non riceverai più nulla da {{username}}.",

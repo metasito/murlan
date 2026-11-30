@@ -901,7 +901,7 @@ export const en = {
   "playerMenu.block": "Block",
   "playerMenu.blockA11yLabel": "Block {{username}}",
   "playerMenu.blockConfirmTitle": "Block {{username}}?",
-  "playerMenu.blockConfirmBody": "{{username}} will be removed from your friends. Neither of you will find the other in search or be able to send friend requests or game invites. You can unblock them from the Friends screen.",
+  "playerMenu.blockConfirmBody": "{{username}} will be removed from your friends. Neither of you will find the other in search or be able to send friend requests or game invites, and matchmaking won't seat you at the same table. You can unblock them from the Friends screen.",
   "playerMenu.blockConfirmA11yLabel": "Confirm blocking {{username}}",
   "playerMenu.blockedTitle": "Player blocked",
   "playerMenu.blockedBody": "You won't hear from {{username}} again.",

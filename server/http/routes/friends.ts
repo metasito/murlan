@@ -139,7 +139,7 @@ export function mountFriends(app: Express): void {
     res.json(result);
   });
 
-  onSignedIn(app, "DELETE /api/blocks/:userId", async (req, res, userId) => {
+  onSignedIn(app, "DELETE /api/blocks/:userId", friendLimiter, async (req, res, userId) => {
     const blockedId = readParam(res, req.params.userId);
     if (blockedId === null) return;
     res.json(await friendships.unblock(userId, blockedId));
