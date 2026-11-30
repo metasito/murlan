@@ -248,7 +248,7 @@ export const it: Record<keyof typeof en, string> = {
   "legal.agreeOnRegister": "Creando un account accetti i Termini d'uso e l'Informativa sulla privacy.",
 
   // ----------------------------------------------------------------- home.*
-  "home.subtitle": "Il Gioco di Carte",
+  "brand.logoLabel": "Murlan Royale",
   "home.friendsLabel": "Amici",
   "home.friendsA11yLabel_one": "Amici, {{count}} richiesta in attesa",
   "home.friendsA11yLabel_other": "Amici, {{count}} richieste in attesa",

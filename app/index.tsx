@@ -46,6 +46,7 @@ import { useEntrance } from "@/lib/useEntrance";
 import { Colors, FontSize, makeShadow, Motion, motionMs, Radius, Spacing, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { useTranslation } from "@/lib/i18n";
 import { SettingsModal } from "@/components/SettingsModal";
+import { Wordmark } from "@/components/Wordmark";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
 
@@ -810,22 +811,13 @@ export default function HomeScreen() {
   const wordmark = (
     <Animated.View style={[titleStyle, { alignItems: "center" }]}>
       <View style={styles.wordmarkRow}>
-        <Text style={isLandscape ? styles.titleLandscape : styles.title}>MURLAN</Text>
+        <Wordmark width={isLandscape ? WORDMARK_W_LANDSCAPE : WORDMARK_W} />
         {__DEV__ && (
           <View style={styles.devBadge}>
             <Text style={styles.devBadgeText}>DEV</Text>
           </View>
         )}
       </View>
-      <View style={isLandscape ? styles.titleUnderlineLandscape : styles.titleUnderline}>
-        <LinearGradient
-          colors={[Colors.goldDark, Colors.gold, Colors.goldDark]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.underlineFill}
-        />
-      </View>
-      <Text style={isLandscape ? styles.subtitleLandscape : styles.subtitle}>{t("home.subtitle")}</Text>
     </Animated.View>
   );
 
@@ -903,10 +895,9 @@ const STEP_INVITE = 1;
 const STEP_HERO = 2;
 const STEP_TILES = 3;
 
-// The wordmark, above every step of the type scale on purpose — it is the one
-// thing on the screen that is not text to read.
-const WORDMARK_SIZE = 56;
-const UNDERLINE_H = 2;
+// The logo's width: the one thing on the screen that is not text to read.
+const WORDMARK_W = 260;
+const WORDMARK_W_LANDSCAPE = 190;
 const HAIRLINE = 1;
 const BADGE_SIZE = 18;
 const BADGE_OFFSET = -4;
@@ -946,41 +937,6 @@ const styles = StyleSheet.create({
 
   header: { alignItems: "center", paddingTop: Spacing.lg, paddingBottom: Spacing.cosy },
   wordmarkRow: { flexDirection: "row", alignItems: "center", gap: Spacing.snug },
-  title: {
-    fontFamily: "Rajdhani_700Bold",
-    fontSize: WORDMARK_SIZE,
-    color: Colors.text,
-    letterSpacing: 12,
-    textAlign: "center",
-  },
-  titleLandscape: {
-    fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.hero,
-    color: Colors.text,
-    letterSpacing: 8,
-    textAlign: "center",
-  },
-  titleUnderline: { width: 160, alignSelf: "center", marginTop: Spacing.xs },
-  titleUnderlineLandscape: { width: 110, alignSelf: "center", marginTop: Spacing.xxs },
-  underlineFill: { flex: 1, height: UNDERLINE_H, borderRadius: Radius.sm },
-  subtitle: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.sm,
-    color: Colors.gold,
-    letterSpacing: 4,
-    textTransform: "uppercase",
-    textAlign: "center",
-    marginTop: Spacing.xs,
-  },
-  subtitleLandscape: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.xs,
-    color: Colors.gold,
-    letterSpacing: 3,
-    textTransform: "uppercase",
-    textAlign: "center",
-    marginTop: Spacing.xxs,
-  },
   devBadge: {
     backgroundColor: Colors.danger,
     borderRadius: Radius.sm,

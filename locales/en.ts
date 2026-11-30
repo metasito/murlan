@@ -255,7 +255,7 @@ export const en = {
   "legal.agreeOnRegister": "By creating an account you agree to the Terms of use and the Privacy policy.",
 
   // ----------------------------------------------------------------- home.*
-  "home.subtitle": "The Card Game",
+  "brand.logoLabel": "Murlan Royale",
   "home.friendsLabel": "Friends",
   "home.friendsA11yLabel_one": "Friends, {{count}} request waiting",
   "home.friendsA11yLabel_other": "Friends, {{count}} requests waiting",

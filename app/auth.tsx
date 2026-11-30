@@ -24,6 +24,7 @@ import { EmptyBlock } from "@/components/StateBlock";
 import { destinationAfterAuth } from "@/lib/authRedirect";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
+import { Wordmark } from "@/components/Wordmark";
 
 type Tab = "login" | "register";
 
@@ -110,7 +111,7 @@ export default function AuthScreen() {
 
       <View style={styles.contentWrapper}>
         <View style={styles.header}>
-          <Text style={styles.title}>MURLAN</Text>
+          <Wordmark width={WORDMARK_W} />
           <Text style={styles.subtitle}>{t("auth.subtitle")}</Text>
         </View>
 
@@ -287,6 +288,8 @@ export default function AuthScreen() {
   );
 }
 
+const WORDMARK_W = 200;
+
 const styles = StyleSheet.create({
   checkEmail: {
     paddingVertical: Spacing.md,
@@ -300,12 +303,6 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   header: { alignItems: "center", marginBottom: Spacing.md, marginTop: Spacing.xs },
-  title: {
-    fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.hero,
-    color: Colors.text,
-    letterSpacing: 10,
-  },
   subtitle: {
     fontFamily: "Inter_400Regular",
     fontSize: FontSize.xs,

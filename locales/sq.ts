@@ -264,7 +264,7 @@ export const sq: Record<keyof typeof en, string> = {
   "legal.agreeOnRegister": "Duke krijuar një llogari, pranon Kushtet e përdorimit dhe Politikën e privatësisë.",
 
   // ----------------------------------------------------------------- home.*
-  "home.subtitle": "Loja e Letrave",
+  "brand.logoLabel": "Murlan Royale",
   "home.friendsLabel": "Miqtë",
   "home.friendsA11yLabel_one": "Miqtë, {{count}} kërkesë në pritje",
   "home.friendsA11yLabel_other": "Miqtë, {{count}} kërkesa në pritje",
