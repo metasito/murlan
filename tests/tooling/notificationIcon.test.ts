@@ -1,5 +1,5 @@
 // Android draws a notification's small icon from its alpha alone and tints it with the configured
-// colour, so any opaque colour in the file renders as a blank square in the status bar.
+// colour, so an icon with no transparent pixels is a filled square in the status bar.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";

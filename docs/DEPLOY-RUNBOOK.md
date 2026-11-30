@@ -2,7 +2,8 @@
 
 > **Host status:** Replit is no longer the host, and the next one is undecided
 > (`docs/adr/0006-the-host-is-no-longer-replit.md`, #1107). This file keeps only what holds on
-> any host — the database procedure, the env contract, and the app-store build numbers. Every
+> any host — the database procedure, the env contract, the app-store build numbers and what a
+> native build needs. Every
 > step that depended on Replit specifically (the shell, the Deploy button, the Scheduled
 > Deployment, redeploying a previous build) is cut to a stub below, to be rewritten once #1107
 > lands.
