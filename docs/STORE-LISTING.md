@@ -26,7 +26,7 @@ Facts the listing may rely on:
 ## 1. Listing copy
 
 Albanian and Italian reuse the app's own terms: sq "Xholi" (Joker), "letër teke / dyshe / treshe /
-shkallë / katërshe", "Kurrizi i letrave", "Pëlhura e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
+katërshe", a straight described as the rules describe it ("letra të njëpasnjëshme"), "Kurrizi i letrave", "Pëlhura e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
 (lower-case in running text), "Singola / Coppia / Tris / Scala / Bomba", "Obiettivi", "Impostazioni",
 "Classifica".
 
@@ -133,7 +133,7 @@ Impara il Murlan in un minuto, poi gioca a modo tuo: offline contro bot dal cara
 Benvenuto in Murlan. Impara il gioco con il tutorial, gioca offline contro i bot o invita gli amici a un tavolo online.
 ```
 
-**Full description** (1553 / 4000)
+**Full description** (1551 / 4000)
 
 ```
 Il Murlan è il classico gioco di carte albanese, per due-quattro giocatori. Vince chi per primo resta senza carte: gioca singole, coppie, tris, scale e bombe, batti quello che c'è sul tavolo oppure passa, e tieni jolly e 2 per il momento giusto.
@@ -144,12 +144,12 @@ Un breve tutorial interattivo ti insegna il gioco in circa un minuto, e le regol
 GIOCA COME VUOI
 - Offline, senza account: sfida bot con tre caratteri e tre livelli di difficoltà, oppure passa il telefono intorno al tavolo.
 - Online con gli amici: apri una stanza, condividi il codice e giocate insieme. Se manca qualcuno, riempi i posti vuoti con i bot.
-- Partita veloce: siediti a un tavolo online con altri giocatori.
+- Gioco rapido: siediti a un tavolo online con giocatori che non conosci.
 - Quattro formati: 1 contro 1, tre giocatori, quattro tutti contro tutti, oppure 2 contro 2 a coppie.
 
 MOTIVI PER TORNARE
 - Classifica con ranking, anche solo tra i tuoi amici.
-- Cronologia delle partite, con il replay di ogni mano recente.
+- Tutte le tue mani, con il replay di quelle recenti.
 - Obiettivi e serie di giorni consecutivi.
 - Amici, con un invito che ti raggiunge anche ad app chiusa.
 - Otto reazioni emoji al tavolo, dorsi delle carte e panni da tavolo gratuiti.
@@ -203,10 +203,10 @@ Mëso Murlanin për një minutë, pastaj luaje si të të pëlqejë: offline kun
 Mirë se vini në Murlan. Mësoni lojën me udhëzuesin, luani offline kundër bot-eve ose ftoni miqtë në një tavolinë online.
 ```
 
-**Full description** (1533 / 4000)
+**Full description** (1548 / 4000)
 
 ```
-Murlani është loja klasike shqiptare e letrave, për dy deri në katër lojtarë. Fiton ai që mbetet i pari pa letra: hidh letër teke, dyshe, treshe, shkallë dhe katërshe, mposht atë që ka tavolina ose kalo, dhe ruaj Xholat dhe dyshet për çastin e duhur.
+Murlani është loja klasike shqiptare e letrave, për dy deri në katër lojtarë. Fiton ai që mbetet i pari pa letra: hidh letër teke, dyshe, treshe, letra të njëpasnjëshme dhe katërshe, mposht atë që ka tavolina ose kalo, dhe ruaj Xholat dhe dyshet për çastin e duhur.
 
 NUK E NJEH MURLANIN?
 Një udhëzues i shkurtër interaktiv e mëson lojën për rreth një minutë, dhe rregullat me pyetjet e shpeshta janë gjithmonë një prekje larg në aplikacion.
