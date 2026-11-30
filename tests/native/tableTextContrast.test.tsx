@@ -751,7 +751,7 @@ describe("the audit sees what a text scan of `key: {` could not", () => {
       const sources = new Map([[CARD_VIEW, asSource(CARD_VIEW, text)], [TABLE_TEXT_FILE, asSource(TABLE_TEXT_FILE, "export function TableText() {}")]]);
       return unreadIn(CARD_VIEW, tableTextIn(CARD_VIEW, sources.get(CARD_VIEW)!, tableTextGraph(sources)));
     };
-    const withBottom = (ink: string) => real.replace("{ top: undefined, bottom: inset, color },", `{ top: undefined, bottom: inset, ${ink} },`);
+    const withBottom = (ink: string) => real.replace('{ top: "auto", bottom: inset, color },', `{ top: "auto", bottom: inset, ${ink} },`);
     assert.ok(withBottom("color: Colors.cardPaperEdge") !== real, "the plant found nothing to replace");
     assert.deepEqual(inCard(real), []);
     assert.deepEqual(inCard(withBottom("color: color")), []);
