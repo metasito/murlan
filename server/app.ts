@@ -17,11 +17,12 @@ import { installServerErrorRecorder } from "./http/serverErrors.ts";
 import { mountApi } from "./http/routes/index.ts";
 import { connectRateLimits } from "./http/rateLimit.ts";
 import { ensureSchema } from "./store/schemaDdl.ts";
-import { allowedOrigins, isAllowedOrigin, trustProxySetting } from "./http/cors.ts";
+import { ALLOWED_METHODS, allowedOrigins, isAllowedOrigin, trustProxySetting } from "./http/cors.ts";
 import { checkMailConfigOnBoot } from "./http/mail.ts";
 import { ANSWERED_BY_SHELL, CONTENT_HASHED } from "./http/staticPaths.ts";
 import { testOnlyEnv } from "./http/testOnlyEnv.ts";
 import { registerAppLinks } from "./http/appLinks.ts";
+import { registerLegalPages } from "./http/legalPages.ts";
 import { CANVASKIT_URL } from "../lib/canvaskit.ts";
 import { createHash } from "node:crypto";
 import * as fs from "fs";
@@ -32,6 +33,11 @@ declare module "http" {
     rawBody: unknown;
   }
 }
+
+// Against this module, not the working directory: app.ts sits one folder below the repository
+// root exactly as the bundle `server_dist/index.mjs` does, so one relative path finds docs/
+// from source and from the build (tests/server/legalPages.test.ts pins the depths).
+const DOCS = new URL("../docs/", import.meta.url);
 
 function distRoot(): string {
   return path.resolve(process.cwd(), testOnlyEnv("MURLAN_WEB_DIST") ?? "dist");
@@ -91,10 +97,7 @@ function setupCors(app: express.Application) {
     res.header("Vary", "Origin");
     if (origin && isAllowedOrigin(origin)) {
       res.header("Access-Control-Allow-Origin", origin);
-      res.header(
-        "Access-Control-Allow-Methods",
-        "GET, POST, PUT, DELETE, OPTIONS"
-      );
+      res.header("Access-Control-Allow-Methods", ALLOWED_METHODS);
       res.header("Access-Control-Allow-Headers", "Content-Type");
       res.header("Access-Control-Allow-Credentials", "true");
     }
@@ -131,6 +134,7 @@ function configureWebBuild(app: express.Application) {
   const hasWebBuild = fs.existsSync(webIndexPath);
 
   registerAppLinks(app);
+  registerLegalPages(app, DOCS);
 
   // scripts/moveSourceMaps.mjs already moves every .map out of dist/ after
   // export, so this never matches a real file — it exists so that guarantee
@@ -177,7 +181,7 @@ function configureWebBuild(app: express.Application) {
   }
 }
 
-export const __testables = { cspDirectives, configureWebBuild };
+export const __testables = { cspDirectives, configureWebBuild, setupCors };
 
 export interface CreatedApp {
   app: express.Express;

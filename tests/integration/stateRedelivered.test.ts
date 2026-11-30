@@ -16,6 +16,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { connectAs, eventually, nothingArrives, settled, waitFor, withholdStateAcks, type TestSocket } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import type { WireGameState } from "../../shared/protocol.ts";
 import { stateAckTimeoutMs } from "../../server/game/gameTimers.ts";
 
@@ -27,7 +28,6 @@ process.env.MURLAN_STATE_ACK_TIMEOUT_MS = "700";
 describe("a state broadcast is delivered", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
   const sockets: TestSocket[] = [];
-  let n = 0;
 
   before(async () => {
     server = await startTestServer();
@@ -38,7 +38,7 @@ describe("a state broadcast is delivered", { skip: hasDatabase() ? false : skipM
   });
 
   async function player(tag: string) {
-    const c = await connectAs(server, `sr_${tag}_${Date.now().toString(36)}_${n++}`);
+    const c = await connectAs(server, uniqueUsername(`sr_${tag}`));
     sockets.push(c.socket);
     return c;
   }

@@ -34,6 +34,7 @@ function localRefusal(name: string): string {
     tooShort: 'profile.renameTooShort',
     tooLong: 'profile.renameTooLong',
     invalidChars: 'profile.renameInvalidChars',
+    notAllowed: 'server.USERNAME_NOT_ALLOWED',
   }[problem];
   return t(key, { min: USERNAME_MIN, max: USERNAME_MAX });
 }
@@ -60,16 +61,18 @@ describe('a refused rename says which refusal it was', () => {
     expect(localRefusal('a'.repeat(USERNAME_MAX + 1))).toBe(
       t('profile.renameTooLong', { max: USERNAME_MAX })
     );
+    expect(localRefusal('N1gg3r_99')).toBe(t('server.USERNAME_NOT_ALLOWED'));
   });
 
-  // The floor. Every assertion above passes on its own if all five paths render
+  // The floor. Every assertion above passes on its own if all six paths render
   // the same sentence, so the last thing asked is whether they differ.
-  it('gives five refusals five different sentences', () => {
+  it('gives six refusals six different sentences', () => {
     const shown = [
       refusal(409, 'USERNAME_TAKEN'),
       refusal(429, 'RENAME_RATE_LIMITED'),
       localRefusal('ab'),
       localRefusal('ana besi'),
+      localRefusal('N1gg3r_99'),
       FALLBACK,
     ];
     expect(new Set(shown).size).toBe(shown.length);

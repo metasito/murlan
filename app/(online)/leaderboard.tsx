@@ -10,6 +10,7 @@ import { MenuLayout, takesSlack } from "@/components/MenuLayout";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
+import { PlayerMenu } from "@/components/PlayerMenu";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
 import { Colors, FontSize, Radius, Spacing, Type } from "@/lib/theme";
@@ -81,28 +82,32 @@ export default function LeaderboardScreen() {
         {board.length > 0 && (
           <View style={styles.list} testID={`ladder-rows-${scope}`}>
             {board.map((entry) => (
-              <View
-                key={entry.userId}
-                style={[styles.row, entry.userId === user?.id && styles.rowSelf]}
-                {...a11yGroup(
-                  t(entry.userId === user?.id ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", {
-                    rank: entry.rank,
-                    name: entry.username,
-                    rating: entry.rating,
-                  })
-                )}
-              >
-                <Text
-                  style={[
-                    styles.rank,
-                    { color: RANK_COLORS[entry.rank - 1] ?? Colors.textMuted },
-                  ]}
-                  {...a11yHidden()}
+              <View key={entry.userId} style={[styles.row, entry.userId === user?.id && styles.rowSelf]}>
+                <View
+                  style={styles.rowText}
+                  {...a11yGroup(
+                    t(entry.userId === user?.id ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", {
+                      rank: entry.rank,
+                      name: entry.username,
+                      rating: entry.rating,
+                    })
+                  )}
                 >
-                  {entry.rank}
-                </Text>
-                <Text style={styles.name} numberOfLines={1} {...a11yHidden()}>{entry.username}</Text>
-                <Text style={styles.rating} {...a11yHidden()}>{entry.rating}</Text>
+                  <Text
+                    style={[
+                      styles.rank,
+                      { color: RANK_COLORS[entry.rank - 1] ?? Colors.textMuted },
+                    ]}
+                    {...a11yHidden()}
+                  >
+                    {entry.rank}
+                  </Text>
+                  <Text style={styles.name} numberOfLines={1} {...a11yHidden()}>{entry.username}</Text>
+                  <Text style={styles.rating} {...a11yHidden()}>{entry.rating}</Text>
+                </View>
+                {entry.userId !== user?.id && (
+                  <PlayerMenu player={{ id: entry.userId, username: entry.username }} />
+                )}
               </View>
             ))}
           </View>
@@ -151,6 +156,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   rowSelf: { borderColor: Colors.gold, backgroundColor: Colors.goldMuted },
+  rowText: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   rank: {
     fontFamily: "Rajdhani_700Bold",
     fontSize: FontSize.md,

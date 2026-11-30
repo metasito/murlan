@@ -26,6 +26,7 @@ import {
   waitForWhere,
   type TestSocket,
 } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { AUTH_UNAVAILABLE, type IntentReply } from "../../shared/protocol.ts";
 import { payload } from "../../server/shared/payload.ts";
 import { userStore } from "../../server/store/userStore.ts";
@@ -50,7 +51,6 @@ function ackOf(socket: TestSocket, event: string, payload: unknown, ms = 4_000):
 describe("an intent is acknowledged", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
   const sockets: TestSocket[] = [];
-  let n = 0;
 
   before(async () => {
     server = await startTestServer();
@@ -61,7 +61,7 @@ describe("an intent is acknowledged", { skip: hasDatabase() ? false : skipMessag
   });
 
   async function player(tag: string) {
-    const c = await connectAs(server, `ia_${tag}_${Date.now().toString(36)}_${n++}`);
+    const c = await connectAs(server, uniqueUsername(`ia_${tag}`));
     sockets.push(c.socket);
     return c;
   }

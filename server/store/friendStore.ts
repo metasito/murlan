@@ -2,7 +2,7 @@ import { now } from "../http/clock.ts";
 import { eq, and, or, sql, desc, inArray, getTableColumns } from "drizzle-orm";
 import { db, transaction, type Database } from "./db.ts";
 import { uniqueViolation } from "./userStore.ts";
-import { users, rooms, roomPlayers, friends, gameInvites } from "../../shared/schema.ts";
+import { users, rooms, roomPlayers, friends, gameInvites, userBlocks } from "../../shared/schema.ts";
 import type { User, Friend } from "../../shared/schema.ts";
 
 /** `db`, or the handle inside `db.transaction` — the same read surface. */
@@ -15,6 +15,22 @@ export type AddFriendRefusal = "already_friends" | "already_sent" | "incoming_pe
 export type FriendUser = Pick<User, "id" | "username" | "lastSeen">;
 
 const friendUser = { id: users.id, username: users.username, lastSeen: users.lastSeen };
+
+/** Whether `userId` and any of `others` has blocked the other, either way. */
+async function blockedAmong(userId: string, others: readonly string[], executor: Executor = db()): Promise<boolean> {
+  if (others.length === 0) return false;
+  const [row] = await executor
+    .select({ blockerId: userBlocks.blockerId })
+    .from(userBlocks)
+    .where(
+      or(
+        and(eq(userBlocks.blockerId, userId), inArray(userBlocks.blockedId, [...others])),
+        and(inArray(userBlocks.blockerId, [...others]), eq(userBlocks.blockedId, userId))
+      )
+    )
+    .limit(1);
+  return !!row;
+}
 
 export type AddFriendResult =
   | { ok: true; request: Friend | undefined }
@@ -322,6 +338,34 @@ export const friendStore = {
       return [...new Set(withdrawn.map((r) => r.roomId))];
     });
   },
+
+  /** Idempotent: blocking someone already blocked changes nothing. */
+  async block(blockerId: string, blockedId: string): Promise<void> {
+    await db().insert(userBlocks).values({ blockerId, blockedId }).onConflictDoNothing();
+  },
+
+  async unblock(blockerId: string, blockedId: string): Promise<void> {
+    await db()
+      .delete(userBlocks)
+      .where(and(eq(userBlocks.blockerId, blockerId), eq(userBlocks.blockedId, blockedId)));
+  },
+
+  /** Whom this player has blocked, newest first. */
+  async getBlocked(blockerId: string): Promise<{ id: string; username: string }[]> {
+    return db()
+      .select({ id: users.id, username: users.username })
+      .from(userBlocks)
+      .innerJoin(users, eq(userBlocks.blockedId, users.id))
+      .where(eq(userBlocks.blockerId, blockerId))
+      .orderBy(desc(userBlocks.createdAt));
+  },
+
+  /** Whether either of the two has blocked the other. */
+  async blockedBetween(a: string, b: string): Promise<boolean> {
+    return blockedAmong(a, [b]);
+  },
+
+  blockedAmong,
 
   /** Only the recipient may decline a pending request. Returns its sender, or null when there was none. */
   async declineFriendRequest(id: string, recipientId: string): Promise<string | null> {

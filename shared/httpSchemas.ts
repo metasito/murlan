@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SUPPORTED_LOCALES, type Locale } from "./i18n.ts";
-import { USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "./username.ts";
+import { USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN, isOffensiveUsername } from "./username.ts";
+import { PASSWORD_MIN, passwordProblem } from "./password.ts";
 
 /**
  * Caps, in characters, on a bug report — enforced by `BugReportSchema` below rather than by the
@@ -14,22 +15,38 @@ export const BUG_REPORT_LIMITS = {
   locale: 20,
 } as const;
 
-export const PASSWORD_MIN = 8;
+/**
+ * A refusal a schema names itself, which `validate()` (server/http/validate.ts) answers in place
+ * of `INVALID_PAYLOAD` so the player is told which rule their input broke.
+ */
+export type SchemaRefusal = "USERNAME_NOT_ALLOWED" | "PASSWORD_TOO_COMMON" | "PASSWORD_MATCHES_USERNAME";
 
-export const RegisterSchema = z.object({
-  username: z
-    .string()
-    .min(USERNAME_MIN)
-    .max(USERNAME_MAX)
-    .regex(USERNAME_PATTERN, { message: "Letters, numbers and underscores only" }),
-  // OWASP ASVS 5.0 V6.2.1. The ceiling keeps bcrypt's 72-byte input in range.
-  password: z.string().min(PASSWORD_MIN).max(100),
-  // #34: required at signup. Bounded to RFC 5321's own limit, ahead of the
-  // format check, so a pathological value is rejected on size before regex
-  // backtracking ever sees it.
-  email: z.string().trim().min(3).max(254).pipe(z.email()),
-  locale: z.string().max(16).optional(),
-});
+const refusal = (code: SchemaRefusal) => ({ params: { code } });
+
+export const RegisterSchema = z
+  .object({
+    username: z
+      .string()
+      .min(USERNAME_MIN)
+      .max(USERNAME_MAX)
+      .regex(USERNAME_PATTERN, { message: "Letters, numbers and underscores only" })
+      .refine((name) => !isOffensiveUsername(name), refusal("USERNAME_NOT_ALLOWED")),
+    // OWASP ASVS 5.0 V6.2.1. The ceiling keeps bcrypt's 72-byte input in range.
+    password: z
+      .string()
+      .min(PASSWORD_MIN)
+      .max(100)
+      .refine((password) => passwordProblem(password) !== "tooCommon", refusal("PASSWORD_TOO_COMMON")),
+    // #34: required at signup. Bounded to RFC 5321's own limit, ahead of the
+    // format check, so a pathological value is rejected on size before regex
+    // backtracking ever sees it.
+    email: z.string().trim().min(3).max(254).pipe(z.email()),
+    locale: z.string().max(16).optional(),
+  })
+  .refine((body) => passwordProblem(body.password, body.username) !== "matchesUsername", {
+    path: ["password"],
+    ...refusal("PASSWORD_MATCHES_USERNAME"),
+  });
 
 /** `code` is the 6-digit value mailed by replaceEmailVerifyCode — see server/http/authTokens.ts. */
 export const VerifyEmailSchema = z.object({
@@ -80,6 +97,17 @@ export const ChangePasswordSchema = z.object({
 
 export const AddFriendSchema = z.object({
   username: z.string().min(1, "Username is required"),
+});
+
+export const PLAYER_REPORT_REASONS = ["offensive_username", "cheating", "harassment", "other"] as const;
+export type PlayerReportReason = (typeof PLAYER_REPORT_REASONS)[number];
+
+export const PLAYER_REPORT_DETAILS_MAX = 500;
+
+/** One player reporting another: a fixed reason, and in their own words only if they choose. */
+export const PlayerReportSchema = z.object({
+  reason: z.enum(PLAYER_REPORT_REASONS),
+  details: z.string().trim().max(PLAYER_REPORT_DETAILS_MAX).optional(),
 });
 
 /**
@@ -137,3 +165,5 @@ export const RouteParam = z.string().min(1).max(64);
 export const RoomCodeParam = z.string().length(6);
 
 export const UserSearchQuery = z.object({ username: z.string().min(1).max(USERNAME_MAX) });
+
+export const AccountExportDownloadQuery = z.object({ token: z.string().min(1).max(128) });

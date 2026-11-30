@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { hasDatabase, skipMessage, startTestServer } from "../helpers/testServer.ts";
 import { connectAs, eventually, waitFor } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { logger } from "../../server/shared/logger.ts";
 import { inFlightCount } from "../../server/shared/inFlight.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
@@ -75,7 +76,7 @@ test("startTestServer() cleans up after a failure during boot", async (t) => {
 
 test("stop() leaves no timer armed for the process to wait on", { skip: hasDatabase() ? false : skipMessage(), timeout: 60_000 }, async () => {
   const server = await startTestServer();
-  const host = await connectAs(server, `tsc_h${Date.now() % 1e6}`);
+  const host = await connectAs(server, uniqueUsername("tsc_h"));
   try {
     const created = waitFor(host.socket, "room:state");
     host.socket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 4 });
@@ -111,7 +112,7 @@ for (const delayMs of [0, 150, 520, 900]) {
         }
         return original(...args);
       });
-      const { socket } = await connectAs(server, `tsq_${delayMs}_${Date.now() % 1e6}`);
+      const { socket } = await connectAs(server, uniqueUsername(`tsq_${delayMs}_`));
       const warned = mock.method(logger, "warn");
       const errored = mock.method(logger, "error");
       await eventually(() => read.mock.callCount() > 0, "the connect notice to start its friend read");

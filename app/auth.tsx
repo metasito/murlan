@@ -23,6 +23,7 @@ import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { EmptyBlock } from "@/components/StateBlock";
 import { destinationAfterAuth } from "@/lib/authRedirect";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
+import { useOpenLegalPage } from "@/components/useOpenLegalPage";
 
 type Tab = "login" | "register";
 
@@ -37,6 +38,7 @@ export default function AuthScreen() {
   const emailHint = useA11yHint(t("auth.emailA11yHint"));
   const passwordHint = useA11yHint(t("auth.passwordA11yHint"));
   const { login, register, user } = useAuth();
+  const openLegalPage = useOpenLegalPage();
   const params = useLocalSearchParams<{ notice?: string; next?: string }>();
   const afterAuth = destinationAfterAuth(params.next);
   const [tab, setTab] = useState<Tab>("login");
@@ -255,7 +257,26 @@ export default function AuthScreen() {
             )}
 
             {tab === "register" && (
-              <Text style={styles.hint}>{t("auth.hint")}</Text>
+              <>
+                <Text style={styles.hint}>{t("auth.hint")}</Text>
+                <Text style={styles.hint}>{t("legal.agreeOnRegister")}</Text>
+                <View style={styles.legalLinks}>
+                  <MenuButton
+                    label={t("legal.terms")}
+                    onPress={() => void openLegalPage("terms")}
+                    variant="ghost"
+                    size="sm"
+                    accessibilityLabel={t("legal.terms")}
+                  />
+                  <MenuButton
+                    label={t("legal.privacyPolicy")}
+                    onPress={() => void openLegalPage("privacy")}
+                    variant="ghost"
+                    size="sm"
+                    accessibilityLabel={t("legal.privacyPolicy")}
+                  />
+                </View>
+              </>
             )}
           </View>
           </>
@@ -311,4 +332,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 18,
   },
+  legalLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", marginTop: -Spacing.sm },
 });

@@ -6,11 +6,12 @@ import type { User, Room, RoomPlayer, RoomVisibility } from "../../shared/schema
 import { heldSeats, renumbering, seatForClaim, settleRelease, startRefusal } from "../game/seatAllocation.ts";
 import type { SeatHold, SeatInvite, SeatedPlayer, SeatingRoom } from "../game/seatAllocation.ts";
 import { randomCode } from "./codes.ts";
+import { friendStore } from "./friendStore.ts";
 
 export type SeatClaim =
   | { ok: true; seatIndex: number; room: Room }
   | { ok: false; reason: "already_joined"; room: Room }
-  | { ok: false; reason: "no_room" | "not_waiting" | "full" | "held" | "not_public" | "empty" };
+  | { ok: false; reason: "no_room" | "not_waiting" | "full" | "held" | "not_public" | "empty" | "blocked" };
 
 type SeatedUser = RoomPlayer & { user: User };
 
@@ -234,13 +235,15 @@ export const roomStore = {
    * Seats a player under a row lock on the room, so two simultaneous joins
    * cannot race into the same seat — and so the invites the hold is read from
    * cannot change between the read and the insert. Quick-match's own filters
-   * are asked again here, because its candidate list was read without the lock.
+   * are asked again here, because its candidate list was read without the lock;
+   * so is its block check, which two blocked players arriving together would
+   * otherwise both pass.
    */
   async claimRoomSeat(
     roomId: string,
     userId: string,
     holdMs: number,
-    opts: { requirePublic?: boolean; requireOccupied?: boolean } = {}
+    opts: { requirePublic?: boolean; requireOccupied?: boolean; avoidBlocked?: boolean } = {}
   ): Promise<SeatClaim> {
     return transaction(async (tx): Promise<SeatClaim> => {
       const room = await lockRoom(tx, roomId);
@@ -257,6 +260,8 @@ export const roomStore = {
         return { ok: false, reason: "already_joined", room };
       if (opts.requireOccupied && seated.length === 0) return { ok: false, reason: "empty" };
       if (seated.length >= room.maxPlayers) return { ok: false, reason: "full" };
+      if (opts.avoidBlocked && (await friendStore.blockedAmong(userId, seated.map((p) => p.userId), tx)))
+        return { ok: false, reason: "blocked" };
 
       const invites = await tx
         .select({

@@ -77,4 +77,26 @@ describe('the ladder rows', () => {
     expect(view.getByLabelText('1: Bora, 1500 points')).toBeTruthy();
     await view.unmount();
   });
+
+  it("opens Report and Block on another player's row, never on the viewer's own", async () => {
+    route('GET', ME, { status: 404 });
+    route('GET', '/api/ratings/leaderboard', {
+      body: [
+        { userId: 'u2', username: 'Bora', rank: 1, rating: 1500 },
+        { userId: 'u1', username: 'Ana', rank: 2, rating: 1400 },
+      ],
+    });
+    const view = await show();
+    await settled(view, '/api/ratings/leaderboard', locale['ladder.loadingA11yLabel']);
+    const menuOf = (username: string) => locale['playerMenu.openA11yLabel'].replace('{{username}}', username);
+    expect(view.getAllByTestId('player-menu')).toHaveLength(1);
+    expect(view.queryByLabelText(menuOf('Ana'))).toBeNull();
+    const reportBora = locale['playerMenu.reportTitle'].replace('{{username}}', 'Bora');
+    expect(view.queryByLabelText(reportBora)).toBeNull();
+    await act(async () => {
+      fireEvent.press(view.getByLabelText(menuOf('Bora')));
+    });
+    expect(view.getByLabelText(reportBora)).toBeTruthy();
+    await view.unmount();
+  });
 });

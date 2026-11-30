@@ -57,7 +57,7 @@ export async function register(
   const res = await fetch(`${server.url}/api/auth/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ username, password: "password123", email: `${username.toLowerCase()}@example.test` }),
+    body: JSON.stringify({ username, password: "murlan-test-pw", email: `${username.toLowerCase()}@example.test` }),
   });
   // `assert.equal` evaluates its message eagerly, so an inline `await res.text()` would consume the body on every call.
   const text = await res.text();

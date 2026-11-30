@@ -26,6 +26,7 @@ export const SCANS = [
   "tests/server/inFlightScan.test.ts",
   "tests/server/shutdownReset.test.ts",
   "tests/server/layering.test.ts",
+  "tests/server/legalPages.test.ts",
   "tests/server/shutdownBudget.test.ts",
   "tests/server/logRedactionScan.test.ts",
   "tests/server/noEnvReadAtImport.test.ts",

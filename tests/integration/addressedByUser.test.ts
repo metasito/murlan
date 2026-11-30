@@ -11,6 +11,7 @@
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { connectAs, reconnectWith, waitFor, waitForWhere, type TestSocket } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import {
   startTestServer,
   hasDatabase,
@@ -22,7 +23,6 @@ import {
 describe("a message for a person", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
   const sockets: TestSocket[] = [];
-  let n = 0;
 
   before(async () => {
     server = await startTestServer();
@@ -33,7 +33,7 @@ describe("a message for a person", { skip: hasDatabase() ? false : skipMessage()
   });
 
   async function player(tag: string) {
-    const c = await connectAs(server, `ab_${tag}_${Date.now().toString(36)}_${n++}`);
+    const c = await connectAs(server, uniqueUsername(`ab_${tag}`));
     sockets.push(c.socket);
     return c;
   }

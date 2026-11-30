@@ -40,7 +40,7 @@ describe("in-app change password", { skip: hasDatabase() ? false : skipMessage()
    */
   async function twoSessions(username: string) {
     const { cookie: deviceA } = await register(server, username);
-    const res = await login(username, "password123");
+    const res = await login(username, "murlan-test-pw");
     const text = await res.text();
     assert.equal(res.status, 200, text);
     const deviceB = res.headers.get("set-cookie");
@@ -52,7 +52,7 @@ describe("in-app change password", { skip: hasDatabase() ? false : skipMessage()
     const username = "change_pw_ok";
     const { deviceA, deviceB } = await twoSessions(username);
 
-    const res = await changePassword(deviceB, "password123", "new-password-456");
+    const res = await changePassword(deviceB, "murlan-test-pw", "new-password-456");
     const text = await res.text();
     assert.equal(res.status, 200, text);
 
@@ -67,7 +67,7 @@ describe("in-app change password", { skip: hasDatabase() ? false : skipMessage()
     // The password itself was actually written.
     const withNew = await login(username, "new-password-456");
     assert.equal(withNew.status, 200, await withNew.text());
-    const withOld = await login(username, "password123");
+    const withOld = await login(username, "murlan-test-pw");
     assert.equal(withOld.status, 401);
   });
 
@@ -76,7 +76,7 @@ describe("in-app change password", { skip: hasDatabase() ? false : skipMessage()
     const socket = await reconnectWith(server, deviceA);
     const told = waitFor(socket, "socket:error");
     const cut = dropped(socket);
-    assert.equal((await changePassword(deviceB, "password123", "new-password-456")).status, 200);
+    assert.equal((await changePassword(deviceB, "murlan-test-pw", "new-password-456")).status, 200);
     assert.equal((await told).code, "SESSION_REVOKED");
     assert.equal(await cut, true, "the other device's socket must be cut");
   });
@@ -85,7 +85,7 @@ describe("in-app change password", { skip: hasDatabase() ? false : skipMessage()
     const { deviceB } = await twoSessions("change_pw_sock_own");
     const socket = await reconnectWith(server, deviceB);
     const kept = nothingArrives(socket, "disconnect", { why: "the socket the change came from must survive" });
-    assert.equal((await changePassword(deviceB, "password123", "new-password-456")).status, 200);
+    assert.equal((await changePassword(deviceB, "murlan-test-pw", "new-password-456")).status, 200);
     await kept;
     socket.close();
   });
@@ -105,7 +105,7 @@ describe("in-app change password", { skip: hasDatabase() ? false : skipMessage()
     assert.equal((await me(deviceB)).status, 200, "the requesting session must survive a refused change");
 
     // The password itself is unchanged.
-    const withOld = await login(username, "password123");
+    const withOld = await login(username, "murlan-test-pw");
     assert.equal(withOld.status, 200, await withOld.text());
     const withAttempted = await login(username, "new-password-456");
     assert.equal(withAttempted.status, 401);
@@ -134,7 +134,7 @@ describe("in-app change password", { skip: hasDatabase() ? false : skipMessage()
   test("repeated correct password changes never trip the limiter", async () => {
     const { cookie } = await register(server, "change_pw_limited_ok");
 
-    let current = "password123";
+    let current = "murlan-test-pw";
     for (let i = 0; i < 6; i++) {
       const next = `new-password-${i}`;
       const res = await changePassword(cookie, current, next);
@@ -147,7 +147,7 @@ describe("in-app change password", { skip: hasDatabase() ? false : skipMessage()
     const res = await fetch(`${server.url}/api/auth/change-password`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ currentPassword: "password123", newPassword: "new-password-456" }),
+      body: JSON.stringify({ currentPassword: "murlan-test-pw", newPassword: "new-password-456" }),
     });
     assert.equal(res.status, 401);
     assert.equal(((await res.json()) as { code: string }).code, "NOT_AUTHENTICATED");

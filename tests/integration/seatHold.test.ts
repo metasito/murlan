@@ -14,6 +14,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { connectAs, waitFor, type TestSocket } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { befriend, inviteRowsFor } from "../helpers/friends.ts";
 import { skewedClock } from "../helpers/fakeClock.ts";
 import { seatHoldMs } from "../../server/game/gameTimers.ts";
@@ -30,7 +31,6 @@ describe(
   () => {
     let server: TestServer;
     const sockets: TestSocket[] = [];
-    let n = 0;
     const clock = skewedClock();
 
     before(async () => {
@@ -42,7 +42,7 @@ describe(
     });
 
     async function player(tag: string) {
-      const c = await connectAs(server, `sh_${tag}_${Date.now().toString(36)}_${n++}`);
+      const c = await connectAs(server, uniqueUsername(`sh_${tag}`));
       sockets.push(c.socket);
       return c;
     }

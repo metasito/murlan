@@ -82,13 +82,13 @@ describe('the auth calls that send a mail', () => {
 
     jest.spyOn(i18n, 'getLocale').mockReturnValue('it');
     await act(async () => {
-      await auth.current!.register('Ana', 'password123', 'ana@example.test');
+      await auth.current!.register('Ana', 'river-lantern-42', 'ana@example.test');
       await auth.current!.addEmail('ana@example.test');
     });
 
     expect(accountCalls()).toContainEqual(['POST', '/api/auth/register', {
       username: 'Ana',
-      password: 'password123',
+      password: 'river-lantern-42',
       email: 'ana@example.test',
       locale: 'it',
     }]);
@@ -415,7 +415,7 @@ describe('app/auth reaches both new screens', () => {
       fireEvent.changeText(screen.getByLabelText(locale['auth.emailA11yLabel']), 'newplayer@example.test');
     });
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.passwordA11yLabel']), 'password123');
+      fireEvent.changeText(screen.getByLabelText(locale['auth.passwordA11yLabel']), 'river-lantern-42');
     });
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: locale['auth.submitRegister'] }));
@@ -469,7 +469,7 @@ describe('app/auth reaches both new screens', () => {
       fireEvent.changeText(screen.getByLabelText(locale['auth.emailA11yLabel']), 'newplayer@example.test');
     });
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.passwordA11yLabel']), 'password123');
+      fireEvent.changeText(screen.getByLabelText(locale['auth.passwordA11yLabel']), 'river-lantern-42');
     });
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: locale['auth.submitRegister'] }));

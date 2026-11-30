@@ -13,6 +13,13 @@ const ownedBy = (userId: string) =>
   sql`${roundReplays.playerIds} @> ${JSON.stringify([userId])}::jsonb`;
 
 /**
+ * Rows that name this user, which their export and their deletion both cover: theirs, plus any
+ * seat they left mid-match, which keeps their name without their id ever reaching `player_ids`.
+ */
+export const replaysNaming = (userId: string) =>
+  sql`(${ownedBy(userId)} OR ${roundReplays.seats} @> ${JSON.stringify([{ vacatedBy: userId }])}::jsonb)`;
+
+/**
  * `seats[].name` is a copy taken when the round ended, so a rename never reaches
  * it and a departed player's own erasure has to. Whoever the seat still names
  * is asked for live; a seat behind no account — a bot, or a deleted one — keeps

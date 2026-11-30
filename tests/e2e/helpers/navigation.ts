@@ -5,6 +5,7 @@
 import type { Page } from "@playwright/test";
 import { TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
 import { it } from "../../../locales/it.ts";
+import { usernameProblem } from "../../../shared/username.ts";
 
 /**
  * How long the home screen has to become interactive.
@@ -99,17 +100,23 @@ export async function dismissStartAnnouncement(page: Page): Promise<void> {
   await Promise.race([gate.click({ timeout: 10_000 }).then(() => gone, () => gone), gone]);
 }
 
+let minted = 0;
+
 /**
- * A username no other run holds. Registration is the one step in this suite
- * that writes to a database shared with every other spec and every earlier
- * run, so a fixed name passes once and 409s forever after.
+ * The one way a test mints a fresh username; tests/helpers/uniqueUsername.ts hands it to the
+ * integration suites. Registration writes to a database shared with every other spec and every
+ * earlier run, so a fixed name passes once and 409s forever after. Names minted in one loop share a
+ * millisecond: the count keeps a worker's apart, the random tail other workers'. The username
+ * filter reads leetspeak, so about 3 random names in 100,000 spell a refused word.
  */
-let usernameCount = 0;
-// Names minted in one loop share a millisecond: the count keeps a worker's apart, the random tail other workers'.
 export function uniqueUsername(prefix: string): string {
-  usernameCount += 1;
+  minted += 1;
   const tail = Math.floor(Math.random() * 36 ** 4).toString(36).padStart(4, "0");
-  return `${prefix}${Date.now().toString(36).slice(-6)}${usernameCount.toString(36)}${tail}`;
+  const name = `${prefix}${Date.now().toString(36).slice(-6)}${minted.toString(36)}${tail}`;
+  const problem = usernameProblem(name);
+  if (problem === "notAllowed") return uniqueUsername(prefix);
+  if (problem) throw new Error(`uniqueUsername("${prefix}") minted "${name}", which is ${problem}`);
+  return name;
 }
 
 /** Registers a brand-new account through the UI and lands back on the home screen. */

@@ -52,6 +52,8 @@ export interface FriendInfo {
 /** One pending friend request, as `/api/friends/requests` and `/api/friends/sent` serve it. */
 export interface FriendRequestInfo {
   id: string;
+  /** The account at the far end, which a block or report names. */
+  userId: string;
   username: string;
   createdAt: string | null;
 }
@@ -74,9 +76,18 @@ export interface FriendRequestAccepted {
   friend?: FriendInfo;
 }
 
+/** One of the other seats at a round the reader played. */
 export interface HistoryParticipantDto {
+  /**
+   * Null where nothing stored can name the seat: a bot at a round whose replay
+   * has expired, or an account deleted since. The two are different sentences
+   * to a reader, which is what `bot` is for — the server picks neither,
+   * because it does not know the reader's language.
+   */
   name: string | null;
   bot: boolean;
+  /** The account a report or block reaches: null for a bot and for an account deleted since. */
+  userId: string | null;
 }
 
 export interface RoundHistoryDto {
@@ -117,6 +128,12 @@ export interface UserSearchHit {
   username: string;
 }
 
+/** One player the viewer has blocked, as `/api/blocks` serves it. */
+export interface BlockedPlayer {
+  id: string;
+  username: string;
+}
+
 export interface SocketTicketDto {
   ticket: string;
   expiresAt: number;
@@ -128,6 +145,17 @@ export interface FriendRequestSent {
 }
 
 export type Ok = { ok: true };
+
+/** Every row that names the caller, by table name — server/http/exportAccount.ts decides the sections. */
+export interface AccountExportDto {
+  exportedAt: string;
+  tables: Record<string, Record<string, unknown>[]>;
+}
+
+/** Relative to the API host; the token in it opens the export once, without a session. */
+export interface AccountExportLinkDto {
+  path: string;
+}
 
 /** Every body built by server/shared/payload.ts — a refusal, or a 2xx notice — plus validate()'s field errors. */
 export interface ErrorBody {
@@ -177,6 +205,9 @@ export const HTTP = {
   "PATCH /api/users/me": ep<SessionUserDto>()({ body: S.RenameSchema }),
   "POST /api/users/me/tutorial-seen": ep<Ok>()(),
   "DELETE /api/users/me": ep<ErrorBody>()(),
+  "GET /api/users/me/export": ep<AccountExportDto>()(),
+  "POST /api/users/me/export/link": ep<AccountExportLinkDto>()(),
+  "GET /api/users/me/export/download": ep<AccountExportDto>()({ query: S.AccountExportDownloadQuery }),
   "GET /api/friends": ep<FriendInfo[]>()(),
   "GET /api/friends/requests": ep<FriendRequestInfo[]>()(),
   "GET /api/friends/invites": ep<GameInviteDto[]>()(),
@@ -188,6 +219,10 @@ export const HTTP = {
   "POST /api/friends/accept/:id": ep<Ok>()(),
   "POST /api/friends/decline/:id": ep<Ok>()(),
   "DELETE /api/friends/:friendUserId": ep<Ok>()(),
+  "GET /api/blocks": ep<BlockedPlayer[]>()(),
+  "POST /api/blocks/:userId": ep<Ok>()(),
+  "DELETE /api/blocks/:userId": ep<Ok>()(),
+  "POST /api/player-reports/:userId": ep<Ok>()({ body: S.PlayerReportSchema }),
   "GET /api/stats/me": ep<UserStatsDto>()(),
   "GET /api/stats/history": ep<RoundHistoryDto[]>()(),
   "GET /api/stats/achievements": ep<AchievementStatusDto[]>()(),

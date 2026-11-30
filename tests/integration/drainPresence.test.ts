@@ -4,6 +4,7 @@ import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../h
 import { connectAs, nothingArrives, reconnectWith, waitFor, waitForWhere } from "../helpers/client.ts";
 import { at, boot, stopInstance } from "../helpers/instance.ts";
 import { befriend } from "../helpers/friends.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { beginShutdown, isShuttingDown } from "../../server/game/gameRoom.ts";
 import { inFlightCount } from "../../server/shared/inFlight.ts";
 import { HEARTBEAT_MS, LEAVING_MS } from "../../server/store/presence.ts";
@@ -11,8 +12,8 @@ import { HEARTBEAT_MS, LEAVING_MS } from "../../server/store/presence.ts";
 test("a socket closed while shutting down is announced offline, and stop() waits for the notice", { skip: hasDatabase() ? false : skipMessage(), timeout: 60_000 }, async () => {
   const server = await startTestServer();
   try {
-    const leaving = await connectAs(server, `dp_a${Date.now() % 1e6}`);
-    const watching = await connectAs(server, `dp_b${Date.now() % 1e6}`);
+    const leaving = await connectAs(server, uniqueUsername("dp_a"));
+    const watching = await connectAs(server, uniqueUsername("dp_b"));
     await befriend(server, leaving, watching);
     const list = waitFor(watching.socket, "friend:online_list");
     watching.socket.emit("friend:get_online_list", {});
@@ -35,9 +36,9 @@ test("a drained friend who comes back to a peer is never shown offline, and one 
   const draining = await boot(process.env.DATABASE_URL!, { SESSION_SECRET: process.env.SESSION_SECRET! });
   try {
     const there = { url: at(draining.port) } as TestServer;
-    const returning = await connectAs(there, `dl_a${Date.now() % 1e6}`);
-    const quitting = await connectAs(there, `dl_q${Date.now() % 1e6}`);
-    const watching = await connectAs(peer, `dl_b${Date.now() % 1e6}`);
+    const returning = await connectAs(there, uniqueUsername("dl_a"));
+    const quitting = await connectAs(there, uniqueUsername("dl_q"));
+    const watching = await connectAs(peer, uniqueUsername("dl_b"));
     await befriend(peer, returning, watching);
     await befriend(peer, quitting, watching);
     const list = waitFor(watching.socket, "friend:online_list");

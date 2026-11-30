@@ -6,8 +6,19 @@ import { readParam, validate, validateQuery } from "../validate.ts";
 import { friendStore } from "../../store/friendStore.ts";
 import { friendRequestRow, friendRow } from "../../store/friendRows.ts";
 import { userStore } from "../../store/userStore.ts";
-import { friendships, type FriendRequestRefusal } from "../../socket/friendships.ts";
+import { friendships, type BlockRefusal, type FriendRequestRefusal } from "../../socket/friendships.ts";
 import { payload } from "../../shared/payload.ts";
+
+const BLOCK_REFUSAL_STATUS = {
+  USER_NOT_FOUND: 404,
+  CANNOT_BLOCK_SELF: 400,
+} as const satisfies Record<BlockRefusal, number>;
+
+/** Spelled out because tests/tooling/refusalCodesTested.test.ts reads a refusal's code only as a literal. */
+const BLOCK_REFUSAL_CODE = {
+  USER_NOT_FOUND: "USER_NOT_FOUND",
+  CANNOT_BLOCK_SELF: "CANNOT_BLOCK_SELF",
+} as const satisfies { [C in BlockRefusal]: C };
 
 const FRIEND_REQUEST_REFUSAL_STATUS = {
   USER_NOT_FOUND: 404,
@@ -66,7 +77,7 @@ export function mountFriends(app: Express): void {
 
   onSignedIn(app, "GET /api/users/search", validateQuery(UserSearchQuery, "INVALID_USERNAME"), async (req, res, userId) => {
     const found = await userStore.getUserByUsername(req.query.username);
-    if (!found || found.id === userId) {
+    if (!found || found.id === userId || (await friendships.hidden(userId, found.id))) {
       res.status(404).json({ ...payload("USER_NOT_FOUND") });
       return;
     }
@@ -111,5 +122,26 @@ export function mountFriends(app: Express): void {
     const friendUserId = readParam(res, req.params.friendUserId);
     if (friendUserId === null) return;
     res.json(await friendships.remove(userId, friendUserId));
+  });
+
+  onSignedIn(app, "GET /api/blocks", async (_req, res, userId) => {
+    res.json(await friendStore.getBlocked(userId));
+  });
+
+  onSignedIn(app, "POST /api/blocks/:userId", friendLimiter, async (req, res, userId) => {
+    const blockedId = readParam(res, req.params.userId);
+    if (blockedId === null) return;
+    const result = await friendships.block(userId, blockedId);
+    if (!result.ok) {
+      res.status(BLOCK_REFUSAL_STATUS[result.code]).json({ ...payload(BLOCK_REFUSAL_CODE[result.code]) });
+      return;
+    }
+    res.json(result);
+  });
+
+  onSignedIn(app, "DELETE /api/blocks/:userId", friendLimiter, async (req, res, userId) => {
+    const blockedId = readParam(res, req.params.userId);
+    if (blockedId === null) return;
+    res.json(await friendships.unblock(userId, blockedId));
   });
 }

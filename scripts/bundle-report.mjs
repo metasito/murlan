@@ -177,11 +177,10 @@ function renderMarkdown({ assets, deps }) {
       "which `tests/tooling/assetBarrels.test.ts` pins."
   );
   lines.push(
-    "- `assets/images/icon.png` and `assets/images/splash-icon.png` dominate the " +
-      "assets total. Both are required, referenced by `app.json`'s `icon` and the " +
-      "`expo-splash-screen` plugin config. What can and cannot be recovered from " +
-      "them is measured in issue #31 — this report states sizes, not " +
-      "conclusions about them."
+    "- `assets/images/icon.png` is the largest image: the App Store marketing icon " +
+      "is pinned at 1024 px. `assets/images/splash-icon.png` is 512 px, because " +
+      "`expo-splash-screen` draws it at a fixed 100 pt; " +
+      "`tests/tooling/splashIconSize.test.ts` holds it there (issue #31)."
   );
   lines.push(
     "- `assets/images/android-icon-monochrome.png` is 432x432 while the other " +

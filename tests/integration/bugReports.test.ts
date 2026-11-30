@@ -15,6 +15,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { register } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { sweepRetention } from "../../server/game/retention.ts";
 import { BUG_REPORT_RETENTION_DAYS as retentionDays } from "../../server/http/bugReports.ts";
 
@@ -39,13 +40,11 @@ describe("bug reports", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let capCookie2: string;
   // Unique per run: the suite must be runnable twice against the same
   // database without the second run failing on USERNAME_TAKEN.
-  const suffix = `${Date.now()}`.slice(-8);
-
   before(async () => {
     server = await startTestServer();
-    ({ cookie } = await register(server, `bug_reporter_${suffix}`));
-    ({ cookie: capCookie } = await register(server, `bug_caps_${suffix}`));
-    ({ cookie: capCookie2 } = await register(server, `bug_caps2_${suffix}`));
+    ({ cookie } = await register(server, uniqueUsername("bug_reporter_")));
+    ({ cookie: capCookie } = await register(server, uniqueUsername("bug_caps_")));
+    ({ cookie: capCookie2 } = await register(server, uniqueUsername("bug_caps2_")));
   });
   after(async () => {
     await server.stop();
@@ -127,7 +126,7 @@ describe("bug reports", { skip: hasDatabase() ? false : skipMessage() }, () => {
     await server.query(
       `INSERT INTO "${server.schema}".bug_reports (user_id, description, created_at)
        VALUES ($1, $2, now() - make_interval(days => $3))`,
-      [(await register(server, `bug_aged_${suffix}`)).user.id, "aged out", retentionDays + 1]
+      [(await register(server, uniqueUsername("bug_aged_"))).user.id, "aged out", retentionDays + 1]
     );
     const aged = async () =>
       (await server.query(`SELECT 1 FROM "${server.schema}".bug_reports WHERE description = 'aged out'`)).length;
@@ -146,7 +145,7 @@ describe("bug reports", { skip: hasDatabase() ? false : skipMessage() }, () => {
 
   // Last, because it spends this account's whole budget for the window.
   test("the rate limit trips when it is exceeded", async () => {
-    const { cookie: spender } = await register(server, `bug_spammer_${suffix}`);
+    const { cookie: spender } = await register(server, uniqueUsername("bug_spammer_"));
     const statuses: number[] = [];
     // bugReportLimiter allows 5 a minute per account; ten is past it twice
     // over, so this cannot pass by the limiter merely being slow.

@@ -16,6 +16,7 @@ import {
   type TestServer,
 } from "../helpers/testServer.ts";
 import { connectAs, eventually, leaveRooms, nothingArrives, reconnectWith, type TestSocket, waitFor } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { lobbyGraceMs, pending, seatKey } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock, type FakeClock } from "../helpers/fakeClock.ts";
@@ -36,7 +37,6 @@ async function onServerTime(body: (clock: FakeClock) => Promise<void>): Promise<
 describe("lobby disconnect grace", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
   const sockets: TestSocket[] = [];
-  let n = 0;
 
   before(async () => {
     server = await startTestServer();
@@ -48,7 +48,7 @@ describe("lobby disconnect grace", { skip: hasDatabase() ? false : skipMessage()
   });
 
   async function player(tag: string) {
-    const c = await connectAs(server, `lg_${tag}_${Date.now().toString(36)}_${n++}`);
+    const c = await connectAs(server, uniqueUsername(`lg_${tag}`));
     sockets.push(c.socket);
     return c;
   }

@@ -1,0 +1,82 @@
+// tests/native/authLegalLinks.test.tsx — the sign-up form names what creating an account agrees
+// to, and opens each document on the server's own host.
+import { describe, it, expect, beforeEach, jest } from '@jest/globals';
+import React from 'react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Linking, Text } from 'react-native';
+
+jest.mock('expo-router', () => ({
+  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
+  useLocalSearchParams: () => ({}),
+}));
+
+import AuthScreen from '@/app/auth';
+import { useBanner } from '@/context/NotificationContext';
+import { getApiUrl } from '@/lib/query-client';
+import { en as locale } from '@/locales/en';
+import { renderApp } from './harness/renderApp';
+
+let opened: jest.SpiedFunction<typeof Linking.openURL>;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  opened = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+});
+
+function Banner() {
+  return <Text testID="banner">{useBanner().notification?.title ?? 'none'}</Text>;
+}
+
+async function registerTab() {
+  const view = await renderApp(
+    <>
+      <Banner />
+      <AuthScreen />
+    </>
+  );
+  await act(async () => {
+    fireEvent.press(screen.getByRole('tab', { name: locale['auth.tabRegister'] }));
+  });
+  return view;
+}
+
+describe('the sign-up form', () => {
+  it('says what creating an account agrees to, on the register tab only', async () => {
+    const view = await renderApp(<AuthScreen />);
+    expect(screen.queryByText(locale['legal.agreeOnRegister'])).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('tab', { name: locale['auth.tabRegister'] }));
+    });
+    expect(screen.getByText(locale['legal.agreeOnRegister'])).toBeTruthy();
+    await view.unmount();
+  });
+
+  for (const [label, path] of [
+    [locale['legal.terms'], '/terms'],
+    [locale['legal.privacyPolicy'], '/privacy'],
+  ] as const) {
+    it(`opens ${path} on the server's host`, async () => {
+      const view = await registerTab();
+      await act(async () => {
+        fireEvent.press(screen.getByLabelText(label));
+      });
+      expect(opened).toHaveBeenCalledTimes(1);
+      const url = new URL(String(opened.mock.calls[0]![0]));
+      expect(url.pathname).toBe(path);
+      expect(url.origin).toBe(new URL(getApiUrl()).origin);
+      await view.unmount();
+    });
+  }
+
+  it('says so when the page cannot be opened', async () => {
+    opened.mockRejectedValue(new Error('no browser'));
+    const view = await registerTab();
+    expect(screen.getByTestId('banner').props.children).toBe('none');
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(locale['legal.terms']));
+    });
+    expect(opened).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByTestId('banner').props.children).toBe(locale['legal.openFailedTitle']));
+    await view.unmount();
+  });
+});

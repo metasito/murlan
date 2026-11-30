@@ -12,6 +12,7 @@ import { boot, type Instance } from "../helpers/instance.ts";
 import { driveRound } from "../helpers/gameDriver.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
 describe("Redis stopped mid-game", { skip: hasDatabase() ? false : skipMessage() }, () => {
@@ -47,10 +48,11 @@ describe("Redis stopped mid-game", { skip: hasDatabase() ? false : skipMessage()
   });
 
   test("a one-instance table keeps taking moves to the end of the round", { timeout: 90_000 }, async () => {
+    const username = uniqueUsername("rdg");
     const res = await fetch(`http://127.0.0.1:${port}/api/auth/register`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ username: `rdg${Date.now().toString(36)}`, password: "degraded-pw", email: `rdg${Date.now()}@example.test` }),
+      body: JSON.stringify({ username, password: "degraded-pw", email: `${username}@example.test` }),
     });
     assert.equal(res.status, 202, await res.text());
     const cookie = (res.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");

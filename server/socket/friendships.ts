@@ -24,6 +24,9 @@ export interface FriendshipDeps {
     | "areFriends"
     | "recordGameInvite"
     | "counterparts"
+    | "block"
+    | "unblock"
+    | "blockedBetween"
   >;
   userStore: Pick<typeof userStore, "getUser" | "getUserByUsername">;
   roomStore: Pick<typeof roomStore, "getRoomByCode" | "getRoomPlayers">;
@@ -60,6 +63,8 @@ export type FriendRequestRefusal =
   | "CANNOT_ADD_SELF"
   | (typeof ADD_FRIEND_REFUSAL)[AddFriendRefusal];
 
+export type BlockRefusal = "USER_NOT_FOUND" | "CANNOT_BLOCK_SELF";
+
 export function createFriendships(deps: FriendshipDeps) {
   const notFound = { ok: false, code: "FRIEND_REQUEST_NOT_FOUND" } as const;
 
@@ -73,8 +78,26 @@ export function createFriendships(deps: FriendshipDeps) {
     }
   }
 
+  /**
+   * Whether `viewerId` may not see `otherId` at all. A block either way hides the pair from each
+   * other, and is answered as a player not existing, so a blocked player cannot tell.
+   */
+  function hidden(viewerId: string, otherId: string): Promise<boolean> {
+    return deps.friendStore.blockedBetween(viewerId, otherId);
+  }
+
+  /** An invite rides the friendship, so ending one frees the seats the other held. */
+  async function remove(userId: string, friendUserId: string): Promise<{ ok: true }> {
+    const roomIds = await deps.friendStore.removeFriend(userId, friendUserId);
+    deps.bumpSocial([userId, friendUserId]);
+    for (const roomId of roomIds) await deps.announceRoomChanged(roomId);
+    return { ok: true };
+  }
+
   return {
     tellStatus,
+    hidden,
+    remove,
 
     /**
      * Who to tell once this account's row changes (a rename) or goes (a deletion, read before
@@ -99,6 +122,7 @@ export function createFriendships(deps: FriendshipDeps) {
       const friend = await deps.userStore.getUserByUsername(username);
       if (!friend) return { ok: false, code: "USER_NOT_FOUND" };
       if (friend.id === fromId) return { ok: false, code: "CANNOT_ADD_SELF" };
+      if (await hidden(fromId, friend.id)) return { ok: false, code: "USER_NOT_FOUND" };
 
       const result = await deps.friendStore.addFriend(fromId, friend.id);
       if (!result.ok) return { ok: false, code: ADD_FRIEND_REFUSAL[result.reason] };
@@ -163,11 +187,21 @@ export function createFriendships(deps: FriendshipDeps) {
       return { ok: true };
     },
 
-    /** An invite rides the friendship, so ending one frees the seats the other held. */
-    async remove(userId: string, friendUserId: string): Promise<{ ok: true }> {
-      const roomIds = await deps.friendStore.removeFriend(userId, friendUserId);
-      deps.bumpSocial([userId, friendUserId]);
-      for (const roomId of roomIds) await deps.announceRoomChanged(roomId);
+    /**
+     * Written before the friendship goes, so a request racing the block finds it standing. Ending
+     * the friendship also clears pending requests and invites either way, and tells both lists.
+     */
+    async block(blockerId: string, blockedId: string): Promise<{ ok: true } | Refused<BlockRefusal>> {
+      if (blockerId === blockedId) return { ok: false, code: "CANNOT_BLOCK_SELF" };
+      if (!(await deps.userStore.getUser(blockedId))) return { ok: false, code: "USER_NOT_FOUND" };
+      await deps.friendStore.block(blockerId, blockedId);
+      await remove(blockerId, blockedId);
+      logger.info({ blockerId, blockedId }, "Player blocked");
+      return { ok: true };
+    },
+
+    async unblock(blockerId: string, blockedId: string): Promise<{ ok: true }> {
+      await deps.friendStore.unblock(blockerId, blockedId);
       return { ok: true };
     },
 

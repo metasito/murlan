@@ -3,6 +3,7 @@ import { pgTable, pgSequence, text, varchar, timestamp, integer, bigint, boolean
 import type { LastMove } from "../lib/game/gameEngine.ts";
 import type { PersistedEnvelope } from "./persistedEnvelope.ts";
 import type { ReplayMove, ReplaySeat } from "../lib/game/replay.ts";
+import type { PlayerReportReason } from "./httpSchemas.ts";
 
 export const users = pgTable(
   "users",
@@ -226,6 +227,8 @@ export const roundHistory = pgTable("round_history", {
   // The admin page's windows over every player. Rows arrive in `finished_at` order, which is
   // what a BRIN index needs, at a fraction of a b-tree's size on a table this hot.
   index("round_history_finished_idx").using("brin", t.finishedAt),
+  // Account deletion finds the departing id in other players' rows, which no foreign key reaches.
+  index("round_history_opponents_idx").using("gin", t.opponents),
 ]);
 
 /**
@@ -292,6 +295,39 @@ export const bugReports = pgTable("bug_reports", {
 }, (t) => [
   index("bug_reports_created_idx").on(t.createdAt),
   index("bug_reports_user_id_idx").on(t.userId),
+]);
+
+/**
+ * Who has blocked whom. A block stands either way: neither player finds the other in search or
+ * can send them a friend request (`server/socket/friendships.ts`), quick match never seats them
+ * at one table (`server/store/roomStore.ts` `claimRoomSeat`), and making one ends the friendship
+ * between them.
+ */
+export const userBlocks = pgTable("user_blocks", {
+  blockerId: varchar("blocker_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  blockedId: varchar("blocked_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.blockerId, t.blockedId] }),
+  index("user_blocks_blocked_id_idx").on(t.blockedId),
+]);
+
+/** One player reporting another, kept for PLAYER_REPORT_RETENTION_DAYS (server/store/playerReports.ts). */
+export const playerReports = pgTable("player_reports", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  reporterId: varchar("reporter_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  // Null once the reported account is deleted: the report is still evidence until its retention ends.
+  reportedId: varchar("reported_id").references(() => users.id, { onDelete: "set null" }),
+  // The name as it read when reported: a rename or a deletion would otherwise erase what an
+  // offensive-username report was about.
+  reportedUsername: text("reported_username").notNull(),
+  reason: text("reason").$type<PlayerReportReason>().notNull(),
+  details: text("details"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  index("player_reports_created_idx").on(t.createdAt),
+  index("player_reports_reporter_id_idx").on(t.reporterId),
+  index("player_reports_reported_id_idx").on(t.reportedId),
 ]);
 
 /**
@@ -391,17 +427,18 @@ export const socketTicketNonces = pgTable("socket_ticket_nonces", {
 ]);
 
 /**
- * A proof-of-mailbox-control credential — one shape for both email
- * verification and password reset, per
- * docs/adr/0007-account-recovery-email-verification-and-password-reset.md, Box 2.
- * `password_reset` mints a `randomBytes(32)` link token; `email_verify`
+ * A single-use credential — one shape for email verification and password
+ * reset, per
+ * docs/adr/0007-account-recovery-email-verification-and-password-reset.md, Box 2,
+ * and for the account export's download link.
+ * `password_reset` and `account_export` mint a `randomBytes(32)` link token; `email_verify`
  * (#925) mints a 6-digit code — see server/http/authTokens.ts for how each is
  * hashed and redeemed. Neither raw value is ever persisted, only its
  * SHA-256 hash. `attempts` exists only for the code shape (`MAX_CODE_ATTEMPTS`).
  *
- * Read by two plain HTTP routes only (verify-email, reset-password) — never
- * by the socket handshake in server/socket/ticket.ts, which this shape is
- * deliberately not reused from.
+ * Read by three plain HTTP routes only (verify-email, reset-password, the
+ * export download) — never by the socket handshake in server/socket/ticket.ts,
+ * which this shape is deliberately not reused from.
  *
  * Expired rows are swept on a schedule (server/game/retention.ts), not on the
  * write or redemption path — see that module for why.
@@ -411,7 +448,7 @@ export const authTokens = pgTable(
   {
     id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
     userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-    purpose: text("purpose").$type<"email_verify" | "password_reset">().notNull(),
+    purpose: text("purpose").$type<"email_verify" | "password_reset" | "account_export">().notNull(),
     tokenHash: text("token_hash").notNull(),
     attempts: integer("attempts").default(0).notNull(),
     expiresAt: timestamp("expires_at").notNull(),

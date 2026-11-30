@@ -55,8 +55,8 @@ test("a heartbeat lost to a half-open flow keeps every room, on a new session, w
   const lost: string[] = [];
   reopenOwnership({ onRoomLost: (roomId) => lost.push(roomId), rows: activeGameStore });
 
-  const tag = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-  const rooms = ["a", "b", "c"].map((r) => `heartbeat-${r}-${tag}`);
+  const runId = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  const rooms = ["a", "b", "c"].map((r) => `heartbeat-${r}-${runId}`);
   for (const room of rooms) assert.equal(await claimRoom(room), true);
   const [oldPid, ...others] = await lockHolders(rooms);
   assert.ok(oldPid, "the lock query does not see the claims, so it proves nothing below");

@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { connectSocket, register, waitFor, waitForOrNull, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 
 describe("Redis unreachable", { skip: hasDatabase() ? false : skipMessage() }, () => {
   const redisUrl = process.env.REDIS_URL!;
@@ -32,7 +33,6 @@ describe("Redis unreachable", { skip: hasDatabase() ? false : skipMessage() }, (
     await proxy?.close();
   });
 
-  const tag = () => Date.now().toString(36).slice(-6);
   const post = (cookie: string, path: string, body?: unknown) =>
     fetch(`${server.url}${path}`, {
       method: "POST",
@@ -41,7 +41,7 @@ describe("Redis unreachable", { skip: hasDatabase() ? false : skipMessage() }, (
     });
 
   test("a logout still cuts this instance's own socket", async () => {
-    const { cookie } = await register(server, `rv${tag()}`);
+    const { cookie } = await register(server, uniqueUsername("rv"));
     const socket = await connectSocket(server, { cookie });
     sockets.push(socket);
     proxy.refuse(true);
@@ -55,11 +55,11 @@ describe("Redis unreachable", { skip: hasDatabase() ? false : skipMessage() }, (
   });
 
   test("a revocation retried once Redis is back spares a socket opened after it", { timeout: 420_000 }, async () => {
-    const name = `rc${tag()}`;
+    const name = uniqueUsername("rc");
     const { cookie } = await register(server, name);
     proxy.refuse(true);
     const changed = await post(cookie, "/api/auth/change-password", {
-      currentPassword: "password123",
+      currentPassword: "murlan-test-pw",
       newPassword: "newpassword456",
     });
     assert.equal(changed.status, 200, await changed.text());
@@ -73,8 +73,8 @@ describe("Redis unreachable", { skip: hasDatabase() ? false : skipMessage() }, (
   });
 
   test("a friend connected to this instance is still online", async () => {
-    const a = await register(server, `fa${tag()}`);
-    const b = await register(server, `fb${tag()}`);
+    const a = await register(server, uniqueUsername("fa"));
+    const b = await register(server, uniqueUsername("fb"));
     assert.equal((await post(a.cookie, "/api/friends/add", { username: b.user.username })).status, 200);
     const rows = (await (await fetch(`${server.url}/api/friends/requests`, { headers: { cookie: b.cookie } })).json()) as { id: string }[];
     assert.equal((await post(b.cookie, `/api/friends/accept/${rows[0]!.id}`)).status, 200);

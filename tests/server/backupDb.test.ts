@@ -242,7 +242,7 @@ test("a dump restores into an empty database with matching account and rating ro
         const res = await fetch(`${server.url}/api/auth/register`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ username: fullUsername, password: "password123", email: `${fullUsername}@example.test` }),
+          body: JSON.stringify({ username: fullUsername, password: "murlan-test-pw", email: `${fullUsername}@example.test` }),
         });
         // #897: registration answers neutrally, 202 {code: "CHECK_YOUR_EMAIL"}
         // whether or not the address was free — this test only needs the row

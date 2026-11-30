@@ -1,21 +1,21 @@
 # Bundle size report
 
-Generated: 2026-10-10
+Generated: 2026-11-30
 
 Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/removing assets or dependencies.
 
 ## Assets (`assets/`)
 
-Total: **7.30 MB** across 83 files.
+Total: **6.43 MB** across 83 files.
 
 | File | Size |
 |---|---|
 | assets/music/native/hand.flac | 1.79 MB |
 | assets/music/native/menu.flac | 1.59 MB |
-| assets/images/splash-icon.png | 1.19 MB |
 | assets/images/icon.png | 1.03 MB |
-| assets/music/hand.webm | 376.6 KB |
-| assets/music/menu.webm | 354.6 KB |
+| assets/music/hand.webm | 382.5 KB |
+| assets/music/menu.webm | 360.5 KB |
+| assets/images/splash-icon.png | 322.5 KB |
 | assets/images/android-icon-foreground.png | 66.1 KB |
 | assets/sounds/deal.mp3 | 59.2 KB |
 | assets/images/cards/gloss_spot@3x.webp | 57.3 KB |
@@ -27,8 +27,8 @@ Total: **7.30 MB** across 83 files.
 | assets/images/cards/king_of_hearts.png | 27.4 KB |
 | assets/images/cards/king_of_diamonds.png | 26.6 KB |
 | assets/images/cards/queen_of_clubs.png | 26.2 KB |
-| assets/sounds/round_won.mp3 | 25.6 KB |
 | assets/sounds/match_lost.mp3 | 25.6 KB |
+| assets/sounds/round_won.mp3 | 25.6 KB |
 | assets/fonts/Ionicons.subset.ttf | 24.4 KB |
 | assets/images/cards/jack_of_spades.png | 23.7 KB |
 | assets/images/cards/queen_of_hearts.png | 23.0 KB |
@@ -50,13 +50,13 @@ Total: **7.30 MB** across 83 files.
 | assets/sounds/trick_start.mp3 | 9.5 KB |
 | assets/images/cards/gloss_spot.webp | 8.9 KB |
 | assets/images/cards/back_zaffiro@2x.webp | 7.3 KB |
+| assets/music/README.md | 7.1 KB |
 | assets/images/cards/back_rubino@2x.webp | 6.6 KB |
-| assets/music/README.md | 6.6 KB |
 | assets/images/cards/back_smeraldo@2x.webp | 6.4 KB |
 | assets/images/cards/foil_zaffiro@3x.webp | 6.3 KB |
 | assets/sounds/select.mp3 | 6.2 KB |
-| assets/sounds/README.md | 6.1 KB |
 | assets/images/android-icon-background.png | 6.1 KB |
+| assets/sounds/README.md | 6.1 KB |
 | assets/images/cards/back_oro@2x.webp | 6.0 KB |
 | assets/sounds/pass.mp3 | 5.7 KB |
 | assets/sounds/play.mp3 | 5.7 KB |
@@ -96,65 +96,70 @@ Total: **7.30 MB** across 83 files.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **121.61 MB** across 51 declared dependencies.
+Total: **137.40 MB** across 56 declared dependencies.
 
 | Package | Installed size |
 |---|---|
-| react-native | 21.86 MB |
-| @shopify/react-native-skia | 11.26 MB |
-| drizzle-orm | 9.94 MB |
+| react-native | 22.35 MB |
+| react-native-worklets | 17.10 MB |
+| @shopify/react-native-skia | 11.11 MB |
+| drizzle-orm | 10.03 MB |
 | react-native-audio-api | 9.12 MB |
+| react-dom | 7.77 MB |
 | @expo-google-fonts/inter | 7.67 MB |
-| react-dom | 6.98 MB |
-| expo | 6.62 MB |
-| expo-router | 6.22 MB |
+| zod | 5.86 MB |
 | @expo/vector-icons | 5.74 MB |
-| react-native-reanimated | 4.35 MB |
-| react-native-svg | 3.58 MB |
-| zod | 3.43 MB |
-| react-native-screens | 3.41 MB |
+| react-native-reanimated | 4.87 MB |
+| expo-router | 4.07 MB |
+| react-native-svg | 3.65 MB |
+| react-native-screens | 3.52 MB |
 | react-native-gesture-handler | 3.06 MB |
-| react-native-web | 2.89 MB |
+| react-native-web | 2.87 MB |
+| expo-font | 2.84 MB |
 | @expo-google-fonts/rajdhani | 2.05 MB |
-| expo-font | 1.89 MB |
-| socket.io | 1.61 MB |
-| expo-notifications | 1.56 MB |
-| socket.io-client | 1.35 MB |
-| react-native-worklets | 1.08 MB |
-| @tanstack/react-query | 727.4 KB |
-| pino | 648.0 KB |
+| expo | 1.91 MB |
+| @tanstack/react-query | 1.71 MB |
+| socket.io | 1.60 MB |
+| expo-notifications | 1.47 MB |
+| socket.io-client | 1.34 MB |
+| pino | 689.2 KB |
 | @react-native-community/netinfo | 504.0 KB |
+| pino-pretty | 397.0 KB |
 | @react-native-async-storage/async-storage | 371.9 KB |
+| expo-splash-screen | 296.9 KB |
 | redis | 292.8 KB |
-| expo-clipboard | 277.5 KB |
-| expo-splash-screen | 262.0 KB |
-| expo-asset | 252.6 KB |
-| pino-pretty | 248.0 KB |
-| react-native-safe-area-context | 243.4 KB |
-| expo-screen-orientation | 211.1 KB |
+| expo-clipboard | 262.1 KB |
+| react-native-safe-area-context | 243.5 KB |
+| expo-asset | 217.3 KB |
+| expo-screen-orientation | 185.3 KB |
 | source-map | 181.3 KB |
-| react | 167.6 KB |
-| expo-linking | 166.7 KB |
-| expo-localization | 153.5 KB |
-| express-rate-limit | 151.0 KB |
+| @prometheus-io/client | 181.0 KB |
+| react | 174.5 KB |
+| express-rate-limit | 151.5 KB |
+| expo-localization | 144.0 KB |
+| expo-linking | 139.4 KB |
 | express-session | 135.5 KB |
-| expo-constants | 133.4 KB |
-| expo-linear-gradient | 110.0 KB |
+| expo-constants | 117.4 KB |
 | bcryptjs | 109.7 KB |
 | helmet | 103.1 KB |
-| pg | 97.7 KB |
+| pg | 100.2 KB |
+| expo-linear-gradient | 93.3 KB |
+| expo-system-ui | 86.6 KB |
 | pino-http | 83.7 KB |
-| compression | 83.2 KB |
-| expo-system-ui | 82.0 KB |
-| express | 73.7 KB |
+| compression | 76.3 KB |
+| express | 74.8 KB |
 | @socket.io/redis-streams-adapter | 73.5 KB |
+| expo-keep-awake | 66.8 KB |
+| expo-dev-client | 64.5 KB |
 | react-native-turbo-haptics | 59.4 KB |
-| expo-dev-client | 55.6 KB |
+| @react-native-masked-view/masked-view | 57.6 KB |
+| rate-limit-redis | 47.5 KB |
 | connect-pg-simple | 23.8 KB |
+| @socket.io/component-emitter | 8.8 KB |
 
 ## Notes
 
 - `node_modules/` installed size is not the same as what Metro ships to the device, but Metro does not tree-shake assets. A module that is reached at all contributes every asset it requires, so the root module of `@expo/vector-icons` (one `.ttf` per icon family) or of an `@expo-google-fonts/*` package (one `.ttf` per weight and italic) ships the whole package. Both are therefore imported by subpath — `@expo/vector-icons/Ionicons`, `@expo-google-fonts/inter/400Regular` — which `tests/tooling/assetBarrels.test.ts` pins.
-- `assets/images/icon.png` and `assets/images/splash-icon.png` dominate the assets total. Both are required, referenced by `app.json`'s `icon` and the `expo-splash-screen` plugin config. What can and cannot be recovered from them is measured in issue #31 — this report states sizes, not conclusions about them.
+- `assets/images/icon.png` is the largest image: the App Store marketing icon is pinned at 1024 px. `assets/images/splash-icon.png` is 512 px, because `expo-splash-screen` draws it at a fixed 100 pt; `tests/tooling/splashIconSize.test.ts` holds it there (issue #31).
 - `assets/images/android-icon-monochrome.png` is 432x432 while the other adaptive-icon layers (`android-icon-foreground.png`, `android-icon-background.png`) are 512x512. This is a visual-consistency mismatch, not a size problem (it is already the smallest icon file). Left as-is; flagged for design follow-up outside this report's scope.
 - The web first load is the scripts `dist/index.html` names; everything else Metro splits out is fetched on demand. `@shopify/react-native-skia` and CanvasKit's loader live only in the felt's lazy chunks (`components/table/feltSkia.web.tsx`), and the wasm comes from jsDelivr. `npm run bundle:budget` holds the first load and the deferred JS to budgets of their own and fails if CanvasKit reaches the first load.

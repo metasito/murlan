@@ -14,6 +14,7 @@ import { register } from "@prometheus-io/client";
 import { pathToFileURL } from "node:url";
 import { startTestServer, hasDatabase, type TestServer } from "../helpers/testServer.ts";
 import { connectAs, reconnectWith, sendMove, DEADLINE_SCALE, type TestEmits, type TestSocket } from "../helpers/client.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { disconnectGraceMs, lobbyGraceMs } from "../../server/game/gameTimers.ts";
 import {
   createDeck,
@@ -578,9 +579,8 @@ export async function openTable(
   count: number,
   seats: Seat[]
 ): Promise<WireRoomState> {
-  const tag = Date.now().toString(36);
   for (let i = 0; i < count; i++) {
-    const c = await connectAs(server, `soak_${tag}_${i}`);
+    const c = await connectAs(server, uniqueUsername(`soak_${i}_`));
     seats.push(new Seat(c.socket, c.user.username, c.user.id, c.cookie));
   }
   const host = seats[0];

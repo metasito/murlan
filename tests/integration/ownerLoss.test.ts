@@ -5,6 +5,7 @@ import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../h
 import { connectAs, eventually, waitFor, type TestSocket } from "../helpers/client.ts";
 import { boot, type Instance } from "../helpers/instance.ts";
 import type { Client } from "../helpers/table.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import type { WireGameState, WireRoomState } from "../../shared/protocol.ts";
 import { shutdown } from "../../server/http/shutdown.ts";
 import { userStore } from "../../server/store/userStore.ts";
@@ -42,8 +43,8 @@ describe("a table outlives losing its owner", { skip: hasDatabase() ? false : sk
       MURLAN_BOT_MOVE_DELAY_MS: String(OWNER_BOT_DELAY_MS),
     });
     const remote = { url: `http://127.0.0.1:${owner.port}` } as TestServer;
-    const host = await connectAs(remote, `own_${tag}_h${Date.now() % 1e6}`);
-    const guest = await connectAs(local, `own_${tag}_g${Date.now() % 1e6}`);
+    const host = await connectAs(remote, uniqueUsername(`own_${tag}_h`));
+    const guest = await connectAs(local, uniqueUsername(`own_${tag}_g`));
     sockets.push(host.socket, guest.socket);
     const created = waitFor(host.socket, "room:state");
     host.socket.emit("room:create", { gameMode: "free_for_all", maxPlayers });

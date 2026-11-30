@@ -1,11 +1,14 @@
 import type { Express } from "express";
-import { PushTokenSchema, RenameSchema } from "../../../shared/httpSchemas.ts";
+import { AccountExportDownloadQuery, PushTokenSchema, RenameSchema } from "../../../shared/httpSchemas.ts";
+import { accountExportName } from "../../../shared/accountExportName.ts";
 import { DEFAULT_LOCALE } from "../../../shared/i18n.ts";
 import { routeLimiter } from "../rateLimit.ts";
-import { onSignedIn } from "../mount.ts";
-import { validate } from "../validate.ts";
+import { on, onSignedIn } from "../mount.ts";
+import { validate, validateQuery } from "../validate.ts";
+import { ACCOUNT_EXPORT_LINK_TTL_MS, mintAuthToken, redeemAuthToken } from "../authTokens.ts";
 import { sessionUser } from "../accountSession.ts";
 import { deleteUser } from "../deleteAccount.ts";
+import { exportAccount } from "../exportAccount.ts";
 import { logger } from "../../shared/logger.ts";
 import { userStore, UsernameTakenError } from "../../store/userStore.ts";
 import { savePushToken } from "../../socket/push.ts";
@@ -45,6 +48,25 @@ export const pushLimiter = routeLimiter({
   name: "push",
   windowMs: 60 * 1000,
   defaultMax: 10,
+  keyBy: "session",
+  message: payload("RATE_LIMITED"),
+});
+
+// No password is asked for: production sends no mail, so a player who forgot theirs could
+// never leave (App Store 5.1.1(v)). Keyed by account, which is what a stolen session spends.
+export const deleteAccountLimiter = routeLimiter({
+  name: "deleteAccount",
+  windowMs: 15 * 60 * 1000,
+  defaultMax: 5,
+  keyBy: "session",
+  message: payload("RATE_LIMITED"),
+});
+
+// Every table the account touches, read in one request: generous for a person, tight for a script.
+export const accountExportLimiter = routeLimiter({
+  name: "accountExport",
+  windowMs: 60 * 60 * 1000,
+  defaultMax: 5,
   keyBy: "session",
   message: payload("RATE_LIMITED"),
 });
@@ -105,7 +127,37 @@ export function mountAccount(app: Express): void {
     res.json({ ok: true });
   });
 
-  onSignedIn(app, "DELETE /api/users/me", async (req, res, userId) => {
+  onSignedIn(app, "GET /api/users/me/export", accountExportLimiter, async (_req, res, userId) => {
+    const data = await exportAccount(userId);
+    logger.info({ userId }, "Account data exported");
+    res.set("Cache-Control", "no-store").json(data);
+  });
+
+  onSignedIn(app, "POST /api/users/me/export/link", accountExportLimiter, async (_req, res, userId) => {
+    const token = await mintAuthToken(userId, "account_export", ACCOUNT_EXPORT_LINK_TTL_MS);
+    res.set("Cache-Control", "no-store").json({ path: `/api/users/me/export/download?token=${token}` });
+  });
+
+  on(
+    app,
+    "GET /api/users/me/export/download",
+    validateQuery(AccountExportDownloadQuery, "INVALID_TOKEN"),
+    async (req, res) => {
+      const userId = await redeemAuthToken(req.query.token, "account_export");
+      if (!userId) {
+        res.status(400).json({ ...payload("INVALID_TOKEN") });
+        return;
+      }
+      const data = await exportAccount(userId);
+      logger.info({ userId }, "Account data exported by link");
+      res
+        .set("Cache-Control", "no-store")
+        .attachment(accountExportName(data))
+        .json(data);
+    }
+  );
+
+  onSignedIn(app, "DELETE /api/users/me", deleteAccountLimiter, async (req, res, userId) => {
     try {
       const shownTo = await friendships.shownTo(userId);
       const seatedRoomIds = await deleteUser(userId);

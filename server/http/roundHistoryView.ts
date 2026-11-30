@@ -10,26 +10,15 @@ import { db } from "../store/db.ts";
 import { roundReplays } from "../../shared/schema.ts";
 import type { RoundHistory } from "../../shared/schema.ts";
 import type { ReplaySeat } from "../../lib/game/replay.ts";
+import type { HistoryParticipantDto } from "../../shared/http.ts";
 import { botSeatIndex, isBotSeatKey } from "../../lib/game/botSeat.ts";
 import { getRoundHistory } from "../game/stats.ts";
 import { namesOf } from "../game/userNames.ts";
 
-/** One of the other seats at a round the reader played. */
-interface HistoryParticipant {
-  /**
-   * Null where nothing stored can name the seat: a bot at a round whose replay
-   * has expired, or an account deleted since. The two are different sentences
-   * to a reader, which is what `bot` is for — the server picks neither,
-   * because it does not know the reader's language.
-   */
-  name: string | null;
-  bot: boolean;
-}
-
 export interface RoundHistoryRow extends Omit<RoundHistory, "opponents"> {
   opponents: string[];
   /** The other seats, in the order `opponents` holds them. */
-  participants: HistoryParticipant[];
+  participants: HistoryParticipantDto[];
   /** This round's replay, while one still exists to watch. */
   replayId: string | null;
 }
@@ -101,11 +90,14 @@ export async function getRoundHistoryView(userId: string): Promise<RoundHistoryR
   return rows.map((row) => {
     const replay = byInstant.get(row.finishedAt.getTime()) ?? null;
     const opponents = row.opponents as string[];
-    const participants = opponents.map((id) => {
-      if (!isBotSeatKey(id)) return { name: humans.get(id) ?? null, bot: false };
+    const participants = opponents.map((id): HistoryParticipantDto => {
+      if (!isBotSeatKey(id)) {
+        const name = humans.get(id) ?? null;
+        return { name, bot: false, userId: name === null ? null : id };
+      }
       const seat = botSeatIndex(id);
       const named = replay?.seats.find((s) => s.seatIndex === seat);
-      return { name: named?.name ?? null, bot: true };
+      return { name: named?.name ?? null, bot: true, userId: null };
     });
     return { ...row, opponents, participants, replayId: replay?.id ?? null };
   });

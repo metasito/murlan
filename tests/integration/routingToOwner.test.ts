@@ -13,6 +13,7 @@ import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage, type TestServe
 import { boot, type Instance } from "../helpers/instance.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { keyspace } from "../../server/store/redis.ts";
 import { openPresenceStore, type PresenceStore } from "../../server/store/presence.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
@@ -81,13 +82,12 @@ describe("an intent for a table another instance owns", { skip: hasDatabase() ? 
     instances.push(await boot(scoped, env));
     ports = instances.map((i) => i.port);
 
-    const tag = Date.now().toString(36);
     const at = (port: number) => ({ url: `http://127.0.0.1:${port}` }) as TestServer;
-    host = (await connectAs(at(ports[0]), `rh${tag}`)).socket;
-    const guestAccount = await connectAs(at(ports[1]), `rg${tag}`);
+    host = (await connectAs(at(ports[0]), uniqueUsername("rh"))).socket;
+    const guestAccount = await connectAs(at(ports[1]), uniqueUsername("rg"));
     guest = guestAccount.socket;
     guestId = guestAccount.user.id;
-    const bystander = await connectAs(at(ports[2]), `rb${tag}`);
+    const bystander = await connectAs(at(ports[2]), uniqueUsername("rb"));
     bystanderId = bystander.user.id;
     sockets.push(host, guest, bystander.socket);
     const created = waitFor(host, "room:state");

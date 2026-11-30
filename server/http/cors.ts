@@ -1,4 +1,8 @@
 import runtime from "../../deploy/runtime.json" with { type: "json" };
+import { HTTP } from "../../shared/http.ts";
+
+/** The methods the player API mounts, read from its contract, plus the preflight's own. */
+export const ALLOWED_METHODS = [...new Set([...Object.keys(HTTP).map((key) => key.split(" ")[0]!), "OPTIONS"])].join(", ");
 
 /**
  * Single source of truth for the CORS allowlist, shared by the Express

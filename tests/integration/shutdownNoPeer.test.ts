@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { connectAs, waitFor, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { shutdown } from "../../server/http/shutdown.ts";
 import { ownershipKey } from "../../server/game/gameOwnership.ts";
 
@@ -28,9 +29,8 @@ describe("a shutdown with no live peer", { skip: hasDatabase() ? false : skipMes
   });
 
   test("tells every socket when to reconnect, releases the table and exits 0 inside the budget", { timeout: 60_000 }, async () => {
-    const tag = Date.now() % 1e6;
-    const host = await connectAs(server, `np_h${tag}`);
-    const guest = await connectAs(server, `np_g${tag}`);
+    const host = await connectAs(server, uniqueUsername("np_h"));
+    const guest = await connectAs(server, uniqueUsername("np_g"));
     sockets.push(host.socket, guest.socket);
     const created = waitFor(host.socket, "room:state");
     host.socket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });
