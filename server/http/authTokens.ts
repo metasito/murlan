@@ -94,6 +94,22 @@ export async function redeemAuthToken(rawToken: string, purpose: AuthTokenPurpos
   return claimCredential({ tokenHash: hashToken(rawToken), purpose });
 }
 
+/** Whose live token this is, leaving it unredeemed: a request refused on its own merits must not spend the link. */
+export async function authTokenOwner(rawToken: string, purpose: AuthTokenPurpose): Promise<string | null> {
+  const [row] = await db()
+    .select({ userId: authTokens.userId })
+    .from(authTokens)
+    .where(
+      and(
+        eq(authTokens.tokenHash, hashToken(rawToken)),
+        eq(authTokens.purpose, purpose),
+        isNull(authTokens.usedAt),
+        gt(authTokens.expiresAt, new Date(now()))
+      )
+    );
+  return row?.userId ?? null;
+}
+
 /**
  * Guesses the replaced code already cost, carried onto its replacement so a
  * resend cannot re-arm MAX_CODE_ATTEMPTS at will. Only a code still inside its
