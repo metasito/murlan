@@ -39,6 +39,16 @@ When you play online, do not:
 - choose a username that is offensive, hateful, sexual, impersonates someone else, or contains
   personal information such as a phone number or address.
 
+## Zero tolerance for objectionable content and abusive users
+
+There is no place in Murlan for objectionable content or abusive behaviour: no hateful, sexual,
+threatening or harassing usernames or words, and no harassment of other players. Usernames are
+checked against a filter when they are chosen. If another player bothers you, use **Block** to
+stop them finding you, sending you friend requests or being seated with you by quick match, and
+**Report** to tell us about them; both are under the "…" beside the player in the Friends screen.
+Every report is reviewed, and an account found breaking these terms may be renamed, suspended or
+removed, without warning.
+
 ## What we may do
 
 We may rename an account whose username breaks these terms, end an online game that is being
