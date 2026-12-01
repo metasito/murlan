@@ -27,7 +27,8 @@ uniform vec3 uS0,uS1,uS2,uS3,uS4;`;
 
 /**
  * The mockup's `V.K` cap, on the weave's visibility only: the felt draws at device pixels,
- * as a canvas capped and scaled up to the window lays a plaid of its resampling over the weave.
+ * as a canvas capped and scaled up to the window lays a plaid of its resampling over the weave. docs/adr/0020 § Amended 2026-12-01
+ * holds the arithmetic and what a cap would need.
  */
 export const FELT_K_CAP = 2.5;
 

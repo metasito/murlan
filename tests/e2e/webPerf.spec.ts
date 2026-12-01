@@ -840,3 +840,54 @@ test.describe("rest attribution", () => {
     }
   });
 });
+
+/** GPU-process CPU seconds so far: on a real GPU the felt's draw cost, on SwiftShader its fill. */
+async function gpuSeconds(page: Page): Promise<number> {
+  const cdp = await page.context().browser()!.newBrowserCDPSession();
+  const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
+  await cdp.detach();
+  return processInfo.filter((p) => p.type === "GPU").reduce((n, p) => n + p.cpuTime, 0);
+}
+
+test.describe("felt frame attribution", () => {
+  test.use({ deviceScaleFactor: 3 });
+  test.beforeEach(async ({ page }) => {
+    if (!SKIA) return;
+    await countRenders(page);
+    await skiaOnSoftware(page);
+  });
+  const STATES = [
+    { name: "as-is", shadows: true, glow: true },
+    { name: "no-shadows", shadows: false, glow: true },
+    { name: "no-glow", shadows: true, glow: false },
+    { name: "neither", shadows: false, glow: false },
+  ];
+
+  for (const state of STATES) {
+    for (const run of [1, 2, 3]) {
+      test(`turn-dpr3 ${state.name} run ${run}: GPU milliseconds a felt frame`, async ({ page, baseURL }) => {
+        test.skip(!SKIA, "the felt's frame counter exists under PERF_SKIA only");
+        test.setTimeout(3 * 60_000);
+        await page.setViewportSize(PHONE_VIEWPORT);
+        await resumeSaved(page, baseURL!, TURN_SAVE);
+        await waitForViewerTurn(page);
+        await skiaFelt(page);
+        await page.evaluate(
+          ([shadows, glow]) => {
+            const e2e = globalThis as unknown as { murlanCardShadows(on: boolean): void; murlanCardGlow(on: boolean): void };
+            e2e.murlanCardShadows(shadows!);
+            e2e.murlanCardGlow(glow!);
+          },
+          [state.shadows, state.glow]
+        );
+        await playCards(page, TURN_LEAD);
+        const from = await gpuSeconds(page);
+        const turn = await record(page, 2_500);
+        const gpuMs = (await gpuSeconds(page)) - from;
+        const felt = (turn.feltFps ?? 0) * 2.5;
+        perfLine(`felt-${state.name}`, { feltFrames: felt, gpuMsPerFeltFrame: +(felt > 0 ? (gpuMs * 1000) / felt : 0).toFixed(2), gpuMs: +(gpuMs * 1000).toFixed(0), feltFps: turn.feltFps });
+        expect(felt, "the felt never drew through the turn").toBeGreaterThan(0);
+      });
+    }
+  }
+});
