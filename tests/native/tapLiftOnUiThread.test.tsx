@@ -11,7 +11,7 @@ import { cardSpokenName } from '@/lib/cardNames';
 import { t } from '@/lib/i18n';
 import { Motion } from '@/lib/theme';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
-import { handRowHeadroom } from '@/components/seatLayout';
+import { chosenLift } from '@/components/handLayout';
 import { bootFeedback, sounds } from './helpers/feedback';
 import { choiceOpensAt } from '@/lib/timeline/exchangeTimeline';
 import { activate, gesturesOf, storeOf, type Captured } from './tapHelpers';
@@ -134,12 +134,12 @@ describe('a tap on the hand', () => {
   it('lifts its card within 300 ms with every hop to JS held back, and reports it selected only once they run', async () => {
     const view = await mountTable();
     const rest = lift(SEVEN);
-    const headroom = handRowHeadroom(StyleSheet.flatten(wrapper(SEVEN).props.style).height as number);
+    const rise = chosenLift(StyleSheet.flatten(wrapper(SEVEN).props.style).height as number, Infinity);
     mockHeld.on = true;
     await tapOn(SEVEN);
     await step(300);
 
-    expect(rest.y - lift(SEVEN).y).toBeGreaterThan(headroom * 0.8);
+    expect(rest.y - lift(SEVEN).y).toBeGreaterThan(rise * 0.8);
     expect(lift(SEVEN).rot).toBeLessThan(rest.rot - 2);
     expect(selected(SEVEN)).toBe(false);
     expect(mockHeld.queue).toHaveLength(1);
@@ -154,10 +154,10 @@ describe('a tap on the hand', () => {
     await setMotion('on');
     const view = await mountTable();
     const rest = lift(SEVEN);
-    const headroom = handRowHeadroom(StyleSheet.flatten(wrapper(SEVEN).props.style).height as number);
+    const rise = chosenLift(StyleSheet.flatten(wrapper(SEVEN).props.style).height as number, Infinity);
     await tapOn(SEVEN);
     await step(Motion.duration.tap + 32);
-    expect(rest.y - lift(SEVEN).y).toBeCloseTo(headroom, 3);
+    expect(rest.y - lift(SEVEN).y).toBeCloseTo(rise, 3);
     expect(lift(SEVEN).rot).toBeCloseTo(rest.rot, 5);
     expect(selected(SEVEN)).toBe(true);
     await view.unmount();
@@ -211,7 +211,7 @@ describe('a tap on the hand', () => {
     await view.rerender(table({ ...state, currentTurnIndex: 0 }));
     await step(1500);
     expect(box(SEVEN).height).toBeGreaterThan(before);
-    expect(lift(SEVEN).y).toBeCloseTo(-handRowHeadroom(box(SEVEN).height), 1);
+    expect(lift(SEVEN).y).toBeCloseTo(-chosenLift(box(SEVEN).height, Infinity), 1);
 
     await setMotion('on');
     await step(Motion.duration.tap + 32);
