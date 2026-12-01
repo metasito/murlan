@@ -388,7 +388,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     let awaySince: number | null = null;
     const onAppState = AppState.addEventListener("change", (state) => {
       if (state !== "active") {
-        awaySince ??= Date.now();
+        if (awaySince === null) awaySince = Date.now();
         return;
       }
       const away = awaySince === null ? 0 : Date.now() - awaySince;

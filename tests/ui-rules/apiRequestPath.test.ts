@@ -105,7 +105,7 @@ test("fetch, getApiUrl and requestOf appear only as calls, each one named here",
   assert.deepEqual(strays, []);
   assert.deepEqual(calls.sort(), [
     "app/(online)/room.tsx: getApiUrl()",
-    'context/AuthContext.tsx: fetch(...requestOf("GET auth/me"))',
+    "context/AuthContext.tsx: fetch(url)",
     'context/AuthContext.tsx: requestOf("GET auth/me")',
     "lib/device/audioEngine.web.ts: fetch(file as unknown as string)",
     "lib/diagnostics/recorder.ts: fetch(target)",
@@ -113,7 +113,7 @@ test("fetch, getApiUrl and requestOf appear only as calls, each one named here",
     "lib/legalLinks.ts: getApiUrl()",
     "lib/saveAccountExport.ts: getApiUrl()",
     "lib/socket.ts: getApiUrl()",
-    'lib/socket.ts: fetch(...requestOf("POST auth/socket-ticket"))',
+    "lib/socket.ts: fetch(url)",
     'lib/socket.ts: requestOf("POST auth/socket-ticket")',
   ].sort());
 });
