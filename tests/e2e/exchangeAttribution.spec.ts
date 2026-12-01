@@ -7,7 +7,8 @@ import { HAND_CARDS, SEAT_LIT } from "./helpers/selectors";
 import { exchangeSave, offlineSave, resumeOnVirtualClock } from "./helpers/offlineSeed";
 import type { OfflineSave } from "../../lib/offlineSave";
 import { LEG } from "../../lib/timeline/exchangeTimeline";
-import { Hold, RoundEnding, Motion } from "../../lib/tokens";
+import { Hold, Motion } from "../../lib/tokens";
+import { roundResultDealMs } from "../../lib/timeline/roundEnding";
 import { expectNoteFits, NEIGHBOUR_IDS, readPillFacts, type PillFacts } from "./helpers/pillNote";
 
 const X = Motion.exchange;
@@ -221,7 +222,7 @@ test("both Jokers rest side by side on the pile under their notice, and go back"
   });
   await table(page);
   const frames: Frame[] = [];
-  await run(page, RoundEnding.deal + X.beat + LEG.end + X.read + 2 * SLACK, frames);
+  await run(page, roundResultDealMs(false) + X.beat + LEG.end + X.read + SLACK, frames);
 
   const i0 = frames.findIndex((f) => f.fliers["exchange-joker-0"]);
   expect(i0, "the Jokers never flew").toBeGreaterThan(0);

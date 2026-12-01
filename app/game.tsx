@@ -69,6 +69,7 @@ export default function GameScreen() {
       onExchangeReady={driver.onExchangeReady}
       onDealing={driver.onDealing}
       onRoundLanded={driver.onRoundLanded}
+      roundResult={driver.roundResult}
       onQuit={() =>
         setConfirming({
           title: t("offlineGame.quitConfirmTitle"),

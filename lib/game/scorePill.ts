@@ -98,7 +98,7 @@ export function scorePillStandings({
 export interface MatchBoard<Actions, Rating> {
   winnerKeys: string[];
   actions: Actions;
-  winner: { name: string; mine: boolean; draw: boolean; line: string; rating?: Rating };
+  winner: { name: string; mine: boolean; draw: boolean; line: string; rating?: Rating; finish?: { place: number; of: number } };
 }
 
 export function matchBoardFor<Actions, Rating>(i: {
@@ -114,6 +114,7 @@ export function matchBoardFor<Actions, Rating>(i: {
   const teamOf: Record<string, string | undefined> = Object.fromEntries(i.players.map((p) => [p.id, p.team]));
   const winnerKeys = i.winners.map((id) => (pill.teams ? (teamOf[id] ?? id) : id));
   const won = pill.rows.filter((row) => winnerKeys.includes(row.key));
+  const lostAt = won.length > 0 && !won.some((row) => row.mine) ? pill.mine?.place : undefined;
   const race = i.score.single ? t("result.singleRoundFormat") : t("scorePill.race", { target: i.score.target });
   return {
     winnerKeys,
@@ -124,6 +125,7 @@ export function matchBoardFor<Actions, Rating>(i: {
       draw: won.length > 1,
       line: won.length === 1 ? `${race} · ${won[0].total}` : race,
       rating: i.rating,
+      finish: lostAt === undefined ? undefined : { place: lostAt, of: pill.rows.length },
     },
   };
 }

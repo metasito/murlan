@@ -26,3 +26,8 @@ const POSITION_LABEL_KEYS: TranslationKey[] = [
 export function positionLabelKey(placement: number): TranslationKey | null {
   return POSITION_LABEL_KEYS[placement - 1] ?? null;
 }
+
+/** The ordinal a sentence names a place by; a table seats no more than the four the copy names. */
+export function positionLabel(placement: number, t: (key: TranslationKey) => string): string {
+  return t(positionLabelKey(placement) ?? "result.position4");
+}
