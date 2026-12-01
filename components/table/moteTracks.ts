@@ -144,6 +144,9 @@ export interface MoteLoop {
   drift: Stop[];
 }
 
+/** How far ahead of the frame tick the motes' steps are delayed: half a frame, so a step falls between two ticks and never on one. `frameMs` is the display's measured interval, 60 Hz when it is not a plausible one. */
+export const offTickMs = (frameMs: number): number => (Number.isFinite(frameMs) && frameMs >= 4 && frameMs <= 34 ? frameMs : 1000 / 60) / 2;
+
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const GOLDEN = 0.6180339887;
 

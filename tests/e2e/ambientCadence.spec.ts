@@ -75,6 +75,13 @@ test("end B, the gloss and the motes hold their value between steps", async ({ p
   for (const m of motes) expect(m.easings.filter((e) => !STEPS_ANY.test(e)), "mote keyframes that interpolate").toEqual([]);
 });
 
+test("the moth's anchors are what the frames test hides", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await restedTable(page, baseURL!);
+  await page.waitForFunction((sel) => document.querySelectorAll(sel).length === 2, MOTH, { timeout: 60_000 });
+  expect(await page.locator(MOTH).count(), "the moth's two anchors").toBe(2);
+});
+
 test("a rested table draws a frame only when something visible changed", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await restedTable(page, baseURL!);

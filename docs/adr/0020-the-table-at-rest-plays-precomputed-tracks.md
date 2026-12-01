@@ -44,13 +44,14 @@ the mockup wins.
   200-change `step-end` track drew 41 frames in 4 s against 240 for a linear one. WebKit runs `steps()` on the main
   thread every frame (bugs 214712, 215229, 240752) and Firefox is unmeasured, so `ambientHold` is defined on Chromium
   only and everywhere else the tracks stay linear. Measured on a real GPU at rest: GPU process time -20%, frames
-  drawn -7 to -13% at 60 Hz.
+  drawn -7 to -13% at 60 Hz. **The motes are loops.** Each plays a loop of 8 to 13 twinkles, simulated once, from a
+  place of its own; the lamp settling on a seat swaps in that target's keyframes from a cache instead of rebuilding
+  60 s tracks (a rebuild cost a median 70 ms at 4x CPU: 100, 52, 77, 50, 62, 180). The motes' light no longer follows
+  the lamp's sway, a deviation of up to 0.06 alpha that the owner approved on a before/after capture. Their steps are
+  delayed half a measured frame interval so none falls on a frame tick.
 
 ## Not adopted
 
-- **A per-mote loop** with one keyframe set per lamp target: a rebuild per settle costs a median 70 ms at 4x CPU
-  (100, 52, 77, 50, 62, 180), but the loop moves the motes' light off the lamp's sway by up to 0.06 alpha, which is
-  the owner's call.
 - **A felt DPR cap.** The weave's visibility is `smoothstep(1.4, 3, min(uK, 2.5) * uPitch)`: 0.37 at DPR 3, 0.065 at
   a 2x cap, so a cap removes 82% of the weave's contrast, and drawing it at the cap's pixels aliases into the plaid of
   `8b7b571ca`. The 33 fps that motivated it was taken at 4x CPU throttle, which a pixel cap does not move. In play,

@@ -9,7 +9,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { E2E_FAST, e2eMeasure } from "@/lib/e2eConfig";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { AMBIENT_HZ, ambient, ambientHold } from "@/lib/motion";
+import { AMBIENT_HZ, ambient, ambientHold, frameIntervalMs } from "@/lib/motion";
 import { RestAir } from "@/lib/tokens";
 import { createAir, isDrawn, M, MOTE_STRIDE, type Air } from "./air";
 import { DESIGN, LAMP_TARGETS, LIGHT_ABOVE } from "./lampRig";
@@ -24,6 +24,7 @@ import {
   loopAlpha,
   loopPlace,
   mothAt,
+  offTickMs,
   stillAlphas,
   SHADOW_RX_MAX,
   WING_HALF_MAX,
@@ -34,8 +35,6 @@ import {
 import type { CSSAnimationKeyframes } from "react-native-reanimated";
 
 const MS = 1000;
-/** The motes' steps all land on one grid, and a step that falls exactly on a frame tick is drawn on that tick or the next as rounding falls, so the motes split across two frames; half a frame early puts every step between ticks. */
-const OFF_TICK_MS = 8;
 
 const WING = { w: 4 * WING_HALF_MAX, h: 4 } as const;
 const SHADOW = { w: 2 * SHADOW_RX_MAX, h: 12, rot: "0.3rad" } as const;
@@ -83,7 +82,7 @@ interface Playing {
 }
 
 const Mote = memo(function Mote({ loop, keyframes, place, alpha, paused }: { loop: MoteLoop; keyframes: CSSAnimationKeyframes; place: number; alpha: number; paused: boolean }) {
-  const motion = useMemo(() => ambient({ keyframes, duration: loop.L * MS, delay: -place * MS - OFF_TICK_MS, paused }), [keyframes, loop.L, place, paused]);
+  const motion = useMemo(() => ambient({ keyframes, duration: loop.L * MS, delay: -place * MS - offTickMs(frameIntervalMs()), paused }), [keyframes, loop.L, place, paused]);
   const box = useMemo(() => boxOf(loop.r), [loop.r]);
   return <Animated.View testID="air-mote" style={[box, { opacity: alpha }, motion]} />;
 });
