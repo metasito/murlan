@@ -12,6 +12,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, startOfflineGame } from "./helpers/navigation";
 import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
+import { atRest } from "./helpers/settle";
 
 import { HAND_CARDS, TABLE } from "./helpers/selectors.ts";
 
@@ -227,7 +228,7 @@ test("PASSA's label fits at the font-scale cap when it is the only move", async 
   test.setTimeout(120_000);
   await resumeSaved(page, baseURL!, passOnlySave());
   await expect(page.getByTestId("btn-passa-surface"), "PASSA wears the only-move ring").toHaveCSS("border-top-width", "2px", { timeout: 15_000 });
-  await page.waitForTimeout(2_500);
+  await atRest(page, TABLE);
 
   const atCap = await clippedGlyphs(page, TABLE_FONT_SCALE_MAX);
   expect(atCap, `clipped at the declared cap of ${TABLE_FONT_SCALE_MAX}x:\n${JSON.stringify(atCap, null, 2)}`).toEqual([]);
