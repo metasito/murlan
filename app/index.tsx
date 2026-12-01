@@ -312,7 +312,6 @@ function HomeModeTile({
 }
 
 const NAV_ICON = 20;
-const ACCOUNT_ICON = 20;
 const PILL_ICON = 16;
 
 /** One of the quiet destinations along the bottom: icon over word, no fill. */

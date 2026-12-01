@@ -1,6 +1,7 @@
-import React, { ReactNode } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import React, { ReactNode, useState } from "react";
+import { View, Text, StyleSheet, Platform } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { InlineError } from "@/components/InlineError";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden } from "@/lib/a11y";
 import { Colors, Font, FontSize, Radius, Spacing, Type } from "@/lib/theme";
@@ -28,10 +29,11 @@ export function FormField({
   icon: IconName;
   children: ReactNode;
 }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <View style={styles.row}>
+      <View style={[styles.row, focused && styles.rowFocused]} {...focusWithin(setFocused)}>
         {children}
         <View style={styles.glyph} pointerEvents="none">
           <Ionicons name={icon} size={ICON} color={Colors.textMuted} {...a11yHidden()} />
@@ -41,22 +43,22 @@ export function FormField({
   );
 }
 
+/** The web's focus events bubble, so one handler pair on the row sees the input and a trailing control. */
+function focusWithin(set: (focused: boolean) => void) {
+  return Platform.OS === "web" ? ({ onFocus: () => set(true), onBlur: () => set(false) } as object) : null;
+}
+
 /**
  * A sentence about what just happened, announced rather than landed on — so
  * it is a live region and never `accessible`, which would make it a leaf
  * with no label of its own to speak.
  */
 export function FormNotice({ tone, text }: { tone: "error" | "success"; text: string }) {
-  const error = tone === "error";
+  if (tone === "error") return <InlineError message={text} />;
   return (
-    <View style={[styles.notice, error ? styles.noticeError : styles.noticeSuccess]} accessibilityLiveRegion="polite">
-      <Ionicons
-        name={error ? "alert-circle-outline" : "checkmark-circle-outline"}
-        size={NOTICE_ICON}
-        color={error ? Colors.dangerDim : Colors.success}
-        {...a11yHidden()}
-      />
-      <Text style={[styles.noticeText, error ? styles.noticeTextError : styles.noticeTextSuccess]}>{text}</Text>
+    <View style={styles.notice} accessibilityLiveRegion="polite">
+      <Ionicons name="checkmark-circle-outline" size={NOTICE_ICON} color={Colors.success} {...a11yHidden()} />
+      <Text style={styles.noticeText}>{text}</Text>
     </View>
   );
 }
@@ -110,6 +112,7 @@ export const fieldStyles = StyleSheet.create({
     fontFamily: Font.inter,
     fontSize: FontSize.md,
     color: Colors.text,
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
   },
   body: { ...Type.body, lineHeight: BODY_LINE_H },
 });
@@ -126,6 +129,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderStrong,
     minHeight: FIELD_H,
   },
+  rowFocused: { borderColor: Colors.gold, outlineColor: Colors.gold, outlineWidth: 1, outlineStyle: "solid" },
   glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },
   link: { alignSelf: "center" },
   notice: {
@@ -134,10 +138,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     borderRadius: Radius.sm,
     padding: Spacing.cosy,
+    backgroundColor: Colors.successMuted,
   },
-  noticeError: { backgroundColor: Colors.redMuted },
-  noticeSuccess: { backgroundColor: Colors.successMuted },
-  noticeText: { fontFamily: Font.inter, fontSize: FontSize.sm, flex: 1 },
-  noticeTextError: { color: Colors.dangerDim },
-  noticeTextSuccess: { color: Colors.success },
+  noticeText: { fontFamily: Font.inter, fontSize: FontSize.sm, flex: 1, color: Colors.success },
 });
