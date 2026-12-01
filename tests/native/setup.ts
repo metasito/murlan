@@ -14,7 +14,10 @@ require('react-native-reanimated').setUpTests?.();
 globalThis.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), FRAME_MS) as unknown as number;
 
 // usePreventRemove needs a navigator, and a screen rendered on its own has none.
-jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: () => {} }));
+jest.mock('expo-router/react-navigation', () => ({
+  ...jest.requireActual<object>('expo-router/react-navigation'),
+  usePreventRemove: () => {},
+}));
 
 // jest-expo's stand-in answers addListener with a promise, where the real module returns a subscription.
 jest.mock('expo-screen-orientation', () => ({

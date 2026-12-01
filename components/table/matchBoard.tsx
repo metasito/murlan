@@ -3,7 +3,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { TableText } from "./TableText";
 import { Colors, FontSize, Gradient, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
-import { useTranslation } from "@/lib/i18n";
+import { tn, useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { tableFontSize } from "@/components/cardFaceModel";
 
@@ -64,7 +64,7 @@ function ratingSpoken(rating: MatchRating | undefined, t: ReturnType<typeof useT
     rating.rating === undefined
       ? signed(rating.delta)
       : t("matchBoard.ratingSpoken", { delta: signed(rating.delta), rating: rating.rating }),
-    rating.provisionalLeft ? t("matchBoard.provisional", { n: rating.provisionalLeft }) : "",
+    rating.provisionalLeft ? tn("matchBoard.provisional", rating.provisionalLeft) : "",
   ];
 }
 
@@ -94,7 +94,7 @@ function MatchRatingSlot({ rating, unit: u }: { rating: MatchRating; unit: numbe
             {rating.rating === undefined ? null : ` → ${rating.rating}`}
           </TableText>
           {rating.provisionalLeft ? (
-            <TableText style={[styles.label, small]}>{t("matchBoard.provisional", { n: rating.provisionalLeft })}</TableText>
+            <TableText style={[styles.label, small]}>{tn("matchBoard.provisional", rating.provisionalLeft)}</TableText>
           ) : null}
         </>
       )}

@@ -1184,3 +1184,62 @@ describe("Albanian card terminology", () => {
     );
   });
 });
+
+describe("a count is never interpolated into a noun", () => {
+  // "1 matches" is what `t("key", { n })` says for 1 when the sentence names the thing counted:
+  // `tn()` picks the form. A key that carries a number without a noun it must agree with, or whose
+  // value cannot be 1, is allowed here with the reason, and an entry whose call is gone fails.
+  const CALL = /\bt\(\s*["'`]([\w.]+)["'`]\s*,\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g;
+  const PARAM = /(?:^|[,{\s])(n|count)\s*(?::|,|$)/g;
+
+  const NOT_A_PLURAL: Record<string, string> = {
+    "common.pointsAbbrev": "an abbreviation, the same word for any number",
+    "lobby.playerName": "an ordinal label, not a quantity",
+    "profile.formAveragePlacement": "an average, not a count of things",
+    "replay.speedValue": "a speed multiplier",
+    "replay.moveOf": "a position in a sequence",
+    "gameTable.selectedCountSuffix": "an abbreviation, the same letter for any number",
+    "roundOverOverlay.nextRoundWaiting": "a fraction of votes",
+    "roundOverOverlay.waitingA11yLabel": "a fraction of votes",
+    "friends.timeMinutesAgo": "an abbreviated unit, the same for any number",
+    "history.door": "shown only past HISTORY_ROWS_SHOWN (5) rows",
+    "history.doorA11yLabel": "shown only past HISTORY_ROWS_SHOWN (5) rows",
+    "ladder.roundsLabel": "shown only from PROVISIONAL_ROUNDS (5) rounds",
+    "ladder.emptyBody": "the constant PROVISIONAL_ROUNDS (5)",
+    "lobby.playerCountOptionA11yLabel": "SEAT_COUNTS is 2, 3, 4",
+    "room.modeAndPlayers": "a room seats at least 2",
+    "lobby.seatsNeedModeA11yLabel": "TEAMS_PLAYER_COUNT is 4",
+    "lobby.modeNeedsSeatsA11yLabel": "TEAMS_PLAYER_COUNT is 4",
+    "gameShared.comboMultiplier": "printed only for combinations of more than 2 cards",
+    "gameTable.a11yLastPlayStraight": "a straight is at least 3 cards",
+    "gameTable.a11yLastPlayRoyalStraight": "a royal straight is at least 3 cards",
+  };
+
+  function interpolating(): Map<string, string[]> {
+    const found = new Map<string, string[]>();
+    for (const [file, source] of sourcesUnder(REPO_ROOT, ["app", "components", "lib", "context", "server", "shared"])) {
+      for (const [, key, args] of source.matchAll(CALL)) {
+        const text = (en as Record<string, string>)[key];
+        if (text === undefined) continue;
+        for (const [, name] of args.matchAll(PARAM)) {
+          if (text.includes(`{{${name}}}`)) found.set(key, [...(found.get(key) ?? []), file]);
+        }
+      }
+    }
+    return found;
+  }
+
+  test("every such call goes through tn() or is listed with its reason", () => {
+    const isPluralBase = (key: string) => `${key}_one` in en;
+    const offenders = [...interpolating()]
+      .filter(([key]) => !isPluralBase(key) && !(key in NOT_A_PLURAL))
+      .map(([key, files]) => `${key} (${[...new Set(files)].join(", ")})`);
+    assert.deepEqual(offenders, [], `use tn() with a _one/_other pair, or list the key with a reason: ${offenders.join("; ")}`);
+  });
+
+  test("every listed key is still interpolated by a call", () => {
+    const live = interpolating();
+    const gone = Object.keys(NOT_A_PLURAL).filter((key) => !live.has(key));
+    assert.deepEqual(gone, [], `no call interpolates these any more: ${gone.join(", ")}`);
+  });
+});

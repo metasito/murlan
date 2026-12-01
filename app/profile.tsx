@@ -626,7 +626,7 @@ export default function ProfileScreen() {
             <Animated.View entering={entering}>
               <MenuCard title={t("profile.formTitle")}>
                 <Text style={styles.formNote}>
-                  {t("profile.formSampleNote", { n: Math.min(history.length, RECENT_FORM_LIMIT) })}
+                  {tn("profile.formSampleNote", Math.min(history.length, RECENT_FORM_LIMIT))}
                 </Text>
 
                 <Text style={styles.formLabel}>{t("profile.formRecentLabel")}</Text>
@@ -658,10 +658,9 @@ export default function ProfileScreen() {
                       key={slice.placement}
                       style={styles.formBarRow}
                       {...a11yGroup(
-                        t("profile.formPlacementRowA11yLabel", {
+                        tn("profile.formPlacementRowA11yLabel", history.length, {
                           position: posText,
                           n: slice.played,
-                          total: history.length,
                         })
                       )}
                     >

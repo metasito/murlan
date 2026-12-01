@@ -251,7 +251,7 @@ describe('the viewer rating under the winner', () => {
     expect(screen.getByText(t('matchBoard.ratingLabel'), HIDDEN)).toBeTruthy();
     expect(screen.getByTestId('match-rating-delta', HIDDEN)).toHaveTextContent('−8');
     expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('1192', { exact: false });
-    expect(screen.getByText(t('matchBoard.provisional', { n: 2 }), HIDDEN)).toBeTruthy();
+    expect(screen.getByText(t('matchBoard.provisional_other', { count: 2 }), HIDDEN)).toBeTruthy();
     expect(screen.queryByText(t('matchBoard.notRecorded'), HIDDEN)).toBeNull();
     expect(spoken()).toContain(t('matchBoard.ratingSpoken', { delta: '−8', rating: 1192 }));
     await view.unmount();
