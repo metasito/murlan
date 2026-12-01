@@ -885,8 +885,6 @@ const WORDMARK_W = 330;
 const WORDMARK_W_LANDSCAPE = 200;
 const HAIRLINE = 1;
 const BADGE_SIZE = 18;
-const BADGE_OFFSET = -4;
-const BADGE_RING = 1.5;
 const CARD_EDGE = 1.5;
 const PROFILE_NAME_MAX = 160;
 
