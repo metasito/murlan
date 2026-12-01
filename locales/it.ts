@@ -369,7 +369,7 @@ export const it: Record<keyof typeof en, string> = {
   // online the server announces its own.
   "game.moveNotDelivered": "La tua mossa non è arrivata al tavolo. Controlla la connessione e riprova.",
   "game.autoPassTitle": "Passaggio automatico",
-  "game.seatLeft": "{{username}} – uscito",
+  "game.seatLeft": "{{username}} – via",
   "game.endMatchVoteButton": "Vota per terminare la partita",
   "game.endMatchWithdrawButton": "Ritira il voto per terminare la partita",
   "game.endMatchConfirmTitle": "Terminare la partita?",

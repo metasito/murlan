@@ -815,8 +815,8 @@ export const TEXT_METRICS = {
           "face": "bold",
           "upper": true,
           "tabular": false,
-          "units": 3734,
-          "chars": 9,
+          "units": 2180,
+          "chars": 6,
           "fallback": [],
           "slots": [
             "username"
