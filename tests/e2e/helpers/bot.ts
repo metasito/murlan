@@ -33,6 +33,7 @@ import { dismissStartAnnouncement } from "./navigation.ts";
 
 import { tap, tapPoint } from "./press.ts";
 import { HAND_CARDS, HAND_SELECTED, TABLE, TABLE_STATE } from "./selectors.ts";
+import { passIsOffered } from "./passKey.ts";
 
 const GIOCA_BTN = '[data-testid="btn-gioca"]';
 
@@ -451,7 +452,7 @@ async function playOrPass(
 
   let passEnabled: boolean;
   try {
-    passEnabled = await passBtn.isEnabled({ timeout: CARD_CLICK_TIMEOUT_MS });
+    passEnabled = await passIsOffered(passBtn, CARD_CLICK_TIMEOUT_MS);
   } catch {
     return null; // PASSA itself has gone — the game moved on, not a stuck table.
   }

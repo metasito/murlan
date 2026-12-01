@@ -8,6 +8,7 @@ import { EXCHANGE_GIVE_PREFIX, YOUR_TURN_PREFIX } from "./labels.ts";
 import { dismissStartAnnouncement } from "./navigation.ts";
 import { tap } from "./press.ts";
 import { TABLE, TABLE_DEALING, TABLE_STATE } from "./selectors.ts";
+import { passIsOffered } from "./passKey.ts";
 
 type Kind = "deal" | "landed" | "announce" | "announced" | "play";
 type Seen = { kind: Kind; at: number };
@@ -141,7 +142,7 @@ async function playOn(page: Page, stop: () => boolean): Promise<void> {
     if (desc?.startsWith(EXCHANGE_GIVE_PREFIX)) {
       acted = await giveExchangeCard(page);
     } else if (mine && (await settledTable(page))) {
-      if (await pass.isEnabled({ timeout: 1_000 }).catch(() => false)) {
+      if (await passIsOffered(pass, 1_000).catch(() => false)) {
         await tap(page, pass).catch(() => {});
       } else {
         await playAnyLegal(page);

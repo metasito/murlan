@@ -18,6 +18,11 @@ export const PLAY_SPOKEN_KEYS: Record<PlayButtonLabel, TranslationKey> = {
   tooLow: "gameTable.playA11ySpokenTooLow",
 };
 
+/** Why PASSA refuses a press: the viewer leads, so passing is not allowed. */
+export function passRefusalLabel(t: TFn): string {
+  return t("gameTable.passLeadHint");
+}
+
 /**
  * Why GIOCA is dim, as a sentence: what the screen reader speaks and what the
  * toast shows when the refusal is tapped.

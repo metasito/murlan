@@ -131,7 +131,7 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
   "components/CardView.tsx": { why: "a card's spoken hint", keys: ["cardView.selectedA11yHint"], opaque: [] },
   "lib/cardNames.ts": { why: "spoken card names", keys: ["cardView.jokerBlack", "cardView.jokerColored", "cards.nameFormat"], opaque: ["rankSpokenName: t(key)", "suitSpokenName: t(key)"] },
   "lib/game/scorePill.ts": { why: "the score pill's rows, which are no notice kind", keys: ["lobby.team", "result.singleRoundFormat", "scorePill.race"], opaque: [] },
-  "lib/table/playRefusal.ts": { why: "RejectFloat's words, a runtime run bounded by noticeBox", keys: [], opaque: ['playRefusalLabel: t(key, { rank: card ? getCardDisplayRank(card.rank) : "", suit: card ? getSuitSymbol(card.suit) : "", card: card ? cardSpokenName(card, t) : "", })'] },
+  "lib/table/playRefusal.ts": { why: "RejectFloat's words, a runtime run bounded by noticeBox", keys: ["gameTable.passLeadHint"], opaque: ['playRefusalLabel: t(key, { rank: card ? getCardDisplayRank(card.rank) : "", suit: card ? getSuitSymbol(card.suit) : "", card: card ? cardSpokenName(card, t) : "", })'] },
   "components/table/hand.tsx": { why: "the hand's spoken move actions", keys: ["gameTable.moveCardLeft", "gameTable.moveCardRight"], opaque: [] },
   "app/tutorial.tsx": {
     why: "the tutorial's own card words; its chip text is CHIP_KEYS, measured through its owner",
@@ -176,6 +176,7 @@ const NOT_A_RUN: Record<string, string> = {
   "gameTable.a11yYourCards": "spoken to a screen reader, never drawn",
   "gameTable.a11yYourTurn": "spoken to a screen reader, never drawn",
   "gameTable.passA11yLabel": "spoken to a screen reader, never drawn",
+  "gameTable.passA11yLead": "spoken to a screen reader, never drawn",
   "gameTable.settingsA11yLabel": "spoken to a screen reader, never drawn",
   "roundOverOverlay.nextRoundA11yLabel": "spoken to a screen reader, never drawn",
   "roundOverOverlay.waitingA11yLabel": "spoken to a screen reader, never drawn",

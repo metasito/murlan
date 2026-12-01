@@ -82,7 +82,7 @@ describe('tapping PASSA when the viewer must lead', () => {
     const r = await mount(state({}), jest.fn());
 
     const props = screen.getByTestId('btn-passa').props;
-    expect(props.accessibilityState?.disabled).toBeUndefined();
+    expect(props.accessibilityState?.disabled).toBe(false);
     expect(props.accessibilityLabel).toBe(t('gameTable.passA11yLead'));
 
     await r.unmount();

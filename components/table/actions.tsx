@@ -47,13 +47,6 @@ const CAPS_TRACKING_EM = 0.14;
 const BTN_TRACKING = BTN_LABEL_FS * CAPS_TRACKING_EM;
 const BTN_GLOW = 26;
 
-function keyLabelSize(scale: number) {
-  return {
-    fontSize: tableFontSize(BTN_LABEL_FS, scale),
-    letterSpacing: keyLabelTracking(BTN_TRACKING * scale, PixelRatio.getFontScale()),
-  };
-}
-
 // Raked light across the gold surface: bright at the top-left corner, dropping
 // to goldDark at the bottom-right. The table's most-pressed control is lit a
 // step harder than a menu's (goldLit, not goldLight) because the felt behind it
@@ -177,7 +170,7 @@ export function GiocaButton({
               style={[
                 styles.actionBtnLabel,
                 styles.playBtnLabel,
-                keyLabelSize(scale),
+                { fontSize: tableFontSize(BTN_LABEL_FS, scale), letterSpacing: keyLabelTracking(BTN_TRACKING * scale, PixelRatio.getFontScale()) },
               ]}
             >
               {label}
@@ -201,7 +194,7 @@ export function GiocaButton({
               style={[
                 styles.actionBtnLabel,
                 styles.btnDimLabel,
-                keyLabelSize(scale),
+                { fontSize: tableFontSize(BTN_LABEL_FS, scale), letterSpacing: keyLabelTracking(BTN_TRACKING * scale, PixelRatio.getFontScale()) },
               ]}
             >
               {label}
@@ -263,7 +256,7 @@ export function PassaButton({
         accessibilityLabel={a11yLabel}
         // Operable on the viewer's turn even when leading: the press is answered with the
         // shake and the reason, which the name carries.
-        {...a11yState(turn ? { role: "button" } : { role: "button", disabled: true })}
+        {...a11yState({ role: "button", disabled: !turn })}
       >
         {canPass ? (
           // The ring borders this surface, not the key: a border on the key takes the label's room, which PASSA needs at the font cap (tests/e2e/a11yOverlays.spec.ts).
@@ -292,7 +285,7 @@ export function PassaButton({
             style={[
               styles.actionBtnLabel,
               canPass ? styles.passBtnLabel : styles.btnDimLabel,
-              keyLabelSize(scale),
+              { fontSize: tableFontSize(BTN_LABEL_FS, scale), letterSpacing: keyLabelTracking(BTN_TRACKING * scale, PixelRatio.getFontScale()) },
             ]}
           >
             {t("gameTable.passLabel")}

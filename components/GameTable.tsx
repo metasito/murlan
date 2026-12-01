@@ -87,6 +87,7 @@ import {
 } from "@/components/table/selection";
 import { useSelection } from "@/components/table/useSelection";
 import { GiocaControl, settledSelection } from "@/components/table/selectionLeaves";
+import { passRefusalLabel } from "@/lib/table/playRefusal";
 import { PassaButton } from "@/components/table/actions";
 import { Felt } from "@/components/table/feltSkia";
 import { useLampRig } from "@/components/table/useLampRig";
@@ -818,7 +819,7 @@ export function GameTable({
     if (key === "idle") return;
     if (key === "lead") {
       event([{ kind: "reject" }]);
-      showRefusal(t("gameTable.passLeadHint"));
+      showRefusal(passRefusalLabel(t));
       rejectPass();
       return;
     }
