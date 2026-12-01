@@ -124,6 +124,18 @@ describe('the round result, held offline', () => {
     await view.unmount();
   });
 
+  it('a tap that closes the opened score panel is spent on that, and the next one moves on', async () => {
+    const onContinue = jest.fn();
+    const view = await render(table(onContinue));
+    await advance(LONG_AFTER);
+    await fireEvent.press(screen.getByTestId('score-pill', HIDDEN));
+    await tapTable();
+    expect(onContinue).not.toHaveBeenCalled();
+    await tapTable();
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
   it('the headline itself is a control that moves on', async () => {
     const onContinue = jest.fn();
     const view = await render(table(onContinue));
