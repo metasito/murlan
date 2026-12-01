@@ -22,7 +22,8 @@ const TABLE_TEXT_SIZE = ":matches(Identifier[name=/_FS$/i], MemberExpression[obj
 const SHORT_EDGES = "/^(BASE|MAX)_SHORT_EDGE$/";
 const SEAT_IDENTITY ="/^(viewerSeat|mySeatIndex)$/";
 const AUDIO_LAYERED = ["{app,components,context,lib,modules}/**/*.{ts,tsx}"];
-const CHANNEL_KEYS = `/^(${Object.keys(require("./lib/harnessChannels.ts").CHANNELS).join("|")})$/`;
+const OFFSCREEN_CALLS = "/^(MakeOffscreen|GetWebGLContext|MakeWebGLContext|MakeGrContext|MakeRenderTarget)$/";
+const CHANNEL_KEYS =`/^(${Object.keys(require("./lib/harnessChannels.ts").CHANNELS).join("|")})$/`;
 // esquery's regex literal ends at its first slash, so a path separator is written \x2F.
 // With `values`, a declaration whose every specifier is `type` is spared: it never reaches the bundle.
 const importsOf = (source, { values = false } = {}) =>
@@ -1410,6 +1411,39 @@ const GUARDS = [
       { file: "lib/errorReporting.ts", code: "const raf = requestAnimationFrame;", hits: 1 },
     ],
     spare: ["const wake = useDuring(step);", "cancelAnimationFrame(id);", "useLoop(glow, () => ({ cycle: 1 }));", "// useFrameCallback(step)\nconst s = 'requestAnimationFrame';"].map((code) => ({ file: "components/Plant.tsx", code })),
+  },
+  {
+    id: "one-bake-context",
+    why: "Skia's web MakeOffscreen, and every Skia helper built on it, opens a WebGL context per surface and never closes it; past sixteen Chromium loses the oldest, which can be the table's own canvas. Bake on components/table/bakeSurface.ts, whose web twin draws every bake on one context (components/table/bakeContext.ts).",
+    selector: [
+      `MemberExpression[property.name=${OFFSCREEN_CALLS}]`,
+      `ObjectPattern > Property[key.name=${OFFSCREEN_CALLS}]`,
+      `ImportDeclaration[source.value=/^@shopify\\x2Freact-native-skia(\\x2F|$)/] > ImportSpecifier[imported.name=/^(drawAsImage|drawAsImageFromPicture|useTexture|usePictureAsTexture|useImageAsTexture)$/]`,
+    ].join(", "),
+    files: SCREENS,
+    ignores: [
+      { glob: "components/table/bakeSurface.ts", reason: "the native bake surface, one per bake as Skia makes it" },
+      { glob: "components/table/bakeContext.ts", reason: "the one WebGL context every web bake draws on" },
+    ],
+    plant: [
+      { file: "components/Plant.tsx", code: [
+        'import { drawAsImage } from "@shopify/react-native-skia";',
+        'import { useTexture as texture } from "@shopify/react-native-skia/lib/module/external/reanimated";',
+        "const surface = Skia.Surface.MakeOffscreen(10, 10);",
+        "const { MakeOffscreen } = Skia.Surface;",
+        "const handle = CanvasKit.GetWebGLContext(canvas);",
+        "const gr = CanvasKit.MakeWebGLContext(handle);",
+        "const target = CanvasKit.MakeRenderTarget(gr, 10, 10);",
+      ].join("\n"), hits: 7 },
+      { file: "lib/canvaskit.ts", code: "const surface = Skia.Surface.MakeOffscreen(10, 10);", hits: 1 },
+    ],
+    spare: [
+      'import { useImage } from "@shopify/react-native-skia";',
+      'import { drawAsImage } from "./drawAsImage";',
+      "const surface = Skia.Surface.Make(10, 10);",
+      "const surface = bakeSurface(10, 10);",
+      "// Skia.Surface.MakeOffscreen\nconst s = 'MakeOffscreen';",
+    ].map((code) => ({ file: "components/Plant.tsx", code })),
   },
 ];
 

@@ -1,5 +1,7 @@
 // Metro resolves a `.web.tsx` twin on web, but tsc only ever sees the native file: each twin must
 // satisfy its native module's type, or a caller compiles against an export web does not have.
+import type * as bakeSurface from "./bakeSurface";
+import * as bakeSurfaceWeb from "./bakeSurface.web";
 import type * as FoilMask from "./FoilMask";
 import * as FoilMaskWeb from "./FoilMask.web";
 import type * as FanGlossSlot from "./FanGlossSlot";
@@ -9,7 +11,8 @@ import * as feltSkiaWeb from "./feltSkia.web";
 import type * as particleLayer from "./particleLayer";
 import * as particleLayerWeb from "./particleLayer.web";
 
-export const twins: [typeof FanGlossSlot, typeof FoilMask, typeof feltSkia, typeof particleLayer] = [
+export const twins: [typeof bakeSurface, typeof FanGlossSlot, typeof FoilMask, typeof feltSkia, typeof particleLayer] = [
+  bakeSurfaceWeb,
   FanGlossSlotWeb,
   FoilMaskWeb,
   feltSkiaWeb,
