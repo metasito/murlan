@@ -76,8 +76,7 @@ const tap = async (c: Card) => {
 
 const passaBorder = () => {
   expect(StyleSheet.flatten(screen.getByTestId('btn-passa').props.style).borderWidth).toBeUndefined();
-  const ring = screen.queryByTestId('btn-passa-ring');
-  return ring ? StyleSheet.flatten(ring.props.style).borderWidth : undefined;
+  return StyleSheet.flatten(screen.getByTestId('btn-passa-surface').props.style).borderWidth;
 };
 
 describe('the legal plays of a hand', () => {
