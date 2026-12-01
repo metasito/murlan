@@ -131,6 +131,7 @@ const PROBE_HEADER = [
 
 const ACCEPTED = [
   `client.emit("friend:get_online_list");`,
+  `client.timeout(1).emit("friend:get_online_list", {}, (err: Error | null) => {});`,
   `void send(client, "game:play", { cardIds: ["a"], turn: "t" });`,
   `void send(client, "game:rematch_vote");`,
   `void send(client, "room:start", undefined, { retry: false });`,
@@ -140,6 +141,7 @@ const ACCEPTED = [
 
 const REFUSED = [
   `client.emit("room:unlisted");`,
+  `client.timeout(1).emit("friend:get_online_list", {}, (err: Error | null, reply: string) => {});`,
   `client.on("game:unlisted", () => {});`,
   `void send(client, "room:unlisted");`,
   `void sendIntent(client, "game:play", { cardId: "a" });`,

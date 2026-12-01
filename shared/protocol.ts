@@ -173,7 +173,7 @@ export interface ClientToServerEvents extends IntentEvents {
     invite: z.input<typeof Inbound.FriendInviteSchema>,
     ack: (reply: IntentReply) => void
   ) => void;
-  "friend:get_online_list": () => void;
+  "friend:get_online_list": (...args: [] | [payload: Record<string, never>, ack: (reply: IntentReply) => void]) => void;
 }
 
 /** The schema behind every inbound event, by the name `onEvent` registers it under. */
