@@ -1,5 +1,7 @@
 // One team colour pair and one selected state, read by every screen that draws them.
-import { Colors, Selected, TeamColor } from "../../lib/tokens.ts";
+import { Colors, FeltGradients, Pewter, Selected, TeamColor } from "../../lib/tokens.ts";
+import { contrastRatio } from "../../lib/contrast.ts";
+import { BODY_MIN } from "../helpers/contrastColours.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -14,10 +16,28 @@ const sources = ["app", "components"].flatMap((dir) =>
     .map((f) => path.posix.join(dir, f.split(path.sep).join("/")))
 );
 
-test("team A is gold and team B is the text colour, never the notice blue", () => {
+test("team A is gold and team B is pewter, never the text colour or the notice blue", () => {
   assert.equal(TeamColor.A, Colors.gold);
-  assert.equal(TeamColor.B, Colors.text);
+  assert.equal(TeamColor.B, Pewter);
+  assert.notEqual(TeamColor.B, Colors.text);
   assert.notEqual(TeamColor.B, Colors.info);
+});
+
+test("team B reads as text on the menu surfaces and Colors.felt, and apart from team A", () => {
+  const surfaces = [Colors.bg, Colors.bgCard, Colors.felt];
+  for (const surface of surfaces) {
+    const ratio = contrastRatio(TeamColor.B, surface);
+    assert.ok(ratio >= BODY_MIN, `team B over ${surface} is only ${ratio.toFixed(2)}:1`);
+  }
+  const [a, b] = [TeamColor.A, TeamColor.B].map((c) => c.slice(1).match(/../g)!.map((h) => parseInt(h, 16)));
+  assert.ok(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) >= 100, "team colours too close in RGB distance");
+});
+
+test("the lit FeltGradient stops are not covered: team B on a felt needs a plate behind it", () => {
+  for (const [felt, stops] of Object.entries(FeltGradients)) {
+    const ratio = contrastRatio(TeamColor.B, stops[0]);
+    assert.ok(ratio < BODY_MIN, `team B over ${felt}'s lit stop is ${ratio.toFixed(2)}:1; it no longer needs a plate, so say so`);
+  }
 });
 
 test("every screen showing a team reads TeamColor", () => {
