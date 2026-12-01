@@ -2,7 +2,8 @@ import { describe, it, expect, jest } from '@jest/globals';
 import { api, REQUEST_TIMEOUT_MS, type Unvoided } from '@/lib/query-client';
 import { ApiError } from '@/lib/apiError';
 import { queryKey } from '@/lib/queries';
-import { httpRequests, route, silent, unreachable } from './mocks/http';
+import { httpRequests, route, unreachable } from './mocks/http';
+import { stubUnansweredFetch } from './helpers/stubFetch';
 
 process.env.EXPO_PUBLIC_DOMAIN ??= 'murlan.test';
 
@@ -68,7 +69,7 @@ describe('api()', () => {
   it('gives up on a request that never answers, as on a dropped connection', async () => {
     jest.useFakeTimers();
     try {
-      route('POST', '/api/auth/login', silent);
+      stubUnansweredFetch();
       let refused: unknown = null;
       void api('POST auth/login', { body: { username: 'a', password: 'b' } }).catch((e: unknown) => (refused = e));
 

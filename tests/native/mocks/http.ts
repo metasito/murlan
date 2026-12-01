@@ -22,9 +22,6 @@ export const unreachable: Answer = () => {
   throw new TypeError('Network request failed');
 };
 
-/** An answer that never comes, as on a captive portal: only the request's own signal ends it. */
-export const silent: Answer = () => new Promise<never>(() => {});
-
 /** Every request `fetch` was asked, routed or not, in order. */
 export function httpRequests(): readonly HttpRequest[] {
   return state().requests;
@@ -70,24 +67,14 @@ function response(status: number, body: unknown) {
   return make();
 }
 
-const abortError = () => Object.assign(new Error('Aborted'), { name: 'AbortError' });
-
-/** Rejects once `signal` aborts, as the platform's fetch does; never, without one. */
-function aborted(signal: AbortSignal | undefined): Promise<never> {
-  return new Promise((_, reject) => {
-    if (signal?.aborted) reject(abortError());
-    signal?.addEventListener('abort', () => reject(abortError()));
-  });
-}
-
 /** The app's `fetch`. A request no test routed rejects as React Native's fetch does with no network. */
-export async function fakeFetch(input: unknown, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}) {
+export async function fakeFetch(input: unknown, init: { method?: string; body?: unknown } = {}) {
   const url = typeof input === 'string' ? input : String((input as { url?: string }).url ?? input);
   const method = (init.method ?? 'GET').toUpperCase();
   const request: HttpRequest = { method, url, path: new URL(url, 'http://localhost').pathname, body: parseBody(init.body) };
   state().requests.push(request);
   const answer = state().routes.get(key(method, request.path));
   if (!answer) throw new TypeError('Network request failed');
-  const reply = typeof answer === 'function' ? await Promise.race([answer(request), aborted(init.signal)]) : answer;
+  const reply = typeof answer === 'function' ? await answer(request) : answer;
   return response(reply.status ?? 200, reply.body);
 }

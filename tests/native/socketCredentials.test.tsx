@@ -3,7 +3,8 @@ import { Platform } from 'react-native';
 
 import { REQUEST_TIMEOUT_MS } from '@/lib/query-client';
 import { connectSocket, disconnectSocket } from '@/lib/socket';
-import { httpRequests, route, silent } from './mocks/http';
+import { httpRequests } from './mocks/http';
+import { stubUnansweredFetch } from './helpers/stubFetch';
 import { lastSocket } from './mocks/socketIo';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -44,7 +45,7 @@ describe('what each connection attempt hands the handshake', () => {
 
   it('on a native platform, a ticket that never comes is given up on, and the attempt goes ahead without one', async () => {
     jest.useFakeTimers();
-    route('POST', '/api/auth/socket-ticket', silent);
+    stubUnansweredFetch();
     connectSocket('native4', { onAuthFailure: () => {} });
     const socket = lastSocket();
     let handed: Record<string, unknown> | null = null;
