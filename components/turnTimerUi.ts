@@ -11,14 +11,24 @@ export interface TurnFacts {
   isMyTurn: boolean;
   isFinished: boolean;
   isNewTrick: boolean;
+  /** The engine refuses a pass while the exchange is open (`checkPass`). */
+  exchangeOpen?: boolean;
 }
 
 /** What a press of PASSA meets: the pass; the refusal, since leading a trick is compulsory; or nothing, off the viewer's turn. */
 export type PassKey = "pass" | "lead" | "idle";
 export function passKeyOf(facts: TurnFacts): PassKey {
-  if (!facts.isMyTurn || facts.isFinished) return "idle";
+  if (!facts.isMyTurn || facts.isFinished || facts.exchangeOpen) return "idle";
   return facts.isNewTrick ? "lead" : "pass";
 }
+
+/** Which of the keys and the hand are on the table: a key that can do nothing fades out rather than standing dimmed. */
+export function keysShown(i: { roundOver: boolean; exchangeOpen: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean } {
+  return { passa: !i.roundOver && !i.exchangeOpen, gioca: !i.roundOver, hand: !i.matchOnTable };
+}
+
+/** Seconds left at which the keys' countdown ticks once under the thumb. */
+export const KEY_TICK_SECONDS = 5;
 
 /** Seconds left at which the clock-running-out sound starts. */
 export const CLOCK_RUNNING_OUT_SECONDS = 4;
@@ -121,6 +131,8 @@ export interface TurnClock {
 export interface TurnPresentation {
   chip: { text: string; spoken: string; lit: boolean };
   clock: TurnClock;
+  /** Whether PASSA and GIOCA count down the viewer's own deadline in its urgent window. */
+  keyClock: boolean;
   /** Whether the seat on the clock draws its ring. */
   seatClock: boolean;
   /** The seat whose ring sweeps: the one the table shows on move, or the exchange winner while the exchange is open. */
@@ -181,6 +193,7 @@ export function turnPresentation(i: {
       lit: exchange.chip === null ? state === "yourTurn" : exchange.choiceOpen && exchange.viewerIsWinner,
     },
     clock: vote ? { active: true, revealed: true, warns: !vote.voted } : { active, revealed: clockShown, warns: true },
+    keyClock: !vote && active && clockShown,
     seatClock,
     clockSeat: seatClock ? onClock : null,
     window: vote

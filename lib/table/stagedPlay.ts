@@ -7,6 +7,7 @@ import {
   checkSelection,
   getAllValidPlays,
   type Card,
+  type Combination,
   type SelectionRefusal,
   type TableDemand,
 } from "../game/gameEngine.ts";
@@ -21,6 +22,21 @@ export interface StagedPlay {
   playable: boolean;
   /** Why not, when it is not. Two words for the button, a key for the sentence. */
   refusal: PlayButtonLabel;
+  /** What the tap would play, when it would play. */
+  combo: Combination | null;
+}
+
+/** GIOCA off the viewer's turn, before a tap that would refuse, and before one that would play. */
+export type GiocaFace = "dim" | "soft" | "ready";
+
+/**
+ * Ready when the tap will act: a playable staging, the bare lead (playing is the only move there), or the
+ * exchange's give once a card is picked. Soft is still pressed, and answered with the refusal.
+ */
+export function giocaFace(i: { lit: boolean; staged: StagedPlay; leading: boolean; giving: { picked: boolean } | null }): GiocaFace {
+  if (!i.lit) return "dim";
+  const ready = i.giving ? i.giving.picked : i.staged.playable || (i.leading && i.staged.cards.length === 0);
+  return ready ? "ready" : "soft";
 }
 
 export type TableFacts = {
@@ -44,5 +60,6 @@ export function readStagedPlay(input: TableFacts & { selectedIds: string[] }): S
     cards,
     playable: check.ok && myMove,
     refusal: !myMove || input.selectedIds.length === 0 || check.ok ? "play" : check.code,
+    combo: check.ok && myMove ? check.combo : null,
   };
 }

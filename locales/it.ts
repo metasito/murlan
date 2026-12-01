@@ -401,7 +401,6 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.playA11ySpokenWrongLength": "deve avere lo stesso numero di carte di quella sul tavolo",
   "gameTable.playA11yValid": "Gioca le carte selezionate",
   "gameTable.playA11yUnavailable": "Gioca — non disponibile: {{reason}}",
-  "gameTable.selectedCountSuffix": "{{n}}c",
   "gameTable.waitingOthers": "Hai finito! Aspetti gli altri...",
   "gameTable.moveCardLeft": "Sposta questa carta a sinistra",
   "gameTable.moveCardRight": "Sposta questa carta a destra",

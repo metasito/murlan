@@ -216,7 +216,7 @@ export function oneWayWords(t: TFn, winner: { name: string; isViewer: boolean })
 const NOTE_ID = "exchange-pill-note";
 
 /**
- * The turn pill's words and the last-played pill's note. They answer "is this the viewer?" from
+ * The turn pill's words, the last-played pill's note, and the give's ask above the hand. They answer "is this the viewer?" from
  * different sources on purpose: the chip from the live phase, the note from the shown exchange's
  * seats, which outlive the phase — one role for both makes the winner read their own give in the
  * third person.
@@ -229,13 +229,13 @@ export function exchangeNotes(input: {
   viewerSeat: number;
   spectating: boolean;
   t: TFn;
-}): { chip: string | null; pillNote: PillNote | null } {
+}): { chip: string | null; pillNote: PillNote | null; prompt: string | null } {
   const { shown, stages, live, players, viewerSeat, spectating, t } = input;
-  if (!shown) return { chip: null, pillNote: null };
+  if (!shown) return { chip: null, pillNote: null, prompt: null };
   const name = (seat: number) => players[seat]?.name ?? "";
   const note = (text: string): PillNote => ({ text, testID: NOTE_ID });
   const giveNote = (card: Card, from: number, to: number): PillNote => {
-    const c = `${getCardDisplayRank(card.rank)}${getSuitSymbol(card.suit)}`;
+    const c = cardShortName(card);
     return note(
       viewerOwnsSeat(from, viewerSeat, spectating)
         ? t("exchange.pileYouGive", { card: c, to: name(to) })
@@ -260,14 +260,19 @@ export function exchangeNotes(input: {
   // The choice opens once the received card has landed and been read; until then the chip names the exchange.
   const loserName = live.loser?.name ?? "";
   const winnerName = live.winner?.name ?? "";
+  const choosing = !shown.oneWay && live.open && stages.ready;
+  const prompt = choosing && live.viewerIsWinner ? t("exchange.chipGive", { name: loserName }) : null;
   const chip = shown.oneWay && stages.ready
     ? oneWay.chip
-    : !(live.open && stages.ready)
+    : !choosing || prompt !== null
       ? t("exchange.chipTitle")
-      : live.viewerIsWinner
-        ? t("exchange.chipGive", { name: loserName })
-        : live.viewerIsLoser
-          ? t("exchange.waitingForYou", { winner: winnerName })
-          : t("exchange.watching", { winner: winnerName, loser: loserName });
-  return { chip, pillNote };
+      : live.viewerIsLoser
+        ? t("exchange.waitingForYou", { winner: winnerName })
+        : t("exchange.watching", { winner: winnerName, loser: loserName });
+  return { chip, pillNote, prompt };
+}
+
+/** A card as its corner prints it: rank and suit glyph. */
+export function cardShortName(card: Card): string {
+  return `${getCardDisplayRank(card.rank)}${getSuitSymbol(card.suit)}`;
 }

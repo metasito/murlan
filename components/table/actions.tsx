@@ -2,11 +2,12 @@
 //
 // Both are the same bevelled object — a lit top edge, a face darkening
 // downward, and a press that shrinks the whole key rather than dropping it a
-// pixel or two, which at 56pt square would read as a jitter. They differ in
+// pixel or two, which at 64pt square would read as a jitter. They differ in
 // their metal and in what a press means, so the shared parts are the styles
 // below rather than a component with a variant prop.
 import { useState } from "react";
-import { View, StyleSheet, Pressable, PixelRatio, type ViewStyle } from "react-native";
+import { View, StyleSheet, Pressable, PixelRatio, type TextStyle, type ViewStyle } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
@@ -20,9 +21,8 @@ import { a11yHidden, a11yState } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { cardSpokenName } from "@/lib/cardNames";
 import { Colors, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Shadow, Spacing, TopEdgeLight } from "@/lib/theme";
-import type { Card } from "@/lib/game/gameEngine";
+import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { keyLabelTracking, tableFontSize } from "@/components/cardFaceModel";
 
 const BTN_PRESS_SCALE = 0.94;
@@ -41,7 +41,7 @@ function usePressScale(enabled: boolean) {
   return { pressed, setPress, scale };
 }
 const BTN_RADIUS = 14;
-const BTN_LABEL_FS = 14;
+const BTN_LABEL_FS = 15;
 const BTN_SUB_FS = 10;
 const CAPS_TRACKING_EM = 0.14;
 const BTN_TRACKING = BTN_LABEL_FS * CAPS_TRACKING_EM;
@@ -64,20 +64,18 @@ const PASS_GRADIENT_PRESSED = [Garnet.face, Garnet.deep, Garnet.base, Garnet.bas
 const PASS_GRADIENT_LOCATIONS = [0, 0.22, 0.6, 1] as const;
 
 export function GiocaButton({
-  lit,
+  face,
   rejectX,
   flashStyle,
   glowStyle,
   onPress,
   a11yLabel,
   label,
-  exchange,
-  selectedCount,
+  sub,
   size,
   scale,
 }: {
-  /** The turn is the viewer's — the key is brass whether or not a play is staged. */
-  lit: boolean;
+  face: GiocaFace;
   /** Owned by GameTable — driven by handlePlay's reject shake, not by press. */
   rejectX: SharedValue<number>;
   flashStyle: AnimatedStyle<ViewStyle>;
@@ -86,24 +84,30 @@ export function GiocaButton({
   a11yLabel: string;
   /** What the key reads. The exchange borrows this button, so not always PLAY. */
   label: string;
-  /**
-   * Set while the exchange has borrowed this key, naming who the card goes to
-   * and which one is picked. Named here rather than by the caller: the table
-   * already computes several translated strings per render, and one more with
-   * a parameter object costs it the React Compiler's memoization outright
-   * (scripts/react-compiler-probe.mjs).
-   */
-  exchange?: { toName: string; picked: Card | null };
-  selectedCount: number;
+  /** What the tap would play or give, under the label. */
+  sub: string | null;
   /** The button is square, and never smaller than a comfortable thumb. */
   size: number;
   scale: number;
 }) {
-  const { t } = useTranslation();
+  const lit = face !== "dim";
   // Gated on the turn, not on the staged play: a press with nothing legal
   // selected is answered by the reject shake and the hint, so it has to feel
   // like a press first.
   const { pressed, setPress, scale: pressScale } = usePressScale(lit);
+  const labelSize = { fontSize: tableFontSize(BTN_LABEL_FS, scale), letterSpacing: keyLabelTracking(BTN_TRACKING * scale, PixelRatio.getFontScale()) };
+  const words = (ink: TextStyle) => (
+    <>
+      <TableText {...a11yHidden()} style={[styles.actionBtnLabel, ink, labelSize]}>
+        {label}
+      </TableText>
+      {sub !== null && (
+        <TableText testID="btn-gioca-sub" {...a11yHidden()} numberOfLines={2} style={[styles.playBtnSub, ink, { fontSize: tableFontSize(BTN_SUB_FS, scale) }]}>
+          {sub}
+        </TableText>
+      )}
+    </>
+  );
 
   const pressStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: rejectX.value }, { scale: pressScale.value }],
@@ -120,7 +124,7 @@ export function GiocaButton({
         pressStyle,
       ]}
     >
-      {lit && (
+      {face === "ready" && (
         <Animated.View
           pointerEvents="none"
           style={[
@@ -137,23 +141,15 @@ export function GiocaButton({
         onPressIn={() => setPress(true)}
         onPressOut={() => setPress(false)}
         style={[styles.actionBtnInner, styles.playBtnFront]}
-        accessibilityLabel={
-          exchange
-            ? exchange.picked
-              ? t("exchange.confirmA11yReady", {
-                  card: cardSpokenName(exchange.picked, t),
-                  name: exchange.toName,
-                })
-              : t("exchange.confirmA11yWaiting", { name: exchange.toName })
-            : a11yLabel
-        }
+        accessibilityLabel={a11yLabel}
         // No `disabled` state, on either platform: an illegal play is answered
         // with the shake and the spoken reason rather than ignored, so the
         // control is operable and its name is what carries the refusal.
         {...a11yState({ role: "button" })}
       >
-        {lit ? (
+        {face === "ready" ? (
           <LinearGradient
+            testID="gioca-face-ready"
             colors={pressed ? GIOCA_GRADIENT_PRESSED : GIOCA_GRADIENT}
             locations={GIOCA_GRADIENT_LOCATIONS}
             start={{ x: 0, y: 0 }}
@@ -165,40 +161,20 @@ export function GiocaButton({
               pointerEvents="none"
               style={[StyleSheet.absoluteFill, styles.btnFlash, flashStyle]}
             />
-            <TableText
-              {...a11yHidden()}
-              style={[
-                styles.actionBtnLabel,
-                styles.playBtnLabel,
-                { fontSize: tableFontSize(BTN_LABEL_FS, scale), letterSpacing: keyLabelTracking(BTN_TRACKING * scale, PixelRatio.getFontScale()) },
-              ]}
-            >
-              {label}
-            </TableText>
-            {selectedCount > 1 && (
-              <TableText {...a11yHidden()} style={[styles.playBtnSub, { fontSize: tableFontSize(BTN_SUB_FS, scale) }]}>
-                {t("gameTable.selectedCountSuffix", { n: selectedCount })}
-              </TableText>
-            )}
+            {words(styles.playBtnLabel)}
           </LinearGradient>
+        ) : face === "soft" ? (
+          <View testID="gioca-face-soft" style={[styles.actionBtnFace, styles.btnDimFace, styles.softFace, { borderRadius: BTN_RADIUS * scale }]}>
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, pressed ? styles.softWashPressed : styles.softWash]} />
+            <Animated.View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, styles.btnFlash, flashStyle]}
+            />
+            {words(styles.softLabel)}
+          </View>
         ) : (
-          <View
-            style={[
-              styles.actionBtnFace,
-              styles.btnDimFace,
-              { borderRadius: BTN_RADIUS * scale },
-            ]}
-          >
-            <TableText
-              {...a11yHidden()}
-              style={[
-                styles.actionBtnLabel,
-                styles.btnDimLabel,
-                { fontSize: tableFontSize(BTN_LABEL_FS, scale), letterSpacing: keyLabelTracking(BTN_TRACKING * scale, PixelRatio.getFontScale()) },
-              ]}
-            >
-              {label}
-            </TableText>
+          <View testID="gioca-face-dim" style={[styles.actionBtnFace, styles.btnDimFace, { borderRadius: BTN_RADIUS * scale }]}>
+            {words(styles.btnDimLabel)}
           </View>
         )}
       </Pressable>
@@ -297,7 +273,111 @@ export function PassaButton({
   );
 }
 
+// ─── The keys' countdown ─────────────────────────────────────────────────────
+//
+// A rounded square traced clockwise from twelve o'clock as nine pieces, the part already run
+// taken off each one by a transform: a bar shrinks toward its far end, a corner turns out of its
+// quadrant's clip. Transforms and opacity composite; an animated stroke re-rasterises every frame.
+
+const KEY_RING_GAP = 3;
+const KEY_RING_STROKE = 2;
+
+type RingPiece =
+  | { kind: "bar"; at: number; len: number; axis: "x" | "y"; dir: 1 | -1; box: { left: number; top: number; width: number; height: number } }
+  | { kind: "corner"; at: number; len: number; quadrant: 0 | 1 | 2 | 3 };
+
+function ringPieces(box: number, r: number, stroke: number): { pieces: RingPiece[]; perimeter: number } {
+  const s = box - 2 * r;
+  const arc = (Math.PI * (r - stroke / 2)) / 2;
+  const h = (left: number, top: number, width: number) => ({ left, top, width, height: stroke });
+  const v = (left: number, top: number, height: number) => ({ left, top, width: stroke, height });
+  const shapes: (Omit<Extract<RingPiece, { kind: "bar" }>, "at"> | Omit<Extract<RingPiece, { kind: "corner" }>, "at">)[] = [
+    { kind: "bar", len: s / 2, axis: "x", dir: 1, box: h(box / 2, 0, s / 2) },
+    { kind: "corner", len: arc, quadrant: 0 },
+    { kind: "bar", len: s, axis: "y", dir: 1, box: v(box - stroke, r, s) },
+    { kind: "corner", len: arc, quadrant: 1 },
+    { kind: "bar", len: s, axis: "x", dir: -1, box: h(r, box - stroke, s) },
+    { kind: "corner", len: arc, quadrant: 2 },
+    { kind: "bar", len: s, axis: "y", dir: -1, box: v(0, r, s) },
+    { kind: "corner", len: arc, quadrant: 3 },
+    { kind: "bar", len: s / 2, axis: "x", dir: 1, box: h(r, 0, s / 2) },
+  ];
+  let at = 0;
+  const pieces = shapes.map((p) => {
+    const piece = { ...p, at } as RingPiece;
+    at += p.len;
+    return piece;
+  });
+  return { pieces, perimeter: at };
+}
+
+function RingBar({ piece, left, perimeter }: { piece: Extract<RingPiece, { kind: "bar" }>; left: SharedValue<number>; perimeter: number }) {
+  const style = useAnimatedStyle(() => {
+    const run = (1 - Math.min(left.value, 1)) * perimeter;
+    const f = Math.min(Math.max((piece.at + piece.len - run) / piece.len, 0), 1);
+    const shift = (piece.dir * (1 - f) * piece.len) / 2;
+    return piece.axis === "x"
+      ? { transform: [{ translateX: shift }, { scaleX: f }] }
+      : { transform: [{ translateY: shift }, { scaleY: f }] };
+  });
+  return <Animated.View style={[styles.ringBar, piece.box, style]} />;
+}
+
+function RingCorner({ piece, left, perimeter, r, box, stroke }: { piece: Extract<RingPiece, { kind: "corner" }>; left: SharedValue<number>; perimeter: number; r: number; box: number; stroke: number }) {
+  const style = useAnimatedStyle(() => {
+    const run = (1 - Math.min(left.value, 1)) * perimeter;
+    const f = Math.min(Math.max((piece.at + piece.len - run) / piece.len, 0), 1);
+    return { transform: [{ rotate: `${(1 - f) * 90}deg` }] };
+  });
+  const q = piece.quadrant;
+  const clip = { left: q === 0 || q === 1 ? box - r : 0, top: q === 1 || q === 2 ? box - r : 0 };
+  const centre = { x: q === 0 || q === 1 ? 0 : r, y: q === 0 || q === 3 ? r : 0 };
+  const rc = r - stroke / 2;
+  const from = ((q - 1) * Math.PI) / 2;
+  const to = from + Math.PI / 2;
+  const d = `M ${r + rc * Math.cos(from)} ${r + rc * Math.sin(from)} A ${rc} ${rc} 0 0 1 ${r + rc * Math.cos(to)} ${r + rc * Math.sin(to)}`;
+  return (
+    <View style={[styles.ringClip, { ...clip, width: r, height: r }]}>
+      <Animated.View style={[styles.ringTurn, { left: centre.x - r, top: centre.y - r, width: 2 * r, height: 2 * r }, style]}>
+        <Svg width={2 * r} height={2 * r}>
+          <Path d={d} stroke={Colors.danger} strokeWidth={stroke} fill="none" />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+}
+
+/** The viewer's own deadline in its urgent window, round one key: `left` is `useKeyClock`'s. */
+export function KeyClockRing({ left, size, scale }: { left: SharedValue<number>; size: number; scale: number }) {
+  const gap = KEY_RING_GAP * scale;
+  const stroke = KEY_RING_STROKE * scale;
+  const box = size + 2 * gap;
+  const r = BTN_RADIUS * scale + gap;
+  const { pieces, perimeter } = ringPieces(box, r, stroke);
+  const shown = useAnimatedStyle(() => ({ opacity: left.value <= 1 ? 1 : 0 }));
+  return (
+    <Animated.View
+      testID="key-clock"
+      pointerEvents="none"
+      {...a11yHidden()}
+      style={[styles.ring, { top: -gap, left: -gap, width: box, height: box }, shown]}
+    >
+      {pieces.map((piece) =>
+        piece.kind === "bar" ? (
+          <RingBar key={piece.at} piece={piece} left={left} perimeter={perimeter} />
+        ) : (
+          <RingCorner key={piece.at} piece={piece} left={left} perimeter={perimeter} r={r} box={box} stroke={stroke} />
+        )
+      )}
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  ring: { position: "absolute", zIndex: Layer.table },
+  ringBar: { position: "absolute", backgroundColor: Colors.danger, borderRadius: KEY_RING_STROKE },
+  ringClip: { position: "absolute", overflow: "hidden" },
+  ringTurn: { position: "absolute" },
   // overflow stays visible here — the seated shadow lives on this view, and a
   // native shadow is clipped by its own view's bounds. Corner-clipping the
   // gradient happens one level in, on the face.
@@ -355,7 +435,14 @@ const styles = StyleSheet.create({
   playBtnLabel: { color: Colors.bg },
   playBtnSub: {
     fontFamily: "Rajdhani_600SemiBold",
-    color: Colors.bg,
+    textTransform: "uppercase",
+    textAlign: "center",
     fontVariant: ["tabular-nums"],
   },
+  // A tap here would be refused: the key keeps its gold in the ink and a hairline, and gives up the
+  // lit face and the glow that say a play is ready.
+  softFace: { borderWidth: 1, borderColor: Colors.goldStrong },
+  softWash: { backgroundColor: Colors.goldMuted },
+  softWashPressed: { backgroundColor: Colors.goldSoft },
+  softLabel: { color: Colors.goldLight },
 });

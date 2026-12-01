@@ -41,7 +41,6 @@ export const TABLE_TEXT = {
     text: [
       ...Object.values(CHIP_KEYS),
       "exchange.chipTitle",
-      "exchange.chipGive",
       "exchange.chipOneWay",
       "exchange.chipOneWayYou",
       "exchange.waitingForYou",
@@ -70,7 +69,7 @@ export const TABLE_TEXT = {
   passed: { text: ["gameShared.passedLabel"] },
   reconnecting: { text: ["gameTable.seatReconnecting"] },
   vacated: { text: ["game.seatLeft"] },
-  passFloat: { text: ["gameShared.passedLabel", "game.autoPassTitle"] },
+  passFloat: { text: ["gameShared.passedLabel", "game.autoPassTitle", "exchange.chipGive"] },
   waitingOthers: { text: ["gameTable.waitingOthers"] },
   emptyHand: { text: ["gameShared.emptyHand"] },
   roundVote: { text: ["result.nextRound", "roundOverOverlay.nextRoundWaiting"] },

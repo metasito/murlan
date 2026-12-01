@@ -28,6 +28,7 @@ import {
 import { isOneWay, type ExchangeAnnounceData, type ExchangeHold } from "@/lib/game/sharedGameFlow";
 import {
   handRaised,
+  handRowHeadroom,
   handVisibleH,
   HAND_ZONE_ALIGN,
   arrangeOpponents,
@@ -40,7 +41,7 @@ import type { CardFrom } from "@/components/flightPose";
 import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
 import { tableLayout, type ChipWidths, type Seating, type TableLayout } from "@/components/tableLayout";
 import { useTableExchange } from "@/components/table/useTableExchange";
-import { FloatSlot } from "@/components/table/notices/floats";
+import { FloatSlot, GivePrompt } from "@/components/table/notices/floats";
 import { useTableFloat } from "@/components/table/useTableFloat";
 import { turnOf } from "@/lib/game/moves";
 import { tableVeils } from "@/components/table/tableVeils";
@@ -55,7 +56,7 @@ import {
 } from "@/components/table/notices/netNotes";
 import { WaitingLine } from "@/components/table/notices/tableLines";
 import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
-import { passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
+import { keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent } from "@/components/tableA11y";
 import { ScorePill } from "@/components/table/scorePill";
 import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoard";
@@ -88,7 +89,8 @@ import {
 import { useSelection } from "@/components/table/useSelection";
 import { GiocaControl, settledSelection } from "@/components/table/selectionLeaves";
 import { passRefusalLabel } from "@/lib/table/playRefusal";
-import { PassaButton } from "@/components/table/actions";
+import { KeyClockRing, PassaButton } from "@/components/table/actions";
+import { useKeyClock } from "@/components/table/useKeyClock";
 import { Felt } from "@/components/table/feltSkia";
 import { useLampRig } from "@/components/table/useLampRig";
 import { useLinkHold } from "@/components/table/useLinkHold";
@@ -422,6 +424,7 @@ export function GameTable({
     choiceOpen,
     exchangeChip,
     pillNote,
+    exchangePrompt,
   } = useTableExchange({
     gameState,
     viewerSeat,
@@ -443,8 +446,8 @@ export function GameTable({
   // A memo so the compiler sees `isMyTurn` frozen before an object carries it into a call: bare,
   // every later memo on `isMyTurn` fails to preserve and GameTable goes uncompiled.
   const passKey = React.useMemo(
-    () => passKeyOf({ isMyTurn, isFinished, isNewTrick }),
-    [isMyTurn, isFinished, isNewTrick]
+    () => passKeyOf({ isMyTurn, isFinished, isNewTrick, exchangeOpen: exchange.open }),
+    [isMyTurn, isFinished, isNewTrick, exchange.open]
   );
   const canPass = passKey === "pass";
   const { lastPlayedCombination, openingCard } = gameState;
@@ -815,7 +818,7 @@ export function GameTable({
   // dependency, `react-hooks/preserve-manual-memoization` refuses this memo and
   // React Compiler skips the whole component.
   const handlePass = useCallback(() => {
-    const key = passKeyOf({ isMyTurn, isFinished, isNewTrick });
+    const key = passKeyOf({ isMyTurn, isFinished, isNewTrick, exchangeOpen: exchange.open });
     if (key === "idle") return;
     if (key === "lead") {
       event([{ kind: "reject" }]);
@@ -828,7 +831,7 @@ export function GameTable({
     uiFeedback("light");
     selection.set({ ...settle(selection.get(), heldIds, selectionMode), ids: [] });
     onPass();
-  }, [isMyTurn, isFinished, isNewTrick, onPass, selection, heldIds, selectionMode, showRefusal, rejectPass, t]);
+  }, [isMyTurn, isFinished, isNewTrick, exchange.open, onPass, selection, heldIds, selectionMode, showRefusal, rejectPass, t]);
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
@@ -870,6 +873,11 @@ export function GameTable({
     t,
   });
   const countdown = useCountdown(turn.window);
+  const keyClock = useKeyClock(countdown, turn.keyClock);
+  const keys = keysShown({ roundOver: gameState.roundOver, exchangeOpen: exchange.open, matchOnTable });
+  const passaFade = useFocusFade(!keys.passa);
+  const giocaFade = useFocusFade(!keys.gioca);
+  const handFade = useFocusFade(!keys.hand);
 
   const startCardDue = gameState.openingCard !== null;
   const whoStarts: StartReason | undefined =
@@ -983,7 +991,7 @@ export function GameTable({
           ]}
         >
           <A11yVeil veil={clockVeil}>
-            <View testID={choiceOpen ? "exchange-prompt" : undefined} onLayout={(e) => setChipWidths((w) => (w.turn === e.nativeEvent.layout.width ? w : { ...w, turn: e.nativeEvent.layout.width }))}>
+            <View testID={choiceOpen && exchangePrompt === null ? "exchange-prompt" : undefined} onLayout={(e) => setChipWidths((w) => (w.turn === e.nativeEvent.layout.width ? w : { ...w, turn: e.nativeEvent.layout.width }))}>
               <WindowTurnChip
                 scale={chips}
                 room={hud.turn.room}
@@ -1061,6 +1069,15 @@ export function GameTable({
           scale={scale}
           veiled={tableWithdrawn}
         />
+        {exchangePrompt && (
+          <GivePrompt
+            text={exchangePrompt}
+            x={anchors.pile.x}
+            bottom={layout.window.height - layout.handWindow.y + handRowHeadroom(handCardH)}
+            scale={scale}
+            veiled={tableWithdrawn}
+          />
+        )}
 
         {/* Over the whole table rather than inside the mid band: while gated it holds
             the table as well as saying something, so the first tap is spent clearing
@@ -1234,7 +1251,12 @@ export function GameTable({
 
             <View testID="hand-zone" style={[sharedTableStyles.handSection, layout.placed.handZone]}>
               {!spectating && (
-                <View style={[styles.handButton, layout.placed.passa]}>
+                <Animated.View
+                  testID="passa-slot"
+                  pointerEvents={keys.passa ? undefined : "none"}
+                  {...a11yVeiled(!keys.passa)}
+                  style={[styles.handButton, layout.placed.passa, passaFade]}
+                >
                   <PassaButton
                     canPass={canPass}
                     turn={passKey !== "idle"}
@@ -1246,10 +1268,16 @@ export function GameTable({
                     size={actionBtn}
                     scale={scale}
                   />
-                </View>
+                  <KeyClockRing left={keyClock} size={actionBtn} scale={scale} />
+                </Animated.View>
               )}
 
-              <View style={[styles.handSlot, layout.placed.handWindow]}>
+              <Animated.View
+                testID="hand-slot"
+                pointerEvents={keys.hand ? undefined : "none"}
+                {...a11yVeiled(!keys.hand)}
+                style={[styles.handSlot, layout.placed.handWindow, handFade]}
+              >
               {wentOut ? (
                 <View style={[styles.finishedRow, { height: handVisibleH(handCardH) }]}>
                   {!gameState.roundOver && <WaitingLine scale={scale} />}
@@ -1272,10 +1300,15 @@ export function GameTable({
                   selection={{ store: shownSelection, ui: uiSelection, onActivate: handleCardPress }}
                 />
               )}
-              </View>
+              </Animated.View>
 
               {!spectating && (
-                <View style={[styles.handButton, layout.placed.gioca]}>
+                <Animated.View
+                  testID="gioca-slot"
+                  pointerEvents={keys.gioca ? undefined : "none"}
+                  {...a11yVeiled(!keys.gioca)}
+                  style={[styles.handButton, layout.placed.gioca, giocaFade]}
+                >
                   <GiocaControl
                     store={shownSelection}
                     facts={giocaFacts}
@@ -1289,7 +1322,8 @@ export function GameTable({
                     size={actionBtn}
                     scale={scale}
                   />
-                </View>
+                  <KeyClockRing left={keyClock} size={actionBtn} scale={scale} />
+                </Animated.View>
               )}
             </View>
           </Animated.View>

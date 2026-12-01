@@ -20,7 +20,7 @@ import { choiceOpensAt } from '@/lib/timeline/exchangeTimeline';
 import { dealEndMs } from '@/lib/timeline/dealTimeline';
 import type { Card, Combination, GameState, Player, Rank, Suit } from '@/lib/game/gameEngine';
 import { aThreePlayed } from '../support/game';
-import { emptyRankTally } from '@/lib/game/gameEngine';
+import { emptyRankTally, getRankStrength } from '@/lib/game/gameEngine';
 
 const METRICS = {
   frame: { x: 0, y: 0, width: 844, height: 390 },
@@ -32,7 +32,7 @@ const SEVEN_C = card('7', 'clubs');
 const NINE = card('9', 'spades');
 const FIVE = card('5', 'hearts');
 const KING = card('K', 'diamonds');
-const FIVE_PILE: Combination = { type: 'single', cards: [card('5', 'clubs')], strength: 5 };
+const FIVE_PILE: Combination = { type: 'pair', cards: [card('5', 'clubs'), card('5', 'spades')], strength: getRankStrength('5') };
 const seat = (id: string, name: string, hand: Card[]): Player => ({ id, name, hand, type: 'human' });
 
 const state = (over: Partial<GameState> = {}): GameState => ({
@@ -75,6 +75,7 @@ const press = async (c: Card) => {
   await act(async () => {
     await activate(screen.getAllByLabelText(cardSpokenName(c, t))[0]);
   });
+  await step(32);
 };
 const face = () => ['ready', 'soft', 'dim'].filter((f) => screen.queryByTestId(`gioca-face-${f}`, all) !== null);
 const sub = () => screen.queryByTestId('btn-gioca-sub', all)?.props.children ?? null;
@@ -97,8 +98,8 @@ describe('GIOCA before the tap', () => {
     expect(sub()).toBeNull();
 
     await press(SEVEN_H);
-    expect(face()).toEqual(['ready']);
-    expect(sub()).toBe(spokenComboName('single', t));
+    expect(face()).toEqual(['soft']);
+    expect(sub()).toBeNull();
 
     await press(SEVEN_C);
     expect(face()).toEqual(['ready']);
@@ -185,7 +186,7 @@ describe('the keys’ countdown', () => {
   const urgentAt = (HUMAN_TURN_SECONDS - urgentThresholdSeconds(HUMAN_TURN_SECONDS)) * 1000;
   const tickAt = (HUMAN_TURN_SECONDS - KEY_TICK_SECONDS) * 1000;
   const shown = () => screen.queryAllByTestId('key-clock', all).map((el) => (getAnimatedStyle(el) as { opacity?: number }).opacity ?? 1);
-  const ticks = () => haptics().filter((h) => h === 'light').length;
+  const ticks = () => haptics().filter((h) => h === 'impactLight').length;
 
   beforeEach(async () => {
     jest.clearAllMocks();

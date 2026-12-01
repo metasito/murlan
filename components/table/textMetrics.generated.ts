@@ -498,17 +498,6 @@ export const TEXT_METRICS = {
           "fallback": [],
           "slots": []
         },
-        "text:exchange.chipGive": {
-          "face": "regular",
-          "upper": true,
-          "tabular": false,
-          "units": 8802,
-          "chars": 21,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
         "text:exchange.chipOneWay": {
           "face": "regular",
           "upper": true,
@@ -797,6 +786,17 @@ export const TEXT_METRICS = {
           "chars": 20,
           "fallback": [],
           "slots": []
+        },
+        "text:exchange.chipGive": {
+          "face": "regular",
+          "upper": true,
+          "tabular": false,
+          "units": 8802,
+          "chars": 21,
+          "fallback": [],
+          "slots": [
+            "name"
+          ]
         }
       },
       "waitingOthers": {
@@ -1061,17 +1061,6 @@ export const TEXT_METRICS = {
           "chars": 8,
           "fallback": [],
           "slots": []
-        },
-        "text:exchange.chipGive": {
-          "face": "regular",
-          "upper": true,
-          "tabular": false,
-          "units": 6952,
-          "chars": 17,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
         },
         "text:exchange.chipOneWay": {
           "face": "regular",
@@ -1361,6 +1350,17 @@ export const TEXT_METRICS = {
           "chars": 9,
           "fallback": [],
           "slots": []
+        },
+        "text:exchange.chipGive": {
+          "face": "regular",
+          "upper": true,
+          "tabular": false,
+          "units": 6952,
+          "chars": 17,
+          "fallback": [],
+          "slots": [
+            "name"
+          ]
         }
       },
       "waitingOthers": {
@@ -1625,17 +1625,6 @@ export const TEXT_METRICS = {
           "chars": 8,
           "fallback": [],
           "slots": []
-        },
-        "text:exchange.chipGive": {
-          "face": "regular",
-          "upper": true,
-          "tabular": false,
-          "units": 8873,
-          "chars": 21,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
         },
         "text:exchange.chipOneWay": {
           "face": "regular",
@@ -1925,6 +1914,17 @@ export const TEXT_METRICS = {
           "chars": 15,
           "fallback": [],
           "slots": []
+        },
+        "text:exchange.chipGive": {
+          "face": "regular",
+          "upper": true,
+          "tabular": false,
+          "units": 8873,
+          "chars": 21,
+          "fallback": [],
+          "slots": [
+            "name"
+          ]
         }
       },
       "waitingOthers": {
