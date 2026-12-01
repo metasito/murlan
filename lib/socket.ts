@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import { io, type Manager, type Socket as UntypedSocket, type SocketReservedEvents } from "socket.io-client";
 import type { Emitter } from "@socket.io/component-emitter";
-import { getApiUrl, requestOf, type Reply } from "@/lib/query-client";
+import { getApiUrl, requestOf, withTimeout, type Reply } from "@/lib/query-client";
 import {
   PROTOCOL_VERSION,
   type ClientToServerEvents,
@@ -78,14 +78,17 @@ export function peekSocket(userId: string | null | undefined): Socket | null {
  */
 async function fetchSocketTicket(onAuthFailure: () => void): Promise<string | null> {
   try {
-    const res = await fetch(...requestOf("POST auth/socket-ticket"));
-    if (res.status === 401) {
-      onAuthFailure();
-      return null;
-    }
-    if (!res.ok) return null;
-    const data = (await res.json()) as Partial<Reply<"POST auth/socket-ticket">>;
-    return data.ticket ?? null;
+    return await withTimeout(async (signal) => {
+      const [url, init] = requestOf("POST auth/socket-ticket");
+      const res = await fetch(url, { ...init, signal });
+      if (res.status === 401) {
+        onAuthFailure();
+        return null;
+      }
+      if (!res.ok) return null;
+      const data = (await res.json()) as Partial<Reply<"POST auth/socket-ticket">>;
+      return data.ticket ?? null;
+    });
   } catch {
     return null;
   }

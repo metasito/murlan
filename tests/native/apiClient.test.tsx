@@ -1,8 +1,8 @@
-import { describe, it, expect } from '@jest/globals';
-import { api, type Unvoided } from '@/lib/query-client';
+import { describe, it, expect, jest } from '@jest/globals';
+import { api, REQUEST_TIMEOUT_MS, type Unvoided } from '@/lib/query-client';
 import { ApiError } from '@/lib/apiError';
 import { queryKey } from '@/lib/queries';
-import { httpRequests, route, unreachable } from './mocks/http';
+import { httpRequests, route, silent, unreachable } from './mocks/http';
 
 process.env.EXPO_PUBLIC_DOMAIN ??= 'murlan.test';
 
@@ -63,6 +63,23 @@ describe('api()', () => {
   it('rejects with what fetch threw when the network is down', async () => {
     route('POST', '/api/auth/logout', unreachable);
     await expect(api('POST auth/logout')).rejects.toThrow('Network request failed');
+  });
+
+  it('gives up on a request that never answers, as on a dropped connection', async () => {
+    jest.useFakeTimers();
+    try {
+      route('POST', '/api/auth/login', silent);
+      let refused: unknown = null;
+      void api('POST auth/login', { body: { username: 'a', password: 'b' } }).catch((e: unknown) => (refused = e));
+
+      await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+      expect(refused).toBeNull();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(refused).toBeInstanceOf(Error);
+      expect(refused).not.toBeInstanceOf(ApiError);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('fills path params, encodes the query, and reads a cache key as a GET', async () => {

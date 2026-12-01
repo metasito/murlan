@@ -12,8 +12,9 @@ import { join } from 'path';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useAuth, type AuthUser } from '@/context/AuthContext';
+import { REQUEST_TIMEOUT_MS } from '@/lib/query-client';
 import { renderApp } from './harness/renderApp';
-import { route, unreachable, type HttpReply } from './mocks/http';
+import { route, silent, unreachable, type HttpReply } from './mocks/http';
 
 jest.mock('@/lib/errorReporting', () => ({
   ...jest.requireActual<object>('@/lib/errorReporting'),
@@ -62,6 +63,28 @@ describe('the boot check', () => {
     expect(await AsyncStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(CACHED));
 
     await view.unmount();
+  });
+
+  it('ends, keeping the cached user, when the request is never answered at all', async () => {
+    jest.useFakeTimers();
+    try {
+      const view = await renderApp(<Probe />, { cached: CACHED, me: silent, booted: false });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+      });
+      expect(view.getByTestId('loading').props.children).toBe('true');
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1);
+      });
+      expect(view.getByTestId('loading').props.children).toBe('false');
+      expect(view.getByTestId('user').props.children).toBe('Ana');
+      expect(await AsyncStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(CACHED));
+
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('keeps the cached user on a 503', async () => {
