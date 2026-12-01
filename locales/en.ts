@@ -471,6 +471,7 @@ export const en = {
   "offlineGame.quitConfirmConfirm": "Leave",
   "offlineGame.saveDiscardedTitle": "Saved match not restored",
   "offlineGame.saveDiscardedBody": "An update changed how matches are saved, so your unfinished offline match could not be picked up.",
+  "offlineGame.resumeUnavailableBody": "Your unfinished offline match is no longer available.",
 
   // -------------------------------------------------------------- onlineGame.*
   "onlineGame.reconnecting": "Reconnecting…",

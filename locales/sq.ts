@@ -472,6 +472,7 @@ export const sq: Record<keyof typeof en, string> = {
   "offlineGame.quitConfirmConfirm": "Dil",
   "offlineGame.saveDiscardedTitle": "Ndeshja e ruajtur nuk u rikthye",
   "offlineGame.saveDiscardedBody": "Një përditësim ndryshoi mënyrën si ruhen ndeshjet, prandaj ndeshja jote offline e papërfunduar nuk mund të vazhdohet.",
+  "offlineGame.resumeUnavailableBody": "Ndeshja jote offline e papërfunduar nuk është më e disponueshme.",
 
   // -------------------------------------------------------------- onlineGame.*
   "onlineGame.reconnecting": "Po rilidhet…",

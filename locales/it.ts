@@ -465,6 +465,7 @@ export const it: Record<keyof typeof en, string> = {
   "offlineGame.quitConfirmConfirm": "Esci",
   "offlineGame.saveDiscardedTitle": "Partita salvata non ripristinata",
   "offlineGame.saveDiscardedBody": "Un aggiornamento ha cambiato il modo in cui le partite vengono salvate, quindi la tua partita offline in corso non può essere ripresa.",
+  "offlineGame.resumeUnavailableBody": "La tua partita offline in sospeso non è più disponibile.",
 
   // -------------------------------------------------------------- onlineGame.*
   "onlineGame.reconnecting": "Riconnessione…",

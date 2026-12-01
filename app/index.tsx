@@ -38,6 +38,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { queryKey, useApi } from "@/lib/queries";
 import { useAuth } from "@/context/AuthContext";
 import { useLocalSession } from "@/context/gameHooks";
+import { useNotification } from "@/context/NotificationContext";
+import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useInvites } from "@/context/SocketContext";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useLoop, type Loop } from "@/lib/motion";
@@ -704,7 +706,8 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { user, loading: authLoading } = useAuth();
   const tutorialDecided = useRef(false);
-  const { hasSavedGame, resumeGame } = useLocalSession();
+  const { hasSavedGame, resumeGame, resetGame } = useLocalSession();
+  const { showNotification } = useNotification();
   const { invites: gameInvites } = useInvites();
   const { t } = useTranslation();
   const isLandscape = useIsLandscape();
@@ -792,7 +795,15 @@ export default function HomeScreen() {
   const go: Record<HomeAction, () => void> = {
     returnToTable: () => router.push("/(online)"),
     resume: () => {
-      if (resumeGame()) router.push("/game");
+      if (resumeOrDiscard({ resumeGame, resetGame })) {
+        router.push("/game");
+        return;
+      }
+      showNotification({
+        type: "game_info",
+        title: t("offlineGame.saveDiscardedTitle"),
+        message: t("offlineGame.resumeUnavailableBody"),
+      });
     },
     offline: () => router.push({ pathname: "/lobby", params: { mode: "bot" } }),
     friends: () => router.push("/(online)"),
