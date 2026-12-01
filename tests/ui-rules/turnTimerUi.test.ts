@@ -2,7 +2,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
-  canPassNow,
+  passKeyOf,
   turnTimerActive,
   urgentThresholdSeconds,
   pulseRepeats,
@@ -18,18 +18,20 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "..", "..");
 
 
-describe("canPassNow", () => {
+describe("passKeyOf", () => {
   test("you may pass when answering someone else's combination", () => {
-    assert.equal(canPassNow({ isMyTurn: true, isFinished: false, isNewTrick: false }), true);
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: false }), "pass");
   });
 
-  test("leading a round is compulsory — you cannot pass", () => {
-    assert.equal(canPassNow({ isMyTurn: true, isFinished: false, isNewTrick: true }), false);
+  test("leading a round is compulsory — the press is refused", () => {
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: true }), "lead");
   });
 
-  test("not your turn, or already out: never", () => {
-    assert.equal(canPassNow({ isMyTurn: false, isFinished: false, isNewTrick: false }), false);
-    assert.equal(canPassNow({ isMyTurn: true, isFinished: true, isNewTrick: false }), false);
+  test("not your turn, or already out: idle, even on a new trick", () => {
+    assert.equal(passKeyOf({ isMyTurn: false, isFinished: false, isNewTrick: false }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: false, isFinished: false, isNewTrick: true }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: true, isNewTrick: false }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: true, isNewTrick: true }), "idle");
   });
 });
 

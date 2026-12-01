@@ -53,8 +53,7 @@ export function tableFontSize(base: number, scale: number): number {
   return Math.max(base * scale, TABLE_TEXT_MIN);
 }
 
-// A key's label is a fixed box wide enough for it at the cap with ~0.6 px to spare; at the cap the
-// tracking gives back a quarter of itself so the label keeps a margin.
+// A key is a fixed box, so at the OS text cap its label gives back a quarter of its tracking to keep a margin.
 const TRACKING_KEPT_AT_FONT_CAP = 0.75;
 
 /** The tracking of a key's label, tightened once the OS text setting has reached the table's cap. */
