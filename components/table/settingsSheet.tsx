@@ -12,7 +12,7 @@ import { RAIL_TESTID } from "./chrome";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, FontSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, TOUCH_TARGET_MIN, Tracking, withAlpha } from "@/lib/theme";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { Slider } from "@/components/Slider";
 import { volumeText } from "@/lib/audioLevel";
@@ -179,7 +179,6 @@ function SheetSlider({
 const SHEET_W = 228;
 const SHEET_SHADOW = 34;
 const SHEET_SHADOW_Y = 12;
-const TITLE_TRACKING = 0.5;
 const TITLE_LEADING = 1.25;
 const FOOT_LEADING = 1.35;
 const EXIT_EDGE = 1.5;
@@ -350,7 +349,7 @@ export function GameSettingsSheet({
                 {
                   fontSize: titleSize,
                   lineHeight: titleSize * TITLE_LEADING,
-                  letterSpacing: TITLE_TRACKING * scale,
+                  letterSpacing: Tracking.title * scale,
                   paddingHorizontal: Spacing.xs * scale,
                   paddingTop: Spacing.xs * scale,
                 },

@@ -170,7 +170,7 @@ export const TeamColor = { A: Colors.gold, B: Colors.text } as const;
  * bare backdrop and on a card: a translucent gold took on whatever was behind it.
  */
 export const Selected = {
-  borderWidth: 1.5,
+  borderWidth: 1,
   borderColor: Colors.gold,
   backgroundColor: over(SURFACE, GOLD, GOLD_MUTED_ALPHA),
 } as const satisfies ViewStyle;
@@ -535,7 +535,6 @@ export const Font = {
   inter:           'Inter_400Regular',
   interMedium:     'Inter_500Medium',
   interSemiBold:   'Inter_600SemiBold',
-  rajdhaniMedium:  'Rajdhani_500Medium',
   rajdhaniSemiBold:'Rajdhani_600SemiBold',
   rajdhaniBold:    'Rajdhani_700Bold',
 } as const;
@@ -546,8 +545,11 @@ export const Tracking = {
   caps: 0.14,
   label: 1.5,
   title: 0.5,
-  /** A room code. */
+  /** A room code, and the room's own large one. */
   code: 6,
+  codeLarge: 10,
+  /** A card's rank: two glyphs drawn together read as one number. */
+  rank: -0.5,
 } as const;
 
 export const Type = {

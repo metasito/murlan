@@ -39,7 +39,7 @@ const PX = {
   between: 6,
   ringBelow: 4,
   labelTracking: FontSize.xs * Tracking.caps,
-  nameTracking: 0.5,
+  nameTracking: Tracking.title,
   nameGlow: 14,
   btnH: 40,
   btnPadH: 18,

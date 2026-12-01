@@ -32,7 +32,6 @@ const PREVIEW_SCALE = 1.5;
 const ON_FELT_SCALE = 0.8;
 const FELT_H = 64;
 const TILE_MAX_W = 112;
-const FRAME_BORDER = 2;
 const CHECK = 18;
 
 /** Face-down previews never draw a face; `CardView` still needs a card. */
@@ -170,13 +169,13 @@ const styles = StyleSheet.create({
   pressed: { opacity: Opacity.pressed },
   frame: {
     borderRadius: Radius.md,
-    borderWidth: FRAME_BORDER,
+    borderWidth: Selected.borderWidth,
     borderColor: Colors.border,
     backgroundColor: Colors.bgCard,
     padding: Spacing.xs,
     overflow: "hidden",
   },
-  frameSelected: { borderColor: Selected.borderColor, backgroundColor: Selected.backgroundColor },
+  frameSelected: Selected,
   check: {
     position: "absolute",
     top: Spacing.xxs,

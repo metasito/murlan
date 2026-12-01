@@ -32,7 +32,7 @@ import { useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
 import { useInvites, usePresence } from "@/context/SocketContext";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, Spacing, Radius, FontSize, Gradient, Highlight, Motion, TOUCH_TARGET_MIN, TopEdgeLight, Type } from '@/lib/theme';
+import { Colors, Font, Spacing, Radius, FontSize, Gradient, Highlight, Motion, TOUCH_TARGET_MIN, TopEdgeLight, Tracking, Type } from '@/lib/theme';
 import { MenuCard } from "@/components/MenuCard";
 import { ListDivider } from "@/components/HistoryRow";
 import { modeFits } from "@/lib/game/gameEngine";
@@ -69,8 +69,6 @@ const COPIED_FOR_MS = 1200;
 export const BOTS_OFFERED_AFTER_MS = 30_000;
 
 const LANDSCAPE_LEFT_W = 240;
-const CODE_TRACKING = 10;
-const CODE_TRACKING_COMPACT = 6;
 
 /** One second, as the countdown's step and as its ms-to-seconds divisor. */
 const COUNTDOWN_TICK_MS = 1_000;
@@ -784,13 +782,13 @@ const styles = StyleSheet.create({
     fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.hero,
     color: Colors.gold,
-    letterSpacing: CODE_TRACKING,
+    letterSpacing: Tracking.codeLarge,
   },
   codeTextCompact: {
     fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.xl,
     color: Colors.gold,
-    letterSpacing: CODE_TRACKING_COMPACT,
+    letterSpacing: Tracking.code,
   },
   codeActions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: Spacing.sm, marginTop: Spacing.xxs },
   codeActionsCompact: { gap: Spacing.xs, marginTop: 0 },

@@ -79,12 +79,11 @@ const STRING_TOKEN_MESSAGE =
 const SCALED_LITERAL_MESSAGE =
   'Use a FontSize, Radius or Spacing token. A one-off that fits no step may be a named module constant, but not a bare number in a style object.';
 
-const TYPE_LITERAL =
-  'Property[key.name="fontFamily"] > Literal, ' +
-  'Property[key.name="letterSpacing"] > Literal, ' +
-  'Property[key.name="letterSpacing"] > UnaryExpression > Literal';
+const TYPE_KEY = ':matches(Property[key.name=/^(fontFamily|letterSpacing)$/], Property[key.value=/^(fontFamily|letterSpacing)$/])';
+const TYPE_VALUE = ':matches(Literal, TemplateLiteral, UnaryExpression[argument.type="Literal"])';
+const TYPE_LITERAL = `${TYPE_KEY} > ${TYPE_VALUE}, ${TYPE_KEY} > ConditionalExpression > ${TYPE_VALUE}`;
 const TYPE_LITERAL_MESSAGE =
-  'Use Font and Tracking from @/lib/theme (Tracking.caps is a share of the font size). A face or a tracking written out is one the type scale cannot see.';
+  'Use Font and Tracking from @/lib/theme (Tracking.caps is a share of the font size). A face or a tracking written out is one the type scale cannot see, and so is a named constant holding one: derive it from Tracking.';
 
 const NOTICE_PAINT_PROPS = '/^(backgroundColor|border\\w*(Color|Width|Radius)|shadow\\w*|elevation|boxShadow)$/';
 const NOTICE_PAINT =

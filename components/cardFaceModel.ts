@@ -5,7 +5,7 @@
 // one set of numbers serves both card sizes.
 
 import type { Rank, Suit } from "@/lib/game/gameEngine";
-import { TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "../lib/tokens.ts";
+import { TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN, Tracking } from "../lib/tokens.ts";
 
 // ─── Scale ──────────────────────────────────────────────────────────────────
 //
@@ -184,7 +184,7 @@ const RANK_FONT_WIDE_RATIO = 12 / FACE_H;
 // "no rank glyph clips"). A fraction of card height keeps the two in step.
 const RANK_INSET_RATIO = 4.5 / FACE_H;
 const GLYPH_ADVANCE_EM = 0.55;
-export const LETTER_SPACING = -0.5;
+export const LETTER_SPACING = Tracking.rank;
 
 export function isWideRank(rank: string): boolean {
   return rank.length > 1;
