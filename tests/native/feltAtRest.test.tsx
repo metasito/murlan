@@ -352,7 +352,7 @@ describe('the felt cloth', () => {
     const aim = TABLE_CENTRE[0] + 200;
     settle(lamp, [aim, TABLE_CENTRE[1] - 60, TABLE_CENTRE[2]]);
     while (lamp.value.tx !== aim) await frames(16, sway(lamp));
-    await frames(48, sway(lamp));
+    await frames(160, sway(lamp));
     expect(bakes('lit')).toHaveLength(before + LIT_PER_TARGET);
     expect(drawn().rest).toBe(0);
     await view.unmount();

@@ -539,9 +539,8 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
     }
   );
   const [target, setTarget] = useState("");
-  const ends = !!withEnds;
   useAnimatedReaction(
-    () => (ends ? `${lamp.value.tx},${lamp.value.ty},${lamp.value.tr}` : ""),
+    () => `${lamp.value.tx},${lamp.value.ty},${lamp.value.tr}`,
     (now, before) => {
       if (now !== before) scheduleOnRN(setTarget, now);
     }
@@ -553,10 +552,10 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
   }, [weave, aim, gx, gy, stops, base]);
   // The ends of the lamp's next target, one a frame while it glides there, so settling bakes nothing.
   useEffect(() => {
-    if (!withEnds || !weave || !target) return;
+    if (!weave || !target) return;
     const cancels = CLOTH_ENDS.map((lean, i) => afterFrames(i + 1, () => endCloth(weave, target, stops, base, gx, gy, lean)));
     return () => cancels.forEach((cancel) => cancel());
-  }, [withEnds, weave, target, gx, gy, stops, base]);
+  }, [weave, target, gx, gy, stops, base]);
   const reduceMotion = usePrefersReducedMotion();
   useEffect(() => {
     if (!rest) return void settle.set(1);
