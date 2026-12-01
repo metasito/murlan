@@ -6,6 +6,7 @@
   "bannerDisplaces.spec.ts": 8.1,
   "bombShakeBounds.spec.ts": 9.8,
   "browserErrors.spec.ts": 0.9,
+  "canvasKitWarm.spec.ts": 20,
   "cardRects.spec.ts": 53.1,
   "cardScale.spec.ts": 5.8,
   "controlRail.spec.ts": 10.7,
