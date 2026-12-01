@@ -47,20 +47,21 @@ import { useLoop, type Loop } from "@/lib/motion";
 import { useEntrance } from "@/lib/useEntrance";
 import {
   Colors,
+  Font,
   FontSize,
-  Gradient,
-  Highlight,
   makeShadow,
   Motion,
   motionMs,
   Opacity,
   Radius,
-  Shadow,
   Spacing,
   TOUCH_TARGET_MIN,
+  Tracking,
   Type,
 } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
+import { MenuButton } from "@/components/MenuButton";
+import { MenuCard } from "@/components/MenuCard";
 import { SettingsModal } from "@/components/SettingsModal";
 import { Wordmark } from "@/components/Wordmark";
 import { a11yHidden, a11yState } from "@/lib/a11y";
@@ -219,54 +220,32 @@ function HomeHero({
   step: number;
 }) {
   const entrance = useEntrance(step);
-  const { style: pressed, press } = usePressScale();
 
   return (
-    <Animated.View style={[styles.heroShell, entrance, pressed]}>
-      <Pressable
+    <Animated.View style={entrance}>
+      <MenuButton
         testID="home-hero"
+        label={label}
+        size="lg"
         onPress={() => {
-          press();
           uiFeedback("light");
           onPress();
         }}
         accessibilityLabel={sublabel ? `${label}. ${sublabel}` : label}
-        {...a11yState({ role: "button" })}
-        style={({ pressed: down }) => [styles.hero, down && styles.pressed]}
-      >
-        <LinearGradient
-          colors={Gradient.menuButton}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0.35, y: 1 }}
-          style={StyleSheet.absoluteFill}
-          {...a11yHidden()}
-        />
-        <View pointerEvents="none" style={styles.heroHighlight} />
-        <View style={styles.heroDisc} {...a11yHidden()}>
-          <Ionicons name={icon} size={HERO_ICON} color={Colors.gold} {...a11yHidden()} />
-        </View>
-        <View style={styles.heroText} {...a11yHidden()}>
-          <Text style={styles.heroLabel} numberOfLines={1}>
-            {label}
-          </Text>
-          {sublabel ? (
-            <Text style={styles.heroSublabel} numberOfLines={1}>
-              {sublabel}
-            </Text>
-          ) : null}
-        </View>
-        <Ionicons name="chevron-forward" size={HERO_CHEVRON} color={Colors.bg} {...a11yHidden()} />
-      </Pressable>
+        icon={<Ionicons name={icon} size={HERO_ICON} color={Colors.bg} />}
+      />
+      {sublabel ? (
+        <Text style={styles.heroSublabel} numberOfLines={1} {...a11yHidden()}>
+          {sublabel}
+        </Text>
+      ) : null}
     </Animated.View>
   );
 }
 
-const HERO_ICON = 24;
-const HERO_CHEVRON = 22;
-const HERO_DISC = 48;
-const HERO_TRACKING = 0.5;
-const TILE_ICON = 22;
-const TILE_DISC = 44;
+const HERO_ICON = 22;
+const TILE_ICON = 24;
+const TILE_DISC = 48;
 const TILE_MIN_H = 104;
 const LOCK_ICON = 12;
 
@@ -302,42 +281,30 @@ function HomeModeTile({
         disabled={disabled}
         accessibilityLabel={disabled ? `${label}. ${reason}` : label}
         {...a11yState({ role: "button", disabled })}
-        style={({ pressed: down }) => [
-          styles.tile,
-          disabled && styles.tileDisabled,
-          down && styles.pressed,
-        ]}
+        style={({ pressed: down }) => [styles.tile, down && styles.pressed]}
       >
-        {disabled ? null : (
-          <LinearGradient
-            colors={Gradient.menuCard}
-            start={{ x: 0.2, y: 0 }}
-            end={{ x: 0.8, y: 1 }}
-            style={StyleSheet.absoluteFill}
-            {...a11yHidden()}
-          />
-        )}
-        <View pointerEvents="none" style={styles.tileHighlight} />
-        {disabled ? (
-          <View style={styles.tileLock} {...a11yHidden()}>
-            <Ionicons name="lock-closed" size={LOCK_ICON} color={Colors.textSecondary} {...a11yHidden()} />
+        <MenuCard muted={disabled} style={styles.tileCard} contentStyle={styles.tileContent}>
+          {disabled ? (
+            <View style={styles.tileLock} {...a11yHidden()}>
+              <Ionicons name="lock-closed" size={LOCK_ICON} color={Colors.textSecondary} {...a11yHidden()} />
+            </View>
+          ) : null}
+          <View style={[styles.tileDisc, disabled && styles.tileDiscDisabled]} {...a11yHidden()}>
+            <Ionicons
+              name={icon}
+              size={TILE_ICON}
+              color={disabled ? Colors.textMuted : Colors.gold}
+              {...a11yHidden()}
+            />
           </View>
-        ) : null}
-        <View style={[styles.tileDisc, disabled && styles.tileDiscDisabled]} {...a11yHidden()}>
-          <Ionicons
-            name={icon}
-            size={TILE_ICON}
-            color={disabled ? Colors.textMuted : Colors.gold}
+          <Text
             {...a11yHidden()}
-          />
-        </View>
-        <Text
-          {...a11yHidden()}
-          style={[styles.tileLabel, disabled && styles.tileLabelDisabled]}
-          numberOfLines={2}
-        >
-          {label}
-        </Text>
+            style={[styles.tileLabel, disabled && styles.tileLabelDisabled]}
+            numberOfLines={2}
+          >
+            {label}
+          </Text>
+        </MenuCard>
       </Pressable>
     </Animated.View>
   );
@@ -470,22 +437,17 @@ const goSignIn = () => router.push("/auth");
 function HomeSignIn() {
   const { t } = useTranslation();
   return (
-    <Pressable
+    <MenuButton
+      label={t("auth.tabLogin")}
+      variant="secondary"
+      size="sm"
+      fullWidth={false}
       onPress={() => {
         uiFeedback("light");
         goSignIn();
       }}
-      accessibilityLabel={t("auth.tabLogin")}
-      {...a11yState({ role: "button" })}
-      style={({ pressed }) => [styles.signIn, pressed && styles.pressed]}
-    >
-      <View {...a11yHidden()}>
-        <Ionicons name="log-in-outline" size={PILL_ICON} color={Colors.gold} {...a11yHidden()} />
-      </View>
-      <Text {...a11yHidden()} style={styles.signInText}>
-        {t("auth.tabLogin")}
-      </Text>
-    </Pressable>
+      icon={<Ionicons name="log-in-outline" size={PILL_ICON} color={Colors.gold} />}
+    />
   );
 }
 
@@ -659,21 +621,18 @@ function HomeInviteCard({
       <Text style={styles.inviteText} numberOfLines={1}>
         {t("home.inviteWaiting", { name: from })}
       </Text>
-      <Pressable
+      <MenuButton
         testID="home-invite-join"
+        label={t("home.inviteJoin")}
+        variant="secondary"
+        size="sm"
+        fullWidth={false}
         onPress={() => {
           uiFeedback("light");
           acceptInvite(roomCode);
           router.push("/(online)");
         }}
-        accessibilityLabel={t("home.inviteJoin")}
-        {...a11yState({ role: "button" })}
-        style={({ pressed }) => [styles.inviteJoin, pressed && styles.pressed]}
-      >
-        <Text {...a11yHidden()} style={styles.inviteJoinText}>
-          {t("home.inviteJoin")}
-        </Text>
-      </Pressable>
+      />
     </Animated.View>
   );
 }
@@ -1003,19 +962,6 @@ const styles = StyleSheet.create({
     borderWidth: HAIRLINE,
     borderColor: Colors.goldSoft,
   },
-  signIn: {
-    minHeight: TOUCH_TARGET_MIN,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.slim,
-    paddingHorizontal: Spacing.roomy,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.bgSurface,
-    borderWidth: HAIRLINE,
-    borderColor: Colors.goldBorder,
-  },
-  signInText: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.md, color: Colors.gold },
 
   wordmarkRow: { alignSelf: "center" },
   devBadge: {
@@ -1028,10 +974,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xxs,
   },
   devBadgeText: {
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: Font.interSemiBold,
     fontSize: FontSize.xxs,
     color: Colors.white,
-    letterSpacing: 1,
+    letterSpacing: Tracking.label,
   },
 
   portraitBody: { flex: 1 },
@@ -1039,47 +985,14 @@ const styles = StyleSheet.create({
   playBlock: { paddingHorizontal: Spacing.lg, gap: Spacing.cosy },
   portraitNav: { paddingHorizontal: Spacing.lg, marginTop: Spacing.md },
 
-  heroShell: { borderRadius: Radius.full, ...Shadow.button },
-  hero: {
-    minHeight: HERO_DISC + 2 * Spacing.sm,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.wide,
-    paddingLeft: Spacing.sm,
-    paddingRight: Spacing.roomy,
-    borderRadius: Radius.full,
-    overflow: "hidden",
-    backgroundColor: Colors.gold,
-  },
-  heroHighlight: {
-    position: "absolute",
-    top: 0,
-    left: Spacing.xl,
-    right: Spacing.xl,
-    height: HAIRLINE,
-    backgroundColor: Highlight.clear,
-  },
-  heroDisc: {
-    width: HERO_DISC,
-    height: HERO_DISC,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.bgCard,
-  },
-  heroText: { flex: 1 },
-  heroLabel: {
-    fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.xl,
-    color: Colors.bg,
-    letterSpacing: HERO_TRACKING,
-  },
-  heroSublabel: { fontFamily: "Inter_500Medium", fontSize: FontSize.xs, color: Colors.bg },
+  heroSublabel: { ...Type.caption, textAlign: "center" },
 
   tileGrid: { gap: Spacing.cosy },
   tileRow: { flexDirection: "row", gap: Spacing.cosy },
   tileSlot: { flex: 1 },
-  tile: {
+  tile: { flexGrow: 1, borderRadius: Radius.lg },
+  tileCard: { flexGrow: 1, marginBottom: 0 },
+  tileContent: {
     flexGrow: 1,
     minHeight: TILE_MIN_H,
     alignItems: "center",
@@ -1087,20 +1000,6 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.sm,
-    borderRadius: Radius.lg,
-    overflow: "hidden",
-    backgroundColor: Colors.felt,
-    borderWidth: HAIRLINE,
-    borderColor: Colors.goldBorder,
-  },
-  tileDisabled: { backgroundColor: Colors.bgCard, borderColor: Colors.border },
-  tileHighlight: {
-    position: "absolute",
-    top: 0,
-    left: Spacing.md,
-    right: Spacing.md,
-    height: HAIRLINE,
-    backgroundColor: Highlight.soft,
   },
   tileLock: { position: "absolute", top: Spacing.cosy, right: Spacing.cosy },
   tileDisc: {
@@ -1115,7 +1014,7 @@ const styles = StyleSheet.create({
   },
   tileDiscDisabled: { backgroundColor: "transparent", borderColor: Colors.border },
   tileLabel: {
-    fontFamily: "Rajdhani_600SemiBold",
+    fontFamily: Font.rajdhaniSemiBold,
     fontSize: FontSize.md,
     color: Colors.text,
     textAlign: "center",
@@ -1153,14 +1052,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.goldBorder,
   },
   inviteText: { ...Type.bodyStrong, flex: 1 },
-  inviteJoin: {
-    minHeight: TOUCH_TARGET_MIN,
-    justifyContent: "center",
-    paddingHorizontal: Spacing.roomy,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.gold,
-  },
-  inviteJoinText: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.md, color: Colors.bg },
 
   landscapeRow: { flex: 1, flexDirection: "row" },
   brandColumn: {
@@ -1223,7 +1114,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.bg,
   },
   badgeText: {
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: Font.interSemiBold,
     fontSize: FontSize.xxs,
     color: Colors.white,
   },

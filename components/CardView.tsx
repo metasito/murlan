@@ -10,6 +10,7 @@ import {
   cardContact,
   cardShadow,
   Colors,
+  Font,
   Layer,
   withAlpha,
 } from "@/lib/theme";
@@ -529,7 +530,7 @@ const styles = StyleSheet.create({
   },
   rankText: {
     position: "absolute",
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     letterSpacing: LETTER_SPACING,
     textAlign: "center",
   },

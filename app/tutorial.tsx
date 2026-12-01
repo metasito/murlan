@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import Animated, { FadeIn } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { uiFeedback } from "@/lib/device/feedback";
-import { leaveScreen } from "@/components/ScreenHeader";
+import { leaveScreen, ScreenHeader } from "@/components/ScreenHeader";
 import { Colors, Spacing, Radius, FontSize, Type, Motion } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { markTutorialSeen } from "@/lib/tutorialSeen";
@@ -27,7 +27,6 @@ import {
 } from "@/lib/tutorial/beats";
 import { clearProgress, loadResumeIndex, saveProgress } from "@/lib/tutorial/progress";
 import { useTranslation } from "@/lib/i18n";
-import { IconButton } from "@/components/IconButton";
 import { A11yStatus, a11yHidden } from "@/lib/a11y";
 import { TurnChip } from "@/components/table/notices/hud";
 import { CHIP_KEYS } from "@/components/turnTimerUi";
@@ -44,7 +43,7 @@ function FeedbackBox({ feedback }: { feedback: { ok: boolean; text: string } | n
           <Ionicons
             name={feedback.ok ? "checkmark-circle" : "close-circle"}
             size={18}
-            color={feedback.ok ? Colors.accent : Colors.dangerDim}
+            color={feedback.ok ? Colors.success : Colors.dangerDim}
             {...a11yHidden()}
           />
           <Text style={[styles.feedbackText, { color: feedback.ok ? Colors.text : Colors.dangerDim }]}>
@@ -159,25 +158,29 @@ export default function TutorialScreen() {
   const submitExchange = (b: ExchangeBeat) => settle(evaluateExchange(selectedIds, b, t));
 
   const header = (
-    <View style={styles.header}>
-      <IconButton name="chevron-back" label={t("tutorial.backA11yLabel")} onPress={goBack} />
-      <View style={styles.progressWrap}>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${((stepIndex + 1) / BEATS.length) * 100}%` }]} />
+    <ScreenHeader
+      onBack={goBack}
+      backLabel={t("tutorial.backA11yLabel")}
+      subtitle={
+        <View style={styles.progressWrap}>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${((stepIndex + 1) / BEATS.length) * 100}%` }]} />
+          </View>
+          <Text style={styles.progressText}>
+            {t("tutorial.progressText", { current: stepIndex + 1, total: BEATS.length })}
+          </Text>
         </View>
-        <Text style={styles.progressText}>
-          {t("tutorial.progressText", { current: stepIndex + 1, total: BEATS.length })}
-        </Text>
-      </View>
-      <MenuButton
-        label={t("tutorial.skip")}
-        onPress={handleSkip}
-        accessibilityLabel={t("tutorial.skipA11yLabel")}
-        variant="secondary"
-        size="sm"
-        fullWidth={false}
-      />
-    </View>
+      }
+      right={
+        <MenuButton
+          label={t("tutorial.skip")}
+          onPress={handleSkip}
+          accessibilityLabel={t("tutorial.skipA11yLabel")}
+          variant="ghost"
+          fullWidth={false}
+        />
+      }
+    />
   );
 
   function renderBody() {
@@ -368,13 +371,7 @@ export default function TutorialScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
-  },
-  progressWrap: { flex: 1, alignItems: "center", gap: Spacing.xxs },
+  progressWrap: { alignSelf: "stretch", alignItems: "center", gap: Spacing.xxs, paddingHorizontal: Spacing.sm },
   progressTrack: {
     width: "100%",
     height: 4,
@@ -387,10 +384,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     backgroundColor: Colors.gold,
   },
-  progressText: {
-    ...Type.caption,
-    letterSpacing: 1,
-  },
+  progressText: Type.caption,
   body: { width: "100%", maxWidth: 560, alignSelf: "center", gap: 0 },
 
   beatTitle: { ...Type.heading, marginBottom: Spacing.cosy },
@@ -415,7 +409,7 @@ const styles = StyleSheet.create({
   },
   clockRow: { alignItems: "flex-start", marginTop: Spacing.sm },
   stagedText: { ...Type.caption, color: Colors.dangerDim, marginTop: Spacing.sm },
-  stagedReady: { color: Colors.accent },
+  stagedReady: { color: Colors.success },
 
   highlightRing: {
     borderWidth: 2,
@@ -436,7 +430,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     borderWidth: 1,
   },
-  feedbackOk: { backgroundColor: Colors.accentMuted, borderColor: Colors.accent },
+  feedbackOk: { backgroundColor: Colors.successMuted, borderColor: Colors.success },
   feedbackError: { backgroundColor: Colors.redMuted, borderColor: Colors.dangerDim },
   feedbackText: { ...Type.body, flex: 1, lineHeight: 18 },
 

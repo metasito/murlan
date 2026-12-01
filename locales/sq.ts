@@ -114,6 +114,7 @@ export const sq: Record<keyof typeof en, string> = {
   "server.NO_VACANCY_TO_END": "Ende s'ka njeri për të votuar përfundimin e ndeshjes",
 
   // ---------------------------------------------------------------- auth.*
+  "auth.headerTitle": "Llogaria",
   "auth.subtitle": "Hyr për të luajtur online",
   "auth.tabLogin": "Hyr",
   "auth.tabRegister": "Krijo llogari",
@@ -998,11 +999,8 @@ export const sq: Record<keyof typeof en, string> = {
   "achievements.ironWill.desc": "Fito një ndeshje të plotë pa luajtur xhol në raundin e fundit.",
 
   // ------------------------------------------------------------- profile.*
-  "profile.lookTitle": "Pamja",
   "profile.lookCardBack": "Kurrizi i letrave",
   "profile.lookTableFelt": "Pëlhura e tavolinës",
-  "profile.youTitle": "Ti",
-  "profile.recordTitle": "Rezultatet",
   "profile.signedOutBody": "Luan offline pa llogari. Hyr për të ruajtur statistikat, vlerësimin dhe përsëritjet, dhe për të luajtur me miqtë.",
   "profile.signedOutAction": "Hyr",
   "profile.title": "Profili",

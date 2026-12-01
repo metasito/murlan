@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
-import { Colors, FontSize, Spacing, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Spacing, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { formatSeason, provisionalLeft } from "@/lib/game/rating";
@@ -30,7 +30,7 @@ const VALUE_SIZE = FontSize.hero + FontSize.sm;
 const styles = StyleSheet.create({
   block: { alignItems: "center", gap: Spacing.xxs, paddingBottom: Spacing.md },
   value: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: VALUE_SIZE,
     lineHeight: VALUE_SIZE,
     color: Colors.gold,

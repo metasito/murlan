@@ -49,7 +49,7 @@ import type { ArcCard } from "@/components/tableArc";
 import { BACK_SCALE, tableFontSize } from "@/components/cardFaceModel";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, LastCard, makeShadow, Motion, motionMs, Spacing, withAlpha } from "@/lib/theme";
+import { Colors, Font, LastCard, makeShadow, Motion, motionMs, Spacing, Tracking, withAlpha } from "@/lib/theme";
 import { pulseRepeats, RING_PULSE_MS, urgentThresholdSeconds } from "@/components/turnTimerUi";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { repeatTimes, thereAndBack, useAmbient } from "@/lib/motion";
@@ -838,9 +838,9 @@ const seatStyles = StyleSheet.create({
   },
   discActive: { borderColor: Colors.goldLitDisc },
   discInitials: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     color: Colors.text,
-    letterSpacing: 0.5,
+    letterSpacing: Tracking.title,
   },
   ring: { position: "absolute", top: 0 },
   ringClip: { position: "absolute", top: 0, overflow: "hidden" },
@@ -862,7 +862,7 @@ const seatStyles = StyleSheet.create({
     borderColor: Colors.gold,
   },
   countBubbleText: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     color: Colors.gold,
     fontVariant: ["tabular-nums"],
   },

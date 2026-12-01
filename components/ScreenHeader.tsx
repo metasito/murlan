@@ -7,7 +7,7 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import { IconButton } from "@/components/IconButton";
-import { Colors, FontSize, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, FontSize, Spacing, TOUCH_TARGET_MIN, Tracking, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 
 /** A typed URL or an opened link can start the stack here, with nothing under it. */
@@ -21,8 +21,12 @@ export function ScreenHeader({
   onBack,
   right,
   backLabel,
+  subtitle,
 }: {
-  title: string;
+  /** Omitted where the body below already names the screen. */
+  title?: string;
+  /** A string is set as a caption; a node is placed as given. */
+  subtitle?: React.ReactNode;
   /** Defaults to going back. Pass one where leaving needs a confirmation. */
   onBack?: () => void;
   /** Sits opposite the back control; the spacer that centres the title if absent. */
@@ -37,9 +41,14 @@ export function ScreenHeader({
         label={backLabel ?? t("common.back")}
         onPress={onBack ?? leaveScreen}
       />
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={styles.titleBlock}>
+        {title ? (
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+        ) : null}
+        {typeof subtitle === "string" ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle}
+      </View>
       {right ?? <View style={styles.balance} />}
     </View>
   );
@@ -55,12 +64,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
   },
+  titleBlock: { flex: 1, alignItems: "center" },
   title: {
-    flex: 1,
     textAlign: "center",
     ...Type.heading,
     fontSize: FontSize.xl,
-    letterSpacing: 0.5,
+    letterSpacing: Tracking.title,
   },
+  subtitle: { ...Type.caption, textAlign: "center" },
   balance: { width: TOUCH_TARGET_MIN },
 });

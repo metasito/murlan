@@ -21,7 +21,7 @@ import { GameMode, MatchLength, modeFits, teamForSeat } from "@/lib/game/gameEng
 import { BOT_PERSONALITIES, botSeatNames, getBotPersonality } from "@/lib/game/botPersonalities";
 import { DifficultyLadder } from "@/components/DifficultyLadder";
 import { Avatar, DIAMETER } from "@/components/Avatar";
-import { Colors, Spacing, FontSize, Type } from '@/lib/theme';
+import { Colors, Font, Spacing, FontSize, TeamColor, Tracking, Type } from '@/lib/theme';
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuButton } from "@/components/MenuButton";
 import { MatchLengthPicker, ModePicker, SeatCountPicker } from "@/components/lobbyPickers";
@@ -54,7 +54,7 @@ function PlayerRow({ config, team, onChange, isYou, isLast }: PlayerRowProps) {
         <View style={styles.playerInfo}>
           <Text style={styles.playerName} numberOfLines={1}>{config.name}</Text>
           {team && (
-            <Text style={[styles.teamTag, { color: team === "A" ? Colors.accent : Colors.gold }]}>
+            <Text style={[styles.teamTag, { color: TeamColor[team] }]}>
               {t("lobby.team", { team })}
             </Text>
           )}
@@ -314,14 +314,14 @@ const styles = StyleSheet.create({
     flexBasis: LADDER_MIN,
   },
   playerName: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.lg,
     color: Colors.text,
   },
   teamTag: {
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: Font.interSemiBold,
     fontSize: FontSize.xs,
-    letterSpacing: 0.5,
+    letterSpacing: Tracking.title,
   },
   startContainer: {
     position: "absolute",

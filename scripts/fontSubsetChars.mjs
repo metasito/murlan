@@ -7,9 +7,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-/** The six weights app/_layout.tsx loads, pinned by tests/tooling/assetBarrels.test.ts. */
+/** The weights app/_layout.tsx loads, pinned by tests/tooling/assetBarrels.test.ts. */
 export const WEB_FONTS = [
-  { pkg: "@expo-google-fonts/rajdhani", weight: "500Medium", family: "Rajdhani_500Medium" },
   { pkg: "@expo-google-fonts/rajdhani", weight: "600SemiBold", family: "Rajdhani_600SemiBold" },
   { pkg: "@expo-google-fonts/rajdhani", weight: "700Bold", family: "Rajdhani_700Bold" },
   { pkg: "@expo-google-fonts/inter", weight: "400Regular", family: "Inter_400Regular" },

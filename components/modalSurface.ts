@@ -1,5 +1,5 @@
 import { StyleSheet } from "react-native";
-import { Colors, FontSize, Radius, Shadow, Spacing, Type } from "@/lib/theme";
+import { Colors, FontSize, Radius, Shadow, Spacing, Tracking, Type } from "@/lib/theme";
 
 const CARD_MAX_W = 360;
 
@@ -23,5 +23,5 @@ export const modalSurface = StyleSheet.create({
     gap: Spacing.cosy,
     ...Shadow.overlay,
   },
-  title: { ...Type.heading, fontSize: FontSize.xl, letterSpacing: 0.5 },
+  title: { ...Type.heading, fontSize: FontSize.xl, letterSpacing: Tracking.title },
 });

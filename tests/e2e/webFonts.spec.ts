@@ -11,7 +11,6 @@ import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
 
 const FAMILIES = [
-  "Rajdhani_500Medium",
   "Rajdhani_600SemiBold",
   "Rajdhani_700Bold",
   "Inter_400Regular",

@@ -20,7 +20,7 @@ import {
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { cardRankText } from "@/lib/cardNames";
 import type { ReplayDto, ReplayMoment } from "@/lib/game/replay";
-import { Colors, FontSize, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import type { TFn } from "@/lib/i18n";
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   },
   buttonPrimary: { backgroundColor: Colors.gold, borderColor: Colors.gold },
   buttonText: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.sm,
     color: Colors.gold,
     paddingHorizontal: Spacing.sm,

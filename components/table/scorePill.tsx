@@ -35,11 +35,13 @@ import Svg, { Path, Rect } from "react-native-svg";
 import { TableText } from "./TableText";
 import {
   Colors,
+  Font,
   FontSize,
   Gradient,
   Layer,
   motionMs,
   TOUCH_TARGET_MIN,
+  Tracking,
   withAlpha,
 } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -77,7 +79,7 @@ const GLOW = withAlpha(Colors.goldLit, 0.55);
 const GLOW_BLUR = 18;
 const GAIN_FROM_SCALE = 0.5;
 const DISC_GLOW = withAlpha(Colors.goldLit, 0.6);
-const CAPS_TRACKING = FontSize.xs * 0.14;
+const CAPS_TRACKING = FontSize.xs * Tracking.caps;
 
 // The mockup's px, multiplied by `anchor.unit`.
 const PX = {
@@ -498,35 +500,35 @@ const styles = StyleSheet.create({
     borderColor: Colors.goldStrong,
   },
   chip: { position: "absolute", left: 0, top: 0, right: 0, flexDirection: "row", alignItems: "center" },
-  you: { fontFamily: "Rajdhani_600SemiBold", color: Colors.textMuted, textTransform: "uppercase" },
-  total: { fontFamily: "Rajdhani_700Bold", color: Colors.goldLit, fontVariant: ["tabular-nums"] },
-  of: { fontFamily: "Rajdhani_600SemiBold", color: Colors.textMuted },
+  you: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted, textTransform: "uppercase" },
+  total: { fontFamily: Font.rajdhaniBold, color: Colors.goldLit, fontVariant: ["tabular-nums"] },
+  of: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted },
   sep: { width: StyleSheet.hairlineWidth, backgroundColor: Colors.goldBorder },
   badge: { overflow: "hidden" },
-  badgeText: { fontFamily: "Rajdhani_700Bold", color: Colors.badgeInk },
+  badgeText: { fontFamily: Font.rajdhaniBold, color: Colors.badgeInk },
   track: { position: "absolute", backgroundColor: Colors.track, overflow: "hidden" },
   trackFill: { position: "absolute", left: 0, top: 0, bottom: 0 },
   header: { position: "absolute", left: 0, top: 0, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  head: { fontFamily: "Rajdhani_700Bold", color: Colors.gold, textTransform: "uppercase" },
+  head: { fontFamily: Font.rajdhaniBold, color: Colors.gold, textTransform: "uppercase" },
   headSub: { flexDirection: "row", alignItems: "center" },
-  sub: { fontFamily: "Rajdhani_600SemiBold", color: Colors.textMuted, textTransform: "uppercase" },
+  sub: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted, textTransform: "uppercase" },
   headRule: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth },
   row: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center", overflow: "hidden" },
   rowMine: { backgroundColor: Colors.goldMuted },
   rowMineBar: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: Colors.gold },
-  place: { fontFamily: "Rajdhani_700Bold", color: Colors.textSecondary, textAlign: "center", fontVariant: ["tabular-nums"] },
+  place: { fontFamily: Font.rajdhaniBold, color: Colors.textSecondary, textAlign: "center", fontVariant: ["tabular-nums"] },
   placeWon: { color: Colors.goldLit },
   disc: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: Colors.goldBorder },
   discWon: { borderColor: Colors.goldLit },
   actions: { position: "absolute", left: 0, top: 0 },
-  discText: { fontFamily: "Rajdhani_700Bold", color: Colors.text },
-  name: { flex: 1, fontFamily: "Rajdhani_600SemiBold", color: Colors.textSecondary, textTransform: "uppercase" },
+  discText: { fontFamily: Font.rajdhaniBold, color: Colors.text },
+  name: { flex: 1, fontFamily: Font.rajdhaniSemiBold, color: Colors.textSecondary, textTransform: "uppercase" },
   nameMine: { color: Colors.goldLit },
   bar: { backgroundColor: Colors.track, overflow: "hidden" },
   barFill: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, overflow: "hidden" },
   glow: { borderWidth: 1, borderColor: Colors.goldLit },
   tick: { position: "absolute", right: -1, width: 1, backgroundColor: Colors.goldStrong },
-  gain: { fontFamily: "Rajdhani_700Bold", color: Colors.goldLit, textAlign: "right", fontVariant: ["tabular-nums"] },
+  gain: { fontFamily: Font.rajdhaniBold, color: Colors.goldLit, textAlign: "right", fontVariant: ["tabular-nums"] },
   gainNone: { color: Colors.textSecondary },
-  rowTotal: { fontFamily: "Rajdhani_700Bold", color: Colors.text, textAlign: "right", fontVariant: ["tabular-nums"] },
+  rowTotal: { fontFamily: Font.rajdhaniBold, color: Colors.text, textAlign: "right", fontVariant: ["tabular-nums"] },
 });

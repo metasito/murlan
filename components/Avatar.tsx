@@ -4,7 +4,7 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, FontSize, Radius } from "@/lib/theme";
+import { Colors, Font, FontSize, Radius } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 
 export type AvatarSize = "sm" | "md" | "lg" | "xl";
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   vacant: { backgroundColor: Colors.bgCard },
   bot: { backgroundColor: Colors.bgElevated, borderWidth: RING, borderColor: Colors.goldSoft },
   ring: { borderWidth: RING, borderColor: Colors.gold },
-  initial: { fontFamily: "Rajdhani_700Bold", color: Colors.gold },
+  initial: { fontFamily: Font.rajdhaniBold, color: Colors.gold },
   botInitial: { color: Colors.text },
   badge: {
     position: "absolute",

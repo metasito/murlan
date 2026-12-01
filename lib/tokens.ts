@@ -3,6 +3,40 @@
 // adds the platform-aware Shadow.
 import type { TextStyle, ViewStyle } from "react-native";
 
+function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  const h = hex.replace("#", "");
+  return {
+    r: parseInt(h.substring(0, 2), 16),
+    g: parseInt(h.substring(2, 4), 16),
+    b: parseInt(h.substring(4, 6), 16),
+  };
+}
+
+/**
+ * A hex colour at reduced opacity, as the `rgba()` string a View style prop
+ * takes. SVG strokes/fills carry their own separate opacity attribute and
+ * never need this — it exists for the props that don't.
+ */
+export function withAlpha(hex: string, alpha: number): string {
+  const { r, g, b } = hexToRgb(hex);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+/** `top` at `alpha` laid over the opaque `base`, as one opaque hex: the same colour on every backdrop. */
+export function over(base: string, top: string, alpha: number): string {
+  const b = hexToRgb(base);
+  const t = hexToRgb(top);
+  const mix = (from: number, to: number) => Math.round(from + (to - from) * alpha).toString(16).padStart(2, "0");
+  return `#${mix(b.r, t.r)}${mix(b.g, t.g)}${mix(b.b, t.b)}`.toUpperCase();
+}
+
+const GOLD = '#C9A84C';
+const SURFACE = '#0E2920';
+const SUCCESS = '#4CAF50';
+const DANGER = '#C62828';
+/** The gold scale's chip step, which the selected state lays over an opaque surface. */
+const GOLD_MUTED_ALPHA = 0.15;
+
 export const Colors = {
   bg:           '#031008',
   // `bg` at zero alpha, for the clear end of a fade over it. Spelt out rather
@@ -11,14 +45,14 @@ export const Colors = {
   bgClear:      'rgba(3,16,8,0)',
   goldClear:    'rgba(201,168,76,0)',
   bgCard:       '#0A1F18',
-  bgSurface:    '#0E2920',
+  bgSurface:    SURFACE,
   bgElevated:   '#142E24',
 
   felt:         '#0B3B25',
   feltDark:     '#082B1A',
   feltLight:    '#0F4A30',
 
-  gold:         '#C9A84C',
+  gold:         GOLD,
   goldLight:    '#E2C06A',
   // The lit end of the gold: what the lamp leaves on a gold surface that is
   // currently the table's own subject — the seat on move, the turn chip, GIOCA.
@@ -31,7 +65,7 @@ export const Colors = {
   goldDim:      '#A07830',
   // Gold alpha scale. Pick by role, not by eye.
   goldGhost:  'rgba(201,168,76,0.06)', // wash behind large areas
-  goldMuted:  'rgba(201,168,76,0.15)', // chips, inactive pills
+  goldMuted:  withAlpha(GOLD, GOLD_MUTED_ALPHA), // chips, inactive pills
   goldSoft:   'rgba(201,168,76,0.2)',  // dividers, resting borders
   goldBorder: 'rgba(201,168,76,0.3)',  // card and row edges
   goldStrong: 'rgba(201,168,76,0.5)',  // active/selected, focus rings
@@ -43,15 +77,16 @@ export const Colors = {
   textSecondary:'rgba(240,234,214,0.75)',
   textMuted:    'rgba(240,234,214,0.58)',
 
-  accent:       '#22C55E',
-  accentMuted:  'rgba(34,197,94,0.15)',
-  success:      '#4CAF50',
+  // The one green: online, success, verified.
+  success:      SUCCESS,
+  successMuted: withAlpha(SUCCESS, 0.15),
+  // Notices only, never a team.
   info:         '#6b8ef5',
   // Alarm: error state and destructive action. Pick by role, not by eye.
-  danger:       '#E53935',              // fills, borders, icons, text at the large-text bar
-  dangerDim:    '#E8857E',              // the same alarm below that bar
-  dangerScrim:  'rgba(229,57,53,0.92)', // the lobby's error banner
-  redMuted:     'rgba(239,68,68,0.15)', // the error box's wash, bordered by dangerDim
+  danger:       DANGER,                       // fills, borders, icons, text at the large-text bar; white on it reads as body text
+  dangerDim:    '#E8857E',                    // the same alarm below that bar
+  dangerScrim:  withAlpha(DANGER, 0.92),      // the lobby's error banner
+  redMuted:     withAlpha(DANGER, 0.15),      // the error box's wash, bordered by dangerDim
   offlineAlert: '#D32F2F',              // the offline pill's fill: danger, deep enough for body-size white text
   // The lantern mockup's #turn.ok and #turn.bad: the turn pill carrying the connection, and `offline*`
   // also a refusal's float.
@@ -126,6 +161,19 @@ export const Colors = {
   podiumSilver: '#C0C0C0',
   podiumBronze: '#CD7F32',
 };
+
+/** A team's colour, the same on every screen. */
+export const TeamColor = { A: Colors.gold, B: Colors.text } as const;
+
+/**
+ * The selected state of a chip, a segment or a picker tile. Opaque, so it reads the same on the
+ * bare backdrop and on a card: a translucent gold took on whatever was behind it.
+ */
+export const Selected = {
+  borderWidth: 1,
+  borderColor: Colors.gold,
+  backgroundColor: over(SURFACE, GOLD, GOLD_MUTED_ALPHA),
+} as const satisfies ViewStyle;
 
 // Black washes for depth and modal backdrops.
 export const Scrim = {
@@ -483,16 +531,39 @@ export const FontSize = {
 
 // Weight comes from fontFamily, never fontWeight: the app bundles static font files,
 // so iOS would otherwise synthesise the weight. Loaded faces are in app/_layout.tsx.
+export const Font = {
+  inter:           'Inter_400Regular',
+  interMedium:     'Inter_500Medium',
+  interSemiBold:   'Inter_600SemiBold',
+  rajdhaniSemiBold:'Rajdhani_600SemiBold',
+  rajdhaniBold:    'Rajdhani_700Bold',
+} as const;
+
+/** Letter spacing in points, except `caps`, which is a share of the font size. */
+export const Tracking = {
+  /** Caps on the felt: the keys, the board, the score pill. Multiply by the font size. */
+  caps: 0.14,
+  label: 1.5,
+  title: 0.5,
+  /** A room code, and the room's own large one. */
+  code: 6,
+  codeLarge: 10,
+  /** A card's rank: two glyphs drawn together read as one number. */
+  rank: -0.5,
+} as const;
+
 export const Type = {
-  display:    { fontFamily: 'Rajdhani_700Bold',     fontSize: FontSize.hero, color: Colors.text },
-  title:      { fontFamily: 'Rajdhani_700Bold',     fontSize: FontSize.xxl,  color: Colors.text },
-  heading:    { fontFamily: 'Rajdhani_700Bold',     fontSize: FontSize.xl,   color: Colors.text },
-  subheading: { fontFamily: 'Rajdhani_600SemiBold', fontSize: FontSize.md,   color: Colors.textSecondary },
-  body:       { fontFamily: 'Inter_400Regular',     fontSize: FontSize.sm,   color: Colors.textSecondary },
-  bodyStrong: { fontFamily: 'Inter_500Medium',      fontSize: FontSize.sm,   color: Colors.text },
-  label:      { fontFamily: 'Rajdhani_600SemiBold', fontSize: FontSize.sm,   color: Colors.textSecondary },
-  caption:    { fontFamily: 'Inter_400Regular',     fontSize: FontSize.xs,   color: Colors.textMuted },
-  sectionLabel: { fontFamily: 'Rajdhani_600SemiBold', fontSize: FontSize.sm, color: Colors.gold, letterSpacing: 1.5, textTransform: 'uppercase' },
+  display:    { fontFamily: Font.rajdhaniBold,     fontSize: FontSize.hero, color: Colors.text },
+  title:      { fontFamily: Font.rajdhaniBold,     fontSize: FontSize.xxl,  color: Colors.text },
+  heading:    { fontFamily: Font.rajdhaniBold,     fontSize: FontSize.xl,   color: Colors.text },
+  subheading: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.md,   color: Colors.textSecondary },
+  body:       { fontFamily: Font.inter,            fontSize: FontSize.sm,   color: Colors.textSecondary },
+  bodyStrong: { fontFamily: Font.interMedium,      fontSize: FontSize.sm,   color: Colors.text },
+  label:      { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.sm,   color: Colors.textSecondary },
+  caption:    { fontFamily: Font.inter,            fontSize: FontSize.xs,   color: Colors.textMuted },
+  sectionLabel: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.sm, color: Colors.gold, letterSpacing: Tracking.label, textTransform: 'uppercase' },
+  /** A felt key and a match-board button. The table sets the size and `Tracking.caps` against its scale. */
+  key:        { fontFamily: Font.rajdhaniBold,     textTransform: 'uppercase' },
 } as const satisfies Record<string, TextStyle>;
 
 

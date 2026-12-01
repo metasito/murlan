@@ -8,7 +8,7 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
 } from 'react-native-reanimated';
-import { Colors, Spacing, Radius, FontSize, Gradient, Motion, Shadow, TopEdgeLight, TOUCH_TARGET_MIN } from '@/lib/theme';
+import { Colors, Font, Spacing, Radius, FontSize, Gradient, Motion, Shadow, TopEdgeLight, TOUCH_TARGET_MIN } from '@/lib/theme';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { useOwnedValue } from '@/lib/motion';
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
@@ -28,9 +28,10 @@ interface MenuButtonProps {
   fullWidth?: boolean;
   accessibilityLabel?: string;
   hint?: string;
+  testID?: string;
+  /** Working, with the label still shown: `loading` replaces it with a spinner. */
+  busy?: boolean;
 }
-
-const PRESSED_GHOST_BG = Colors.border;
 
 // Whole-pixel travel. The button holds a text label, and React Native
 // rasterises text before transforming it, so a fractional offset resamples the
@@ -40,7 +41,7 @@ const PRESS_TRAVEL = 2;
 export function MenuButton({
   label, onPress, variant = 'primary', size = 'md',
   disabled, loading, icon, style, fullWidth = true,
-  accessibilityLabel, hint,
+  accessibilityLabel, hint, testID, busy,
 }: MenuButtonProps) {
   const isDisabled = !!(disabled || loading);
   const reduceMotion = usePrefersReducedMotion();
@@ -63,6 +64,7 @@ export function MenuButton({
       style={[styles.shell, shellShadows[variant], fullWidth && styles.fullWidth, isDisabled && styles.disabled, animStyle]}
     >
       <Pressable
+        testID={testID}
         onPress={onPress}
         onPressIn={() => setPress(true)}
         onPressOut={() => setPress(false)}
@@ -70,11 +72,11 @@ export function MenuButton({
         hitSlop={Spacing.xs}
         accessibilityLabel={accessibilityLabel ?? label}
         {...hintProps.props}
-        {...a11yState({ role: "button", disabled: isDisabled, busy: !!loading })}
+        {...a11yState({ role: "button", disabled: isDisabled, busy: !!loading || !!busy })}
         style={[
           styles.base,
           styles[variant],
-          sizeStyles[size],
+          variant === 'ghost' ? styles.ghostSize : sizeStyles[size],
           fullWidth && styles.fullWidth,
           pressed && !isDisabled && pressedStyles[variant],
           style,
@@ -99,7 +101,7 @@ export function MenuButton({
             {icon ? <View {...a11yHidden()}>{icon}</View> : null}
             <Text
               {...a11yHidden()}
-              style={[styles.label, labelStyles[variant], sizeLabelStyles[size]]}
+              style={[styles.label, labelStyles[variant], variant !== 'ghost' && sizeLabelStyles[size]]}
               numberOfLines={2}
             >
               {label}
@@ -138,15 +140,17 @@ const styles = StyleSheet.create({
   secondary: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.gold },
   danger: { backgroundColor: Colors.danger },
   ghost: { backgroundColor: 'transparent' },
+  ghostSize: { minHeight: TOUCH_TARGET_MIN, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md },
 
   disabled: { opacity: 0.4 },
 });
 
+// A text link casts nothing: on the web a shadow on a transparent box draws the box's outline.
 const shellShadows = StyleSheet.create({
   primary: Shadow.button,
   secondary: Shadow.dark,
   danger: Shadow.dark,
-  ghost: Shadow.dark,
+  ghost: {},
 });
 
 const sizeStyles = StyleSheet.create({
@@ -162,10 +166,10 @@ const sizeLabelStyles = StyleSheet.create({
 });
 
 const labelStyles = StyleSheet.create({
-  primary: { color: Colors.bg, fontFamily: 'Rajdhani_700Bold' },
-  secondary: { color: Colors.gold, fontFamily: 'Rajdhani_600SemiBold' },
-  danger: { color: Colors.white, fontFamily: 'Rajdhani_700Bold' },
-  ghost: { color: Colors.textSecondary, fontFamily: 'Inter_400Regular' },
+  primary: { color: Colors.bg, fontFamily: Font.rajdhaniBold },
+  secondary: { color: Colors.gold, fontFamily: Font.rajdhaniSemiBold },
+  danger: { color: Colors.white, fontFamily: Font.rajdhaniBold },
+  ghost: { color: Colors.gold, fontFamily: Font.interSemiBold, fontSize: FontSize.md },
 });
 
 // Real pressed states — distinct from `disabled`, applied only while the
@@ -174,5 +178,5 @@ const pressedStyles = StyleSheet.create({
   primary: { backgroundColor: Colors.goldDark },
   secondary: { backgroundColor: Colors.goldMuted, borderColor: Colors.goldLight },
   danger: { backgroundColor: Colors.dangerDim },
-  ghost: { backgroundColor: PRESSED_GHOST_BG },
+  ghost: { backgroundColor: Colors.goldGhost },
 });

@@ -1,8 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
+import { MenuButton } from "@/components/MenuButton";
 import { modalSurface } from "@/components/modalSurface";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, FontSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { FontSize, Spacing, Type } from "@/lib/theme";
 
 export interface ConfirmRequest {
   title: string;
@@ -36,6 +37,7 @@ export function ConfirmDialog({
     // there is no cancel to fall back to.
     <AppModal
       visible={request !== null}
+      accessibilityLabel={request?.title}
       onRequestClose={dismissable ? onClose : () => {}}
     >
       {request && (
@@ -50,43 +52,27 @@ export function ConfirmDialog({
             <Text style={styles.body}>{request.body}</Text>
             <View style={styles.actions}>
               {request.cancelLabel !== undefined && (
-                <Pressable
-                  testID="confirm-cancel"
-                  onPress={onClose}
-                  accessibilityRole="button"
-                  accessibilityLabel={request.cancelLabel}
-                  style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-                >
-                  <Text style={styles.cancelLabel} {...a11yHidden()}>
-                    {request.cancelLabel}
-                  </Text>
-                </Pressable>
+                <View style={styles.action}>
+                  <MenuButton
+                    testID="confirm-cancel"
+                    label={request.cancelLabel}
+                    variant="ghost"
+                    onPress={onClose}
+                  />
+                </View>
               )}
-              <Pressable
-                testID="confirm-accept"
-                onPress={() => {
-                  onClose();
-                  request.onConfirm();
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={request.confirmLabel}
-                style={({ pressed }) => [
-                  styles.action,
-                  styles.accept,
-                  request.destructive && styles.acceptDestructive,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.acceptLabel,
-                    request.destructive && styles.acceptLabelDestructive,
-                  ]}
-                  {...a11yHidden()}
-                >
-                  {request.confirmLabel}
-                </Text>
-              </Pressable>
+              <View style={styles.action}>
+                <MenuButton
+                  testID="confirm-accept"
+                  label={request.confirmLabel}
+                  variant={request.destructive ? "danger" : "primary"}
+                  size="sm"
+                  onPress={() => {
+                    onClose();
+                    request.onConfirm();
+                  }}
+                />
+              </View>
             </View>
           </View>
         </View>
@@ -104,24 +90,9 @@ const styles = StyleSheet.create({
   body: { ...Type.body, lineHeight: BODY_LINE_H },
   actions: {
     flexDirection: "row",
+    alignItems: "center",
     gap: Spacing.sm,
     marginTop: Spacing.sm,
   },
-  action: {
-    flex: 1,
-    minWidth: TOUCH_TARGET_MIN,
-    minHeight: TOUCH_TARGET_MIN,
-    paddingHorizontal: Spacing.md,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Colors.borderStrong,
-  },
-  accept: { backgroundColor: Colors.gold, borderColor: Colors.gold },
-  acceptDestructive: { backgroundColor: Colors.danger, borderColor: Colors.danger },
-  pressed: { opacity: Opacity.pressed },
-  cancelLabel: { fontFamily: "Rajdhani_600SemiBold", fontSize: FontSize.md, color: Colors.text },
-  acceptLabel: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.md, color: Colors.bg },
-  acceptLabelDestructive: { color: Colors.white },
+  action: { flex: 1 },
 });

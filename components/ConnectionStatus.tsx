@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { Colors, FontSize, Radius, Spacing } from "@/lib/theme";
+import { Colors, Font, FontSize, Radius, Spacing } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
 
@@ -32,5 +32,5 @@ export function ConnectionStatus({
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   dot: { width: DOT, height: DOT, borderRadius: Radius.full },
-  text: { flexShrink: 1, fontFamily: "Inter_400Regular", fontSize: FontSize.sm, color: Colors.textMuted },
+  text: { flexShrink: 1, fontFamily: Font.inter, fontSize: FontSize.sm, color: Colors.textMuted },
 });

@@ -13,7 +13,7 @@ import { useTranslation } from "@/lib/i18n";
 import { markStale, stale } from "@/lib/queries";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, FontSize, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Tracking, Type } from "@/lib/theme";
 import {
   PLAYER_REPORT_DETAILS_MAX,
   PLAYER_REPORT_REASONS,
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   title: {
     ...Type.heading,
     color: Colors.gold,
-    letterSpacing: 0.5,
+    letterSpacing: Tracking.title,
     marginBottom: Spacing.xs,
   },
   body: { ...Type.body, color: Colors.textSecondary },
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     color: Colors.text,
-    fontFamily: "Inter_400Regular",
+    fontFamily: Font.inter,
     fontSize: FontSize.md,
     minHeight: TOUCH_TARGET_MIN * 2,
     padding: Spacing.cosy,

@@ -83,7 +83,7 @@ const BODY_TEXT_COLORS: Record<string, string> = {
   goldLight: Colors.goldLight,
   goldLit: Colors.goldLit,
   copper: Colors.copper,
-  accent: Colors.accent,
+  success: Colors.success,
 };
 
 for (const [name, color] of Object.entries(BODY_TEXT_COLORS)) {
@@ -141,13 +141,13 @@ test("Colors.textMuted clears body text contrast on felt (the previously-failing
   assert.ok(ratio >= BODY_MIN, `textMuted vs felt: ${ratio.toFixed(2)}:1`);
 });
 
-// --- white-on-danger button label (large text: Rajdhani_700Bold @ 18) ------
+// --- white-on-danger button label ------------------------------------------
 
-test("Colors.white on Colors.danger background clears large-text contrast (button labels)", () => {
-  // components/MenuButton.tsx renders white Rajdhani_700Bold @ FontSize.lg (18)
-  // on a Colors.danger background — large/bold text, so LARGE_MIN applies.
+test("Colors.white on Colors.danger clears body text contrast (button labels at every size)", () => {
+  // components/MenuButton.tsx renders white Rajdhani_700Bold on a Colors.danger fill, down to
+  // FontSize.md at size sm, under the 19px bold large-text bar.
   const ratio = contrastRatio(Colors.white, Colors.danger);
-  assert.ok(ratio >= LARGE_MIN, `white vs danger: ${ratio.toFixed(2)}:1`);
+  assert.ok(ratio >= BODY_MIN, `white vs danger: ${ratio.toFixed(2)}:1`);
 });
 
 // --- The table's two keys: GIOCA and PASSA (components/table/actions.tsx) --

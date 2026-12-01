@@ -15,21 +15,26 @@ interface MenuCardProps {
   padding?: Padding;
   /** Reaches the floor of whatever height the screen was given. */
   grow?: boolean;
+  /** Unlit and flat: something here cannot be used yet. */
+  muted?: boolean;
+  contentStyle?: ViewStyle;
 }
 
-export function MenuCard({ children, title, style, width = '100%', padding = 'md', grow = false }: MenuCardProps) {
+export function MenuCard({ children, title, style, width = '100%', padding = 'md', grow = false, muted = false, contentStyle }: MenuCardProps) {
   return (
     <View style={[styles.wrapper, grow && takesSlack, { width }, style]}>
       {title && (
         <SectionLabel style={styles.title}>{title}</SectionLabel>
       )}
-      <View style={[styles.card, paddingStyles[padding], grow && styles.cardGrow]}>
-        <LinearGradient
-          colors={CARD_GRADIENT}
-          start={{ x: 0.2, y: 0 }}
-          end={{ x: 0.8, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
+      <View style={[styles.card, muted ? styles.cardMuted : styles.cardLit, paddingStyles[padding], grow && styles.cardGrow, contentStyle]}>
+        {muted ? null : (
+          <LinearGradient
+            colors={CARD_GRADIENT}
+            start={{ x: 0.2, y: 0 }}
+            end={{ x: 0.8, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
         <View pointerEvents="none" style={styles.topHighlight} />
         {children}
       </View>
@@ -58,13 +63,13 @@ const styles = StyleSheet.create({
   // squeezed loses the tail of a list rather than scrolling it.
   cardGrow: takesSlack,
   card: {
-    backgroundColor: Colors.felt,
     borderRadius: Radius.lg,
     borderWidth: 1,
     borderColor: Colors.border,
     overflow: 'hidden',
-    ...Shadow.dark,
   },
+  cardLit: { backgroundColor: Colors.felt, ...Shadow.dark },
+  cardMuted: { backgroundColor: Colors.bgCard },
   topHighlight: {
     position: 'absolute',
     top: 0, left: Spacing.md, right: Spacing.md,

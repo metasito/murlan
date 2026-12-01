@@ -17,6 +17,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { Font } from "../../lib/tokens.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -57,7 +58,12 @@ function styledFontFamilies(): Set<string> {
   const out = new Set<string>();
   for (const [, src] of appSources()) {
     for (const m of src.matchAll(/fontFamily:\s*["']([^"']+)["']/g)) out.add(m[1]);
+    for (const m of src.matchAll(/\bFont\.(\w+)/g)) {
+      assert.ok(m[1] in Font, `Font.${m[1]} is not a face`);
+      out.add(Font[m[1] as keyof typeof Font]);
+    }
   }
+  assert.ok(out.size > 0, "no face found: the scan has stopped reading styles");
   return out;
 }
 

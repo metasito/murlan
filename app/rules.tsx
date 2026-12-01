@@ -15,7 +15,7 @@ import Animated, {
   ReduceMotion,
 } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, FontSize, motionMs, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, motionMs, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   fanOverlap: { marginLeft: FAN_OVERLAP },
   comboCopy: { flex: 1, gap: Spacing.xxs },
   comboName: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.lg,
     color: Colors.text,
   },
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   },
   faqQuestionText: {
     flex: 1,
-    fontFamily: "Rajdhani_600SemiBold",
+    fontFamily: Font.rajdhaniSemiBold,
     fontSize: FontSize.md,
     color: Colors.text,
     lineHeight: 20,
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
     right: 0,
   },
   faqAnswer: {
-    fontFamily: "Inter_400Regular",
+    fontFamily: Font.inter,
     fontSize: FontSize.sm,
     color: Colors.textSecondary,
     lineHeight: 20,

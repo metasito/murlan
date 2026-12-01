@@ -18,7 +18,7 @@ import {
   type CardBackId,
   type TableFeltId,
 } from "@/lib/cosmetics";
-import { Colors, FontSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Opacity, Radius, Selected, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 /**
  * The card back is drawn by `CardView` itself rather than by a swatch that
@@ -32,7 +32,6 @@ const PREVIEW_SCALE = 1.5;
 const ON_FELT_SCALE = 0.8;
 const FELT_H = 64;
 const TILE_MAX_W = 112;
-const FRAME_BORDER = 2;
 const CHECK = 18;
 
 /** Face-down previews never draw a face; `CardView` still needs a card. */
@@ -170,13 +169,13 @@ const styles = StyleSheet.create({
   pressed: { opacity: Opacity.pressed },
   frame: {
     borderRadius: Radius.md,
-    borderWidth: FRAME_BORDER,
+    borderWidth: Selected.borderWidth,
     borderColor: Colors.border,
     backgroundColor: Colors.bgCard,
     padding: Spacing.xs,
     overflow: "hidden",
   },
-  frameSelected: { borderColor: Colors.gold, backgroundColor: Colors.goldMuted },
+  frameSelected: Selected,
   check: {
     position: "absolute",
     top: Spacing.xxs,
@@ -192,7 +191,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   optionLabel: {
-    fontFamily: "Rajdhani_600SemiBold",
+    fontFamily: Font.rajdhaniSemiBold,
     fontSize: FontSize.sm,
     color: Colors.textSecondary,
     textAlign: "center",

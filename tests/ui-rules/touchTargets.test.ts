@@ -35,7 +35,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const SIZED_AT_RUNTIME: [string, number, string][] = [
   ["components/table/actions.tsx", 2, "PASSA and GIOCA take `actionBtnSize(scale)`, floored at ACTION_BTN_FLOOR"],
   ["components/table/chrome.tsx", 1, "the rail's knobs take `physicalTouchTarget(scale)`, floored at TOUCH_TARGET_MIN"],
-  ["components/MenuButton.tsx", 1, "the box is `styles[size]`, one of three steps the scan reads as declared styles in their own right"],
   ["components/table/settingsSheet.tsx", 1, "the exit button's box takes `minHeight: physicalTouchTarget(scale)` inline"],
   ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `PX.btnH * u` pill inside a box grown to the floor"],
   ["components/table/notices/netNotes.tsx", 2,"the end-match and next-round votes paint a pill notice inside a box `reach` grows to the floor"],
@@ -48,8 +47,8 @@ const SIZED_AT_RUNTIME: [string, number, string][] = [
  * `sweepSizes` call in `tests/e2e/tapTargets.spec.ts` that measures it on a rendered screen.
  */
 const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
-  ["components/FormField.tsx", 1, "a form's quiet link, its own label plus padding", "sign-in"],
   ["components/HistoryRow.tsx", 1, "a history row, the list's full width", "profile, after a round"],
+  ["components/MenuButton.tsx", 1, "a `fullWidth={false}` button, its label plus padding: Forgot password", "sign-in"],
   ["components/NotificationBanner.tsx", 1, "the banner body, the banner's full width", "notification banner"],
   ["components/ReplayControls.tsx", 1, "a move row, the move list's full width", "replay"],
   ["components/SegmentedControl.tsx", 1, "a segment, `flex: 1` in the track", "leaderboard"],
@@ -57,7 +56,7 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
   ["components/table/settingsSheet.tsx", 1, "a sheet row, the sheet's full width", "table settings sheet"],
   ["components/table/notices/hud.tsx", 1, "Riprova, the whole lost pill: its words plus the gold key", "turn pill, connection lost"],
   ["app/(online)/room.tsx", 2, "copy and share, an icon plus a label", "room, waiting for players"],
-  ["app/index.tsx", 8, "the hero, the mode tiles, the bottom nav, the sign-in pill, the profile chip, the avatar, the friends and ranking pills and the invite button, each a labelled block", "home"],
+  ["app/index.tsx", 5, "the mode tiles, the bottom nav, the profile chip, the avatar and the friends and ranking pills, each a labelled block", "home"],
   ["app/profile.tsx", 1, "a door row, the card's full width", "profile"],
   ["app/rules.tsx", 1, "an FAQ question, a labelled row", "rules, questions"],
 ];
@@ -230,19 +229,98 @@ test("every control whose width comes from layout is measured by a named sweep",
 // Without this the suite above passes on a scan that finds nothing, which is what a broken
 // reader looks like: no candidates, no failures, green.
 //
-// A floor against the reader breaking, never a census: it sits far below the
-// real count on purpose. Consolidating controls onto a shared component removes
-// candidates — #671 removed several — so a floor set near the count reds the
-// suite on an improvement, and the cheapest fix in that moment is to lower it
-// again, until the guard means nothing. Keep the slack.
-const PRESSABLE_FLOOR = 60;
+// A floor against the reader breaking, never a census. Consolidating controls onto
+// a shared component moves them from this count to the shared-use count, so the
+// two are also held together to the floor each had before a move: a move is
+// neutral there, and only a control the scan stops seeing lowers the total.
+const PRESSABLE_FLOOR = 56;
+const COVERAGE_FLOOR = 60 + 40;
+
+/**
+ * The shared controls, each one Pressable whose every box clears the floor. A screen that
+ * renders one holds a target the scan above meets only once, inside the component, so their
+ * uses are counted on their own, against their own floor.
+ */
+const SHARED_CONTROLS: Record<string, string[]> = {
+  MenuButton: ["sizeStyles.sm", "sizeStyles.md", "sizeStyles.lg", "styles.ghostSize"],
+  IconButton: ["styles.box"],
+  Toggle: ["styles.control"],
+};
+const SHARED_USE_FLOOR = 40;
+
+/** Every rendered use of a shared control, outside the file that declares it. */
+function sharedPressableUses(files: string[]): { file: string; control: string }[] {
+  return files.flatMap((file) => {
+    const source = blankComments(read(file));
+    return Object.keys(SHARED_CONTROLS).flatMap((control) =>
+      file === `components/${control}.tsx`
+        ? []
+        : [...source.matchAll(new RegExp(String.raw`<${control}\b`, "g"))].map(() => ({ file, control }))
+    );
+  });
+}
+
+test("a shared control is one Pressable, and every box it can take clears the floor", () => {
+  for (const [control, accessors] of Object.entries(SHARED_CONTROLS)) {
+    const source = blankComments(read(`components/${control}.tsx`));
+    assert.equal(pressableNodes(source).length, 1, `${control} renders more than one Pressable`);
+    const entries = styleSheetEntries(source);
+    for (const accessor of accessors) {
+      const body = entries.get(accessor);
+      assert.ok(body, `${control} no longer declares ${accessor}`);
+      const box = declaredBox(body, TOUCH_TARGET_MIN);
+      assert.ok((box.height ?? 0) >= TOUCH_TARGET_MIN, `${control} ${accessor} is ${box.height ?? "?"} tall`);
+    }
+  }
+});
+
+/**
+ * Controls that were hand-written Pressables and became MenuButtons, by the function that
+ * renders them. The raw floor was lowered by exactly these, so each must still be seen.
+ */
+const MOVED_TO_MENU_BUTTON: [string, string, number][] = [
+  ["app/index.tsx", "HomeHero", 1],
+  ["app/index.tsx", "HomeSignIn", 1],
+  ["app/index.tsx", "HomeInviteCard", 1],
+  ["components/FormField.tsx", "FormLink", 1],
+  ["components/ConfirmDialog.tsx", "ConfirmDialog", 2],
+];
+
+/** The source of `name`, from its declaration to the next top-level function. */
+function functionBody(source: string, name: string): string | undefined {
+  const start = source.search(new RegExp(String.raw`^(export )?function ${name}\b`, "m"));
+  if (start < 0) return undefined;
+  const rest = source.slice(start + 1);
+  const end = rest.search(/^(export )?function \w/m);
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+test("the shared controls are rendered where the screens put them", () => {
+  const files = scannedFiles(repoRoot);
+  const uses = sharedPressableUses(files);
+  assert.ok(uses.length > SHARED_USE_FLOOR, `only ${uses.length} uses of a shared control, against a floor of ${SHARED_USE_FLOOR}`);
+
+  const lost = MOVED_TO_MENU_BUTTON.flatMap(([file, owner, count]) => {
+    if (!files.includes(file)) return [`${file} is no longer scanned`];
+    const body = functionBody(blankComments(read(file)), owner);
+    const found = body ? [...body.matchAll(/<MenuButton\b/g)].length : 0;
+    return found === count ? [] : [`${file} ${owner}: ${found} MenuButtons, expected ${count}`];
+  });
+  assert.deepEqual(lost, []);
+});
+
+test("raw pressables and shared-control uses together cover what they did before a move", () => {
+  const files = scannedFiles(repoRoot);
+  const total = pressableBoxes(files, read).length + sharedPressableUses(files).length;
+  assert.ok(total >= COVERAGE_FLOOR, `${total} targets found, against a floor of ${COVERAGE_FLOOR}`);
+});
 // A share rather than a count, for the same reason: it does not move when controls are shared out.
 const MEASURED_SHARE = 0.7;
 
 test("the scan finds the app's controls, and reads a real box", () => {
   const candidates = pressableBoxes(scannedFiles(repoRoot), read);
   assert.ok(
-    candidates.length > PRESSABLE_FLOOR,
+    candidates.length >= PRESSABLE_FLOOR,
     `only ${candidates.length} pressables found, against a floor of ${PRESSABLE_FLOOR}`
   );
   // The count is what a consolidation moves; the spread is not. A reader that

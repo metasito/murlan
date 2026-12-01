@@ -12,7 +12,7 @@ import { RAIL_TESTID } from "./chrome";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, FontSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, TOUCH_TARGET_MIN, Tracking, withAlpha } from "@/lib/theme";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { Slider } from "@/components/Slider";
 import { volumeText } from "@/lib/audioLevel";
@@ -179,7 +179,6 @@ function SheetSlider({
 const SHEET_W = 228;
 const SHEET_SHADOW = 34;
 const SHEET_SHADOW_Y = 12;
-const TITLE_TRACKING = 0.5;
 const TITLE_LEADING = 1.25;
 const FOOT_LEADING = 1.35;
 const EXIT_EDGE = 1.5;
@@ -350,7 +349,7 @@ export function GameSettingsSheet({
                 {
                   fontSize: titleSize,
                   lineHeight: titleSize * TITLE_LEADING,
-                  letterSpacing: TITLE_TRACKING * scale,
+                  letterSpacing: Tracking.title * scale,
                   paddingHorizontal: Spacing.xs * scale,
                   paddingTop: Spacing.xs * scale,
                 },
@@ -443,7 +442,7 @@ const sheetStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.borderStrong,
   },
-  header: { fontFamily: "Rajdhani_700Bold", color: Colors.text, flexShrink: 0 },
+  header: { fontFamily: Font.rajdhaniBold, color: Colors.text, flexShrink: 0 },
   group: {
     flexShrink: 1,
     minHeight: 0,
@@ -465,8 +464,8 @@ const sheetStyles = StyleSheet.create({
   rowPressed: { backgroundColor: Colors.goldGhost },
   rowLeft: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
   rowLabels: { flexShrink: 1 },
-  rowLabel: { fontFamily: "Rajdhani_600SemiBold", color: Colors.text },
-  rowHint: { fontFamily: "Inter_400Regular", color: Colors.textMuted },
+  rowLabel: { fontFamily: Font.rajdhaniSemiBold, color: Colors.text },
+  rowHint: { fontFamily: Font.inter, color: Colors.textMuted },
   exit: {
     flexShrink: 0,
     flexDirection: "row",
@@ -478,6 +477,6 @@ const sheetStyles = StyleSheet.create({
     backgroundColor: EXIT_FILL,
   },
   exitPressed: { backgroundColor: Colors.redMuted },
-  exitLabel: { fontFamily: "Rajdhani_700Bold", color: Colors.dangerDim, flexShrink: 1 },
-  foot: { fontFamily: "Inter_400Regular", color: Colors.textMuted, textAlign: "center", flexShrink: 0 },
+  exitLabel: { fontFamily: Font.rajdhaniBold, color: Colors.dangerDim, flexShrink: 1 },
+  foot: { fontFamily: Font.inter, color: Colors.textMuted, textAlign: "center", flexShrink: 0 },
 });

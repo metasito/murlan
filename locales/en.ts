@@ -105,6 +105,7 @@ export const en = {
   "server.NO_VACANCY_TO_END": "There's nobody to vote on ending the match yet",
 
   // ---------------------------------------------------------------- auth.*
+  "auth.headerTitle": "Account",
   "auth.subtitle": "Sign in to play online",
   "auth.tabLogin": "Sign in",
   "auth.tabRegister": "Create account",
@@ -997,11 +998,8 @@ export const en = {
   "achievements.ironWill.desc": "Win an entire match without playing a Joker in the final round.",
 
   // ------------------------------------------------------------- profile.*
-  "profile.lookTitle": "Look",
   "profile.lookCardBack": "Card back",
   "profile.lookTableFelt": "Table felt",
-  "profile.youTitle": "You",
-  "profile.recordTitle": "Record",
   "profile.signedOutBody": "Play offline without an account. Sign in to keep your stats, your rating and your replays, and to play with friends.",
   "profile.signedOutAction": "Sign in",
   "profile.title": "Profile",

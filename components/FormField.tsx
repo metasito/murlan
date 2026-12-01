@@ -1,8 +1,9 @@
 import React, { ReactNode } from "react";
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { a11yHidden, a11yState } from "@/lib/a11y";
-import { Colors, FontSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { MenuButton } from "@/components/MenuButton";
+import { a11yHidden } from "@/lib/a11y";
+import { Colors, Font, FontSize, Radius, Spacing, Type } from "@/lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -52,7 +53,7 @@ export function FormNotice({ tone, text }: { tone: "error" | "success"; text: st
       <Ionicons
         name={error ? "alert-circle-outline" : "checkmark-circle-outline"}
         size={NOTICE_ICON}
-        color={error ? Colors.dangerDim : Colors.accent}
+        color={error ? Colors.dangerDim : Colors.success}
         {...a11yHidden()}
       />
       <Text style={[styles.noticeText, error ? styles.noticeTextError : styles.noticeTextSuccess]}>{text}</Text>
@@ -78,17 +79,17 @@ export function FormLink({
   busyLabel?: string;
 }) {
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityLabel={label}
-      {...a11yState({ role: "button", disabled, busy: !!busyLabel })}
-      style={({ pressed }) => [styles.link, pressed && styles.linkPressed, disabled && styles.linkDisabled]}
-    >
-      <Text style={styles.linkText} {...a11yHidden()}>
-        {busyLabel ?? label}
-      </Text>
-    </Pressable>
+    <View style={styles.link}>
+      <MenuButton
+        label={busyLabel ?? label}
+        accessibilityLabel={label}
+        onPress={onPress}
+        disabled={disabled}
+        busy={!!busyLabel}
+        variant="ghost"
+        fullWidth={false}
+      />
+    </View>
   );
 }
 
@@ -106,7 +107,7 @@ export const fieldStyles = StyleSheet.create({
     alignSelf: "stretch",
     paddingLeft: TEXT_INSET,
     paddingRight: Spacing.wide,
-    fontFamily: "Inter_400Regular",
+    fontFamily: Font.inter,
     fontSize: FontSize.md,
     color: Colors.text,
   },
@@ -126,15 +127,7 @@ const styles = StyleSheet.create({
     minHeight: FIELD_H,
   },
   glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },
-  link: {
-    alignSelf: "center",
-    minHeight: TOUCH_TARGET_MIN,
-    paddingHorizontal: Spacing.sm,
-    justifyContent: "center",
-  },
-  linkPressed: { opacity: Opacity.pressed },
-  linkDisabled: { opacity: Opacity.disabled },
-  linkText: { fontFamily: "Inter_500Medium", fontSize: FontSize.sm, color: Colors.goldLight, textAlign: "center" },
+  link: { alignSelf: "center" },
   notice: {
     flexDirection: "row",
     alignItems: "center",
@@ -143,8 +136,8 @@ const styles = StyleSheet.create({
     padding: Spacing.cosy,
   },
   noticeError: { backgroundColor: Colors.redMuted },
-  noticeSuccess: { backgroundColor: Colors.accentMuted },
-  noticeText: { fontFamily: "Inter_400Regular", fontSize: FontSize.sm, flex: 1 },
+  noticeSuccess: { backgroundColor: Colors.successMuted },
+  noticeText: { fontFamily: Font.inter, fontSize: FontSize.sm, flex: 1 },
   noticeTextError: { color: Colors.dangerDim },
-  noticeTextSuccess: { color: Colors.accent },
+  noticeTextSuccess: { color: Colors.success },
 });

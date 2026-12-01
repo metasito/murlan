@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { TableText } from "./TableText";
-import { Colors, FontSize, Gradient, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, Gradient, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, Type, withAlpha } from "@/lib/theme";
 import { tn, useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { positionLabel } from "@/lib/placement";
@@ -31,8 +31,6 @@ export interface MatchBoardActions {
   again: { onPress: () => void; testID: string; tally?: { votes: number; total: number; voted: boolean } } | null;
 }
 
-const CAPS_TRACKING_EM = 0.14;
-
 const PX = {
   box: 150,
   ring: 48,
@@ -40,8 +38,8 @@ const PX = {
   ringBorder: 1.5,
   between: 6,
   ringBelow: 4,
-  labelTracking: FontSize.xs * CAPS_TRACKING_EM,
-  nameTracking: 0.5,
+  labelTracking: FontSize.xs * Tracking.caps,
+  nameTracking: Tracking.title,
   nameGlow: 14,
   btnH: 40,
   btnPadH: 18,
@@ -243,7 +241,7 @@ export function BoardButton({
             style={[
               styles.btnText,
               primary && styles.btnTextPrimary,
-              { fontSize: tableFontSize(FontSize.sm, u), letterSpacing: FontSize.sm * CAPS_TRACKING_EM * u },
+              { fontSize: tableFontSize(FontSize.sm, u), letterSpacing: FontSize.sm * Tracking.caps * u },
             ]}
           >
             {label}
@@ -265,11 +263,11 @@ const styles = StyleSheet.create({
     borderRightColor: Colors.goldMuted,
   },
   ring: { alignItems: "center", justifyContent: "center", borderColor: Colors.goldStrong, backgroundColor: Colors.goldMuted },
-  label: { fontFamily: "Rajdhani_600SemiBold", color: Colors.textMuted, textTransform: "uppercase", textAlign: "center" },
-  name: { fontFamily: "Rajdhani_700Bold", color: Colors.text, textAlign: "center" },
+  label: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted, textTransform: "uppercase", textAlign: "center" },
+  name: { fontFamily: Font.rajdhaniBold, color: Colors.text, textAlign: "center" },
   nameMine: { color: Colors.goldLit, textShadowColor: withAlpha(Colors.goldLit, 0.5) },
   rating: { alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.goldSoft },
-  ratingLine: { fontFamily: "Rajdhani_700Bold", color: Colors.text, textAlign: "center", fontVariant: ["tabular-nums"] },
+  ratingLine: { fontFamily: Font.rajdhaniBold, color: Colors.text, textAlign: "center", fontVariant: ["tabular-nums"] },
   ratingGain: { color: Colors.goldLit },
   ratingLoss: { color: Colors.copper },
   finish: { color: Colors.text },
@@ -284,6 +282,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bgSurface,
   },
   btnPrimary: { borderColor: Colors.goldLit },
-  btnText: { fontFamily: "Rajdhani_700Bold", color: Colors.gold, textTransform: "uppercase" },
+  btnText: { ...Type.key, color: Colors.gold },
   btnTextPrimary: { color: Colors.bg },
 });
