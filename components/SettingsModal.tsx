@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useRouter, usePathname } from "expo-router";
-import Feather from "@expo/vector-icons/Feather";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSettings } from "@/context/SettingsContext";
 import { useBanner, useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
@@ -63,7 +63,7 @@ function SettingRow({
   stacked = false,
   children,
 }: {
-  icon: React.ComponentProps<typeof Feather>["name"];
+  icon: React.ComponentProps<typeof Ionicons>["name"];
   label: string;
   sublabel: string;
   stacked?: boolean;
@@ -72,7 +72,7 @@ function SettingRow({
   return (
     <View style={stacked ? styles.stackRow : styles.row}>
       <View style={styles.rowLeft}>
-        <Feather name={icon} size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
+        <Ionicons name={icon} size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
         <View style={styles.rowLabels}>
           <Text style={styles.label}>{label}</Text>
           <Text style={styles.sublabel}>{sublabel}</Text>
@@ -108,7 +108,7 @@ function ActionRow({
   busy = false,
   busyLabel,
 }: {
-  icon: React.ComponentProps<typeof Feather>["name"];
+  icon: React.ComponentProps<typeof Ionicons>["name"];
   label: string;
   hint: string;
   onPress: () => void;
@@ -128,10 +128,10 @@ function ActionRow({
       style={({ pressed }) => [styles.actionRow, pressed && !busy && styles.rowPressed, busy && styles.rowBusy]}
     >
       {a11yHint.node}
-      <Feather name={icon} size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
+      <Ionicons name={icon} size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
       <Text style={styles.actionLabel} {...a11yHidden()}>{busy && busyLabel ? busyLabel : label}</Text>
-      <Feather
-        name={leaves ? "external-link" : "chevron-right"}
+      <Ionicons
+        name={leaves ? "open-outline" : "chevron-forward"}
         size={TRAILING_ICON}
         color={Colors.textMuted}
         {...a11yHidden()}
@@ -316,7 +316,7 @@ export function SettingsModal({ visible, onClose }: Props) {
               hitSlop={Spacing.xs}
               style={({ pressed }) => [styles.closeBtn, pressed && { opacity: Opacity.pressed }]}
             >
-              <Feather name="x" size={FontSize.xl} color={Colors.text} {...a11yHidden()} />
+              <Ionicons name="close" size={FontSize.xl} color={Colors.text} {...a11yHidden()} />
             </Pressable>
           </View>
 
@@ -328,7 +328,7 @@ export function SettingsModal({ visible, onClose }: Props) {
           >
             <Group>
               <SettingRow
-                icon={soundVolume === 0 ? "volume-x" : "volume-2"}
+                icon={soundVolume === 0 ? "volume-mute-outline" : "volume-high-outline"}
                 label={t("settings.sounds")}
                 sublabel={t("settings.soundsSubtitle")}
                 stacked
@@ -340,7 +340,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                   valueText={volumeText(t, soundVolume)}
                 />
               </SettingRow>
-              <SettingRow icon="music" label={t("settings.music")} sublabel={t("settings.musicSubtitle")} stacked>
+              <SettingRow icon="musical-notes-outline" label={t("settings.music")} sublabel={t("settings.musicSubtitle")} stacked>
                 <Slider
                   value={musicVolume}
                   onValueChange={setMusicVolume}
@@ -352,7 +352,7 @@ export function SettingsModal({ visible, onClose }: Props) {
 
             <Group>
               {hapticsAvailable && (
-                <SettingRow icon="smartphone" label={t("settings.haptics")} sublabel={t("settings.hapticsSubtitle")}>
+                <SettingRow icon="phone-portrait-outline" label={t("settings.haptics")} sublabel={t("settings.hapticsSubtitle")}>
                   <Toggle
                     value={hapticsEnabled}
                     onValueChange={toggleHaptics}
@@ -361,7 +361,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                   />
                 </SettingRow>
               )}
-              <SettingRow icon="activity" label={t("settings.screenShake")} sublabel={t("settings.screenShakeSubtitle")}>
+              <SettingRow icon="pulse-outline" label={t("settings.screenShake")} sublabel={t("settings.screenShakeSubtitle")}>
                 <Toggle
                   value={screenShake}
                   onValueChange={setScreenShake}
@@ -369,7 +369,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                   a11yHint={t("settings.screenShakeA11yHint")}
                 />
               </SettingRow>
-              <SettingRow icon="film" label={t("settings.motion")} sublabel={t("settings.motionSubtitle")} stacked>
+              <SettingRow icon="film-outline" label={t("settings.motion")} sublabel={t("settings.motionSubtitle")} stacked>
                 <ChoiceChips
                   choices={MOTION_CHOICES.map((v) => ({ value: v, label: t(MOTION_LABELS[v]) }))}
                   value={motion}
@@ -378,7 +378,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                   a11yLabel={t("settings.motionA11yLabel")}
                 />
               </SettingRow>
-              <SettingRow icon="globe" label={t("settings.language")} sublabel={t("settings.languageSubtitle")} stacked>
+              <SettingRow icon="globe-outline" label={t("settings.language")} sublabel={t("settings.languageSubtitle")} stacked>
                 <ChoiceChips
                   choices={locales.map((code) => ({ value: code, label: localeLabels[code] }))}
                   value={locale}
@@ -404,9 +404,9 @@ export function SettingsModal({ visible, onClose }: Props) {
                   style={({ pressed }) => [styles.actionRow, pressed && styles.rowPressed]}
                 >
                   {bugHint.node}
-                  <Feather name="alert-circle" size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
+                  <Ionicons name="alert-circle-outline" size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
                   <Text style={styles.actionLabel} {...a11yHidden()}>{t("settings.reportBug")}</Text>
-                  <Feather
+                  <Ionicons
                     name={bugOpen ? "chevron-up" : "chevron-down"}
                     size={TRAILING_ICON}
                     color={Colors.textMuted}
@@ -442,7 +442,7 @@ export function SettingsModal({ visible, onClose }: Props) {
               </View>
               {user && (
                 <ActionRow
-                  icon="download"
+                  icon="download-outline"
                   label={t("settings.exportData")}
                   hint={t("settings.exportDataA11yHint")}
                   onPress={handleExport}
@@ -451,14 +451,14 @@ export function SettingsModal({ visible, onClose }: Props) {
                 />
               )}
               <ActionRow
-                icon="shield"
+                icon="shield-outline"
                 label={t("legal.privacyPolicy")}
                 hint={t("legal.opensInBrowserA11yHint")}
                 onPress={() => showLegalPage("privacy")}
                 leaves
               />
               <ActionRow
-                icon="file-text"
+                icon="document-text-outline"
                 label={t("legal.terms")}
                 hint={t("legal.opensInBrowserA11yHint")}
                 onPress={() => showLegalPage("terms")}
@@ -479,7 +479,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                     loggingOut && styles.rowBusy,
                   ]}
                 >
-                  <Feather name="log-out" size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
+                  <Ionicons name="log-out-outline" size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
                   <Text style={styles.logoutLabel} {...a11yHidden()}>
                     {t("settings.logout")}
                   </Text>
@@ -498,7 +498,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                   ]}
                 >
                   {deleteHint.node}
-                  <Feather name="trash-2" size={ICON} color={Colors.dangerDim} style={styles.icon} {...a11yHidden()} />
+                  <Ionicons name="trash-outline" size={ICON} color={Colors.dangerDim} style={styles.icon} {...a11yHidden()} />
                   <Text style={styles.deleteLabel} {...a11yHidden()}>
                     {deleting ? t("settings.deleting") : t("settings.deleteAccount")}
                   </Text>
