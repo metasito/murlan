@@ -42,7 +42,7 @@ import type { Pixels } from "@/lib/diagnostics/lampLegibility";
 import { CardGlow, Colors, motionMs, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { afterFrames } from "@/lib/motion";
-import { DESIGN, LIGHT_ABOVE, lightUniforms, SWAY, type Lamp, type LampNow, type Pool } from "./lampRig";
+import { DESIGN, LAMP_TARGETS, LIGHT_ABOVE, lightUniforms, SWAY, type Lamp, type LampNow, type Pool } from "./lampRig";
 import { isRested, NOT_SHOWN, nextShown, type Shown } from "./restEnds";
 import type { GlossTracks } from "./glossTrackStore";
 import { useGreyLayer } from "./greyLayer";
@@ -389,7 +389,7 @@ function settledAim(s: Lamp): string {
 }
 
 const CLOTH_ENDS = [-SWAY, SWAY] as const;
-const CACHED_TARGETS = 3;
+const CACHED_TARGETS = LAMP_TARGETS.length;
 const CACHED_CLOTHS = CACHED_TARGETS * CLOTH_ENDS.length;
 
 /** The cloth with the lamp `lean` points off its target, unflared, on the canvas's own device pixels: lit from the planes, or in one pass where there are none. */
@@ -539,9 +539,8 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
     }
   );
   const [target, setTarget] = useState("");
-  const ends = !!withEnds;
   useAnimatedReaction(
-    () => (ends ? `${lamp.value.tx},${lamp.value.ty},${lamp.value.tr}` : ""),
+    () => `${lamp.value.tx},${lamp.value.ty},${lamp.value.tr}`,
     (now, before) => {
       if (now !== before) scheduleOnRN(setTarget, now);
     }
@@ -553,10 +552,10 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
   }, [weave, aim, gx, gy, stops, base]);
   // The ends of the lamp's next target, one a frame while it glides there, so settling bakes nothing.
   useEffect(() => {
-    if (!withEnds || !weave || !target) return;
+    if (!weave || !target) return;
     const cancels = CLOTH_ENDS.map((lean, i) => afterFrames(i + 1, () => endCloth(weave, target, stops, base, gx, gy, lean)));
     return () => cancels.forEach((cancel) => cancel());
-  }, [withEnds, weave, target, gx, gy, stops, base]);
+  }, [weave, target, gx, gy, stops, base]);
   const reduceMotion = usePrefersReducedMotion();
   useEffect(() => {
     if (!rest) return void settle.set(1);

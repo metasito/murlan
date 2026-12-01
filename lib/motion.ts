@@ -177,15 +177,27 @@ export function afterFrames(frames: number, step: () => void): () => void {
   return () => cancelAnimationFrame(id);
 }
 
+const held = new WeakMap<Element, Animation>();
+
+// `getAnimations()` flushes style, so it is asked once per animation; a cancelled CSS animation reads `currentTime === null`.
+function animationOf(element: Element): Animation | undefined {
+  const kept = held.get(element);
+  if (kept && kept.currentTime !== null) return kept;
+  const found = element.getAnimations()[0];
+  if (found) held.set(element, found);
+  else held.delete(element);
+  return found;
+}
+
 /** Where the CSS animation on `element` is in its pass, in seconds; null where none runs. Web only. */
 export function ambientPlace(element: Element): number | null {
-  const timing = element.getAnimations()[0]?.effect?.getComputedTiming();
+  const timing = animationOf(element)?.effect?.getComputedTiming();
   return timing?.progress == null || typeof timing.duration !== "number" ? null : (timing.progress * timing.duration) / 1000;
 }
 
 /** Moves the CSS animation on `element` to `seconds` into its pass without restarting it, or holds or releases it. Web only. */
 export function steerAmbient(element: Element, steer: { place: number } | { paused: boolean }): void {
-  const animation = element.getAnimations()[0];
+  const animation = animationOf(element);
   if (!animation) return;
   if ("place" in steer) animation.currentTime = steer.place * 1000;
   else if (steer.paused) animation.pause();

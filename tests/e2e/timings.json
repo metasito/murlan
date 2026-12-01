@@ -1,10 +1,12 @@
 {
   "a11yOverlays.spec.ts": 12.4,
   "accountRecovery.spec.ts": 2.5,
+  "ambientQueries.spec.ts": 25,
   "ariaTwins.spec.ts": 2.2,
   "bannerDisplaces.spec.ts": 8.1,
   "bombShakeBounds.spec.ts": 9.8,
   "browserErrors.spec.ts": 0.9,
+  "canvasKitWarm.spec.ts": 20,
   "cardRects.spec.ts": 53.1,
   "cardScale.spec.ts": 5.8,
   "controlRail.spec.ts": 10.7,

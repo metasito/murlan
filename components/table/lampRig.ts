@@ -12,6 +12,8 @@ export const DESIGN = { width: 874, height: 402 } as const;
 
 export type LampTarget = FlyDirection | "centre";
 
+export const LAMP_TARGETS: readonly LampTarget[] = Object.keys({ top: true, bottom: true, left: true, right: true, centre: true } satisfies Record<LampTarget, true>) as LampTarget[];
+
 /** Design points; reach 1 is the size of the light on the page the owner tuned. */
 export type Pool = readonly [x: number, y: number, reach: number];
 
