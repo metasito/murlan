@@ -2,7 +2,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { MOTES, MOTE_ALPHA, TWINKLE_S, createAir, moteAlpha, moteCone, stepAir, twinkle, type Air } from "../../components/table/air.ts";
-import { LOOP_TWINKLES, offTickMs, buildMoteLoops, createLoopCache, loopAlpha, loopKeyframes, loopPlace, lightAt, swayFrom, buildFlight, mothAt, FLIGHT_S, stillAlphas, type RestLight } from "../../components/table/moteTracks.ts";
+import { LOOP_TWINKLES, moteDelayMs, offTickMs, buildMoteLoops, createLoopCache, loopAlpha, loopKeyframes, loopPlace, lightAt, swayFrom, buildFlight, mothAt, FLIGHT_S, stillAlphas, type RestLight } from "../../components/table/moteTracks.ts";
 import { LAMP_TARGETS, SWAY, lampControls, restingLamp, stepLamp } from "../../components/table/lampRig.ts";
 import { fixtureBlock, fixtureLine, runFixture } from "../helpers/lanternFixture.ts";
 import { mulberry32 } from "../support/game.ts";
@@ -276,6 +276,16 @@ describe("the offset that keeps the motes' steps off the frame tick", () => {
       assert.ok(nearestTick(frameMs, offTickMs(frameMs)) >= 0.099, `${nearestTick(frameMs, offTickMs(frameMs))} ticks`);
     });
   }
+
+  test("starts every mote the same distance off the tick, whatever its place, and moves them all together when the interval is measured", () => {
+    const loops = buildMoteLoops(createAir(mulberry32(1261)), 30);
+    for (const frameMs of [1000 / 60, 1000 / 120, 1000 / 144]) {
+      const phases = new Set(loops.map((l) => Math.round((moteDelayMs(loopPlace(l, 7.3, 30), frameMs) + loopPlace(l, 7.3, 30) * 1000) * 1e6)));
+      assert.equal(phases.size, 1, `${phases.size} different offsets at ${frameMs} ms`);
+      assert.ok(Math.abs([...phases][0]! / 1e6 + offTickMs(frameMs)) < 1e-6);
+    }
+    assert.notEqual(moteDelayMs(1, 1000 / 60), moteDelayMs(1, 1000 / 120));
+  });
 
   test("falls back to 60 Hz for an interval that is not a display's", () => {
     for (const bad of [0, -1, NaN, Infinity, 2, 100]) assert.equal(offTickMs(bad), 1000 / 120);

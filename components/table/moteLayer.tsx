@@ -9,7 +9,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { E2E_FAST, e2eMeasure } from "@/lib/e2eConfig";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { AMBIENT_HZ, ambient, ambientHold, frameIntervalMs } from "@/lib/motion";
+import { AMBIENT_HZ, ambient, ambientHold, useFrameIntervalMs } from "@/lib/motion";
 import { RestAir } from "@/lib/tokens";
 import { createAir, isDrawn, M, MOTE_STRIDE, type Air } from "./air";
 import { DESIGN, LAMP_TARGETS, LIGHT_ABOVE } from "./lampRig";
@@ -24,7 +24,7 @@ import {
   loopAlpha,
   loopPlace,
   mothAt,
-  offTickMs,
+  moteDelayMs,
   stillAlphas,
   SHADOW_RX_MAX,
   WING_HALF_MAX,
@@ -81,8 +81,8 @@ interface Playing {
   places: number[];
 }
 
-const Mote = memo(function Mote({ loop, keyframes, place, alpha, paused }: { loop: MoteLoop; keyframes: CSSAnimationKeyframes; place: number; alpha: number; paused: boolean }) {
-  const motion = useMemo(() => ambient({ keyframes, duration: loop.L * MS, delay: -place * MS - offTickMs(frameIntervalMs()), paused }), [keyframes, loop.L, place, paused]);
+const Mote = memo(function Mote({ loop, keyframes, place, alpha, paused, frameMs }: { loop: MoteLoop; keyframes: CSSAnimationKeyframes; place: number; alpha: number; paused: boolean; frameMs: number }) {
+  const motion = useMemo(() => ambient({ keyframes, duration: loop.L * MS, delay: moteDelayMs(place, frameMs), paused }), [keyframes, loop.L, place, paused, frameMs]);
   const box = useMemo(() => boxOf(loop.r), [loop.r]);
   return <Animated.View testID="air-mote" style={[box, { opacity: alpha }, motion]} />;
 });
@@ -116,6 +116,7 @@ const Moth = memo(function Moth({ stops, paused }: { stops: FlightStop[]; paused
 export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | "sy"> & Partial<Pick<LampRig, "stillLight">> }) {
   const { lamp, now, stillLight, sx, sy } = rig;
   const reduced = usePrefersReducedMotion();
+  const frameMs = useFrameIntervalMs();
   const [frozen, setFrozen] = useState(false);
   const elapsed = useAirClock(frozen);
   const [air] = useState<Air>(() => createAir(tableRng()));
@@ -237,7 +238,7 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
         {playing &&
           loops?.map((l, k) => {
             const keyframes = playing.sets[k];
-            return keyframes ? <Mote key={l.i} loop={l} keyframes={keyframes} place={playing.places[k]!} alpha={loopAlpha(l, playing.light, playing.places[k]!)} paused={frozen} /> : null;
+            return keyframes ? <Mote key={l.i} loop={l} keyframes={keyframes} place={playing.places[k]!} alpha={loopAlpha(l, playing.light, playing.places[k]!)} paused={frozen} frameMs={frameMs} /> : null;
           })}
         {still?.map((a, i) => (isDrawn(a) ? <Still key={i} x={air.m[i * MOTE_STRIDE + M.x]} y={air.m[i * MOTE_STRIDE + M.y]} r={air.m[i * MOTE_STRIDE + M.r]} alpha={a} /> : null))}
         {flight && <Moth key={flight.id} stops={flight.stops} paused={frozen} />}

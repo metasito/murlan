@@ -78,8 +78,12 @@ test("end B, the gloss and the motes hold their value between steps", async ({ p
 test("the moth's anchors are what the frames test hides", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await restedTable(page, baseURL!);
-  await page.waitForFunction((sel) => document.querySelectorAll(sel).length === 2, MOTH, { timeout: 60_000 });
-  expect(await page.locator(MOTH).count(), "the moth's two anchors").toBe(2);
+  await page.waitForFunction(
+    () => (window as unknown as { murlanTrace: { frames: { onsets: string[] }[] } }).murlanTrace.frames.some((f) => f.onsets.includes("moment:moth")),
+    undefined,
+    { timeout: 30_000 }
+  );
+  await expect(page.locator(MOTH), "the moth's two anchors").toHaveCount(2);
 });
 
 test("a rested table draws a frame only when something visible changed", async ({ page, baseURL }) => {

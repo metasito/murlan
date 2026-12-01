@@ -56,7 +56,7 @@ the mockup wins.
   a 2x cap, so a cap removes 82% of the weave's contrast, and drawing it at the cap's pixels aliases into the plaid of
   `8b7b571ca`. The 33 fps that motivated it was taken at 4x CPU throttle, which a pixel cap does not move. In play,
   with the blurred card shadows and glow off, the window's total GPU time falls 16% (730 against 864 ms); the
-  per-frame figure is noise-dominated and is not quoted. The felt's share is under the 20% that would have justified a cap or held shadow and glow images. A cap needs a new decision with a moire plan.
+  per-frame figure is noise-dominated and is not quoted. The 16% above is the share of the window's GPU time that the shadows and glow cost, under the 20% that would have justified a cap or held shadow and glow images. A cap needs a new decision with a moire plan.
 
 ## Consequences
 
