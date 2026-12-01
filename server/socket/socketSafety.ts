@@ -234,10 +234,11 @@ export function onEvent<E extends keyof InboundSchemas>(
         decline(refusal("SERVER_ERROR"));
       }
     });
-    const settled = track(run.catch((err: unknown) => {
+    const contained = run.catch((err: unknown) => {
       logger.error({ err, event, userId: socket.data?.userId }, "Socket refusal could not be sent");
-    }));
-    if (!options.unqueued) socket.data.intentQueue = settled;
+    });
+    if (options.unqueued) void track(contained);
+    else socket.data.intentQueue = track(contained);
   }) as Parameters<typeof socket.on<E>>[1]);
 }
 
