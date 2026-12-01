@@ -365,10 +365,10 @@ describe("the turn chip and its clocks", () => {
     assert.deepEqual(shown.clock, { active: true, revealed: true, warns: false });
   });
 
-  test("a turn's clock warns exactly when it runs", () => {
+  test("a turn's clock always warns: only a cast vote's does not", () => {
     for (const isMyTurn of [true, false]) {
       const { clock } = turnPresentation({ ...base, shownTurnIsMine: isMyTurn, isMyTurn, timer: { seconds: 20, table: "online" } });
-      assert.equal(clock.warns, clock.active);
+      assert.equal(clock.warns, true);
     }
   });
 

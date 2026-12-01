@@ -46,16 +46,25 @@ export function celebratesViewer(
   viewerId: string | undefined,
   isTeamMode: boolean
 ): boolean {
-  if (viewerId === undefined) return false;
-  const viewerTeam = players.find((p) => p.id === viewerId)?.team;
-  for (const id of candidates) {
-    const seat = id === undefined ? undefined : players.find((p) => p.id === id);
-    if (!seat) continue;
-    return isTeamMode && seat.team !== undefined
-      ? seat.team === viewerTeam
-      : seat.id === viewerId;
-  }
-  return false;
+  const named = candidates.find((id) => players.some((p) => p.id === id));
+  return onViewersSide(players, named, viewerId, isTeamMode);
+}
+
+/**
+ * Whether the seat `id` names is `viewerId`'s side: the viewer's own, or in team mode its teammate's.
+ * False for a viewer holding no seat, which is what a spectator is passed as.
+ */
+export function onViewersSide(
+  players: readonly { id: string; team?: string }[],
+  id: string | undefined,
+  viewerId: string | undefined,
+  isTeamMode: boolean
+): boolean {
+  const seat = players.find((p) => p.id === id);
+  if (viewerId === undefined || !seat) return false;
+  return isTeamMode && seat.team !== undefined
+    ? seat.team === players.find((p) => p.id === viewerId)?.team
+    : seat.id === viewerId;
 }
 
 /**

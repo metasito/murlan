@@ -155,6 +155,25 @@ describe('the pass that closes a trick', () => {
     await r.unmount();
   });
 
+  it('sounds the watched seat\'s trick as another\'s to a spectator, who has no side', async () => {
+    const watched = (s: GameState) => (
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <GameTable gameState={s} viewerSeat={0} spectating onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
+      </SafeAreaProvider>
+    );
+    const r = await render(watched(state({ lastPlayedCombination: single(KING), lastPlayedBy: 0, currentTurnIndex: 1, lastMove: { seq: 1, kind: 'play', seat: 0 } })));
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+    newEpoch();
+
+    await act(async () => r.rerender(watched(state({ lastPlayedBy: 0, currentTurnIndex: 0, lastMove: { seq: 2, kind: 'pass', seat: 1, closedTrick: true } }))));
+    expect(startsOf('trick_win_theirs')).toHaveLength(1);
+    expect(startsOf('trick_win')).toHaveLength(0);
+
+    await r.unmount();
+  });
+
   it('sounds a trick the viewer\'s partner took as the viewer\'s side\'s', async () => {
     const teams = (over: Partial<GameState>) =>
       state({

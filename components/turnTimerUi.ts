@@ -178,7 +178,7 @@ export function turnPresentation(i: {
       spoken: exchange.chip ?? say(SPOKEN_KEYS[state]),
       lit: exchange.chip === null ? state === "yourTurn" : exchange.choiceOpen && exchange.viewerIsWinner,
     },
-    clock: vote ? { active: true, revealed: true, warns: !vote.voted } : { active, revealed: clockShown, warns: active },
+    clock: vote ? { active: true, revealed: true, warns: !vote.voted } : { active, revealed: clockShown, warns: true },
     seatClock,
     clockSeat: seatClock ? onClock : null,
     window: vote

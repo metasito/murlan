@@ -97,7 +97,7 @@ import { lampOval, lampPools } from "@/components/table/lampRig";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import { useRoundEnding } from "@/components/table/useRoundEnding";
 import { roundVoteShown } from "@/lib/timeline/roundEnding";
-import { roundOutcomeFor, matchOutcomeFor, scoredOutcome } from "@/lib/game/matchState";
+import { roundOutcomeFor, matchOutcomeFor, onViewersSide, scoredOutcome } from "@/lib/game/matchState";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { HandRow } from "@/components/table/handRow";
 import { RotateOverlay } from "@/components/table/rotateOverlay";
@@ -379,6 +379,7 @@ export function GameTable({
 
   const players = gameState.players;
   const viewer = players[viewerSeat];
+  const sideId = spectating ? undefined : viewer?.id;
   const isMyTurn = viewerOwnsSeat(gameState.currentTurnIndex, viewerSeat, spectating);
   const isFinished = viewer?.finishPosition !== undefined;
   // The round's end places the last player too, still holding cards: they keep their hand, untold.
@@ -485,7 +486,7 @@ export function GameTable({
       scores: matchScore.scores,
       placementPoints,
       finishingOrder: gameState.finishingOrder,
-      viewerId: spectating ? undefined : viewer?.id,
+      viewerId: sideId,
     });
   const matchBoard =
     pillStandings && matchScore && matchActions
@@ -605,8 +606,8 @@ export function GameTable({
   const landingSignal = useSharedValue<LandingSignal>(NO_LANDING);
   const timeline = useTableTimeline();
   const isTeamMode = gameState.gameMode === "teams";
-  const outcome = roundOutcomeFor(players, gameState.finishingOrder, placementPoints, viewer?.id, isTeamMode);
-  const matchOutcome = matchOutcomeFor(players, matchWinners ?? [], viewer?.id, isTeamMode);
+  const outcome = roundOutcomeFor(players, gameState.finishingOrder, placementPoints, sideId, isTeamMode);
+  const matchOutcome = matchOutcomeFor(players, matchWinners ?? [], sideId, isTeamMode);
   const {
     passaFlashStyle,
     kickStyle,
@@ -619,9 +620,7 @@ export function GameTable({
     isFinished,
     canPass,
     lastMove: gameState.lastMove,
-    pileIsOurs:
-      viewerOwnsSeat(gameState.lastPlayedBy, viewerSeat, spectating) ||
-      (isTeamMode && !spectating && viewer?.team !== undefined && players[gameState.lastPlayedBy]?.team === viewer.team),
+    pileIsOurs: onViewersSide(players, players[gameState.lastPlayedBy]?.id, sideId, isTeamMode),
     scrubbed,
     roundOver: gameState.roundOver,
     outcome: scoredOutcome(outcome, gameState.finishingOrder, placementPoints),
@@ -826,7 +825,7 @@ export function GameTable({
   const onTop = top?.combo ?? null;
   const closer = top ? players[top.playedBy] : undefined;
   const closedByWinners =
-    roundShown === "won" && closer !== undefined && (isTeamMode ? closer.team === viewer?.team : closer.id === viewer?.id);
+    roundShown === "won" && onViewersSide(players, closer?.id, sideId, isTeamMode);
   const comboLabel = comboText(onTop, t);
 
   // Named off the trick, not `gameState.lastPlayedBy` — the pile lags the
