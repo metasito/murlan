@@ -18,6 +18,11 @@ describe("nextFloat", () => {
     assert.deepEqual(withdrawn, { id: 1, kind: "autoPass", text: "AUTO-PASS", live: false });
   });
 
+  test("a float reads as a sentence of its own, though a refusal's words are written to sit inside one", () => {
+    assert.equal(raised(null, "reject", "devi rispondere con lo stesso tipo di combinazione, oppure passare").text, "Devi rispondere con lo stesso tipo di combinazione, oppure passare");
+    assert.equal(raised(null, "toast", "është radha jote").text, "Është radha jote");
+  });
+
   test("nothing changing returns the float standing, by identity", () => {
     const standing = raised(null, "pass", "PASSED");
     assert.equal(nextFloat(standing, quiet, LABELS), standing);
@@ -25,20 +30,20 @@ describe("nextFloat", () => {
   });
 
   test("a move that is not the viewer's pass silences a live float without replacing it", () => {
-    const standing = raised(null, "toast", "nope");
+    const standing = raised(null, "toast", "Nope");
     assert.deepEqual(nextFloat(standing, { ...quiet, viewerPassed: false }, LABELS), { ...standing, live: false });
   });
 
   test("an auto-pass notice re-titles only a live pass", () => {
-    const toast = raised(null, "toast", "nope");
+    const toast = raised(null, "toast", "Nope");
     assert.equal(nextFloat(toast, { ...quiet, autoPassed: true }, LABELS), toast);
     const silenced = { ...raised(null, "pass", "PASSED"), live: false };
     assert.equal(nextFloat(silenced, { ...quiet, autoPassed: true }, LABELS), silenced);
   });
 
   test("an error raises a toast; its clearing silences only a toast", () => {
-    const toast = nextFloat(null, { ...quiet, error: { text: "nope" } }, LABELS);
-    assert.deepEqual(toast, { id: 1, kind: "toast", text: "nope", live: true });
+    const toast = nextFloat(null, { ...quiet, error: { text: "Nope" } }, LABELS);
+    assert.deepEqual(toast, { id: 1, kind: "toast", text: "Nope", live: true });
     assert.deepEqual(nextFloat(toast, { ...quiet, error: null }, LABELS), { ...toast, live: false });
     const pass = raised(toast, "pass", "PASSED");
     assert.equal(nextFloat(pass, { ...quiet, error: null }, LABELS), pass);
@@ -46,11 +51,11 @@ describe("nextFloat", () => {
 
   test("a float raised while the table is withdrawn is born silent", () => {
     assert.equal(nextFloat(null, { withdrawn: true, viewerPassed: true }, LABELS)?.live, false);
-    assert.equal(nextFloat(null, { withdrawn: true, error: { text: "nope" } }, LABELS)?.live, false);
+    assert.equal(nextFloat(null, { withdrawn: true, error: { text: "Nope" } }, LABELS)?.live, false);
   });
 
   test("a pass and an error in one commit: the error is the float, a new life after the pass", () => {
-    const both = nextFloat(null, { ...quiet, viewerPassed: true, error: { text: "nope" } }, LABELS);
-    assert.deepEqual(both, { id: 2, kind: "toast", text: "nope", live: true });
+    const both = nextFloat(null, { ...quiet, viewerPassed: true, error: { text: "Nope" } }, LABELS);
+    assert.deepEqual(both, { id: 2, kind: "toast", text: "Nope", live: true });
   });
 });

@@ -5,7 +5,7 @@
 import type { Card, Player } from "@/lib/game/gameEngine";
 import type { ExchangeAnnounceData } from "@/lib/game/sharedGameFlow";
 import type { TFn } from "@/lib/i18n";
-import { getCardDisplayRank, getSuitSymbol } from "../../lib/game/gameEngine.ts";
+import { cardText } from "../../lib/cardNames.ts";
 import { restPoint, type LegPoints, type LegStage } from "../../lib/timeline/exchangeTimeline.ts";
 import { handCountOf, type ViewedGameState } from "../../shared/protocol.ts";
 import { fanPoint } from "../fanGeometry.ts";
@@ -235,7 +235,7 @@ export function exchangeNotes(input: {
   const name = (seat: number) => players[seat]?.name ?? "";
   const note = (text: string): PillNote => ({ text, testID: NOTE_ID });
   const giveNote = (card: Card, from: number, to: number): PillNote => {
-    const c = `${getCardDisplayRank(card.rank)}${getSuitSymbol(card.suit)}`;
+    const c = cardText(card, t);
     return note(
       viewerOwnsSeat(from, viewerSeat, spectating)
         ? t("exchange.pileYouGive", { card: c, to: name(to) })

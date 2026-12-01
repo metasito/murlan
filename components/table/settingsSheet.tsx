@@ -209,10 +209,6 @@ export interface GameSettingsSheetProps {
   scale: number;
   /** The rail's menu knob closes the sheet too; this is every other way out. */
   onClose: () => void;
-  focusMode: boolean;
-  onToggleFocusMode: () => void;
-  playOnLeft: boolean;
-  onTogglePlayOnLeft: () => void;
   onExit: () => void;
 }
 
@@ -225,18 +221,13 @@ export function GameSettingsSheet({
   bottomPad,
   scale,
   onClose,
-  focusMode,
-  onToggleFocusMode,
-  playOnLeft,
-  onTogglePlayOnLeft,
   onExit,
 }: GameSettingsSheetProps) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
-  // The persisted three come from the same context `SettingsModal` reads, and
-  // they are read here rather than in `GameTable` so that only the sheet — a
-  // subtree that exists solely while the player has it open — depends on the
-  // provider being mounted above it.
+  // Read here rather than in `GameTable` so that only the sheet — a subtree
+  // that exists solely while the player has it open — depends on the provider
+  // being mounted above it; the table reads its two through `useTableChoices`.
   const {
     soundVolume,
     setSoundVolume,
@@ -244,6 +235,10 @@ export function GameSettingsSheet({
     setMusicVolume,
     hapticsEnabled,
     setHapticsEnabled,
+    focusMode,
+    setFocusMode,
+    playOnLeft,
+    setPlayOnLeft,
   } = useSettings();
   useEscapeToClose(onClose);
   useBackToClose(onClose);
@@ -256,6 +251,16 @@ export function GameSettingsSheet({
   const footSize = tableFontSize(FontSize.xs, scale);
 
   const rows = [
+    <SheetRow
+      key="left"
+      label={t("gameSettingsSheet.playOnLeft")}
+      icon="corner-down-left"
+      hint={t("gameSettingsSheet.playOnLeftHint")}
+      a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")}
+      on={playOnLeft}
+      onToggle={() => setPlayOnLeft(!playOnLeft)}
+      scale={scale}
+    />,
     <SheetSlider
       key="sounds"
       label={t("settings.sounds")}
@@ -293,17 +298,7 @@ export function GameSettingsSheet({
       hint={t("gameSettingsSheet.focusModeHint")}
       a11yHint={t("gameSettingsSheet.focusModeA11yHint")}
       on={focusMode}
-      onToggle={onToggleFocusMode}
-      scale={scale}
-    />,
-    <SheetRow
-      key="left"
-      label={t("gameSettingsSheet.playOnLeft")}
-      icon="corner-down-left"
-      hint={t("gameSettingsSheet.playOnLeftHint")}
-      a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")}
-      on={playOnLeft}
-      onToggle={onTogglePlayOnLeft}
+      onToggle={() => setFocusMode(!focusMode)}
       scale={scale}
     />,
   ].filter(Boolean);

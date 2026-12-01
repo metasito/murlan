@@ -9,7 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import glyphMap from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Feather.json';
 
 import { GameSettingsSheet } from '@/components/table/settingsSheet';
-import { SettingsProvider, useSettings } from '@/context/SettingsContext';
+import { SettingsProvider, useSettings, useTableChoices } from '@/context/SettingsContext';
 import { en as locale } from '@/locales/en';
 
 const METRICS = {
@@ -24,21 +24,27 @@ function Probe() {
   return null;
 }
 
+let tableRenders = 0;
+let choices: ReturnType<typeof useTableChoices>;
+
+function TableProbe() {
+  tableRenders++;
+  choices = useTableChoices();
+  return null;
+}
+
 async function mount() {
   return render(
     <SafeAreaProvider initialMetrics={METRICS}>
       <SettingsProvider>
         <Probe />
+        <TableProbe />
         <GameSettingsSheet
           rail={40}
           topPad={0}
           bottomPad={0}
           scale={1}
           onClose={() => {}}
-          focusMode={false}
-          onToggleFocusMode={() => {}}
-          playOnLeft={false}
-          onTogglePlayOnLeft={() => {}}
           onExit={() => {}}
         />
       </SettingsProvider>
@@ -66,14 +72,47 @@ function glyphsOf(view: Awaited<ReturnType<typeof mount>>): string[] {
 }
 
 const ROWS = [
+  locale['gameSettingsSheet.playOnLeft'],
   locale['settings.sounds'],
   locale['settings.music'],
   locale['settings.haptics'],
   locale['gameSettingsSheet.focusMode'],
-  locale['gameSettingsSheet.playOnLeft'],
 ];
 
 describe('in-game settings sheet rows', () => {
+  it('keeps the left-hand swap and focus mode with the stored settings, for the next table', async () => {
+    const view = await mount();
+    for (const row of ['gameSettingsSheet.playOnLeft', 'gameSettingsSheet.focusMode'] as const) {
+      await act(async () => fireEvent.press(screen.getByTestId(`settings-row-${locale[row]}`)));
+    }
+    expect([settings.playOnLeft, settings.focusMode]).toEqual([true, true]);
+    await view.unmount();
+
+    const next = await mount();
+    await act(async () => {});
+    expect([settings.playOnLeft, settings.focusMode]).toEqual([true, true]);
+    await next.unmount();
+  });
+
+  it("re-renders the table for its own two choices, and not for a volume step", async () => {
+    const view = await mount();
+    await act(async () => {});
+    const before = tableRenders;
+    await act(async () => settings.setSoundVolume(0.3));
+    await act(async () => settings.setMusicVolume(0.3));
+    expect(tableRenders).toBe(before);
+
+    await act(async () => settings.setPlayOnLeft(!settings.playOnLeft));
+    expect(choices.playOnLeft).toBe(settings.playOnLeft);
+    expect(tableRenders).toBeGreaterThan(before);
+    await act(async () => settings.setPlayOnLeft(true));
+    await view.unmount();
+
+    const bare = await render(<TableProbe />);
+    expect(choices.playOnLeft).toBe(false);
+    await bare.unmount();
+  });
+
   it('carries the settings menu rows, in the menu order', async () => {
     const view = await mount();
     const ids = screen
@@ -87,11 +126,11 @@ describe('in-game settings sheet rows', () => {
   it('flips the sound glyph when the volume reaches zero', async () => {
     const view = await mount();
     expect(glyphsOf(view)).toEqual(
-      charsFor(['volume-2', 'music', 'smartphone', 'eye', 'corner-down-left', 'log-out'])
+      charsFor(['corner-down-left', 'volume-2', 'music', 'smartphone', 'eye', 'log-out'])
     );
 
     await act(async () => settings.setSoundVolume(0));
-    expect(glyphsOf(view)[0]).toBe(charsFor(['volume-x'])[0]);
+    expect(glyphsOf(view)[1]).toBe(charsFor(['volume-x'])[0]);
     await view.unmount();
   });
 
