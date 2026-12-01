@@ -41,7 +41,7 @@ test("the lit FeltGradient stops are not covered: team B on a felt needs a plate
 });
 
 test("every screen showing a team reads TeamColor", () => {
-  for (const file of ["app/lobby.tsx", "components/RoomSeatList.tsx"]) {
+  for (const file of ["app/lobby.tsx", "components/RoomSeatList.tsx", "components/table/seats.tsx", "components/table/scorePill.tsx"]) {
     assert.match(read(file), /TeamColor\[team\]/, file);
   }
 });

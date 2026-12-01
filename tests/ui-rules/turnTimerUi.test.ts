@@ -9,12 +9,14 @@ import {
   pulseRepeats,
   CLOCK_RUNNING_OUT_SECONDS,
   turnPresentation,
+  chipDrawsSeconds,
 } from "../../components/turnTimerUi.ts";
 import { describeTableForA11y, type TableA11yStrings } from "../../components/tableA11y.ts";
 import type { TFn } from "../../lib/i18n.ts";
 import { TURN_POLICY, turnAction, underDeadline } from "../../lib/game/turnSchedule.ts";
 import { scanSources, sourcesUnder } from "../helpers/sourceScan.ts";
 import path from "node:path";
+import { readFileSync } from "node:fs";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 
@@ -427,6 +429,20 @@ describe("the turn chip and its clocks", () => {
     assert.equal(turnPresentation({ ...mine, vote: { seconds: 10, resetKey: "v", voted: false } }).clock.active, true, "the floor: a vote runs the chip");
     assert.equal(turnPresentation({ ...mine, vote: { seconds: 10, resetKey: "v", voted: false } }).keyClock, false, "a vote");
     assert.equal(turnPresentation({ ...mine, timer: undefined }).keyClock, false, "no clock at all");
+  });
+
+  test("the chip draws the seconds only where the keys do not: one count on screen at a time", () => {
+    const mine = { ...base, shownTurnIsMine: true, isMyTurn: true, timer: { seconds: 30, table: "offline" as const } };
+    const keyed = turnPresentation(mine);
+    assert.deepEqual([keyed.keyClock, keyed.clock.revealed, chipDrawsSeconds(keyed)], [true, true, false]);
+    const lead = turnPresentation({ ...mine, timer: { seconds: 30, table: "online" as const }, isNewTrick: true });
+    assert.equal(chipDrawsSeconds(lead), lead.clock.revealed && !lead.keyClock);
+    const vote = turnPresentation({ ...mine, roundOver: true, vote: { seconds: 10, resetKey: "v", voted: false } });
+    assert.deepEqual([vote.keyClock, chipDrawsSeconds(vote)], [false, true]);
+    const seat = turnPresentation({ ...mine, shownTurnIsMine: false, isMyTurn: false, shownTurnSeat: 1 });
+    assert.equal(chipDrawsSeconds(seat), false, "a seat's turn draws no count in the chip");
+    const table = readFileSync(path.join(root, "components/GameTable.tsx"), "utf8");
+    assert.match(table, /countDrawn=\{chipDrawsSeconds\(turn\)\}/, "the chip is told by turnTimerUi whether to draw its count");
   });
 
   test("the give row is the policy's too: offline it has no deadline, online it has one the chip counts down", () => {

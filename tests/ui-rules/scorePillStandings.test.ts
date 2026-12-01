@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { matchBoardFor, scorePillStandings } from "../../lib/game/scorePill.ts";
+import { matchBoardFor, pillRace, pillRowName, scorePillStandings } from "../../lib/game/scorePill.ts";
 import type { TFn } from "../../lib/i18n.ts";
 
 const four = [
@@ -239,5 +239,16 @@ describe("matchBoardFor", () => {
     const board = matchBoardFor({ standings: solo, players: four, winners: ["player_1"], score: { target: 21, single: true }, actions, t });
     assert.equal(board.winner.line, "result.singleRoundFormat · 12");
     assert.equal(board.winner.mine, false);
+  });
+
+  test("the board's header and its winner come from the calls the rows use: one name per row, the viewer's too", () => {
+    assert.equal(pillRace({ target: 21 }, t), "scorePill.race(21)");
+    assert.equal(pillRace({ target: 21, single: true }, t), "result.singleRoundFormat");
+    const mine = solo.rows.find((r) => r.mine)!;
+    assert.equal(pillRowName(mine, false, t), "Arta");
+    assert.equal(mine.initial, "A");
+    const board = matchBoardFor({ standings: solo, players: four, winners: ["player_0"], score: { target: 21 }, actions, t });
+    assert.equal(board.winner.name, pillRowName(mine, false, t));
+    assert.equal(pillRowName({ ...mine, name: "B" }, true, t), "lobby.team(B)");
   });
 });

@@ -4,7 +4,9 @@
 // asserted it existed before now.
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
+import { TeamColor } from '@/lib/theme';
 
 import { t } from '@/lib/i18n';
 import { OpponentSeat } from '@/components/table/seats';
@@ -27,6 +29,30 @@ describe('the finished-seat trophy', () => {
     expect(screen.getByTestId('seat-finish-trophy', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByLabelText(t('seat.finishedA11yLabel', { place: 1 }))).toBeTruthy();
     await r.unmount();
+  });
+
+  it.each([2, 3])('names place %i in the bubble, a trophy being the winner\'s alone', async (place) => {
+    const r = await render(<OpponentSeat place="left" player={player(place)} isActive={false} cardCount={0} />);
+    expect(screen.queryByTestId('seat-finish-trophy', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId('seat-finish-place', { includeHiddenElements: true }).props.children).toBe(t(`result.position${place}` as 'result.position2'));
+    expect(screen.getByLabelText(t('seat.finishedA11yLabel', { place }))).toBeTruthy();
+    await r.unmount();
+  });
+
+  it('shows no count while a seat holds nothing yet, as before its first dealt card lands', async () => {
+    const r = await render(<OpponentSeat place="top" player={player(undefined)} isActive={false} cardCount={0} />);
+    expect(screen.queryByTestId('seat-card-count', { includeHiddenElements: true })).toBeNull();
+    await r.unmount();
+  });
+
+  it('rings a team seat in its team colour, inside the disc', async () => {
+    const r = await render(<OpponentSeat place="top" player={{ ...player(undefined), team: 'B' }} isActive={false} cardCount={5} />);
+    const ring = screen.getByTestId('seat-team-ring', { includeHiddenElements: true });
+    expect(StyleSheet.flatten(ring.props.style).borderColor).toBe(TeamColor.B);
+    await r.unmount();
+    const solo = await render(<OpponentSeat place="top" player={player(undefined)} isActive={false} cardCount={5} />);
+    expect(screen.queryByTestId('seat-team-ring', { includeHiddenElements: true })).toBeNull();
+    await solo.unmount();
   });
 
   it('shows the card count, not a trophy, while the seat is still playing', async () => {
