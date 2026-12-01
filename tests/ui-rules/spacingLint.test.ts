@@ -25,6 +25,7 @@ const selectors = require("../../eslint.selectors.cjs") as {
   TOKEN_AS_STRING: string;
   TOKEN_AS_TEMPLATE: string;
   TOUCH_TARGET_LITERAL: string;
+  TYPE_LITERAL: string;
 };
 
 const linter = new Linter({ configType: "flat" });
@@ -220,6 +221,29 @@ describe("a bare millisecond is refused wherever Reanimated takes one", () => {
   });
 });
 
+describe("a face or a tracking comes from Font and Tracking", () => {
+  const typeFlagged = (code: string) => violations(code, selectors.TYPE_LITERAL) > 0;
+
+  for (const code of [
+    `const s = { fontFamily: "Rajdhani_700Bold" };`,
+    `const s = { fontFamily: 'Inter_400Regular' };`,
+    `const s = { letterSpacing: 0.5 };`,
+    `const s = { letterSpacing: 1 };`,
+    `const s = { letterSpacing: -0.2 };`,
+  ]) {
+    test(`flags ${code}`, () => assert.ok(typeFlagged(code)));
+  }
+
+  for (const code of [
+    `const s = { fontFamily: Font.rajdhaniBold };`,
+    `const s = { letterSpacing: Tracking.title };`,
+    `const s = { letterSpacing: FontSize.sm * Tracking.caps * u };`,
+    `const Font = { inter: "Inter_400Regular" };`,
+  ]) {
+    test(`passes ${code}`, () => assert.ok(!typeFlagged(code)));
+  }
+});
+
 describe("the selectors under test are the ones that ship", () => {
   // Without this the suite could pass against selectors nobody runs.
   test("eslint.config.js uses each of them by reference", () => {
@@ -240,6 +264,7 @@ describe("the selectors under test are the ones that ship", () => {
       "TOKEN_AS_STRING",
       "TOKEN_AS_TEMPLATE",
       "TOUCH_TARGET_LITERAL",
+      "TYPE_LITERAL",
     ] as const) {
       assert.ok(
         shipped.includes(selectors[name]),
