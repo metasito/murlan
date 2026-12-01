@@ -48,7 +48,6 @@ const SIZED_AT_RUNTIME: [string, number, string][] = [
  * `sweepSizes` call in `tests/e2e/tapTargets.spec.ts` that measures it on a rendered screen.
  */
 const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
-  ["components/FormField.tsx", 1, "a form's quiet link, its own label plus padding", "sign-in"],
   ["components/HistoryRow.tsx", 1, "a history row, the list's full width", "profile, after a round"],
   ["components/NotificationBanner.tsx", 1, "the banner body, the banner's full width", "notification banner"],
   ["components/ReplayControls.tsx", 1, "a move row, the move list's full width", "replay"],
@@ -57,7 +56,7 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
   ["components/table/settingsSheet.tsx", 1, "a sheet row, the sheet's full width", "table settings sheet"],
   ["components/table/notices/hud.tsx", 1, "Riprova, the whole lost pill: its words plus the gold key", "turn pill, connection lost"],
   ["app/(online)/room.tsx", 2, "copy and share, an icon plus a label", "room, waiting for players"],
-  ["app/index.tsx", 8, "the hero, the mode tiles, the bottom nav, the sign-in pill, the profile chip, the avatar, the friends and ranking pills and the invite button, each a labelled block", "home"],
+  ["app/index.tsx", 5, "the mode tiles, the bottom nav, the profile chip, the avatar and the friends and ranking pills, each a labelled block", "home"],
   ["app/profile.tsx", 1, "a door row, the card's full width", "profile"],
   ["app/rules.tsx", 1, "an FAQ question, a labelled row", "rules, questions"],
 ];
