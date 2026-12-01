@@ -235,14 +235,49 @@ test("every control whose width comes from layout is measured by a named sweep",
 // suite on an improvement, and the cheapest fix in that moment is to lower it
 // again, until the guard means nothing. Keep the slack.
 const PRESSABLE_FLOOR = 60;
+
+/**
+ * The shared controls: a component file that exports the component it is named for, renders one
+ * Pressable and sizes it from TOUCH_TARGET_MIN. Each place one is rendered is a target the scan
+ * above meets only once, inside the component.
+ */
+function sharedPressables(files: string[]): string[] {
+  return files.filter((file) => {
+    const name = path.basename(file, ".tsx");
+    const source = blankComments(read(file));
+    return (
+      file.startsWith("components/") &&
+      new RegExp(String.raw`export function ${name}\b`).test(source) &&
+      pressableNodes(source).length === 1 &&
+      /\bTOUCH_TARGET_MIN\b/.test(source)
+    );
+  });
+}
+
+/** Every rendered use of a shared control, outside the file that declares it. */
+function sharedPressableUses(files: string[]): { file: string; control: string }[] {
+  const controls = sharedPressables(files).map((file) => path.basename(file, ".tsx"));
+  return files.flatMap((file) => {
+    const source = blankComments(read(file));
+    return controls.flatMap((control) =>
+      file.endsWith(`/${control}.tsx`)
+        ? []
+        : [...source.matchAll(new RegExp(String.raw`<${control}\b`, "g"))].map(() => ({ file, control }))
+    );
+  });
+}
 // A share rather than a count, for the same reason: it does not move when controls are shared out.
 const MEASURED_SHARE = 0.7;
 
 test("the scan finds the app's controls, and reads a real box", () => {
-  const candidates = pressableBoxes(scannedFiles(repoRoot), read);
+  const files = scannedFiles(repoRoot);
+  const candidates = pressableBoxes(files, read);
+  const shared = sharedPressableUses(files);
+  const controls = new Set(shared.map((use) => use.control));
+  assert.ok(controls.has("MenuButton") && controls.has("IconButton"), `shared controls found: ${[...controls].join(", ")}`);
   assert.ok(
-    candidates.length > PRESSABLE_FLOOR,
-    `only ${candidates.length} pressables found, against a floor of ${PRESSABLE_FLOOR}`
+    candidates.length + shared.length > PRESSABLE_FLOOR,
+    `only ${candidates.length} pressables and ${shared.length} shared controls found, against a floor of ${PRESSABLE_FLOOR}`
   );
   // The count is what a consolidation moves; the spread is not. A reader that
   // has stopped parsing returns nothing, or everything from one lucky file, and
