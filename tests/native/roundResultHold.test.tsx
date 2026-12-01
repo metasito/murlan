@@ -3,9 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { TestInstance } from 'test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getAnimatedStyle } from './harness/animatedStyle';
+import { touch } from './harness/touch';
 import { GameTable } from '@/components/GameTable';
 import { setMotionPreference } from '@/lib/accessibility';
 import { SettingsProvider } from '@/context/SettingsContext';
@@ -59,16 +59,6 @@ function table(onContinue: (() => void) | null, order = FIRST, extra: Partial<Re
   );
 }
 const panelOpen = () => Number(getAnimatedStyle(screen.getByTestId('score-pill-panel', HIDDEN)).opacity);
-/** A touch down as the responder system routes it: capture from the root down, then bubble from the target up to the first claim. */
-const touch = (target: TestInstance) =>
-  act(async () => {
-    type Claims = { onStartShouldSetResponderCapture?: (e: unknown) => boolean; onStartShouldSetResponder?: (e: unknown) => boolean };
-    const path: Claims[] = [];
-    for (let n: TestInstance | null = target; n; n = n.parent) path.push(n.props as Claims);
-    const e = { nativeEvent: { pageX: 0, pageY: 0 } };
-    for (const p of [...path].reverse()) if (p.onStartShouldSetResponderCapture?.(e)) return;
-    for (const p of path) if (p.onStartShouldSetResponder?.(e)) return;
-  });
 const tapTable = () => touch(screen.getByTestId('pile-area', HIDDEN));
 
 beforeEach(() => {
