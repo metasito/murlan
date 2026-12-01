@@ -26,7 +26,7 @@ test("Feather is imported only by the files still to be ported", () => {
     const n = src.match(FEATHER_NAMED)?.length ?? 0;
     if (n) counts[file] = n;
   }
-  assert.deepEqual(pendingProblems(counts, [], PENDING), []);
+  assert.deepEqual(pendingProblems(counts, {}, PENDING), []);
 });
 
 test("the Feather pattern reads both import shapes", () => {
