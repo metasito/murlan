@@ -41,7 +41,7 @@ test("focus rings the row, and a sign-in error is the danger-scrim banner", asyn
 
   await page.getByRole("textbox", { name: "Password" }).fill("wrong-password-1");
   await page.getByRole("button", { name: "Accedi", exact: true }).last().click();
-  const banner = page.locator("form, [role=main], main").first().getByRole("alert").or(page.getByRole("alert").filter({ hasText: /\S/ })).first();
+  const banner = page.getByTestId("form-error");
   await expect(banner).toBeVisible();
   const bg = await banner.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(bg).toBe("rgba(198, 40, 40, 0.92)");
