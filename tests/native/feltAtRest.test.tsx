@@ -344,6 +344,20 @@ describe('the felt cloth', () => {
     await view.unmount();
   });
 
+  it("lights the next target's two cloths while the lamp glides there", async () => {
+    const lamp = makeMutable(restingLamp(TABLE_CENTRE));
+    const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
+    await frames(160, sway(lamp));
+    const before = bakes('lit').length;
+    const aim = TABLE_CENTRE[0] + 200;
+    settle(lamp, [aim, TABLE_CENTRE[1] - 60, TABLE_CENTRE[2]]);
+    while (lamp.value.tx !== aim) await frames(16, sway(lamp));
+    await frames(48, sway(lamp));
+    expect(bakes('lit')).toHaveLength(before + LIT_PER_TARGET);
+    expect(drawn().rest).toBe(0);
+    await view.unmount();
+  });
+
   it('frees the cloths of the target it lit longest ago, and every bake when it unmounts', async () => {
     const lamp = makeMutable(restingLamp(TABLE_CENTRE));
     const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
