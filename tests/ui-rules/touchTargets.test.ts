@@ -35,7 +35,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const SIZED_AT_RUNTIME: [string, number, string][] = [
   ["components/table/actions.tsx", 2, "PASSA and GIOCA take `actionBtnSize(scale)`, floored at ACTION_BTN_FLOOR"],
   ["components/table/chrome.tsx", 1, "the rail's knobs take `physicalTouchTarget(scale)`, floored at TOUCH_TARGET_MIN"],
-  ["components/MenuButton.tsx", 1, "the box is `styles[size]`, one of three steps the scan reads as declared styles in their own right"],
   ["components/table/settingsSheet.tsx", 1, "the exit button's box takes `minHeight: physicalTouchTarget(scale)` inline"],
   ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `PX.btnH * u` pill inside a box grown to the floor"],
   ["components/table/notices/netNotes.tsx", 2,"the end-match and next-round votes paint a pill notice inside a box `reach` grows to the floor"],
@@ -49,6 +48,7 @@ const SIZED_AT_RUNTIME: [string, number, string][] = [
  */
 const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
   ["components/HistoryRow.tsx", 1, "a history row, the list's full width", "profile, after a round"],
+  ["components/MenuButton.tsx", 1, "a `fullWidth={false}` button, its label plus padding: Forgot password", "sign-in"],
   ["components/NotificationBanner.tsx", 1, "the banner body, the banner's full width", "notification banner"],
   ["components/ReplayControls.tsx", 1, "a move row, the move list's full width", "replay"],
   ["components/SegmentedControl.tsx", 1, "a segment, `flex: 1` in the track", "leaderboard"],
@@ -237,47 +237,55 @@ test("every control whose width comes from layout is measured by a named sweep",
 const PRESSABLE_FLOOR = 60;
 
 /**
- * The shared controls: a component file that exports the component it is named for, renders one
- * Pressable and sizes it from TOUCH_TARGET_MIN. Each place one is rendered is a target the scan
- * above meets only once, inside the component.
+ * The shared controls, each one Pressable whose every box clears the floor. A screen that
+ * renders one holds a target the scan above meets only once, inside the component, so their
+ * uses are counted on their own, against their own floor.
  */
-function sharedPressables(files: string[]): string[] {
-  return files.filter((file) => {
-    const name = path.basename(file, ".tsx");
-    const source = blankComments(read(file));
-    return (
-      file.startsWith("components/") &&
-      new RegExp(String.raw`export function ${name}\b`).test(source) &&
-      pressableNodes(source).length === 1 &&
-      /\bTOUCH_TARGET_MIN\b/.test(source)
-    );
-  });
-}
+const SHARED_CONTROLS: Record<string, string[]> = {
+  MenuButton: ["sizeStyles.sm", "sizeStyles.md", "sizeStyles.lg", "styles.ghostSize"],
+  IconButton: ["styles.box"],
+  Toggle: ["styles.control"],
+};
+const SHARED_USE_FLOOR = 40;
 
 /** Every rendered use of a shared control, outside the file that declares it. */
 function sharedPressableUses(files: string[]): { file: string; control: string }[] {
-  const controls = sharedPressables(files).map((file) => path.basename(file, ".tsx"));
   return files.flatMap((file) => {
     const source = blankComments(read(file));
-    return controls.flatMap((control) =>
-      file.endsWith(`/${control}.tsx`)
+    return Object.keys(SHARED_CONTROLS).flatMap((control) =>
+      file === `components/${control}.tsx`
         ? []
         : [...source.matchAll(new RegExp(String.raw`<${control}\b`, "g"))].map(() => ({ file, control }))
     );
   });
 }
+
+test("a shared control is one Pressable, and every box it can take clears the floor", () => {
+  for (const [control, accessors] of Object.entries(SHARED_CONTROLS)) {
+    const source = blankComments(read(`components/${control}.tsx`));
+    assert.equal(pressableNodes(source).length, 1, `${control} renders more than one Pressable`);
+    const entries = styleSheetEntries(source);
+    for (const accessor of accessors) {
+      const body = entries.get(accessor);
+      assert.ok(body, `${control} no longer declares ${accessor}`);
+      const box = declaredBox(body, TOUCH_TARGET_MIN);
+      assert.ok((box.height ?? 0) >= TOUCH_TARGET_MIN, `${control} ${accessor} is ${box.height ?? "?"} tall`);
+    }
+  }
+});
+
+test("the shared controls are rendered where the screens put them", () => {
+  const uses = sharedPressableUses(scannedFiles(repoRoot));
+  assert.ok(uses.length > SHARED_USE_FLOOR, `only ${uses.length} uses of a shared control, against a floor of ${SHARED_USE_FLOOR}`);
+});
 // A share rather than a count, for the same reason: it does not move when controls are shared out.
 const MEASURED_SHARE = 0.7;
 
 test("the scan finds the app's controls, and reads a real box", () => {
-  const files = scannedFiles(repoRoot);
-  const candidates = pressableBoxes(files, read);
-  const shared = sharedPressableUses(files);
-  const controls = new Set(shared.map((use) => use.control));
-  assert.ok(controls.has("MenuButton") && controls.has("IconButton"), `shared controls found: ${[...controls].join(", ")}`);
+  const candidates = pressableBoxes(scannedFiles(repoRoot), read);
   assert.ok(
-    candidates.length + shared.length > PRESSABLE_FLOOR,
-    `only ${candidates.length} pressables and ${shared.length} shared controls found, against a floor of ${PRESSABLE_FLOOR}`
+    candidates.length > PRESSABLE_FLOOR,
+    `only ${candidates.length} pressables found, against a floor of ${PRESSABLE_FLOOR}`
   );
   // The count is what a consolidation moves; the spread is not. A reader that
   // has stopped parsing returns nothing, or everything from one lucky file, and
