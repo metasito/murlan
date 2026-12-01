@@ -68,6 +68,7 @@ export default function GameScreen() {
       onExchangeGive={chooseExchangeCard}
       onExchangeReady={driver.onExchangeReady}
       onDealing={driver.onDealing}
+      onMenuOpen={driver.onMenuOpen}
       onRoundLanded={driver.onRoundLanded}
       onQuit={() =>
         setConfirming({

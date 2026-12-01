@@ -37,6 +37,9 @@ export function underDeadline(table: TableKind, action: TurnAction, bot: boolean
 
 export const BOT_THINK_MS = 1200;
 
+/** docs/GAME-RULES.md § Decisions, "The turn clock": whether the table's open menu holds the seat on move. */
+const MENU_HOLDS: Readonly<Record<TableKind, boolean>> = { online: false, offline: true };
+
 export interface TurnSlot {
   seat: number;
   bot: boolean;
@@ -44,6 +47,8 @@ export interface TurnSlot {
   gates: readonly Gate[];
   timed: boolean;
   thinkMs: number;
+  /** While the table's menu is open the seat waits: its deadline and a bot's think stand still, and resume where they were. */
+  menuHolds: boolean;
 }
 
 const NO_GATES: readonly Gate[] = [];
@@ -85,5 +90,6 @@ export function turnSchedule(state: GameState, table: TableKind, isBot: (seat: n
     gates: bot ? tableGates(state) : openingIsPending(state) ? ["opening"] : NO_GATES,
     timed: underDeadline(table, action, bot),
     thinkMs: bot && policy.thinks ? BOT_THINK_MS : 0,
+    menuHolds: MENU_HOLDS[table],
   };
 }

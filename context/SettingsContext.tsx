@@ -30,9 +30,17 @@ interface Settings {
   motion: MotionPreference;
   cardBack: CardBackId;
   tableFelt: TableFeltId;
+  /** PASSA and GIOCA swap sides, for a left thumb. */
+  playOnLeft: boolean;
+  focusMode: boolean;
 }
 
+/** What the game table lays itself out by. */
+export type TableChoices = Pick<Settings, "playOnLeft" | "focusMode">;
+
 interface SettingsContextValue extends Settings {
+  setPlayOnLeft: (v: boolean) => void;
+  setFocusMode: (v: boolean) => void;
   setSoundVolume: (v: number) => void;
   setMusicVolume: (v: number) => void;
   setHapticsEnabled: (v: boolean) => void;
@@ -55,6 +63,8 @@ const defaults: Settings = {
   motion: "system",
   cardBack: DEFAULT_CARD_BACK,
   tableFelt: DEFAULT_TABLE_FELT,
+  playOnLeft: false,
+  focusMode: false,
 };
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -90,6 +100,8 @@ function parseStored(v: Record<string, unknown>): Partial<Settings> {
   if (isMotionPreference(v.motion)) out.motion = v.motion;
   if (isCardBackId(v.cardBack)) out.cardBack = v.cardBack;
   if (isTableFeltId(v.tableFelt)) out.tableFelt = v.tableFelt;
+  if (typeof v.playOnLeft === "boolean") out.playOnLeft = v.playOnLeft;
+  if (typeof v.focusMode === "boolean") out.focusMode = v.focusMode;
   return out;
 }
 
@@ -152,10 +164,16 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setSettings((s) => ({ ...s, cardBack: v })), []);
   const setTableFelt = useCallback((v: TableFeltId) =>
     setSettings((s) => ({ ...s, tableFelt: v })), []);
+  const setPlayOnLeft = useCallback((v: boolean) =>
+    setSettings((s) => ({ ...s, playOnLeft: v })), []);
+  const setFocusMode = useCallback((v: boolean) =>
+    setSettings((s) => ({ ...s, focusMode: v })), []);
 
   const contextValue = useMemo(
     () => ({
       ...settings,
+      setPlayOnLeft,
+      setFocusMode,
       setSoundVolume,
       setMusicVolume,
       setHapticsEnabled,
@@ -166,6 +184,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       settings,
+      setPlayOnLeft,
+      setFocusMode,
       setSoundVolume,
       setMusicVolume,
       setHapticsEnabled,
@@ -187,4 +207,17 @@ export function useSettings() {
   const ctx = useContext(SettingsContext);
   if (!ctx) throw new Error("useSettings must be used within SettingsProvider");
   return ctx;
+}
+
+const TABLE_DEFAULTS: TableChoices = { playOnLeft: defaults.playOnLeft, focusMode: defaults.focusMode };
+
+/**
+ * The table's own two choices, read without requiring the provider, as `GameSettingsSheet` explains: only
+ * the sheet, which changes them, depends on it being mounted above the table.
+ */
+export function useTableChoices(): TableChoices {
+  const ctx = useContext(SettingsContext);
+  const playOnLeft = ctx?.playOnLeft ?? TABLE_DEFAULTS.playOnLeft;
+  const focusMode = ctx?.focusMode ?? TABLE_DEFAULTS.focusMode;
+  return useMemo(() => ({ playOnLeft, focusMode }), [playOnLeft, focusMode]);
 }

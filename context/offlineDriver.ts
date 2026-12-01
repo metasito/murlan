@@ -23,8 +23,9 @@ export interface OfflineDriver {
   /** The table has shown the received card, so a bot winner's choice follows what was seen. */
   onExchangeReady: () => void;
   onDealing: (dealing: boolean) => void;
+  onMenuOpen: (open: boolean) => void;
   onRoundLanded: ((landsAt: number) => void) | undefined;
-  turnTimer: { seconds: number; table: "offline"; onExpire: () => void };
+  turnTimer: { seconds: number; table: "offline"; onExpire: () => void; held: boolean };
   exchangeHold: ExchangeHold | undefined;
 }
 
@@ -98,9 +99,11 @@ export function useOfflineDriver(): OfflineDriver {
   const exchangeOpen = gameState?.exchangePhase?.kind === "open";
   const [exchangeReady, setExchangeReady] = useState(false);
   if (!exchangeOpen && exchangeReady) setExchangeReady(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const slot = gameState && turnSchedule(gameState, "offline", (seat) => gameState.players[seat]?.type === "bot");
   const gatesObserved = !!slot && gatesPast(slot.gates, { dealing, announcing: exchangeAnnouncing, received: exchangeReady });
-  const botTurnKey = gameState && slot?.bot && gatesObserved && !e2e.suspendBot ? turnOf(gameState) : null;
+  const menuHeld = !!slot?.menuHolds && menuOpen;
+  const botTurnKey = gameState && slot?.bot && gatesObserved && !menuHeld && !e2e.suspendBot ? turnOf(gameState) : null;
   const thinkMs = E2E_FAST ? 0 : (slot?.thinkMs ?? 0);
 
   useEffect(() => {
@@ -128,9 +131,10 @@ export function useOfflineDriver(): OfflineDriver {
     autoPassed,
     onExchangeReady,
     onDealing: setDealing,
+    onMenuOpen: setMenuOpen,
     onRoundLanded: roundEnding ? setRoundLandedAt : undefined,
     // Nothing else is keeping this clock, so it can be stopped while an announcement holds the table.
-    turnTimer: { seconds: HUMAN_TURN_SECONDS, table: "offline", onExpire },
+    turnTimer: { seconds: HUMAN_TURN_SECONDS, table: "offline", onExpire, held: menuHeld },
     exchangeHold: EXCHANGE_HOLD,
   };
 }

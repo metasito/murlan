@@ -129,6 +129,7 @@ import {
   TOUCH_TARGET_MIN,
 } from "@/lib/theme";
 import { useTableFelt } from "@/lib/cosmetics";
+import { useTableChoices } from "@/context/SettingsContext";
 import { A11yStatus, A11yVeil, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
 import { useBenchHandle } from "@/lib/diagnostics";
 
@@ -156,6 +157,8 @@ const RAIL_Z = { zIndex: Layer.rail } as const;
 const HELD_CLOCK_Z = { zIndex: Layer.clock } as const;
 
 const NO_DISMISS = () => {};
+/** The menu glyph against its knob: the only way off the table, so it reads at a glance. */
+const MENU_GLYPH = 0.45;
 const NO_POINTS: Record<string, number> = {};
 const NO_DISCONNECTS: Record<number, { seconds: number; resetKey: string }> = {};
 const trickStart = () => event([{ kind: "trickStart" }]);
@@ -218,6 +221,8 @@ export interface GameTableProps {
   onExchangeReady?: () => void;
   /** Whether a deal is in flight; the offline table holds the round's opener until it lands. */
   onDealing?: (dealing: boolean) => void;
+  /** Whether the rail's settings sheet is open; the offline table holds the seat on move while it is. */
+  onMenuOpen?: (open: boolean) => void;
   /**
    * Present where a round ends on the table: the score pill's payoff runs, and this hears the
    * landing that ended it, which the next round is timed from (`RoundEnding.deal`).
@@ -292,6 +297,7 @@ export function GameTable({
   onExchangeGive,
   onExchangeReady,
   onDealing,
+  onMenuOpen,
   onRoundLanded,
   turnTimer,
   exchangeAnnouncement,
@@ -315,7 +321,7 @@ export function GameTable({
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useOrientedWindow();
   const portrait = usePortraitInterface();
-  const [playOnLeft, setPlayOnLeft] = useState(false);
+  const { playOnLeft, focusMode } = useTableChoices();
   const layout = React.useMemo(
     () => tableLayout({ width: W, height: H, insets: { top: insets.top, bottom: insets.bottom, left: insets.left, right: insets.right }, playOnLeft }),
     [W, H, insets.top, insets.bottom, insets.left, insets.right, playOnLeft]
@@ -333,10 +339,6 @@ export function GameTable({
   const deviceOffline = useDeviceOffline();
   const connectionNote = tableConnection(connection, deviceOffline, t);
 
-  // Whether the rail's settings sheet is open, and the two toggles it owns
-  // that live nowhere else: focus mode and the left-handed swap are a
-  // session's own choice, not a stored preference — sound, music and
-  // vibration are the persisted ones, which the sheet reads for itself.
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [scoreOpen, setScoreOpen] = useState(false);
   // Who opens the round, held over the table for as long as that opening has
@@ -367,7 +369,6 @@ export function GameTable({
   const behindSheetOnly = a11yVeiled(veil.sheetOnly);
   const behindCoverOnly = a11yVeiled(veil.coverOnly);
   const clockVeil = a11yVeiled(veil.clock);
-  const [focusMode, setFocusMode] = useState(false);
   const closeSettings = useCallback(() => setSettingsOpen(false), [setSettingsOpen]);
 
   const focusFadeStyle = useFocusFade(focusMode);
@@ -531,6 +532,9 @@ export function GameTable({
   useEffect(() => {
     onDealing?.(deal.dealing);
   }, [onDealing, deal.dealing]);
+  useEffect(() => {
+    onMenuOpen?.(settingsOpen);
+  }, [onMenuOpen, settingsOpen]);
   const giocaFacts = React.useMemo<TableFacts>(() => ({ ...facts, isMyTurn: turnShown }), [facts, turnShown]);
   const particles = useRef<ParticleEmitter>(null);
   const onDealt = useCallback(
@@ -1097,7 +1101,7 @@ export function GameTable({
                 size={knobSize}
                 expanded={settingsOpen}
               >
-                <Ionicons name={settingsOpen ? "close" : "menu"} size={knobSize * 0.4} color={Colors.textMuted} {...a11yHidden()} />
+                <Ionicons name={settingsOpen ? "close" : "menu"} size={knobSize * MENU_GLYPH} color={Colors.textMuted} {...a11yHidden()} />
               </RailKnob>
             }
             bottom={
@@ -1117,10 +1121,6 @@ export function GameTable({
             bottomPad={frame.tableBottom}
             scale={scale}
             onClose={closeSettings}
-            focusMode={focusMode}
-            onToggleFocusMode={() => setFocusMode((v) => !v)}
-            playOnLeft={playOnLeft}
-            onTogglePlayOnLeft={() => setPlayOnLeft((v) => !v)}
             onExit={() => {
               closeSettings();
               onQuit();

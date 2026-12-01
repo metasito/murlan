@@ -35,10 +35,6 @@ async function mount() {
           bottomPad={0}
           scale={1}
           onClose={() => {}}
-          focusMode={false}
-          onToggleFocusMode={() => {}}
-          playOnLeft={false}
-          onTogglePlayOnLeft={() => {}}
           onExit={() => {}}
         />
       </SettingsProvider>
@@ -65,15 +61,30 @@ function glyphsOf(view: Awaited<ReturnType<typeof mount>>): string[] {
   return out;
 }
 
+// The left-hand swap moves the whole table, so it leads: below the sliders it fell under the fold.
 const ROWS = [
+  locale['gameSettingsSheet.playOnLeft'],
   locale['settings.sounds'],
   locale['settings.music'],
   locale['settings.haptics'],
   locale['gameSettingsSheet.focusMode'],
-  locale['gameSettingsSheet.playOnLeft'],
 ];
 
 describe('in-game settings sheet rows', () => {
+  it('keeps the left-hand swap and focus mode with the stored settings, for the next table', async () => {
+    const view = await mount();
+    for (const row of ['gameSettingsSheet.playOnLeft', 'gameSettingsSheet.focusMode'] as const) {
+      await act(async () => fireEvent.press(screen.getByTestId(`settings-row-${locale[row]}`)));
+    }
+    expect([settings.playOnLeft, settings.focusMode]).toEqual([true, true]);
+    await view.unmount();
+
+    const next = await mount();
+    await act(async () => {});
+    expect([settings.playOnLeft, settings.focusMode]).toEqual([true, true]);
+    await next.unmount();
+  });
+
   it('carries the settings menu rows, in the menu order', async () => {
     const view = await mount();
     const ids = screen
@@ -87,11 +98,11 @@ describe('in-game settings sheet rows', () => {
   it('flips the sound glyph when the volume reaches zero', async () => {
     const view = await mount();
     expect(glyphsOf(view)).toEqual(
-      charsFor(['volume-2', 'music', 'smartphone', 'eye', 'corner-down-left', 'log-out'])
+      charsFor(['corner-down-left', 'volume-2', 'music', 'smartphone', 'eye', 'log-out'])
     );
 
     await act(async () => settings.setSoundVolume(0));
-    expect(glyphsOf(view)[0]).toBe(charsFor(['volume-x'])[0]);
+    expect(glyphsOf(view)[1]).toBe(charsFor(['volume-x'])[0]);
     await view.unmount();
   });
 

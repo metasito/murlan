@@ -96,7 +96,7 @@ for (const r of ROWS) {
     const seat = state.exchangePhase?.kind === "open" ? state.exchangePhase.winnerIdx : state.currentTurnIndex;
     assert.deepEqual(
       { ...slot, gates: [...slot.gates] },
-      { seat, bot: r.bot, action: r.action, gates: r.gates, timed: r.timed, thinkMs: r.think ? BOT_THINK_MS : 0 }
+      { seat, bot: r.bot, action: r.action, gates: r.gates, timed: r.timed, thinkMs: r.think ? BOT_THINK_MS : 0, menuHolds: r.table === "offline" }
     );
   });
 }
