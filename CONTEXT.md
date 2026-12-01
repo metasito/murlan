@@ -8,7 +8,7 @@ term's meaning, and useless anywhere the term is not.
 
 ## The game
 
-The rules themselves are `docs/GAME-RULES.md`; these are the words for them. The canonical word is English everywhere — code, docs, tickets — and each locale translates it for players.
+The rules themselves are `docs/GAME-RULES.md`; these are the words for them. The canonical word is English in code, docs and tickets; `docs/LOCALE-GLOSSARY.md` has each locale's.
 
 ### Scoring
 
@@ -113,28 +113,6 @@ _Avoid_: forfeit, rage-quit
 **Ledger**:
 The one module that writes a group of a live table's fields, read-only everywhere else: `server/game/seatLedger.ts` for who holds each seat, `server/game/matchLedger.ts` for the match's totals, target, round count and votes.
 
-### In each language
-
-The word a player reads for each term, one word per thing in every locale (2026-12-01). Each
-catalogue is held to it by `tests/ui-rules/localeGlossary.test.ts`; the English column is the term
-itself.
-
-| Term | it | sq | Why |
-|---|---|---|---|
-| Round | "smazzata" | "raund" | Italian card rules split a "partita" into "smazzate" (Sisal and FITAB burraco rules); the French loan used before was also read as a trick. Albanian "dorë" is the cards held, so a round is a "raund". |
-| Trick | "giro" | "xhiro" | visixplay.com's Italian Murlan rules say "giro"; Albanian "xhiro" is the same loan from Italian (FGJSSH 1980, via Wiktionary). |
-| Turn | "turno" | "radhë" | visixplay.com (it); "Radha jote" was already the app's. |
-| Hand | "mano" | "dorë" | The cards a seat holds, as visixplay.com uses both. |
-| Match | "partita" | "ndeshje" | The unit that is won; "gioco" and "lojë" stay for the game itself. |
-| Play | "giocata" | "hedhje" | One throw of cards; "lojë" meant the game too. |
-| Bot | "bot" | "bot", "bot-ë", "bot-ët", "bot-ëve" | Owner, 2026-12-01: the Bot entry's _Avoid_ words stay out of every language. The Albanian plural is hyphenated as "email-in" is; "botë" is the world. |
-| Team | "squadra" | "çift" | "coppia" is the pair combination in Italian. |
-| Sign in, sign out | "Accedi", "Esci" | "Hyr", "Dil" | Entering a room is "Entra" and "Bashkohu", never the sign-in verb. |
-| Rating | "punteggio" | "vlerësim" | Never read as points ("punti", "pikë"). |
-
-Address is informal and gender-neutral: Italian "tu", Albanian "ti", and no adjective that agrees
-with the reader or a named player. Not yet checked by a native speaker.
-
 ## Design pointers
 
 - **Account recovery** — the register / verify-email / add-email / resend-verification /
@@ -191,8 +169,8 @@ with the reader or a named player. Not yet checked by a native speaker.
 - **Name a domain concept with the repo's own word** — in an issue title, a test name, a
   hypothesis. A synonym for something the code already names starts a second vocabulary.
 - **An _Avoid_ word with no note in brackets is retired**: `tests/tooling/glossaryWords.test.ts`
-  fails on it anywhere but `locales/it.ts`, `locales/sq.ts`, vendored sources and verbatim quotes.
-  A word with a note has a meaning elsewhere, so only review can guard it.
+  fails on it anywhere but `locales/{it,sq}.ts`, vendored sources and verbatim quotes. A word with a note
+  has a meaning elsewhere, so only review can guard it.
 - **This file grows one term at a time**, as each is resolved; a term it does not carry yet is
   not a gap to fill upfront.
 - **Say so when a change contradicts an ADR**, rather than quietly overriding it:

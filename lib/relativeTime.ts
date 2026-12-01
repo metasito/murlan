@@ -20,3 +20,9 @@ export function relativeTime(
   const days = Math.floor(hours / 24);
   return tn("friends.timeDaysAgo", days);
 }
+
+/** `relativeTime` opening a line of its own: the catalogue stores the words lowercase, for the middle of a sentence. */
+export function relativeTimeLine(isoString: string | null | undefined, t: TFn, tn: TnFn): string {
+  const words = relativeTime(isoString, t, tn);
+  return words.charAt(0).toLocaleUpperCase() + words.slice(1);
+}

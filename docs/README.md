@@ -12,6 +12,7 @@ row is the condition that should send you to that file, not just its subject.
 | [`BRIEF.md`](BRIEF.md) | You need what Murlan is, what's decided, and what's still open before proposing a change to scope. |
 | [`GAME-RULES.md`](GAME-RULES.md) | You're changing or questioning a rule of play — the canonical spec, sourced and cross-checked against the tradition. |
 | [`DISCONNECT-POLICY.md`](DISCONNECT-POLICY.md) | You're touching reconnect, seat vacancy or timeout behaviour — the owner-decided policy, clause by clause. |
+| [`LOCALE-GLOSSARY.md`](LOCALE-GLOSSARY.md) | You're writing or reviewing copy in Italian or Albanian — the one word per term in each language, its source, and the voice. |
 | [`FEEL-BAR.md`](FEEL-BAR.md) | You're judging whether a moment (a play, a win, a reconnect) feels good enough to ship — the bar it's judged against. |
 
 ## Operating the repo

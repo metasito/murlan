@@ -18,7 +18,8 @@ export type CatalogueRun = { run: string; slots?: readonly string[] };
 export type NoticePart =
   | { runs: readonly CatalogueRun[] }
   | { runtime: NoticeRole; text?: string }
-  | { dot: true };
+  | { dot: true }
+  | { icon: true };
 
 export type NoticeContent = readonly NoticePart[];
 
@@ -120,9 +121,11 @@ export function noticeWidth(kind: NoticeKind, locale: NoticeLocale, scale: numbe
   const widths = content.map((part) =>
     "dot" in part
       ? box.dot
-      : "runs" in part
-        ? part.runs.reduce((sum, r) => sum + runWidth(kind, locale, box, r.run, r.slots ?? [], scale, pricing), 0)
-        : runtimeWidth(kind, locale, box, part.runtime, scale, part.text, pricing)
+      : "icon" in part
+        ? advance(pricing)(box.fontSize) + box.tracking
+        : "runs" in part
+          ? part.runs.reduce((sum, r) => sum + runWidth(kind, locale, box, r.run, r.slots ?? [], scale, pricing), 0)
+          : runtimeWidth(kind, locale, box, part.runtime, scale, part.text, pricing)
   );
   const inner = widths.reduce((sum, w) => sum + w, 0) + box.gap * Math.max(0, widths.length - 1);
   const wide = 2 * (box.padX + PLATE_BORDER) + inner;

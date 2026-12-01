@@ -204,7 +204,7 @@ export function readExchangeLegs(
   };
 }
 
-export interface PillNote { text: string; testID: string }
+export interface PillNote { text: string; testID: string; joker?: true }
 
 /** A one-way exchange's words: who in the turn pill, why in the last-played pill, both when spoken. */
 export function oneWayWords(t: TFn, winner: { name: string; isViewer: boolean }): { chip: string; note: string; spoken: string } {
@@ -247,7 +247,7 @@ export function exchangeNotes(input: {
   const oneWay = oneWayWords(t, { name: name(shown.winnerIdx), isViewer: viewerOwnsSeat(shown.winnerIdx, viewerSeat, spectating) });
   const pillNote = shown.twoJokers
     ? stages.receive === "rest"
-      ? note(t("exchangeAnnouncement.noExchangeText"))
+      ? { ...note(t("exchangeAnnouncement.noExchangeText")), joker: true as const }
       : null
     : stages.receive === "rest" && shown.cardReceived
       ? giveNote(shown.cardReceived, shown.loserIdx, shown.winnerIdx)

@@ -8,7 +8,7 @@ import { event, silence } from "@/lib/device/feedback";
 import type { PillNote } from "../exchangeModel";
 import type { ConnectionNote } from "../connectionNote";
 import { urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
-import { NoticeDot, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
+import { NoticeDot, NoticeIcon, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
 import { noticeBox } from "../noticeModel";
 import { useClockFade } from "../useClockFade";
 import { useCountdown, useSecondsLeft, type CountdownClock } from "../countdown";
@@ -19,13 +19,22 @@ export function OfflinePill({ scale, shown = true }: { scale: number; shown?: bo
   const { t } = useTranslation();
   return (
     <TableNotice kind="offline" tone="solid" scale={scale} shown={shown}>
+      <NoticeIcon name="warning" />
       <NoticeText testID="offline-banner-text">{t("offlineBanner.text")}</NoticeText>
     </TableNotice>
   );
 }
 
 /** The last play, or the empty table. */
-export function HudComboPill({ scale, room, play }: { scale: number; room?: number; play: { name: string; combo: string } | null }) {
+export function HudComboPill({
+  scale,
+  room,
+  play,
+}: {
+  scale: number;
+  room?: number;
+  play: { name: string; combo: string; mark?: "bomb" | "royal" | null } | null;
+}) {
   const { t } = useTranslation();
   return (
     <TableNotice kind="hudCombo" tone="neutral" scale={scale} room={room}>
@@ -34,6 +43,7 @@ export function HudComboPill({ scale, room, play }: { scale: number; room?: numb
       ) : (
         <>
           <NoticeText runtime>{play.name}</NoticeText>
+          {play.mark && <NoticeIcon name={play.mark === "bomb" ? "flame" : "star"} testID="hud-combo-mark" />}
           <NoticeText strong>{play.combo}</NoticeText>
         </>
       )}
@@ -45,6 +55,7 @@ export function HudComboPill({ scale, room, play }: { scale: number; room?: numb
 export function PileNote({ scale, room, note }: { scale: number; room?: number; note: PillNote }) {
   return (
     <TableNotice kind="pileNote" tone="lit" scale={scale} room={room} still>
+      {note.joker && <NoticeIcon name="star" testID="pile-note-joker" />}
       <NoticeText testID={note.testID}>{note.text}</NoticeText>
     </TableNotice>
   );

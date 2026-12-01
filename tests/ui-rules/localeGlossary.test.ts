@@ -34,12 +34,14 @@ const RULES: Record<"en" | "it" | "sq", Rule[]> = {
     { why: "a bot is a bot", re: word(`${OLD_BOT}|computer|virtual players?`, "u"), sample: `Play vs ${OLD_BOT}` },
     { why: `round, not ${OLD_ROUND}`, re: word(OLD_ROUND), sample: `Next ${OLD_ROUND}` },
     { why: "sign in and sign out, not log", re: word("log(?:ged)?[ -]?(?:in|out)"), sample: "Log out" },
+    { why: "English sets a dash as a spaced em dash", re: / – /, sample: "You lead – play a card" },
   ],
   it: [
     { why: "a bot is a bot", re: word(`IA|${OLD_BOT}|computer|giocatori virtuali`, "u"), sample: "Gioca contro l'IA" },
     { why: `smazzata, not ${OLD_ROUND} or round`, re: word(`${OLD_ROUND}|round`), sample: `Prossima ${OLD_ROUND}` },
     { why: "a team is a squadra", re: word("a coppie"), sample: "Modalità a coppie" },
     { why: "a room is entered, not joined", re: word("unisciti|unirti|unirsi"), sample: "Unisciti alla stanza" },
+    { why: "Italian sets a dash as a spaced en dash", re: /—/, sample: "Nessuno scambio — doppio jolly" },
   ],
   sq: [
     { why: "a bot is a bot", re: word(`IA|${OLD_BOT}|kompjuter\\p{L}*|virtual\\p{L}*`, "u"), sample: `Luaj kundër ${OLD_BOT}` },
@@ -48,6 +50,7 @@ const RULES: Record<"en" | "it" | "sq", Rule[]> = {
     { why: "four of a kind is a katërshe", re: word("bomb(?:ë|a|ën|ës|at|ave)"), sample: "një Bombë", keys: ["reactionLayer.emoji.bomb"] },
     { why: "the reader is ti, not ju", re: word("juaj|tuaj|luani|prekni|kthejeni|u nxorët"), sample: "pranoi kërkesën tuaj" },
     { why: "signing in is hyr", re: word("identifik\\p{L}*|kyçja|i kyçur"), sample: "Identifikohu" },
+    { why: "Albanian sets a dash as a spaced en dash", re: /—/, sample: "Pa shkëmbim — dy xholat" },
   ],
 };
 

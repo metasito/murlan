@@ -369,9 +369,12 @@ export default function FriendsScreen() {
                     <Avatar name={item.username} online={isOnline} />
                     <View style={styles.rowInfo}>
                       <Text style={styles.rowName} numberOfLines={1}>{item.username}</Text>
-                      <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={1}>
-                        {statusText}
-                      </Text>
+                      <View style={styles.rowStatus}>
+                        {isOnline && <Ionicons name="ellipse" testID="friend-online-mark" size={STATUS_DOT} color={Colors.success} {...a11yHidden()} />}
+                        <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={1}>
+                          {statusText}
+                        </Text>
+                      </View>
                     </View>
                     <PlayerMenu player={item} />
                     <Pressable
@@ -565,6 +568,7 @@ export default function FriendsScreen() {
 }
 
 const ACTION_ICON = 18;
+const STATUS_DOT = 8;
 /** An action's visible disc, seated inside its 44pt target. */
 const ACTION_DISC = 36;
 const COUNT_MIN_W = 22;
@@ -629,7 +633,8 @@ const styles = StyleSheet.create({
   },
   rowInfo: { flex: 1, gap: Spacing.xxs },
   rowName: { ...Type.bodyStrong, fontSize: FontSize.md },
-  rowSub: { ...Type.caption },
+  rowStatus: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
+  rowSub: { ...Type.caption, flexShrink: 1 },
   rowSubOnline: { color: Colors.success },
   rowPill: { paddingHorizontal: Spacing.md },
 

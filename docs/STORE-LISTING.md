@@ -25,7 +25,7 @@ Facts the listing may rely on:
 
 ## 1. Listing copy
 
-Albanian and Italian reuse the app's own terms (the glossary is `CONTEXT.md` § In each language):
+Albanian and Italian reuse the app's own terms (the glossary is `docs/LOCALE-GLOSSARY.md`):
 sq "Xholi" (Joker), "letër teke / dyshe / treshe / katërshe", a straight spelled out ("letra të
 njëpasnjëshme", because `tests/tooling/glossaryWords.test.ts` holds its Albanian name to the
 catalogues), "raund", "ndeshje", "bot-ë", "Kurrizi i letrave", "Pëlhura e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"

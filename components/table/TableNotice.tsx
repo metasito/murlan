@@ -423,9 +423,9 @@ export function NoticeKey({ testID, children }: { testID?: string; children: Rea
 }
 
 /** A glyph set as a letter of the plate's run: its size and ink, then the run's tracking. */
-export function NoticeIcon({ name }: { name: ComponentProps<typeof Ionicons>["name"] }) {
+export function NoticeIcon({ name, testID }: { name: ComponentProps<typeof Ionicons>["name"]; testID?: string }) {
   const { paint, box } = useInk("NoticeIcon");
-  return <Ionicons name={name} size={box.fontSize} color={paint.ink} style={{ marginRight: box.tracking }} {...a11yHidden()} />;
+  return <Ionicons name={name} testID={testID} size={box.fontSize} color={paint.ink} style={{ marginRight: box.tracking }} {...a11yHidden()} />;
 }
 
 /** A glyph beside the plate's words, `px` mockup px square. */

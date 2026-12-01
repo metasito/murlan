@@ -266,7 +266,7 @@ export const en = {
   "notFound.link": "Back to menu",
 
   // ---------------------------------------------------------- offlineBanner.*
-  "offlineBanner.text": "No internet connection",
+  "offlineBanner.text": "No internet",
 
   // -------------------------------------------------------- sessionReplaced.*
   "sessionReplaced.title": "Session opened elsewhere",
@@ -308,8 +308,8 @@ export const en = {
   // Murlan's 3-to-10 rule is this game's own; every other game in the family
   // lets the winner give any card. The glow says which cards; this says why.
   // What the other two seats read while the winner decides.
-  "exchange.watching": "{{winner}} picks a card for {{loser}}",
-  "exchange.waitingForYou": "{{winner}} picks a card for you",
+  "exchange.watching": "{{winner}} picks for {{loser}}",
+  "exchange.waitingForYou": "{{winner}} picks for you",
   "exchange.confirm": "Give",
   "exchange.confirmA11yReady": "Give {{card}} to {{name}}",
   "exchange.confirmA11yWaiting": "Give a card to {{name}}. Choose one of the highlighted cards first.",
@@ -393,7 +393,7 @@ export const en = {
   "gameTable.passLabel": "PASS",
   "gameTable.passA11yLabel": "Pass the turn",
   "gameTable.passA11yLead": "Pass — unavailable: you lead, play a card",
-  "gameTable.passLeadHint": "You lead – play a card",
+  "gameTable.passLeadHint": "You lead — play a card",
   "gameTable.playLabelGioca": "PLAY",
   "gameTable.playA11ySpokenInvalid": "invalid combination",
   "gameTable.playA11ySpokenTooLow": "card too low",
@@ -439,7 +439,7 @@ export const en = {
   "gameTable.a11yHandSelected_one": "{{count}} selected.",
   "gameTable.a11yHandSelected_other": "{{count}} selected.",
   "scorePill.you": "You",
-  "scorePill.place": "#{{place}}",
+  "scorePill.place": "{{place}}th",
   "scorePill.standings": "Standings",
   "scorePill.race": "Race to {{target}}",
   "scorePill.a11yLabel_one": "Your score: {{count}} point of {{target}}, place {{place}}.",
@@ -698,7 +698,7 @@ export const en = {
   "result.matchOverTitle": "Match over",
   "result.matchDrawTitle": "Match drawn",
   "result.singleRoundFormat": "Single round",
-  "result.home": "Home",
+  "result.home": "Menu",
   "result.nextRound": "Next round",
   "result.newMatch": "New match",
   "result.tableStops": "The table stops here",
@@ -870,8 +870,8 @@ export const en = {
   "room.formatLabel": "Format",
 
   // ---------------------------------------------------------------- friends.*
-  "friends.timeUnknown": "A while ago",
-  "friends.timeJustNow": "Just now",
+  "friends.timeUnknown": "a while ago",
+  "friends.timeJustNow": "just now",
   "friends.timeMinutesAgo": "{{n}} min ago",
   "friends.timeHoursAgo_one": "{{count}} hour ago",
   "friends.timeHoursAgo_other": "{{count}} hours ago",

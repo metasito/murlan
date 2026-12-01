@@ -4,6 +4,7 @@
 import type { CatalogueRun, NoticeContent, NoticePart } from "../../components/table/noticeWidth.ts";
 import { CHIP_KEYS, turnPresentation } from "../../components/turnTimerUi.ts";
 import { comboLabel } from "../../components/table/noticeModel.ts";
+import { comboMark } from "../../lib/comboName.ts";
 import { exchangeNotes, type ExchangeView } from "../../components/table/exchangeModel.ts";
 import type { ExchangeAnnounceData } from "../../lib/game/sharedGameFlow.ts";
 import { createDeck, type Card, type Combination, type GameState } from "../../lib/game/gameEngine.ts";
@@ -39,6 +40,7 @@ export interface ChipScene {
 
 const CLOCK: NoticePart = { runtime: "strong" };
 const DOT: NoticePart = { dot: true };
+const ICON: NoticePart = { icon: true };
 
 /** The turn chip for each state the turn can read, with `name` on the move. */
 export function turnScenes(name: string): { name: string; turn: NoticeContent }[] {
@@ -75,7 +77,8 @@ export function turnScenes(name: string): { name: string; turn: NoticeContent }[
 export function comboScene(combo: Combination | null, by: { you: boolean; name: string }): NoticeContent {
   const label = comboLabel(combo, tagged);
   if (label === null) return [runsOf(tagged("gameShared.emptyTable"), "text")];
-  return [by.you ? runsOf(tagged("gameShared.you"), "text") : { runtime: "text", text: by.name }, runsOf(label, "strong")];
+  const who: NoticePart = by.you ? runsOf(tagged("gameShared.you"), "text") : { runtime: "text", text: by.name };
+  return comboMark(combo?.type) === null ? [who, runsOf(label, "strong")] : [who, ICON, runsOf(label, "strong")];
 }
 
 /** Each chair's view of an open exchange between two players called `name`. */
@@ -123,7 +126,7 @@ export function exchangeScenes(name: string, cards: { received: Card; given?: Ca
           name: `${shape} as ${seat}, ${label}`,
           combo: [],
           turn: [DOT, runsOf(chip, "text"), CLOCK],
-          note: pillNote ? [runsOf(pillNote.text, "text")] : null,
+          note: pillNote ? (pillNote.joker ? [ICON, runsOf(pillNote.text, "text")] : [runsOf(pillNote.text, "text")]) : null,
         });
       }
     }
@@ -168,7 +171,7 @@ export function gameTable(game: GameState): DrawnTable {
 export function wordsOf(content: NoticeContent, locale: Locale): string {
   return content
     .map((part) => {
-      if ("dot" in part) return "";
+      if ("dot" in part || "icon" in part) return "";
       if ("runtime" in part) return part.text ?? "";
       return part.runs
         .map(({ run, slots }) => {

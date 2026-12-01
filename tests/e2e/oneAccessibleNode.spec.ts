@@ -182,7 +182,7 @@ test("a revisited room screen carries the room code on exactly one accessible no
   // The caption itself is a single reachable node — `StaticText`, Chrome's
   // own role for one run of text; its `InlineTextBox` child carries the same
   // name and is that one run's glyphs, not a second copy of it.
-  const isCaption = (n: AxNode) => !n.ignored && n.name?.value?.toLowerCase() === "codice stanza" && n.role?.value === "StaticText";
+  const isCaption = (n: AxNode) => !n.ignored && n.name?.value?.toLowerCase() === "Codice stanza".toLowerCase() && n.role?.value === "StaticText";
   const nodes = await axTree(page, (all) => all.some(isCaption));
   expect(nodes.filter((n) => n.name?.value === "Inserisci codice stanza")).toEqual([]);
   expect(nodes.filter(isCaption)).toHaveLength(1);

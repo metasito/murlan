@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, FontSize, Highlight, Radius, Spacing, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
-import { relativeTime } from "@/lib/relativeTime";
+import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { positionLabelKey } from "@/lib/placement";
 import { modeLabel } from "@/lib/modeLabel";
@@ -71,7 +71,7 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
       </View>
       <View style={styles.tally} {...a11yHidden()}>
         <Text style={[styles.rowPoints, pointsTone]}>{pointsText}</Text>
-        <Text style={styles.rowSub} numberOfLines={1}>{timeText}</Text>
+        <Text style={styles.rowSub} numberOfLines={1}>{relativeTimeLine(hand.finishedAt, t, tn)}</Text>
       </View>
       {/* Held open on a row with no replay too, so every row's points share one right edge. */}
       <View style={styles.trail} {...a11yHidden()}>

@@ -73,8 +73,8 @@ describe('the ladder rows', () => {
     });
     const view = await show();
     await settled(view, '/api/ratings/leaderboard', locale['ladder.loadingA11yLabel']);
-    expect(view.getByLabelText('2: Ana (you), 1400 points')).toBeTruthy();
-    expect(view.getByLabelText('1: Bora, 1500 points')).toBeTruthy();
+    expect(view.getByLabelText('2: Ana (you), rating 1400')).toBeTruthy();
+    expect(view.getByLabelText('1: Bora, rating 1500')).toBeTruthy();
     await view.unmount();
   });
 
