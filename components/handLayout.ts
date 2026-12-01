@@ -3,7 +3,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { HandCardSize } from "./cardFaceModel.ts";
 import { stripAt } from "./handOrder.ts";
-import { HAND_CROP, HAND_ZONE_H, exchangeArrivalRise, handRowHeadroom } from "./seatLayout.ts";
+import { HAND_CROP, HAND_ZONE_H, exchangeArrivalRise } from "./seatLayout.ts";
 import { HAND_ARC, solveArc } from "./tableArc.ts";
 
 // WCAG 2.2 SC 2.5.8 Level AA: 24x24 CSS px, or the undersized-target
@@ -90,13 +90,17 @@ export function slotForCard(i: number, arrivingIndex: number | undefined): numbe
 
 /**
  * How far a selected card tips as it is picked up, in degrees: the rotation is what stops the lift
- * reading as a flat slide. The lift itself is `handRowHeadroom`, a share of the card, so the row's
- * reserved headroom cannot fall short of it.
+ * reading as a flat slide.
  */
 export const SELECT_TILT = -3;
 
-/** The least of `handRowHeadroom` a chosen card rises when the pile crowds it: below it a pick stops reading as one. */
-export const MIN_LIFT_SHARE = 1 / 3;
+/** The most a chosen card rises, as a share of its own height, where the table has room for it. */
+export const LIFT_SHARE = 0.3;
+
+/** How far a chosen card rises: `LIFT_SHARE` of its height, cut to the `room` the pile leaves above the row, and never negative. */
+export function chosenLift(cardH: number, room: number): number {
+  return Math.min(cardH * LIFT_SHARE, Math.max(0, room));
+}
 
 /** The tilt a selected card is drawn with: reduced motion lifts it without tipping it. */
 export function selectTilt(reduceMotion: boolean): number {
@@ -147,7 +151,7 @@ export interface HandRow {
   topClearance: number;
   /** The highest a held card may follow the finger, as a translate from the row's origin. */
   heldCeiling: number;
-  /** How far a chosen card rises: `handRowHeadroom`, cut to clear the pile, never below `MIN_LIFT_SHARE` of it. */
+  /** How far a chosen card rises: `chosenLift` of the room under `ceiling`. */
   lift: number;
   /** The row's baseline, off the hand zone's centre. */
   base: number;
@@ -176,7 +180,7 @@ export function layoutHandRow(input: {
   roomW: number;
   availW: number;
   bottomPad: number;
-  /** `TableLayout.handCeiling`: how high above the hand window's floor a chosen card may reach. `Infinity` lifts it the full `handRowHeadroom`. */
+  /** `TableLayout.handCeiling`: how high above the hand window's floor a chosen card may reach. `Infinity` lifts it the full `LIFT_SHARE`. */
   ceiling: number;
 }): HandRow {
   const { ids, size, availW, bottomPad } = input;
@@ -200,9 +204,8 @@ export function layoutHandRow(input: {
   const tiltOverhang = (w * Math.sin(tiltRad) + h * Math.cos(tiltRad) - h) / 2;
   const baseOverFloor = arcRise / 2;
   const base = HAND_ZONE_H(size.restH, bottomPad) / 2 - bottomPad - baseOverFloor;
-  const headroom = handRowHeadroom(h);
   const reach = baseOverFloor + full.cards.reduce((m, at) => Math.max(m, visibleH - at.y), 0) + tiltOverhang;
-  const lift = Math.min(headroom, Math.max(headroom * MIN_LIFT_SHARE, input.ceiling - reach));
+  const lift = chosenLift(h, input.ceiling - reach);
   const fanRise = arcRise + lift;
   const width = scrollable ? totalW : Math.min(totalW, availW);
   const mid = width / 2;

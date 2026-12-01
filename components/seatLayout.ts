@@ -62,16 +62,13 @@ export function CHIP_H(scale: number): number {
   return 23 * scale;
 }
 /**
- * How far a selected card rises out of the hand row, and therefore the
- * headroom the row keeps above its own cards. `hand.tsx` lifts by exactly
- * this and clears exactly this in its scrollable fallback, so the two cannot
- * drift apart.
+ * The headroom the hand zone keeps above its row, so a chosen card's first rise stays inside the
+ * zone. A chosen card rises by `chosenLift` (`handLayout.ts`), which can pass it into the room the
+ * table leaves under the pile.
  *
- * It clears a card, so it takes the *card's* height rather than the table's
- * scale: a spectated hand draws backs, which are their own aspect, and the
- * hand draws at `scale * HAND_SCALE` rather than at the table's own. Read from
- * the table's scale instead, the reserved band and the lift it reserves for
- * differed by a fifth on a tablet.
+ * It clears a card, so it takes the *card's* height rather than the table's scale: a spectated
+ * hand draws backs, which are their own aspect, and the hand draws at `scale * HAND_SCALE` rather
+ * than at the table's own.
  */
 const SELECT_LIFT_SHARE = 16 / 90;
 export function handRowHeadroom(cardH: number): number {

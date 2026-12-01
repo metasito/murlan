@@ -26,7 +26,7 @@ import { readExchangeLegs } from "../../components/table/exchangeModel.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { sideSlotHeight, topBandHeight } from "../../components/tableFrame.ts";
 import { ownSlotFrom, PILE_MIN_H, tableLayout, type Delta, type TableLayout } from "../../components/tableLayout.ts";
-import type { Card, Combination, Player } from "../../lib/game/gameEngine.ts";
+import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { clientSources, scanSources } from "../helpers/sourceScan.ts";
 import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
 
@@ -202,7 +202,7 @@ test("the give's ask stands clear of a picked card's lift, and on the table belo
       const size = handCardSize(l.scale, true, false);
       const zoneMid = l.handZone.y + l.handZone.h / 2;
       const liftedTop = Math.min(
-        ...[1, 13, 27].map((n) => {
+        ...([2, 3, 4] as const).flatMap((seats) => dealCards(seats).hands.map((h) => h.length)).map((n) => {
           const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
           return Math.min(...row.cards.map((c) => zoneMid + c.restY - size.h / 2)) - row.lift - row.tiltOverhang;
         })

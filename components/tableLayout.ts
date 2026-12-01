@@ -7,7 +7,7 @@
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, chipScale, FIELD_SCALE, HAND_SCALE, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
 import type { CardFrom } from "./flightPose.ts";
-import { actionBtnSize, CHIP_H, drawnDisc, HAND_ZONE_ALIGN, HAND_ZONE_H, handRowHeadroom, keyFoot, SIDE_SECTION_W, seatGap, seatLabelH } from "./seatLayout.ts";
+import { actionBtnSize, CHIP_H, drawnDisc, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, SIDE_SECTION_W, seatGap, seatLabelH } from "./seatLayout.ts";
 import type { FlyDirection, OpponentArrangement, OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
@@ -55,7 +55,7 @@ export interface TableLayout {
   seatPoint(dir: FlyDirection): Delta;
   /** The float slot's top edge: `.floatchip`, above the hand row's floor. */
   floatTop: number;
-  /** The exchange give's ask: its bottom edge as a distance from the window's bottom, just above a picked card's lift. */
+  /** The exchange give's ask: its bottom edge as a distance from the window's bottom, at the pile's foot, which no picked card's lift reaches. */
   givePromptBottom: number;
   /** The band a refused play's float stands in beside GIOCA: GIOCA's top as a distance from the window's bottom, and the table's side margins. */
   floatBeside: { giocaTopFromBottom: number; left: number; right: number; mirrored: boolean };
@@ -167,6 +167,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     right: { x: seatSlots.right.x + seatSlots.right.w - ring / 2, y: sideY },
   };
   const pile = { x: pileBand.x, y: anchors.pile.y - PILE_MIN_H / 2, w: pileBand.w, h: PILE_MIN_H };
+  const pileClear = anchors.pile.y + CARD_H(scale * FIELD_SCALE) / 2 + PILE_HAND_GAP * scale;
   const nameInset = {
     top: 0,
     left: sideNameInset("left", anchors.left.x, ring, width),
@@ -188,7 +189,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     anchors,
     seatPoint: (dir) => ({ dx: anchors[dir].x - anchors.pile.x, dy: anchors[dir].y - anchors.pile.y }),
     floatTop: tableFloor - frame.bottomPad - floatAboveFoot(scale),
-    givePromptBottom: height - handWindow.y + handRowHeadroom(handCardH),
+    givePromptBottom: height - pileClear,
     floatBeside: { giocaTopFromBottom: height - gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: playOnLeft },
     chipsBottom,
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
@@ -209,7 +210,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     pile,
     handZone,
     handWindow,
-    handCeiling: handWindow.y + handWindow.h - (anchors.pile.y + CARD_H(scale * FIELD_SCALE) / 2 + PILE_HAND_GAP * scale),
+    handCeiling: handWindow.y + handWindow.h - pileClear,
     placed: {
       topBand: placeIn(table, topBand, "stretch", "start"),
       midBand: placeIn(table, midBand, "stretch", "stretch"),
