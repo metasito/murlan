@@ -39,3 +39,7 @@ test("a link keeps to http, https, mailto and site paths, and cannot break out o
   assert.equal(markdownToHtml('[x](https://a.test/?q="onmouseover=1)'), '<p><a href="https://a.test/?q=&quot;onmouseover=1">x</a></p>');
   assert.equal(markdownToHtml("[m](mailto:a@b.test)"), '<p><a href="mailto:a@b.test">m</a></p>');
 });
+
+test("emphasis never reaches into a link target", () => {
+  assert.equal(markdownToHtml("[x](https://a.test/*b*) *c*"), '<p><a href="https://a.test/*b*">x</a> <em>c</em></p>');
+});

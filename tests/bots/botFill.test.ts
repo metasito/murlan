@@ -28,18 +28,18 @@ test("bot seats get distinct roster names, starting with the chosen personality"
     { fillWithBots: true, botPersonality: "gent" }
   );
   const names = roster.filter((r) => r.isBot).map((r) => r.username);
-  assert.deepEqual(names, ["Gent", "Luan", "Besnik"]);
+  assert.deepEqual(names, ["Gent", "Leon", "Alban"]);
   assert.equal(new Set(names).size, names.length);
 });
 
-test("a number suffix appears only when the roster runs out", () => {
+test("a number suffix appears only when the personality's names run out", () => {
   const roster = buildSeatRoster(
     [{ seatIndex: 0, userId: "u1", username: "Ana" }],
-    5,
+    6,
     { fillWithBots: true, botPersonality: "gent" }
   );
   const names = roster.filter((r) => r.isBot).map((r) => r.username);
-  assert.deepEqual(names, ["Gent 1", "Luan", "Besnik", "Gent 2"]);
+  assert.deepEqual(names, ["Gent", "Leon", "Alban", "Enzo", "Gent 2"]);
 });
 
 test("a single bot seat keeps the bare personality name", () => {
