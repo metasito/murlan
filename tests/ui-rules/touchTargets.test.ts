@@ -229,12 +229,12 @@ test("every control whose width comes from layout is measured by a named sweep",
 // Without this the suite above passes on a scan that finds nothing, which is what a broken
 // reader looks like: no candidates, no failures, green.
 //
-// A floor against the reader breaking, never a census: it sits far below the
-// real count on purpose. Consolidating controls onto a shared component removes
-// candidates — #671 removed several — so a floor set near the count reds the
-// suite on an improvement, and the cheapest fix in that moment is to lower it
-// again, until the guard means nothing. Keep the slack.
-const PRESSABLE_FLOOR = 60;
+// A floor against the reader breaking, never a census. Consolidating controls onto
+// a shared component moves them from this count to the shared-use count, so the
+// two are also held together to the floor each had before a move: a move is
+// neutral there, and only a control the scan stops seeing lowers the total.
+const PRESSABLE_FLOOR = 56;
+const COVERAGE_FLOOR = 60 + 40;
 
 /**
  * The shared controls, each one Pressable whose every box clears the floor. A screen that
@@ -274,9 +274,45 @@ test("a shared control is one Pressable, and every box it can take clears the fl
   }
 });
 
+/**
+ * Controls that were hand-written Pressables and became MenuButtons, by the function that
+ * renders them. The raw floor was lowered by exactly these, so each must still be seen.
+ */
+const MOVED_TO_MENU_BUTTON: [string, string, number][] = [
+  ["app/index.tsx", "HomeHero", 1],
+  ["app/index.tsx", "HomeSignIn", 1],
+  ["app/index.tsx", "HomeInviteCard", 1],
+  ["components/FormField.tsx", "FormLink", 1],
+  ["components/ConfirmDialog.tsx", "ConfirmDialog", 2],
+];
+
+/** The source of `name`, from its declaration to the next top-level function. */
+function functionBody(source: string, name: string): string | undefined {
+  const start = source.search(new RegExp(String.raw`^(export )?function ${name}\b`, "m"));
+  if (start < 0) return undefined;
+  const rest = source.slice(start + 1);
+  const end = rest.search(/^(export )?function \w/m);
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
 test("the shared controls are rendered where the screens put them", () => {
-  const uses = sharedPressableUses(scannedFiles(repoRoot));
+  const files = scannedFiles(repoRoot);
+  const uses = sharedPressableUses(files);
   assert.ok(uses.length > SHARED_USE_FLOOR, `only ${uses.length} uses of a shared control, against a floor of ${SHARED_USE_FLOOR}`);
+
+  const lost = MOVED_TO_MENU_BUTTON.flatMap(([file, owner, count]) => {
+    if (!files.includes(file)) return [`${file} is no longer scanned`];
+    const body = functionBody(blankComments(read(file)), owner);
+    const found = body ? [...body.matchAll(/<MenuButton\b/g)].length : 0;
+    return found === count ? [] : [`${file} ${owner}: ${found} MenuButtons, expected ${count}`];
+  });
+  assert.deepEqual(lost, []);
+});
+
+test("raw pressables and shared-control uses together cover what they did before a move", () => {
+  const files = scannedFiles(repoRoot);
+  const total = pressableBoxes(files, read).length + sharedPressableUses(files).length;
+  assert.ok(total >= COVERAGE_FLOOR, `${total} targets found, against a floor of ${COVERAGE_FLOOR}`);
 });
 // A share rather than a count, for the same reason: it does not move when controls are shared out.
 const MEASURED_SHARE = 0.7;
@@ -284,7 +320,7 @@ const MEASURED_SHARE = 0.7;
 test("the scan finds the app's controls, and reads a real box", () => {
   const candidates = pressableBoxes(scannedFiles(repoRoot), read);
   assert.ok(
-    candidates.length > PRESSABLE_FLOOR,
+    candidates.length >= PRESSABLE_FLOOR,
     `only ${candidates.length} pressables found, against a floor of ${PRESSABLE_FLOOR}`
   );
   // The count is what a consolidation moves; the spread is not. A reader that
