@@ -128,12 +128,12 @@ export default function OnlineLobbyScreen() {
     <View style={sectionFlex}>
       <MenuCard title={t("onlineLobby.createRoomTitle")} style={isLandscape ? styles.compactCard : undefined}>
         <View style={isLandscape ? styles.optSectionLandscape : styles.optSection}>
-          <SectionLabel style={styles.optLabelSmall}>{t("onlineLobby.modeLabel")}</SectionLabel>
+          <SectionLabel style={styles.optLabelSmall}>{t("lobby.modeLabel")}</SectionLabel>
           <ModePicker value={createMode} onChange={setCreateMode} seats={createPlayers} compact={isLandscape} />
         </View>
 
         <View style={isLandscape ? styles.optSectionLandscape : styles.optSection}>
-          <SectionLabel style={styles.optLabelSmall}>{t("onlineLobby.playersLabel")}</SectionLabel>
+          <SectionLabel style={styles.optLabelSmall}>{t("lobby.playerCountLabel")}</SectionLabel>
           <SeatCountPicker value={createPlayers} onChange={setCreatePlayers} mode={createMode} compact={isLandscape} />
         </View>
 
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   body: { gap: Spacing.lg },
-  bodyPortrait: { flexGrow: 1, justifyContent: "center", paddingTop: Spacing.sm },
+  bodyPortrait: { flexGrow: 1, paddingTop: Spacing.xs },
   // No gap: the two spacers are the composition, and a gap between them and
   // the block is height taken off a body that cannot scroll.
   // `flexGrow`, not `flex: 1`: this is a scroll container's content, and a zero

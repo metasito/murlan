@@ -1,3 +1,5 @@
+import { joinCode } from "./deepLink.ts";
+
 /**
  * Where to land once the account exists. A trust boundary: on the web `next`
  * arrives in the URL, so anything but a single in-app absolute path falls back
@@ -20,4 +22,17 @@ export function returnPathFor(
     .map(([key, v]) => `${encodeURIComponent(key)}=${encodeURIComponent(v)}`)
     .join("&");
   return destinationAfterAuth(`/${place.join("/")}${query ? `?${query}` : ""}`);
+}
+
+/** Why the player is being asked to sign in, read from where they were going. */
+export function authReasonFor(next: string | undefined):
+  | { key: "auth.joinCodeKept"; params: { code: string } }
+  | { key: "home.lockedFriends" }
+  | null {
+  const target = destinationAfterAuth(next);
+  const joining = /^\/join\/([^/?#]+)$/.exec(target);
+  const code = joining && joinCode(joining[1]);
+  if (code) return { key: "auth.joinCodeKept", params: { code } };
+  if (target === "/(online)") return { key: "home.lockedFriends" };
+  return null;
 }

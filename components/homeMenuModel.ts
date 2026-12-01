@@ -18,8 +18,8 @@ const WAYS_TO_PLAY: HomeAction[] = ["offline", "friends", "online", "passAndPlay
 
 export interface HomeTile {
   action: HomeAction;
-  /** Offered, but not to this player — it renders with its reason, not a route. */
-  disabled: boolean;
+  /** Offered, but behind an account — it renders with a lock and routes to sign-in. */
+  locked: boolean;
 }
 
 export interface HomeMenu {
@@ -57,7 +57,7 @@ export function homeMenu(has: {
       .filter((a) => a !== hero)
       .map((action) => ({
         action,
-        disabled: !has.account && NEEDS_ACCOUNT.includes(action),
+        locked: !has.account && NEEDS_ACCOUNT.includes(action),
       })),
   };
 }

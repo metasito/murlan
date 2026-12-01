@@ -51,7 +51,7 @@ test("pending requests — the section is there when empty, and names both direc
     // 1. A brand-new account has nothing pending in either direction, and the
     //    section still says so rather than rendering nothing at all.
     await openFriends(pageA);
-    const emptyLine = copy["friends.emptyPending"].split("\n")[0];
+    const emptyLine = copy["friends.emptyPendingTitle"];
     await expect(pageA.getByText(emptyLine)).toBeVisible();
     await expect(pageA.getByText(copy["friends.pendingIncoming"])).toBeHidden();
     await expect(pageA.getByText(copy["friends.pendingOutgoing"])).toBeHidden();
