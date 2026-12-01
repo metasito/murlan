@@ -67,12 +67,8 @@ export async function startOfflineGame(page: Page, setup: OfflineSetup): Promise
   await page.getByRole("radio", { name: `${setup.playerCount} giocatori`, exact: true }).click();
 
   if (setup.playerCount === 4) {
-    // The lobby names a mode in full or short as its width allows; either is the same chip.
-    const [full, short] =
-      setup.gameMode === "teams"
-        ? [it["term.mode.teams"], it["term.mode.teamsShort"]]
-        : [it["term.mode.freeForAll"], it["term.mode.freeForAllShort"]];
-    await page.getByRole("radio", { name: new RegExp(`^(${full}|${short})$`) }).click();
+    const name = setup.gameMode === "teams" ? it["term.mode.teams"] : it["term.mode.freeForAll"];
+    await page.getByRole("radio", { name, exact: true }).click();
   }
 
   if (setup.format === "single") {

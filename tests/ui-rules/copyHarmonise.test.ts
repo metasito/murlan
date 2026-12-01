@@ -45,11 +45,23 @@ describe("copy findings hold in every locale", () => {
     });
   }
 
-  test("one label for the teams mode in Italian", () => {
-    assert.equal(it["term.mode.teams"], it["term.mode.teamsShort"]);
+  test("a mode has one label: no short twin, one quit-dialog title key", () => {
+    for (const c of Object.values(CATALOGUES)) {
+      assert.ok(!("term.mode.teamsShort" in c) && !("term.mode.freeForAllShort" in c));
+      assert.ok(!("offlineGame.quitConfirmTitle" in c));
+    }
+    assert.equal(it["term.mode.teams"], "Squadre");
   });
 
-  test("free-for-all is spelled out in Albanian chips too", () => {
-    assert.equal(sq["term.mode.freeForAllShort"], sq["term.mode.freeForAll"]);
+  test("the start announcements set their dash as an en dash in every locale", () => {
+    for (const c of Object.values(CATALOGUES)) {
+      for (const key of ["startReasonCard", "startReasonLostRound", "startReasonWonNoExchange"]) {
+        assert.match(c[`gameShared.${key}`], / – /, key);
+      }
+    }
+  });
+
+  test("sq season label avoids a genitive the month cannot take", () => {
+    assert.equal(sq["ladder.seasonOfMonth"], "Sezoni: {{month}}");
   });
 });
