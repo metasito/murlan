@@ -23,9 +23,9 @@ export function passKeyOf(facts: TurnFacts): PassKey {
 }
 
 /** Which of the keys and the hand are on the table: a key that can do nothing fades out rather than standing dimmed. */
-export function keysShown(i: { roundOver: boolean; isFinished: boolean; exchangeOpen: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean } {
+export function keysShown(i: { roundOver: boolean; isFinished: boolean; exchangeOpen: boolean; isNewTrick: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean } {
   const playing = !i.roundOver && !i.isFinished;
-  return { passa: playing && PASS_KEY[turnAction({ exchangeOpen: i.exchangeOpen, leading: false })] !== "idle", gioca: playing, hand: !i.matchOnTable };
+  return { passa: playing && PASS_KEY[turnAction({ exchangeOpen: i.exchangeOpen, leading: i.isNewTrick })] !== "idle", gioca: playing, hand: !i.matchOnTable };
 }
 
 /** Seconds left at which the clock-running-out sound starts. */
