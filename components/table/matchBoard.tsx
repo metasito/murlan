@@ -6,6 +6,7 @@ import { Colors, FontSize, Gradient, TOUCH_TARGET_MIN, withAlpha } from "@/lib/t
 import { tn, useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { tableFontSize } from "@/components/cardFaceModel";
+import { useVoteTallyCues } from "./useVoteTallyCues";
 
 // The end-of-match board's own content, inside the score pill's board state: the mockup's
 // `.bx` winner box and `.bt` actions (#1267).
@@ -152,6 +153,7 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
 export function MatchBoardButtons({ actions, unit: u, live }: { actions: MatchBoardActions; unit: number; live: boolean }) {
   const { t } = useTranslation();
   const tally = actions.again?.tally;
+  useVoteTallyCues(tally);
   const waiting = tally?.voted
     ? t("roundOverOverlay.nextRoundWaiting", { count: tally.votes, total: tally.total })
     : null;
