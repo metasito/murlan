@@ -35,8 +35,9 @@ the mockup wins.
      frame cost, an on-screen read the Android emulator's software GL cannot give) is named in
      the pull request body as unverified.
 
-- **Decision 1 amended 2026-12-01** (the owner's ruling of that day on ambient motion; measurements in
-  `perf-audit-2026-12-01/ambient-felt-plan.md`): **tracks hold between visible steps.** On web the sway tracks
+- **Decision 1 amended 2026-12-01** (the owner's ruling of that day on ambient motion; measured on a real GPU at 874x402, DPR 3, 10 s
+  windows: 60.2 frames drawn a second and 180 to 198 ms of GPU process time a second before, no animation refused the
+  compositor in 91 to 95 starts): **tracks hold between visible steps.** On web the sway tracks
   (end B, the gloss) put a keyframe only where the light crosses a band of 0.25 pt, half the felt's 0.5 pt step
   (`SWAY_BAND`), holding the band's centre with `step-end`; the motes step at `AMBIENT_HZ` (30). A held value draws no
   frame: Chrome's compositor returns early on an unchanged opacity or transform (`cc/trees/property_tree.cc`), and a
@@ -54,7 +55,7 @@ the mockup wins.
   a 2x cap, so a cap removes 82% of the weave's contrast, and drawing it at the cap's pixels aliases into the plaid of
   `8b7b571ca`. The 33 fps that motivated it was taken at 4x CPU throttle, which a pixel cap does not move. In play,
   with the blurred card shadows and glow off, the window's total GPU time falls 16% (730 against 864 ms); the
-  per-frame figure is noise-dominated and is not quoted. A cap needs a new decision with a moire plan.
+  per-frame figure is noise-dominated and is not quoted. The felt's share is under the 20% that would have justified a cap or held shadow and glow images. A cap needs a new decision with a moire plan.
 
 ## Consequences
 
