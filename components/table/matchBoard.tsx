@@ -20,7 +20,6 @@ export interface MatchWinner {
   line: string;
   /** Online only: what the match did to the viewer's rating, or that the round went unrecorded. */
   rating?: MatchRating;
-  /** The viewer lost: their place in the standings, of how many rows. */
   finish?: { place: number; of: number };
 }
 
