@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Colors, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Radius, Selected, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 
 interface Segment<K extends string> {
@@ -59,7 +59,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.bgClear,
   },
-  segmentActive: { backgroundColor: Colors.goldMuted, borderColor: Colors.goldStrong },
+  segmentActive: Selected,
   label: { ...Type.label, color: Colors.textSecondary },
   labelActive: { color: Colors.gold },
 });

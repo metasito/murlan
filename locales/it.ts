@@ -993,11 +993,8 @@ export const it: Record<keyof typeof en, string> = {
   "achievements.ironWill.desc": "Vinci un'intera partita senza giocare jolly nell'ultima smazzata.",
 
   // ------------------------------------------------------------- profile.*
-  "profile.lookTitle": "Aspetto",
   "profile.lookCardBack": "Dorso delle carte",
   "profile.lookTableFelt": "Panno del tavolo",
-  "profile.youTitle": "Tu",
-  "profile.recordTitle": "Risultati",
   "profile.signedOutBody": "Giochi offline senza account. Accedi per conservare statistiche, punteggio e replay, e per giocare con gli amici.",
   "profile.signedOutAction": "Accedi",
   "profile.title": "Profilo",

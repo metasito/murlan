@@ -2,28 +2,9 @@
 // platform-aware Shadow.
 import { Platform } from "react-native";
 
-import { CardGlow, CardShadow, Colors, RoundMoment } from "./tokens";
+import { CardGlow, CardShadow, Colors, RoundMoment, withAlpha } from "./tokens";
 
 export * from "./tokens";
-
-function hexToRgb(hex: string): { r: number; g: number; b: number } {
-  const h = hex.replace("#", "");
-  return {
-    r: parseInt(h.substring(0, 2), 16),
-    g: parseInt(h.substring(2, 4), 16),
-    b: parseInt(h.substring(4, 6), 16),
-  };
-}
-
-/**
- * A hex colour at reduced opacity, as the `rgba()` string a View style prop
- * takes. SVG strokes/fills carry their own separate opacity attribute and
- * never need this — it exists for the props that don't.
- */
-export function withAlpha(hex: string, alpha: number): string {
-  const { r, g, b } = hexToRgb(hex);
-  return `rgba(${r},${g},${b},${alpha})`;
-}
 
 // Exported because the table's shadows scale with the card, so they cannot be
 // frozen into the `Shadow` map below.

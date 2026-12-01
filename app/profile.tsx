@@ -12,7 +12,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
-import { Colors, Spacing, Radius, FontSize, Type, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, Spacing, Radius, FontSize, Type, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
 import { Avatar } from "@/components/Avatar";
@@ -501,18 +501,6 @@ function SignInCard() {
   );
 }
 
-/**
- * The three things this screen is. "Make it clear" is the requirement, and a
- * long scroll of cards with their own titles is what it was asked to replace.
- */
-function SectionHeading({ label }: { label: string }) {
-  return (
-    <Text style={styles.sectionHeading} accessibilityRole="header">
-      {label}
-    </Text>
-  );
-}
-
 export default function ProfileScreen() {
   const { t, tn } = useTranslation();
   // `loading` matters here in a way it never did inside the `(online)` group,
@@ -550,13 +538,11 @@ export default function ProfileScreen() {
       <ScreenHeader title={signedOut ? t("home.customize") : t("profile.title")} />
 
       <View style={styles.contentWrapper}>
-        {!signedOut && <SectionHeading label={t("profile.youTitle")} />}
         {user && <UserCard user={user} />}
         {user && <ChangePasswordCard />}
         {user && shouldShowAddEmailCard(user) && <AddEmailCard />}
         {user && shouldShowVerifyEmailCard(user) && <VerifyEmailCard email={user.email!} />}
 
-        {!signedOut && <SectionHeading label={t("profile.lookTitle")} />}
         <LookPicker />
         {signedOut && <SignInCard />}
 
@@ -565,7 +551,6 @@ export default function ProfileScreen() {
             ladder) is useful before a player has any stats to show. */}
         {user && (
         <>
-          <SectionHeading label={t("profile.recordTitle")} />
           <Animated.View entering={entering}>
             <MenuCard title={t("ladder.cardTitle")}>
               {ratingQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
@@ -812,21 +797,12 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  sectionHeading: {
-    ...Type.heading,
-    fontSize: FontSize.lg,
-    letterSpacing: 0.5,
-    marginTop: Spacing.md,
-    paddingLeft: Spacing.xs,
-  },
   addEmailBody: {
-    fontFamily: "Rajdhani_500Medium",
-    fontSize: FontSize.sm,
+    ...Type.body,
     lineHeight: FontSize.sm * 1.4,
-    color: Colors.textSecondary,
     marginBottom: Spacing.sm,
   },
-  verifyEmailResentNotice: { ...Type.caption, color: Colors.accent, marginBottom: Spacing.sm },
+  verifyEmailResentNotice: { ...Type.caption, color: Colors.success, marginBottom: Spacing.sm },
   signedOut: { gap: Spacing.md },
   signedOutBody: { ...Type.body, fontSize: FontSize.md, lineHeight: FontSize.md * 1.5 },
   contentWrapper: {
@@ -860,7 +836,7 @@ const styles = StyleSheet.create({
   },
   renameInput: {
     flex: 1,
-    fontFamily: "Inter_400Regular",
+    fontFamily: Font.inter,
     fontSize: FontSize.md,
     color: Colors.text,
   },
@@ -879,7 +855,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderStrong,
     borderRadius: Radius.md,
     backgroundColor: Colors.bgSurface,
-    fontFamily: "Inter_400Regular",
+    fontFamily: Font.inter,
     fontSize: FontSize.md,
     color: Colors.text,
   },
@@ -901,7 +877,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.xxs,
   },
-  statValue: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.lg, color: Colors.text },
+  statValue: { fontFamily: Font.rajdhaniBold, fontSize: FontSize.lg, color: Colors.text },
   statLabel: { ...Type.caption, textAlign: "center" },
 
   formNote: {

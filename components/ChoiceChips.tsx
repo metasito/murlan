@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { Colors, Spacing, Radius, FontSize, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, Spacing, Radius, FontSize, Selected, Tracking, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   },
   chipFill: { flex: 1 },
   chipCompact: { paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs },
-  chipActive: { borderColor: Colors.gold, backgroundColor: Colors.goldMuted },
+  chipActive: Selected,
   chipPressed: { opacity: 0.8 },
   chipDisabled: { backgroundColor: Colors.bgClear },
   digitCompact: { fontSize: FontSize.lg },
@@ -139,14 +139,14 @@ const styles = StyleSheet.create({
 
 const weightStyles = StyleSheet.create({
   caption: { ...Type.caption, color: Colors.textMuted },
-  label: { fontFamily: "Rajdhani_600SemiBold", fontSize: FontSize.sm, color: Colors.textSecondary },
+  label: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.sm, color: Colors.textSecondary },
   title: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.md,
     color: Colors.textSecondary,
-    letterSpacing: 0.5,
+    letterSpacing: Tracking.title,
     width: "100%",
     textAlign: "center",
   },
-  digit: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.xl, color: Colors.textSecondary },
+  digit: { fontFamily: Font.rajdhaniBold, fontSize: FontSize.xl, color: Colors.textSecondary },
 });

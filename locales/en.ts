@@ -998,11 +998,8 @@ export const en = {
   "achievements.ironWill.desc": "Win an entire match without playing a Joker in the final round.",
 
   // ------------------------------------------------------------- profile.*
-  "profile.lookTitle": "Look",
   "profile.lookCardBack": "Card back",
   "profile.lookTableFelt": "Table felt",
-  "profile.youTitle": "You",
-  "profile.recordTitle": "Record",
   "profile.signedOutBody": "Play offline without an account. Sign in to keep your stats, your rating and your replays, and to play with friends.",
   "profile.signedOutAction": "Sign in",
   "profile.title": "Profile",

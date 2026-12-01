@@ -53,7 +53,7 @@ export function FormNotice({ tone, text }: { tone: "error" | "success"; text: st
       <Ionicons
         name={error ? "alert-circle-outline" : "checkmark-circle-outline"}
         size={NOTICE_ICON}
-        color={error ? Colors.dangerDim : Colors.accent}
+        color={error ? Colors.dangerDim : Colors.success}
         {...a11yHidden()}
       />
       <Text style={[styles.noticeText, error ? styles.noticeTextError : styles.noticeTextSuccess]}>{text}</Text>
@@ -136,8 +136,8 @@ const styles = StyleSheet.create({
     padding: Spacing.cosy,
   },
   noticeError: { backgroundColor: Colors.redMuted },
-  noticeSuccess: { backgroundColor: Colors.accentMuted },
+  noticeSuccess: { backgroundColor: Colors.successMuted },
   noticeText: { fontFamily: "Inter_400Regular", fontSize: FontSize.sm, flex: 1 },
   noticeTextError: { color: Colors.dangerDim },
-  noticeTextSuccess: { color: Colors.accent },
+  noticeTextSuccess: { color: Colors.success },
 });

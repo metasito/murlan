@@ -5,13 +5,12 @@ import { Avatar } from "@/components/Avatar";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { teamForSeat } from "@/lib/game/gameEngine";
 import { isBotSeatKey } from "@/lib/game/botSeat";
-import { Colors, Spacing, Radius, FontSize, Type } from "@/lib/theme";
+import { Colors, Font, Spacing, Radius, FontSize, TeamColor, Type } from "@/lib/theme";
 import { ListDivider } from "@/components/HistoryRow";
 import { useTranslation } from "@/lib/i18n";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useEntrance } from "@/lib/useEntrance";
 
-const TEAM_COLORS = { A: Colors.gold, B: Colors.info };
 const TEAM_CHIP = 22;
 
 const SEAT_ROW_H = 48;
@@ -145,8 +144,8 @@ export function RoomSeatList({
                 </Text>
               )}
               {team && (
-                <View style={[styles.teamChip, { borderColor: TEAM_COLORS[team] }]}>
-                  <Text style={[styles.teamBadge, { color: TEAM_COLORS[team] }]}>{team}</Text>
+                <View style={[styles.teamChip, { borderColor: TeamColor[team] }]}>
+                  <Text style={[styles.teamBadge, { color: TeamColor[team] }]}>{team}</Text>
                 </View>
               )}
               {player && player.userId !== myUserId && !isBotSeatKey(player.userId) && (
@@ -198,5 +197,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  teamBadge: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.sm },
+  teamBadge: { fontFamily: Font.rajdhaniBold, fontSize: FontSize.sm },
 });

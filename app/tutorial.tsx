@@ -43,7 +43,7 @@ function FeedbackBox({ feedback }: { feedback: { ok: boolean; text: string } | n
           <Ionicons
             name={feedback.ok ? "checkmark-circle" : "close-circle"}
             size={18}
-            color={feedback.ok ? Colors.accent : Colors.dangerDim}
+            color={feedback.ok ? Colors.success : Colors.dangerDim}
             {...a11yHidden()}
           />
           <Text style={[styles.feedbackText, { color: feedback.ok ? Colors.text : Colors.dangerDim }]}>
@@ -412,7 +412,7 @@ const styles = StyleSheet.create({
   },
   clockRow: { alignItems: "flex-start", marginTop: Spacing.sm },
   stagedText: { ...Type.caption, color: Colors.dangerDim, marginTop: Spacing.sm },
-  stagedReady: { color: Colors.accent },
+  stagedReady: { color: Colors.success },
 
   highlightRing: {
     borderWidth: 2,
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     borderWidth: 1,
   },
-  feedbackOk: { backgroundColor: Colors.accentMuted, borderColor: Colors.accent },
+  feedbackOk: { backgroundColor: Colors.successMuted, borderColor: Colors.success },
   feedbackError: { backgroundColor: Colors.redMuted, borderColor: Colors.dangerDim },
   feedbackText: { ...Type.body, flex: 1, lineHeight: 18 },
 
