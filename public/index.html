@@ -69,6 +69,46 @@
         document.fonts.load('1em "' + family + '"');
       });
     </script>
+    <!-- What a slow phone sees while the bundle loads: the home screen's backdrop
+         (app/index.tsx) and its logo, in markup and CSS alone. It is a sibling of
+         #root, so React never hydrates over it, and the rule below hides it the
+         moment React's first render puts anything in #root. No animation, so there
+         is nothing for prefers-reduced-motion to switch off. -->
+    <style id="first-paint-style">
+      #first-paint {
+        position: fixed;
+        inset: 0;
+        background: linear-gradient(180deg, #031008 0%, #0A1F18 50%, #082B1A 100%);
+      }
+      #first-paint img {
+        position: absolute;
+        left: 50%;
+        top: calc(50% - 220px);
+        width: min(330px, calc(100vw - 64px));
+        height: auto;
+        transform: translateX(-50%);
+      }
+      @media (orientation: landscape) {
+        #first-paint img {
+          left: 19%;
+          top: 41%;
+          width: 200px;
+          transform: translate(-50%, -50%);
+        }
+      }
+      noscript {
+        position: fixed;
+        z-index: 1;
+        left: 16px;
+        right: 16px;
+        bottom: 24px;
+        text-align: center;
+        color: #C9A84C;
+      }
+      #root:not(:empty) ~ #first-paint {
+        display: none;
+      }
+    </style>
   </head>
 
   <body>
@@ -78,5 +118,6 @@
     </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
+    <div id="first-paint" aria-hidden="true"><img src="/first-paint-logo.png" alt="" width="900" height="507" /></div>
   </body>
 </html>
