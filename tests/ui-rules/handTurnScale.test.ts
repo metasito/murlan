@@ -45,6 +45,9 @@ const DEALS = ([2, 3, 4] as const).map((seats) => ({
  */
 const GAP_HEADROOM = 0.5;
 
+/** Between the smallest and the next of `PHONES`: a full hand on turn outgrew its window here alone. */
+const SE_SECOND_GEN = { name: "iPhone SE 2nd gen", width: 667, height: 375 } as const;
+
 describe("the hand's two sizes", () => {
   test("a hand card is bigger than a field card, and bigger still on your own turn", () => {
     assert.ok(HAND_SCALE > FIELD_SCALE, `hand ${HAND_SCALE} is not above field ${FIELD_SCALE}`);
@@ -63,7 +66,7 @@ describe("the hand's two sizes", () => {
     assert.ok(HAND_NEAR_RATIO < 1.2, `a ${pct}% move is a lurch, not a lean`);
   });
 
-  for (const phone of PHONES) {
+  for (const phone of [...PHONES, SE_SECOND_GEN]) {
     const scale = tableScale(phone);
     const frame = computeTableFrame({
       width: phone.width,

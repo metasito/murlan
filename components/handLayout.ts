@@ -59,7 +59,7 @@ export function computeHandLayout(
   if (n <= 1) {
     return { step: 0, totalW: cardW, scrollable: false };
   }
-  const ideal = (room - cardW) / (n - 1);
+  const ideal = (Math.min(room, availW) - cardW) / (n - 1);
   const step = Math.min(Math.max(ideal, MIN_READABLE_STEP), cardW * MAX_STEP_RATIO);
   const totalW = step * (n - 1) + cardW;
   return { step, totalW, scrollable: totalW > availW };
