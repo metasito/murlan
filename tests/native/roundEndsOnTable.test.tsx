@@ -6,6 +6,7 @@ import { act } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { GameState } from '@/lib/game/gameEngine';
 import { RoundEnding } from '@/lib/tokens';
+import { ROUND_RESULT_HOLD_MS } from '@/lib/game/turnSchedule';
 import { aThreePlayed, state } from '../support/game';
 import { useGameTable } from '@/context/GameContext';
 import { offlineSave, renderAppHook } from './harness/renderApp';
@@ -14,7 +15,11 @@ jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
 }));
 
-type TableProps = { onRoundLanded?: (landsAt: number) => void; onPlay?: (cardIds: string[]) => void };
+type TableProps = {
+  onRoundLanded?: (landsAt: number) => void;
+  roundResult?: { onContinue: () => void };
+  onPlay?: (cardIds: string[]) => void;
+};
 const mockTable: { props: TableProps } = { props: {} };
 
 const mockOver: GameState = state({
@@ -47,7 +52,8 @@ jest.mock('@/components/GameTable', () => {
 
 import GameScreen from '@/app/game';
 
-const LONG_AFTER = 10_000;
+const LONG_AFTER = 20_000;
+const HELD_UNTIL = RoundEnding.open + ROUND_RESULT_HOLD_MS;
 
 /** One card left in Ana's hand, hers to lead: playing it ends the round, and in a single match the match. */
 const LAST_CARD: GameState = state({
@@ -92,8 +98,9 @@ describe('the end of a round, offline', () => {
     jest.useRealTimers();
   });
 
-  it('deals the next round once, at the ending landing plus the deal onset, and never changes route', async () => {
+  it('holds the result until the hold has run from the pill opening, deals once, and never changes route', async () => {
     const view = await mount();
+    expect(mockTable.props.roundResult).toBeDefined();
     await act(async () => {
       jest.advanceTimersByTime(LONG_AFTER);
     });
@@ -102,7 +109,7 @@ describe('the end of a round, offline', () => {
 
     await act(async () => mockTable.props.onRoundLanded?.(performance.now()));
     await act(async () => {
-      jest.advanceTimersByTime(RoundEnding.deal - 1);
+      jest.advanceTimersByTime(HELD_UNTIL - 1);
     });
     expect(deals()).toBe(0);
     await act(async () => {
@@ -125,9 +132,35 @@ describe('the end of a round, offline', () => {
     });
     await act(async () => mockTable.props.onRoundLanded?.(landedAt));
     await act(async () => {
-      jest.advanceTimersByTime(RoundEnding.deal - 1_000);
+      jest.advanceTimersByTime(HELD_UNTIL - 1_000);
     });
     expect(deals()).toBe(1);
+    await view.unmount();
+  });
+
+  it('a tap once the round has landed deals at once, and the ceiling deals nothing more', async () => {
+    const view = await mount();
+    await act(async () => mockTable.props.onRoundLanded?.(performance.now()));
+    await act(async () => {
+      jest.advanceTimersByTime(RoundEnding.close);
+    });
+    expect(deals()).toBe(0);
+    await act(async () => mockTable.props.roundResult?.onContinue());
+    expect(deals()).toBe(1);
+    await act(async () => {
+      jest.advanceTimersByTime(LONG_AFTER);
+    });
+    expect(deals()).toBe(1);
+    await view.unmount();
+  });
+
+  it('a tap before the round has landed is not a continue', async () => {
+    const view = await mount();
+    await act(async () => mockTable.props.roundResult?.onContinue());
+    await act(async () => {
+      jest.advanceTimersByTime(LONG_AFTER);
+    });
+    expect(deals()).toBe(0);
     await view.unmount();
   });
 
@@ -144,6 +177,7 @@ describe('the end of a round, offline', () => {
     await act(async () => void mockTable.props.onPlay?.(['3_spades']));
     expect(view.result.current?.roundOver).toBe(true);
     expect(mockTable.props.onRoundLanded).toBeUndefined();
+    expect(mockTable.props.roundResult).toBeUndefined();
     await act(async () => {
       jest.advanceTimersByTime(LONG_AFTER);
     });

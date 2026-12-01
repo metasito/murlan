@@ -13,6 +13,7 @@ const MODULE = at("lib", "game", "turnSchedule.ts");
 
 const READERS: Record<string, string[]> = {
   turnSchedule: [at("context", "offlineDriver.ts"), at("server", "game", "gameTurn.ts")],
+  roundAdvance: [at("context", "offlineDriver.ts")],
   TURN_POLICY: [at("components", "turnTimerUi.ts")],
   BOT_THINK_MS: [at("server", "game", "gameTimers.ts")],
 };

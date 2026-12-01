@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applyMove, buildCombination, createDeck, startRound, type GameState } from "../../lib/game/gameEngine.ts";
-import { BOT_THINK_MS, turnSchedule, type Gate, type TableKind, type TurnAction } from "../../lib/game/turnSchedule.ts";
+import { BOT_THINK_MS, ROUND_RESULT_HOLD_MS, roundAdvance, turnSchedule, type Gate, type TableKind, type TurnAction } from "../../lib/game/turnSchedule.ts";
 import { aThreePlayed } from "../support/game.ts";
 
 const SEATS = [0, 1, 2, 3].map((i) => ({ name: `S${i}`, type: "human" as const, id: `player_${i}` }));
@@ -118,4 +118,10 @@ test("both Jokers is the round that holds no exchange to give", () => {
 
 test("a round that is over has nobody on move", () => {
   assert.equal(turnSchedule({ ...played(), roundOver: true }, "online", () => true), null);
+});
+
+test("between rounds, online waits on the vote, offline on the viewer with a ceiling", () => {
+  assert.deepEqual(roundAdvance("online"), { on: "vote" });
+  assert.deepEqual(roundAdvance("offline"), { on: "tap", autoMs: ROUND_RESULT_HOLD_MS });
+  assert.equal(ROUND_RESULT_HOLD_MS, 6000);
 });
