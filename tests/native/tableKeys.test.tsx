@@ -209,6 +209,19 @@ describe('keys under a result', () => {
     expect(screen.getByTestId('hand-slot', all).props.accessibilityElementsHidden).toBe(true);
     await r.unmount();
   });
+
+  it('take no tap while they fade back in, only once they are there', async () => {
+    const r = await render(table(state({ roundOver: true, finishingOrder: ['player_1', 'player_0'] })));
+    await step(400);
+    await act(async () => r.rerender(table(state())));
+    await step(32);
+    expect(opacity('passa-slot')).toBeLessThan(1);
+    expect([blocked('passa-slot'), blocked('gioca-slot')]).toEqual([true, true]);
+    await step(400);
+    expect([opacity('passa-slot'), opacity('gioca-slot')]).toEqual([1, 1]);
+    expect([blocked('passa-slot'), blocked('gioca-slot')]).toEqual([false, false]);
+    await r.unmount();
+  });
 });
 
 describe('the keys’ countdown', () => {
@@ -272,11 +285,10 @@ describe('the keys’ countdown', () => {
     await r.unmount();
   });
 
-  it('draws nothing on a seat’s turn', async () => {
+  it('is not mounted on a seat’s turn', async () => {
     const r = await render(tableAfter({ by: 0, combo: PAIR, turn: 1, turnSeconds: HUMAN_TURN_SECONDS }));
     await act(async () => jest.advanceTimersByTime(emberAt + 1000));
-    expect(shown().filter((o) => o > 0)).toEqual([]);
-    expect(haptics().filter((h) => h === 'impactLight')).toEqual([]);
+    expect(screen.queryAllByTestId('key-clock', all)).toEqual([]);
     await r.unmount();
   });
 });

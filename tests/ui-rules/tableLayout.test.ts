@@ -16,6 +16,7 @@ import {
   FAN_DRAWN_CARDS,
   HAND_ZONE_GAP,
   HAND_ZONE_H,
+  handRowHeadroom,
   handVisibleH,
   SEAT_DISC,
   seatGap,
@@ -191,6 +192,18 @@ test("the float clears the resting hand by the same gap whatever the safe area",
     for (const { name, gap } of gaps) {
       assert.ok(gap > 0, `${width}×${height} at ${name}: the float overlaps the hand by ${-gap}`);
       assert.ok(Math.abs(gap - gaps[0].gap) < 1e-9, `${width}×${height} at ${name}: gap ${gap} against ${gaps[0].gap}`);
+    }
+  }
+});
+
+test("the give's ask stands clear of a picked card's lift, and on the table below the chips, whatever the safe area", () => {
+  for (const [width, height] of [[874, 402], [568, 320], [667, 375], [932, 430]]) {
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = phoneTable(width, height, insets);
+      const liftedTop = height - l.frame.surplus - l.frame.bottomPad - handVisibleH(l.handCardH) - handRowHeadroom(l.handCardH);
+      const foot = height - l.givePromptBottom;
+      assert.ok(foot <= liftedTop + 1e-9, `${width}×${height} at ${name}: the ask overlaps a lifted card by ${foot - liftedTop}`);
+      assert.ok(foot - CHIP_H(l.scale) >= l.chipsBottom, `${width}×${height} at ${name}: the ask reaches into the chips`);
     }
   }
 });

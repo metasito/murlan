@@ -21,18 +21,18 @@ const root = path.resolve(import.meta.dirname, "..", "..");
 
 describe("passKeyOf", () => {
   test("you may pass when answering someone else's combination", () => {
-    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: false }), "pass");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: false, exchangeOpen: false }), "pass");
   });
 
   test("leading a round is compulsory — the press is refused", () => {
-    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: true }), "lead");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: true, exchangeOpen: false }), "lead");
   });
 
   test("not your turn, or already out: idle, even on a new trick", () => {
-    assert.equal(passKeyOf({ isMyTurn: false, isFinished: false, isNewTrick: false }), "idle");
-    assert.equal(passKeyOf({ isMyTurn: false, isFinished: false, isNewTrick: true }), "idle");
-    assert.equal(passKeyOf({ isMyTurn: true, isFinished: true, isNewTrick: false }), "idle");
-    assert.equal(passKeyOf({ isMyTurn: true, isFinished: true, isNewTrick: true }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: false, isFinished: false, isNewTrick: false, exchangeOpen: false }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: false, isFinished: false, isNewTrick: true, exchangeOpen: false }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: true, isNewTrick: false, exchangeOpen: false }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: true, isNewTrick: true, exchangeOpen: false }), "idle");
   });
 
   test("the exchange takes no pass, so a press there is neither a pass nor the lead's refusal", () => {
@@ -40,10 +40,18 @@ describe("passKeyOf", () => {
     assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: false, exchangeOpen: true }), "idle");
     assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: true, exchangeOpen: false }), "lead");
   });
+
+  test("on the viewer's turn the key is the turn's own action: a give takes no pass, a lead refuses one", () => {
+    const facts = [true, false].flatMap((exchangeOpen) => [true, false].map((leading) => ({ exchangeOpen, leading })));
+    const want = { give: "idle", lead: "lead", follow: "pass" } as const;
+    for (const f of facts) {
+      assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: f.leading, exchangeOpen: f.exchangeOpen }), want[turnAction(f)]);
+    }
+  });
 });
 
 describe("keysShown", () => {
-  const base = { roundOver: false, exchangeOpen: false, matchOnTable: false };
+  const base = { roundOver: false, isFinished: false, exchangeOpen: false, matchOnTable: false };
 
   test("both keys and the hand while a round is being played", () => {
     assert.deepEqual(keysShown(base), { passa: true, gioca: true, hand: true });
@@ -56,6 +64,10 @@ describe("keysShown", () => {
   test("under a round's result neither key does anything; under the match board the hand goes too", () => {
     assert.deepEqual(keysShown({ ...base, roundOver: true }), { passa: false, gioca: false, hand: true });
     assert.deepEqual(keysShown({ ...base, roundOver: true, matchOnTable: true }), { passa: false, gioca: false, hand: false });
+  });
+
+  test("once the viewer is out, neither key has anything left to do", () => {
+    assert.deepEqual(keysShown({ ...base, isFinished: true }), { passa: false, gioca: false, hand: true });
   });
 });
 

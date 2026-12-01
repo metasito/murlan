@@ -9,10 +9,19 @@ import {
   buildCombination,
   tableDemand,
   type Card,
+  type CombinationType,
   type Combination,
   type Rank,
   type Suit,
 } from "../../lib/game/gameEngine.ts";
+import { COMBO_NAME_KEYS, spokenComboName } from "../../lib/comboName.ts";
+import { catalogs, SUPPORTED_LOCALES } from "../../shared/i18n.ts";
+import type { TFn, TranslationKey } from "../../lib/i18n.ts";
+import { tableFontSize } from "../../components/cardFaceModel.ts";
+import { actionBtnSize, KEY_SUB_FS } from "../../components/seatLayout.ts";
+import { tableLayout } from "../../components/tableLayout.ts";
+import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
+import { PHONES } from "../e2e/helpers/phones.ts";
 
 const THREE_SPADES = card("3", "spades");
 const HAND = [THREE_SPADES, card("3", "hearts"), card("5", "clubs"), card("9", "diamonds")];
@@ -233,9 +242,9 @@ describe("GIOCA's face before the tap", () => {
     assert.equal(staged({ selectedIds: pair, demand: { toBeat: pairOfSevens, mustInclude: null } }).combo, null);
   });
 
-  test("ready only for a play the tap will make, or the bare lead it must make", () => {
+  test("ready only for a play the tap will make", () => {
     assert.equal(face({ selectedIds: pair }), "ready");
-    assert.equal(face({ selectedIds: [] }), "ready", "leading with nothing staged: playing is the only move");
+    assert.equal(face({ selectedIds: [] }), "soft", "leading with nothing staged, the tap is refused");
     assert.equal(face({ selectedIds: ["3_spades", "9_diamonds"] }), "soft");
     assert.equal(face({ selectedIds: pair, demand: { toBeat: pairOfSevens, mustInclude: null } }), "soft");
     assert.equal(face({ selectedIds: [], demand: { toBeat: pairOfSevens, mustInclude: null } }), "soft", "following, PASSA is the other move");
@@ -249,5 +258,35 @@ describe("GIOCA's face before the tap", () => {
   test("off the viewer's turn the key is dim, whatever is staged", () => {
     assert.equal(face({ lit: false, selectedIds: pair }), "dim");
     assert.equal(face({ lit: false, giving: { picked: true } }), "dim");
+  });
+});
+
+describe("GIOCA's sub-label", () => {
+  const lines = (words: string, room: number, width: (s: string) => number) => {
+    let n = 1;
+    let line = "";
+    for (const word of words.split(" ")) {
+      if (width(word) > room) return Infinity;
+      const next = line ? `${line} ${word}` : word;
+      if (width(next) <= room) line = next;
+      else [n, line] = [n + 1, word];
+    }
+    return n;
+  };
+
+  test("every combination's name sets in the key's two lines, in every language, on every phone", () => {
+    for (const { name, width, height } of [...PHONES, { name: "iPhone SE (2nd gen)", width: 667, height: 375 }]) {
+      const { scale } = tableLayout({ width, height, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
+      const room = actionBtnSize(scale) - 2;
+      const set = { size: tableFontSize(KEY_SUB_FS, scale), tracking: 0, upper: true };
+      for (const locale of SUPPORTED_LOCALES) {
+        const tr = ((key: TranslationKey) => catalogs[locale][key]) as TFn;
+        for (const type of Object.keys(COMBO_NAME_KEYS) as CombinationType[]) {
+          const words = spokenComboName(type, tr);
+          const n = lines(words, room, (s) => faceWordsWidth("regular", set, locale, s));
+          assert.ok(n <= 2, `${name} (${locale}): "${words}" takes ${n} lines of ${room.toFixed(1)}pt`);
+        }
+      }
+    }
   });
 });
