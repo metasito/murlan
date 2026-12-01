@@ -7,7 +7,7 @@ import { ErrorToast, PassFloat, RejectFloat } from "./floats";
 import { EmptyHandLine, WaitingLine } from "./tableLines";
 import { HudComboPill, OfflinePill, PileNote, TurnChip } from "./hud";
 import { EndMatchVote, LeftTable, RoundVote } from "./netNotes";
-import { WhoStartsCard } from "./panels";
+import { RoundResultNote, WhoStartsCard } from "./panels";
 import { TrickWinnerMark } from "./pileNotices";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./seatMarks";
 
@@ -81,6 +81,12 @@ export const NOTICE_GALLERY = {
       tone: "neutral",
       render: (scale) => <LeftTable scale={scale} live reclaiming={false} onReclaim={() => {}} onLeave={() => {}} />,
     },
+  ],
+  roundResult: [
+    { name: "you finished first, offline", tone: "neutral", render: (scale) => <RoundResultNote place={1} scale={scale} onContinue={() => {}} /> },
+    { name: "you finished second, online", tone: "neutral", render: (scale) => <RoundResultNote place={2} scale={scale} /> },
+    { name: "you finished third, online", tone: "neutral", render: (scale) => <RoundResultNote place={3} scale={scale} /> },
+    { name: "you finished last, online", tone: "neutral", render: (scale) => <RoundResultNote place={4} scale={scale} /> },
   ],
   whoStarts: [
     {

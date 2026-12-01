@@ -9,6 +9,7 @@ import {
   roundRerank,
   roundRowCount,
   roundRowPop,
+  roundResultDealMs,
 } from "../../lib/timeline/roundEnding.ts";
 
 for (const seats of [2, 3, 4]) {
@@ -69,4 +70,10 @@ test("with no ending running the pill shows the settled standings", () => {
   assert.equal(roundRowCount(ROUND_IDLE, 0, S), 1);
   assert.equal(roundRerank(ROUND_IDLE, S), 1);
   assert.equal(roundGlow(ROUND_IDLE, true, S), 0);
+});
+
+test("offline, the next round deals 6 s after the result is open: with motion from the pill's open onset, under reduced motion from the landing", () => {
+  assert.equal(roundResultDealMs(false), roundEndingOnsets(4).open + 6000);
+  assert.equal(roundResultDealMs(true), 6000);
+  assert.equal(roundEndingOnsets(4, true).open, 0);
 });

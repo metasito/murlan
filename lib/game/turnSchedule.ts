@@ -40,6 +40,9 @@ export const BOT_THINK_MS = 1200;
 /** docs/GAME-RULES.md § Decisions, "The turn clock": whether the table's open menu holds the seat on move. */
 const MENU_HOLDS: Readonly<Record<TableKind, boolean>> = { online: false, offline: true };
 
+/** How long an offline round's result stays up untouched once it is open; `roundResultDealMs` (lib/timeline/roundEnding.ts) times it from the landing. */
+export const ROUND_RESULT_HOLD_MS = 6000;
+
 export interface TurnSlot {
   seat: number;
   bot: boolean;

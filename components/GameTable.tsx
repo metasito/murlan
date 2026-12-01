@@ -74,9 +74,9 @@ import {
   sharedTableStyles,
   harnessState,
 } from "@/components/table/chrome";
-import { WhoStartsPanel } from "@/components/table/notices/panels";
+import { RoundResultNote, WhoStartsPanel } from "@/components/table/notices/panels";
 import { lastPlayLabel, tableStrings, topBarLabel } from "@/components/table/spokenLabels";
-import { comboLabel as comboText, playerLabel } from "@/components/table/noticeModel";
+import { comboLabel as comboText, panelParts, playerLabel } from "@/components/table/noticeModel";
 import { canBeatPileOf, type TableFacts } from "@/lib/table/stagedPlay";
 import {
   createSelectionStore,
@@ -225,9 +225,11 @@ export interface GameTableProps {
   onMenuOpen?: (open: boolean) => void;
   /**
    * Present where a round ends on the table: the score pill's payoff runs, and this hears the
-   * landing that ended it, which the next round is timed from (`RoundEnding.deal`).
+   * landing that ended it, which the next round is timed from.
    */
   onRoundLanded?: (landsAt: number) => void;
+  /** Present where the viewer moves the table on from a round's result: it holds the pill open, and a tap no control takes, settling nothing, continues. */
+  roundResult?: { onContinue: () => void };
 
   turnTimer?: TurnTimerConfig;
   exchangeAnnouncement?: ExchangeAnnouncementSlot;
@@ -299,6 +301,7 @@ export function GameTable({
   onDealing,
   onMenuOpen,
   onRoundLanded,
+  roundResult,
   turnTimer,
   exchangeAnnouncement,
   disconnectedSeats = NO_DISCONNECTS,
@@ -340,6 +343,7 @@ export function GameTable({
   const connectionNote = tableConnection(connection, deviceOffline, t);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const touchSpent = useRef(false);
   const [scoreOpen, setScoreOpen] = useState(false);
   // Who opens the round, held over the table for as long as that opening has
   // yet to be played. The opening ending is what turns the sentence into a
@@ -507,13 +511,20 @@ export function GameTable({
   // whatever it was for, so the pill never costs a play. The pill's own box is left to
   // the pill, whose press toggles it.
   const closeScoreElsewhere = (e: GestureResponderEvent) => {
-    roundEnding.skip();
+    touchSpent.current = roundEnding.skip() || scoreOpen;
     matchEnding.skip();
     if (scoreOpen) {
       const hit = scorePillHitBox(1, 0, pillAnchor, TOUCH_TARGET_MIN);
       const { pageX: x, pageY: y } = e.nativeEvent;
       if (x < hit.x || x > hit.x + hit.w || y < hit.y || y > hit.y + hit.h) setScoreOpen(false);
     }
+    return false;
+  };
+  // Bubble, returning false: reached only by a touch no control claimed, so a knob, the
+  // pill or a sheet row never deals the next round on its way to what it was for, nor does
+  // the touch that settled the count or closed the opened panel.
+  const continueFromBareTable = () => {
+    if (!touchSpent.current && !settingsOpen) roundResult?.onContinue();
     return false;
   };
 
@@ -678,10 +689,11 @@ export function GameTable({
   const roundEnding = useRoundEnding({
     ended: gameState.roundOver && !matchOver && (onRoundLanded !== undefined || roundVote !== null || leftTable !== null),
     landed,
-    hold: roundVote !== null || leftTable !== null,
+    hold: roundVote !== null || leftTable !== null || roundResult !== undefined,
     pileEmpty: trick.plays.length === 0,
     onLanded: onRoundLanded,
   });
+  const roundPlace = sideId && gameState.roundOver && !matchOver ? gameState.finishingOrder.indexOf(sideId) + 1 : 0;
   const roundShown = useRoundOutcome({ ended: gameState.roundOver && !matchOver, outcome, landed });
   const matchShown = useRoundOutcome({ ended: gameState.roundOver && matchOver, outcome: matchOutcome, landed });
   const shown = matchShown ?? roundShown;
@@ -922,7 +934,7 @@ export function GameTable({
   return (
     <CardTableProvider value={cardTable}>
     <CardCastContext.Provider value={cardCast}>
-    <View ref={tableRoot} testID="game-root" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere}>
+    <View ref={tableRoot} testID="game-root" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       {/* Felt — decoration only: one canvas that never carries game
           information (#1244), lit by the one lamp rig. */}
       <Animated.View
@@ -1037,10 +1049,10 @@ export function GameTable({
           </View>
         )}
 
-        {(leftTable || roundVote) && (
+        {(leftTable || roundVote || (roundResult && roundPlace > 0)) && (
           <Animated.View
             {...behindVeil}
-            testID={leftTable ? "left-table" : "round-vote"}
+            testID={leftTable ? "left-table" : roundVote ? "round-vote" : "round-result"}
             pointerEvents="box-none"
             style={[
               styles.voteSpot,
@@ -1052,7 +1064,10 @@ export function GameTable({
               {leftTable ? (
                 <LeftTable {...leftTable} live={leftTableLive} scale={scale} />
               ) : (
-                roundVote && <RoundVote {...roundVote} scale={scale} />
+                <View pointerEvents="box-none" style={[styles.roundResult, { gap: panelParts(scale).rowGap }]}>
+                  {roundPlace > 0 && <RoundResultNote place={roundPlace} scale={scale} onContinue={roundResult?.onContinue} />}
+                  {roundVote && <RoundVote {...roundVote} scale={scale} />}
+                </View>
               )}
             </A11yVeil>
           </Animated.View>
@@ -1324,6 +1339,7 @@ const styles = StyleSheet.create({
     pointerEvents: "box-none",
   },
   voteSpot: { position: "absolute", zIndex: BANNER_BAND_Z },
+  roundResult: { alignItems: "flex-end" },
 
   hudLeft: { position: "absolute", zIndex: Layer.moment },
   hudCentre: { position: "absolute", zIndex: Layer.moment },

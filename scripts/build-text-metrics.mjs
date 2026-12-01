@@ -67,6 +67,10 @@ export const TABLE_TEXT = {
     disc: ["gameShared.you"],
   },
   leftTable: { main: ["onlineGame.leftTableTitle"], sub: ["onlineGame.leftTableBody"] },
+  roundResult: {
+    main: ["gameTable.roundFinished", "result.position1", "result.position2", "result.position3", "result.position4"],
+    hint: ["gameShared.startReasonDismiss"],
+  },
   passed: { text: ["gameShared.passedLabel"] },
   trickWinner: { text: ["gameShared.you"] },
   reconnecting: { text: ["gameTable.seatReconnecting"] },

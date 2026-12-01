@@ -410,6 +410,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.a11yDealing": "Si distribuiscono le carte.",
   "gameTable.a11yTurnOf": "Turno di {{name}}.",
   "gameTable.a11yRoundOver": "Manche finita.",
+  "gameTable.roundFinished": "Hai chiuso {{position}}",
   "gameTable.a11yMatchOver": "Partita finita.",
   "gameTable.a11yEmptyTable": "Nessuna carta sul tavolo.",
   "gameTable.a11yYouPlayed": "Hai giocato {{label}}.",
@@ -450,6 +451,7 @@ export const it: Record<keyof typeof en, string> = {
   "matchBoard.notRecorded": "Mano non registrata",
   "matchBoard.tooManyBots": "troppi bot al tavolo",
   "matchBoard.notRecordedSpoken": "Questa mano non è stata registrata: troppi bot al tavolo.",
+  "matchBoard.finished": "Tu · {{position}} su {{total}}",
 
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Impostazioni",

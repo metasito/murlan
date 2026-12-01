@@ -10,7 +10,8 @@ import { E2E_FAST, e2e, exchangeHold } from "@/lib/e2eConfig";
 import { flushSync } from "@/lib/flushSync";
 import { turnOf } from "@/lib/game/moves";
 import { thinkLeft, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
-import { RoundEnding } from "@/lib/theme";
+import { roundResultDealMs } from "@/lib/timeline/roundEnding";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
 
 /** Local response deadline. Offline there is no server, so the client enforces it. */
 export const HUMAN_TURN_SECONDS = TURN_TIMEOUT_MS / 1000;
@@ -25,6 +26,8 @@ export interface OfflineDriver {
   onDealing: (dealing: boolean) => void;
   onMenuOpen: (open: boolean) => void;
   onRoundLanded: ((landsAt: number) => void) | undefined;
+  /** The round's result holds the table; `onContinue` deals the next round once the result has landed. */
+  roundResult: { onContinue: () => void } | undefined;
   turnTimer: { seconds: number; table: "offline"; onExpire: () => void; held: boolean };
   exchangeHold: ExchangeHold | undefined;
 }
@@ -84,12 +87,16 @@ export function useOfflineDriver(asking = false): OfflineDriver {
       : (gameState?.players.findIndex((p) => p.type === "human") ?? -1);
 
   const [roundLandedAt, setRoundLandedAt] = useState<number | null>(null);
+  const dealAfter = roundResultDealMs(usePrefersReducedMotion());
   const roundEnding = gameState?.roundOver === true && !match.over;
   if (!roundEnding && roundLandedAt !== null) setRoundLandedAt(null);
   useEffect(() => {
     if (roundLandedAt === null) return;
-    const t = setTimeout(startNextRound, roundLandedAt + RoundEnding.deal - performance.now());
+    const t = setTimeout(startNextRound, roundLandedAt + dealAfter - performance.now());
     return () => clearTimeout(t);
+  }, [roundLandedAt, dealAfter, startNextRound]);
+  const continueRound = useCallback(() => {
+    if (roundLandedAt !== null) startNextRound();
   }, [roundLandedAt, startNextRound]);
 
   // Bot turn loop. The key is the move the bot answers, and null whenever no bot is on move or a gate
@@ -140,6 +147,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
     onDealing: setDealing,
     onMenuOpen: setMenuOpen,
     onRoundLanded: roundEnding ? setRoundLandedAt : undefined,
+    roundResult: roundEnding ? { onContinue: continueRound } : undefined,
     // Nothing else is keeping this clock, so it can be stopped while an announcement holds the table.
     turnTimer: { seconds: HUMAN_TURN_SECONDS, table: "offline", onExpire, held: menuHeld },
     exchangeHold: EXCHANGE_HOLD,
