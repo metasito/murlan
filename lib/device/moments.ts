@@ -6,12 +6,22 @@ type Outcome = "won" | "lost" | "neutral" | "draw";
 type Plain ="trickWon" | "trickStart" | "select" | "deselect" | "reject" | "give" | "pass" | "deal" | "exchange" | "turn" | "clockRunningOut" | "reconnected";
 
 export type Moment =
-  | { kind: "landing"; cards: number; bomb: boolean; mine: boolean }
+  | ({ kind: "landing" } & Landing)
   | { kind: "roundOver"; outcome: Outcome }
   | { kind: "matchOver"; outcome: Outcome }
   | { [K in Plain]: { kind: K } }[Plain];
 export type MomentKind = Moment["kind"];
-export type LandingKind = "play" | "combo" | "bomb";
+export type LandingKind = "play" | "combo" | "goingOut" | "bomb";
+
+export interface Landing {
+  cards: number;
+  bomb: boolean;
+  mine: boolean;
+  /** The throw emptied its thrower's hand. */
+  goingOut?: boolean;
+  /** The throw ended the round, whose own sting is then the going-out's cue. */
+  closesRound?: boolean;
+}
 
 export interface PulseStep {
   strength: PulseStrength;
@@ -47,6 +57,10 @@ const MATCH_LEAD_MS = 300;
 export const LANDING_PULSES: Record<LandingKind, readonly PulseStep[]> = {
   play: [{ strength: "light", offsetMs: 0 }],
   combo: [{ strength: "medium", offsetMs: 0 }],
+  goingOut: [
+    { strength: "medium", offsetMs: 0 },
+    { strength: "light", offsetMs: 120 },
+  ],
   bomb: [
     { strength: "rigid", offsetMs: 0 },
     { strength: "heavy", offsetMs: 256 },
@@ -56,12 +70,12 @@ export const LANDING_PULSES: Record<LandingKind, readonly PulseStep[]> = {
 
 export const isCombo = (cards: number): boolean => cards > 1;
 
-function landingKind(m: { cards: number; bomb: boolean }): LandingKind {
-  return m.bomb ? "bomb" : isCombo(m.cards) ? "combo" : "play";
+function landingKind(m: Landing): LandingKind {
+  return m.bomb ? "bomb" : m.goingOut && !m.closesRound ? "goingOut" : isCombo(m.cards) ? "combo" : "play";
 }
 
 /** A landing that closes the match pulses nothing of its own: `matchOver`'s lead tap is on its contact. */
-export function landingPulsesFor(m: { cards: number; bomb: boolean; mine: boolean; closesMatch?: boolean }): readonly PulseStep[] {
+export function landingPulsesFor(m: Landing & { closesMatch?: boolean }): readonly PulseStep[] {
   return !m.closesMatch && (m.bomb || m.mine) ? LANDING_PULSES[landingKind(m)] : [];
 }
 
@@ -92,10 +106,10 @@ export const MOMENTS = {
   trickWon: { priority: 80, cue: () => sfx("trick_win") },
   landing: {
     priority: 70,
-    cue: (m) =>
-      m.bomb
-        ? { sound: "bomb", bus: "sting", haptics: [] }
-        : sfx(isCombo(m.cards) ? "combo" : "play"),
+    cue: (m) => {
+      const kind = landingKind(m);
+      return kind === "bomb" ? { sound: "bomb", bus: "sting", haptics: [] } : sfx(kind);
+    },
   },
   pass: { priority: 60, cue: () => sfx("pass") },
   exchange: { priority: 55, cue: () => sfx("exchange") },

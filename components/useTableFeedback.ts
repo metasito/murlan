@@ -106,8 +106,6 @@ interface TableFeedback {
   /** Driven by `rejectPlay`; GiocaButton folds it into its own press style. */
   giocaRejectX: SharedValue<number>;
   rejectPlay: () => void;
-  /** Call once, at the flight's contact, when that play emptied a hand. */
-  celebrateGoingOut: () => void;
   /** The escalation's own shake (#763): a translate, decaying to rest. */
   shakeStyle: AnimatedStyle<ViewStyle>;
   tableMotion: SharedValue<TableMotion>;
@@ -320,17 +318,11 @@ export function useTableFeedback({
 
   const passaFlashStyle = useAnimatedStyle(() => ({ opacity: passaFlashVal.value }));
 
-  const celebrateGoingOut = useCallback(() => {
-    if (reduceMotion) return;
-    traceOnset("moment", "goingOut");
-  }, [reduceMotion]);
-
   return {
     passaFlashStyle,
     kickStyle,
     giocaRejectX,
     rejectPlay,
-    celebrateGoingOut,
     shakeStyle,
     tableMotion,
   };

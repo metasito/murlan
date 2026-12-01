@@ -612,7 +612,6 @@ export function GameTable({
     kickStyle,
     giocaRejectX,
     rejectPlay,
-    celebrateGoingOut,
     shakeStyle,
     tableMotion,
   } = useTableFeedback({
@@ -659,7 +658,6 @@ export function GameTable({
     layout,
     seating,
     timeline,
-    celebrateGoingOut,
     playTrickStart: trickStart,
     handOrigins,
     roomW: frame.fieldRoomW,

@@ -35,6 +35,7 @@ const SPECS = {
   deselect: { file: "select", gain: 0.75, rate: 0.9 },
   play: { file: "play", gain: 1, vary: true },
   combo: { file: "combo", gain: 1, vary: true },
+  goingOut: { file: "room_full", gain: 0.8, rate: 1.12 },
   pass: { file: "pass", gain: 1, vary: true },
   deal: { file: "deal", gain: 1, vary: true },
   reject: { file: "reject", gain: 0.7, vary: true },

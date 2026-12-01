@@ -48,6 +48,31 @@ describe("every moment maps", () => {
     }
   });
 
+  test("a hand emptied mid-round has its own sound from any seat, and its own two pulses in the viewer's", () => {
+    for (const cards of [1, 3]) {
+      for (const mine of [true, false]) {
+        assert.deepEqual(cueFor({ ...land(cards, false, mine), goingOut: true } as Moment), { sound: "goingOut", bus: "sfx", haptics: [] });
+      }
+      assert.deepEqual(landingPulsesFor({ cards, bomb: false, mine: true, goingOut: true }), [
+        { strength: "medium", offsetMs: 0 },
+        { strength: "light", offsetMs: 120 },
+      ]);
+      assert.deepEqual(landingPulsesFor({ cards, bomb: false, mine: false, goingOut: true }), []);
+    }
+  });
+
+  test("the going-out that closes the round is an ordinary landing, the round's sting being its cue; a bomb outranks going out", () => {
+    const closing = { ...land(1, false, true), goingOut: true, closesRound: true } as Moment;
+    assert.equal(cueFor(closing).sound, "play");
+    assert.deepEqual(landingPulsesFor({ cards: 1, bomb: false, mine: true, goingOut: true, closesRound: true }), LANDING_PULSES.play);
+    assert.equal(cueFor({ ...land(4, true, false), goingOut: true } as Moment).sound, "bomb");
+    assert.deepEqual(landingPulsesFor({ cards: 4, bomb: true, mine: true, goingOut: true }), LANDING_PULSES.bomb);
+  });
+
+  test("a going-out pulse silences a coincident turn tap", () => {
+    assert.deepEqual(mix([{ ...land(1, false, true), goingOut: true } as Moment, { kind: "turn" }], 0, []).haptics, []);
+  });
+
   test("a round ends on a notification haptic with its sting; a draw has its own soft one (D6)", () => {
     assert.deepEqual(cueFor({ kind: "roundOver", outcome: "won" }), { sound: "roundWon", bus: "sting", haptics: [tapAt("success")] });
     assert.deepEqual(cueFor({ kind: "roundOver", outcome: "lost" }), { sound: "roundLost", bus: "sting", haptics: [tapAt("warn")] });
