@@ -2,7 +2,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { MOTES, MOTE_ALPHA, TWINKLE_S, createAir, moteAlpha, moteCone, stepAir, twinkle, type Air } from "../../components/table/air.ts";
-import { LOOP_TWINKLES, buildMoteLoops, createLoopCache, loopAlpha, loopKeyframes, loopPlace, lightAt, swayFrom, buildFlight, mothAt, FLIGHT_S, stillAlphas, type RestLight } from "../../components/table/moteTracks.ts";
+import { LOOP_TWINKLES, offTickMs, buildMoteLoops, createLoopCache, loopAlpha, loopKeyframes, loopPlace, lightAt, swayFrom, buildFlight, mothAt, FLIGHT_S, stillAlphas, type RestLight } from "../../components/table/moteTracks.ts";
 import { LAMP_TARGETS, SWAY, lampControls, restingLamp, stepLamp } from "../../components/table/lampRig.ts";
 import { fixtureBlock, fixtureLine, runFixture } from "../helpers/lanternFixture.ts";
 import { mulberry32 } from "../support/game.ts";
@@ -254,5 +254,30 @@ describe("a mote as a loop", () => {
     cache({ ...LIGHT, x: 999 });
     cache(targets[0]!);
     assert.equal(built, (LAMP_TARGETS.length + 2) * MOTES, "a sixth target did not push the oldest out");
+  });
+});
+
+describe("the offset that keeps the motes' steps off the frame tick", () => {
+  const STEP_MS = 1000 / 30;
+  /** How far, in ticks, the nearest of the first hundred step boundaries falls from a tick when each mote's delay is shifted by `off`. */
+  const nearestTick = (frameMs: number, off: number) => {
+    let worst = 1;
+    for (let k = 0; k < 100; k++) {
+      const phase = (((k * STEP_MS - off) % frameMs) + frameMs) % frameMs;
+      worst = Math.min(worst, Math.min(phase, frameMs - phase) / frameMs);
+    }
+    return worst;
+  };
+
+  for (const hz of [60, 90, 120, 144]) {
+    test(`at ${hz} Hz no step falls within a tenth of a tick of one, and with no offset one falls on it`, () => {
+      const frameMs = 1000 / hz;
+      assert.ok(nearestTick(frameMs, 0) < 1e-6, `${nearestTick(frameMs, 0)} ticks`);
+      assert.ok(nearestTick(frameMs, offTickMs(frameMs)) >= 0.099, `${nearestTick(frameMs, offTickMs(frameMs))} ticks`);
+    });
+  }
+
+  test("falls back to 60 Hz for an interval that is not a display's", () => {
+    for (const bad of [0, -1, NaN, Infinity, 2, 100]) assert.equal(offTickMs(bad), 1000 / 120);
   });
 });
