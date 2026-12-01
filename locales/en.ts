@@ -105,6 +105,7 @@ export const en = {
   "server.NO_VACANCY_TO_END": "There's nobody to vote on ending the match yet",
 
   // ---------------------------------------------------------------- auth.*
+  "auth.headerTitle": "Account",
   "auth.subtitle": "Sign in to play online",
   "auth.tabLogin": "Sign in",
   "auth.tabRegister": "Create account",

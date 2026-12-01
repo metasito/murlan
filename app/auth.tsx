@@ -110,7 +110,7 @@ export default function AuthScreen() {
 
   return (
     <MenuLayout scrollable centered={false}>
-      <ScreenHeader title={tab === "login" ? t("auth.tabLogin") : t("auth.tabRegister")} />
+      <ScreenHeader title={t("auth.headerTitle")} />
 
       <View style={[styles.contentWrapper, isLandscape && styles.contentWrapperWide]}>
         <View style={[styles.header, isLandscape && styles.headerWide]}>
@@ -118,7 +118,7 @@ export default function AuthScreen() {
           <Text style={styles.subtitle}>{t("auth.subtitle")}</Text>
         </View>
 
-        <MenuCard style={isLandscape ? styles.cardWide : styles.card} padding="lg">
+        <MenuCard style={isLandscape ? styles.cardWide : styles.card} padding={isLandscape ? "md" : "lg"}>
           {checkEmail ? (
             <View style={styles.checkEmail}>
               {/* Read from the account rather than from what was true when
@@ -145,7 +145,7 @@ export default function AuthScreen() {
               )}
             </View>
           ) : (
-          <View style={styles.form}>
+          <View style={[styles.form, isLandscape && styles.formCompact]}>
             <SegmentedControl
               segments={[
                 { key: "login", label: t("auth.tabLogin") },
@@ -229,17 +229,22 @@ export default function AuthScreen() {
 
             {error && <FormNotice tone="error" text={error} />}
 
-            <MenuButton
-              label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
-              onPress={handleSubmit}
-              variant="primary"
-              loading={loading}
-              accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
-            />
+            <View style={isLandscape && tab === "login" ? styles.submitRow : null}>
+              <View style={isLandscape && tab === "login" ? styles.submitCell : null}>
+                <MenuButton
+                  label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
+                  onPress={handleSubmit}
+                  variant="primary"
+                  loading={loading}
+                  accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
+                />
+              </View>
+              {tab === "login" ? (
+                <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
+              ) : null}
+            </View>
 
-            {tab === "login" ? (
-              <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
-            ) : (
+            {tab === "login" ? null : (
               <View style={styles.legal}>
                 <Text style={styles.legalBody}>{t("legal.agreeOnRegister")}</Text>
                 <View style={styles.legalLinks}>
@@ -281,6 +286,9 @@ const styles = StyleSheet.create({
   headerWide: { flex: 1, marginBottom: 0, marginTop: Spacing.xxl },
   subtitle: { ...Type.body, textAlign: "center" },
   form: { gap: Spacing.md },
+  formCompact: { gap: Spacing.sm },
+  submitRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  submitCell: { flex: 1 },
   // Overlaps the input's right padding (components/FormField.tsx), so the glyph sits where the row's edge would put it.
   eyeBtn: {
     width: TOUCH_TARGET_MIN,

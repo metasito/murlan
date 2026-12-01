@@ -98,6 +98,7 @@ export const it: Record<keyof typeof en, string> = {
   "server.NO_VACANCY_TO_END": "Non c'è ancora nessuno su cui votare per terminare la partita",
 
   // ---------------------------------------------------------------- auth.*
+  "auth.headerTitle": "Account",
   "auth.subtitle": "Accedi per giocare online",
   "auth.tabLogin": "Accedi",
   "auth.tabRegister": "Crea account",

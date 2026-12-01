@@ -114,6 +114,7 @@ export const sq: Record<keyof typeof en, string> = {
   "server.NO_VACANCY_TO_END": "Ende s'ka njeri për të votuar përfundimin e ndeshjes",
 
   // ---------------------------------------------------------------- auth.*
+  "auth.headerTitle": "Llogaria",
   "auth.subtitle": "Hyr për të luajtur online",
   "auth.tabLogin": "Hyr",
   "auth.tabRegister": "Krijo llogari",
