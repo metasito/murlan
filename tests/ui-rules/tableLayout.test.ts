@@ -25,6 +25,7 @@ import {
 import { readExchangeLegs } from "../../components/table/exchangeModel.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { sideSlotHeight, topBandHeight } from "../../components/tableFrame.ts";
+import { noticeBox } from "../../components/table/noticeModel.ts";
 import { ownSlotFrom, PILE_MIN_H, tableLayout, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { clientSources, scanSources } from "../helpers/sourceScan.ts";
@@ -208,8 +209,10 @@ test("the give's ask stands clear of a picked card's lift, and on the table belo
         })
       );
       const foot = height - l.givePromptBottom;
-      assert.ok(foot <= liftedTop + 1e-9, `${width}×${height} at ${name}: the ask overlaps a lifted card by ${foot - liftedTop}`);
-      assert.ok(foot - CHIP_H(l.scale) >= l.chipsBottom, `${width}×${height} at ${name}: the ask reaches into the chips`);
+      const askH = noticeBox("passFloat", l.scale).height ?? CHIP_H(l.scale);
+      assert.ok(liftedTop - foot > 0, `${width}×${height} at ${name}: the ask overlaps a lifted card by ${foot - liftedTop}`);
+      assert.ok(l.pileNote.top - foot > 0, `${width}×${height} at ${name}: the ask overlaps the pile note`);
+      assert.ok(foot - askH - l.chipsBottom > 0, `${width}×${height} at ${name}: the ask of height ${askH} reaches into the chips`);
     }
   }
 });

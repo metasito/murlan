@@ -62,17 +62,13 @@ export function CHIP_H(scale: number): number {
   return 23 * scale;
 }
 /**
- * The headroom the hand zone keeps above its row, so a chosen card's first rise stays inside the
- * zone. A chosen card rises by `chosenLift` (`handLayout.ts`), which can pass it into the room the
- * table leaves under the pile.
- *
- * It clears a card, so it takes the *card's* height rather than the table's scale: a spectated
- * hand draws backs, which are their own aspect, and the hand draws at `scale * HAND_SCALE` rather
- * than at the table's own.
+ * The band the hand zone keeps above its row: what a chosen card rises into before it leaves the
+ * zone. It is layout, not the lift: `chosenLift` (`handLayout.ts`) goes past it where the table has
+ * room under the pile, and sizing the zone to the full lift would move every other band.
  */
-const SELECT_LIFT_SHARE = 16 / 90;
+const HEADROOM_SHARE = 16 / 90;
 export function handRowHeadroom(cardH: number): number {
-  return cardH * SELECT_LIFT_SHARE;
+  return cardH * HEADROOM_SHARE;
 }
 
 // ─── The hand's own band ──────────────────────────────────────────────────────

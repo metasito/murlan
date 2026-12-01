@@ -88,10 +88,6 @@ export function slotForCard(i: number, arrivingIndex: number | undefined): numbe
   return arrivingIndex === undefined || i < arrivingIndex ? i : i + 1;
 }
 
-/**
- * How far a selected card tips as it is picked up, in degrees: the rotation is what stops the lift
- * reading as a flat slide.
- */
 export const SELECT_TILT = -3;
 
 /** The most a chosen card rises, as a share of its own height, where the table has room for it. */

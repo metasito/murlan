@@ -55,7 +55,7 @@ export interface TableLayout {
   seatPoint(dir: FlyDirection): Delta;
   /** The float slot's top edge: `.floatchip`, above the hand row's floor. */
   floatTop: number;
-  /** The exchange give's ask: its bottom edge as a distance from the window's bottom, at the pile's foot, which no picked card's lift reaches. */
+  /** The exchange give's ask: its bottom edge as a distance from the window's bottom, a gap above the pile note and the pile's foot, which no picked card's lift reaches. */
   givePromptBottom: number;
   /** The band a refused play's float stands in beside GIOCA: GIOCA's top as a distance from the window's bottom, and the table's side margins. */
   floatBeside: { giocaTopFromBottom: number; left: number; right: number; mirrored: boolean };
@@ -168,6 +168,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   };
   const pile = { x: pileBand.x, y: anchors.pile.y - PILE_MIN_H / 2, w: pileBand.w, h: PILE_MIN_H };
   const pileClear = anchors.pile.y + CARD_H(scale * FIELD_SCALE) / 2 + PILE_HAND_GAP * scale;
+  const note = pileNote(x, anchors.pile.y, scale, frame.fieldRoomW);
   const nameInset = {
     top: 0,
     left: sideNameInset("left", anchors.left.x, ring, width),
@@ -189,7 +190,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     anchors,
     seatPoint: (dir) => ({ dx: anchors[dir].x - anchors.pile.x, dy: anchors[dir].y - anchors.pile.y }),
     floatTop: tableFloor - frame.bottomPad - floatAboveFoot(scale),
-    givePromptBottom: height - pileClear,
+    givePromptBottom: height - (Math.min(pileClear, note.top) - PILE_HAND_GAP * scale),
     floatBeside: { giocaTopFromBottom: height - gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: playOnLeft },
     chipsBottom,
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
@@ -197,7 +198,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     tableCentre: { x: (frame.tableLeft + width - frame.tableRight) / 2, y: (frame.tableTop + height - frame.surplus) / 2 },
     chips,
     chipRow: (widths) => chipRow(frame, pill, widths),
-    pileNote: pileNote(x, anchors.pile.y, scale, frame.fieldRoomW),
+    pileNote: note,
     rail: {
       width: frame.rail,
       menu: { x: aligned(RAIL_KNOB_ALIGN, 0, frame.rail, knob), y: frame.tableTop, w: knob, h: knob },

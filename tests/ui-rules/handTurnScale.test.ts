@@ -31,7 +31,7 @@ import { HAND_ZONE_GAP, handRowHeadroom } from "../../components/seatLayout.ts";
 import { PILE_HAND_GAP } from "../../components/tableLayout.ts";
 import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
-import { layoutHandRow, MIN_READABLE_STEP } from "../../components/handLayout.ts";
+import { chosenLift, LIFT_SHARE, layoutHandRow, MIN_READABLE_STEP } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
 
@@ -182,13 +182,18 @@ describe("a chosen card on your own turn", () => {
           const top = Math.min(...row.cards.map((c) => zoneMid + c.restY - size.h / 2)) - row.lift - row.tiltOverhang;
           const what = `${n} cards: top ${top.toFixed(1)}, pile foot ${pileFoot.toFixed(1)}, lift ${row.lift.toFixed(1)}`;
           assert.ok(top - pileFoot >= PILE_HAND_GAP * table.scale - 1e-9, what);
-          assert.ok(row.lift > 0, `${what}: no rise`);
+          // Any inset moves the zone up and leaves a full hand 6-9 pt under the pile: there the rise is what the pile allows, no less than the old floor.
+          const least = inset !== "0/0" ? handRowHeadroom(size.h) / 3 : 0.1 * size.h;
+          assert.ok(row.lift >= least, `${what}: rises only ${row.lift.toFixed(1)}, least ${least.toFixed(1)}`);
           assert.ok(top >= table.chipsBottom, `${what}: reaches the chips`);
         }
       });
     }
   }
 });
+
+/** The rise before it grew with the room: a fixed 16/90 of the card. */
+const OLD_LIFT_SHARE = 16 / 90;
 
 describe("how far a chosen card rises", () => {
   const SIZES = [...PHONES, SE_SECOND_GEN, { name: "iPhone 15 Pro Max", width: 932, height: 430 }, { name: "iPad", width: 1024, height: 768 }];
@@ -208,7 +213,7 @@ describe("how far a chosen card rises", () => {
   for (const phone of SIZES) {
     test(`${phone.name} ${phone.width}x${phone.height}: a lone card rises well past the old headroom`, () => {
       const { row, size } = rowAt(phone.width, phone.height, 1);
-      assert.ok(row.lift > handRowHeadroom(size.h) * 1.5, `lift ${row.lift.toFixed(1)}, headroom ${handRowHeadroom(size.h).toFixed(1)}`);
+      assert.ok(row.lift > size.h * OLD_LIFT_SHARE * 1.5, `lift ${row.lift.toFixed(1)}`);
     });
     test(`${phone.name} ${phone.width}x${phone.height}: the rise never shrinks as the room grows`, () => {
       let last = -Infinity;
@@ -222,7 +227,15 @@ describe("how far a chosen card rises", () => {
   for (const phone of [PHONES[0], SE_SECOND_GEN, { name: "iPad", width: 1024, height: 768 }]) {
     test(`${phone.name}: a full four-seat hand rises more than the old headroom`, () => {
       const { row, size } = rowAt(phone.width, phone.height, 13);
-      assert.ok(row.lift > handRowHeadroom(size.h) * 1.2, `lift ${row.lift.toFixed(1)}, headroom ${handRowHeadroom(size.h).toFixed(1)}`);
+      assert.ok(row.lift > size.h * OLD_LIFT_SHARE * 1.2, `lift ${row.lift.toFixed(1)}`);
     });
   }
+});
+
+test("chosenLift: the share of the card where there is room, what room there is where there is less, never below nothing", () => {
+  assert.equal(chosenLift(100, Infinity), 100 * LIFT_SHARE);
+  assert.equal(chosenLift(100, 1000), 100 * LIFT_SHARE);
+  assert.equal(chosenLift(100, 12), 12);
+  assert.equal(chosenLift(100, 0), 0);
+  assert.equal(chosenLift(100, -5), 0);
 });
