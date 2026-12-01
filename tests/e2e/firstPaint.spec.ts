@@ -19,6 +19,13 @@ test("with scripts blocked, the built page paints the felt and the logo", async 
   expect(Math.abs(box.x + box.width / 2 - PORTRAIT.width / 2)).toBeLessThan(2);
   const felt = await placeholder.evaluate((el) => getComputedStyle(el).backgroundImage);
   expect(felt).toContain("linear-gradient");
+  const message = page.locator("noscript");
+  await expect(message).toBeVisible();
+  const covered = await message.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== el;
+  });
+  expect(covered, "the noscript message sits under the placeholder").toBe(false);
   await context.close();
 });
 
@@ -27,15 +34,16 @@ test("under reduced motion nothing in the placeholder animates", async ({ browse
   const page = await context.newPage();
   await page.goto(baseURL!);
   const running = await page.locator("#first-paint, #first-paint *").evaluateAll((els) =>
-    els.filter((el) => getComputedStyle(el).animationName !== "none" || getComputedStyle(el).transitionDuration !== "0s").length
+    els.length === 0 ? -1 : els.filter((el) => getComputedStyle(el).animationName !== "none" || getComputedStyle(el).transitionDuration !== "0s").length
   );
-  expect(running).toBe(0);
+  expect(running, "-1 means the placeholder is missing").toBe(0);
   await context.close();
 });
 
 test("once the app mounts the placeholder is gone", async ({ page, baseURL }) => {
   await page.setViewportSize(PORTRAIT);
   await openApp(page, baseURL!);
+  await expect(page.locator("#first-paint")).toBeAttached();
   await expect(page.locator("#first-paint")).toBeHidden();
 });
 
