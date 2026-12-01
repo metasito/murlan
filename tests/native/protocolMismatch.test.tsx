@@ -55,7 +55,7 @@ describe('a game:turn_deadline this bundle cannot read', () => {
 
     await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 1_000 } as never);
 
-    expect(mockReportError).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('game:turn_deadline') }));
+    expect(String((mockReportError.mock.calls as unknown[][]).at(-1)?.[0])).toContain('game:turn_deadline');
     await waitFor(async () => expect(await AsyncStorage.getItem(ACTIVE_ROOM_KEY)).toBeNull());
     expect(screen.getByText(t('updateRequired.title'))).toBeTruthy();
     await view.unmount();
