@@ -878,6 +878,7 @@ export function GameTable({
   const passaFade = useFocusFade(!keys.passa);
   const giocaFade = useFocusFade(!keys.gioca);
   const handFade = useFocusFade(!keys.hand);
+  const handVeil = a11yVeiled(!keys.hand);
 
   const startCardDue = gameState.openingCard !== null;
   const whoStarts: StartReason | undefined =
@@ -1275,9 +1276,10 @@ export function GameTable({
               <Animated.View
                 testID="hand-slot"
                 pointerEvents={keys.hand ? undefined : "none"}
-                {...a11yVeiled(!keys.hand)}
+                {...handVeil}
                 style={[styles.handSlot, layout.placed.handWindow, handFade]}
               >
+              <A11yVeil veil={handVeil}>
               {wentOut ? (
                 <View style={[styles.finishedRow, { height: handVisibleH(handCardH) }]}>
                   {!gameState.roundOver && <WaitingLine scale={scale} />}
@@ -1300,6 +1302,7 @@ export function GameTable({
                   selection={{ store: shownSelection, ui: uiSelection, onActivate: handleCardPress }}
                 />
               )}
+              </A11yVeil>
               </Animated.View>
 
               {!spectating && (

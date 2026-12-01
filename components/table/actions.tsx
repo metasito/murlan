@@ -6,7 +6,7 @@
 // their metal and in what a press means, so the shared parts are the styles
 // below rather than a component with a variant prop.
 import { useState } from "react";
-import { View, StyleSheet, Pressable, PixelRatio, type TextStyle, type ViewStyle } from "react-native";
+import { View, StyleSheet, Pressable, PixelRatio, type ViewStyle } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import Animated, {
   useAnimatedStyle,
@@ -96,18 +96,6 @@ export function GiocaButton({
   // like a press first.
   const { pressed, setPress, scale: pressScale } = usePressScale(lit);
   const labelSize = { fontSize: tableFontSize(BTN_LABEL_FS, scale), letterSpacing: keyLabelTracking(BTN_TRACKING * scale, PixelRatio.getFontScale()) };
-  const words = (ink: TextStyle) => (
-    <>
-      <TableText {...a11yHidden()} style={[styles.actionBtnLabel, ink, labelSize]}>
-        {label}
-      </TableText>
-      {sub !== null && (
-        <TableText testID="btn-gioca-sub" {...a11yHidden()} numberOfLines={2} style={[styles.playBtnSub, ink, { fontSize: tableFontSize(BTN_SUB_FS, scale) }]}>
-          {sub}
-        </TableText>
-      )}
-    </>
-  );
 
   const pressStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: rejectX.value }, { scale: pressScale.value }],
@@ -161,7 +149,14 @@ export function GiocaButton({
               pointerEvents="none"
               style={[StyleSheet.absoluteFill, styles.btnFlash, flashStyle]}
             />
-            {words(styles.playBtnLabel)}
+            <TableText {...a11yHidden()} style={[styles.actionBtnLabel, styles.playBtnLabel, labelSize]}>
+              {label}
+            </TableText>
+            {sub !== null && (
+              <TableText testID="btn-gioca-sub" {...a11yHidden()} numberOfLines={2} style={[styles.playBtnSub, { fontSize: tableFontSize(BTN_SUB_FS, scale) }]}>
+                {sub}
+              </TableText>
+            )}
           </LinearGradient>
         ) : face === "soft" ? (
           <View testID="gioca-face-soft" style={[styles.actionBtnFace, styles.btnDimFace, styles.softFace, { borderRadius: BTN_RADIUS * scale }]}>
@@ -170,11 +165,15 @@ export function GiocaButton({
               pointerEvents="none"
               style={[StyleSheet.absoluteFill, styles.btnFlash, flashStyle]}
             />
-            {words(styles.softLabel)}
+            <TableText {...a11yHidden()} style={[styles.actionBtnLabel, styles.softLabel, labelSize]}>
+              {label}
+            </TableText>
           </View>
         ) : (
           <View testID="gioca-face-dim" style={[styles.actionBtnFace, styles.btnDimFace, { borderRadius: BTN_RADIUS * scale }]}>
-            {words(styles.btnDimLabel)}
+            <TableText {...a11yHidden()} style={[styles.actionBtnLabel, styles.btnDimLabel, labelSize]}>
+              {label}
+            </TableText>
           </View>
         )}
       </Pressable>
@@ -435,6 +434,7 @@ const styles = StyleSheet.create({
   playBtnLabel: { color: Colors.bg },
   playBtnSub: {
     fontFamily: "Rajdhani_600SemiBold",
+    color: Colors.bg,
     textTransform: "uppercase",
     textAlign: "center",
     fontVariant: ["tabular-nums"],

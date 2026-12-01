@@ -178,6 +178,32 @@ describe('keys under a result', () => {
     await step(400);
     expect([opacity('passa-slot'), opacity('gioca-slot')]).toEqual([0, 0]);
     expect([blocked('passa-slot'), blocked('gioca-slot')]).toEqual([true, true]);
+    expect(opacity('hand-slot')).toBe(1);
+    await r.unmount();
+  });
+
+  it('fade the hand out under the match board, out of reach and out of the accessibility tree', async () => {
+    const over = state({ roundOver: true, finishingOrder: ['player_0', 'player_1'] });
+    const r = await render(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <GameTable
+          gameState={over}
+          viewerSeat={0}
+          onPlay={noop}
+          onPass={noop}
+          onQuit={noop}
+          onExchangeGive={noop}
+          matchScore={{ scores: { player_0: 21 }, target: 21 }}
+          matchOver
+          matchWinners={['player_0']}
+          matchActions={{ onHome: noop, again: null }}
+        />
+      </SafeAreaProvider>
+    );
+    await step(400);
+    expect(opacity('hand-slot')).toBe(0);
+    expect(blocked('hand-slot')).toBe(true);
+    expect(screen.getByTestId('hand-slot', all).props.accessibilityElementsHidden).toBe(true);
     await r.unmount();
   });
 });
