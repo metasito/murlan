@@ -462,7 +462,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameSettingsSheet.playOnLeftHint": "Per mancini",
   "gameSettingsSheet.playOnLeftA11yHint": "Scambia PASSA e GIOCA in modo che GIOCA sia sotto il pollice sinistro",
   "gameSettingsSheet.exit": "Lascia la partita",
-  "gameSettingsSheet.footnote": "Carte e tavolo si cambiano dal menu principale.",
+  "gameSettingsSheet.footnote": "Cambia carte e tavolo dal menu.",
 
   // ------------------------------------------------------------- offlineGame.*
   "offlineGame.quitConfirmBody": "Vuoi lasciare la partita?",
