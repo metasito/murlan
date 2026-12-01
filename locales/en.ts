@@ -407,7 +407,6 @@ export const en = {
   "gameTable.playA11ySpokenWrongLength": "it must have the same number of cards as the one on the table",
   "gameTable.playA11yValid": "Play the selected cards",
   "gameTable.playA11yUnavailable": "Play — unavailable: {{reason}}",
-  "gameTable.selectedCountSuffix": "{{n}}c",
   "gameTable.waitingOthers": "You're done! Waiting for the others...",
   "gameTable.moveCardLeft": "Move this card left",
   "gameTable.moveCardRight": "Move this card right",
