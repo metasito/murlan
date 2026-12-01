@@ -354,10 +354,22 @@ describe("the turn chip and its clocks", () => {
       roundOver: true,
       held: true,
       timer: { seconds: 20, table: "offline", onExpire },
-      vote: { seconds: 30, resetKey: "v1" },
+      vote: { seconds: 30, resetKey: "v1", voted: false },
     });
-    assert.deepEqual(shown.clock, { active: true, revealed: true });
+    assert.deepEqual(shown.clock, { active: true, revealed: true, warns: true });
     assert.deepEqual(shown.window, { seconds: 30, resetKey: "vote|v1", running: true, held: false });
+  });
+
+  test("a vote the viewer has cast still counts down, and no longer warns", () => {
+    const shown = turnPresentation({ ...base, roundOver: true, vote: { seconds: 30, resetKey: "v1", voted: true } });
+    assert.deepEqual(shown.clock, { active: true, revealed: true, warns: false });
+  });
+
+  test("a turn's clock warns exactly when it runs", () => {
+    for (const isMyTurn of [true, false]) {
+      const { clock } = turnPresentation({ ...base, shownTurnIsMine: isMyTurn, isMyTurn, timer: { seconds: 20, table: "online" } });
+      assert.equal(clock.warns, clock.active);
+    }
   });
 
   test("the chip's clock on a lead and on an answer is the table's TURN_POLICY", () => {

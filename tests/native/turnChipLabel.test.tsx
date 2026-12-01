@@ -203,6 +203,28 @@ describe('the turn chip', () => {
     await r.unmount();
   });
 
+  it('counts a clock that does not warn down to the end in silence, its seconds still drawn', async () => {
+    const r = await render(
+      <TurnChip seconds={CLOCK_SECONDS} active warns={false} resetKey="vote" scale={1} lit={false} chipText={DRAWN_SEAT} spokenSeat={SPOKEN_SEAT} />
+    );
+    await runFor((CLOCK_SECONDS - 1) * 1000);
+    expect(screen.queryByText('1', { includeHiddenElements: true })).not.toBeNull();
+    expect(clockVoices()).toHaveLength(0);
+    await r.unmount();
+  });
+
+  it('cuts the alarm when the clock stops warning mid-sound', async () => {
+    const warning = (warns: boolean) => (
+      <TurnChip seconds={CLOCK_SECONDS} active warns={warns} resetKey="vote" scale={1} lit={false} chipText={DRAWN_SEAT} spokenSeat={SPOKEN_SEAT} />
+    );
+    const r = await render(warning(true));
+    await runFor((CLOCK_SECONDS - CLOCK_RUNNING_OUT_SECONDS) * 1000);
+    expect(clockVoices()).toHaveLength(1);
+    await r.rerender(warning(false));
+    expect(clockVoices()[0].stoppedAt).toBeDefined();
+    await r.unmount();
+  });
+
   it('names the seat alone when no clock is running', async () => {
     const r = await render(chip(false));
     expect(screen.getAllByLabelText(SPOKEN_SEAT)).toHaveLength(1);

@@ -112,6 +112,8 @@ export interface TurnClock {
   active: boolean;
   /** Whether the count is drawn: the viewer's seat is on move, or a vote is counting. */
   revealed: boolean;
+  /** Whether its last seconds sound the alarm: the viewer still owes the move, or the vote. */
+  warns: boolean;
 }
 
 export interface TurnPresentation {
@@ -142,7 +144,7 @@ export function turnPresentation(i: {
   /** The server arms no deadline for a bot or a vacated seat, so neither draws a ring. */
   isBot: (seat: number) => boolean;
   /** The next-round vote's deadline, which takes the chip's countdown while no turn runs. */
-  vote?: { seconds: number; resetKey: string } | null;
+  vote?: { seconds: number; resetKey: string; voted: boolean } | null;
   isMyTurn: boolean;
   isFinished: boolean;
   isNewTrick: boolean;
@@ -176,7 +178,7 @@ export function turnPresentation(i: {
       spoken: exchange.chip ?? say(SPOKEN_KEYS[state]),
       lit: exchange.chip === null ? state === "yourTurn" : exchange.choiceOpen && exchange.viewerIsWinner,
     },
-    clock: vote ? { active: true, revealed: true } : { active, revealed: clockShown },
+    clock: vote ? { active: true, revealed: true, warns: !vote.voted } : { active, revealed: clockShown, warns: active },
     seatClock,
     clockSeat: seatClock ? onClock : null,
     window: vote

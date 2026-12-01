@@ -849,7 +849,7 @@ export function GameTable({
     timer: turnTimer,
     shownTurnSeat: onMoveSeat,
     isBot: (seat) => players[seat]?.type === "bot" || (!!players[seat] && vacatedOf(players[seat])),
-    vote: roundVote?.deadline ?? null,
+    vote: roundVote?.deadline ? { ...roundVote.deadline, voted: roundVote.voted } : null,
     isMyTurn,
     isFinished,
     isNewTrick,
@@ -982,6 +982,7 @@ export function GameTable({
                 countdown={countdown}
                 active={turn.clock.active}
                 revealed={turn.clock.revealed}
+                warns={turn.clock.warns}
                 connection={choiceOpen && connectionNote?.state === "reconnected" ? null : connectionNote}
               />
             </View>
