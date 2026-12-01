@@ -222,6 +222,19 @@ describe('keys under a result', () => {
     expect([blocked('passa-slot'), blocked('gioca-slot')]).toEqual([false, false]);
     await r.unmount();
   });
+
+  it('stay in reach when reduced motion is turned off while they are shown', async () => {
+    setMotionPreference('on');
+    const r = await render(table(state({ roundOver: true, finishingOrder: ['player_1', 'player_0'] })));
+    await step(32);
+    await act(async () => r.rerender(table(state())));
+    await step(32);
+    expect([blocked('passa-slot'), blocked('gioca-slot')]).toEqual([false, false]);
+    await act(async () => setMotionPreference('off'));
+    expect([blocked('passa-slot'), blocked('gioca-slot')]).toEqual([false, false]);
+    setMotionPreference('system');
+    await r.unmount();
+  });
 });
 
 describe('the keys’ countdown', () => {
