@@ -35,6 +35,7 @@ test("a resting table asks the page for its animations only when one starts", as
 
   const asked = () => page.evaluate(() => (window as unknown as { __animationQueries: number }).__animationQueries);
   const before = await asked();
+  // fixed wait on purpose: counting queries over elapsed time
   await page.waitForTimeout(WINDOW_MS);
   const delta = (await asked()) - before;
   test.info().annotations.push({ type: "queries", description: `${delta} getAnimations calls over ${WINDOW_MS} ms, ${glosses} glosses` });

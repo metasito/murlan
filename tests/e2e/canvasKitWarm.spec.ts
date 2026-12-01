@@ -3,7 +3,7 @@
 import { test, expect } from "./fixtures";
 import { openApp, startOfflineGame } from "./helpers/navigation";
 import { TABLE } from "./helpers/selectors";
-import { skiaOnSoftware } from "./helpers/tableTrace";
+import { skiaOnSoftware, untilSkiaFelt } from "./helpers/tableTrace";
 
 test.beforeEach(async ({ page }) => {
   await skiaOnSoftware(page);
@@ -28,6 +28,6 @@ test("a game started mid-warm-up fetches CanvasKit once", async ({ page, baseURL
   await openApp(page, baseURL!);
   await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all" });
   await page.locator(TABLE).waitFor({ timeout: 60_000 });
-  await page.getByTestId("felt-skia").waitFor({ state: "attached", timeout: 60_000 });
+  await untilSkiaFelt(page);
   expect(urls).toHaveLength(1);
 });
