@@ -42,26 +42,36 @@ export function SettingsRow({
 }) {
   const a11y = useA11yHint(a11yHint);
   const s = scale ?? 1;
-  const Label = scale === undefined ? Text : TableText;
   const left = (
     <View style={[styles.left, { gap: Spacing.cosy * s }]} {...a11yHidden()}>
       <Ionicons name={icon} size={tableFontSize(ICON, s)} color={Colors.textSecondary} style={{ width: ICON_GUTTER * s, textAlign: "center" }} {...a11yHidden()} />
       <View style={styles.labels}>
-        <Label numberOfLines={1} style={[styles.label, { fontSize: tableFontSize(FontSize.md, s) }]}>
-          {label}
-        </Label>
-        {hint && (
-          <Label numberOfLines={1} style={[styles.hint, { fontSize: tableFontSize(FontSize.xs, s) }]}>
-            {hint}
-          </Label>
+        {scale === undefined ? (
+          <Text numberOfLines={1} style={[styles.label, { fontSize: tableFontSize(FontSize.md, s) }]}>
+            {label}
+          </Text>
+        ) : (
+          <TableText numberOfLines={1} style={[styles.label, { fontSize: tableFontSize(FontSize.md, s) }]}>
+            {label}
+          </TableText>
         )}
+        {hint &&
+          (scale === undefined ? (
+            <Text numberOfLines={1} style={[styles.hint, { fontSize: tableFontSize(FontSize.xs, s) }]}>
+              {hint}
+            </Text>
+          ) : (
+            <TableText numberOfLines={1} style={[styles.hint, { fontSize: tableFontSize(FontSize.xs, s) }]}>
+              {hint}
+            </TableText>
+          ))}
       </View>
     </View>
   );
   const box = { paddingVertical: Spacing.sm * s, gap: Spacing.sm * s, minHeight: physicalTouchTarget(s) };
   if (stacked) {
     return (
-      <View testID={testID} style={[styles.stack, { paddingVertical: Spacing.sm * s }]}>
+      <View testID={testID} style={{ paddingTop: Spacing.sm * s }}>
         {left}
         <View style={{ marginLeft: (ICON_GUTTER + Spacing.cosy) * s }}>{children}</View>
       </View>
@@ -101,7 +111,6 @@ export function SettingsHairline({ scale = 1 }: { scale?: number }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  stack: { gap: Spacing.xs },
   pressed: { backgroundColor: Colors.goldGhost },
   left: { flex: 1, flexDirection: "row", alignItems: "center" },
   labels: { flexShrink: 1 },
