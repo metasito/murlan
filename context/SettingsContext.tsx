@@ -154,6 +154,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setTableChoices(settings.playOnLeft, settings.focusMode);
   }, [settings.playOnLeft, settings.focusMode]);
 
+  useEffect(() => () => setTableChoices(defaults.playOnLeft, defaults.focusMode), []);
+
   const setSoundVolume = useCallback((v: number) =>
     setSettings((s) => withSound(s, withVolume(soundLevel(s), v))), []);
   const setMusicVolume = useCallback((v: number) =>

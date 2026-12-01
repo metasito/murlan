@@ -71,7 +71,6 @@ function glyphsOf(view: Awaited<ReturnType<typeof mount>>): string[] {
   return out;
 }
 
-// The left-hand swap moves the whole table, so it leads, above the sliders and the fold.
 const ROWS = [
   locale['gameSettingsSheet.playOnLeft'],
   locale['settings.sounds'],
@@ -106,7 +105,12 @@ describe('in-game settings sheet rows', () => {
     await act(async () => settings.setPlayOnLeft(!settings.playOnLeft));
     expect(choices.playOnLeft).toBe(settings.playOnLeft);
     expect(tableRenders).toBeGreaterThan(before);
+    await act(async () => settings.setPlayOnLeft(true));
     await view.unmount();
+
+    const bare = await render(<TableProbe />);
+    expect(choices.playOnLeft).toBe(false);
+    await bare.unmount();
   });
 
   it('carries the settings menu rows, in the menu order', async () => {

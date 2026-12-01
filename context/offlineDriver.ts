@@ -120,10 +120,15 @@ export function useOfflineDriver(asking = false): OfflineDriver {
     const held = think.current;
     const started = Date.now();
     // Even at zero: the table raises the deal's flag in an effect of its own, and this commit still reads it down.
-    const t = setTimeout(runBotTurn, thinkLeft(thinkMs, held.spent));
+    let fired = false;
+    const t = setTimeout(() => {
+      fired = true;
+      held.spent = 0;
+      runBotTurn();
+    }, thinkLeft(thinkMs, held.spent));
     return () => {
       clearTimeout(t);
-      held.spent += Date.now() - started;
+      if (!fired) held.spent += Date.now() - started;
     };
   }, [botTurnKey, thinkMs, runBotTurn]);
 
