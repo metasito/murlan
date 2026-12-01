@@ -21,7 +21,7 @@ import { a11yHidden, a11yState } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { Colors, Font, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Shadow, Spacing, TopEdgeLight, Tracking, Type } from "@/lib/theme";
+import { Colors, Font, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Radius, Shadow, Spacing, TopEdgeLight, Tracking, Type } from "@/lib/theme";
 import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { keyLabelTracking, tableFontSize } from "@/components/cardFaceModel";
 import { KEY_BORDER, KEY_SUB_FS } from "@/components/seatLayout";
@@ -41,7 +41,6 @@ function usePressScale(enabled: boolean) {
   const scale = useDerivedValue(() => 1 - press.value * (1 - BTN_PRESS_SCALE));
   return { pressed, setPress, scale };
 }
-const BTN_RADIUS = 14;
 const BTN_LABEL_FS = 15;
 const BTN_TRACKING = BTN_LABEL_FS * Tracking.caps;
 const BTN_GLOW = 26;
@@ -107,7 +106,7 @@ export function GiocaButton({
       testID="btn-gioca-box"
       style={[
         styles.actionBtn,
-        { width: size, height: size, borderRadius: BTN_RADIUS * scale },
+        { width: size, height: size, borderRadius: Radius.key * scale },
         pressStyle,
       ]}
     >
@@ -116,7 +115,7 @@ export function GiocaButton({
           pointerEvents="none"
           style={[
             styles.playBtnGlow,
-            { borderRadius: BTN_RADIUS * scale },
+            { borderRadius: Radius.key * scale },
             makeShadow(Colors.goldLit, 0, 0, 0.55, BTN_GLOW * scale, 0),
             glowStyle,
           ]}
@@ -141,7 +140,7 @@ export function GiocaButton({
             locations={GIOCA_GRADIENT_LOCATIONS}
             start={{ x: 0, y: 0 }}
             end={{ x: 0.35, y: 1 }}
-            style={[styles.actionBtnFace, styles.playBtnFace, { borderRadius: BTN_RADIUS * scale }]}
+            style={[styles.actionBtnFace, styles.playBtnFace, { borderRadius: Radius.key * scale }]}
           >
             <View pointerEvents="none" style={styles.btnTopHighlight} />
             <Animated.View
@@ -158,7 +157,7 @@ export function GiocaButton({
             )}
           </LinearGradient>
         ) : face === "soft" ? (
-          <View testID="gioca-face-soft" style={[styles.actionBtnFace, styles.btnDimFace, styles.softFace, { borderRadius: BTN_RADIUS * scale }]}>
+          <View testID="gioca-face-soft" style={[styles.actionBtnFace, styles.btnDimFace, styles.softFace, { borderRadius: Radius.key * scale }]}>
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, pressed ? styles.softWashPressed : styles.softWash]} />
             <Animated.View
               pointerEvents="none"
@@ -169,7 +168,7 @@ export function GiocaButton({
             </TableText>
           </View>
         ) : (
-          <View testID="gioca-face-dim" style={[styles.actionBtnFace, styles.btnDimFace, { borderRadius: BTN_RADIUS * scale }]}>
+          <View testID="gioca-face-dim" style={[styles.actionBtnFace, styles.btnDimFace, { borderRadius: Radius.key * scale }]}>
             <TableText {...a11yHidden()} style={[styles.actionBtnLabel, styles.btnDimLabel, labelSize]}>
               {label}
             </TableText>
@@ -217,7 +216,7 @@ export function PassaButton({
       testID="btn-passa-box"
       style={[
         styles.actionBtn,
-        { width: size, height: size, borderRadius: BTN_RADIUS * scale },
+        { width: size, height: size, borderRadius: Radius.key * scale },
         pressStyle,
       ]}
     >
@@ -227,7 +226,7 @@ export function PassaButton({
         onPressIn={() => setPress(true)}
         onPressOut={() => setPress(false)}
         disabled={!turn}
-        style={[styles.actionBtnInner, { borderRadius: BTN_RADIUS * scale, overflow: "hidden" }]}
+        style={[styles.actionBtnInner, { borderRadius: Radius.key * scale, overflow: "hidden" }]}
         accessibilityLabel={a11yLabel}
         // Operable on the viewer's turn even when leading: the press is answered with the
         // shake and the reason, which the name carries.
@@ -238,7 +237,7 @@ export function PassaButton({
           <View
             testID="btn-passa-surface"
             pointerEvents="none"
-            style={[styles.passBtnSurface, { borderRadius: BTN_RADIUS * scale }, onlyMove && styles.passBtnOnlyMove]}
+            style={[styles.passBtnSurface, { borderRadius: Radius.key * scale }, onlyMove && styles.passBtnOnlyMove]}
           >
             <LinearGradient
               colors={pressed ? PASS_GRADIENT_PRESSED : PASS_GRADIENT}
@@ -351,7 +350,7 @@ export function KeyClockRing({ left, ember, size, scale }: { left: SharedValue<n
   const gap = KEY_RING_GAP * scale;
   const stroke = KEY_RING_STROKE * scale;
   const box = size + 2 * gap;
-  const r = BTN_RADIUS * scale + gap;
+  const r = Radius.key * scale + gap;
   const { pieces, perimeter } = ringPieces(box, r, stroke);
   const shown = useAnimatedStyle(() => ({ opacity: left.value <= 1 ? 1 : 0 }));
   return (
