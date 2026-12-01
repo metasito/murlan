@@ -797,7 +797,6 @@ describe("no key outlives its last reader", () => {
    */
   const AWAITING_READER = [
     "home.lockedFriends",
-    "common.inlineError",
     "auth.joinCodeKept",
     "room.startNeedsPlayers",
     "quickmatch.mode2Label",
@@ -812,7 +811,7 @@ describe("no key outlives its last reader", () => {
   });
 
   test("the list of keys awaiting a reader only shrinks", () => {
-    assert.ok(AWAITING_READER.length <= 8, `${AWAITING_READER.length} keys await a reader: lower the bound as each is read`);
+    assert.ok(AWAITING_READER.length <= 7, `${AWAITING_READER.length} keys await a reader: lower the bound as each is read`);
   });
 
   test("a key awaiting its reader exists and still has none", () => {
