@@ -9,7 +9,7 @@ import { makeMutable } from 'react-native-reanimated';
 import { TABLE_AT_REST } from '@/components/table/cardRects';
 import { FeltCanvas } from '@/components/table/feltCanvas';
 import { WEAVE_PLANES } from '@/components/table/feltShader';
-import { DESIGN, TABLE_CENTRE, lampControls, restingLamp, stepLamp, steppedLamp, type Lamp } from '@/components/table/lampRig';
+import { DESIGN, LAMP_TARGETS, TABLE_CENTRE, lampControls, restingLamp, stepLamp, steppedLamp, type Lamp } from '@/components/table/lampRig';
 import type { CardTable } from '@/components/table/useCardRects';
 import { setMotionPreference } from '@/lib/accessibility';
 import { FeltGradient, Motion } from '@/lib/tokens';
@@ -329,6 +329,21 @@ describe('the felt cloth', () => {
     await view.unmount();
   });
 
+  it('lights each lamp target once however often the lamp returns', async () => {
+    const lamp = makeMutable(restingLamp(TABLE_CENTRE));
+    const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
+    await frames(160, sway(lamp));
+    expect(bakes('lit')).toHaveLength(LIT_PER_TARGET);
+    const pools = [-200, 200, 100, -100, 0];
+    expect(pools).toHaveLength(LAMP_TARGETS.length);
+    for (const dx of [...pools, ...pools]) {
+      settle(lamp, [TABLE_CENTRE[0] + dx, TABLE_CENTRE[1], TABLE_CENTRE[2]]);
+      await frames(6000, sway(lamp));
+    }
+    expect(bakes('lit')).toHaveLength(LAMP_TARGETS.length * LIT_PER_TARGET);
+    await view.unmount();
+  });
+
   it('frees the cloths of the target it lit longest ago, and every bake when it unmounts', async () => {
     const lamp = makeMutable(restingLamp(TABLE_CENTRE));
     const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
@@ -336,13 +351,13 @@ describe('the felt cloth', () => {
     expect(overKind()).toBe('lit');
     const first = held('lit');
     expect(first).toHaveLength(LIT_PER_TARGET);
-    for (const dx of [-200, 200, 100]) {
-      settle(lamp, [TABLE_CENTRE[0] + dx, TABLE_CENTRE[1] - 60, TABLE_CENTRE[2]]);
+    for (const [i] of LAMP_TARGETS.entries()) {
+      settle(lamp, [TABLE_CENTRE[0] + (i + 1) * 60 * (i % 2 ? -1 : 1), TABLE_CENTRE[1] - 60, TABLE_CENTRE[2]]);
       await frames(6000, sway(lamp));
     }
-    expect(bakes('lit')).toHaveLength(4 * LIT_PER_TARGET);
+    expect(bakes('lit')).toHaveLength((LAMP_TARGETS.length + 1) * LIT_PER_TARGET);
     expect(first.every((i) => i.dispose.mock.calls.length === 1)).toBe(true);
-    expect(held('lit')).toHaveLength(3 * LIT_PER_TARGET);
+    expect(held('lit')).toHaveLength(LAMP_TARGETS.length * LIT_PER_TARGET);
     expect(unfreed().length).toBeGreaterThan(0);
     await view.unmount();
     await frames(64);
