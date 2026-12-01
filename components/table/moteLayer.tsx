@@ -1,6 +1,7 @@
-// The table at rest (#1261): 40 motes lit only inside the lamp's cone, and a moth crossing the light, played by the compositor
-// from tracks (moteTracks.ts) that are rebuilt when the lamp settles on a seat, and before they end. Nothing here runs per frame;
-// the burst canvas (particleLayer) is a separate layer, mounted and idle until something bursts.
+// The table at rest (#1261): 40 motes lit only inside the lamp's cone, and a moth crossing the light, played by the compositor.
+// Each mote is a loop (moteTracks.ts) simulated once; the lamp settling on a seat swaps its keyframes for the ones that seat's
+// light gives, from a cache, and a flight is a one-shot built as the moth sets off. Nothing here runs per frame; the burst
+// canvas (particleLayer) is a separate layer, mounted and idle until something bursts.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedReaction } from "react-native-reanimated";
@@ -11,26 +12,26 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { AMBIENT_HZ, ambient, ambientHold } from "@/lib/motion";
 import { RestAir } from "@/lib/tokens";
 import { createAir, isDrawn, M, MOTE_STRIDE, type Air } from "./air";
-import { DESIGN, LIGHT_ABOVE } from "./lampRig";
+import { DESIGN, LAMP_TARGETS, LIGHT_ABOVE } from "./lampRig";
 import { LAMP_SETTLE_MS, type LampRig } from "./useLampRig";
 import { tableRng } from "./particles";
 import {
-  rebuildTracks,
-  litAt,
+  buildFlight,
+  buildMoteLoops,
+  createLoopCache,
+  FLIGHT_S,
+  flightKeyframes,
+  loopAlpha,
+  loopPlace,
   mothAt,
-  moteKeyframes,
-  mothKeyframes,
-  REBUILD_LEAD_S,
-  SPAN_S,
   stillAlphas,
-  trackAlpha,
   SHADOW_RX_MAX,
   WING_HALF_MAX,
-  type Flight,
-  type MoteTrack,
-  type MoteTracks,
+  type FlightStop,
+  type MoteLoop,
   type RestLight,
 } from "./moteTracks";
+import type { CSSAnimationKeyframes } from "react-native-reanimated";
 
 const MS = 1000;
 
@@ -72,10 +73,17 @@ function useAirClock(frozen: boolean) {
   return elapsed;
 }
 
-const Mote = memo(function Mote({ tracks, track, paused }: { tracks: MoteTracks; track: MoteTrack; paused: boolean }) {
-  const motion = useMemo(() => ambient({ keyframes: e2eMeasure("mote-keyframes", () => moteKeyframes(tracks, track, ambientHold && { hz: AMBIENT_HZ, fn: ambientHold })), duration: SPAN_S * MS, iterations: 1, holdEnd: true, paused }), [tracks, track, paused]);
-  const box = useMemo(() => boxOf(track.r), [track.r]);
-  return <Animated.View testID="air-mote" style={[box, { opacity: trackAlpha(tracks, track, 0) }, motion]} />;
+/** What the motes play: each one's keyframes under the lamp's light, null where it never lights the mote, and where in its loop each stands. */
+interface Playing {
+  light: RestLight;
+  sets: (CSSAnimationKeyframes | null)[];
+  places: number[];
+}
+
+const Mote = memo(function Mote({ loop, keyframes, place, alpha, paused }: { loop: MoteLoop; keyframes: CSSAnimationKeyframes; place: number; alpha: number; paused: boolean }) {
+  const motion = useMemo(() => ambient({ keyframes, duration: loop.L * MS, delay: -place * MS, paused }), [keyframes, loop.L, place, paused]);
+  const box = useMemo(() => boxOf(loop.r), [loop.r]);
+  return <Animated.View testID="air-mote" style={[box, { opacity: alpha }, motion]} />;
 });
 
 const Still = memo(function Still({ x, y, r, alpha }: { x: number; y: number; r: number; alpha: number }) {
@@ -86,9 +94,9 @@ const Still = memo(function Still({ x, y, r, alpha }: { x: number; y: number; r:
   );
 });
 
-const Moth = memo(function Moth({ flights, paused }: { flights: Flight[]; paused: boolean }) {
-  const body = useMemo(() => ambient({ keyframes: mothKeyframes(flights, "body"), duration: SPAN_S * MS, iterations: 1, holdEnd: true, paused }), [flights, paused]);
-  const shadow = useMemo(() => ambient({ keyframes: mothKeyframes(flights, "shadow"), duration: SPAN_S * MS, iterations: 1, holdEnd: true, paused }), [flights, paused]);
+const Moth = memo(function Moth({ stops, paused }: { stops: FlightStop[]; paused: boolean }) {
+  const body = useMemo(() => ambient({ keyframes: flightKeyframes(stops, "body"), duration: FLIGHT_S * MS, iterations: 1, paused }), [stops, paused]);
+  const shadow = useMemo(() => ambient({ keyframes: flightKeyframes(stops, "shadow"), duration: FLIGHT_S * MS, iterations: 1, paused }), [stops, paused]);
   return (
     <>
       <Animated.View style={[styles.anchor, { opacity: 0 }, shadow]}>
@@ -110,12 +118,15 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
   const [frozen, setFrozen] = useState(false);
   const elapsed = useAirClock(frozen);
   const [air] = useState<Air>(() => createAir(tableRng()));
-  const [tracks, setTracks] = useState<MoteTracks | null>(null);
+  const [loops, setLoops] = useState<MoteLoop[] | null>(null);
+  const [playing, setPlaying] = useState<Playing | null>(null);
   const [still, setStill] = useState<number[] | null>(null);
-  const [moth, setMoth] = useState<Flight[] | null>(null);
+  const [flight, setFlight] = useState<{ id: number; stops: FlightStop[]; at: number } | null>(null);
   const [rng] = useState(tableRng);
   const nextMoth = useRef(air.mothAt);
   const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hold = useMemo(() => (ambientHold ? { hz: AMBIENT_HZ, fn: ambientHold } : undefined), []);
+  const cache = useMemo(() => (loops ? createLoopCache(loops, LAMP_TARGETS.length, undefined) : null), [loops]);
 
   const lightNow = useCallback((): RestLight => {
     const s = now();
@@ -125,24 +136,29 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
   const rebuild = useCallback(() => {
     const light = lightNow();
     if (reduced) {
-      setTracks(null);
-      setMoth(null);
+      setPlaying(null);
+      setFlight(null);
       setStill(stillAlphas(air, light));
       return;
     }
-    const next = e2eMeasure("mote-build", () => rebuildTracks(air, light, elapsed(), nextMoth.current, rng));
-    nextMoth.current = next.nextMoth;
+    if (!loops || !cache) return;
+    const { sets } = e2eMeasure("mote-build", () => cache(light, hold));
+    const clock = elapsed();
     setStill(null);
-    setMoth(next.flights);
-    setTracks(next.tracks);
-  }, [air, elapsed, lightNow, reduced, rng]);
+    setPlaying({ light, sets, places: loops.map((l) => loopPlace(l, clock, AMBIENT_HZ)) });
+  }, [air, cache, elapsed, hold, lightNow, loops, reduced]);
 
   useEffect(() => {
-    const first = setTimeout(rebuild, 0);
+    const first = setTimeout(() => setLoops((have) => have ?? buildMoteLoops(air, AMBIENT_HZ)), 0);
     return () => clearTimeout(first);
+  }, [air]);
+
+  useEffect(() => {
+    const next = setTimeout(rebuild, 0);
+    return () => clearTimeout(next);
   }, [rebuild]);
 
-  // The rig's phase stops in a freeze but its clock, and so its speed, does not: the sway a track was baked with is off the rig after a thaw.
+  // The air's clock stops in a freeze, and a paused animation stands where it was: on a thaw only each loop's place needs moving.
   const wasFrozen = useRef(false);
   useEffect(() => {
     const thawed = wasFrozen.current && !frozen;
@@ -155,12 +171,26 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
     return () => clearTimeout(next);
   }, [frozen, rebuild]);
 
+  const flights = useRef(0);
   useEffect(() => {
-    if (!tracks || frozen) return;
-    const left = tracks.built + SPAN_S - REBUILD_LEAD_S - elapsed();
-    const next = setTimeout(rebuild, Math.max(0, left) * MS);
-    return () => clearTimeout(next);
-  }, [tracks, frozen, elapsed, rebuild]);
+    if (reduced || frozen || !loops) return;
+    let gone: ReturnType<typeof setTimeout> | undefined;
+    const arm = () =>
+      setTimeout(() => {
+        const at = elapsed();
+        flights.current += 1;
+        setFlight({ id: flights.current, stops: buildFlight(lightNow(), 0), at });
+        if (E2E_FAST) traceOnset("moment", "moth");
+        nextMoth.current = at + 10 + rng() * 5;
+        gone = setTimeout(() => setFlight(null), (FLIGHT_S + 0.5) * MS);
+        launch = arm();
+      }, Math.max(0, nextMoth.current - elapsed()) * MS);
+    let launch = arm();
+    return () => {
+      clearTimeout(launch);
+      clearTimeout(gone);
+    };
+  }, [reduced, frozen, loops, elapsed, lightNow, rng]);
 
   const onMoved = useCallback(() => {
     clearTimeout(settle.current);
@@ -180,26 +210,20 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
     }
   );
 
-  useEffect(() => {
-    if (!E2E_FAST || !tracks || !moth || frozen) return;
-    const timers = moth.map((f) => setTimeout(() => traceOnset("moment", "moth"), (tracks.built + f.s - elapsed()) * MS));
-    return () => timers.forEach(clearTimeout);
-  }, [tracks, moth, frozen, elapsed]);
-
   useTraceSource(
     "motes",
     useCallback(() => {
-      if (tracks) return litAt(tracks, Math.min(SPAN_S, elapsed() - tracks.built));
+      if (playing && loops) return loops.filter((l, k) => playing.sets[k] && isDrawn(loopAlpha(l, playing.light, loopPlace(l, elapsed(), AMBIENT_HZ)))).length;
       return still ? still.filter(isDrawn).length : 0;
-    }, [tracks, still, elapsed])
+    }, [playing, loops, still, elapsed])
   );
   useTraceSource(
     "moth",
     useCallback(() => {
-      if (!tracks || !moth) return null;
-      const p = mothAt(moth, elapsed() - tracks.built);
+      if (!flight) return null;
+      const p = mothAt([{ s: flight.at, stops: flight.stops }], elapsed());
       return p && { x: p.mx * sx, y: p.my * sy };
-    }, [tracks, moth, elapsed, sx, sy])
+    }, [flight, elapsed, sx, sy])
   );
 
   const sized = useMemo<ViewStyle>(
@@ -209,9 +233,13 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
   return (
     <View testID="air" style={styles.airBox} pointerEvents="none">
       <View style={sized}>
-        {tracks?.motes.map((m) => <Mote key={`${tracks.built}-${m.i}`} tracks={tracks} track={m} paused={frozen} />)}
+        {playing &&
+          loops?.map((l, k) => {
+            const keyframes = playing.sets[k];
+            return keyframes ? <Mote key={l.i} loop={l} keyframes={keyframes} place={playing.places[k]!} alpha={loopAlpha(l, playing.light, playing.places[k]!)} paused={frozen} /> : null;
+          })}
         {still?.map((a, i) => (isDrawn(a) ? <Still key={i} x={air.m[i * MOTE_STRIDE + M.x]} y={air.m[i * MOTE_STRIDE + M.y]} r={air.m[i * MOTE_STRIDE + M.r]} alpha={a} /> : null))}
-        {tracks && moth && <Moth key={tracks.built} flights={moth} paused={frozen} />}
+        {flight && <Moth key={flight.id} stops={flight.stops} paused={frozen} />}
       </View>
     </View>
   );

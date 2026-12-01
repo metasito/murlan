@@ -9,7 +9,7 @@ import { skiaOnSoftware, untilSkiaFelt } from "./helpers/tableTrace";
 
 const VIEWPORT = { width: 874, height: 402 };
 const RESTED = () => (window as unknown as { murlanTrace: { frames: { lamp?: { rested: boolean } }[] } }).murlanTrace.frames.at(-1)?.lamp?.rested === true;
-/** The moth's two anchors: nothing else in the air is an unnamed child of a child. */
+/** The moth's anchors, present while a flight plays: nothing else in the air is an unnamed child of a child. */
 const MOTH = '[data-testid="air"] > div > div:not([data-testid])';
 /** Without holds every begun frame draws. Held at the 0.25 pt band, end B changes about 44 times a second and the motes 30, so about nine frames in ten at 60 Hz draw: the recorder's own frame callback is stopped first, which would draw them all. */
 const DRAWN_OF_BEGUN = 0.95;
@@ -77,7 +77,6 @@ test("a rested table draws a frame only when something visible changed", async (
   await restedTable(page, baseURL!);
   await page.evaluate(() => (window as unknown as { murlanTrace: { stop(): void } }).murlanTrace.stop());
   await page.addStyleTag({ content: `${MOTH} { animation: none !important; opacity: 0 !important; }` });
-  expect(await page.locator(MOTH).count(), "the moth's two anchors").toBe(2);
   const { events, cdp } = await traced(page, async () => {
     // fixed wait on purpose: counting frames over elapsed time
     await page.waitForTimeout(3_000);

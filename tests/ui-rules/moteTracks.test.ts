@@ -1,9 +1,9 @@
 // tests/ui-rules/moteTracks.test.ts — the motes' and the moth's tracks against the mockup's own `lampStep` and `drawAir`.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { MOTES, createAir, type Air } from "../../components/table/air.ts";
-import { lightAt, swayFrom, advanceAir, buildFlight, buildMoteTracks, buildMoth, rebuildTracks, REBUILD_LEAD_S, mothAt, mothKeyframes, FLIGHT_S, litAt, SPAN_S, stillAlphas, trackAlpha, moteKeyframes, type MoteTrack, type MoteTracks, type RestLight } from "../../components/table/moteTracks.ts";
-import { lampControls, restingLamp, stepLamp } from "../../components/table/lampRig.ts";
+import { MOTES, MOTE_ALPHA, TWINKLE_S, createAir, moteAlpha, moteCone, stepAir, twinkle, type Air } from "../../components/table/air.ts";
+import { LOOP_TWINKLES, buildMoteLoops, createLoopCache, loopAlpha, loopKeyframes, loopPlace, lightAt, swayFrom, advanceAir, buildFlight, buildMoteTracks, buildMoth, rebuildTracks, REBUILD_LEAD_S, mothAt, mothKeyframes, FLIGHT_S, litAt, SPAN_S, stillAlphas, trackAlpha, moteKeyframes, type MoteTrack, type MoteTracks, type RestLight } from "../../components/table/moteTracks.ts";
+import { LAMP_TARGETS, SWAY, lampControls, restingLamp, stepLamp } from "../../components/table/lampRig.ts";
 import { fixtureBlock, fixtureLine, runFixture } from "../helpers/lanternFixture.ts";
 import { mulberry32 } from "../support/game.ts";
 
@@ -359,5 +359,111 @@ describe("a mote track held at 30 Hz", () => {
     assert.ok(stops.length > 100);
     stops.slice(0, -1).forEach((s, k) => assert.equal(s.f.animationTimingFunction, Math.max(1, Math.round((stops[k + 1]!.t - s.t) * 30)), `stop ${k}`));
     assert.equal(stops[stops.length - 1]!.f.animationTimingFunction, undefined);
+  });
+});
+
+describe("a mote as a loop", () => {
+  const air = createAir(mulberry32(1261));
+  const loops = buildMoteLoops(air, 30);
+  const keyframesOf = (k: object | null) => Object.entries((k ?? {}) as Record<string, { opacity: number }>);
+
+  test("jumps back at alpha 0: its first and last stops are dark and its twinkle is at a zero", () => {
+    for (const loop of loops) {
+      assert.ok(twinkle(loop.z, loop.ph) <= 2e-4, `mote ${loop.i} starts at twinkle ${twinkle(loop.z, loop.ph)}`);
+      assert.ok(twinkle(loop.z + loop.L, loop.ph) <= 2e-4, `mote ${loop.i} ends at twinkle ${twinkle(loop.z + loop.L, loop.ph)}`);
+      const kf = keyframesOf(loopKeyframes(loop, LIGHT));
+      if (!kf.length) continue;
+      assert.equal(kf[0]![1].opacity, 0);
+      assert.equal(kf[kf.length - 1]![1].opacity, 0);
+    }
+    assert.ok(loops.some((l) => loopKeyframes(l, LIGHT)), "no mote is lit");
+  });
+
+  test("lasts whole twinkles and whole steps of the hold", () => {
+    for (const loop of loops) {
+      assert.ok(Math.abs(loop.L * 30 - Math.round(loop.L * 30)) < 1e-9, `mote ${loop.i}: ${loop.L * 30} steps`);
+      assert.ok(Math.abs(loop.L - LOOP_TWINKLES[loop.i % 6]! * TWINKLE_S) <= 1 / 60 + 1e-9, `mote ${loop.i}: ${loop.L} s`);
+    }
+  });
+
+  test("drifts within 0.5 pt of the mockup's over its loop, wraps included", () => {
+    const m = mockup(1261);
+    const frames = Math.round(Math.max(...loops.map((l) => l.z + l.L)) / DT);
+    const want = loops.map((l) => ({ l, at: new Map<number, number>() }));
+    for (const w of want) for (let s = 0; s < w.l.L; s += 0.37) w.at.set(Math.round((w.l.z + s) / DT), s);
+    let worst = 0;
+    for (let n = 1; n <= frames; n++) {
+      m.frame();
+      for (const { l, at } of want) {
+        const s = at.get(n);
+        if (s === undefined) continue;
+        const [a, b] = (() => {
+          let k = 0;
+          while (k < l.drift.length - 2 && l.drift[k + 1]!.t <= s) k++;
+          return [l.drift[k]!, l.drift[k + 1]!];
+        })();
+        const u = b.t > a.t ? Math.min(1, Math.max(0, (s - a.t) / (b.t - a.t))) : 0;
+        const [x, y] = [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u];
+        const mine = m.lamp.m[l.i];
+        if (Math.abs(x - mine.x) > 100 || Math.abs(y - mine.y) > 100) continue;
+        worst = Math.max(worst, Math.hypot(x - mine.x, y - mine.y));
+      }
+    }
+    assert.ok(worst < 0.5, `${worst} pt`);
+  });
+
+  test("is drawAir's alpha under the unswayed light within 0.05, and the sway's share of it is at most 0.06", () => {
+    const sim: Air = { t: 0, m: Float64Array.from(air.m), mothAt: Infinity, mothT: -1 };
+    const lamp = { lx: LIGHT.x, ly: LIGHT.ly, level: LIGHT.level, f: 0, r: LIGHT.r, freeze: 0 };
+    const wanted = new Map<number, { l: (typeof loops)[number]; s: number }[]>();
+    for (const l of loops) for (let s = 0; s < l.L; s += 1.3) (wanted.get(Math.round((l.z + s) / DT)) ?? wanted.set(Math.round((l.z + s) / DT), []).get(Math.round((l.z + s) / DT))!).push({ l, s });
+    const last = Math.max(...wanted.keys());
+    let off = 0;
+    let swayShare = 0;
+    for (let n = 1; n <= last; n++) {
+      stepAir(sim, DT, { freeze: 0 }, false, () => 0);
+      for (const { l, s } of wanted.get(n) ?? []) {
+        const mine = loopAlpha(l, LIGHT, s);
+        const draw = moteAlpha(sim, l.i, lamp);
+        off = Math.max(off, Math.abs(mine - draw));
+        const [x, y] = [sim.m[l.i * 6], sim.m[l.i * 6 + 1]];
+        for (const side of [-1, 1]) swayShare = Math.max(swayShare, Math.abs(moteCone(x, y, { ...lamp, lx: LIGHT.x + side * SWAY }) - moteCone(x, y, lamp)) * MOTE_ALPHA);
+      }
+    }
+    assert.ok(off <= ALPHA_WITHIN, `${off} off drawAir`);
+    assert.ok(swayShare <= 0.06, `the sway moves a mote's alpha by ${swayShare}`);
+  });
+
+  test("keeps every mote's steps on one grid: its place and its length are whole steps", () => {
+    const rng = mulberry32(5);
+    for (let k = 0; k < 200; k++) {
+      const now = rng() * 500;
+      for (const loop of loops) {
+        const place = loopPlace(loop, now, 30);
+        assert.ok(Math.abs(place * 30 - Math.round(place * 30)) < 1e-9, `mote ${loop.i} at ${now}: ${place}`);
+        assert.ok(place >= 0 && place < loop.L);
+      }
+    }
+  });
+
+  test("moves its place with the air's clock, and by nothing while that clock stands still", () => {
+    for (const loop of loops.slice(0, 6)) {
+      const [a, b] = [loopPlace(loop, 100, 30), loopPlace(loop, 103, 30)];
+      assert.ok(Math.abs((((b - a - 3) % loop.L) + loop.L) % loop.L) < 1 / 30 + 1e-9 || Math.abs((((b - a - 3) % loop.L) + loop.L) % loop.L - loop.L) < 1 / 30 + 1e-9, `mote ${loop.i}`);
+      assert.equal(loopPlace(loop, 100, 30), a);
+    }
+  });
+
+  test("builds nothing for a lamp target it has met, and keeps no more than it was told", () => {
+    let built = 0;
+    const cache = createLoopCache(loops, LAMP_TARGETS.length, (l, light, hold) => (built++, loopKeyframes(l, light, hold)));
+    const targets = LAMP_TARGETS.map((_, k) => ({ ...LIGHT, x: 100 + k * 150 }));
+    for (const t of targets) cache(t);
+    assert.equal(built, LAMP_TARGETS.length * MOTES);
+    for (const t of targets) cache(t);
+    assert.equal(built, LAMP_TARGETS.length * MOTES, "a second lap built again");
+    cache({ ...LIGHT, x: 999 });
+    cache(targets[0]!);
+    assert.equal(built, (LAMP_TARGETS.length + 2) * MOTES, "a sixth target did not push the oldest out");
   });
 });
