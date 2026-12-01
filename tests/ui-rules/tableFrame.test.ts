@@ -132,7 +132,7 @@ describe("computeTableFrame", () => {
   });
 
   // A button that shrinks below a thumb on a small phone is a button that gets
-  // mis-tapped; a button frozen at 56 on a tablet is a button that shrinks.
+  // mis-tapped; a button frozen at 64 on a tablet is a button that shrinks.
   test("the buttons scale up with the table but never below a thumb", () => {
     assert.ok(actionBtnSize(2) > actionBtnSize(1));
     assert.equal(actionBtnSize(0.1), 48);

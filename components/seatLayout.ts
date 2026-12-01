@@ -24,9 +24,15 @@ export const SIDE_SECTION_W = 96;
 
 // PASSA and GIOCA are square: they read as two keys either side of the hand
 // rather than as two columns of it, which is what a card-height button was.
-const ACTION_BTN = 56;
+const ACTION_BTN = 64;
 /** A comfortable thumb, in physical points — never `48 * scale`. */
 export const ACTION_BTN_FLOOR = 48;
+/** The least air under PASSA and GIOCA, in physical points: on a phone with no bottom inset they would sit on the glass. */
+export const KEY_EDGE_FLOOR = Spacing.sm;
+/** How far above the window's foot the keys stand: the safe line, or the floor where the device reports none. */
+export function keyFoot(bottomPad: number): number {
+  return Math.max(bottomPad, KEY_EDGE_FLOOR);
+}
 /** Hand to button, and button to the edge of the play area. */
 export const HAND_ZONE_GAP = 26;
 /** The hand zone is lit while the viewer has something to do with it: a turn to play, or a giveback to choose. */
