@@ -8,12 +8,10 @@ import {
   Share,
   FlatList,
   Platform,
-  BackHandler,
 } from "react-native";
 import { SectionLabel } from "@/components/SectionLabel";
-import { usePreventRemove } from "expo-router/react-navigation";
 import { guardsRoomBack } from "@/context/onlineRouting";
-import { useBrowserBackGuard } from "@/lib/browserBack";
+import { useBackGuard } from "@/lib/useBackGuard";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { useIsLandscape } from "@/lib/device/orientation";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -369,16 +367,7 @@ export default function RoomScreen() {
   }, [t, leaveRoom]);
 
   const guardsBack = guardsRoomBack({ roomId: room?.roomId ?? null, hasGame, isSpectator, rejoinFailed });
-  usePreventRemove(guardsBack, handleLeave);
-  useBrowserBackGuard(guardsBack, handleLeave);
-  useEffect(() => {
-    if (Platform.OS !== "android" || !guardsBack) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      handleLeave();
-      return true;
-    });
-    return () => sub.remove();
-  }, [guardsBack, handleLeave]);
+  useBackGuard(guardsBack, handleLeave);
 
   if (!room) return null;
 
