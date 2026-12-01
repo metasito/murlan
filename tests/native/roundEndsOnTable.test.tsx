@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import type { GameState } from '@/lib/game/gameEngine';
 import { RoundEnding } from '@/lib/tokens';
 import { ROUND_RESULT_HOLD_MS } from '@/lib/game/turnSchedule';
+import { setMotionPreference } from '@/lib/accessibility';
 import { aThreePlayed, state } from '../support/game';
 import { useGameTable } from '@/context/GameContext';
 import { offlineSave, renderAppHook } from './harness/renderApp';
@@ -96,6 +97,7 @@ describe('the end of a round, offline', () => {
   });
   afterEach(() => {
     jest.useRealTimers();
+    setMotionPreference('system');
   });
 
   it('holds the result until the hold has run from the pill opening, deals once, and never changes route', async () => {
@@ -149,6 +151,21 @@ describe('the end of a round, offline', () => {
     expect(deals()).toBe(1);
     await act(async () => {
       jest.advanceTimersByTime(LONG_AFTER);
+    });
+    expect(deals()).toBe(1);
+    await view.unmount();
+  });
+
+  it('under reduced motion the result is open at the landing, so the hold runs from there', async () => {
+    setMotionPreference('on');
+    const view = await mount();
+    await act(async () => mockTable.props.onRoundLanded?.(performance.now()));
+    await act(async () => {
+      jest.advanceTimersByTime(ROUND_RESULT_HOLD_MS - 1);
+    });
+    expect(deals()).toBe(0);
+    await act(async () => {
+      jest.advanceTimersByTime(1);
     });
     expect(deals()).toBe(1);
     await view.unmount();

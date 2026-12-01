@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { TestInstance } from 'test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { GameTable } from '@/components/GameTable';
@@ -57,8 +58,17 @@ function table(onContinue: (() => void) | null, order = FIRST, extra: Partial<Re
   );
 }
 const panelOpen = () => Number(getAnimatedStyle(screen.getByTestId('score-pill-panel', HIDDEN)).opacity);
-const tapTable = () =>
-  fireEvent(screen.getByTestId('pile-area', HIDDEN), 'startShouldSetResponderCapture', { nativeEvent: { pageX: 0, pageY: 0 } });
+/** A touch down as the responder system routes it: capture from the root down, then bubble from the target up to the first claim. */
+const touch = (target: TestInstance) =>
+  act(async () => {
+    type Claims = { onStartShouldSetResponderCapture?: (e: unknown) => boolean; onStartShouldSetResponder?: (e: unknown) => boolean };
+    const path: Claims[] = [];
+    for (let n: TestInstance | null = target; n; n = n.parent) path.push(n.props as Claims);
+    const e = { nativeEvent: { pageX: 0, pageY: 0 } };
+    for (const p of [...path].reverse()) if (p.onStartShouldSetResponderCapture?.(e)) return;
+    for (const p of path) if (p.onStartShouldSetResponder?.(e)) return;
+  });
+const tapTable = () => touch(screen.getByTestId('pile-area', HIDDEN));
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -97,6 +107,19 @@ describe('the round result, held offline', () => {
     expect(panelOpen()).toBe(1);
     await tapTable();
     expect(onContinue).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
+  it('a touch a control takes is not a continue: the menu knob, the score pill, the open settings', async () => {
+    const onContinue = jest.fn();
+    const view = await render(table(onContinue));
+    await advance(close);
+    await touch(screen.getByTestId('score-pill', HIDDEN));
+    const knob = screen.getByRole('button', { name: 'Settings', ...HIDDEN });
+    await touch(knob);
+    await fireEvent.press(knob);
+    await touch(screen.getByTestId('settings-rows', HIDDEN));
+    expect(onContinue).not.toHaveBeenCalled();
     await view.unmount();
   });
 
