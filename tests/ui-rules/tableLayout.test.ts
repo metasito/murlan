@@ -29,7 +29,8 @@ import { noticeBox } from "../../components/table/noticeModel.ts";
 import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { clientSources, scanSources } from "../helpers/sourceScan.ts";
-import { INSETS, phoneTable, WINDOWS } from "../helpers/phoneTable.ts";
+import { phoneTable } from "../helpers/phoneTable.ts";
+import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const scan = (pattern: RegExp) => scanSources(pattern, clientSources(repoRoot));

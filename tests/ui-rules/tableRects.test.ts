@@ -13,7 +13,7 @@ import { noticeWidth } from "../../components/table/noticeWidth.ts";
 import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 import type { NoticeContent } from "../../components/table/noticeWidth.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
-import { INSETS } from "../helpers/phoneTable.ts";
+import { INSETS } from "../helpers/tableMatrix.ts";
 import { capturedTable, comboScene, exchangeScenes, TABLETS, turnScenes } from "../helpers/tableScenes.ts";
 
 const VIEWPORTS = [...PHONES, ...TABLETS];
