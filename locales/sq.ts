@@ -458,7 +458,7 @@ export const sq: Record<keyof typeof en, string> = {
   "matchBoard.notRecorded": "Dora nuk u regjistrua",
   "matchBoard.tooManyBots": "shumë botë në tavolinë",
   "matchBoard.notRecordedSpoken": "Kjo dorë nuk u regjistrua: shumë botë në tavolinë.",
-  "matchBoard.finished": "Ti · {{position}} nga {{count}}",
+  "matchBoard.finished": "Ti · {{position}} nga {{total}}",
 
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Cilësimet",

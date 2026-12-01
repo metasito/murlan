@@ -451,7 +451,7 @@ export const it: Record<keyof typeof en, string> = {
   "matchBoard.notRecorded": "Mano non registrata",
   "matchBoard.tooManyBots": "troppi bot al tavolo",
   "matchBoard.notRecordedSpoken": "Questa mano non è stata registrata: troppi bot al tavolo.",
-  "matchBoard.finished": "Tu · {{position}} su {{count}}",
+  "matchBoard.finished": "Tu · {{position}} su {{total}}",
 
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Impostazioni",

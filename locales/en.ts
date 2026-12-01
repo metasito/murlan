@@ -457,7 +457,7 @@ export const en = {
   "matchBoard.notRecorded": "Hand not recorded",
   "matchBoard.tooManyBots": "too many bots at the table",
   "matchBoard.notRecordedSpoken": "This hand was not recorded: too many bots at the table.",
-  "matchBoard.finished": "You · {{position}} of {{count}}",
+  "matchBoard.finished": "You · {{position}} of {{total}}",
 
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Settings",

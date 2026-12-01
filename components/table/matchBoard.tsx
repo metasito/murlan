@@ -61,7 +61,7 @@ export function matchWinnerSpoken(winner: MatchWinner, t: ReturnType<typeof useT
 
 function finishLine({ finish }: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
   if (!finish) return "";
-  return t("matchBoard.finished", { position: positionLabel(finish.place, t), count: finish.of });
+  return t("matchBoard.finished", { position: positionLabel(finish.place, t), total: finish.of });
 }
 
 const signed = (delta: number) => (delta < 0 ? `−${-delta}` : `+${delta}`);
