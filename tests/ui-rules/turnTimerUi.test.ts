@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import {
   passKeyOf,
   keysShown,
-  KEY_TICK_SECONDS,
   turnTimerActive,
   urgentThresholdSeconds,
   pulseRepeats,
@@ -416,11 +415,6 @@ describe("the turn chip and its clocks", () => {
     assert.equal(turnPresentation({ ...mine, vote: { seconds: 10, resetKey: "v", voted: false } }).clock.active, true, "the floor: a vote runs the chip");
     assert.equal(turnPresentation({ ...mine, vote: { seconds: 10, resetKey: "v", voted: false } }).keyClock, false, "a vote");
     assert.equal(turnPresentation({ ...mine, timer: undefined }).keyClock, false, "no clock at all");
-  });
-
-  test("the keys' tick comes inside the urgent window, before the running-out sound", () => {
-    assert.ok(KEY_TICK_SECONDS < urgentThresholdSeconds(30));
-    assert.ok(KEY_TICK_SECONDS > CLOCK_RUNNING_OUT_SECONDS);
   });
 
   test("the give row is the policy's too: offline it has no deadline, online it has one the chip counts down", () => {

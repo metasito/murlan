@@ -125,3 +125,33 @@ describe("the hand's two sizes", () => {
     }
   }
 });
+
+// A row scrolls, and so loses its end cards past the window's edges, only when the finger floor
+// leaves it no other choice. The 667x375 phone is not in PHONES; there the near hand once reached
+// past a window the far one fitted.
+describe("a hand the window can hold at a finger's step is never cut by it", () => {
+  const VIEWPORTS = [...PHONES, { name: "iPhone SE (2nd gen)", width: 667, height: 375 }];
+  const MOST = Math.max(...([2, 3, 4] as const).flatMap((seats) => dealCards(seats).hands.map((h) => h.length)));
+  for (const phone of VIEWPORTS) {
+    const scale = tableScale(phone);
+    const frame = computeTableFrame({ width: phone.width, height: phone.height, insets: { top: 0, bottom: 0, left: 0, right: 0 }, scale });
+    for (const onTurn of [false, true]) {
+      const size = handCardSize(scale, onTurn, false);
+      test(`${phone.name} ${phone.width}x${phone.height}, ${onTurn ? "on" : "off"} turn`, () => {
+        const cut: number[] = [];
+        for (let n = 2; n <= MOST; n++) {
+          const fits = (frame.handAvailW - size.w) / (n - 1) >= MIN_READABLE_STEP;
+          const row = layoutHandRow({
+            ids: Array.from({ length: n }, (_, i) => `c${i}`),
+            size,
+            roomW: frame.handRoomW,
+            availW: frame.handAvailW,
+            bottomPad: frame.bottomPad,
+          });
+          if (fits && row.scrollable) cut.push(n);
+        }
+        assert.deepEqual(cut, [], "hands that fit at a finger's step but scroll past the window");
+      });
+    }
+  }
+});

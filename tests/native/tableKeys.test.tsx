@@ -4,14 +4,17 @@
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
 import { act, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { bootFeedback, haptics } from './helpers/feedback';
+import { bootFeedback, haptics, settle, sounds } from './helpers/feedback';
 import { activate } from './tapHelpers';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { PAIR, tableAfter } from './helpers/landing';
 import { GameTable } from '@/components/GameTable';
-import { KEY_TICK_SECONDS, urgentThresholdSeconds } from '@/components/turnTimerUi';
+import { CLOCK_RUNNING_OUT_SECONDS, urgentThresholdSeconds } from '@/components/turnTimerUi';
+import { setMotionPreference } from '@/lib/accessibility';
+import { Colors } from '@/lib/theme';
 import { HUMAN_TURN_SECONDS } from '@/context/offlineDriver';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t } from '@/lib/i18n';
@@ -210,9 +213,12 @@ describe('keys under a result', () => {
 
 describe('the keys’ countdown', () => {
   const urgentAt = (HUMAN_TURN_SECONDS - urgentThresholdSeconds(HUMAN_TURN_SECONDS)) * 1000;
-  const tickAt = (HUMAN_TURN_SECONDS - KEY_TICK_SECONDS) * 1000;
+  const emberAt = (HUMAN_TURN_SECONDS - CLOCK_RUNNING_OUT_SECONDS) * 1000;
   const shown = () => screen.queryAllByTestId('key-clock', all).map((el) => (getAnimatedStyle(el) as { opacity?: number }).opacity ?? 1);
-  const ticks = () => haptics().filter((h) => h === 'impactLight').length;
+  const bars = () => screen.getAllByTestId('key-clock-bar', all);
+  const inks = () => [...new Set(bars().map((n) => StyleSheet.flatten(n.props.style).backgroundColor))];
+  const drawn = () => JSON.stringify(bars().map((n) => getAnimatedStyle(n)));
+  const at = async (ms: number, from: number) => act(async () => jest.advanceTimersByTime(ms - from));
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -220,32 +226,57 @@ describe('the keys’ countdown', () => {
     await bootFeedback();
   });
   afterEach(() => {
+    setMotionPreference('system');
     jest.useRealTimers();
   });
 
-  it('runs round both keys from the urgent threshold, and ticks once at five seconds', async () => {
+  it('runs round both keys in gold from the urgent threshold, and turns ember with the chip', async () => {
     expect(urgentThresholdSeconds(HUMAN_TURN_SECONDS)).toBe(12);
     const r = await render(tableAfter({ by: 1, combo: PAIR, turn: 0, turnSeconds: HUMAN_TURN_SECONDS }));
-    await act(async () => jest.advanceTimersByTime(urgentAt - 200));
+    await at(urgentAt - 200, 0);
     expect(shown()).toEqual([0, 0]);
-    await act(async () => jest.advanceTimersByTime(400));
+    await at(urgentAt + 200, urgentAt - 200);
     expect(shown()).toEqual([1, 1]);
+    expect(inks()).toEqual([Colors.goldLit]);
+    await at(emberAt - 200, urgentAt + 200);
+    expect(inks()).toEqual([Colors.goldLit]);
+    await at(emberAt + 200, emberAt - 200);
+    expect(inks()).toEqual([Colors.ember]);
+    await r.unmount();
+  });
 
-    await act(async () => jest.advanceTimersByTime(tickAt - urgentAt - 400));
-    expect(ticks()).toBe(0);
-    await act(async () => jest.advanceTimersByTime(400));
-    await act(async () => {});
-    expect(ticks()).toBe(1);
-    await act(async () => jest.advanceTimersByTime(3000));
-    expect(ticks()).toBe(1);
+  it('adds no cue of its own: the last seconds are the one moment, its sound and its tap', async () => {
+    const r = await render(tableAfter({ by: 1, combo: PAIR, turn: 0, turnSeconds: HUMAN_TURN_SECONDS }));
+    await at(urgentAt, 0);
+    const before = haptics().length;
+    await settle(HUMAN_TURN_SECONDS * 1000 - 100 - urgentAt);
+    const cues = haptics().slice(before);
+    expect(cues).toEqual(['impactMedium']);
+    expect(sounds().filter((s) => s === 'clockRunningOut')).toHaveLength(1);
+    await r.unmount();
+  });
+
+  it('steps once a second under reduced motion instead of sweeping', async () => {
+    setMotionPreference('on');
+    const r = await render(tableAfter({ by: 1, combo: PAIR, turn: 0, turnSeconds: HUMAN_TURN_SECONDS }));
+    await at(urgentAt + 100, 0);
+    expect(shown()).toEqual([1, 1]);
+    const first = drawn();
+    await at(urgentAt + 600, urgentAt + 100);
+    expect(drawn()).toBe(first);
+    await at(urgentAt + 1100, urgentAt + 600);
+    const second = drawn();
+    expect(second).not.toBe(first);
+    await at(urgentAt + 1600, urgentAt + 1100);
+    expect(drawn()).toBe(second);
     await r.unmount();
   });
 
   it('draws nothing on a seat’s turn', async () => {
     const r = await render(tableAfter({ by: 0, combo: PAIR, turn: 1, turnSeconds: HUMAN_TURN_SECONDS }));
-    await act(async () => jest.advanceTimersByTime(tickAt + 1000));
+    await act(async () => jest.advanceTimersByTime(emberAt + 1000));
     expect(shown().filter((o) => o > 0)).toEqual([]);
-    expect(ticks()).toBe(0);
+    expect(haptics().filter((h) => h === 'impactLight')).toEqual([]);
     await r.unmount();
   });
 });
