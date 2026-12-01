@@ -66,7 +66,7 @@ appId: "${MAESTRO_APP_ID}"
 # The hero's whole label, not "Gioca online": Maestro matches the *entire*
 # element, and iOS exposes this node only as the label with its sublabel
 # appended, with no separate text node to match the shorter string against.
-- assertVisible: "Gioca contro l'IA"
+- assertVisible: "Gioca contro i bot"
 - assertVisible: "Gioca online. Accedi per giocare"
 - assertVisible: "Personalizza"
 # The settings modal is where #389 crashed: Fabric converts accessibilityValue
@@ -85,4 +85,4 @@ appId: "${MAESTRO_APP_ID}"
 - tapOn: "Impostazioni"
 - assertVisible: "Volume della musica di sottofondo.*"
 - tapOn: "Chiudi impostazioni"
-- assertVisible: "Gioca contro l'IA"
+- assertVisible: "Gioca contro i bot"

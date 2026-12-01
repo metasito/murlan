@@ -27,7 +27,7 @@ import { useIsLandscape } from "@/lib/device/orientation";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { dealCards, type Card, type CombinationType, type Rank, type Suit } from "@/lib/game/gameEngine";
 import { a11yHidden, a11yState, a11yVeiled } from "@/lib/a11y";
-import { spokenComboName } from "@/lib/comboName";
+import { comboName } from "@/lib/comboName";
 import { Wordmark } from "@/components/Wordmark";
 
 interface FAQ {
@@ -197,7 +197,7 @@ export default function RulesScreen() {
             <View key={c.type} style={[styles.comboRow, i < combos.length - 1 && styles.divided]}>
               <ComboFan cards={COMBO_CARDS[c.type]} />
               <View style={styles.comboCopy}>
-                <Text style={styles.comboName}>{spokenComboName(c.type, t)}</Text>
+                <Text style={styles.comboName}>{comboName(c.type, t)}</Text>
                 <Text style={styles.comboDesc}>{c.desc}</Text>
               </View>
             </View>

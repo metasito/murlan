@@ -177,7 +177,7 @@ describe('the start-card banner names the real fallback card', () => {
     const r = await render(table(state({ openingCard: FIVE_H, currentTurnIndex: 0 })));
 
     const panel = within(screen.getByTestId('notice-whoStarts', { includeHiddenElements: true }));
-    expect(panel.getByText('You start! You hold the 5♥', { includeHiddenElements: true })).toBeTruthy();
+    expect(panel.getByText('You start — you hold the 5♥', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByText('♠')).toBeNull();
 
     await r.unmount();

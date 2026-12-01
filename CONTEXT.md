@@ -8,7 +8,7 @@ term's meaning, and useless anywhere the term is not.
 
 ## The game
 
-The rules themselves are `docs/GAME-RULES.md`; these are the words for them. The canonical word is English everywhere — code, docs, tickets — and each locale translates it for players.
+The rules themselves are `docs/GAME-RULES.md`; these are the words for them. The canonical word is English in code, docs and tickets; `docs/LOCALE-GLOSSARY.md` has each locale's.
 
 ### Scoring
 
@@ -169,7 +169,7 @@ The one module that writes a group of a live table's fields, read-only everywher
 - **Name a domain concept with the repo's own word** — in an issue title, a test name, a
   hypothesis. A synonym for something the code already names starts a second vocabulary.
 - **An _Avoid_ word with no note in brackets is retired**: `tests/tooling/glossaryWords.test.ts`
-  fails on it anywhere but `locales/`, vendored sources and verbatim quotes. A word with a note
+  fails on it anywhere but `locales/{it,sq}.ts`, vendored sources and verbatim quotes. A word with a note
   has a meaning elsewhere, so only review can guard it.
 - **This file grows one term at a time**, as each is resolved; a term it does not carry yet is
   not a gap to fill upfront.

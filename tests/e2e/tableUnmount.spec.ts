@@ -56,7 +56,7 @@ test("leaving mid-round through the menu leaves the Skia felt without an error",
 
   await playTopCard(page);
   await page.getByRole("button", { name: "Impostazioni" }).click();
-  await page.getByRole("button", { name: "Esci dalla partita" }).click();
+  await page.getByRole("button", { name: "Lascia la partita" }).click();
   await page.getByTestId("confirm-accept").click();
   await untilHome(page);
 

@@ -103,10 +103,11 @@ export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: s
     return {
       boxes,
       clip: c && { x: c.left, y: c.top, w: c.width, h: c.height },
+      // An icon's glyph is a private-use character in the words; the scenes name the icon apart from them.
       texts: {
-        combo: document.querySelector('[data-testid="notice-hudCombo"]')?.textContent ?? "",
-        turn: document.querySelector('[data-testid="notice-turn"]')?.textContent ?? "",
-        note: document.querySelector('[data-testid="notice-pileNote"]')?.textContent ?? "",
+        combo: (document.querySelector('[data-testid="notice-hudCombo"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
+        turn: (document.querySelector('[data-testid="notice-turn"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
+        note: (document.querySelector('[data-testid="notice-pileNote"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
       },
     };
   }, rects as Record<string, { sel: string; fit: Fit }>) as Promise<Drawn>;

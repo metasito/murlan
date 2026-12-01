@@ -12,7 +12,7 @@ import { playRefusalLabel } from "@/lib/table/playRefusal";
 import { giocaFace, readStagedPlay, type TableFacts } from "@/lib/table/stagedPlay";
 import { cardSpokenName, cardText } from "@/lib/cardNames";
 import { keySub } from "./noticeWidth";
-import { spokenComboName } from "@/lib/comboName";
+import { comboName } from "@/lib/comboName";
 import { NO_SELECTION, settle, type Selection, type SelectionMode, type SelectionStore } from "./selection";
 
 /** The selection as it applies to one hand and mode, which is what every leaf subscribes to. */
@@ -131,7 +131,7 @@ export function GiocaControl({
     <GiocaButton
       face={face}
       label={giving ? t("exchange.confirm") : t("gameTable.playLabelGioca")}
-      sub={giving ? (picked && cardText(picked, t)) : staged.combo && keySub(spokenComboName(staged.combo.type, t), scale, locale)}
+      sub={giving ? (picked && cardText(picked, t)) : staged.combo && keySub(comboName(staged.combo.type, t), scale, locale)}
       rejectX={rejectX}
       flashStyle={flashStyle}
       glowStyle={glowStyle}

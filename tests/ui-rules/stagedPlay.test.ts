@@ -14,7 +14,7 @@ import {
   type Rank,
   type Suit,
 } from "../../lib/game/gameEngine.ts";
-import { COMBO_NAME_KEYS, spokenComboName } from "../../lib/comboName.ts";
+import { COMBO_NAME_KEYS, comboName } from "../../lib/comboName.ts";
 import { catalogs, SUPPORTED_LOCALES } from "../../shared/i18n.ts";
 import type { TFn, TranslationKey } from "../../lib/i18n.ts";
 import { tableFontSize } from "../../components/cardFaceModel.ts";
@@ -282,7 +282,7 @@ describe("GIOCA's sub-label", () => {
       for (const locale of SUPPORTED_LOCALES) {
         const tr = ((key: TranslationKey) => catalogs[locale][key]) as TFn;
         for (const type of Object.keys(COMBO_NAME_KEYS) as CombinationType[]) {
-          const words = spokenComboName(type, tr);
+          const words = comboName(type, tr);
           const sub = keySub(words, scale, locale);
           if (width >= 844) assert.equal(sub, words, `${name} (${locale}): "${words}" is dropped`);
           if (sub !== null) {

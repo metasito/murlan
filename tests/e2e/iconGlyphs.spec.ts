@@ -26,7 +26,7 @@ test("menu screens render every icon glyph, across the states reachable with no 
   await openApp(page, baseURL!);
   await assertAllGlyphsRender(page, "home", 9);
 
-  await page.getByRole("button", { name: "Gioca contro l'IA" }).click();
+  await page.getByRole("button", { name: "Gioca contro i bot" }).click();
   // Four players is what reveals the game-mode row (app/lobby.tsx) — both its
   // options render at once, so both the "person" and "people" mode icons and
   // all four avatar icons are already on screen with no further click. #904
@@ -116,14 +116,14 @@ test("the replay screen renders the correct transport icon in both its paused an
   await goToOnlineLobby(page);
   await createRoom(page, { playerCount: 2, gameMode: "free_for_all" });
 
-  // "Manche secca" (single round) so the first round ending is the match
+  // "Smazzata singola" (single round) so the first round ending is the match
   // ending — roundOver.ts writes a replay after any round with a human seat,
   // and this is the cheapest way to reach one. Not load-bearing for
   // correctness (a multi-hand "Match" would also eventually reach
   // the board's home button and still produce a replay) — only for speed — so a
   // generous budget below covers either outcome rather than trusting this
   // click took effect.
-  await page.getByRole("radio", { name: "Manche secca" }).first().click();
+  await page.getByRole("radio", { name: "Smazzata singola" }).first().click();
   await fillWithBotsAndStart(page);
 
   await driveGameToCompletion(page, {

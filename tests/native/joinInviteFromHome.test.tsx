@@ -55,8 +55,8 @@ describe('an invite the player has already accepted', () => {
 
     expect(r.joins()).toEqual(['ABC123']);
     // The owner's requirement in as many words: no room-code screen on this
-    // path. The modal's own title is the thing that must not be on screen.
-    expect(screen.queryByText('Join a room')).toBeNull();
+    // path. The modal's code label is the thing that must not be on screen.
+    expect(screen.queryByText('Room code')).toBeNull();
 
     await r.unmount();
   });
@@ -68,7 +68,7 @@ describe('an invite the player has already accepted', () => {
     await act(async () => r.rerender());
 
     expect(screen.getByText('Joining the table…')).toBeTruthy();
-    expect(screen.queryByText('Join a room')).toBeNull();
+    expect(screen.queryByText('Room code')).toBeNull();
     expect(r.joins()).toEqual(['ABC123']);
 
     await r.unmount();
@@ -128,7 +128,7 @@ describe('an invite that merely arrived', () => {
 
     // An invite turning up must never move anyone: it prefills and asks.
     expect(r.joins()).toEqual([]);
-    expect(screen.getByText('Join a room')).toBeTruthy();
+    expect(screen.getByText('Room code')).toBeTruthy();
 
     await r.unmount();
   });
@@ -139,7 +139,7 @@ describe('an ordinary visit to the hub', () => {
     const r = await mount();
 
     expect(r.joins()).toEqual([]);
-    expect(screen.queryByText('Join a room')).toBeNull();
+    expect(screen.queryByText('Room code')).toBeNull();
     expect(screen.queryByText('Joining the table…')).toBeNull();
 
     await r.unmount();

@@ -64,13 +64,13 @@ export const NOTICE_GALLERY = {
     {
       name: "offline",
       tone: "bad",
-      render: (scale) => <TurnChip {...turn(scale, true, 30)} connection={{ state: "offline", text: "No internet connection" }} />,
+      render: (scale) => <TurnChip {...turn(scale, true, 30)} connection={{ state: "offline", text: "No internet" }} />,
     },
     {
       name: "given up",
       tone: "bad",
       render: (scale) => (
-        <TurnChip {...turn(scale, true, 30)} connection={{ state: "lost", text: "Connection lost", action: { label: "Retry", onPress: () => {} } }} />
+        <TurnChip {...turn(scale, true, 30)} connection={{ state: "lost", text: "Connection lost", action: { label: "Try again", onPress: () => {} } }} />
       ),
     },
   ],

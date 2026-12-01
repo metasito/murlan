@@ -24,7 +24,7 @@ import { Colors, FontSize, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Type } fro
 import { a11yHidden } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import type { TFn } from "@/lib/i18n";
-import { comboName, spokenComboName } from "@/lib/comboName";
+import { comboMark, comboName } from "@/lib/comboName";
 
 
 const SCRUB_TRACK_H = 4;
@@ -38,11 +38,11 @@ const MOVE_NUM_W = 28;
 export const REPLAY_SPEEDS = [1, 2, 0.5] as const;
 
 /** What a move reads as: "Bomb - 7 7 7 7", or "passed". */
-function moveActionText(replay: ReplayDto, index: number, t: TFn, name: typeof comboName): string {
+function moveActionText(replay: ReplayDto, index: number, t: TFn): string {
   const combo = replay.moves[index]?.combo;
   if (!combo) return t("replay.movePassed");
   const ranks = combo.cards.map((card) => cardRankText(card, t)).join(" ");
-  return t("replay.movePlayed", { combo: name(combo.type, t), cards: ranks });
+  return t("replay.movePlayed", { combo: comboName(combo.type, t), cards: ranks });
 }
 
 function clampRatio(value: number): number {
@@ -245,8 +245,8 @@ export function ReplayMoveList({
         // The seats handed in here already carry the deleted-player fallback,
         // so a name an account deletion erased cannot reappear in this list.
         name: replay.seats[move.seat]?.name ?? "",
-        action: moveActionText(replay, i, t, comboName),
-        spokenAction: moveActionText(replay, i, t, spokenComboName),
+        action: moveActionText(replay, i, t),
+        mark: comboMark(move.combo?.type),
       })),
     [replay, t]
   );
@@ -270,7 +270,7 @@ export function ReplayMoveList({
               accessibilityLabel={t(row.i === index ? "replay.moveRowCurrentA11yLabel" : "replay.moveRowA11yLabel", {
                 n: row.i + 1,
                 name: row.name,
-                action: row.spokenAction,
+                action: row.action,
               })}
             >
               <Text style={styles.moveNum} {...a11yHidden()}>
@@ -279,6 +279,14 @@ export function ReplayMoveList({
               <Text style={styles.moveName} numberOfLines={1} {...a11yHidden()}>
                 {row.name}
               </Text>
+              {row.mark && (
+                <Ionicons
+                  name={row.mark === "bomb" ? "flame" : "star"}
+                  size={FontSize.xs}
+                  color={Colors.gold}
+                  {...a11yHidden()}
+                />
+              )}
               <Text style={styles.moveAction} numberOfLines={1} {...a11yHidden()}>
                 {row.action}
               </Text>

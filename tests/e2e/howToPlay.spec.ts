@@ -26,7 +26,7 @@ for (const vp of VIEWPORTS) {
     await openApp(page, baseURL!);
     await page.goto(`${baseURL}/rules`);
 
-    const cta = page.getByRole("button", { name: "Inizia il tutorial, una manche guidata" });
+    const cta = page.getByRole("button", { name: "Inizia il tutorial, una smazzata guidata" });
     await expect(cta).toBeInViewport();
 
 
@@ -35,7 +35,7 @@ for (const vp of VIEWPORTS) {
 
     // Readable below without another tap: the rank reference is already laid
     // out, and it sits under the offer rather than above it.
-    const ranks = page.getByText("FORZA CARTE", { exact: false }).first();
+    const ranks = page.getByText("Forza delle carte", { exact: false }).first();
     const ranksBox = (await ranks.boundingBox())!;
     expect(ranksBox.y).toBeGreaterThan(ctaBox.y);
 

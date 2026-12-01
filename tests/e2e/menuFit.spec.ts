@@ -52,7 +52,7 @@ const SCREENS: Screen[] = [
     name: "/lobby",
     pinned: "Inizia partita",
     open: async (page) => {
-      await page.getByRole("button", { name: "Gioca contro l'IA" }).click();
+      await page.getByRole("button", { name: "Gioca contro i bot" }).click();
       await page.getByRole("button", { name: "Inizia partita" }).waitFor();
     },
   },

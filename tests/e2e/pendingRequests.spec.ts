@@ -146,7 +146,7 @@ test("friends screen — Add Friend is the first section, above the lists", asyn
 
   // The screen title heads the page; a fresh account has no friends and nothing
   // pending, so the only other headings are the sections — group labels appear with rows.
-  const headings = await page.getByRole("heading").allInnerTexts();
+  const headings = await page.getByRole("heading").allTextContents();
   expect(headings.map((h) => h.trim())).toEqual([
     copy["friends.title"],
     copy["friends.sectionAddFriend"],

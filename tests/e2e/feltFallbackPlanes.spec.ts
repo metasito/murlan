@@ -73,8 +73,8 @@ test("the fallback lights a later aim from planes baked once, frees them, and a 
   const png = await lit.page.locator(FELT).evaluate((cv: HTMLCanvasElement) => cv.toDataURL("image/png"));
 
   await lit.page.getByRole("button", { name: "Impostazioni" }).click();
-  await lit.page.getByRole("button", { name: "Esci dalla partita" }).click();
-  await lit.page.getByRole("button", { name: "Esci", exact: true }).click();
+  await lit.page.getByRole("button", { name: "Lascia la partita" }).click();
+  await lit.page.getByRole("button", { name: "Lascia", exact: true }).click();
   await expect(lit.page.locator(FELT)).toHaveCount(0);
   expect(await counts(lit.page)).toMatchObject({ created: 2, deleted: 2 });
   await lit.context.close();

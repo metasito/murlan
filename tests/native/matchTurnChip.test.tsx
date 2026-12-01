@@ -27,8 +27,8 @@ describe('the turn chip at a round end', () => {
     expect(screen.queryAllByText('Match over', HIDDEN).length).toBeGreaterThan(0);
     expect(chipName('The match is over.').length).toBeGreaterThan(0);
     expect(tableSays('The match is over.')).toBeGreaterThan(0);
-    expect(screen.queryAllByText('Hand over', HIDDEN)).toHaveLength(0);
-    expect(tableSays('The hand is over.')).toBe(0);
+    expect(screen.queryAllByText('Round over', HIDDEN)).toHaveLength(0);
+    expect(tableSays('The round is over.')).toBe(0);
     await view.unmount();
   });
 
@@ -37,9 +37,9 @@ describe('the turn chip at a round end', () => {
     await settle(2000);
     await view.rerender(table(CASES[0], true, false));
     await settle(1500);
-    expect(screen.queryAllByText('Hand over', HIDDEN).length).toBeGreaterThan(0);
-    expect(chipName('The hand is over.').length).toBeGreaterThan(0);
-    expect(tableSays('The hand is over.')).toBeGreaterThan(0);
+    expect(screen.queryAllByText('Round over', HIDDEN).length).toBeGreaterThan(0);
+    expect(chipName('The round is over.').length).toBeGreaterThan(0);
+    expect(tableSays('The round is over.')).toBeGreaterThan(0);
     expect(screen.queryAllByText('Match over', HIDDEN)).toHaveLength(0);
     expect(tableSays('The match is over.')).toBe(0);
     await view.unmount();

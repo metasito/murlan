@@ -10,12 +10,11 @@ export const COMBO_NAME_KEYS: Record<CombinationType, TranslationKey> = {
   royal_straight: "term.combo.royalStraight",
 };
 
-/** A combination's name in the player's language, glyph included. */
+/** A combination's name in the player's language. */
 export function comboName(type: CombinationType, t: TFn): string {
   return t(COMBO_NAME_KEYS[type]);
 }
 
-/** The name as a screen reader should hear it: without the glyph the chip draws. */
-export function spokenComboName(type: CombinationType, t: TFn): string {
-  return comboName(type, t).replace(/^[^\p{L}\p{N}]+/u, "");
-}
+/** The icon drawn beside the name of a combination that beats the rest; the name itself carries no glyph. */
+export const comboMark = (type: CombinationType | undefined): "bomb" | "royal" | null =>
+  type === "bomb" ? "bomb" : type === "royal_straight" ? "royal" : null;

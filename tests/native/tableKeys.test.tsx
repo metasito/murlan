@@ -18,7 +18,7 @@ import { Colors } from '@/lib/theme';
 import { HUMAN_TURN_SECONDS } from '@/context/offlineDriver';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t } from '@/lib/i18n';
-import { spokenComboName } from '@/lib/comboName';
+import { comboName } from '@/lib/comboName';
 import { choiceOpensAt } from '@/lib/timeline/exchangeTimeline';
 import { dealEndMs } from '@/lib/timeline/dealTimeline';
 import type { Card, Combination, GameState, Player, Rank, Suit } from '@/lib/game/gameEngine';
@@ -106,7 +106,7 @@ describe('GIOCA before the tap', () => {
 
     await press(SEVEN_C);
     expect(face()).toEqual(['ready']);
-    expect(sub()).toBe(spokenComboName('pair', t));
+    expect(sub()).toBe(comboName('pair', t));
 
     await press(NINE);
     expect(face()).toEqual(['soft']);

@@ -116,7 +116,7 @@ describe("a word CONTEXT.md retires stays retired", () => {
     assert.equal(findHits("lib/game/gameEngine.ts", planted, words, localeText()).length, 2);
   });
 
-  test("no tracked file outside locales/ and vendored sources uses one", () => {
+  test("no tracked file outside the translated catalogues and vendored sources uses one", () => {
     const locales = localeText();
     const files = execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot, encoding: "utf8" })
       .split("\0")
@@ -128,5 +128,19 @@ describe("a word CONTEXT.md retires stays retired", () => {
       return buf.includes(0) ? [] : findHits(file, buf.toString("utf8"), words, locales);
     });
     assert.deepEqual(hits, [], `Retired words (CONTEXT.md § The game) — use the canonical term:\n${hits.join("\n")}`);
+  });
+
+  // en.ts is the English the words are retired from; it.ts and sq.ts say "partita" and "dorë"
+  // rightly, and tests/ui-rules/localeGlossary.test.ts holds them to their own words. The locale
+  // exemption is off here: every en.ts string is in the locale text, so it would excuse them all.
+  test("the English catalogue uses none", () => {
+    const hits = findHits("locales/en.ts", read("locales/en.ts"), words, "");
+    assert.ok(read("locales/en.ts").split("\n").length > 900, "locales/en.ts read as almost nothing");
+    assert.deepEqual(hits, [], `Retired words in locales/en.ts — use the canonical term:\n${hits.join("\n")}`);
+  });
+
+  test("a retired word planted in the English catalogue is caught", () => {
+    const word = "man" + "che";
+    assert.equal(findHits("locales/en.ts", `  "result.nextRound": "Next ${word}",`, words, "").length, 1);
   });
 });

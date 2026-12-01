@@ -142,7 +142,7 @@ export function tableRects(input: {
     overcount.pileNote = noteW - noticeWidth("pileNote", locale, scale, note, "linear", noteRoom);
     capped.pileNote = noticeWidth("pileNote", locale, scale, note) > noteRoom + EPS;
   }
-  const whole = (content: NoticeContent) => content.every((part) => "runs" in part);
+  const whole = (content: NoticeContent) => content.every((part) => "runs" in part || "icon" in part);
   const cut: TableRects["cut"] = {
     hudCombo: comboShown && whole(state.chips.combo) && capped.hudCombo,
     pileNote: note !== undefined && whole(note) && capped.pileNote,

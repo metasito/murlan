@@ -9,6 +9,7 @@ import { describe, it, expect, jest } from '@jest/globals';
 
 import React from 'react';
 import { render, fireEvent, act } from '@testing-library/react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ReplayTransport, ReplayMoveList } from '@/components/ReplayControls';
 import { replayMoments } from '@/lib/game/replay';
 import type { ReplayDto } from '@/lib/game/replay';
@@ -154,7 +155,7 @@ describe('the replay move list', () => {
     );
 
     const bombAction = t('replay.movePlayed', {
-      combo: t('term.combo.bomb').replace('💣 ', ''),
+      combo: t('term.combo.bomb'),
       cards: '7 7 7 7',
     });
     expect(
@@ -173,7 +174,7 @@ describe('the replay move list', () => {
     expect(view.getByLabelText(t('replay.moveRowCurrentA11yLabel', { n: 1, name: 'Ana', action }))).toBeTruthy();
   });
 
-  it.each(['en', 'it', 'sq'] as const)('speaks no glyph for a bomb or royal straight row in %s', async (locale) => {
+  it.each(['en', 'it', 'sq'] as const)('speaks no glyph for a bomb or royal straight row in %s, and draws its icon', async (locale) => {
     const lt = (key: TranslationKey, params?: TranslationParams) => translate(locale, key, params);
     const royal = combo('royal_straight', ['3', '4', '5', '6', '7'].map((r) => card(r, 'hearts')));
     const replay = { ...REPLAY, moves: [REPLAY.moves[2], { seat: 0, combo: royal, handCounts: [0, 3] }] } as ReplayDto;
@@ -186,6 +187,9 @@ describe('the replay move list', () => {
     for (const row of rows) {
       expect(row.props.accessibilityLabel).not.toMatch(/💣|★/);
     }
+    const drawn = (name: 'flame' | 'star') => String.fromCodePoint(Number(Ionicons.glyphMap[name]));
+    expect(view.getAllByText(drawn('flame'), { includeHiddenElements: true })).toHaveLength(1);
+    expect(view.getAllByText(drawn('star'), { includeHiddenElements: true })).toHaveLength(1);
   });
 
   it('says so rather than rendering an empty panel when a round has no moves', async () => {

@@ -106,7 +106,7 @@ test("two jokers: no exchange, the jokers on the pile while they rest there", ()
   const jokers = buildExchangeAnnounce(PLAYERS, { ...phase, kind: "twoJokers" });
   assert.deepEqual(notes(LOSER, { shown: jokers, live: INACTIVE_EXCHANGE }), {
     chip: "exchange.chipTitle",
-    pillNote: { text: "exchangeAnnouncement.noExchangeText", testID: "exchange-pill-note" },
+    pillNote: { text: "exchangeAnnouncement.noExchangeText", testID: "exchange-pill-note", joker: true },
     prompt: null,
   });
   assert.equal(notes(LOSER, { shown: jokers, live: INACTIVE_EXCHANGE, stages: stages({ receive: "landed" }) }).pillNote, null);

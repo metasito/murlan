@@ -78,6 +78,7 @@ import {
 import { RoundResultNote, WhoStartsPanel } from "@/components/table/notices/panels";
 import { lastPlayLabel, tableStrings, topBarLabel } from "@/components/table/spokenLabels";
 import { comboLabel as comboText, panelParts, playerLabel } from "@/components/table/noticeModel";
+import { comboMark } from "@/lib/comboName";
 import { canBeatPileOf, type TableFacts } from "@/lib/table/stagedPlay";
 import {
   createSelectionStore,
@@ -978,7 +979,7 @@ export function GameTable({
           {/* The chip draws the words the group's label already says. */}
           {exchangeChip === null && (
             <View {...a11yHidden()}>
-              <HudComboPill scale={chips} room={hud.combo.room} play={comboLabel === null ? null : { name: lastPlayName, combo: comboLabel }} />
+              <HudComboPill scale={chips} room={hud.combo.room} play={comboLabel === null ? null : { name: lastPlayName, combo: comboLabel, mark: comboMark(onTop?.type) }} />
             </View>
           )}
         </Animated.View>

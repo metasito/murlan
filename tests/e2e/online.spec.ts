@@ -9,8 +9,8 @@ import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigatio
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
 
-const LEAVE_BUTTON = { role: "button" as const, name: "Esci dalla partita" };
-const nextRoundVote = (page: Page) => page.getByRole("button", { name: "Pronto per la prossima manche", exact: true });
+const LEAVE_BUTTON = { role: "button" as const, name: "Lascia la partita" };
+const nextRoundVote = (page: Page) => page.getByRole("button", { name: "Vai alla prossima smazzata", exact: true });
 const waitingVote = (page: Page) => page.getByRole("button", { name: /^In attesa degli altri/ });
 
 async function isRoundOver(page: Page): Promise<boolean> {
@@ -162,7 +162,7 @@ test("online — a room can be created on a phone in portrait", async ({ page, b
   await lastSeat.scrollIntoViewIfNeeded();
   await expect(lastSeat).toBeInViewport();
 
-  const invitePanel = page.getByText("INVITA AMICI").locator("visible=true").last();
+  const invitePanel = page.getByText("Invita amici").locator("visible=true").last();
   await invitePanel.scrollIntoViewIfNeeded();
   await expect(invitePanel).toBeInViewport();
 
@@ -215,7 +215,7 @@ test("browser back on the waiting room asks, and Cancel keeps the room, its URL 
 }) => {
   test.setTimeout(120_000);
   const LEAVE_TITLE = "Lascia la stanza";
-  const SEATED_TWO = "GIOCATORI (2/2)";
+  const SEATED_TWO = "Giocatori (2/2)";
   const hostContext = await browser.newContext({ locale: "it-IT" });
   const guestContext = await browser.newContext({ locale: "it-IT" });
   const host = await hostContext.newPage();

@@ -72,7 +72,7 @@ describe('the player menu on a friend row', () => {
     await fireEvent.press(screen.getByLabelText('Confirm blocking Besi'));
     await waitFor(() => expect(asked('POST', '/api/blocks/f1')).toHaveLength(1));
     await waitFor(() => expect(screen.getByLabelText('Unblock Besi')).toBeTruthy());
-    expect(screen.getByText('BLOCKED')).toBeTruthy();
+    expect(screen.getByText('Blocked')).toBeTruthy();
     expect(shown).toContainEqual(expect.objectContaining({ title: 'Player blocked' }));
 
     await fireEvent.press(screen.getByLabelText('Unblock Besi'));

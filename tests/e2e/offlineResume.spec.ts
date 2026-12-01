@@ -20,7 +20,7 @@ async function handOf(page: import("@playwright/test").Page): Promise<string[]> 
 /** The rail knob opens the settings sheet; leaving is a row inside it. */
 async function leaveGame(page: import("@playwright/test").Page): Promise<void> {
   await page.getByRole("button", { name: "Impostazioni" }).click();
-  await page.getByRole("button", { name: "Esci dalla partita" }).click();
+  await page.getByRole("button", { name: "Lascia la partita" }).click();
 }
 
 test("a match interrupted mid-hand is offered back, with the same cards", async ({
@@ -65,7 +65,7 @@ test("quitting asks first, and taking the offer back clears it", async ({ page, 
 
   await leaveGame(page);
 
-  const dialog = page.getByRole("button", { name: "Esci", exact: true });
+  const dialog = page.getByRole("button", { name: "Lascia", exact: true });
   await expect(dialog, "the confirmation has to be on screen at all").toBeVisible({
     timeout: 10_000,
   });
@@ -75,7 +75,7 @@ test("quitting asks first, and taking the offer back clears it", async ({ page, 
   await expect(page.locator(TABLE)).toBeVisible();
 
   await leaveGame(page);
-  await page.getByRole("button", { name: "Esci", exact: true }).click();
+  await page.getByRole("button", { name: "Lascia", exact: true }).click();
 
   // resetGame() clears the save, so the home screen no longer offers it —
   // which is what never ran while the confirmation could not be shown.

@@ -46,7 +46,7 @@ test("offline vs bots — a match plays multiple rounds on the table and exercis
   expect(visited.filter((url) => !GAME_URL.test(url)), "a round never leaves the table").toEqual([]);
 
   await page.getByRole("button", { name: "Impostazioni" }).click();
-  await page.getByRole("button", { name: "Esci dalla partita" }).click();
+  await page.getByRole("button", { name: "Lascia la partita" }).click();
   await page.getByTestId("confirm-accept").click();
   await page.waitForURL((url) => url.pathname === "/" || url.pathname === "");
 
