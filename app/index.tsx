@@ -33,6 +33,7 @@ import {
 } from "@/components/homeCardField";
 import { homeMenu, type HomeAction, type HomeTile } from "@/components/homeMenuModel";
 import { holdsLiveTable } from "@/lib/tableHandles";
+import { warmFelt } from "@/components/table/warmFelt";
 import { uiFeedback } from "@/lib/device/feedback";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { queryKey, useApi } from "@/lib/queries";
@@ -730,6 +731,10 @@ export default function HomeScreen() {
       cancelled = true;
     };
   }, [homeFocused, user]);
+
+  useEffect(() => {
+    warmFelt();
+  }, []);
 
   const reduceMotion = usePrefersReducedMotion();
   const titleOpacity = useSharedValue(0);

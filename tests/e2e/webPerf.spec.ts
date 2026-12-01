@@ -299,7 +299,9 @@ test.describe("web frame performance", () => {
     test.setTimeout(3 * 60_000);
 
     await page.setViewportSize(PHONE_VIEWPORT);
+    const warm = SKIA ? page.waitForResponse((r) => r.url().endsWith("canvaskit.wasm"), { timeout: 30_000 }).catch(() => null) : null;
     await openApp(page, baseURL!);
+    await warm;
     // Recording starts on the click that begins the game, not after the table
     // has settled: the deal is the burst worth measuring, and waiting for the
     // table first is waiting for the burst to be over. An earlier draft of this
