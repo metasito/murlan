@@ -87,7 +87,7 @@ export function ModePicker({
       onChange={onChange}
       weight={compact ? "caption" : "label"}
       compact={compact}
-      lines={2}
+      lines={3}
     />
   );
 }
