@@ -30,11 +30,6 @@
          the fallback face immediately and replaces it when the subset lands. -->
     <style id="murlan-fonts">
       @font-face {
-        font-family: "Rajdhani_500Medium";
-        src: url("/fonts/Rajdhani_500Medium.woff2") format("woff2");
-        font-display: swap;
-      }
-      @font-face {
         font-family: "Rajdhani_600SemiBold";
         src: url("/fonts/Rajdhani_600SemiBold.woff2") format("woff2");
         font-display: swap;
@@ -65,7 +60,7 @@
          reflows. `useFonts` asked for all of them at app start, which is what
          this restores — no gate and no blocking, so PERF-02 step 2 stands. -->
     <script>
-      ["Rajdhani_500Medium","Rajdhani_600SemiBold","Rajdhani_700Bold","Inter_400Regular","Inter_500Medium","Inter_600SemiBold"].forEach(function (family) {
+      ["Rajdhani_600SemiBold","Rajdhani_700Bold","Inter_400Regular","Inter_500Medium","Inter_600SemiBold"].forEach(function (family) {
         document.fonts.load('1em "' + family + '"');
       });
     </script>

@@ -1,7 +1,7 @@
 /**
  * Web loads its faces through CSS, not `useFonts`.
  *
- * `@expo-google-fonts/*` ships TTF only — 2.1 MB across the six weights the app
+ * `@expo-google-fonts/*` ships TTF only — about 2 MB across the weights the app
  * uses — so importing any of them here would put every byte in the web bundle
  * whether or not a glyph is ever drawn from it. The browser gets the WOFF2
  * subsets in public/fonts instead, declared by the @font-face block in

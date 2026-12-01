@@ -3,7 +3,7 @@
  *
  *   node scripts/build-fonts.mjs
  *
- * `@expo-google-fonts/*` ships TTF only, and the six weights the app uses are
+ * `@expo-google-fonts/*` ships TTF only, and the weights the app uses are
  * 2,123,508 bytes of it. Every one carries the full Latin-Extended coverage
  * Google publishes; the app renders three locales and usernames the server
  * limits to [a-zA-Z0-9_] (RegisterSchema, shared/httpSchemas.ts), so most of that

@@ -89,7 +89,7 @@ test("the manifest lists every character the app can render", () => {
 });
 
 test("every weight the app loads is shipped and declared", () => {
-  // Three things have to name the same six faces: the styles that draw with
+  // Three things have to name the same faces: the styles that draw with
   // them, the files, and the @font-face block. A weight missing from any of
   // them renders in the fallback face with no error anywhere.
   const families = (WEB_FONTS as { family: string }[]).map((f) => f.family);
@@ -113,7 +113,7 @@ test("every weight the app loads is shipped and declared", () => {
 });
 
 test("subsetting is what makes the web build small, not a rounding error", () => {
-  // The number PERF-02 is about: the six TTFs are 2,123,508 B. A build that
+  // The number PERF-02 is about: the TTFs run to about 2 MB. A build that
   // stopped subsetting would pass both tests above and ship all of it.
   const total = manifest.files.reduce((sum, f) => sum + statSync(path.join(fontsDir, f)).size, 0);
   const BUDGET = 300_000;
