@@ -21,6 +21,8 @@ jest.mock('expo-router', () => ({
 
 // Required, not imported: an import is hoisted above the mock functions the
 // factories above close over, and expo-router's would capture an undefined one.
+jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>('expo-router/react-navigation'), usePreventRemove: () => {} }));
+
 const OnlineGameScreen = (require('@/app/(online)/game') as { default: React.ComponentType })
   .default;
 

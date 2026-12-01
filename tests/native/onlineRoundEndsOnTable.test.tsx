@@ -35,6 +35,8 @@ const POINTS = { player_0: 3, player_1: 1, player_2: 0, player_3: 0 };
 const TOTALS = { player_0: 10, player_1: 4, player_2: 2, player_3: 1 };
 
 jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() } }));
+jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>('expo-router/react-navigation'), usePreventRemove: () => {} }));
+
 const OnlineGameScreen = (require('@/app/(online)/game') as { default: React.ComponentType }).default;
 const METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
 const HIDDEN = { includeHiddenElements: true };

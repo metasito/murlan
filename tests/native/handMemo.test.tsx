@@ -31,6 +31,8 @@ jest.mock('expo-router', () => ({
 
 const { StraightHand } = require('@/components/table/hand') as typeof import('@/components/table/hand');
 
+jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>('expo-router/react-navigation'), usePreventRemove: () => {} }));
+
 const OnlineGameScreen = (require('@/app/(online)/game') as { default: React.ComponentType })
   .default;
 

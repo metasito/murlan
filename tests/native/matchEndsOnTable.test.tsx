@@ -66,6 +66,8 @@ const lastRound = (over: { ratingDeltas?: Record<string, number>; ratingsAfter?:
   });
 
 const OfflineGameScreen = (require('@/app/game') as { default: React.ComponentType }).default;
+jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>('expo-router/react-navigation'), usePreventRemove: () => {} }));
+
 const OnlineGameScreen = (require('@/app/(online)/game') as { default: React.ComponentType }).default;
 const METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
 const HIDDEN = { includeHiddenElements: true };
