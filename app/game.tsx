@@ -73,7 +73,7 @@ export default function GameScreen() {
       roundResult={driver.roundResult}
       onQuit={() =>
         setConfirming({
-          title: t("offlineGame.quitConfirmTitle"),
+          title: t("onlineGame.quitConfirmTitle"),
           body: t("offlineGame.quitConfirmBody"),
           cancelLabel: t("common.cancel"),
           confirmLabel: t("offlineGame.quitConfirmConfirm"),

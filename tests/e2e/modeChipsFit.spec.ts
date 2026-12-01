@@ -78,7 +78,7 @@ test("every lobby's mode chips show their whole word, in it and sq, portrait and
       page,
       {
         portrait: [L["term.mode.freeForAll"], L["term.mode.teams"]],
-        landscape: [L["term.mode.freeForAllShort"], L["term.mode.teamsShort"]],
+        landscape: [L["term.mode.freeForAll"], L["term.mode.teams"]],
       },
       `${name} /lobby`
     );
@@ -86,7 +86,7 @@ test("every lobby's mode chips show their whole word, in it and sq, portrait and
     await page.setViewportSize(ORIENTATIONS.portrait);
     await page.goto(baseURL!);
     await page.getByRole("button", { name: L["onlineLobby.title"] }).click();
-    const short = [L["term.mode.freeForAllShort"], L["term.mode.teamsShort"]];
-    await expectWholeWords(page, { portrait: short, landscape: short }, `${name} /(online)`);
+    const names = [L["term.mode.freeForAll"], L["term.mode.teams"]];
+    await expectWholeWords(page, { portrait: names, landscape: names }, `${name} /(online)`);
   }
 });
