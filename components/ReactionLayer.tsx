@@ -7,6 +7,7 @@
 
 import React, { useEffect } from "react";
 import { Text, StyleSheet, Pressable, type DimensionValue } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -44,6 +45,8 @@ const EMOJI_Z = Layer.held + 1;
 /** How long a reaction stays on screen as it rises. */
 const RISE_MS = 1800;
 const RISE_PX = -80;
+/** The glyph's share of the knob, as the menu knob beside it draws its own. */
+const TRIGGER_GLYPH = 0.45;
 const PANEL_RADIUS = Radius.md + 4;
 
 /** Just inside the sender's own edge of the felt, as this viewer sees the table. */
@@ -106,7 +109,7 @@ export function ReactionTrigger({ onPress, size }: { onPress: () => void; size: 
   const { t } = useTranslation();
   return (
     <RailKnob onPress={onPress} a11yLabel={t("reactionLayer.triggerA11yLabel")} size={size}>
-      <Text style={styles.triggerText} {...a11yHidden()}>💬</Text>
+      <Ionicons name="chatbubble-ellipses-outline" size={size * TRIGGER_GLYPH} color={Colors.gold} {...a11yHidden()} />
     </RailKnob>
   );
 }
@@ -149,8 +152,6 @@ export function ReactionPanel({
 }
 
 const styles = StyleSheet.create({
-  triggerText: { fontSize: FontSize.lg },
-
   panel: {
     position: "absolute",
     backgroundColor: Colors.bgSurface,

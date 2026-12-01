@@ -1,12 +1,12 @@
 // tests/native/gameSettingsSheetRows.test.tsx — the sheet is a subset of the
 // settings menu, and neither the row set nor the volume wiring is reachable from
 // the Playwright spec: vibration is native-only, and a browser cannot read the
-// glyph a Feather name resolves to.
+// glyph an icon name resolves to.
 import { describe, it, expect } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import glyphMap from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Feather.json';
+import glyphMap from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json';
 
 import { GameSettingsSheet } from '@/components/table/settingsSheet';
 import { SettingsProvider, useSettings, useTableChoices } from '@/context/SettingsContext';
@@ -52,7 +52,7 @@ async function mount() {
   );
 }
 
-// A Feather is a composite, so the tree carries no `name` to read back. What it
+// An icon is a composite, so the tree carries no `name` to read back. What it
 // does carry is the codepoint, in the private use area no other text reaches —
 // and the codepoint is the thing that has to be in the built subset (#415).
 const charsFor = (names: (keyof typeof glyphMap)[]) =>
@@ -126,11 +126,11 @@ describe('in-game settings sheet rows', () => {
   it('flips the sound glyph when the volume reaches zero', async () => {
     const view = await mount();
     expect(glyphsOf(view)).toEqual(
-      charsFor(['corner-down-left', 'volume-2', 'music', 'smartphone', 'eye', 'log-out'])
+      charsFor(['return-down-back-outline', 'volume-high-outline', 'musical-notes-outline', 'phone-portrait-outline', 'eye-outline', 'log-out-outline'])
     );
 
     await act(async () => settings.setSoundVolume(0));
-    expect(glyphsOf(view)[1]).toBe(charsFor(['volume-x'])[0]);
+    expect(glyphsOf(view)[1]).toBe(charsFor(['volume-mute-outline'])[0]);
     await view.unmount();
   });
 

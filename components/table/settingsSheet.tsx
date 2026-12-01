@@ -7,12 +7,13 @@
 import { Fragment, useEffect, useState, type ComponentProps } from "react";
 import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { SlideInLeft } from "react-native-reanimated";
-import Feather from "@expo/vector-icons/Feather";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { RAIL_TESTID } from "./chrome";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, FontSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, TOUCH_TARGET_MIN, Tracking, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, Tracking, withAlpha } from "@/lib/theme";
+import { SettingsHairline, SettingsRow } from "@/components/SettingsRow";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { Slider } from "@/components/Slider";
 import { volumeText } from "@/lib/audioLevel";
@@ -20,7 +21,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { useSettings } from "@/context/SettingsContext";
 import { hapticsAvailable } from "@/lib/platform";
-import { a11yDialog, a11yHidden, a11yState, useA11yHint, useFocusTrap } from "@/lib/a11y";
+import { a11yDialog, a11yHidden, useFocusTrap } from "@/lib/a11y";
 
 const SHEET_TESTID = "settings-sheet";
 
@@ -64,118 +65,6 @@ function useBackToClose(onBack: () => void) {
 /** The sheet's rows are laid out at their own scale, so the switch follows it. */
 const SWITCH_SCALE = 34 / 52;
 
-const ROW_ICON = 17;
-// Wider than the widest glyph, so the labels start at one x rather than at
-// each icon's own advance.
-const ROW_ICON_GUTTER = 22;
-const ROW_PAD_H = Spacing.cosy;
-const ROW_GAP = Spacing.cosy;
-/** Hairlines start where the labels do, past the glyph column. */
-const HAIRLINE_INSET = ROW_PAD_H + ROW_ICON_GUTTER + ROW_GAP;
-
-function SheetRow({
-  label,
-  icon,
-  hint,
-  a11yLabel,
-  a11yHint,
-  on,
-  onToggle,
-  scale,
-}: {
-  label: string;
-  icon: ComponentProps<typeof Feather>["name"];
-  /** A second line under the label — visible, not a screen-reader-only hint. */
-  hint?: string;
-  /** When the row's own word is too terse spoken aloud — "Sounds" alone. */
-  a11yLabel?: string;
-  a11yHint?: string;
-  on: boolean;
-  onToggle: () => void;
-  scale: number;
-}) {
-  const a11y = useA11yHint(a11yHint);
-  return (
-    <>
-      <Pressable
-        testID={`settings-row-${label}`}
-        onPress={onToggle}
-        accessibilityLabel={a11yLabel ?? label}
-        {...a11yState({ role: "switch", checked: on })}
-        {...a11y.props}
-        style={({ pressed }) => [
-          sheetStyles.row,
-          { paddingHorizontal: ROW_PAD_H * scale, paddingVertical: Spacing.sm * scale, gap: ROW_GAP * scale },
-          pressed && sheetStyles.rowPressed,
-        ]}
-      >
-        <View style={[sheetStyles.rowLeft, { gap: ROW_GAP * scale }]} {...a11yHidden()}>
-          <Feather
-            name={icon}
-            size={tableFontSize(ROW_ICON, scale)}
-            color={Colors.textSecondary}
-            style={{ width: ROW_ICON_GUTTER * scale, textAlign: "center" }}
-            {...a11yHidden()}
-          />
-          <View style={sheetStyles.rowLabels}>
-            <TableText numberOfLines={1} style={[sheetStyles.rowLabel, { fontSize: tableFontSize(FontSize.md, scale) }]}>
-              {label}
-            </TableText>
-            {hint && (
-              <TableText numberOfLines={1} style={[sheetStyles.rowHint, { fontSize: tableFontSize(FontSize.xs, scale) }]}>
-                {hint}
-              </TableText>
-            )}
-          </View>
-        </View>
-        <SwitchVisual on={on} scale={scale * SWITCH_SCALE} />
-      </Pressable>
-      {a11y.node}
-    </>
-  );
-}
-
-/** A volume, set with the same `Slider` the settings menu uses; the slider is the row's one accessible node. */
-function SheetSlider({
-  label,
-  icon,
-  a11yLabel,
-  value,
-  onChange,
-  scale,
-}: {
-  label: string;
-  icon: ComponentProps<typeof Feather>["name"];
-  a11yLabel: string;
-  value: number;
-  onChange: (next: number) => void;
-  scale: number;
-}) {
-  const { t } = useTranslation();
-  return (
-    <View
-      testID={`settings-row-${label}`}
-      style={{ paddingHorizontal: ROW_PAD_H * scale, paddingTop: Spacing.sm * scale }}
-    >
-      <View style={[sheetStyles.rowLeft, { gap: ROW_GAP * scale }]} {...a11yHidden()}>
-        <Feather
-          name={icon}
-          size={tableFontSize(ROW_ICON, scale)}
-          color={Colors.textSecondary}
-          style={{ width: ROW_ICON_GUTTER * scale, textAlign: "center" }}
-          {...a11yHidden()}
-        />
-        <TableText numberOfLines={1} style={[sheetStyles.rowLabel, { fontSize: tableFontSize(FontSize.md, scale) }]}>
-          {label}
-        </TableText>
-      </View>
-      <View style={{ marginLeft: (ROW_ICON_GUTTER + ROW_GAP) * scale }}>
-        <Slider value={value} onValueChange={onChange} a11yLabel={a11yLabel} valueText={volumeText(t, value)} />
-      </View>
-    </View>
-  );
-}
-
 const SHEET_W = 228;
 const SHEET_SHADOW = 34;
 const SHEET_SHADOW_Y = 12;
@@ -185,12 +74,12 @@ const EXIT_EDGE = 1.5;
 const EXIT_ICON = 16;
 /** How much of the row list's own foot fades to nothing, the scroll affordance
  * that stands in for a scrollbar the sheet never shows. */
-const ROWS_FADE_H = 18;
+const ROWS_FADE_H = 32;
 
 // Deep enough behind the felt's own greens that no card back or table felt
 // reads as part of it, which is the whole reason those pickers stay out of
 // this sheet.
-const SHEET_GRADIENT = ["rgba(4,18,12,0.98)", "rgba(1,8,5,0.99)"] as const;
+const SHEET_GRADIENT = ["#04120C", "#010805"] as const;
 const GROUP_FILL = Colors.bgSurface;
 // React Native has no CSS `mask` on either platform, so the fade paints the
 // group's own fill over the rows it covers.
@@ -249,57 +138,33 @@ export function GameSettingsSheet({
   const titleSize = tableFontSize(FontSize.lg, scale);
   const footSize = tableFontSize(FontSize.xs, scale);
 
+  const toggle = (key: string, icon: ComponentProps<typeof SettingsRow>["icon"], label: string, on: boolean, set: (v: boolean) => void, extra: { hint?: string; a11yLabel?: string; a11yHint?: string }) => (
+    <SettingsRow key={key} testID={`settings-row-${label}`} icon={icon} label={label} scale={scale} onPress={() => set(!on)} checked={on} {...extra}>
+      <SwitchVisual on={on} scale={scale * SWITCH_SCALE} />
+    </SettingsRow>
+  );
+  const volume = (key: string, icon: ComponentProps<typeof SettingsRow>["icon"], label: string, a11yLabel: string, value: number, onChange: (v: number) => void) => (
+    <SettingsRow key={key} testID={`settings-row-${label}`} icon={icon} label={label} scale={scale} stacked>
+      <Slider value={value} onValueChange={onChange} a11yLabel={a11yLabel} valueText={volumeText(t, value)} />
+    </SettingsRow>
+  );
+
   const rows = [
-    <SheetRow
-      key="left"
-      label={t("gameSettingsSheet.playOnLeft")}
-      icon="corner-down-left"
-      hint={t("gameSettingsSheet.playOnLeftHint")}
-      a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")}
-      on={playOnLeft}
-      onToggle={() => setPlayOnLeft(!playOnLeft)}
-      scale={scale}
-    />,
-    <SheetSlider
-      key="sounds"
-      label={t("settings.sounds")}
-      icon={soundVolume === 0 ? "volume-x" : "volume-2"}
-      a11yLabel={t("settings.volumeA11yLabel")}
-      value={soundVolume}
-      onChange={setSoundVolume}
-      scale={scale}
-    />,
-    <SheetSlider
-      key="music"
-      label={t("settings.music")}
-      icon="music"
-      a11yLabel={t("settings.musicVolumeA11yLabel")}
-      value={musicVolume}
-      onChange={setMusicVolume}
-      scale={scale}
-    />,
-    hapticsAvailable && (
-      <SheetRow
-        key="haptics"
-        label={t("settings.haptics")}
-        icon="smartphone"
-        a11yLabel={t("settings.hapticsA11yLabel")}
-        a11yHint={t("settings.hapticsA11yHint")}
-        on={hapticsEnabled}
-        onToggle={() => setHapticsEnabled(!hapticsEnabled)}
-        scale={scale}
-      />
-    ),
-    <SheetRow
-      key="focus"
-      label={t("gameSettingsSheet.focusMode")}
-      icon="eye"
-      hint={t("gameSettingsSheet.focusModeHint")}
-      a11yHint={t("gameSettingsSheet.focusModeA11yHint")}
-      on={focusMode}
-      onToggle={() => setFocusMode(!focusMode)}
-      scale={scale}
-    />,
+    toggle("left", "return-down-back-outline", t("gameSettingsSheet.playOnLeft"), playOnLeft, setPlayOnLeft, {
+      hint: t("gameSettingsSheet.playOnLeftHint"),
+      a11yHint: t("gameSettingsSheet.playOnLeftA11yHint"),
+    }),
+    volume("sounds", soundVolume === 0 ? "volume-mute-outline" : "volume-high-outline", t("settings.sounds"), t("settings.volumeA11yLabel"), soundVolume, setSoundVolume),
+    volume("music", "musical-notes-outline", t("settings.music"), t("settings.musicVolumeA11yLabel"), musicVolume, setMusicVolume),
+    hapticsAvailable &&
+      toggle("haptics", "phone-portrait-outline", t("settings.haptics"), hapticsEnabled, setHapticsEnabled, {
+        a11yLabel: t("settings.hapticsA11yLabel"),
+        a11yHint: t("settings.hapticsA11yHint"),
+      }),
+    toggle("focus", "eye-outline", t("gameSettingsSheet.focusMode"), focusMode, setFocusMode, {
+      hint: t("gameSettingsSheet.focusModeHint"),
+      a11yHint: t("gameSettingsSheet.focusModeA11yHint"),
+    }),
   ].filter(Boolean);
 
   return (
@@ -361,7 +226,7 @@ export function GameSettingsSheet({
             {/* Sized to its rows and free to shrink: the sheet's own height is
                 fixed by `top`/`bottom`, so the list is the one part that gives,
                 and scrolls once it has to. */}
-            <View style={[sheetStyles.group, { borderRadius: Radius.md * scale }]}>
+            <View style={[sheetStyles.group, { borderRadius: Radius.md * scale, paddingHorizontal: Spacing.cosy * scale }]}>
               <ScrollView
                 testID="settings-rows"
                 style={sheetStyles.rows}
@@ -371,7 +236,7 @@ export function GameSettingsSheet({
               >
                 {rows.map((row, i) => (
                   <Fragment key={i}>
-                    {i > 0 && <View style={[sheetStyles.hairline, { marginLeft: HAIRLINE_INSET * scale }]} />}
+                    {i > 0 && <SettingsHairline scale={scale} />}
                     {row}
                   </Fragment>
                 ))}
@@ -404,7 +269,7 @@ export function GameSettingsSheet({
                 pressed && sheetStyles.exitPressed,
               ]}
             >
-              <Feather name="log-out" size={tableFontSize(EXIT_ICON, scale)} color={Colors.dangerDim} {...a11yHidden()} />
+              <Ionicons name="log-out-outline" size={tableFontSize(EXIT_ICON, scale)} color={Colors.dangerDim} {...a11yHidden()} />
               <TableText
                 {...a11yHidden()}
                 numberOfLines={2}
@@ -452,20 +317,8 @@ const sheetStyles = StyleSheet.create({
     overflow: "hidden",
   },
   rows: { flexGrow: 0, flexShrink: 1 },
-  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.borderStrong },
   rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0 },
   spring: { flexGrow: 1 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    minHeight: TOUCH_TARGET_MIN,
-  },
-  rowPressed: { backgroundColor: Colors.goldGhost },
-  rowLeft: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
-  rowLabels: { flexShrink: 1 },
-  rowLabel: { fontFamily: Font.rajdhaniSemiBold, color: Colors.text },
-  rowHint: { fontFamily: Font.inter, color: Colors.textMuted },
   exit: {
     flexShrink: 0,
     flexDirection: "row",

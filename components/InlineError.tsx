@@ -9,25 +9,27 @@ const ICON = 16;
 const CLOSE_ICON = 16;
 
 /**
- * The one error banner: white on the danger scrim. Capped at two lines because it sits above bodies
- * that have nowhere to scroll. `onDismiss` adds a close box laid out at the icon's size, so a
+ * The one error banner: white on the danger scrim. A body with nowhere to scroll passes `lines`. `onDismiss` adds a close box laid out at the icon's size, so a
  * single-line message keeps its height.
  */
 export function InlineError({
   message,
   onDismiss,
+  lines,
   testID,
 }: {
   /** Falls back to the generic sentence. */
   message?: string;
   onDismiss?: () => void;
+  /** Caps the message; unset shows it in full. */
+  lines?: number;
   testID?: string;
 }) {
   const { t } = useTranslation();
   return (
     <View style={styles.banner} accessibilityRole="alert" accessibilityLiveRegion="polite" testID={testID}>
       <Ionicons name="alert-circle" size={ICON} color={Colors.white} {...a11yHidden()} />
-      <Text style={styles.text} numberOfLines={2}>
+      <Text style={styles.text} numberOfLines={lines}>
         {message ?? t("common.inlineError")}
       </Text>
       {onDismiss && (

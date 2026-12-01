@@ -113,7 +113,7 @@ import { useSameCards } from "@/components/useSameCards";
 import { PileLayer, usePileFlight } from "@/components/table/pile";
 import { topPlay } from "@/components/table/trick";
 import { warmCardArt } from "@/components/CardView";
-import { BombBurst, BombFlash, FeltScrim } from "@/components/table/moments";
+import { BombBurst, BombFlash, burstField, FeltScrim } from "@/components/table/moments";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
 import { seatView, type SeatTable } from "@/components/table/seatView";
 import { CardCastContext, useCardCast, useFeltReady } from "@/components/table/feltReady";
@@ -1225,7 +1225,7 @@ export function GameTable({
 
                 {/* Centred on the same point the pile draws at, so the burst
                     rings the impact rather than the middle of the table box. */}
-                <BombBurst landing={landingSignal} scale={scale} />
+                <BombBurst landing={landingSignal} scale={scale} field={burstField(layout)} />
 
                 {/* Beside the pile, not beside the table: the flight has to
                     settle exactly where the pile then draws the same cards,

@@ -26,6 +26,7 @@ import { reportablePlatform } from "@/lib/errorReporting";
 import { hapticsAvailable } from "@/lib/platform";
 import { uiFeedback } from "@/lib/device/feedback";
 import { Colors, Spacing, Radius, FontSize, Opacity, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { SettingsRow, SettingsHairline } from "@/components/SettingsRow";
 import { MenuButton } from "@/components/MenuButton";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation, type Locale, type TranslationKey } from "@/lib/i18n";
@@ -52,36 +53,6 @@ const HEADER_H = 56;
 const ICON = 18;
 const ICON_W = 22;
 const TRAILING_ICON = 16;
-/** Hairlines start where the labels do, past the glyph column. */
-const HAIRLINE_INSET = ICON_W + Spacing.cosy;
-
-/** A setting: its glyph, label and sublabel, then its control beside them or, `stacked`, below them. */
-function SettingRow({
-  icon,
-  label,
-  sublabel,
-  stacked = false,
-  children,
-}: {
-  icon: React.ComponentProps<typeof Ionicons>["name"];
-  label: string;
-  sublabel: string;
-  stacked?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <View style={stacked ? styles.stackRow : styles.row}>
-      <View style={styles.rowLeft}>
-        <Ionicons name={icon} size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
-        <View style={styles.rowLabels}>
-          <Text style={styles.label}>{label}</Text>
-          <Text style={styles.sublabel}>{sublabel}</Text>
-        </View>
-      </View>
-      {children}
-    </View>
-  );
-}
 
 /** Rows that belong together, on one inset surface with a hairline between each. */
 function Group({ children }: { children: React.ReactNode }) {
@@ -90,7 +61,7 @@ function Group({ children }: { children: React.ReactNode }) {
     <View style={styles.group}>
       {rows.map((row, i) => (
         <React.Fragment key={i}>
-          {i > 0 && <View style={styles.hairline} />}
+          {i > 0 && <SettingsHairline />}
           {row}
         </React.Fragment>
       ))}
@@ -327,10 +298,10 @@ export function SettingsModal({ visible, onClose }: Props) {
             showsVerticalScrollIndicator
           >
             <Group>
-              <SettingRow
+              <SettingsRow
                 icon={soundVolume === 0 ? "volume-mute-outline" : "volume-high-outline"}
                 label={t("settings.sounds")}
-                sublabel={t("settings.soundsSubtitle")}
+                hint={t("settings.soundsSubtitle")}
                 stacked
               >
                 <Slider
@@ -339,37 +310,37 @@ export function SettingsModal({ visible, onClose }: Props) {
                   a11yLabel={t("settings.volumeA11yLabel")}
                   valueText={volumeText(t, soundVolume)}
                 />
-              </SettingRow>
-              <SettingRow icon="musical-notes-outline" label={t("settings.music")} sublabel={t("settings.musicSubtitle")} stacked>
+              </SettingsRow>
+              <SettingsRow icon="musical-notes-outline" label={t("settings.music")} hint={t("settings.musicSubtitle")} stacked>
                 <Slider
                   value={musicVolume}
                   onValueChange={setMusicVolume}
                   a11yLabel={t("settings.musicVolumeA11yLabel")}
                   valueText={volumeText(t, musicVolume)}
                 />
-              </SettingRow>
+              </SettingsRow>
             </Group>
 
             <Group>
               {hapticsAvailable && (
-                <SettingRow icon="phone-portrait-outline" label={t("settings.haptics")} sublabel={t("settings.hapticsSubtitle")}>
+                <SettingsRow icon="phone-portrait-outline" label={t("settings.haptics")} hint={t("settings.hapticsSubtitle")}>
                   <Toggle
                     value={hapticsEnabled}
                     onValueChange={toggleHaptics}
                     a11yLabel={t("settings.hapticsA11yLabel")}
                     a11yHint={t("settings.hapticsA11yHint")}
                   />
-                </SettingRow>
+                </SettingsRow>
               )}
-              <SettingRow icon="pulse-outline" label={t("settings.screenShake")} sublabel={t("settings.screenShakeSubtitle")}>
+              <SettingsRow icon="pulse-outline" label={t("settings.screenShake")} hint={t("settings.screenShakeSubtitle")}>
                 <Toggle
                   value={screenShake}
                   onValueChange={setScreenShake}
                   a11yLabel={t("settings.screenShakeA11yLabel")}
                   a11yHint={t("settings.screenShakeA11yHint")}
                 />
-              </SettingRow>
-              <SettingRow icon="film-outline" label={t("settings.motion")} sublabel={t("settings.motionSubtitle")} stacked>
+              </SettingsRow>
+              <SettingsRow icon="film-outline" label={t("settings.motion")} hint={t("settings.motionSubtitle")} stacked>
                 <ChoiceChips
                   choices={MOTION_CHOICES.map((v) => ({ value: v, label: t(MOTION_LABELS[v]) }))}
                   value={motion}
@@ -377,15 +348,15 @@ export function SettingsModal({ visible, onClose }: Props) {
                   weight="caption"
                   a11yLabel={t("settings.motionA11yLabel")}
                 />
-              </SettingRow>
-              <SettingRow icon="globe-outline" label={t("settings.language")} sublabel={t("settings.languageSubtitle")} stacked>
+              </SettingsRow>
+              <SettingsRow icon="globe-outline" label={t("settings.language")} hint={t("settings.languageSubtitle")} stacked>
                 <ChoiceChips
                   choices={locales.map((code) => ({ value: code, label: localeLabels[code] }))}
                   value={locale}
                   onChange={handleSelectLocale}
                   weight="caption"
                 />
-              </SettingRow>
+              </SettingsRow>
             </Group>
 
             <Group>
@@ -561,21 +532,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.cosy,
     overflow: "hidden",
   },
-  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.borderStrong, marginLeft: HAIRLINE_INSET },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: Spacing.sm,
-    minHeight: ROW_H,
-    paddingVertical: Spacing.sm,
-  },
-  rowLeft: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   icon: { width: ICON_W, textAlign: "center" },
-  label: { ...Type.subheading, color: Colors.text },
-  sublabel: { ...Type.caption },
-  stackRow: { gap: Spacing.sm, paddingVertical: Spacing.cosy },
-  rowLabels: { flexShrink: 1 },
   actionRow: {
     flexDirection: "row",
     alignItems: "center",

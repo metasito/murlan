@@ -43,9 +43,11 @@ export function FormField({
   );
 }
 
-/** The web's focus events bubble, so one handler pair on the row sees the input and a trailing control. */
+/** The web's focus events bubble: the row rings for the input only, and a trailing control keeps its own browser indicator. */
 function focusWithin(set: (focused: boolean) => void) {
-  return Platform.OS === "web" ? ({ onFocus: () => set(true), onBlur: () => set(false) } as object) : null;
+  if (Platform.OS !== "web") return null;
+  const onFocus = (e: { target: Element }) => set(e.target.tagName === "INPUT" && e.target.matches(":focus-visible"));
+  return { onFocus, onBlur: () => set(false) } as object;
 }
 
 /**
@@ -54,7 +56,7 @@ function focusWithin(set: (focused: boolean) => void) {
  * with no label of its own to speak.
  */
 export function FormNotice({ tone, text }: { tone: "error" | "success"; text: string }) {
-  if (tone === "error") return <InlineError message={text} />;
+  if (tone === "error") return <InlineError message={text} testID="form-error" />;
   return (
     <View style={styles.notice} accessibilityLiveRegion="polite">
       <Ionicons name="checkmark-circle-outline" size={NOTICE_ICON} color={Colors.success} {...a11yHidden()} />
