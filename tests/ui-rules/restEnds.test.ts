@@ -3,7 +3,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { lampControls, restingLamp, stepLamp, SWAY, type Lamp, type Pool } from "../../components/table/lampRig.ts";
-import { DRIFT_CHECK_MS, DRIFT_PT, driftPt, endTrack, isRested, leanOf, NOT_SHOWN, nextShown, placeOf, shownLamp, steering } from "../../components/table/restEnds.ts";
+import { DRIFT_CHECK_MS, DRIFT_PT, driftPt, endTrack, isRested, leanOf, NOT_SHOWN, nextShown, placeOf, shownLamp, steering, SWAY_BAND, swayKeyframes } from "../../components/table/restEnds.ts";
 import { TRACK_SECONDS, trackAt } from "../../lib/swayTable.ts";
 
 const DT = 1 / 60;
@@ -212,5 +212,44 @@ describe("the baked track and the rig, once the animation is moved to where the 
     const rig = restedLamp();
     const { worst } = worstHandoff(rig, 3, 3.6);
     assert.ok(worst > HANDOFF_PT, `${worst} pt`);
+  });
+});
+
+describe("a held sway track", () => {
+  const sway = endTrack(0.3, 12).sway;
+  const duration = (sway.length - 1) * (TRACK_SECONDS / (sway.length - 1));
+  const held = swayKeyframes(sway, (v) => ({ v }), "H") as unknown as Record<string, { v: number; animationTimingFunction?: string }>;
+  const stops = Object.entries(held)
+    .map(([k, f]) => ({ t: (parseFloat(k) / 100) * duration, v: f.v }))
+    .sort((a, b) => a.t - b.t);
+  const heldAt = (t: number) => {
+    let k = 0;
+    while (k < stops.length - 1 && stops[k + 1]!.t <= t) k++;
+    return stops[k]!.v;
+  };
+
+  test("keeps the light within half its band of the continuous one", () => {
+    let worst = 0;
+    for (let ms = 0; ms <= duration * 1000; ms++) {
+      const t = ms / 1000;
+      worst = Math.max(worst, Math.abs(heldAt(t) - trackAt(sway, t)) * SWAY);
+    }
+    assert.ok(worst <= (SWAY_BAND * SWAY) / 2 + 1e-3, `${worst} pt off`);
+    assert.ok(Object.keys(held).length > 100, `${Object.keys(held).length} keyframes`);
+    for (const [k, f] of Object.entries(held)) if (parseFloat(k) < 100) assert.equal(f.animationTimingFunction, "H", k);
+  });
+
+  test("changes no faster than the light crosses its step", () => {
+    let travel = 0;
+    for (let i = 1; i < sway.length; i++) travel += Math.abs(sway[i]! - sway[i - 1]!);
+    assert.ok(Object.keys(held).length <= 2 + travel / SWAY_BAND + 1, `${Object.keys(held).length} keyframes for ${travel / SWAY_BAND} crossings`);
+  });
+
+  test("is today's track when no hold is given", () => {
+    const legacy: Record<string, object> = {};
+    sway.forEach((v, i) => {
+      legacy[`${((i / (sway.length - 1)) * 100).toFixed(4)}%`] = { v };
+    });
+    assert.deepEqual(swayKeyframes(sway, (v) => ({ v })), legacy);
   });
 });

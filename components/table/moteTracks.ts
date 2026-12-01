@@ -167,15 +167,18 @@ const percent = (s: number, span: number) => `${((s / span) * 100).toFixed(4)}%`
 const ALPHA_STEP_S = 0.5;
 
 /** One mote's whole motion as one keyframe set, so it is one animation and one layer: the box's top-left, a radius off its centre, at every drift stop, and its alpha (the cone times the twinkle) there and every 0.5 s between. */
-export function moteKeyframes(tracks: MoteTracks, track: MoteTrack): CSSAnimationKeyframes {
+export function moteKeyframes(tracks: MoteTracks, track: MoteTrack, hold?: { hz: number; fn: (steps: number) => unknown }): CSSAnimationKeyframes {
   const at = new Map<string, number>();
   for (const p of track.drift) at.set(percent(p.t, SPAN_S), p.t);
   for (let t = 0; t <= SPAN_S; t += ALPHA_STEP_S) at.set(percent(t, SPAN_S), t);
   const out: Record<string, object> = {};
-  for (const [key, t] of [...at].sort((x, y) => x[1] - y[1])) {
+  const stops = [...at].sort((x, y) => x[1] - y[1]);
+  stops.forEach(([key, t], k) => {
     const [a, b, u] = around(track.drift, t);
-    out[key] = { transform: [{ translateX: between(a.x, b.x, u) - track.r }, { translateY: between(a.y, b.y, u) - track.r }], opacity: trackAlpha(tracks, track, t) };
-  }
+    const style = { transform: [{ translateX: between(a.x, b.x, u) - track.r }, { translateY: between(a.y, b.y, u) - track.r }], opacity: trackAlpha(tracks, track, t) };
+    const next = stops[k + 1];
+    out[key] = hold && next ? { ...style, animationTimingFunction: hold.fn(Math.max(1, Math.round((next[1] - t) * hold.hz))) } : style;
+  });
   return out as CSSAnimationKeyframes;
 }
 

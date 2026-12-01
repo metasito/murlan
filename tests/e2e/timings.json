@@ -1,6 +1,8 @@
 {
   "a11yOverlays.spec.ts": 12.4,
   "accountRecovery.spec.ts": 2.5,
+  "ambientCadence.spec.ts": 40,
+  "ambientParity.spec.ts": 60,
   "ambientQueries.spec.ts": 25,
   "ariaTwins.spec.ts": 2.2,
   "bannerDisplaces.spec.ts": 8.1,

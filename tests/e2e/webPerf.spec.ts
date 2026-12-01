@@ -22,6 +22,7 @@ import { cardLabel, YOUR_TURN_PREFIX } from "./helpers/labels";
 import { HAND_CARDS, TABLE_STATE } from "./helpers/selectors";
 import { PAST_HOLD_MS } from "./helpers/press";
 import { skiaOnSoftware, untilSkiaFelt } from "./helpers/tableTrace";
+import { compositeFailures, traced } from "./helpers/restTrace";
 import { COUNTED, countRenders, startRenderCounts, TAKE_RENDER_COUNTS, type RenderCounts } from "./helpers/renderCounters";
 import type { TraceFrame } from "../../lib/e2eTrace";
 import { actingSeat, applyMove, dealCards, type GameState } from "../../lib/game/gameEngine.ts";
@@ -197,6 +198,88 @@ async function record(page: Page, ms: number): Promise<FrameReport> {
   await page.waitForTimeout(ms);
   return recording.stop();
 }
+
+/** What a resting table costs, per second over one window. */
+interface RestReport {
+  taskMsPerS: number;
+  scriptMsPerS: number;
+  recalcPerS: number;
+  mainFramesPerS: number;
+  drawnFramesPerS: number;
+  beginFramesPerS: number;
+  timersPerS: number;
+  rafPerS: number;
+  gpuMsPerS: number;
+  cpuMsPerS: number;
+  running: number;
+  heapMB: number;
+}
+
+/** Per-second cost of a table left alone for `ms`, on the figures § 5 of the plan lists. */
+async function restCost(page: Page, ms: number): Promise<RestReport & { histogram: Record<string, number> }> {
+  const cdp = await page.context().newCDPSession(page);
+  const browserCdp = await page.context().browser()!.newBrowserCDPSession();
+  await cdp.send("Performance.enable");
+  const metrics = async () => {
+    const { metrics: all } = await cdp.send("Performance.getMetrics");
+    const of = (name: string) => all.find((m) => m.name === name)?.value ?? 0;
+    return { task: of("TaskDuration"), script: of("ScriptDuration"), recalc: of("RecalcStyleCount") };
+  };
+  const cpu = async () => {
+    const { processInfo } = await browserCdp.send("SystemInfo.getProcessInfo");
+    return { gpu: processInfo.filter((p) => p.type === "GPU").reduce((n, p) => n + p.cpuTime, 0), all: processInfo.reduce((n, p) => n + p.cpuTime, 0) };
+  };
+  let from!: Awaited<ReturnType<typeof metrics>> & { gpu: number; all: number };
+  let to!: typeof from;
+  const { events, cdp: traceCdp } = await traced(page, async () => {
+    await page.evaluate(() => performance.mark("rest-start"));
+    from = { ...(await metrics()), ...(await cpu()) };
+    // fixed wait on purpose: the window is the measurement
+    await page.waitForTimeout(ms);
+    to = { ...(await metrics()), ...(await cpu()) };
+    await page.evaluate(() => performance.mark("rest-end"));
+  });
+  const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length);
+  const heap = await cdp.send("Runtime.getHeapUsage");
+  await Promise.all([cdp.detach(), browserCdp.detach(), traceCdp.detach()]);
+
+  const at = (name: string) => events.find((e) => e.name === name)?.ts ?? 0;
+  const [t0, t1] = [at("rest-start"), at("rest-end")];
+  const inWindow = events.filter((e) => e.ts >= t0 && e.ts <= t1);
+  const histogram: Record<string, number> = {};
+  for (const e of inWindow) histogram[e.name] = (histogram[e.name] ?? 0) + 1;
+  const seconds = ms / 1000;
+  const perS = (n: number) => +(n / seconds).toFixed(1);
+  const count = (...names: string[]) => names.reduce((n, name) => n + (histogram[name] ?? 0), 0);
+  return {
+    taskMsPerS: perS((to.task - from.task) * 1000),
+    scriptMsPerS: perS((to.script - from.script) * 1000),
+    recalcPerS: perS(to.recalc - from.recalc),
+    mainFramesPerS: perS(count("BeginMainThreadFrame")),
+    drawnFramesPerS: perS(count("DrawFrame")),
+    beginFramesPerS: perS(count("BeginFrame")),
+    timersPerS: perS(count("TimerFire")),
+    rafPerS: perS(count("FireAnimationFrame")),
+    gpuMsPerS: perS((to.gpu - from.gpu) * 1000),
+    cpuMsPerS: perS((to.all - from.all) * 1000),
+    running,
+    heapMB: +(heap.usedSize / 2 ** 20).toFixed(1),
+    histogram: Object.fromEntries(Object.entries(histogram).filter(([, n]) => n > seconds)),
+  };
+}
+
+/** What a 3 s trace at rest shows requesting animation frames, by the function that asked. The wrapper goes in before the page loads. */
+const RAF_OWNERS = () => {
+  const w = window as unknown as { __rafOwners: Record<string, number> };
+  w.__rafOwners = {};
+  const request = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback) => {
+    const frames = (new Error().stack ?? "").split("\n").slice(2, 4).map((l) => l.trim().replace(/^at /, "").slice(0, 110));
+    const key = frames.join(" < ");
+    w.__rafOwners[key] = (w.__rafOwners[key] ?? 0) + 1;
+    return request(callback);
+  };
+};
 
 /** The viewer holds the lead or the turn: nothing but ambient motion is running. */
 async function waitForViewerTurn(page: Page): Promise<void> {
@@ -638,5 +721,122 @@ test.describe("web frame performance", () => {
     perfLine("throttled-load", load);
 
     expect(load.lcp, "no largest-contentful-paint was observed").toBeGreaterThan(0);
+  });
+});
+
+/** After the viewer's turn begins, the lamp has glided and its sway alone moves the light: 5 s is past the glide's own length. */
+const REST_AFTER_MS = 5_000;
+const REST_WINDOW_MS = 10_000;
+
+/** The ambient groups, each as the selector whose animation the bisect switches off. */
+const AMBIENT_GROUPS = {
+  motes: '[data-testid="air-mote"]',
+  moth: '[data-testid="air"] > div > div:not([data-testid])',
+  gloss: '[data-testid="card-gloss"] *',
+  endB: '*:has(> [data-testid="felt-end-b"])',
+} as const;
+
+/** The `performance` measures an e2e build records around each ambient rebuild (`e2eMeasure`), as durations by name. */
+function measuresNow(page: Page): Promise<Record<string, number[]>> {
+  return page.evaluate(() =>
+    Object.fromEntries(
+      [...new Set(performance.getEntriesByType("measure").map((e) => e.name))].map((name) => [name, performance.getEntriesByName(name, "measure").map((e) => +e.duration.toFixed(1))])
+    )
+  );
+}
+
+async function openRestingTable(page: Page, baseURL: string): Promise<void> {
+  await page.setViewportSize(PHONE_VIEWPORT);
+  await resumeSaved(page, baseURL, TURN_SAVE);
+  await waitForViewerTurn(page);
+  await skiaFelt(page);
+  // fixed wait on purpose: the lamp's glide has to end before the table is at rest
+  await page.waitForTimeout(REST_AFTER_MS);
+}
+
+test.describe("rest attribution", () => {
+  test.setTimeout(5 * 60_000);
+
+  for (const rate of [1, PHONE_CPU_RATE]) {
+    test(`rest-dpr3-${rate}x: what a resting table costs`, async ({ page, baseURL }) => {
+      await openRestingTable(page, baseURL!);
+      await throttleCpu(page, rate);
+      const rest = await restCost(page, REST_WINDOW_MS);
+      perfLine(`rest-dpr3-${rate}x`, rest);
+      expect(rest.beginFramesPerS, "the trace saw no frames, so nothing was measured").toBeGreaterThan(1);
+      expect(rest.running, "no ambient animation was running at rest").toBeGreaterThan(10);
+    });
+  }
+
+  test("the ambient animations are all on the compositor", async ({ page, baseURL }) => {
+    const seen = await compositeFailures(page, () => openRestingTable(page, baseURL!));
+    perfLine("composite", seen);
+    expect(Object.values(seen.started).reduce((a, b) => a + b, 0), "the trace saw no animation start").toBeGreaterThan(10);
+  });
+
+  test.describe("with reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+    test("rest-dpr3-1x-reduced: the control", async ({ page, baseURL }) => {
+      await openRestingTable(page, baseURL!);
+      perfLine("rest-dpr3-1x-reduced", await restCost(page, REST_WINDOW_MS));
+    });
+  });
+
+  test("bisect: switching an ambient group off one at a time", async ({ page, baseURL }) => {
+    await openRestingTable(page, baseURL!);
+    perfLine("bisect-none", await restCost(page, REST_WINDOW_MS));
+    const off = async (selector: string) => {
+      const tag = await page.addStyleTag({ content: `${selector} { animation: none !important; }` });
+      return async () => {
+        await tag.evaluate((el) => (el as Element).remove());
+      };
+    };
+    for (const [group, selector] of Object.entries(AMBIENT_GROUPS)) {
+      const found = await page.locator(selector).count();
+      const restore = await off(selector);
+      perfLine(`bisect-${group}-off`, { found, ...(await restCost(page, REST_WINDOW_MS)) });
+      await restore();
+    }
+    const restore = await off(Object.values(AMBIENT_GROUPS).join(", "));
+    perfLine("bisect-all-off", await restCost(page, REST_WINDOW_MS));
+    await restore();
+  });
+
+  test("animation-frame owners at rest", async ({ page, baseURL }) => {
+    await page.addInitScript(RAF_OWNERS);
+    await openRestingTable(page, baseURL!);
+    const before = await page.evaluate(() => ({ ...(window as unknown as { __rafOwners: Record<string, number> }).__rafOwners }));
+    // fixed wait on purpose: counting requests over elapsed time
+    await page.waitForTimeout(3_000);
+    const after = await page.evaluate(() => (window as unknown as { __rafOwners: Record<string, number> }).__rafOwners);
+    const owners = Object.entries(after)
+      .map(([caller, n]) => [caller, n - (before[caller] ?? 0)] as const)
+      .filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1]);
+    const awake = await page.evaluate(() => {
+      const registry = (window as unknown as { _frameCallbackRegistry: { activeFrameCallbacks: Set<number>; frameCallbackRegistry: Map<number, { callback: object }> } })._frameCallbackRegistry;
+      return [...registry.activeFrameCallbacks].map((id) => `${id}: ${String(registry.frameCallbackRegistry.get(id)?.callback).replace(/\s+/g, " ").slice(0, 400)}`);
+    });
+    const renderer = await page.evaluate(() => {
+      const gl = document.createElement("canvas").getContext("webgl");
+      const info = gl?.getExtension("WEBGL_debug_renderer_info");
+      return gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "no webgl";
+    });
+    perfLine("raf-owners", { renderer, felt: await page.locator('[data-testid="felt-end-b"]').count(), over3s: owners.slice(0, 12), awakeFrameCallbacks: awake });
+  });
+
+  test("rebuild cost at phone speed", async ({ page, baseURL }) => {
+    test.skip(process.env.PERF_URL !== undefined, "the measures exist in an e2e build only");
+    await page.addInitScript(() => {
+      const w = window as unknown as { __long: number[] };
+      w.__long = [];
+      new PerformanceObserver((list) => w.__long.push(...list.getEntries().map((e) => e.duration))).observe({ type: "longtask", buffered: true });
+    });
+    await throttleCpu(page, PHONE_CPU_RATE);
+    for (let run = 0; run < 3; run++) {
+      await openRestingTable(page, baseURL!);
+      const long = await page.evaluate(() => (window as unknown as { __long: number[] }).__long.map((d) => +d.toFixed(0)));
+      perfLine(`rebuild-4x-${run}`, { longTasks: long.length, longTaskMs: long.reduce((a, b) => a + b, 0), measures: await measuresNow(page) });
+    }
   });
 });

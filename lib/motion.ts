@@ -4,6 +4,8 @@ import {
   cancelAnimation,
   cubicBezier,
   type CSSAnimationKeyframes,
+  type CSSAnimationTimingFunction,
+  steps,
   useFrameCallback,
   useSharedValue,
   withRepeat,
@@ -67,6 +69,14 @@ export function thereAndBack(from: ViewStyle, to: ViewStyle): CSSAnimationKeyfra
     "100%": from,
   } as CSSAnimationKeyframes;
 }
+
+const CHROMIUM = Platform.OS === "web" && typeof navigator !== "undefined" && /Chrome\//.test(navigator.userAgent);
+
+/** The rate the motes' steps run at: a distance a mote moves in one is at most a fifth of a point. */
+export const AMBIENT_HZ = 30;
+
+/** A timing function that holds a keyframe's value for `steps` frames of its segment, where the browser composites it: Chromium (Edge, Opera and WebViews carry its token) does; WebKit runs `steps()` on the main thread every frame and Firefox is unmeasured, so there, on native and on a server render it is undefined and the track stays linear. */
+export const ambientHold: ((steps: number) => CSSAnimationTimingFunction) | undefined = CHROMIUM ? (n) => (n === 1 ? "step-end" : steps(n, "jump-end")) : undefined;
 
 export interface AmbientSpec {
   /** Opacity or transform keyframes; a module constant, so the engine registers them once. */

@@ -3,9 +3,10 @@ import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
 import { SvgXml } from "react-native-svg";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { e2eMeasure } from "@/lib/e2eConfig";
 import { CardGloss } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
-import { afterFrames, ambient, ambientPlace, steerAmbient } from "@/lib/motion";
+import { afterFrames, ambient, ambientHold, ambientPlace, steerAmbient } from "@/lib/motion";
 import { CARD_BACK_H, CARD_BACK_W, cardRadius } from "@/components/cardFaceModel";
 import type { ArcCard } from "@/components/tableArc";
 import { bandBox } from "./cardGloss";
@@ -51,14 +52,14 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
   const reduceMotion = usePrefersReducedMotion();
   const [gaveUp, setGaveUp] = useState(false);
   // Baked where the lamp rests, as the felt's end B is: from the lamp as the store took it at the settle, or when a track ran out.
-  const baked = useMemo(() => ({ track: endTrack(taken.ph, taken.t), ends: [endLamp(taken, -SWAY), endLamp(taken, SWAY)] as const, centre: endLamp(taken, 0) }), [taken]);
+  const baked = useMemo(() => ({ track: e2eMeasure("gloss-bake", () => endTrack(taken.ph, taken.t, ambientHold?.(1))), ends: [endLamp(taken, -SWAY), endLamp(taken, SWAY)] as const, centre: endLamp(taken, 0) }), [taken]);
   const { track } = baked;
   const shapes = useMemo(() => silhouettes(cards, boxW, w, h), [cards, boxW, w, h]);
   const streaks = useMemo(() => placed.map((p) => streakPose(baked.ends, p, { w: w / s, h: h / s })), [baked, placed, w, h, s]);
   const pictures = useMemo(() => [0, 1].map((end) => streakXml(end, shapes, cards, streaks, s, w, h, boxW, boxH)), [shapes, cards, streaks, s, w, h, boxW, boxH]);
   const spot = useMemo(() => spotOf(baked, placed, cards, shapes, s, w, h), [baked, placed, cards, shapes, s, w, h]);
   const motion = useMemo(
-    () => (reduceMotion ? [] : [fadeA(track.sway), track.keyframes, spotSlide(track.sway, spot.slide, s, spot.rot)].map((keyframes) => ambient({ keyframes, duration: track.duration }))),
+    () => (reduceMotion ? [] : [fadeA(track.sway, ambientHold?.(1)), track.keyframes, spotSlide(track.sway, spot.slide, s, spot.rot, ambientHold?.(1))].map((keyframes) => ambient({ keyframes, duration: track.duration }))),
     [reduceMotion, track, s, spot]
   );
   // Motionless, the lamp is at the centre: the ends cross half and half and the spot stands.

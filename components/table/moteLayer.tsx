@@ -5,10 +5,10 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedReaction } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { E2E_FAST } from "@/lib/e2eConfig";
+import { E2E_FAST, e2eMeasure } from "@/lib/e2eConfig";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { ambient } from "@/lib/motion";
+import { AMBIENT_HZ, ambient, ambientHold } from "@/lib/motion";
 import { RestAir } from "@/lib/tokens";
 import { createAir, isDrawn, M, MOTE_STRIDE, type Air } from "./air";
 import { DESIGN, LIGHT_ABOVE } from "./lampRig";
@@ -73,7 +73,7 @@ function useAirClock(frozen: boolean) {
 }
 
 const Mote = memo(function Mote({ tracks, track, paused }: { tracks: MoteTracks; track: MoteTrack; paused: boolean }) {
-  const motion = useMemo(() => ambient({ keyframes: moteKeyframes(tracks, track), duration: SPAN_S * MS, iterations: 1, holdEnd: true, paused }), [tracks, track, paused]);
+  const motion = useMemo(() => ambient({ keyframes: e2eMeasure("mote-keyframes", () => moteKeyframes(tracks, track, ambientHold && { hz: AMBIENT_HZ, fn: ambientHold })), duration: SPAN_S * MS, iterations: 1, holdEnd: true, paused }), [tracks, track, paused]);
   const box = useMemo(() => boxOf(track.r), [track.r]);
   return <Animated.View testID="air-mote" style={[box, { opacity: trackAlpha(tracks, track, 0) }, motion]} />;
 });
@@ -130,7 +130,7 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
       setStill(stillAlphas(air, light));
       return;
     }
-    const next = rebuildTracks(air, light, elapsed(), nextMoth.current, rng);
+    const next = e2eMeasure("mote-build", () => rebuildTracks(air, light, elapsed(), nextMoth.current, rng));
     nextMoth.current = next.nextMoth;
     setStill(null);
     setMoth(next.flights);
