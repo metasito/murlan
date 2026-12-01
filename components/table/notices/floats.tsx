@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { Layer } from "@/lib/theme";
-import { A11yStatus, a11yHidden } from "@/lib/a11y";
+import { A11yStatus, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
 import { NoticeDot, NoticeText, TableNotice } from "../TableNotice";
 import { mockupPx } from "../noticeModel";
 import type { Float } from "../floatModel";
@@ -29,6 +29,20 @@ export function RejectFloat({ text, scale, mirrored = false }: { text: string; s
       <NoticeDot />
       <NoticeText align={mirrored ? "left" : "right"}>{text}</NoticeText>
     </TableNotice>
+  );
+}
+
+/** The exchange's ask, its foot at `bottom` up from the window's foot: just over the hand, where the winner's eyes are while choosing. */
+export function GivePrompt({ text, x, bottom, scale, veiled }: { text: string; x: number; bottom: number; scale: number; veiled: boolean }) {
+  const slot = mockupPx(FLOAT_SLOT, scale);
+  return (
+    <View testID="exchange-prompt" pointerEvents="none" {...a11yGroup(text)} {...a11yVeiled(veiled)} style={[styles.slot, { width: slot, left: x - slot / 2, bottom }]}>
+      <View {...a11yHidden()}>
+        <TableNotice kind="passFloat" tone="neutral" scale={scale} still>
+          <NoticeText>{text}</NoticeText>
+        </TableNotice>
+      </View>
+    </View>
   );
 }
 

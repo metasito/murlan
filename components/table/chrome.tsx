@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { View, StyleSheet, Pressable, type AccessibilityProps, type ViewProps } from "react-native";
 import {
   useAnimatedStyle,
@@ -17,6 +17,7 @@ import { useOwnedValue } from "@/lib/motion";
 import { a11yState } from "@/lib/a11y";
 import { RAIL_KNOB_ALIGN, type Rect } from "@/components/tableLayout";
 import type { Channel } from "@/lib/harnessChannels";
+import { scheduleOnRN } from "react-native-worklets";
 
 /**
  * A sentence for the browser harness, on a channel lib/harnessChannels.ts registers. Not a
@@ -196,7 +197,7 @@ export const sharedTableStyles = StyleSheet.create({
  * inside them (the turn countdown included) is never torn down and restarted
  * by a toggle that is about decluttering the felt, not about the turn itself.
  */
-export function useFocusFade(focusMode: boolean) {
+export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void) {
   const fade = useOwnedValue(1);
   const reduceMotion = usePrefersReducedMotion();
 
@@ -205,10 +206,23 @@ export function useFocusFade(focusMode: boolean) {
     if (reduceMotion) {
       cancelAnimation(fade);
       fade.set(target);
+      if (target === 1 && onShown) onShown(true);
       return;
     }
-    fade.set(withTiming(target, { duration: Motion.duration.travel }));
-  }, [focusMode, reduceMotion, fade]);
+    fade.set(
+      withTiming(target, { duration: Motion.duration.travel }, (finished) => {
+        if (finished && target === 1 && onShown) scheduleOnRN(onShown, true);
+      })
+    );
+  }, [focusMode, reduceMotion, fade, onShown]);
 
   return useAnimatedStyle(() => ({ opacity: fade.value }));
+}
+
+/** `useFocusFade` for something tapped: out of reach as soon as it starts to go, and back in reach only once it has faded in. */
+export function useReachFade(shown: boolean) {
+  const [arrived, setArrived] = useState(shown);
+  if (!shown && arrived) setArrived(false);
+  const style = useFocusFade(!shown, setArrived);
+  return { style, pointerEvents: shown && arrived ? undefined : ("none" as const) };
 }
