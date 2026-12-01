@@ -1,0 +1,224 @@
+// tests/native/tableKeys.test.tsx — PASSA and GIOCA say what a tap will do before it is made: GIOCA's
+// face and the combination it names, the exchange's give naming its card, keys that can do nothing
+// fading out, and the viewer's own deadline running round both keys in its urgent window.
+import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
+import React from 'react';
+import { act, render, screen, within } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { bootFeedback, haptics } from './helpers/feedback';
+import { activate } from './tapHelpers';
+import { getAnimatedStyle } from './harness/animatedStyle';
+import { PAIR, tableAfter } from './helpers/landing';
+import { GameTable } from '@/components/GameTable';
+import { KEY_TICK_SECONDS, urgentThresholdSeconds } from '@/components/turnTimerUi';
+import { HUMAN_TURN_SECONDS } from '@/context/offlineDriver';
+import { cardSpokenName } from '@/lib/cardNames';
+import { t } from '@/lib/i18n';
+import { spokenComboName } from '@/lib/comboName';
+import { choiceOpensAt } from '@/lib/timeline/exchangeTimeline';
+import { dealEndMs } from '@/lib/timeline/dealTimeline';
+import type { Card, Combination, GameState, Player, Rank, Suit } from '@/lib/game/gameEngine';
+import { aThreePlayed } from '../support/game';
+import { emptyRankTally } from '@/lib/game/gameEngine';
+
+const METRICS = {
+  frame: { x: 0, y: 0, width: 844, height: 390 },
+  insets: { top: 0, left: 47, right: 34, bottom: 0 },
+};
+const card = (rank: Rank, suit: Suit): Card => ({ id: `${rank}_${suit}`, rank, suit, isJoker: false });
+const SEVEN_H = card('7', 'hearts');
+const SEVEN_C = card('7', 'clubs');
+const NINE = card('9', 'spades');
+const FIVE = card('5', 'hearts');
+const KING = card('K', 'diamonds');
+const FIVE_PILE: Combination = { type: 'single', cards: [card('5', 'clubs')], strength: 5 };
+const seat = (id: string, name: string, hand: Card[]): Player => ({ id, name, hand, type: 'human' });
+
+const state = (over: Partial<GameState> = {}): GameState => ({
+  players: [seat('player_0', 'Ana', [SEVEN_H, SEVEN_C, NINE]), seat('player_1', 'Bea', [card('4', 'clubs')])],
+  currentTurnIndex: 0,
+  lastPlayedCombination: FIVE_PILE,
+  lastPlayedBy: 1,
+  passCount: 0,
+  gameMode: 'free_for_all',
+  roundOver: false,
+  finishingOrder: [],
+  openingCard: null,
+  playedRanks: aThreePlayed(),
+  lastMove: { seq: 3, kind: 'play', seat: 1 },
+  ...over,
+});
+const EXCHANGE = (): GameState =>
+  state({
+    players: [seat('player_0', 'Ana', [FIVE, KING]), seat('player_1', 'Bea', [card('4', 'clubs')])],
+    lastPlayedCombination: null,
+    lastPlayedBy: -1,
+    playedRanks: emptyRankTally(),
+    lastMove: { seq: 0, kind: 'deal' },
+    exchangePhase: { kind: 'open', winnerIdx: 0, loserIdx: 1, cardFromLoser: card('2', 'spades') },
+  });
+const OPENS = dealEndMs([2, 1], 600) + choiceOpensAt(false);
+
+const noop = () => {};
+const table = (gameState: GameState) => (
+  <SafeAreaProvider initialMetrics={METRICS}>
+    <GameTable gameState={gameState} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
+  </SafeAreaProvider>
+);
+
+const all = { includeHiddenElements: true };
+const step = async (ms: number) => {
+  for (let at = 0; at < ms; at += 16) await act(async () => jest.advanceTimersByTime(16));
+};
+const press = async (c: Card) => {
+  await act(async () => {
+    await activate(screen.getAllByLabelText(cardSpokenName(c, t))[0]);
+  });
+};
+const face = () => ['ready', 'soft', 'dim'].filter((f) => screen.queryByTestId(`gioca-face-${f}`, all) !== null);
+const sub = () => screen.queryByTestId('btn-gioca-sub', all)?.props.children ?? null;
+const opacity = (id: string) => (getAnimatedStyle(screen.getByTestId(id, all)) as { opacity?: number }).opacity ?? 1;
+const blocked = (id: string) => screen.getByTestId(id, all).props.pointerEvents === 'none';
+
+describe('GIOCA before the tap', () => {
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    await bootFeedback();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('is fully lit only for a selection it will play, and names that combination', async () => {
+    const r = await render(table(state()));
+    expect(face()).toEqual(['soft']);
+    expect(sub()).toBeNull();
+
+    await press(SEVEN_H);
+    expect(face()).toEqual(['ready']);
+    expect(sub()).toBe(spokenComboName('single', t));
+
+    await press(SEVEN_C);
+    expect(face()).toEqual(['ready']);
+    expect(sub()).toBe(spokenComboName('pair', t));
+
+    await press(NINE);
+    expect(face()).toEqual(['soft']);
+    expect(sub()).toBeNull();
+    expect(screen.getByTestId('btn-gioca').props.accessibilityState?.disabled).toBeUndefined();
+    await r.unmount();
+  });
+
+  it('is dim off the viewer’s turn, whatever is staged', async () => {
+    const r = await render(table(state({ currentTurnIndex: 1 })));
+    await press(SEVEN_H);
+    expect(face()).toEqual(['dim']);
+    await r.unmount();
+  });
+});
+
+describe('the exchange’s give', () => {
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    await bootFeedback();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('names the picked card on the key and in its name, and asks above the hand rather than in the chip', async () => {
+    const r = await render(table(EXCHANGE()));
+    await step(OPENS + 32);
+    expect(face()).toEqual(['soft']);
+    expect(sub()).toBeNull();
+    const prompt = screen.getByTestId('exchange-prompt');
+    expect(within(prompt).queryAllByText(t('exchange.chipGive', { name: 'Bea' }), all).length).toBeGreaterThan(0);
+    expect(prompt.props.accessibilityLabel).toBe(t('exchange.chipGive', { name: 'Bea' }));
+    expect(within(screen.getByTestId('game-hud-stack')).queryAllByText(t('exchange.chipGive', { name: 'Bea' }), all)).toHaveLength(0);
+
+    await press(FIVE);
+    expect(face()).toEqual(['ready']);
+    expect(sub()).toBe('5♥');
+    expect(screen.getByTestId('btn-gioca').props.accessibilityLabel).toBe(
+      t('exchange.confirmA11yReady', { card: cardSpokenName(FIVE, t), name: 'Bea' })
+    );
+    await r.unmount();
+  });
+
+  it('fades PASSA, which can do nothing there, and keeps GIOCA', async () => {
+    const r = await render(table(EXCHANGE()));
+    await step(OPENS + 400);
+    expect(opacity('passa-slot')).toBe(0);
+    expect(blocked('passa-slot')).toBe(true);
+    expect(opacity('gioca-slot')).toBe(1);
+    expect(blocked('gioca-slot')).toBe(false);
+    await r.unmount();
+  });
+});
+
+describe('keys under a result', () => {
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    await bootFeedback();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('fade both keys out once the round is over, and keep them while it is played', async () => {
+    const r = await render(table(state()));
+    await step(400);
+    expect([opacity('passa-slot'), opacity('gioca-slot')]).toEqual([1, 1]);
+    await act(async () => r.rerender(table(state({ roundOver: true, finishingOrder: ['player_1', 'player_0'] }))));
+    await step(400);
+    expect([opacity('passa-slot'), opacity('gioca-slot')]).toEqual([0, 0]);
+    expect([blocked('passa-slot'), blocked('gioca-slot')]).toEqual([true, true]);
+    await r.unmount();
+  });
+});
+
+describe('the keys’ countdown', () => {
+  const urgentAt = (HUMAN_TURN_SECONDS - urgentThresholdSeconds(HUMAN_TURN_SECONDS)) * 1000;
+  const tickAt = (HUMAN_TURN_SECONDS - KEY_TICK_SECONDS) * 1000;
+  const shown = () => screen.queryAllByTestId('key-clock', all).map((el) => (getAnimatedStyle(el) as { opacity?: number }).opacity ?? 1);
+  const ticks = () => haptics().filter((h) => h === 'light').length;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    await bootFeedback();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('runs round both keys from the urgent threshold, and ticks once at five seconds', async () => {
+    expect(urgentThresholdSeconds(HUMAN_TURN_SECONDS)).toBe(12);
+    const r = await render(tableAfter({ by: 1, combo: PAIR, turn: 0, turnSeconds: HUMAN_TURN_SECONDS }));
+    await act(async () => jest.advanceTimersByTime(urgentAt - 200));
+    expect(shown()).toEqual([0, 0]);
+    await act(async () => jest.advanceTimersByTime(400));
+    expect(shown()).toEqual([1, 1]);
+
+    await act(async () => jest.advanceTimersByTime(tickAt - urgentAt - 400));
+    expect(ticks()).toBe(0);
+    await act(async () => jest.advanceTimersByTime(400));
+    await act(async () => {});
+    expect(ticks()).toBe(1);
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(ticks()).toBe(1);
+    await r.unmount();
+  });
+
+  it('draws nothing on a seat’s turn', async () => {
+    const r = await render(tableAfter({ by: 0, combo: PAIR, turn: 1, turnSeconds: HUMAN_TURN_SECONDS }));
+    await act(async () => jest.advanceTimersByTime(tickAt + 1000));
+    expect(shown().filter((o) => o > 0)).toEqual([]);
+    expect(ticks()).toBe(0);
+    await r.unmount();
+  });
+});

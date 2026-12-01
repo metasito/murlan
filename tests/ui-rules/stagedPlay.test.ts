@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { canBeatPileOf, readStagedPlay } from "../../lib/table/stagedPlay.ts";
+import { canBeatPileOf, giocaFace, readStagedPlay } from "../../lib/table/stagedPlay.ts";
 import { TUTORIAL_REFUSAL_KEYS } from "../../lib/tutorial/beats.ts";
 import { card, seat as makePlayer, state as makeState } from "../support/game.ts";
 import { passed } from "../support/moves.ts";
@@ -217,5 +217,37 @@ describe("one reason for a refused play", () => {
     assert.equal(readStagedPlay({ ...base, selectedIds: [] }).refusal, "play");
     assert.equal(readStagedPlay({ ...base, selectedIds: ["5_hearts"], isMyTurn: false }).refusal, "play");
     assert.equal(readStagedPlay({ ...base, selectedIds: ["5_hearts"], isFinished: true }).refusal, "play");
+  });
+});
+
+describe("GIOCA's face before the tap", () => {
+  const pair = ["3_spades", "3_hearts"];
+  const face = (over: Partial<Parameters<typeof readStagedPlay>[0]> & { lit?: boolean; giving?: { picked: boolean } }) => {
+    const { lit = true, giving = null, ...play } = over;
+    return giocaFace({ lit, staged: staged(play), leading: (play.demand?.toBeat ?? null) === null, giving });
+  };
+
+  test("names the combination the tap will play, and nothing when it will not play", () => {
+    assert.equal(staged({ selectedIds: pair }).combo?.type, "pair");
+    assert.equal(staged({ selectedIds: ["3_spades", "9_diamonds"] }).combo, null);
+    assert.equal(staged({ selectedIds: pair, demand: { toBeat: pairOfSevens, mustInclude: null } }).combo, null);
+  });
+
+  test("ready only for a play the tap will make, or the bare lead it must make", () => {
+    assert.equal(face({ selectedIds: pair }), "ready");
+    assert.equal(face({ selectedIds: [] }), "ready", "leading with nothing staged: playing is the only move");
+    assert.equal(face({ selectedIds: ["3_spades", "9_diamonds"] }), "soft");
+    assert.equal(face({ selectedIds: pair, demand: { toBeat: pairOfSevens, mustInclude: null } }), "soft");
+    assert.equal(face({ selectedIds: [], demand: { toBeat: pairOfSevens, mustInclude: null } }), "soft", "following, PASSA is the other move");
+  });
+
+  test("the exchange's give is ready once a card is picked", () => {
+    assert.equal(face({ giving: { picked: true } }), "ready");
+    assert.equal(face({ giving: { picked: false } }), "soft");
+  });
+
+  test("off the viewer's turn the key is dim, whatever is staged", () => {
+    assert.equal(face({ lit: false, selectedIds: pair }), "dim");
+    assert.equal(face({ lit: false, giving: { picked: true } }), "dim");
   });
 });
