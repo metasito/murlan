@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { CardShadow, Colors, RoundMoment } from "../../../lib/tokens";
 import { shadowKind, type ShadowKind, type ShadowPath } from "../../../components/table/cardShadows";
 import type { CardRect } from "../../../components/table/cardRects";
+import { stepUntil } from "./virtualClock";
 
 /** Computed `box-shadow` lengths round; a contact at the table's scale is tenths of a point. */
 const LENGTH_SLACK = 0.05;
@@ -113,10 +114,16 @@ const RESIZE_NUDGE = 8;
  */
 export async function feltHolds(page: Page, settle: () => Promise<unknown>, draws: readonly ShadowPath[]): Promise<Partial<Record<ShadowPath, string[]>>> {
   const size = page.viewportSize()!;
+  const feltNow = () => page.evaluate(() => JSON.stringify((globalThis as unknown as { murlanCardFelt: () => unknown }).murlanCardFelt()));
+  const before = await feltNow();
+  // `setViewportSize` does not wait for the page: the app learns of it on the browser's next real rendering update.
+  const feltSeen = (at: "nudged" | "back") => stepUntil(page, async () => ((await feltNow()) === before) === (at === "back"), `the felt did not report the ${at} size`);
   await page.setViewportSize({ width: size.width + RESIZE_NUDGE, height: size.height });
+  await feltSeen("nudged");
   await settle();
   await page.evaluate(() => void ((globalThis as { murlanShadowClusterBuilds?: Record<string, number> }).murlanShadowClusterBuilds = {}));
   await page.setViewportSize(size);
+  await feltSeen("back");
   await settle();
   const clusters = await page.evaluate(() => Object.keys((globalThis as { murlanShadowClusterBuilds?: Record<string, number> }).murlanShadowClusterBuilds ?? {}));
   const held: Partial<Record<ShadowPath, string[]>> = {};
