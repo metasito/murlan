@@ -252,6 +252,7 @@ export function PassaButton({
         onPress={onPress}
         onPressIn={() => setPress(true)}
         onPressOut={() => setPress(false)}
+        disabled={!turn}
         style={[styles.actionBtnInner, { borderRadius: BTN_RADIUS * scale, overflow: "hidden" }]}
         accessibilityLabel={a11yLabel}
         // Operable on the viewer's turn even when leading: the press is answered with the

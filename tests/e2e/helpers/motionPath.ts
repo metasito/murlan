@@ -3,12 +3,11 @@
 // (`lib/e2eConfig.ts`). Every other spec that plays a round reduces motion.
 import type { Page } from "@playwright/test";
 import { E2E_REAL_EXCHANGE_KEY } from "../../../lib/storageKeys.ts";
-import { giveExchangeCard, playAnyLegal } from "./bot.ts";
+import { giveExchangeCard, passIsOffered, playAnyLegal } from "./bot.ts";
 import { EXCHANGE_GIVE_PREFIX, YOUR_TURN_PREFIX } from "./labels.ts";
 import { dismissStartAnnouncement } from "./navigation.ts";
 import { tap } from "./press.ts";
 import { TABLE, TABLE_DEALING, TABLE_STATE } from "./selectors.ts";
-import { passIsOffered } from "./passKey.ts";
 
 type Kind = "deal" | "landed" | "announce" | "announced" | "play";
 type Seen = { kind: Kind; at: number };
