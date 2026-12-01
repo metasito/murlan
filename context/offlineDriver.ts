@@ -9,13 +9,12 @@ import type { ExchangeHold } from "@/lib/game/sharedGameFlow";
 import { E2E_FAST, e2e, exchangeHold } from "@/lib/e2eConfig";
 import { flushSync } from "@/lib/flushSync";
 import { turnOf } from "@/lib/game/moves";
-import { roundAdvance, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
-import { RoundEnding } from "@/lib/theme";
+import { roundResultDealMs, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
+import { roundEndingOnsets } from "@/lib/timeline/roundEnding";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
 
 /** Local response deadline. Offline there is no server, so the client enforces it. */
 export const HUMAN_TURN_SECONDS = TURN_TIMEOUT_MS / 1000;
-
-const ROUND_ADVANCE = roundAdvance("offline");
 
 const EXCHANGE_HOLD = exchangeHold(Platform.OS);
 
@@ -87,13 +86,14 @@ export function useOfflineDriver(): OfflineDriver {
       : (gameState?.players.findIndex((p) => p.type === "human") ?? -1);
 
   const [roundLandedAt, setRoundLandedAt] = useState<number | null>(null);
+  const dealAfter = roundResultDealMs(roundEndingOnsets(0, usePrefersReducedMotion()));
   const roundEnding = gameState?.roundOver === true && !match.over;
   if (!roundEnding && roundLandedAt !== null) setRoundLandedAt(null);
   useEffect(() => {
-    if (roundLandedAt === null || ROUND_ADVANCE.on !== "tap") return;
-    const t = setTimeout(startNextRound, roundLandedAt + RoundEnding.open + ROUND_ADVANCE.autoMs - performance.now());
+    if (roundLandedAt === null) return;
+    const t = setTimeout(startNextRound, roundLandedAt + dealAfter - performance.now());
     return () => clearTimeout(t);
-  }, [roundLandedAt, startNextRound]);
+  }, [roundLandedAt, dealAfter, startNextRound]);
   const continueRound = useCallback(() => {
     if (roundLandedAt !== null) startNextRound();
   }, [roundLandedAt, startNextRound]);

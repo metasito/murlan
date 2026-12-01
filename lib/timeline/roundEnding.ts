@@ -26,6 +26,7 @@ export interface EndingSteps {
 export const ROUND_STEPS: EndingSteps = M;
 
 export interface RoundOnsets {
+  /** When the pill is open; under reduced motion it is open at the landing. */
   open: number;
   /** One per row, in finishing order. */
   gains: number[];
@@ -38,10 +39,10 @@ export interface RoundOnsets {
   glowEnd: number;
 }
 
-export function roundEndingOnsets(rows: number): RoundOnsets {
+export function roundEndingOnsets(rows: number, reduceMotion = false): RoundOnsets {
   const settled = M.close + M.closeFor;
   return {
-    open: M.open,
+    open: reduceMotion ? 0 : M.open,
     gains: Array.from({ length: rows }, (_, i) => M.gain + i * M.gainStep),
     rerank: M.rerank,
     close: M.close,

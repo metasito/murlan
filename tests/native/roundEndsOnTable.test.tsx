@@ -6,7 +6,8 @@ import { act } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { GameState } from '@/lib/game/gameEngine';
 import { RoundEnding } from '@/lib/tokens';
-import { ROUND_RESULT_HOLD_MS } from '@/lib/game/turnSchedule';
+import { roundResultDealMs } from '@/lib/game/turnSchedule';
+import { roundEndingOnsets } from '@/lib/timeline/roundEnding';
 import { setMotionPreference } from '@/lib/accessibility';
 import { aThreePlayed, state } from '../support/game';
 import { useGameTable } from '@/context/GameContext';
@@ -54,7 +55,7 @@ jest.mock('@/components/GameTable', () => {
 import GameScreen from '@/app/game';
 
 const LONG_AFTER = 20_000;
-const HELD_UNTIL = RoundEnding.open + ROUND_RESULT_HOLD_MS;
+const HELD_UNTIL = roundResultDealMs(roundEndingOnsets(0));
 
 /** One card left in Ana's hand, hers to lead: playing it ends the round, and in a single match the match. */
 const LAST_CARD: GameState = state({
@@ -157,11 +158,11 @@ describe('the end of a round, offline', () => {
   });
 
   it('under reduced motion the result is open at the landing, so the hold runs from there', async () => {
-    setMotionPreference('on');
     const view = await mount();
+    await act(async () => setMotionPreference('on'));
     await act(async () => mockTable.props.onRoundLanded?.(performance.now()));
     await act(async () => {
-      jest.advanceTimersByTime(ROUND_RESULT_HOLD_MS - 1);
+      jest.advanceTimersByTime(roundResultDealMs(roundEndingOnsets(0, true)) - 1);
     });
     expect(deals()).toBe(0);
     await act(async () => {

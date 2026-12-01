@@ -223,7 +223,7 @@ export interface GameTableProps {
    * landing that ended it, which the next round is timed from.
    */
   onRoundLanded?: (landsAt: number) => void;
-  /** Present where the viewer moves the table on from a round's result: it holds the pill open, and a tap that settles nothing continues. */
+  /** Present where the viewer moves the table on from a round's result: it holds the pill open, and a tap no control takes, settling nothing, continues. */
   roundResult?: { onContinue: () => void };
 
   turnTimer?: TurnTimerConfig;
@@ -341,6 +341,7 @@ export function GameTable({
   // session's own choice, not a stored preference — sound, music and
   // vibration are the persisted ones, which the sheet reads for itself.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const touchSettled = useRef(false);
   const [scoreOpen, setScoreOpen] = useState(false);
   // Who opens the round, held over the table for as long as that opening has
   // yet to be played. The opening ending is what turns the sentence into a
@@ -509,13 +510,19 @@ export function GameTable({
   // whatever it was for, so the pill never costs a play. The pill's own box is left to
   // the pill, whose press toggles it.
   const closeScoreElsewhere = (e: GestureResponderEvent) => {
-    if (!roundEnding.skip()) roundResult?.onContinue();
+    touchSettled.current = roundEnding.skip();
     matchEnding.skip();
     if (scoreOpen) {
       const hit = scorePillHitBox(1, 0, pillAnchor, TOUCH_TARGET_MIN);
       const { pageX: x, pageY: y } = e.nativeEvent;
       if (x < hit.x || x > hit.x + hit.w || y < hit.y || y > hit.y + hit.h) setScoreOpen(false);
     }
+    return false;
+  };
+  // Bubble, returning false: reached only by a touch no control claimed, so a knob, the
+  // pill or a sheet row never deals the next round on its way to what it was for.
+  const continueFromBareTable = () => {
+    if (!touchSettled.current && !settingsOpen) roundResult?.onContinue();
     return false;
   };
 
@@ -922,7 +929,7 @@ export function GameTable({
   return (
     <CardTableProvider value={cardTable}>
     <CardCastContext.Provider value={cardCast}>
-    <View ref={tableRoot} testID="game-root" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere}>
+    <View ref={tableRoot} testID="game-root" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       {/* Felt — decoration only: one canvas that never carries game
           information (#1244), lit by the one lamp rig. */}
       <Animated.View

@@ -70,7 +70,6 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
 const NOT_A_TARGET: [string, number, string][] = [
   ["components/CardView.tsx", 1, "a playing card, sized CARD_W x CARD_H — the hand's geometry, not a control's"],
   ["components/table/settingsSheet.tsx", 1, "the veil, which covers the table beside the rail"],
-  ["components/table/notices/panels.tsx", 1, "the round's result, the whole panel a surface, and the table's own capture takes a tap anywhere"],
   ["app/(online)/quickmatch.tsx", 1, "a mode card, laid out at card size rather than control size"],
 ];
 

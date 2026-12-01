@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { GameTable } from '@/components/GameTable';
 import { setMotionPreference } from '@/lib/accessibility';
+import { SettingsProvider } from '@/context/SettingsContext';
 import { roundEndingOnsets } from '@/lib/timeline/roundEnding';
 import type { GameState, Player } from '@/lib/game/gameEngine';
 import { aThreePlayed } from '../support/game';
@@ -112,7 +113,7 @@ describe('the round result, held offline', () => {
 
   it('a touch a control takes is not a continue: the menu knob, the score pill, the open settings', async () => {
     const onContinue = jest.fn();
-    const view = await render(table(onContinue));
+    const view = await render(<SettingsProvider>{table(onContinue)}</SettingsProvider>);
     await advance(close);
     await touch(screen.getByTestId('score-pill', HIDDEN));
     const knob = screen.getByRole('button', { name: 'Settings', ...HIDDEN });

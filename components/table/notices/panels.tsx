@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Layer } from "@/lib/theme";
+import { Layer, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { OPENING_NOTICE_MS } from "@/lib/timeline/turnGates";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState, A11yStatus } from "@/lib/a11y";
@@ -149,7 +149,7 @@ export function RoundResultNote({ place, scale, onContinue }: { place: number; s
     <>
       <A11yStatus label={headline} />
       {onContinue ? (
-        <Pressable testID="round-result-continue" onPress={onContinue} accessibilityLabel={`${headline}. ${hint}`} {...a11yState({ role: "button" })}>
+        <Pressable testID="round-result-continue" style={styles.reach} onPress={onContinue} accessibilityLabel={`${headline}. ${hint}`} {...a11yState({ role: "button" })}>
           {card}
         </Pressable>
       ) : (
@@ -171,4 +171,5 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", alignItems: "center" },
   words: { flex: 1, minWidth: 0 },
+  reach: { minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN, justifyContent: "center" },
 });

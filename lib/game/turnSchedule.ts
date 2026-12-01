@@ -1,5 +1,6 @@
 import { actingSeat, openingIsPending, type GameState } from "./gameEngine.ts";
 import { isOneWay } from "./sharedGameFlow.ts";
+import type { RoundOnsets } from "../timeline/roundEnding.ts";
 
 export type TableKind = "online" | "offline";
 
@@ -37,14 +38,12 @@ export function underDeadline(table: TableKind, action: TurnAction, bot: boolean
 
 export const BOT_THINK_MS = 1200;
 
-/** How long an offline round's result stays up untouched, from the moment it opens. */
-export const ROUND_RESULT_HOLD_MS = 6000;
+/** How long an offline round's result stays up untouched once it is open. */
+const ROUND_RESULT_HOLD_MS = 6000;
 
-/** What deals the next round once one is over: online the table's vote (server/game/tableVotes.ts), offline the viewer's tap or the hold running out. */
-export type RoundAdvance = { on: "vote" } | { on: "tap"; autoMs: number };
-
-export function roundAdvance(table: TableKind): RoundAdvance {
-  return table === "online" ? { on: "vote" } : { on: "tap", autoMs: ROUND_RESULT_HOLD_MS };
+/** When an offline table deals the next round untouched, in ms from the landing that ended the last. */
+export function roundResultDealMs(onsets: Pick<RoundOnsets, "open">): number {
+  return onsets.open + ROUND_RESULT_HOLD_MS;
 }
 
 export interface TurnSlot {
