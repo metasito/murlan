@@ -7,14 +7,15 @@ const RULE = /^(-{3,}|\*{3,})$/;
 const TABLE_SEPARATOR = /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/;
 
 function inline(text: string): string {
-  const codes: string[] = [];
-  const held = escapeHtml(text).replace(/`([^`]+)`/g, (_, code: string) => `\0${codes.push(`<code>${code}</code>`) - 1}\0`);
-  return held
+  const held: string[] = [];
+  const hold = (html: string) => `\0${held.push(html) - 1}\0`;
+  return escapeHtml(text)
+    .replace(/`([^`]+)`/g, (_, code: string) => hold(`<code>${code}</code>`))
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (match, label: string, href: string) =>
-      SAFE_HREF.test(href) ? `<a href="${href}">${label}</a>` : match)
+      SAFE_HREF.test(href) ? `${hold(`<a href="${href}">`)}${label}${hold("</a>")}` : match)
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(/\0(\d+)\0/g, (_, i: string) => codes[Number(i)]!);
+    .replace(/\0(\d+)\0/g, (_, i: string) => held[Number(i)]!);
 }
 
 const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
