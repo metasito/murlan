@@ -2,6 +2,7 @@
 // a full-viewport redraw a frame (#1988 item 8). No other canvas lies over the table to draw the cards'
 // contacts, under any name or renderer; which view draws each contact is `cardContact.ts`'s `contactOnFelt`.
 import { test, expect } from "./fixtures";
+import type { TraceFrame } from "../../lib/e2eTrace";
 import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { skiaOnSoftware, untilSkiaFelt } from "./helpers/tableTrace";
 import { legalGioca } from "./helpers/bot.ts";
@@ -58,4 +59,42 @@ test("the Skia table draws on one WebGL context, the felt's, and a play in fligh
   await expect(page.getByTestId("pile-card").first()).toBeAttached({ timeout: 30_000 });
   await expect(page.getByTestId("flying-card")).toHaveCount(0, { timeout: 30_000 });
   expect(await live()).toEqual(rest);
+});
+
+/** More resizes than Chromium keeps WebGL contexts live (16), so a context opened per bake loses one. */
+const RESIZES = 20;
+
+test("resizing the window again and again bakes the felt on one offscreen context, and the felt keeps its own", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await skiaOnSoftware(page);
+  await page.addInitScript(() => {
+    const offscreen = new Set<unknown>();
+    const lost: string[] = [];
+    if (typeof OffscreenCanvas !== "undefined") {
+      const getContext = OffscreenCanvas.prototype.getContext;
+      OffscreenCanvas.prototype.getContext = function (this: OffscreenCanvas, id: string, ...rest: unknown[]) {
+        const ctx = (getContext as (this: OffscreenCanvas, ...a: unknown[]) => unknown).call(this, id, ...rest);
+        if (ctx && /^webgl2?$/.test(id)) offscreen.add(ctx);
+        return ctx;
+      } as typeof getContext;
+    }
+    window.addEventListener("webglcontextlost", (e) => lost.push((e.target as Element).closest("[data-testid]")?.getAttribute("data-testid") ?? "(no testid)"), true);
+    (window as unknown as { murlanBakeContexts: () => { offscreen: number; lost: string[] } }).murlanBakeContexts = () => ({ offscreen: offscreen.size, lost });
+  });
+  const width = 874;
+  await page.setViewportSize({ width, height: 402 });
+  await resumeSaved(page, baseURL!, offlineSave({ seats: 2 }));
+  await untilSkiaFelt(page);
+  for (let i = 1; i <= RESIZES; i++) {
+    const before = await page.evaluate(() => (window as unknown as { murlanTrace: { frames: TraceFrame[] } }).murlanTrace.frames.at(-1)?.feltK);
+    await page.setViewportSize({ width: width + 12 * i, height: Math.round(((width + 12 * i) * 402) / 874) });
+    await page.waitForFunction((k) => {
+      const last = (window as unknown as { murlanTrace: { frames: TraceFrame[] } }).murlanTrace.frames.at(-1);
+      return last?.felt === "skia" && last.feltK !== k;
+    }, before);
+  }
+  expect(await page.evaluate(() => (window as unknown as { murlanBakeContexts: () => { offscreen: number; lost: string[] } }).murlanBakeContexts())).toEqual({
+    offscreen: 1,
+    lost: [],
+  });
 });
