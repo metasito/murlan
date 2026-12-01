@@ -11,7 +11,7 @@ const VIEWPORT = { width: 874, height: 402 };
 const RESTED = () => (window as unknown as { murlanTrace: { frames: { lamp?: { rested: boolean } }[] } }).murlanTrace.frames.at(-1)?.lamp?.rested === true;
 /** The moth's two anchors: nothing else in the air is an unnamed child of a child. */
 const MOTH = '[data-testid="air"] > div > div:not([data-testid])';
-/** Without holds every begun frame draws. Held at the 0.25 pt band, end B changes about 44 times a second and the motes 30, so about nine frames in ten at 60 Hz draw: the recorder's own frame callback is stopped first, which would draw them all. */
+/** The floor on frames drawn of frames begun, at 60 Hz with the recorder's own frame callback stopped (it would draw them all): without holds every one draws (1.00). Held at the 0.25 pt band, end B changes about 44 times a second and the motes 30, so about nine in ten draw (0.89 measured). 0.95 sits between the two and is only a backstop with that margin; the guard that catches one track losing its hold is the per-track easing test, which reads every gloss track and every mote. */
 const DRAWN_OF_BEGUN = 0.95;
 const STEPS_ONE = /^steps\(1(, (end|jump-end))?\)$/;
 const STEPS_ANY = /^steps\(\d+/;
@@ -63,12 +63,15 @@ test("end B, the gloss and the motes hold their value between steps", async ({ p
   expect(endB?.n ?? 0, "end B's keyframes").toBeGreaterThan(100);
   expect(endB!.easings.filter((e) => !STEPS_ONE.test(e)), "end B keyframes that interpolate").toEqual([]);
 
-  const [gloss] = await easings(page, '[data-testid="card-gloss"] *', 1);
-  expect(gloss?.n ?? 0, "a gloss track's keyframes").toBeGreaterThan(50);
-  expect(gloss!.easings.filter((e) => !STEPS_ONE.test(e)), "gloss keyframes that interpolate").toEqual([]);
+  const glosses = await easings(page, '[data-testid="card-gloss"] *', Infinity);
+  expect(glosses.length, "gloss tracks").toBeGreaterThanOrEqual(3);
+  for (const g of glosses) {
+    expect(g.n, "a gloss track's keyframes").toBeGreaterThan(50);
+    expect(g.easings.filter((e) => !STEPS_ONE.test(e)), "gloss keyframes that interpolate").toEqual([]);
+  }
 
-  const motes = await easings(page, '[data-testid="air-mote"]', 3);
-  expect(motes.length, "motes with an animation").toBe(3);
+  const motes = await easings(page, '[data-testid="air-mote"]', Infinity);
+  expect(motes.length, "motes with an animation").toBeGreaterThan(10);
   for (const m of motes) expect(m.easings.filter((e) => !STEPS_ANY.test(e)), "mote keyframes that interpolate").toEqual([]);
 });
 
