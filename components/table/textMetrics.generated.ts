@@ -294,8 +294,8 @@ export const TEXT_METRICS = {
           "face": "regular",
           "upper": true,
           "tabular": false,
-          "units": 7392,
-          "chars": 17,
+          "units": 6116,
+          "chars": 13,
           "fallback": [],
           "slots": []
         },
@@ -917,8 +917,8 @@ export const TEXT_METRICS = {
           "face": "regular",
           "upper": true,
           "tabular": false,
-          "units": 6932,
-          "chars": 15,
+          "units": 5262,
+          "chars": 11,
           "fallback": [],
           "slots": []
         },
@@ -1540,8 +1540,8 @@ export const TEXT_METRICS = {
           "face": "regular",
           "upper": true,
           "tabular": false,
-          "units": 7553,
-          "chars": 17,
+          "units": 6277,
+          "chars": 13,
           "fallback": [],
           "slots": []
         },

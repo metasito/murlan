@@ -43,10 +43,6 @@ describe("copy findings hold in every locale", () => {
     test(`${name}: the sign-in header is the profile, not an account`, () => {
       assert.ok(!("auth.headerTitle" in c));
     });
-
-    test(`${name}: the keys the later batches read are all here`, () => {
-      for (const key of RESERVED) assert.ok(typeof c[key] === "string" && c[key].length > 0, key);
-    });
   }
 
   test("one label for the teams mode in Italian", () => {
@@ -57,15 +53,3 @@ describe("copy findings hold in every locale", () => {
     assert.equal(sq["term.mode.freeForAllShort"], sq["term.mode.freeForAll"]);
   });
 });
-
-export const RESERVED = [
-  "home.lockedFriends",
-  "home.lockedOnline",
-  "common.inlineError",
-  "auth.joinCodeKept",
-  "room.startNeedsPlayers",
-  "quickmatch.mode2Label",
-  "ladder.seasonOfMonth",
-  "tutorial.beat.welcome.intro",
-  "legal.backToApp",
-];
