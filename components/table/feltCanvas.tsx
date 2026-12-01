@@ -411,7 +411,7 @@ function bakeSettled(aim: Pool, base: ClothUniforms, planes: SkImage[] | null, g
   return null;
 }
 
-// CanvasKit frees nothing itself. Skia commits the new image in a layout effect, before an effect's cleanup releases the old.
+// CanvasKit frees nothing itself.
 const free = (image: SkImage) => (DISPOSE_PATHS ? disposeAfterReactions(() => image.dispose()) : image.dispose());
 
 /** The most recently used cloths, so a lamp that returns to a target it has lit already redraws nothing. */
