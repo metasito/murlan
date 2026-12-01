@@ -468,7 +468,7 @@ export const en = {
   "gameSettingsSheet.playOnLeftHint": "For left-handers",
   "gameSettingsSheet.playOnLeftA11yHint": "Swap PASS and PLAY so PLAY falls under your left thumb",
   "gameSettingsSheet.exit": "Leave the match",
-  "gameSettingsSheet.footnote": "Change cards and table from the main menu.",
+  "gameSettingsSheet.footnote": "Change cards and table in the menu.",
 
   // ------------------------------------------------------------- offlineGame.*
   "offlineGame.quitConfirmBody": "Do you want to leave the match?",

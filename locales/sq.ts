@@ -469,7 +469,7 @@ export const sq: Record<keyof typeof en, string> = {
   "gameSettingsSheet.playOnLeftHint": "Për mëngjarashët",
   "gameSettingsSheet.playOnLeftA11yHint": "Këmbe KALO dhe LUAJ që LUAJ të bjerë nën gishtin e madh të majtë",
   "gameSettingsSheet.exit": "Largohu nga ndeshja",
-  "gameSettingsSheet.footnote": "Letrat dhe tavolina ndryshohen nga menyja kryesore.",
+  "gameSettingsSheet.footnote": "Letrat dhe tavolina ndryshohen në meny.",
 
   // ------------------------------------------------------------- offlineGame.*
   "offlineGame.quitConfirmBody": "Do të largohesh nga ndeshja?",
