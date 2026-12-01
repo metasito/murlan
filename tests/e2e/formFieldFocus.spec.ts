@@ -23,9 +23,25 @@ test("focus rings the row, and a sign-in error is the danger-scrim banner", asyn
   expect(look.rowRadius).toBeGreaterThan(0);
 
   await input.fill("nobody-here-xyz");
+
+  const password = page.getByRole("textbox", { name: "Password" });
+  await password.focus();
+  await page.keyboard.press("Tab");
+  const eye = page.getByRole("button", { name: "Mostra password" });
+  await expect(eye).toBeFocused();
+  const eyeRing = await eye.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { style: cs.outlineStyle, width: parseFloat(cs.outlineWidth), shadow: cs.boxShadow };
+  });
+  expect(eyeRing.style !== "none" && eyeRing.width > 0 || eyeRing.shadow !== "none").toBe(true);
+
+  await eye.click();
+  const rowAfterClick = await password.evaluate((el) => getComputedStyle(el.parentElement!).borderTopColor);
+  expect(rowAfterClick).not.toBe("rgb(201, 168, 76)");
+
   await page.getByRole("textbox", { name: "Password" }).fill("wrong-password-1");
   await page.getByRole("button", { name: "Accedi", exact: true }).last().click();
-  const banner = page.getByRole("alert");
+  const banner = page.locator("form, [role=main], main").first().getByRole("alert").or(page.getByRole("alert").filter({ hasText: /\S/ })).first();
   await expect(banner).toBeVisible();
   const bg = await banner.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(bg).toBe("rgba(198, 40, 40, 0.92)");
