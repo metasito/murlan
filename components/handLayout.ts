@@ -149,6 +149,8 @@ export interface HandRow {
   heldCeiling: number;
   /** How far a chosen card rises: `chosenLift` of the room under `ceiling`. */
   lift: number;
+  /** The most the row's cards and their tilt occupy above the hand window's floor, at rest. */
+  reach: number;
   /** The row's baseline, off the hand zone's centre. */
   base: number;
   /** Where an exchange's flying card retires, above the row's baseline. */
@@ -241,6 +243,7 @@ export function layoutHandRow(input: {
     arcRise,
     tiltOverhang,
     lift,
+    reach,
     topClearance: fanRise + tiltOverhang,
     // Level with the fan's own high point: the card is lifted out of the hand, not thrown into the
     // air, and a rise the row can state is a rise the window can clear.

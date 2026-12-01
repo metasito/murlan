@@ -63,8 +63,8 @@ export function CHIP_H(scale: number): number {
 }
 /**
  * The band the hand zone keeps above its row: what a chosen card rises into before it leaves the
- * zone. It is layout, not the lift: `chosenLift` (`handLayout.ts`) goes past it where the table has
- * room under the pile, and sizing the zone to the full lift would move every other band.
+ * zone. It is layout, not the lift: `chosenLift` (`handLayout.ts`) goes past it, into the room
+ * `tableLayout` leaves under the pile, and sizing the zone to the full lift would move every other band.
  */
 const HEADROOM_SHARE = 16 / 90;
 export function handRowHeadroom(cardH: number): number {

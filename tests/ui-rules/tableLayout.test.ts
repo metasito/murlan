@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { BACK_SCALE, CARD_H, FIELD_SCALE, HAND_SCALE, handCardSize } from "../../components/cardFaceModel.ts";
-import { layoutHandRow } from "../../components/handLayout.ts";
+import { chosenLift, layoutHandRow } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { drawnFanBounds, fanPoint, seatFanArc } from "../../components/fanGeometry.ts";
 import type { CardFrom } from "../../components/flightPose.ts";
@@ -26,10 +26,11 @@ import { readExchangeLegs } from "../../components/table/exchangeModel.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { sideSlotHeight, topBandHeight } from "../../components/tableFrame.ts";
 import { noticeBox } from "../../components/table/noticeModel.ts";
-import { ownSlotFrom, PILE_MIN_H, tableLayout, type Delta, type TableLayout } from "../../components/tableLayout.ts";
+import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { clientSources, scanSources } from "../helpers/sourceScan.ts";
-import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
+import { phoneTable } from "../helpers/phoneTable.ts";
+import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const scan = (pattern: RegExp) => scanSources(pattern, clientSources(repoRoot));
@@ -43,7 +44,8 @@ describe("anchors", () => {
   const at = (scale = 1) => tableLayout({ width: 800 * scale, height: 390 * scale, insets: NO_INSETS });
   const base = at();
   const midTop = (l: TableLayout) => l.frame.tableTop + topBandHeight(l.scale);
-  const pileY = (l: TableLayout) => midTop(l) + (l.window.height - l.frame.surplus - midTop(l) - l.handZoneH) / 2;
+  const pileY = (l: TableLayout) => l.anchors.pile.y;
+  const midCentre = (l: TableLayout) => midTop(l) + (l.window.height - l.frame.surplus - midTop(l) - l.handZoneH) / 2;
 
   test("the frame under these numbers: the rail on the left, the away pad on the right", () => {
     assert.deepEqual([base.frame.tableLeft, base.frame.tableRight, base.frame.tableTop, base.frame.surplus], [58, 58, 13, 0]);
@@ -114,7 +116,8 @@ describe("anchors", () => {
     // tableW = 800-58-58 = 684, so the pile and the top ring sit on the window's centre line, x = 58+342 = 400.
     assert.deepEqual(a.bottom, { x: 400, y: 390 - base.handZoneH / 2 });
     assert.deepEqual(a.top, { x: 400, y: 75.5 });
-    assert.deepEqual(a.pile, { x: 400, y: pileY(base) });
+    assert.equal(a.pile.x, 400);
+    assert.ok(a.pile.y <= midCentre(base), "the pile stands at the middle band's centre, or higher for a chosen card's lift");
     assert.deepEqual(a.left, { x: 82.5, y: midTop(base) + sideSlotHeight(1) / 2 });
     assert.deepEqual(a.right, { x: 717.5, y: a.left.y });
   });
@@ -213,6 +216,47 @@ test("the give's ask stands clear of a picked card's lift, and on the table belo
       assert.ok(liftedTop - foot > 0, `${width}×${height} at ${name}: the ask overlaps a lifted card by ${foot - liftedTop}`);
       assert.ok(l.pileNote.top - foot > 0, `${width}×${height} at ${name}: the ask overlaps the pile note`);
       assert.ok(foot - askH - l.chipsBottom > 0, `${width}×${height} at ${name}: the ask of height ${askH} reaches into the chips`);
+    }
+  }
+});
+
+/** The arc's solver moves a hand's reach by this much between counts on its plateau. */
+const REACH_NOISE = 0.25;
+
+test("a chosen card rises its whole lift wherever the middle band has room, and the room left where it has not", () => {
+  let least = Infinity;
+  for (const { width, height } of WINDOWS) {
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = phoneTable(width, height, insets);
+      const size = handCardSize(l.scale, true, false);
+      const what = `${width}×${height} at ${name}`;
+      const handFloor = l.handWindow.y + l.handWindow.h;
+      const pileFoot = l.anchors.pile.y + CARD_H(l.scale * FIELD_SCALE) / 2 + PILE_HAND_GAP * l.scale;
+      const full = chosenLift(size.h, Infinity);
+      const atBandTop = l.anchors.pile.y <= l.midBand.y + Math.max(PILE_MIN_H, CARD_H(l.scale * FIELD_SCALE)) / 2 + 1e-6;
+      for (const n of [13, WIDEST_DEAL]) {
+        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
+        least = Math.min(least, row.lift / full);
+        if (!atBandTop) assert.ok(row.lift >= full - REACH_NOISE, `${what}, ${n} cards: the lift is ${row.lift} of ${full} with the pile clear of the band's top`);
+        assert.ok(handFloor - row.reach - row.lift >= pileFoot - REACH_NOISE, `${what}, ${n} cards: a lifted card reaches ${pileFoot - (handFloor - row.reach - row.lift)} into the pile`);
+      }
+      assert.ok(l.pile.y >= l.midBand.y - 1e-6, `${what}: the pile box rises above the middle band`);
+    }
+  }
+  assert.ok(least >= 0.5, `the least lift across the matrix is ${least} of the whole`);
+});
+
+test("the widest deal the table is laid out for is the widest the engine deals", () => {
+  assert.equal(WIDEST_DEAL, Math.max(...([2, 3, 4] as const).map((seats) => Math.max(...dealCards(seats).hands.map((h) => h.length)))));
+});
+
+test("the pile box stays inside the middle band at every window and safe area", () => {
+  for (const { width, height } of WINDOWS) {
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = phoneTable(width, height, insets);
+      const what = `${width}×${height} at ${name}`;
+      assert.ok(l.pile.y >= l.midBand.y - 1e-6, `${what}: the pile box rises ${l.midBand.y - l.pile.y} above the middle band`);
+      assert.ok(l.pileBand.h >= PILE_MIN_H - 1e-6, `${what}: the pile band is ${l.pileBand.h} tall`);
     }
   }
 });
@@ -353,7 +397,8 @@ describe("the middle band, the hand zone and the hand window", () => {
       assert.ok(right.x > l.pileBand.x + l.pileBand.w && right.x + right.w < l.midBand.x + l.midBand.w, `${what}: the right slot sits inside its column`);
       near(l.pileBand.x + l.pileBand.w / 2, l.anchors.pile.x, `${what} pile x`);
       near(l.pileBand.y + l.pileBand.h / 2, l.anchors.pile.y, `${what} pile y`);
-      near(l.pileBand.h, l.midBand.h, `${what} pile band height`);
+      near(l.pileBand.y, l.midBand.y, `${what} pile band top`);
+      assert.ok(l.pileBand.h <= l.midBand.h + 1e-9, `${what}: the pile band stays inside the middle band`);
       assert.deepEqual([l.pile.x, l.pile.w, l.pile.h], [l.pileBand.x, l.pileBand.w, PILE_MIN_H], `${what}: the pile is the band's width at its least height`);
       near(l.pile.y + l.pile.h / 2, l.anchors.pile.y, `${what} pile centred`);
       assert.ok(l.pile.y + l.pile.h < l.handZone.y, `${what}: the pile's box stops short of the hand zone`);
