@@ -29,7 +29,7 @@ export function keysShown(i: { roundOver: boolean; isFinished: boolean; exchange
 }
 
 /** Seconds left at which the clock-running-out sound starts. */
-export const CLOCK_RUNNING_OUT_SECONDS = 4;
+export const CLOCK_RUNNING_OUT_SECONDS = 5;
 /** …and the share of the clock it spends visibly urgent. */
 const URGENT_FRACTION = 0.4;
 
