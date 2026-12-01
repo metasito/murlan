@@ -890,7 +890,7 @@ export function GameTable({
   });
   const countdown = useCountdown(turn.window);
   const keyClock = useKeyClock(countdown, turn.keyClock);
-  const keys = keysShown({ roundOver: gameState.roundOver, isFinished, exchangeOpen: exchange.open, matchOnTable });
+  const keys = keysShown({ roundOver: gameState.roundOver, isFinished, exchangeOpen: exchange.open, isNewTrick, matchOnTable });
   const passaFade = useReachFade(keys.passa);
   const giocaFade = useReachFade(keys.gioca);
   const handFade = useReachFade(keys.hand);

@@ -51,7 +51,7 @@ describe("passKeyOf", () => {
 });
 
 describe("keysShown", () => {
-  const base = { roundOver: false, isFinished: false, exchangeOpen: false, matchOnTable: false };
+  const base = { roundOver: false, isFinished: false, exchangeOpen: false, isNewTrick: false, matchOnTable: false };
 
   test("both keys and the hand while a round is being played", () => {
     assert.deepEqual(keysShown(base), { passa: true, gioca: true, hand: true });

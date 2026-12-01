@@ -206,6 +206,7 @@ export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void
     if (reduceMotion) {
       cancelAnimation(fade);
       fade.set(target);
+      if (target === 1 && onShown) onShown(true);
       return;
     }
     fade.set(
@@ -220,9 +221,8 @@ export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void
 
 /** `useFocusFade` for something tapped: out of reach as soon as it starts to go, and back in reach only once it has faded in. */
 export function useReachFade(shown: boolean) {
-  const reduceMotion = usePrefersReducedMotion();
   const [arrived, setArrived] = useState(shown);
   if (!shown && arrived) setArrived(false);
   const style = useFocusFade(!shown, setArrived);
-  return { style, pointerEvents: shown && (arrived || reduceMotion) ? undefined : ("none" as const) };
+  return { style, pointerEvents: shown && arrived ? undefined : ("none" as const) };
 }
