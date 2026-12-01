@@ -70,7 +70,7 @@ describe('back on the live online table', () => {
     await view.unmount();
   });
 
-  it('lets back through once the match is decided', async () => {
+  it('leaves the room without a question once the match is decided, then lets the router go', async () => {
     const view = await mount();
     await view.socket().deliver('game:state', wire(live, 0), () => {});
     await view.socket().deliver(
@@ -81,6 +81,11 @@ describe('back on the live online table', () => {
         matchWinnerIds: ['player_0'],
       })
     );
+    expect(mockGuard.prevent).toBe(true);
+
+    await act(async () => mockGuard.onPrevented!(POP));
+    expect(view.queryByText(locale['onlineGame.quitConfirmTitle'])).toBeNull();
+    expect(view.socket().sentAs('room:leave')).toHaveLength(1);
     expect(mockGuard.prevent).toBe(false);
     await view.unmount();
   });

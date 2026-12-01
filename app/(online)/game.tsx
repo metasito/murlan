@@ -141,9 +141,9 @@ export default function OnlineGameScreen() {
     [matchIsOver, t, leaveRoom]
   );
 
-  // Off once the match is decided or the table abandoned, and while the room is being left:
-  // `router.replace` fires `beforeRemove` too, and a guard left on then holds the player here.
-  useBackGuard(!!gameState && !matchIsOver && !playerLeft && !leftTable, requestLeave);
+  // Off only once the table is gone: leaveRoom clears `gameState` before the router replaces away,
+  // and a guard left on during that `router.replace` would hold the player here.
+  useBackGuard(!!gameState, requestLeave);
 
   // No state yet: the first `game:state` is either still in flight or was never
   // coming, because the request that would have produced it was refused. The
