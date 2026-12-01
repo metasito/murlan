@@ -247,16 +247,17 @@ export function PassaButton({
         onPressIn={() => setPress(true)}
         onPressOut={() => setPress(false)}
         disabled={!canPass}
-        style={[
-          styles.actionBtnInner,
-          { borderRadius: BTN_RADIUS * scale, overflow: "hidden" },
-          canPass && onlyMove && styles.passBtnOnlyMove,
-        ]}
+        style={[styles.actionBtnInner, { borderRadius: BTN_RADIUS * scale, overflow: "hidden" }]}
         accessibilityLabel={a11yLabel}
         {...a11yState({ role: "button", disabled: !canPass })}
       >
         {canPass ? (
-          <>
+          // The ring borders this surface, not the key: a border on the key takes the label's room, which PASSA needs at the font cap (tests/e2e/a11yOverlays.spec.ts).
+          <View
+            testID="btn-passa-surface"
+            pointerEvents="none"
+            style={[styles.passBtnSurface, { borderRadius: BTN_RADIUS * scale }, onlyMove && styles.passBtnOnlyMove]}
+          >
             <LinearGradient
               colors={pressed ? PASS_GRADIENT_PRESSED : PASS_GRADIENT}
               locations={PASS_GRADIENT_LOCATIONS}
@@ -267,7 +268,7 @@ export function PassaButton({
               pointerEvents="none"
               style={[StyleSheet.absoluteFill, styles.btnFlash, flashStyle]}
             />
-          </>
+          </View>
         ) : (
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.btnDimFace]} />
         )}
@@ -293,13 +294,14 @@ const styles = StyleSheet.create({
   // native shadow is clipped by its own view's bounds. Corner-clipping the
   // gradient happens one level in, on the face.
   actionBtn: { ...Shadow.dark },
+  passBtnSurface: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" },
+  passBtnOnlyMove: { borderWidth: 2, borderColor: Colors.goldStrong },
   // Off the viewer's turn a key is dark rather than a faded version of its lit
   // self: muted ink on an opaque surface, the pair held to 3:1 by
   // tests/native/tableTextContrast.test.tsx, with no gradient behind it to fight.
   // The surface, not an edge, keeps it a key on the black beside the felt: a
   // rounded hairline there lands on the screen's bottom edge and renders
   // differently per pixel density.
-  passBtnOnlyMove: { borderWidth: 2, borderColor: Colors.goldStrong },
   btnDimFace: { backgroundColor: Colors.bgSurface },
   btnDimLabel: { color: Colors.textMuted },
   actionBtnInner: { flex: 1 },

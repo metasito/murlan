@@ -74,7 +74,10 @@ const tap = async (c: Card) => {
   });
 };
 
-const passaBorder = () => StyleSheet.flatten(screen.getByTestId('btn-passa').props.style).borderWidth;
+const passaBorder = () => {
+  expect(StyleSheet.flatten(screen.getByTestId('btn-passa').props.style).borderWidth).toBeUndefined();
+  return StyleSheet.flatten(screen.getByTestId('btn-passa-surface').props.style).borderWidth;
+};
 
 describe('the legal plays of a hand', () => {
   beforeEach(() => {
