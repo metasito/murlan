@@ -12,7 +12,22 @@ export const INSETS: Record<string, EdgeInsets> = {
   "62/21/62": { top: 0, left: 62, bottom: 21, right: 62 },
   "62/0": { top: 0, left: 62, bottom: 0, right: 0 },
   "24/48/0/48": { top: 24, left: 48, bottom: 0, right: 48 },
+  "gesture 16": { top: 0, left: 0, bottom: 16, right: 0 },
+  "gesture 24": { top: 0, left: 0, bottom: 24, right: 0 },
+  "cutout and gesture 24": { top: 0, left: 48, bottom: 24, right: 48 },
 };
+
+/** Every window the table is laid out for: the phones, and the small Androids between them. */
+export const WINDOWS: readonly { width: number; height: number }[] = [
+  { width: 568, height: 320 },
+  { width: 640, height: 360 },
+  { width: 667, height: 375 },
+  { width: 720, height: 360 },
+  { width: 844, height: 390 },
+  { width: 874, height: 402 },
+  { width: 932, height: 430 },
+  { width: 956, height: 440 },
+];
 
 export function phoneTable(width: number, height: number, insets: EdgeInsets = NO_INSETS): TableLayout {
   return tableLayout({ width, height, insets });

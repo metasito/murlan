@@ -29,7 +29,7 @@ import { noticeBox } from "../../components/table/noticeModel.ts";
 import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { clientSources, scanSources } from "../helpers/sourceScan.ts";
-import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
+import { INSETS, phoneTable, WINDOWS } from "../helpers/phoneTable.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const scan = (pattern: RegExp) => scanSources(pattern, clientSources(repoRoot));
@@ -243,6 +243,17 @@ test("a chosen card rises its whole lift on every phone, the pile standing high 
 
 test("the widest deal the table is laid out for is the widest the engine deals", () => {
   assert.equal(WIDEST_DEAL, Math.max(...([2, 3, 4] as const).map((seats) => Math.max(...dealCards(seats).hands.map((h) => h.length)))));
+});
+
+test("the pile box stays inside the middle band at every window and safe area", () => {
+  for (const { width, height } of WINDOWS) {
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = phoneTable(width, height, insets);
+      const what = `${width}×${height} at ${name}`;
+      assert.ok(l.pile.y >= l.midBand.y - 1e-6, `${what}: the pile box rises ${l.midBand.y - l.pile.y} above the middle band`);
+      assert.ok(l.pileBand.h >= PILE_MIN_H - 1e-6, `${what}: the pile band is ${l.pileBand.h} tall`);
+    }
+  }
 });
 
 describe("ownSlotFrom", () => {
