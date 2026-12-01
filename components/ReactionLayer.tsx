@@ -45,7 +45,6 @@ const EMOJI_Z = Layer.held + 1;
 /** How long a reaction stays on screen as it rises. */
 const RISE_MS = 1800;
 const RISE_PX = -80;
-/** The glyph's share of the knob, as the menu knob beside it draws its own. */
 const TRIGGER_GLYPH = 0.45;
 const PANEL_RADIUS = Radius.md + 4;
 

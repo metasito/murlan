@@ -1,6 +1,5 @@
-// One settings row, for the settings menu and the table's settings sheet: a glyph, a label and an
-// optional hint, then the control beside them or, `stacked`, under them. A caller that passes
-// `scale` is drawing inside the table, whose text is capped (TableText) and whose box is scaled.
+// One settings row for the settings menu and the table's settings sheet. The sheet passes `scale`
+// and gets capped text (TableText); the menu leaves it out and gets plain text at scale 1.
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -11,7 +10,6 @@ import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 
 const ICON = 18;
 const ICON_GUTTER = 22;
-/** Hairlines start where the labels do, past the glyph column. */
 const HAIRLINE_INSET = ICON_GUTTER + Spacing.cosy;
 
 export function SettingsRow({
