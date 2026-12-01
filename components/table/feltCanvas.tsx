@@ -42,7 +42,7 @@ import type { Pixels } from "@/lib/diagnostics/lampLegibility";
 import { CardGlow, Colors, motionMs, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { afterFrames } from "@/lib/motion";
-import { DESIGN, LIGHT_ABOVE, lightUniforms, SWAY, type Lamp, type LampNow, type Pool } from "./lampRig";
+import { DESIGN, LAMP_TARGETS, LIGHT_ABOVE, lightUniforms, SWAY, type Lamp, type LampNow, type Pool } from "./lampRig";
 import { isRested, NOT_SHOWN, nextShown, type Shown } from "./restEnds";
 import type { GlossTracks } from "./glossTrackStore";
 import { useGreyLayer } from "./greyLayer";
@@ -389,7 +389,7 @@ function settledAim(s: Lamp): string {
 }
 
 const CLOTH_ENDS = [-SWAY, SWAY] as const;
-const CACHED_TARGETS = 3;
+const CACHED_TARGETS = LAMP_TARGETS.length;
 const CACHED_CLOTHS = CACHED_TARGETS * CLOTH_ENDS.length;
 
 /** The cloth with the lamp `lean` points off its target, unflared, on the canvas's own device pixels: lit from the planes, or in one pass where there are none. */
