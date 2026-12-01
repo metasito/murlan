@@ -198,6 +198,138 @@ async function record(page: Page, ms: number): Promise<FrameReport> {
   return recording.stop();
 }
 
+/** What a resting table costs, per second over one window. */
+interface RestReport {
+  taskMsPerS: number;
+  scriptMsPerS: number;
+  recalcPerS: number;
+  mainFramesPerS: number;
+  drawnFramesPerS: number;
+  beginFramesPerS: number;
+  timersPerS: number;
+  rafPerS: number;
+  gpuMsPerS: number;
+  cpuMsPerS: number;
+  running: number;
+  heapMB: number;
+}
+
+interface TraceEvent {
+  name: string;
+  ph: string;
+  ts: number;
+  args?: { data?: Record<string, unknown> };
+}
+
+const REST_CATEGORIES = [
+  "devtools.timeline",
+  "blink.animations",
+  "disabled-by-default-devtools.timeline",
+  "disabled-by-default-devtools.timeline.frame",
+].join(",");
+
+/** Runs `during` under a trace of the page and returns the events it recorded, with the CDP session still open for `DOM.describeNode`. */
+async function traced(page: Page, during: () => Promise<void>): Promise<{ events: TraceEvent[]; cdp: CDPSession }> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  const events: TraceEvent[] = [];
+  cdp.on("Tracing.dataCollected", (chunk) => void events.push(...(chunk.value as unknown as TraceEvent[])));
+  await cdp.send("Tracing.start", { categories: REST_CATEGORIES, transferMode: "ReportEvents" });
+  await during();
+  const done = new Promise<void>((resolve) => cdp.once("Tracing.tracingComplete", () => resolve()));
+  await cdp.send("Tracing.end");
+  await done;
+  return { events, cdp };
+}
+
+/** Per-second cost of a table left alone for `ms`, on the figures § 5 of the plan lists. */
+async function restCost(page: Page, ms: number): Promise<RestReport & { histogram: Record<string, number> }> {
+  const cdp = await page.context().newCDPSession(page);
+  const browserCdp = await page.context().browser()!.newBrowserCDPSession();
+  await cdp.send("Performance.enable");
+  const metrics = async () => {
+    const { metrics: all } = await cdp.send("Performance.getMetrics");
+    const of = (name: string) => all.find((m) => m.name === name)?.value ?? 0;
+    return { task: of("TaskDuration"), script: of("ScriptDuration"), recalc: of("RecalcStyleCount") };
+  };
+  const cpu = async () => {
+    const { processInfo } = await browserCdp.send("SystemInfo.getProcessInfo");
+    return { gpu: processInfo.filter((p) => p.type === "GPU").reduce((n, p) => n + p.cpuTime, 0), all: processInfo.reduce((n, p) => n + p.cpuTime, 0) };
+  };
+  let from!: Awaited<ReturnType<typeof metrics>> & { gpu: number; all: number };
+  let to!: typeof from;
+  const { events, cdp: traceCdp } = await traced(page, async () => {
+    await page.evaluate(() => performance.mark("rest-start"));
+    from = { ...(await metrics()), ...(await cpu()) };
+    // fixed wait on purpose: the window is the measurement
+    await page.waitForTimeout(ms);
+    to = { ...(await metrics()), ...(await cpu()) };
+    await page.evaluate(() => performance.mark("rest-end"));
+  });
+  const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length);
+  const heap = await cdp.send("Runtime.getHeapUsage");
+  await Promise.all([cdp.detach(), browserCdp.detach(), traceCdp.detach()]);
+
+  const at = (name: string) => events.find((e) => e.name === name)?.ts ?? 0;
+  const [t0, t1] = [at("rest-start"), at("rest-end")];
+  const inWindow = events.filter((e) => e.ts >= t0 && e.ts <= t1);
+  const histogram: Record<string, number> = {};
+  for (const e of inWindow) histogram[e.name] = (histogram[e.name] ?? 0) + 1;
+  const seconds = ms / 1000;
+  const perS = (n: number) => +(n / seconds).toFixed(1);
+  const count = (...names: string[]) => names.reduce((n, name) => n + (histogram[name] ?? 0), 0);
+  return {
+    taskMsPerS: perS((to.task - from.task) * 1000),
+    scriptMsPerS: perS((to.script - from.script) * 1000),
+    recalcPerS: perS(to.recalc - from.recalc),
+    mainFramesPerS: perS(count("BeginMainThreadFrame")),
+    drawnFramesPerS: perS(count("DrawFrame")),
+    beginFramesPerS: perS(count("BeginFrame")),
+    timersPerS: perS(count("TimerFire")),
+    rafPerS: perS(count("FireAnimationFrame")),
+    gpuMsPerS: perS((to.gpu - from.gpu) * 1000),
+    cpuMsPerS: perS((to.all - from.all) * 1000),
+    running,
+    heapMB: +(heap.usedSize / 2 ** 20).toFixed(1),
+    histogram: Object.fromEntries(Object.entries(histogram).filter(([, n]) => n > seconds)),
+  };
+}
+
+/** Compositor failures Chrome logged while `open` ran, by the element they ran on. Chrome writes an `Animation` event when an animation starts, or fails to, so the trace has to cover the table opening. */
+async function compositeFailures(page: Page, open: () => Promise<void>): Promise<{ total: number; failed: { name: string; target: string; flags: number }[] }> {
+  const { events, cdp } = await traced(page, open);
+  const animations = events.filter((e) => e.name === "Animation" && e.ph === "b");
+  const failed = [];
+  for (const e of animations.filter((a) => a.args?.data?.compositeFailed)) {
+    const data = e.args!.data!;
+    let target = "gone";
+    try {
+      const { node } = await cdp.send("DOM.describeNode", { backendNodeId: Number(data.nodeId) });
+      const attrs = node.attributes ?? [];
+      const id = attrs[attrs.indexOf("data-testid") + 1];
+      target = `${node.nodeName.toLowerCase()}${id ? `[${id}]` : ""}`;
+    } catch {
+      // The element a rebuilt animation ran on is gone by now.
+    }
+    failed.push({ name: String(data.displayName ?? data.name ?? ""), target, flags: Number(data.compositeFailed) });
+  }
+  await cdp.detach();
+  return { total: animations.length, failed };
+}
+
+/** What a 3 s trace at rest shows requesting animation frames, by the function that asked. The wrapper goes in before the page loads. */
+const RAF_OWNERS = () => {
+  const w = window as unknown as { __rafOwners: Record<string, number> };
+  w.__rafOwners = {};
+  const request = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback) => {
+    const frames = (new Error().stack ?? "").split("\n").slice(2, 4).map((l) => l.trim().replace(/^at /, "").slice(0, 110));
+    const key = frames.join(" < ");
+    w.__rafOwners[key] = (w.__rafOwners[key] ?? 0) + 1;
+    return request(callback);
+  };
+};
+
 /** The viewer holds the lead or the turn: nothing but ambient motion is running. */
 async function waitForViewerTurn(page: Page): Promise<void> {
   await page
@@ -638,5 +770,110 @@ test.describe("web frame performance", () => {
     perfLine("throttled-load", load);
 
     expect(load.lcp, "no largest-contentful-paint was observed").toBeGreaterThan(0);
+  });
+});
+
+/** After the viewer's turn begins, the lamp has glided and its sway alone moves the light: 5 s is past the glide's own length. */
+const REST_AFTER_MS = 5_000;
+const REST_WINDOW_MS = 10_000;
+
+/** The ambient groups, each as the selector whose animation the bisect switches off. */
+const AMBIENT_GROUPS = {
+  motes: '[data-testid="air-mote"]',
+  moth: '[data-testid="air"] > div > div:not([data-testid])',
+  gloss: '[data-testid="card-gloss"] *',
+  endB: '*:has(> [data-testid="felt-end-b"])',
+} as const;
+
+async function openRestingTable(page: Page, baseURL: string): Promise<void> {
+  await page.setViewportSize(PHONE_VIEWPORT);
+  await resumeSaved(page, baseURL, TURN_SAVE);
+  await waitForViewerTurn(page);
+  await skiaFelt(page);
+  // fixed wait on purpose: the lamp's glide has to end before the table is at rest
+  await page.waitForTimeout(REST_AFTER_MS);
+}
+
+test.describe("rest attribution", () => {
+  test.setTimeout(5 * 60_000);
+
+  for (const rate of [1, PHONE_CPU_RATE]) {
+    test(`rest-dpr3-${rate}x: what a resting table costs`, async ({ page, baseURL }) => {
+      await openRestingTable(page, baseURL!);
+      await throttleCpu(page, rate);
+      const rest = await restCost(page, REST_WINDOW_MS);
+      perfLine(`rest-dpr3-${rate}x`, rest);
+      expect(rest.beginFramesPerS, "the trace saw no frames, so nothing was measured").toBeGreaterThan(1);
+      expect(rest.running, "no ambient animation was running at rest").toBeGreaterThan(10);
+    });
+  }
+
+  test("the ambient animations are all on the compositor", async ({ page, baseURL }) => {
+    const seen = await compositeFailures(page, () => openRestingTable(page, baseURL!));
+    perfLine("composite", { animations: seen.total, failed: seen.failed });
+    expect(seen.total, "the trace saw no animation start").toBeGreaterThan(10);
+  });
+
+  test.describe("with reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+    test("rest-dpr3-1x-reduced: the control", async ({ page, baseURL }) => {
+      await openRestingTable(page, baseURL!);
+      perfLine("rest-dpr3-1x-reduced", await restCost(page, REST_WINDOW_MS));
+    });
+  });
+
+  test("bisect: switching an ambient group off one at a time", async ({ page, baseURL }) => {
+    await openRestingTable(page, baseURL!);
+    perfLine("bisect-none", await restCost(page, REST_WINDOW_MS));
+    for (const [group, selector] of Object.entries(AMBIENT_GROUPS)) {
+      const found = await page.locator(selector).count();
+      await page.addStyleTag({ content: `${selector} { animation: none !important; }` });
+      perfLine(`bisect-${group}-off`, { found, ...(await restCost(page, REST_WINDOW_MS)) });
+    }
+    const everything = Object.values(AMBIENT_GROUPS).join(", ");
+    await page.addStyleTag({ content: `${everything} { animation: none !important; }` });
+    perfLine("bisect-all-off", await restCost(page, REST_WINDOW_MS));
+  });
+
+  test("animation-frame owners at rest", async ({ page, baseURL }) => {
+    await page.addInitScript(RAF_OWNERS);
+    await openRestingTable(page, baseURL!);
+    const before = await page.evaluate(() => ({ ...(window as unknown as { __rafOwners: Record<string, number> }).__rafOwners }));
+    // fixed wait on purpose: counting requests over elapsed time
+    await page.waitForTimeout(3_000);
+    const after = await page.evaluate(() => (window as unknown as { __rafOwners: Record<string, number> }).__rafOwners);
+    const owners = Object.entries(after)
+      .map(([caller, n]) => [caller, n - (before[caller] ?? 0)] as const)
+      .filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1]);
+    perfLine("raf-owners", { over3s: owners.slice(0, 12) });
+  });
+
+  test("rebuild cost at phone speed", async ({ page, baseURL }) => {
+    test.skip(process.env.PERF_URL !== undefined, "the measures exist in an e2e build only");
+    await openRestingTable(page, baseURL!);
+    await page.evaluate(() => performance.clearMeasures());
+    await throttleCpu(page, PHONE_CPU_RATE);
+    await page.evaluate(() => {
+      const w = window as unknown as { __long: number[] };
+      w.__long = [];
+      new PerformanceObserver((list) => w.__long.push(...list.getEntries().map((e) => +e.duration.toFixed(0)))).observe({ entryTypes: ["longtask"] });
+    });
+    await throttleCpu(page, 1);
+    await playCards(page, TURN_LEAD);
+    await throttleCpu(page, PHONE_CPU_RATE);
+    await waitForViewerTurn(page);
+    // fixed wait on purpose: the settle that follows the last glide rebuilds the ambience
+    await page.waitForTimeout(8_000);
+    const read = await page.evaluate(() => ({
+      long: (window as unknown as { __long: number[] }).__long,
+      measures: Object.fromEntries(
+        [...new Set(performance.getEntriesByType("measure").map((e) => e.name))].map((name) => {
+          const of = performance.getEntriesByName(name, "measure").map((e) => +e.duration.toFixed(1));
+          return [name, of];
+        })
+      ),
+    }));
+    perfLine("rebuild-4x", read);
   });
 });
