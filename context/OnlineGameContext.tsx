@@ -20,7 +20,9 @@ import {
   roundOverSchema,
   gameStateSchema,
   roomStateSchema,
+  turnDeadlineSchema,
   type StateOrder,
+  type TurnDeadline,
   type WireGameState,
   type WireRoomState,
   type RatingAfter,
@@ -293,10 +295,7 @@ export function useServerError(surface: ServerNotice["surface"]): ServerError | 
   );
 }
 
-export interface TurnDeadline {
-  turnDeadlineMs?: number;
-  turnSecondsRemaining: number;
-}
+export type { TurnDeadline };
 
 const NO_TURN_DEADLINE: TurnDeadline = { turnSecondsRemaining: 0 };
 
@@ -710,12 +709,18 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       rejoin.attempt();
     };
 
+    const onTurnDeadline = (raw: unknown) => {
+      const parsed = turnDeadlineSchema.safeParse(raw);
+      if (!parsed.success) return unreadable("game:turn_deadline", parsed.error);
+      setTurnDeadline(parsed.data);
+    };
+
     socket?.on("game:started", onGameStarted);
     socket?.on("connect", onConnect);
     socket?.on("room:state", onRoomState);
     socket?.on("room:error", onRoomError);
     socket?.on("game:state", onGameState);
-    socket?.on("game:turn_deadline", setTurnDeadline);
+    socket?.on("game:turn_deadline", onTurnDeadline);
     socket?.on("game:error", refuse);
     socket?.on("game:notification", onGameNotification);
     socket?.on("game:round_over", onRoundOver);
@@ -735,7 +740,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       socket?.off("room:state", onRoomState);
       socket?.off("room:error", onRoomError);
       socket?.off("game:state", onGameState);
-      socket?.off("game:turn_deadline", setTurnDeadline);
+      socket?.off("game:turn_deadline", onTurnDeadline);
       socket?.off("game:error", refuse);
       socket?.off("game:notification", onGameNotification);
       socket?.off("game:round_over", onRoundOver);

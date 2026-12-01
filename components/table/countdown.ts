@@ -15,8 +15,9 @@ export function countdownStep(
   c: Countdown | undefined,
   i: { key: string; running: boolean; now: number; totalMs: number }
 ): Countdown {
-  if (!c || c.key !== i.key || c.totalMs !== i.totalMs) {
-    return { key: i.key, totalMs: i.totalMs, ranMs: 0, since: i.running ? i.now : null, expired: i.totalMs <= 0 };
+  const totalMs = Number.isFinite(i.totalMs) ? Math.max(0, i.totalMs) : 0;
+  if (!c || c.key !== i.key || c.totalMs !== totalMs) {
+    return { key: i.key, totalMs, ranMs: 0, since: i.running ? i.now : null, expired: totalMs === 0 };
   }
   if (c.expired) return c;
   const ranMs = c.ranMs + (c.since === null ? 0 : i.now - c.since);

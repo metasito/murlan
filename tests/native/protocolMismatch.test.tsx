@@ -43,3 +43,21 @@ describe('a game:state this bundle cannot read', () => {
     await view.unmount();
   });
 });
+
+describe('a game:turn_deadline this bundle cannot read', () => {
+  beforeEach(async () => {
+    mockReportError.mockClear();
+    await AsyncStorage.clear();
+  });
+
+  it('with no seconds in it, is refused as a game:state is, rather than counted as NaN', async () => {
+    const view = await mount();
+
+    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 1_000 } as never);
+
+    expect(mockReportError).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('game:turn_deadline') }));
+    await waitFor(async () => expect(await AsyncStorage.getItem(ACTIVE_ROOM_KEY)).toBeNull());
+    expect(screen.getByText(t('updateRequired.title'))).toBeTruthy();
+    await view.unmount();
+  });
+});
