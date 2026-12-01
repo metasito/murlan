@@ -613,6 +613,8 @@ export function GameTable({
     kickStyle,
     giocaRejectX,
     rejectPlay,
+    passaRejectX,
+    rejectPass,
     shakeStyle,
     tableMotion,
   } = useTableFeedback({
@@ -811,13 +813,19 @@ export function GameTable({
   // dependency, `react-hooks/preserve-manual-memoization` refuses this memo and
   // React Compiler skips the whole component.
   const handlePass = useCallback(() => {
+    if (isMyTurn && !isFinished && isNewTrick) {
+      event([{ kind: "reject" }]);
+      showRefusal(t("gameTable.passLeadHint"));
+      rejectPass();
+      return;
+    }
     if (!canPassNowOf({ isMyTurn, isFinished, isNewTrick })) return;
     // Haptic only: the pass sound follows the committed state, so firing it
     // here as well would double the viewer's own pass.
     uiFeedback("light");
     selection.set({ ...settle(selection.get(), heldIds, selectionMode), ids: [] });
     onPass();
-  }, [isMyTurn, isFinished, isNewTrick, onPass, selection, heldIds, selectionMode]);
+  }, [isMyTurn, isFinished, isNewTrick, onPass, selection, heldIds, selectionMode, showRefusal, rejectPass, t]);
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
@@ -1226,10 +1234,12 @@ export function GameTable({
                 <View style={[styles.handButton, layout.placed.passa]}>
                   <PassaButton
                     canPass={canPass}
+                    turn={isMyTurn && !isFinished}
                     onlyMove={passIsOnlyMove}
                     flashStyle={passaFlashStyle}
+                    rejectX={passaRejectX}
                     onPress={handlePass}
-                    a11yLabel={t("gameTable.passA11yLabel")}
+                    a11yLabel={canPass || !isMyTurn || isFinished ? t("gameTable.passA11yLabel") : t("gameTable.passA11yLead")}
                     size={actionBtn}
                     scale={scale}
                   />

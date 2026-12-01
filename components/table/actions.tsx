@@ -6,7 +6,7 @@
 // their metal and in what a press means, so the shared parts are the styles
 // below rather than a component with a variant prop.
 import { useState } from "react";
-import { View, StyleSheet, Pressable, type ViewStyle } from "react-native";
+import { View, StyleSheet, Pressable, PixelRatio, type ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
@@ -23,7 +23,7 @@ import { useOwnedValue } from "@/lib/motion";
 import { cardSpokenName } from "@/lib/cardNames";
 import { Colors, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Shadow, Spacing, TopEdgeLight } from "@/lib/theme";
 import type { Card } from "@/lib/game/gameEngine";
-import { tableFontSize } from "@/components/cardFaceModel";
+import { keyLabelTracking, tableFontSize } from "@/components/cardFaceModel";
 
 const BTN_PRESS_SCALE = 0.94;
 
@@ -46,6 +46,13 @@ const BTN_SUB_FS = 10;
 const CAPS_TRACKING_EM = 0.14;
 const BTN_TRACKING = BTN_LABEL_FS * CAPS_TRACKING_EM;
 const BTN_GLOW = 26;
+
+function keyLabelSize(scale: number) {
+  return {
+    fontSize: tableFontSize(BTN_LABEL_FS, scale),
+    letterSpacing: keyLabelTracking(BTN_TRACKING * scale, PixelRatio.getFontScale()),
+  };
+}
 
 // Raked light across the gold surface: bright at the top-left corner, dropping
 // to goldDark at the bottom-right. The table's most-pressed control is lit a
@@ -170,7 +177,7 @@ export function GiocaButton({
               style={[
                 styles.actionBtnLabel,
                 styles.playBtnLabel,
-                { fontSize: tableFontSize(BTN_LABEL_FS, scale), letterSpacing: BTN_TRACKING * scale },
+                keyLabelSize(scale),
               ]}
             >
               {label}
@@ -194,7 +201,7 @@ export function GiocaButton({
               style={[
                 styles.actionBtnLabel,
                 styles.btnDimLabel,
-                { fontSize: tableFontSize(BTN_LABEL_FS, scale), letterSpacing: BTN_TRACKING * scale },
+                keyLabelSize(scale),
               ]}
             >
               {label}
@@ -208,14 +215,20 @@ export function GiocaButton({
 
 export function PassaButton({
   canPass,
+  turn,
   onlyMove,
   flashStyle,
+  rejectX,
   onPress,
   a11yLabel,
   size,
   scale,
 }: {
   canPass: boolean;
+  /** The turn is the viewer's: the key answers a press, with the pass or with the reason it refuses. */
+  turn: boolean;
+  /** Owned by GameTable — driven by the reject shake. */
+  rejectX: SharedValue<number>;
   /** The rules leave the viewer nothing to play, so PASSA carries the turn on its own. */
   onlyMove: boolean;
   flashStyle: AnimatedStyle<ViewStyle>;
@@ -226,10 +239,10 @@ export function PassaButton({
   scale: number;
 }) {
   const { t } = useTranslation();
-  const { pressed, setPress, scale: pressScale } = usePressScale(canPass);
+  const { pressed, setPress, scale: pressScale } = usePressScale(turn);
 
   const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pressScale.value }],
+    transform: [{ translateX: rejectX.value }, { scale: pressScale.value }],
   }));
 
   return (
@@ -246,10 +259,11 @@ export function PassaButton({
         onPress={onPress}
         onPressIn={() => setPress(true)}
         onPressOut={() => setPress(false)}
-        disabled={!canPass}
         style={[styles.actionBtnInner, { borderRadius: BTN_RADIUS * scale, overflow: "hidden" }]}
         accessibilityLabel={a11yLabel}
-        {...a11yState({ role: "button", disabled: !canPass })}
+        // Operable on the viewer's turn even when leading: the press is answered with the
+        // shake and the reason, which the name carries.
+        {...a11yState(turn ? { role: "button" } : { role: "button", disabled: true })}
       >
         {canPass ? (
           // The ring borders this surface, not the key: a border on the key takes the label's room, which PASSA needs at the font cap (tests/e2e/a11yOverlays.spec.ts).
@@ -278,7 +292,7 @@ export function PassaButton({
             style={[
               styles.actionBtnLabel,
               canPass ? styles.passBtnLabel : styles.btnDimLabel,
-              { fontSize: tableFontSize(BTN_LABEL_FS, scale), letterSpacing: BTN_TRACKING * scale },
+              keyLabelSize(scale),
             ]}
           >
             {t("gameTable.passLabel")}

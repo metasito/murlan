@@ -108,6 +108,9 @@ interface TableFeedback {
   /** Driven by `rejectPlay`; GiocaButton folds it into its own press style. */
   giocaRejectX: SharedValue<number>;
   rejectPlay: () => void;
+  /** Driven by `rejectPass`; PassaButton folds it into its own press style. */
+  passaRejectX: SharedValue<number>;
+  rejectPass: () => void;
   /** The escalation's own shake (#763): a translate, decaying to rest. */
   shakeStyle: AnimatedStyle<ViewStyle>;
   tableMotion: SharedValue<TableMotion>;
@@ -130,6 +133,7 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   const kickY = useOwnedValue(0);
   const kickScale = useOwnedValue(1);
   const giocaRejectX = useOwnedValue(0);
+  const passaRejectX = useOwnedValue(0);
   // The escalation's own shake (#763): a trauma peak, an elapsed clock and the
   // decay window that landed with it — `shakeOffset` reads all four back
   // every frame, riding the table #101 settled — never a second amplitude
@@ -183,9 +187,9 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
     shakeElapsed.set(withTiming(decayMs, { duration: decayMs, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   });
 
-  const reject = () => {
+  const reject = (x: SharedValue<number>) => {
     if (reduceMotionRef.current) return;
-    giocaRejectX.set(
+    x.set(
       withSequence(
         withTiming(BTN_REJECT_TRAVEL, { duration: BTN_REJECT_LEG_MS }),
         withTiming(-BTN_REJECT_TRAVEL, { duration: BTN_REJECT_LEG_MS }),
@@ -222,9 +226,10 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   // A plain closure: the compiler refuses a function that writes a shared value if that function
   // was passed to a hook. The ref holds the first render's, which reads its input through a ref.
   const writers = useRef({ reject });
-  const rejectPlay = useCallback(() => writers.current.reject(), []);
+  const rejectPlay = useCallback(() => writers.current.reject(giocaRejectX), [giocaRejectX]);
+  const rejectPass = useCallback(() => writers.current.reject(passaRejectX), [passaRejectX]);
 
-  return { kickStyle, giocaRejectX, rejectPlay, shakeStyle, tableMotion };
+  return { kickStyle, giocaRejectX, rejectPlay, passaRejectX, rejectPass, shakeStyle, tableMotion };
 }
 
 export function useTableFeedback({
@@ -257,7 +262,7 @@ export function useTableFeedback({
   // a finger is down, and the bomb's punch-in below, which peaks at 1.012 and
   // decays back to 1 within the one beat.
   const passaFlashVal = useOwnedValue(0);
-  const { kickStyle, giocaRejectX, rejectPlay, shakeStyle, tableMotion } = useImpactFeedback(landing, reduceMotion, screenShake, scale);
+  const { kickStyle, giocaRejectX, rejectPlay, passaRejectX, rejectPass, shakeStyle, tableMotion } = useImpactFeedback(landing, reduceMotion, screenShake, scale);
 
   const { moment } = timeline;
   useEffect(() => () => cancelLandingPulses(), []);
@@ -326,6 +331,8 @@ export function useTableFeedback({
     kickStyle,
     giocaRejectX,
     rejectPlay,
+    passaRejectX,
+    rejectPass,
     shakeStyle,
     tableMotion,
   };

@@ -5,7 +5,7 @@
 // one set of numbers serves both card sizes.
 
 import type { Rank, Suit } from "@/lib/game/gameEngine";
-import { TOUCH_TARGET_MIN } from "../lib/tokens.ts";
+import { TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "../lib/tokens.ts";
 
 // ─── Scale ──────────────────────────────────────────────────────────────────
 //
@@ -51,6 +51,15 @@ const TABLE_TEXT_MIN = 10;
 
 export function tableFontSize(base: number, scale: number): number {
   return Math.max(base * scale, TABLE_TEXT_MIN);
+}
+
+// A key's label is a fixed box wide enough for it at the cap with ~0.6 px to spare; at the cap the
+// tracking gives back a quarter of itself so the label keeps a margin.
+const TRACKING_KEPT_AT_FONT_CAP = 0.75;
+
+/** The tracking of a key's label, tightened once the OS text setting has reached the table's cap. */
+export function keyLabelTracking(tracking: number, osFontScale: number): number {
+  return osFontScale >= TABLE_FONT_SCALE_MAX ? tracking * TRACKING_KEPT_AT_FONT_CAP : tracking;
 }
 
 // A card face (lying on the felt or standing in a hand) at scale 1.
