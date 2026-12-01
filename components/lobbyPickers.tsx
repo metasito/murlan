@@ -89,7 +89,7 @@ export function ModePicker({
       onChange={onChange}
       weight={compact ? "caption" : "label"}
       compact={compact}
-      lines={form === "full" ? 2 : 1}
+      lines={2}
     />
   );
 }
