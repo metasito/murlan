@@ -104,7 +104,8 @@ describe('the round result, held offline', () => {
     const onContinue = jest.fn();
     const view = await render(table(onContinue));
     await advance(close);
-    await fireEvent.press(screen.getByTestId('round-result-continue'));
+    expect(getAnimatedStyle(screen.getByTestId('round-result', HIDDEN)).display).toBe('flex');
+    await fireEvent.press(screen.getByRole('button', { name: 'You finished 1st. Tap to continue', ...HIDDEN }));
     expect(onContinue).toHaveBeenCalledTimes(1);
     await view.unmount();
   });

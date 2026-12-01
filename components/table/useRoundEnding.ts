@@ -20,8 +20,8 @@ export interface RoundEndingClock {
   /** ms since the landing that ended the round, 0 while that play flies; ROUND_IDLE before any ending. */
   clock: SharedValue<number>;
   pileOpacity: SharedValue<number>;
-  /** Jumps a running ending to the settled pill, or a held one to its hold; the next round keeps its own time. */
-  skip: () => void;
+  /** Jumps a running ending to the settled pill, or a held one to its hold, and says whether it had one to jump. */
+  skip: () => boolean;
 }
 
 export function useRoundEnding({
@@ -104,7 +104,9 @@ export function useRoundEnding({
 
   const skip = useCallback(() => {
     const to = Math.min(settled, end);
-    if (started.current && clock.get() < to) runFrom(to, end);
+    if (!started.current || clock.get() >= to) return false;
+    runFrom(to, end);
+    return true;
   }, [clock, end, settled, runFrom]);
 
   return { clock, pileOpacity, skip };

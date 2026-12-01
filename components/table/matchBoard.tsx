@@ -2,9 +2,10 @@ import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { TableText } from "./TableText";
-import { Colors, FontSize, Gradient, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
+import { Colors, FontSize, Gradient, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
 import { tn, useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState } from "@/lib/a11y";
+import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { useVoteTallyCues } from "./useVoteTallyCues";
 
@@ -19,6 +20,8 @@ export interface MatchWinner {
   line: string;
   /** Online only: what the match did to the viewer's rating, or that the round went unrecorded. */
   rating?: MatchRating;
+  /** The viewer lost: their place in the standings, of how many rows. */
+  finish?: { place: number; of: number };
 }
 
 export type MatchRating = { delta: number; rating?: number; provisionalLeft?: number } | { notRecorded: true };
@@ -41,18 +44,24 @@ const PX = {
   labelTracking: FontSize.xs * CAPS_TRACKING_EM,
   nameTracking: 0.5,
   nameGlow: 14,
-  btnH: 30,
+  btnH: 40,
   btnPadH: 18,
   btnGap: 10,
+  actionsW: 264,
   rating: 118,
   ratingAround: 9,
   ratingGap: 5,
 };
 
-export const BOARD_ACTIONS_AT = { x: 162, y: 206 };
+export const BOARD_ACTIONS_AT = { x: 162, y: 200 };
 
 export function matchWinnerSpoken(winner: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
-  return [winnerLabel(winner, t), winner.name, winner.line, ...ratingSpoken(winner.rating, t)].filter(Boolean).join(". ");
+  return [winnerLabel(winner, t), winner.name, winner.line, finishLine(winner, t), ...ratingSpoken(winner.rating, t)].filter(Boolean).join(". ");
+}
+
+function finishLine({ finish }: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
+  if (!finish) return "";
+  return t("matchBoard.finished", { position: positionLabel(finish.place, t), count: finish.of });
 }
 
 const signed = (delta: number) => (delta < 0 ? `−${-delta}` : `+${delta}`);
@@ -145,6 +154,11 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
         </TableText>
       ) : null}
       <TableText style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>{winner.line}</TableText>
+      {winner.finish ? (
+        <TableText testID="match-finish" style={[styles.label, styles.finish, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>
+          {finishLine(winner, t)}
+        </TableText>
+      ) : null}
       {winner.rating ? <MatchRatingSlot rating={winner.rating} unit={u} /> : null}
     </View>
   );
@@ -158,7 +172,7 @@ export function MatchBoardButtons({ actions, unit: u, live }: { actions: MatchBo
     ? t("roundOverOverlay.nextRoundWaiting", { count: tally.votes, total: tally.total })
     : null;
   return (
-    <View style={[styles.actions, { gap: PX.btnGap * u }]} pointerEvents={live ? "box-none" : "none"}>
+    <View style={[styles.actions, { width: PX.actionsW * u, gap: PX.btnGap * u }]} pointerEvents={live ? "box-none" : "none"}>
       <BoardButton testID="btn-home" label={t("result.home")} onPress={actions.onHome} unit={u} live={live} />
       {actions.again ? (
         <BoardButton
@@ -214,17 +228,28 @@ export function BoardButton({
       {...a11yState({ role: "button", disabled: disabled || !live })}
       style={{ height: h + 2 * slop, marginVertical: -slop, justifyContent: "center" }}
     >
-      <View style={[styles.btn, primary && styles.btnPrimary, { height: h, borderRadius: h / 2, paddingHorizontal: PX.btnPadH * u }]}>
+      <View style={[styles.btnSeat, { borderRadius: Radius.md * u }]}>
+      <View
+        testID="board-key-face"
+        style={[styles.btn, primary && styles.btnPrimary, { height: h, borderRadius: Radius.md * u, paddingHorizontal: PX.btnPadH * u }]}
+      >
         {primary && (
           <LinearGradient colors={Gradient.playButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         )}
+        <View pointerEvents="none" style={TopEdgeLight} />
         <TableText
           {...a11yHidden()}
+          testID="board-key-label"
           numberOfLines={1}
-          style={[styles.btnText, primary && styles.btnTextPrimary, { fontSize: tableFontSize(FontSize.sm, u) }]}
+          style={[
+            styles.btnText,
+            primary && styles.btnTextPrimary,
+            { fontSize: tableFontSize(FontSize.sm, u), letterSpacing: FontSize.sm * CAPS_TRACKING_EM * u },
+          ]}
         >
           {label}
         </TableText>
+      </View>
       </View>
     </Pressable>
   );
@@ -248,16 +273,18 @@ const styles = StyleSheet.create({
   ratingLine: { fontFamily: "Rajdhani_700Bold", color: Colors.text, textAlign: "center", fontVariant: ["tabular-nums"] },
   ratingGain: { color: Colors.goldLit },
   ratingLoss: { color: Colors.copper },
-  actions: { flexDirection: "row", alignItems: "center" },
+  finish: { color: Colors.text },
+  actions: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  btnSeat: { ...Shadow.dark },
   btn: {
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: Colors.gold,
-    backgroundColor: withAlpha(Colors.bg, 0.8),
+    borderColor: Colors.goldBorder,
+    backgroundColor: Colors.bgSurface,
   },
   btnPrimary: { borderColor: Colors.goldLit },
-  btnText: { fontFamily: "Rajdhani_700Bold", color: Colors.gold },
+  btnText: { fontFamily: "Rajdhani_700Bold", color: Colors.gold, textTransform: "uppercase" },
   btnTextPrimary: { color: Colors.bg },
 });

@@ -1208,6 +1208,7 @@ describe("a count is never interpolated into a noun", () => {
     "ladder.emptyBody": "the constant PROVISIONAL_ROUNDS (5)",
     "lobby.playerCountOptionA11yLabel": "SEAT_COUNTS is 2, 3, 4",
     "room.modeAndPlayers": "a room seats at least 2",
+    "matchBoard.finished": "a place among the standings' rows, of which a table has at least 2",
     "lobby.seatsNeedModeA11yLabel": "TEAMS_PLAYER_COUNT is 4",
     "lobby.modeNeedsSeatsA11yLabel": "TEAMS_PLAYER_COUNT is 4",
     "gameShared.comboMultiplier": "printed only for combinations of more than 2 cards",
