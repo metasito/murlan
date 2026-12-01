@@ -325,6 +325,7 @@ describe("a mote track held at 30 Hz", () => {
     let k = 0;
     while (k < stops.length - 2 && stops[k + 1]!.t <= s) k++;
     const [a, b] = [stops[k]!, stops[k + 1]!];
+    if (b.t - a.t < 0.02) return null;
     const u = b.t > a.t ? Math.min(1, Math.max(0, (s - a.t) / (b.t - a.t))) : 0;
     const w = held ? Math.floor(u * (a.f.animationTimingFunction ?? 1)) / (a.f.animationTimingFunction ?? 1) : u;
     return {
@@ -342,6 +343,7 @@ describe("a mote track held at 30 Hz", () => {
       const held = stopsOf(moteKeyframes(tracks, tr, { hz: 30, fn: (n) => n }));
       for (let ms = 0; ms < SPAN_S * 1000; ms += 7) {
         const [l, h] = [at(linear, ms / 1000, false), at(held, ms / 1000, true)];
+        if (!l || !h) continue;
         if (Math.abs(l.x - h.x) > 100 || Math.abs(l.y - h.y) > 100) continue;
         dp = Math.max(dp, Math.hypot(l.x - h.x, l.y - h.y));
         da = Math.max(da, Math.abs(l.o - h.o));

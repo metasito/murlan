@@ -7,7 +7,7 @@ import Animated, { useAnimatedReaction } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { E2E_FAST, e2eMeasure } from "@/lib/e2eConfig";
-import { afterFrames, ambientPlace, steerAmbient, useAmbient } from "@/lib/motion";
+import { afterFrames, ambientHold, ambientPlace, steerAmbient, useAmbient } from "@/lib/motion";
 import type { EndsProps } from "./feltCanvas";
 import { DRIFT_CHECK_MS, endTrack, isRested, placeOf, QUIET_MS, steering, type EndTrack } from "./restEnds";
 
@@ -85,7 +85,7 @@ export function EndB({ lamp, tracks, settle, content, side, host, canvas: skia }
     };
     const bake = () => {
       const s = tracks.rig.now();
-      baked = e2eMeasure("end-b-bake", () => endTrack(s.ph, s.t));
+      baked = e2eMeasure("end-b-bake", () => endTrack(s.ph, s.t, ambientHold?.(1)));
       setPlaying(baked);
       // The animation starts when the commit does, not when the track was read: it is moved to where the rig is, the frame it exists.
       cancels.push(afterFrames(2, () => whenPlaying(steer)));

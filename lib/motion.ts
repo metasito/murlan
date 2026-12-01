@@ -4,6 +4,8 @@ import {
   cancelAnimation,
   cubicBezier,
   type CSSAnimationKeyframes,
+  type CSSAnimationTimingFunction,
+  steps,
   useFrameCallback,
   useSharedValue,
   withRepeat,
@@ -67,6 +69,15 @@ export function thereAndBack(from: ViewStyle, to: ViewStyle): CSSAnimationKeyfra
     "100%": from,
   } as CSSAnimationKeyframes;
 }
+
+const WEBKIT_ONLY = Platform.OS === "web" && typeof navigator !== "undefined" && /AppleWebKit/.test(navigator.userAgent) && !/Chrome\/|Chromium\/|Firefox\//.test(navigator.userAgent);
+
+/** The rate the motes' steps run at: a distance a mote moves in one is at most a fifth of a point. */
+export const AMBIENT_HZ = 30;
+
+/** A timing function that holds a keyframe's value for `steps` frames of its segment, where the browser composites it: WebKit runs `steps()` on the main thread every frame, so there, and on native, it is undefined and the track stays linear. */
+export const ambientHold: ((steps: number) => CSSAnimationTimingFunction) | undefined =
+  Platform.OS === "web" && !WEBKIT_ONLY ? (n) => (n === 1 ? "step-end" : steps(n, "jump-end")) : undefined;
 
 export interface AmbientSpec {
   /** Opacity or transform keyframes; a module constant, so the engine registers them once. */

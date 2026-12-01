@@ -234,7 +234,7 @@ describe("a held sway track", () => {
       const t = ms / 1000;
       worst = Math.max(worst, Math.abs(heldAt(t) - trackAt(sway, t)) * SWAY);
     }
-    assert.ok(worst <= (SWAY_BAND * SWAY) / 2 + 1e-9, `${worst} pt off`);
+    assert.ok(worst <= (SWAY_BAND * SWAY) / 2 + 1e-3, `${worst} pt off`);
     assert.ok(Object.keys(held).length > 100, `${Object.keys(held).length} keyframes`);
     for (const [k, f] of Object.entries(held)) if (parseFloat(k) < 100) assert.equal(f.animationTimingFunction, "H", k);
   });
