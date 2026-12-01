@@ -310,7 +310,7 @@ function ringPieces(box: number, r: number, stroke: number): { pieces: RingPiece
   return { pieces, perimeter: at };
 }
 
-function RingBar({ piece, left, perimeter }: { piece: Extract<RingPiece, { kind: "bar" }>; left: SharedValue<number>; perimeter: number }) {
+function RingBar({ piece, left, perimeter, color }: { piece: Extract<RingPiece, { kind: "bar" }>; left: SharedValue<number>; perimeter: number; color: string }) {
   const style = useAnimatedStyle(() => {
     const run = (1 - Math.min(left.value, 1)) * perimeter;
     const f = Math.min(Math.max((piece.at + piece.len - run) / piece.len, 0), 1);
@@ -319,10 +319,10 @@ function RingBar({ piece, left, perimeter }: { piece: Extract<RingPiece, { kind:
       ? { transform: [{ translateX: shift }, { scaleX: f }] }
       : { transform: [{ translateY: shift }, { scaleY: f }] };
   });
-  return <Animated.View style={[styles.ringBar, piece.box, style]} />;
+  return <Animated.View testID="key-clock-bar" style={[styles.ringBar, { backgroundColor: color }, piece.box, style]} />;
 }
 
-function RingCorner({ piece, left, perimeter, r, box, stroke }: { piece: Extract<RingPiece, { kind: "corner" }>; left: SharedValue<number>; perimeter: number; r: number; box: number; stroke: number }) {
+function RingCorner({ piece, left, perimeter, r, box, stroke, color }: { piece: Extract<RingPiece, { kind: "corner" }>; left: SharedValue<number>; perimeter: number; r: number; box: number; stroke: number; color: string }) {
   const style = useAnimatedStyle(() => {
     const run = (1 - Math.min(left.value, 1)) * perimeter;
     const f = Math.min(Math.max((piece.at + piece.len - run) / piece.len, 0), 1);
@@ -339,7 +339,7 @@ function RingCorner({ piece, left, perimeter, r, box, stroke }: { piece: Extract
     <View style={[styles.ringClip, { ...clip, width: r, height: r }]}>
       <Animated.View style={[styles.ringTurn, { left: centre.x - r, top: centre.y - r, width: 2 * r, height: 2 * r }, style]}>
         <Svg width={2 * r} height={2 * r}>
-          <Path d={d} stroke={Colors.danger} strokeWidth={stroke} fill="none" />
+          <Path d={d} stroke={color} strokeWidth={stroke} fill="none" />
         </Svg>
       </Animated.View>
     </View>
@@ -347,7 +347,8 @@ function RingCorner({ piece, left, perimeter, r, box, stroke }: { piece: Extract
 }
 
 /** The viewer's own deadline in its urgent window, round one key: `left` is `useKeyClock`'s. */
-export function KeyClockRing({ left, size, scale }: { left: SharedValue<number>; size: number; scale: number }) {
+export function KeyClockRing({ left, ember, size, scale }: { left: SharedValue<number>; ember: boolean; size: number; scale: number }) {
+  const color = ember ? Colors.ember : Colors.goldLit;
   const gap = KEY_RING_GAP * scale;
   const stroke = KEY_RING_STROKE * scale;
   const box = size + 2 * gap;
@@ -363,9 +364,9 @@ export function KeyClockRing({ left, size, scale }: { left: SharedValue<number>;
     >
       {pieces.map((piece) =>
         piece.kind === "bar" ? (
-          <RingBar key={piece.at} piece={piece} left={left} perimeter={perimeter} />
+          <RingBar key={piece.at} piece={piece} left={left} perimeter={perimeter} color={color} />
         ) : (
-          <RingCorner key={piece.at} piece={piece} left={left} perimeter={perimeter} r={r} box={box} stroke={stroke} />
+          <RingCorner key={piece.at} piece={piece} left={left} perimeter={perimeter} r={r} box={box} stroke={stroke} color={color} />
         )
       )}
     </Animated.View>
@@ -374,7 +375,7 @@ export function KeyClockRing({ left, size, scale }: { left: SharedValue<number>;
 
 const styles = StyleSheet.create({
   ring: { position: "absolute", zIndex: Layer.table },
-  ringBar: { position: "absolute", backgroundColor: Colors.danger, borderRadius: KEY_RING_STROKE },
+  ringBar: { position: "absolute", borderRadius: KEY_RING_STROKE },
   ringClip: { position: "absolute", overflow: "hidden" },
   ringTurn: { position: "absolute" },
   // overflow stays visible here — the seated shadow lives on this view, and a

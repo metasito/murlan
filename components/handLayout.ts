@@ -177,7 +177,7 @@ export function layoutHandRow(input: {
   const heldAt = input.held == null ? -1 : ids.indexOf(input.held);
   const parting = input.held == null ? input.arriving : undefined;
   const slotCount = parting === undefined ? n : n + 1;
-  const { step, totalW, scrollable } = computeHandLayout(slotCount, input.roomW * size.reach, w, availW);
+  const { step, totalW, scrollable } = computeHandLayout(slotCount, Math.min(input.roomW * size.reach, availW), w, availW);
   const solve = (count: number) =>
     solveArc(count, { budget: HAND_ARC, cardW: w, cardH: h, scale: size.scale, room: totalW, step });
   const full = solve(slotCount);

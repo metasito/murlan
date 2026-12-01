@@ -1269,7 +1269,7 @@ export function GameTable({
                     size={actionBtn}
                     scale={scale}
                   />
-                  <KeyClockRing left={keyClock} size={actionBtn} scale={scale} />
+                  <KeyClockRing left={keyClock.left} ember={keyClock.ember} size={actionBtn} scale={scale} />
                 </Animated.View>
               )}
 
@@ -1325,7 +1325,7 @@ export function GameTable({
                     size={actionBtn}
                     scale={scale}
                   />
-                  <KeyClockRing left={keyClock} size={actionBtn} scale={scale} />
+                  <KeyClockRing left={keyClock.left} ember={keyClock.ember} size={actionBtn} scale={scale} />
                 </Animated.View>
               )}
             </View>

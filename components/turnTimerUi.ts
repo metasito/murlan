@@ -27,9 +27,6 @@ export function keysShown(i: { roundOver: boolean; exchangeOpen: boolean; matchO
   return { passa: !i.roundOver && !i.exchangeOpen, gioca: !i.roundOver, hand: !i.matchOnTable };
 }
 
-/** Seconds left at which the keys' countdown ticks once under the thumb. */
-export const KEY_TICK_SECONDS = 5;
-
 /** Seconds left at which the clock-running-out sound starts. */
 export const CLOCK_RUNNING_OUT_SECONDS = 4;
 /** …and the share of the clock it spends visibly urgent. */
