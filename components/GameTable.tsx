@@ -55,7 +55,7 @@ import {
 } from "@/components/table/notices/netNotes";
 import { WaitingLine } from "@/components/table/notices/tableLines";
 import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
-import { canPassNow as canPassNowOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
+import { passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent } from "@/components/tableA11y";
 import { ScorePill } from "@/components/table/scorePill";
 import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoard";
@@ -87,6 +87,7 @@ import {
 } from "@/components/table/selection";
 import { useSelection } from "@/components/table/useSelection";
 import { GiocaControl, settledSelection } from "@/components/table/selectionLeaves";
+import { passRefusalLabel } from "@/lib/table/playRefusal";
 import { PassaButton } from "@/components/table/actions";
 import { Felt } from "@/components/table/feltSkia";
 import { useLampRig } from "@/components/table/useLampRig";
@@ -441,10 +442,11 @@ export function GameTable({
   );
   // A memo so the compiler sees `isMyTurn` frozen before an object carries it into a call: bare,
   // every later memo on `isMyTurn` fails to preserve and GameTable goes uncompiled.
-  const canPass = React.useMemo(
-    () => canPassNowOf({ isMyTurn, isFinished, isNewTrick }),
+  const passKey = React.useMemo(
+    () => passKeyOf({ isMyTurn, isFinished, isNewTrick }),
     [isMyTurn, isFinished, isNewTrick]
   );
+  const canPass = passKey === "pass";
   const { lastPlayedCombination, openingCard } = gameState;
   const facts = React.useMemo<TableFacts>(
     () => ({
@@ -613,6 +615,8 @@ export function GameTable({
     kickStyle,
     giocaRejectX,
     rejectPlay,
+    passaRejectX,
+    rejectPass,
     shakeStyle,
     tableMotion,
   } = useTableFeedback({
@@ -811,13 +815,20 @@ export function GameTable({
   // dependency, `react-hooks/preserve-manual-memoization` refuses this memo and
   // React Compiler skips the whole component.
   const handlePass = useCallback(() => {
-    if (!canPassNowOf({ isMyTurn, isFinished, isNewTrick })) return;
+    const key = passKeyOf({ isMyTurn, isFinished, isNewTrick });
+    if (key === "idle") return;
+    if (key === "lead") {
+      event([{ kind: "reject" }]);
+      showRefusal(passRefusalLabel(t));
+      rejectPass();
+      return;
+    }
     // Haptic only: the pass sound follows the committed state, so firing it
     // here as well would double the viewer's own pass.
     uiFeedback("light");
     selection.set({ ...settle(selection.get(), heldIds, selectionMode), ids: [] });
     onPass();
-  }, [isMyTurn, isFinished, isNewTrick, onPass, selection, heldIds, selectionMode]);
+  }, [isMyTurn, isFinished, isNewTrick, onPass, selection, heldIds, selectionMode, showRefusal, rejectPass, t]);
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
@@ -1226,10 +1237,12 @@ export function GameTable({
                 <View style={[styles.handButton, layout.placed.passa]}>
                   <PassaButton
                     canPass={canPass}
+                    turn={passKey !== "idle"}
                     onlyMove={passIsOnlyMove}
                     flashStyle={passaFlashStyle}
+                    rejectX={passaRejectX}
                     onPress={handlePass}
-                    a11yLabel={t("gameTable.passA11yLabel")}
+                    a11yLabel={passKey === "lead" ? t("gameTable.passA11yLead") : t("gameTable.passA11yLabel")}
                     size={actionBtn}
                     scale={scale}
                   />

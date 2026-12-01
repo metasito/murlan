@@ -37,6 +37,15 @@ import { HAND_CARDS, HAND_SELECTED, TABLE, TABLE_STATE } from "./selectors.ts";
 const GIOCA_BTN = '[data-testid="btn-gioca"]';
 
 /** GIOCA, only while it offers the current selection as a legal play. */
+/**
+ * Whether a press of PASSA would pass. On the viewer's lead the key is operable and refuses, so
+ * `isEnabled` alone no longer says; its name does (the refusal is in it, as on GIOCA).
+ */
+export async function passIsOffered(pass: Locator, timeout: number): Promise<boolean> {
+  if (!(await pass.isEnabled({ timeout }))) return false;
+  return !/non disponibile/.test((await pass.getAttribute("aria-label", { timeout })) ?? "");
+}
+
 export function legalGioca(page: Page): Locator {
   return page.getByRole("button", { name: GIOCA_VALID_LABEL, exact: true });
 }
@@ -451,7 +460,7 @@ async function playOrPass(
 
   let passEnabled: boolean;
   try {
-    passEnabled = await passBtn.isEnabled({ timeout: CARD_CLICK_TIMEOUT_MS });
+    passEnabled = await passIsOffered(passBtn, CARD_CLICK_TIMEOUT_MS);
   } catch {
     return null; // PASSA itself has gone — the game moved on, not a stuck table.
   }

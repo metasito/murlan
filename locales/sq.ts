@@ -393,6 +393,8 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.settingsA11yLabel": "Cilësimet",
   "gameTable.passLabel": "KALO",
   "gameTable.passA11yLabel": "Kalo radhën",
+  "gameTable.passA11yLead": "Kalo — jo e disponueshme: ti e hap raundin, luaj një letër",
+  "gameTable.passLeadHint": "Ti e hap raundin – luaj një letër",
   "gameTable.playLabelGioca": "LUAJ",
   "gameTable.playA11ySpokenInvalid": "kombinim i pavlefshëm",
   "gameTable.playA11ySpokenTooLow": "letër shumë e ulët",

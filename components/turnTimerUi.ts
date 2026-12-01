@@ -13,9 +13,11 @@ export interface TurnFacts {
   isNewTrick: boolean;
 }
 
-/** Leading a trick is compulsory: you may only pass in answer to a combination. */
-export function canPassNow(facts: TurnFacts): boolean {
-  return !facts.isNewTrick && facts.isMyTurn && !facts.isFinished;
+/** What a press of PASSA meets: the pass; the refusal, since leading a trick is compulsory; or nothing, off the viewer's turn. */
+export type PassKey = "pass" | "lead" | "idle";
+export function passKeyOf(facts: TurnFacts): PassKey {
+  if (!facts.isMyTurn || facts.isFinished) return "idle";
+  return facts.isNewTrick ? "lead" : "pass";
 }
 
 /** Seconds left at which the clock-running-out sound starts. */

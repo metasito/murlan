@@ -48,8 +48,10 @@ test.describe("the aria twins reach the DOM", () => {
     const passa = page.locator('[data-testid="btn-passa"]');
     await expect(gioca).toBeVisible();
 
-    // PASSA is genuinely inoperable when it cannot be pressed, and says so.
-    await expect(passa).toHaveAttribute("aria-disabled", "true");
+    // PASSA on the viewer's lead answers a press with the same shake and a spoken reason, so it
+    // is operable too, and the reason is in its name.
+    await expect(passa).not.toHaveAttribute("aria-disabled", "true");
+    await expect(passa).toHaveAttribute("aria-label", /non disponibile: /);
 
     // GIOCA answers an illegal play with a shake and a spoken reason, so it is
     // operable and reachable, and the refusal is in its name. `aria-disabled`
