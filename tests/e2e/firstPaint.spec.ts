@@ -58,11 +58,13 @@ for (const viewport of [PORTRAIT, { width: 844, height: 390 }]) {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
     await openApp(page, baseURL!);
-    const after = (await page.locator("#root [role=img]").first().boundingBox())!;
+    const logo = page.locator("#root [role=img]").first();
+    await expect
+      .poll(async () => {
+        const now = (await logo.boundingBox())!;
+        return Math.max(...(["x", "y", "width", "height"] as const).map((key) => Math.abs(before[key] - now[key])));
+      }, { message: "the home logo, once its entrance settles, is where the placeholder was" })
+      .toBeLessThanOrEqual(3);
     await context.close();
-
-    for (const key of ["x", "y", "width", "height"] as const) {
-      expect(Math.abs(before[key] - after[key]), key).toBeLessThanOrEqual(3);
-    }
   });
 }
