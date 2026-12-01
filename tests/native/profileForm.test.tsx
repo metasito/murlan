@@ -90,7 +90,7 @@ describe('the profile trend panels', () => {
 
     expect(view.getByText(t('profile.formTitle'))).toBeTruthy();
     // The sample is named rather than implied — three matches is three, not "recent".
-    expect(view.getByText(t('profile.formSampleNote', { n: 3 }))).toBeTruthy();
+    expect(view.getByText(t('profile.formSampleNote_other', { count: 3 }))).toBeTruthy();
     expect(view.getByText(t('profile.formDistributionLabel'))).toBeTruthy();
   });
 
@@ -113,10 +113,10 @@ describe('the profile trend panels', () => {
     await act(async () => {});
 
     expect(view.getByText(t('profile.formByPlayersLabel'))).toBeTruthy();
-    expect(view.getByLabelText(t('profile.formPlacementRowA11yLabel', {
+    expect(view.getByLabelText(t('profile.formPlacementRowA11yLabel_other', {
       position: t('result.position1'),
       n: 1,
-      total: 3,
+      count: 3,
     }))).toBeTruthy();
   });
 });

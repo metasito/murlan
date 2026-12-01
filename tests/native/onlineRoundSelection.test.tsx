@@ -47,6 +47,8 @@ const stateWith = (hand: Card[], over: Partial<GameState> = {}): GameState => st
   ...over,
 });
 
+jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>('expo-router/react-navigation'), usePreventRemove: () => {} }));
+
 import OnlineGameScreen from '@/app/(online)/game';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t } from '@/lib/i18n';

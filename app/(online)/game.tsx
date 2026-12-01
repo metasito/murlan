@@ -5,7 +5,8 @@
 // play, reactions, the end-of-match board's rematch vote, and the connection-loss
 // states (reconnect notice, a player leaving, a failed rejoin).
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useBackGuard } from "@/lib/useBackGuard";
 import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
 import { leaveNavigation } from "@/context/onlineRouting";
@@ -123,6 +124,27 @@ export default function OnlineGameScreen() {
     }
   }
 
+  // A match already decided is left without a question: there is nothing to discard.
+  const matchIsOver = matchState.over;
+  const requestLeave = useCallback(
+    () =>
+      matchIsOver
+        ? leaveRoom()
+        : setConfirming({
+            title: t("onlineGame.quitConfirmTitle"),
+            body: t("onlineGame.quitConfirmBody"),
+            cancelLabel: t("common.cancel"),
+            confirmLabel: t("onlineGame.quitConfirmConfirm"),
+            destructive: true,
+            onConfirm: leaveRoom,
+          }),
+    [matchIsOver, t, leaveRoom]
+  );
+
+  // Off only once the table is gone: leaveRoom clears `gameState` before the router replaces away,
+  // and a guard left on during that `router.replace` would hold the player here.
+  useBackGuard(!!gameState, requestLeave);
+
   // No state yet: the first `game:state` is either still in flight or was never
   // coming, because the request that would have produced it was refused. The
   // two are indistinguishable from here, so the screen offers what is right
@@ -165,21 +187,6 @@ export default function OnlineGameScreen() {
       );
     }
   };
-
-  const leaveAndExit = () => leaveRoom();
-
-  // A match already decided is left without a question: there is nothing to discard.
-  const requestLeave = () =>
-    matchState.over
-      ? leaveAndExit()
-      : setConfirming({
-          title: t("onlineGame.quitConfirmTitle"),
-          body: t("onlineGame.quitConfirmBody"),
-          cancelLabel: t("common.cancel"),
-          confirmLabel: t("onlineGame.quitConfirmConfirm"),
-          destructive: true,
-          onConfirm: leaveAndExit,
-        });
 
   const viewerSeat = isSpectator ? 0 : mySeatIndex;
   const roundOnTable = gameState.roundOver && placementPointsCurrent && !matchState.over;
@@ -283,7 +290,7 @@ export default function OnlineGameScreen() {
           : null
       }
       leftTable={
-        leftTable ? { reclaiming: leftTable === "reclaiming", onReclaim: reclaimSeat, onLeave: leaveAndExit } : null
+        leftTable ? { reclaiming: leftTable === "reclaiming", onReclaim: reclaimSeat, onLeave: leaveRoom } : null
       }
       roundVote={
         roundOnTable && !leftTable
