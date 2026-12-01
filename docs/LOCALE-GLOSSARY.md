@@ -18,6 +18,5 @@ English column is the term itself.
 | Rating | "punteggio" | "vlerësim" | Never read as points ("punti", "pikë"). |
 
 Address is informal and gender-neutral: Italian "tu", Albanian "ti", and no adjective that agrees
-with the reader or a named player. English sets a dash as a spaced em dash, Italian and Albanian
-as a spaced en dash. A combination's name carries no glyph: the icon beside it is drawn by the
+with the reader or a named player. Every locale sets a dash as a spaced en dash. A combination's name carries no glyph: the icon beside it is drawn by the
 component (`lib/comboName.ts` `comboMark`). Not yet checked by a native speaker.

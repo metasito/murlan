@@ -30,13 +30,10 @@ describe('ModePicker', () => {
     await view.unmount();
   });
 
-  it('names the modes in the form asked for, whatever the density', async () => {
+  it('names the modes the same, whatever the density', async () => {
     const full = await render(<ModePicker value="free_for_all" onChange={() => {}} seats={4} compact />);
     expect(full.getByRole('radio', { name: en['term.mode.freeForAll'] })).toBeTruthy();
     await full.unmount();
-    const short = await render(<ModePicker value="free_for_all" onChange={() => {}} seats={4} form="short" />);
-    expect(short.getByRole('radio', { name: en['term.mode.freeForAllShort'] })).toBeTruthy();
-    await short.unmount();
   });
 });
 

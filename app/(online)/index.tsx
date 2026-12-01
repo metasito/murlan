@@ -129,7 +129,7 @@ export default function OnlineLobbyScreen() {
       <MenuCard title={t("onlineLobby.createRoomTitle")} style={isLandscape ? styles.compactCard : undefined}>
         <View style={isLandscape ? styles.optSectionLandscape : styles.optSection}>
           <SectionLabel style={styles.optLabelSmall}>{t("onlineLobby.modeLabel")}</SectionLabel>
-          <ModePicker value={createMode} onChange={setCreateMode} seats={createPlayers} form="short" compact={isLandscape} />
+          <ModePicker value={createMode} onChange={setCreateMode} seats={createPlayers} compact={isLandscape} />
         </View>
 
         <View style={isLandscape ? styles.optSectionLandscape : styles.optSection}>

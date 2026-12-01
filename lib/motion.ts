@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Platform, type ViewStyle } from "react-native";
 import {
   cancelAnimation,
@@ -77,6 +77,36 @@ export const AMBIENT_HZ = 30;
 
 /** A timing function that holds a keyframe's value for `steps` frames of its segment, where the browser composites it: Chromium (Edge, Opera and WebViews carry its token) does; WebKit runs `steps()` on the main thread every frame and Firefox is unmeasured, so there, on native and on a server render it is undefined and the track stays linear. */
 export const ambientHold: ((steps: number) => CSSAnimationTimingFunction) | undefined = CHROMIUM ? (n) => (n === 1 ? "step-end" : steps(n, "jump-end")) : undefined;
+
+const FRAME_SAMPLES = 16;
+let frameMs = 1000 / 60;
+
+/** The display's frame interval in milliseconds, 60 Hz until the page's first frames have been timed: the median gap of `FRAME_SAMPLES` animation frames, so a dropped frame does not move it. */
+export const frameIntervalMs = (): number => frameMs;
+
+const frameListeners = new Set<() => void>();
+const onFrameInterval = (listener: () => void) => {
+  frameListeners.add(listener);
+  return () => void frameListeners.delete(listener);
+};
+
+/** `frameIntervalMs` as state: a component that reads it re-renders when the measurement lands, so no one keeps the 60 Hz it started with. */
+export const useFrameIntervalMs = (): number => useSyncExternalStore(onFrameInterval, frameIntervalMs, frameIntervalMs);
+
+if (typeof requestAnimationFrame === "function") {
+  const gaps: number[] = [];
+  let last = -1;
+  const tick = (now: number) => {
+    if (last >= 0) gaps.push(now - last);
+    last = now;
+    if (gaps.length < FRAME_SAMPLES) requestAnimationFrame(tick);
+    else {
+      frameMs = [...gaps].sort((a, b) => a - b)[FRAME_SAMPLES >> 1]!;
+      frameListeners.forEach((l) => l());
+    }
+  };
+  requestAnimationFrame(tick);
+}
 
 export interface AmbientSpec {
   /** Opacity or transform keyframes; a module constant, so the engine registers them once. */

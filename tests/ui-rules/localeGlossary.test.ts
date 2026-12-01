@@ -34,7 +34,7 @@ const RULES: Record<"en" | "it" | "sq", Rule[]> = {
     { why: "a bot is a bot", re: word(`${OLD_BOT}|computer|virtual players?`, "u"), sample: `Play vs ${OLD_BOT}` },
     { why: `round, not ${OLD_ROUND}`, re: word(OLD_ROUND), sample: `Next ${OLD_ROUND}` },
     { why: "sign in and sign out, not log", re: word("log(?:ged)?[ -]?(?:in|out)"), sample: "Log out" },
-    { why: "English sets a dash as a spaced em dash", re: / – /, sample: "You lead – play a card" },
+    { why: "English sets a dash as a spaced en dash", re: /—/, sample: "You lead — play a card" },
   ],
   it: [
     { why: "a bot is a bot", re: word(`IA|${OLD_BOT}|computer|giocatori virtuali`, "u"), sample: "Gioca contro l'IA" },
