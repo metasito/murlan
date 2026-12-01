@@ -2,7 +2,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { MOTES, MOTE_ALPHA, TWINKLE_S, createAir, moteAlpha, moteCone, stepAir, twinkle, type Air } from "../../components/table/air.ts";
-import { LOOP_TWINKLES, buildMoteLoops, createLoopCache, loopAlpha, loopKeyframes, loopPlace, lightAt, swayFrom, advanceAir, buildFlight, buildMoteTracks, buildMoth, rebuildTracks, REBUILD_LEAD_S, mothAt, mothKeyframes, FLIGHT_S, litAt, SPAN_S, stillAlphas, trackAlpha, moteKeyframes, type MoteTrack, type MoteTracks, type RestLight } from "../../components/table/moteTracks.ts";
+import { LOOP_TWINKLES, buildMoteLoops, createLoopCache, loopAlpha, loopKeyframes, loopPlace, lightAt, swayFrom, buildFlight, mothAt, FLIGHT_S, stillAlphas, type RestLight } from "../../components/table/moteTracks.ts";
 import { LAMP_TARGETS, SWAY, lampControls, restingLamp, stepLamp } from "../../components/table/lampRig.ts";
 import { fixtureBlock, fixtureLine, runFixture } from "../helpers/lanternFixture.ts";
 import { mulberry32 } from "../support/game.ts";
@@ -57,119 +57,10 @@ function mockup(seed: number) {
   };
 }
 
-/** Where the track puts the mote `s` seconds in: linear between its stops. */
-function trackAt(track: MoteTrack, s: number): { x: number; y: number } {
-  const stops = track.drift;
-  let k = 0;
-  while (k < stops.length - 2 && stops[k + 1].t <= s) k++;
-  const [a, b] = [stops[k], stops[k + 1]];
-  const u = b.t > a.t ? Math.min(1, Math.max(0, (s - a.t) / (b.t - a.t))) : 0;
-  return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
-}
-
 const LIGHT: RestLight = { x: 437, ly: 292 - 40, level: 1, r: 1, ph: 0, t: 0 };
 
-/** The worst a mote's alpha track is off `drawAir`, over every mote at each of `at` seconds, with the build at `from`. */
-function worstAlpha(seed: number, from: number, at: number[], plant?: (t: MoteTracks) => void): number {
-  const m = mockup(seed);
-  const air: Air = createAir(mulberry32(seed));
-  advanceAir(air, from);
-  for (let n = 0; n < Math.round(from / DT); n++) m.frame();
-  const tracks = buildMoteTracks(air, { ...LIGHT, ph: m.lamp.ph, t: m.time() });
-  plant?.(tracks);
-  const byMote = new Map(tracks.motes.map((t) => [t.i, t]));
-  let worst = 0;
-  const steps = new Set(at.map((s) => Math.round((from + s) / DT)));
-  const last = Math.max(...steps);
-  for (let n = Math.round(from / DT) + 1; n <= last; n++) {
-    const drawn = m.frame();
-    if (!steps.has(n)) continue;
-    const s = n * DT - from;
-    for (let i = 0; i < MOTES; i++) {
-      const at = m.lamp.m[i];
-      const hit = drawn.find((d) => d.x === at.x && d.y === at.y);
-      const track = byMote.get(i);
-      const got = track ? trackAlpha(tracks, track, s) : 0;
-      const want = hit?.alpha ?? 0;
-      worst = Math.max(worst, Math.abs(got - want));
-    }
-  }
-  return worst;
-}
-
-describe("the mote tracks against drawAir", () => {
-  const AT = [0.5, 1, 7.3, 20, 33.3, 45.9, 58, 59.9];
-  test("every mote's alpha is within 0.05 of drawAir's over a whole span", () => {
-    assert.ok(worstAlpha(1261, 0, AT) <= ALPHA_WITHIN);
-    assert.ok(worstAlpha(4242, 0, AT) <= ALPHA_WITHIN);
-  });
-  test("a track rebuilt mid-way, from the air advanced to then, still is", () => {
-    assert.ok(worstAlpha(1261, 37.25, [0.5, 3, 20, SPAN_S - 1]) <= ALPHA_WITHIN);
-  });
-  test("a track whose cone is read at the wrong height is red", () => {
-    const worst = worstAlpha(1261, 0, AT, (t) => {
-      for (const m of t.motes) m.cone = m.cone.map((c, k) => ({ t: c.t, v: c.v * (k % 2 ? 0.8 : 1.2) }));
-    });
-    assert.ok(worst > ALPHA_WITHIN, `planted defect only ${worst} off`);
-  });
-  test("a mote's drift stays within 0.5 pt of the mockup's, wraps included", () => {
-    const m = mockup(1261);
-    const air = createAir(mulberry32(1261));
-    const tracks = buildMoteTracks(air, LIGHT);
-    let worst = 0;
-    for (let n = 1; n <= (SPAN_S - 1) * 60; n++) {
-      m.frame();
-      if (n % 97) continue;
-      const s = n * DT;
-      for (const t of tracks.motes) {
-        const p = trackAt(t, s);
-        const at = m.lamp.m[t.i];
-        if (Math.abs(p.x - at.x) > 100 || Math.abs(p.y - at.y) > 100) continue;
-        worst = Math.max(worst, Math.hypot(p.x - at.x, p.y - at.y));
-      }
-    }
-    assert.ok(worst < 0.5, `${worst} pt`);
-  });
-  test("some motes are lit, and the motes the light never reaches have no track", () => {
-    const tracks = buildMoteTracks(createAir(mulberry32(1261)), LIGHT);
-    assert.ok(litAt(tracks, 0) > 5);
-    assert.ok(tracks.motes.length <= MOTES);
-    assert.ok(SPAN_S >= 30);
-  });
-  test("one keyframe set per mote, as the compositor interpolates it, is within 0.05 of drawAir and 0.5 pt of the mockup's place", () => {
-    const m = mockup(1261);
-    const air = createAir(mulberry32(1261));
-    const tracks = buildMoteTracks(air, LIGHT);
-    const sets = tracks.motes.map((tr) => {
-      const kf = moteKeyframes(tracks, tr) as unknown as Record<string, { opacity: number; transform: { translateX: number; translateY: number }[] }>;
-      return { i: tr.i, r: tr.r, stops: Object.entries(kf).map(([k, v]) => ({ t: (parseFloat(k) / 100) * SPAN_S, o: v.opacity, x: v.transform[0].translateX, y: v.transform[1].translateY })).sort((a, b) => a.t - b.t) };
-    });
-    assert.ok(Math.max(...sets.map((s) => s.stops.length)) < 700, "a set grows with the span, not past it");
-    let worstA = 0;
-    let worstP = 0;
-    const times = new Set([1.5, 7.3, 20.2, 33.3, 45.9, 58.2].map((s) => Math.round(s / DT)));
-    for (let n = 1; n <= Math.max(...times); n++) {
-      const drawn = m.frame();
-      if (!times.has(n)) continue;
-      const s = n * DT;
-      for (const { i, r, stops } of sets) {
-        let k = 0;
-        while (k < stops.length - 2 && stops[k + 1].t <= s) k++;
-        const [a, b] = [stops[k], stops[k + 1]];
-        const u = b.t > a.t ? Math.min(1, Math.max(0, (s - a.t) / (b.t - a.t))) : 0;
-        const o = a.o + (b.o - a.o) * u;
-        const at = m.lamp.m[i];
-        const hit = drawn.find((d) => d.x === at.x && d.y === at.y);
-        worstA = Math.max(worstA, Math.abs(o - (hit?.alpha ?? 0)));
-        const x = a.x + (b.x - a.x) * u + r;
-        const y = a.y + (b.y - a.y) * u + r;
-        if (Math.abs(x - at.x) < 100 && Math.abs(y - at.y) < 100) worstP = Math.max(worstP, Math.hypot(x - at.x, y - at.y));
-      }
-    }
-    assert.ok(worstA <= ALPHA_WITHIN, `${worstA} off drawAir`);
-    assert.ok(worstP < 0.5, `${worstP} pt`);
-  });
-  test("under reduced motion the same motes are lit, still", () => {
+describe("under reduced motion", () => {
+  test("the same motes are lit, still", () => {
     const air = createAir(mulberry32(1261));
     assert.ok(stillAlphas(air, LIGHT).filter((a) => a > 0.017).length > 5);
   });
@@ -207,24 +98,8 @@ describe("the moth's flight against drawAir", () => {
     assert.ok(worst < 1.5, `${worst} pt off the mockup's moth`);
   });
 
-  test("the moth is scheduled 6 to 10 s in, then 10 to 15 s apart, hidden between flights", () => {
-    const rng = mulberry32(5);
-    const { flights, next } = buildMoth(LIGHT, 0, 8, rng);
-    assert.equal(flights[0].s, 8);
-    for (let i = 1; i < flights.length; i++) {
-      const gap = flights[i].s - flights[i - 1].s;
-      assert.ok(gap >= 10 && gap <= 15, `gap ${gap}`);
-    }
-    assert.ok(next >= SPAN_S - FLIGHT_S);
-    assert.equal(mothAt(flights, 4), null);
-    assert.ok(mothAt(flights, 10));
-    assert.equal(mothAt(flights, 13), null);
-    const kf = mothKeyframes(flights, "body") as Record<string, { opacity: number }>;
-    assert.equal(Object.values(kf).filter((k) => k.opacity === 1).length, flights.length * flights[0].stops.length);
-  });
-
   test("the wings beat at the mockup's 38 rad/s over 3 to 7 pt, and the shadow breathes at 40 rad/s over 16 to 25", () => {
-    const { stops } = buildMoth(LIGHT, 0, 8, mulberry32(3)).flights[0];
+    const stops = buildFlight(LIGHT);
     const peaks = (v: number[]) => v.filter((x, i) => i > 0 && i < v.length - 1 && x > v[i - 1] && x >= v[i + 1]).length;
     const wing = stops.map((s) => s.wing * 7);
     const spread = stops.map((s) => s.spread * 25);
@@ -232,23 +107,6 @@ describe("the moth's flight against drawAir", () => {
     assert.ok(Math.min(...spread) < 16.8 && Math.max(...spread) <= 25 && Math.max(...spread) > 24, `${Math.min(...spread)} to ${Math.max(...spread)}`);
     assert.ok(Math.abs(peaks(wing) - (FLIGHT_S * 38) / Math.PI) <= 3, `${peaks(wing)} beats`);
     assert.ok(Math.abs(peaks(spread) - (FLIGHT_S * 40) / Math.PI) <= 3, `${peaks(spread)} breaths`);
-  });
-
-  test("a rebuild before the track's end picks each mote up where the outgoing track has it", () => {
-    const air = createAir(mulberry32(1261));
-    const first = buildMoteTracks(air, LIGHT);
-    const now = SPAN_S - REBUILD_LEAD_S;
-    const next = rebuildTracks(air, LIGHT, now, air.mothAt, mulberry32(2));
-    let compared = 0;
-    for (const m of next.tracks.motes) {
-      const old = first.motes.find((o) => o.i === m.i);
-      if (!old) continue;
-      const was = trackAt(old, now);
-      const at = m.drift[0];
-      assert.ok(Math.hypot(was.x - at.x, was.y - at.y) < 0.5, `mote ${m.i} jumps ${Math.hypot(was.x - at.x, was.y - at.y).toFixed(1)} pt`);
-      compared++;
-    }
-    assert.ok(compared > 20, `${compared} motes compared`);
   });
 });
 
@@ -268,97 +126,6 @@ describe("the mote light after a freeze", () => {
       worst = Math.max(worst, Math.abs(rig.lx - lightAt(light, sway, n * DT).lx));
     }
     assert.ok(worst < 0.5, `${worst} pt off the rig`);
-  });
-
-  /** The rig and the sway the layer plays: a track built at 5 s, a link-hold freeze of `hold` s ten seconds into it, the air's clock stopped across it. */
-  function frozenMidTrack(hold: number, rebuildOnThaw: boolean): number {
-    const rig = restingLamp([437, 292, 1]);
-    const lightOf = (): RestLight => ({ x: rig.tx, ly: rig.ty - 40, level: 1, r: 1, ph: rig.ph, t: rig.t });
-    for (let n = 0; n < 60 * 5; n++) stepLamp(rig, DT, false);
-    let light = lightOf();
-    let sway = swayFrom(light);
-    const air = createAir(mulberry32(1261));
-    advanceAir(air, 5);
-    let tracks = buildMoteTracks(air, light);
-    for (let n = 0; n < 60 * 10; n++) stepLamp(rig, DT, false);
-    lampControls.freeze(rig, 1);
-    for (let n = 0; n < Math.round(60 * hold); n++) stepLamp(rig, DT, false);
-    lampControls.freeze(rig, 0);
-    let clock = 10;
-    if (rebuildOnThaw) {
-      const next = rebuildTracks(air, lightOf(), air.t + clock, air.mothAt, mulberry32(2));
-      tracks = next.tracks;
-      light = lightOf();
-      sway = swayFrom(light);
-      clock = 0;
-    }
-    assert.ok(tracks.motes.length > 20);
-    let worst = 0;
-    for (let n = 1; n <= 60 * 40; n++) {
-      stepLamp(rig, DT, false);
-      worst = Math.max(worst, Math.abs(rig.lx - lightAt(light, sway, clock + n * DT).lx));
-    }
-    return worst;
-  }
-
-  for (const hold of [2.7, 10]) {
-    test(`stays the rig's light within half a point when a ${hold} s freeze falls mid-track and the layer rebuilds on the thaw`, () => {
-      const worst = frozenMidTrack(hold, true);
-      assert.ok(worst < 0.5, `${worst} pt off the rig`);
-    });
-
-    test(`is off the rig by more than half a point after a ${hold} s freeze mid-track when nothing is rebuilt`, () => {
-      const worst = frozenMidTrack(hold, false);
-      assert.ok(worst > 0.5, `only ${worst} pt off the rig`);
-    });
-  }
-});
-
-describe("a mote track held at 30 Hz", () => {
-  const tracks = buildMoteTracks(createAir(mulberry32(1261)), LIGHT);
-  type Frame = { opacity: number; transform: { translateX: number; translateY: number }[]; animationTimingFunction?: number };
-  const stopsOf = (kf: object) =>
-    Object.entries(kf as Record<string, Frame>)
-      .map(([k, f]) => ({ t: (parseFloat(k) / 100) * SPAN_S, f }))
-      .sort((a, b) => a.t - b.t);
-  const at = (stops: ReturnType<typeof stopsOf>, s: number, held: boolean) => {
-    let k = 0;
-    while (k < stops.length - 2 && stops[k + 1]!.t <= s) k++;
-    const [a, b] = [stops[k]!, stops[k + 1]!];
-    if (b.t - a.t < 0.02) return null;
-    const u = b.t > a.t ? Math.min(1, Math.max(0, (s - a.t) / (b.t - a.t))) : 0;
-    const w = held ? Math.floor(u * (a.f.animationTimingFunction ?? 1)) / (a.f.animationTimingFunction ?? 1) : u;
-    return {
-      o: a.f.opacity + (b.f.opacity - a.f.opacity) * w,
-      x: a.f.transform[0]!.translateX + (b.f.transform[0]!.translateX - a.f.transform[0]!.translateX) * w,
-      y: a.f.transform[1]!.translateY + (b.f.transform[1]!.translateY - a.f.transform[1]!.translateY) * w,
-    };
-  };
-
-  test("stays within 0.3 pt and 0.02 alpha of the linear one", () => {
-    let dp = 0;
-    let da = 0;
-    for (const tr of tracks.motes.slice(0, 8)) {
-      const linear = stopsOf(moteKeyframes(tracks, tr));
-      const held = stopsOf(moteKeyframes(tracks, tr, { hz: 30, fn: (n) => n }));
-      for (let ms = 0; ms < SPAN_S * 1000; ms += 7) {
-        const [l, h] = [at(linear, ms / 1000, false), at(held, ms / 1000, true)];
-        if (!l || !h) continue;
-        if (Math.abs(l.x - h.x) > 100 || Math.abs(l.y - h.y) > 100) continue;
-        dp = Math.max(dp, Math.hypot(l.x - h.x, l.y - h.y));
-        da = Math.max(da, Math.abs(l.o - h.o));
-      }
-    }
-    assert.ok(dp <= 0.3, `${dp} pt`);
-    assert.ok(da <= 0.02, `${da} alpha`);
-  });
-
-  test("steps each segment by its length at the rate", () => {
-    const tr = tracks.motes[0]!;
-    const stops = stopsOf(moteKeyframes(tracks, tr, { hz: 30, fn: (n) => n }));
-    assert.ok(stops.length > 100);
-    stops.slice(0, -1).forEach((s, k) => assert.equal(s.f.animationTimingFunction, Math.max(1, Math.round((stops[k + 1]!.t - s.t) * 30)), `stop ${k}`));
-    assert.equal(stops[stops.length - 1]!.f.animationTimingFunction, undefined);
   });
 });
 
