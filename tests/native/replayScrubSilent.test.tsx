@@ -71,7 +71,7 @@ describe('a replay reaching the pass that closed a trick', () => {
     await settle();
     await fireEvent.press(view.getByLabelText(t('replay.nextA11yLabel')));
     await settle();
-    expect(startsOf('trick_win')).toHaveLength(1);
+    expect(startsOf('trick_win_theirs')).toHaveLength(1);
     await view.unmount();
   });
 
@@ -80,7 +80,7 @@ describe('a replay reaching the pass that closed a trick', () => {
     await fireEvent.press(view.getByLabelText(t('replay.movesToggleA11yLabel')));
     await fireEvent.press(view.getByLabelText(/^Move 2:/));
     await settle();
-    expect(startsOf('trick_win')).toHaveLength(0);
+    expect(startsOf('trick_win_theirs')).toHaveLength(0);
     expect(startsOf('pass')).toHaveLength(0);
     await view.unmount();
   });

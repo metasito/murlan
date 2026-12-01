@@ -3,10 +3,12 @@ import type { PulseStrength, TapHaptic } from "./hapticsEngine";
 import type { SoundId } from "./soundAssets";
 
 type Outcome = "won" | "lost" | "neutral" | "draw";
-type Plain ="trickWon" | "trickStart" | "select" | "deselect" | "reject" | "give" | "pass" | "deal" | "exchange" | "turn" | "clockRunningOut" | "reconnected";
+type Plain = "trickStart" | "select" | "deselect" | "reject" | "give" | "pass" | "deal" | "exchange" | "turn" | "clockRunningOut" | "reconnected";
 
 export type Moment =
   | ({ kind: "landing" } & Landing)
+  /** `mine`: the viewer's side took it, the viewer or, in teams, their partner. */
+  | { kind: "trickWon"; mine: boolean }
   | { kind: "roundOver"; outcome: Outcome }
   | { kind: "matchOver"; outcome: Outcome }
   | { [K in Plain]: { kind: K } }[Plain];
@@ -103,7 +105,7 @@ export const MOMENTS = {
           ? { sound: "roundLost", bus: "sting", haptics: tap("warn") }
           : { sound: "roundNeutral", bus: "sting", haptics: [] },
   },
-  trickWon: { priority: 80, cue: () => sfx("trick_win") },
+  trickWon: { priority: 80, cue: (m) => sfx(m.mine ? "trick_win" : "trick_win_theirs") },
   landing: {
     priority: 70,
     cue: (m) => {

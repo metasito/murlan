@@ -619,6 +619,9 @@ export function GameTable({
     isFinished,
     canPass,
     lastMove: gameState.lastMove,
+    pileIsOurs:
+      viewerOwnsSeat(gameState.lastPlayedBy, viewerSeat, spectating) ||
+      (isTeamMode && !spectating && viewer?.team !== undefined && players[gameState.lastPlayedBy]?.team === viewer.team),
     scrubbed,
     roundOver: gameState.roundOver,
     outcome: scoredOutcome(outcome, gameState.finishingOrder, placementPoints),

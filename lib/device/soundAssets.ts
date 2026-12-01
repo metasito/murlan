@@ -50,6 +50,7 @@ const SPECS = {
   matchLost: { file: "match_lost", gain: 1 },
   trick_start: { file: "trick_start", gain: 0.85 },
   trick_win: { file: "trick_win", gain: 1 },
+  trick_win_theirs: { file: "trick_win", gain: 0.7 },
   seat_fill: { file: "seat_fill", gain: 0.8 },
   room_full: { file: "room_full", gain: 0.85 },
   reconnected: { file: "reconnected", gain: 1 },

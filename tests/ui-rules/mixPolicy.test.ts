@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { LANDING_PULSES, MOMENTS, cueFor, isCombo, landingPulsesFor, mix, type Moment, type MomentKind } from "../../lib/device/moments.ts";
+import { SOUNDS } from "../../lib/device/soundAssets.ts";
 
 const KINDS: MomentKind[] = [
   "landing", "roundOver", "matchOver", "trickWon", "trickStart", "select", "deselect",
@@ -103,10 +104,17 @@ describe("every moment maps", () => {
     assert.deepEqual(cueFor({ kind: "reject" }), { sound: "reject", bus: "sfx", haptics: [tapAt("rigid")] });
     assert.deepEqual(cueFor({ kind: "give" }), { sound: "play", bus: "sfx", haptics: [tapAt("medium")] });
     assert.deepEqual(cueFor({ kind: "turn" }), { sound: "turn", bus: "sfx", haptics: [tapAt("light")] });
-    const soundOnly = { pass: "pass", deal: "deal", exchange: "exchange", trickWon: "trick_win", trickStart: "trick_start", reconnected: "reconnected" } as const;
+    const soundOnly = { pass: "pass", deal: "deal", exchange: "exchange", trickStart: "trick_start", reconnected: "reconnected" } as const;
     for (const [kind, id] of Object.entries(soundOnly)) {
       assert.deepEqual(cueFor({ kind } as Moment), { sound: id, bus: "sfx", haptics: [] });
     }
+  });
+
+  test("a trick the viewer's side took sounds full; anyone else's, the same sting quieter", () => {
+    assert.deepEqual(cueFor({ kind: "trickWon", mine: true }), { sound: "trick_win", bus: "sfx", haptics: [] });
+    assert.deepEqual(cueFor({ kind: "trickWon", mine: false }), { sound: "trick_win_theirs", bus: "sfx", haptics: [] });
+    assert.equal(SOUNDS.trick_win_theirs.file, SOUNDS.trick_win.file);
+    assert.ok(SOUNDS.trick_win_theirs.gain < SOUNDS.trick_win.gain);
   });
 
   test("the clock running out is felt as well as heard, and never as the auto-pass's warn", () => {
@@ -117,7 +125,7 @@ describe("every moment maps", () => {
 describe("one event sounds one thing", () => {
   test("the research's pile-ups, each as one event", () => {
     assert.equal(sound([{ kind: "turn" }, { kind: "pass" }]), "pass");
-    assert.equal(sound([{ kind: "pass" }, { kind: "trickWon" }]), "trick_win");
+    assert.equal(sound([{ kind: "pass" }, { kind: "trickWon", mine: true }]), "trick_win");
     assert.equal(sound([land(1, false, false), { kind: "turn" }]), "play");
   });
 
@@ -152,7 +160,7 @@ describe("one event sounds one thing", () => {
   });
 
   test("the haptic comes from the highest moment that has one, even when a higher one is silent to the hand", () => {
-    const out = mix([{ kind: "pass" }, { kind: "trickWon" }, { kind: "turn" }], 0, []);
+    const out = mix([{ kind: "pass" }, { kind: "trickWon", mine: true }, { kind: "turn" }], 0, []);
     assert.equal(out.sound?.id, "trick_win");
     assert.deepEqual(out.haptics, [tapAt("light")]);
   });

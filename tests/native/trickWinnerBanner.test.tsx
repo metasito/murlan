@@ -124,7 +124,7 @@ describe('the trick-winner tag', () => {
 
     await act(async () => r.rerender(table(closed(4))));
     await tagShown();
-    expect(startsOf('trick_win')).toHaveLength(1);
+    expect(startsOf('trick_win_theirs')).toHaveLength(1);
 
     await r.unmount();
   });
@@ -148,7 +148,7 @@ describe('the trick-winner tag', () => {
 
     await act(async () => r.rerender(table(closed(7))));
     await tagShown();
-    expect(startsOf('trick_win')).toHaveLength(1);
+    expect(startsOf('trick_win_theirs')).toHaveLength(1);
 
     await r.unmount();
   });
@@ -217,7 +217,7 @@ describe('the trick-winner tag in a replay', () => {
 
     await act(async () => r.rerender(at(1)));
     await tagShown();
-    expect(startsOf('trick_win')).toHaveLength(1);
+    expect(startsOf('trick_win_theirs')).toHaveLength(1);
 
     await r.unmount();
   });
@@ -264,7 +264,7 @@ describe('the trick-winner tag in a replay', () => {
       jest.advanceTimersByTime(500);
     });
     expect(startsOf('pass')).toHaveLength(0);
-    expect(startsOf('trick_win')).toHaveLength(0);
+    expect(startsOf('trick_win_theirs')).toHaveLength(0);
     await back.unmount();
 
     const jump = await render(at(-1));
@@ -273,7 +273,7 @@ describe('the trick-winner tag in a replay', () => {
       jest.advanceTimersByTime(500);
     });
     expect(startsOf('pass')).toHaveLength(0);
-    expect(startsOf('trick_win')).toHaveLength(0);
+    expect(startsOf('trick_win_theirs')).toHaveLength(0);
     await jump.unmount();
   });
 });

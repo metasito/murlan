@@ -63,6 +63,8 @@ interface TableFeedbackState {
   isFinished: boolean;
   canPass: boolean;
   lastMove: LastMove;
+  /** The play the pile last took (`lastPlayedBy`, which a closing pass leaves naming the trick's winner) is the viewer's side's. */
+  pileIsOurs: boolean;
   /** GameTable's `scrubbed`. */
   scrubbed?: boolean;
   roundOver: boolean;
@@ -230,6 +232,7 @@ export function useTableFeedback({
   isFinished,
   canPass,
   lastMove,
+  pileIsOurs,
   scrubbed = false,
   roundOver,
   outcome,
@@ -272,8 +275,8 @@ export function useTableFeedback({
     seenMoveRef.current = lastMove;
     if (scrubbed || move?.kind !== "pass") return;
     moment({ kind: "pass" });
-    if (move.closedTrick) moment({ kind: "trickWon" });
-  }, [lastMove, scrubbed, moment]);
+    if (move.closedTrick) moment({ kind: "trickWon", mine: pileIsOurs });
+  }, [lastMove, scrubbed, pileIsOurs, moment]);
 
   useEffect(() => {
     // Reset on the way back down so a rematch — which never unmounts the
