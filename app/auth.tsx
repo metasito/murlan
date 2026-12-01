@@ -110,7 +110,7 @@ export default function AuthScreen() {
 
   return (
     <MenuLayout scrollable centered={false}>
-      <ScreenHeader title={t("auth.headerTitle")} />
+      <ScreenHeader title={t("profile.title")} />
 
       <View style={[styles.contentWrapper, isLandscape && styles.contentWrapperWide]}>
         <View style={[styles.header, isLandscape && styles.headerWide]}>

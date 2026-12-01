@@ -33,7 +33,7 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
 
   const labelKey = positionLabelKey(hand.placement);
   const posText = labelKey ? t(labelKey) : `${hand.placement}°`;
-  const modeText = modeLabel(hand.gameMode, t, "short");
+  const modeText = modeLabel(hand.gameMode, t);
   const timeText = relativeTime(hand.finishedAt, t, tn);
   const pointsText = t("common.pointsAbbrev", { n: hand.points });
   const playersText = tn("history.players", hand.playerCount);

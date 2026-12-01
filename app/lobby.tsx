@@ -193,7 +193,7 @@ export default function LobbyScreen() {
 
       <View style={styles.section}>
         <SectionLabel>{t("lobby.modeLabel")}</SectionLabel>
-        <ModePicker value={gameMode} onChange={setGameMode} seats={playerCount} form={isLandscape ? "short" : "full"} />
+        <ModePicker value={gameMode} onChange={setGameMode} seats={playerCount} />
         {teamsLocked && <LockedNote text={t("room.teamsNeedFour")} />}
       </View>
 
