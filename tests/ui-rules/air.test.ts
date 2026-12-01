@@ -136,8 +136,7 @@ describe("the air at rest", () => {
     }
   });
 
-  // The mockup fills a hard ellipse, which on the app's table read as a grey capsule smeared across
-  // the hand. Same place, size and ink; its edge is a penumbra at least as deep as the ellipse is.
+  // The mockup's ellipse, in the same place, size and ink, with a penumbra at least as deep as the ellipse is.
   test("the moth's shadow falls soft, blurred by at least its own half-height", () => {
     const rng = mulberry32(1261);
     const air = createAir(rng);

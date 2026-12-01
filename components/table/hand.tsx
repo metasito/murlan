@@ -650,7 +650,7 @@ export const StraightHand = React.memo(function StraightHand({
    */
   handBottomPad?: number;
   /** `TableLayout.handCeiling`, which a chosen card's lift stays under. */
-  ceiling?: number;
+  ceiling: number;
   /** Absent while the table deals nothing, and the hand appears in place. */
   deal?: HandDeal;
   /** Each drawn card's resting pose, from the hand zone's centre, in field-card units — where a throw leaves from. */

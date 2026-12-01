@@ -7,13 +7,13 @@
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, chipScale, FIELD_SCALE, HAND_SCALE, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
 import type { CardFrom } from "./flightPose.ts";
-import { actionBtnSize, CHIP_H, drawnDisc, HAND_ZONE_ALIGN, HAND_ZONE_H, SEAT_NAME_LINE, SIDE_SECTION_W, seatGap, seatLabelH, seatNameRise } from "./seatLayout.ts";
+import { actionBtnSize, CHIP_H, drawnDisc, HAND_ZONE_ALIGN, HAND_ZONE_H, SIDE_SECTION_W, seatGap, seatLabelH } from "./seatLayout.ts";
 import type { FlyDirection, OpponentArrangement, OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
-import { drawnFanBounds, seatLabelRise } from "./fanGeometry.ts";
+import { drawnFanBounds } from "./fanGeometry.ts";
 import { sideNameInset } from "./table/legibilityRing.ts";
 import { pillAnchorFor, scorePillBox, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
-import { floatAboveFoot, noticeBox, pileNoteBelowPile, seatBadgeH } from "./table/noticeModel.ts";
+import { floatAboveFoot, noticeBox, pileNoteBelowPile } from "./table/noticeModel.ts";
 import { computeTableFrame, SIDE_SEAT_GAP, sideSlotHeight, topBandHeight, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
 
 /** Where the rail holds each knob across its width: `rail`'s slots and `ControlRail` both read it. */
@@ -165,17 +165,10 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     right: { x: seatSlots.right.x + seatSlots.right.w - ring / 2, y: sideY },
   };
   const pile = { x: pileBand.x, y: anchors.pile.y - PILE_MIN_H / 2, w: pileBand.w, h: PILE_MIN_H };
-  const viewport = { width, height };
-  const badgeH = Math.max(seatBadgeH("reconnecting", scale), seatBadgeH("vacated", scale));
-  const nameRows = (side: OpponentSide) => {
-    const rise = seatLabelRise(side, scale);
-    const discTop = sideY - ring / 2;
-    return { top: discTop - seatNameRise(side, scale, badgeH, rise) - SEAT_NAME_LINE * scale, bottom: discTop - seatNameRise(side, scale, 0, rise) };
-  };
   const nameInset = {
     top: 0,
-    left: sideNameInset("left", anchors.left.x, ring, nameRows("left"), viewport),
-    right: sideNameInset("right", anchors.right.x, ring, nameRows("right"), viewport),
+    left: sideNameInset("left", anchors.left.x, ring, width),
+    right: sideNameInset("right", anchors.right.x, ring, width),
   };
   const topW = drawnFanBounds(scale).topW;
   const [fanLeft, fanRight] = [anchors.top.x - topW / 2, anchors.top.x + topW / 2];

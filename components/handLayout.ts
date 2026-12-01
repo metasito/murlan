@@ -94,6 +94,10 @@ export function slotForCard(i: number, arrivingIndex: number | undefined): numbe
  * reserved headroom cannot fall short of it.
  */
 export const SELECT_TILT = -3;
+
+/** The least of `handRowHeadroom` a chosen card rises when the pile crowds it: below it a pick stops reading as one. */
+export const MIN_LIFT_SHARE = 1 / 3;
+
 /** The tilt a selected card is drawn with: reduced motion lifts it without tipping it. */
 export function selectTilt(reduceMotion: boolean): number {
   "worklet";
@@ -143,7 +147,7 @@ export interface HandRow {
   topClearance: number;
   /** The highest a held card may follow the finger, as a translate from the row's origin. */
   heldCeiling: number;
-  /** How far a chosen card rises: `handRowHeadroom`, cut to clear the pile, never below half of it. */
+  /** How far a chosen card rises: `handRowHeadroom`, cut to clear the pile, never below `MIN_LIFT_SHARE` of it. */
   lift: number;
   /** The row's baseline, off the hand zone's centre. */
   base: number;
@@ -172,8 +176,8 @@ export function layoutHandRow(input: {
   roomW: number;
   availW: number;
   bottomPad: number;
-  /** `TableLayout.handCeiling`; absent, a chosen card lifts its full `handRowHeadroom`. */
-  ceiling?: number;
+  /** `TableLayout.handCeiling`: how high above the hand window's floor a chosen card may reach. `Infinity` lifts it the full `handRowHeadroom`. */
+  ceiling: number;
 }): HandRow {
   const { ids, size, availW, bottomPad } = input;
   const { w, h } = size;
@@ -194,13 +198,14 @@ export function layoutHandRow(input: {
   const maxRot = full.cards.reduce((m, at) => Math.max(m, Math.abs(at.rot)), 0);
   const tiltRad = ((maxRot + Math.abs(SELECT_TILT)) * Math.PI) / 180;
   const tiltOverhang = (w * Math.sin(tiltRad) + h * Math.cos(tiltRad) - h) / 2;
+  const baseOverFloor = arcRise / 2;
+  const base = HAND_ZONE_H(size.restH, bottomPad) / 2 - bottomPad - baseOverFloor;
   const headroom = handRowHeadroom(h);
-  const reach = full.cards.reduce((m, at) => Math.max(m, visibleH - at.y), 0) + tiltOverhang;
-  const lift = input.ceiling === undefined ? headroom : Math.min(headroom, Math.max(headroom / 2, input.ceiling - reach));
+  const reach = baseOverFloor + full.cards.reduce((m, at) => Math.max(m, visibleH - at.y), 0) + tiltOverhang;
+  const lift = Math.min(headroom, Math.max(headroom * MIN_LIFT_SHARE, input.ceiling - reach));
   const fanRise = arcRise + lift;
   const width = scrollable ? totalW : Math.min(totalW, availW);
   const mid = width / 2;
-  const base = HAND_ZONE_H(size.restH, bottomPad) / 2 - bottomPad - arcRise / 2;
   const rest = heldAt === -1 ? [...ids] : ids.filter((_, j) => j !== heldAt);
   const arc = heldAt === -1 ? full.cards : solve(rest.length).cards;
   const closed = parting === undefined ? full : solve(n);

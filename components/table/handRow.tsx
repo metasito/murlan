@@ -43,7 +43,7 @@ export function HandRow({
     availW: number;
     roomW: number;
     bottomPad: number;
-    ceiling?: number;
+    ceiling: number;
     scale: number;
     onOrigins: (origins: ReadonlyMap<string, CardFrom>) => void;
   };
