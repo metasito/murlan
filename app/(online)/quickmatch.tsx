@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -21,6 +21,7 @@ import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
+import { undelivered } from "@/lib/sendIntent";
 import type { GameMode } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient } from "@/lib/motion";
 
@@ -121,15 +122,22 @@ export default function QuickmatchScreen() {
     return () => clearInterval(id);
   }, [phase]);
 
+  const latestSearch = useRef(0);
+  const search = (mode: ModeOption) => {
+    const id = ++latestSearch.current;
+    void quickmatch(mode.maxPlayers, mode.gameMode).then((outcome) => {
+      if (id === latestSearch.current && undelivered(outcome)) setPhase("selecting");
+    });
+  };
+
   const handleSelectMode = (mode: ModeOption) => {
     setSelectedMode(mode);
-    quickmatch(mode.maxPlayers, mode.gameMode);
+    search(mode);
     setPhase("searching");
   };
 
   const handleRetry = () => {
-    if (!selectedMode) return;
-    quickmatch(selectedMode.maxPlayers, selectedMode.gameMode);
+    if (selectedMode) search(selectedMode);
   };
 
   const handleCancelHome = () => {

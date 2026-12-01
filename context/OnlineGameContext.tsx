@@ -151,7 +151,8 @@ interface OnlineGameContextValue {
   /** Whether a table's state has arrived: `gameState !== null`, without waking on every move. */
   hasGame: boolean;
   leaveRoom: () => void;
-  quickmatch: (maxPlayers: number, gameMode: "free_for_all" | "teams") => void;
+  /** Settles on the server's answer, or on giving up waiting for one. */
+  quickmatch: (maxPlayers: number, gameMode: "free_for_all" | "teams") => Promise<IntentOutcome>;
   /** Host-only: whether the matcher may seat strangers into the empty seats. */
   setRoomVisibility: (visibility: "public" | "private") => void;
   startGame: (opts?: {
@@ -837,7 +838,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     setIsSpectator(false);
     setError(null);
     rejoin.cancelLobby();
-    deliver("room:quickmatch", { maxPlayers, gameMode }, { retry: false });
+    return deliver("room:quickmatch", { maxPlayers, gameMode }, { retry: false });
   }, [deliver, rejoin]);
 
   const setRoomVisibility = useCallback((visibility: "public" | "private") => {
