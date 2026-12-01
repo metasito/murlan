@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { BACK_SCALE, CARD_H, FIELD_SCALE, HAND_SCALE, handCardSize } from "../../components/cardFaceModel.ts";
-import { layoutHandRow } from "../../components/handLayout.ts";
+import { chosenLift, layoutHandRow } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { drawnFanBounds, fanPoint, seatFanArc } from "../../components/fanGeometry.ts";
 import type { CardFrom } from "../../components/flightPose.ts";
@@ -213,6 +213,23 @@ test("the give's ask stands clear of a picked card's lift, and on the table belo
       assert.ok(liftedTop - foot > 0, `${width}×${height} at ${name}: the ask overlaps a lifted card by ${foot - liftedTop}`);
       assert.ok(l.pileNote.top - foot > 0, `${width}×${height} at ${name}: the ask overlaps the pile note`);
       assert.ok(foot - askH - l.chipsBottom > 0, `${width}×${height} at ${name}: the ask of height ${askH} reaches into the chips`);
+    }
+  }
+});
+
+test("a chosen card rises its whole lift on every phone, the pile standing high enough rather than the lift cut", () => {
+  const widest = Math.max(...([2, 3, 4] as const).map((seats) => Math.max(...dealCards(seats).hands.map((h) => h.length))));
+  for (const [width, height] of [[844, 390], [667, 375], [932, 430]]) {
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = phoneTable(width, height, insets);
+      const size = handCardSize(l.scale, true, false);
+      const what = `${width}×${height} at ${name}`;
+      for (const n of [13, widest]) {
+        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
+        assert.ok(Math.abs(row.lift - chosenLift(size.h, Infinity)) < 1e-6, `${what}, ${n} cards: the lift is ${row.lift} of ${chosenLift(size.h, Infinity)}`);
+      }
+      const pileTop = l.anchors.pile.y - CARD_H(l.scale * FIELD_SCALE) / 2;
+      assert.ok(pileTop >= l.midBand.y - 1, `${what}: the pile reaches ${l.midBand.y - pileTop} into the top seat's band`);
     }
   }
 });
