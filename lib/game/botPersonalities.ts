@@ -61,6 +61,12 @@ export function difficultyLabelKey(difficulty: BotDifficulty): TranslationKey {
   return DIFFICULTY_LABEL_KEY[difficulty];
 }
 
+/** `count` personalities in roster order, starting at `first`, wrapping when the roster runs out. */
+export function botSeatPersonalities(count: number, first: BotPersonalityId = BOT_PERSONALITIES[0].id): BotPersonalityId[] {
+  const start = Math.max(0, BOT_PERSONALITIES.findIndex((p) => p.id === first));
+  return Array.from({ length: count }, (_, i) => BOT_PERSONALITIES[(start + i) % BOT_PERSONALITIES.length].id);
+}
+
 /**
  * Display names for a set of bot seats. Two seats on the same personality would
  * otherwise be two players called "Luan"; only the repeated ones get numbered.

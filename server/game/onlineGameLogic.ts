@@ -2,7 +2,7 @@
 // without pulling storage/db/session onto a path that needs none of it.
 import { botSeatKey, isBotSeatKey } from "../../lib/game/botSeat.ts";
 import type { ScoreLine, WireExchangePhase } from "../../shared/protocol.ts";
-import { botSeatNames, getBotPersonality } from "../../lib/game/botPersonalities.ts";
+import { botSeatNames, botSeatPersonalities, getBotPersonality } from "../../lib/game/botPersonalities.ts";
 import type { BotPersonalityId } from "../../lib/game/botPersonalities.ts";
 import { foldRound } from "../../lib/game/gameEngine.ts";
 import type { ExchangePhase, GameState, GameMode, MatchLength, SeatScoring } from "../../lib/game/gameEngine.ts";
@@ -175,7 +175,7 @@ export function buildSeatRoster(
   const taken = new Set(roster.map((r) => r.seatIndex));
   const personality = getBotPersonality(opts.botPersonality).id;
   const emptySeats = Array.from({ length: maxPlayers }, (_, s) => s).filter((s) => !taken.has(s));
-  const names = botSeatNames(emptySeats.map(() => personality));
+  const names = botSeatNames(botSeatPersonalities(emptySeats.length, personality));
 
   emptySeats.forEach((seat, i) => {
     const username = names[i];
