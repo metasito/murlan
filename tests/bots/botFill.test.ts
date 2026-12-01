@@ -21,15 +21,25 @@ test("empty seats are filled with bots up to maxPlayers", () => {
 });
 
 // Three seats on one personality would otherwise be three players called "Gent".
-test("bot seats sharing a personality get distinguishable names", () => {
+test("bot seats get distinct roster names, starting with the chosen personality", () => {
   const roster = buildSeatRoster(
     [{ seatIndex: 0, userId: "u1", username: "Ana" }],
     4,
     { fillWithBots: true, botPersonality: "gent" }
   );
   const names = roster.filter((r) => r.isBot).map((r) => r.username);
-  assert.deepEqual(names, ["Gent 1", "Gent 2", "Gent 3"]);
+  assert.deepEqual(names, ["Gent", "Luan", "Besnik"]);
   assert.equal(new Set(names).size, names.length);
+});
+
+test("a number suffix appears only when the roster runs out", () => {
+  const roster = buildSeatRoster(
+    [{ seatIndex: 0, userId: "u1", username: "Ana" }],
+    5,
+    { fillWithBots: true, botPersonality: "gent" }
+  );
+  const names = roster.filter((r) => r.isBot).map((r) => r.username);
+  assert.deepEqual(names, ["Gent 1", "Luan", "Besnik", "Gent 2"]);
 });
 
 test("a single bot seat keeps the bare personality name", () => {
