@@ -1,6 +1,6 @@
 # 0020. The table at rest plays precomputed tracks, and nothing redraws per frame
 
-**Status:** Accepted; decision 4 amended 2026-11-12
+**Status:** Accepted; decisions 4 and 1 amended 2026-11-12 and 2026-12-01
 **Date:** 2026-11-10
 
 ## Context
@@ -34,6 +34,28 @@ the mockup wins.
      profile is accepted in place of a profile on device. What only a device can show (real-GPU
      frame cost, an on-screen read the Android emulator's software GL cannot give) is named in
      the pull request body as unverified.
+
+- **Decision 1 amended 2026-12-01** (the owner's ruling of that day on ambient motion; measured on a real GPU at 874x402, DPR 3, 10 s
+  windows: 60.2 frames drawn a second and 180 to 198 ms of GPU process time a second before, no animation refused the
+  compositor in 91 to 95 starts): **tracks hold between visible steps.** On web the sway tracks
+  (end B, the gloss) put a keyframe only where the light crosses a band of 0.25 pt, half the felt's 0.5 pt step
+  (`SWAY_BAND`), holding the band's centre with `step-end`; the motes step at `AMBIENT_HZ` (30). A held value draws no
+  frame: Chrome's compositor returns early on an unchanged opacity or transform (`cc/trees/property_tree.cc`), and a
+  200-change `step-end` track drew 41 frames in 4 s against 240 for a linear one. WebKit runs `steps()` on the main
+  thread every frame (bugs 214712, 215229, 240752) and Firefox is unmeasured, so `ambientHold` is defined on Chromium
+  only and everywhere else the tracks stay linear. Measured on a real GPU at rest: GPU process time -20%, frames
+  drawn -7 to -13% at 60 Hz.
+
+## Not adopted
+
+- **A per-mote loop** with one keyframe set per lamp target: a rebuild per settle costs a median 70 ms at 4x CPU
+  (100, 52, 77, 50, 62, 180), but the loop moves the motes' light off the lamp's sway by up to 0.06 alpha, which is
+  the owner's call.
+- **A felt DPR cap.** The weave's visibility is `smoothstep(1.4, 3, min(uK, 2.5) * uPitch)`: 0.37 at DPR 3, 0.065 at
+  a 2x cap, so a cap removes 82% of the weave's contrast, and drawing it at the cap's pixels aliases into the plaid of
+  `8b7b571ca`. The 33 fps that motivated it was taken at 4x CPU throttle, which a pixel cap does not move. In play,
+  with the blurred card shadows and glow off, the window's total GPU time falls 16% (730 against 864 ms); the
+  per-frame figure is noise-dominated and is not quoted. The felt's share is under the 20% that would have justified a cap or held shadow and glow images. A cap needs a new decision with a moire plan.
 
 ## Consequences
 
