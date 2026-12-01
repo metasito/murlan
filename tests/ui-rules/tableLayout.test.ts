@@ -16,7 +16,6 @@ import {
   FAN_DRAWN_CARDS,
   HAND_ZONE_GAP,
   HAND_ZONE_H,
-  handRowHeadroom,
   handVisibleH,
   SEAT_DISC,
   seatGap,
@@ -26,8 +25,9 @@ import {
 import { readExchangeLegs } from "../../components/table/exchangeModel.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { sideSlotHeight, topBandHeight } from "../../components/tableFrame.ts";
+import { noticeBox } from "../../components/table/noticeModel.ts";
 import { ownSlotFrom, PILE_MIN_H, tableLayout, type Delta, type TableLayout } from "../../components/tableLayout.ts";
-import type { Card, Combination, Player } from "../../lib/game/gameEngine.ts";
+import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { clientSources, scanSources } from "../helpers/sourceScan.ts";
 import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
 
@@ -200,10 +200,19 @@ test("the give's ask stands clear of a picked card's lift, and on the table belo
   for (const [width, height] of [[874, 402], [568, 320], [667, 375], [932, 430]]) {
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = phoneTable(width, height, insets);
-      const liftedTop = height - l.frame.surplus - l.frame.bottomPad - handVisibleH(l.handCardH) - handRowHeadroom(l.handCardH);
+      const size = handCardSize(l.scale, true, false);
+      const zoneMid = l.handZone.y + l.handZone.h / 2;
+      const liftedTop = Math.min(
+        ...([2, 3, 4] as const).flatMap((seats) => dealCards(seats).hands.map((h) => h.length)).map((n) => {
+          const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
+          return Math.min(...row.cards.map((c) => zoneMid + c.restY - size.h / 2)) - row.lift - row.tiltOverhang;
+        })
+      );
       const foot = height - l.givePromptBottom;
-      assert.ok(foot <= liftedTop + 1e-9, `${width}×${height} at ${name}: the ask overlaps a lifted card by ${foot - liftedTop}`);
-      assert.ok(foot - CHIP_H(l.scale) >= l.chipsBottom, `${width}×${height} at ${name}: the ask reaches into the chips`);
+      const askH = noticeBox("passFloat", l.scale).height ?? CHIP_H(l.scale);
+      assert.ok(liftedTop - foot > 0, `${width}×${height} at ${name}: the ask overlaps a lifted card by ${foot - liftedTop}`);
+      assert.ok(l.pileNote.top - foot > 0, `${width}×${height} at ${name}: the ask overlaps the pile note`);
+      assert.ok(foot - askH - l.chipsBottom > 0, `${width}×${height} at ${name}: the ask of height ${askH} reaches into the chips`);
     }
   }
 });
