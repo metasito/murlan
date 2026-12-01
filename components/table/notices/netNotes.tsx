@@ -3,6 +3,7 @@ import { A11yStatus, a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { TOUCH_TARGET_MIN } from "@/lib/theme";
 import { BoardButton } from "../matchBoard";
+import { useVoteTallyCues } from "../useVoteTallyCues";
 import { NoticeBadge, NoticeGlyph, NoticeLine, NoticeText, TableNotice } from "../TableNotice";
 import { mockupPx, noticeBox, panelParts, type NoticeKind } from "../noticeModel";
 
@@ -65,6 +66,7 @@ function reach(kind: NoticeKind, scale: number) {
 /** The next-hand vote at the open pill's foot: the tally as a count, lit and spent once the viewer has voted. */
 export function RoundVote({ scale, voted, votes, total, onPress }: RoundVoteNote & { scale: number }) {
   const { t } = useTranslation();
+  useVoteTallyCues({ votes, voted, total });
   const waiting = t("roundOverOverlay.waitingA11yLabel", { count: votes, total });
   return (
     <>

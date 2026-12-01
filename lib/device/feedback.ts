@@ -6,7 +6,7 @@ import { E2E_FAST } from "@/lib/e2eConfig";
 import { traceOnset } from "@/lib/e2eTrace";
 import { audioState, cut, durationMs, engineStats, music, play, ramp, setBusTrim, startAudio } from "./audioEngine";
 import { pulse, setHapticsGate, tap, type TapHaptic } from "./hapticsEngine";
-import { LANDING_PULSES, cueFor, landingPulsesFor, mix, type Moment, type Played, type PulseStep } from "./moments";
+import { LANDING_PULSES, cueFor, landingPulsesFor, mix, yieldsToSting, type Moment, type Played, type PulseStep } from "./moments";
 import type { SoundId } from "./soundAssets";
 import type { TrackId } from "./musicTracks";
 
@@ -76,7 +76,8 @@ function trace(kind: "sound" | "haptic", name: string, at: number, now: number):
 
 // A given `at` goes through untouched, past or not: the engine drops what is more than one IO buffer late. Only an absent `at` means now.
 // A cue whose haptic leads it moves back until that lead is still ahead, or the lead is dropped as late.
-function fire(moments: Moment[], at: number | undefined, now: number): void {
+function fire(moments: Moment[], placed: number | undefined, now: number): void {
+  const at = yieldsToSting(moments) && stingEndsAt > (placed ?? now) ? stingEndsAt : placed;
   const out = mix(moments, at ?? now, played, now);
   played = out.played;
   for (const id of out.withdrawn) cut(id);

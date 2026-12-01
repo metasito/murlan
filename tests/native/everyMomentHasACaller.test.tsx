@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { activate } from './tapHelpers';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameTable } from '@/components/GameTable';
+import { RoundVote } from '@/components/table/notices/netNotes';
 import { TurnChip } from '@/components/table/notices/hud';
 import { CLOCK_RUNNING_OUT_SECONDS } from '@/components/turnTimerUi';
 import { cardSpokenName } from '@/lib/cardNames';
@@ -79,13 +80,15 @@ async function roundEnd(x: (last: GameState) => Extra): Promise<string[]> {
   });
 }
 
+const voteNote = (votes: number, voted: boolean) => <RoundVote scale={1} votes={votes} voted={voted} total={3} onPress={noop} />;
+
 let round: string[] | undefined;
 const botSounds = async () => (round ??= await botRoundSounds());
 
 const PROBES: Record<MomentKind, { sounds: string[]; run: () => Promise<string[]> }> = {
-  landing: { sounds: ['play', 'combo', 'bomb'], run: botSounds },
+  landing: { sounds: ['play', 'combo', 'goingOut', 'bomb'], run: botSounds },
   pass: { sounds: ['pass'], run: botSounds },
-  trickWon: { sounds: ['trick_win'], run: botSounds },
+  trickWon: { sounds: ['trick_win', 'trick_win_theirs'], run: botSounds },
   trickStart: { sounds: ['trick_start'], run: botSounds },
   deal: { sounds: ['deal'], run: botSounds },
   turn: { sounds: ['turn'], run: () => heard(table(human(1)), async (r) => { await act(async () => r.rerender(table(human(0)))); }) },
@@ -100,6 +103,8 @@ const PROBES: Record<MomentKind, { sounds: string[]; run: () => Promise<string[]
     sounds: ['reconnected'],
     run: () => heard(table(human(1), { ownLink: 'reconnecting' }), async (r) => { await act(async () => r.rerender(table(human(1), { ownLink: 'back' }))); }),
   },
+  seatFill: { sounds: ['seat_fill'], run: () => heard(voteNote(1, false), async (r) => { await r.rerender(voteNote(2, false)); }) },
+  roomFull: { sounds: ['room_full'], run: () => heard(voteNote(2, false), async (r) => { await r.rerender(voteNote(3, true)); }) },
   clockRunningOut: {
     sounds: ['clockRunningOut'],
     run: () => heard(<TurnChip seconds={CLOCK_RUNNING_OUT_SECONDS + 3} active resetKey="t" scale={1} lit chipText="" spokenSeat="" />, () => settle(2000)),

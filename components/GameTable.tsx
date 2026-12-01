@@ -55,7 +55,7 @@ import {
 } from "@/components/table/notices/netNotes";
 import { WaitingLine } from "@/components/table/notices/tableLines";
 import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
-import { canPassNow as canPassNowOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
+import { passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent } from "@/components/tableA11y";
 import { ScorePill } from "@/components/table/scorePill";
 import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoard";
@@ -87,6 +87,7 @@ import {
 } from "@/components/table/selection";
 import { useSelection } from "@/components/table/useSelection";
 import { GiocaControl, settledSelection } from "@/components/table/selectionLeaves";
+import { passRefusalLabel } from "@/lib/table/playRefusal";
 import { PassaButton } from "@/components/table/actions";
 import { Felt } from "@/components/table/feltSkia";
 import { useLampRig } from "@/components/table/useLampRig";
@@ -97,7 +98,7 @@ import { lampOval, lampPools } from "@/components/table/lampRig";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import { useRoundEnding } from "@/components/table/useRoundEnding";
 import { roundVoteShown } from "@/lib/timeline/roundEnding";
-import { roundOutcomeFor, matchOutcomeFor, scoredOutcome } from "@/lib/game/matchState";
+import { roundOutcomeFor, matchOutcomeFor, onViewersSide, scoredOutcome } from "@/lib/game/matchState";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { HandRow } from "@/components/table/handRow";
 import { RotateOverlay } from "@/components/table/rotateOverlay";
@@ -379,6 +380,7 @@ export function GameTable({
 
   const players = gameState.players;
   const viewer = players[viewerSeat];
+  const sideId = spectating ? undefined : viewer?.id;
   const isMyTurn = viewerOwnsSeat(gameState.currentTurnIndex, viewerSeat, spectating);
   const isFinished = viewer?.finishPosition !== undefined;
   // The round's end places the last player too, still holding cards: they keep their hand, untold.
@@ -440,10 +442,11 @@ export function GameTable({
   );
   // A memo so the compiler sees `isMyTurn` frozen before an object carries it into a call: bare,
   // every later memo on `isMyTurn` fails to preserve and GameTable goes uncompiled.
-  const canPass = React.useMemo(
-    () => canPassNowOf({ isMyTurn, isFinished, isNewTrick }),
+  const passKey = React.useMemo(
+    () => passKeyOf({ isMyTurn, isFinished, isNewTrick }),
     [isMyTurn, isFinished, isNewTrick]
   );
+  const canPass = passKey === "pass";
   const { lastPlayedCombination, openingCard } = gameState;
   const facts = React.useMemo<TableFacts>(
     () => ({
@@ -485,7 +488,7 @@ export function GameTable({
       scores: matchScore.scores,
       placementPoints,
       finishingOrder: gameState.finishingOrder,
-      viewerId: spectating ? undefined : viewer?.id,
+      viewerId: sideId,
     });
   const matchBoard =
     pillStandings && matchScore && matchActions
@@ -605,14 +608,15 @@ export function GameTable({
   const landingSignal = useSharedValue<LandingSignal>(NO_LANDING);
   const timeline = useTableTimeline();
   const isTeamMode = gameState.gameMode === "teams";
-  const outcome = roundOutcomeFor(players, gameState.finishingOrder, placementPoints, viewer?.id, isTeamMode);
-  const matchOutcome = matchOutcomeFor(players, matchWinners ?? [], viewer?.id, isTeamMode);
+  const outcome = roundOutcomeFor(players, gameState.finishingOrder, placementPoints, sideId, isTeamMode);
+  const matchOutcome = matchOutcomeFor(players, matchWinners ?? [], sideId, isTeamMode);
   const {
     passaFlashStyle,
     kickStyle,
     giocaRejectX,
     rejectPlay,
-    celebrateGoingOut,
+    passaRejectX,
+    rejectPass,
     shakeStyle,
     tableMotion,
   } = useTableFeedback({
@@ -620,6 +624,7 @@ export function GameTable({
     isFinished,
     canPass,
     lastMove: gameState.lastMove,
+    pileIsOurs: onViewersSide(players, players[gameState.lastPlayedBy]?.id, sideId, isTeamMode),
     scrubbed,
     roundOver: gameState.roundOver,
     outcome: scoredOutcome(outcome, gameState.finishingOrder, placementPoints),
@@ -659,7 +664,6 @@ export function GameTable({
     layout,
     seating,
     timeline,
-    celebrateGoingOut,
     playTrickStart: trickStart,
     handOrigins,
     roomW: frame.fieldRoomW,
@@ -811,13 +815,20 @@ export function GameTable({
   // dependency, `react-hooks/preserve-manual-memoization` refuses this memo and
   // React Compiler skips the whole component.
   const handlePass = useCallback(() => {
-    if (!canPassNowOf({ isMyTurn, isFinished, isNewTrick })) return;
+    const key = passKeyOf({ isMyTurn, isFinished, isNewTrick });
+    if (key === "idle") return;
+    if (key === "lead") {
+      event([{ kind: "reject" }]);
+      showRefusal(passRefusalLabel(t));
+      rejectPass();
+      return;
+    }
     // Haptic only: the pass sound follows the committed state, so firing it
     // here as well would double the viewer's own pass.
     uiFeedback("light");
     selection.set({ ...settle(selection.get(), heldIds, selectionMode), ids: [] });
     onPass();
-  }, [isMyTurn, isFinished, isNewTrick, onPass, selection, heldIds, selectionMode]);
+  }, [isMyTurn, isFinished, isNewTrick, onPass, selection, heldIds, selectionMode, showRefusal, rejectPass, t]);
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
@@ -825,7 +836,7 @@ export function GameTable({
   const onTop = top?.combo ?? null;
   const closer = top ? players[top.playedBy] : undefined;
   const closedByWinners =
-    roundShown === "won" && closer !== undefined && (isTeamMode ? closer.team === viewer?.team : closer.id === viewer?.id);
+    roundShown === "won" && onViewersSide(players, closer?.id, sideId, isTeamMode);
   const comboLabel = comboText(onTop, t);
 
   // Named off the trick, not `gameState.lastPlayedBy` — the pile lags the
@@ -849,7 +860,7 @@ export function GameTable({
     timer: turnTimer,
     shownTurnSeat: onMoveSeat,
     isBot: (seat) => players[seat]?.type === "bot" || (!!players[seat] && vacatedOf(players[seat])),
-    vote: roundVote?.deadline ?? null,
+    vote: roundVote?.deadline ? { ...roundVote.deadline, voted: roundVote.voted } : null,
     isMyTurn,
     isFinished,
     isNewTrick,
@@ -982,6 +993,7 @@ export function GameTable({
                 countdown={countdown}
                 active={turn.clock.active}
                 revealed={turn.clock.revealed}
+                warns={turn.clock.warns}
                 connection={choiceOpen && connectionNote?.state === "reconnected" ? null : connectionNote}
               />
             </View>
@@ -1225,10 +1237,12 @@ export function GameTable({
                 <View style={[styles.handButton, layout.placed.passa]}>
                   <PassaButton
                     canPass={canPass}
+                    turn={passKey !== "idle"}
                     onlyMove={passIsOnlyMove}
                     flashStyle={passaFlashStyle}
+                    rejectX={passaRejectX}
                     onPress={handlePass}
-                    a11yLabel={t("gameTable.passA11yLabel")}
+                    a11yLabel={passKey === "lead" ? t("gameTable.passA11yLead") : t("gameTable.passA11yLabel")}
                     size={actionBtn}
                     scale={scale}
                   />

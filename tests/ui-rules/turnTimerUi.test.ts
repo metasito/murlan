@@ -2,7 +2,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
-  canPassNow,
+  passKeyOf,
   turnTimerActive,
   urgentThresholdSeconds,
   pulseRepeats,
@@ -18,18 +18,20 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "..", "..");
 
 
-describe("canPassNow", () => {
+describe("passKeyOf", () => {
   test("you may pass when answering someone else's combination", () => {
-    assert.equal(canPassNow({ isMyTurn: true, isFinished: false, isNewTrick: false }), true);
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: false }), "pass");
   });
 
-  test("leading a round is compulsory — you cannot pass", () => {
-    assert.equal(canPassNow({ isMyTurn: true, isFinished: false, isNewTrick: true }), false);
+  test("leading a round is compulsory — the press is refused", () => {
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: true }), "lead");
   });
 
-  test("not your turn, or already out: never", () => {
-    assert.equal(canPassNow({ isMyTurn: false, isFinished: false, isNewTrick: false }), false);
-    assert.equal(canPassNow({ isMyTurn: true, isFinished: true, isNewTrick: false }), false);
+  test("not your turn, or already out: idle, even on a new trick", () => {
+    assert.equal(passKeyOf({ isMyTurn: false, isFinished: false, isNewTrick: false }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: false, isFinished: false, isNewTrick: true }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: true, isNewTrick: false }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: true, isNewTrick: true }), "idle");
   });
 });
 
@@ -354,10 +356,22 @@ describe("the turn chip and its clocks", () => {
       roundOver: true,
       held: true,
       timer: { seconds: 20, table: "offline", onExpire },
-      vote: { seconds: 30, resetKey: "v1" },
+      vote: { seconds: 30, resetKey: "v1", voted: false },
     });
-    assert.deepEqual(shown.clock, { active: true, revealed: true });
+    assert.deepEqual(shown.clock, { active: true, revealed: true, warns: true });
     assert.deepEqual(shown.window, { seconds: 30, resetKey: "vote|v1", running: true, held: false });
+  });
+
+  test("a vote the viewer has cast still counts down, and no longer warns", () => {
+    const shown = turnPresentation({ ...base, roundOver: true, vote: { seconds: 30, resetKey: "v1", voted: true } });
+    assert.deepEqual(shown.clock, { active: true, revealed: true, warns: false });
+  });
+
+  test("a turn's clock always warns: only a cast vote's does not", () => {
+    for (const isMyTurn of [true, false]) {
+      const { clock } = turnPresentation({ ...base, shownTurnIsMine: isMyTurn, isMyTurn, timer: { seconds: 20, table: "online" } });
+      assert.equal(clock.warns, true);
+    }
   });
 
   test("the chip's clock on a lead and on an answer is the table's TURN_POLICY", () => {

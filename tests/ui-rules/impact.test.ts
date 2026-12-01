@@ -366,7 +366,7 @@ describe("the beaten pile's flinch (#764)", () => {
 
   test("no impact the table feels waits on a timer: each starts at the flight's contact", () => {
     const src = readPile();
-    assert.deepEqual(impactFeedbackTimers(src), ["celebrateGoingOut: no timeout"]);
+    assert.deepEqual(impactFeedbackTimers(src), []);
     assert.deepEqual(bareFlightTimers(src), []);
   });
 

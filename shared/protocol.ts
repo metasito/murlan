@@ -9,7 +9,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 20;
+export const PROTOCOL_VERSION = 21;
 export const MIN_PROTOCOL_VERSION = 14;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -110,7 +110,7 @@ export interface ServerToClientEvents {
   "game:match_state": (match: { target: number; length: MatchLength; roundsPlayed: number; scores: Record<string, number> }) => void;
   "game:vote_state": (votes: VoteState) => void;
   "game:end_match_vote_state": (votes: VoteState) => void;
-  "game:turn_deadline": (deadline: { turnDeadlineMs?: number; turnSecondsRemaining: number }) => void;
+  "game:turn_deadline": (deadline: TurnDeadline) => void;
   "game:notification": (notice: ServerPayload & { type: string }) => void;
   "game:player_left": (seat: SeatEvent) => void;
   "game:seat_bot_takeover": (seat: SeatEvent & ServerPayload) => void;
@@ -174,12 +174,15 @@ export interface ClientToServerEvents extends IntentEvents {
     ack: (reply: IntentReply) => void
   ) => void;
   "friend:get_online_list": () => void;
+  /** Answered at once, behind no intent and no read: whether the connection still carries anything. */
+  "socket:probe": (payload: Record<string, never>, ack: (reply: IntentReply) => void) => void;
 }
 
 /** The schema behind every inbound event, by the name `onEvent` registers it under. */
 export type InboundSchemas = IntentSchemas & {
   "friend:invite": typeof Inbound.FriendInviteSchema;
   "friend:get_online_list": typeof Inbound.NoPayloadSchema;
+  "socket:probe": typeof Inbound.NoPayloadSchema;
 };
 
 // Tolerant on purpose: each checks what rendering dereferences and passes the
@@ -271,6 +274,13 @@ export const roomStateSchema = z.looseObject({
   status: z.enum(["waiting", "in_progress", "finished"]),
   players: z.array(z.looseObject({ seatIndex: z.number(), userId: z.string(), username: z.string() })),
 });
+
+export const turnDeadlineSchema = z.looseObject({
+  turnDeadlineMs: z.number().optional(),
+  turnSecondsRemaining: z.number(),
+});
+
+export type TurnDeadline = z.infer<typeof turnDeadlineSchema>;
 
 export function handCountOf(player: Player | WirePlayer): number {
   return "handCount" in player ? player.handCount : player.hand.length;

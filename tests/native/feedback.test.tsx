@@ -18,7 +18,7 @@ describe('feedback', () => {
 
   it('moments raised in one commit are one event, and it sounds its highest moment', async () => {
     event([{ kind: 'turn' }]);
-    event([{ kind: 'pass' }, { kind: 'trickWon' }]);
+    event([{ kind: 'pass' }, { kind: 'trickWon', mine: true }]);
     await settle();
     expect(sounds()).toEqual(['trick_win']);
     expect(haptics()).toEqual(['impactLight']);
@@ -45,6 +45,19 @@ describe('feedback', () => {
     backgroundMusic('hand');
     const hand = loops().find((n) => fileOf(n) === 'hand')!;
     expect(hand.startedAt!).toBeGreaterThanOrEqual(ctxAt(at) + STING_S - 1e-3);
+  });
+
+  it('a vote cue arriving over a sting starts when the sting ends, and over none starts at once', async () => {
+    const at = performance.now() + 500;
+    event([{ kind: 'roundOver', outcome: 'lost' }], at);
+    await settle();
+    event([{ kind: 'seatFill' }]);
+    await settle();
+    expect(startsOf('seat_fill')).toEqual([expect.closeTo(ctxAt(at) + STING_S, 3)]);
+    await settle(3000);
+    event([{ kind: 'roomFull' }]);
+    await settle();
+    expect(startsOf('room_full')).toEqual([expect.closeTo(ctxAt(performance.now()), 1)]);
   });
 
   it('an event given a time already past starts nothing, and never plays late', async () => {

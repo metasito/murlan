@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -121,15 +121,22 @@ export default function QuickmatchScreen() {
     return () => clearInterval(id);
   }, [phase]);
 
+  const latestSearch = useRef(0);
+  const search = (mode: ModeOption) => {
+    const id = ++latestSearch.current;
+    void quickmatch(mode.maxPlayers, mode.gameMode).then((mayBeMatching) => {
+      if (id === latestSearch.current && !mayBeMatching) setPhase("selecting");
+    });
+  };
+
   const handleSelectMode = (mode: ModeOption) => {
     setSelectedMode(mode);
-    quickmatch(mode.maxPlayers, mode.gameMode);
+    search(mode);
     setPhase("searching");
   };
 
   const handleRetry = () => {
-    if (!selectedMode) return;
-    quickmatch(selectedMode.maxPlayers, selectedMode.gameMode);
+    if (selectedMode) search(selectedMode);
   };
 
   const handleCancelHome = () => {

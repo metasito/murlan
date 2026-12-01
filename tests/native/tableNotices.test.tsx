@@ -28,6 +28,7 @@ import { renderApp } from './harness/renderApp';
 import { wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
 import { aThreePlayed } from '../support/game';
+import { bootFeedback, haptics } from './helpers/feedback';
 
 const KINDS = Object.keys(NOTICES) as NoticeKind[];
 const fixtures = (kind: NoticeKind) => NOTICE_GALLERY[kind] as NoticeFixture[];
@@ -575,6 +576,19 @@ describe('an autopass', () => {
     await r.rerender(at(passed, 1));
     reads(t('game.autoPassTitle'));
     expect(screen.getByTestId('notice-passFloat', hidden)).toBe(plate);
+    await r.unmount();
+  });
+
+  it('warns the hand once per autopass it counts, from either table, never on mounting or on the count resetting', async () => {
+    await bootFeedback();
+    const warns = () => haptics().filter((h) => h === 'notificationWarning');
+    const r = await render(at(onMove, 2));
+    expect(warns()).toHaveLength(0);
+    await r.rerender(at(passed, 3));
+    expect(warns()).toHaveLength(1);
+    await r.rerender(at(passed, 3));
+    await r.rerender(at(passed, 0));
+    expect(warns()).toHaveLength(1);
     await r.unmount();
   });
 

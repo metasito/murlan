@@ -358,7 +358,7 @@ test("the open sheet takes the table out of the accessibility tree", async ({ pa
   await openSeededGame(page, baseURL!, 4);
 
   const knob = page.getByRole("button", { name: "Impostazioni" });
-  const passByRole = page.getByRole("button", { name: "Passa il turno" });
+  const passByRole = page.getByRole("button", { name: /^Passa/ });
   const passByTestId = page.locator('[data-testid="btn-passa"]');
 
   // Closed, the table answers to both.

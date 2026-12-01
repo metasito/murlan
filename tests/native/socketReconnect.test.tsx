@@ -11,6 +11,7 @@ import { AppState, Platform, Text } from 'react-native';
 import { act, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
+import { PROBE_AFTER_AWAY_MS } from '@/context/SocketContext';
 import { DRAINING_SPREAD_MS, reconnectDelayMs } from '@/lib/reconnectDelay';
 import { renderApp } from './harness/renderApp';
 import { netInfoListeners } from './mocks/netInfo';
@@ -173,6 +174,61 @@ describe('the device telling the app to try now', () => {
       await unmount(view);
     });
   }
+});
+
+describe('the app coming back after a while in the background, its socket still calling itself connected', () => {
+  // The mock keeps every handler an earlier test's provider registered, and they share this file's socket.
+  let registeredBefore = 0;
+  beforeEach(() => {
+    registeredBefore = jest.mocked(AppState.addEventListener).mock.calls.length;
+  });
+  const appState = (state: string) => {
+    const handlers = jest
+      .mocked(AppState.addEventListener)
+      .mock.calls.slice(registeredBefore)
+      .filter(([event]) => event === 'change')
+      .map(([, handler]) => handler as (state: string) => void);
+    return act(async () => handlers.forEach((handler) => handler(state)));
+  };
+  const awayFor = async (ms: number) => {
+    await appState('background');
+    await advance(ms);
+    await appState('active');
+  };
+  const probes = () => lastSocket().acks.filter((ack) => ack.event === 'socket:probe');
+
+  it('asks the server, and leaves the socket alone when it answers', async () => {
+    const view = await connected();
+    await awayFor(PROBE_AFTER_AWAY_MS + 1);
+
+    expect(probes()).toHaveLength(1);
+    await act(async () => probes()[0]!.answer({ ok: true }));
+    await advance(probes()[0]!.timeoutMs);
+    expect(lastSocket().disconnect).not.toHaveBeenCalled();
+    expect(lastSocket().connect).not.toHaveBeenCalled();
+    await unmount(view);
+  });
+
+  it('reconnects at once when the server does not answer: the connection died while the app slept', async () => {
+    const view = await connected();
+    await awayFor(PROBE_AFTER_AWAY_MS + 1);
+
+    expect(probes()).toHaveLength(1);
+    await advance(probes()[0]!.timeoutMs - 1);
+    expect(lastSocket().connect).not.toHaveBeenCalled();
+    await advance(1);
+    expect(lastSocket().disconnect).toHaveBeenCalledTimes(1);
+    expect(lastSocket().connect).toHaveBeenCalledTimes(1);
+    await unmount(view);
+  });
+
+  it('sends no probe after a short absence', async () => {
+    const view = await connected();
+    await awayFor(PROBE_AFTER_AWAY_MS - 1);
+
+    expect(probes()).toHaveLength(0);
+    await unmount(view);
+  });
 });
 
 describe('a draining server', () => {

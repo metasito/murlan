@@ -21,6 +21,7 @@ import {
   disconnectSocket,
   haltSocket,
   isHalted,
+  reconnectSocket,
   reopenSocket,
   type DisconnectReason,
   peekSocket,
@@ -102,6 +103,15 @@ const askWhoIsOnline = (socket: Socket) => socket.emit("friend:get_online_list")
 
 /** How long after a connect the server's online list may take before the lists are re-read without it. */
 const ONLINE_LIST_OVERDUE_MS = 5_000;
+
+/**
+ * Away from the foreground longer than this, a socket that still says it is connected is asked to
+ * prove it: iOS drops the connection of a suspended app without telling it, and the ping timeout
+ * would take most of a minute to notice.
+ */
+export const PROBE_AFTER_AWAY_MS = 5_000;
+/** A radio waking from the background can take seconds to carry the first packet of a live connection. */
+const PROBE_TIMEOUT_MS = 5_000;
 
 // A retry the socket effect's cleanup cancelled, owed to whichever run takes the
 // socket up next: lib/socket.ts outlives this effect and keeps the socket, and
@@ -372,8 +382,20 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       retryLater();
     };
 
+    const probe = () =>
+      socket.timeout(PROBE_TIMEOUT_MS).emit("socket:probe", {}, (err) => {
+        if (err && bound && socket.connected) reconnectSocket(socket);
+      });
+    let awaySince: number | null = null;
     const onAppState = AppState.addEventListener("change", (state) => {
-      if (state === "active") retryNow();
+      if (state !== "active") {
+        if (awaySince === null) awaySince = Date.now();
+        return;
+      }
+      const away = awaySince === null ? 0 : Date.now() - awaySince;
+      awaySince = null;
+      if (socket.connected && away > PROBE_AFTER_AWAY_MS) probe();
+      else retryNow();
     });
     const stopNetInfo = NetInfo.addEventListener(retryNow);
 

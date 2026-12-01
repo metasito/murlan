@@ -53,6 +53,7 @@ import type { CardRects } from "./cardRects";
 import type { CardTable } from "./useCardRects";
 import { cardContacts, useCardShadowsOn } from "./feltReady";
 import { DISPOSE_PATHS, disposeAfterReactions } from "./skiaDispose";
+import { bakeSurface } from "./bakeSurface";
 import { webDeps } from "@/lib/platform";
 
 export interface FeltCanvasProps {
@@ -319,7 +320,7 @@ function bake(surface: SkSurface | null, gx: number, gy: number, frames: ((canva
     frame(canvas);
     surface.flush();
     const snapshot = surface.makeImageSnapshot();
-    // A snapshot is a texture of this surface's context: it dies with the context on web, and on iOS reads black once the surface is disposed below. Copy it to the CPU while the surface is alive.
+    // A snapshot is a texture of this surface's context: the table's own canvas cannot draw it on web, and on iOS it reads black once the surface is disposed below. Copy it to the CPU while the surface is alive.
     const image = snapshot.makeNonTextureImage();
     snapshot.dispose();
     return image;
@@ -328,8 +329,8 @@ function bake(surface: SkSurface | null, gx: number, gy: number, frames: ((canva
   return images;
 }
 
-// On web an offscreen surface is a WebGL context of its own per bake, read back with a GPU stall.
-const offscreen = (gx: number, gy: number) => Skia.Surface.MakeOffscreen(Math.round(DESIGN.width * gx), Math.round(DESIGN.height * gy));
+// On web every bake draws on one WebGL context of its own, apart from the table's, and is read back with a GPU stall.
+const offscreen = (gx: number, gy: number) => bakeSurface(Math.round(DESIGN.width * gx), Math.round(DESIGN.height * gy));
 
 const fill = (shader: SkShader) => (canvas: SkCanvas) => {
   const paint = Skia.Paint();
@@ -410,7 +411,7 @@ function bakeSettled(aim: Pool, base: ClothUniforms, planes: SkImage[] | null, g
   return null;
 }
 
-// CanvasKit frees nothing itself. Skia commits the new image in a layout effect, before an effect's cleanup releases the old.
+// CanvasKit frees nothing itself.
 const free = (image: SkImage) => (DISPOSE_PATHS ? disposeAfterReactions(() => image.dispose()) : image.dispose());
 
 /** The most recently used cloths, so a lamp that returns to a target it has lit already redraws nothing. */

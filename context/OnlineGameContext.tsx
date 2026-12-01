@@ -20,7 +20,9 @@ import {
   roundOverSchema,
   gameStateSchema,
   roomStateSchema,
+  turnDeadlineSchema,
   type StateOrder,
+  type TurnDeadline,
   type WireGameState,
   type WireRoomState,
   type RatingAfter,
@@ -149,7 +151,8 @@ interface OnlineGameContextValue {
   /** Whether a table's state has arrived: `gameState !== null`, without waking on every move. */
   hasGame: boolean;
   leaveRoom: () => void;
-  quickmatch: (maxPlayers: number, gameMode: "free_for_all" | "teams") => void;
+  /** Settles false only when the request provably never left the device; true when the server may be matching. */
+  quickmatch: (maxPlayers: number, gameMode: "free_for_all" | "teams") => Promise<boolean>;
   /** Host-only: whether the matcher may seat strangers into the empty seats. */
   setRoomVisibility: (visibility: "public" | "private") => void;
   startGame: (opts?: {
@@ -293,10 +296,7 @@ export function useServerError(surface: ServerNotice["surface"]): ServerError | 
   );
 }
 
-export interface TurnDeadline {
-  turnDeadlineMs?: number;
-  turnSecondsRemaining: number;
-}
+export type { TurnDeadline };
 
 const NO_TURN_DEADLINE: TurnDeadline = { turnSecondsRemaining: 0 };
 
@@ -710,12 +710,18 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       rejoin.attempt();
     };
 
+    const onTurnDeadline = (raw: unknown) => {
+      const parsed = turnDeadlineSchema.safeParse(raw);
+      if (parsed.success) setTurnDeadline(parsed.data);
+      else reportError(new Error(`game:turn_deadline does not match this bundle's protocol: ${String(parsed.error)}`));
+    };
+
     socket?.on("game:started", onGameStarted);
     socket?.on("connect", onConnect);
     socket?.on("room:state", onRoomState);
     socket?.on("room:error", onRoomError);
     socket?.on("game:state", onGameState);
-    socket?.on("game:turn_deadline", setTurnDeadline);
+    socket?.on("game:turn_deadline", onTurnDeadline);
     socket?.on("game:error", refuse);
     socket?.on("game:notification", onGameNotification);
     socket?.on("game:round_over", onRoundOver);
@@ -735,7 +741,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       socket?.off("room:state", onRoomState);
       socket?.off("room:error", onRoomError);
       socket?.off("game:state", onGameState);
-      socket?.off("game:turn_deadline", setTurnDeadline);
+      socket?.off("game:turn_deadline", onTurnDeadline);
       socket?.off("game:error", refuse);
       socket?.off("game:notification", onGameNotification);
       socket?.off("game:round_over", onRoundOver);
@@ -832,8 +838,13 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     setIsSpectator(false);
     setError(null);
     rejoin.cancelLobby();
-    deliver("room:quickmatch", { maxPlayers, gameMode }, { retry: false });
-  }, [deliver, rejoin]);
+    const offline = !socket?.connected;
+    // socket.io holds an emit made offline and drops it when its ack times out, unless a connection came first;
+    // an ack that timed out on a live connection may answer a request the server already seated.
+    return deliver("room:quickmatch", { maxPlayers, gameMode }, { retry: false }).then(
+      (outcome) => !(undelivered(outcome) && offline && !socket?.connected)
+    );
+  }, [deliver, rejoin, socket]);
 
   const setRoomVisibility = useCallback((visibility: "public" | "private") => {
     deliver("room:setVisibility", { visibility });

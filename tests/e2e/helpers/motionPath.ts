@@ -3,7 +3,7 @@
 // (`lib/e2eConfig.ts`). Every other spec that plays a round reduces motion.
 import type { Page } from "@playwright/test";
 import { E2E_REAL_EXCHANGE_KEY } from "../../../lib/storageKeys.ts";
-import { giveExchangeCard, playAnyLegal } from "./bot.ts";
+import { giveExchangeCard, passIsOffered, playAnyLegal } from "./bot.ts";
 import { EXCHANGE_GIVE_PREFIX, YOUR_TURN_PREFIX } from "./labels.ts";
 import { dismissStartAnnouncement } from "./navigation.ts";
 import { tap } from "./press.ts";
@@ -141,7 +141,7 @@ async function playOn(page: Page, stop: () => boolean): Promise<void> {
     if (desc?.startsWith(EXCHANGE_GIVE_PREFIX)) {
       acted = await giveExchangeCard(page);
     } else if (mine && (await settledTable(page))) {
-      if (await pass.isEnabled({ timeout: 1_000 }).catch(() => false)) {
+      if (await passIsOffered(pass, 1_000).catch(() => false)) {
         await tap(page, pass).catch(() => {});
       } else {
         await playAnyLegal(page);

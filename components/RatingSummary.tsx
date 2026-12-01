@@ -7,11 +7,11 @@ import { formatSeason, provisionalLeft } from "@/lib/game/rating";
 import type { RatingDto } from "@/shared/http";
 
 export function RatingSummary({ rating, style }: { rating: RatingDto; style?: StyleProp<ViewStyle> }) {
-  const { t } = useTranslation();
+  const { t, tn } = useTranslation();
   const season = t("ladder.seasonLabel", { season: formatSeason(rating.season, t) });
   const left = provisionalLeft(rating);
   const rounds =
-    left === undefined ? t("ladder.roundsLabel", { n: rating.rounds }) : t("ladder.provisional", { n: left });
+    left === undefined ? t("ladder.roundsLabel", { n: rating.rounds }) : tn("ladder.provisional", left);
   return (
     <View
       style={[styles.block, style]}

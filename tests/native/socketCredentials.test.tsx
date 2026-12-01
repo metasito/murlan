@@ -1,8 +1,10 @@
 import { describe, it, expect, afterEach, jest } from '@jest/globals';
 import { Platform } from 'react-native';
 
+import { REQUEST_TIMEOUT_MS } from '@/lib/query-client';
 import { connectSocket, disconnectSocket } from '@/lib/socket';
 import { httpRequests } from './mocks/http';
+import { stubUnansweredFetch } from './helpers/stubFetch';
 import { lastSocket } from './mocks/socketIo';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -10,6 +12,7 @@ const ticketRequests = () => httpRequests().filter((r) => r.path === '/api/auth/
 
 afterEach(() => {
   jest.restoreAllMocks();
+  jest.useRealTimers();
 });
 
 describe('what each connection attempt hands the handshake', () => {
@@ -38,6 +41,21 @@ describe('what each connection attempt hands the handshake', () => {
     expect((await socket.handshake()).ticket).toBe('ticket');
     expect(ticketRequests()).toBe(2);
     disconnectSocket('native1');
+  });
+
+  it('on a native platform, a ticket that never comes is given up on, and the attempt goes ahead without one', async () => {
+    jest.useFakeTimers();
+    stubUnansweredFetch();
+    connectSocket('native4', { onAuthFailure: () => {} });
+    const socket = lastSocket();
+    let handed: Record<string, unknown> | null = null;
+    void socket.credentials!.then((credentials) => (handed = credentials));
+
+    await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+    expect(handed).toBeNull();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(handed).toEqual({ protocolVersion: expect.any(Number) });
+    disconnectSocket('native4');
   });
 
   it("leaves every retry to the app: socket.io's own reconnection is off", () => {
