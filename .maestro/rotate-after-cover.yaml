@@ -20,10 +20,10 @@ appId: "${MAESTRO_APP_ID}"
       - extendedWaitUntil:
           notVisible: "Salta il tutorial"
           timeout: 30000
-- assertVisible: "Gioca contro l'IA"
-- tapOn: "Gioca contro l'IA"
-- assertVisible: "Manche secca.*"
-- tapOn: "Manche secca.*"
+- assertVisible: "Gioca contro i bot"
+- tapOn: "Gioca contro i bot"
+- assertVisible: "Smazzata singola.*"
+- tapOn: "Smazzata singola.*"
 - assertVisible: "Inizia partita"
 - tapOn:
     text: "Inizia partita"

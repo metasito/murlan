@@ -247,8 +247,8 @@ test.describe("the rail's settings sheet", () => {
     // how the top of a list becomes unreachable.
     await page.getByRole("slider", { name: "Volume degli effetti sonori" }).scrollIntoViewIfNeeded();
     await expect(page.getByRole("slider", { name: "Volume degli effetti sonori" })).toBeVisible();
-    await page.getByRole("button", { name: "Esci dalla partita" }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole("button", { name: "Esci dalla partita" })).toBeVisible();
+    await page.getByRole("button", { name: "Lascia la partita" }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("button", { name: "Lascia la partita" })).toBeVisible();
   });
 
   // A rendered rect, because nothing else answers this: the exit's box is padding around a
@@ -276,7 +276,7 @@ test.describe("the rail's settings sheet", () => {
     await openSeededGame(page, baseURL!, 4);
 
     await page.getByRole("button", { name: "Impostazioni" }).click();
-    await page.getByRole("button", { name: "Esci dalla partita" }).click();
+    await page.getByRole("button", { name: "Lascia la partita" }).click();
 
     const dialog = page.locator('[aria-modal="true"]');
     await expect(dialog).toBeVisible();

@@ -33,7 +33,7 @@ export async function createRoom(page: Page, setup: RoomSetup): Promise<string> 
   await page.waitForURL(/\/room/);
 
   // The code itself carries no label or testid of its own; it is the next
-  // sibling of the "CODICE STANZA" caption (app/(online)/room.tsx), which
+  // sibling of the "Codice stanza" caption (app/(online)/room.tsx), which
   // renders exactly once — confirmed on both a first room visit and a
   // revisited one, from the browser's own accessibility tree, not by reading
   // the component (#793).
@@ -47,7 +47,7 @@ export async function createRoom(page: Page, setup: RoomSetup): Promise<string> 
   // accessibility tree carries no node for it at all. `exact` sidesteps the
   // collision outright, with no need to reason about which copy is visible.
   const codeLocator = page
-    .getByText("CODICE STANZA", { exact: true })
+    .getByText("Codice stanza", { exact: true })
     .locator("xpath=following-sibling::*[1]");
   await codeLocator.waitFor();
   return (await codeLocator.textContent())!.trim();

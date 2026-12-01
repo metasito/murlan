@@ -1,7 +1,7 @@
 // tests/native/friendsPresenceRow.test.tsx — the friends list pairs a
 // colour-only presence dot (Avatar's `online ? Colors.success :
 // Colors.textMuted`, no shape or icon difference) with a status text
-// ("● Online" / "Seen X ago") right beside it — the same non-colour channel
+// ("Online" / "Last seen · X") right beside it — the same non-colour channel
 // tests/native/onlineStatusRow.test.tsx already pins for the online lobby's
 // header. Disproved by the reviewer: setting `rowSub` to `opacity: 0` in
 // app/(online)/friends.tsx left the full native suite green, 202/202 suites,

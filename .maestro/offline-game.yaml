@@ -51,7 +51,7 @@ appId: "${MAESTRO_APP_ID}"
 - runFlow:
     file: _lobby.yaml
     env:
-      FORMAT: "Manche secca.*"
+      FORMAT: "Smazzata singola.*"
 
 # --- Opening move, only if this seat was dealt the 3 of Spades ---
 # The card by its own name, which is the only thing here that is the same on
@@ -110,7 +110,7 @@ appId: "${MAESTRO_APP_ID}"
 # which is enough to sort it behind all of them — so `index: 0` took the second
 # card on every run. Naming it instead is not available either, because the two
 # spellings diverge by design: the banner writes `getCardDisplayRank` and
-# `getSuitSymbol` ("Inizi tu! Hai il 3♥") where the card's own label writes
+# `getSuitSymbol` ("Inizi tu — hai il 3♥") where the card's own label writes
 # `cardSpokenName` ("3 di Cuori"). `components/table/hand.tsx` marks the one card
 # the opening must include, and only while it is still owed.
 - runFlow:

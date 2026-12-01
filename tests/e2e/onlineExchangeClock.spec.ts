@@ -9,7 +9,7 @@ import { dismissStartAnnouncement, openApp, registerNewAccount, uniqueUsername }
 import { createRoom, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
 
-const nextRoundVote = (page: Page) => page.getByRole("button", { name: "Pronto per la prossima manche", exact: true });
+const nextRoundVote = (page: Page) => page.getByRole("button", { name: "Vai alla prossima smazzata", exact: true });
 /** The prompt's wrapper is on both seats' chips; only the winner's reads "Scegli da 3 a 10". */
 const WINNER_PROMPT = '[data-testid="exchange-prompt"]:has-text("Scegli da 3 a 10")';
 const CHIP_COUNT = '[data-testid="turn-chip-count"]';

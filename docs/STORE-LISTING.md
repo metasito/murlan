@@ -1,4 +1,4 @@
-# Murlan — Store Listing and Submission Answers
+# Murlan Royale — Store Listing and Submission Answers
 
 Text and questionnaire answers for App Store Connect and Google Play Console, version 1.0.0.
 Every feature claim was checked against the code (`app/`, `components/`, `server/`, `lib/`); every
@@ -12,7 +12,7 @@ Facts the listing may rely on:
   (friends rooms, quick match, friends, ranking, history, achievements) needs one.
 - Bots have three personalities and three difficulty levels (`locales/en.ts` `bot.*`).
 - Four formats: 1 vs 1, trio, four-player free-for-all, 2 vs 2 teams (rules FAQ, `rules.faq.a9`).
-- 54-card deck with two Jokers; the loser passes their best card to the winner after each hand.
+- 54-card deck with two Jokers; the loser passes their best card to the winner after each round.
 - The only in-table communication is eight fixed emoji reactions (`components/ReactionLayer.tsx`,
   `server/game/tableHandlers.ts`). There is no free-text chat.
 - Points are match scores, not currency. There are no chips, bets, stakes, coins, ads, in-app
@@ -25,23 +25,26 @@ Facts the listing may rely on:
 
 ## 1. Listing copy
 
-Albanian and Italian reuse the app's own terms: sq "Xholi" (Joker), "letër teke / dyshe / treshe /
-katërshe", a straight described as the rules describe it ("letra të njëpasnjëshme"), "Kurrizi i letrave", "Pëlhura e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
-(lower-case in running text), "Singola / Coppia / Tris / Scala / Bomba", "Obiettivi", "Impostazioni",
-"Classifica".
+Albanian and Italian reuse the app's own terms (the glossary is `CONTEXT.md` § In each language):
+sq "Xholi" (Joker), "letër teke / dyshe / treshe / katërshe", a straight spelled out ("letra të
+njëpasnjëshme", because `tests/tooling/glossaryWords.test.ts` holds its Albanian name to the
+catalogues), "raund", "ndeshje", "bot-ë", "Kurrizi i letrave", "Pëlhura e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
+(lower-case in running text), "Singola / Coppia / Tris / Scala / Bomba", "smazzata", "partita",
+"a squadre", "Obiettivi", "Impostazioni", "Classifica". Every block addresses the reader
+informally ("tu", "ti") and with no gendered adjective.
 
 ### 1.1 English (en-US / en-GB)
 
-**App name** (21 / 30)
+**App name** (13 / 30)
 
 ```
-Murlan: The Card Game
+Murlan Royale
 ```
 
-**iOS subtitle** (21 / 30)
+**iOS subtitle** (22 / 30)
 
 ```
-Albanian card classic
+The Albanian card game
 ```
 
 **Google Play short description** (73 / 80)
@@ -62,51 +65,51 @@ cards,Albanian,Shqip,shedding,big two,tien len,multiplayer,friends,bots,offline,
 Learn Murlan in a minute, then play it your way: offline against bots that each play differently, or online at a table with your friends.
 ```
 
-**What's new, 1.0.0** (114 / 4000)
+**What's new, 1.0.0** (121 / 4000)
 
 ```
-Welcome to Murlan. Learn the game in the tutorial, play offline against bots, or invite friends to a table online.
+Welcome to Murlan Royale. Learn the game in the tutorial, play offline against bots, or invite friends to a table online.
 ```
 
-**Full description** (1474 / 4000)
+**Full description** (1476 / 4000)
 
 ```
 Murlan is the classic Albanian card game, for two to four players. Be the first to empty your hand: play singles, pairs, triples, straights and bombs, beat what is on the table or pass, and keep your Jokers and 2s for the moment they matter.
 
-NEW TO MURLAN?
+New to Murlan?
 A short interactive tutorial teaches the game in about a minute, and the rules and FAQ are always one tap away in the app.
 
-PLAY YOUR WAY
+Play your way
 - Offline, with no account: face bots with three personalities and three difficulty levels, or pass the phone around the table.
 - Online with friends: open a room, share the code, and play together. Fill empty seats with bots if you are short.
 - Quick match: join an online table with other players.
 - Four formats: 1 vs 1, three players, four players free-for-all, or 2 vs 2 in teams.
 
-MORE REASONS TO COME BACK
+More reasons to come back
 - A ranked ladder and a leaderboard, with a view of just your friends.
-- Match history, with a replay of every recent hand.
+- Match history, with a replay of every recent round.
 - Achievements and daily streaks.
 - Friends, with an invite that reaches you even when the app is closed.
 - Eight quick emoji reactions at the table, and free card backs and table felts.
 - English, Italian and Albanian.
 
-The full 54-card deck is in play, Jokers included, and after every hand the loser passes their best card to the winner. It is the traditional game, with the rules written down.
+The full 54-card deck is in play, Jokers included, and after every round the loser passes their best card to the winner. It is the traditional game, with the rules written down.
 
 There is no real-money play, no ads and no purchases. Your account is only needed for online play, and you can delete it any time in Settings.
 ```
 
 ### 1.2 Italiano (it)
 
-**App name** (25 / 30)
+**App name** (13 / 30)
 
 ```
-Murlan: il gioco di carte
+Murlan Royale
 ```
 
-**iOS subtitle** (29 / 30)
+**iOS subtitle** (26 / 30)
 
 ```
-Il classico albanese di carte
+Il gioco di carte albanese
 ```
 
 **Google Play short description** (78 / 80)
@@ -127,35 +130,35 @@ carte,albanese,Shqip,scarto,big two,tien len,multigiocatore,amici,bot,offline,jo
 Impara il Murlan in un minuto, poi gioca a modo tuo: offline contro bot dal carattere diverso, oppure online al tavolo con i tuoi amici.
 ```
 
-**What's new, 1.0.0** (119 / 4000)
+**What's new, 1.0.0** (138 / 4000)
 
 ```
-Benvenuto in Murlan. Impara il gioco con il tutorial, gioca offline contro i bot o invita gli amici a un tavolo online.
+Ti diamo il benvenuto in Murlan Royale. Impara il gioco con il tutorial, gioca offline contro i bot o invita gli amici a un tavolo online.
 ```
 
-**Full description** (1551 / 4000)
+**Full description** (1554 / 4000)
 
 ```
 Il Murlan è il classico gioco di carte albanese, per due-quattro giocatori. Vince chi per primo resta senza carte: gioca singole, coppie, tris, scale e bombe, batti quello che c'è sul tavolo oppure passa, e tieni jolly e 2 per il momento giusto.
 
-NON CONOSCI IL MURLAN?
+Non conosci il Murlan?
 Un breve tutorial interattivo ti insegna il gioco in circa un minuto, e le regole con le domande frequenti sono sempre a un tocco nell'app.
 
-GIOCA COME VUOI
+Gioca come vuoi
 - Offline, senza account: sfida bot con tre caratteri e tre livelli di difficoltà, oppure passa il telefono intorno al tavolo.
 - Online con gli amici: apri una stanza, condividi il codice e giocate insieme. Se manca qualcuno, riempi i posti vuoti con i bot.
 - Gioco rapido: siediti a un tavolo online con giocatori che non conosci.
-- Quattro formati: 1 contro 1, tre giocatori, quattro tutti contro tutti, oppure 2 contro 2 a coppie.
+- Quattro formati: 1 contro 1, tre giocatori, quattro tutti contro tutti, oppure 2 contro 2 a squadre.
 
-MOTIVI PER TORNARE
+Motivi per tornare
 - Classifica con ranking, anche solo tra i tuoi amici.
-- Tutte le tue mani, con il replay di quelle recenti.
+- Lo storico, con il replay delle smazzate recenti.
 - Obiettivi e serie di giorni consecutivi.
 - Amici, con un invito che ti raggiunge anche ad app chiusa.
 - Otto reazioni emoji al tavolo, dorsi delle carte e panni da tavolo gratuiti.
 - In inglese, italiano e albanese.
 
-Si gioca con tutto il mazzo da 54 carte, jolly compresi, e a fine mano chi ha perso passa la sua carta migliore al vincitore. È il gioco della tradizione, con le regole messe nero su bianco.
+Si gioca con tutto il mazzo da 54 carte, jolly compresi, e a fine smazzata chi ha perso passa la sua carta migliore al vincitore. È il gioco della tradizione, con le regole messe nero su bianco.
 
 Niente gioco d'azzardo, niente pubblicità e nessun acquisto. L'account serve solo per giocare online e puoi eliminarlo quando vuoi dalle Impostazioni.
 ```
@@ -167,22 +170,22 @@ there the Albanian text is for Google Play only (the iOS listing falls back to E
 for Italian storefronts). The keywords, subtitle and promotional text below are therefore Play-side
 reference unless Apple adds the locale.
 
-**App name** (22 / 30)
+**App name** (13 / 30)
 
 ```
-Murlan: Loja e Letrave
+Murlan Royale
 ```
 
-**Subtitle** (22 / 30)
+**Subtitle** (24 / 30)
 
 ```
-Loja klasike shqiptare
+Loja shqiptare e letrave
 ```
 
 **Google Play short description** (74 / 80)
 
 ```
-Loja shqiptare e letrave. Luaj offline kundër bot-eve ose online me miqtë.
+Loja shqiptare e letrave. Luaj offline kundër bot-ëve ose online me miqtë.
 ```
 
 **Keywords** (98 / 100)
@@ -194,45 +197,45 @@ letra,shqip,shqiptare,lojë tradicionale,big two,tien len,shumë lojtarë,miq,bo
 **Promotional text** (141 / 170)
 
 ```
-Mëso Murlanin për një minutë, pastaj luaje si të të pëlqejë: offline kundër bot-eve me karakter të ndryshëm, ose online në tavolinë me miqtë.
+Mëso Murlanin për një minutë, pastaj luaje si të të pëlqejë: offline kundër bot-ëve me karakter të ndryshëm, ose online në tavolinë me miqtë.
 ```
 
-**What's new, 1.0.0** (120 / 4000)
+**What's new, 1.0.0** (123 / 4000)
 
 ```
-Mirë se vini në Murlan. Mësoni lojën me udhëzuesin, luani offline kundër bot-eve ose ftoni miqtë në një tavolinë online.
+Mirë se erdhe në Murlan Royale. Mëso lojën me udhëzuesin, luaj offline kundër bot-ëve ose fto miqtë në një tavolinë online.
 ```
 
-**Full description** (1548 / 4000)
+**Full description** (1536 / 4000)
 
 ```
 Murlani është loja klasike shqiptare e letrave, për dy deri në katër lojtarë. Fiton ai që mbetet i pari pa letra: hidh letër teke, dyshe, treshe, letra të njëpasnjëshme dhe katërshe, mposht atë që ka tavolina ose kalo, dhe ruaj Xholat dhe dyshet për çastin e duhur.
 
-NUK E NJEH MURLANIN?
+Nuk e njeh Murlanin?
 Një udhëzues i shkurtër interaktiv e mëson lojën për rreth një minutë, dhe rregullat me pyetjet e shpeshta janë gjithmonë një prekje larg në aplikacion.
 
-LUAJ SI TË PËLQEN
-- Offline, pa llogari: ndeshu me bot-e me tri karaktere dhe tri nivele vështirësie, ose kalojani telefonin njëri-tjetrit rreth tavolinës.
-- Online me miq: hap një dhomë, ndaje kodin dhe luani bashkë. Nëse mungon dikush, plotëso vendet bosh me bot-e.
+Luaj si të pëlqen
+- Offline, pa llogari: ndeshu me bot-ë me tri karaktere dhe tri nivele vështirësie, ose luaj me miqtë në të njëjtin telefon.
+- Online me miq: hap një dhomë, ndaje kodin dhe luaj me ta. Nëse mungon dikush, plotëso vendet bosh me bot-ë.
 - Lojë e shpejtë: ulu në një tavolinë online me lojtarë të tjerë.
 - Katër formate: 1 kundër 1, tre lojtarë, katër lojtarë secili për vete, ose 2 kundër 2 në çifte.
 
-ARSYE PËR T'U KTHYER
+Arsye për t'u kthyer
 - Renditje e lojtarëve dhe tabelë klasifikimi, edhe vetëm mes miqve.
-- Historiku i lojërave, me përsëritje të çdo dore të fundit.
+- Historiku i ndeshjeve, me përsëritje të raundeve të fundit.
 - Arritje dhe seri ditore.
 - Miq, me ftesë që të vjen edhe kur aplikacioni është mbyllur.
 - Tetë reagime me emoji në tavolinë, si dhe kurriz letrash e pëlhurë tavoline falas.
 - Në anglisht, italisht dhe shqip.
 
-Luhet me gjithë pakon prej 54 letrash, Xholat përfshirë, dhe pas çdo dore humbësi i jep fituesit letrën e tij më të mirë. Është loja e traditës, me rregullat të shkruara qartë.
+Luhet me gjithë pakon prej 54 letrash, Xholat përfshirë, dhe pas çdo raundi humbësi i jep fituesit letrën e tij më të mirë. Është loja e traditës, me rregullat të shkruara qartë.
 
 Pa para të vërteta, pa reklama dhe pa blerje. Llogaria nevojitet vetëm për lojën online dhe mund ta fshish kur të duash te Cilësimet.
 ```
 
-Notes for a native reviewer: "bot-e" and "Xholat" follow the app's own usage (`locales/sq.ts`); the
-app switches between "ti" and "ju" forms, the listing uses "ti" in running text and "ju" only in the
-welcome line. Have a native speaker read all three Albanian blocks before submission.
+Notes for a native reviewer: "bot-ë", "raund" and "Xholat" follow the app's own usage
+(`locales/sq.ts`), which addresses the player as "ti" throughout, as this listing does. Have a
+native speaker read all three Albanian blocks before submission.
 
 ---
 
@@ -478,7 +481,7 @@ Murlan is a traditional Albanian card game (Big Two / Tien Len family) for 2 to 
 no real-money play, no betting, no ads and no in-app purchases.
 
 To test without an account: from the home screen choose "Offline" or "Pass and play". Offline play
-against computer opponents needs no account and no network, and the interactive tutorial ("How to
+against bots needs no account and no network, and the interactive tutorial ("How to
 play") is open to everyone.
 
 To test online play (friends rooms, quick match, friends, ranking, match history, achievements) an

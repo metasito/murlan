@@ -29,7 +29,7 @@ appId: "${MAESTRO_APP_ID}"
 - runFlow:
     file: _lobby.yaml
     env:
-      FORMAT: "Manche secca.*"
+      FORMAT: "Smazzata singola.*"
 
 # --- Opening move, always on iOS, and on Android only if this seat was dealt the forced opener ---
 - extendedWaitUntil:

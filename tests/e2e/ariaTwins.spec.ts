@@ -15,7 +15,7 @@ test.describe("the aria twins reach the DOM", () => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 900, height: 800 });
     await openApp(page, baseURL!);
-    // Log out, the control carrying `aria-busy`, is offered only to an account.
+    // Sign out, the control carrying `aria-busy`, is offered only to an account.
     await registerNewAccount(page, uniqueUsername("twins"));
     await page.getByRole("button", { name: "Impostazioni" }).first().click();
 

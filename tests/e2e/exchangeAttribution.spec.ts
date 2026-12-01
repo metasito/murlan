@@ -237,7 +237,7 @@ test("both Jokers rest side by side on the pile under their notice, and go back"
       expect(near(f.fliers[id], { x: f.pile!.x + dx, y: f.pile!.y }, 4), `${id} beside the pile centre`).toBe(true);
       expect(f.fliers[id].face).toBe(true);
     }
-    expect(f.label?.text, "the notice names no exchange").toBe("Nessuno scambio — Jolly doppio 🃏");
+    expect(f.label?.text, "the notice names no exchange").toBe("Nessuno scambio — doppio jolly");
     expectNoteFits(f.facts, WINDOW, "the Jokers' notice");
   }
   expect(frames.at(-1)!.fliers["exchange-joker-0"], "the Jokers go back").toBeUndefined();

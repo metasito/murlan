@@ -14,7 +14,7 @@ appId: "${MAESTRO_APP_ID}"
 - runFlow:
     file: _lobby.yaml
     env:
-      FORMAT: "Manche secca.*"
+      FORMAT: "Smazzata singola.*"
 - takeScreenshot: felt-first
 - waitForAnimationToEnd:
     timeout: 2000

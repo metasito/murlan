@@ -27,8 +27,8 @@ test("copying the room code says so, and goes back to offering", async ({
   await expect(copy).toBeVisible();
   await copy.click();
 
-  await expect(copy.getByText("Copiato!")).toBeVisible();
-  await expect(page.getByRole("status", { name: "Copiato!" })).toBeAttached();
+  await expect(copy.getByText("Copiato")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Copiato" })).toBeAttached();
   // The control keeps its name throughout: it is still a button that copies,
   // and a name that turns into a past-tense status is one nothing can ask for.
   await expect(copy).toBeVisible();

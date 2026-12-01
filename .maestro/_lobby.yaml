@@ -1,10 +1,10 @@
-# Offline vs bots from home to the table. Takes FORMAT, the format tile's title: "Manche secca.*"
+# Offline vs bots from home to the table. Takes FORMAT, the format tile's title: "Smazzata singola.*"
 # or "Partita.*". The `.*` carries the tile's subtitle, which iOS joins to the title with a colon.
 # The last tap lands on the table, so it caps the settle wait (tests/tooling/gameTableTapSettle.test.ts).
 appId: "${MAESTRO_APP_ID}"
 ---
-- assertVisible: "Gioca contro l'IA"
-- tapOn: "Gioca contro l'IA"
+- assertVisible: "Gioca contro i bot"
+- tapOn: "Gioca contro i bot"
 - assertVisible: "${FORMAT}"
 - tapOn: "${FORMAT}"
 - assertVisible: "Inizia partita"
