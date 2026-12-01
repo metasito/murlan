@@ -20,6 +20,8 @@ export const MOTE_ALPHA = 0.85;
 export const isDrawn = (alpha: number): boolean => alpha >= UNSEEN * MOTE_ALPHA;
 /** Radians a second: a twinkle's period is 2 PI over this. */
 export const TWINKLE_RATE = 1.3;
+/** Seconds in one twinkle. */
+export const TWINKLE_S = TAU / TWINKLE_RATE;
 
 export interface Air {
   /** Seconds the air has run: the drift's sway, the twinkle and the moth read it. */
