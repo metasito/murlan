@@ -12,7 +12,7 @@ import {
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Feather from "@expo/vector-icons/Feather";
-import { Colors, Spacing, Radius, FontSize, Shadow, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
+import { Colors, Font, Spacing, Radius, FontSize, Shadow, TOUCH_TARGET_MIN, Tracking, Layer } from "@/lib/theme";
 import { MenuButton } from "@/components/MenuButton";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
@@ -192,14 +192,14 @@ const styles = StyleSheet.create({
     ...Shadow.button,
   },
   title: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.xxl,
     color: Colors.gold,
     textAlign: "center",
-    letterSpacing: 0.5,
+    letterSpacing: Tracking.title,
   },
   message: {
-    fontFamily: "Inter_400Regular",
+    fontFamily: Font.inter,
     fontSize: FontSize.md,
     color: Colors.textSecondary,
     textAlign: "center",
@@ -250,10 +250,10 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.border,
   },
   modalTitle: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.xl,
     color: Colors.gold,
-    letterSpacing: 1,
+    letterSpacing: Tracking.label,
     textTransform: "uppercase",
   },
   closeButton: {

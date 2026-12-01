@@ -20,7 +20,7 @@ import { useOnlineConnection, useServerError } from "@/context/onlineGameHooks";
 import { ApiError, serverErrorMessage } from "@/lib/apiError";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, Spacing, FontSize, Opacity, Radius, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { Colors, Font, Spacing, FontSize, Opacity, Radius, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { MenuLayout, takesSlack } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
@@ -613,7 +613,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xxs,
   },
   badgeText: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.xs,
     color: Colors.gold,
     fontVariant: ["tabular-nums"],
@@ -660,7 +660,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.goldBorder,
     color: Colors.text,
-    fontFamily: "Inter_400Regular",
+    fontFamily: Font.inter,
     fontSize: FontSize.md,
     minHeight: TOUCH_TARGET_MIN,
     paddingHorizontal: Spacing.cosy,

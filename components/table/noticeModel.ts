@@ -1,5 +1,5 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { Hold, Motion, motionMs, Radius, type NoticePalette } from "../../lib/tokens.ts";
+import { Font, Hold, Motion, motionMs, Radius, type NoticePalette } from "../../lib/tokens.ts";
 import { cardScale, tableFontSize } from "../cardFaceModel.ts";
 import { CHIP_H } from "../seatLayout.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
@@ -176,8 +176,8 @@ function onTableChip(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox
 }
 
 export const NOTICE_FACES = {
-  regular: { fontFamily: "Rajdhani_600SemiBold" },
-  bold: { fontFamily: "Rajdhani_700Bold" },
+  regular: { fontFamily: Font.rajdhaniSemiBold },
+  bold: { fontFamily: Font.rajdhaniBold },
 } as const;
 
 export type NoticeRun = { face: keyof typeof NOTICE_FACES; upper: boolean; tabular: boolean };

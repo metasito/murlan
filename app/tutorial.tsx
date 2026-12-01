@@ -384,10 +384,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     backgroundColor: Colors.gold,
   },
-  progressText: {
-    ...Type.caption,
-    letterSpacing: 1,
-  },
+  progressText: Type.caption,
   body: { width: "100%", maxWidth: 560, alignSelf: "center", gap: 0 },
 
   beatTitle: { ...Type.heading, marginBottom: Spacing.cosy },

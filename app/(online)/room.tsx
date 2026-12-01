@@ -32,7 +32,7 @@ import { useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
 import { useInvites, usePresence } from "@/context/SocketContext";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Spacing, Radius, FontSize, Gradient, Highlight, Motion, TOUCH_TARGET_MIN, TopEdgeLight, Type } from '@/lib/theme';
+import { Colors, Font, Spacing, Radius, FontSize, Gradient, Highlight, Motion, TOUCH_TARGET_MIN, TopEdgeLight, Type } from '@/lib/theme';
 import { MenuCard } from "@/components/MenuCard";
 import { ListDivider } from "@/components/HistoryRow";
 import { modeFits } from "@/lib/game/gameEngine";
@@ -723,7 +723,7 @@ const inviteStyles = StyleSheet.create({
     paddingHorizontal: Spacing.cosy,
     paddingVertical: Spacing.xs,
   },
-  inviteBtnText: { fontFamily: "Rajdhani_600SemiBold", fontSize: FontSize.sm, color: Colors.gold },
+  inviteBtnText: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.sm, color: Colors.gold },
 });
 
 const styles = StyleSheet.create({
@@ -781,13 +781,13 @@ const styles = StyleSheet.create({
   codeLight: { ...TopEdgeLight },
   codeLabel: { ...Type.sectionLabel, color: Colors.textSecondary },
   codeText: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.hero,
     color: Colors.gold,
     letterSpacing: CODE_TRACKING,
   },
   codeTextCompact: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.xl,
     color: Colors.gold,
     letterSpacing: CODE_TRACKING_COMPACT,
@@ -807,7 +807,7 @@ const styles = StyleSheet.create({
   },
   codeBtnCompact: { paddingHorizontal: Spacing.sm },
   codeBtnPressed: { backgroundColor: Highlight.soft, borderColor: Colors.goldStrong },
-  codeBtnText: { fontFamily: "Rajdhani_600SemiBold", fontSize: FontSize.md, color: Colors.gold },
+  codeBtnText: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.md, color: Colors.gold },
   modePill: {
     flexDirection: "row",
     alignItems: "center",

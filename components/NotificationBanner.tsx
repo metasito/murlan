@@ -255,7 +255,6 @@ const styles = StyleSheet.create({
   title: {
     ...Type.subheading,
     color: Colors.text,
-    letterSpacing: 0.3,
   },
   message: {
     ...Type.caption,

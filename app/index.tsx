@@ -47,6 +47,7 @@ import { useLoop, type Loop } from "@/lib/motion";
 import { useEntrance } from "@/lib/useEntrance";
 import {
   Colors,
+  Font,
   FontSize,
   makeShadow,
   Motion,
@@ -55,6 +56,7 @@ import {
   Radius,
   Spacing,
   TOUCH_TARGET_MIN,
+  Tracking,
   Type,
 } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
@@ -972,10 +974,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xxs,
   },
   devBadgeText: {
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: Font.interSemiBold,
     fontSize: FontSize.xxs,
     color: Colors.white,
-    letterSpacing: 1,
+    letterSpacing: Tracking.label,
   },
 
   portraitBody: { flex: 1 },
@@ -1012,7 +1014,7 @@ const styles = StyleSheet.create({
   },
   tileDiscDisabled: { backgroundColor: "transparent", borderColor: Colors.border },
   tileLabel: {
-    fontFamily: "Rajdhani_600SemiBold",
+    fontFamily: Font.rajdhaniSemiBold,
     fontSize: FontSize.md,
     color: Colors.text,
     textAlign: "center",
@@ -1112,7 +1114,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.bg,
   },
   badgeText: {
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: Font.interSemiBold,
     fontSize: FontSize.xxs,
     color: Colors.white,
   },

@@ -8,7 +8,7 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
 } from 'react-native-reanimated';
-import { Colors, Spacing, Radius, FontSize, Gradient, Motion, Shadow, TopEdgeLight, TOUCH_TARGET_MIN } from '@/lib/theme';
+import { Colors, Font, Spacing, Radius, FontSize, Gradient, Motion, Shadow, TopEdgeLight, TOUCH_TARGET_MIN } from '@/lib/theme';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { useOwnedValue } from '@/lib/motion';
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
@@ -166,10 +166,10 @@ const sizeLabelStyles = StyleSheet.create({
 });
 
 const labelStyles = StyleSheet.create({
-  primary: { color: Colors.bg, fontFamily: 'Rajdhani_700Bold' },
-  secondary: { color: Colors.gold, fontFamily: 'Rajdhani_600SemiBold' },
-  danger: { color: Colors.white, fontFamily: 'Rajdhani_700Bold' },
-  ghost: { color: Colors.gold, fontFamily: 'Inter_600SemiBold', fontSize: FontSize.md },
+  primary: { color: Colors.bg, fontFamily: Font.rajdhaniBold },
+  secondary: { color: Colors.gold, fontFamily: Font.rajdhaniSemiBold },
+  danger: { color: Colors.white, fontFamily: Font.rajdhaniBold },
+  ghost: { color: Colors.gold, fontFamily: Font.interSemiBold, fontSize: FontSize.md },
 });
 
 // Real pressed states — distinct from `disabled`, applied only while the

@@ -4,7 +4,7 @@ import React from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, FontSize, Highlight, Radius, Spacing, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Highlight, Radius, Spacing, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
@@ -125,14 +125,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   posBadgeWinner: { borderColor: Colors.gold, backgroundColor: Colors.goldMuted },
-  posBadgeText: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.md, color: Colors.textSecondary },
+  posBadgeText: { fontFamily: Font.rajdhaniBold, fontSize: FontSize.md, color: Colors.textSecondary },
   posBadgeTextWinner: { color: Colors.gold },
   rowInfo: { flex: 1, gap: Spacing.xxs },
   rowName: { ...Type.bodyStrong, fontSize: FontSize.md },
   rowSub: { ...Type.caption },
   tally: { alignItems: "flex-end", minWidth: POINTS_MIN_W, gap: Spacing.xxs },
   rowPoints: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.lg,
     color: Colors.textSecondary,
     fontVariant: ["tabular-nums"],

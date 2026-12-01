@@ -21,7 +21,7 @@ import {
 } from "@/context/onlineGameHooks";
 import { useAuth } from "@/context/AuthContext";
 import { useInvites } from "@/context/SocketContext";
-import { Colors, Spacing, FontSize, Radius, Shadow, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { Colors, Font, Spacing, FontSize, Radius, Shadow, TOUCH_TARGET_MIN, Tracking, Type } from '@/lib/theme';
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
@@ -348,7 +348,6 @@ export default function OnlineLobbyScreen() {
 const CLOSE_ICON = 16;
 const MODAL_MAX_W = 400;
 const MODAL_MAX_W_LANDSCAPE = 520;
-const CODE_TRACKING = 6;
 
 const styles = StyleSheet.create({
   errorBanner: {
@@ -417,7 +416,7 @@ const styles = StyleSheet.create({
   sectionFlex: { flex: 1 },
   divider: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   divLine: { flex: 1, height: 1, backgroundColor: Colors.border },
-  divText: { fontFamily: "Inter_400Regular", fontSize: FontSize.xs, color: Colors.textMuted },
+  divText: { fontFamily: Font.inter, fontSize: FontSize.xs, color: Colors.textMuted },
   modalOverlay: {
     flex: 1,
     backgroundColor: Colors.overlay,
@@ -452,10 +451,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.goldBorder,
     color: Colors.gold,
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.xxl,
     textAlign: "center",
-    letterSpacing: CODE_TRACKING,
+    letterSpacing: Tracking.code,
     paddingVertical: Spacing.cosy,
     marginBottom: Spacing.xs,
   },

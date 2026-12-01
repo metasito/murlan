@@ -561,7 +561,7 @@ export const Type = {
   caption:    { fontFamily: Font.inter,            fontSize: FontSize.xs,   color: Colors.textMuted },
   sectionLabel: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.sm, color: Colors.gold, letterSpacing: Tracking.label, textTransform: 'uppercase' },
   /** A felt key and a match-board button. The table sets the size and `Tracking.caps` against its scale. */
-  key:        { fontFamily: Font.rajdhaniBold,     fontSize: FontSize.md,   textTransform: 'uppercase' },
+  key:        { fontFamily: Font.rajdhaniBold,     textTransform: 'uppercase' },
 } as const satisfies Record<string, TextStyle>;
 
 

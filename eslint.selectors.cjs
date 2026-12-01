@@ -79,6 +79,13 @@ const STRING_TOKEN_MESSAGE =
 const SCALED_LITERAL_MESSAGE =
   'Use a FontSize, Radius or Spacing token. A one-off that fits no step may be a named module constant, but not a bare number in a style object.';
 
+const TYPE_LITERAL =
+  'Property[key.name="fontFamily"] > Literal, ' +
+  'Property[key.name="letterSpacing"] > Literal, ' +
+  'Property[key.name="letterSpacing"] > UnaryExpression > Literal';
+const TYPE_LITERAL_MESSAGE =
+  'Use Font and Tracking from @/lib/theme (Tracking.caps is a share of the font size). A face or a tracking written out is one the type scale cannot see.';
+
 const NOTICE_PAINT_PROPS = '/^(backgroundColor|border\\w*(Color|Width|Radius)|shadow\\w*|elevation|boxShadow)$/';
 const NOTICE_PAINT =
   `Property[key.name=${NOTICE_PAINT_PROPS}], Property[key.value=${NOTICE_PAINT_PROPS}], ` +
@@ -103,4 +110,6 @@ module.exports = {
   TOKEN_AS_TEMPLATE,
   STRING_TOKEN_MESSAGE,
   SCALED_LITERAL_MESSAGE,
+  TYPE_LITERAL,
+  TYPE_LITERAL_MESSAGE,
 };

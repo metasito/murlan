@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, FontSize, Gradient, Motion, Radius, Shadow, Spacing, TopEdgeLight, Type } from '@/lib/theme';
+import { Colors, Font, FontSize, Gradient, Motion, Radius, Shadow, Spacing, TopEdgeLight, Type } from '@/lib/theme';
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout, CONTENT_H_PAD } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
   },
   playerBadgeText: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.sm,
     color: Colors.badgeInk,
     fontVariant: ["tabular-nums"],
@@ -383,7 +383,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.goldBorder,
   },
   selectedModeText: {
-    fontFamily: "Rajdhani_600SemiBold",
+    fontFamily: Font.rajdhaniSemiBold,
     color: Colors.gold,
     fontSize: FontSize.sm,
   },

@@ -15,7 +15,7 @@ import { Avatar } from "@/components/Avatar";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
 import { ListDivider, LIST_ROW_MIN_H } from "@/components/HistoryRow";
-import { Colors, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { PROVISIONAL_ROUNDS } from "@/lib/game/rating";
 import { RatingSummary } from "@/components/RatingSummary";
 import { useTranslation } from "@/lib/i18n";
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   rowSelf: { backgroundColor: Colors.goldMuted },
   rowText: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   rank: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.lg,
     width: RANK_W,
     textAlign: "center",
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
   name: { ...Type.bodyStrong, fontSize: FontSize.md, flex: 1 },
   nameSelf: { color: Colors.goldLight },
   rating: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.lg,
     color: Colors.gold,
     minWidth: RATING_MIN_W,

@@ -7,7 +7,7 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import { IconButton } from "@/components/IconButton";
-import { Colors, FontSize, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, FontSize, Spacing, TOUCH_TARGET_MIN, Tracking, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 
 /** A typed URL or an opened link can start the stack here, with nothing under it. */
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     ...Type.heading,
     fontSize: FontSize.xl,
-    letterSpacing: 0.5,
+    letterSpacing: Tracking.title,
   },
   subtitle: { ...Type.caption, textAlign: "center" },
   balance: { width: TOUCH_TARGET_MIN },

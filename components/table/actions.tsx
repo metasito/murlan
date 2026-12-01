@@ -21,7 +21,7 @@ import { a11yHidden, a11yState } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { Colors, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Shadow, Spacing, TopEdgeLight } from "@/lib/theme";
+import { Colors, Font, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Shadow, Spacing, TopEdgeLight, Tracking, Type } from "@/lib/theme";
 import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { keyLabelTracking, tableFontSize } from "@/components/cardFaceModel";
 import { KEY_BORDER, KEY_SUB_FS } from "@/components/seatLayout";
@@ -43,8 +43,7 @@ function usePressScale(enabled: boolean) {
 }
 const BTN_RADIUS = 14;
 const BTN_LABEL_FS = 15;
-const CAPS_TRACKING_EM = 0.14;
-const BTN_TRACKING = BTN_LABEL_FS * CAPS_TRACKING_EM;
+const BTN_TRACKING = BTN_LABEL_FS * Tracking.caps;
 const BTN_GLOW = 26;
 
 // Raked light across the gold surface: bright at the top-left corner, dropping
@@ -402,10 +401,7 @@ const styles = StyleSheet.create({
   },
   // Tracking is `.16em` in the prototype, so it rides the font size and every
   // caller sets it beside `fontSize`.
-  actionBtnLabel: {
-    fontFamily: "Rajdhani_700Bold",
-    textTransform: "uppercase",
-  },
+  actionBtnLabel: Type.key,
   btnTopHighlight: TopEdgeLight,
   // Sits behind the label, never over it: a wash on top of text would eat the
   // very contrast the flash is meant to draw attention to.
@@ -434,7 +430,7 @@ const styles = StyleSheet.create({
   // gold-on-gold pairing.
   playBtnLabel: { color: Colors.bg },
   playBtnSub: {
-    fontFamily: "Rajdhani_600SemiBold",
+    fontFamily: Font.rajdhaniSemiBold,
     color: Colors.bg,
     textTransform: "uppercase",
     textAlign: "center",

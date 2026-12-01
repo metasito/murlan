@@ -17,7 +17,7 @@ import Animated, {
   ReduceMotion,
   SlideInLeft,
 } from "react-native-reanimated";
-import { Colors, FontSize, Layer, Motion, motionMs, Radius, Scrim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, FontSize, Layer, Motion, motionMs, Radius, Scrim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { seatDirection, type FlyDirection } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTableReactions, type TableReaction } from "@/lib/reactions";
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   },
   floatingEmojiText: { fontSize: FontSize.hero },
   floatingEmojiName: {
-    fontFamily: "Inter_400Regular",
+    fontFamily: Font.inter,
     fontSize: FontSize.xs,
     color: Colors.textMuted,
     backgroundColor: Scrim.heavy,

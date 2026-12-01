@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, FontSize, Radius, Spacing, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Radius, Spacing, Type } from "@/lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -107,7 +107,7 @@ export const fieldStyles = StyleSheet.create({
     alignSelf: "stretch",
     paddingLeft: TEXT_INSET,
     paddingRight: Spacing.wide,
-    fontFamily: "Inter_400Regular",
+    fontFamily: Font.inter,
     fontSize: FontSize.md,
     color: Colors.text,
   },
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   },
   noticeError: { backgroundColor: Colors.redMuted },
   noticeSuccess: { backgroundColor: Colors.successMuted },
-  noticeText: { fontFamily: "Inter_400Regular", fontSize: FontSize.sm, flex: 1 },
+  noticeText: { fontFamily: Font.inter, fontSize: FontSize.sm, flex: 1 },
   noticeTextError: { color: Colors.dangerDim },
   noticeTextSuccess: { color: Colors.success },
 });

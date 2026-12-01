@@ -7,10 +7,12 @@ import {
 } from "react-native-reanimated";
 import {
   Colors,
+  Font,
   FontSize,
   Motion,
   Spacing,
   Layer,
+  Tracking,
 } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
@@ -151,14 +153,14 @@ export const portraitOverlayStyles = StyleSheet.create({
     paddingHorizontal: Spacing.xxl,
   },
   title: {
-    fontFamily: "Rajdhani_700Bold",
+    fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.xl,
     color: Colors.text,
-    letterSpacing: 0.5,
+    letterSpacing: Tracking.title,
     textAlign: "center",
   },
   sub: {
-    fontFamily: "Inter_400Regular",
+    fontFamily: Font.inter,
     fontSize: FontSize.sm,
     color: Colors.textSecondary,
     textAlign: "center",
