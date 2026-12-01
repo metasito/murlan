@@ -91,7 +91,9 @@ const views = (name: string): Record<"winner" | "loser" | "watcher", ExchangeVie
 const CLOSED: ExchangeView = { open: false, viewerIsWinner: false, viewerIsLoser: false, winner: null, loser: null };
 
 /** Every exchange the table announces, from each chair, as the pair of pills it draws together. */
-export function exchangeScenes(name: string, cards: { received: Card; given?: Card } = { received: card("K") }): ChipScene[] {
+export function exchangeScenes(name: string, cards: { received: Card; given?: Card } = { received: card("K") }, locale: Locale = "it"): ChipScene[] {
+  // A card is named in a slot, as a word of the locale: a Joker's name, which a slot cannot carry as a key.
+  const t = ((key: TranslationKey, params?: Record<string, string | number>) => (key.startsWith("cardView.") ? catalogs[locale][key] : tagged(key, params))) as TFn;
   const players = [{ name }, { name }, { name }];
   const out: ChipScene[] = [];
   const announce = (winnerIdx: number, loserIdx: number, extra: Partial<ExchangeAnnounceData>): ExchangeAnnounceData => ({
@@ -117,7 +119,7 @@ export function exchangeScenes(name: string, cards: { received: Card; given?: Ca
         { label: "receive", stages: { key: "", receive: "rest", give: "waiting", ready: false }, live: view },
         { label: "choice", stages: { key: "", receive: "landed", give: "waiting", ready: true }, live: view },
       ] as const) {
-        const { chip, pillNote } = exchangeNotes({ shown, stages, live: shown.twoJokers ? CLOSED : live, players, viewerSeat: 0, spectating: false, t: tagged });
+        const { chip, pillNote } = exchangeNotes({ shown, stages, live: shown.twoJokers ? CLOSED : live, players, viewerSeat: 0, spectating: false, t });
         if (chip === null) continue;
         out.push({
           name: `${shape} as ${seat}, ${label}`,
@@ -193,7 +195,7 @@ export function drawnChips(
   exchangeName?: string,
   exchangeCards?: { received: Card; given?: Card }
 ): { combo: NoticeContent | null; turn: NoticeContent | null; note: NoticeContent | null } {
-  const exchange = exchangeName === undefined ? [] : exchangeScenes(exchangeName, exchangeCards);
+  const exchange = exchangeName === undefined ? [] : exchangeScenes(exchangeName, exchangeCards, locale);
   const combos = [
     comboScene(table.game.lastPlayedCombination, { you: table.game.lastPlayedBy === CAPTURE_VIEWER_SEAT, name: table.lastBy ?? "" }),
     ...exchange.map((s) => s.combo),
