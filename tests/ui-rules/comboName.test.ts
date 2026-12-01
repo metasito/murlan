@@ -4,7 +4,7 @@ import { comboMark, comboName } from "../../lib/comboName.ts";
 import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
 import { sq } from "../../locales/sq.ts";
-import { translate } from "../../lib/i18n.ts";
+import { translate } from "../../shared/i18n.ts";
 import { COMBINATION_TYPES } from "../../lib/game/gameEngine.ts";
 
 const MARKED = { bomb: "bomb", royal_straight: "royal" } as const;

@@ -188,6 +188,8 @@ function renderMarkdown({ assets, deps }) {
       "CanvasKit's loader live only in the felt's lazy chunks " +
       "(`components/table/feltSkia.web.tsx`), and the server serves the wasm from the " +
       "installed `canvaskit-wasm` at `CANVASKIT_URL` (`lib/canvaskit.ts`). " +
+      "The `it` and `sq` catalogues are chunks of their own too, fetched by " +
+      "`lib/localeCatalogs.ts` before the app switches to them; only `en` ships in the first load. " +
       "`npm run bundle:budget` holds the first load and the deferred JS to budgets of " +
       "their own and fails if CanvasKit reaches the first load."
   );

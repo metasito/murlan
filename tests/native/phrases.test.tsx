@@ -14,6 +14,8 @@ import { translate } from '@/shared/i18n';
 import { PHRASES, REACTIONS } from '@/shared/reactions';
 import { renderApp } from './harness/renderApp';
 
+jest.mock('@/lib/localeCatalogs', () => require('./harness/localeCatalogs'));
+
 const LAYOUT = tableLayout({ width: 844, height: 390, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
 const NOBODY: ReadonlySet<string> = new Set();
 const layer = <FloatingReactions viewerSeat={0} playerCount={4} blocked={NOBODY} layout={LAYOUT} stage="play" watching={false} />;

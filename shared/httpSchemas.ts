@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SUPPORTED_LOCALES, type Locale, type TranslationParams } from "./i18n.ts";
+import { SUPPORTED_LOCALES, type Locale, type TranslationParams } from "./i18nCore.ts";
 import { USERNAME_MAX, USERNAME_MIN, usernameProblem, type UsernameProblem } from "./username.ts";
 import { passwordProblem, type PasswordProblem } from "./password.ts";
 import { PASSWORD_MAX, PASSWORD_MIN } from "./passwordLength.ts";

@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gameErrorText } from "../../components/table/spokenLabels.ts";
 import { playRefusalLabel } from "../../lib/table/playRefusal.ts";
-import { translate, translateServerPayload, type ServerPayload, type TFn } from "../../lib/i18n.ts";
-import type { Locale } from "../../shared/i18n.ts";
+import { translateServerPayload, type ServerPayload, type TFn } from "../../lib/i18n.ts";
+import { translate, type Locale } from "../../shared/i18n.ts";
 import type { Card, SelectionRefusal } from "../../lib/game/gameEngine.ts";
 
 const SELECTION_REFUSALS = Object.keys({

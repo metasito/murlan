@@ -15,7 +15,9 @@ import ts from "typescript";
 import { it } from "../../locales/it.ts";
 import { en } from "../../locales/en.ts";
 import { sq } from "../../locales/sq.ts";
-import { translate, interpolate, DEFAULT_LOCALE, getLocale, setLocale, tn } from "../../lib/i18n.ts";
+import { interpolate, DEFAULT_LOCALE, getLocale, setLocale, tn, t } from "../../lib/i18n.ts";
+import { translate } from "../../shared/i18n.ts";
+import { moduleEdges } from "../helpers/moduleEdges.ts";
 import { CARD_BACK_IDS, TABLE_FELT_IDS } from "../../lib/cosmetics.ts";
 import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
@@ -1260,6 +1262,61 @@ describe("the page language follows the in-app language", () => {
     } finally {
       await setLocale(before);
       delete host.document;
+    }
+  });
+});
+
+describe("a player downloads only the catalogue they use", () => {
+  const HELD_BACK = new Set(["shared/i18n", "locales/it", "locales/sq"]);
+  const eagerEdges = (sources: [string, string][]) =>
+    sources
+      .filter(([file]) => file !== "shared/i18n.ts")
+      .flatMap(([file, text]) => moduleEdges(file, text))
+      .filter((e) => !e.dynamic && HELD_BACK.has(e.to))
+      .map((e) => `${e.from} -> ${e.to}`);
+
+  test("the scan flags a static import and passes import()", () => {
+    assert.deepEqual(
+      eagerEdges([
+        ["app/a.tsx", 'import { it } from "../locales/it.ts";'],
+        ["shared/b.ts", 'import { SUPPORTED_LOCALES } from "./i18n.ts";'],
+        ["app/c.tsx", 'const load = () => import("../locales/sq.ts");'],
+        ["shared/d.ts", 'import type { Locale } from "./i18n.ts";'],
+        ["lib/e.ts", 'export * from "../shared/i18n.ts";'],
+      ]),
+      ["app/a.tsx -> locales/it", "shared/b.ts -> shared/i18n", "lib/e.ts -> shared/i18n"]
+    );
+  });
+
+  test("no client module reaches it, sq or shared/i18n.ts but through import()", () => {
+    const sources = sourcesUnder(REPO_ROOT, ["app", "components", "context", "lib", "modules", "shared"]);
+    assert.ok(sources.length > 100, `read ${sources.length} sources — the scan is not reading the tree`);
+    assert.deepEqual(eagerEdges(sources), []);
+  });
+
+  test("lib/localeCatalogs.ts loads it and sq on demand", () => {
+    const file = "lib/localeCatalogs.ts";
+    const loads = moduleEdges(file, readFileSync(path.join(REPO_ROOT, file), "utf8"))
+      .filter((e) => e.dynamic)
+      .map((e) => e.to)
+      .sort();
+    assert.deepEqual(loads, ["locales/it", "locales/sq"]);
+  });
+
+  test("the active language moves only once its catalogue is in", async () => {
+    const before = getLocale();
+    try {
+      await setLocale("en");
+      const switching = setLocale("sq");
+      assert.equal(t("common.close"), "Close");
+      await switching;
+      assert.equal(t("common.close"), "Mbyll");
+      const superseded = setLocale("it");
+      await setLocale("en");
+      await superseded;
+      assert.equal(getLocale(), "en");
+    } finally {
+      await setLocale(before);
     }
   });
 });

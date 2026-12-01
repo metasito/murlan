@@ -18,29 +18,36 @@ import { useCallback, useSyncExternalStore } from "react";
 // Relative (not `@/`) on purpose, so `node --test` can load this for
 // tests/ui-rules/i18n.test.ts — docs/agents/checks.md, "Node's TypeScript loader".
 // Metro/Expo resolves either form fine at app runtime.
+import { en } from "../locales/en.ts";
 import {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
-  catalogs,
   interpolate,
   isLocale,
-  translate,
+  translateFrom,
+  type Catalog,
   type Locale,
   type TranslationKey,
   type TranslationParams,
-} from "../shared/i18n.ts";
+} from "../shared/i18nCore.ts";
 import type { ServerPayload } from "../shared/protocol.ts";
+import { loadCatalog } from "./localeCatalogs.ts";
 import { LOCALE_KEY as STORAGE_KEY } from "./storageKeys.ts";
 
 export {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
   interpolate,
-  translate,
   type Locale,
   type TranslationKey,
   type TranslationParams,
 };
+
+const loadedCatalogs: Partial<Record<Locale, Catalog>> = { en };
+
+function translate(locale: Locale, key: TranslationKey, params?: TranslationParams): string {
+  return translateFrom(loadedCatalogs[locale], key, params);
+}
 
 export const LOCALE_LABELS: Record<Locale, string> = {
   it: "Italiano",
@@ -84,9 +91,25 @@ export function getLocale(): Locale {
   return currentLocale;
 }
 
+let wantedLocale: Locale = DEFAULT_LOCALE;
+
+/**
+ * True once `locale`'s catalogue is in and no later call asked for another. The active locale
+ * moves only then, so the previous language stays on screen until the new one can replace it.
+ */
+async function loaded(locale: Locale): Promise<boolean> {
+  wantedLocale = locale;
+  try {
+    loadedCatalogs[locale] = await loadCatalog(locale);
+  } catch {
+    return false;
+  }
+  return wantedLocale === locale;
+}
+
 /** Sets the active locale and persists it as an explicit player override. */
 export async function setLocale(locale: Locale): Promise<void> {
-  if (locale === currentLocale) return;
+  if (!(await loaded(locale)) || locale === currentLocale) return;
   currentLocale = locale;
   notify();
   try {
@@ -106,12 +129,14 @@ let initPromise: Promise<Locale> | null = null;
 export function initLocale(): Promise<Locale> {
   if (initPromise) return initPromise;
   initPromise = (async () => {
+    let target: Locale;
     try {
       const saved = await AsyncStorage.getItem(STORAGE_KEY);
-      currentLocale = isLocale(saved) ? saved : detectDeviceLocale();
+      target = isLocale(saved) ? saved : detectDeviceLocale();
     } catch {
-      currentLocale = detectDeviceLocale();
+      target = detectDeviceLocale();
     }
+    if (await loaded(target)) currentLocale = target;
     notify();
     return currentLocale;
   })();
@@ -162,7 +187,7 @@ export type { ServerPayload };
 function serverPayloadKey(payload: ServerPayload): TranslationKey | null {
   if (!payload.code) return null;
   const key = `server.${payload.code}` as TranslationKey;
-  return Object.prototype.hasOwnProperty.call(catalogs[DEFAULT_LOCALE], key) ? key : null;
+  return Object.prototype.hasOwnProperty.call(en, key) ? key : null;
 }
 
 export function translateServerPayload(payload: ServerPayload): string {

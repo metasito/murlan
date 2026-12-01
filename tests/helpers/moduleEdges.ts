@@ -9,6 +9,8 @@ export interface Edge {
   local: boolean;
   via: "import" | "require" | "mock";
   gated: boolean;
+  /** An `import()`: on web, Metro splits its module out of the first load. */
+  dynamic: boolean;
 }
 
 function resolveSpec(file: string, spec: string): { to: string; local: boolean } {
@@ -40,8 +42,8 @@ export function moduleEdges(file: string, text: string, { types = false } = {}):
   const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const out: Edge[] = [];
-  const add = (spec: string, via: Edge["via"], gated: boolean) =>
-    out.push({ from: file, ...resolveSpec(file, spec), spec, via, gated });
+  const add = (spec: string, via: Edge["via"], gated: boolean, dynamic = false) =>
+    out.push({ from: file, ...resolveSpec(file, spec), spec, via, gated, dynamic });
   const visit = (node: ts.Node, gated: boolean): void => {
     if (ts.isImportDeclaration(node) && (types || !typeOnly(node.importClause)) && ts.isStringLiteral(node.moduleSpecifier)) {
       add(node.moduleSpecifier.text, "import", false);
@@ -55,7 +57,7 @@ export function moduleEdges(file: string, text: string, { types = false } = {}):
     if (ts.isCallExpression(node) && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
       const spec = node.arguments[0].text;
       const callee = node.expression.getText(source);
-      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) add(spec, "import", gated);
+      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) add(spec, "import", gated, true);
       else if (callee === "require" || callee === "jest.requireActual") add(spec, "require", gated);
       else if (/^jest\.(mock|doMock|setMock|unstable_mockModule)$/.test(callee)) add(spec, "mock", gated);
     }

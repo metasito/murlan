@@ -11,6 +11,7 @@ import { en as locale } from '@/locales/en';
 import { catalogs } from '@/shared/i18n';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() } }));
+jest.mock('@/lib/localeCatalogs', () => require('./harness/localeCatalogs'));
 
 import RulesScreen from '@/app/rules';
 

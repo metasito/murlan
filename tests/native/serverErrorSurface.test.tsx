@@ -23,6 +23,8 @@ jest.mock('expo-router', () => ({
 
 jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: () => {} }));
 
+jest.mock('@/lib/localeCatalogs', () => require('./harness/localeCatalogs'));
+
 import { useOnlineRoom, useServerError } from '@/context/onlineGameHooks';
 import { setLocale } from '@/lib/i18n';
 import { en } from '@/locales/en';
