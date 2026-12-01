@@ -54,16 +54,30 @@ export function feltOnly(pixels: Pixels, viewport: Viewport): Pixels {
   return { width, height, data };
 }
 
-/** Clear air between a side seat's name and the rail's lit line, in points. */
-const NAME_CLEAR = 3;
+/** Clear air between a side seat, its disc or its name, and the rail's lit line, in points. */
+export const RAIL_CLEAR = 3;
 
 /**
- * How far a side seat's name slides inboard of its disc's outer edge so the whole name stands on the
- * felt: the felt is stretched to the window while the frame is not, so on a wide window the rail's
- * lit line crosses the name (seatNameContrast).
+ * The felt's edge on `side` over the window's rows `top` to `bottom`, at its most inboard. The felt
+ * is a rounded rectangle stretched to the window, its straight sides short, so a seat beside it
+ * meets the corners' curve; the shape is convex, so the most inboard is at one end of the rows.
  */
-export function sideNameInset(side: "left" | "right", discCentreX: number, disc: number, windowWidth: number): number {
-  const { x, w } = ringRect(RAIL_BAND);
-  const { sx } = designScale(windowWidth, 1);
-  return Math.max(0, side === "left" ? x * sx + NAME_CLEAR - (discCentreX - disc / 2) : discCentreX + disc / 2 - ((x + w) * sx - NAME_CLEAR));
+export function feltEdge(side: "left" | "right", top: number, bottom: number, viewport: Viewport): number {
+  const { sx, sy } = designScale(viewport.width, viewport.height);
+  const { x, y, w, h, r } = ringRect(RAIL_BAND);
+  const inboard = (row: number) => {
+    const off = Math.max(y + r - row / sy, 0, row / sy - (y + h - r));
+    return r - Math.sqrt(Math.max(0, r * r - off * off));
+  };
+  const inset = Math.max(inboard(top), inboard(bottom));
+  return side === "left" ? (x + inset) * sx : (x + w - inset) * sx;
+}
+
+/**
+ * How far a side seat's name, over the rows `top` to `bottom`, slides inboard of its disc's outer
+ * edge so the whole name stands on the felt (seatNameContrast).
+ */
+export function sideNameInset(side: "left" | "right", discCentreX: number, disc: number, rows: { top: number; bottom: number }, viewport: Viewport): number {
+  const edge = feltEdge(side, rows.top, rows.bottom, viewport);
+  return Math.max(0, side === "left" ? edge + RAIL_CLEAR - (discCentreX - disc / 2) : discCentreX + disc / 2 - (edge - RAIL_CLEAR));
 }

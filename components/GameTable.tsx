@@ -1270,6 +1270,7 @@ export function GameTable({
                     availW: layout.handWindow.w,
                     roomW: frame.handRoomW,
                     bottomPad: frame.bottomPad,
+                    ceiling: layout.handCeiling,
                     scale,
                     onOrigins: onHandOrigins,
                   }}

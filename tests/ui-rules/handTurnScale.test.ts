@@ -19,6 +19,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
+  CARD_H,
   FIELD_SCALE,
   handCardSize,
   HAND_NEAR_RATIO,
@@ -26,7 +27,9 @@ import {
   HAND_SCALE_ON_TURN,
   tableScale,
 } from "../../components/cardFaceModel.ts";
-import { HAND_ZONE_GAP } from "../../components/seatLayout.ts";
+import { HAND_ZONE_GAP, handRowHeadroom } from "../../components/seatLayout.ts";
+import { PILE_HAND_GAP } from "../../components/tableLayout.ts";
+import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
 import { layoutHandRow, MIN_READABLE_STEP } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
@@ -123,6 +126,31 @@ describe("the hand's two sizes", () => {
             on.step > off.step,
             `step went ${off.step.toFixed(1)} -> ${on.step.toFixed(1)} as the hand came closer`
           );
+        }
+      });
+    }
+  }
+});
+
+describe("a chosen card on your own turn", () => {
+  const PRO_MAX = { name: "iPhone 15 Pro Max", width: 932, height: 430 } as const;
+  const MINI = { name: "iPhone 13 mini", width: 812, height: 375 } as const;
+  const HOME_BUTTON: readonly string[] = [PHONES[0].name, SE_SECOND_GEN.name];
+  for (const phone of [...PHONES, SE_SECOND_GEN, MINI, PRO_MAX]) {
+    for (const [inset, insets] of Object.entries(INSETS)) {
+      if (HOME_BUTTON.includes(phone.name) && insets.bottom > 0) continue;
+      test(`clears the pile's foot on ${phone.name} at ${inset}, and still rises`, () => {
+        const table = phoneTable(phone.width, phone.height, insets);
+        const size = handCardSize(table.scale, true, false);
+        const floor = table.handWindow.y + table.handWindow.h;
+        const pileFoot = table.anchors.pile.y + CARD_H(table.scale * FIELD_SCALE) / 2;
+        for (const { n } of [...DEALS, { n: 1 }]) {
+          const ids = Array.from({ length: n }, (_, i) => `c${i}`);
+          const row = layoutHandRow({ ids, size, roomW: table.frame.handRoomW, availW: table.handWindow.w, bottomPad: table.frame.bottomPad, ceiling: table.handCeiling });
+          const top = Math.min(...row.cards.map((c) => floor - (c.bottom + size.h))) - row.lift - row.tiltOverhang;
+          const what = `${n} cards: top ${top.toFixed(1)}, pile foot ${pileFoot.toFixed(1)}, lift ${row.lift.toFixed(1)}`;
+          assert.ok(top - pileFoot >= PILE_HAND_GAP * table.scale - 1e-9, what);
+          assert.ok(row.lift > handRowHeadroom(size.h) / 2, `${what}: cut to its floor`);
         }
       });
     }

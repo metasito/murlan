@@ -143,6 +143,8 @@ export interface HandRow {
   topClearance: number;
   /** The highest a held card may follow the finger, as a translate from the row's origin. */
   heldCeiling: number;
+  /** How far a chosen card rises: `handRowHeadroom`, cut to clear the pile, never below half of it. */
+  lift: number;
   /** The row's baseline, off the hand zone's centre. */
   base: number;
   /** Where an exchange's flying card retires, above the row's baseline. */
@@ -170,6 +172,8 @@ export function layoutHandRow(input: {
   roomW: number;
   availW: number;
   bottomPad: number;
+  /** `TableLayout.handCeiling`; absent, a chosen card lifts its full `handRowHeadroom`. */
+  ceiling?: number;
 }): HandRow {
   const { ids, size, availW, bottomPad } = input;
   const { w, h } = size;
@@ -190,7 +194,10 @@ export function layoutHandRow(input: {
   const maxRot = full.cards.reduce((m, at) => Math.max(m, Math.abs(at.rot)), 0);
   const tiltRad = ((maxRot + Math.abs(SELECT_TILT)) * Math.PI) / 180;
   const tiltOverhang = (w * Math.sin(tiltRad) + h * Math.cos(tiltRad) - h) / 2;
-  const fanRise = arcRise + handRowHeadroom(h);
+  const headroom = handRowHeadroom(h);
+  const reach = full.cards.reduce((m, at) => Math.max(m, visibleH - at.y), 0) + tiltOverhang;
+  const lift = input.ceiling === undefined ? headroom : Math.min(headroom, Math.max(headroom / 2, input.ceiling - reach));
+  const fanRise = arcRise + lift;
   const width = scrollable ? totalW : Math.min(totalW, availW);
   const mid = width / 2;
   const base = HAND_ZONE_H(size.restH, bottomPad) / 2 - bottomPad - arcRise / 2;
@@ -229,6 +236,7 @@ export function layoutHandRow(input: {
     visibleH,
     arcRise,
     tiltOverhang,
+    lift,
     topClearance: fanRise + tiltOverhang,
     // Level with the fan's own high point: the card is lifted out of the hand, not thrown into the
     // air, and a rise the row can state is a rise the window can clear.
