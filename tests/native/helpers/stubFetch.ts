@@ -8,3 +8,15 @@ export function stubFetch(stub: unknown): void {
     jest.spyOn(globalThis as { fetch: (...args: unknown[]) => unknown }, 'fetch').mockImplementation(stub as (...args: unknown[]) => unknown);
   }
 }
+
+/** Every request goes unanswered, as on a captive portal, until its own signal aborts it as the platform's fetch does. */
+export function stubUnansweredFetch(): void {
+  stubFetch(
+    (_input: unknown, init: { signal?: AbortSignal } = {}) =>
+      new Promise((_, reject) => {
+        const abort = () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+        if (init.signal?.aborted) abort();
+        init.signal?.addEventListener('abort', abort);
+      })
+  );
+}

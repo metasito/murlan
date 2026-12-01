@@ -24,6 +24,7 @@ import { registerRoomHandlers } from "./socketRooms.ts";
 import { registerGameplayHandlers } from "./socketGameplay.ts";
 import {
   announcePresence,
+  answerProbes,
   evictRemoteSessions,
   evictReplacedSession,
   registerDisconnect,
@@ -217,6 +218,7 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
     // after instead.
     const ctx = { rt, socket, userId };
     answerUnknownEvents(socket);
+    answerProbes(socket);
     registerRoomHandlers(ctx);
     registerGameplayHandlers(ctx);
     registerFriendHandlers(ctx);

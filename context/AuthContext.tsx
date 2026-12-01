@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { setReportingAccount } from "@/lib/errorReporting";
 import NetInfo from "@react-native-community/netinfo";
-import { api, requestOf, type Reply } from "@/lib/query-client";
+import { api, requestOf, withTimeout, type Reply } from "@/lib/query-client";
 import { forgetPushRegistration } from "@/lib/device/pushRegistration";
 import { ACCOUNT_KEYS, AUTH_USER_KEY as STORAGE_KEY } from "@/lib/storageKeys";
 import { parseCachedUser, type AuthUser } from "@/lib/authUser";
@@ -53,10 +53,13 @@ const AuthContext = createContext<AuthContextValue | null>(null);
  */
 async function fetchMe(): Promise<AuthUser | null | undefined> {
   try {
-    const res = await fetch(...requestOf("GET auth/me"));
-    if (res.status === 401) return null;
-    if (!res.ok) return undefined;
-    return (await res.json()) as Reply<"GET auth/me">;
+    return await withTimeout(async (signal) => {
+      const [url, init] = requestOf("GET auth/me");
+      const res = await fetch(url, { ...init, signal });
+      if (res.status === 401) return null;
+      if (!res.ok) return undefined;
+      return (await res.json()) as Reply<"GET auth/me">;
+    });
   } catch {
     return undefined;
   }

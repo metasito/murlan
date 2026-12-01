@@ -20,6 +20,22 @@ export function getApiUrl(): string {
   return new URL(host.includes("://") ? host : `https://${host}`).href;
 }
 
+export const REQUEST_TIMEOUT_MS = 10_000;
+
+/**
+ * Runs one request, its body read included, with a signal that aborts it after REQUEST_TIMEOUT_MS:
+ * a captive portal never answers, and the abort fails the request as a dropped connection does.
+ */
+export async function withTimeout<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await request(controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
@@ -73,20 +89,23 @@ export async function api(target: string | ApiKey, input: { body?: unknown; para
   const [method, path] = typeof target === "string" ? split(target) : ["GET", null];
   const url = urlFor(path === null ? target[0] : apiPath(path, input.params));
   if (input.query) url.search = new URLSearchParams(input.query).toString();
-  const res = await fetch(url.toString(), {
-    method,
-    headers: input.body ? { "Content-Type": "application/json" } : {},
-    body: input.body ? JSON.stringify(input.body) : undefined,
-    credentials: "include",
+  return withTimeout(async (signal) => {
+    const res = await fetch(url.toString(), {
+      method,
+      headers: input.body ? { "Content-Type": "application/json" } : {},
+      body: input.body ? JSON.stringify(input.body) : undefined,
+      credentials: "include",
+      signal,
+    });
+    await throwIfResNotOk(res);
+    if (res.status === 204 || res.status === 205) return undefined;
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new ApiError(res.status, null, text);
+    }
   });
-  await throwIfResNotOk(res);
-  if (res.status === 204 || res.status === 205) return undefined;
-  const text = await res.text();
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new ApiError(res.status, null, text);
-  }
 }
 
 export const queryClient = new QueryClient({

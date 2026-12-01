@@ -39,6 +39,17 @@ test("a window ends once: the step that ends it is the only one that turns `expi
   assert.equal(turnedOn.length, 1);
 });
 
+test("a window with no finite total has ended, and stays ended with nothing left", () => {
+  for (const totalMs of [NaN, Infinity, -Infinity]) {
+    let c = countdownStep(undefined, { key: "a", running: true, now: 0, totalMs });
+    assert.equal(c.expired, true, String(totalMs));
+    assert.equal(remainingMs(c, 0), 0, String(totalMs));
+    c = countdownStep(c, { key: "a", running: true, now: 1_000, totalMs });
+    assert.equal(c.expired, true, String(totalMs));
+    assert.equal(remainingMs(c, 1_000), 0, String(totalMs));
+  }
+});
+
 test("remainingMs is never negative", () => {
   assert.equal(remainingMs(fresh, TOTAL * 2), 0);
 });
