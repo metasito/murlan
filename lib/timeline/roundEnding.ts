@@ -5,6 +5,7 @@
 // Free of runtime `@/` imports, so `node --test` can load it — docs/agents/checks.md,
 // "Node's TypeScript loader".
 import { RoundEnding as M } from "../tokens.ts";
+import { ROUND_RESULT_HOLD_MS } from "../game/turnSchedule.ts";
 
 export const ROUND_IDLE = -1;
 
@@ -51,6 +52,11 @@ export function roundEndingOnsets(rows: number, reduceMotion = false): RoundOnse
     deal: M.deal,
     glowEnd: settled + M.glowFor,
   };
+}
+
+/** When an offline table deals the next round untouched, in ms from the landing that ended the last: the hold, from when the result is open. */
+export function roundResultDealMs(reduceMotion: boolean): number {
+  return roundEndingOnsets(0, reduceMotion).open + ROUND_RESULT_HOLD_MS;
 }
 
 export function clamp01(k: number): number {

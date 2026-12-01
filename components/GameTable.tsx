@@ -341,7 +341,7 @@ export function GameTable({
   // session's own choice, not a stored preference — sound, music and
   // vibration are the persisted ones, which the sheet reads for itself.
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const touchSettled = useRef(false);
+  const touchSpent = useRef(false);
   const [scoreOpen, setScoreOpen] = useState(false);
   // Who opens the round, held over the table for as long as that opening has
   // yet to be played. The opening ending is what turns the sentence into a
@@ -510,7 +510,7 @@ export function GameTable({
   // whatever it was for, so the pill never costs a play. The pill's own box is left to
   // the pill, whose press toggles it.
   const closeScoreElsewhere = (e: GestureResponderEvent) => {
-    touchSettled.current = roundEnding.skip();
+    touchSpent.current = roundEnding.skip() || scoreOpen;
     matchEnding.skip();
     if (scoreOpen) {
       const hit = scorePillHitBox(1, 0, pillAnchor, TOUCH_TARGET_MIN);
@@ -520,9 +520,10 @@ export function GameTable({
     return false;
   };
   // Bubble, returning false: reached only by a touch no control claimed, so a knob, the
-  // pill or a sheet row never deals the next round on its way to what it was for.
+  // pill or a sheet row never deals the next round on its way to what it was for, nor does
+  // the touch that settled the count or closed the opened panel.
   const continueFromBareTable = () => {
-    if (!touchSettled.current && !settingsOpen) roundResult?.onContinue();
+    if (!touchSpent.current && !settingsOpen) roundResult?.onContinue();
     return false;
   };
 

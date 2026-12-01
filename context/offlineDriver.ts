@@ -9,8 +9,8 @@ import type { ExchangeHold } from "@/lib/game/sharedGameFlow";
 import { E2E_FAST, e2e, exchangeHold } from "@/lib/e2eConfig";
 import { flushSync } from "@/lib/flushSync";
 import { turnOf } from "@/lib/game/moves";
-import { roundResultDealMs, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
-import { roundEndingOnsets } from "@/lib/timeline/roundEnding";
+import { turnSchedule, type Gate } from "@/lib/game/turnSchedule";
+import { roundResultDealMs } from "@/lib/timeline/roundEnding";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 
 /** Local response deadline. Offline there is no server, so the client enforces it. */
@@ -86,7 +86,7 @@ export function useOfflineDriver(): OfflineDriver {
       : (gameState?.players.findIndex((p) => p.type === "human") ?? -1);
 
   const [roundLandedAt, setRoundLandedAt] = useState<number | null>(null);
-  const dealAfter = roundResultDealMs(roundEndingOnsets(0, usePrefersReducedMotion()));
+  const dealAfter = roundResultDealMs(usePrefersReducedMotion());
   const roundEnding = gameState?.roundOver === true && !match.over;
   if (!roundEnding && roundLandedAt !== null) setRoundLandedAt(null);
   useEffect(() => {
