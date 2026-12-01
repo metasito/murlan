@@ -43,7 +43,6 @@ export function HandRow({
     availW: number;
     roomW: number;
     bottomPad: number;
-    ceiling: number;
     scale: number;
     onOrigins: (origins: ReadonlyMap<string, CardFrom>) => void;
   };
@@ -111,7 +110,6 @@ export function HandRow({
         receivedId={receivedId}
         lifted={exchange.lifted}
         handBottomPad={geometry.bottomPad}
-        ceiling={geometry.ceiling}
         onOrigins={geometry.onOrigins}
         // Only while the opening is still owed. Named rather than
         // counted to: Maestro's `index` sorts by position, and the

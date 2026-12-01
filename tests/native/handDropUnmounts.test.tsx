@@ -40,7 +40,7 @@ describe('a card dropped into its slot', () => {
     jest.useFakeTimers();
     const onReorder = jest.fn();
     const view = await render(
-      <StraightHand ceiling={Infinity}
+      <StraightHand
         cards={cards}
         store={storeOf()}
         selection={stillSelection()}

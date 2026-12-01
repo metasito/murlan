@@ -25,7 +25,7 @@ const HAND: Card[] = [
 
 function renderHand(startCardId?: string) {
   return render(
-    <StraightHand ceiling={Infinity}
+    <StraightHand
       cards={HAND}
       store={storeOf()}
       selection={stillSelection()}

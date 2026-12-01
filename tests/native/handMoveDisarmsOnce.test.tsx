@@ -37,7 +37,7 @@ const touch = (x: number) => ({ handlerTag: 1, allTouches: [{ x, y: 10 }] });
 describe('a finger scrolling the hand stops the hold clock once', () => {
   it('hops to JS for the first horizontal move only', async () => {
     const view = await render(
-      <StraightHand ceiling={Infinity}
+      <StraightHand
         cards={cards}
         store={storeOf()}
         selection={stillSelection()}

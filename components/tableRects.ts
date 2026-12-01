@@ -205,7 +205,6 @@ export function tableRects(input: {
     roomW: frame.handRoomW,
     availW: layout.handWindow.w,
     bottomPad: frame.bottomPad,
-    ceiling: layout.handCeiling,
   });
   const rowLeft = anchors.bottom.x + row.left;
   const rowTop = anchors.bottom.y + row.base - row.visibleH;

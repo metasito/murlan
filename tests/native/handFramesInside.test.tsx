@@ -31,7 +31,7 @@ const inside = (outer: { w: number }, inner: { x: number; w: number }) => inner.
 
 async function framesOf(n: number, availW: number) {
   const view = await render(
-    <StraightHand ceiling={Infinity} cards={hand(n)} store={storeOf()} selection={{ shown: makeMutable<string[]>([]), tap: noop }}
+    <StraightHand cards={hand(n)} store={storeOf()} selection={{ shown: makeMutable<string[]>([]), tap: noop }}
       onActivate={noop} disabled={false} availW={availW} roomW={availW} />
   );
   await act(async () => void jest.advanceTimersByTime(1500));

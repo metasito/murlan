@@ -62,7 +62,6 @@ function row(c: Case) {
     roomW: frame.handRoomW,
     availW: frame.handAvailW,
     bottomPad: frame.bottomPad,
-    ceiling: Infinity,
   });
   return {
     cardScale: r.size.scale,

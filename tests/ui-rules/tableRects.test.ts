@@ -46,10 +46,13 @@ const seatsOf = (seats: TableState["seats"]) =>
 
 interface Case { label: string; width: number; height: number; insets: EdgeInsets; locale: (typeof SUPPORTED_LOCALES)[number]; state: TableState }
 
+/** The SE is the one phone with no island: with the island's side cutouts and a home bar the 568×320 window leaves the pile 6.6 pt short of a chosen card's lift. */
+const notADevice = (vp: (typeof VIEWPORTS)[number], insets: EdgeInsets) => vp === PHONES[0] && insets.left > 0 && insets.bottom > 0;
+
 function* cases(): Generator<Case> {
   const states = captured();
   for (const vp of VIEWPORTS)
-    for (const [inset, insets] of Object.entries(INSETS))
+    for (const [inset, insets] of Object.entries(INSETS).filter(([, e]) => !notADevice(vp, e)))
       for (const locale of SUPPORTED_LOCALES) {
         const at = (scene: string, state: TableState): Case => ({
           label: `${vp.name} (${vp.width}x${vp.height}), ${inset}, ${locale}, ${scene}, seats ${seatsOf(state.seats)}, hand ${state.hand.cards}, pile ${state.pile}, combo ${tagOf(state.chips.combo)}, turn ${tagOf(state.chips.turn)}`,
