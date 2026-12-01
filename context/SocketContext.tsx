@@ -110,7 +110,8 @@ const ONLINE_LIST_OVERDUE_MS = 5_000;
  * would take most of a minute to notice.
  */
 export const PROBE_AFTER_AWAY_MS = 5_000;
-const PROBE_TIMEOUT_MS = 2_000;
+/** A radio waking from the background can take seconds to carry the first packet of a live connection. */
+const PROBE_TIMEOUT_MS = 5_000;
 
 // A retry the socket effect's cleanup cancelled, owed to whichever run takes the
 // socket up next: lib/socket.ts outlives this effect and keeps the socket, and
@@ -382,7 +383,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     };
 
     const probe = () =>
-      socket.timeout(PROBE_TIMEOUT_MS).emit("friend:get_online_list", {}, (err) => {
+      socket.timeout(PROBE_TIMEOUT_MS).emit("socket:probe", {}, (err) => {
         if (err && bound && socket.connected) reconnectSocket(socket);
       });
     let awaySince: number | null = null;

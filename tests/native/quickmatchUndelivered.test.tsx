@@ -1,7 +1,9 @@
-// tests/native/quickmatchUndelivered.test.tsx — a search the server never heard of is not a search.
+// tests/native/quickmatchUndelivered.test.tsx — a search that never left the device is not a search.
 //
-// The screen shows "searching" as the request goes out; a request that never lands leaves nothing
-// on the server to match, so the screen goes back to the modes rather than spinning forever.
+// The screen shows "searching" as the request goes out. Sent with no connection and given up on
+// before one came, it never reached the server, so the screen goes back to the modes. An ack that
+// merely timed out on a live connection may answer a request the server already seated, so the
+// search stands, and Cancel is the way out.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
@@ -34,6 +36,10 @@ const pickOneVsOne = () =>
   act(async () => {
     fireEvent.press(screen.getByLabelText(ONE_VS_ONE));
   });
+const giveUp = () =>
+  act(async () => {
+    await jest.advanceTimersByTimeAsync(INTENT_ACK_TIMEOUT_MS);
+  });
 const searching = () => screen.queryByText(en['quickmatch.searching']) !== null;
 const selecting = () => screen.queryByLabelText(ONE_VS_ONE) !== null;
 
@@ -45,17 +51,26 @@ afterEach(() => {
 });
 
 describe('a quickmatch request', () => {
-  it('that never lands drops the player back to the modes', async () => {
+  it('sent with no connection, and none by the time it is given up on, drops the player back to the modes', async () => {
     const view = await mount();
+    await act(async () => socket().drop('transport close'));
     await pickOneVsOne();
     expect(socket().sentAs('room:quickmatch')).toHaveLength(1);
     expect(searching()).toBe(true);
 
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(INTENT_ACK_TIMEOUT_MS);
-    });
+    await giveUp();
     expect(searching()).toBe(false);
     expect(selecting()).toBe(true);
+    await act(async () => view.unmount());
+  });
+
+  it('sent on a live connection but never acknowledged keeps searching: the server may have seated the player', async () => {
+    const view = await mount();
+    await pickOneVsOne();
+
+    await giveUp();
+    expect(socket().acks.filter((ack) => ack.event === 'room:quickmatch' && ack.settled)).toHaveLength(1);
+    expect(searching()).toBe(true);
     await act(async () => view.unmount());
   });
 
@@ -64,9 +79,7 @@ describe('a quickmatch request', () => {
     socket().answering = { ok: true };
     await pickOneVsOne();
 
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(INTENT_ACK_TIMEOUT_MS);
-    });
+    await giveUp();
     expect(searching()).toBe(true);
     await act(async () => view.unmount());
   });

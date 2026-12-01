@@ -42,6 +42,13 @@ const INVITE_REFUSAL_CODE = {
   NOT_IN_ROOM: "NOT_IN_ROOM",
 } as const satisfies { [C in InviteRefusal]: C };
 
+/** A client probes once per return to the foreground; this many a minute is a client looping. */
+const PROBE_LIMIT = 30;
+
+export function answerProbes(socket: Socket): void {
+  onEvent(socket, "socket:probe", NoPayloadSchema, () => OK, { limit: PROBE_LIMIT, windowMs: 60_000, unqueued: true });
+}
+
 export function registerFriendHandlers({ socket, userId }: HandlerContext) {
 
     onEvent(

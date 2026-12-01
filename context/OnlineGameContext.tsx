@@ -151,8 +151,8 @@ interface OnlineGameContextValue {
   /** Whether a table's state has arrived: `gameState !== null`, without waking on every move. */
   hasGame: boolean;
   leaveRoom: () => void;
-  /** Settles on the server's answer, or on giving up waiting for one. */
-  quickmatch: (maxPlayers: number, gameMode: "free_for_all" | "teams") => Promise<IntentOutcome>;
+  /** Settles false only when the request provably never left the device; true when the server may be matching. */
+  quickmatch: (maxPlayers: number, gameMode: "free_for_all" | "teams") => Promise<boolean>;
   /** Host-only: whether the matcher may seat strangers into the empty seats. */
   setRoomVisibility: (visibility: "public" | "private") => void;
   startGame: (opts?: {
@@ -712,8 +712,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
 
     const onTurnDeadline = (raw: unknown) => {
       const parsed = turnDeadlineSchema.safeParse(raw);
-      if (!parsed.success) return unreadable("game:turn_deadline", parsed.error);
-      setTurnDeadline(parsed.data);
+      if (parsed.success) setTurnDeadline(parsed.data);
+      else reportError(new Error(`game:turn_deadline does not match this bundle's protocol: ${String(parsed.error)}`));
     };
 
     socket?.on("game:started", onGameStarted);
@@ -838,8 +838,13 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     setIsSpectator(false);
     setError(null);
     rejoin.cancelLobby();
-    return deliver("room:quickmatch", { maxPlayers, gameMode }, { retry: false });
-  }, [deliver, rejoin]);
+    const offline = !socket?.connected;
+    // socket.io holds an emit made offline and drops it when its ack times out, unless a connection came first;
+    // an ack that timed out on a live connection may answer a request the server already seated.
+    return deliver("room:quickmatch", { maxPlayers, gameMode }, { retry: false }).then(
+      (outcome) => !(undelivered(outcome) && offline && !socket?.connected)
+    );
+  }, [deliver, rejoin, socket]);
 
   const setRoomVisibility = useCallback((visibility: "public" | "private") => {
     deliver("room:setVisibility", { visibility });

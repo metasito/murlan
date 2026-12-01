@@ -52,6 +52,8 @@ export interface EventOptions {
    * refusal reaches nothing that acts on it.
    */
   refuse?: (refusal: Refusal, raw: unknown) => void;
+  /** Runs at once rather than behind the socket's earlier intents, which it neither orders nor waits for. */
+  unqueued?: boolean;
 }
 
 /**
@@ -197,7 +199,7 @@ export function onEvent<E extends keyof InboundSchemas>(
 
     // One socket's intents run in the order it sent them: a leave sent straight
     // after a create must not run first and find no room to leave.
-    const previous: Promise<unknown> = socket.data.intentQueue ?? Promise.resolve();
+    const previous: Promise<unknown> = options.unqueued ? Promise.resolve() : (socket.data.intentQueue ?? Promise.resolve());
     const run = previous.then(async () => {
       try {
         if (
@@ -232,9 +234,10 @@ export function onEvent<E extends keyof InboundSchemas>(
         decline(refusal("SERVER_ERROR"));
       }
     });
-    socket.data.intentQueue = track(run.catch((err: unknown) => {
+    const settled = track(run.catch((err: unknown) => {
       logger.error({ err, event, userId: socket.data?.userId }, "Socket refusal could not be sent");
     }));
+    if (!options.unqueued) socket.data.intentQueue = settled;
   }) as Parameters<typeof socket.on<E>>[1]);
 }
 

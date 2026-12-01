@@ -173,13 +173,16 @@ export interface ClientToServerEvents extends IntentEvents {
     invite: z.input<typeof Inbound.FriendInviteSchema>,
     ack: (reply: IntentReply) => void
   ) => void;
-  "friend:get_online_list": (...args: [] | [payload: Record<string, never>, ack: (reply: IntentReply) => void]) => void;
+  "friend:get_online_list": () => void;
+  /** Answered at once, behind no intent and no read: whether the connection still carries anything. */
+  "socket:probe": (payload: Record<string, never>, ack: (reply: IntentReply) => void) => void;
 }
 
 /** The schema behind every inbound event, by the name `onEvent` registers it under. */
 export type InboundSchemas = IntentSchemas & {
   "friend:invite": typeof Inbound.FriendInviteSchema;
   "friend:get_online_list": typeof Inbound.NoPayloadSchema;
+  "socket:probe": typeof Inbound.NoPayloadSchema;
 };
 
 // Tolerant on purpose: each checks what rendering dereferences and passes the

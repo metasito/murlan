@@ -195,7 +195,7 @@ describe('the app coming back after a while in the background, its socket still 
     await advance(ms);
     await appState('active');
   };
-  const probes = () => lastSocket().acks.filter((ack) => ack.event === 'friend:get_online_list');
+  const probes = () => lastSocket().acks.filter((ack) => ack.event === 'socket:probe');
 
   it('asks the server, and leaves the socket alone when it answers', async () => {
     const view = await connected();

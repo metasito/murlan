@@ -21,7 +21,6 @@ import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { undelivered } from "@/lib/sendIntent";
 import type { GameMode } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient } from "@/lib/motion";
 
@@ -125,8 +124,8 @@ export default function QuickmatchScreen() {
   const latestSearch = useRef(0);
   const search = (mode: ModeOption) => {
     const id = ++latestSearch.current;
-    void quickmatch(mode.maxPlayers, mode.gameMode).then((outcome) => {
-      if (id === latestSearch.current && undelivered(outcome)) setPhase("selecting");
+    void quickmatch(mode.maxPlayers, mode.gameMode).then((mayBeMatching) => {
+      if (id === latestSearch.current && !mayBeMatching) setPhase("selecting");
     });
   };
 
