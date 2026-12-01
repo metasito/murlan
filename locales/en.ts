@@ -935,7 +935,6 @@ export const en = {
   "friends.sectionAddFriend": "Add friend",
   "friends.searchByUsername": "Search by username",
   "friends.usernamePlaceholder": "@username",
-  "friends.searchA11yLabel": "Username search",
   "friends.searchButtonA11yLabel": "Search",
   "friends.foundA11yLabel": "Found {{username}}",
   "friends.searchA11yHint": "Type a player's username to search and add them as a friend",

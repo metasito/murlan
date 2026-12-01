@@ -936,7 +936,6 @@ export const sq: Record<keyof typeof en, string> = {
   "friends.sectionAddFriend": "Shto mik",
   "friends.searchByUsername": "Kërko sipas emrit të përdoruesit",
   "friends.usernamePlaceholder": "@perdoruesi",
-  "friends.searchA11yLabel": "Kërkim emri përdoruesi",
   "friends.searchButtonA11yLabel": "Kërko",
   "friends.foundA11yLabel": "U gjet {{username}}",
   "friends.searchA11yHint": "Shkruaj emrin e përdoruesit të një lojtari për ta kërkuar dhe shtuar si mik",

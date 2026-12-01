@@ -929,7 +929,6 @@ export const it: Record<keyof typeof en, string> = {
   "friends.sectionAddFriend": "Aggiungi amico",
   "friends.searchByUsername": "Cerca per nome utente",
   "friends.usernamePlaceholder": "@username",
-  "friends.searchA11yLabel": "Ricerca username",
   "friends.searchButtonA11yLabel": "Cerca",
   "friends.foundA11yLabel": "Trovato {{username}}",
   "friends.searchA11yHint": "Digita lo username di un giocatore per cercarlo e aggiungerlo agli amici",

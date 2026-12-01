@@ -271,7 +271,7 @@ export default function FriendsScreen() {
                     autoCorrect={false}
                     maxLength={30}
                     returnKeyType="search"
-                    accessibilityLabel={t("friends.searchA11yLabel")}
+                    accessibilityLabel={t("friends.searchByUsername")}
                     {...searchHint.props}
                     {...searchField}
                   />
