@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet, ViewStyle, DimensionValue } from 'react-native';
+import { View, StyleSheet, ViewStyle, DimensionValue } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Colors, Spacing, Radius, Gradient, Highlight, Shadow, Type } from '@/lib/theme';
+import { Colors, Spacing, Radius, Gradient, Highlight, Shadow } from '@/lib/theme';
 import { takesSlack } from './MenuLayout';
+import { SectionLabel } from './SectionLabel';
 
 type Padding = 'sm' | 'md' | 'lg';
 
@@ -20,9 +21,7 @@ export function MenuCard({ children, title, style, width = '100%', padding = 'md
   return (
     <View style={[styles.wrapper, grow && takesSlack, { width }, style]}>
       {title && (
-        <Text style={styles.title} accessibilityRole="header">
-          {title}
-        </Text>
+        <SectionLabel style={styles.title}>{title}</SectionLabel>
       )}
       <View style={[styles.card, paddingStyles[padding], grow && styles.cardGrow]}>
         <LinearGradient
@@ -51,7 +50,6 @@ const CARD_GRADIENT = Gradient.menuCard;
 const styles = StyleSheet.create({
   wrapper: { marginBottom: Spacing.md },
   title: {
-    ...Type.sectionLabel,
     marginBottom: Spacing.xs,
     paddingLeft: Spacing.xs,
   },

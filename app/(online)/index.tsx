@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   ActivityIndicator,
 } from "react-native";
+import { SectionLabel } from "@/components/SectionLabel";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -127,12 +128,12 @@ export default function OnlineLobbyScreen() {
     <View style={sectionFlex}>
       <MenuCard title={t("onlineLobby.createRoomTitle")} style={isLandscape ? styles.compactCard : undefined}>
         <View style={isLandscape ? styles.optSectionLandscape : styles.optSection}>
-          <Text style={styles.optLabelSmall}>{t("onlineLobby.modeLabel")}</Text>
+          <SectionLabel style={styles.optLabelSmall}>{t("onlineLobby.modeLabel")}</SectionLabel>
           <ModePicker value={createMode} onChange={setCreateMode} seats={createPlayers} form="short" compact={isLandscape} />
         </View>
 
         <View style={isLandscape ? styles.optSectionLandscape : styles.optSection}>
-          <Text style={styles.optLabelSmall}>{t("onlineLobby.playersLabel")}</Text>
+          <SectionLabel style={styles.optLabelSmall}>{t("onlineLobby.playersLabel")}</SectionLabel>
           <SeatCountPicker value={createPlayers} onChange={setCreatePlayers} mode={createMode} compact={isLandscape} />
         </View>
 
@@ -414,7 +415,7 @@ const styles = StyleSheet.create({
   compactCard: { marginBottom: Spacing.xs, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm },
   optSection: { gap: Spacing.snug, marginBottom: Spacing.md },
   optSectionLandscape: { gap: Spacing.xs, marginBottom: Spacing.sm },
-  optLabelSmall: { ...Type.sectionLabel, marginBottom: Spacing.xxs },
+  optLabelSmall: { marginBottom: Spacing.xxs },
   sectionFlex: { flex: 1 },
   divider: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   divLine: { flex: 1, height: 1, backgroundColor: Colors.border },

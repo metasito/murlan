@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
 } from "react-native";
+import { SectionLabel } from "@/components/SectionLabel";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -185,19 +186,19 @@ export default function LobbyScreen() {
   const configSection = (
     <>
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>{t("lobby.playerCountLabel")}</Text>
+        <SectionLabel>{t("lobby.playerCountLabel")}</SectionLabel>
         <SeatCountPicker value={playerCount} onChange={handleCountChange} mode={gameMode} />
         {gameMode === "teams" && <LockedNote text={t("room.teamsNeedFour")} />}
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>{t("lobby.modeLabel")}</Text>
+        <SectionLabel>{t("lobby.modeLabel")}</SectionLabel>
         <ModePicker value={gameMode} onChange={setGameMode} seats={playerCount} form={isLandscape ? "short" : "full"} />
         {teamsLocked && <LockedNote text={t("room.teamsNeedFour")} />}
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>{t("lobby.formatLabel")}</Text>
+        <SectionLabel>{t("lobby.formatLabel")}</SectionLabel>
         <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} />
       </View>
     </>
@@ -205,7 +206,7 @@ export default function LobbyScreen() {
 
   const playerListSection = (
     <View style={styles.section}>
-      <Text style={styles.sectionLabel}>{t("lobby.playersLabel")}</Text>
+      <SectionLabel>{t("lobby.playersLabel")}</SectionLabel>
       <View>
         {players.map((p, i) => (
           <PlayerRow
@@ -281,7 +282,6 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
   },
   section: { gap: Spacing.sm },
-  sectionLabel: Type.sectionLabel,
   note: { flexDirection: "row", alignItems: "center", gap: Spacing.slim },
   noteText: { ...Type.caption, flexShrink: 1 },
   playerRow: {

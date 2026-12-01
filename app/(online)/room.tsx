@@ -10,6 +10,7 @@ import {
   Platform,
   BackHandler,
 } from "react-native";
+import { SectionLabel } from "@/components/SectionLabel";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { guardsRoomBack } from "@/context/onlineRouting";
 import { useBrowserBackGuard } from "@/lib/browserBack";
@@ -197,7 +198,7 @@ function MatchLengthControls({
   const { t } = useTranslation();
   return (
     <View style={formatStyles.section}>
-      <Text style={formatStyles.label}>{t("room.formatLabel")}</Text>
+      <SectionLabel>{t("room.formatLabel")}</SectionLabel>
       <MatchLengthPicker value={value} onChange={onChange} seats={seats} />
     </View>
   );
@@ -205,7 +206,6 @@ function MatchLengthControls({
 
 const formatStyles = StyleSheet.create({
   section: { gap: Spacing.sm },
-  label: Type.sectionLabel,
 });
 
 
@@ -260,9 +260,9 @@ function InviteFriendsPanel({
 
   return (
     <View style={{ flex: 1, minHeight: isLandscape ? 80 : 110 }}>
-      <Text style={[styles.slotsSectionTitle, { marginBottom: isLandscape ? Spacing.xs : Spacing.slim }]}>
+      <SectionLabel style={{ marginBottom: isLandscape ? Spacing.xs : Spacing.slim }}>
         {t("room.inviteFriendsTitle")}
-      </Text>
+      </SectionLabel>
       {!isLoading && isError && (
         <ErrorBlock
           stale={friendsData !== undefined}
@@ -609,9 +609,9 @@ export default function RoomScreen() {
           {/* RIGHT: giocatori + invita amici */}
           <View style={styles.landscapeRight}>
             <View style={{ gap: Spacing.xs, marginBottom: Spacing.sm }}>
-              <Text style={[styles.slotsSectionTitle, { marginBottom: Spacing.xxs }]}>
+              <SectionLabel style={{ marginBottom: Spacing.xxs }}>
                 {t("room.playersCount", { current: room.players.length, max: maxSeats })}
-              </Text>
+              </SectionLabel>
               {seatList}
             </View>
 
@@ -654,9 +654,9 @@ export default function RoomScreen() {
           {botFillControls}
 
           <View style={{ gap: Spacing.slim }}>
-            <Text style={[styles.slotsSectionTitle, { marginBottom: Spacing.xxs }]}>
+            <SectionLabel style={{ marginBottom: Spacing.xxs }}>
               {t("room.playersCount", { current: room.players.length, max: maxSeats })}
-            </Text>
+            </SectionLabel>
             {seatList}
           </View>
 
@@ -833,7 +833,6 @@ const styles = StyleSheet.create({
   },
   modePillText: { ...Type.caption, color: Colors.textSecondary },
 
-  slotsSectionTitle: Type.sectionLabel,
   portraitBody: { flex: 1 },
   portraitScroll: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.md, paddingBottom: Spacing.lg, gap: Spacing.cosy },
   scrollFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: Spacing.lg },

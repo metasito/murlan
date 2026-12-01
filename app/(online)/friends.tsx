@@ -10,6 +10,7 @@ import {
 import { useFocusEffect } from "expo-router";
 import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { SectionLabel } from "@/components/SectionLabel";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { markStale, queryKey, useApi, type ApiKey, type ListRead, type Row } from "@/lib/queries";
@@ -40,7 +41,7 @@ interface SearchResult { id: string; username: string }
 function SectionHeader({ title, count }: { title: string; count?: number }) {
   return (
     <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>
+      <SectionLabel>{title}</SectionLabel>
       {count !== undefined && (
         <View style={styles.badge} testID="section-count">
           <Text style={styles.badgeText}>{count}</Text>
@@ -599,7 +600,6 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingLeft: Spacing.xs,
   },
-  sectionTitle: Type.sectionLabel,
   badge: {
     minWidth: COUNT_MIN_W,
     alignItems: "center",
