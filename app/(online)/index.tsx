@@ -170,7 +170,10 @@ export default function OnlineLobbyScreen() {
 
   return (
     <MenuLayout scrollable={false} centered={false} avoidsKeyboard={false} style={{ paddingBottom: 0 }}>
-      <ScreenHeader title={t("onlineLobby.title")} />
+      <ScreenHeader
+        title={t("onlineLobby.title")}
+        subtitle={<ConnectionStatus connected={connected} username={user?.username ?? ""} />}
+      />
 
       {/* Same slot as the error, and mutually exclusive with it: the join either
           is still happening or has failed. Without this the player taps Join on
@@ -247,8 +250,6 @@ export default function OnlineLobbyScreen() {
               screen, and the shortest phone in landscape is exactly that case. */}
           <View style={styles.slack} />
           <View style={styles.contentWrapperLandscape}>
-            <ConnectionStatus connected={connected} username={user?.username ?? ""} style={styles.status} />
-
             <View style={styles.landscapeRow}>
               {CreateSection}
               <View style={styles.dividerV} />
@@ -264,8 +265,6 @@ export default function OnlineLobbyScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.contentWrapper}>
-            <ConnectionStatus connected={connected} username={user?.username ?? ""} style={styles.status} />
-
             {CreateSection}
             <View style={styles.divider}>
               <View style={styles.divLine} />
@@ -411,7 +410,6 @@ const styles = StyleSheet.create({
   slack: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   landscapeRow: { flexDirection: "row", gap: Spacing.roomy, alignItems: "flex-start" },
   dividerV: { width: 1, backgroundColor: Colors.border, alignSelf: "stretch", marginHorizontal: Spacing.snug },
-  status: { marginBottom: Spacing.xs },
   compactCard: { marginBottom: Spacing.xs, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm },
   optSection: { gap: Spacing.snug, marginBottom: Spacing.md },
   optSectionLandscape: { gap: Spacing.xs, marginBottom: Spacing.sm },
