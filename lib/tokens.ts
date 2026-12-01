@@ -249,6 +249,8 @@ export const RestAir = {
   mote: '#FFE4AA',
   moth: 'rgba(232,214,176,0.9)',
   mothShadow: 'rgba(0,0,0,0.28)',
+  /** The shadow's blur, its standard deviation in design px: a moth under a lamp casts a penumbra, never a cut-out (CSS `blur()` and Skia's sigma alike). */
+  mothShadowBlur: 6,
 } as const;
 
 // The beaten play under the new one: the lantern mockup's `.grp.prev`; `shade` over each card is its `brightness(.6)` (D4 #5).

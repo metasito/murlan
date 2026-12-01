@@ -94,3 +94,22 @@ for (const phone of PHONES)
       expect(hits(b.pile), `these are drawn over the played cards: ${hits(b.pile).join(", ")}`).toEqual([]);
       expect(hits(b.hand), `these are drawn over the viewer's hand: ${hits(b.hand).join(", ")}`).toEqual([]);
     });
+
+// react-native-svg draws a bare <svg>, which takes the browser's flex-shrink where Yoga takes none: in a
+// row its words overfill, an icon gave way. English is the locale whose pill words run longest.
+for (const phone of PHONES)
+  test(`every icon on the table is drawn at its own size — ${phone.name}, English`, async ({ page, baseURL }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: phone.width, height: phone.height });
+    await open(page, baseURL!, offlineSave({ seats: 4, hand: DEAL_SIZE[4] }), "en", INSETS["0/0"]);
+    const icons = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("[data-testid=\"game-table\"] svg[width]")).map((svg) => ({
+        want: /^[\d.]+$/.test(svg.getAttribute("width") ?? "") ? parseFloat(svg.getAttribute("width")!) : NaN,
+        got: parseFloat(getComputedStyle(svg).width),
+        in: svg.closest("[data-testid]")?.getAttribute("data-testid") ?? "",
+      }))
+    );
+    expect(icons.length, "the table drew no icon").toBeGreaterThan(0);
+    const squashed = icons.filter((i) => Number.isFinite(i.want) && Number.isFinite(i.got) && Math.abs(i.got - i.want) > 0.5);
+    expect(squashed, "these icons are drawn narrower or wider than they ask").toEqual([]);
+  });

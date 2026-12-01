@@ -22,6 +22,11 @@
         height: 100%;
         flex: 1;
       }
+      /* react-native-svg draws a bare <svg>, which takes the browser's flex-shrink: 1, where
+         react-native-web's views and native Yoga take 0: an icon in a full row was squashed. */
+      svg {
+        flex-shrink: 0;
+      }
     </style>
     <!-- The six weights the app draws with. `@expo-google-fonts/*` ships TTF
          only and all six of it is 2.1 MB, against 99 KB for these subsets, so

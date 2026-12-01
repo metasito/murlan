@@ -4,6 +4,7 @@ import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from 
 import { StyleSheet } from "react-native";
 import {
   Atlas,
+  BlurMask,
   BlurStyle,
   Canvas,
   Group,
@@ -232,7 +233,9 @@ export function ParticleLayer({ ref, rig, landing, grey }: {
       <Group transform={[{ scaleX: sx }, { scaleY: sy }]} layer={greyLayer}>
         <Atlas image={sheet} sprites={sprites} transforms={transforms} colors={colors} colorBlendMode="modulate" />
         <Group transform={shadowAt}>
-          <Oval rect={shadow} color={RestAir.mothShadow} />
+          <Oval rect={shadow} color={RestAir.mothShadow}>
+            <BlurMask blur={RestAir.mothShadowBlur} style="normal" />
+          </Oval>
         </Group>
         <Oval rect={leftWing} color={RestAir.moth} />
         <Oval rect={rightWing} color={RestAir.moth} />

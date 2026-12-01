@@ -136,6 +136,21 @@ describe("the air at rest", () => {
     }
   });
 
+  // The mockup fills a hard ellipse, which on the app's table read as a grey capsule smeared across
+  // the hand. Same place, size and ink; its edge is a penumbra at least as deep as the ellipse is.
+  test("the moth's shadow falls soft, blurred by at least its own half-height", () => {
+    const rng = mulberry32(1261);
+    const air = createAir(rng);
+    const light = { lx: 437, ly: 161, level: 1, f: 0, r: 1, freeze: 0 };
+    let pose = mothPose(air, light);
+    for (let frame = 0; !pose && frame < 20 * 60; frame++) {
+      stepAir(air, DT, light, false, rng);
+      pose = mothPose(air, light);
+    }
+    assert.ok(pose, "no moth flew in 20 s");
+    assert.ok(RestAir.mothShadowBlur >= pose.shadowRy, `a ${RestAir.mothShadowBlur} blur on a ${pose.shadowRy} half-height leaves a hard edge`);
+  });
+
   test("the cone grows with the light's reach", () => {
     const air = createAir(mulberry32(3));
     air.m.set([400, 300, 1, 0, 0, Math.PI / 2], 0);
