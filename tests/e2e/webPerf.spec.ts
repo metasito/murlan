@@ -224,6 +224,7 @@ interface TraceEvent {
 const REST_CATEGORIES = [
   "devtools.timeline",
   "blink.animations",
+  "blink.user_timing",
   "disabled-by-default-devtools.timeline",
   "disabled-by-default-devtools.timeline.frame",
 ].join(",");
@@ -785,6 +786,15 @@ const AMBIENT_GROUPS = {
   endB: '*:has(> [data-testid="felt-end-b"])',
 } as const;
 
+/** The `performance` measures an e2e build records around each ambient rebuild (`e2eMeasure`), as durations by name. */
+function measuresNow(page: Page): Promise<Record<string, number[]>> {
+  return page.evaluate(() =>
+    Object.fromEntries(
+      [...new Set(performance.getEntriesByType("measure").map((e) => e.name))].map((name) => [name, performance.getEntriesByName(name, "measure").map((e) => +e.duration.toFixed(1))])
+    )
+  );
+}
+
 async function openRestingTable(page: Page, baseURL: string): Promise<void> {
   await page.setViewportSize(PHONE_VIEWPORT);
   await resumeSaved(page, baseURL, TURN_SAVE);
@@ -825,14 +835,21 @@ test.describe("rest attribution", () => {
   test("bisect: switching an ambient group off one at a time", async ({ page, baseURL }) => {
     await openRestingTable(page, baseURL!);
     perfLine("bisect-none", await restCost(page, REST_WINDOW_MS));
+    const off = async (selector: string) => {
+      const tag = await page.addStyleTag({ content: `${selector} { animation: none !important; }` });
+      return async () => {
+        await tag.evaluate((el) => (el as Element).remove());
+      };
+    };
     for (const [group, selector] of Object.entries(AMBIENT_GROUPS)) {
       const found = await page.locator(selector).count();
-      await page.addStyleTag({ content: `${selector} { animation: none !important; }` });
+      const restore = await off(selector);
       perfLine(`bisect-${group}-off`, { found, ...(await restCost(page, REST_WINDOW_MS)) });
+      await restore();
     }
-    const everything = Object.values(AMBIENT_GROUPS).join(", ");
-    await page.addStyleTag({ content: `${everything} { animation: none !important; }` });
+    const restore = await off(Object.values(AMBIENT_GROUPS).join(", "));
     perfLine("bisect-all-off", await restCost(page, REST_WINDOW_MS));
+    await restore();
   });
 
   test("animation-frame owners at rest", async ({ page, baseURL }) => {
@@ -846,34 +863,30 @@ test.describe("rest attribution", () => {
       .map(([caller, n]) => [caller, n - (before[caller] ?? 0)] as const)
       .filter(([, n]) => n > 0)
       .sort((a, b) => b[1] - a[1]);
-    perfLine("raf-owners", { over3s: owners.slice(0, 12) });
+    const awake = await page.evaluate(() => {
+      const registry = (window as unknown as { _frameCallbackRegistry: { activeFrameCallbacks: Set<number>; frameCallbackRegistry: Map<number, { callback: object }> } })._frameCallbackRegistry;
+      return [...registry.activeFrameCallbacks].map((id) => `${id}: ${String(registry.frameCallbackRegistry.get(id)?.callback).replace(/\s+/g, " ").slice(0, 400)}`);
+    });
+    const renderer = await page.evaluate(() => {
+      const gl = document.createElement("canvas").getContext("webgl");
+      const info = gl?.getExtension("WEBGL_debug_renderer_info");
+      return gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "no webgl";
+    });
+    perfLine("raf-owners", { renderer, felt: await page.locator('[data-testid="felt-end-b"]').count(), over3s: owners.slice(0, 12), awakeFrameCallbacks: awake });
   });
 
   test("rebuild cost at phone speed", async ({ page, baseURL }) => {
     test.skip(process.env.PERF_URL !== undefined, "the measures exist in an e2e build only");
-    await openRestingTable(page, baseURL!);
-    await page.evaluate(() => performance.clearMeasures());
-    await throttleCpu(page, PHONE_CPU_RATE);
-    await page.evaluate(() => {
+    await page.addInitScript(() => {
       const w = window as unknown as { __long: number[] };
       w.__long = [];
-      new PerformanceObserver((list) => w.__long.push(...list.getEntries().map((e) => +e.duration.toFixed(0)))).observe({ entryTypes: ["longtask"] });
+      new PerformanceObserver((list) => w.__long.push(...list.getEntries().map((e) => e.duration))).observe({ type: "longtask", buffered: true });
     });
-    await throttleCpu(page, 1);
-    await playCards(page, TURN_LEAD);
     await throttleCpu(page, PHONE_CPU_RATE);
-    await waitForViewerTurn(page);
-    // fixed wait on purpose: the settle that follows the last glide rebuilds the ambience
-    await page.waitForTimeout(8_000);
-    const read = await page.evaluate(() => ({
-      long: (window as unknown as { __long: number[] }).__long,
-      measures: Object.fromEntries(
-        [...new Set(performance.getEntriesByType("measure").map((e) => e.name))].map((name) => {
-          const of = performance.getEntriesByName(name, "measure").map((e) => +e.duration.toFixed(1));
-          return [name, of];
-        })
-      ),
-    }));
-    perfLine("rebuild-4x", read);
+    for (let run = 0; run < 3; run++) {
+      await openRestingTable(page, baseURL!);
+      const long = await page.evaluate(() => (window as unknown as { __long: number[] }).__long.map((d) => +d.toFixed(0)));
+      perfLine(`rebuild-4x-${run}`, { longTasks: long.length, longTaskMs: long.reduce((a, b) => a + b, 0), measures: await measuresNow(page) });
+    }
   });
 });
