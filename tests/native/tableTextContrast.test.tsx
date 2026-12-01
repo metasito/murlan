@@ -493,6 +493,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/actions.tsx:styles.playBtnSub": { gradient: GIOCA },
   // PASSA's dim fill is a sibling of its label, not an ancestor; both buttons draw the same one.
   "components/table/actions.tsx:styles.btnDimLabel": { plate: "styles.btnDimFace" },
+  "components/table/actions.tsx:styles.softLabel": { plate: "styles.btnDimFace" },
   "components/table/actions.tsx:styles.passBtnLabel": { gradient: PASSA },
   "components/table/scorePill.tsx:styles.you": SCORE_PILL,
   "components/table/scorePill.tsx:styles.total": SCORE_PILL,

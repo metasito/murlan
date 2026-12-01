@@ -1198,7 +1198,6 @@ describe("a count is never interpolated into a noun", () => {
     "profile.formAveragePlacement": "an average, not a count of things",
     "replay.speedValue": "a speed multiplier",
     "replay.moveOf": "a position in a sequence",
-    "gameTable.selectedCountSuffix": "an abbreviation, the same letter for any number",
     "roundOverOverlay.nextRoundWaiting": "a fraction of votes",
     "roundOverOverlay.waitingA11yLabel": "a fraction of votes",
     "friends.timeMinutesAgo": "an abbreviated unit, the same for any number",

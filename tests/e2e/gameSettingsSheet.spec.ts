@@ -239,14 +239,14 @@ test.describe("the rail's settings sheet", () => {
     // Scrolled to, the last row and the exit button are still reachable —
     // a fixed height that clipped mid-row would leave them unreachable
     // instead.
-    await page.getByRole("switch", { name: "Gioca a sinistra" }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole("switch", { name: "Gioca a sinistra" })).toBeVisible();
+    await page.getByRole("switch", { name: "Modalità focus" }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("switch", { name: "Modalità focus" })).toBeVisible();
 
     // And so is the first, which is the end a centred list loses: the rows
     // centre in the room they are given, and centring overflowing content is
     // how the top of a list becomes unreachable.
-    await page.getByRole("slider", { name: "Volume degli effetti sonori" }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole("slider", { name: "Volume degli effetti sonori" })).toBeVisible();
+    await page.getByRole("switch", { name: "Gioca a sinistra" }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("switch", { name: "Gioca a sinistra" })).toBeVisible();
     await page.getByRole("button", { name: "Lascia la partita" }).scrollIntoViewIfNeeded();
     await expect(page.getByRole("button", { name: "Lascia la partita" })).toBeVisible();
   });

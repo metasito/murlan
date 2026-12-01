@@ -163,6 +163,17 @@ describe('the replay move list', () => {
     ).toBeTruthy();
   });
 
+  it('names a Joker in words, not by the face index', async () => {
+    const joker = { id: 'joker_colored', rank: 'joker_colored', suit: null, isJoker: true };
+    const replay = { ...REPLAY, moves: [{ seat: 0, combo: { type: 'single', cards: [joker], strength: 1 }, handCounts: [0, 3] }] } as unknown as ReplayDto;
+    const view = await render(
+      <ReplayMoveList replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} t={t} />
+    );
+
+    const action = t('replay.movePlayed', { combo: t('term.combo.single'), cards: t('cardView.jokerColored') });
+    expect(view.getByLabelText(t('replay.moveRowCurrentA11yLabel', { n: 1, name: 'Ana', action }))).toBeTruthy();
+  });
+
   it.each(['en', 'it', 'sq'] as const)('speaks no glyph for a bomb or royal straight row in %s, and draws its icon', async (locale) => {
     const lt = (key: TranslationKey, params?: TranslationParams) => translate(locale, key, params);
     const royal = combo('royal_straight', ['3', '4', '5', '6', '7'].map((r) => card(r, 'hearts')));

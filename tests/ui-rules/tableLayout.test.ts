@@ -16,6 +16,7 @@ import {
   FAN_DRAWN_CARDS,
   HAND_ZONE_GAP,
   HAND_ZONE_H,
+  handRowHeadroom,
   handVisibleH,
   SEAT_DISC,
   seatGap,
@@ -195,6 +196,18 @@ test("the float clears the resting hand by the same gap whatever the safe area",
   }
 });
 
+test("the give's ask stands clear of a picked card's lift, and on the table below the chips, whatever the safe area", () => {
+  for (const [width, height] of [[874, 402], [568, 320], [667, 375], [932, 430]]) {
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = phoneTable(width, height, insets);
+      const liftedTop = height - l.frame.surplus - l.frame.bottomPad - handVisibleH(l.handCardH) - handRowHeadroom(l.handCardH);
+      const foot = height - l.givePromptBottom;
+      assert.ok(foot <= liftedTop + 1e-9, `${width}×${height} at ${name}: the ask overlaps a lifted card by ${foot - liftedTop}`);
+      assert.ok(foot - CHIP_H(l.scale) >= l.chipsBottom, `${width}×${height} at ${name}: the ask reaches into the chips`);
+    }
+  }
+});
+
 describe("ownSlotFrom", () => {
   const origin = { dx: 12, dy: 140 };
 
@@ -265,6 +278,19 @@ describe("the middle band, the hand zone and the hand window", () => {
       near(w.y, l.handZone.y, `${what} top`);
       near(w.h, l.handZone.h - l.frame.bottomPad, `${what} height`);
     }
+  });
+
+  test("the keys stand clear of the glass: on the safe line, or 8pt up where the device reports no inset", () => {
+    const floors = new Set<number>();
+    for (const { what, l } of tables) {
+      for (const key of [l.buttons.passa, l.buttons.gioca]) {
+        const foot = l.window.height - l.frame.surplus - (key.y + key.h);
+        near(foot, Math.max(l.frame.bottomPad, 8), `${what} key foot`);
+        if (l.frame.bottomPad === 0) floors.add(foot);
+        assert.ok(key.y >= l.handZone.y, `${what}: a key rises out of the hand zone, ${key.y} above ${l.handZone.y}`);
+      }
+    }
+    assert.deepEqual([...floors], [8], "no table with a zero inset was measured");
   });
 
   test("play on the left swaps PASSA and GIOCA, and the refused play's float with GIOCA, and nothing else", () => {
@@ -378,7 +404,7 @@ describe("the middle band, the hand zone and the hand window", () => {
     let scrolled = 0;
     for (const { what, l } of tables) {
       for (const n of [5, 27]) {
-        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size: handCardSize(l.scale, false, false), roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad });
+        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size: handCardSize(l.scale, false, false), roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
         const rest = l.handWindow.w / 2 + row.left;
         if (row.scrollable) {
           scrolled++;

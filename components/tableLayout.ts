@@ -7,7 +7,7 @@
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, chipScale, FIELD_SCALE, HAND_SCALE, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
 import type { CardFrom } from "./flightPose.ts";
-import { actionBtnSize, CHIP_H, drawnDisc, HAND_ZONE_ALIGN, HAND_ZONE_H, SIDE_SECTION_W, seatGap, seatLabelH } from "./seatLayout.ts";
+import { actionBtnSize, CHIP_H, drawnDisc, HAND_ZONE_ALIGN, HAND_ZONE_H, handRowHeadroom, keyFoot, SIDE_SECTION_W, seatGap, seatLabelH } from "./seatLayout.ts";
 import type { FlyDirection, OpponentArrangement, OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
@@ -21,6 +21,8 @@ export const RAIL_KNOB_ALIGN: Align = "center";
 
 /** The pile's least height: `pile.tsx` draws its area at least this tall, and `pile` is placed at it. */
 export const PILE_MIN_H = 80;
+/** The least air between the pile's foot and a lifted hand card, at scale 1. */
+export const PILE_HAND_GAP = 6;
 
 export interface Point { x: number; y: number }
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -53,6 +55,8 @@ export interface TableLayout {
   seatPoint(dir: FlyDirection): Delta;
   /** The float slot's top edge: `.floatchip`, above the hand row's floor. */
   floatTop: number;
+  /** The exchange give's ask: its bottom edge as a distance from the window's bottom, just above a picked card's lift. */
+  givePromptBottom: number;
   /** The band a refused play's float stands in beside GIOCA: GIOCA's top as a distance from the window's bottom, and the table's side margins. */
   floatBeside: { giocaTopFromBottom: number; left: number; right: number; mirrored: boolean };
   /** Bottom edge of the chip row: the banner band's top, and the notification banner's in landscape. */
@@ -89,6 +93,8 @@ export interface TableLayout {
   handZone: Rect;
   /** The span the hand row is drawn in between PASSA and GIOCA, centred on the hand zone, over its padding: a row wider than it scrolls under it. */
   handWindow: Rect;
+  /** How far above the hand window's floor a hand card may reach, lifted: the pile's foot, `PILE_HAND_GAP` short. */
+  handCeiling: number;
   /**
    * The absolute boxes in their parents: the bands and the hand zone in the table box, the seat
    * slots and the pile in the middle band, the hand window and the buttons in the hand zone.
@@ -143,7 +149,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };
   const table = { x: tableBox.left, y: tableBox.top, w: width - tableBox.left - tableBox.right, h: height - tableBox.top - tableBox.bottom };
   const btn = actionBtnSize(scale);
-  const btnY = aligned(HAND_ZONE_ALIGN, handZone.y, handZone.h - frame.bottomPad, btn);
+  const btnY = aligned(HAND_ZONE_ALIGN, handZone.y, handZone.h - keyFoot(frame.bottomPad), btn);
   const knob = physicalTouchTarget(scale);
   const chips = chipScale(scale, width);
   const pill = pillAnchorFor(frame, width, scale);
@@ -182,6 +188,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     anchors,
     seatPoint: (dir) => ({ dx: anchors[dir].x - anchors.pile.x, dy: anchors[dir].y - anchors.pile.y }),
     floatTop: tableFloor - frame.bottomPad - floatAboveFoot(scale),
+    givePromptBottom: height - handWindow.y + handRowHeadroom(handCardH),
     floatBeside: { giocaTopFromBottom: height - gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: playOnLeft },
     chipsBottom,
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
@@ -202,6 +209,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     pile,
     handZone,
     handWindow,
+    handCeiling: handWindow.y + handWindow.h - (anchors.pile.y + CARD_H(scale * FIELD_SCALE) / 2 + PILE_HAND_GAP * scale),
     placed: {
       topBand: placeIn(table, topBand, "stretch", "start"),
       midBand: placeIn(table, midBand, "stretch", "stretch"),

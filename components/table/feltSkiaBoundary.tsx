@@ -1,9 +1,12 @@
+import skiaViewApi from "@shopify/react-native-skia/lib/module/specs/NativeSkiaModule";
 import { LoadSkiaWeb, WithSkiaWeb } from "@shopify/react-native-skia/lib/module/web";
 import { CANVASKIT_URL } from "@/lib/canvaskit";
 import type { FeltCanvasProps } from "./feltCanvas";
 
 const loadFeltCanvas = () =>
   import("./skiaCanvases").then((m) => ({ default: (props: FeltCanvasProps) => <m.FeltCanvas {...props} Ends={m.EndB} /> }));
+// Importing this module installs `global.SkiaViewApi`; tree shaking drops an import it sees no use of.
+void skiaViewApi;
 const opts = { locateFile: (file: string) => CANVASKIT_URL + file };
 
 let loading: Promise<boolean> | undefined;

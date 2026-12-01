@@ -394,11 +394,10 @@ test("physicalTouchTarget holds the HIG floor and grows past it", () => {
 });
 
 // PASSA and GIOCA are the two most-pressed controls in the app, and the only
-// ones whose box is a square that scales: `56 * s`, floored at 48pt physical.
-// The floor is the part that matters — on an iPhone SE the table's scale is
-// 0.82, which would put a scaled key at 46pt.
+// ones whose box is a square that scales: `64 * s`, floored at 48pt physical.
 test("actionBtnSize scales up and never falls below a thumb", () => {
-  assert.equal(actionBtnSize(0.82), ACTION_BTN_FLOOR);
-  assert.equal(actionBtnSize(1), 56);
+  assert.equal(actionBtnSize(0.7), ACTION_BTN_FLOOR);
+  assert.ok(actionBtnSize(0.82) > ACTION_BTN_FLOOR, "an iPhone SE's key is held at the floor rather than scaled");
+  assert.equal(actionBtnSize(1), 64);
   assert.ok(actionBtnSize(2) > actionBtnSize(1), "the key does not grow with the table");
 });

@@ -19,6 +19,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
+  CARD_H,
   FIELD_SCALE,
   handCardSize,
   HAND_NEAR_RATIO,
@@ -26,9 +27,11 @@ import {
   HAND_SCALE_ON_TURN,
   tableScale,
 } from "../../components/cardFaceModel.ts";
-import { HAND_ZONE_GAP } from "../../components/seatLayout.ts";
+import { HAND_ZONE_GAP, handRowHeadroom } from "../../components/seatLayout.ts";
+import { PILE_HAND_GAP } from "../../components/tableLayout.ts";
+import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
-import { layoutHandRow, MIN_READABLE_STEP } from "../../components/handLayout.ts";
+import { layoutHandRow, MIN_LIFT_SHARE, MIN_READABLE_STEP } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
 
@@ -44,6 +47,9 @@ const DEALS = ([2, 3, 4] as const).map((seats) => ({
  * touching both buttons.
  */
 const GAP_HEADROOM = 0.5;
+
+/** A landscape size between the smallest of `PHONES` and the next, which `PHONES` itself does not sample. */
+const SE_SECOND_GEN = { name: "iPhone SE 2nd gen", width: 667, height: 375 } as const;
 
 describe("the hand's two sizes", () => {
   test("a hand card is bigger than a field card, and bigger still on your own turn", () => {
@@ -63,7 +69,7 @@ describe("the hand's two sizes", () => {
     assert.ok(HAND_NEAR_RATIO < 1.2, `a ${pct}% move is a lurch, not a lean`);
   });
 
-  for (const phone of PHONES) {
+  for (const phone of [...PHONES, SE_SECOND_GEN]) {
     const scale = tableScale(phone);
     const frame = computeTableFrame({
       width: phone.width,
@@ -80,6 +86,7 @@ describe("the hand's two sizes", () => {
           roomW: frame.handRoomW,
           availW: frame.handAvailW,
           bottomPad: frame.bottomPad,
+          ceiling: Infinity,
         })
       );
       for (const [onTurn, { step, totalW }] of [[false, off], [true, on]] as const) {
@@ -120,6 +127,62 @@ describe("the hand's two sizes", () => {
             on.step > off.step,
             `step went ${off.step.toFixed(1)} -> ${on.step.toFixed(1)} as the hand came closer`
           );
+        }
+      });
+    }
+  }
+});
+
+// A row scrolls, and so loses its end cards past the window's edges, only when the finger floor
+// leaves it no other choice. The 667x375 phone is not in PHONES; there the near hand once reached
+// past a window the far one fitted.
+describe("a hand the window can hold at a finger's step is never cut by it", () => {
+  const VIEWPORTS = [...PHONES, SE_SECOND_GEN];
+  const MOST = Math.max(...([2, 3, 4] as const).flatMap((seats) => dealCards(seats).hands.map((h) => h.length)));
+  for (const phone of VIEWPORTS) {
+    const table = phoneTable(phone.width, phone.height);
+    const { frame } = table;
+    for (const onTurn of [false, true]) {
+      const size = handCardSize(table.scale, onTurn, false);
+      test(`${phone.name} ${phone.width}x${phone.height}, ${onTurn ? "on" : "off"} turn`, () => {
+        const cut: number[] = [];
+        for (let n = 2; n <= MOST; n++) {
+          const fits = (frame.handAvailW - size.w) / (n - 1) >= MIN_READABLE_STEP;
+          const row = layoutHandRow({
+            ids: Array.from({ length: n }, (_, i) => `c${i}`),
+            size,
+            roomW: frame.handRoomW,
+            availW: frame.handAvailW,
+            bottomPad: frame.bottomPad,
+            ceiling: table.handCeiling,
+          });
+          if (fits && row.scrollable) cut.push(n);
+        }
+        assert.deepEqual(cut, [], "hands that fit at a finger's step but scroll past the window");
+      });
+    }
+  }
+});
+
+describe("a chosen card on your own turn", () => {
+  const PRO_MAX = { name: "iPhone 15 Pro Max", width: 932, height: 430 } as const;
+  const MINI = { name: "iPhone 13 mini", width: 812, height: 375 } as const;
+  const HOME_BUTTON: readonly string[] = [PHONES[0].name, SE_SECOND_GEN.name];
+  for (const phone of [...PHONES, SE_SECOND_GEN, MINI, PRO_MAX]) {
+    for (const [inset, insets] of Object.entries(INSETS)) {
+      if (HOME_BUTTON.includes(phone.name) && insets.bottom > 0) continue;
+      test(`clears the pile's foot on ${phone.name} at ${inset}, and still rises`, () => {
+        const table = phoneTable(phone.width, phone.height, insets);
+        const size = handCardSize(table.scale, true, false);
+        const zoneMid = table.handZone.y + table.handZone.h / 2;
+        const pileFoot = table.anchors.pile.y + CARD_H(table.scale * FIELD_SCALE) / 2;
+        for (const { n } of [...DEALS, { n: 1 }]) {
+          const ids = Array.from({ length: n }, (_, i) => `c${i}`);
+          const row = layoutHandRow({ ids, size, roomW: table.frame.handRoomW, availW: table.handWindow.w, bottomPad: table.frame.bottomPad, ceiling: table.handCeiling });
+          const top = Math.min(...row.cards.map((c) => zoneMid + c.restY - size.h / 2)) - row.lift - row.tiltOverhang;
+          const what = `${n} cards: top ${top.toFixed(1)}, pile foot ${pileFoot.toFixed(1)}, lift ${row.lift.toFixed(1)}`;
+          assert.ok(top - pileFoot >= PILE_HAND_GAP * table.scale - 1e-9, what);
+          assert.ok(row.lift > handRowHeadroom(size.h) * MIN_LIFT_SHARE, `${what}: cut to its floor`);
         }
       });
     }

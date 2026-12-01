@@ -13,7 +13,7 @@ import { NOTICES, NOTICE_FACES, type NoticeKind, type NoticeRole } from '@/compo
 import { NOTICE_GALLERY, type NoticeFixture } from '@/components/table/notices/gallery';
 import { HudComboPill, PileNote, TurnChip } from '@/components/table/notices/hud';
 import { WhoStartsCard } from '@/components/table/notices/panels';
-import { PassFloat } from '@/components/table/notices/floats';
+import { GivePrompt, PassFloat } from '@/components/table/notices/floats';
 import { EndMatchVote, RoundVote } from '@/components/table/notices/netNotes';
 import { TableNotice } from '@/components/table/TableNotice';
 import { BoardButton } from '@/components/table/matchBoard';
@@ -284,6 +284,7 @@ async function renderEverything() {
     }
   for (const [i, notes] of exchanges().entries()) {
     if (notes.pillNote) await collect(`exchange ${i}'s pill note`, <PileNote scale={1} note={notes.pillNote} />);
+    if (notes.prompt) await collect(`exchange ${i}'s give prompt`, <GivePrompt scale={1} text={notes.prompt} x={0} bottom={0} veiled={false} />);
     if (notes.chip) await collect(`exchange ${i}'s chip`, chip(presented({ exchange: { chip: notes.chip, choiceOpen: true, viewerIsWinner: false, open: true, winnerSeat: 1 } })));
   }
 

@@ -3,6 +3,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
   passKeyOf,
+  keysShown,
   turnTimerActive,
   urgentThresholdSeconds,
   pulseRepeats,
@@ -20,18 +21,53 @@ const root = path.resolve(import.meta.dirname, "..", "..");
 
 describe("passKeyOf", () => {
   test("you may pass when answering someone else's combination", () => {
-    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: false }), "pass");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: false, exchangeOpen: false }), "pass");
   });
 
   test("leading a round is compulsory — the press is refused", () => {
-    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: true }), "lead");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: true, exchangeOpen: false }), "lead");
   });
 
   test("not your turn, or already out: idle, even on a new trick", () => {
-    assert.equal(passKeyOf({ isMyTurn: false, isFinished: false, isNewTrick: false }), "idle");
-    assert.equal(passKeyOf({ isMyTurn: false, isFinished: false, isNewTrick: true }), "idle");
-    assert.equal(passKeyOf({ isMyTurn: true, isFinished: true, isNewTrick: false }), "idle");
-    assert.equal(passKeyOf({ isMyTurn: true, isFinished: true, isNewTrick: true }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: false, isFinished: false, isNewTrick: false, exchangeOpen: false }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: false, isFinished: false, isNewTrick: true, exchangeOpen: false }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: true, isNewTrick: false, exchangeOpen: false }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: true, isNewTrick: true, exchangeOpen: false }), "idle");
+  });
+
+  test("the exchange takes no pass, so a press there is neither a pass nor the lead's refusal", () => {
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: true, exchangeOpen: true }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: false, exchangeOpen: true }), "idle");
+    assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: true, exchangeOpen: false }), "lead");
+  });
+
+  test("on the viewer's turn the key is the turn's own action: a give takes no pass, a lead refuses one", () => {
+    const facts = [true, false].flatMap((exchangeOpen) => [true, false].map((leading) => ({ exchangeOpen, leading })));
+    const want = { give: "idle", lead: "lead", follow: "pass" } as const;
+    for (const f of facts) {
+      assert.equal(passKeyOf({ isMyTurn: true, isFinished: false, isNewTrick: f.leading, exchangeOpen: f.exchangeOpen }), want[turnAction(f)]);
+    }
+  });
+});
+
+describe("keysShown", () => {
+  const base = { roundOver: false, isFinished: false, exchangeOpen: false, isNewTrick: false, matchOnTable: false };
+
+  test("both keys and the hand while a round is being played", () => {
+    assert.deepEqual(keysShown(base), { passa: true, gioca: true, hand: true });
+  });
+
+  test("the exchange keeps GIOCA, which confirms the give, and drops PASSA, which does nothing there", () => {
+    assert.deepEqual(keysShown({ ...base, exchangeOpen: true }), { passa: false, gioca: true, hand: true });
+  });
+
+  test("under a round's result neither key does anything; under the match board the hand goes too", () => {
+    assert.deepEqual(keysShown({ ...base, roundOver: true }), { passa: false, gioca: false, hand: true });
+    assert.deepEqual(keysShown({ ...base, roundOver: true, matchOnTable: true }), { passa: false, gioca: false, hand: false });
+  });
+
+  test("once the viewer is out, neither key has anything left to do", () => {
+    assert.deepEqual(keysShown({ ...base, isFinished: true }), { passa: false, gioca: false, hand: true });
   });
 });
 
@@ -381,6 +417,16 @@ describe("the turn chip and its clocks", () => {
         assert.equal(shown.clock.active, TURN_POLICY[table][action].timed, `${table} ${action}`);
       }
     }
+  });
+
+  test("the keys count down only the viewer's own deadline: never a seat's, an untimed lead's or a vote's", () => {
+    const mine = { ...base, shownTurnIsMine: true, isMyTurn: true, timer: { seconds: 30, table: "offline" as const } };
+    assert.equal(turnPresentation(mine).keyClock, true, "a timed follow");
+    assert.equal(turnPresentation({ ...mine, isNewTrick: true }).keyClock, false, "an offline lead has no deadline");
+    assert.equal(turnPresentation({ ...mine, shownTurnIsMine: false, isMyTurn: false, shownTurnSeat: 1 }).keyClock, false, "a seat's turn");
+    assert.equal(turnPresentation({ ...mine, vote: { seconds: 10, resetKey: "v", voted: false } }).clock.active, true, "the floor: a vote runs the chip");
+    assert.equal(turnPresentation({ ...mine, vote: { seconds: 10, resetKey: "v", voted: false } }).keyClock, false, "a vote");
+    assert.equal(turnPresentation({ ...mine, timer: undefined }).keyClock, false, "no clock at all");
   });
 
   test("the give row is the policy's too: offline it has no deadline, online it has one the chip counts down", () => {

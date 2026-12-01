@@ -5,6 +5,8 @@
 
 import { mockupPx, noticeBox, noticeRun, NOTICE_KEY, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
 import { TEXT_METRICS } from "./textMetrics.generated.ts";
+import { tableFontSize } from "../cardFaceModel.ts";
+import { actionBtnSize, KEY_BORDER, KEY_SUB_FS } from "../seatLayout.ts";
 
 export type NoticeLocale = keyof typeof TEXT_METRICS.runs;
 
@@ -78,6 +80,21 @@ export function wordsWidth(
 export function faceWordsWidth(face: keyof typeof TEXT_METRICS.faces, set: { size: number; tracking: number; upper: boolean }, locale: NoticeLocale, words: string, pricing: Pricing = "snapped"): number {
   const f = TEXT_METRICS.faces[face];
   return wordsWidth({ upem: f.upem, widest: f.widestGlyph, advances: f.advances, ...set }, locale, words, pricing);
+}
+
+/** GIOCA's sub-label as the key sets it: the words in at most two lines of the key's width, or null where they would be clipped. */
+export function keySub(words: string, scale: number, locale: NoticeLocale): string | null {
+  const room = actionBtnSize(scale) - 2 * KEY_BORDER;
+  const width = (s: string) => faceWordsWidth("regular", { size: tableFontSize(KEY_SUB_FS, scale), tracking: 0, upper: true }, locale, s);
+  let lines = 1;
+  let line = "";
+  for (const word of words.split(" ")) {
+    if (width(word) > room) return null;
+    const next = line ? `${line} ${word}` : word;
+    if (width(next) <= room) line = next;
+    else [lines, line] = [lines + 1, word];
+  }
+  return lines <= 2 ? words : null;
 }
 
 function runtimeWidth(kind: NoticeKind, locale: NoticeLocale, box: NoticeBox, role: NoticeRole, scale: number, text: string | undefined, pricing: Pricing): number {

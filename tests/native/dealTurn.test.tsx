@@ -18,10 +18,7 @@ const chipReadsYourTurn = () =>
   within(screen.getByTestId('game-hud-stack')).queryByText(en['gameShared.yourTurn'], HIDDEN_TOO) !== null;
 const chipIsLit = () =>
   JSON.stringify(screen.getByTestId('turn-chip-dot', HIDDEN_TOO).props.style).includes(Colors.goldLit);
-const giocaIsLit = () => {
-  const label = within(screen.getByTestId('btn-gioca')).getByText(en['gameTable.playLabelGioca'], HIDDEN_TOO);
-  return StyleSheet.flatten(label.props.style).color === Colors.bg;
-};
+const giocaIsGiven = () => screen.queryByTestId('gioca-face-dim', HIDDEN_TOO) === null;
 const handCardW = () => {
   const [card] = screen.getAllByTestId(/^hand-card-/, HIDDEN_TOO);
   return StyleSheet.flatten(card.props.style).width as number;
@@ -51,7 +48,7 @@ describe("the viewer's turn waits for the deal to land", () => {
     expect(dealing()).toBe(true);
     expect(chipReadsYourTurn()).toBe(false);
     expect(chipIsLit()).toBe(false);
-    expect(giocaIsLit()).toBe(false);
+    expect(giocaIsGiven()).toBe(false);
     expect(chipReads('gameShared.dealing')).toBe(true);
     expect(tableSays('gameTable.a11yYourTurn')).toBe(false);
     expect(JSON.stringify(screen.toJSON())).not.toContain(en['gameTable.a11yTurnOf'].replace('{{name}}', 'P0'));
@@ -62,7 +59,7 @@ describe("the viewer's turn waits for the deal to land", () => {
     expect(dealing()).toBe(false);
     expect(chipReadsYourTurn()).toBe(true);
     expect(chipIsLit()).toBe(true);
-    expect(giocaIsLit()).toBe(true);
+    expect(giocaIsGiven()).toBe(true);
     expect(tableSays('gameTable.a11yYourTurn')).toBe(true);
     await advance(0);
     expect(haptics()).toContain('impactLight');

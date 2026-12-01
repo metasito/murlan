@@ -222,7 +222,7 @@ test("both Jokers rest side by side on the pile under their notice, and go back"
   });
   await table(page);
   const frames: Frame[] = [];
-  await run(page, roundResultDealMs(false) + X.beat + LEG.end + X.read + 2 * SLACK, frames);
+  await run(page, roundResultDealMs(false) + X.beat + LEG.end + X.read + SLACK, frames);
 
   const i0 = frames.findIndex((f) => f.fliers["exchange-joker-0"]);
   expect(i0, "the Jokers never flew").toBeGreaterThan(0);

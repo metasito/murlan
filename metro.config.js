@@ -1,4 +1,11 @@
 const path = require("path");
+
+// Native release bundles keep Metro's default: no CI job runs one end to end.
+if (process.argv.includes("export") && process.argv[process.argv.indexOf("--platform") + 1] === "web") {
+  process.env.EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH = "1";
+  process.env.EXPO_UNSTABLE_TREE_SHAKING = "1";
+}
+
 const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);

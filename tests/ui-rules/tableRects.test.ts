@@ -68,7 +68,7 @@ function* cases(): Generator<Case> {
         for (const base of EXTREMES) yield at("extreme", { ...base, chips: { combo: empty, turn: onMove.turn } });
         const [onMoveLong] = turnScenes(LONGEST_USERNAME).filter((t) => t.name.includes("turnOf"));
         yield at("longest username", { ...DEALT, chips: { combo: empty, turn: onMoveLong.turn } });
-        for (const scene of exchangeScenes(LONGEST_BOT)) yield at(`exchange ${scene.name}`, { ...DEALT, chips: { combo: scene.combo, turn: scene.turn, note: scene.note ?? undefined } });
+        for (const scene of exchangeScenes(LONGEST_BOT, undefined, locale)) yield at(`exchange ${scene.name}`, { ...DEALT, chips: { combo: scene.combo, turn: scene.turn, note: scene.note ?? undefined } });
         for (const badge of BADGES) yield at(`badged ${badge.kind}`, { ...DEALT, seats: badgedSeats(badge), chips: { combo: empty, turn: onMove.turn } });
       }
 }

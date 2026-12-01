@@ -9,7 +9,10 @@ import { GiocaButton } from "./actions";
 import { harnessState } from "./chrome";
 import { handLabel } from "./spokenLabels";
 import { playRefusalLabel } from "@/lib/table/playRefusal";
-import { readStagedPlay, type TableFacts } from "@/lib/table/stagedPlay";
+import { giocaFace, readStagedPlay, type TableFacts } from "@/lib/table/stagedPlay";
+import { cardSpokenName, cardText } from "@/lib/cardNames";
+import { keySub } from "./noticeWidth";
+import { comboName } from "@/lib/comboName";
 import { NO_SELECTION, settle, type Selection, type SelectionMode, type SelectionStore } from "./selection";
 
 /** The selection as it applies to one hand and mode, which is what every leaf subscribes to. */
@@ -84,7 +87,7 @@ export function GiocaControl({
   size: number;
   scale: number;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const ids = useSyncExternalStore(store.subscribe, () => store.get().ids);
   const giving = giveTo !== null;
   const selectedIds = giving ? NO_IDS : ids;
@@ -93,6 +96,7 @@ export function GiocaControl({
   const reason = playRefusalLabel({ refusal: staged.refusal, isMyTurn, isFinished, openingCard: demand.mustInclude }, t);
   const pick = giving ? (ids[0] ?? null) : null;
   const picked = pick === null ? null : (hand.find((c) => c.id === pick) ?? null);
+  const face = giocaFace({ lit, staged, giving: giving ? { picked: picked !== null } : null });
   const { flashStyle, glowStyle } = useGiocaCues(staged.playable, selectedIds.length, isMyTurn && !isFinished);
 
   // The button stays pressable while it is unavailable so a refusal has a
@@ -117,20 +121,25 @@ export function GiocaControl({
     onGive(pick);
   };
 
+  const giveName = giving
+    ? picked
+      ? t("exchange.confirmA11yReady", { card: cardSpokenName(picked, t), name: giveTo ?? "" })
+      : t("exchange.confirmA11yWaiting", { name: giveTo ?? "" })
+    : null;
+
   return (
     <GiocaButton
-      lit={lit}
+      face={face}
       label={giving ? t("exchange.confirm") : t("gameTable.playLabelGioca")}
+      sub={giving ? (picked && cardText(picked, t)) : staged.combo && keySub(comboName(staged.combo.type, t), scale, locale)}
       rejectX={rejectX}
       flashStyle={flashStyle}
       glowStyle={glowStyle}
       onPress={giving ? give : play}
-      // The count is left out of the name: a button renamed on every tap is
+      // The combination is left out of the name: a button renamed on every tap is
       // re-announced on every tap. `tests/e2e/helpers/bot.ts` reads this exact
       // sentence as the signal that the play is legal.
-      a11yLabel={staged.playable ? t("gameTable.playA11yValid") : t("gameTable.playA11yUnavailable", { reason })}
-      exchange={giving ? { toName: giveTo, picked } : undefined}
-      selectedCount={selectedIds.length}
+      a11yLabel={giveName ?? (staged.playable ? t("gameTable.playA11yValid") : t("gameTable.playA11yUnavailable", { reason }))}
       size={size}
       scale={scale}
     />

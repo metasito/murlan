@@ -153,6 +153,17 @@ describe('the trick-winner tag', () => {
     await r.unmount();
   });
 
+  it('names the viewer as the rest of the table does, not by the seat name', async () => {
+    const r = await render(table(state({ lastPlayedBy: 0, lastMove: { seq: 2, kind: 'pass', seat: WINNER_SEAT, closedTrick: true } })));
+    await act(async () => {
+      jest.advanceTimersByTime(Motion.mark.enter + 16);
+    });
+    within(plate()).getByText(t('gameShared.you'), { includeHiddenElements: true });
+    expect(within(plate()).queryByText('Ana', { includeHiddenElements: true })).toBeNull();
+
+    await r.unmount();
+  });
+
   it('announces a later round\'s close that repeats an earlier round\'s count and seat', async () => {
     // `seq` starts again at every deal, so the same move number comes round again.
     const r = await render(table(closed(8)));

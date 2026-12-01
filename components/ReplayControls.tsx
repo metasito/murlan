@@ -18,7 +18,7 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { getCardDisplayRank } from "@/lib/game/gameEngine";
+import { cardRankText } from "@/lib/cardNames";
 import type { ReplayDto, ReplayMoment } from "@/lib/game/replay";
 import { Colors, FontSize, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
@@ -41,7 +41,7 @@ export const REPLAY_SPEEDS = [1, 2, 0.5] as const;
 function moveActionText(replay: ReplayDto, index: number, t: TFn): string {
   const combo = replay.moves[index]?.combo;
   if (!combo) return t("replay.movePassed");
-  const ranks = combo.cards.map((card) => getCardDisplayRank(card.rank)).join(" ");
+  const ranks = combo.cards.map((card) => cardRankText(card, t)).join(" ");
   return t("replay.movePlayed", { combo: comboName(combo.type, t), cards: ranks });
 }
 
