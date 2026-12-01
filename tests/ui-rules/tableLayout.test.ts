@@ -267,6 +267,19 @@ describe("the middle band, the hand zone and the hand window", () => {
     }
   });
 
+  test("the keys stand clear of the glass: on the safe line, or 8pt up where the device reports no inset", () => {
+    const floors = new Set<number>();
+    for (const { what, l } of tables) {
+      for (const key of [l.buttons.passa, l.buttons.gioca]) {
+        const foot = l.window.height - l.frame.surplus - (key.y + key.h);
+        near(foot, Math.max(l.frame.bottomPad, 8), `${what} key foot`);
+        if (l.frame.bottomPad === 0) floors.add(foot);
+        assert.ok(key.y >= l.handZone.y, `${what}: a key rises out of the hand zone, ${key.y} above ${l.handZone.y}`);
+      }
+    }
+    assert.deepEqual([...floors], [8], "no table with a zero inset was measured");
+  });
+
   test("play on the left swaps PASSA and GIOCA, and the refused play's float with GIOCA, and nothing else", () => {
     for (const p of PHONES) {
       for (const [inset, insets] of Object.entries(INSETS)) {
