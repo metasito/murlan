@@ -36,7 +36,8 @@ import type { LegalPage } from "@/shared/legalPages";
 import type { MotionPreference } from "@/lib/accessibility";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import Constants from "expo-constants";
-import { AppModal, modalSurface } from "./AppModal";
+import { AppModal } from "./AppModal";
+import { modalSurface } from "./modalSurface";
 
 interface Props {
   visible: boolean;

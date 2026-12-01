@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { AppModal, modalSurface } from "@/components/AppModal";
+import { AppModal } from "@/components/AppModal";
+import { modalSurface } from "@/components/modalSurface";
 import { a11yHidden } from "@/lib/a11y";
 import { Colors, FontSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 

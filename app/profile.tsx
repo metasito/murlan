@@ -17,7 +17,8 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
 import { Avatar } from "@/components/Avatar";
 import { MenuCard } from "@/components/MenuCard";
-import { AppModal, modalSurface } from "@/components/AppModal";
+import { AppModal } from "@/components/AppModal";
+import { modalSurface } from "@/components/modalSurface";
 import { markStale, queryKey, stale, useApi } from "@/lib/queries";
 import {
   recentForm,
