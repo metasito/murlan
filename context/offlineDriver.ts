@@ -1,7 +1,7 @@
 // What keeps the offline table moving with nobody else at it: the bot turn loop, the next deal once a
 // round has landed, the response deadline, and the bot's side of the exchange. The screen maps it onto
 // <GameTable>; the moves themselves are the provider's commands, and a bot's is chosen in lib/game/autoMove.ts.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { useLocalExchange, useLocalMatch, useLocalTable } from "@/context/gameHooks";
 import { TURN_TIMEOUT_MS } from "@/lib/game/gameEngine";
@@ -9,7 +9,7 @@ import type { ExchangeHold } from "@/lib/game/sharedGameFlow";
 import { E2E_FAST, e2e, exchangeHold } from "@/lib/e2eConfig";
 import { flushSync } from "@/lib/flushSync";
 import { turnOf } from "@/lib/game/moves";
-import { turnSchedule, type Gate } from "@/lib/game/turnSchedule";
+import { thinkLeft, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
 import { RoundEnding } from "@/lib/theme";
 
 /** Local response deadline. Offline there is no server, so the client enforces it. */
@@ -51,8 +51,8 @@ export function gatesPast(gates: readonly Gate[], seen: GatesSeen): boolean {
   return gates.every((gate) => PAST[gate](seen));
 }
 
-/** Null-safe, so the screen calls it before its `if (!gameState)`. */
-export function useOfflineDriver(): OfflineDriver {
+/** Null-safe, so the screen calls it before its `if (!gameState)`. `asking`: a question the menu put, such as "Quit?", is still open, and holds the seat as the menu does. */
+export function useOfflineDriver(asking = false): OfflineDriver {
   const { gameState, passTurn, runBotTurn } = useLocalTable();
   const { exchangeAnnouncing } = useLocalExchange();
   const { match, startNextRound } = useLocalMatch();
@@ -102,15 +102,22 @@ export function useOfflineDriver(): OfflineDriver {
   const [menuOpen, setMenuOpen] = useState(false);
   const slot = gameState && turnSchedule(gameState, "offline", (seat) => gameState.players[seat]?.type === "bot");
   const gatesObserved = !!slot && gatesPast(slot.gates, { dealing, announcing: exchangeAnnouncing, received: exchangeReady });
-  const menuHeld = !!slot?.menuHolds && menuOpen;
+  const menuHeld = !!slot?.menuHolds && (menuOpen || asking);
   const botTurnKey = gameState && slot?.bot && gatesObserved && !menuHeld && !e2e.suspendBot ? turnOf(gameState) : null;
   const thinkMs = E2E_FAST ? 0 : (slot?.thinkMs ?? 0);
+  const think = useRef({ key: null as string | null, spent: 0 });
 
   useEffect(() => {
     if (botTurnKey === null) return;
+    if (think.current.key !== botTurnKey) think.current = { key: botTurnKey, spent: 0 };
+    const held = think.current;
+    const started = Date.now();
     // Even at zero: the table raises the deal's flag in an effect of its own, and this commit still reads it down.
-    const t = setTimeout(runBotTurn, thinkMs);
-    return () => clearTimeout(t);
+    const t = setTimeout(runBotTurn, thinkLeft(thinkMs, held.spent));
+    return () => {
+      clearTimeout(t);
+      held.spent += Date.now() - started;
+    };
   }, [botTurnKey, thinkMs, runBotTurn]);
 
   // Offline there is no server to announce the deadline expiring, so the

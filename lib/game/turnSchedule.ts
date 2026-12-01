@@ -51,6 +51,11 @@ export interface TurnSlot {
   menuHolds: boolean;
 }
 
+/** What a bot's think has left once the menu releases it, `spentMs` of it run before: it resumes, it does not start over. */
+export function thinkLeft(thinkMs: number, spentMs: number): number {
+  return Math.max(0, thinkMs - spentMs);
+}
+
 const NO_GATES: readonly Gate[] = [];
 
 function tableGates(state: GameState): readonly Gate[] {

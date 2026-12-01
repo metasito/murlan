@@ -29,7 +29,7 @@ export default function GameScreen() {
   const { resetGame, restored } = useLocalSession();
   const { exchangeAnnouncing, exchangeAnnounceData, chooseExchangeCard, acknowledgeExchange } = useLocalExchange();
   const { match, startNewMatch } = useLocalMatch();
-  const driver = useOfflineDriver();
+  const driver = useOfflineDriver(confirming !== null);
 
   useEffect(() => {
     if (!gameState) router.replace("/");

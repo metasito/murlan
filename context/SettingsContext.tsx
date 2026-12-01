@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState, useMemo } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState, useMemo, useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as feedback from "@/lib/device/feedback";
 import { SETTINGS_KEY as STORAGE_KEY } from "@/lib/storageKeys";
@@ -150,6 +150,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setCosmetics(settings.cardBack, settings.tableFelt);
   }, [settings.cardBack, settings.tableFelt]);
 
+  useEffect(() => {
+    setTableChoices(settings.playOnLeft, settings.focusMode);
+  }, [settings.playOnLeft, settings.focusMode]);
+
   const setSoundVolume = useCallback((v: number) =>
     setSettings((s) => withSound(s, withVolume(soundLevel(s), v))), []);
   const setMusicVolume = useCallback((v: number) =>
@@ -209,15 +213,27 @@ export function useSettings() {
   return ctx;
 }
 
-const TABLE_DEFAULTS: TableChoices = { playOnLeft: defaults.playOnLeft, focusMode: defaults.focusMode };
+let tableChoices: TableChoices = { playOnLeft: defaults.playOnLeft, focusMode: defaults.focusMode };
+const tableListeners = new Set<() => void>();
+
+function setTableChoices(playOnLeft: boolean, focusMode: boolean): void {
+  if (playOnLeft === tableChoices.playOnLeft && focusMode === tableChoices.focusMode) return;
+  tableChoices = { playOnLeft, focusMode };
+  tableListeners.forEach((fn) => fn());
+}
+
+function subscribeTableChoices(fn: () => void): () => void {
+  tableListeners.add(fn);
+  return () => tableListeners.delete(fn);
+}
+
+const readTableChoices = () => tableChoices;
 
 /**
  * The table's own two choices, read without requiring the provider, as `GameSettingsSheet` explains: only
- * the sheet, which changes them, depends on it being mounted above the table.
+ * the sheet, which changes them, depends on it being mounted above the table. A store rather than the
+ * context, so a volume slider's every step does not re-render the table.
  */
 export function useTableChoices(): TableChoices {
-  const ctx = useContext(SettingsContext);
-  const playOnLeft = ctx?.playOnLeft ?? TABLE_DEFAULTS.playOnLeft;
-  const focusMode = ctx?.focusMode ?? TABLE_DEFAULTS.focusMode;
-  return useMemo(() => ({ playOnLeft, focusMode }), [playOnLeft, focusMode]);
+  return useSyncExternalStore(subscribeTableChoices, readTableChoices, readTableChoices);
 }

@@ -1,6 +1,6 @@
 // tests/native/offlineMenuPause.test.tsx — offline, the table's menu holds the turn clock
 // (docs/GAME-RULES.md § Decisions, "The turn clock"): a follow does not run out behind the open
-// sheet, and resumes with the time it had when the sheet closes.
+// sheet, and resumes with the time it had when the sheet closes; a bot on move resumes its think the same way, and the menu's "Quit?" holds both until it is answered.
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
@@ -102,6 +102,43 @@ describe('the offline menu', () => {
 
     await toggleMenu();
     await wait(BOT_THINK_MS + 100);
+    expect(view.result.current.gameState?.lastMove?.seq).toBe(3);
+
+    await view.unmount();
+  });
+
+  it('holds the clock while the menu asks "Quit?", until the question is dismissed', async () => {
+    jest.useFakeTimers();
+    const view = await mount();
+    const SPENT = 5;
+    await wait(SPENT * 1000 + 100);
+    await toggleMenu();
+    await act(async () => fireEvent.press(screen.getByLabelText(t('gameSettingsSheet.exit'), hidden)));
+    expect(screen.getByTestId('confirm-cancel', hidden)).toBeTruthy();
+
+    await wait(HUMAN_TURN_SECONDS * 1000 * 2);
+    expect(view.result.current.gameState?.lastMove).toMatchObject({ seq: 1, kind: 'play' });
+
+    await act(async () => fireEvent.press(screen.getByTestId('confirm-cancel', hidden)));
+    await wait(100);
+    expect(secondsShown(HUMAN_TURN_SECONDS - SPENT)).toBeTruthy();
+
+    await view.unmount();
+  });
+
+  it("resumes a bot's think where the menu stopped it, rather than starting it over", async () => {
+    jest.useFakeTimers();
+    const view = await mount();
+    await act(async () => void view.result.current.passTurn());
+    const SPENT = 800;
+    await wait(SPENT);
+    await toggleMenu();
+    await wait(BOT_THINK_MS * 3);
+    await toggleMenu();
+
+    await wait(BOT_THINK_MS - SPENT - 100);
+    expect(view.result.current.gameState?.lastMove?.seq).toBe(2);
+    await wait(200);
     expect(view.result.current.gameState?.lastMove?.seq).toBe(3);
 
     await view.unmount();

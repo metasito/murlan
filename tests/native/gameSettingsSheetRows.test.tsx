@@ -9,7 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import glyphMap from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Feather.json';
 
 import { GameSettingsSheet } from '@/components/table/settingsSheet';
-import { SettingsProvider, useSettings } from '@/context/SettingsContext';
+import { SettingsProvider, useSettings, useTableChoices } from '@/context/SettingsContext';
 import { en as locale } from '@/locales/en';
 
 const METRICS = {
@@ -24,11 +24,21 @@ function Probe() {
   return null;
 }
 
+let tableRenders = 0;
+let choices: ReturnType<typeof useTableChoices>;
+
+function TableProbe() {
+  tableRenders++;
+  choices = useTableChoices();
+  return null;
+}
+
 async function mount() {
   return render(
     <SafeAreaProvider initialMetrics={METRICS}>
       <SettingsProvider>
         <Probe />
+        <TableProbe />
         <GameSettingsSheet
           rail={40}
           topPad={0}
@@ -61,7 +71,7 @@ function glyphsOf(view: Awaited<ReturnType<typeof mount>>): string[] {
   return out;
 }
 
-// The left-hand swap moves the whole table, so it leads: below the sliders it fell under the fold.
+// The left-hand swap moves the whole table, so it leads, above the sliders and the fold.
 const ROWS = [
   locale['gameSettingsSheet.playOnLeft'],
   locale['settings.sounds'],
@@ -83,6 +93,20 @@ describe('in-game settings sheet rows', () => {
     await act(async () => {});
     expect([settings.playOnLeft, settings.focusMode]).toEqual([true, true]);
     await next.unmount();
+  });
+
+  it("re-renders the table for its own two choices, and not for a volume step", async () => {
+    const view = await mount();
+    await act(async () => {});
+    const before = tableRenders;
+    await act(async () => settings.setSoundVolume(0.3));
+    await act(async () => settings.setMusicVolume(0.3));
+    expect(tableRenders).toBe(before);
+
+    await act(async () => settings.setPlayOnLeft(!settings.playOnLeft));
+    expect(choices.playOnLeft).toBe(settings.playOnLeft);
+    expect(tableRenders).toBeGreaterThan(before);
+    await view.unmount();
   });
 
   it('carries the settings menu rows, in the menu order', async () => {
