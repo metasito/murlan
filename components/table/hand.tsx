@@ -580,6 +580,7 @@ export const StraightHand = React.memo(function StraightHand({
   lifted,
   startCardId,
   handBottomPad = 0,
+  ceiling,
   deal,
   onOrigins,
 }: {
@@ -648,6 +649,8 @@ export const StraightHand = React.memo(function StraightHand({
    * Unused, so omittable, on any hand that never receives one.
    */
   handBottomPad?: number;
+  /** `TableLayout.handCeiling`, which a chosen card's lift stays under. */
+  ceiling: number;
   /** Absent while the table deals nothing, and the hand appears in place. */
   deal?: HandDeal;
   /** Each drawn card's resting pose, from the hand zone's centre, in field-card units — where a throw leaves from. */
@@ -688,8 +691,8 @@ export const StraightHand = React.memo(function StraightHand({
   // Solved above the empty-hand return so the scroll effect below it can be a hook.
   const ids = useMemo(() => cards.map((c) => c.id), [cards]);
   const row = useMemo(
-    () => layoutHandRow({ ids, arriving: arrivingIndex, held: heldId, size, roomW, availW, bottomPad: handBottomPad }),
-    [ids, arrivingIndex, heldId, size, roomW, availW, handBottomPad]
+    () => layoutHandRow({ ids, arriving: arrivingIndex, held: heldId, size, roomW, availW, bottomPad: handBottomPad, ceiling }),
+    [ids, arrivingIndex, heldId, size, roomW, availW, handBottomPad, ceiling]
   );
   const { totalW, scrollable, crop, visibleH, arcRise, tiltOverhang, topClearance, heldCeiling, strips } = row;
 

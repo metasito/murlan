@@ -86,6 +86,7 @@ describe("the hand's two sizes", () => {
           roomW: frame.handRoomW,
           availW: frame.handAvailW,
           bottomPad: frame.bottomPad,
+          ceiling: Infinity,
         })
       );
       for (const [onTurn, { step, totalW }] of [[false, off], [true, on]] as const) {
@@ -153,6 +154,7 @@ describe("a hand the window can hold at a finger's step is never cut by it", () 
             roomW: frame.handRoomW,
             availW: frame.handAvailW,
             bottomPad: frame.bottomPad,
+            ceiling: table.handCeiling,
           });
           if (fits && row.scrollable) cut.push(n);
         }
@@ -176,7 +178,7 @@ describe("a chosen card on your own turn", () => {
         const pileFoot = table.anchors.pile.y + CARD_H(table.scale * FIELD_SCALE) / 2;
         for (const { n } of [...DEALS, { n: 1 }]) {
           const ids = Array.from({ length: n }, (_, i) => `c${i}`);
-          const row = layoutHandRow({ ids, size, roomW: table.frame.handRoomW, availW: table.handWindow.w, bottomPad: table.frame.bottomPad });
+          const row = layoutHandRow({ ids, size, roomW: table.frame.handRoomW, availW: table.handWindow.w, bottomPad: table.frame.bottomPad, ceiling: table.handCeiling });
           const top = Math.min(...row.cards.map((c) => zoneMid + c.restY - size.h / 2)) - row.lift - row.tiltOverhang;
           const what = `${n} cards: top ${top.toFixed(1)}, pile foot ${pileFoot.toFixed(1)}, lift ${row.lift.toFixed(1)}`;
           assert.ok(top - pileFoot >= PILE_HAND_GAP * table.scale - 1e-9, what);
@@ -195,7 +197,7 @@ const OLD_LIFT_SHARE = 16 / 90;
 
 describe("how far a chosen card rises", () => {
   const SIZES = [...PHONES, SE_SECOND_GEN, { name: "iPhone 15 Pro Max", width: 932, height: 430 }, { name: "iPad", width: 1024, height: 768 }];
-  const rowAt = (width: number, height: number, n: number) => {
+  const rowAt = (width: number, height: number, n: number, ceiling?: number) => {
     const table = phoneTable(width, height);
     const size = handCardSize(table.scale, true, false);
     const row = layoutHandRow({
@@ -204,6 +206,7 @@ describe("how far a chosen card rises", () => {
       roomW: table.frame.handRoomW,
       availW: table.handWindow.w,
       bottomPad: table.frame.bottomPad,
+      ceiling: ceiling ?? table.handCeiling,
     });
     return { row, size, table };
   };
@@ -211,6 +214,14 @@ describe("how far a chosen card rises", () => {
     test(`${phone.name} ${phone.width}x${phone.height}: a lone card rises well past the old headroom`, () => {
       const { row, size } = rowAt(phone.width, phone.height, 1);
       assert.ok(row.lift > size.h * OLD_LIFT_SHARE * 1.5, `lift ${row.lift.toFixed(1)}`);
+    });
+    test(`${phone.name} ${phone.width}x${phone.height}: the rise never shrinks as the room grows`, () => {
+      let last = -Infinity;
+      for (let ceiling = -20; ceiling <= 400; ceiling += 5) {
+        const { row } = rowAt(phone.width, phone.height, 13, ceiling);
+        assert.ok(row.lift >= last - 1e-9 && row.lift >= 0, `ceiling ${ceiling}: ${row.lift} after ${last}`);
+        last = row.lift;
+      }
     });
   }
   for (const phone of [PHONES[0], SE_SECOND_GEN, { name: "iPad", width: 1024, height: 768 }]) {
@@ -221,6 +232,10 @@ describe("how far a chosen card rises", () => {
   }
 });
 
-test("chosenLift: a share of the card", () => {
-  assert.equal(chosenLift(100), 100 * LIFT_SHARE);
+test("chosenLift: the share of the card where there is room, what room there is where there is less, never below nothing", () => {
+  assert.equal(chosenLift(100, Infinity), 100 * LIFT_SHARE);
+  assert.equal(chosenLift(100, 1000), 100 * LIFT_SHARE);
+  assert.equal(chosenLift(100, 12), 12);
+  assert.equal(chosenLift(100, 0), 0);
+  assert.equal(chosenLift(100, -5), 0);
 });

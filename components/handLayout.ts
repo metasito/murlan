@@ -90,12 +90,12 @@ export function slotForCard(i: number, arrivingIndex: number | undefined): numbe
 
 export const SELECT_TILT = -3;
 
-/** How far a chosen card rises, as a share of its own height. */
+/** The most a chosen card rises, as a share of its own height, where the table has room for it. */
 export const LIFT_SHARE = 0.3;
 
-/** How far a chosen card rises: `LIFT_SHARE` of its height. The table stands its pile high enough for it (`tableLayout`). */
-export function chosenLift(cardH: number): number {
-  return cardH * LIFT_SHARE;
+/** How far a chosen card rises: `LIFT_SHARE` of its height, cut to the `room` the pile leaves above the row, and never negative. */
+export function chosenLift(cardH: number, room: number): number {
+  return Math.min(cardH * LIFT_SHARE, Math.max(0, room));
 }
 
 /** The tilt a selected card is drawn with: reduced motion lifts it without tipping it. */
@@ -147,7 +147,7 @@ export interface HandRow {
   topClearance: number;
   /** The highest a held card may follow the finger, as a translate from the row's origin. */
   heldCeiling: number;
-  /** How far a chosen card rises: `chosenLift`. */
+  /** How far a chosen card rises: `chosenLift` of the room under `ceiling`. */
   lift: number;
   /** The most the row's cards and their tilt occupy above the hand window's floor, at rest. */
   reach: number;
@@ -178,6 +178,8 @@ export function layoutHandRow(input: {
   roomW: number;
   availW: number;
   bottomPad: number;
+  /** `TableLayout.handCeiling`: how high above the hand window's floor a chosen card may reach. `Infinity` lifts it the full `LIFT_SHARE`. */
+  ceiling: number;
 }): HandRow {
   const { ids, size, availW, bottomPad } = input;
   const { w, h } = size;
@@ -201,7 +203,7 @@ export function layoutHandRow(input: {
   const baseOverFloor = arcRise / 2;
   const base = HAND_ZONE_H(size.restH, bottomPad) / 2 - bottomPad - baseOverFloor;
   const reach = baseOverFloor + full.cards.reduce((m, at) => Math.max(m, visibleH - at.y), 0) + tiltOverhang;
-  const lift = chosenLift(h);
+  const lift = chosenLift(h, input.ceiling - reach);
   const fanRise = arcRise + lift;
   const width = scrollable ? totalW : Math.min(totalW, availW);
   const mid = width / 2;

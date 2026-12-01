@@ -96,6 +96,8 @@ export interface TableLayout {
   handZone: Rect;
   /** The span the hand row is drawn in between PASSA and GIOCA, centred on the hand zone, over its padding: a row wider than it scrolls under it. */
   handWindow: Rect;
+  /** How far above the hand window's floor a hand card may reach, lifted: the pile's foot, `PILE_HAND_GAP` short. The pile stands high enough for the whole lift unless the middle band is too short. */
+  handCeiling: number;
   /**
    * The absolute boxes in their parents: the bands and the hand zone in the table box, the seat
    * slots and the pile in the middle band, the hand window and the buttons in the hand zone.
@@ -153,10 +155,15 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     roomW: frame.handRoomW,
     availW: handWindow.w,
     bottomPad: frame.bottomPad,
+    ceiling: Infinity,
   }).reach;
   const pileHalfH = CARD_H(scale * FIELD_SCALE) / 2;
   const handGap = PILE_HAND_GAP * scale;
-  const pileY = Math.min(midTop + midH / 2, handWindow.y + handWindow.h - handReach - chosenLift(lifted.h) - handGap - pileHalfH);
+  const handFloor = handWindow.y + handWindow.h;
+  const pileY = Math.max(
+    midTop + Math.max(PILE_MIN_H, 2 * pileHalfH) / 2,
+    Math.min(midTop + midH / 2, handFloor - handReach - chosenLift(lifted.h, Infinity) - handGap - pileHalfH)
+  );
   const pileBand = { x: frame.tableLeft + SIDE_SECTION_W, y: midTop, w: tableW - 2 * SIDE_SECTION_W, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };
   const table = { x: tableBox.left, y: tableBox.top, w: width - tableBox.left - tableBox.right, h: height - tableBox.top - tableBox.bottom };
@@ -223,6 +230,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     pile,
     handZone,
     handWindow,
+    handCeiling: handFloor - pileFoot,
     placed: {
       topBand: placeIn(table, topBand, "stretch", "start"),
       midBand: placeIn(table, midBand, "stretch", "stretch"),

@@ -134,7 +134,7 @@ describe('a tap on the hand', () => {
   it('lifts its card within 300 ms with every hop to JS held back, and reports it selected only once they run', async () => {
     const view = await mountTable();
     const rest = lift(SEVEN);
-    const rise = chosenLift(StyleSheet.flatten(wrapper(SEVEN).props.style).height as number);
+    const rise = chosenLift(StyleSheet.flatten(wrapper(SEVEN).props.style).height as number, Infinity);
     mockHeld.on = true;
     await tapOn(SEVEN);
     await step(300);
@@ -154,7 +154,7 @@ describe('a tap on the hand', () => {
     await setMotion('on');
     const view = await mountTable();
     const rest = lift(SEVEN);
-    const rise = chosenLift(StyleSheet.flatten(wrapper(SEVEN).props.style).height as number);
+    const rise = chosenLift(StyleSheet.flatten(wrapper(SEVEN).props.style).height as number, Infinity);
     await tapOn(SEVEN);
     await step(Motion.duration.tap + 32);
     expect(rest.y - lift(SEVEN).y).toBeCloseTo(rise, 3);
@@ -211,7 +211,7 @@ describe('a tap on the hand', () => {
     await view.rerender(table({ ...state, currentTurnIndex: 0 }));
     await step(1500);
     expect(box(SEVEN).height).toBeGreaterThan(before);
-    expect(lift(SEVEN).y).toBeCloseTo(-chosenLift(box(SEVEN).height), 1);
+    expect(lift(SEVEN).y).toBeCloseTo(-chosenLift(box(SEVEN).height, Infinity), 1);
 
     await setMotion('on');
     await step(Motion.duration.tap + 32);
@@ -241,7 +241,7 @@ describe('a tap on the hand', () => {
     const lifted = makeMutable<string[]>([SEVEN.id]);
     const tap = jest.fn();
     const alone = await render(
-      <StraightHand cards={HAND} store={storeOf()} selection={{ shown: makeMutable<string[]>([]), tap }} onActivate={noop}
+      <StraightHand ceiling={Infinity} cards={HAND} store={storeOf()} selection={{ shown: makeMutable<string[]>([]), tap }} onActivate={noop}
         disabled={false} availW={600} roomW={456} lifted={lifted} />
     );
     await tapOn(SEVEN);
@@ -284,7 +284,7 @@ describe('in the exchange', () => {
   it('a card that cannot be given ignores the tap, and one that can takes it', async () => {
     const tap = jest.fn();
     const view = await render(
-      <StraightHand
+      <StraightHand ceiling={Infinity}
         cards={HAND}
         store={storeOf()}
         selection={{ shown: makeMutable<string[]>([]), tap }}
@@ -323,7 +323,7 @@ describe('the drag and the tap', () => {
     (globalThis as { _setGestureStateSync?: () => void })._setGestureStateSync = () => {};
     const mount = (tap: (id: string) => void) =>
       render(
-        <StraightHand cards={HAND} store={storeOf()} selection={{ shown: makeMutable<string[]>([]), tap }}
+        <StraightHand ceiling={Infinity} cards={HAND} store={storeOf()} selection={{ shown: makeMutable<string[]>([]), tap }}
           onActivate={noop} onReorder={noop} disabled={false} availW={600} roomW={456} />
       );
     const probe = await mount(noop);
@@ -380,7 +380,7 @@ describe('a tap on a rotated card', () => {
   async function tapsAt(shown: string[], pick: () => { x: number; y: number }) {
     const tap = jest.fn<(id: string) => void>();
     const view = await render(
-      <StraightHand cards={WIDE} store={storeOf(shown)} selection={{ shown: makeMutable(shown), tap }}
+      <StraightHand ceiling={Infinity} cards={WIDE} store={storeOf(shown)} selection={{ shown: makeMutable(shown), tap }}
         onActivate={noop} disabled={false} availW={600} roomW={456} />
     );
     await step(1500);

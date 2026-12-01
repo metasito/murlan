@@ -51,7 +51,7 @@ const noop = () => {};
 const SELECTION = stillSelection();
 let store = storeOf();
 const view = (cards: Card[], onActivate: (id: string) => void) => (
-  <StraightHand
+  <StraightHand ceiling={Infinity}
     cards={cards}
     store={store}
     selection={SELECTION}

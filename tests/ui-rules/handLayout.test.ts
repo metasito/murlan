@@ -238,6 +238,7 @@ describe("which card a tap belongs to", () => {
             roomW: frame.handRoomW,
             availW: frame.handAvailW,
             bottomPad: frame.bottomPad,
+            ceiling: Infinity,
           });
           const { lefts, widths } = row.strips;
           assert.equal(lefts.length, n);

@@ -206,7 +206,7 @@ test("the give's ask stands clear of a picked card's lift, and on the table belo
       const zoneMid = l.handZone.y + l.handZone.h / 2;
       const liftedTop = Math.min(
         ...([2, 3, 4] as const).flatMap((seats) => dealCards(seats).hands.map((h) => h.length)).map((n) => {
-          const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad });
+          const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
           return Math.min(...row.cards.map((c) => zoneMid + c.restY - size.h / 2)) - row.lift - row.tiltOverhang;
         })
       );
@@ -222,23 +222,28 @@ test("the give's ask stands clear of a picked card's lift, and on the table belo
 /** The arc's solver moves a hand's reach by this much between counts on its plateau. */
 const REACH_NOISE = 0.25;
 
-test("a chosen card rises its whole lift on every phone, the pile standing high enough rather than the lift cut", () => {
-  for (const [width, height] of [[844, 390], [667, 375], [932, 430]]) {
+test("a chosen card rises its whole lift wherever the middle band has room, and the room left where it has not", () => {
+  let least = Infinity;
+  for (const { width, height } of WINDOWS) {
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = phoneTable(width, height, insets);
       const size = handCardSize(l.scale, true, false);
       const what = `${width}×${height} at ${name}`;
       const handFloor = l.handWindow.y + l.handWindow.h;
       const pileFoot = l.anchors.pile.y + CARD_H(l.scale * FIELD_SCALE) / 2 + PILE_HAND_GAP * l.scale;
+      const full = chosenLift(size.h, Infinity);
+      const atBandTop = l.anchors.pile.y <= l.midBand.y + Math.max(PILE_MIN_H, CARD_H(l.scale * FIELD_SCALE)) / 2 + 1e-6;
       for (const n of [13, WIDEST_DEAL]) {
-        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad });
-        assert.equal(row.lift, chosenLift(size.h), `${what}, ${n} cards: the lift`);
+        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
+        least = Math.min(least, row.lift);
+        if (!atBandTop) assert.ok(row.lift >= full - REACH_NOISE, `${what}, ${n} cards: the lift is ${row.lift} of ${full} with the pile clear of the band's top`);
         assert.ok(handFloor - row.reach - row.lift >= pileFoot - REACH_NOISE, `${what}, ${n} cards: a lifted card reaches ${pileFoot - (handFloor - row.reach - row.lift)} into the pile`);
       }
-      const pileTop = l.anchors.pile.y - CARD_H(l.scale * FIELD_SCALE) / 2;
-      assert.ok(pileTop >= l.midBand.y - 1, `${what}: the pile reaches ${l.midBand.y - pileTop} into the top seat's band`);
+      assert.ok(l.pile.y >= l.midBand.y - 1e-6, `${what}: the pile box rises above the middle band`);
     }
   }
+  assert.ok(least > 0, `the least lift across the matrix is ${least}`);
+  console.log(`least lift across the matrix: ${least}`);
 });
 
 test("the widest deal the table is laid out for is the widest the engine deals", () => {
@@ -453,7 +458,7 @@ describe("the middle band, the hand zone and the hand window", () => {
     let scrolled = 0;
     for (const { what, l } of tables) {
       for (const n of [5, 27]) {
-        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size: handCardSize(l.scale, false, false), roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad });
+        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size: handCardSize(l.scale, false, false), roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
         const rest = l.handWindow.w / 2 + row.left;
         if (row.scrollable) {
           scrolled++;
