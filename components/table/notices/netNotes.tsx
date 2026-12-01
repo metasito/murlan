@@ -1,4 +1,6 @@
+import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { uiFeedback } from "@/lib/device/feedback";
 import { A11yStatus, a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { TOUCH_TARGET_MIN } from "@/lib/theme";
@@ -65,6 +67,15 @@ function reach(kind: NoticeKind, scale: number) {
 /** The next-hand vote at the open pill's foot: the tally as a count, lit and spent once the viewer has voted. */
 export function RoundVote({ scale, voted, votes, total, onPress }: RoundVoteNote & { scale: number }) {
   const { t } = useTranslation();
+  const tally = useRef({ votes, voted });
+  useEffect(() => {
+    const was = tally.current;
+    tally.current = { votes, voted };
+    const others = votes - was.votes - (voted && !was.voted ? 1 : 0);
+    if (others <= 0) return;
+    uiFeedback("seatFill");
+    if (votes >= total) uiFeedback("roomFull");
+  }, [votes, voted, total]);
   const waiting = t("roundOverOverlay.waitingA11yLabel", { count: votes, total });
   return (
     <>

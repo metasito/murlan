@@ -1,12 +1,13 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ViewedGameState } from "@/shared/protocol";
 import type { ServerError } from "@/context/OnlineGameContext";
 import { useTranslation } from "@/lib/i18n";
 import { moveSince } from "@/lib/game/moves";
 import { viewerOwnsSeat } from "@/components/seatLayout";
+import { uiFeedback } from "@/lib/device/feedback";
 import { floatLabels, nextFloat, raised, type Float } from "./floatModel";
 
-/** The float over the pile: what each new state, refusal and auto-pass raises, and a refusal raised by hand. */
+/** The float over the pile: what each new state, refusal and auto-pass raises, and a refusal raised by hand. Each auto-pass also warns the hand. */
 export function useTableFloat(i: {
   gameState: ViewedGameState;
   error: ServerError | null;
@@ -40,6 +41,11 @@ export function useTableFloat(i: {
     );
     if (shown !== float) setFloat(shown);
   }
+  const counted = useRef(autoPassed);
+  useEffect(() => {
+    if (autoPassed > counted.current) uiFeedback("warn");
+    counted.current = autoPassed;
+  }, [autoPassed]);
   const raise = useCallback((kind: "reject", text: string) => setFloat((standing) => raised(standing, kind, text)), []);
   return { float, raise };
 }

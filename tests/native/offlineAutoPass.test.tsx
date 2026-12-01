@@ -7,7 +7,8 @@
 //
 // The pass *sound* is not the screen's to play: GameTable fires it off the
 // committed `passCount`, for every seat and every source of a pass. A second
-// caller here would double it, so its absence is asserted.
+// caller here would double it, so its absence is asserted. The warn haptic is
+// the table's too, off the auto-pass count, for both tables.
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
@@ -87,7 +88,7 @@ describe('the offline turn clock expiring', () => {
     await bootFeedback();
   });
 
-  it('passes with the warn haptic and tells the table, whose pass float names it, leaving the sound to the table', async () => {
+  it('passes and tells the table, whose pass float names it, leaving the sound and the warn haptic to the table', async () => {
     const r = await mount();
     const before = mockSeenTimer.autoPassed;
 
@@ -95,7 +96,7 @@ describe('the offline turn clock expiring', () => {
       fireEvent.press(screen.getByTestId('expire'));
     });
 
-    expect(haptics()).toContain('notificationWarning');
+    expect(haptics()).not.toContain('notificationWarning');
     expect(sounds()).not.toContain('pass');
     expect(shown).toEqual([]);
     expect(mockSeenTimer.autoPassed).toBe((before ?? 0) + 1);

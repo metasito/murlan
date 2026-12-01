@@ -18,7 +18,7 @@ describe('feedback', () => {
 
   it('moments raised in one commit are one event, and it sounds its highest moment', async () => {
     event([{ kind: 'turn' }]);
-    event([{ kind: 'pass' }, { kind: 'trickWon' }]);
+    event([{ kind: 'pass' }, { kind: 'trickWon', mine: true }]);
     await settle();
     expect(sounds()).toEqual(['trick_win']);
     expect(haptics()).toEqual(['impactLight']);

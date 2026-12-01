@@ -8,7 +8,6 @@ import { TURN_TIMEOUT_MS } from "@/lib/game/gameEngine";
 import type { ExchangeHold } from "@/lib/game/sharedGameFlow";
 import { E2E_FAST, e2e, exchangeHold } from "@/lib/e2eConfig";
 import { flushSync } from "@/lib/flushSync";
-import { uiFeedback } from "@/lib/device/feedback";
 import { turnOf } from "@/lib/game/moves";
 import { turnSchedule, type Gate } from "@/lib/game/turnSchedule";
 import { RoundEnding } from "@/lib/theme";
@@ -112,14 +111,13 @@ export function useOfflineDriver(): OfflineDriver {
   }, [botTurnKey, thinkMs, runBotTurn]);
 
   // Offline there is no server to announce the deadline expiring, so the
-  // turn would simply vanish. The pass sound is the table's, fired off
-  // the committed state; what is added here is the warn haptic and the
-  // reason, which the table floats in place of its own pass.
+  // turn would simply vanish. The pass sound and the warn haptic are the
+  // table's; what is added here is the count, which the table floats in
+  // place of its own pass.
   // The turn the clock was kept for: if it has moved on by the time the clock fires, nobody is passed.
   const clockTurn = gameState?.lastMove;
   const onExpire = useCallback(() => {
     if (clockTurn === undefined || !passTurn(clockTurn)) return;
-    uiFeedback("warn");
     setAutoPassed((n) => n + 1);
   }, [clockTurn, passTurn]);
 

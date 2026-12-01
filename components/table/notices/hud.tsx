@@ -54,6 +54,8 @@ type TurnChipProps = {
   active: boolean;
   /** False keeps an active clock counting toward its deadline without drawing it: the table has not shown the turn yet. */
   revealed?: boolean;
+  /** False lets an active clock run out without the running-out alarm. */
+  warns?: boolean;
   scale: number;
   /** The widest the chip may be drawn: the seat state's words ellipsize, the clock stays. */
   room?: number;
@@ -99,12 +101,13 @@ export function WindowTurnChip({
   spokenSeat,
   connection: carried = null,
   revealed = true,
+  warns = true,
 }: TurnChipProps & { countdown: CountdownClock }) {
   const { tn } = useTranslation();
   const connection = carried?.state === "reconnected" && active ? null : carried;
   const seconds = countdown.seconds;
   const timeLeft = useSecondsLeft(countdown, active);
-  const runningOut = active && countdown.counting && timeLeft > 0 && timeLeft <= CLOCK_RUNNING_OUT_SECONDS;
+  const runningOut = active && warns && countdown.counting && timeLeft > 0 && timeLeft <= CLOCK_RUNNING_OUT_SECONDS;
   // The sound answers a tick into the last seconds, never a chip that mounts or resumes inside them.
   const voice = useRef({ key: countdown.key, left: timeLeft, sounded: false, sounding: false });
   useEffect(() => {

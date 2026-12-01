@@ -39,7 +39,7 @@ describe('a cue meant for now, its commit stalling before the flush', () => {
   it.each(['pass', 'trickWon', 'turn'] as const)('still sounds a %s sent with no flight to wait for', async (kind) => {
     const { result, unmount } = await renderHook(() => useTableTimeline());
     await act(async () => {
-      result.current.moment({ kind });
+      result.current.moment(kind === 'trickWon' ? { kind, mine: true } : { kind });
       result.current.flush();
     });
     expect(startsOf(kind === 'trickWon' ? 'trick_win' : kind)).toHaveLength(1);

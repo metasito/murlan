@@ -1,7 +1,7 @@
 // tests/engine/matchState.test.ts — the seat a finished round or match celebrates.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { celebratesViewer, isDrawnRound, roundOutcomeFor, matchOutcomeFor, scoredOutcome } from "../../lib/game/matchState.ts";
+import { celebratesViewer, isDrawnRound, onViewersSide, roundOutcomeFor, matchOutcomeFor, scoredOutcome } from "../../lib/game/matchState.ts";
 import { autoMoveForSeat, chooseMove, offlineBotMove } from "../../lib/game/autoMove.ts";
 import { pickGivebackCard } from "../../lib/game/bot.ts";
 import { advance, dealNext, freshMatch, startTable } from "../../lib/game/matchFlow.ts";
@@ -14,6 +14,23 @@ const TABLE = [
   { id: "player_1", name: "Bob", team: "B" },
   { id: "player_2", name: "Carl", team: "A" },
 ];
+
+describe("onViewersSide", () => {
+  test("is the viewer's own seat, or in team mode its teammate's", () => {
+    assert.equal(onViewersSide(TABLE, "player_1", "player_1", false), true);
+    assert.equal(onViewersSide(TABLE, "player_0", "player_2", false), false);
+    assert.equal(onViewersSide(TABLE, "player_0", "player_2", true), true);
+    assert.equal(onViewersSide(TABLE, "player_1", "player_2", true), false);
+  });
+
+  test("a spectator, passed as no viewer, has no side; nor does an id naming no seat", () => {
+    for (const teams of [false, true]) {
+      assert.equal(onViewersSide(TABLE, "player_0", undefined, teams), false);
+      assert.equal(onViewersSide(TABLE, "player_9", "player_0", teams), false);
+      assert.equal(onViewersSide(TABLE, undefined, "player_0", teams), false);
+    }
+  });
+});
 
 describe("celebratesViewer", () => {
   test("reads the first candidate that names a seat", () => {

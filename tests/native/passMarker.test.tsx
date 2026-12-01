@@ -372,7 +372,7 @@ describe('the pass sound', () => {
         )
       );
     });
-    expect(count('trick_win')).toBe(1);
+    expect(count('trick_win_theirs')).toBe(1);
     await r.unmount();
   });
 });

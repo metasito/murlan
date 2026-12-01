@@ -128,11 +128,67 @@ describe('the pass that closes a trick', () => {
     newEpoch();
 
     await act(async () => r.rerender(table({ ...CLOSED, lastMove: { seq: 3, kind: 'pass', seat: 0, closedTrick: true } })));
-    expect(startsOf('trick_win')).toHaveLength(1);
+    expect(startsOf('trick_win_theirs')).toHaveLength(1);
     await act(async () => {
       jest.advanceTimersByTime(TRICK_WINNER_MS - 1);
     });
     expect(onFelt(KING)).toBeTruthy();
+
+    await r.unmount();
+  });
+
+  it.each([
+    ['the viewer', 0, 'trick_win', 'trick_win_theirs'],
+    ['another seat', 1, 'trick_win_theirs', 'trick_win'],
+  ] as const)('sounds a trick %s took as its own', async (_who, winner, heard, unheard) => {
+    const led = state({ lastPlayedCombination: single(KING), lastPlayedBy: winner, currentTurnIndex: 1 - winner, lastMove: { seq: 1, kind: 'play', seat: winner } });
+    const r = await render(table(led));
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+    newEpoch();
+
+    await act(async () => r.rerender(table(state({ lastPlayedBy: winner, currentTurnIndex: winner, lastMove: { seq: 2, kind: 'pass', seat: 1 - winner, closedTrick: true } }))));
+    expect(startsOf(heard)).toHaveLength(1);
+    expect(startsOf(unheard)).toHaveLength(0);
+
+    await r.unmount();
+  });
+
+  it('sounds the watched seat\'s trick as another\'s to a spectator, who has no side', async () => {
+    const watched = (s: GameState) => (
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <GameTable gameState={s} viewerSeat={0} spectating onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
+      </SafeAreaProvider>
+    );
+    const r = await render(watched(state({ lastPlayedCombination: single(KING), lastPlayedBy: 0, currentTurnIndex: 1, lastMove: { seq: 1, kind: 'play', seat: 0 } })));
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+    newEpoch();
+
+    await act(async () => r.rerender(watched(state({ lastPlayedBy: 0, currentTurnIndex: 0, lastMove: { seq: 2, kind: 'pass', seat: 1, closedTrick: true } }))));
+    expect(startsOf('trick_win_theirs')).toHaveLength(1);
+    expect(startsOf('trick_win')).toHaveLength(0);
+
+    await r.unmount();
+  });
+
+  it('sounds a trick the viewer\'s partner took as the viewer\'s side\'s', async () => {
+    const teams = (over: Partial<GameState>) =>
+      state({
+        gameMode: 'teams',
+        players: [0, 1, 2, 3].map((i) => ({ ...seat(`player_${i}`, `P${i}`), team: i % 2 === 0 ? 'A' : 'B' }) as Player),
+        ...over,
+      });
+    const r = await render(table(teams({ lastPlayedCombination: single(KING), lastPlayedBy: 2, currentTurnIndex: 3, lastMove: { seq: 1, kind: 'play', seat: 2 } })));
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+    newEpoch();
+
+    await act(async () => r.rerender(table(teams({ lastPlayedBy: 2, currentTurnIndex: 2, lastMove: { seq: 2, kind: 'pass', seat: 1, closedTrick: true } }))));
+    expect(startsOf('trick_win')).toHaveLength(1);
 
     await r.unmount();
   });
@@ -145,14 +201,14 @@ describe('the pass that closes a trick', () => {
     newEpoch();
 
     await act(async () => r.rerender(table(CLOSED)));
-    expect(startsOf('trick_win')).toHaveLength(1);
+    expect(startsOf('trick_win_theirs')).toHaveLength(1);
     expect(startsOf('trick_start')).toEqual([]);
 
     await act(async () => {
       jest.advanceTimersByTime(TRICK_WINNER_MS + 1);
     });
     expect(startsOf('trick_start')).toHaveLength(1);
-    expect(startsOf('trick_win')[0]).toBeLessThan(startsOf('trick_start')[0]);
+    expect(startsOf('trick_win_theirs')[0]).toBeLessThan(startsOf('trick_start')[0]);
 
     await r.unmount();
   });

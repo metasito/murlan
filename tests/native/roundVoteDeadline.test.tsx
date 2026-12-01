@@ -8,7 +8,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameTable } from '@/components/GameTable';
 import type { RoundVoteNote } from '@/components/table/notices/netNotes';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
+import { CLOCK_RUNNING_OUT_SECONDS } from '@/components/turnTimerUi';
 import { aThreePlayed } from '../support/game';
+import { bootFeedback, effects, soundOf } from './helpers/feedback';
 
 const METRICS = {
   frame: { x: 0, y: 0, width: 844, height: 390 },
@@ -81,6 +83,18 @@ describe('the next-round vote deadline on the results screen', () => {
     await view.rerender(table({ ...vote, deadline: { seconds: 12, resetKey: '1000' } }));
     await advance(0);
     expect(count()).toBe(12);
+    await view.unmount();
+  });
+
+  it.each([
+    [false, 1],
+    [true, 0],
+  ])('sounds the running-out alarm only while the viewer still owes the vote (voted: %s)', async (voted, voices) => {
+    await bootFeedback();
+    const view = await render(table({ ...vote, voted, deadline: { seconds: CLOCK_RUNNING_OUT_SECONDS + 2, resetKey: '1000' } }));
+    await advance(4000);
+    expect(count()).toBe(CLOCK_RUNNING_OUT_SECONDS - 2);
+    expect(effects().filter((n) => soundOf(n) === 'clockRunningOut')).toHaveLength(voices);
     await view.unmount();
   });
 

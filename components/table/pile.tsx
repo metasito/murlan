@@ -544,7 +544,6 @@ export interface PileFlightInput {
   viewerWon: boolean;
   /** The table's one timeline: a throw's landing sound waits there for the flight's reported contact. */
   timeline: Pick<TableTimeline, "awaitFlight" | "moment" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
-  celebrateGoingOut: () => void;
   /** Each flight's clock, once, as it starts — the same clock the bomb's scrim is drawn from. */
   onClock?: (key: string, clock: FlightClock) => void;
   playTrickStart: () => void;
@@ -577,7 +576,6 @@ export function usePileFlight({
   layout,
   seating,
   timeline,
-  celebrateGoingOut,
   onClock,
   playTrickStart,
   handOrigins,
@@ -636,7 +634,14 @@ export function usePileFlight({
       clocks.current.get(f.key)?.arm({
         ...f.landing,
         tier: landingTier({ comboType: f.combo.type, roundOver: f.roundOver, matchOver, viewerWon }),
-        pulses: landingPulsesFor({ cards: f.landing.cards, bomb: f.landing.heavy, mine: f.landing.mine, closesMatch: f.roundOver && matchOver }),
+        pulses: landingPulsesFor({
+          cards: f.landing.cards,
+          bomb: f.landing.heavy,
+          mine: f.landing.mine,
+          goingOut: f.landing.goingOut,
+          closesRound: f.roundOver,
+          closesMatch: f.roundOver && matchOver,
+        }),
       });
     }
   }, [matchOver, viewerWon]);
@@ -723,7 +728,14 @@ export function usePileFlight({
     const unseen = new Set(flightsRef.current.filter((f) => f.hidden && !started.current.has(f.key)).map((f) => f.key));
     unseen.forEach(drop);
     awaitFlight(key);
-    moment({ kind: "landing", cards: combo.cards.length, bomb: thrown.heavy, mine: thrown.dir === "bottom" });
+    const landed = {
+      cards: thrown.cards.length,
+      bomb: thrown.heavy,
+      mine: thrown.dir === "bottom",
+      goingOut: thrown.emptiedHand,
+      closesRound: roundOver,
+    };
+    moment({ kind: "landing", ...landed });
 
     const landing: LandingPayload = {
       tier: landingTier({ comboType: combo.type, roundOver: roundOver, ...closureRef.current }),
@@ -734,12 +746,7 @@ export function usePileFlight({
       heavy: thrown.heavy,
       mine: thrown.dir === "bottom",
       catchUp,
-      pulses: landingPulsesFor({
-        cards: thrown.cards.length,
-        bomb: thrown.heavy,
-        mine: thrown.dir === "bottom",
-        closesMatch: roundOver && closureRef.current.matchOver,
-      }),
+      pulses: landingPulsesFor({ ...landed, closesMatch: roundOver && closureRef.current.matchOver }),
     };
     setTrick((t) => playOnto(t, play));
     unseen.forEach((k) => clocks.current.delete(k));
@@ -775,10 +782,8 @@ export function usePileFlight({
   const onFlightContact = useCallback(
     (key: string) => {
       touched.current.add(key);
-      const flight = flightsRef.current.find((f) => f.key === key);
-      if (flight?.landing.goingOut) celebrateGoingOut();
     },
-    [celebrateGoingOut]
+    []
   );
   const onFlightStart = useCallback(
     (key: string, landsAt: number, endsAt: number) => {

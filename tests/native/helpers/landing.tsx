@@ -110,9 +110,13 @@ export function pileOf({ plays = [], ...props }: Partial<PileLayerProps> & { pla
 }
 
 /** `useTableFeedback` on its own timeline, flushed after it as GameTable's last hook does. */
-export function useFeedbackOnTimeline({ currentTurnIndex = 0, ...state }: Omit<Parameters<typeof useTableFeedback>[0], 'timeline'> & { currentTurnIndex?: number }) {
+export function useFeedbackOnTimeline({
+  currentTurnIndex = 0,
+  pileIsOurs = false,
+  ...state
+}: Omit<Parameters<typeof useTableFeedback>[0], 'timeline' | 'pileIsOurs'> & { currentTurnIndex?: number; pileIsOurs?: boolean }) {
   const timeline = useTableTimeline();
-  const feedback = useTableFeedback({ ...state, timeline });
+  const feedback = useTableFeedback({ ...state, pileIsOurs, timeline });
   const shownTurnIndex = useShownTurn(currentTurnIndex, timeline);
   useEffect(() => timeline.flush());
   return { ...feedback, shownTurnIndex };

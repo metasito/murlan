@@ -83,9 +83,9 @@ let round: string[] | undefined;
 const botSounds = async () => (round ??= await botRoundSounds());
 
 const PROBES: Record<MomentKind, { sounds: string[]; run: () => Promise<string[]> }> = {
-  landing: { sounds: ['play', 'combo', 'bomb'], run: botSounds },
+  landing: { sounds: ['play', 'combo', 'goingOut', 'bomb'], run: botSounds },
   pass: { sounds: ['pass'], run: botSounds },
-  trickWon: { sounds: ['trick_win'], run: botSounds },
+  trickWon: { sounds: ['trick_win', 'trick_win_theirs'], run: botSounds },
   trickStart: { sounds: ['trick_start'], run: botSounds },
   deal: { sounds: ['deal'], run: botSounds },
   turn: { sounds: ['turn'], run: () => heard(table(human(1)), async (r) => { await act(async () => r.rerender(table(human(0)))); }) },

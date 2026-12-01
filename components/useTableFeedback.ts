@@ -63,6 +63,8 @@ interface TableFeedbackState {
   isFinished: boolean;
   canPass: boolean;
   lastMove: LastMove;
+  /** The play the pile last took (`lastPlayedBy`, which a closing pass leaves naming the trick's winner) is the viewer's side's. */
+  pileIsOurs: boolean;
   /** GameTable's `scrubbed`. */
   scrubbed?: boolean;
   roundOver: boolean;
@@ -106,8 +108,6 @@ interface TableFeedback {
   /** Driven by `rejectPlay`; GiocaButton folds it into its own press style. */
   giocaRejectX: SharedValue<number>;
   rejectPlay: () => void;
-  /** Call once, at the flight's contact, when that play emptied a hand. */
-  celebrateGoingOut: () => void;
   /** The escalation's own shake (#763): a translate, decaying to rest. */
   shakeStyle: AnimatedStyle<ViewStyle>;
   tableMotion: SharedValue<TableMotion>;
@@ -232,6 +232,7 @@ export function useTableFeedback({
   isFinished,
   canPass,
   lastMove,
+  pileIsOurs,
   scrubbed = false,
   roundOver,
   outcome,
@@ -274,8 +275,8 @@ export function useTableFeedback({
     seenMoveRef.current = lastMove;
     if (scrubbed || move?.kind !== "pass") return;
     moment({ kind: "pass" });
-    if (move.closedTrick) moment({ kind: "trickWon" });
-  }, [lastMove, scrubbed, moment]);
+    if (move.closedTrick) moment({ kind: "trickWon", mine: pileIsOurs });
+  }, [lastMove, scrubbed, pileIsOurs, moment]);
 
   useEffect(() => {
     // Reset on the way back down so a rematch — which never unmounts the
@@ -320,17 +321,11 @@ export function useTableFeedback({
 
   const passaFlashStyle = useAnimatedStyle(() => ({ opacity: passaFlashVal.value }));
 
-  const celebrateGoingOut = useCallback(() => {
-    if (reduceMotion) return;
-    traceOnset("moment", "goingOut");
-  }, [reduceMotion]);
-
   return {
     passaFlashStyle,
     kickStyle,
     giocaRejectX,
     rejectPlay,
-    celebrateGoingOut,
     shakeStyle,
     tableMotion,
   };

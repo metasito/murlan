@@ -27,7 +27,12 @@ export const fileOf = (n: MockNode) => {
 export function soundOf(n: MockNode): SoundId | undefined {
   const file = fileOf(n);
   const ids = (Object.keys(SOUNDS) as SoundId[]).filter((id) => SOUNDS[id].file === file);
-  return ids.find((id) => SOUNDS[id].rate === n.playbackRate.value) ?? ids.find((id) => SOUNDS[id].rate === undefined);
+  const unpitched = ids.filter((id) => SOUNDS[id].rate === undefined);
+  return (
+    ids.find((id) => SOUNDS[id].rate === n.playbackRate.value) ??
+    unpitched.find((id) => !SOUNDS[id].vary && SOUNDS[id].gain === voiceGain(n)) ??
+    unpitched[0]
+  );
 }
 
 export const sounds = () => effects().map(soundOf);
