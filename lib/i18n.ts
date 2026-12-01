@@ -53,6 +53,8 @@ let currentLocale: Locale = DEFAULT_LOCALE;
 const listeners = new Set<() => void>();
 
 function notify() {
+  // The build bakes one `lang` into public/index.html; on web the page follows the in-app language.
+  if (typeof document !== "undefined") document.documentElement.lang = currentLocale;
   for (const listener of listeners) listener();
 }
 

@@ -15,7 +15,7 @@ import ts from "typescript";
 import { it } from "../../locales/it.ts";
 import { en } from "../../locales/en.ts";
 import { sq } from "../../locales/sq.ts";
-import { translate, interpolate, DEFAULT_LOCALE, getLocale, tn } from "../../lib/i18n.ts";
+import { translate, interpolate, DEFAULT_LOCALE, getLocale, setLocale, tn } from "../../lib/i18n.ts";
 import { CARD_BACK_IDS, TABLE_FELT_IDS } from "../../lib/cosmetics.ts";
 import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
@@ -1241,5 +1241,23 @@ describe("a count is never interpolated into a noun", () => {
     const live = interpolating();
     const gone = Object.keys(NOT_A_PLURAL).filter((key) => !live.has(key));
     assert.deepEqual(gone, [], `no call interpolates these any more: ${gone.join(", ")}`);
+  });
+});
+
+describe("the page language follows the in-app language", () => {
+  test("setLocale sets <html lang> on web", async () => {
+    const host = globalThis as { document?: unknown };
+    const before = getLocale();
+    const documentElement = { lang: "" };
+    host.document = { documentElement };
+    try {
+      await setLocale("sq");
+      assert.equal(documentElement.lang, "sq");
+      await setLocale("it");
+      assert.equal(documentElement.lang, "it");
+    } finally {
+      await setLocale(before);
+      delete host.document;
+    }
   });
 });
