@@ -417,6 +417,7 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.a11yDealing": "Letrat po shpërndahen.",
   "gameTable.a11yTurnOf": "Radha e {{name}}.",
   "gameTable.a11yRoundOver": "Raundi mbaroi.",
+  "gameTable.roundFinished": "Përfundove në vendin {{position}}",
   "gameTable.a11yMatchOver": "Ndeshja mbaroi.",
   "gameTable.a11yEmptyTable": "Asnjë letër në tavolinë.",
   "gameTable.a11yYouPlayed": "Ke luajtur {{label}}.",
@@ -440,7 +441,6 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.a11yHandSelected_one": "{{count}} e zgjedhur.",
   "gameTable.a11yHandSelected_other": "{{count}} të zgjedhura.",
   "scorePill.you": "Ti",
-  "scorePill.place": "{{place}}°",
   "scorePill.standings": "Renditja",
   "scorePill.race": "Deri në {{target}}",
   "scorePill.a11yLabel_one": "Ke {{count}} pikë nga {{target}}, vendi {{place}}.",
@@ -457,6 +457,7 @@ export const sq: Record<keyof typeof en, string> = {
   "matchBoard.notRecorded": "Raundi nuk u regjistrua",
   "matchBoard.tooManyBots": "shumë bot-ë në tavolinë",
   "matchBoard.notRecordedSpoken": "Ky raund nuk u regjistrua: shumë bot-ë në tavolinë.",
+  "matchBoard.finished": "Ti · {{position}} nga {{total}}",
 
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Cilësimet",

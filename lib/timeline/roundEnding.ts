@@ -5,6 +5,7 @@
 // Free of runtime `@/` imports, so `node --test` can load it — docs/agents/checks.md,
 // "Node's TypeScript loader".
 import { RoundEnding as M } from "../tokens.ts";
+import { ROUND_RESULT_HOLD_MS } from "../game/turnSchedule.ts";
 
 export const ROUND_IDLE = -1;
 
@@ -26,6 +27,7 @@ export interface EndingSteps {
 export const ROUND_STEPS: EndingSteps = M;
 
 export interface RoundOnsets {
+  /** When the pill is open; under reduced motion it is open at the landing. */
   open: number;
   /** One per row, in finishing order. */
   gains: number[];
@@ -38,10 +40,10 @@ export interface RoundOnsets {
   glowEnd: number;
 }
 
-export function roundEndingOnsets(rows: number): RoundOnsets {
+export function roundEndingOnsets(rows: number, reduceMotion = false): RoundOnsets {
   const settled = M.close + M.closeFor;
   return {
-    open: M.open,
+    open: reduceMotion ? 0 : M.open,
     gains: Array.from({ length: rows }, (_, i) => M.gain + i * M.gainStep),
     rerank: M.rerank,
     close: M.close,
@@ -50,6 +52,11 @@ export function roundEndingOnsets(rows: number): RoundOnsets {
     deal: M.deal,
     glowEnd: settled + M.glowFor,
   };
+}
+
+/** When an offline table deals the next round untouched, in ms from the landing that ended the last: the hold, from when the result is open. */
+export function roundResultDealMs(reduceMotion: boolean): number {
+  return roundEndingOnsets(0, reduceMotion).open + ROUND_RESULT_HOLD_MS;
 }
 
 export function clamp01(k: number): number {

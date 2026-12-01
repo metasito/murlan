@@ -41,7 +41,7 @@ import { HistoryRow } from "@/components/HistoryRow";
 import { serverErrorMessage } from "@/lib/apiError";
 import { api } from "@/lib/query-client";
 import { USERNAME_MAX, USERNAME_MIN, usernameProblem } from "@/shared/username";
-import { placementColor, positionLabelKey } from "@/lib/placement";
+import { placementColor, positionLabel } from "@/lib/placement";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -635,7 +635,7 @@ export default function ProfileScreen() {
                   {...a11yGroup(
                     t("profile.formRecentA11yLabel", {
                       results: recentForm(history)
-                        .map((p) => t(positionLabelKey(p) ?? "result.position4"))
+                        .map((p) => positionLabel(p, t))
                         .join(", "),
                     })
                   )}
@@ -650,9 +650,7 @@ export default function ProfileScreen() {
 
                 <Text style={styles.formLabel}>{t("profile.formDistributionLabel")}</Text>
                 {placementDistribution(history).map((slice) => {
-                  const posText = t(
-                    positionLabelKey(slice.placement) ?? "result.position4"
-                  );
+                  const posText = positionLabel(slice.placement, t);
                   return (
                     <View
                       key={slice.placement}

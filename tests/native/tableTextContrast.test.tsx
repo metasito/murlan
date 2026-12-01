@@ -509,6 +509,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/scorePill.tsx:styles.rowTotal": SCORE_ROW,
   "components/table/scorePill.tsx:styles.placeWon": SCORE_ROW,
   "components/table/matchBoard.tsx:styles.label": SCORE_PILL,
+  "components/table/matchBoard.tsx:styles.finish": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.name": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.nameMine": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.ratingLine": SCORE_PILL,

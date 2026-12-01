@@ -37,6 +37,9 @@ export function underDeadline(table: TableKind, action: TurnAction, bot: boolean
 
 export const BOT_THINK_MS = 1200;
 
+/** How long an offline round's result stays up untouched once it is open; `roundResultDealMs` (lib/timeline/roundEnding.ts) times it from the landing. */
+export const ROUND_RESULT_HOLD_MS = 6000;
+
 export interface TurnSlot {
   seat: number;
   bot: boolean;

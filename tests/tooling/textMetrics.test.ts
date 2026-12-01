@@ -124,10 +124,11 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
     why: "the match board's own words; its BoardButton is imported by the vote notices",
     keys: [
       "matchBoard.notRecorded", "matchBoard.provisional", "matchBoard.ratingLabel", "matchBoard.tooManyBots", "matchBoard.wins", "matchBoard.youWon",
-      "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel", "result.home", "result.matchDrawTitle", "result.matchOverTitle", "result.newMatch", "result.tableStops", "matchBoard.notRecordedSpoken", "matchBoard.ratingSpoken",
+      "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel", "result.home", "result.matchDrawTitle", "result.matchOverTitle", "result.newMatch", "result.tableStops", "matchBoard.notRecordedSpoken", "matchBoard.ratingSpoken", "matchBoard.finished",
     ],
     opaque: [],
   },
+  "lib/placement.ts": { why: "a place's ordinal, the words a notice's slot is filled with", keys: [], opaque: ['positionLabel: t(positionLabelKey(placement) ?? "result.position4")'] },
   "components/CardView.tsx": { why: "a card's spoken hint", keys: ["cardView.selectedA11yHint"], opaque: [] },
   "lib/cardNames.ts": { why: "spoken card names", keys: ["cardView.jokerBlack", "cardView.jokerColored", "cards.nameFormat"], opaque: ["rankSpokenName: t(key)", "suitSpokenName: t(key)"] },
   "lib/game/scorePill.ts": { why: "the score pill's rows, which are no notice kind", keys: ["lobby.team", "result.singleRoundFormat", "scorePill.race"], opaque: [] },

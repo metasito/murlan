@@ -416,6 +416,7 @@ export const en = {
   "gameTable.a11yDealing": "The cards are being dealt.",
   "gameTable.a11yTurnOf": "{{name}}'s turn.",
   "gameTable.a11yRoundOver": "The round is over.",
+  "gameTable.roundFinished": "You finished {{position}}",
   "gameTable.a11yMatchOver": "The match is over.",
   "gameTable.a11yEmptyTable": "No cards on the table.",
   "gameTable.a11yYouPlayed": "You played {{label}}.",
@@ -439,7 +440,6 @@ export const en = {
   "gameTable.a11yHandSelected_one": "{{count}} selected.",
   "gameTable.a11yHandSelected_other": "{{count}} selected.",
   "scorePill.you": "You",
-  "scorePill.place": "{{place}}th",
   "scorePill.standings": "Standings",
   "scorePill.race": "Race to {{target}}",
   "scorePill.a11yLabel_one": "Your score: {{count}} point of {{target}}, place {{place}}.",
@@ -456,6 +456,7 @@ export const en = {
   "matchBoard.notRecorded": "Round not recorded",
   "matchBoard.tooManyBots": "too many bots at the table",
   "matchBoard.notRecordedSpoken": "This round was not recorded: too many bots at the table.",
+  "matchBoard.finished": "You · {{position}} of {{total}}",
 
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Settings",

@@ -9,8 +9,9 @@ import { sweepSizes, UNDERSIZED_BY_DESIGN } from "./helpers/tapTargets";
 import { it as copy } from "../../locales/it";
 
 const PHONE = { width: 844, height: 390 };
+const SMALL_PHONE = { width: 667, height: 375 };
 
-test("the next-round vote is a full touch target — phone landscape", async ({ page, baseURL }) => {
+test("the next-round vote is a full touch target, on screen under the round's headline — phone landscape, 844 and 667", async ({ page, baseURL }) => {
   test.setTimeout(6 * 60_000);
   await page.setViewportSize(PHONE);
 
@@ -26,6 +27,22 @@ test("the next-round vote is a full touch target — phone landscape", async ({ 
     copy["roundOverOverlay.nextRoundA11yLabel"],
     copy["reactionLayer.triggerA11yLabel"],
   ]);
+
+  await page.setViewportSize(SMALL_PHONE);
+  await settled(page, 2500);
+  await expect(page.getByTestId("notice-roundResult"), "the headline stands over the vote").toBeVisible();
+  const box = await vote.boundingBox();
+  if (!box) throw new Error("the vote is not laid out");
+  expect(box.y + box.height, "the vote is on screen").toBeLessThanOrEqual(SMALL_PHONE.height);
+  expect(box.x + box.width).toBeLessThanOrEqual(SMALL_PHONE.width);
+  expect(Math.min(box.x, box.y)).toBeGreaterThanOrEqual(0);
+  const reached = await vote.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return hit !== null && el.contains(hit);
+  });
+  expect(reached, "nothing covers the vote's centre").toBe(true);
+  await sweepSizes(page, "next-round vote, 667", UNDERSIZED_BY_DESIGN, [copy["roundOverOverlay.nextRoundA11yLabel"]]);
 });
 
 // Three people, since one walking out on a table of two leaves nobody to vote: the match ends.

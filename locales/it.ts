@@ -410,6 +410,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.a11yDealing": "Si distribuiscono le carte.",
   "gameTable.a11yTurnOf": "Turno di {{name}}.",
   "gameTable.a11yRoundOver": "Smazzata finita.",
+  "gameTable.roundFinished": "Hai chiuso {{position}}",
   "gameTable.a11yMatchOver": "Partita finita.",
   "gameTable.a11yEmptyTable": "Nessuna carta sul tavolo.",
   "gameTable.a11yYouPlayed": "Hai giocato {{label}}.",
@@ -433,7 +434,6 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.a11yHandSelected_one": "{{count}} selezionata.",
   "gameTable.a11yHandSelected_other": "{{count}} selezionate.",
   "scorePill.you": "Tu",
-  "scorePill.place": "{{place}}°",
   "scorePill.standings": "Classifica",
   "scorePill.race": "Partita a {{target}}",
   "scorePill.a11yLabel_one": "Hai {{count}} punto su {{target}}, {{place}}° posto.",
@@ -450,6 +450,7 @@ export const it: Record<keyof typeof en, string> = {
   "matchBoard.notRecorded": "Smazzata non registrata",
   "matchBoard.tooManyBots": "troppi bot al tavolo",
   "matchBoard.notRecordedSpoken": "Questa smazzata non è stata registrata: troppi bot al tavolo.",
+  "matchBoard.finished": "Tu · {{position}} su {{total}}",
 
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Impostazioni",

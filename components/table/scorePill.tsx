@@ -46,7 +46,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
 import { useTraceSource } from "@/lib/e2eTrace";
-import { positionLabelKey } from "@/lib/placement";
+import { positionLabel } from "@/lib/placement";
 import type { PillRow, PillStandings } from "@/lib/game/scorePill";
 import { tableFontSize } from "@/components/cardFaceModel";
 import {
@@ -288,7 +288,7 @@ export function ScorePill({
                     { fontSize: small, paddingHorizontal: PX.badgePadH * u, paddingVertical: PX.badgePadV * u },
                   ]}
                 >
-                  {t(positionLabelKey(mineShown.place) ?? "scorePill.place", { place: mineShown.place })}
+                  {positionLabel(mineShown.place, t)}
                 </TableText>
               </View>
             </>

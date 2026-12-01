@@ -3,9 +3,10 @@
 // motion starts it there, its glow still fading over its own length under the app's reduced root.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { ReduceMotion, ReducedMotionConfig } from 'react-native-reanimated';
 import { getAnimatedStyle } from './harness/animatedStyle';
+import { touch } from './harness/touch';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameTable } from '@/components/GameTable';
 import { setMotionPreference } from '@/lib/accessibility';
@@ -79,7 +80,7 @@ describe('the score pill at the end of a round', () => {
 
     await advance(gains[0] - 100);
     expect(shownTotal()).toBe(BEFORE);
-    await fireEvent(screen.getByTestId('pile-area', HIDDEN), 'startShouldSetResponderCapture', { nativeEvent: { pageX: 0, pageY: 0 } });
+    await touch(screen.getByTestId('pile-area', HIDDEN));
     await advance(16);
     expect(shownTotal()).toBe(AFTER);
     expect(glow()).toBeGreaterThan(0.9);
