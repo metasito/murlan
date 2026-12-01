@@ -46,7 +46,6 @@ import type { SettledSelection } from "./selectionLeaves";
 import { DEAL_FLIGHT_MS, dealLeaveMs } from "@/lib/timeline/dealTimeline";
 import { clipOverflow, webDeps } from "@/lib/platform";
 import { dealEase, handDealArc } from "@/components/table/dealPose";
-import { handRowHeadroom } from "@/components/seatLayout";
 import { CARD_W, cardRadius, FIELD_SCALE, handCardSize, type HandCardSize } from "@/components/cardFaceModel";
 import type { CardFrom } from "@/components/flightPose";
 import { readHandArrival } from "@/components/table/exchangeModel";
@@ -214,6 +213,8 @@ interface CardItemProps {
   /** Ids drawn by an exchange flier instead, set on the UI thread on the frame it shows. */
   hidden?: SharedValue<string[]>;
   rects?: HandRects;
+  /** How far it rises when chosen: the row's `lift`. */
+  lift: number;
 }
 
 interface DrawnCard { liftY: SharedValue<number>; tilt: SharedValue<number>; shift: SharedValue<number> }
@@ -262,6 +263,7 @@ function CardItemBase({
   received = false,
   hidden,
   rects,
+  lift,
 }: CardItemProps) {
   const { left, bottom, rot: arcRot, shift: shiftX, hitW, restX, restY } = place;
   const { w: cardW, h: cardH } = size;
@@ -278,7 +280,7 @@ function CardItemBase({
     return () => cancelAnimation(halo);
   }, [received, halo]);
   const haloStyle = useAnimatedStyle(() => ({ opacity: halo.value }));
-  const selectLift = -handRowHeadroom(cardH);
+  const selectLift = -lift;
   const liftY = useOwnedValue(0);
   const tilt = useOwnedValue(0);
   const glow = useOwnedValue(0);
@@ -578,6 +580,7 @@ export const StraightHand = React.memo(function StraightHand({
   lifted,
   startCardId,
   handBottomPad = 0,
+  ceiling,
   deal,
   onOrigins,
 }: {
@@ -646,6 +649,8 @@ export const StraightHand = React.memo(function StraightHand({
    * Unused, so omittable, on any hand that never receives one.
    */
   handBottomPad?: number;
+  /** `TableLayout.handCeiling`, which a chosen card's lift stays under. */
+  ceiling: number;
   /** Absent while the table deals nothing, and the hand appears in place. */
   deal?: HandDeal;
   /** Each drawn card's resting pose, from the hand zone's centre, in field-card units — where a throw leaves from. */
@@ -686,8 +691,8 @@ export const StraightHand = React.memo(function StraightHand({
   // Solved above the empty-hand return so the scroll effect below it can be a hook.
   const ids = useMemo(() => cards.map((c) => c.id), [cards]);
   const row = useMemo(
-    () => layoutHandRow({ ids, arriving: arrivingIndex, held: heldId, size, roomW, availW, bottomPad: handBottomPad }),
-    [ids, arrivingIndex, heldId, size, roomW, availW, handBottomPad]
+    () => layoutHandRow({ ids, arriving: arrivingIndex, held: heldId, size, roomW, availW, bottomPad: handBottomPad, ceiling }),
+    [ids, arrivingIndex, heldId, size, roomW, availW, handBottomPad, ceiling]
   );
   const { totalW, scrollable, crop, visibleH, arcRise, tiltOverhang, topClearance, heldCeiling, strips } = row;
 
@@ -836,7 +841,7 @@ export const StraightHand = React.memo(function StraightHand({
   const lefts = strips.lefts;
   const refused = useMemo(() => rest.map((c) => giveableSet?.has(c.id) === false), [rest, giveableSet]);
   const shownIds = selection.shown;
-  const liftH = handRowHeadroom(cardH);
+  const liftH = row.lift;
   const tilt = selectTilt(reduceMotion);
   const fingerOn = (x: number, y: number): number | null => {
     'worklet';
@@ -1137,6 +1142,7 @@ export const StraightHand = React.memo(function StraightHand({
           received={card.id === receivedId}
           hidden={lifted}
           rects={handRow}
+          lift={row.lift}
           // An ungiveable card during an exchange is a button that reports
           // itself unavailable, rather than one that silently does nothing.
           disabled={disabled || giveable === false}

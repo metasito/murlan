@@ -63,6 +63,8 @@ const state = (over: Partial<GameState>): GameState => ({
 });
 
 const noop = () => {};
+/** The float opens a sentence with a refusal's words, which are written to sit inside one. */
+const sentence = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 
 const table = (gameState: GameState, onPlay: (ids: string[]) => void = noop) => (
   <SafeAreaProvider initialMetrics={METRICS}>
@@ -207,7 +209,7 @@ describe('tapping an unavailable GIOCA', () => {
   it('answers with the rigid haptic, the refusal sound and the reason in words', async () => {
     const r = await refusedTable();
 
-    expect(screen.queryByText(t('gameTable.playA11ySpokenWrongType'))).toBeNull();
+    expect(screen.queryByText(sentence(t('gameTable.playA11ySpokenWrongType')))).toBeNull();
 
     await act(async () => {
       fireEvent.press(screen.getByTestId('btn-gioca'));
@@ -217,7 +219,7 @@ describe('tapping an unavailable GIOCA', () => {
     expect(sounds().filter((s) => s === 'reject')).toHaveLength(1);
     expect(haptics()).not.toContain('notificationError');
     const hidden = { includeHiddenElements: true };
-    expect(within(screen.getByTestId('notice-rejectFloat', hidden)).getByText(t('gameTable.playA11ySpokenWrongType'), hidden)).toBeTruthy();
+    expect(within(screen.getByTestId('notice-rejectFloat', hidden)).getByText(sentence(t('gameTable.playA11ySpokenWrongType')), hidden)).toBeTruthy();
 
     await r.unmount();
   });

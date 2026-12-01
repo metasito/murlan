@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
   anchor: { position: "absolute", left: 0, top: 0, width: 0, height: 0 },
   wings: { position: "absolute", left: -WING.w / 2, top: -WING.h / 2, width: WING.w, height: WING.h, flexDirection: "row" },
   wing: { width: WING.w / 2, height: WING.h, borderRadius: WING.h, backgroundColor: RestAir.moth },
-  shadow: { position: "absolute", left: -SHADOW.w / 2, top: -SHADOW.h / 2, width: SHADOW.w, height: SHADOW.h, borderRadius: SHADOW.h, backgroundColor: RestAir.mothShadow, transform: [{ rotate: SHADOW.rot }] },
+  shadow: { position: "absolute", left: -SHADOW.w / 2, top: -SHADOW.h / 2, width: SHADOW.w, height: SHADOW.h, borderRadius: SHADOW.h, backgroundColor: RestAir.mothShadow, filter: `blur(${RestAir.mothShadowBlur}px)`, transform: [{ rotate: SHADOW.rot }] },
 });
 
 /** The mote's own box, at the origin: the animation moves it, and a zero-size box would not be composited. */
