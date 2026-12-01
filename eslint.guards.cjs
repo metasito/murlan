@@ -1435,7 +1435,7 @@ const GUARDS = [
         "const gr = CanvasKit.MakeWebGLContext(handle);",
         "const target = CanvasKit.MakeRenderTarget(gr, 10, 10);",
       ].join("\n"), hits: 7 },
-      { file: "lib/plant.ts", code: "const surface = Skia.Surface.MakeOffscreen(10, 10);", hits: 1 },
+      { file: "lib/canvaskit.ts", code: "const surface = Skia.Surface.MakeOffscreen(10, 10);", hits: 1 },
     ],
     spare: [
       'import { useImage } from "@shopify/react-native-skia";',
