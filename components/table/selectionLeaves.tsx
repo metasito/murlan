@@ -10,7 +10,7 @@ import { harnessState } from "./chrome";
 import { handLabel } from "./spokenLabels";
 import { playRefusalLabel } from "@/lib/table/playRefusal";
 import { giocaFace, readStagedPlay, type TableFacts } from "@/lib/table/stagedPlay";
-import { cardShortName, cardSpokenName } from "@/lib/cardNames";
+import { cardSpokenName, cardText } from "@/lib/cardNames";
 import { keySub } from "./noticeWidth";
 import { spokenComboName } from "@/lib/comboName";
 import { NO_SELECTION, settle, type Selection, type SelectionMode, type SelectionStore } from "./selection";
@@ -131,7 +131,7 @@ export function GiocaControl({
     <GiocaButton
       face={face}
       label={giving ? t("exchange.confirm") : t("gameTable.playLabelGioca")}
-      sub={giving ? (picked && cardShortName(picked)) : staged.combo && keySub(spokenComboName(staged.combo.type, t), scale, locale)}
+      sub={giving ? (picked && cardText(picked, t)) : staged.combo && keySub(spokenComboName(staged.combo.type, t), scale, locale)}
       rejectX={rejectX}
       flashStyle={flashStyle}
       glowStyle={glowStyle}

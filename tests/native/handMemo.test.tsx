@@ -51,7 +51,7 @@ const noop = () => {};
 const SELECTION = stillSelection();
 let store = storeOf();
 const view = (cards: Card[], onActivate: (id: string) => void) => (
-  <StraightHand
+  <StraightHand ceiling={Infinity}
     cards={cards}
     store={store}
     selection={SELECTION}
@@ -186,6 +186,7 @@ describe('cardItemPropsEqual compares every prop it is given', () => {
     received: [false, true],
     hidden: [{ value: [] }, { value: [] }],
     rects: [{ place: { x: 0 } }, { place: { x: 0 } }],
+    lift: [16, 12],
   };
   const equal = cardItemPropsEqual as (a: object, b: object) => boolean;
   const base = Object.fromEntries(keys.map((k) => [k, PAIRS[k]?.[0]]));

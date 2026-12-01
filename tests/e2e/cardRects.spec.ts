@@ -3,7 +3,7 @@
 // and through a bomb's kick, on a phone and on a 4:3 tablet (#1259 plan 4, task 11).
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
-import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
+import { DEAL_SIZE, exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { settled } from "./helpers/settle";
 import { tap, tapPoint } from "./helpers/press";
 import { HAND_ZONE } from "./helpers/selectors.ts";
@@ -214,7 +214,7 @@ for (const vp of VIEWPORTS) {
 test("on a 4:3 tablet, Tab onto a card the scrolled hand clips pans the row to it, and its rect follows", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: FOUR_THREE.width, height: FOUR_THREE.height });
-  await resumeSaved(page, baseURL!, offlineSave({ seats: 2 }), HELD);
+  await resumeSaved(page, baseURL!, offlineSave({ seats: 3, hand: DEAL_SIZE[3] }), HELD);
   await settled(page, 3_000, '[data-testid="game-table"]');
   // Measured about the centre at the unturned width: a tilted card's bounding box outgrows what the row can show.
   const hand = () =>
@@ -253,7 +253,7 @@ test("on a 4:3 tablet, Tab onto a card the scrolled hand clips pans the row to i
 test("on a 4:3 tablet, a mouse press on the scrolled hand's clipped edge card leaves the row where it is", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: FOUR_THREE.width, height: FOUR_THREE.height });
-  await resumeSaved(page, baseURL!, offlineSave({ seats: 2 }), HELD);
+  await resumeSaved(page, baseURL!, offlineSave({ seats: 3, hand: DEAL_SIZE[3] }), HELD);
   await settled(page, 3_000, '[data-testid="game-table"]');
   const row = () =>
     page.evaluate(() => {

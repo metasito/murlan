@@ -6,6 +6,7 @@ import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { getAnimatedStyle } from './harness/animatedStyle';
+import { touch } from './harness/touch';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setMotionPreference } from '@/lib/accessibility';
@@ -123,8 +124,7 @@ const pressable = (testID: string) => {
   return button !== null && button.props.accessibilityState?.disabled !== true;
 };
 const dim = () => getAnimatedStyle(screen.getByTestId('match-dim', HIDDEN)).opacity;
-const tap = () =>
-  fireEvent(screen.getByTestId('pile-area', HIDDEN), 'startShouldSetResponderCapture', { nativeEvent: { pageX: 0, pageY: 0 } });
+const tap = () => touch(screen.getByTestId('pile-area', HIDDEN));
 
 beforeEach(() => {
   jest.useFakeTimers();

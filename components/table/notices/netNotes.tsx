@@ -57,10 +57,13 @@ export function LeftTable({
   );
 }
 
-/** The pill's own box grown to the floor, its footprint unchanged: react-native-web ignores `hitSlop` on a Pressable. */
+/**
+ * The pill's own box grown to the floor, its footprint unchanged: react-native-web ignores `hitSlop` on a Pressable.
+ * `minHeight` holds the floor where the drawn pill comes out a fraction under its modelled height.
+ */
 function reach(kind: NoticeKind, scale: number) {
   const slop = Math.max(0, (TOUCH_TARGET_MIN - (noticeBox(kind, scale).height ?? 0)) / 2);
-  return { paddingVertical: slop, marginVertical: -slop };
+  return { paddingVertical: slop, marginVertical: -slop, minHeight: TOUCH_TARGET_MIN, justifyContent: "center" as const };
 }
 
 /** The next-hand vote at the open pill's foot: the tally as a count, lit and spent once the viewer has voted. */

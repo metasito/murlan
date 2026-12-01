@@ -51,7 +51,7 @@ function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeSt
       arrangement={{ arranged: HAND, moveTo, order: HAND.map((c) => c.id) }}
       exchange={{ ...exchange, giveableIds: undefined, lifted: makeMutable<string[]>([]) }}
       deal={{ key: 1, hand: undefined }}
-      geometry={{ availW: 600, roomW: 456, bottomPad: 0, scale: 1, onOrigins: () => {} }}
+      geometry={{ availW: 600, roomW: 456, bottomPad: 0, ceiling: Infinity, scale: 1, onOrigins: () => {} }}
       selection={{ store: storeOf(), ui: stillSelection(), onActivate: () => {} }}
     />
   );

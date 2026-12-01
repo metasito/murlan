@@ -92,6 +92,8 @@ export interface TurnTimerConfig {
    * countdown is only a display of it.
    */
   onExpire?: () => void;
+  /** The table that keeps this clock is holding it: it stands still and resumes with what was left (`TurnSlot.menuHolds`). */
+  held?: boolean;
 }
 
 export type TurnState = "matchOver" | "roundOver" | "dealing" | "yourTurn" | "turnOf";
@@ -200,7 +202,7 @@ export function turnPresentation(i: {
           seconds: timer?.seconds ?? 0,
           resetKey: turnResetKey,
           running: seatClock,
-          held: i.held,
+          held: i.held || timer?.held === true,
           onExpire: active ? timer?.onExpire : undefined,
         },
   };

@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Layer } from "@/lib/theme";
+import { Layer, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { OPENING_NOTICE_MS } from "@/lib/timeline/turnGates";
 import { useTranslation } from "@/lib/i18n";
-import { a11yHidden, A11yStatus } from "@/lib/a11y";
+import { a11yHidden, a11yState, A11yStatus } from "@/lib/a11y";
+import { positionLabel } from "@/lib/placement";
 import { getCardDisplayRank, getSuitSymbol, type StartReason } from "@/lib/game/gameEngine";
 import { NoticeDim, NoticeDisc, NoticeLine, NoticeName, NoticeTile, TableNotice } from "../TableNotice";
 import { panelParts } from "../noticeModel";
@@ -131,6 +132,33 @@ export function WhoStartsPanel({
   );
 }
 
+/** Where the viewer finished the round, over its held result; where the viewer moves the table on, a press continues. */
+export function RoundResultNote({ place, scale, onContinue }: { place: number; scale: number; onContinue?: () => void }) {
+  const { t } = useTranslation();
+  const headline = t("gameTable.roundFinished", { position: positionLabel(place, t) });
+  const hint = t("gameShared.startReasonDismiss");
+  const card = (
+    <View {...a11yHidden()}>
+      <TableNotice kind="roundResult" tone="neutral" scale={scale}>
+        <NoticeLine line="main">{headline}</NoticeLine>
+        {onContinue && <NoticeLine line="hint">{hint}</NoticeLine>}
+      </TableNotice>
+    </View>
+  );
+  return (
+    <>
+      <A11yStatus label={headline} />
+      {onContinue ? (
+        <Pressable testID="round-result-continue" style={styles.reach} onPress={onContinue} accessibilityLabel={`${headline}. ${hint}`} {...a11yState({ role: "button" })}>
+          {card}
+        </Pressable>
+      ) : (
+        card
+      )}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   gate: { ...StyleSheet.absoluteFill, zIndex: GATE_Z },
   layer: {
@@ -143,4 +171,5 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", alignItems: "center" },
   words: { flex: 1, minWidth: 0 },
+  reach: { minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN, justifyContent: "center" },
 });

@@ -404,7 +404,7 @@ describe("the middle band, the hand zone and the hand window", () => {
     let scrolled = 0;
     for (const { what, l } of tables) {
       for (const n of [5, 27]) {
-        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size: handCardSize(l.scale, false, false), roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad });
+        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size: handCardSize(l.scale, false, false), roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
         const rest = l.handWindow.w / 2 + row.left;
         if (row.scrollable) {
           scrolled++;

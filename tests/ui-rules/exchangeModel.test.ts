@@ -83,6 +83,19 @@ test("a watcher reads both seats in the third person", () => {
   }
 });
 
+test("a Joker is named in words, never by the card face's short index", () => {
+  for (const [rank, key] of [["joker_colored", "cardView.jokerColored"], ["joker_bw", "cardView.jokerBlack"]] as const) {
+    const joker: Card = { id: rank, rank, suit: null, isJoker: true };
+    const jokerPhase = { ...phase, cardFromLoser: joker };
+    const { pillNote } = notes(WINNER, {
+      shown: buildExchangeAnnounce(PLAYERS, jokerPhase, { received: joker }),
+      stages: stages({ receive: "rest", ready: true }),
+      live: readExchange({ players: PLAYERS, exchangePhase: jokerPhase } as unknown as GameState, WINNER, false),
+    });
+    assert.equal(pillNote?.text, `exchange.pileGivesYou {"from":"Ana","card":"${key}"}`);
+  }
+});
+
 test("after the phase has closed, the winner's give still reads as theirs", () => {
   const { chip, pillNote } = notes(WINNER, { shown: given, stages: stages({ receive: "landed", give: "rest", ready: true }), live: INACTIVE_EXCHANGE });
   assert.equal(chip, "exchange.chipTitle");

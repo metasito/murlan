@@ -731,6 +731,64 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
+      "roundResult": {
+        "main:gameTable.roundFinished": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 4432,
+          "chars": 11,
+          "fallback": [],
+          "slots": [
+            "position"
+          ]
+        },
+        "main:result.position1": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 713,
+          "chars": 2,
+          "fallback": [],
+          "slots": []
+        },
+        "main:result.position2": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 872,
+          "chars": 2,
+          "fallback": [],
+          "slots": []
+        },
+        "main:result.position3": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 888,
+          "chars": 2,
+          "fallback": [],
+          "slots": []
+        },
+        "main:result.position4": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 920,
+          "chars": 2,
+          "fallback": [],
+          "slots": []
+        },
+        "hint:gameShared.startReasonDismiss": {
+          "face": "regular",
+          "upper": true,
+          "tabular": false,
+          "units": 9712,
+          "chars": 20,
+          "fallback": [],
+          "slots": []
+        }
+      },
       "passed": {
         "text:gameShared.passedLabel": {
           "face": "bold",
@@ -738,6 +796,17 @@ export const TEXT_METRICS = {
           "tabular": false,
           "units": 2717,
           "chars": 5,
+          "fallback": [],
+          "slots": []
+        }
+      },
+      "trickWinner": {
+        "text:gameShared.you": {
+          "face": "bold",
+          "upper": true,
+          "tabular": false,
+          "units": 1003,
+          "chars": 2,
           "fallback": [],
           "slots": []
         }
@@ -1295,6 +1364,64 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
+      "roundResult": {
+        "main:gameTable.roundFinished": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 5341,
+          "chars": 13,
+          "fallback": [],
+          "slots": [
+            "position"
+          ]
+        },
+        "main:result.position1": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 1125,
+          "chars": 3,
+          "fallback": [],
+          "slots": []
+        },
+        "main:result.position2": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 1542,
+          "chars": 3,
+          "fallback": [],
+          "slots": []
+        },
+        "main:result.position3": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 1384,
+          "chars": 3,
+          "fallback": [],
+          "slots": []
+        },
+        "main:result.position4": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 1417,
+          "chars": 3,
+          "fallback": [],
+          "slots": []
+        },
+        "hint:gameShared.startReasonDismiss": {
+          "face": "regular",
+          "upper": true,
+          "tabular": false,
+          "units": 6954,
+          "chars": 15,
+          "fallback": [],
+          "slots": []
+        }
+      },
       "passed": {
         "text:gameShared.passedLabel": {
           "face": "bold",
@@ -1302,6 +1429,17 @@ export const TEXT_METRICS = {
           "tabular": false,
           "units": 3197,
           "chars": 6,
+          "fallback": [],
+          "slots": []
+        }
+      },
+      "trickWinner": {
+        "text:gameShared.you": {
+          "face": "bold",
+          "upper": true,
+          "tabular": false,
+          "units": 1629,
+          "chars": 3,
           "fallback": [],
           "slots": []
         }
@@ -1859,6 +1997,64 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
+      "roundResult": {
+        "main:gameTable.roundFinished": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 9228,
+          "chars": 21,
+          "fallback": [],
+          "slots": [
+            "position"
+          ]
+        },
+        "main:result.position1": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 713,
+          "chars": 2,
+          "fallback": [],
+          "slots": []
+        },
+        "main:result.position2": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 872,
+          "chars": 2,
+          "fallback": [],
+          "slots": []
+        },
+        "main:result.position3": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 888,
+          "chars": 2,
+          "fallback": [],
+          "slots": []
+        },
+        "main:result.position4": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 920,
+          "chars": 2,
+          "fallback": [],
+          "slots": []
+        },
+        "hint:gameShared.startReasonDismiss": {
+          "face": "regular",
+          "upper": true,
+          "tabular": false,
+          "units": 9619,
+          "chars": 20,
+          "fallback": [],
+          "slots": []
+        }
+      },
       "passed": {
         "text:gameShared.passedLabel": {
           "face": "bold",
@@ -1866,6 +2062,17 @@ export const TEXT_METRICS = {
           "tabular": false,
           "units": 2383,
           "chars": 5,
+          "fallback": [],
+          "slots": []
+        }
+      },
+      "trickWinner": {
+        "text:gameShared.you": {
+          "face": "bold",
+          "upper": true,
+          "tabular": false,
+          "units": 710,
+          "chars": 2,
           "fallback": [],
           "slots": []
         }

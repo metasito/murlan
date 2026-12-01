@@ -75,9 +75,9 @@ import {
   sharedTableStyles,
   harnessState,
 } from "@/components/table/chrome";
-import { WhoStartsPanel } from "@/components/table/notices/panels";
+import { RoundResultNote, WhoStartsPanel } from "@/components/table/notices/panels";
 import { lastPlayLabel, tableStrings, topBarLabel } from "@/components/table/spokenLabels";
-import { comboLabel as comboText, playerLabel } from "@/components/table/noticeModel";
+import { comboLabel as comboText, panelParts, playerLabel } from "@/components/table/noticeModel";
 import { canBeatPileOf, type TableFacts } from "@/lib/table/stagedPlay";
 import {
   createSelectionStore,
@@ -131,6 +131,7 @@ import {
   TOUCH_TARGET_MIN,
 } from "@/lib/theme";
 import { useTableFelt } from "@/lib/cosmetics";
+import { useTableChoices } from "@/context/SettingsContext";
 import { A11yStatus, A11yVeil, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
 import { useBenchHandle } from "@/lib/diagnostics";
 
@@ -158,6 +159,8 @@ const RAIL_Z = { zIndex: Layer.rail } as const;
 const HELD_CLOCK_Z = { zIndex: Layer.clock } as const;
 
 const NO_DISMISS = () => {};
+/** The menu glyph against its knob: the only way off the table, so it reads at a glance. */
+const MENU_GLYPH = 0.45;
 const NO_POINTS: Record<string, number> = {};
 const NO_DISCONNECTS: Record<number, { seconds: number; resetKey: string }> = {};
 const trickStart = () => event([{ kind: "trickStart" }]);
@@ -220,11 +223,15 @@ export interface GameTableProps {
   onExchangeReady?: () => void;
   /** Whether a deal is in flight; the offline table holds the round's opener until it lands. */
   onDealing?: (dealing: boolean) => void;
+  /** Whether the rail's settings sheet is open; the offline table holds the seat on move while it is. */
+  onMenuOpen?: (open: boolean) => void;
   /**
    * Present where a round ends on the table: the score pill's payoff runs, and this hears the
-   * landing that ended it, which the next round is timed from (`RoundEnding.deal`).
+   * landing that ended it, which the next round is timed from.
    */
   onRoundLanded?: (landsAt: number) => void;
+  /** Present where the viewer moves the table on from a round's result: it holds the pill open, and a tap no control takes, settling nothing, continues. */
+  roundResult?: { onContinue: () => void };
 
   turnTimer?: TurnTimerConfig;
   exchangeAnnouncement?: ExchangeAnnouncementSlot;
@@ -294,7 +301,9 @@ export function GameTable({
   onExchangeGive,
   onExchangeReady,
   onDealing,
+  onMenuOpen,
   onRoundLanded,
+  roundResult,
   turnTimer,
   exchangeAnnouncement,
   disconnectedSeats = NO_DISCONNECTS,
@@ -317,7 +326,7 @@ export function GameTable({
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useOrientedWindow();
   const portrait = usePortraitInterface();
-  const [playOnLeft, setPlayOnLeft] = useState(false);
+  const { playOnLeft, focusMode } = useTableChoices();
   const layout = React.useMemo(
     () => tableLayout({ width: W, height: H, insets: { top: insets.top, bottom: insets.bottom, left: insets.left, right: insets.right }, playOnLeft }),
     [W, H, insets.top, insets.bottom, insets.left, insets.right, playOnLeft]
@@ -335,11 +344,8 @@ export function GameTable({
   const deviceOffline = useDeviceOffline();
   const connectionNote = tableConnection(connection, deviceOffline, t);
 
-  // Whether the rail's settings sheet is open, and the two toggles it owns
-  // that live nowhere else: focus mode and the left-handed swap are a
-  // session's own choice, not a stored preference — sound, music and
-  // vibration are the persisted ones, which the sheet reads for itself.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const touchSpent = useRef(false);
   const [scoreOpen, setScoreOpen] = useState(false);
   // Who opens the round, held over the table for as long as that opening has
   // yet to be played. The opening ending is what turns the sentence into a
@@ -369,7 +375,6 @@ export function GameTable({
   const behindSheetOnly = a11yVeiled(veil.sheetOnly);
   const behindCoverOnly = a11yVeiled(veil.coverOnly);
   const clockVeil = a11yVeiled(veil.clock);
-  const [focusMode, setFocusMode] = useState(false);
   const closeSettings = useCallback(() => setSettingsOpen(false), [setSettingsOpen]);
 
   const focusFadeStyle = useFocusFade(focusMode);
@@ -509,13 +514,20 @@ export function GameTable({
   // whatever it was for, so the pill never costs a play. The pill's own box is left to
   // the pill, whose press toggles it.
   const closeScoreElsewhere = (e: GestureResponderEvent) => {
-    roundEnding.skip();
+    touchSpent.current = roundEnding.skip() || scoreOpen;
     matchEnding.skip();
     if (scoreOpen) {
       const hit = scorePillHitBox(1, 0, pillAnchor, TOUCH_TARGET_MIN);
       const { pageX: x, pageY: y } = e.nativeEvent;
       if (x < hit.x || x > hit.x + hit.w || y < hit.y || y > hit.y + hit.h) setScoreOpen(false);
     }
+    return false;
+  };
+  // Bubble, returning false: reached only by a touch no control claimed, so a knob, the
+  // pill or a sheet row never deals the next round on its way to what it was for, nor does
+  // the touch that settled the count or closed the opened panel.
+  const continueFromBareTable = () => {
+    if (!touchSpent.current && !settingsOpen) roundResult?.onContinue();
     return false;
   };
 
@@ -534,6 +546,9 @@ export function GameTable({
   useEffect(() => {
     onDealing?.(deal.dealing);
   }, [onDealing, deal.dealing]);
+  useEffect(() => {
+    onMenuOpen?.(settingsOpen);
+  }, [onMenuOpen, settingsOpen]);
   const giocaFacts = React.useMemo<TableFacts>(() => ({ ...facts, isMyTurn: turnShown }), [facts, turnShown]);
   const particles = useRef<ParticleEmitter>(null);
   const onDealt = useCallback(
@@ -677,10 +692,11 @@ export function GameTable({
   const roundEnding = useRoundEnding({
     ended: gameState.roundOver && !matchOver && (onRoundLanded !== undefined || roundVote !== null || leftTable !== null),
     landed,
-    hold: roundVote !== null || leftTable !== null,
+    hold: roundVote !== null || leftTable !== null || roundResult !== undefined,
     pileEmpty: trick.plays.length === 0,
     onLanded: onRoundLanded,
   });
+  const roundPlace = sideId && gameState.roundOver && !matchOver ? gameState.finishingOrder.indexOf(sideId) + 1 : 0;
   const roundShown = useRoundOutcome({ ended: gameState.roundOver && !matchOver, outcome, landed });
   const matchShown = useRoundOutcome({ ended: gameState.roundOver && matchOver, outcome: matchOutcome, landed });
   const shown = matchShown ?? roundShown;
@@ -927,7 +943,7 @@ export function GameTable({
   return (
     <CardTableProvider value={cardTable}>
     <CardCastContext.Provider value={cardCast}>
-    <View ref={tableRoot} testID="game-root" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere}>
+    <View ref={tableRoot} testID="game-root" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       {/* Felt — decoration only: one canvas that never carries game
           information (#1244), lit by the one lamp rig. */}
       <Animated.View
@@ -1042,10 +1058,10 @@ export function GameTable({
           </View>
         )}
 
-        {(leftTable || roundVote) && (
+        {(leftTable || roundVote || (roundResult && roundPlace > 0)) && (
           <Animated.View
             {...behindVeil}
-            testID={leftTable ? "left-table" : "round-vote"}
+            testID={leftTable ? "left-table" : roundVote ? "round-vote" : "round-result"}
             pointerEvents="box-none"
             style={[
               styles.voteSpot,
@@ -1057,7 +1073,10 @@ export function GameTable({
               {leftTable ? (
                 <LeftTable {...leftTable} live={leftTableLive} scale={scale} />
               ) : (
-                roundVote && <RoundVote {...roundVote} scale={scale} />
+                <View pointerEvents="box-none" style={[styles.roundResult, { gap: panelParts(scale).rowGap }]}>
+                  {roundPlace > 0 && <RoundResultNote place={roundPlace} scale={scale} onContinue={roundResult?.onContinue} />}
+                  {roundVote && <RoundVote {...roundVote} scale={scale} />}
+                </View>
               )}
             </A11yVeil>
           </Animated.View>
@@ -1115,7 +1134,7 @@ export function GameTable({
                 size={knobSize}
                 expanded={settingsOpen}
               >
-                <Ionicons name={settingsOpen ? "close" : "menu"} size={knobSize * 0.4} color={Colors.textMuted} {...a11yHidden()} />
+                <Ionicons name={settingsOpen ? "close" : "menu"} size={knobSize * MENU_GLYPH} color={Colors.textMuted} {...a11yHidden()} />
               </RailKnob>
             }
             bottom={
@@ -1135,10 +1154,6 @@ export function GameTable({
             bottomPad={frame.tableBottom}
             scale={scale}
             onClose={closeSettings}
-            focusMode={focusMode}
-            onToggleFocusMode={() => setFocusMode((v) => !v)}
-            playOnLeft={playOnLeft}
-            onTogglePlayOnLeft={() => setPlayOnLeft((v) => !v)}
             onExit={() => {
               closeSettings();
               onQuit();
@@ -1195,7 +1210,11 @@ export function GameTable({
                   onFlightEnd={onFlightDone}
                   onFlightClock={onFlightClock}
                   onSweepEnd={endSweep}
-                  trickWinner={trickWinnerTag === null ? null : players[trickWinnerTag.seat]?.name ?? ""}
+                  trickWinner={
+                    trickWinnerTag === null
+                      ? null
+                      : playerLabel(viewerOwnsSeat(trickWinnerTag.seat, viewerSeat, spectating), players[trickWinnerTag.seat]?.name ?? "", t)
+                  }
                   roomW={frame.fieldRoomW}
                   scale={scale}
                   hidden={startCardDue}
@@ -1296,6 +1315,7 @@ export function GameTable({
                     availW: layout.handWindow.w,
                     roomW: frame.handRoomW,
                     bottomPad: frame.bottomPad,
+                    ceiling: layout.handCeiling,
                     scale,
                     onOrigins: onHandOrigins,
                   }}
@@ -1356,6 +1376,7 @@ const styles = StyleSheet.create({
     pointerEvents: "box-none",
   },
   voteSpot: { position: "absolute", zIndex: BANNER_BAND_Z },
+  roundResult: { alignItems: "flex-end" },
 
   hudLeft: { position: "absolute", zIndex: Layer.moment },
   hudCentre: { position: "absolute", zIndex: Layer.moment },

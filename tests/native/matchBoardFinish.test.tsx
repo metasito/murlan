@@ -1,0 +1,47 @@
+// tests/native/matchBoardFinish.test.tsx — a lost match's board says where the viewer finished, as an
+// ordinal of the table's size, and the board's keys read as the table's keys do.
+import { describe, it, expect } from '@jest/globals';
+import React from 'react';
+import { StyleSheet } from 'react-native';
+import { render, screen } from '@testing-library/react-native';
+import { MatchBoardButtons, MatchWinnerBox, matchWinnerSpoken, type MatchWinner } from '@/components/table/matchBoard';
+import { t } from '@/lib/i18n';
+
+const HIDDEN = { includeHiddenElements: true };
+const lost = (place: number, of: number): MatchWinner => ({ name: 'Luan', mine: false, draw: false, line: 'Race to 21 · 21', finish: { place, of } });
+
+describe('the match board, lost', () => {
+  it.each([
+    [2, 4, 'You · 2nd of 4'],
+    [3, 3, 'You · 3rd of 3'],
+    [4, 4, 'You · 4th of 4'],
+    [2, 2, 'You · 2nd of 2'],
+  ])('names place %i of %i', async (place, of, words) => {
+    await render(<MatchWinnerBox winner={lost(place, of)} unit={1} height={252} />);
+    expect(screen.getByTestId('match-finish', HIDDEN).props.children).toBe(words);
+    expect(matchWinnerSpoken(lost(place, of), t)).toContain(words);
+  });
+
+  it('says nothing of a finish on a win', async () => {
+    await render(<MatchWinnerBox winner={{ name: 'Ana', mine: true, draw: false, line: 'Race to 21 · 21' }} unit={1} height={252} />);
+    expect(screen.queryByTestId('match-finish', HIDDEN)).toBeNull();
+  });
+});
+
+describe('the match board keys', () => {
+  it('are 40 tall at unit 1, label as the keys do, and keep the primary on the right', async () => {
+    await render(
+      <MatchBoardButtons
+        actions={{ onHome: () => {}, again: { onPress: () => {}, testID: 'btn-new-match' } }}
+        unit={1}
+        live
+      />
+    );
+    const faces = screen.getAllByTestId('board-key-face', HIDDEN);
+    expect(faces.map((f) => StyleSheet.flatten(f.props.style).height)).toEqual([40, 40]);
+    const labels = screen.getAllByTestId('board-key-label', HIDDEN).map((l) => StyleSheet.flatten(l.props.style));
+    expect(labels.every((s) => s.textTransform === 'uppercase' && Number(s.letterSpacing) > 0)).toBe(true);
+    const order = screen.getAllByRole('button', HIDDEN).map((b) => b.props.testID);
+    expect(order).toEqual(['btn-home', 'btn-new-match']);
+  });
+});

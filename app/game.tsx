@@ -29,7 +29,7 @@ export default function GameScreen() {
   const { resetGame, restored } = useLocalSession();
   const { exchangeAnnouncing, exchangeAnnounceData, chooseExchangeCard, acknowledgeExchange } = useLocalExchange();
   const { match, startNewMatch } = useLocalMatch();
-  const driver = useOfflineDriver();
+  const driver = useOfflineDriver(confirming !== null);
 
   useEffect(() => {
     if (!gameState) router.replace("/");
@@ -68,7 +68,9 @@ export default function GameScreen() {
       onExchangeGive={chooseExchangeCard}
       onExchangeReady={driver.onExchangeReady}
       onDealing={driver.onDealing}
+      onMenuOpen={driver.onMenuOpen}
       onRoundLanded={driver.onRoundLanded}
+      roundResult={driver.roundResult}
       onQuit={() =>
         setConfirming({
           title: t("offlineGame.quitConfirmTitle"),

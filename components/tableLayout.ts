@@ -21,6 +21,8 @@ export const RAIL_KNOB_ALIGN: Align = "center";
 
 /** The pile's least height: `pile.tsx` draws its area at least this tall, and `pile` is placed at it. */
 export const PILE_MIN_H = 80;
+/** The least air between the pile's foot and a lifted hand card, at scale 1. */
+export const PILE_HAND_GAP = 6;
 
 export interface Point { x: number; y: number }
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -91,6 +93,8 @@ export interface TableLayout {
   handZone: Rect;
   /** The span the hand row is drawn in between PASSA and GIOCA, centred on the hand zone, over its padding: a row wider than it scrolls under it. */
   handWindow: Rect;
+  /** How far above the hand window's floor a hand card may reach, lifted: the pile's foot, `PILE_HAND_GAP` short. */
+  handCeiling: number;
   /**
    * The absolute boxes in their parents: the bands and the hand zone in the table box, the seat
    * slots and the pile in the middle band, the hand window and the buttons in the hand zone.
@@ -205,6 +209,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     pile,
     handZone,
     handWindow,
+    handCeiling: handWindow.y + handWindow.h - (anchors.pile.y + CARD_H(scale * FIELD_SCALE) / 2 + PILE_HAND_GAP * scale),
     placed: {
       topBand: placeIn(table, topBand, "stretch", "start"),
       midBand: placeIn(table, midBand, "stretch", "stretch"),

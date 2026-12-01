@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState, useMemo } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState, useMemo, useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as feedback from "@/lib/device/feedback";
 import { SETTINGS_KEY as STORAGE_KEY } from "@/lib/storageKeys";
@@ -30,9 +30,17 @@ interface Settings {
   motion: MotionPreference;
   cardBack: CardBackId;
   tableFelt: TableFeltId;
+  /** PASSA and GIOCA swap sides, for a left thumb. */
+  playOnLeft: boolean;
+  focusMode: boolean;
 }
 
+/** What the game table lays itself out by. */
+export type TableChoices = Pick<Settings, "playOnLeft" | "focusMode">;
+
 interface SettingsContextValue extends Settings {
+  setPlayOnLeft: (v: boolean) => void;
+  setFocusMode: (v: boolean) => void;
   setSoundVolume: (v: number) => void;
   setMusicVolume: (v: number) => void;
   setHapticsEnabled: (v: boolean) => void;
@@ -55,6 +63,8 @@ const defaults: Settings = {
   motion: "system",
   cardBack: DEFAULT_CARD_BACK,
   tableFelt: DEFAULT_TABLE_FELT,
+  playOnLeft: false,
+  focusMode: false,
 };
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -90,6 +100,8 @@ function parseStored(v: Record<string, unknown>): Partial<Settings> {
   if (isMotionPreference(v.motion)) out.motion = v.motion;
   if (isCardBackId(v.cardBack)) out.cardBack = v.cardBack;
   if (isTableFeltId(v.tableFelt)) out.tableFelt = v.tableFelt;
+  if (typeof v.playOnLeft === "boolean") out.playOnLeft = v.playOnLeft;
+  if (typeof v.focusMode === "boolean") out.focusMode = v.focusMode;
   return out;
 }
 
@@ -138,6 +150,12 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setCosmetics(settings.cardBack, settings.tableFelt);
   }, [settings.cardBack, settings.tableFelt]);
 
+  useEffect(() => {
+    setTableChoices(settings.playOnLeft, settings.focusMode);
+  }, [settings.playOnLeft, settings.focusMode]);
+
+  useEffect(() => () => setTableChoices(defaults.playOnLeft, defaults.focusMode), []);
+
   const setSoundVolume = useCallback((v: number) =>
     setSettings((s) => withSound(s, withVolume(soundLevel(s), v))), []);
   const setMusicVolume = useCallback((v: number) =>
@@ -152,10 +170,16 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setSettings((s) => ({ ...s, cardBack: v })), []);
   const setTableFelt = useCallback((v: TableFeltId) =>
     setSettings((s) => ({ ...s, tableFelt: v })), []);
+  const setPlayOnLeft = useCallback((v: boolean) =>
+    setSettings((s) => ({ ...s, playOnLeft: v })), []);
+  const setFocusMode = useCallback((v: boolean) =>
+    setSettings((s) => ({ ...s, focusMode: v })), []);
 
   const contextValue = useMemo(
     () => ({
       ...settings,
+      setPlayOnLeft,
+      setFocusMode,
       setSoundVolume,
       setMusicVolume,
       setHapticsEnabled,
@@ -166,6 +190,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       settings,
+      setPlayOnLeft,
+      setFocusMode,
       setSoundVolume,
       setMusicVolume,
       setHapticsEnabled,
@@ -187,4 +213,29 @@ export function useSettings() {
   const ctx = useContext(SettingsContext);
   if (!ctx) throw new Error("useSettings must be used within SettingsProvider");
   return ctx;
+}
+
+let tableChoices: TableChoices = { playOnLeft: defaults.playOnLeft, focusMode: defaults.focusMode };
+const tableListeners = new Set<() => void>();
+
+function setTableChoices(playOnLeft: boolean, focusMode: boolean): void {
+  if (playOnLeft === tableChoices.playOnLeft && focusMode === tableChoices.focusMode) return;
+  tableChoices = { playOnLeft, focusMode };
+  tableListeners.forEach((fn) => fn());
+}
+
+function subscribeTableChoices(fn: () => void): () => void {
+  tableListeners.add(fn);
+  return () => tableListeners.delete(fn);
+}
+
+const readTableChoices = () => tableChoices;
+
+/**
+ * The table's own two choices, read without requiring the provider, as `GameSettingsSheet` explains: only
+ * the sheet, which changes them, depends on it being mounted above the table. A store rather than the
+ * context, so a volume slider's every step does not re-render the table.
+ */
+export function useTableChoices(): TableChoices {
+  return useSyncExternalStore(subscribeTableChoices, readTableChoices, readTableChoices);
 }

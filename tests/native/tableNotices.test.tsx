@@ -97,6 +97,8 @@ const STATE: GameState = {
 };
 const METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
 const noop = () => {};
+/** The float opens a sentence with a refusal's words, which are written to sit inside one. */
+const sentence = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 
 describe('the HUD combination pill', () => {
   it('is a notice plate, the only one in the top bar', async () => {
@@ -433,8 +435,8 @@ describe("the table's refusals and lines", () => {
       await fireEvent.press(screen.getByTestId('btn-gioca'));
     });
     expect(edge('notice-rejectFloat')).toBe(NoticePalette.float.bad.edge);
-    expect(within(screen.getByTestId('notice-rejectFloat', hidden)).getByText(t('gameTable.playA11ySpokenTooLow'), hidden)).toBeTruthy();
-    await waitFor(() => expect(said(t('gameTable.playA11ySpokenTooLow'))).toBe(1));
+    expect(within(screen.getByTestId('notice-rejectFloat', hidden)).getByText(sentence(t('gameTable.playA11ySpokenTooLow')), hidden)).toBeTruthy();
+    await waitFor(() => expect(said(sentence(t('gameTable.playA11ySpokenTooLow')))).toBe(1));
     await r.unmount();
   });
 
@@ -452,7 +454,7 @@ describe("the table's refusals and lines", () => {
     await act(async () => {
       await new Promise((done) => setTimeout(done, 20));
     });
-    expect(said(t('gameTable.playA11ySpokenTooLow'))).toBe(0);
+    expect(said(sentence(t('gameTable.playA11ySpokenTooLow')))).toBe(0);
     await r.unmount();
   });
 
