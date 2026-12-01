@@ -21,8 +21,6 @@ export const it: Record<keyof typeof en, string> = {
   "common.pointsAbbrev": "{{n}}pt",
   "term.mode.teams": "Squadre",
   "term.mode.freeForAll": "Tutti contro tutti",
-  "term.mode.teamsShort": "Squadre",
-  "term.mode.freeForAllShort": "Tutti contro tutti",
   "term.combo.single": "Singola",
   "term.combo.pair": "Coppia",
   "term.combo.triple": "Tris",
@@ -467,7 +465,6 @@ export const it: Record<keyof typeof en, string> = {
   "gameSettingsSheet.footnote": "Carte e tavolo si cambiano dal menu principale.",
 
   // ------------------------------------------------------------- offlineGame.*
-  "offlineGame.quitConfirmTitle": "Lasciare la partita?",
   "offlineGame.quitConfirmBody": "Vuoi lasciare la partita?",
   "offlineGame.quitConfirmConfirm": "Lascia",
   "offlineGame.saveDiscardedTitle": "Partita salvata non ripristinata",

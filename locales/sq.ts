@@ -37,8 +37,6 @@ export const sq: Record<keyof typeof en, string> = {
   "common.pointsAbbrev": "{{n}}p",
   "term.mode.teams": "Në çifte",
   "term.mode.freeForAll": "Të gjithë kundër të gjithëve",
-  "term.mode.teamsShort": "Çifte",
-  "term.mode.freeForAllShort": "Të gjithë kundër të gjithëve",
   "term.combo.single": "Letër teke",
   "term.combo.pair": "Dyshe",
   "term.combo.triple": "Treshe",
@@ -474,7 +472,6 @@ export const sq: Record<keyof typeof en, string> = {
   "gameSettingsSheet.footnote": "Letrat dhe tavolina ndryshohen nga menyja kryesore.",
 
   // ------------------------------------------------------------- offlineGame.*
-  "offlineGame.quitConfirmTitle": "Të largohesh nga ndeshja?",
   "offlineGame.quitConfirmBody": "Do të largohesh nga ndeshja?",
   "offlineGame.quitConfirmConfirm": "Largohu",
   "offlineGame.saveDiscardedTitle": "Ndeshja e ruajtur nuk u rikthye",
@@ -583,7 +580,7 @@ export const sq: Record<keyof typeof en, string> = {
   "ladder.cardTitle": "I klasifikuar",
   "ladder.ratingLabel": "Vlerësimi",
   "ladder.seasonLabel": "Sezoni {{season}}",
-  "ladder.seasonOfMonth": "Sezoni i {{month}}",
+  "ladder.seasonOfMonth": "Sezoni: {{month}}",
   "ladder.roundsLabel": "{{n}} raunde të klasifikuara",
   "ladder.provisional_one": "I përkohshëm – edhe 1 raund për të hyrë në renditje",
   "ladder.provisional_other": "I përkohshëm – edhe {{count}} raunde për të hyrë në renditje",

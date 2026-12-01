@@ -56,20 +56,18 @@ export function ModePicker({
   value,
   onChange,
   seats,
-  form = "full",
   compact = false,
 }: {
   value: GameMode;
   onChange: (mode: GameMode) => void;
   seats: number;
-  form?: "full" | "short";
   compact?: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <ChoiceChips
       choices={MODES.map((mode) => {
-        const label = modeLabel(mode, t, form);
+        const label = modeLabel(mode, t);
         const fits = modeFits(mode, seats);
         return {
           value: mode,

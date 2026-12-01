@@ -482,7 +482,7 @@ describe("a glossary word is keyed once, as term.*", () => {
    * Each locale's own count, exact: lower it when a repeat goes; a new one reads the key that
    * already holds the word. The key floor is the catalogue's size when this was set.
    */
-  const REPEATED_VALUES: Record<LocaleName, number> = { en: 75, it: 73, sq: 74 };
+  const REPEATED_VALUES: Record<LocaleName, number> = { en: 72, it: 70, sq: 72 };
   const KEY_FLOOR = 900;
 
   for (const name of LOCALE_NAMES) {
@@ -811,9 +811,13 @@ describe("no key outlives its last reader", () => {
     assert.deepEqual(orphans, [], `nothing reads these keys: ${orphans.join(", ")}`);
   });
 
+  test("the list of keys awaiting a reader only shrinks", () => {
+    assert.ok(AWAITING_READER.length <= 8, `${AWAITING_READER.length} keys await a reader: lower the bound as each is read`);
+  });
+
   test("a key awaiting its reader exists and still has none", () => {
     for (const key of AWAITING_READER) {
-      assert.ok(key in en, `${key} is not in en`);
+      for (const name of LOCALE_NAMES) assert.ok(key in LOCALES[name], `${key} is not in ${name}`);
       assert.ok(!namedKeys().has(key), `${key} is read now: delete it from AWAITING_READER`);
     }
   });

@@ -1048,7 +1048,7 @@ export const TEXT_METRICS = {
           "face": "bold",
           "upper": true,
           "tabular": false,
-          "units": 12754,
+          "units": 12516,
           "chars": 26,
           "fallback": [],
           "slots": []
@@ -1227,7 +1227,7 @@ export const TEXT_METRICS = {
           "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 7795,
+          "units": 7557,
           "chars": 20,
           "fallback": [],
           "slots": [
@@ -1240,7 +1240,7 @@ export const TEXT_METRICS = {
           "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 9529,
+          "units": 9291,
           "chars": 24,
           "fallback": [],
           "slots": [
@@ -1251,7 +1251,7 @@ export const TEXT_METRICS = {
           "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 11498,
+          "units": 11260,
           "chars": 27,
           "fallback": [],
           "slots": [
@@ -1262,7 +1262,7 @@ export const TEXT_METRICS = {
           "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 10191,
+          "units": 9953,
           "chars": 25,
           "fallback": [],
           "slots": [
@@ -1438,7 +1438,7 @@ export const TEXT_METRICS = {
           "face": "bold",
           "upper": true,
           "tabular": false,
-          "units": 2894,
+          "units": 2656,
           "chars": 7,
           "fallback": [],
           "slots": [

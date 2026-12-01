@@ -17,9 +17,8 @@ describe("copy findings hold in every locale", () => {
       assert.match(c["scorePill.race"], /(?:points|punti|pikë)$/);
     });
 
-    test(`${name}: both quit dialogs ask the same question`, () => {
-      assert.equal(c["offlineGame.quitConfirmTitle"], c["onlineGame.quitConfirmTitle"]);
-      assert.match(c["offlineGame.quitConfirmTitle"], /\?$/);
+    test(`${name}: the quit dialog asks a question`, () => {
+      assert.match(c["onlineGame.quitConfirmTitle"], /\?$/);
     });
 
     test(`${name}: an empty table is not set off by dashes`, () => {
