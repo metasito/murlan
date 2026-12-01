@@ -68,6 +68,7 @@ export const TABLE_TEXT = {
   },
   leftTable: { main: ["onlineGame.leftTableTitle"], sub: ["onlineGame.leftTableBody"] },
   passed: { text: ["gameShared.passedLabel"] },
+  trickWinner: { text: ["gameShared.you"] },
   reconnecting: { text: ["gameTable.seatReconnecting"] },
   vacated: { text: ["game.seatLeft"] },
   passFloat: { text: ["gameShared.passedLabel", "game.autoPassTitle"] },

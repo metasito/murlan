@@ -17,10 +17,11 @@ export type FloatInput = {
   withdrew?: boolean;
 };
 
+/** A refusal's words are written lowercase to sit inside a longer label; alone in the float they open a sentence. */
 export const raised = (standing: Float | null, kind: Float["kind"], text: string, live = true): Float => ({
   id: (standing?.id ?? 0) + 1,
   kind,
-  text,
+  text: text.charAt(0).toLocaleUpperCase() + text.slice(1),
   live,
 });
 

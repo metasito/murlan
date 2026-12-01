@@ -1177,7 +1177,11 @@ export function GameTable({
                   onFlightEnd={onFlightDone}
                   onFlightClock={onFlightClock}
                   onSweepEnd={endSweep}
-                  trickWinner={trickWinnerTag === null ? null : players[trickWinnerTag.seat]?.name ?? ""}
+                  trickWinner={
+                    trickWinnerTag === null
+                      ? null
+                      : playerLabel(viewerOwnsSeat(trickWinnerTag.seat, viewerSeat, spectating), players[trickWinnerTag.seat]?.name ?? "", t)
+                  }
                   roomW={frame.fieldRoomW}
                   scale={scale}
                   hidden={startCardDue}
