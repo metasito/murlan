@@ -35,9 +35,12 @@ export function useKeyClock(clock: CountdownClock, on: boolean): { left: SharedV
     const timers: ReturnType<typeof setTimeout>[] = [];
     timers.push(setTimeout(() => setEmberFor(key), Math.max(0, leftMs - CLOCK_RUNNING_OUT_SECONDS * 1000)));
     if (reduceMotion) {
-      const whole = Math.ceil(leftMs / 1000);
-      left.set(share(whole * 1000));
-      Array.from({ length: whole }, (_, i) => i).forEach((s) => timers.push(setTimeout(() => left.set(share(s * 1000)), leftMs - s * 1000)));
+      const tick = (ms: number) => {
+        left.set(share(Math.ceil(ms / 1000) * 1000));
+        const next = Math.min((Math.ceil(ms / 1000) - 1) * 1000, urgentMs);
+        if (next >= 0) timers.push(setTimeout(() => tick(next), ms - next));
+      };
+      tick(leftMs);
     } else {
       const run = (ms: number) => {
         left.set(ms / urgentMs);

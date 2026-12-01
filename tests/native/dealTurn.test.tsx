@@ -18,10 +18,7 @@ const chipReadsYourTurn = () =>
   within(screen.getByTestId('game-hud-stack')).queryByText(en['gameShared.yourTurn'], HIDDEN_TOO) !== null;
 const chipIsLit = () =>
   JSON.stringify(screen.getByTestId('turn-chip-dot', HIDDEN_TOO).props.style).includes(Colors.goldLit);
-const giocaIsLit = () => {
-  const label = within(screen.getByTestId('btn-gioca')).getByText(en['gameTable.playLabelGioca'], HIDDEN_TOO);
-  return StyleSheet.flatten(label.props.style).color === Colors.bg;
-};
+const giocaIsLit = () => screen.queryByTestId('gioca-face-dim', HIDDEN_TOO) === null;
 const handCardW = () => {
   const [card] = screen.getAllByTestId(/^hand-card-/, HIDDEN_TOO);
   return StyleSheet.flatten(card.props.style).width as number;
