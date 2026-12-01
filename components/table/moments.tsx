@@ -27,6 +27,7 @@ import { pileBursts } from "@/components/impact";
 import { BombFx, Layer, makeShadow, withAlpha, Motion, Scrim } from "@/lib/theme";
 import { useLandingReaction } from "@/components/table/useLandingReaction";
 import { useBombBeat } from "@/components/table/useBombBeat";
+import type { Rect } from "@/components/tableLayout";
 import type { LandingSignal } from "@/components/table/useFlightClock";
 
 // The prototype's own literal colours for this one effect — a lamp exploding
@@ -265,21 +266,50 @@ function Wave({
 // order — CLAUDE.md's invariant, and the iOS renderer is why.
 const BURST_Z = Layer.band;
 
+/** The felt the burst is drawn on, as a box in the burst's own parent, and where the impact stands in it: past this edge a ring would paint over the rail and the keys. */
+export interface BurstField { left: number; top: number; width: number; height: number; anchorX: number; anchorY: number }
+
+/** The felt between the table's top edge and the hand zone, which the keys stand in: the top and middle bands. */
+export function burstField({ pile, topBand, midBand }: { pile: Rect; topBand: Rect; midBand: Rect }): BurstField {
+  return {
+    left: midBand.x - pile.x,
+    top: topBand.y - pile.y,
+    width: midBand.w,
+    height: midBand.y + midBand.h - topBand.y,
+    anchorX: pile.x + pile.w / 2 - midBand.x,
+    anchorY: pile.y + pile.h / 2 - topBand.y,
+  };
+}
+
 /**
  * The bomb's three layers, centred on the impact point — the same point
  * `PileLayer` draws the pile at. Rendered as a sibling of it inside the
  * table's own centre section. Each fires on the contact frame of a landing
  * that `pileBursts` (impact.ts) answers yes for.
  */
-export function BombBurst({ landing, scale }: { landing: SharedValue<LandingSignal>; scale: number }) {
-  return (
-    <View pointerEvents="none" style={[momentStyles.overlay, { zIndex: BURST_Z }]}>
-      <View style={momentStyles.anchor}>
-        {WAVE_RINGS.map((ring, i) => (
-          <Wave key={i} index={i} landing={landing} scale={scale} delayMs={ring.delay} durationMs={ring.duration} />
-        ))}
-        <Flare landing={landing} scale={scale} />
+export function BombBurst({ landing, scale, field }: { landing: SharedValue<LandingSignal>; scale: number; field?: BurstField }) {
+  const rings = (
+    <>
+      {WAVE_RINGS.map((ring, i) => (
+        <Wave key={i} index={i} landing={landing} scale={scale} delayMs={ring.delay} durationMs={ring.duration} />
+      ))}
+      <Flare landing={landing} scale={scale} />
+    </>
+  );
+  if (!field) {
+    return (
+      <View pointerEvents="none" style={[momentStyles.overlay, { zIndex: BURST_Z }]}>
+        <View style={momentStyles.anchor}>{rings}</View>
       </View>
+    );
+  }
+  return (
+    <View
+      testID="bomb-field"
+      pointerEvents="none"
+      style={[momentStyles.field, { left: field.left, top: field.top, width: field.width, height: field.height, zIndex: BURST_Z }]}
+    >
+      <View style={[momentStyles.anchor, { left: field.anchorX, top: field.anchorY }]}>{rings}</View>
     </View>
   );
 }
@@ -336,5 +366,6 @@ const momentStyles = StyleSheet.create({
   // A zero-size point at the impact centre — Flare/Wave each centre on
   // it with their own negative half-size offset.
   anchor: { position: "absolute", width: 0, height: 0 },
+  field: { position: "absolute", overflow: "hidden" },
   centered: { position: "absolute" },
 });

@@ -21,7 +21,7 @@ import { a11yHidden, a11yState } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { Colors, Font, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Radius, Shadow, Spacing, TopEdgeLight, Tracking, Type } from "@/lib/theme";
+import { Colors, Font, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Radius, Shadow, Spacing, TopEdgeLight, Tracking, Type, withAlpha } from "@/lib/theme";
 import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { keyLabelTracking, tableFontSize } from "@/components/cardFaceModel";
 import { KEY_BORDER, KEY_SUB_FS } from "@/components/seatLayout";
@@ -278,6 +278,8 @@ export function PassaButton({
 
 const KEY_RING_GAP = 3;
 const KEY_RING_STROKE = 2;
+/** The path the ring runs along, faint under it, so what has run reads as spent rather than as a broken outline. */
+const KEY_RING_TRACK_ALPHA = 0.22;
 
 type RingPiece =
   | { kind: "bar"; at: number; len: number; axis: "x" | "y"; dir: 1 | -1; box: { left: number; top: number; width: number; height: number } }
@@ -360,6 +362,7 @@ export function KeyClockRing({ left, ember, size, scale }: { left: SharedValue<n
       {...a11yHidden()}
       style={[styles.ring, { top: -gap, left: -gap, width: box, height: box }, shown]}
     >
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: r, borderWidth: stroke, borderColor: withAlpha(color, KEY_RING_TRACK_ALPHA) }]} />
       {pieces.map((piece) =>
         piece.kind === "bar" ? (
           <RingBar key={piece.at} piece={piece} left={left} perimeter={perimeter} color={color} />
