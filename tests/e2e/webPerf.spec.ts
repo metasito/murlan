@@ -22,6 +22,7 @@ import { cardLabel, YOUR_TURN_PREFIX } from "./helpers/labels";
 import { HAND_CARDS, TABLE_STATE } from "./helpers/selectors";
 import { PAST_HOLD_MS } from "./helpers/press";
 import { skiaOnSoftware, untilSkiaFelt } from "./helpers/tableTrace";
+import { compositeFailures, traced } from "./helpers/restTrace";
 import { COUNTED, countRenders, startRenderCounts, TAKE_RENDER_COUNTS, type RenderCounts } from "./helpers/renderCounters";
 import type { TraceFrame } from "../../lib/e2eTrace";
 import { actingSeat, applyMove, dealCards, type GameState } from "../../lib/game/gameEngine.ts";
@@ -214,35 +215,6 @@ interface RestReport {
   heapMB: number;
 }
 
-interface TraceEvent {
-  name: string;
-  ph: string;
-  ts: number;
-  args?: { data?: Record<string, unknown> };
-}
-
-const REST_CATEGORIES = [
-  "devtools.timeline",
-  "blink.animations",
-  "blink.user_timing",
-  "disabled-by-default-devtools.timeline",
-  "disabled-by-default-devtools.timeline.frame",
-].join(",");
-
-/** Runs `during` under a trace of the page and returns the events it recorded, with the CDP session still open for `DOM.describeNode`. */
-async function traced(page: Page, during: () => Promise<void>): Promise<{ events: TraceEvent[]; cdp: CDPSession }> {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("DOM.enable");
-  const events: TraceEvent[] = [];
-  cdp.on("Tracing.dataCollected", (chunk) => void events.push(...(chunk.value as unknown as TraceEvent[])));
-  await cdp.send("Tracing.start", { categories: REST_CATEGORIES, transferMode: "ReportEvents" });
-  await during();
-  const done = new Promise<void>((resolve) => cdp.once("Tracing.tracingComplete", () => resolve()));
-  await cdp.send("Tracing.end");
-  await done;
-  return { events, cdp };
-}
-
 /** Per-second cost of a table left alone for `ms`, on the figures § 5 of the plan lists. */
 async function restCost(page: Page, ms: number): Promise<RestReport & { histogram: Record<string, number> }> {
   const cdp = await page.context().newCDPSession(page);
@@ -294,28 +266,6 @@ async function restCost(page: Page, ms: number): Promise<RestReport & { histogra
     heapMB: +(heap.usedSize / 2 ** 20).toFixed(1),
     histogram: Object.fromEntries(Object.entries(histogram).filter(([, n]) => n > seconds)),
   };
-}
-
-/** Compositor failures Chrome logged while `open` ran, by the element they ran on. Chrome writes an `Animation` event when an animation starts, or fails to, so the trace has to cover the table opening. */
-async function compositeFailures(page: Page, open: () => Promise<void>): Promise<{ total: number; failed: { name: string; target: string; flags: number }[] }> {
-  const { events, cdp } = await traced(page, open);
-  const animations = events.filter((e) => e.name === "Animation" && e.ph === "b");
-  const failed = [];
-  for (const e of animations.filter((a) => a.args?.data?.compositeFailed)) {
-    const data = e.args!.data!;
-    let target = "gone";
-    try {
-      const { node } = await cdp.send("DOM.describeNode", { backendNodeId: Number(data.nodeId) });
-      const attrs = node.attributes ?? [];
-      const id = attrs[attrs.indexOf("data-testid") + 1];
-      target = `${node.nodeName.toLowerCase()}${id ? `[${id}]` : ""}`;
-    } catch {
-      // The element a rebuilt animation ran on is gone by now.
-    }
-    failed.push({ name: String(data.displayName ?? data.name ?? ""), target, flags: Number(data.compositeFailed) });
-  }
-  await cdp.detach();
-  return { total: animations.length, failed };
 }
 
 /** What a 3 s trace at rest shows requesting animation frames, by the function that asked. The wrapper goes in before the page loads. */
@@ -820,8 +770,8 @@ test.describe("rest attribution", () => {
 
   test("the ambient animations are all on the compositor", async ({ page, baseURL }) => {
     const seen = await compositeFailures(page, () => openRestingTable(page, baseURL!));
-    perfLine("composite", { animations: seen.total, failed: seen.failed });
-    expect(seen.total, "the trace saw no animation start").toBeGreaterThan(10);
+    perfLine("composite", seen);
+    expect(Object.values(seen.started).reduce((a, b) => a + b, 0), "the trace saw no animation start").toBeGreaterThan(10);
   });
 
   test.describe("with reduced motion", () => {

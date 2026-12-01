@@ -1,0 +1,87 @@
+// tests/e2e/ambientCadence.spec.ts — a table at rest asks the compositor for a frame only when something visible changes
+// (rule 51, ADR-0020): every ambient animation runs on the compositor, and the tracks hold their value between the steps the eye can see.
+import type { Page } from "@playwright/test";
+import { test, expect } from "./fixtures";
+import { openSeededGame } from "./helpers/offlineSeed";
+import { compositeFailures, traced } from "./helpers/restTrace";
+import { TABLE } from "./helpers/selectors";
+import { skiaOnSoftware, untilSkiaFelt } from "./helpers/tableTrace";
+
+const VIEWPORT = { width: 874, height: 402 };
+const RESTED = () => (window as unknown as { murlanTrace: { frames: { lamp?: { rested: boolean } }[] } }).murlanTrace.frames.at(-1)?.lamp?.rested === true;
+/** The moth's two anchors: nothing else in the air is an unnamed child of a child. */
+const MOTH = '[data-testid="air"] > div > div:not([data-testid])';
+const STEPS_ONE = /^steps\(1(, (end|jump-end))?\)$/;
+const STEPS_ANY = /^steps\(\d+/;
+
+test.use({ reducedMotion: "no-preference", deviceScaleFactor: 1, viewport: VIEWPORT });
+
+async function restedTable(page: Page, baseURL: string): Promise<void> {
+  await skiaOnSoftware(page);
+  await openSeededGame(page, baseURL, 4);
+  await page.locator(TABLE).waitFor();
+  await untilSkiaFelt(page);
+  await page.waitForFunction(RESTED, undefined, { timeout: 60_000 });
+  await expect(page.locator('[data-testid="felt-end-b"]')).toHaveCount(1);
+}
+
+/** The easing of every keyframe but the last of the first animation on each of up to `count` elements matching `selector`, or on the parent of the first when `parent`. */
+function easings(page: Page, selector: string, count: number, parent = false) {
+  return page.evaluate(
+    ([selector, count, parent]) => {
+      const out: { n: number; easings: string[] }[] = [];
+      for (const found of document.querySelectorAll(selector as string)) {
+        const el = parent ? found.parentElement! : found;
+        const a = el.getAnimations()[0];
+        if (!a) continue;
+        const kf = (a.effect as KeyframeEffect).getKeyframes();
+        out.push({ n: kf.length, easings: kf.slice(0, -1).map((k) => String(k.easing)) });
+        if (out.length >= (count as number)) break;
+      }
+      return out;
+    },
+    [selector, count, parent] as const
+  );
+}
+
+test("every ambient animation runs on the compositor", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  const seen = await compositeFailures(page, () => restedTable(page, baseURL!));
+  const total = Object.values(seen.started).reduce((a, b) => a + b, 0);
+  expect(total, `animations the trace saw start: ${JSON.stringify(seen.started)}`).toBeGreaterThanOrEqual(10);
+  expect(seen.started["div[air-mote]"] ?? 0, "motes started").toBeGreaterThan(0);
+  expect(seen.failed, `animations Chrome kept off the compositor: ${JSON.stringify(seen.failed)}`).toEqual([]);
+});
+
+test("end B, the gloss and the motes hold their value between steps", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await restedTable(page, baseURL!);
+
+  const [endB] = await easings(page, '[data-testid="felt-end-b"]', 1, true);
+  expect(endB?.n ?? 0, "end B's keyframes").toBeGreaterThan(100);
+  expect(endB!.easings.filter((e) => !STEPS_ONE.test(e)), "end B keyframes that interpolate").toEqual([]);
+
+  const [gloss] = await easings(page, '[data-testid="card-gloss"] *', 1);
+  expect(gloss?.n ?? 0, "a gloss track's keyframes").toBeGreaterThan(50);
+  expect(gloss!.easings.filter((e) => !STEPS_ONE.test(e)), "gloss keyframes that interpolate").toEqual([]);
+
+  const motes = await easings(page, '[data-testid="air-mote"]', 3);
+  expect(motes.length, "motes with an animation").toBe(3);
+  for (const m of motes) expect(m.easings.filter((e) => !STEPS_ANY.test(e)), "mote keyframes that interpolate").toEqual([]);
+});
+
+test("a rested table draws a frame only when something visible changed", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await restedTable(page, baseURL!);
+  await page.addStyleTag({ content: `${MOTH} { animation: none !important; opacity: 0 !important; }` });
+  expect(await page.locator(MOTH).count(), "the moth's two anchors").toBe(2);
+  const { events, cdp } = await traced(page, async () => {
+    // fixed wait on purpose: counting frames over elapsed time
+    await page.waitForTimeout(3_000);
+  });
+  await cdp.detach();
+  const count = (name: string) => events.filter((e) => e.name === name).length;
+  const [drawn, begun] = [count("DrawFrame"), count("BeginFrame")];
+  expect(begun, "the trace saw no frames begin").toBeGreaterThan(60);
+  expect(drawn, `drawn ${drawn} of ${begun} begun`).toBeLessThanOrEqual(0.85 * begun);
+});

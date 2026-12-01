@@ -313,3 +313,49 @@ describe("the mote light after a freeze", () => {
     });
   }
 });
+
+describe("a mote track held at 30 Hz", () => {
+  const tracks = buildMoteTracks(createAir(mulberry32(1261)), LIGHT);
+  type Frame = { opacity: number; transform: { translateX: number; translateY: number }[]; animationTimingFunction?: number };
+  const stopsOf = (kf: object) =>
+    Object.entries(kf as Record<string, Frame>)
+      .map(([k, f]) => ({ t: (parseFloat(k) / 100) * SPAN_S, f }))
+      .sort((a, b) => a.t - b.t);
+  const at = (stops: ReturnType<typeof stopsOf>, s: number, held: boolean) => {
+    let k = 0;
+    while (k < stops.length - 2 && stops[k + 1]!.t <= s) k++;
+    const [a, b] = [stops[k]!, stops[k + 1]!];
+    const u = b.t > a.t ? Math.min(1, Math.max(0, (s - a.t) / (b.t - a.t))) : 0;
+    const w = held ? Math.floor(u * (a.f.animationTimingFunction ?? 1)) / (a.f.animationTimingFunction ?? 1) : u;
+    return {
+      o: a.f.opacity + (b.f.opacity - a.f.opacity) * w,
+      x: a.f.transform[0]!.translateX + (b.f.transform[0]!.translateX - a.f.transform[0]!.translateX) * w,
+      y: a.f.transform[1]!.translateY + (b.f.transform[1]!.translateY - a.f.transform[1]!.translateY) * w,
+    };
+  };
+
+  test("stays within 0.3 pt and 0.02 alpha of the linear one", () => {
+    let dp = 0;
+    let da = 0;
+    for (const tr of tracks.motes.slice(0, 8)) {
+      const linear = stopsOf(moteKeyframes(tracks, tr));
+      const held = stopsOf(moteKeyframes(tracks, tr, { hz: 30, fn: (n) => n }));
+      for (let ms = 0; ms < SPAN_S * 1000; ms += 7) {
+        const [l, h] = [at(linear, ms / 1000, false), at(held, ms / 1000, true)];
+        if (Math.abs(l.x - h.x) > 100 || Math.abs(l.y - h.y) > 100) continue;
+        dp = Math.max(dp, Math.hypot(l.x - h.x, l.y - h.y));
+        da = Math.max(da, Math.abs(l.o - h.o));
+      }
+    }
+    assert.ok(dp <= 0.3, `${dp} pt`);
+    assert.ok(da <= 0.02, `${da} alpha`);
+  });
+
+  test("steps each segment by its length at the rate", () => {
+    const tr = tracks.motes[0]!;
+    const stops = stopsOf(moteKeyframes(tracks, tr, { hz: 30, fn: (n) => n }));
+    assert.ok(stops.length > 100);
+    stops.slice(0, -1).forEach((s, k) => assert.equal(s.f.animationTimingFunction, Math.max(1, Math.round((stops[k + 1]!.t - s.t) * 30)), `stop ${k}`));
+    assert.equal(stops[stops.length - 1]!.f.animationTimingFunction, undefined);
+  });
+});
