@@ -179,7 +179,7 @@ const GLYPH_ADVANCE_EM = 0.55;
 export const LETTER_SPACING = -0.5;
 
 export function isWideRank(rank: string): boolean {
-  return rank.length > 1 && rank !== "JK";
+  return rank.length > 1;
 }
 
 export function rankFontSize(rank: string, h: number): number {
@@ -309,6 +309,27 @@ export function courtArtRect(w: number, h: number) {
     width: w * (COURT_ART_BOX.x1 - COURT_ART_BOX.x0),
     height: h * (COURT_ART_BOX.y1 - COURT_ART_BOX.y0),
   };
+}
+
+// The Joker's index is the word stacked a letter per line, as printed decks do, with the
+// filled or open star below it. Its art is the brand's hat (assets/images/cards/README.md).
+export const JOKER_INDEX = "JOKER";
+const JOKER_LETTER_RATIO = 10 / FACE_H;
+const JOKER_LINE_EM = 0.82;
+const JOKER_ART_W = 0.6;
+const JOKER_ART_ASPECT = 360 / 260;
+
+export function jokerIndex(h: number) {
+  const fontSize = h * JOKER_LETTER_RATIO;
+  const lineHeight = fontSize * JOKER_LINE_EM;
+  const starSize = h * INDEX_SUIT_SIZE * 0.8;
+  return { fontSize, lineHeight, starSize, starY: rankInset(h) + JOKER_INDEX.length * lineHeight + starSize * 0.75 };
+}
+
+export function jokerArtRect(w: number, h: number) {
+  const width = w * JOKER_ART_W;
+  const height = width / JOKER_ART_ASPECT;
+  return { left: (w - width) / 2, top: (h - height) / 2, width, height };
 }
 
 /** Ranks drawn as a pip field. Aces and courts are drawn differently. */

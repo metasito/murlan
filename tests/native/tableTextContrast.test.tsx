@@ -524,11 +524,11 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/seats.tsx:seatStyles.countBubbleTextLast": { plate: "seatStyles.countBubbleLast" },
   "components/table/seats.tsx:seatStyles.oppName": MEASURED,
   "components/table/seats.tsx:seatStyles.oppNameActive": MEASURED,
-  "components/table/settingsSheet.tsx:sheetStyles.rowLabel": { gradient: SHEET },
-  "components/table/settingsSheet.tsx:sheetStyles.rowHint": { gradient: SHEET },
+  "components/table/settingsSheet.tsx:sheetStyles.rowLabel": { gradient: SHEET, plate: "sheetStyles.group" },
+  "components/table/settingsSheet.tsx:sheetStyles.rowHint": { gradient: SHEET, plate: "sheetStyles.group" },
   "components/table/settingsSheet.tsx:sheetStyles.header": { gradient: SHEET },
   "components/table/settingsSheet.tsx:sheetStyles.foot": { gradient: SHEET },
-  "components/table/settingsSheet.tsx:sheetStyles.exitLabel": { gradient: Gradient.garnet },
+  "components/table/settingsSheet.tsx:sheetStyles.exitLabel": { gradient: SHEET, plate: "sheetStyles.exit" },
 };
 
 /** A disabled control's label is held to the large-text bar, WCAG's floor for inactive UI. */
@@ -751,7 +751,7 @@ describe("the audit sees what a text scan of `key: {` could not", () => {
       const sources = new Map([[CARD_VIEW, asSource(CARD_VIEW, text)], [TABLE_TEXT_FILE, asSource(TABLE_TEXT_FILE, "export function TableText() {}")]]);
       return unreadIn(CARD_VIEW, tableTextIn(CARD_VIEW, sources.get(CARD_VIEW)!, tableTextGraph(sources)));
     };
-    const withBottom = (ink: string) => real.replace("{ top: undefined, bottom: inset, color },", `{ top: undefined, bottom: inset, ${ink} },`);
+    const withBottom = (ink: string) => real.replace('{ top: "auto", bottom: inset, color },', `{ top: "auto", bottom: inset, ${ink} },`);
     assert.ok(withBottom("color: Colors.cardPaperEdge") !== real, "the plant found nothing to replace");
     assert.deepEqual(inCard(real), []);
     assert.deepEqual(inCard(withBottom("color: color")), []);

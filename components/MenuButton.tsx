@@ -87,9 +87,10 @@ export function MenuButton({
             start={{ x: 0, y: 0 }}
             end={{ x: 0.35, y: 1 }}
             style={StyleSheet.absoluteFill}
+            {...a11yHidden()}
           />
         )}
-        {variant !== 'ghost' && <View pointerEvents="none" style={styles.topHighlight} />}
+        {variant !== 'ghost' && <View pointerEvents="none" style={styles.topHighlight} {...a11yHidden()} />}
         {loading ? (
           <ActivityIndicator color={variant === 'primary' ? Colors.bg : Colors.gold} />
         ) : (
@@ -142,7 +143,7 @@ const styles = StyleSheet.create({
 });
 
 const shellShadows = StyleSheet.create({
-  primary: Shadow.gold,
+  primary: Shadow.button,
   secondary: Shadow.dark,
   danger: Shadow.dark,
   ghost: Shadow.dark,

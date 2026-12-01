@@ -25,7 +25,7 @@ describe('the signed-out home screen with nothing saved', () => {
     const heroes = await screen.findAllByTestId('home-hero', { includeHiddenElements: true });
     expect(heroes).toHaveLength(1);
     const name = String(heroes[0].props.accessibilityLabel);
-    expect(name).toContain(t('home.playOnline'));
+    expect(name).toContain(t('quickmatch.title'));
     expect(name).toContain(t('home.playOnlineSignedOut'));
     expect(screen.queryByText(t('home.resumeGame'), { includeHiddenElements: true })).toBeNull();
 

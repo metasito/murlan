@@ -1238,7 +1238,7 @@ export function GameTable({
               <View style={[styles.handSlot, layout.placed.handWindow]}>
               {wentOut ? (
                 <View style={[styles.finishedRow, { height: handVisibleH(handCardH) }]}>
-                  <WaitingLine scale={scale} />
+                  {!gameState.roundOver && <WaitingLine scale={scale} />}
                 </View>
               ) : (
                 <HandRow

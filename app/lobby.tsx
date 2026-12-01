@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
 } from "react-native";
+import { SectionLabel } from "@/components/SectionLabel";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,10 +17,11 @@ import type { PlayerSetupConfig } from "@/context/GameContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { useLocalSession } from "@/context/gameHooks";
 import { useAuth } from "@/context/AuthContext";
-import { GameMode, MatchLength, teamForSeat } from "@/lib/game/gameEngine";
+import { GameMode, MatchLength, modeFits, teamForSeat } from "@/lib/game/gameEngine";
 import { BOT_PERSONALITIES, botSeatNames, getBotPersonality } from "@/lib/game/botPersonalities";
 import { DifficultyLadder } from "@/components/DifficultyLadder";
-import { Colors, Spacing, Radius, FontSize } from '@/lib/theme';
+import { Avatar, DIAMETER } from "@/components/Avatar";
+import { Colors, Spacing, FontSize, Type } from '@/lib/theme';
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuButton } from "@/components/MenuButton";
 import { MatchLengthPicker, ModePicker, SeatCountPicker } from "@/components/lobbyPickers";
@@ -28,62 +30,54 @@ import { a11yHidden } from "@/lib/a11y";
 
 type LobbyMode = "bot" | "local";
 
+const NOTE_ICON = 12;
+/** Below these the difficulty chips drop under the name rather than squeeze it. */
+const NAME_MIN = 96;
+const LADDER_MIN = 220;
+
 interface PlayerRowProps {
   config: PlayerSetupConfig;
   team: "A" | "B" | undefined;
   onChange: (config: PlayerSetupConfig) => void;
-  isHuman?: boolean;
+  isYou: boolean;
+  isLast: boolean;
 }
 
-function PlayerRow({ config, team, onChange, isHuman }: PlayerRowProps) {
+function PlayerRow({ config, team, onChange, isYou, isLast }: PlayerRowProps) {
   const { t } = useTranslation();
   const isBot = config.type === "bot";
 
-  const teamLabel = team ? t("lobby.team", { team }) : null;
-
   return (
-    <View style={styles.playerRow}>
-      <View style={styles.playerTopLine}>
-        <View style={styles.playerAvatar}>
-          <LinearGradient
-            colors={
-              isHuman
-                ? [Colors.gold, Colors.goldDark]
-                : [Colors.bgElevated, Colors.bgSurface]
-            }
-            style={styles.avatarGradient}
-          >
-            <Ionicons
-              name={isHuman ? "person" : "hardware-chip"}
-              size={18}
-              color={isHuman ? Colors.bgCard : Colors.textSecondary}
-              {...a11yHidden()}
-            />
-          </LinearGradient>
-        </View>
-
+    <View style={[styles.playerRow, !isLast && styles.playerRowDivided]}>
+      <Avatar name={config.name} size="lg" ring={isYou} bot={isBot} />
+      <View style={styles.playerBody}>
         <View style={styles.playerInfo}>
-          <Text style={styles.playerName}>{config.name}</Text>
-          {teamLabel && (
-            <Text
-              style={[
-                styles.teamBadge,
-                { color: team === "A" ? Colors.accent : Colors.gold },
-              ]}
-            >
-              {teamLabel}
+          <Text style={styles.playerName} numberOfLines={1}>{config.name}</Text>
+          {team && (
+            <Text style={[styles.teamTag, { color: team === "A" ? Colors.accent : Colors.gold }]}>
+              {t("lobby.team", { team })}
             </Text>
           )}
         </View>
+        {isBot && (
+          <View style={styles.playerLadder}>
+            <DifficultyLadder
+              personality={config.personality}
+              onChange={(id) => onChange({ ...config, personality: id })}
+              a11yName={config.name}
+            />
+          </View>
+        )}
       </View>
+    </View>
+  );
+}
 
-      {isBot && (
-        <DifficultyLadder
-          personality={config.personality}
-          onChange={(id) => onChange({ ...config, personality: id })}
-          a11yName={config.name}
-        />
-      )}
+function LockedNote({ text }: { text: string }) {
+  return (
+    <View style={styles.note}>
+      <Ionicons name="lock-closed" size={NOTE_ICON} color={Colors.textMuted} {...a11yHidden()} />
+      <Text style={styles.noteText}>{text}</Text>
     </View>
   );
 }
@@ -181,26 +175,30 @@ export default function LobbyScreen() {
       onPress={handleStart}
       disabled={!bootSettled}
       variant="primary"
-      size="lg"
+      size={isLandscape ? "md" : "lg"}
       icon={<Ionicons name="play" size={20} color={Colors.bg} />}
       accessibilityLabel={t("lobby.start")}
     />
   );
 
+  const teamsLocked = !modeFits("teams", playerCount);
+
   const configSection = (
     <>
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>{t("lobby.playerCountLabel")}</Text>
+        <SectionLabel>{t("lobby.playerCountLabel")}</SectionLabel>
         <SeatCountPicker value={playerCount} onChange={handleCountChange} mode={gameMode} />
+        {gameMode === "teams" && <LockedNote text={t("room.teamsNeedFour")} />}
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>{t("lobby.modeLabel")}</Text>
+        <SectionLabel>{t("lobby.modeLabel")}</SectionLabel>
         <ModePicker value={gameMode} onChange={setGameMode} seats={playerCount} form={isLandscape ? "short" : "full"} />
+        {teamsLocked && <LockedNote text={t("room.teamsNeedFour")} />}
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>{t("lobby.formatLabel")}</Text>
+        <SectionLabel>{t("lobby.formatLabel")}</SectionLabel>
         <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} />
       </View>
     </>
@@ -208,14 +206,17 @@ export default function LobbyScreen() {
 
   const playerListSection = (
     <View style={styles.section}>
-      <Text style={styles.sectionLabel}>{t("lobby.playersLabel")}</Text>
-      <View style={styles.playerList}>
+      <SectionLabel>{t("lobby.playersLabel")}</SectionLabel>
+      <View>
         {players.map((p, i) => (
           <PlayerRow
             key={i}
             config={p}
             team={teamForSeat(i, players.length, gameMode)}
-            isHuman={p.type === "human"} onChange={(c) => handlePlayerChange(i, c)} />
+            isYou={i === 0}
+            isLast={i === players.length - 1}
+            onChange={(c) => handlePlayerChange(i, c)}
+          />
         ))}
       </View>
     </View>
@@ -280,52 +281,46 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.xs,
     gap: Spacing.lg,
   },
-  section: { gap: Spacing.cosy },
-  sectionLabel: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: FontSize.xs,
-    color: Colors.textMuted,
-    letterSpacing: 2,
-  },
-  playerList: {
-    gap: Spacing.sm,
-  },
+  section: { gap: Spacing.sm },
+  note: { flexDirection: "row", alignItems: "center", gap: Spacing.slim },
+  noteText: { ...Type.caption, flexShrink: 1 },
   playerRow: {
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radius.md,
-    padding: Spacing.wide,
-    gap: Spacing.snug,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  playerTopLine: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: Spacing.cosy,
+    paddingVertical: Spacing.cosy,
   },
-  playerAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.full,
-    overflow: "hidden",
+  playerRowDivided: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
   },
-  avatarGradient: {
+  playerBody: {
     flex: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "center",
+    columnGap: Spacing.cosy,
+    rowGap: Spacing.sm,
   },
   playerInfo: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: NAME_MIN,
+    minHeight: DIAMETER.lg,
+    justifyContent: "center",
+    gap: Spacing.xxs,
+  },
+  playerLadder: {
+    flexGrow: 1,
+    flexBasis: LADDER_MIN,
   },
   playerName: {
-    fontFamily: "Rajdhani_600SemiBold",
-    fontSize: FontSize.md,
+    fontFamily: "Rajdhani_700Bold",
+    fontSize: FontSize.lg,
     color: Colors.text,
   },
-  teamBadge: {
-    fontFamily: "Inter_500Medium",
+  teamTag: {
+    fontFamily: "Inter_600SemiBold",
     fontSize: FontSize.xs,
-    marginTop: Spacing.xxs,
     letterSpacing: 0.5,
   },
   startContainer: {

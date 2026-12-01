@@ -36,7 +36,7 @@ const SIZED_AT_RUNTIME: [string, number, string][] = [
   ["components/table/actions.tsx", 2, "PASSA and GIOCA take `actionBtnSize(scale)`, floored at ACTION_BTN_FLOOR"],
   ["components/table/chrome.tsx", 1, "the rail's knobs take `physicalTouchTarget(scale)`, floored at TOUCH_TARGET_MIN"],
   ["components/MenuButton.tsx", 1, "the box is `styles[size]`, one of three steps the scan reads as declared styles in their own right"],
-  ["components/table/settingsSheet.tsx", 1, "the exit button's box is the gradient it wraps, floored at `physicalTouchTarget(scale)`"],
+  ["components/table/settingsSheet.tsx", 1, "the exit button's box takes `minHeight: physicalTouchTarget(scale)` inline"],
   ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `PX.btnH * u` pill inside a box grown to the floor"],
   ["components/table/notices/netNotes.tsx", 2,"the end-match and next-round votes paint a pill notice inside a box `reach` grows to the floor"],
   ["app/(online)/room.tsx", 1, "an invite row takes `{ height: ROW_H }` inline, and ROW_H is the token"],
@@ -48,20 +48,18 @@ const SIZED_AT_RUNTIME: [string, number, string][] = [
  * `sweepSizes` call in `tests/e2e/tapTargets.spec.ts` that measures it on a rendered screen.
  */
 const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
-  ["components/DifficultyLadder.tsx", 1, "a ladder segment, `flex: 1` in the ladder row", "offline lobby"],
+  ["components/FormField.tsx", 1, "a form's quiet link, its own label plus padding", "sign-in"],
   ["components/HistoryRow.tsx", 1, "a history row, the list's full width", "profile, after a round"],
   ["components/NotificationBanner.tsx", 1, "the banner body, the banner's full width", "notification banner"],
   ["components/ReplayControls.tsx", 1, "a move row, the move list's full width", "replay"],
   ["components/SegmentedControl.tsx", 1, "a segment, `flex: 1` in the track", "leaderboard"],
-  ["components/SettingsModal.tsx", 5, "rows filling the modal's width", "settings"],
+  ["components/SettingsModal.tsx", 4, "rows filling the modal's width", "settings"],
   ["components/table/settingsSheet.tsx", 1, "a sheet row, the sheet's full width", "table settings sheet"],
   ["components/table/notices/hud.tsx", 1, "Riprova, the whole lost pill: its words plus the gold key", "turn pill, connection lost"],
-  ["app/(online)/index.tsx", 3, "the modal's cancel and confirm buttons, `flex: 1` in its row", "join-room modal"],
   ["app/(online)/room.tsx", 2, "copy and share, an icon plus a label", "room, waiting for players"],
-  ["app/auth.tsx", 1, "a tab, `flex: 1` in the tab bar", "sign-in"],
-  ["app/index.tsx", 6, "the hero, the mode tiles, the rules link, the avatar and the invite buttons, each a labelled block", "home"],
+  ["app/index.tsx", 8, "the hero, the mode tiles, the bottom nav, the sign-in pill, the profile chip, the avatar, the friends and ranking pills and the invite button, each a labelled block", "home"],
   ["app/profile.tsx", 1, "a door row, the card's full width", "profile"],
-  ["app/rules.tsx", 2, "an FAQ question and the tutorial link, each a labelled row", "rules"],
+  ["app/rules.tsx", 1, "an FAQ question, a labelled row", "rules, questions"],
 ];
 
 /**
@@ -92,6 +90,24 @@ const imports = (source: string, object: string) =>
   new RegExp(String.raw`import\s[^;]*\b${object}\b[^;]*from`).test(source);
 
 /**
+ * `source` with every size naming a numeric constant it declares (`minHeight: ROW_H` beside
+ * `const ROW_H = 52;`) written as that number, so the box reads as declared. A name bound to
+ * anything else — an expression, an import — stays a name, and the box stays undeclared.
+ */
+export function inlineSizeConstants(source: string): string {
+  const values = new Map(
+    [...source.matchAll(/^\s*(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*=\s*(\d+(?:\.\d+)?)\s*;/gm)].map((m) => [
+      m[1],
+      m[2],
+    ])
+  );
+  return source.replace(
+    /\b((?:min)?(?:Height|Width|height|width)\s*:\s*)([A-Z][A-Z0-9_]*)\b/g,
+    (all, head: string, name: string) => (values.has(name) ? head + values.get(name) : all)
+  );
+}
+
+/**
  * Every pressable node in the app, with the box its declared styles give it, per dimension.
  *
  * A style sheet and the node wearing it need not share a file — `rotateOverlay.tsx` wears
@@ -105,7 +121,7 @@ const imports = (source: string, object: string) =>
  * why the caller refuses it rather than judging it.
  */
 export function pressableBoxes(files: string[], read: (rel: string) => string): Candidate[] {
-  const sources = new Map(files.map((f) => [f, blankComments(read(f))]));
+  const sources = new Map(files.map((f) => [f, inlineSizeConstants(blankComments(read(f)))]));
   const sheets = new Map([...sources].map(([f, s]) => [f, styleSheetEntries(s)]));
   const declaredIn = new Map<string, string>();
   for (const [, entries] of sheets) {
@@ -220,6 +236,8 @@ test("every control whose width comes from layout is measured by a named sweep",
 // suite on an improvement, and the cheapest fix in that moment is to lower it
 // again, until the guard means nothing. Keep the slack.
 const PRESSABLE_FLOOR = 60;
+// A share rather than a count, for the same reason: it does not move when controls are shared out.
+const MEASURED_SHARE = 0.7;
 
 test("the scan finds the app's controls, and reads a real box", () => {
   const candidates = pressableBoxes(scannedFiles(repoRoot), read);
@@ -235,9 +253,10 @@ test("the scan finds the app's controls, and reads a real box", () => {
     filesWithControls.size > 10,
     `controls found in only ${filesWithControls.size} files — the reader has stopped parsing`
   );
+  const measured = candidates.filter((c) => c.width !== null || c.height !== null).length;
   assert.ok(
-    candidates.filter((c) => c.width !== null || c.height !== null).length > 50,
-    "no candidate has a box the reader could measure"
+    measured / candidates.length >= MEASURED_SHARE,
+    `the reader measured only ${measured} of ${candidates.length} candidates`
   );
   // MenuButton is the in-repo reference for what this project considers a correct control.
   const md = styleSheetEntries(read("components/MenuButton.tsx")).get("sizeStyles.md");
@@ -265,6 +284,27 @@ test("a box has to clear the floor in both dimensions, and only its own", () => 
     height: 20,
   });
   assert.deepEqual(box("minHeight: TOUCH_TARGET_MIN"), { width: null, height: 44 });
+});
+
+test("a size named by a constant the file declares reads as its value, under the floor too", () => {
+  const seeded = new Map([
+    [
+      "components/Rows.tsx",
+      `const ROW_H = 52;\nconst SHORT = 36;\nconst SUM = ROW_H + 4;\n` +
+        `const styles = StyleSheet.create({ row: { minHeight: ROW_H, width: SHORT }, sum: { height: SUM } });\n` +
+        `export const A = () => <Pressable style={styles.row} onPress={go} />;\n` +
+        `export const B = () => <Pressable style={styles.sum} onPress={go} />;\n`,
+    ],
+  ]);
+  const found = pressableBoxes([...seeded.keys()], (f) => seeded.get(f)!);
+  assert.deepEqual(
+    found.map((c) => [c.width, c.height]),
+    [
+      [36, 52],
+      [null, null],
+    ]
+  );
+  assert.equal(measuresUp(found[0]), false, "a constant under the floor is still under it");
 });
 
 test("a pressable cannot borrow a same-named style from a file it does not import", () => {

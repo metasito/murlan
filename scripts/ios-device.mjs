@@ -348,7 +348,7 @@ async function benchServe(ip, gates, resumeFile, skip) {
   const collector = spawn(process.execPath, [path.join(ROOT, "scripts", "diagnostics-collector.mjs"), file], { cwd: ROOT, stdio: "inherit" });
   process.on("exit", () => stopChild(collector));
   if (gates) collector.on("exit", (code) => fail(`The diagnostics collector exited (${code}); no rows can land.`));
-  console.log(`• Bench build installed. Tap the Murlan icon on the iPhone (or open ${benchUrl(ip, skip)}, not both) and leave it face up.`);
+  console.log(`• Bench build installed. Tap the Murlan Royale icon on the iPhone (or open ${benchUrl(ip, skip)}, not both) and leave it face up.`);
   if (skip.length) console.log(`• Resuming ${path.basename(file)}: skipping ${skip.join(", ")}.`);
   if (!gates) return;
   console.log("• Waiting for the run to finish (pauses and interruptions are fine; Ctrl-C and rerun with --resume any time)…");
@@ -357,7 +357,7 @@ async function benchServe(ip, gates, resumeFile, skip) {
   const head = !timedOut
     ? ""
     : names.length === 0
-      ? "No run reached the collector in 7 days: is the phone on this PC's Wi-Fi, and was the Murlan icon tapped?\n\n"
+      ? "No run reached the collector in 7 days: is the phone on this PC's Wi-Fi, and was the Murlan Royale icon tapped?\n\n"
       : "The run did not finish within 7 days; unfinished scenarios are missing.\n\n";
   const out = path.join(ROOT, "diagnostics", `${stamp}.md`);
   writeFileSync(out, `Device bench, ${pass ? "every gate passed" : "NOT every gate passed"} (${path.basename(file)}).\n\n${head}${markdown}\n`);

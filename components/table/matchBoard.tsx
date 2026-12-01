@@ -28,6 +28,8 @@ export interface MatchBoardActions {
   again: { onPress: () => void; testID: string; tally?: { votes: number; total: number; voted: boolean } } | null;
 }
 
+const CAPS_TRACKING_EM = 0.14;
+
 const PX = {
   box: 150,
   ring: 48,
@@ -35,13 +37,12 @@ const PX = {
   ringBorder: 1.5,
   between: 6,
   ringBelow: 4,
-  labelTracking: 2,
-  nameTracking: 1,
+  labelTracking: FontSize.xs * CAPS_TRACKING_EM,
+  nameTracking: 0.5,
   nameGlow: 14,
   btnH: 30,
-  btnPadH: 16,
+  btnPadH: 18,
   btnGap: 10,
-  btnTracking: 2,
   rating: 118,
   ratingAround: 9,
   ratingGap: 5,
@@ -69,7 +70,7 @@ function ratingSpoken(rating: MatchRating | undefined, t: ReturnType<typeof useT
 
 function MatchRatingSlot({ rating, unit: u }: { rating: MatchRating; unit: number }) {
   const { t } = useTranslation();
-  const small = { fontSize: tableFontSize(FontSize.xxs, u), letterSpacing: PX.labelTracking * u };
+  const small = { fontSize: tableFontSize(FontSize.xs, u), letterSpacing: PX.labelTracking * u };
   return (
     <View
       testID="match-rating-slot"
@@ -109,7 +110,7 @@ function winnerLabel(winner: MatchWinner, t: ReturnType<typeof useTranslation>["
 
 export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinner; unit: number; height: number }) {
   const { t } = useTranslation();
-  const label = tableFontSize(FontSize.xxs, u);
+  const label = tableFontSize(FontSize.xs, u);
   return (
     <View {...a11yHidden()} testID="match-winner" style={[styles.box, { width: PX.box * u, height, gap: PX.between * u }]}>
       <View
@@ -173,7 +174,7 @@ export function MatchBoardButtons({ actions, unit: u, live }: { actions: MatchBo
           live={live}
         />
       ) : (
-        <TableText style={[styles.label, { fontSize: tableFontSize(FontSize.xxs, u), letterSpacing: PX.labelTracking * u }]}>
+        <TableText style={[styles.label, { fontSize: tableFontSize(FontSize.xs, u), letterSpacing: PX.labelTracking * u }]}>
           {t("result.tableStops")}
         </TableText>
       )}
@@ -217,11 +218,8 @@ export function BoardButton({
         )}
         <TableText
           {...a11yHidden()}
-          style={[
-            styles.btnText,
-            primary && styles.btnTextPrimary,
-            { fontSize: tableFontSize(FontSize.xs, u), letterSpacing: PX.btnTracking * u },
-          ]}
+          numberOfLines={1}
+          style={[styles.btnText, primary && styles.btnTextPrimary, { fontSize: tableFontSize(FontSize.sm, u) }]}
         >
           {label}
         </TableText>
@@ -240,12 +238,12 @@ const styles = StyleSheet.create({
     borderRightWidth: StyleSheet.hairlineWidth,
     borderRightColor: Colors.goldMuted,
   },
-  ring: { alignItems: "center", justifyContent: "center", borderColor: Colors.gold, backgroundColor: Colors.goldMuted },
+  ring: { alignItems: "center", justifyContent: "center", borderColor: Colors.goldStrong, backgroundColor: Colors.goldMuted },
   label: { fontFamily: "Rajdhani_600SemiBold", color: Colors.textMuted, textTransform: "uppercase", textAlign: "center" },
-  name: { fontFamily: "Rajdhani_700Bold", color: Colors.text, textTransform: "uppercase", textAlign: "center" },
+  name: { fontFamily: "Rajdhani_700Bold", color: Colors.text, textAlign: "center" },
   nameMine: { color: Colors.goldLit, textShadowColor: withAlpha(Colors.goldLit, 0.5) },
-  rating: { alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.goldMuted },
-  ratingLine: { fontFamily: "Rajdhani_700Bold", color: Colors.text, textAlign: "center" },
+  rating: { alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.goldSoft },
+  ratingLine: { fontFamily: "Rajdhani_700Bold", color: Colors.text, textAlign: "center", fontVariant: ["tabular-nums"] },
   ratingGain: { color: Colors.goldLit },
   ratingLoss: { color: Colors.copper },
   actions: { flexDirection: "row", alignItems: "center" },
@@ -254,10 +252,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: Colors.goldStrong,
+    borderColor: Colors.gold,
     backgroundColor: withAlpha(Colors.bg, 0.8),
   },
   btnPrimary: { borderColor: Colors.goldLit },
-  btnText: { fontFamily: "Rajdhani_700Bold", color: Colors.text, textTransform: "uppercase" },
-  btnTextPrimary: { color: Colors.badgeInk },
+  btnText: { fontFamily: "Rajdhani_700Bold", color: Colors.gold },
+  btnTextPrimary: { color: Colors.bg },
 });

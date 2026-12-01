@@ -182,7 +182,7 @@ for (const size of SIZES) {
     await page.getByRole("button", { name: "Chiudi impostazioni" }).click();
     await settled(page, 1500);
 
-    await page.getByRole("button", { name: "Offline" }).click();
+    await page.getByRole("button", { name: copy["lobby.titleVsBot"] }).click();
     await settled(page, 1500);
     await expectNoBuriedControls(page, "offline lobby, 2 players", 8);
 
@@ -288,7 +288,7 @@ for (const size of SIZES) {
 
     await openApp(page, baseURL!);
     await registerNewAccount(page, uniqueUsername("tapp"));
-    await page.getByRole("button", { name: "Il mio profilo" }).click();
+    await page.getByRole("button", { name: copy["profile.title"] }).click();
     await settled(page, 3000);
     await expectNoBuriedControls(page, "profile", 2);
     await sweepSizes(page, "profile");
@@ -401,15 +401,16 @@ for (const size of SIZES.filter((s) => s.width > s.height)) {
 // UI-01: a plain View with no ScrollView/maxHeight overflowed the backdrop on
 // any viewport shorter than ~725pt — every phone in landscape, an iPhone SE
 // in portrait, a laptop browser window. 568pt is inside that range.
-test("settings scrolls to the delete-account button at a short viewport", async ({ page, baseURL }) => {
+// Signed out, so its last control is Terms; the account buttons show only to an account.
+test("settings scrolls to its last control at a short viewport", async ({ page, baseURL }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1200, height: 568 });
   await openApp(page, baseURL!);
   await page.getByRole("button", { name: "Impostazioni" }).click();
 
-  const deleteBtn = page.getByRole("button", { name: "Elimina account" });
-  await deleteBtn.scrollIntoViewIfNeeded();
-  await expect(deleteBtn).toBeInViewport();
+  const last = page.getByRole("button", { name: "Termini d'uso" });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
 });
 
 // The home's quiet row is pinned to the bottom edge (`marginTop: "auto"`),
@@ -451,7 +452,7 @@ test("every menu screen stays capped at 1920 wide", async ({ page, baseURL }) =>
 
   // Profile and leaderboard are reached from the home menu, before ever
   // visiting the online lobby.
-  await page.getByRole("button", { name: "Il mio profilo" }).click();
+  await page.getByRole("button", { name: copy["profile.title"] }).click();
   await settled(page, 1500);
   await page.getByRole("button", { name: /classifica/i }).first().click();
   await settled(page, 1500);

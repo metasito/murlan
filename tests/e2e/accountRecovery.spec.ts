@@ -24,7 +24,7 @@ test("account recovery — verify a fresh address, then reset a forgotten passwo
   // ── register, then verify from the "check your email" interstitial ──────
   await page.getByRole("button", { name: "Accedi", exact: true }).click();
   await page.waitForURL(/\/auth/);
-  await page.getByRole("tab", { name: "Registrati" }).click();
+  await page.getByRole("tab", { name: copy["auth.tabRegister"] }).click();
   await page.getByRole("textbox", { name: "Nome utente" }).fill(username);
   await page.getByRole("textbox", { name: "Email" }).fill(email);
   await page.getByRole("textbox", { name: "Password" }).fill(originalPassword);
@@ -75,7 +75,11 @@ test("account recovery — verify a fresh address, then reset a forgotten passwo
   // ── sign in with the new password ────────────────────────────────────
   await page.getByRole("textbox", { name: "Nome utente" }).fill(username);
   await page.getByRole("textbox", { name: "Password" }).fill(newPassword);
-  await page.getByRole("button", { name: "Entra", exact: true }).click();
+  // Home's own "Accedi" pill stays mounted, at no size, under /auth.
+  await page
+    .getByRole("button", { name: copy["auth.submitLogin"], exact: true })
+    .filter({ visible: true })
+    .click();
   await page.waitForURL((url) => !url.pathname.startsWith("/auth"));
 
   expect(consoleErrors.entries, "no console errors/warnings during account recovery").toEqual([]);

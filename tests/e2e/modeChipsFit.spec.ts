@@ -73,7 +73,7 @@ test("every lobby's mode chips show their whole word, in it and sq, portrait and
     await page.setViewportSize(ORIENTATIONS.portrait);
     await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
     await page.goto(baseURL!);
-    await page.getByRole("button", { name: L["home.modeOffline"], exact: true }).click();
+    await page.getByRole("button", { name: L["lobby.titleVsBot"], exact: true }).click();
     await expectWholeWords(
       page,
       {
@@ -85,7 +85,7 @@ test("every lobby's mode chips show their whole word, in it and sq, portrait and
 
     await page.setViewportSize(ORIENTATIONS.portrait);
     await page.goto(baseURL!);
-    await page.getByRole("button", { name: L["home.modePlayWithFriends"] }).click();
+    await page.getByRole("button", { name: L["onlineLobby.title"] }).click();
     const short = [L["term.mode.freeForAllShort"], L["term.mode.teamsShort"]];
     await expectWholeWords(page, { portrait: short, landscape: short }, `${name} /(online)`);
   }

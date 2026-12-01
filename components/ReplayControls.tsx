@@ -20,7 +20,7 @@ import {
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { getCardDisplayRank } from "@/lib/game/gameEngine";
 import type { ReplayDto, ReplayMoment } from "@/lib/game/replay";
-import { Colors, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, FontSize, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import type { TFn } from "@/lib/i18n";
@@ -28,7 +28,8 @@ import { comboName, spokenComboName } from "@/lib/comboName";
 
 
 const SCRUB_TRACK_H = 4;
-const SCRUB_THUMB = 14;
+const SCRUB_THUMB = 16;
+const SCRUB_THUMB_RING = 2;
 const MARKER_W = 2;
 const MOVE_PANEL_W = 260;
 const MOVE_NUM_W = 28;
@@ -134,10 +135,13 @@ function TransportKey({
   name,
   label,
   onPress,
+  primary = false,
 }: {
   name: React.ComponentProps<typeof Ionicons>["name"];
   label: string;
   onPress: () => void;
+  /** The one key the transport is about — play or pause — lit gold like a primary button. */
+  primary?: boolean;
 }) {
   return (
     <IconButton
@@ -145,7 +149,8 @@ function TransportKey({
       label={label}
       onPress={onPress}
       size={FontSize.lg}
-      style={styles.button}
+      color={primary ? Colors.bg : Colors.gold}
+      style={[styles.button, primary && styles.buttonPrimary]}
     />
   );
 }
@@ -193,6 +198,7 @@ export function ReplayTransport({
           name={playing ? "pause" : "play"}
           label={playing ? t("replay.pauseA11yLabel") : t("replay.playA11yLabel")}
           onPress={onTogglePlay}
+          primary
         />
         <TransportKey name="chevron-forward" label={t("replay.nextA11yLabel")} onPress={() => onStep(1)} />
         <TextButton
@@ -300,18 +306,24 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.bgSurface,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.chipFill,
     borderWidth: 1,
-    borderColor: Colors.goldMuted,
+    borderColor: Colors.goldBorder,
   },
+  buttonPrimary: { backgroundColor: Colors.gold, borderColor: Colors.gold },
   buttonText: {
-    ...Type.caption,
+    fontFamily: "Rajdhani_700Bold",
+    fontSize: FontSize.sm,
     color: Colors.gold,
+    paddingHorizontal: Spacing.sm,
+    fontVariant: ["tabular-nums"],
   },
   counter: {
     ...Type.caption,
+    color: Colors.textSecondary,
     marginLeft: Spacing.xs,
+    fontVariant: ["tabular-nums"],
   },
   scrubHit: {
     height: TOUCH_TARGET_MIN,
@@ -319,12 +331,12 @@ const styles = StyleSheet.create({
   },
   scrubTrack: {
     height: SCRUB_TRACK_H,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.bgSurface,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.track,
   },
   scrubFill: {
     height: SCRUB_TRACK_H,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
     backgroundColor: Colors.gold,
   },
   marker: {
@@ -332,6 +344,7 @@ const styles = StyleSheet.create({
     width: MARKER_W,
     top: -SCRUB_TRACK_H,
     bottom: -SCRUB_TRACK_H,
+    borderRadius: Radius.full,
   },
   markerBomb: { backgroundColor: Colors.danger },
   markerEnd: { backgroundColor: Colors.textMuted },
@@ -340,8 +353,11 @@ const styles = StyleSheet.create({
     width: SCRUB_THUMB,
     height: SCRUB_THUMB,
     borderRadius: Radius.full,
-    backgroundColor: Colors.gold,
+    backgroundColor: Colors.goldLight,
+    borderWidth: SCRUB_THUMB_RING,
+    borderColor: Colors.bg,
     marginLeft: -SCRUB_THUMB / 2,
+    ...Shadow.raised,
   },
   movePanel: {
     position: "absolute",
@@ -349,20 +365,22 @@ const styles = StyleSheet.create({
     top: Spacing.md,
     bottom: Spacing.md,
     width: MOVE_PANEL_W,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: Colors.goldMuted,
-    backgroundColor: Colors.feltDark,
+    borderColor: Colors.goldBorder,
+    backgroundColor: Colors.overlayStrong,
     padding: Spacing.sm,
+    ...Shadow.overlay,
   },
   movePanelHead: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    paddingLeft: Spacing.xs,
   },
   movePanelTitle: {
     ...Type.heading,
-    fontSize: FontSize.md,
+    fontSize: FontSize.lg,
   },
   moveScroll: {
     marginTop: Spacing.xs,
@@ -374,18 +392,21 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.xs,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.md,
   },
   moveRowCurrent: {
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Colors.goldMuted,
   },
   moveNum: {
     ...Type.caption,
     color: Colors.textMuted,
     minWidth: MOVE_NUM_W,
+    textAlign: "right",
+    fontVariant: ["tabular-nums"],
   },
   moveName: {
     ...Type.caption,
+    color: Colors.text,
     flexShrink: 1,
   },
   moveAction: {

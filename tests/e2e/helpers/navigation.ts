@@ -4,7 +4,9 @@
 
 import type { Page } from "@playwright/test";
 import { TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
+import { en } from "../../../locales/en.ts";
 import { it } from "../../../locales/it.ts";
+import { sq } from "../../../locales/sq.ts";
 import { usernameProblem } from "../../../shared/username.ts";
 
 /**
@@ -37,10 +39,12 @@ export async function openApp(page: Page, baseURL: string): Promise<void> {
   }, TUTORIAL_SEEN_KEY);
   await page.goto(baseURL);
   // `networkidle` is the bundle arriving, not the app being interactive. The
-  // offline row is the one home entry rendered unconditionally — the resume
-  // row above it appears only with a saved game.
-  await page
-    .getByRole("button", { name: "Offline" })
+  // offline tile is the one home entry rendered unconditionally — the resume
+  // hero appears only with a saved game. Callers open the app in any locale.
+  const tile = (name: string) => page.getByRole("button", { name, exact: true });
+  await tile(en["lobby.titleVsBot"])
+    .or(tile(it["lobby.titleVsBot"]))
+    .or(tile(sq["lobby.titleVsBot"]))
     .waitFor({ state: "visible", timeout: HOME_SCREEN_MS });
 }
 
@@ -59,7 +63,7 @@ export interface OfflineSetup {
 
 /** From the home screen: opens the offline lobby, configures it, and starts the game. */
 export async function startOfflineGame(page: Page, setup: OfflineSetup): Promise<void> {
-  await page.getByRole("button", { name: "Offline" }).click();
+  await page.getByRole("button", { name: it["lobby.titleVsBot"] }).click();
   await page.getByRole("radio", { name: `${setup.playerCount} giocatori`, exact: true }).click();
 
   if (setup.playerCount === 4) {
@@ -75,7 +79,7 @@ export async function startOfflineGame(page: Page, setup: OfflineSetup): Promise
     await page.getByRole("radio", { name: "Manche secca" }).click();
   }
 
-  await page.getByRole("button", { name: "Inizia Partita" }).click();
+  await page.getByRole("button", { name: it["lobby.start"] }).click();
   await page.locator('[data-testid="game-table"]').waitFor({ timeout: 60_000 });
   await dismissStartAnnouncement(page);
 }
@@ -126,7 +130,7 @@ export async function registerNewAccount(page: Page, username: string): Promise<
   // giocare"; the sign-in button is the unique exact one.
   await page.getByRole("button", { name: "Accedi", exact: true }).click();
   await page.waitForURL(/\/auth/);
-  await page.getByRole("tab", { name: "Registrati" }).click();
+  await page.getByRole("tab", { name: it["auth.tabRegister"] }).click();
   await page.getByRole("textbox", { name: "Nome utente" }).fill(username);
   await page.getByRole("textbox", { name: "Email" }).fill(`${username}@example.test`);
   await page.getByRole("textbox", { name: "Password" }).fill("e2e-test-pw");

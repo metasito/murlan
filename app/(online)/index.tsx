@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   ActivityIndicator,
 } from "react-native";
+import { SectionLabel } from "@/components/SectionLabel";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -20,7 +21,7 @@ import {
 } from "@/context/onlineGameHooks";
 import { useAuth } from "@/context/AuthContext";
 import { useInvites } from "@/context/SocketContext";
-import { Colors, Spacing, FontSize, Radius, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { Colors, Spacing, FontSize, Radius, Shadow, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
@@ -28,7 +29,7 @@ import { MenuButton } from "@/components/MenuButton";
 import { ModePicker, SeatCountPicker } from "@/components/lobbyPickers";
 import type { GameMode } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { A11yStatus, a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
+import { A11yStatus, a11yHidden, useA11yHint } from "@/lib/a11y";
 import { AppModal } from "@/components/AppModal";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { joinCode as roomCodeOf } from "@/lib/deepLink";
@@ -36,7 +37,6 @@ import { joinCode as roomCodeOf } from "@/lib/deepLink";
 export default function OnlineLobbyScreen() {
   const { t } = useTranslation();
   const roomCodeHint = useA11yHint(t("onlineLobby.roomCodeA11yHint"));
-  const watchHint = useA11yHint(t("onlineLobby.watchA11yHint"));
   const { user } = useAuth();
   const { createRoom, joinRoom, spectateRoom, room } = useOnlineRoom();
   const { connected, clearError } = useOnlineConnection();
@@ -128,12 +128,12 @@ export default function OnlineLobbyScreen() {
     <View style={sectionFlex}>
       <MenuCard title={t("onlineLobby.createRoomTitle")} style={isLandscape ? styles.compactCard : undefined}>
         <View style={isLandscape ? styles.optSectionLandscape : styles.optSection}>
-          <Text style={styles.optLabelSmall}>{t("onlineLobby.modeLabel")}</Text>
+          <SectionLabel style={styles.optLabelSmall}>{t("onlineLobby.modeLabel")}</SectionLabel>
           <ModePicker value={createMode} onChange={setCreateMode} seats={createPlayers} form="short" compact={isLandscape} />
         </View>
 
         <View style={isLandscape ? styles.optSectionLandscape : styles.optSection}>
-          <Text style={styles.optLabelSmall}>{t("onlineLobby.playersLabel")}</Text>
+          <SectionLabel style={styles.optLabelSmall}>{t("onlineLobby.playersLabel")}</SectionLabel>
           <SeatCountPicker value={createPlayers} onChange={setCreatePlayers} mode={createMode} compact={isLandscape} />
         </View>
 
@@ -293,7 +293,7 @@ export default function OnlineLobbyScreen() {
             keyboardShouldPersistTaps="handled"
           >
             <View
-              style={[styles.modalBox, isLandscape && styles.modalBoxLandscape, { width: isLandscape ? "80%" : "100%", maxWidth: isLandscape ? 600 : 400 }]}
+              style={[styles.modalBox, isLandscape && styles.modalBoxLandscape]}
               accessibilityViewIsModal
               accessibilityRole="none"
             >
@@ -303,58 +303,40 @@ export default function OnlineLobbyScreen() {
               <Text style={styles.modalTitle} accessibilityRole="header">
                 {t("onlineLobby.joinModalTitle")}
               </Text>
-              <MenuCard title={t("onlineLobby.roomCodeCardTitle")} style={{ marginBottom: 0 }}>
-                <TextInput
-                  style={[styles.codeInput, isLandscape && styles.codeInputLandscape]}
-                  value={joinCode}
-                  onChangeText={(v) => setJoinCode(v.toUpperCase())}
-                  placeholder={t("onlineLobby.roomCodePlaceholder")}
-                  placeholderTextColor={Colors.textMuted}
-                  autoCapitalize="characters"
-                  autoFocus={true}
-                  maxLength={8}
-                  accessibilityLabel={t("onlineLobby.roomCodeA11yLabel")}
-                  {...roomCodeHint.props}
-                />
-                {roomCodeHint.node}
-              </MenuCard>
+              <Text style={styles.codeLabel}>{t("onlineLobby.roomCodeCardTitle")}</Text>
+              <TextInput
+                style={[styles.codeInput, isLandscape && styles.codeInputLandscape]}
+                value={joinCode}
+                onChangeText={(v) => setJoinCode(v.toUpperCase())}
+                placeholder={t("onlineLobby.roomCodePlaceholder")}
+                placeholderTextColor={Colors.textMuted}
+                autoCapitalize="characters"
+                autoFocus={true}
+                maxLength={8}
+                accessibilityLabel={t("onlineLobby.roomCodeA11yLabel")}
+                {...roomCodeHint.props}
+              />
+              {roomCodeHint.node}
+              <MenuButton
+                label={t("onlineLobby.enter")}
+                onPress={handleJoin}
+                disabled={!canJoin}
+                size={isLandscape ? "sm" : "md"}
+              />
               <View style={styles.modalRow}>
-                <Pressable
-                  onPress={closeJoin}
-                  style={styles.modalCancelBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("common.cancel")}
-                >
-                  <Text style={styles.modalCancelText} {...a11yHidden()}>{t("common.cancel")}</Text>
-                </Pressable>
-                <Pressable
-                  onPress={handleSpectate}
-                  disabled={!canJoin}
-                  style={({ pressed }) => [
-                    styles.modalCancelBtn,
-                    !canJoin && styles.modalBtnDisabled,
-                    pressed && { opacity: PRESSED_OPACITY },
-                  ]}
-                  accessibilityLabel={t("onlineLobby.watch")}
-                  {...watchHint.props}
-                  {...a11yState({ role: "button", disabled: !canJoin })}
-                >
-                  {watchHint.node}
-                  <Text style={styles.modalCancelText} {...a11yHidden()}>{t("onlineLobby.watch")}</Text>
-                </Pressable>
-                <Pressable
-                  onPress={handleJoin}
-                  disabled={!canJoin}
-                  style={({ pressed }) => [
-                    styles.modalOkBtn,
-                    !canJoin && styles.modalBtnDisabled,
-                    pressed && { opacity: PRESSED_OPACITY },
-                  ]}
-                  accessibilityLabel={t("onlineLobby.enter")}
-                  {...a11yState({ role: "button", disabled: !canJoin })}
-                >
-                  <Text style={styles.modalOkText} {...a11yHidden()}>{t("onlineLobby.enter")}</Text>
-                </Pressable>
+                <View style={styles.modalCell}>
+                  <MenuButton
+                    label={t("onlineLobby.watch")}
+                    onPress={handleSpectate}
+                    disabled={!canJoin}
+                    variant="secondary"
+                    size="sm"
+                    hint={t("onlineLobby.watchA11yHint")}
+                  />
+                </View>
+                <View style={styles.modalCell}>
+                  <MenuButton label={t("common.cancel")} onPress={closeJoin} variant="ghost" size="sm" />
+                </View>
               </View>
             </View>
           </ScrollView>
@@ -364,9 +346,10 @@ export default function OnlineLobbyScreen() {
   );
 }
 
-const PRESSED_OPACITY = 0.85;
-const DISABLED_OPACITY = 0.4;
 const CLOSE_ICON = 16;
+const MODAL_MAX_W = 400;
+const MODAL_MAX_W_LANDSCAPE = 520;
+const CODE_TRACKING = 6;
 
 const styles = StyleSheet.create({
   errorBanner: {
@@ -407,10 +390,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   body: { gap: Spacing.lg },
-  // Safe here where it is not in the landscape body: this is a ScrollView's
-  // content container, so when the content is taller there is no free space
-  // for `center` to distribute and nothing moves off the top.
-  bodyPortrait: { flexGrow: 1, justifyContent: "center" },
+  bodyPortrait: { flexGrow: 1, justifyContent: "center", paddingTop: Spacing.sm },
   // No gap: the two spacers are the composition, and a gap between them and
   // the block is height taken off a body that cannot scroll.
   // `flexGrow`, not `flex: 1`: this is a scroll container's content, and a zero
@@ -435,13 +415,7 @@ const styles = StyleSheet.create({
   compactCard: { marginBottom: Spacing.xs, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm },
   optSection: { gap: Spacing.snug, marginBottom: Spacing.md },
   optSectionLandscape: { gap: Spacing.xs, marginBottom: Spacing.sm },
-  optLabelSmall: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: FontSize.xs,
-    color: Colors.textMuted,
-    letterSpacing: 2,
-    marginBottom: Spacing.xxs,
-  },
+  optLabelSmall: { marginBottom: Spacing.xxs },
   sectionFlex: { flex: 1 },
   divider: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   divLine: { flex: 1, height: 1, backgroundColor: Colors.border },
@@ -457,57 +431,40 @@ const styles = StyleSheet.create({
     padding: Spacing.roomy 
   },
   modalBox: {
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Colors.bgCard,
     borderRadius: Radius.lg,
     borderWidth: 1,
     borderColor: Colors.border,
     padding: Spacing.lg,
     width: "100%",
-    maxWidth: 400,
-    gap: Spacing.md,
+    maxWidth: MODAL_MAX_W,
+    gap: Spacing.sm,
+    ...Shadow.overlay,
   },
   modalBoxLandscape: {
+    maxWidth: MODAL_MAX_W_LANDSCAPE,
     padding: Spacing.md,
-    gap: Spacing.sm,
+    gap: Spacing.xs,
   },
-  modalTitle: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.lg, color: Colors.text, textAlign: "center" },
+  modalTitle: { ...Type.heading, textAlign: "center", marginBottom: Spacing.xs },
+  codeLabel: { ...Type.caption, color: Colors.textSecondary },
   codeInput: {
-    backgroundColor: Colors.bgCard,
+    backgroundColor: Colors.bgSurface,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.border,
-    color: Colors.text,
+    borderColor: Colors.goldBorder,
+    color: Colors.gold,
     fontFamily: "Rajdhani_700Bold",
     fontSize: FontSize.xxl,
     textAlign: "center",
-    letterSpacing: 6,
-    paddingVertical: Spacing.wide,
+    letterSpacing: CODE_TRACKING,
+    paddingVertical: Spacing.cosy,
+    marginBottom: Spacing.xs,
   },
   codeInputLandscape: {
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.xs,
     fontSize: FontSize.xl,
   },
-  modalRow: { flexDirection: "row", gap: Spacing.cosy },
-  modalCancelBtn: {
-    flex: 1,
-    minHeight: TOUCH_TARGET_MIN,
-    justifyContent: "center",
-    paddingVertical: Spacing.cosy,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: "center",
-  },
-  modalCancelText: { fontFamily: "Rajdhani_600SemiBold", fontSize: FontSize.md, color: Colors.textMuted },
-  modalBtnDisabled: { opacity: DISABLED_OPACITY },
-  modalOkBtn: {
-    flex: 1,
-    minHeight: TOUCH_TARGET_MIN,
-    justifyContent: "center",
-    paddingVertical: Spacing.cosy,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.gold,
-    alignItems: "center",
-  },
-  modalOkText: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.md, color: Colors.bg },
+  modalRow: { flexDirection: "row", gap: Spacing.sm },
+  modalCell: { flex: 1 },
 });

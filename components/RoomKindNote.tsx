@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { t } from "@/lib/i18n";
-import { Colors, FontSize, Spacing } from "@/lib/theme";
+import { Colors, FontSize, Spacing, Type } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 
 type RoomVisibility = "public" | "private";
@@ -29,7 +29,7 @@ export function RoomKindNote({ visibility }: { visibility: RoomVisibility }) {
 
   return (
     <View style={styles.note}>
-      <Ionicons name={copy.icon} size={FontSize.xs} color={Colors.textMuted} {...a11yHidden()} />
+      <Ionicons name={copy.icon} size={FontSize.xs} color={Colors.textSecondary} {...a11yHidden()} />
       <Text style={styles.body}>{t(copy.body)}</Text>
     </View>
   );
@@ -42,10 +42,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: Spacing.xs,
   },
-  body: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.xs,
-    color: Colors.textMuted,
-    flexShrink: 1,
-  },
+  body: { ...Type.caption, color: Colors.textSecondary, flexShrink: 1 },
 });

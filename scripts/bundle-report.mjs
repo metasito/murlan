@@ -183,13 +183,6 @@ function renderMarkdown({ assets, deps }) {
       "`tests/tooling/splashIconSize.test.ts` holds it there (issue #31)."
   );
   lines.push(
-    "- `assets/images/android-icon-monochrome.png` is 432x432 while the other " +
-      "adaptive-icon layers (`android-icon-foreground.png`, " +
-      "`android-icon-background.png`) are 512x512. This is a visual-consistency " +
-      "mismatch, not a size problem (it is already the smallest icon file). " +
-      "Left as-is; flagged for design follow-up outside this report's scope."
-  );
-  lines.push(
     "- The web first load is the scripts `dist/index.html` names; everything else " +
       "Metro splits out is fetched on demand. `@shopify/react-native-skia` and " +
       "CanvasKit's loader live only in the felt's lazy chunks " +

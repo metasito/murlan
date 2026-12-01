@@ -3,7 +3,7 @@
 //
 // This is the opposite bound to `menuHeight.spec.ts`, which asks whether a
 // screen *fills* a tall window. Nothing asked whether it *fits* a short one,
-// and on an iPhone SE in landscape the online hub's Crea Stanza button — the
+// and on an iPhone SE in landscape the online hub's Crea stanza button — the
 // screen's entire purpose — sat below the bottom edge with nothing to scroll
 // (#621). A screen can answer this two ways and both are correct: fit inside
 // the window, or overflow it and scroll. What is never correct is the third.
@@ -50,10 +50,10 @@ interface Screen {
 const SCREENS: Screen[] = [
   {
     name: "/lobby",
-    pinned: "Inizia Partita",
+    pinned: "Inizia partita",
     open: async (page) => {
-      await page.getByRole("button", { name: "Offline" }).click();
-      await page.getByRole("button", { name: "Inizia Partita" }).waitFor();
+      await page.getByRole("button", { name: "Gioca contro l'IA" }).click();
+      await page.getByRole("button", { name: "Inizia partita" }).waitFor();
     },
   },
   {

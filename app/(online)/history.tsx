@@ -12,7 +12,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
-import { HistoryRow } from "@/components/HistoryRow";
+import { HistoryRow, ListDivider } from "@/components/HistoryRow";
 import { Colors, Spacing, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 
@@ -43,72 +43,81 @@ export default function HistoryScreen() {
       <ScreenHeader title={t("history.title")} />
 
       <MenuCard grow>
-        {historyQuery.isLoading && <LoadingBlock label={t("history.loadingA11yLabel")} />}
+        <View style={[styles.body, rows.length === 0 && styles.bodyCentred]}>
+          {historyQuery.isLoading && <LoadingBlock label={t("history.loadingA11yLabel")} />}
 
-        {historyQuery.isError && (
-          <ErrorBlock
-            stale={historyQuery.data !== undefined}
-            title={t("history.errorTitle")}
-            retry={{ label: t("common.retry"), a11yLabel: t("history.retryA11yLabel"), onPress: () => historyQuery.refetch() }}
-          />
-        )}
-
-        {historyQuery.isSuccess && history.length === 0 && (
-          <EmptyBlock
-            icon="time-outline"
-            title={t("history.emptyTitle")}
-            body={t("history.emptyBody")}
-          />
-        )}
-
-        {rows.length > 0 && (
-          <View style={styles.list}>
-            {rows.map((h) => (
-              <HistoryRow key={h.id} hand={h} />
-            ))}
-          </View>
-        )}
-
-        {/* A single page needs no controls: there is nowhere else to go. */}
-        {pageCount > 1 && (
-          <View style={styles.pager}>
-            <MenuButton
-              label={t("history.prev")}
-              onPress={() => goTo(current - 1)}
-              disabled={current === 0}
-              variant="secondary"
-              size="sm"
-              fullWidth={false}
-              accessibilityLabel={t("history.prevA11yLabel")}
+          {historyQuery.isError && (
+            <ErrorBlock
+              stale={historyQuery.data !== undefined}
+              title={t("history.errorTitle")}
+              retry={{ label: t("common.retry"), a11yLabel: t("history.retryA11yLabel"), onPress: () => historyQuery.refetch() }}
             />
-            <Text style={styles.pageText} accessibilityRole="text">
-              {pageLabel}
-            </Text>
-            <MenuButton
-              label={t("history.next")}
-              onPress={() => goTo(current + 1)}
-              disabled={current >= pageCount - 1}
-              variant="secondary"
-              size="sm"
-              fullWidth={false}
-              accessibilityLabel={t("history.nextA11yLabel")}
+          )}
+
+          {historyQuery.isSuccess && history.length === 0 && (
+            <EmptyBlock
+              icon="time-outline"
+              title={t("history.emptyTitle")}
+              body={t("history.emptyBody")}
             />
-          </View>
-        )}
+          )}
+
+          {rows.length > 0 && (
+            <View>
+              {rows.map((h, i) => (
+                <React.Fragment key={h.id}>
+                  {i > 0 && <ListDivider />}
+                  <HistoryRow hand={h} />
+                </React.Fragment>
+              ))}
+            </View>
+          )}
+
+          {/* A single page needs no controls: there is nowhere else to go. */}
+          {pageCount > 1 && (
+            <View style={styles.pager}>
+              <MenuButton
+                label={t("history.prev")}
+                onPress={() => goTo(current - 1)}
+                disabled={current === 0}
+                variant="secondary"
+                size="sm"
+                fullWidth={false}
+                accessibilityLabel={t("history.prevA11yLabel")}
+              />
+              <Text style={styles.pageText} accessibilityRole="text">
+                {pageLabel}
+              </Text>
+              <MenuButton
+                label={t("history.next")}
+                onPress={() => goTo(current + 1)}
+                disabled={current >= pageCount - 1}
+                variant="secondary"
+                size="sm"
+                fullWidth={false}
+                accessibilityLabel={t("history.nextA11yLabel")}
+              />
+            </View>
+          )}
+        </View>
       </MenuCard>
     </MenuLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  // Balances the back button so the title sits centred on the bar.
-  list: { gap: Spacing.sm },
+  body: { flexGrow: 1 },
+  // A state block alone in a card the height of the window sits in its middle, not under the header.
+  bodyCentred: { justifyContent: "center" },
   pager: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: Spacing.sm,
-    paddingTop: Spacing.md,
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.borderStrong,
   },
-  pageText: { ...Type.label, color: Colors.textSecondary },
+  pageText: { ...Type.label, color: Colors.textSecondary, fontVariant: ["tabular-nums"] },
 });

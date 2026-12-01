@@ -11,19 +11,24 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { PlayerMenu } from "@/components/PlayerMenu";
+import { Avatar } from "@/components/Avatar";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
-import { Colors, FontSize, Radius, Spacing, Type } from "@/lib/theme";
+import { ListDivider, LIST_ROW_MIN_H } from "@/components/HistoryRow";
+import { Colors, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { PROVISIONAL_ROUNDS } from "@/lib/game/rating";
 import { RatingSummary } from "@/components/RatingSummary";
 import { useTranslation } from "@/lib/i18n";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { ladderBoards, queryKey, useApi } from "@/lib/queries";
-
-
+import { useIsLandscape } from "@/lib/device/orientation";
 
 /** Gold, silver and bronze for the top three; everyone else takes the plain ink. */
 const RANK_COLORS = [Colors.podiumGold, Colors.podiumSilver, Colors.podiumBronze];
+
+const RANK_W = 28;
+const RATING_MIN_W = 52;
+const ASIDE_W = 260;
 
 export default function LeaderboardScreen() {
   const { t } = useTranslation();
@@ -34,22 +39,22 @@ export default function LeaderboardScreen() {
 
   const board = boardQuery.data ?? [];
   const me = meQuery.data;
+  const friendsAlone = boardQuery.isSuccess && scope === "friends" && board.length <= 1;
+  const isLandscape = useIsLandscape();
 
-  return (
-    <MenuLayout scrollable centered={false}>
-      <ScreenHeader title={t("ladder.title")} />
+  const standing = (
+    <View style={isLandscape ? styles.asideLandscape : undefined}>
+      {meQuery.isLoading && <LoadingBlock label={t("ladder.meLoadingA11yLabel")} />}
+      {meQuery.isError && (
+        <ErrorBlock
+          stale={me !== undefined}
+          title={t("ladder.meErrorTitle")}
+          retry={{ label: t("common.retry"), a11yLabel: t("ladder.meRetryA11yLabel"), onPress: () => meQuery.refetch() }}
+        />
+      )}
+      {me && <RatingSummary rating={me} style={styles.selfBlock} />}
 
-      <MenuCard grow>
-        {meQuery.isLoading && <LoadingBlock label={t("ladder.meLoadingA11yLabel")} />}
-        {meQuery.isError && (
-          <ErrorBlock
-            stale={me !== undefined}
-            title={t("ladder.meErrorTitle")}
-            retry={{ label: t("common.retry"), a11yLabel: t("ladder.meRetryA11yLabel"), onPress: () => meQuery.refetch() }}
-          />
-        )}
-        {me && <RatingSummary rating={me} style={styles.selfBlock} />}
-
+      <View style={styles.scope}>
         <SegmentedControl
           testID="ladder-scope"
           segments={[
@@ -59,115 +64,147 @@ export default function LeaderboardScreen() {
           selected={scope}
           onSelect={setScope}
         />
+      </View>
+    </View>
+  );
 
-        <View style={styles.board}>
-        {boardQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
+  return (
+    <MenuLayout scrollable centered={false}>
+      <ScreenHeader title={t("ladder.title")} />
 
-        {boardQuery.isError && (
-          <ErrorBlock
-            stale={boardQuery.data !== undefined}
-            title={t("ladder.errorTitle")}
-            retry={{ label: t("ladder.errorRetry"), a11yLabel: t("ladder.errorRetry"), onPress: () => boardQuery.refetch() }}
-          />
-        )}
+      <View style={isLandscape ? styles.bodyLandscape : styles.body}>
+        {standing}
 
-        {boardQuery.isSuccess && scope === "global" && board.length === 0 && (
-          <EmptyBlock
-            icon="trophy-outline"
-            title={t("ladder.emptyTitle")}
-            body={t("ladder.emptyBody", { n: PROVISIONAL_ROUNDS })}
-          />
-        )}
+        {/* The board is the screen's elastic part: the rating above it and the
+            note below keep their own heights, so a taller window shows more of
+            the ladder rather than more backdrop under it. */}
+        <MenuCard grow padding="sm" width={isLandscape ? "auto" : "100%"} style={styles.boardCard}>
+          <View style={[styles.board, board.length === 0 && styles.boardCentred]}>
+            {boardQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
 
-        {board.length > 0 && (
-          <View style={styles.list} testID={`ladder-rows-${scope}`}>
-            {board.map((entry) => (
-              <View key={entry.userId} style={[styles.row, entry.userId === user?.id && styles.rowSelf]}>
-                <View
-                  style={styles.rowText}
-                  {...a11yGroup(
-                    t(entry.userId === user?.id ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", {
-                      rank: entry.rank,
-                      name: entry.username,
-                      rating: entry.rating,
-                    })
-                  )}
-                >
-                  <Text
-                    style={[
-                      styles.rank,
-                      { color: RANK_COLORS[entry.rank - 1] ?? Colors.textMuted },
-                    ]}
-                    {...a11yHidden()}
-                  >
-                    {entry.rank}
-                  </Text>
-                  <Text style={styles.name} numberOfLines={1} {...a11yHidden()}>{entry.username}</Text>
-                  <Text style={styles.rating} {...a11yHidden()}>{entry.rating}</Text>
-                </View>
-                {entry.userId !== user?.id && (
-                  <PlayerMenu player={{ id: entry.userId, username: entry.username }} />
-                )}
+            {boardQuery.isError && (
+              <ErrorBlock
+                stale={boardQuery.data !== undefined}
+                title={t("ladder.errorTitle")}
+                retry={{ label: t("ladder.errorRetry"), a11yLabel: t("ladder.errorRetry"), onPress: () => boardQuery.refetch() }}
+              />
+            )}
+
+            {boardQuery.isSuccess && scope === "global" && board.length === 0 && (
+              <EmptyBlock
+                icon="trophy-outline"
+                title={t("ladder.emptyTitle")}
+                body={t("ladder.emptyBody", { n: PROVISIONAL_ROUNDS })}
+              />
+            )}
+
+            {board.length > 0 && (
+              <View testID={`ladder-rows-${scope}`}>
+                {board.map((entry, i) => {
+                  const self = entry.userId === user?.id;
+                  return (
+                    <React.Fragment key={entry.userId}>
+                      {i > 0 && <ListDivider />}
+                      <View style={[styles.row, self && styles.rowSelf]}>
+                        <View
+                          style={styles.rowText}
+                          {...a11yGroup(
+                            t(self ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", {
+                              rank: entry.rank,
+                              name: entry.username,
+                              rating: entry.rating,
+                            })
+                          )}
+                        >
+                          <Text
+                            style={[styles.rank, { color: RANK_COLORS[entry.rank - 1] ?? Colors.textMuted }]}
+                            {...a11yHidden()}
+                          >
+                            {entry.rank}
+                          </Text>
+                          <Avatar name={entry.username} ring={entry.rank <= RANK_COLORS.length} />
+                          <Text style={[styles.name, self && styles.nameSelf]} numberOfLines={1} {...a11yHidden()}>
+                            {entry.username}
+                          </Text>
+                          <Text style={styles.rating} {...a11yHidden()}>{entry.rating}</Text>
+                        </View>
+                        {/* The menu's own width held open on the viewer's row, so every rating shares one edge. */}
+                        {self ? (
+                          <View style={styles.menuSlot} />
+                        ) : (
+                          <PlayerMenu player={{ id: entry.userId, username: entry.username }} />
+                        )}
+                      </View>
+                    </React.Fragment>
+                  );
+                })}
               </View>
-            ))}
+            )}
+
+            {friendsAlone && (
+              <>
+                <EmptyBlock
+                  icon="people-outline"
+                  title={t("ladder.friendsEmptyTitle")}
+                  body={t("ladder.friendsEmptyBody")}
+                />
+                <MenuButton
+                  label={t("ladder.friendsEmptyAction")}
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  style={styles.friendsAction}
+                  onPress={() => router.push("/(online)/friends")}
+                />
+              </>
+            )}
           </View>
-        )}
+        </MenuCard>
+      </View>
 
-        {boardQuery.isSuccess && scope === "friends" && board.length <= 1 && (
-          <>
-            <EmptyBlock
-              icon="people-outline"
-              title={t("ladder.friendsEmptyTitle")}
-              body={t("ladder.friendsEmptyBody")}
-            />
-            <MenuButton
-              label={t("ladder.friendsEmptyAction")}
-              variant="secondary"
-              onPress={() => router.push("/(online)/friends")}
-            />
-          </>
-        )}
-        </View>
-
-        <Text style={styles.note}>{t("ladder.rankedOnlyNote")}</Text>
-      </MenuCard>
+      <Text style={styles.note}>{t("ladder.rankedOnlyNote")}</Text>
     </MenuLayout>
   );
 }
 
 const styles = StyleSheet.create({
-
+  body: takesSlack,
+  // Side by side on a short window: stacked, the standing alone takes the
+  // first screenful and the board starts below the fold.
+  bodyLandscape: { ...takesSlack, flexDirection: "row", gap: Spacing.lg },
+  asideLandscape: { width: ASIDE_W },
   selfBlock: { paddingTop: Spacing.md },
-
-  // The board is the card's elastic part: the rating above it and the note and
-  // the back button below it keep their own heights, so a taller window shows
-  // more of the ladder rather than more felt under it.
-  board: { ...takesSlack, justifyContent: "center" },
-  list: { gap: Spacing.xs },
+  scope: { marginBottom: Spacing.md },
+  boardCard: { marginBottom: Spacing.sm, flexShrink: 1 },
+  board: { ...takesSlack, paddingHorizontal: Spacing.xs },
+  boardCentred: { justifyContent: "center" },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.bgSurface,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    minHeight: LIST_ROW_MIN_H,
+    paddingLeft: Spacing.xs,
+    borderRadius: Radius.md,
   },
-  rowSelf: { borderColor: Colors.gold, backgroundColor: Colors.goldMuted },
-  rowText: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  rowSelf: { backgroundColor: Colors.goldMuted },
+  rowText: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   rank: {
     fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.md,
-    minWidth: 28,
+    fontSize: FontSize.lg,
+    width: RANK_W,
     textAlign: "center",
+    fontVariant: ["tabular-nums"],
   },
-  name: { ...Type.bodyStrong, flex: 1 },
+  name: { ...Type.bodyStrong, fontSize: FontSize.md, flex: 1 },
+  nameSelf: { color: Colors.goldLight },
   rating: {
     fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.md,
+    fontSize: FontSize.lg,
     color: Colors.gold,
+    minWidth: RATING_MIN_W,
+    textAlign: "right",
+    fontVariant: ["tabular-nums"],
   },
-  note: { ...Type.caption, textAlign: "center", marginTop: Spacing.sm },
+  menuSlot: { width: TOUCH_TARGET_MIN },
+  friendsAction: { alignSelf: "center" },
+  note: { ...Type.caption, textAlign: "center" },
 });

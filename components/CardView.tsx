@@ -4,13 +4,12 @@ import { TableText } from "@/components/table/TableText";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import type { Felt } from "@/components/table/cardRects";
 import { Asset } from "expo-asset";
-import Svg, { Path, Circle, G, Rect } from "react-native-svg";
+import Svg, { Path, G } from "react-native-svg";
 import { Card, Suit, getCardDisplayRank } from "@/lib/game/gameEngine";
 import {
   cardContact,
   cardShadow,
   Colors,
-  FontSize,
   Layer,
   withAlpha,
 } from "@/lib/theme";
@@ -31,10 +30,11 @@ import {
   COURT_RANKS,
   courtArtRect,
   faceMarks,
-  INDEX_SUIT_SIZE,
-  INDEX_SUIT_Y,
   INDEX_TEXT_W,
   INDEX_X,
+  JOKER_INDEX,
+  jokerArtRect,
+  jokerIndex,
   LETTER_SPACING,
   rankFontSize,
   rankInset,
@@ -57,16 +57,6 @@ export const SUIT_COLORS: Record<Suit, string> = {
 };
 
 
-// Court panel: horizontal extent in card fractions, vertical extent derived
-// from the fixed local box the half-figure is authored in, so the two mirrored
-// halves always meet exactly on the panel's centre line.
-const PANEL_X0 = 0.22;
-const PANEL_X1 = 0.78;
-const PANEL_BOX_W = 40;
-const PANEL_HALF_H = 38;
-
-
-
 // ─── Suit marks ───────────────────────────────────────────────────────────────
 //
 // Drawn as vector paths rather than as the Unicode ♠♥♦♣ glyphs: the system font
@@ -76,125 +66,6 @@ const PANEL_HALF_H = 38;
 
 export function SuitShape({ suit, color }: { suit: Suit; color: string }) {
   return <Path d={SUIT_GLYPHS[suit]} fill={color} />;
-}
-
-// ─── Joker figures ────────────────────────────────────────────────────────────
-//
-// Murlan's two jokers are the deck's top two cards and must be told apart at a
-// glance, which the source deck's identical red/black art does not allow.
-//
-// One half-figure printed twice, the second rotated 180° about the panel
-// centre, authored in a fixed PANEL_BOX_W × PANEL_HALF_H box.
-//
-// Keep every feature at least ~2 local units across: at ~0.8px per unit
-// anything finer resolves to a smudge. The two differ only in the marotte —
-// star-tipped for the red joker, plain for the black.
-type FigureKind = "joker_colored" | "joker_bw";
-
-// The robe is drawn as line work with a wash inside it, never as a solid fill:
-// at this size a filled bust is a black rectangle with a dot on top. Keeping
-// the large shape open and reserving solid ink for the small shapes — head,
-// crown, held object — is what lets the figure read at all.
-const ROBE = "M6.5,38 L6.5,31 Q6.5,26 13,24.2 L27,24.2 Q33.5,26 33.5,31 L33.5,38 Z";
-const ROBE_STROKE = 1.5;
-
-function CourtHalf({
-  kind,
-  color,
-  paper,
-}: {
-  kind: FigureKind;
-  color: string;
-  paper: string;
-}) {
-  return (
-    <G>
-      <Path d={ROBE} fill={color} fillOpacity={0.16} stroke={color} strokeWidth={ROBE_STROKE} />
-      {/* Collar: a narrow shield under the chin rather than a band across the
-          whole chest. A full-width band reads as a belt and flattens the
-          figure into a capsule. */}
-      <Path d="M15.4,23.4 L24.6,23.4 L26.4,28 L20,30.4 L13.6,28 Z" fill={color} />
-      <G>
-        <Circle cx={13.5} cy={33} r={1.8} fill={color} />
-        <Circle cx={26.5} cy={33} r={1.8} fill={color} />
-      </G>
-
-      <Circle cx={20} cy={18.6} r={5.6} fill={color} />
-
-      <G>
-        <Path d="M10,14.4 L11.6,6.4 L15.6,11 L20,4.2 L24.4,11 L28.4,6.4 L30,14.4 Z" fill={color} />
-        <Circle cx={11} cy={4.4} r={2.4} fill={color} />
-        <Circle cx={20} cy={2.4} r={2.4} fill={color} />
-        <Circle cx={29} cy={4.4} r={2.4} fill={color} />
-      </G>
-
-      {/* Held object, kept inside the panel and thick enough to survive the
-          scale — a hairline staff reads as an antenna. */}
-      {kind === "joker_colored" && (
-        <G transform="rotate(13 32 20)">
-          <Rect x={31} y={12} width={2.2} height={18} rx={1} fill={color} />
-          <Path
-            d="M32.1,4.4 L33.8,8.5 L38.2,8.8 L34.8,11.7 L35.9,16 L32.1,13.6 L28.3,16 L29.4,11.7 L26,8.8 L30.4,8.5 Z"
-            fill={color}
-          />
-        </G>
-      )}
-      {kind === "joker_bw" && (
-        <G transform="rotate(13 32 20)">
-          <Rect x={31} y={12} width={2.2} height={18} rx={1} fill={color} />
-          <Circle cx={32.1} cy={9.4} r={3.3} fill={color} />
-          <Circle cx={32.1} cy={9.4} r={1.3} fill={paper} />
-        </G>
-      )}
-    </G>
-  );
-}
-
-function CourtPanel({
-  kind,
-  color,
-  w,
-  h,
-}: {
-  kind: FigureKind;
-  color: string;
-  w: number;
-  h: number;
-}) {
-  const x0 = w * PANEL_X0;
-  const panelW = w * (PANEL_X1 - PANEL_X0);
-  const k = panelW / PANEL_BOX_W;
-  const boxH = PANEL_HALF_H * 2;
-  const panelH = boxH * k;
-  const y0 = (h - panelH) / 2;
-
-  return (
-    <G>
-      <Rect
-        x={x0}
-        y={y0}
-        width={panelW}
-        height={panelH}
-        rx={3}
-        fill="none"
-        stroke={color}
-        strokeOpacity={0.22}
-        strokeWidth={0.9}
-      />
-      <G transform={`translate(${x0},${y0}) scale(${k})`}>
-        <CourtHalf kind={kind} color={color} paper={Colors.cardPaper} />
-        <G transform={`rotate(180 ${PANEL_BOX_W / 2} ${boxH / 2})`}>
-          <CourtHalf kind={kind} color={color} paper={Colors.cardPaper} />
-        </G>
-        <Path
-          d={`M2,${boxH / 2} L${PANEL_BOX_W - 2},${boxH / 2}`}
-          stroke={color}
-          strokeOpacity={0.45}
-          strokeWidth={1}
-        />
-      </G>
-    </G>
-  );
 }
 
 // ─── Card face art ────────────────────────────────────────────────────────────
@@ -214,26 +85,17 @@ function CardFaceArtBase({
   compact: boolean;
 }) {
   const suit = card.suit;
-  const indexSuitSize = h * INDEX_SUIT_SIZE;
   const indexX = w * INDEX_X;
-  const indexY = h * INDEX_SUIT_Y;
+  const { starSize, starY } = jokerIndex(h);
+  const filled = card.rank === "joker_colored";
 
   return (
     <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
-      {card.isJoker && !compact && (
-        <CourtPanel kind={card.rank === "joker_colored" ? "joker_colored" : "joker_bw"} color={color} w={w} h={h} />
-      )}
       {suit && <Path d={suitMarksPath(suit, faceMarks(card.rank, w, h, compact))} fill={color} />}
       {card.isJoker && (
         <>
-          <JokerStar x={indexX} y={indexY} size={indexSuitSize} color={color} filled={card.rank === "joker_colored"} />
-          <JokerStar
-            x={w - indexX}
-            y={h - indexY}
-            size={indexSuitSize}
-            color={color}
-            filled={card.rank === "joker_colored"}
-          />
+          <JokerStar x={indexX} y={starY} size={starSize} color={color} filled={filled} />
+          <JokerStar x={w - indexX} y={h - starY} size={starSize} color={color} filled={filled} />
         </>
       )}
     </Svg>
@@ -298,10 +160,21 @@ let cardArtWarmed: Promise<void> | null = null;
  */
 export function warmCardArt(): void {
   if (cardArtWarmed) return;
-  const art = [...Object.values(COURT_ART), ...Object.values(BACK_ART), ...Object.values(FOIL_ART), STOCK_ART, GLOSS_SPOT_ART];
+  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), ...Object.values(FOIL_ART), STOCK_ART, GLOSS_SPOT_ART];
   cardArtWarmed = Asset.loadAsync(art.map((load) => load()))
     .then(() => undefined)
     .catch(() => undefined);
+}
+
+const JOKER_ART: Record<string, () => number> = {
+  joker_colored: () => require("../assets/images/cards/jokers/joker_colored.webp") as number,
+  joker_bw:      () => require("../assets/images/cards/jokers/joker_bw.webp") as number,
+};
+
+function JokerArt({ card, w, h }: { card: Card; w: number; h: number }) {
+  const source = JOKER_ART[card.rank];
+  if (!source) return null;
+  return <Image source={source()} style={[styles.courtArt, jokerArtRect(w, h)]} resizeMode="contain" {...a11yHidden()} />;
 }
 
 function CourtArt({ card, w, h }: { card: Card; w: number; h: number }) {
@@ -502,13 +375,16 @@ function CardViewBase({
 
   const stockStyle = { borderRadius: cardRadius(w), ...shadow };
 
-  const rankText = card.isJoker ? "JK" : getCardDisplayRank(card.rank);
+  const rankText = card.isJoker ? JOKER_INDEX.split("").join("\n") : getCardDisplayRank(card.rank);
   // "10" is the only two-glyph rank. At the single-glyph size it renders wider
   // than the index column and collides with the left pip column; the wide
   // ratio in cardFaceModel is the one that fits.
   const rankFont = rankFontSize(rankText, h);
   const inset = rankInset(h);
-  const rankBox = { fontSize: rankFont, lineHeight: rankFont, width: w * INDEX_TEXT_W, top: inset };
+  const joker = jokerIndex(h);
+  const rankBox = card.isJoker
+    ? { fontSize: joker.fontSize, lineHeight: joker.lineHeight, width: w * INDEX_TEXT_W, top: inset }
+    : { fontSize: rankFont, lineHeight: rankFont, width: w * INDEX_TEXT_W, top: inset };
   const color = card.isJoker
     ? card.rank === "joker_colored" ? Colors.heart : Colors.cardInk
     : card.suit ? SUIT_COLORS[card.suit] : Colors.spade;
@@ -584,12 +460,13 @@ function CardViewBase({
           <Image source={STOCK_ART()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
           <CardFaceArt card={card} color={color} w={w} h={h} compact={compact} />
           {!compact && COURT_RANKS.has(card.rank) && <CourtArt card={card} w={w} h={h} />}
+          {card.isJoker && <JokerArt card={card} w={w} h={h} />}
           <TableText
             {...a11yHidden()}
             style={[
               styles.rankText,
               rankBox,
-              card.isJoker && styles.rankTextJoker,
+              styles.rankTextTop,
               { color },
             ]}
           >
@@ -600,9 +477,8 @@ function CardViewBase({
             style={[
               styles.rankText,
               rankBox,
-              card.isJoker && styles.rankTextJoker,
               styles.rankTextBottom,
-              { top: undefined, bottom: inset, color },
+              { top: "auto", bottom: inset, color },
             ]}
           >
             {rankText}
@@ -656,15 +532,11 @@ const styles = StyleSheet.create({
     fontFamily: "Rajdhani_700Bold",
     letterSpacing: LETTER_SPACING,
     textAlign: "center",
-    left: 0,
   },
-  rankTextJoker: {
-    fontSize: FontSize.xs,
-    lineHeight: 12,
-  },
+  // left only here: react-native-web keeps an earlier left: 0 against a later left: undefined,
+  // which pinned the bottom index to the left edge.
+  rankTextTop: { left: 0 },
   rankTextBottom: {
-    top: undefined,
-    left: undefined,
     right: 0,
     transform: [{ rotate: "180deg" }],
   },

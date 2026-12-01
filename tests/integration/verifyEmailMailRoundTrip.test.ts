@@ -17,6 +17,9 @@ import { register } from "../helpers/client.ts";
 import { db } from "../../server/store/db.ts";
 import { users } from "../../shared/schema.ts";
 import { eq } from "drizzle-orm";
+import { en } from "../../locales/en.ts";
+import { it as itCopy } from "../../locales/it.ts";
+import { sq } from "../../locales/sq.ts";
 
 // Read at call time by server/http/mail.ts, not at module load, but set here
 // before startTestServer() below dynamically imports it — same convention
@@ -38,7 +41,7 @@ describe("register -> mail -> verify-email, end to end", { skip: hasDatabase() ?
     });
     assert.equal(registerRes.status, 202, await registerRes.text());
 
-    const code = await readMailToken(email, "Verify your Murlan email");
+    const code = await readMailToken(email, en["mail.verifySubject"]);
 
     const verifyRes = await fetch(`${server.url}/api/auth/verify-email`, {
       method: "POST",
@@ -59,13 +62,13 @@ describe("register -> mail -> verify-email, end to end", { skip: hasDatabase() ?
       });
     const registerRes = await post("register", { username, password: "murlan-test-pw", email, locale: "it" });
     assert.equal(registerRes.status, 202, await registerRes.text());
-    const code = await readMailToken(email, "Verifica la tua email Murlan");
+    const code = await readMailToken(email, itCopy["mail.verifySubject"]);
     const verifyRes = await post("verify-email", { email, code });
     assert.equal(verifyRes.status, 200, await verifyRes.text());
 
     const resetRes = await post("request-password-reset", { email, locale: "it" });
     assert.equal(resetRes.status, 200, await resetRes.text());
-    const token = await readMailToken(email, "Reimposta la tua password Murlan");
+    const token = await readMailToken(email, itCopy["mail.resetSubject"]);
     assert.match(token, /\S+/);
   });
 
@@ -79,10 +82,10 @@ describe("register -> mail -> verify-email, end to end", { skip: hasDatabase() ?
       });
     const resendRes = await post("resend-verification", { locale: "sq" });
     assert.equal(resendRes.status, 200, await resendRes.text());
-    assert.match(await readMailToken("mailshqip@example.test", "Verifiko email-in për Murlan"), /\S+/);
+    assert.match(await readMailToken("mailshqip@example.test", sq["mail.verifySubject"]), /\S+/);
     await db().update(users).set({ email: null, emailVerifiedAt: null }).where(eq(users.id, user.id));
     const addRes = await post("add-email", { email: "mailitaliano2@example.test", locale: "it" });
     assert.equal(addRes.status, 200, await addRes.text());
-    assert.match(await readMailToken("mailitaliano2@example.test", "Verifica la tua email Murlan"), /\S+/);
+    assert.match(await readMailToken("mailitaliano2@example.test", itCopy["mail.verifySubject"]), /\S+/);
   });
 });

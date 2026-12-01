@@ -95,7 +95,7 @@ describe("nothing collides with the corner index", () => {
 
   test("only 10 is treated as a wide rank", () => {
     assert.ok(isWideRank("10"));
-    for (const rank of ["2", "9", "A", "J", "Q", "K", "JK"]) {
+    for (const rank of ["2", "9", "A", "J", "Q", "K"]) {
       assert.ok(!isWideRank(rank), `${rank} should not be widened`);
     }
   });

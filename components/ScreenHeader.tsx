@@ -22,8 +22,7 @@ export function ScreenHeader({
   right,
   backLabel,
 }: {
-  /** Omitted only where the screen has no name to give — see app/auth.tsx. */
-  title?: string;
+  title: string;
   /** Defaults to going back. Pass one where leaving needs a confirmation. */
   onBack?: () => void;
   /** Sits opposite the back control; the spacer that centres the title if absent. */
@@ -38,11 +37,9 @@ export function ScreenHeader({
         label={backLabel ?? t("common.back")}
         onPress={onBack ?? leaveScreen}
       />
-      {title === undefined ? <View style={styles.fill} /> : (
-        <Text style={styles.title} accessibilityRole="header">
-          {title}
-        </Text>
-      )}
+      <Text style={styles.title} accessibilityRole="header">
+        {title}
+      </Text>
       {right ?? <View style={styles.balance} />}
     </View>
   );
@@ -63,8 +60,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     ...Type.heading,
     fontSize: FontSize.xl,
-    letterSpacing: 3,
+    letterSpacing: 0.5,
   },
-  fill: { flex: 1 },
   balance: { width: TOUCH_TARGET_MIN },
 });

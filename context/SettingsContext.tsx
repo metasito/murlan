@@ -5,7 +5,7 @@ import { SETTINGS_KEY as STORAGE_KEY } from "@/lib/storageKeys";
 import { isMotionPreference, setMotionPreference, type MotionPreference } from "@/lib/accessibility";
 import { readStoredSettings } from "@/lib/storedSettings";
 import { setScreenShakeEnabled } from "@/lib/screenShake";
-import { migrateAudio, withEnabled, withVolume, type AudioLevel } from "@/lib/audioLevel";
+import { migrateAudio, withVolume, type AudioLevel } from "@/lib/audioLevel";
 import {
   DEFAULT_CARD_BACK,
   DEFAULT_TABLE_FELT,
@@ -32,17 +32,8 @@ interface Settings {
   tableFelt: TableFeltId;
 }
 
-/**
- * `soundsEnabled` and `musicEnabled` are derived from their volumes rather than
- * stored, so nothing can say "on" while the level says silence. They stay in
- * the API because both settings surfaces still present a switch (#415, #416).
- */
 interface SettingsContextValue extends Settings {
-  soundsEnabled: boolean;
-  musicEnabled: boolean;
-  setSoundsEnabled: (v: boolean) => void;
   setSoundVolume: (v: number) => void;
-  setMusicEnabled: (v: boolean) => void;
   setMusicVolume: (v: number) => void;
   setHapticsEnabled: (v: boolean) => void;
   setScreenShake: (v: boolean) => void;
@@ -147,12 +138,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setCosmetics(settings.cardBack, settings.tableFelt);
   }, [settings.cardBack, settings.tableFelt]);
 
-  const setSoundsEnabled = useCallback((v: boolean) =>
-    setSettings((s) => withSound(s, withEnabled(soundLevel(s), v, DEFAULT_SOUND_VOLUME))), []);
   const setSoundVolume = useCallback((v: number) =>
     setSettings((s) => withSound(s, withVolume(soundLevel(s), v))), []);
-  const setMusicEnabled = useCallback((v: boolean) =>
-    setSettings((s) => withMusic(s, withEnabled(musicLevel(s), v, DEFAULT_MUSIC_VOLUME))), []);
   const setMusicVolume = useCallback((v: number) =>
     setSettings((s) => withMusic(s, withVolume(musicLevel(s), v))), []);
   const setHapticsEnabled = useCallback((v: boolean) =>
@@ -169,11 +156,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const contextValue = useMemo(
     () => ({
       ...settings,
-      soundsEnabled: settings.soundVolume > 0,
-      musicEnabled: settings.musicVolume > 0,
-      setSoundsEnabled,
       setSoundVolume,
-      setMusicEnabled,
       setMusicVolume,
       setHapticsEnabled,
       setScreenShake,
@@ -183,9 +166,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       settings,
-      setSoundsEnabled,
       setSoundVolume,
-      setMusicEnabled,
       setMusicVolume,
       setHapticsEnabled,
       setScreenShake,

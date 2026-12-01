@@ -13,7 +13,9 @@ import { useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
-import { Colors, FontSize, Motion, Radius, Spacing } from '@/lib/theme';
+import { LinearGradient } from "expo-linear-gradient";
+import { Colors, FontSize, Gradient, Motion, Radius, Shadow, Spacing, TopEdgeLight, Type } from '@/lib/theme';
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout, CONTENT_H_PAD } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
@@ -142,68 +144,57 @@ export default function QuickmatchScreen() {
     const hPad = insets.left + insets.right + 2 * CONTENT_H_PAD;
     const availW = W - hPad;
     const cardW = isLandscape
-      ? Math.floor((availW - 3 * 10) / 4)
-      : Math.floor((Math.min(availW, 460) - 12) / 2);
+      ? Math.floor((availW - 3 * Spacing.cosy) / 4)
+      : Math.floor((Math.min(availW, GRID_MAX_W) - Spacing.cosy) / 2);
 
     return (
-      <MenuLayout scrollable={true} centered={false} style={{ justifyContent: "space-between" }}>
-        {!isLandscape && (
-          <View style={styles.header}>
-            <Ionicons name="earth-outline" size={28} color={Colors.gold} {...a11yHidden()} />
-            <Text style={styles.headerTitle}>{t("quickmatch.title")}</Text>
-            <Text style={styles.headerSub}>{t("quickmatch.subtitle")}</Text>
-          </View>
-        )}
+      <MenuLayout scrollable={true} centered={false}>
+        <ScreenHeader title={t("quickmatch.title")} onBack={handleCancelHome} />
 
-        {isLandscape && (
-          <View style={styles.landscapeHeader}>
-            <Ionicons name="earth-outline" size={20} color={Colors.gold} {...a11yHidden()} />
-            <Text style={styles.landscapeHeaderText}>{t("quickmatch.subtitleShort")}</Text>
-          </View>
-        )}
+        <View style={styles.selectBody}>
+          <Text style={styles.lead}>
+            {isLandscape ? t("quickmatch.subtitleShort") : t("quickmatch.subtitle")}
+          </Text>
 
-        <View style={[
-          styles.modeCardsRow,
-          isLandscape && styles.modeCardsRowLandscape,
-        ]}>
-          {MODES.map((mode) => (
-            <Pressable
-              key={`${mode.maxPlayers}-${mode.gameMode}`}
-              style={({ pressed }) => [
-                styles.modeCard,
-                { width: cardW },
-                isLandscape && styles.modeCardLandscape,
-                pressed && styles.modeCardPressed,
-              ]}
-              onPress={() => handleSelectMode(mode)}
-              accessibilityLabel={t("quickmatch.modeCardA11yLabel", {
-                mode: mode.label,
-                players: mode.playerLabel,
-                description: mode.desc,
-              })}
-              {...a11yState({ role: "button" })}
-            >
-              <View style={styles.modeIconRow} {...a11yHidden()}>
-                <View style={[styles.modeIconBg, isLandscape && styles.modeIconBgSmall]}>
-                  <Ionicons name={mode.icon} size={isLandscape ? 20 : 26} color={Colors.gold} {...a11yHidden()} />
+          <View style={[styles.modeCardsRow, isLandscape && styles.modeCardsRowLandscape]}>
+            {MODES.map((mode) => (
+              <Pressable
+                key={`${mode.maxPlayers}-${mode.gameMode}`}
+                style={({ pressed }) => [
+                  styles.modeCard,
+                  { width: cardW },
+                  isLandscape && styles.modeCardLandscape,
+                  pressed && styles.modeCardPressed,
+                ]}
+                onPress={() => handleSelectMode(mode)}
+                accessibilityLabel={t("quickmatch.modeCardA11yLabel", {
+                  mode: mode.label,
+                  players: mode.playerLabel,
+                  description: mode.desc,
+                })}
+                {...a11yState({ role: "button" })}
+              >
+                <LinearGradient
+                  colors={Gradient.menuCard}
+                  start={{ x: 0.2, y: 0 }}
+                  end={{ x: 0.8, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View pointerEvents="none" style={styles.modeCardLight} />
+                <View style={styles.modeIconRow} {...a11yHidden()}>
+                  <View style={[styles.modeIconBg, isLandscape && styles.modeIconBgSmall]}>
+                    <Ionicons name={mode.icon} size={isLandscape ? MODE_ICON_SMALL : MODE_ICON} color={Colors.gold} {...a11yHidden()} />
+                  </View>
+                  <View style={styles.playerBadge}>
+                    <Text style={styles.playerBadgeText}>{mode.playerLabel}</Text>
+                  </View>
                 </View>
-                <View style={styles.playerBadge}>
-                  <Text style={styles.playerBadgeText}>{mode.playerLabel}</Text>
-                </View>
-              </View>
-              <Text style={[styles.modeLabel, isLandscape && styles.modeLabelSmall]} {...a11yHidden()}>{mode.label}</Text>
-              <Text style={styles.modeDesc} {...a11yHidden()}>{mode.desc}</Text>
-            </Pressable>
-          ))}
+                <Text style={[styles.modeLabel, isLandscape && styles.modeLabelSmall]} {...a11yHidden()}>{mode.label}</Text>
+                <Text style={styles.modeDesc} {...a11yHidden()}>{mode.desc}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
-
-        <MenuButton
-          label={t("common.back")}
-          onPress={handleCancelHome}
-          variant="ghost"
-          fullWidth={false}
-          style={styles.cancelBtnStyle}
-        />
       </MenuLayout>
     );
   }
@@ -211,187 +202,158 @@ export default function QuickmatchScreen() {
   return (
     <MenuLayout scrollable={false} centered={true}>
       <View style={[styles.searchContent, isLandscape && styles.searchContentLandscape]}>
-        <Animated.View style={[
-          styles.globeWrapper,
-          pulseAnim,
-          isLandscape && { marginBottom: 0 },
-        ]}>
-          <View style={[styles.globeCircle, isLandscape && styles.globeCircleSmall]}>
-            <Ionicons name="earth-outline" size={isLandscape ? 36 : 64} color={Colors.gold} {...a11yHidden()} />
+        <Animated.View style={[styles.globeWrapper, pulseAnim]}>
+          <View style={[styles.globeHalo, isLandscape && styles.globeHaloSmall]}>
+            <View style={[styles.globeCircle, isLandscape && styles.globeCircleSmall]}>
+              <Ionicons name="earth-outline" size={isLandscape ? GLOBE_ICON_SMALL : GLOBE_ICON} color={Colors.gold} {...a11yHidden()} />
+            </View>
           </View>
         </Animated.View>
 
         <MenuCard style={styles.searchCard}>
-          {selectedMode && (
-            <View style={styles.selectedModeTag}>
-              <Ionicons name={selectedMode.icon} size={14} color={Colors.gold} {...a11yHidden()} />
-              <Text style={styles.selectedModeText}>{selectedMode.label}</Text>
-            </View>
-          )}
+          <View style={styles.searchCardBody}>
+            {selectedMode && (
+              <View style={styles.selectedModeTag}>
+                <Ionicons name={selectedMode.icon} size={TAG_ICON} color={Colors.gold} {...a11yHidden()} />
+                <Text style={styles.selectedModeText}>{selectedMode.label}</Text>
+              </View>
+            )}
 
-          {error ? (
-            <>
-              <Text style={styles.errorText}>{error.text}</Text>
-              <MenuButton label={t("common.retry")} onPress={handleRetry} />
-            </>
-          ) : (
-            <>
-              <ActivityIndicator color={Colors.gold} size="small" style={{ marginBottom: Spacing.sm }} />
-              <Text style={styles.searchingLabel}>
-                {t("quickmatch.searching")}<Text style={styles.dots}>{dots}</Text>
-              </Text>
-              <Text style={styles.subtitle}>{t("quickmatch.searchingSubtitle")}</Text>
-            </>
-          )}
+            {error ? (
+              <>
+                <Text style={styles.errorText}>{error.text}</Text>
+                <MenuButton label={t("common.retry")} onPress={handleRetry} size="sm" />
+              </>
+            ) : (
+              <>
+                <ActivityIndicator color={Colors.gold} size="small" />
+                <Text style={styles.searchingLabel}>
+                  {t("quickmatch.searching")}<Text style={styles.dots}>{dots}</Text>
+                </Text>
+                <Text style={styles.subtitle}>{t("quickmatch.searchingSubtitle")}</Text>
+              </>
+            )}
+          </View>
         </MenuCard>
       </View>
 
       <MenuButton
         label={t("common.cancel")}
         onPress={handleCancelSearch}
-        variant="ghost"
+        variant="secondary"
+        size="sm"
         fullWidth={false}
-        style={styles.cancelBtnStyle}
+        style={styles.cancelBtn}
       />
     </MenuLayout>
   );
 }
 
+/** Two columns read as a grid up to here; wider, the cards would stretch into banners. */
+const GRID_MAX_W = 460;
+const MODE_ICON = 26;
+const MODE_ICON_SMALL = 20;
+const MODE_DISC = 52;
+const MODE_DISC_SMALL = 38;
+const BADGE_SIZE = 22;
+const BADGE_OFFSET = -Spacing.xs;
+const GLOBE_ICON = 56;
+const GLOBE_ICON_SMALL = 34;
+const GLOBE = 112;
+const GLOBE_SMALL = 72;
+const GLOBE_HALO = 18;
+const TAG_ICON = 14;
+const SEARCH_CARD_MAX_W = 340;
 const LANDSCAPE_GAP = 28;
+const DESC_LINE_H = 16;
 
 const styles = StyleSheet.create({
-  header: {
-    alignItems: "center",
-    paddingBottom: Spacing.xs,
-    gap: Spacing.xs,
+  selectBody: {
+    gap: Spacing.md,
+    paddingVertical: Spacing.md,
   },
-  headerTitle: {
-    fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.xl,
-    color: Colors.gold,
-    letterSpacing: 1,
-  },
-  headerSub: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.sm,
-    color: Colors.textMuted,
-    marginTop: Spacing.xxs,
-  },
-  landscapeHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing.snug,
-    alignSelf: "center",
-  },
-  landscapeHeaderText: {
-    fontFamily: "Rajdhani_600SemiBold",
-    fontSize: FontSize.md,
-    color: Colors.gold,
-    letterSpacing: 1,
-  },
+  lead: { ...Type.body, fontSize: FontSize.md, textAlign: "center" },
   modeCardsRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "center",
     gap: Spacing.cosy,
-    marginVertical: Spacing.md,
   },
-  modeCardsRowLandscape: {
-    flexWrap: "nowrap",
-    gap: Spacing.snug,
-  },
+  modeCardsRowLandscape: { flexWrap: "nowrap" },
   modeCard: {
     backgroundColor: Colors.felt,
-    borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: Colors.goldBorder,
-    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    overflow: "hidden",
+    paddingVertical: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     alignItems: "center",
     gap: Spacing.sm,
+    ...Shadow.dark,
   },
-  modeCardLandscape: {
-    padding: Spacing.snug,
-    gap: Spacing.xs,
-    borderRadius: Radius.md,
-  },
-  modeCardPressed: {
-    borderColor: Colors.gold,
-    backgroundColor: Colors.feltLight,
-  },
+  modeCardLandscape: { paddingVertical: Spacing.md, paddingHorizontal: Spacing.snug, gap: Spacing.xs },
+  modeCardPressed: { borderColor: Colors.goldStrong },
+  modeCardLight: { ...TopEdgeLight },
   modeIconRow: {
-    position: "relative",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: Spacing.xxs,
+    marginBottom: Spacing.xs,
   },
   modeIconBg: {
-    width: 52,
-    height: 52,
+    width: MODE_DISC,
+    height: MODE_DISC,
     borderRadius: Radius.full,
     backgroundColor: Colors.goldMuted,
+    borderWidth: 1,
+    borderColor: Colors.goldSoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  modeIconBgSmall: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.full,
-  },
+  modeIconBgSmall: { width: MODE_DISC_SMALL, height: MODE_DISC_SMALL },
   playerBadge: {
     position: "absolute",
-    top: -4,
-    right: -8,
+    top: BADGE_OFFSET,
+    right: BADGE_OFFSET * 2,
     backgroundColor: Colors.gold,
     borderRadius: Radius.full,
-    minWidth: 20,
-    height: 20,
+    minWidth: BADGE_SIZE,
+    height: BADGE_SIZE,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: Spacing.xs,
   },
   playerBadgeText: {
-    color: Colors.bg,
-    fontSize: FontSize.xs,
-    fontWeight: "800",
-  },
-  modeLabel: {
     fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.lg,
-    color: Colors.text,
-    letterSpacing: 0.3,
-    textAlign: "center",
+    fontSize: FontSize.sm,
+    color: Colors.badgeInk,
+    fontVariant: ["tabular-nums"],
   },
-  modeLabelSmall: { fontSize: FontSize.sm },
-  modeDesc: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.xs,
-    color: Colors.textMuted,
-    textAlign: "center",
-    lineHeight: 15,
-  },
-  cancelBtnStyle: {
-    alignSelf: "center",
-    paddingHorizontal: Spacing.xxl,
-  },
+  modeLabel: { ...Type.heading, fontSize: FontSize.lg, textAlign: "center" },
+  modeLabelSmall: { fontSize: FontSize.md },
+  modeDesc: { ...Type.caption, textAlign: "center", lineHeight: DESC_LINE_H },
+  cancelBtn: { alignSelf: "center", paddingHorizontal: Spacing.xl },
   searchContent: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: Spacing.roomy,
+    gap: Spacing.lg,
     paddingHorizontal: Spacing.md,
     width: "100%",
   },
-  searchContentLandscape: {
-    flexDirection: "row",
-    gap: LANDSCAPE_GAP,
+  searchContentLandscape: { flexDirection: "row", gap: LANDSCAPE_GAP },
+  globeWrapper: { alignItems: "center", justifyContent: "center" },
+  globeHalo: {
+    padding: GLOBE_HALO / 2,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.goldSoft,
+    backgroundColor: Colors.goldGhost,
   },
-  globeWrapper: {
-    marginBottom: Spacing.sm,
-  },
+  globeHaloSmall: { padding: Spacing.slim },
   globeCircle: {
-    width: 120,
-    height: 120,
+    width: GLOBE,
+    height: GLOBE,
     borderRadius: Radius.full,
     backgroundColor: Colors.felt,
     borderWidth: 2,
@@ -399,60 +361,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  globeCircleSmall: {
-    width: 76,
-    height: 76,
-    borderRadius: Radius.full,
-  },
-  searchCard: {
-    minHeight: 120,
-    alignItems: "center",
-    justifyContent: "center",
-    width: "100%",
-    maxWidth: 320,
-    marginBottom: 0,
-  },
+  globeCircleSmall: { width: GLOBE_SMALL, height: GLOBE_SMALL },
+  searchCard: { width: "100%", maxWidth: SEARCH_CARD_MAX_W, marginBottom: 0 },
+  searchCardBody: { alignItems: "center", gap: Spacing.sm, paddingVertical: Spacing.xs },
   selectedModeTag: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.slim,
     backgroundColor: Colors.goldMuted,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.wide,
-    paddingVertical: Spacing.slim,
+    borderRadius: Radius.full,
+    paddingHorizontal: Spacing.cosy,
+    paddingVertical: Spacing.xs,
     borderWidth: 1,
     borderColor: Colors.goldBorder,
-    marginBottom: Spacing.sm,
   },
   selectedModeText: {
     fontFamily: "Rajdhani_600SemiBold",
     color: Colors.gold,
     fontSize: FontSize.sm,
   },
-  searchingLabel: {
-    fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.xl,
-    color: Colors.gold,
-    letterSpacing: 0.5,
-    textAlign: "center",
-  },
-  dots: {
-    color: Colors.gold,
-    fontFamily: "Rajdhani_700Bold",
-  },
-  subtitle: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.sm,
-    color: Colors.textMuted,
-    textAlign: "center",
-    lineHeight: 20,
-    marginTop: Spacing.xs,
-  },
-  errorText: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.md,
-    color: Colors.dangerDim,
-    textAlign: "center",
-    marginBottom: Spacing.xs,
-  },
+  searchingLabel: { ...Type.heading, textAlign: "center" },
+  dots: { color: Colors.gold },
+  subtitle: { ...Type.body, textAlign: "center" },
+  errorText: { ...Type.body, fontSize: FontSize.md, color: Colors.dangerDim, textAlign: "center" },
 });

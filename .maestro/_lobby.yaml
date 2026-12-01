@@ -3,13 +3,13 @@
 # The last tap lands on the table, so it caps the settle wait (tests/tooling/gameTableTapSettle.test.ts).
 appId: "${MAESTRO_APP_ID}"
 ---
-- assertVisible: "Offline"
-- tapOn: "Offline"
+- assertVisible: "Gioca contro l'IA"
+- tapOn: "Gioca contro l'IA"
 - assertVisible: "${FORMAT}"
 - tapOn: "${FORMAT}"
-- assertVisible: "Inizia Partita"
+- assertVisible: "Inizia partita"
 - tapOn:
-    text: "Inizia Partita"
+    text: "Inizia partita"
     waitToSettleTimeoutMs: 500
 # iOS draws this landscape-locked screen turned inside a portrait simulator and XCUITest then returns
 # half the tree (#685). Android rotates itself and a second request never returns (#768).

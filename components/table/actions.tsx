@@ -21,7 +21,7 @@ import { useTranslation } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { cardSpokenName } from "@/lib/cardNames";
-import { Colors, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Scrim, Shadow, Spacing, TopEdgeLight } from "@/lib/theme";
+import { Colors, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Shadow, Spacing, TopEdgeLight } from "@/lib/theme";
 import type { Card } from "@/lib/game/gameEngine";
 import { tableFontSize } from "@/components/cardFaceModel";
 
@@ -41,9 +41,10 @@ function usePressScale(enabled: boolean) {
   return { pressed, setPress, scale };
 }
 const BTN_RADIUS = 14;
-const BTN_LABEL_FS = 12;
+const BTN_LABEL_FS = 14;
 const BTN_SUB_FS = 10;
-const BTN_TRACKING = 1.9;
+const CAPS_TRACKING_EM = 0.14;
+const BTN_TRACKING = BTN_LABEL_FS * CAPS_TRACKING_EM;
 const BTN_GLOW = 26;
 
 // Raked light across the gold surface: bright at the top-left corner, dropping
@@ -293,10 +294,13 @@ const styles = StyleSheet.create({
   // gradient happens one level in, on the face.
   actionBtn: { ...Shadow.dark },
   // Off the viewer's turn a key is dark rather than a faded version of its lit
-  // self: muted ink on a heavy scrim, the pair held to 3:1 by
-  // tests/ui-rules/contrast.test.ts, with no gradient and no border behind it to fight.
+  // self: muted ink on an opaque surface, the pair held to 3:1 by
+  // tests/native/tableTextContrast.test.tsx, with no gradient behind it to fight.
+  // The surface, not an edge, keeps it a key on the black beside the felt: a
+  // rounded hairline there lands on the screen's bottom edge and renders
+  // differently per pixel density.
   passBtnOnlyMove: { borderWidth: 2, borderColor: Colors.goldStrong },
-  btnDimFace: { backgroundColor: Scrim.heavy },
+  btnDimFace: { backgroundColor: Colors.bgSurface },
   btnDimLabel: { color: Colors.textMuted },
   actionBtnInner: { flex: 1 },
   actionBtnFace: {
@@ -340,7 +344,8 @@ const styles = StyleSheet.create({
   // gold-on-gold pairing.
   playBtnLabel: { color: Colors.bg },
   playBtnSub: {
-    fontFamily: "Rajdhani_500Medium",
+    fontFamily: "Rajdhani_600SemiBold",
     color: Colors.bg,
+    fontVariant: ["tabular-nums"],
   },
 });

@@ -4,7 +4,7 @@
 // knob has to stay tappable to close it, and a full-screen modal would take
 // the tap away from it along with everything else.
 
-import { useEffect, type ComponentProps } from "react";
+import { Fragment, useEffect, useState, type ComponentProps } from "react";
 import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { SlideInLeft } from "react-native-reanimated";
 import Feather from "@expo/vector-icons/Feather";
@@ -12,8 +12,10 @@ import { RAIL_TESTID } from "./chrome";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, FontSize, Garnet, Gradient, Layer, makeShadow, Motion, Scrim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, FontSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
 import { SwitchVisual } from "@/components/SwitchVisual";
+import { Slider } from "@/components/Slider";
+import { volumeText } from "@/lib/audioLevel";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { useSettings } from "@/context/SettingsContext";
@@ -62,16 +64,14 @@ function useBackToClose(onBack: () => void) {
 /** The sheet's rows are laid out at their own scale, so the switch follows it. */
 const SWITCH_SCALE = 34 / 52;
 
-
-const ROW_RADIUS = 8;
-const ROW_PAD_H = 7;
-const ROW_FS = 12.5;
-const ROW_HINT_FS = 9.5;
-const ROW_TRACKING = 0.7;
-const ROW_ICON_FS = 16;
+const ROW_ICON = 17;
 // Wider than the widest glyph, so the labels start at one x rather than at
 // each icon's own advance.
-const ROW_ICON_GUTTER = 20;
+const ROW_ICON_GUTTER = 22;
+const ROW_PAD_H = Spacing.cosy;
+const ROW_GAP = Spacing.cosy;
+/** Hairlines start where the labels do, past the glyph column. */
+const HAIRLINE_INSET = ROW_PAD_H + ROW_ICON_GUTTER + ROW_GAP;
 
 function SheetRow({
   label,
@@ -105,27 +105,24 @@ function SheetRow({
         {...a11y.props}
         style={({ pressed }) => [
           sheetStyles.row,
-          { borderRadius: ROW_RADIUS * scale, paddingHorizontal: ROW_PAD_H * scale },
+          { paddingHorizontal: ROW_PAD_H * scale, paddingVertical: Spacing.sm * scale, gap: ROW_GAP * scale },
           pressed && sheetStyles.rowPressed,
         ]}
       >
-        <View style={sheetStyles.rowLeft} {...a11yHidden()}>
+        <View style={[sheetStyles.rowLeft, { gap: ROW_GAP * scale }]} {...a11yHidden()}>
           <Feather
             name={icon}
-            size={tableFontSize(ROW_ICON_FS, scale)}
+            size={tableFontSize(ROW_ICON, scale)}
             color={Colors.textSecondary}
             style={{ width: ROW_ICON_GUTTER * scale, textAlign: "center" }}
             {...a11yHidden()}
           />
           <View style={sheetStyles.rowLabels}>
-            <TableText
-              numberOfLines={1}
-              style={[sheetStyles.rowLabel, { fontSize: tableFontSize(ROW_FS, scale), letterSpacing: ROW_TRACKING * scale }]}
-            >
+            <TableText numberOfLines={1} style={[sheetStyles.rowLabel, { fontSize: tableFontSize(FontSize.md, scale) }]}>
               {label}
             </TableText>
             {hint && (
-              <TableText numberOfLines={1} style={[sheetStyles.rowHint, { fontSize: tableFontSize(ROW_HINT_FS, scale) }]}>
+              <TableText numberOfLines={1} style={[sheetStyles.rowHint, { fontSize: tableFontSize(FontSize.xs, scale) }]}>
                 {hint}
               </TableText>
             )}
@@ -138,37 +135,71 @@ function SheetRow({
   );
 }
 
-const SHEET_W = 212;
-const SHEET_RADIUS = 14;
-const SHEET_PAD = 9;
-const SHEET_PAD_H = 12;
+/** A volume, set with the same `Slider` the settings menu uses; the slider is the row's one accessible node. */
+function SheetSlider({
+  label,
+  icon,
+  a11yLabel,
+  value,
+  onChange,
+  scale,
+}: {
+  label: string;
+  icon: ComponentProps<typeof Feather>["name"];
+  a11yLabel: string;
+  value: number;
+  onChange: (next: number) => void;
+  scale: number;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View
+      testID={`settings-row-${label}`}
+      style={{ paddingHorizontal: ROW_PAD_H * scale, paddingTop: Spacing.sm * scale }}
+    >
+      <View style={[sheetStyles.rowLeft, { gap: ROW_GAP * scale }]} {...a11yHidden()}>
+        <Feather
+          name={icon}
+          size={tableFontSize(ROW_ICON, scale)}
+          color={Colors.textSecondary}
+          style={{ width: ROW_ICON_GUTTER * scale, textAlign: "center" }}
+          {...a11yHidden()}
+        />
+        <TableText numberOfLines={1} style={[sheetStyles.rowLabel, { fontSize: tableFontSize(FontSize.md, scale) }]}>
+          {label}
+        </TableText>
+      </View>
+      <View style={{ marginLeft: (ROW_ICON_GUTTER + ROW_GAP) * scale }}>
+        <Slider value={value} onValueChange={onChange} a11yLabel={a11yLabel} valueText={volumeText(t, value)} />
+      </View>
+    </View>
+  );
+}
+
+const SHEET_W = 228;
 const SHEET_SHADOW = 34;
 const SHEET_SHADOW_Y = 12;
-const HEADER_FS = 10;
-const HEADER_TRACKING = 2.2;
-const DIVIDER_MARGIN_V = 5;
-const EXIT_RADIUS = 9;
-const EXIT_PAD_V = 10;
-const EXIT_FS = 12.5;
-const EXIT_TRACKING = 2.25;
-const FOOT_FS = 9.5;
-const FOOT_MARGIN = 5;
-const ROW_GAP = 2;
+const TITLE_TRACKING = 0.5;
+const TITLE_LEADING = 1.25;
+const FOOT_LEADING = 1.35;
+const EXIT_EDGE = 1.5;
+const EXIT_ICON = 16;
 /** How much of the row list's own foot fades to nothing, the scroll affordance
  * that stands in for a scrollbar the sheet never shows. */
-const ROWS_FADE_H = 14;
+const ROWS_FADE_H = 18;
 
-// The prototype's own gradient — deep enough behind the felt's own greens
-// that no card back or table felt reads as part of it, which is the whole
-// reason those pickers stay out of this sheet.
-const SHEET_GRADIENT = ["rgba(4,18,12,0.93)", "rgba(1,8,5,0.96)"] as const;
-// The fade overlay paints the sheet's own last gradient stop over the rows
-// it covers, rather than a true alpha mask — React Native has no CSS `mask`
-// on either platform, and a gradient into the panel's own colour reads the
-// same wherever a fixed length of rows happens to end.
-const ROWS_FADE_GRADIENT = ["rgba(1,8,5,0)", "rgba(1,8,5,0.96)"] as const;
-const EXIT_GRADIENT = Gradient.garnet;
-const EXIT_GRADIENT_LOCATIONS = [0, 0.22, 0.6, 1] as const;
+// Deep enough behind the felt's own greens that no card back or table felt
+// reads as part of it, which is the whole reason those pickers stay out of
+// this sheet.
+const SHEET_GRADIENT = ["rgba(4,18,12,0.98)", "rgba(1,8,5,0.99)"] as const;
+const GROUP_FILL = Colors.bgSurface;
+// React Native has no CSS `mask` on either platform, so the fade paints the
+// group's own fill over the rows it covers.
+const ROWS_FADE_GRADIENT = [withAlpha(GROUP_FILL, 0), GROUP_FILL] as const;
+// Leaving is reversible behind its confirmation, so it reads as a warning
+// rather than the solid alarm of a delete.
+const EXIT_EDGE_COLOR = withAlpha(Colors.danger, 0.6);
+const EXIT_FILL = withAlpha(Colors.danger, 0.08);
 
 export interface GameSettingsSheetProps {
   /** The rail's own width — the sheet and its veil both start at its outer edge. */
@@ -207,10 +238,10 @@ export function GameSettingsSheet({
   // subtree that exists solely while the player has it open — depends on the
   // provider being mounted above it.
   const {
-    soundsEnabled,
-    setSoundsEnabled,
-    musicEnabled,
-    setMusicEnabled,
+    soundVolume,
+    setSoundVolume,
+    musicVolume,
+    setMusicVolume,
     hapticsEnabled,
     setHapticsEnabled,
   } = useSettings();
@@ -219,6 +250,63 @@ export function GameSettingsSheet({
   // The veil covers pixels and nothing else, so without this the hand, PASSA
   // and GIOCA all stay in the tab order behind it.
   useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
+  const [rowsH, setRowsH] = useState(0);
+  const [contentH, setContentH] = useState(0);
+  const titleSize = tableFontSize(FontSize.lg, scale);
+  const footSize = tableFontSize(FontSize.xs, scale);
+
+  const rows = [
+    <SheetSlider
+      key="sounds"
+      label={t("settings.sounds")}
+      icon={soundVolume === 0 ? "volume-x" : "volume-2"}
+      a11yLabel={t("settings.volumeA11yLabel")}
+      value={soundVolume}
+      onChange={setSoundVolume}
+      scale={scale}
+    />,
+    <SheetSlider
+      key="music"
+      label={t("settings.music")}
+      icon="music"
+      a11yLabel={t("settings.musicVolumeA11yLabel")}
+      value={musicVolume}
+      onChange={setMusicVolume}
+      scale={scale}
+    />,
+    hapticsAvailable && (
+      <SheetRow
+        key="haptics"
+        label={t("settings.haptics")}
+        icon="smartphone"
+        a11yLabel={t("settings.hapticsA11yLabel")}
+        a11yHint={t("settings.hapticsA11yHint")}
+        on={hapticsEnabled}
+        onToggle={() => setHapticsEnabled(!hapticsEnabled)}
+        scale={scale}
+      />
+    ),
+    <SheetRow
+      key="focus"
+      label={t("gameSettingsSheet.focusMode")}
+      icon="eye"
+      hint={t("gameSettingsSheet.focusModeHint")}
+      a11yHint={t("gameSettingsSheet.focusModeA11yHint")}
+      on={focusMode}
+      onToggle={onToggleFocusMode}
+      scale={scale}
+    />,
+    <SheetRow
+      key="left"
+      label={t("gameSettingsSheet.playOnLeft")}
+      icon="corner-down-left"
+      hint={t("gameSettingsSheet.playOnLeftHint")}
+      a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")}
+      on={playOnLeft}
+      onToggle={onTogglePlayOnLeft}
+      scale={scale}
+    />,
+  ].filter(Boolean);
 
   return (
     <>
@@ -256,126 +344,85 @@ export function GameSettingsSheet({
             colors={SHEET_GRADIENT}
             style={[
               sheetStyles.sheet,
-              {
-                borderRadius: SHEET_RADIUS * scale,
-                padding: SHEET_PAD * scale,
-                paddingHorizontal: SHEET_PAD_H * scale,
-              },
+              { borderRadius: Radius.lg * scale, padding: Spacing.cosy * scale, gap: Spacing.cosy * scale },
               makeShadow(Colors.shadow, 0, SHEET_SHADOW_Y * scale, 0.6, SHEET_SHADOW * scale, 12),
             ]}
           >
-            <TableText style={[sheetStyles.header, { fontSize: tableFontSize(HEADER_FS, scale), letterSpacing: HEADER_TRACKING * scale }]}>
+            <TableText
+              numberOfLines={1}
+              style={[
+                sheetStyles.header,
+                {
+                  fontSize: titleSize,
+                  lineHeight: titleSize * TITLE_LEADING,
+                  letterSpacing: TITLE_TRACKING * scale,
+                  paddingHorizontal: Spacing.xs * scale,
+                  paddingTop: Spacing.xs * scale,
+                },
+              ]}
+            >
               {t("gameSettingsSheet.title")}
             </TableText>
 
-            {/* flex: 1 is what makes the list fit without scrolling when the
-                rows leave room and scroll cleanly when they don't — the sheet's
-                own height is fixed by `top`/`bottom`, so this is the only part
-                of it free to give. */}
-            <View style={sheetStyles.rowsWrap}>
+            {/* Sized to its rows and free to shrink: the sheet's own height is
+                fixed by `top`/`bottom`, so the list is the one part that gives,
+                and scrolls once it has to. */}
+            <View style={[sheetStyles.group, { borderRadius: Radius.md * scale }]}>
               <ScrollView
                 testID="settings-rows"
+                style={sheetStyles.rows}
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ gap: ROW_GAP * scale, flexGrow: 1 }}
+                onLayout={(e) => setRowsH(e.nativeEvent.layout.height)}
+                onContentSizeChange={(_, h) => setContentH(h)}
               >
-                {/* The rows keep their own rhythm and sit in the middle of what
-                    they are given: on a tablet the sheet is twice the height five
-                    toggles need, and stretching the gaps would read as a list
-                    with something missing from it. Two shrinkable spacers rather
-                    than `justifyContent`, which centres a list too tall for its
-                    box by pushing the first row out of reach above it. */}
-                <View style={sheetStyles.rowsSlack} />
-                <SheetRow
-                  label={t("settings.sounds")}
-                  icon={soundsEnabled ? "volume-2" : "volume-x"}
-                  a11yLabel={t("settings.soundsA11yLabel")}
-                  a11yHint={t("settings.soundsA11yHint")}
-                  on={soundsEnabled}
-                  onToggle={() => setSoundsEnabled(!soundsEnabled)}
-                  scale={scale}
-                />
-                <SheetRow
-                  label={t("settings.music")}
-                  icon="music"
-                  a11yLabel={t("settings.musicA11yLabel")}
-                  a11yHint={t("settings.musicA11yHint")}
-                  on={musicEnabled}
-                  onToggle={() => setMusicEnabled(!musicEnabled)}
-                  scale={scale}
-                />
-                {hapticsAvailable && (
-                  <SheetRow
-                    label={t("settings.haptics")}
-                    icon="smartphone"
-                    a11yLabel={t("settings.hapticsA11yLabel")}
-                    a11yHint={t("settings.hapticsA11yHint")}
-                    on={hapticsEnabled}
-                    onToggle={() => setHapticsEnabled(!hapticsEnabled)}
-                    scale={scale}
-                  />
-                )}
-                <SheetRow
-                  label={t("gameSettingsSheet.focusMode")}
-                  icon="eye"
-                  hint={t("gameSettingsSheet.focusModeHint")}
-                  a11yHint={t("gameSettingsSheet.focusModeA11yHint")}
-                  on={focusMode}
-                  onToggle={onToggleFocusMode}
-                  scale={scale}
-                />
-                <SheetRow
-                  label={t("gameSettingsSheet.playOnLeft")}
-                  icon="corner-down-left"
-                  hint={t("gameSettingsSheet.playOnLeftHint")}
-                  a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")}
-                  on={playOnLeft}
-                  onToggle={onTogglePlayOnLeft}
-                  scale={scale}
-                />
-                <View style={sheetStyles.rowsSlack} />
+                {rows.map((row, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && <View style={[sheetStyles.hairline, { marginLeft: HAIRLINE_INSET * scale }]} />}
+                    {row}
+                  </Fragment>
+                ))}
               </ScrollView>
-              <LinearGradient
-                pointerEvents="none"
-                colors={ROWS_FADE_GRADIENT}
-                style={[sheetStyles.rowsFade, { height: ROWS_FADE_H * scale }]}
-              />
+              {contentH > rowsH + 1 && (
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={ROWS_FADE_GRADIENT}
+                  style={[sheetStyles.rowsFade, { height: ROWS_FADE_H * scale }]}
+                />
+              )}
             </View>
 
-            <View style={[sheetStyles.divider, { marginVertical: DIVIDER_MARGIN_V * scale }]} />
+            <View style={sheetStyles.spring} />
 
             <Pressable
               testID="settings-exit"
               onPress={onExit}
               accessibilityRole="button"
               accessibilityLabel={t("gameSettingsSheet.exit")}
-              style={({ pressed }) => [pressed && sheetStyles.exitPressed]}
+              style={({ pressed }) => [
+                sheetStyles.exit,
+                {
+                  gap: Spacing.sm * scale,
+                  paddingHorizontal: Spacing.md * scale,
+                  // The floor is physical, never `TOUCH_TARGET_MIN * scale`: a
+                  // scaled box shrinks straight through it on a small phone.
+                  minHeight: physicalTouchTarget(scale),
+                },
+                pressed && sheetStyles.exitPressed,
+              ]}
             >
-              <LinearGradient
-                colors={EXIT_GRADIENT}
-                locations={EXIT_GRADIENT_LOCATIONS}
-                style={[
-                  sheetStyles.exit,
-                  {
-                    borderRadius: EXIT_RADIUS * scale,
-                    paddingVertical: EXIT_PAD_V * scale,
-                    // The floor is physical, never `TOUCH_TARGET_MIN * scale`: padding
-                    // around a scaled label shrinks straight through it on a small phone.
-                    // The rows list above is the part of the sheet free to give, and it
-                    // scrolls.
-                    minHeight: physicalTouchTarget(scale),
-                  },
-                ]}
+              <Feather name="log-out" size={tableFontSize(EXIT_ICON, scale)} color={Colors.dangerDim} {...a11yHidden()} />
+              <TableText
+                {...a11yHidden()}
+                numberOfLines={2}
+                style={[sheetStyles.exitLabel, { fontSize: tableFontSize(FontSize.md, scale) }]}
               >
-                <TableText
-                  {...a11yHidden()}
-                  style={[sheetStyles.exitLabel, { fontSize: tableFontSize(EXIT_FS, scale), letterSpacing: EXIT_TRACKING * scale }]}
-                >
-                  {t("gameSettingsSheet.exit")}
-                </TableText>
-              </LinearGradient>
+                {t("gameSettingsSheet.exit")}
+              </TableText>
             </Pressable>
 
-            <TableText style={[sheetStyles.foot, { fontSize: tableFontSize(FOOT_FS, scale), marginTop: FOOT_MARGIN * scale }]}>
+            <TableText
+              style={[sheetStyles.foot, { fontSize: footSize, lineHeight: footSize * FOOT_LEADING }]}
+            >
               {t("gameSettingsSheet.footnote")}
             </TableText>
           </LinearGradient>
@@ -399,50 +446,43 @@ const sheetStyles = StyleSheet.create({
   sheet: {
     flex: 1,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.borderStrong,
   },
-  header: {
-    fontFamily: "Rajdhani_600SemiBold",
-    color: Colors.gold,
-    textTransform: "uppercase",
-    marginBottom: Spacing.xs,
+  header: { fontFamily: "Rajdhani_700Bold", color: Colors.text, flexShrink: 0 },
+  group: {
+    flexShrink: 1,
+    minHeight: 0,
+    backgroundColor: GROUP_FILL,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    overflow: "hidden",
   },
-  rowsWrap: { flex: 1 },
-  rowsSlack: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
+  rows: { flexGrow: 0, flexShrink: 1 },
+  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.borderStrong },
   rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  spring: { flexGrow: 1 },
   row: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: Spacing.snug,
     minHeight: TOUCH_TARGET_MIN,
   },
   rowPressed: { backgroundColor: Colors.goldGhost },
-  rowLeft: { flexDirection: "row", alignItems: "center", gap: Spacing.slim, flexShrink: 1 },
+  rowLeft: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
   rowLabels: { flexShrink: 1 },
-  rowLabel: {
-    fontFamily: "Rajdhani_600SemiBold",
-    color: Colors.textSecondary,
-    textTransform: "uppercase",
+  rowLabel: { fontFamily: "Rajdhani_600SemiBold", color: Colors.text },
+  rowHint: { fontFamily: "Inter_400Regular", color: Colors.textMuted },
+  exit: {
+    flexShrink: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: Radius.full,
+    borderWidth: EXIT_EDGE,
+    borderColor: EXIT_EDGE_COLOR,
+    backgroundColor: EXIT_FILL,
   },
-  rowHint: {
-    fontFamily: "Rajdhani_500Medium",
-    color: Colors.textMuted,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  divider: { height: 1, backgroundColor: Colors.goldBorder },
-  exit: { alignItems: "center", justifyContent: "center" },
-  exitPressed: { opacity: 0.88 },
-  exitLabel: {
-    fontFamily: "Rajdhani_700Bold",
-    color: Garnet.label,
-    textTransform: "uppercase",
-  },
-  foot: {
-    fontFamily: "Rajdhani_500Medium",
-    color: Colors.textMuted,
-    textAlign: "center",
-    lineHeight: FontSize.sm,
-  },
+  exitPressed: { backgroundColor: Colors.redMuted },
+  exitLabel: { fontFamily: "Rajdhani_700Bold", color: Colors.dangerDim, flexShrink: 1 },
+  foot: { fontFamily: "Inter_400Regular", color: Colors.textMuted, textAlign: "center", flexShrink: 0 },
 });

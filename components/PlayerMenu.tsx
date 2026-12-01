@@ -219,7 +219,8 @@ const styles = StyleSheet.create({
   title: {
     ...Type.heading,
     color: Colors.gold,
-    letterSpacing: 1,
+    letterSpacing: 0.5,
+    marginBottom: Spacing.xs,
   },
   body: { ...Type.body, color: Colors.textSecondary },
   details: {

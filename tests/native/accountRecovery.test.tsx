@@ -106,7 +106,7 @@ describe('app/verify-email', () => {
     await waitFor(() => expect(meAsked()).toBe(1)); // the boot check settles first
 
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.emailA11yLabel']), 'player@example.test');
+      fireEvent.changeText(screen.getByLabelText(locale['auth.emailLabel']), 'player@example.test');
     });
     await act(async () => {
       fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), '123456');
@@ -145,7 +145,7 @@ describe('app/verify-email', () => {
     const view = await mount();
 
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.emailA11yLabel']), 'player@example.test');
+      fireEvent.changeText(screen.getByLabelText(locale['auth.emailLabel']), 'player@example.test');
     });
     await act(async () => {
       fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), '123456');
@@ -179,7 +179,7 @@ describe('app/verify-email', () => {
     const view = await mount();
 
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.emailA11yLabel']), 'player@example.test');
+      fireEvent.changeText(screen.getByLabelText(locale['auth.emailLabel']), 'player@example.test');
     });
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: locale['verifyEmail.submit'] }));
@@ -195,7 +195,7 @@ describe('app/verify-email', () => {
     const view = await mount();
 
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.emailA11yLabel']), 'player@example.test');
+      fireEvent.changeText(screen.getByLabelText(locale['auth.emailLabel']), 'player@example.test');
     });
     await act(async () => {
       fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), '000000');
@@ -228,7 +228,7 @@ describe('app/verify-email', () => {
     // boot fetch), so finding it first means the prefill useEffect has
     // already run its once chance to overwrite the field below.
     const resend = await screen.findByRole('button', { name: locale['verifyEmail.resend'] });
-    const emailInput = screen.getByLabelText(locale['auth.emailA11yLabel']);
+    const emailInput = screen.getByLabelText(locale['auth.emailLabel']);
     expect(emailInput.props.value).toBe('fresh@example.test');
 
     jest.spyOn(i18n, 'getLocale').mockReturnValue('it');
@@ -246,7 +246,7 @@ describe('app/verify-email', () => {
     me = unreachable;
     const view = await mount({ id: 'u1', username: 'Ana', email: 'cached@example.test' });
 
-    const emailInput = screen.getByLabelText(locale['auth.emailA11yLabel']);
+    const emailInput = screen.getByLabelText(locale['auth.emailLabel']);
     await waitFor(() => expect(emailInput.props.value).toBe('cached@example.test'));
     expect(screen.queryByRole('button', { name: locale['verifyEmail.resend'] })).toBeNull();
     await view.unmount();
@@ -257,7 +257,7 @@ describe('app/verify-email', () => {
     const cached = { id: 'u1', username: 'Ana', email: 'cached@example.test' };
     const view = await renderApp(<VerifyEmailScreen />, { me, cached, booted: false });
 
-    const emailInput = await screen.findByLabelText(locale['auth.emailA11yLabel']);
+    const emailInput = await screen.findByLabelText(locale['auth.emailLabel']);
     await waitFor(() => expect(emailInput.props.value).toBe('cached@example.test'));
     expect(meAsked()).toBe(1);
     expect(screen.queryByRole('button', { name: locale['verifyEmail.resend'] })).toBeNull();
@@ -275,7 +275,7 @@ describe('app/verify-email', () => {
       } };
     const view = await mount();
 
-    const emailInput = await screen.findByLabelText(locale['auth.emailA11yLabel']);
+    const emailInput = await screen.findByLabelText(locale['auth.emailLabel']);
     await waitFor(() => expect(emailInput.props.value).toBe('signedin@example.test'));
     await view.unmount();
   });
@@ -289,7 +289,7 @@ describe('app/recover', () => {
     const view = await mount();
 
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['recover.emailA11yLabel']), 'player@example.test');
+      fireEvent.changeText(screen.getByLabelText(locale['recover.emailLabel']), 'player@example.test');
     });
     jest.spyOn(i18n, 'getLocale').mockReturnValue('sq');
     await act(async () => {
@@ -309,7 +309,7 @@ describe('app/recover', () => {
       fireEvent.changeText(screen.getByLabelText(locale['recover.codeA11yLabel']), 'the-reset-code');
     });
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['recover.newPasswordA11yLabel']), 'a-new-password');
+      fireEvent.changeText(screen.getByLabelText(locale['recover.newPasswordLabel']), 'a-new-password');
     });
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: locale['recover.resetSubmit'] }));
@@ -331,13 +331,13 @@ describe('app/recover', () => {
     const view = await mount();
 
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['recover.emailA11yLabel']), 'player@example.test');
+      fireEvent.changeText(screen.getByLabelText(locale['recover.emailLabel']), 'player@example.test');
     });
     await act(async () => {
-      fireEvent(screen.getByLabelText(locale['recover.emailA11yLabel']), 'submitEditing');
+      fireEvent(screen.getByLabelText(locale['recover.emailLabel']), 'submitEditing');
     });
     await waitFor(() =>
-      expect(screen.getByLabelText(locale['recover.emailA11yLabel']).props.editable).toBe(false),
+      expect(screen.getByLabelText(locale['recover.emailLabel']).props.editable).toBe(false),
     );
 
     await view.unmount();
@@ -348,13 +348,13 @@ describe('app/recover', () => {
     const view = await mount();
 
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['recover.emailA11yLabel']), 'player@example.test');
+      fireEvent.changeText(screen.getByLabelText(locale['recover.emailLabel']), 'player@example.test');
     });
     // The prop, not the event: RNTL's fireEvent refuses any event on a
     // non-editable input, which would assert the harness. Dispatching anyway is
     // what the web build does (lib/useGuardedSubmit.ts says why).
     // Re-read each time — the browser re-attaches the handler every render.
-    const submit = () => screen.getByLabelText(locale['recover.emailA11yLabel']).props.onSubmitEditing;
+    const submit = () => screen.getByLabelText(locale['recover.emailLabel']).props.onSubmitEditing;
     await act(async () => {
       submit()();
     });
@@ -409,13 +409,13 @@ describe('app/auth reaches both new screens', () => {
       fireEvent.press(screen.getByRole('tab', { name: locale['auth.tabRegister'] }));
     });
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.usernameA11yLabel']), 'newplayer');
+      fireEvent.changeText(screen.getByLabelText(locale['auth.usernameLabel']), 'newplayer');
     });
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.emailA11yLabel']), 'newplayer@example.test');
+      fireEvent.changeText(screen.getByLabelText(locale['auth.emailLabel']), 'newplayer@example.test');
     });
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.passwordA11yLabel']), 'river-lantern-42');
+      fireEvent.changeText(screen.getByLabelText(locale['auth.passwordLabel']), 'river-lantern-42');
     });
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: locale['auth.submitRegister'] }));
@@ -463,13 +463,13 @@ describe('app/auth reaches both new screens', () => {
       fireEvent.press(screen.getByRole('tab', { name: locale['auth.tabRegister'] }));
     });
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.usernameA11yLabel']), 'newplayer');
+      fireEvent.changeText(screen.getByLabelText(locale['auth.usernameLabel']), 'newplayer');
     });
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.emailA11yLabel']), 'newplayer@example.test');
+      fireEvent.changeText(screen.getByLabelText(locale['auth.emailLabel']), 'newplayer@example.test');
     });
     await act(async () => {
-      fireEvent.changeText(screen.getByLabelText(locale['auth.passwordA11yLabel']), 'river-lantern-42');
+      fireEvent.changeText(screen.getByLabelText(locale['auth.passwordLabel']), 'river-lantern-42');
     });
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: locale['auth.submitRegister'] }));

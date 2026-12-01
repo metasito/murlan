@@ -5,7 +5,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
-import { FormField, FormNotice, fieldStyles } from "@/components/FormField";
+import { FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
 import { serverErrorMessage } from "@/lib/apiError";
@@ -63,7 +63,7 @@ export default function RecoverScreen() {
       <ScreenHeader title={t("recover.title")} />
 
       <View style={styles.contentWrapper}>
-        <MenuCard padding="sm">
+        <MenuCard padding="lg">
           {step === "request" ? (
             <View style={styles.form}>
               <Text style={fieldStyles.body}>{t("recover.requestIntro")}</Text>
@@ -82,7 +82,7 @@ export default function RecoverScreen() {
                   textContentType="emailAddress"
                   returnKeyType="done"
                   {...request.field}
-                  accessibilityLabel={t("recover.emailA11yLabel")}
+                  accessibilityLabel={t("recover.emailLabel")}
                   testID="input-recover-email"
                 />
               </FormField>
@@ -96,12 +96,9 @@ export default function RecoverScreen() {
                 loading={request.busy}
                 accessibilityLabel={t("recover.requestSubmit")}
               />
-              <MenuButton
+              <FormLink
                 label={t("recover.haveCodeAlready")}
                 onPress={() => { setError(null); setStep("reset"); }}
-                variant="ghost"
-                size="sm"
-                accessibilityLabel={t("recover.haveCodeAlready")}
               />
             </View>
           ) : (
@@ -136,7 +133,7 @@ export default function RecoverScreen() {
                   textContentType="newPassword"
                   returnKeyType="done"
                   {...reset.field}
-                  accessibilityLabel={t("recover.newPasswordA11yLabel")}
+                  accessibilityLabel={t("recover.newPasswordLabel")}
                   testID="input-recover-new-password"
                 />
               </FormField>
@@ -150,12 +147,9 @@ export default function RecoverScreen() {
                 loading={reset.busy}
                 accessibilityLabel={t("recover.resetSubmit")}
               />
-              <MenuButton
+              <FormLink
                 label={t("recover.backToEmail")}
                 onPress={() => { setError(null); setCode(""); setStep("request"); }}
-                variant="ghost"
-                size="sm"
-                accessibilityLabel={t("recover.backToEmail")}
               />
             </View>
           )}
@@ -165,7 +159,7 @@ export default function RecoverScreen() {
   );
 }
 
-const CONTENT_MAX_W = 480;
+const CONTENT_MAX_W = 440;
 
 const styles = StyleSheet.create({
   contentWrapper: {
@@ -173,6 +167,7 @@ const styles = StyleSheet.create({
     maxWidth: CONTENT_MAX_W,
     alignSelf: "center",
     gap: Spacing.md,
+    paddingTop: Spacing.sm,
   },
   form: { gap: Spacing.md },
 });

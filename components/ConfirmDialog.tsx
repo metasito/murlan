@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
+import { modalSurface } from "@/components/modalSurface";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, FontSize, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, FontSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 export interface ConfirmRequest {
   title: string;
@@ -94,53 +95,33 @@ export function ConfirmDialog({
   );
 }
 
-const CARD_MAX_W = 340;
-const PRESSED_OPACITY = 0.7;
+const BODY_LINE_H = FontSize.sm * 1.5;
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: Colors.overlay,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: Spacing.lg,
-  },
-  card: {
-    width: "100%",
-    maxWidth: CARD_MAX_W,
-    backgroundColor: Colors.bgCard,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-    ...Shadow.overlay,
-  },
-  title: {
-    ...Type.heading,
-    color: Colors.gold,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-  },
-  body: { ...Type.body, color: Colors.textSecondary },
+  backdrop: modalSurface.backdrop,
+  card: modalSurface.card,
+  title: modalSurface.title,
+  body: { ...Type.body, lineHeight: BODY_LINE_H },
   actions: {
     flexDirection: "row",
-    justifyContent: "flex-end",
     gap: Spacing.sm,
     marginTop: Spacing.sm,
   },
   action: {
-    minHeight: TOUCH_TARGET_MIN,
+    flex: 1,
     minWidth: TOUCH_TARGET_MIN,
+    minHeight: TOUCH_TARGET_MIN,
     paddingHorizontal: Spacing.md,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.borderStrong,
   },
-  accept: { backgroundColor: Colors.gold },
-  acceptDestructive: { backgroundColor: Colors.danger },
-  pressed: { opacity: PRESSED_OPACITY },
-  cancelLabel: { ...Type.bodyStrong, fontSize: FontSize.md, color: Colors.textSecondary },
-  acceptLabel: { ...Type.bodyStrong, fontSize: FontSize.md, color: Colors.bg },
+  accept: { backgroundColor: Colors.gold, borderColor: Colors.gold },
+  acceptDestructive: { backgroundColor: Colors.danger, borderColor: Colors.danger },
+  pressed: { opacity: Opacity.pressed },
+  cancelLabel: { fontFamily: "Rajdhani_600SemiBold", fontSize: FontSize.md, color: Colors.text },
+  acceptLabel: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.md, color: Colors.bg },
   acceptLabelDestructive: { color: Colors.white },
 });

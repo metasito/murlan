@@ -5,12 +5,18 @@
  * `restore` is what unmuting comes back to. Without it, muting would throw the
  * chosen level away and unmuting after a restart would jump to full volume.
  */
+import type { TFn } from "./i18n.ts";
+
 export interface AudioLevel {
   volume: number;
   restore: number;
 }
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
+
+export function volumeText(t: TFn, v: number): string {
+  return v === 0 ? t("settings.muted") : t("settings.volumePercent", { percent: Math.round(v * 100) });
+}
 
 const level = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? clamp(v) : null;

@@ -774,7 +774,7 @@ function SeatWho({
 const SEAT_DIM_OPACITY = 0.62;
 /** The count badge's own diameter, and the digit inside it, at scale 1. */
 const SEAT_BADGE = 18;
-const SEAT_BADGE_FS = 10;
+const SEAT_BADGE_FS = 11;
 const LAST_CARD_BADGE = 1.25;
 /** `.badge.last`'s glow in mockup px, before the badge's own growth. */
 const LAST_CARD_GLOW = { blur: 10, opacity: 0.6 } as const;

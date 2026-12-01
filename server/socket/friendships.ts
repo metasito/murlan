@@ -245,7 +245,7 @@ export function createFriendships(deps: FriendshipDeps) {
         // Not awaited: the invite must not be held up by a push, and the row
         // above already means a failed push costs nothing.
         void track(deps.notifyUser(friendUserId, {
-          title: "Murlan",
+          title: "Murlan Royale",
           code: "FRIEND_INVITE",
           params: { username },
           data: { roomCode },

@@ -5,20 +5,17 @@ import { Avatar } from "@/components/Avatar";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { teamForSeat } from "@/lib/game/gameEngine";
 import { isBotSeatKey } from "@/lib/game/botSeat";
-import { Colors, Spacing, Radius, FontSize } from "@/lib/theme";
+import { Colors, Spacing, Radius, FontSize, Type } from "@/lib/theme";
+import { ListDivider } from "@/components/HistoryRow";
 import { useTranslation } from "@/lib/i18n";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useEntrance } from "@/lib/useEntrance";
 
-const TEAM_STRIPE = 3;
 const TEAM_COLORS = { A: Colors.gold, B: Colors.info };
+const TEAM_CHIP = 22;
 
-const SEAT_ROW_H = 44;
+const SEAT_ROW_H = 48;
 const SEAT_ROW_H_COMPACT = 36;
-const SEAT_ROW_PAD_V = 8;
-const SEAT_ROW_PAD_V_COMPACT = 4;
-const SEAT_LIST_GAP = 6;
-const SEAT_LIST_GAP_COMPACT = 4;
 
 /**
  * A hold lapses *before* the timer that drops it fires, never on the same
@@ -108,11 +105,10 @@ export function RoomSeatList({
   }, [players, maxSeats]);
 
   const rowHeight = isLandscape ? SEAT_ROW_H_COMPACT : SEAT_ROW_H;
-  const rowPaddingVertical = isLandscape ? SEAT_ROW_PAD_V_COMPACT : SEAT_ROW_PAD_V;
   const gap = isLandscape ? Spacing.sm : Spacing.cosy;
 
   return (
-    <View style={{ gap: isLandscape ? SEAT_LIST_GAP_COMPACT : SEAT_LIST_GAP }}>
+    <View>
       {Array.from({ length: maxSeats }, (_, seatIndex) => {
         const player = players.find((p) => p.seatIndex === seatIndex);
         // The engine's own rule rather than a copy of it: a teams room of
@@ -124,18 +120,11 @@ export function RoomSeatList({
               (hold) => hold.seatIndex === seatIndex && hold.expiresInMs > lapsedMs
             )?.username;
         return (
-          <SeatRow
-            key={`${seatIndex}:${player?.userId ?? ""}`}
-            seatIndex={seatIndex}
-            style={[
-              styles.seatRow,
-              { height: rowHeight, paddingVertical: rowPaddingVertical },
-              team ? { borderLeftColor: TEAM_COLORS[team], borderLeftWidth: TEAM_STRIPE } : undefined,
-            ]}
-          >
-            <Avatar name={player?.username} size={isLandscape ? "sm" : "md"} />
-            {player ? (
-              <>
+          <React.Fragment key={`${seatIndex}:${player?.userId ?? ""}`}>
+            {seatIndex > 0 && <ListDivider />}
+            <SeatRow seatIndex={seatIndex} style={[styles.seatRow, { height: rowHeight }]}>
+              <Avatar name={player?.username} size={isLandscape ? "sm" : "md"} bot={!!player && isBotSeatKey(player.userId)} />
+              {player ? (
                 <View style={[styles.slotInfo, { marginLeft: gap }]}>
                   <Text style={styles.slotName} numberOfLines={1}>
                     {player.username}
@@ -147,22 +136,24 @@ export function RoomSeatList({
                     </Text>
                   )}
                 </View>
-                {team && (
+              ) : (
+                <Text
+                  style={[heldFor ? styles.slotHeld : styles.slotWaiting, { marginLeft: gap }]}
+                  numberOfLines={1}
+                >
+                  {heldFor ? t("room.seatHeldFor", { username: heldFor }) : t("room.waitingSeat")}
+                </Text>
+              )}
+              {team && (
+                <View style={[styles.teamChip, { borderColor: TEAM_COLORS[team] }]}>
                   <Text style={[styles.teamBadge, { color: TEAM_COLORS[team] }]}>{team}</Text>
-                )}
-                {player.userId !== myUserId && !isBotSeatKey(player.userId) && (
-                  <PlayerMenu player={{ id: player.userId, username: player.username }} />
-                )}
-              </>
-            ) : (
-              <Text
-                style={[heldFor ? styles.slotHeld : styles.slotWaiting, { marginLeft: gap }]}
-                numberOfLines={1}
-              >
-                {heldFor ? t("room.seatHeldFor", { username: heldFor }) : t("room.waitingSeat")}
-              </Text>
-            )}
-          </SeatRow>
+                </View>
+              )}
+              {player && player.userId !== myUserId && !isBotSeatKey(player.userId) && (
+                <PlayerMenu player={{ id: player.userId, username: player.username }} />
+              )}
+            </SeatRow>
+          </React.Fragment>
         );
       })}
     </View>
@@ -189,34 +180,23 @@ function SeatRow({
 
 const styles = StyleSheet.create({
   seatRow: {
-    paddingHorizontal: Spacing.cosy,
-    backgroundColor: Colors.bgCard,
-    borderRadius: Radius.sm,
+    paddingHorizontal: Spacing.xs,
     flexDirection: "row",
     alignItems: "center",
   },
   slotInfo: { flex: 1, gap: Spacing.xxs },
-  slotName: { fontFamily: "Inter_500Medium", fontSize: FontSize.sm, color: Colors.text },
-  hostBadge: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.xs,
-    color: Colors.gold,
-    letterSpacing: 0.5,
+  slotName: { ...Type.bodyStrong, fontSize: FontSize.md },
+  hostBadge: { ...Type.caption, color: Colors.gold },
+  hostBadgeCompact: { fontSize: FontSize.xxs },
+  slotWaiting: { ...Type.body, flex: 1, color: Colors.textMuted },
+  slotHeld: { ...Type.body, flex: 1, color: Colors.goldLight },
+  teamChip: {
+    minWidth: TEAM_CHIP,
+    height: TEAM_CHIP,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  hostBadgeCompact: {
-    fontSize: FontSize.xxs,
-  },
-  slotWaiting: {
-    flex: 1,
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.sm,
-    color: Colors.textMuted,
-  },
-  slotHeld: {
-    flex: 1,
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.sm,
-    color: Colors.goldLight,
-  },
-  teamBadge: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.sm, letterSpacing: 1 },
+  teamBadge: { fontFamily: "Rajdhani_700Bold", fontSize: FontSize.sm },
 });

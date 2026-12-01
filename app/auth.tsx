@@ -12,18 +12,21 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
-import { Colors, FontSize, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
-import { FormField, FormNotice, fieldStyles } from "@/components/FormField";
+import { Colors, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { useTranslation } from "@/lib/i18n";
 import { serverErrorMessage } from "@/lib/apiError";
-import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
+import { a11yHidden, useA11yHint } from "@/lib/a11y";
 import { EmptyBlock } from "@/components/StateBlock";
 import { destinationAfterAuth } from "@/lib/authRedirect";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
+import { Wordmark } from "@/components/Wordmark";
+import { useIsLandscape } from "@/lib/device/orientation";
 
 type Tab = "login" | "register";
 
@@ -34,6 +37,7 @@ interface CheckEmailState {
 
 export default function AuthScreen() {
   const { t } = useTranslation();
+  const isLandscape = useIsLandscape();
   const usernameHint = useA11yHint(t("auth.usernameA11yHint"));
   const emailHint = useA11yHint(t("auth.emailA11yHint"));
   const passwordHint = useA11yHint(t("auth.passwordA11yHint"));
@@ -106,15 +110,15 @@ export default function AuthScreen() {
 
   return (
     <MenuLayout scrollable centered={false}>
-      <ScreenHeader />
+      <ScreenHeader title={tab === "login" ? t("auth.tabLogin") : t("auth.tabRegister")} />
 
-      <View style={styles.contentWrapper}>
-        <View style={styles.header}>
-          <Text style={styles.title}>MURLAN</Text>
+      <View style={[styles.contentWrapper, isLandscape && styles.contentWrapperWide]}>
+        <View style={[styles.header, isLandscape && styles.headerWide]}>
+          <Wordmark width={WORDMARK_W} />
           <Text style={styles.subtitle}>{t("auth.subtitle")}</Text>
         </View>
 
-        <MenuCard style={{ marginBottom: 0 }} padding="sm">
+        <MenuCard style={isLandscape ? styles.cardWide : styles.card} padding="lg">
           {checkEmail ? (
             <View style={styles.checkEmail}>
               {/* Read from the account rather than from what was true when
@@ -134,48 +138,35 @@ export default function AuthScreen() {
                 }
               />
               {!user?.emailVerified && (
-                <MenuButton
+                <FormLink
                   label={t("auth.checkEmailVerifyNow")}
                   onPress={() => router.push({ pathname: "/verify-email", params: { email } })}
-                  variant="ghost"
-                  size="sm"
-                  accessibilityLabel={t("auth.checkEmailVerifyNow")}
                 />
               )}
             </View>
           ) : (
-          <>
-          <View style={styles.tabs}>
-            {(["login", "register"] as Tab[]).map((tabOption) => (
-              <Pressable
-                key={tabOption}
-                onPress={() => { setTab(tabOption); setError(null); setNotice(null); }}
-                style={[styles.tabBtn, tab === tabOption && styles.tabActive]}
-                accessibilityLabel={tabOption === "login" ? t("auth.tabLogin") : t("auth.tabRegister")}
-                {...a11yState({ role: "tab", selected: tab === tabOption })}
-              >
-                <Text {...a11yHidden()} style={[styles.tabText, tab === tabOption && styles.tabTextActive]}>
-                  {tabOption === "login" ? t("auth.tabLogin") : t("auth.tabRegister")}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
           <View style={styles.form}>
+            <SegmentedControl
+              segments={[
+                { key: "login", label: t("auth.tabLogin") },
+                { key: "register", label: t("auth.tabRegister") },
+              ]}
+              selected={tab}
+              onSelect={(next: Tab) => { setTab(next); setError(null); setNotice(null); }}
+            />
+
             {notice && <FormNotice tone="success" text={notice} />}
             <FormField label={t("auth.usernameLabel")} icon="person-outline">
                 <TextInput
                   style={fieldStyles.input}
                   value={username}
                   onChangeText={(v) => { setUsername(v); setError(null); }}
-                  placeholder={t("auth.usernamePlaceholder")}
-                  placeholderTextColor={Colors.textMuted}
                   autoCapitalize="none"
                   autoCorrect={false}
                   autoComplete="username"
                   textContentType="username"
                   {...usernameReturn}
-                  accessibilityLabel={t("auth.usernameA11yLabel")}
+                  accessibilityLabel={t("auth.usernameLabel")}
                   {...usernameHint.props}
                 />
                 {usernameHint.node}
@@ -196,7 +187,7 @@ export default function AuthScreen() {
                     autoComplete="email"
                     textContentType="emailAddress"
                     {...emailReturn}
-                    accessibilityLabel={t("auth.emailA11yLabel")}
+                    accessibilityLabel={t("auth.emailLabel")}
                     {...emailHint.props}
                   />
                   {emailHint.node}
@@ -209,14 +200,12 @@ export default function AuthScreen() {
                   style={fieldStyles.input}
                   value={password}
                   onChangeText={(v) => { setPassword(v); setError(null); }}
-                  placeholder="••••••"
-                  placeholderTextColor={Colors.textMuted}
                   secureTextEntry={!showPwd}
                   autoCapitalize="none"
                   autoComplete={tab === "login" ? "current-password" : "new-password"}
                   textContentType={tab === "login" ? "password" : "newPassword"}
                   returnKeyType="done"
-                  accessibilityLabel={t("auth.passwordA11yLabel")}
+                  accessibilityLabel={t("auth.passwordLabel")}
                   {...passwordHint.props}
                   {...submitField}
                 />
@@ -229,12 +218,14 @@ export default function AuthScreen() {
                 >
                   <Ionicons
                     name={showPwd ? "eye-off-outline" : "eye-outline"}
-                    size={18}
+                    size={EYE_ICON}
                     color={Colors.textMuted}
                     {...a11yHidden()}
                   />
                 </Pressable>
             </FormField>
+
+            {tab === "register" && <Text style={styles.hint}>{t("auth.hint")}</Text>}
 
             {error && <FormNotice tone="error" text={error} />}
 
@@ -246,46 +237,30 @@ export default function AuthScreen() {
               accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
             />
 
-            {tab === "login" && (
-              <MenuButton
-                label={t("auth.forgotPassword")}
-                onPress={() => router.push("/recover")}
-                variant="ghost"
-                size="sm"
-                accessibilityLabel={t("auth.forgotPassword")}
-              />
-            )}
-
-            {tab === "register" && (
-              <>
-                <Text style={styles.hint}>{t("auth.hint")}</Text>
-                <Text style={styles.hint}>{t("legal.agreeOnRegister")}</Text>
+            {tab === "login" ? (
+              <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
+            ) : (
+              <View style={styles.legal}>
+                <Text style={styles.legalBody}>{t("legal.agreeOnRegister")}</Text>
                 <View style={styles.legalLinks}>
-                  <MenuButton
-                    label={t("legal.terms")}
-                    onPress={() => void openLegalPage("terms")}
-                    variant="ghost"
-                    size="sm"
-                    accessibilityLabel={t("legal.terms")}
-                  />
-                  <MenuButton
-                    label={t("legal.privacyPolicy")}
-                    onPress={() => void openLegalPage("privacy")}
-                    variant="ghost"
-                    size="sm"
-                    accessibilityLabel={t("legal.privacyPolicy")}
-                  />
+                  <FormLink label={t("legal.terms")} onPress={() => void openLegalPage("terms")} />
+                  <FormLink label={t("legal.privacyPolicy")} onPress={() => void openLegalPage("privacy")} />
                 </View>
-              </>
+              </View>
             )}
           </View>
-          </>
           )}
         </MenuCard>
       </View>
     </MenuLayout>
   );
 }
+
+const WORDMARK_W = 200;
+const CONTENT_MAX_W = 440;
+const WIDE_MAX_W = 860;
+const EYE_ICON = 20;
+const CAPTION_LINE_H = 17;
 
 const styles = StyleSheet.create({
   checkEmail: {
@@ -295,42 +270,29 @@ const styles = StyleSheet.create({
   },
   contentWrapper: {
     width: "100%",
-    maxWidth: 480,
+    maxWidth: CONTENT_MAX_W,
     alignSelf: "center",
     gap: Spacing.md,
   },
-  header: { alignItems: "center", marginBottom: Spacing.md, marginTop: Spacing.xs },
-  title: {
-    fontFamily: "Rajdhani_700Bold",
-    fontSize: FontSize.hero,
-    color: Colors.text,
-    letterSpacing: 10,
+  contentWrapperWide: { maxWidth: WIDE_MAX_W, flexDirection: "row", alignItems: "flex-start", gap: Spacing.xl },
+  card: { marginBottom: 0 },
+  cardWide: { flex: 1, marginBottom: 0 },
+  header: { alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.sm, marginTop: Spacing.xs },
+  headerWide: { flex: 1, marginBottom: 0, marginTop: Spacing.xxl },
+  subtitle: { ...Type.body, textAlign: "center" },
+  form: { gap: Spacing.md },
+  // Overlaps the input's right padding (components/FormField.tsx), so the glyph sits where the row's edge would put it.
+  eyeBtn: {
+    width: TOUCH_TARGET_MIN,
+    height: TOUCH_TARGET_MIN,
+    alignSelf: "center",
+    marginLeft: Spacing.snug - Spacing.wide,
+    marginRight: Spacing.wide - Spacing.snug,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  subtitle: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.xs,
-    color: Colors.gold,
-    letterSpacing: 3,
-    textTransform: "uppercase",
-    marginTop: Spacing.slim,
-  },
-  tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: Colors.border, marginHorizontal: -Spacing.md, marginTop: -Spacing.md },
-  tabBtn: { flex: 1, paddingVertical: Spacing.md, minHeight: TOUCH_TARGET_MIN, alignItems: "center", justifyContent: "center" },
-  tabActive: { borderBottomWidth: 2, borderBottomColor: Colors.gold },
-  tabText: {
-    fontFamily: "Rajdhani_600SemiBold",
-    fontSize: FontSize.md,
-    color: Colors.textMuted,
-    letterSpacing: 0.5,
-  },
-  tabTextActive: { color: Colors.gold },
-  form: { paddingTop: Spacing.md, gap: Spacing.md },
-  // Reaches into the row's own padding, so the full target leaves the password row as tall as the email row.
-  eyeBtn: { width: TOUCH_TARGET_MIN, height: TOUCH_TARGET_MIN, marginVertical: -Spacing.wide, alignItems: "center", justifyContent: "center" },
-  hint: {
-    ...Type.caption,
-    textAlign: "center",
-    lineHeight: 18,
-  },
-  legalLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", marginTop: -Spacing.sm },
+  hint: { ...Type.caption, lineHeight: CAPTION_LINE_H, paddingHorizontal: Spacing.xxs },
+  legal: { alignItems: "center" },
+  legalBody: { ...Type.caption, lineHeight: CAPTION_LINE_H, textAlign: "center" },
+  legalLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: Spacing.sm },
 });

@@ -1,5 +1,5 @@
 // tests/native/gameSettingsSheetRows.test.tsx — the sheet is a subset of the
-// settings menu, and neither the row set nor the mute wiring is reachable from
+// settings menu, and neither the row set nor the volume wiring is reachable from
 // the Playwright spec: vibration is native-only, and a browser cannot read the
 // glyph a Feather name resolves to.
 import { describe, it, expect } from '@jest/globals';
@@ -84,40 +84,44 @@ describe('in-game settings sheet rows', () => {
   });
 
   // The glyph is the only part of the row that says "muted" without words.
-  it('flips the sound glyph when the row mutes', async () => {
+  it('flips the sound glyph when the volume reaches zero', async () => {
     const view = await mount();
     expect(glyphsOf(view)).toEqual(
-      charsFor(['volume-2', 'music', 'smartphone', 'eye', 'corner-down-left'])
+      charsFor(['volume-2', 'music', 'smartphone', 'eye', 'corner-down-left', 'log-out'])
     );
 
-    await act(async () => {
-      fireEvent.press(screen.getByTestId(`settings-row-${locale['settings.sounds']}`));
-    });
+    await act(async () => settings.setSoundVolume(0));
     expect(glyphsOf(view)[0]).toBe(charsFor(['volume-x'])[0]);
     await view.unmount();
   });
 
-  // A row here and a slider in the menu drive one value, so muting at the table
-  // has to come back to the level the player chose, not to the default.
-  it('mutes to zero and restores the level the menu was left at', async () => {
-    const view = await mount();
-    await act(async () => settings.setSoundVolume(0.4));
+  // The sheet and the menu hold one value each for sound and music: a level
+  // set in either is the level the other shows and moves.
+  for (const [row, spoken, read, write] of [
+    ['settings.sounds', 'settings.volumeA11yLabel', () => settings.soundVolume, (v: number) => settings.setSoundVolume(v)],
+    ['settings.music', 'settings.musicVolumeA11yLabel', () => settings.musicVolume, (v: number) => settings.setMusicVolume(v)],
+  ] as const) {
+    it(`sets the menu's own ${locale[row]} volume`, async () => {
+      const view = await mount();
+      await act(async () => write(0.4));
+      const slider = screen.getByLabelText(locale[spoken]);
+      expect(slider.props.accessibilityValue?.now).toBe(40);
 
-    const row = screen.getByTestId(`settings-row-${locale['settings.sounds']}`);
-    await act(async () => fireEvent.press(row));
-    expect(settings.soundVolume).toBe(0);
-
-    await act(async () => fireEvent.press(row));
-    expect(settings.soundVolume).toBe(0.4);
-    await view.unmount();
-  });
+      await act(async () => {
+        fireEvent(slider, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+      });
+      expect(read()).toBeCloseTo(0.45, 5);
+      await view.unmount();
+    });
+  }
 
   it('exposes one accessible node per row', async () => {
     const view = await mount();
     for (const label of ROWS) {
       expect(screen.queryAllByText(label)).toEqual([]);
     }
-    expect(screen.getAllByRole('switch')).toHaveLength(ROWS.length);
+    expect(screen.getAllByRole('adjustable')).toHaveLength(2);
+    expect(screen.getAllByRole('switch')).toHaveLength(ROWS.length - 2);
     await view.unmount();
   });
 });

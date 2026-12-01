@@ -9,9 +9,9 @@ import { useLocalSearchParams } from "expo-router";
 import { queryKey, useApi } from "@/lib/queries";
 import { GameTable } from "@/components/GameTable";
 import { MenuLayout } from "@/components/MenuLayout";
-import { leaveScreen } from "@/components/ScreenHeader";
+import { View, StyleSheet } from "react-native";
+import { ScreenHeader, leaveScreen } from "@/components/ScreenHeader";
 import { MenuCard } from "@/components/MenuCard";
-import { MenuButton } from "@/components/MenuButton";
 import { LoadingBlock, ErrorBlock, TerminalErrorBlock } from "@/components/StateBlock";
 import { ApiError } from "@/lib/apiError";
 import {
@@ -34,6 +34,23 @@ const NOOP = () => {};
 
 /** Gap between moves when a replay plays itself: one combination read, and a whole round not a sitting. */
 const STEP_MS = 1200;
+
+/**
+ * Every state that draws no table: the menus' own header carries the way out,
+ * since this screen is opened from a table and a spectator with no control has
+ * only the rail's knob left, which is the table's rather than the replay's.
+ */
+function ReplayShell({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <MenuLayout centered={false}>
+      <ScreenHeader title={t("replay.title")} backLabel={t("replay.back")} />
+      <MenuCard grow>
+        <View style={styles.stateBody}>{children}</View>
+      </MenuCard>
+    </MenuLayout>
+  );
+}
 
 export default function ReplayScreen() {
   const { t } = useTranslation();
@@ -125,27 +142,11 @@ export default function ReplayScreen() {
     [named, index]
   );
 
-  // Every state carries the way out, including the ones that draw nothing:
-  // this screen is opened from a table, and a spectator with no control has
-  // only the rail's knob left, which is the table's rather than the replay's.
-  const back = (
-    <MenuButton
-      label={t("replay.back")}
-      onPress={leaveScreen}
-      variant="secondary"
-      size="sm"
-      accessibilityLabel={t("replay.back")}
-    />
-  );
-
   if (isLoading) {
     return (
-      <MenuLayout>
-        <MenuCard title={t("replay.title")}>
-          <LoadingBlock label={t("replay.loadingA11yLabel")} />
-          {back}
-        </MenuCard>
-      </MenuLayout>
+      <ReplayShell>
+        <LoadingBlock label={t("replay.loadingA11yLabel")} />
+      </ReplayShell>
     );
   }
 
@@ -159,25 +160,15 @@ export default function ReplayScreen() {
     ) : null;
 
   if (refreshFailure && !replay) {
-    return (
-      <MenuLayout>
-        <MenuCard title={t("replay.title")}>
-          {refreshFailure}
-          {back}
-        </MenuCard>
-      </MenuLayout>
-    );
+    return <ReplayShell>{refreshFailure}</ReplayShell>;
   }
 
   // A replay that arrived unreadable is a replay that is unavailable.
   if (gone || !state || !named) {
     return (
-      <MenuLayout>
-        <MenuCard title={t("replay.title")}>
-          <TerminalErrorBlock title={t("replay.loadErrorTitle")} body={t("replay.loadErrorBody")} />
-          {back}
-        </MenuCard>
-      </MenuLayout>
+      <ReplayShell>
+        <TerminalErrorBlock title={t("replay.loadErrorTitle")} body={t("replay.loadErrorBody")} />
+      </ReplayShell>
     );
   }
 
@@ -243,3 +234,7 @@ export default function ReplayScreen() {
     />
   );
 }
+
+const styles = StyleSheet.create({
+  stateBody: { flexGrow: 1, justifyContent: "center" },
+});

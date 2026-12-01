@@ -6,7 +6,7 @@ import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { EmptyBlock } from "@/components/StateBlock";
-import { FormField, FormNotice, fieldStyles } from "@/components/FormField";
+import { FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
 import { useAuth } from "@/context/AuthContext";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
@@ -85,7 +85,7 @@ export default function VerifyEmailScreen() {
       <ScreenHeader title={t("verifyEmail.title")} />
 
       <View style={styles.contentWrapper}>
-        <MenuCard padding="sm">
+        <MenuCard padding="lg">
           {verified ? (
             <View style={styles.form}>
               <EmptyBlock
@@ -109,7 +109,7 @@ export default function VerifyEmailScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="email-address"
-                  accessibilityLabel={t("auth.emailA11yLabel")}
+                  accessibilityLabel={t("auth.emailLabel")}
                   testID="input-verify-email-address"
                 />
               </FormField>
@@ -145,13 +145,11 @@ export default function VerifyEmailScreen() {
               />
 
               {user?.emailVerified === false && (
-                <MenuButton
-                  label={resending ? t("verifyEmail.resending") : t("verifyEmail.resend")}
+                <FormLink
+                  label={t("verifyEmail.resend")}
+                  busyLabel={resending ? t("verifyEmail.resending") : undefined}
                   onPress={resend}
-                  variant="ghost"
-                  size="sm"
-                  loading={resending}
-                  accessibilityLabel={t("verifyEmail.resend")}
+                  disabled={resending}
                 />
               )}
             </View>
@@ -162,7 +160,7 @@ export default function VerifyEmailScreen() {
   );
 }
 
-const CONTENT_MAX_W = 480;
+const CONTENT_MAX_W = 440;
 
 const styles = StyleSheet.create({
   contentWrapper: {
@@ -170,6 +168,7 @@ const styles = StyleSheet.create({
     maxWidth: CONTENT_MAX_W,
     alignSelf: "center",
     gap: Spacing.md,
+    paddingTop: Spacing.sm,
   },
   form: { gap: Spacing.md },
 });

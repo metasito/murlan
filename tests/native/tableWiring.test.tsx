@@ -119,11 +119,11 @@ it("the sheet exit's own padding and label fall under a thumb on a phone, so its
   const { scale } = await mount(SCREENS[0]);
   await fireEvent.press(screen.getByLabelText(t('gameTable.settingsA11yLabel')));
   const nodes = subtree(byTestId('settings-exit'));
-  const gradient = nodes.map(styleOf).find((s) => s.minHeight !== undefined);
+  const box = nodes.map(styleOf).find((s) => s.minHeight !== undefined);
   const label = nodes.find((n) => n.type === 'Text' && styleOf(n).fontSize !== undefined);
-  expect(gradient?.paddingVertical).toBeDefined();
+  expect(box).toBeDefined();
   expect(label).toBeDefined();
-  const unfloored = 2 * Number(gradient!.paddingVertical) + Number(styleOf(label!).fontSize);
+  const unfloored = 2 * Number(box!.paddingVertical ?? 0) + Number(styleOf(label!).fontSize);
   expect(unfloored).toBeLessThan(TOUCH_TARGET_MIN);
-  expect(gradient!.minHeight).toBe(physicalTouchTarget(scale));
+  expect(box!.minHeight).toBe(physicalTouchTarget(scale));
 });

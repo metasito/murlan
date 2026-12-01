@@ -34,9 +34,20 @@ The repository also has `simple/` variants at ~12 KB. They are not used: they
 carry no figure at all, only the rank letter and a large suit symbol, and are
 byte-identical between jack, queen and king of the same suit.
 
-## Why the jokers are not here
+## Jokers (`jokers/`)
 
 The source deck's joker is four suit symbols, identical in its red and black
-variants. Murlan's two jokers are the deck's top two cards and have to be told
-apart instantly, so they stay hand-drawn in `CardView.tsx`, distinguished by
-what the figure holds and by colour.
+variants, so the jokers do not come from it. Their art is the jester hat of the
+Murlan Royale logo: the same 3D model as the app icon, rendered upright on a
+transparent background at 1306 × 942 and downscaled to 360 × 260. The logo's
+render studio lives with the brand sources, outside this repository.
+
+- `joker_colored.webp` is the render as it is: garnet and gold.
+- `joker_bw.webp` is the same pixels with luminance mapped from the card ink
+  (`#26323C`) to silver — a monochrome print, as the black joker is in a
+  printed deck.
+
+They are not baked by `scripts/bake-card-art.mjs` and sit in their own folder,
+so `tests/tooling/cardArt.test.ts` does not expect them. Without colour vision
+the two are told apart by the star under the index: filled for the coloured
+joker, open for the black one.

@@ -10,6 +10,7 @@ import {
   Platform,
   BackHandler,
 } from "react-native";
+import { SectionLabel } from "@/components/SectionLabel";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { guardsRoomBack } from "@/context/onlineRouting";
 import { useBrowserBackGuard } from "@/lib/browserBack";
@@ -32,7 +33,10 @@ import {
 import { useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
 import { useInvites, usePresence } from "@/context/SocketContext";
-import { Colors, Spacing, Radius, FontSize, Motion, TOUCH_TARGET_MIN } from '@/lib/theme';
+import { LinearGradient } from "expo-linear-gradient";
+import { Colors, Spacing, Radius, FontSize, Gradient, Highlight, Motion, TOUCH_TARGET_MIN, TopEdgeLight, Type } from '@/lib/theme';
+import { MenuCard } from "@/components/MenuCard";
+import { ListDivider } from "@/components/HistoryRow";
 import { modeFits } from "@/lib/game/gameEngine";
 import type { MatchLength } from "@/lib/game/gameEngine";
 import { DEFAULT_BOT_PERSONALITY, botBlurbKey } from "@/lib/game/botPersonalities";
@@ -54,6 +58,7 @@ import { joinUrl } from "@/lib/deepLink";
 
 const CODE_ICON = 15;
 const MODE_ICON = 13;
+const INVITE_ICON = 16;
 
 /** Long enough to read as a confirmation rather than as a flicker. */
 const COPIED_FOR_MS = 1200;
@@ -64,6 +69,10 @@ const COPIED_FOR_MS = 1200;
  * offer arriving late is what keeps a bot from ever looking like the default.
  */
 export const BOTS_OFFERED_AFTER_MS = 30_000;
+
+const LANDSCAPE_LEFT_W = 240;
+const CODE_TRACKING = 10;
+const CODE_TRACKING_COMPACT = 6;
 
 /** One second, as the countdown's step and as its ms-to-seconds divisor. */
 const COUNTDOWN_TICK_MS = 1_000;
@@ -110,34 +119,36 @@ function BotFillControls({
   const { t } = useTranslation();
 
   return (
-    <View style={botFillStyles.section}>
-      <View style={botFillStyles.row}>
-        <View style={botFillStyles.rowText}>
-          <Text style={botFillStyles.label}>{t("room.fillWithBotsLabel")}</Text>
-          <Text style={botFillStyles.sublabel}>{t("room.fillWithBotsSubtitle")}</Text>
-        </View>
-        <Toggle
-          value={fillWithBots}
-          onValueChange={(value) => {
-            onToggleFillWithBots(value);
-            uiFeedback("selection");
-          }}
-          a11yLabel={t("room.fillWithBotsA11yLabel")}
-          a11yHint={t("room.fillWithBotsA11yHint")}
-        />
-      </View>
-
-      {fillWithBots && (
-        <>
-          <DifficultyLadder
-            personality={botPersonality}
-            onChange={onChangeBotPersonality}
-            a11yName={t("room.fillWithBotsLabel")}
+    <MenuCard padding="sm" style={styles.panel}>
+      <View style={botFillStyles.section}>
+        <View style={botFillStyles.row}>
+          <View style={botFillStyles.rowText}>
+            <Text style={botFillStyles.label}>{t("room.fillWithBotsLabel")}</Text>
+            <Text style={botFillStyles.sublabel}>{t("room.fillWithBotsSubtitle")}</Text>
+          </View>
+          <Toggle
+            value={fillWithBots}
+            onValueChange={(value) => {
+              onToggleFillWithBots(value);
+              uiFeedback("selection");
+            }}
+            a11yLabel={t("room.fillWithBotsA11yLabel")}
+            a11yHint={t("room.fillWithBotsA11yHint")}
           />
-          <Text style={botFillStyles.sublabel}>{t(botBlurbKey(botPersonality))}</Text>
-        </>
-      )}
-    </View>
+        </View>
+
+        {fillWithBots && (
+          <>
+            <DifficultyLadder
+              personality={botPersonality}
+              onChange={onChangeBotPersonality}
+              a11yName={t("room.fillWithBotsLabel")}
+            />
+            <Text style={botFillStyles.sublabel}>{t(botBlurbKey(botPersonality))}</Text>
+          </>
+        )}
+      </View>
+    </MenuCard>
   );
 }
 
@@ -153,7 +164,7 @@ function MatchmakingToggle({
   const { t } = useTranslation();
 
   return (
-    <View style={botFillStyles.section}>
+    <MenuCard padding="sm" style={styles.panel}>
       <View style={botFillStyles.row}>
         <View style={botFillStyles.rowText}>
           <Text style={botFillStyles.label}>{t("room.fillWithMatchmakingLabel")}</Text>
@@ -170,7 +181,7 @@ function MatchmakingToggle({
           disabled={disabled}
         />
       </View>
-    </View>
+    </MenuCard>
   );
 }
 
@@ -187,7 +198,7 @@ function MatchLengthControls({
   const { t } = useTranslation();
   return (
     <View style={formatStyles.section}>
-      <Text style={formatStyles.label}>{t("room.formatLabel")}</Text>
+      <SectionLabel>{t("room.formatLabel")}</SectionLabel>
       <MatchLengthPicker value={value} onChange={onChange} seats={seats} />
     </View>
   );
@@ -195,12 +206,6 @@ function MatchLengthControls({
 
 const formatStyles = StyleSheet.create({
   section: { gap: Spacing.sm },
-  label: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: FontSize.xs,
-    color: Colors.textMuted,
-    letterSpacing: 2,
-  },
 });
 
 
@@ -255,9 +260,9 @@ function InviteFriendsPanel({
 
   return (
     <View style={{ flex: 1, minHeight: isLandscape ? 80 : 110 }}>
-      <Text style={[styles.slotsSectionTitle, { color: Colors.gold, marginBottom: isLandscape ? Spacing.xs : Spacing.slim }]}>
+      <SectionLabel style={{ marginBottom: isLandscape ? Spacing.xs : Spacing.slim }}>
         {t("room.inviteFriendsTitle")}
-      </Text>
+      </SectionLabel>
       {!isLoading && isError && (
         <ErrorBlock
           stale={friendsData !== undefined}
@@ -268,7 +273,8 @@ function InviteFriendsPanel({
       {isLoading ? (
         <LoadingBlock label={t("common.loading")} />
       ) : isError && friendsData === undefined ? null : onlineFriendsNotInRoom.length === 0 ? (
-        <View style={[inviteStyles.emptyContainer, { backgroundColor: Colors.bgCard, borderRadius: Radius.sm }]}>
+        <View style={inviteStyles.emptyContainer}>
+          <Ionicons name="people-outline" size={INVITE_ICON} color={Colors.textMuted} {...a11yHidden()} />
           <Text style={inviteStyles.emptyText}>{t("room.noFriendsOnline")}</Text>
         </View>
       ) : (
@@ -279,11 +285,8 @@ function InviteFriendsPanel({
           // enough for it; scrolling here would only nest inside the portrait
           // ScrollView.
           scrollEnabled={false}
-          style={{
-            maxHeight: listMaxHeight,
-            borderRadius: Radius.sm,
-            backgroundColor: Colors.bgCard,
-          }}
+          style={[inviteStyles.list, { maxHeight: listMaxHeight }]}
+          ItemSeparatorComponent={ListDivider}
           showsVerticalScrollIndicator={true}
           renderItem={({ item: friend }) => {
             const sent = sentIds.has(friend.id);
@@ -299,12 +302,12 @@ function InviteFriendsPanel({
                 accessibilityLabel={sent ? t("room.inviteSentA11yLabel", { username: friend.username }) : t("room.inviteA11yLabel", { username: friend.username })}
                 {...a11yState({ role: "button", disabled: sent || sendingIds.has(friend.id) })}
               >
-                <Avatar name={friend.username} size="sm" online />
+                <Avatar name={friend.username} size={isLandscape ? "sm" : "md"} online />
                 <Text style={inviteStyles.friendName} numberOfLines={1} {...a11yHidden()}>
                   {friend.username}
                 </Text>
                 {sent ? (
-                  <Ionicons name="checkmark-circle" size={16} color={Colors.success} {...a11yHidden()} />
+                  <Ionicons name="checkmark-circle" size={INVITE_ICON} color={Colors.success} {...a11yHidden()} />
                 ) : (
                   <View style={inviteStyles.inviteBtn} {...a11yHidden()}>
                     <Text style={inviteStyles.inviteBtnText}>{t("room.invite")}</Text>
@@ -499,14 +502,21 @@ export default function RoomScreen() {
   const codeCard = (
     <Animated.View
       entering={entering}
-      style={isLandscape ? styles.codeSectionCompact : styles.codeSection}
+      style={[styles.codeSection, isLandscape && styles.codeSectionCompact]}
     >
+      <LinearGradient
+        colors={Gradient.menuCard}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View pointerEvents="none" style={styles.codeLight} />
       <Text style={styles.codeLabel}>{t("room.codeLabel")}</Text>
       <Text style={isLandscape ? styles.codeTextCompact : styles.codeText}>{room.code}</Text>
-      <View style={styles.codeActions}>
+      <View style={[styles.codeActions, isLandscape && styles.codeActionsCompact]}>
         <Pressable
           onPress={handleCopyCode}
-          style={styles.codeBtn}
+          style={({ pressed }) => [styles.codeBtn, isLandscape && styles.codeBtnCompact, pressed && styles.codeBtnPressed]}
           accessibilityRole="button"
           accessibilityLabel={t("common.copy")}
           hitSlop={Spacing.sm}
@@ -517,7 +527,7 @@ export default function RoomScreen() {
         <A11yStatus label={copied ? t("common.copied") : ""} />
         <Pressable
           onPress={handleShare}
-          style={styles.codeBtn}
+          style={({ pressed }) => [styles.codeBtn, isLandscape && styles.codeBtnCompact, pressed && styles.codeBtnPressed]}
           accessibilityRole="button"
           accessibilityLabel={t("room.share")}
           hitSlop={Spacing.sm}
@@ -541,7 +551,9 @@ export default function RoomScreen() {
     </View>
   );
 
-  const seatList = (
+  // Carded only in portrait, where the column scrolls: landscape's right column
+  // does not, and a card's padding there is height the invite panel needs.
+  const seats = (
     <RoomSeatList
       maxSeats={maxSeats}
       gameMode={room.gameMode}
@@ -551,6 +563,9 @@ export default function RoomScreen() {
       seatHolds={room.seatHolds}
       isLandscape={isLandscape}
     />
+  );
+  const seatList = isLandscape ? seats : (
+    <MenuCard padding="sm" style={styles.panel}>{seats}</MenuCard>
   );
 
   if (isLandscape) {
@@ -594,9 +609,9 @@ export default function RoomScreen() {
           {/* RIGHT: giocatori + invita amici */}
           <View style={styles.landscapeRight}>
             <View style={{ gap: Spacing.xs, marginBottom: Spacing.sm }}>
-              <Text style={[styles.slotsSectionTitle, { marginBottom: Spacing.xxs }]}>
+              <SectionLabel style={{ marginBottom: Spacing.xxs }}>
                 {t("room.playersCount", { current: room.players.length, max: maxSeats })}
-              </Text>
+              </SectionLabel>
               {seatList}
             </View>
 
@@ -623,35 +638,45 @@ export default function RoomScreen() {
         backLabel={t("room.leaveA11yLabel")}
       />
 
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: Spacing.roomy, paddingTop: Spacing.md, paddingBottom: Spacing.sm, gap: Spacing.cosy }}
-        showsVerticalScrollIndicator={false}
-      >
-        {connectionStatus}
-        {codeCard}
+      <View style={styles.portraitBody}>
+        <ScrollView
+          style={styles.portraitBody}
+          contentContainerStyle={styles.portraitScroll}
+          showsVerticalScrollIndicator={false}
+        >
+          {connectionStatus}
+          {codeCard}
 
-        {modePill}
+          {modePill}
 
-        {formatControls}
-        {matchmakingControls}
-        {botFillControls}
+          {formatControls}
+          {matchmakingControls}
+          {botFillControls}
 
-        <View style={{ gap: Spacing.slim }}>
-          <Text style={[styles.slotsSectionTitle, { marginBottom: Spacing.xxs }]}>
-            {t("room.playersCount", { current: room.players.length, max: maxSeats })}
-          </Text>
-          {seatList}
-        </View>
+          <View style={{ gap: Spacing.slim }}>
+            <SectionLabel style={{ marginBottom: Spacing.xxs }}>
+              {t("room.playersCount", { current: room.players.length, max: maxSeats })}
+            </SectionLabel>
+            {seatList}
+          </View>
 
-        {showInvitePanel && (
-          <InviteFriendsPanel
-            roomCode={room.code}
-            playerUserIds={playerUserIds}
-            isLandscape={isLandscape}
-          />
-        )}
-      </ScrollView>
+          {showInvitePanel && (
+            <InviteFriendsPanel
+              roomCode={room.code}
+              playerUserIds={playerUserIds}
+              isLandscape={isLandscape}
+            />
+          )}
+        </ScrollView>
+        {/* The column ends at a pinned footer, and with no indicator a list cut
+            there reads as finished: the same fade `MenuLayout` draws. */}
+        <LinearGradient
+          colors={[Colors.bgClear, Colors.bg]}
+          style={styles.scrollFade}
+          pointerEvents="none"
+          {...a11yHidden()}
+        />
+      </View>
 
       <View style={styles.footer}>{StartButton}</View>
 
@@ -661,79 +686,60 @@ export default function RoomScreen() {
 }
 
 const botFillStyles = StyleSheet.create({
-  section: {
-    backgroundColor: Colors.bgCard,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    gap: Spacing.sm,
-  },
+  section: { gap: Spacing.sm },
   row: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     minHeight: TOUCH_TARGET_MIN,
     gap: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
   },
   rowText: { flex: 1, gap: Spacing.xxs },
-  label: {
-    fontFamily: "Rajdhani_600SemiBold",
-    fontSize: FontSize.md,
-    color: Colors.text,
-  },
-  sublabel: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.xs,
-    color: Colors.textMuted,
-  },
+  label: { ...Type.subheading, color: Colors.text },
+  sublabel: { ...Type.caption },
 });
 
 const inviteStyles = StyleSheet.create({
+  list: {
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.bgCard,
+  },
   emptyContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
     paddingHorizontal: Spacing.cosy,
-    paddingVertical: Spacing.snug,
+    minHeight: TOUCH_TARGET_MIN,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.bgCard,
   },
-  emptyText: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.sm,
-    color: Colors.textMuted,
-  },
+  emptyText: { ...Type.body, color: Colors.textMuted },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.snug,
     paddingHorizontal: Spacing.cosy,
   },
-  friendName: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.sm,
-    color: Colors.text,
-    flex: 1,
-  },
+  friendName: { ...Type.bodyStrong, fontSize: FontSize.md, flex: 1 },
   inviteBtn: {
     backgroundColor: Colors.goldMuted,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: Colors.goldDark,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xxs,
+    borderColor: Colors.goldBorder,
+    paddingHorizontal: Spacing.cosy,
+    paddingVertical: Spacing.xs,
   },
-  inviteBtnText: {
-    fontFamily: "Inter_500Medium",
-    fontSize: FontSize.xs,
-    color: Colors.gold,
-  },
+  inviteBtnText: { fontFamily: "Rajdhani_600SemiBold", fontSize: FontSize.sm, color: Colors.gold },
 });
 
 const styles = StyleSheet.create({
-  botsComingHint: {
-    color: Colors.textMuted,
-    fontSize: FontSize.sm,
-    textAlign: "center",
-    paddingHorizontal: Spacing.cosy,
-  },
+  panel: { marginBottom: 0 },
+  botsComingHint: { ...Type.caption, textAlign: "center", paddingHorizontal: Spacing.cosy },
   landscapeBody: {
     flex: 1,
     flexDirection: "row",
@@ -741,7 +747,7 @@ const styles = StyleSheet.create({
     gap: 0,
   },
   landscapeLeft: {
-    width: 240,
+    width: LANDSCAPE_LEFT_W,
     flexDirection: "column",
     paddingLeft: Spacing.cosy,
     paddingRight: Spacing.cosy,
@@ -768,70 +774,68 @@ const styles = StyleSheet.create({
   },
 
   codeSection: {
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radius.md,
+    backgroundColor: Colors.felt,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: Colors.goldDark,
-    paddingVertical: Spacing.cosy,
+    borderColor: Colors.goldBorder,
+    overflow: "hidden",
+    paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.roomy,
     alignItems: "center",
     gap: Spacing.sm,
   },
   codeSectionCompact: {
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.goldDark,
     paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.cosy,
-    alignItems: "center",
+    paddingHorizontal: Spacing.sm,
     gap: Spacing.xs,
   },
-  codeLabel: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.xs,
-    color: Colors.textMuted,
-    letterSpacing: 2,
-  },
+  codeLight: { ...TopEdgeLight },
+  codeLabel: { ...Type.sectionLabel, color: Colors.textSecondary },
   codeText: {
     fontFamily: "Rajdhani_700Bold",
     fontSize: FontSize.hero,
     color: Colors.gold,
-    letterSpacing: 10,
+    letterSpacing: CODE_TRACKING,
   },
   codeTextCompact: {
     fontFamily: "Rajdhani_700Bold",
     fontSize: FontSize.xl,
     color: Colors.gold,
-    letterSpacing: 6,
+    letterSpacing: CODE_TRACKING_COMPACT,
   },
-  codeActions: { flexDirection: "row", gap: Spacing.roomy, marginTop: Spacing.xxs },
-  codeBtn: { flexDirection: "row", alignItems: "center", gap: Spacing.slim, padding: Spacing.xs, minHeight: TOUCH_TARGET_MIN },
-  codeBtnText: { fontFamily: "Inter_500Medium", fontSize: FontSize.sm, color: Colors.gold },
+  codeActions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: Spacing.sm, marginTop: Spacing.xxs },
+  codeActionsCompact: { gap: Spacing.xs, marginTop: 0 },
+  codeBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.slim,
+    minHeight: TOUCH_TARGET_MIN,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.goldBorder,
+    backgroundColor: Colors.goldGhost,
+  },
+  codeBtnCompact: { paddingHorizontal: Spacing.sm },
+  codeBtnPressed: { backgroundColor: Highlight.soft, borderColor: Colors.goldStrong },
+  codeBtnText: { fontFamily: "Rajdhani_600SemiBold", fontSize: FontSize.md, color: Colors.gold },
   modePill: {
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
     gap: Spacing.slim,
     backgroundColor: Colors.bgCard,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.snug,
+    borderRadius: Radius.full,
+    paddingHorizontal: Spacing.cosy,
     paddingVertical: Spacing.xs,
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  modePillText: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.xs,
-    color: Colors.textMuted,
-  },
+  modePillText: { ...Type.caption, color: Colors.textSecondary },
 
-  slotsSectionTitle: {
-    fontFamily: "Inter_400Regular",
-    fontSize: FontSize.xs,
-    color: Colors.textMuted,
-    letterSpacing: 2,
-  },
+  portraitBody: { flex: 1 },
+  portraitScroll: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.md, paddingBottom: Spacing.lg, gap: Spacing.cosy },
+  scrollFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: Spacing.lg },
   footer: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.sm, paddingBottom: Spacing.xs, gap: Spacing.xs },
   waitingHost: {
     flexDirection: "row",
@@ -840,5 +844,5 @@ const styles = StyleSheet.create({
     gap: Spacing.snug,
     paddingVertical: Spacing.snug,
   },
-  waitingText: { fontFamily: "Inter_400Regular", fontSize: FontSize.sm, color: Colors.textMuted },
+  waitingText: { ...Type.body, color: Colors.textMuted },
 });

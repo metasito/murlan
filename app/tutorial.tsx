@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import Animated, { FadeIn } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { uiFeedback } from "@/lib/device/feedback";
 import { leaveScreen } from "@/components/ScreenHeader";
-import { Colors, Spacing, Radius, FontSize, Type, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Spacing, Radius, FontSize, Type, Motion } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { markTutorialSeen } from "@/lib/tutorialSeen";
 import { useAuth } from "@/context/AuthContext";
@@ -169,21 +169,21 @@ export default function TutorialScreen() {
           {t("tutorial.progressText", { current: stepIndex + 1, total: BEATS.length })}
         </Text>
       </View>
-      <Pressable onPress={handleSkip} style={styles.skipBtn} accessibilityRole="button" accessibilityLabel={t("tutorial.skipA11yLabel")}>
-        <Text
-          style={styles.skipText}
-          {...a11yHidden()}
-        >
-          {t("tutorial.skip")}
-        </Text>
-      </Pressable>
+      <MenuButton
+        label={t("tutorial.skip")}
+        onPress={handleSkip}
+        accessibilityLabel={t("tutorial.skipA11yLabel")}
+        variant="secondary"
+        size="sm"
+        fullWidth={false}
+      />
     </View>
   );
 
   function renderBody() {
     if (beat.kind === "info" || beat.kind === "complete") {
       return (
-        <MenuCard title={beat.kind === "complete" ? t("tutorial.cardTitleComplete") : t("tutorial.cardTitleQuickGuide")}>
+        <MenuCard padding="lg">
           <Text style={styles.beatTitle} accessibilityRole="header">
             {beat.title}
           </Text>
@@ -215,7 +215,8 @@ export default function TutorialScreen() {
       const canPlay = playEnabled(beat, selectedIds);
       return (
         <>
-          <MenuCard title={beat.title}>
+          <MenuCard padding="lg">
+            <Text style={styles.beatTitle} accessibilityRole="header">{beat.title}</Text>
             <Text style={styles.instruction}>{beat.instruction}</Text>
             {beat.tip && (
               <View style={styles.tipBox}>
@@ -293,7 +294,8 @@ export default function TutorialScreen() {
     const { hand: winnerHand, receivedId } = exchangeHand(beat);
     return (
       <>
-        <MenuCard title={beat.title}>
+        <MenuCard padding="lg">
+          <Text style={styles.beatTitle} accessibilityRole="header">{beat.title}</Text>
           <Text style={styles.instruction}>{beat.instruction}</Text>
           <View style={styles.tipBox}>
             <Ionicons name="information-circle-outline" size={16} color={Colors.gold} {...a11yHidden()} />
@@ -372,14 +374,6 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     marginBottom: Spacing.md,
   },
-  // Its own box is the target, matching IconButton opposite it: react-native-web
-  // reads hitSlop on nothing but the legacy Touchable.
-  skipBtn: {
-    minWidth: TOUCH_TARGET_MIN,
-    minHeight: TOUCH_TARGET_MIN,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   progressWrap: { flex: 1, alignItems: "center", gap: Spacing.xxs },
   progressTrack: {
     width: "100%",
@@ -397,14 +391,9 @@ const styles = StyleSheet.create({
     ...Type.caption,
     letterSpacing: 1,
   },
-  skipText: {
-    ...Type.label,
-    color: Colors.gold,
-  },
-
   body: { width: "100%", maxWidth: 560, alignSelf: "center", gap: 0 },
 
-  beatTitle: { ...Type.heading, marginBottom: Spacing.sm },
+  beatTitle: { ...Type.heading, marginBottom: Spacing.cosy },
   paragraph: { ...Type.body, marginBottom: Spacing.sm, lineHeight: 20 },
   instruction: { ...Type.body, color: Colors.text, lineHeight: 20 },
 

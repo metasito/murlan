@@ -3,6 +3,9 @@ import { View, Text, Pressable, StyleSheet } from "react-native";
 import { Colors, Spacing, Radius, FontSize, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
+import Ionicons from "@expo/vector-icons/Ionicons";
+
+const LOCK_ICON = 14;
 
 export interface Choice<T> {
   value: T;
@@ -71,7 +74,11 @@ export function ChoiceChips<T extends string | number>({
               pressed && styles.chipPressed,
             ]}
           >
-            {choice.icon?.(active)}
+            {choice.disabled ? (
+              <Ionicons name="lock-closed" size={LOCK_ICON} color={Colors.textMuted} {...a11yHidden()} />
+            ) : (
+              choice.icon?.(active)
+            )}
             <Text
               {...a11yHidden()}
               numberOfLines={lines}
@@ -80,6 +87,7 @@ export function ChoiceChips<T extends string | number>({
                 weightStyles[weight],
                 compact && weight === "digit" && styles.digitCompact,
                 active && styles.labelActive,
+                choice.disabled && styles.labelDisabled,
               ]}
             >
               {choice.label}
@@ -106,6 +114,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
+    alignContent: "center",
     justifyContent: "center",
     gap: Spacing.xs,
     paddingVertical: Spacing.snug,
@@ -119,9 +128,10 @@ const styles = StyleSheet.create({
   chipCompact: { paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs },
   chipActive: { borderColor: Colors.gold, backgroundColor: Colors.goldMuted },
   chipPressed: { opacity: 0.8 },
-  chipDisabled: { backgroundColor: Colors.bgClear, borderStyle: "dashed" },
+  chipDisabled: { backgroundColor: Colors.bgClear },
   digitCompact: { fontSize: FontSize.lg },
   labelActive: { color: Colors.gold },
+  labelDisabled: { color: Colors.textMuted },
   labelWrapping: { textAlign: "center", flexShrink: 1 },
   detail: { ...Type.caption, textAlign: "center", width: "100%" },
   detailActive: { color: Colors.goldLight },
