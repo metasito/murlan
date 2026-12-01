@@ -162,8 +162,10 @@ export const Colors = {
   podiumBronze: '#CD7F32',
 };
 
+export const Pewter = '#BFC3C8';
+
 /** A team's colour, the same on every screen. */
-export const TeamColor = { A: Colors.gold, B: Colors.text } as const;
+export const TeamColor = { A: Colors.gold, B: Pewter } as const;
 
 /**
  * The selected state of a chip, a segment or a picker tile. Opaque, so it reads the same on the
@@ -420,7 +422,6 @@ export const FeltGradient = FeltGradients.verde;
 // colour and how dense the lattice is — so a back is those plus a star count,
 // not a bespoke drawing. The field is card stock, not cloth: its own five-stop
 // gradient, so repainting FeltGradients can never repaint a back.
-export const Pewter = '#BFC3C8';
 export const CardBacks = {
   // The prototype's own back, and the default: a green field, so an opponent's
   // fan still reads as cards on the far side of the table.
@@ -522,7 +523,7 @@ export const Layer = {
 export const TABLE_FONT_SCALE_MAX = 1.2;
 
 export const Radius = {
-  sm: 8, md: 12, lg: 20, xl: 32, full: 9999,
+  sm: 8, md: 12, key: 14, lg: 20, xl: 32, full: 9999,
 };
 
 export const FontSize = {
@@ -561,7 +562,7 @@ export const Type = {
   bodyStrong: { fontFamily: Font.interMedium,      fontSize: FontSize.sm,   color: Colors.text },
   label:      { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.sm,   color: Colors.textSecondary },
   caption:    { fontFamily: Font.inter,            fontSize: FontSize.xs,   color: Colors.textMuted },
-  sectionLabel: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.sm, color: Colors.gold, letterSpacing: Tracking.label, textTransform: 'uppercase' },
+  sectionLabel: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.sm, color: Colors.gold, letterSpacing: Tracking.label },
   /** A felt key and a match-board button. The table sets the size and `Tracking.caps` against its scale. */
   key:        { fontFamily: Font.rajdhaniBold,     textTransform: 'uppercase' },
 } as const satisfies Record<string, TextStyle>;
