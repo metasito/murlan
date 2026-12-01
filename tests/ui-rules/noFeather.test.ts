@@ -14,7 +14,6 @@ const PENDING: Record<string, number> = {
   "components/ErrorFallback.tsx": 1,
   "components/SessionReplacedNotice.tsx": 1,
   "components/SettingsModal.tsx": 1,
-  "components/table/settingsSheet.tsx": 1,
 };
 
 test("Feather is imported only by the files still to be ported", () => {
