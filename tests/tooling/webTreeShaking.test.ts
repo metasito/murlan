@@ -15,7 +15,7 @@ console.log(JSON.stringify(${JSON.stringify(VARIABLES)}.map((name) => process.en
 `;
 
 function shakingFor(argv: string[]): (string | null)[] {
-  const env = { ...process.env, ARGV: JSON.stringify(argv) };
+  const env: Record<string, string | undefined> = { ...process.env, ARGV: JSON.stringify(argv) };
   for (const name of VARIABLES) delete env[name];
   const run = spawnSync(process.execPath, ["-e", READ], { cwd: repoRoot, env, encoding: "utf8" });
   assert.equal(run.status, 0, run.stderr);
