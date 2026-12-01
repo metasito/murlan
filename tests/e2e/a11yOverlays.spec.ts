@@ -11,7 +11,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, startOfflineGame } from "./helpers/navigation";
-import { exchangeSave, resumeSaved } from "./helpers/offlineSeed";
+import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
 
 import { HAND_CARDS, TABLE } from "./helpers/selectors.ts";
 
@@ -106,6 +106,8 @@ test("the exchange leaves reachable exactly the cards the rules allow", async ({
 const TABLE_FONT_SCALE_MAX = 1.2;
 // What iOS goes up to with no cap at all — the state the prop exists to refuse.
 const IOS_MAX_TEXT_SCALE = 3.1;
+/** The pass key's label, the widest a key reads in Italian. */
+const PASSA = "PASSA";
 
 interface Clipped {
   label: string;
@@ -206,4 +208,33 @@ ${JSON.stringify(atCap, null, 2)}`
     uncapped.length,
     `at ${IOS_MAX_TEXT_SCALE}x the cap has to be what saves the glyphs`
   ).toBeGreaterThan(0);
+});
+
+/** A straight to the Jack on the pile and a hand with nothing to beat it, so PASSA is the only move and wears its ring. */
+const passOnlySave = () =>
+  offlineSave({
+    seats: 4,
+    holding: [
+      ["4_clubs", "4_hearts", "5_clubs", "5_diamonds", "9_diamonds", "9_hearts", "10_hearts", "10_spades", "J_hearts", "J_spades", "A_clubs", "A_diamonds", "2_hearts"],
+      ["3_spades", "Q_hearts", "K_clubs", "6_hearts", "8_hearts"],
+      ["3_hearts", "Q_spades", "K_spades", "6_spades", "8_spades"],
+      ["3_clubs", "Q_clubs", "K_hearts", "6_clubs", "8_diamonds"],
+    ],
+    pile: { cards: ["6_diamonds", "7_diamonds", "8_clubs", "9_spades", "10_diamonds", "J_clubs"], by: 3 },
+  });
+
+test("PASSA's label fits at the font-scale cap when it is the only move", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await resumeSaved(page, baseURL!, passOnlySave());
+  await expect(page.getByTestId("btn-passa-ring"), "PASSA wears the only-move ring").toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(2_500);
+
+  const atCap = await clippedGlyphs(page, TABLE_FONT_SCALE_MAX);
+  expect(atCap, `clipped at the declared cap of ${TABLE_FONT_SCALE_MAX}x:\n${JSON.stringify(atCap, null, 2)}`).toEqual([]);
+
+  const uncapped = await clippedGlyphs(page, IOS_MAX_TEXT_SCALE / TABLE_FONT_SCALE_MAX);
+  expect(
+    uncapped.map((c) => c.text),
+    "the measurement reaches PASSA's label, which clips uncapped"
+  ).toContain(PASSA);
 });

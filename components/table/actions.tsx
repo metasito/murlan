@@ -46,6 +46,7 @@ const BTN_SUB_FS = 10;
 const CAPS_TRACKING_EM = 0.14;
 const BTN_TRACKING = BTN_LABEL_FS * CAPS_TRACKING_EM;
 const BTN_GLOW = 26;
+const ONLY_MOVE_RING = 2;
 
 // Raked light across the gold surface: bright at the top-left corner, dropping
 // to goldDark at the bottom-right. The table's most-pressed control is lit a
@@ -227,6 +228,7 @@ export function PassaButton({
 }) {
   const { t } = useTranslation();
   const { pressed, setPress, scale: pressScale } = usePressScale(canPass);
+  const ring = canPass && onlyMove;
 
   const pressStyle = useAnimatedStyle(() => ({
     transform: [{ scale: pressScale.value }],
@@ -247,26 +249,39 @@ export function PassaButton({
         onPressIn={() => setPress(true)}
         onPressOut={() => setPress(false)}
         disabled={!canPass}
-        style={[
-          styles.actionBtnInner,
-          { borderRadius: BTN_RADIUS * scale, overflow: "hidden" },
-          canPass && onlyMove && styles.passBtnOnlyMove,
-        ]}
+        style={[styles.actionBtnInner, { borderRadius: BTN_RADIUS * scale, overflow: "hidden" }]}
         accessibilityLabel={a11yLabel}
         {...a11yState({ role: "button", disabled: !canPass })}
       >
         {canPass ? (
           <>
-            <LinearGradient
-              colors={pressed ? PASS_GRADIENT_PRESSED : PASS_GRADIENT}
-              locations={PASS_GRADIENT_LOCATIONS}
-              style={StyleSheet.absoluteFill}
-            />
-            <View pointerEvents="none" style={styles.btnTopHighlight} />
-            <Animated.View
+            {/* The ring is a layer beside the face, not a border on the key: a border takes the label's room, and PASSA clips at the font cap (tests/e2e/a11yOverlays.spec.ts). */}
+            <View
               pointerEvents="none"
-              style={[StyleSheet.absoluteFill, styles.btnFlash, flashStyle]}
-            />
+              style={[
+                styles.passBtnSurface,
+                ring && styles.passBtnSurfaceInRing,
+                { borderRadius: BTN_RADIUS * scale - (ring ? ONLY_MOVE_RING : 0) },
+              ]}
+            >
+              <LinearGradient
+                colors={pressed ? PASS_GRADIENT_PRESSED : PASS_GRADIENT}
+                locations={PASS_GRADIENT_LOCATIONS}
+                style={StyleSheet.absoluteFill}
+              />
+              <View pointerEvents="none" style={styles.btnTopHighlight} />
+              <Animated.View
+                pointerEvents="none"
+                style={[StyleSheet.absoluteFill, styles.btnFlash, flashStyle]}
+              />
+            </View>
+            {ring && (
+              <View
+                testID="btn-passa-ring"
+                pointerEvents="none"
+                style={[styles.passBtnRing, { borderRadius: BTN_RADIUS * scale }]}
+              />
+            )}
           </>
         ) : (
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.btnDimFace]} />
@@ -293,13 +308,23 @@ const styles = StyleSheet.create({
   // native shadow is clipped by its own view's bounds. Corner-clipping the
   // gradient happens one level in, on the face.
   actionBtn: { ...Shadow.dark },
+  passBtnSurface: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" },
+  passBtnSurfaceInRing: { top: ONLY_MOVE_RING, left: ONLY_MOVE_RING, right: ONLY_MOVE_RING, bottom: ONLY_MOVE_RING },
+  passBtnRing: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderWidth: ONLY_MOVE_RING,
+    borderColor: Colors.goldStrong,
+  },
   // Off the viewer's turn a key is dark rather than a faded version of its lit
   // self: muted ink on an opaque surface, the pair held to 3:1 by
   // tests/native/tableTextContrast.test.tsx, with no gradient behind it to fight.
   // The surface, not an edge, keeps it a key on the black beside the felt: a
   // rounded hairline there lands on the screen's bottom edge and renders
   // differently per pixel density.
-  passBtnOnlyMove: { borderWidth: 2, borderColor: Colors.goldStrong },
   btnDimFace: { backgroundColor: Colors.bgSurface },
   btnDimLabel: { color: Colors.textMuted },
   actionBtnInner: { flex: 1 },
