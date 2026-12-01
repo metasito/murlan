@@ -29,14 +29,10 @@ export interface StagedPlay {
 /** GIOCA off the viewer's turn, before a tap that would refuse, and before one that would play. */
 export type GiocaFace = "dim" | "soft" | "ready";
 
-/**
- * Ready when the tap will act: a playable staging, the bare lead (playing is the only move there), or the
- * exchange's give once a card is picked. Soft is still pressed, and answered with the refusal.
- */
-export function giocaFace(i: { lit: boolean; staged: StagedPlay; leading: boolean; giving: { picked: boolean } | null }): GiocaFace {
+/** Ready when the tap will act: a playable staging, or the exchange's give once a card is picked. Soft is still pressed, and answered with the refusal. */
+export function giocaFace(i: { lit: boolean; staged: StagedPlay; giving: { picked: boolean } | null }): GiocaFace {
   if (!i.lit) return "dim";
-  const ready = i.giving ? i.giving.picked : i.staged.playable || (i.leading && i.staged.cards.length === 0);
-  return ready ? "ready" : "soft";
+  return (i.giving ? i.giving.picked : i.staged.playable) ? "ready" : "soft";
 }
 
 export type TableFacts = {

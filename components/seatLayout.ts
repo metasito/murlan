@@ -25,6 +25,10 @@ export const SIDE_SECTION_W = 96;
 // PASSA and GIOCA are square: they read as two keys either side of the hand
 // rather than as two columns of it, which is what a card-height button was.
 const ACTION_BTN = 64;
+/** GIOCA's sub-label, under its word: two lines at most. */
+export const KEY_SUB_FS = 10;
+/** The hairline round a lit or soft key's face. */
+export const KEY_BORDER = 1;
 /** A comfortable thumb, in physical points — never `48 * scale`. */
 export const ACTION_BTN_FLOOR = 48;
 /** The least air under PASSA and GIOCA, in physical points: on a phone with no bottom inset they would sit on the glass. */

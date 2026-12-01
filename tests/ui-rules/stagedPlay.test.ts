@@ -18,9 +18,9 @@ import { COMBO_NAME_KEYS, spokenComboName } from "../../lib/comboName.ts";
 import { catalogs, SUPPORTED_LOCALES } from "../../shared/i18n.ts";
 import type { TFn, TranslationKey } from "../../lib/i18n.ts";
 import { tableFontSize } from "../../components/cardFaceModel.ts";
-import { actionBtnSize, KEY_SUB_FS } from "../../components/seatLayout.ts";
+import { actionBtnSize, KEY_BORDER, KEY_SUB_FS } from "../../components/seatLayout.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
-import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
+import { faceWordsWidth, keySub } from "../../components/table/noticeWidth.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 
 const THREE_SPADES = card("3", "spades");
@@ -233,7 +233,7 @@ describe("GIOCA's face before the tap", () => {
   const pair = ["3_spades", "3_hearts"];
   const face = (over: Partial<Parameters<typeof readStagedPlay>[0]> & { lit?: boolean; giving?: { picked: boolean } }) => {
     const { lit = true, giving = null, ...play } = over;
-    return giocaFace({ lit, staged: staged(play), leading: (play.demand?.toBeat ?? null) === null, giving });
+    return giocaFace({ lit, staged: staged(play), giving });
   };
 
   test("names the combination the tap will play, and nothing when it will not play", () => {
@@ -274,17 +274,21 @@ describe("GIOCA's sub-label", () => {
     return n;
   };
 
-  test("every combination's name sets in the key's two lines, in every language, on every phone", () => {
+  test("names a combination only in the key's two lines, and names every one from the iPhone 12 up, in every language", () => {
     for (const { name, width, height } of [...PHONES, { name: "iPhone SE (2nd gen)", width: 667, height: 375 }]) {
       const { scale } = tableLayout({ width, height, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
-      const room = actionBtnSize(scale) - 2;
+      const room = actionBtnSize(scale) - 2 * KEY_BORDER;
       const set = { size: tableFontSize(KEY_SUB_FS, scale), tracking: 0, upper: true };
       for (const locale of SUPPORTED_LOCALES) {
         const tr = ((key: TranslationKey) => catalogs[locale][key]) as TFn;
         for (const type of Object.keys(COMBO_NAME_KEYS) as CombinationType[]) {
           const words = spokenComboName(type, tr);
-          const n = lines(words, room, (s) => faceWordsWidth("regular", set, locale, s));
-          assert.ok(n <= 2, `${name} (${locale}): "${words}" takes ${n} lines of ${room.toFixed(1)}pt`);
+          const sub = keySub(words, scale, locale);
+          if (width >= 844) assert.equal(sub, words, `${name} (${locale}): "${words}" is dropped`);
+          if (sub !== null) {
+            const n = lines(sub, room, (s) => faceWordsWidth("regular", set, locale, s));
+            assert.ok(n <= 2, `${name} (${locale}): "${words}" takes ${n} lines of ${room.toFixed(1)}pt`);
+          }
         }
       }
     }

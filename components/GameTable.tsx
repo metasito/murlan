@@ -28,7 +28,6 @@ import {
 import { isOneWay, type ExchangeAnnounceData, type ExchangeHold } from "@/lib/game/sharedGameFlow";
 import {
   handRaised,
-  handRowHeadroom,
   handVisibleH,
   HAND_ZONE_ALIGN,
   arrangeOpponents,
@@ -71,6 +70,7 @@ import { useDeviceOffline, useTableClaim } from "@/components/OfflineBanner";
 import {
   ControlRail,
   useFocusFade,
+  useReachFade,
   RailKnob,
   sharedTableStyles,
   harnessState,
@@ -874,10 +874,10 @@ export function GameTable({
   });
   const countdown = useCountdown(turn.window);
   const keyClock = useKeyClock(countdown, turn.keyClock);
-  const keys = keysShown({ roundOver: gameState.roundOver, exchangeOpen: exchange.open, matchOnTable });
-  const passaFade = useFocusFade(!keys.passa);
-  const giocaFade = useFocusFade(!keys.gioca);
-  const handFade = useFocusFade(!keys.hand);
+  const keys = keysShown({ roundOver: gameState.roundOver, isFinished, exchangeOpen: exchange.open, matchOnTable });
+  const passaFade = useReachFade(keys.passa);
+  const giocaFade = useReachFade(keys.gioca);
+  const handFade = useReachFade(keys.hand);
   const handVeil = a11yVeiled(!keys.hand);
 
   const startCardDue = gameState.openingCard !== null;
@@ -1074,7 +1074,7 @@ export function GameTable({
           <GivePrompt
             text={exchangePrompt}
             x={anchors.pile.x}
-            bottom={layout.window.height - layout.handWindow.y + handRowHeadroom(handCardH)}
+            bottom={layout.givePromptBottom}
             scale={scale}
             veiled={tableWithdrawn}
           />
@@ -1254,9 +1254,9 @@ export function GameTable({
               {!spectating && (
                 <Animated.View
                   testID="passa-slot"
-                  pointerEvents={keys.passa ? undefined : "none"}
+                  pointerEvents={passaFade.pointerEvents}
                   {...a11yVeiled(!keys.passa)}
-                  style={[styles.handButton, layout.placed.passa, passaFade]}
+                  style={[styles.handButton, layout.placed.passa, passaFade.style]}
                 >
                   <PassaButton
                     canPass={canPass}
@@ -1269,15 +1269,15 @@ export function GameTable({
                     size={actionBtn}
                     scale={scale}
                   />
-                  <KeyClockRing left={keyClock.left} ember={keyClock.ember} size={actionBtn} scale={scale} />
+                  {turn.keyClock && <KeyClockRing left={keyClock.left} ember={keyClock.ember} size={actionBtn} scale={scale} />}
                 </Animated.View>
               )}
 
               <Animated.View
                 testID="hand-slot"
-                pointerEvents={keys.hand ? undefined : "none"}
+                pointerEvents={handFade.pointerEvents}
                 {...handVeil}
-                style={[styles.handSlot, layout.placed.handWindow, handFade]}
+                style={[styles.handSlot, layout.placed.handWindow, handFade.style]}
               >
               <A11yVeil veil={handVeil}>
               {wentOut ? (
@@ -1308,9 +1308,9 @@ export function GameTable({
               {!spectating && (
                 <Animated.View
                   testID="gioca-slot"
-                  pointerEvents={keys.gioca ? undefined : "none"}
+                  pointerEvents={giocaFade.pointerEvents}
                   {...a11yVeiled(!keys.gioca)}
-                  style={[styles.handButton, layout.placed.gioca, giocaFade]}
+                  style={[styles.handButton, layout.placed.gioca, giocaFade.style]}
                 >
                   <GiocaControl
                     store={shownSelection}
@@ -1325,7 +1325,7 @@ export function GameTable({
                     size={actionBtn}
                     scale={scale}
                   />
-                  <KeyClockRing left={keyClock.left} ember={keyClock.ember} size={actionBtn} scale={scale} />
+                  {turn.keyClock && <KeyClockRing left={keyClock.left} ember={keyClock.ember} size={actionBtn} scale={scale} />}
                 </Animated.View>
               )}
             </View>

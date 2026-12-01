@@ -1,6 +1,6 @@
 // The spoken name of a card, for accessibility labels and announcements.
 //
-// Free of *runtime* imports, so `node --test` can load it — docs/agents/checks.md,
+// Runtime imports relative, so `node --test` can load it — docs/agents/checks.md,
 // "Node's TypeScript loader".
 //
 // `t` is a parameter rather than a hook call so this stays pure and testable.
@@ -8,6 +8,7 @@
 import type { Card } from "@/lib/game/gameEngine";
 import type { TFn } from "@/lib/i18n";
 import type { TranslationKey } from "@/shared/i18n";
+import { getCardDisplayRank, getSuitSymbol } from "./game/gameEngine.ts";
 
 // Only the ranks whose spoken word differs from the glyph printed on the card.
 // Numbers speak as themselves.
@@ -49,4 +50,9 @@ export function cardSpokenName(card: Card, t: TFn): string {
     rank: rankSpokenName(card.rank, t),
     suit: suitSpokenName(card.suit, t),
   });
+}
+
+/** A card as its corner prints it: rank and suit glyph. */
+export function cardShortName(card: Card): string {
+  return `${getCardDisplayRank(card.rank)}${getSuitSymbol(card.suit)}`;
 }

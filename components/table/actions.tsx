@@ -24,6 +24,7 @@ import { useOwnedValue } from "@/lib/motion";
 import { Colors, Garnet, Gradient, Highlight, Layer, makeShadow, Motion, Shadow, Spacing, TopEdgeLight } from "@/lib/theme";
 import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { keyLabelTracking, tableFontSize } from "@/components/cardFaceModel";
+import { KEY_BORDER, KEY_SUB_FS } from "@/components/seatLayout";
 
 const BTN_PRESS_SCALE = 0.94;
 
@@ -42,7 +43,6 @@ function usePressScale(enabled: boolean) {
 }
 const BTN_RADIUS = 14;
 const BTN_LABEL_FS = 15;
-const BTN_SUB_FS = 10;
 const CAPS_TRACKING_EM = 0.14;
 const BTN_TRACKING = BTN_LABEL_FS * CAPS_TRACKING_EM;
 const BTN_GLOW = 26;
@@ -153,7 +153,7 @@ export function GiocaButton({
               {label}
             </TableText>
             {sub !== null && (
-              <TableText testID="btn-gioca-sub" {...a11yHidden()} numberOfLines={2} style={[styles.playBtnSub, { fontSize: tableFontSize(BTN_SUB_FS, scale) }]}>
+              <TableText testID="btn-gioca-sub" {...a11yHidden()} numberOfLines={2} style={[styles.playBtnSub, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>
                 {sub}
               </TableText>
             )}
@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
     zIndex: Layer.felt,
   },
   // The one lit object on the table, and only on the player's own turn.
-  playBtnFace: { borderWidth: 1, borderColor: Colors.goldLit },
+  playBtnFace: { borderWidth: KEY_BORDER, borderColor: Colors.goldLit },
   // Over the glow, which fills this button and paints.
   playBtnFront: { zIndex: Layer.table },
   // Colors.bg, not bgCard: the pressed gradient's darkest stop (goldDim)
@@ -442,7 +442,7 @@ const styles = StyleSheet.create({
   },
   // A tap here would be refused: the key keeps its gold in the ink and a hairline, and gives up the
   // lit face and the glow that say a play is ready.
-  softFace: { borderWidth: 1, borderColor: Colors.goldStrong },
+  softFace: { borderWidth: KEY_BORDER, borderColor: Colors.goldStrong },
   softWash: { backgroundColor: Colors.goldMuted },
   softWashPressed: { backgroundColor: Colors.goldSoft },
   softLabel: { color: Colors.goldLight },

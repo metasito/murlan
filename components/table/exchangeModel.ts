@@ -5,7 +5,7 @@
 import type { Card, Player } from "@/lib/game/gameEngine";
 import type { ExchangeAnnounceData } from "@/lib/game/sharedGameFlow";
 import type { TFn } from "@/lib/i18n";
-import { getCardDisplayRank, getSuitSymbol } from "../../lib/game/gameEngine.ts";
+import { cardShortName } from "../../lib/cardNames.ts";
 import { restPoint, type LegPoints, type LegStage } from "../../lib/timeline/exchangeTimeline.ts";
 import { handCountOf, type ViewedGameState } from "../../shared/protocol.ts";
 import { fanPoint } from "../fanGeometry.ts";
@@ -270,9 +270,4 @@ export function exchangeNotes(input: {
         ? t("exchange.waitingForYou", { winner: winnerName })
         : t("exchange.watching", { winner: winnerName, loser: loserName });
   return { chip, pillNote, prompt };
-}
-
-/** A card as its corner prints it: rank and suit glyph. */
-export function cardShortName(card: Card): string {
-  return `${getCardDisplayRank(card.rank)}${getSuitSymbol(card.suit)}`;
 }

@@ -10,9 +10,9 @@ import { harnessState } from "./chrome";
 import { handLabel } from "./spokenLabels";
 import { playRefusalLabel } from "@/lib/table/playRefusal";
 import { giocaFace, readStagedPlay, type TableFacts } from "@/lib/table/stagedPlay";
-import { cardSpokenName } from "@/lib/cardNames";
+import { cardShortName, cardSpokenName } from "@/lib/cardNames";
+import { keySub } from "./noticeWidth";
 import { spokenComboName } from "@/lib/comboName";
-import { cardShortName } from "./exchangeModel";
 import { NO_SELECTION, settle, type Selection, type SelectionMode, type SelectionStore } from "./selection";
 
 /** The selection as it applies to one hand and mode, which is what every leaf subscribes to. */
@@ -87,7 +87,7 @@ export function GiocaControl({
   size: number;
   scale: number;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const ids = useSyncExternalStore(store.subscribe, () => store.get().ids);
   const giving = giveTo !== null;
   const selectedIds = giving ? NO_IDS : ids;
@@ -96,7 +96,7 @@ export function GiocaControl({
   const reason = playRefusalLabel({ refusal: staged.refusal, isMyTurn, isFinished, openingCard: demand.mustInclude }, t);
   const pick = giving ? (ids[0] ?? null) : null;
   const picked = pick === null ? null : (hand.find((c) => c.id === pick) ?? null);
-  const face = giocaFace({ lit, staged, leading: demand.toBeat === null, giving: giving ? { picked: picked !== null } : null });
+  const face = giocaFace({ lit, staged, giving: giving ? { picked: picked !== null } : null });
   const { flashStyle, glowStyle } = useGiocaCues(staged.playable, selectedIds.length, isMyTurn && !isFinished);
 
   // The button stays pressable while it is unavailable so a refusal has a
@@ -131,7 +131,7 @@ export function GiocaControl({
     <GiocaButton
       face={face}
       label={giving ? t("exchange.confirm") : t("gameTable.playLabelGioca")}
-      sub={giving ? (picked && cardShortName(picked)) : staged.combo && spokenComboName(staged.combo.type, t)}
+      sub={giving ? (picked && cardShortName(picked)) : staged.combo && keySub(spokenComboName(staged.combo.type, t), scale, locale)}
       rejectX={rejectX}
       flashStyle={flashStyle}
       glowStyle={glowStyle}

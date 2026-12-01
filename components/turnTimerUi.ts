@@ -3,7 +3,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { TFn, TranslationKey } from "@/lib/i18n";
-import { TURN_POLICY, turnAction, underDeadline, type TableKind } from "../lib/game/turnSchedule.ts";
+import { TURN_POLICY, turnAction, underDeadline, type TableKind, type TurnAction } from "../lib/game/turnSchedule.ts";
 
 // ─── Pass affordance ─────────────────────────────────────────────────────────
 
@@ -11,20 +11,21 @@ export interface TurnFacts {
   isMyTurn: boolean;
   isFinished: boolean;
   isNewTrick: boolean;
-  /** The engine refuses a pass while the exchange is open (`checkPass`). */
-  exchangeOpen?: boolean;
+  exchangeOpen: boolean;
 }
 
-/** What a press of PASSA meets: the pass; the refusal, since leading a trick is compulsory; or nothing, off the viewer's turn. */
+/** What a press of PASSA meets: the pass; the refusal, since leading a trick is compulsory; or nothing, off the viewer's turn or in the give. */
 export type PassKey = "pass" | "lead" | "idle";
+const PASS_KEY: Record<TurnAction, PassKey> = { give: "idle", lead: "lead", follow: "pass" };
 export function passKeyOf(facts: TurnFacts): PassKey {
-  if (!facts.isMyTurn || facts.isFinished || facts.exchangeOpen) return "idle";
-  return facts.isNewTrick ? "lead" : "pass";
+  if (!facts.isMyTurn || facts.isFinished) return "idle";
+  return PASS_KEY[turnAction({ exchangeOpen: facts.exchangeOpen, leading: facts.isNewTrick })];
 }
 
 /** Which of the keys and the hand are on the table: a key that can do nothing fades out rather than standing dimmed. */
-export function keysShown(i: { roundOver: boolean; exchangeOpen: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean } {
-  return { passa: !i.roundOver && !i.exchangeOpen, gioca: !i.roundOver, hand: !i.matchOnTable };
+export function keysShown(i: { roundOver: boolean; isFinished: boolean; exchangeOpen: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean } {
+  const playing = !i.roundOver && !i.isFinished;
+  return { passa: playing && PASS_KEY[turnAction({ exchangeOpen: i.exchangeOpen, leading: false })] !== "idle", gioca: playing, hand: !i.matchOnTable };
 }
 
 /** Seconds left at which the clock-running-out sound starts. */
