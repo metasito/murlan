@@ -455,11 +455,11 @@ function HomeTopBar() {
 }
 
 /** Friends and Ranking, both about other people, named in words beside their icons. */
-function HomePeople() {
+function HomePeople({ testID }: { testID: string }) {
   const { t, tn } = useTranslation();
   const requests = useFriendRequestCount();
   return (
-    <View style={styles.pillPair} testID="home-account-pair">
+    <View style={styles.pillPair} testID={testID}>
       <HomePill
         label={requests > 0 ? tn("home.friendsA11yLabel", requests) : t("home.friendsLabel")}
         text={t("home.friendsLabel")}
@@ -513,7 +513,7 @@ function HomePlayerUnit() {
         </Text>
       </Pressable>
 
-      <HomePeople />
+      <HomePeople testID="home-account-pair" />
     </Animated.View>
   );
 }
@@ -863,7 +863,7 @@ export default function HomeScreen() {
           {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
           {hero}
           {tiles}
-          {user ? <HomePeople /> : null}
+          {user ? <HomePeople testID="home-people-pair" /> : null}
         </View>
       </ScrollView>
 
@@ -915,17 +915,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.goldSoft,
   },
   profileName: { ...Type.bodyStrong, maxWidth: PROFILE_NAME_MAX },
-  accountBtn: {
-    width: TOUCH_TARGET_MIN,
-    height: TOUCH_TARGET_MIN,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: Radius.full,
-    backgroundColor: Colors.bgSurface,
-    borderWidth: HAIRLINE,
-    borderColor: Colors.goldSoft,
-  },
-
   wordmarkRow: { alignSelf: "center" },
   devBadge: {
     position: "absolute",
@@ -1062,20 +1051,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
   },
 
-  badge: {
-    position: "absolute",
-    top: BADGE_OFFSET,
-    right: BADGE_OFFSET,
-    minWidth: BADGE_SIZE,
-    height: BADGE_SIZE,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.danger,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.xs,
-    borderWidth: BADGE_RING,
-    borderColor: Colors.bg,
-  },
   badgeText: {
     fontFamily: Font.interSemiBold,
     fontSize: FontSize.xxs,

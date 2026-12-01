@@ -195,7 +195,7 @@ export default function OnlineLobbyScreen() {
           option — react-native-web implements it as a no-op. */}
       {error && (
         <View style={styles.errorSlot}>
-          <InlineError message={error.text} onDismiss={() => clearError(error.seq)} />
+          <InlineError message={error.text} onDismiss={() => clearError(error.seq)} lines={2} />
         </View>
       )}
 

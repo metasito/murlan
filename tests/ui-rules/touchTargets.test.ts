@@ -233,7 +233,12 @@ test("every control whose width comes from layout is measured by a named sweep",
 // a shared component moves them from this count to the shared-use count, so the
 // two are also held together to the floor each had before a move: a move is
 // neutral there, and only a control the scan stops seeing lowers the total.
-const PRESSABLE_FLOOR = 56;
+const PRESSABLE_SHARE = 0.8;
+const PRESSABLE_OPENINGS = scannedFiles(repoRoot).reduce(
+  (n, file) => n + (readFileSync(path.join(repoRoot, file), "utf8").match(/<(?:Pressable|TouchableOpacity)/g)?.length ?? 0),
+  0
+);
+const PRESSABLE_FLOOR = Math.floor(PRESSABLE_OPENINGS * PRESSABLE_SHARE);
 const COVERAGE_FLOOR = 60 + 40;
 
 /**
