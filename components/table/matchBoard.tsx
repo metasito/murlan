@@ -229,27 +229,27 @@ export function BoardButton({
       style={{ height: h + 2 * slop, marginVertical: -slop, justifyContent: "center" }}
     >
       <View style={[styles.btnSeat, { borderRadius: Radius.md * u }]}>
-      <View
-        testID="board-key-face"
-        style={[styles.btn, primary && styles.btnPrimary, { height: h, borderRadius: Radius.md * u, paddingHorizontal: PX.btnPadH * u }]}
-      >
-        {primary && (
-          <LinearGradient colors={Gradient.playButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-        )}
-        <View pointerEvents="none" style={TopEdgeLight} />
-        <TableText
-          {...a11yHidden()}
-          testID="board-key-label"
-          numberOfLines={1}
-          style={[
-            styles.btnText,
-            primary && styles.btnTextPrimary,
-            { fontSize: tableFontSize(FontSize.sm, u), letterSpacing: FontSize.sm * CAPS_TRACKING_EM * u },
-          ]}
+        <View
+          testID="board-key-face"
+          style={[styles.btn, primary && styles.btnPrimary, { height: h, borderRadius: Radius.md * u, paddingHorizontal: PX.btnPadH * u }]}
         >
-          {label}
-        </TableText>
-      </View>
+          {primary && (
+            <LinearGradient colors={Gradient.playButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          )}
+          <View pointerEvents="none" style={TopEdgeLight} />
+          <TableText
+            {...a11yHidden()}
+            testID="board-key-label"
+            numberOfLines={1}
+            style={[
+              styles.btnText,
+              primary && styles.btnTextPrimary,
+              { fontSize: tableFontSize(FontSize.sm, u), letterSpacing: FontSize.sm * CAPS_TRACKING_EM * u },
+            ]}
+          >
+            {label}
+          </TableText>
+        </View>
       </View>
     </Pressable>
   );
