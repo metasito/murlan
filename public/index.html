@@ -83,16 +83,17 @@
       #first-paint img {
         position: absolute;
         left: 50%;
-        top: 29%;
+        top: calc(50% - 220px);
         width: min(330px, calc(100vw - 64px));
         height: auto;
-        transform: translate(-50%, -50%);
+        transform: translateX(-50%);
       }
       @media (orientation: landscape) {
         #first-paint img {
-          left: 24%;
-          top: 40%;
+          left: 19%;
+          top: 41%;
           width: 200px;
+          transform: translate(-50%, -50%);
         }
       }
       #root:not(:empty) ~ #first-paint {

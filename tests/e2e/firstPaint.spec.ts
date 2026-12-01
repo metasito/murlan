@@ -38,3 +38,23 @@ test("once the app mounts the placeholder is gone", async ({ page, baseURL }) =>
   await openApp(page, baseURL!);
   await expect(page.locator("#first-paint")).toBeHidden();
 });
+
+for (const viewport of [PORTRAIT, { width: 844, height: 390 }]) {
+  test(`the placeholder logo sits where home draws it at ${viewport.width}x${viewport.height}`, async ({ browser, baseURL }) => {
+    const bare = await browser.newContext({ javaScriptEnabled: false, viewport });
+    const barePage = await bare.newPage();
+    await barePage.goto(baseURL!);
+    const before = (await barePage.locator("#first-paint img").boundingBox())!;
+    await bare.close();
+
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    await openApp(page, baseURL!);
+    const after = (await page.locator("#root [role=img]").first().boundingBox())!;
+    await context.close();
+
+    for (const key of ["x", "y", "width", "height"] as const) {
+      expect(Math.abs(before[key] - after[key]), key).toBeLessThanOrEqual(3);
+    }
+  });
+}
