@@ -34,6 +34,8 @@ import {
 import type { CSSAnimationKeyframes } from "react-native-reanimated";
 
 const MS = 1000;
+/** The motes' steps all land on one grid, and a step that falls exactly on a frame tick is drawn on that tick or the next as rounding falls, so the motes split across two frames; half a frame early puts every step between ticks. */
+const OFF_TICK_MS = 8;
 
 const WING = { w: 4 * WING_HALF_MAX, h: 4 } as const;
 const SHADOW = { w: 2 * SHADOW_RX_MAX, h: 12, rot: "0.3rad" } as const;
@@ -81,7 +83,7 @@ interface Playing {
 }
 
 const Mote = memo(function Mote({ loop, keyframes, place, alpha, paused }: { loop: MoteLoop; keyframes: CSSAnimationKeyframes; place: number; alpha: number; paused: boolean }) {
-  const motion = useMemo(() => ambient({ keyframes, duration: loop.L * MS, delay: -place * MS, paused }), [keyframes, loop.L, place, paused]);
+  const motion = useMemo(() => ambient({ keyframes, duration: loop.L * MS, delay: -place * MS - OFF_TICK_MS, paused }), [keyframes, loop.L, place, paused]);
   const box = useMemo(() => boxOf(loop.r), [loop.r]);
   return <Animated.View testID="air-mote" style={[box, { opacity: alpha }, motion]} />;
 });

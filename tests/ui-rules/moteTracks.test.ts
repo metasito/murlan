@@ -386,6 +386,17 @@ describe("a mote as a loop", () => {
     }
   });
 
+  test("every stop falls on a step of the hold, so the motes change on the same frames", () => {
+    const hold = { hz: 30, fn: (n: number) => n };
+    for (const loop of loops) {
+      const kf = loopKeyframes(loop, LIGHT, hold);
+      for (const [key] of keyframesOf(kf)) {
+        const steps = (parseFloat(key) / 100) * loop.L * 30;
+        assert.ok(Math.abs(steps - Math.round(steps)) < 0.01, `mote ${loop.i}: stop ${key} is at step ${steps}`);
+      }
+    }
+  });
+
   test("drifts within 0.5 pt of the mockup's over its loop, wraps included", () => {
     const m = mockup(1261);
     const frames = Math.round(Math.max(...loops.map((l) => l.z + l.L)) / DT);
@@ -452,6 +463,17 @@ describe("a mote as a loop", () => {
       assert.ok(Math.abs((((b - a - 3) % loop.L) + loop.L) % loop.L) < 1 / 30 + 1e-9 || Math.abs((((b - a - 3) % loop.L) + loop.L) % loop.L - loop.L) < 1 / 30 + 1e-9, `mote ${loop.i}`);
       assert.equal(loopPlace(loop, 100, 30), a);
     }
+  });
+
+  test("starts every mote part-way round its loop, and no two seams together, so no wrap storm follows a build", () => {
+    const seams = loops.map((l) => (l.L - loopPlace(l, 0, 30)));
+    for (const [k, loop] of loops.entries()) {
+      const place = loopPlace(loop, 0, 30);
+      assert.ok(place >= 0.1 * loop.L && place <= 0.9 * loop.L, `mote ${loop.i} starts at ${place} of ${loop.L}`);
+      assert.ok(seams[k]! >= 0.1 * loop.L);
+    }
+    const inFirstTen = seams.filter((s) => s < 10).length;
+    assert.ok(inFirstTen <= 3, `${inFirstTen} motes cross their seam within 10 s`);
   });
 
   test("builds nothing for a lamp target it has met, and keeps no more than it was told", () => {

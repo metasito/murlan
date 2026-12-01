@@ -276,11 +276,14 @@ export interface MoteLoop {
   z: number;
   /** Seconds, a whole number of 1/hz. */
   L: number;
+  /** How far round the loop the mote stands when the air's clock reads 0: spread over the motes, so no two reach their seam together. */
+  o: number;
   /** Where the mote is, from 0 to `L`: linear between stops, a jump across a wrap. */
   drift: Stop[];
 }
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
+const GOLDEN = 0.6180339887;
 
 /** The loops the motes play, each from the zero of its twinkle at or after `air.t`, simulated once and not per lamp: `loopKeyframes` folds the cone in. */
 export function buildMoteLoops(air: Air, hz: number): MoteLoop[] {
@@ -288,7 +291,7 @@ export function buildMoteLoops(air: Air, hz: number): MoteLoop[] {
     const ph = air.m[i * MOTE_STRIDE + M.ph];
     const L = Math.round(LOOP_TWINKLES[i % LOOP_TWINKLES.length] * TWINKLE_S * hz) / hz;
     const z = air.t + mod(1.5 * Math.PI - ph - TWINKLE_RATE * air.t, 2 * Math.PI) / TWINKLE_RATE;
-    return { i, r: air.m[i * MOTE_STRIDE + M.r], ph, z, L, drift: [] };
+    return { i, r: air.m[i * MOTE_STRIDE + M.r], ph, z, L, o: (0.15 + 0.7 * mod(i * GOLDEN, 1)) * L, drift: [] };
   });
   const sim: Air = { t: air.t, m: Float64Array.from(air.m), mothAt: Infinity, mothT: -1 };
   const frames = Math.ceil((Math.max(...loops.map((l) => l.z + l.L)) - air.t) / FRAME_S) + 1;
@@ -315,7 +318,9 @@ export function buildMoteLoops(air: Air, hz: number): MoteLoop[] {
       if (f > f0) {
         const q = pos(f - 1);
         if (Math.abs(p.x - q.x) > 100 || Math.abs(p.y - q.y) > 100) {
-          loop.drift.push({ t: t - WRAP_GAP_S, x: q.x, y: q.y }, { t, ...p });
+          const jump = Math.round(t * hz) / hz;
+          while (loop.drift.length && loop.drift[loop.drift.length - 1]!.t >= jump - 1 / hz) loop.drift.pop();
+          loop.drift.push({ t: jump - 1 / hz, x: q.x, y: q.y }, { t: jump, ...p });
           continue;
         }
       }
@@ -325,9 +330,9 @@ export function buildMoteLoops(air: Air, hz: number): MoteLoop[] {
   return loops;
 }
 
-/** Where `airNow` falls in the loop, rounded to a step of the hold so every mote's steps land on the same instants. */
+/** Where the air's clock puts the mote in its loop, rounded to a step of the hold so every mote's steps land on the same instants. */
 export function loopPlace(loop: MoteLoop, airNow: number, hz: number): number {
-  return mod(Math.round(mod(airNow - loop.z, loop.L) * hz) / hz, loop.L);
+  return mod(Math.round(mod(airNow + loop.o, loop.L) * hz) / hz, loop.L);
 }
 
 const unswayed = (light: RestLight): MoteLight => ({ lx: light.x, ly: light.ly, level: light.level, f: 0, r: light.r });
