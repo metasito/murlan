@@ -16,7 +16,6 @@ import {
   FAN_DRAWN_CARDS,
   HAND_ZONE_GAP,
   HAND_ZONE_H,
-  handRowHeadroom,
   handVisibleH,
   SEAT_DISC,
   seatGap,
@@ -200,7 +199,14 @@ test("the give's ask stands clear of a picked card's lift, and on the table belo
   for (const [width, height] of [[874, 402], [568, 320], [667, 375], [932, 430]]) {
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = phoneTable(width, height, insets);
-      const liftedTop = height - l.frame.surplus - l.frame.bottomPad - handVisibleH(l.handCardH) - handRowHeadroom(l.handCardH);
+      const size = handCardSize(l.scale, true, false);
+      const zoneMid = l.handZone.y + l.handZone.h / 2;
+      const liftedTop = Math.min(
+        ...[1, 13, 27].map((n) => {
+          const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
+          return Math.min(...row.cards.map((c) => zoneMid + c.restY - size.h / 2)) - row.lift - row.tiltOverhang;
+        })
+      );
       const foot = height - l.givePromptBottom;
       assert.ok(foot <= liftedTop + 1e-9, `${width}×${height} at ${name}: the ask overlaps a lifted card by ${foot - liftedTop}`);
       assert.ok(foot - CHIP_H(l.scale) >= l.chipsBottom, `${width}×${height} at ${name}: the ask reaches into the chips`);

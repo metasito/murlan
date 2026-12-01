@@ -31,7 +31,7 @@ import { HAND_ZONE_GAP, handRowHeadroom } from "../../components/seatLayout.ts";
 import { PILE_HAND_GAP } from "../../components/tableLayout.ts";
 import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
-import { layoutHandRow, MIN_LIFT_SHARE, MIN_READABLE_STEP } from "../../components/handLayout.ts";
+import { layoutHandRow, MIN_READABLE_STEP } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
 
@@ -182,9 +182,47 @@ describe("a chosen card on your own turn", () => {
           const top = Math.min(...row.cards.map((c) => zoneMid + c.restY - size.h / 2)) - row.lift - row.tiltOverhang;
           const what = `${n} cards: top ${top.toFixed(1)}, pile foot ${pileFoot.toFixed(1)}, lift ${row.lift.toFixed(1)}`;
           assert.ok(top - pileFoot >= PILE_HAND_GAP * table.scale - 1e-9, what);
-          assert.ok(row.lift > handRowHeadroom(size.h) * MIN_LIFT_SHARE, `${what}: cut to its floor`);
+          assert.ok(row.lift > 0, `${what}: no rise`);
+          assert.ok(top >= table.chipsBottom, `${what}: reaches the chips`);
         }
       });
     }
+  }
+});
+
+describe("how far a chosen card rises", () => {
+  const SIZES = [...PHONES, SE_SECOND_GEN, { name: "iPhone 15 Pro Max", width: 932, height: 430 }, { name: "iPad", width: 1024, height: 768 }];
+  const rowAt = (width: number, height: number, n: number, ceiling?: number) => {
+    const table = phoneTable(width, height);
+    const size = handCardSize(table.scale, true, false);
+    const row = layoutHandRow({
+      ids: Array.from({ length: n }, (_, i) => `c${i}`),
+      size,
+      roomW: table.frame.handRoomW,
+      availW: table.handWindow.w,
+      bottomPad: table.frame.bottomPad,
+      ceiling: ceiling ?? table.handCeiling,
+    });
+    return { row, size, table };
+  };
+  for (const phone of SIZES) {
+    test(`${phone.name} ${phone.width}x${phone.height}: a lone card rises well past the old headroom`, () => {
+      const { row, size } = rowAt(phone.width, phone.height, 1);
+      assert.ok(row.lift > handRowHeadroom(size.h) * 1.5, `lift ${row.lift.toFixed(1)}, headroom ${handRowHeadroom(size.h).toFixed(1)}`);
+    });
+    test(`${phone.name} ${phone.width}x${phone.height}: the rise never shrinks as the room grows`, () => {
+      let last = -Infinity;
+      for (let ceiling = -20; ceiling <= 400; ceiling += 5) {
+        const { row } = rowAt(phone.width, phone.height, 13, ceiling);
+        assert.ok(row.lift >= last - 1e-9 && row.lift >= 0, `ceiling ${ceiling}: ${row.lift} after ${last}`);
+        last = row.lift;
+      }
+    });
+  }
+  for (const phone of [PHONES[0], SE_SECOND_GEN, { name: "iPad", width: 1024, height: 768 }]) {
+    test(`${phone.name}: a full four-seat hand rises more than the old headroom`, () => {
+      const { row, size } = rowAt(phone.width, phone.height, 13);
+      assert.ok(row.lift > handRowHeadroom(size.h) * 1.2, `lift ${row.lift.toFixed(1)}, headroom ${handRowHeadroom(size.h).toFixed(1)}`);
+    });
   }
 });
