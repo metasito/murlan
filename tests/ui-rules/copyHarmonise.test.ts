@@ -1,0 +1,71 @@
+// tests/ui-rules/copyHarmonise.test.ts — the copy findings of the 2026-12-01 Impeccable review, held in every locale.
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { en } from "../../locales/en.ts";
+import { it } from "../../locales/it.ts";
+import { sq } from "../../locales/sq.ts";
+
+const CATALOGUES = { en, it, sq } as Record<"en" | "it" | "sq", Record<string, string>>;
+const NAMES = ["en", "it", "sq"] as const;
+
+describe("copy findings hold in every locale", () => {
+  for (const name of NAMES) {
+    const c = CATALOGUES[name];
+
+    test(`${name}: the match header names the target in points and nothing else`, () => {
+      assert.match(c["scorePill.race"], /\{\{target\}\}/);
+      assert.match(c["scorePill.race"], /(?:points|punti|pikë)$/);
+    });
+
+    test(`${name}: both quit dialogs ask the same question`, () => {
+      assert.equal(c["offlineGame.quitConfirmTitle"], c["onlineGame.quitConfirmTitle"]);
+      assert.match(c["offlineGame.quitConfirmTitle"], /\?$/);
+    });
+
+    test(`${name}: an empty table is not set off by dashes`, () => {
+      assert.doesNotMatch(c["gameShared.emptyTable"], /[–—-]/);
+    });
+
+    test(`${name}: the profile verify card talks of verifying, not of recovery`, () => {
+      assert.doesNotMatch(c["profile.verifyEmailBody"], /recover|recuper|rikuper|rivendos|reset/i);
+    });
+
+    test(`${name}: the check-email body is two lines`, () => {
+      assert.equal(c["auth.checkEmailBody"].split("\n").length, 2);
+    });
+
+    test(`${name}: history speaks of rounds throughout`, () => {
+      for (const key of ["history.cardTitle", "history.emptyTitle", "history.emptyBody"]) {
+        assert.doesNotMatch(c[key], /\b(?:matches|match|partit[ae]|ndeshj\p{L}*)\b/iu, key);
+      }
+    });
+
+    test(`${name}: the sign-in header is the profile, not an account`, () => {
+      assert.ok(!("auth.headerTitle" in c));
+    });
+
+    test(`${name}: the keys the later batches read are all here`, () => {
+      for (const key of RESERVED) assert.ok(typeof c[key] === "string" && c[key].length > 0, key);
+    });
+  }
+
+  test("one label for the teams mode in Italian", () => {
+    assert.equal(it["term.mode.teams"], it["term.mode.teamsShort"]);
+  });
+
+  test("free-for-all is spelled out in Albanian chips too", () => {
+    assert.equal(sq["term.mode.freeForAllShort"], sq["term.mode.freeForAll"]);
+  });
+});
+
+export const RESERVED = [
+  "home.lockedFriends",
+  "home.lockedOnline",
+  "common.inlineError",
+  "auth.joinCodeKept",
+  "room.startNeedsPlayers",
+  "quickmatch.mode2Label",
+  "ladder.seasonOfMonth",
+  "tutorial.beat.welcome.intro",
+  "legal.backToApp",
+];
