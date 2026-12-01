@@ -3,7 +3,7 @@ import type { PulseStrength, TapHaptic } from "./hapticsEngine";
 import type { SoundId } from "./soundAssets";
 
 type Outcome = "won" | "lost" | "neutral" | "draw";
-type Plain = "trickStart" | "select" | "deselect" | "reject" | "give" | "pass" | "deal" | "exchange" | "turn" | "clockRunningOut" | "reconnected";
+type Plain = "trickStart" | "select" | "deselect" | "reject" | "give" | "pass" | "deal" | "exchange" | "turn" | "clockRunningOut" | "reconnected" | "seatFill" | "roomFull";
 
 export type Moment =
   | ({ kind: "landing" } & Landing)
@@ -44,6 +44,8 @@ export interface Cue {
 export interface MomentSpec<K extends MomentKind> {
   priority: number;
   input?: true;
+  /** Starts once any sting already sounding or placed has ended, rather than over it. */
+  afterSting?: true;
   cue(m: Extract<Moment, { kind: K }>): Cue;
 }
 
@@ -116,6 +118,8 @@ export const MOMENTS = {
   pass: { priority: 60, cue: () => sfx("pass") },
   exchange: { priority: 55, cue: () => sfx("exchange") },
   reconnected: { priority: 52, cue: () => sfx("reconnected") },
+  roomFull: { priority: 48, afterSting: true, cue: () => sfx("room_full") },
+  seatFill: { priority: 47, afterSting: true, cue: () => sfx("seat_fill") },
   deal: { priority: 50, cue: () => sfx("deal") },
   trickStart: { priority: 45, cue: () => sfx("trick_start") },
   turn: { priority: 40, cue: () => sfx("turn", tap("light")) },
@@ -126,12 +130,14 @@ export const MOMENTS = {
   deselect: { priority: 20, input: true, cue: () => sfx("deselect", tap("selection")) },
 } satisfies { [K in MomentKind]: MomentSpec<K> };
 
-type AnySpec = { priority: number; input?: true; cue(m: Moment): Cue };
+type AnySpec = { priority: number; input?: true; afterSting?: true; cue(m: Moment): Cue };
 const specOf = (m: Moment) => MOMENTS[m.kind] as unknown as AnySpec;
 
 export function cueFor(m: Moment): Cue {
   return specOf(m).cue(m);
 }
+
+export const yieldsToSting = (batch: Moment[]): boolean => batch.every((m) => specOf(m).afterSting);
 
 export function mix(
   batch: Moment[],

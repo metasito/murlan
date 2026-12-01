@@ -47,6 +47,19 @@ describe('feedback', () => {
     expect(hand.startedAt!).toBeGreaterThanOrEqual(ctxAt(at) + STING_S - 1e-3);
   });
 
+  it('a vote cue arriving over a sting starts when the sting ends, and over none starts at once', async () => {
+    const at = performance.now() + 500;
+    event([{ kind: 'roundOver', outcome: 'lost' }], at);
+    await settle();
+    event([{ kind: 'seatFill' }]);
+    await settle();
+    expect(startsOf('seat_fill')).toEqual([expect.closeTo(ctxAt(at) + STING_S, 3)]);
+    await settle(3000);
+    event([{ kind: 'roomFull' }]);
+    await settle();
+    expect(startsOf('room_full')).toEqual([expect.closeTo(ctxAt(performance.now()), 1)]);
+  });
+
   it('an event given a time already past starts nothing, and never plays late', async () => {
     event([{ kind: 'landing', cards: 1, bomb: false, mine: true }], performance.now() - 100);
     await settle();
