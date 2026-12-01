@@ -77,7 +77,7 @@ describe('the turn chip', () => {
     await r.unmount();
   });
 
-  it('sounds once, at CLOCK_RUNNING_OUT_SECONDS left, and never buzzes', async () => {
+  it('sounds and buzzes once, at CLOCK_RUNNING_OUT_SECONDS left', async () => {
     const r = await render(chip());
     const ticksToRunningOut = CLOCK_SECONDS - CLOCK_RUNNING_OUT_SECONDS;
     for (let i = 0; i < ticksToRunningOut - 1; i++) {
@@ -96,7 +96,7 @@ describe('the turn chip', () => {
       });
     }
     expect(clockVoices()).toHaveLength(1);
-    expect(haptics()).toEqual([]);
+    expect(haptics()).toEqual(['impactMedium']);
     await r.unmount();
   });
 

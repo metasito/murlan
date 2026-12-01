@@ -78,10 +78,14 @@ describe("every moment maps", () => {
     assert.deepEqual(cueFor({ kind: "reject" }), { sound: "reject", bus: "sfx", haptics: [tapAt("rigid")] });
     assert.deepEqual(cueFor({ kind: "give" }), { sound: "play", bus: "sfx", haptics: [tapAt("medium")] });
     assert.deepEqual(cueFor({ kind: "turn" }), { sound: "turn", bus: "sfx", haptics: [tapAt("light")] });
-    const soundOnly = { pass: "pass", deal: "deal", exchange: "exchange", clockRunningOut: "clockRunningOut", trickWon: "trick_win", trickStart: "trick_start", reconnected: "reconnected" } as const;
+    const soundOnly = { pass: "pass", deal: "deal", exchange: "exchange", trickWon: "trick_win", trickStart: "trick_start", reconnected: "reconnected" } as const;
     for (const [kind, id] of Object.entries(soundOnly)) {
       assert.deepEqual(cueFor({ kind } as Moment), { sound: id, bus: "sfx", haptics: [] });
     }
+  });
+
+  test("the clock running out is felt as well as heard, and never as the auto-pass's warn", () => {
+    assert.deepEqual(cueFor({ kind: "clockRunningOut" }), { sound: "clockRunningOut", bus: "sfx", haptics: [tapAt("medium")] });
   });
 });
 
