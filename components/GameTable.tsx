@@ -522,27 +522,6 @@ export function GameTable({
           t,
         })
       : null;
-  // Capture, returning false: every touch on the table closes the pill on its way to
-  // whatever it was for, so the pill never costs a play. The pill's own box is left to
-  // the pill, whose press toggles it.
-  const closeScoreElsewhere = (e: GestureResponderEvent) => {
-    rig.touch();
-    touchSpent.current = roundEnding.skip() || scoreOpen;
-    matchEnding.skip();
-    if (scoreOpen) {
-      const hit = scorePillHitBox(1, 0, pillAnchor, TOUCH_TARGET_MIN);
-      const { pageX: x, pageY: y } = e.nativeEvent;
-      if (x < hit.x || x > hit.x + hit.w || y < hit.y || y > hit.y + hit.h) setScoreOpen(false);
-    }
-    return false;
-  };
-  // Bubble, returning false: reached only by a touch no control claimed, so a knob, the
-  // pill or a sheet row never deals the next round on its way to what it was for, nor does
-  // the touch that settled the count or closed the opened panel.
-  const continueFromBareTable = () => {
-    if (!touchSpent.current && !settingsOpen) roundResult?.onContinue();
-    return false;
-  };
 
   const [entryMs] = useState(() => motionMs("reveal", reduceMotion));
   const dealFresh = roundUnplayed(gameState);
@@ -769,6 +748,29 @@ export function GameTable({
     landing: landingSignal,
     dim: shown === "lost",
   });
+  // Below `rig`, not beside the pill they close: a closure over a const declared later
+  // costs the React Compiler its memo of every value the table derives after it.
+  // Capture, returning false: every touch on the table closes the pill on its way to
+  // whatever it was for, so the pill never costs a play. The pill's own box is left to
+  // the pill, whose press toggles it.
+  const closeScoreElsewhere = (e: GestureResponderEvent) => {
+    rig.touch();
+    touchSpent.current = roundEnding.skip() || scoreOpen;
+    matchEnding.skip();
+    if (scoreOpen) {
+      const hit = scorePillHitBox(1, 0, pillAnchor, TOUCH_TARGET_MIN);
+      const { pageX: x, pageY: y } = e.nativeEvent;
+      if (x < hit.x || x > hit.x + hit.w || y < hit.y || y > hit.y + hit.h) setScoreOpen(false);
+    }
+    return false;
+  };
+  // Bubble, returning false: reached only by a touch no control claimed, so a knob, the
+  // pill or a sheet row never deals the next round on its way to what it was for, nor does
+  // the touch that settled the count or closed the opened panel.
+  const continueFromBareTable = () => {
+    if (!touchSpent.current && !settingsOpen) roundResult?.onContinue();
+    return false;
+  };
   const winnerAt = winnerDir === null ? null : anchors[winnerDir];
   const [wx, wy] = [winnerAt?.x ?? 0, winnerAt?.y ?? 0];
   const { sx: rigSx, sy: rigSy } = rig;
