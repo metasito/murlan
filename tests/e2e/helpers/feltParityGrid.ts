@@ -1,10 +1,9 @@
 // The felt and the lamp across the whole grid, one `feltParityGrid*.spec.ts` file per viewport.
 //
-// `mockupParity.ts` holds the table to the Lantern mockup at the one seating and viewport the
-// mockup draws: four players, 874x402. Ours seats 2, 3 or 4 at any window size, and the lamp aims
+// Four players at 874x402 are one seating of many: ours seats 2, 3 or 4 at any window size, and the lamp aims
 // at the seats the table laid out while the felt stretches to the window, so this walks every
 // seating at a phone and a tablet: the lamp over the seat on move, and the Skia cloth brighter and
-// its weave louder on the lit side. `feltNap.spec.ts` holds the weave's relief to the mockup's.
+// its weave louder on the lit side.
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../fixtures";
 import { openCaptureState } from "./offlineSeed";

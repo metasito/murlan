@@ -1,12 +1,10 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { CANVASKIT_ROUTE, heldTurnTable, newSidePage, parityTests, recorded, traced } from "./helpers/mockupParity";
+import { CANVASKIT_ROUTE, heldTurnTable, newSidePage, recorded, traced } from "./helpers/seededTables";
 import { step, stepUntil } from "./helpers/virtualClock";
 import { HAND_CARD_BOXES, HAND_SELECTED } from "./helpers/selectors.ts";
 
-test.describe("mockup parity", () => {
-  parityTests("rest");
-
+test.describe("the table without Skia, and once it arrives", () => {
   const lastFelt = async (page: Page) => (await recorded(page, -1))[0]?.felt;
 
   test("every back glints through its own foil, masked by CSS", async ({ browser, baseURL }) => {

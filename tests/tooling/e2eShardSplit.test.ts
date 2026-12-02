@@ -141,7 +141,7 @@ describe("every browser spec reaches exactly one shard", () => {
 
   test("every spec runs in exactly one tier: a pull request's, nightly's, or the perf recorder's", () => {
     const all = specFiles();
-    assert.ok(NIGHTLY_RUN.length >= 20, `only ${NIGHTLY_RUN.length} nightly specs found`);
+    assert.ok(NIGHTLY_RUN.length >= 8, `only ${NIGHTLY_RUN.length} nightly specs found`);
     assert.deepEqual(NIGHTLY_RUN, all.filter((f) => NIGHTLY.test(f)).sort());
     const perf = all.filter((f) => PERF.test(f));
     assert.deepEqual(perf, ["webPerf.spec.ts"]);

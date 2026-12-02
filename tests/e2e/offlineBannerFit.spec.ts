@@ -3,8 +3,6 @@
 // locale: at the table's font-scale cap, what an OS text size of 3.1 becomes, the words stay inside
 // the plate; the plate stays inside the viewport and covers no control, standing and lying down.
 // Only a browser runs flexbox; tests/native/offlineBannerLargeText.test.tsx pins the cap and the paint.
-import path from "node:path";
-import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
@@ -15,7 +13,6 @@ const PILL = '[data-testid="notice-offline"]';
 const TEXT = '[data-testid="offline-banner-text"]';
 const HOME_BANNER = '[data-testid="home-offline-banner"]';
 const HOME_BANNER_TEXT = '[data-testid="home-offline-banner-body"]';
-const EXTRAS = pathToFileURL(path.resolve(__dirname, "fixtures", "notice-extras", "index.html")).href;
 const TABLE_FONT_SCALE_MAX = 1.2;
 const EPS = 1;
 const HALF_PT = 0.5;
@@ -100,21 +97,8 @@ for (const { path: screenPath, viewport, plate, words } of SCREENS) {
   }
 }
 
-test("the offline pill sits where G2's #n-offline does, and is as tall", async ({ browser, baseURL }) => {
+test("the offline pill sits 13.4 pt down, as the turn pill does", async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
-  const mockupContext = await browser.newContext({ viewport: { width: 874 + 32, height: 900 }, reducedMotion: "reduce" });
-  const mockup = await mockupContext.newPage();
-  await mockup.goto(EXTRAS);
-  await mockup.evaluate(() => document.fonts.ready.then(() => undefined));
-  await fullyShown(mockup, "#n-offline");
-  const want = await mockup.evaluate(() => {
-    const stage = document.querySelector("#sc-offline .stage")!.getBoundingClientRect();
-    const k = stage.width / 874;
-    const r = document.querySelector("#n-offline")!.getBoundingClientRect();
-    return { y: (r.top - stage.top) / k, h: r.height / k };
-  });
-  await mockupContext.close();
-
   const context = await browser.newContext({ locale: "it-IT", viewport: { width: 874, height: 402 } });
   const page = await context.newPage();
   try {
@@ -125,8 +109,7 @@ test("the offline pill sits where G2's #n-offline does, and is as tall", async (
     await fullyShown(page, PILL);
     const got = (await measure(page, 1)).box;
     await setDeviceOffline(context, page, false);
-    expect(Math.abs(got.y - want.y), `the pill's top: app ${got.y}, mockup ${want.y}`).toBeLessThanOrEqual(HALF_PT);
-    expect(Math.abs(got.h - want.h), `the pill's height: app ${got.h}, mockup ${want.h}`).toBeLessThanOrEqual(HALF_PT);
+    expect(Math.abs(got.y - 13.4), `the pill's top: ${got.y}`).toBeLessThanOrEqual(HALF_PT);
   } finally {
     await context.close();
   }

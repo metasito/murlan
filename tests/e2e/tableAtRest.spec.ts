@@ -3,9 +3,9 @@
 // counted per stepped frame on the virtual clock, so a slow runner cannot pass by drawing fewer frames.
 import type { Page, TestInfo } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { botMove, heldTurnTable, pass, playLowest } from "./helpers/mockupParity";
-import { installVirtualClock, stepFrames, stepUntil } from "./helpers/virtualClock";
-import { STEP_MS, type TraceFrame } from "./helpers/traceDiff";
+import { botMove, heldTurnTable, pass, playLowest } from "./helpers/seededTables";
+import { installVirtualClock, stepFrames, stepUntil, STEP_MS } from "./helpers/virtualClock";
+import type { TraceFrame } from "../../lib/e2eTrace";
 import { COUNTED, countRenders, END_B_LEAN, END_B_SAMPLE, type EndBLean, type EndBSample, startRenderCounts, swayRuns, swayShows, TAKE_RENDER_COUNTS, type RenderCounts } from "./helpers/renderCounters";
 import { HAND_CARD_BOXES, TABLE_STATE } from "./helpers/selectors";
 import { cardViewShadows, contactOnFelt, FELT_CONTACTS, feltContactHolds, feltHolds, viewContacts } from "./helpers/cardContact";

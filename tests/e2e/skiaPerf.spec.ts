@@ -3,9 +3,8 @@
 // clock, so a slow runner cannot pass by drawing fewer frames.
 import type { CDPSession, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { botMove, heldTurnTable, playLowest } from "./helpers/mockupParity";
-import { installVirtualClock, stepThen, stepUntil } from "./helpers/virtualClock";
-import { STEP_MS } from "./helpers/traceDiff";
+import { botMove, heldTurnTable, playLowest } from "./helpers/seededTables";
+import { installVirtualClock, stepThen, stepUntil, STEP_MS } from "./helpers/virtualClock";
 import { COUNTED, countRenders, END_B_LEAN, END_B_SAMPLE, type EndBLean, type EndBSample, startRenderCounts, swayShows, TAKE_RENDER_COUNTS, type RenderCounts } from "./helpers/renderCounters";
 import { HAND_CARD_BOXES } from "./helpers/selectors";
 import { BUDGETS, type WindowBudget } from "./helpers/skiaPerfBudgets";

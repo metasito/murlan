@@ -54,7 +54,7 @@ test("every selector's box is the mockup's", () => {
   }
 });
 
-// G1's approved line, tests/e2e/fixtures/notice-panel/index.html: padding=10 gap=6 radius=12 width=280.
+// G1's approved line: padding=10 gap=6 radius=12 width=280.
 test("the who-starts panel takes G1's numbers, and its lines keep the table's floor", () => {
   for (const s of SCALES) {
     const box = noticeBox("whoStarts", s);

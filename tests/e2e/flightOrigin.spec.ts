@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures";
 import { installVirtualClock, step, takeOver } from "./helpers/virtualClock";
-import { belowCapsTable, botMove, pairsTable } from "./helpers/mockupParity";
+import { belowCapsTable, botMove, pairsTable } from "./helpers/seededTables";
 import { legalGioca } from "./helpers/bot.ts";
 import { HAND_CARD_BOXES } from "./helpers/selectors.ts";
 

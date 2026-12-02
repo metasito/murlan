@@ -1,6 +1,6 @@
 # The target never moves with the code
 
-Rule 52 in `docs/agents/RULES.md`, explained. Read before a change that touches a parity target or
+Rule 52 in `docs/agents/RULES.md`, explained. Read before a change that touches a target or
 the guard itself. `TARGETS` in `tools/ci/target-freeze.mjs` is the only list of targets. The
 invariant: the guard is decided by base-defined code and enforced by the ruleset.
 `.github/workflows/target-freeze.yml` runs on `pull_request_target` into `main`, so GitHub runs
@@ -72,18 +72,20 @@ later pull request red are what answer that.
 make every intended change unlandable:
 
 - `tests/fixtures/tableLayout.json` and `handRow.json` pin the code's own output.
+- The approved look's pictures (`tests/e2e/look.spec.ts-snapshots/`, ADR-0022): the change that moves
+  the look re-records them, and the owner reviews them as a judge (rule 53).
+- The reference formulas some unit tests read (`tests/e2e/fixtures/`), reviewed the same way.
 - The polish-audit captures (`tests/e2e/57-polish-audit/captures/`) and `.txt` surveys are
   readings of the app. The captures are written under `AUDIT_UPDATE=1` and never compared. The
   survey is compared, and it is regenerated with every layout change.
 - Thresholds that live in unit tests that also judge the app:
   - `tests/ui-rules/lampRig.test.ts`'s 1.2-point mockup-seat tolerance.
   - `tests/ui-rules/cardShadows.test.ts`'s shadow bounds, which are the owner's 2026-11-03 ruling.
-- `tests/e2e/pileBeaten.spec.ts` and `reconnect.spec.ts`, which mostly assert app behaviour.
+- `tests/e2e/pileBeaten.spec.ts` and `reconnect.spec.ts`, which assert app behaviour.
 - A threshold written inside app code. The list covers only the files it names.
 
 The measuring helpers (`tableTrace.ts`, `renderCounters.ts`, `virtualClock.ts`) and the measurement
-conditions (`phones.ts`, `settle.ts`, `safeArea.ts`, `phoneTable.ts`) are targets, and so is
-`cardOnCardCss.ts`, the mockup's card shadow. `targetFreeze.test.ts` follows every import from a
+conditions (`phones.ts`, `settle.ts`, `safeArea.ts`, `phoneTable.ts`) are targets. `targetFreeze.test.ts` follows every import from a
 target through the test-side files, targets included, with the TypeScript import scanner (side-
 effect, re-export and dynamic imports, `.js` specifiers). Each file it reaches that is not a target
 must be in that test's `PLUMBING`, with the reason it measures nothing, and every entry must still
@@ -94,18 +96,13 @@ imports anything under `tests/`. It reads static imports only: a computed dynami
 cannot be seen by any static scan, so the guard is not complete. `lib/e2eTrace.ts` is app code:
 `components/` import it for the trace they emit.
 
-Some targets take their values from the app, so a code change moves them without touching the
-list:
+One target takes a value from the app, so a code change moves it without touching the list:
 
-- `tests/e2e/helpers/lanternDepartures.ts` injects `LIGHT_ABOVE`, `LAMP_LIGHT` and
-  `lampPools` from `components/table/lampRig.ts`.
 - `tests/e2e/helpers/handParity.ts` asserts `HAND_NEAR_RATIO` from `components/cardFaceModel.ts`.
 
 **Landing a target change.** First, open a pull request that touches only targets and cites the
-decision. Then open the code pull request, which meets the new target. A pull-request test that
-compares the app with the mockup can go red in between: `tests/helpers/lanternFixture.ts`'s
-oracles, `pileBeaten.spec.ts`, `reconnect.spec.ts`, and `handParity.spec.ts`, which is itself a
-target. If the test that goes red is not a target, the target pull request may mark it
+decision. Then open the code pull request, which meets the new target. A pull-request test can go
+red in between. If the test that goes red is not a target, the target pull request may mark it
 expected-failing, citing the decision, and the code pull request removes the mark. If it is a
 target, a third, target-only pull request follows the code pull request. Never move the code and
 the target together to dodge this. A ratchet that loosens itself is what rule 52 exists to stop.

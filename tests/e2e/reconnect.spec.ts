@@ -15,7 +15,7 @@ import { test, expect, isExpectedNoise } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby } from "./helpers/online";
 import { setDeviceOffline } from "./helpers/deviceNetwork";
-import { mockupAt, stage, type Stage } from "./helpers/mockupStage";
+import { stage, type Stage } from "./helpers/tableStage";
 import { sweepSizes, UNDERSIZED_BY_DESIGN } from "./helpers/tapTargets";
 import { Reconnect } from "../../lib/tokens";
 
@@ -26,14 +26,16 @@ const BACK = "Di nuovo online";
 const OFFLINE = "Senza Internet";
 const GREY = `grayscale(${Reconnect.grey}) brightness(${1 - Reconnect.darken * Reconnect.grey})`;
 const TURN = '[data-testid="notice-turn"]';
-const dotOf = (page: Page, sel: string) => page.evaluate((s) => getComputedStyle(document.querySelector(`${s} [data-testid="turn-chip-dot"], ${s} .dot`)!).backgroundColor, sel);
-
-const plateAndDot = async (side: Stage, page: Page, sel: string) => ({ plate: (await side.plate(sel))!, dot: await dotOf(page, sel) });
-function expectPlate(got: Awaited<ReturnType<typeof plateAndDot>>, want: typeof got, name: string) {
-  expect.soft(got.plate.edge, `${name}'s edge`).toBe(want.plate.edge);
-  expect.soft(got.plate.ink, `${name}'s ink`).toBe(want.plate.ink);
-  expect.soft(got.dot, `${name}'s dot`).toBe(want.dot);
-  expect.soft(got.plate.glow, `${name} casts no glow`).toEqual(want.plate.glow);
+/** The turn pill's approved paint in each link state. */
+const PAINT = {
+  lost: { edge: "rgb(208, 87, 75)", ink: "rgb(255, 207, 198)", dot: "rgb(224, 128, 111)" },
+  back: { edge: "rgba(143, 191, 138, 0.7)", ink: "rgb(212, 236, 206)", dot: "rgb(143, 191, 138)" },
+};
+async function expectPlate(app: Stage, want: (typeof PAINT)["lost"]) {
+  const plate = (await app.plate(TURN))!;
+  const dot = await app.page.locator(`${TURN} [data-testid="turn-chip-dot"]`).evaluate((n) => getComputedStyle(n).backgroundColor);
+  expect.soft({ edge: plate.edge, ink: plate.ink, dot }, "the turn pill's paint").toEqual(want);
+  expect.soft(plate.glow, "the turn pill casts no glow").toBeNull();
 }
 
 test("online — a dropped connection says so, and the table comes back", async ({
@@ -134,11 +136,8 @@ test("online — a dropped connection says so, and the table comes back", async 
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "on screen").toBe(true);
     const hand = (await page.getByTestId("hand-slot").boundingBox())!;
     expect(box.x + box.width <= hand.x || box.x >= hand.x + hand.width, "beside the hand, never over it").toBe(true);
-    const app = stage(page, null);
-    const lost = await plateAndDot(app, page, TURN);
-    const mockup = await mockupAt(browser, "reconnect", 8000);
-    const wantLost = await plateAndDot(mockup, mockup.page, "#turn.bad");
-    expectPlate(lost, wantLost, "#turn.bad");
+    const app = stage(page);
+    await expectPlate(app, PAINT.lost);
 
     await setDeviceOffline(context, page, true);
     await expect(page.getByTestId("notice-turn").getByText(OFFLINE), "the device offline outranks the reconnect").toBeVisible();
@@ -161,11 +160,7 @@ test("online — a dropped connection says so, and the table comes back", async 
     await retry.click();
     await expect.poll(() => held.length, "Riprova opens a socket of its own").toBe(2);
     await expect(page.getByTestId("notice-turn").getByText(BACK)).toBeVisible({ timeout: 30_000 });
-    const back = await plateAndDot(app, page, TURN);
-    const backMockup = await mockupAt(browser, "reconnect", 3600);
-    expectPlate(back, await plateAndDot(backMockup, backMockup.page, "#turn.ok"), "#turn.ok");
-    await backMockup.close();
-    await mockup.close();
+    await expectPlate(app, PAINT.back);
     await expect(page.getByTestId("notice-turn").getByText(BACK)).toBeHidden({ timeout: 10_000 });
     await expect(page.getByTestId("btn-retry"), "Riprova goes with the lost link").toHaveCount(0);
     await expect(page.getByTestId("btn-gioca"), "GIOCA returns with the link").toBeVisible();

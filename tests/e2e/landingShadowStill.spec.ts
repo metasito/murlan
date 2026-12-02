@@ -2,9 +2,8 @@
 // the felt rebuilds no shadow cluster holding it from contact to contact + LAND_WOBBLE_MS (#1414),
 // while the card itself still wobbles. With motion on: reduced motion has no wobble to hold.
 import { test, expect } from "./fixtures";
-import { heldTurnTable, newSidePage, playLowest } from "./helpers/mockupParity";
-import { stepThen, stepUntil } from "./helpers/virtualClock";
-import { STEP_MS } from "./helpers/traceDiff";
+import { heldTurnTable, newSidePage, playLowest } from "./helpers/seededTables";
+import { stepThen, stepUntil, STEP_MS } from "./helpers/virtualClock";
 import { LAND_WOBBLE_MS } from "../../components/impact";
 import { HAND_CARD_BOXES } from "./helpers/selectors.ts";
 

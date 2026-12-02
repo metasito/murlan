@@ -1,6 +1,4 @@
-// tests/e2e/pileBeaten.spec.ts — the beaten play is the lantern mockup's `.grp.prev`, on the views that flew.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+// tests/e2e/pileBeaten.spec.ts — a beaten play turns, drops and darkens, on the views that flew.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
@@ -15,14 +13,7 @@ const HOLDING = [
   ["3_clubs", "7_hearts", "10_spades"],
   ["5_spades", "6_hearts", "9_diamonds"],
 ];
-const FIXTURE = resolve(__dirname, "fixtures/lantern-table/index.html");
-
-function mockupPrev() {
-  const css = readFileSync(FIXTURE, "utf8");
-  const m = /\.grp\.prev\{transform:translateY\((-?[\d.]+)px\) rotate\((-?[\d.]+)deg\);filter:brightness\(([\d.]+)\)\}/.exec(css);
-  if (!m) throw new Error("the fixture's .grp.prev rule changed shape: read it again before comparing");
-  return { drop: Number(m[1]), rotateDeg: Number(m[2]), brightness: Number(m[3]) };
-}
+const BEATEN = { drop: 9, rotateDeg: -7, shade: "rgba(0, 0, 0, 0.16)" };
 
 async function botPlays(page: Page) {
   await page.evaluate(() => (globalThis as unknown as { murlanBotMove: () => void }).murlanBotMove());
@@ -30,9 +21,8 @@ async function botPlays(page: Page) {
   await page.locator('[data-testid="flying-cards"]').waitFor({ state: "detached", timeout: 15_000 });
 }
 
-test("the beaten play turns and darkens as the mockup's, on the cards that landed", async ({ page, baseURL }) => {
+test("the beaten play turns and darkens, on the cards that landed", async ({ page, baseURL }) => {
   test.setTimeout(60_000);
-  const mockup = mockupPrev();
   await page.setViewportSize(VIEWPORT);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.addInitScript(() => {
@@ -74,14 +64,14 @@ test("the beaten play turns and darkens as the mockup's, on the cards that lande
 
   expect(seen.cards, "a card was played and beaten").toBeGreaterThan(0);
   expect(seen.landed, "the beaten cards are the views that flew").toBe(seen.cards);
-  expect(Math.abs(seen.rotateDeg - mockup.rotateDeg), `turned ${seen.rotateDeg.toFixed(2)}deg`).toBeLessThan(1);
-  expect(Math.abs(seen.drop - mockup.drop), `dropped ${seen.drop.toFixed(2)}pt`).toBeLessThan(1);
+  expect(Math.abs(seen.rotateDeg - BEATEN.rotateDeg), `turned ${seen.rotateDeg.toFixed(2)}deg`).toBeLessThan(1);
+  expect(Math.abs(seen.drop - BEATEN.drop), `dropped ${seen.drop.toFixed(2)}pt`).toBeLessThan(1);
   expect(Math.abs(seen.dx), `drifted ${seen.dx.toFixed(2)}pt sideways`).toBeLessThan(1);
   expect(seen.opacity).toBe(1);
   expect(seen.filter).toBe("none");
   expect(seen.shades, "one shade per card").toHaveLength(seen.cards);
   for (const s of seen.shades) {
-    expect(s.color).toBe(`rgba(0, 0, 0, ${+(1 - mockup.brightness).toFixed(2)})`);
+    expect(s.color).toBe(BEATEN.shade);
     expect(s.opacity).toBe(1);
   }
 });

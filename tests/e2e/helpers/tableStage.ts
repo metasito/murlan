@@ -1,6 +1,6 @@
-// The lantern fixture and the app on one 874×402 stage, each plate read as its box and computed paint.
+// The table on an 874×402 stage, each plate read as its box and computed paint.
 import type { Browser, Page } from "@playwright/test";
-import { FIXTURE, fitFrame, newSidePage, sideContext } from "./mockupParity";
+import { sideContext } from "./seededTables";
 import { openCaptureState, resumeSaved } from "./offlineSeed";
 import { shadowLayers } from "./cardContact";
 import type { OfflineSave } from "../../../lib/offlineSave";
@@ -33,13 +33,12 @@ export interface Stage {
   close: () => Promise<void>;
 }
 
-export const stage = (page: Page, origin: string | null): Stage => ({
+export const stage = (page: Page): Stage => ({
   page,
-  plate: (selector, run) => readPlate(page, selector, run ?? null, origin),
+  plate: (selector, run) => readPlate(page, selector, run ?? null),
   boxes: (selector, text = false) =>
     page.evaluate(
-      ([selector, origin, text]) => {
-        const at = origin ? document.querySelector(origin)!.getBoundingClientRect() : { left: 0, top: 0 };
+      ([selector, text]) => {
         const rectOf = (el: Element) => {
           if (!text) return el.getBoundingClientRect();
           const range = document.createRange();
@@ -49,23 +48,12 @@ export const stage = (page: Page, origin: string | null): Stage => ({
         return [...document.querySelectorAll(selector)]
           .map(rectOf)
           .filter((r) => r.width > 0 && r.height > 0)
-          .map((r) => ({ x: r.left - at.left, y: r.top - at.top, w: r.width, h: r.height }));
+          .map((r) => ({ x: r.left, y: r.top, w: r.width, h: r.height }));
       },
-      [selector, origin, text] as const
+      [selector, text] as const
     ),
   close: () => page.context().close(),
 });
-
-/** Paused at `ms` into `chapter`, `window.T.go`'s; transitions off, so a class change is already its end state. */
-export async function mockupAt(browser: Browser, chapter: string, ms: number): Promise<Stage> {
-  const page = await newSidePage(browser);
-  await page.goto(FIXTURE);
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await fitFrame(page);
-  await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
-  await page.evaluate(([c, t]) => (window as unknown as { T: { go(c: string, t: number): void } }).T.go(c, t), [chapter, ms] as const);
-  return stage(page, "#frame");
-}
 
 export async function appAt(
   browser: Browser,
@@ -76,22 +64,21 @@ export async function appAt(
   const page = await (await sideContext(browser, baseURL)).newPage();
   if (viewport) await page.setViewportSize(viewport);
   await openCaptureState(page, baseURL, state);
-  return stage(page, null);
+  return stage(page);
 }
 
 /** A saved game resumed with every bot held, for a state no capture state is. */
 export async function appResumed(browser: Browser, baseURL: string, save: OfflineSave): Promise<Stage> {
   const page = await (await sideContext(browser, baseURL)).newPage();
   await resumeSaved(page, baseURL, save, { holdTurn: true });
-  return stage(page, null);
+  return stage(page);
 }
 
-function readPlate(page: Page, selector: string, run: string | null, origin: string | null): Promise<PlatePaint | null> {
+function readPlate(page: Page, selector: string, run: string | null): Promise<PlatePaint | null> {
   return page.evaluate(
-    ([selector, run, origin]) => {
+    ([selector, run]) => {
       const el = document.querySelector(selector);
       if (!el) return null;
-      const at = origin ? document.querySelector(origin)!.getBoundingClientRect() : { left: 0, top: 0 };
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
       const inked = run
@@ -106,7 +93,7 @@ function readPlate(page: Page, selector: string, run: string | null, origin: str
       const corner = cs.borderTopLeftRadius;
       const radius = corner.endsWith("%") ? (parseFloat(corner) / 100) * r.width : parseFloat(corner);
       return {
-        box: { x: r.left - at.left, y: r.top - at.top, w: r.width, h: r.height },
+        box: { x: r.left, y: r.top, w: r.width, h: r.height },
         fill: cs.backgroundColor,
         edge: cs.borderTopColor,
         ink: ink.color,
@@ -116,7 +103,7 @@ function readPlate(page: Page, selector: string, run: string | null, origin: str
         opacity,
       };
     },
-    [selector, run, origin] as const
+    [selector, run] as const
   ).then((read) => {
     if (!read) return null;
     const { shadow, ...paint } = read;

@@ -5,8 +5,7 @@
 // coming to rest a frame or two later. tests/native/'s reanimated mock never re-runs a `useAnimatedStyle`.
 import { test, expect } from "./fixtures";
 import { openSeededGame } from "./helpers/offlineSeed";
-import { installVirtualClock, takeOver } from "./helpers/virtualClock";
-import { STEP_MS } from "./helpers/traceDiff";
+import { installVirtualClock, takeOver, STEP_MS } from "./helpers/virtualClock";
 
 const VIEWPORT = { width: 844, height: 390 };
 // The seat whose turn is seeded: seatFans.spec.ts's own mapping puts the first

@@ -1,7 +1,6 @@
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
-import { EPOCH, animationPhase, installVirtualClock, step, stepThen, takeOver } from "./helpers/virtualClock.ts";
-import { STEP_MS } from "./helpers/traceDiff.ts";
+import { EPOCH, animationPhase, installVirtualClock, step, stepThen, takeOver, STEP_MS } from "./helpers/virtualClock.ts";
 
 const PAGE = `<!doctype html><style>
 @keyframes slide { from { transform: translateX(0) } to { transform: translateX(1000px) } }

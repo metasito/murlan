@@ -61,7 +61,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   const { match, startNextRound } = useLocalMatch();
   const [autoPassed, setAutoPassed] = useState(0);
 
-  // tests/e2e/helpers/mockupParity.ts times each bot's turn to the mockup's hand-offs.
+  // tests/e2e/helpers/seededTables.ts plays each held seat by hand.
   useEffect(() => {
     if (!e2e.suspendBot) return;
     const globals = globalThis as { murlanPass?: () => void; murlanBotMove?: () => void };
