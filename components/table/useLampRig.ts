@@ -60,6 +60,11 @@ interface Doze {
   paused: SharedValue<boolean>;
 }
 
+/** A control that changes nothing but the touch it records: a worklet, as `control` calls it on the UI thread. */
+const touched = (_s: Lamp) => {
+  "worklet";
+};
+
 function catchUp(s: Lamp, doze: Doze, reduced: boolean): void {
   "worklet";
   const since = doze.since.value;
@@ -174,7 +179,7 @@ export function useLampRig({
   useEffect(() => {
     if (!doze) return;
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") control(() => {});
+      if (state === "active") control(touched);
     });
     return () => sub.remove();
   }, [doze, control]);
@@ -306,7 +311,7 @@ export function useLampRig({
     return {
       touch: () => {
         if (!doze) return;
-        if (paused.value) control(() => {});
+        if (paused.value) control(touched);
         else touchedT.set(lamp.get().t);
       },
       hold: (owner, level, rate) =>
