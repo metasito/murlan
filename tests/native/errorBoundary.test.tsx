@@ -110,7 +110,7 @@ describe('the root boundary renders its fallback', () => {
 
     expect(view.getByText(t('errorFallback.title'))).toBeTruthy();
     expect(view.getByRole('button', { name: t('errorFallback.restart') })).toBeTruthy();
-    expect(view.getByRole('button', { name: t('notFound.link') })).toBeTruthy();
+    expect(view.getByRole('button', { name: t('common.backToMenu') })).toBeTruthy();
 
     await view.unmount();
   });
@@ -223,7 +223,7 @@ describe('a table route has its own boundary', () => {
     await seedHandles();
     const view = await mount(crashedRoute('online'));
 
-    await fireEvent.press(view.getByRole('button', { name: t('notFound.link') }));
+    await fireEvent.press(view.getByRole('button', { name: t('common.backToMenu') }));
 
     await waitFor(async () => expect(await handles()).toEqual(FORGOTTEN));
     expect(emitted()).toEqual(expect.arrayContaining(['room:leave', 'room:unspectate']));
@@ -262,7 +262,7 @@ describe('a table route has its own boundary', () => {
     await seedHandles();
     const view = await mount(crashedRoute('offline'));
 
-    await fireEvent.press(view.getByRole('button', { name: t('notFound.link') }));
+    await fireEvent.press(view.getByRole('button', { name: t('common.backToMenu') }));
 
     expect(replace).toHaveBeenCalledWith('/');
     expect(emitted()).toEqual([]);
@@ -282,7 +282,7 @@ it('Continue leaves the crashed route before clearing the error', async () => {
     />
   );
 
-  await fireEvent.press(view.getByRole('button', { name: t('notFound.link') }));
+  await fireEvent.press(view.getByRole('button', { name: t('common.backToMenu') }));
 
   expect(replace).toHaveBeenCalledWith('/');
   expect(calls).toEqual(['replace', 'reset']);

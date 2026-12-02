@@ -2,12 +2,12 @@
 // share one shape and each names its own way out.
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { en as locale } from '@/locales/en';
 
-const mockStoreUrl = jest.fn<() => string | null>();
-jest.mock('@/lib/storeListing', () => ({ storeListingUrl: () => mockStoreUrl() }));
+const mockConfig: { android?: { package?: string } } = {};
+jest.mock('expo-constants', () => ({ __esModule: true, default: { get expoConfig() { return mockConfig; } } }));
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
 jest.mock('expo', () => ({ ...jest.requireActual<object>('expo'), reloadAppAsync: jest.fn(async () => {}) }));
 const reloadAppAsync = (require('expo') as { reloadAppAsync: jest.Mock }).reloadAppAsync;
@@ -33,7 +33,7 @@ describe('ErrorFallback', () => {
     expect(view.getByRole('button', { name: text('errorFallback.restart') })).toBeTruthy();
     expect(view.queryByText('Continue')).toBeNull();
 
-    await fireEvent.press(view.getByRole('button', { name: text('notFound.link') }));
+    await fireEvent.press(view.getByRole('button', { name: text('common.backToMenu') }));
     expect(leaveTable).toHaveBeenCalledTimes(1);
     await view.unmount();
   });
@@ -51,7 +51,7 @@ describe('SessionReplacedNotice', () => {
     expect(text('server.SESSION_REPLACED')).not.toMatch(/somewhere else|elsewhere/i);
 
     await act(async () => {
-      fireEvent.press(view.getByRole('button', { name: text('notFound.link') }));
+      fireEvent.press(view.getByRole('button', { name: text('common.backToMenu') }));
     });
     expect(onLeave).toHaveBeenCalledTimes(1);
     expect(onReconnect).not.toHaveBeenCalled();
@@ -64,28 +64,65 @@ describe('SessionReplacedNotice', () => {
   });
 });
 
+const setPlatform = (os: string, pkg?: string) => {
+  Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+  mockConfig.android = pkg ? { package: pkg } : undefined;
+};
+const PKG = 'com.murlan.cardgame';
+
 describe('UpdateRequired', () => {
-  it('opens the store listing where there is one instead of reloading the same bundle', async () => {
-    mockStoreUrl.mockReturnValue('market://details?id=com.murlan.cardgame');
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
-    const view = await render(<UpdateRequired />);
+  beforeEach(async () => {
     await act(async () => {
       requireUpdate();
     });
+  });
+
+  it('on Android opens the store app, never a reload of the same bundle', async () => {
+    setPlatform('android', PKG);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+    const view = await render(<UpdateRequired />);
 
     expect(view.getByText(text('updateRequired.bodyStore'))).toBeTruthy();
     await act(async () => {
       fireEvent.press(view.getByRole('button', { name: text('updateRequired.store') }));
     });
-    expect(open).toHaveBeenCalledWith('market://details?id=com.murlan.cardgame');
+    expect(open).toHaveBeenCalledWith(`market://details?id=${PKG}`);
     expect(reloadAppAsync).not.toHaveBeenCalled();
     await view.unmount();
   });
 
-  it('reloads where no store listing is known', async () => {
-    mockStoreUrl.mockReturnValue(null);
+  it('on Android falls back to the Play Store page when market:// is refused', async () => {
+    setPlatform('android', PKG);
+    const open = jest
+      .spyOn(Linking, 'openURL')
+      .mockRejectedValueOnce(new Error('no handler'))
+      .mockResolvedValue(undefined as never);
     const view = await render(<UpdateRequired />);
+    await act(async () => {
+      fireEvent.press(view.getByRole('button', { name: text('updateRequired.store') }));
+    });
+    expect(open).toHaveBeenLastCalledWith(`https://play.google.com/store/apps/details?id=${PKG}`);
+    await view.unmount();
+  });
 
+  it('on iOS says to update from the App Store and offers no button', async () => {
+    setPlatform('ios');
+    const view = await render(<UpdateRequired />);
+    expect(view.getByText(text('updateRequired.bodyIos'))).toBeTruthy();
+    expect(view.queryByRole('button')).toBeNull();
+    await view.unmount();
+  });
+
+  it('on Android with no package offers no button either', async () => {
+    setPlatform('android');
+    const view = await render(<UpdateRequired />);
+    expect(view.queryByRole('button')).toBeNull();
+    await view.unmount();
+  });
+
+  it('on web reloads', async () => {
+    setPlatform('web');
+    const view = await render(<UpdateRequired />);
     await act(async () => {
       fireEvent.press(view.getByRole('button', { name: text('updateRequired.reload') }));
     });
