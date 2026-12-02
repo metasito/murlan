@@ -5,8 +5,8 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { Player } from "@/lib/game/gameEngine";
-import { CARD_H, chipScale, FIELD_SCALE, HAND_SCALE, handCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
-import type { CardFrom } from "./flightPose.ts";
+import { CARD_H, CARD_W, chipScale, FIELD_SCALE, HAND_SCALE, handCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
+import { pileReachBelow, type CardFrom } from "./flightPose.ts";
 import { actionBtnSize, CHIP_H, drawnDisc, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, SEAT_NAME_LINE, SIDE_SECTION_W, seatGap, seatLabelH, seatNameRise } from "./seatLayout.ts";
 import type { FlyDirection, OpponentArrangement, OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
@@ -245,7 +245,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     pileBand,
     pile,
     handZone,
-    dock: { x: frame.tableLeft, y: Math.max(handZone.y - knob, pileY + pileHalfH), w: tableW, h: knob },
+    dock: { x: frame.tableLeft, y: Math.max(handZone.y - knob, pileY + pileReachBelow(WIDEST_DEAL, CARD_W(scale * FIELD_SCALE), 2 * pileHalfH)), w: tableW, h: knob },
     handWindow,
     handCeiling: handFloor - pileFoot,
     placed: {
