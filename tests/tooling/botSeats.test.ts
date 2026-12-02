@@ -67,13 +67,13 @@ const ONE_SEAT_REFERENCES: Record<string, number> = {
   "webPerf.spec.ts": 2,
 };
 
-function oneSeatReferences(root: string): Record<string, number> {
+function oneSeatReferences(dir: string): Record<string, number> {
   const found: Record<string, number> = {};
-  for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+  for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".ts")) continue;
     const file = path.join(entry.parentPath, entry.name);
     const n = fs.readFileSync(file, "utf8").match(/\bdriveGameToCompletion\b/g)?.length ?? 0;
-    if (n > 0) found[path.relative(root, file).split(path.sep).join("/")] = n;
+    if (n > 0) found[path.relative(dir, file).split(path.sep).join("/")] = n;
   }
   return found;
 }
