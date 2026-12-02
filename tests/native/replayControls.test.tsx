@@ -12,6 +12,7 @@ import { StyleSheet } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ReplayTransport, ReplayMoveList } from '@/components/ReplayControls';
+import { Spacing } from '@/lib/theme';
 import { replayMoments } from '@/lib/game/replay';
 import type { ReplayDto } from '@/lib/game/replay';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
@@ -227,6 +228,7 @@ describe('the transport on a narrow dock', () => {
     expect(view.queryByLabelText(t('replay.restartA11yLabel'))).toBeNull();
     expect(view.queryByLabelText(t('replay.jumpA11yLabel'))).toBeNull();
     expect(view.queryByLabelText(t('replay.prevA11yLabel'))).not.toBeNull();
+    expect(StyleSheet.flatten(view.getByTestId('transport').props.style).paddingHorizontal).toBe(Spacing.md);
   });
 });
 
