@@ -133,13 +133,13 @@ export function WhoStartsPanel({
 }
 
 /** Where the viewer finished the round, over its held result; where the viewer moves the table on, a press continues. */
-export function RoundResultNote({ place, scale, onContinue }: { place: number; scale: number; onContinue?: () => void }) {
+export function RoundResultNote({ place, scale, room, onContinue }: { place: number; scale: number; room?: number; onContinue?: () => void }) {
   const { t } = useTranslation();
   const headline = t("gameTable.roundFinished", { position: positionLabel(place, t) });
   const hint = t("gameShared.startReasonDismiss");
   const card = (
     <View {...a11yHidden()}>
-      <TableNotice kind="roundResult" tone="neutral" scale={scale}>
+      <TableNotice kind="roundResult" tone="neutral" scale={scale} room={room}>
         <NoticeLine line="main">{headline}</NoticeLine>
         {onContinue && <NoticeLine line="hint">{hint}</NoticeLine>}
       </TableNotice>

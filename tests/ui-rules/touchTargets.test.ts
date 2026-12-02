@@ -33,7 +33,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
  * off a style the scan does see, one indirection away.
  */
 const SIZED_AT_RUNTIME: [string, number, string][] = [
-  ["components/table/actions.tsx", 2, "PASSA and GIOCA take `actionBtnSize(scale)`, floored at ACTION_BTN_FLOOR"],
+  ["components/table/actions.tsx", 3, "PASSA, GIOCA and Riprova take `actionBtnSize(scale)`, floored at ACTION_BTN_FLOOR"],
   ["components/table/chrome.tsx", 1, "the rail's knobs take `physicalTouchTarget(scale)`, floored at TOUCH_TARGET_MIN"],
   ["components/table/settingsSheet.tsx", 1, "the exit button's box takes `minHeight: physicalTouchTarget(scale)` inline"],
   ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `PX.btnH * u` pill inside a box grown to the floor"],

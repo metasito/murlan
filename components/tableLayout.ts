@@ -7,10 +7,10 @@
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, chipScale, FIELD_SCALE, HAND_SCALE, handCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
 import type { CardFrom } from "./flightPose.ts";
-import { actionBtnSize, CHIP_H, drawnDisc, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, SIDE_SECTION_W, seatGap, seatLabelH } from "./seatLayout.ts";
+import { actionBtnSize, CHIP_H, drawnDisc, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, SEAT_NAME_LINE, SIDE_SECTION_W, seatGap, seatLabelH, seatNameRise } from "./seatLayout.ts";
 import type { FlyDirection, OpponentArrangement, OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
-import { drawnFanBounds } from "./fanGeometry.ts";
+import { drawnFanBounds, seatLabelRise } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { sideNameInset } from "./table/legibilityRing.ts";
 import { pillAnchorFor, scorePillBox, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
@@ -66,8 +66,10 @@ export interface TableLayout {
   chipsBottom: number;
   /** The banner band's sides, a pad inside the table's, as distances from the window's edges; its top is `chipsBottom`. */
   bannerBand: { left: number; right: number };
-  /** A vote's corner under the score pill: `right` from the window's right edge, `top` from its top, at rest and open. */
-  votes: { right: number; top: Record<"rest" | "open", number> };
+  /** A vote's corner under the score pill at rest: `right` from the window's right edge, `top` from its top. */
+  votes: { right: number; top: number };
+  /** The round's result, the vote under it and a leaving seat's panel: the panel's width centred on the pile, the pile band's height, clear of every seat. */
+  result: Rect;
   /** The middle of the felt the table is drawn on, between the rail and the far margin and inside the surplus. */
   tableCentre: Point;
   /** The scale the HUD's chips are drawn at: the table's, or less where the window is too narrow for the row. */
@@ -94,6 +96,8 @@ export interface TableLayout {
   pile: Rect;
   /** The hand zone at its designed place; its row and buttons stand on `frame.bottomPad`. */
   handZone: Rect;
+  /** One key's height of table width, standing on the hand zone's top edge or, where the pile reaches lower, under the pile's foot: clear of every seat's plate and fan, and over the hand zone's empty padding. */
+  dock: Rect;
   /** The span the hand row is drawn in between PASSA and GIOCA, centred on the hand zone, over its padding: a row wider than it scrolls under it. */
   handWindow: Rect;
   /** How far above the hand window's floor a hand card may reach, lifted: the pile's foot, `PILE_HAND_GAP` short. The pile stands high enough for the whole lift unless the middle band is too short. */
@@ -171,7 +175,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const btnY = aligned(HAND_ZONE_ALIGN, handZone.y, handZone.h - keyFoot(frame.bottomPad), btn);
   const knob = physicalTouchTarget(scale);
   const chips = chipScale(scale, width);
-  const pill = pillAnchorFor(frame, width, scale);
   const chipsBottom = frame.tableTop + CHIP_H(scale) + frame.pad;
   const leftBtn = { x: frame.tableLeft, y: btnY, w: btn, h: btn };
   const rightBtn = { x: width - frame.tableRight - btn, y: btnY, w: btn, h: btn };
@@ -193,7 +196,19 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     left: sideNameInset("left", anchors.left.x, ring, width),
     right: sideNameInset("right", anchors.right.x, ring, width),
   };
-  const topW = drawnFanBounds(scale).topW;
+  const rightDisc = { x: anchors.right.x - ring / 2, y: anchors.right.y - ring / 2 };
+  const nameRise = seatNameRise("right", scale, 0, seatLabelRise("right", scale));
+  const { sideReach, topW } = drawnFanBounds(scale);
+  const pill = pillAnchorFor(
+    frame,
+    width,
+    scale,
+    { top: rightDisc.y - nameRise - SEAT_NAME_LINE * scale - frame.pad, left: rightDisc.x - frame.pad },
+    anchors.top.x + topW / 2 + frame.pad
+  );
+  const fansApart = Math.min(anchors.pile.x - (anchors.left.x + sideReach), anchors.right.x - sideReach - anchors.pile.x) - frame.pad;
+  const resultW = Math.min(noticeBox("roundResult", scale).width ?? Infinity, 2 * fansApart);
+  const result = { x: anchors.pile.x - resultW / 2, y: pileBand.y, w: resultW, h: pileBand.h };
   const [fanLeft, fanRight] = [anchors.top.x - topW / 2, anchors.top.x + topW / 2];
   const badgeRoom = {
     top: Infinity,
@@ -213,7 +228,8 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     floatBeside: { giocaTopFromBottom: height - gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: playOnLeft },
     chipsBottom,
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
-    votes: { right: width - pill.right, top: { rest: voteTop(pill, false, scale), open: voteTop(pill, true, scale) } },
+    votes: { right: width - pill.right, top: voteTop(pill, scale) },
+    result,
     tableCentre: { x: (frame.tableLeft + width - frame.tableRight) / 2, y: (frame.tableTop + height - frame.surplus) / 2 },
     chips,
     chipRow: (widths) => chipRow(frame, pill, widths),
@@ -229,6 +245,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     pileBand,
     pile,
     handZone,
+    dock: { x: frame.tableLeft, y: Math.max(handZone.y - knob, pileY + pileHalfH), w: tableW, h: knob },
     handWindow,
     handCeiling: handFloor - pileFoot,
     placed: {

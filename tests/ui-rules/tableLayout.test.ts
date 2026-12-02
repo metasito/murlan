@@ -26,6 +26,7 @@ import { readExchangeLegs } from "../../components/table/exchangeModel.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { sideSlotHeight, topBandHeight } from "../../components/tableFrame.ts";
 import { noticeBox } from "../../components/table/noticeModel.ts";
+import { transportPlan, MIN_SCRUB_W } from "../../components/replayDock.ts";
 import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { clientSources, scanSources } from "../helpers/sourceScan.ts";
@@ -248,6 +249,25 @@ test("a chosen card rises its whole lift wherever the middle band has room, and 
 
 test("the widest deal the table is laid out for is the widest the engine deals", () => {
   assert.equal(WIDEST_DEAL, Math.max(...([2, 3, 4] as const).map((seats) => Math.max(...dealCards(seats).hands.map((h) => h.length)))));
+});
+
+describe("the replay dock", () => {
+  const DOCK_WINDOWS = [[568, 320], [667, 375], [844, 390], [956, 440], [1112, 834]] as const;
+  for (const [width, height] of DOCK_WINDOWS) {
+    test(`${width}×${height}: below the pile, clear of every side seat, and the scrub bar keeps its width`, () => {
+      const l = phoneTable(width, height, NO_INSETS);
+      const pileBottom = l.anchors.pile.y + CARD_H(l.scale * FIELD_SCALE) / 2;
+      assert.ok(l.dock.y >= pileBottom - 1e-6, `the dock starts ${pileBottom - l.dock.y} above the pile's foot`);
+      assert.ok(l.dock.y + l.dock.h <= l.window.height, "the dock is on the window");
+      for (const side of ["left", "right"] as const) {
+        const seat = l.seatSlots[side];
+        const apart = l.dock.y >= seat.y + seat.h || l.dock.y + l.dock.h <= seat.y;
+        assert.ok(apart, `the dock overlaps the ${side} seat`);
+      }
+      assert.ok(l.dock.y >= l.topBand.y + l.topBand.h - 1e-6, "the dock is clear of the top seat's band");
+      assert.ok(transportPlan(l.dock.w).scrubW >= MIN_SCRUB_W, `the scrub bar is ${transportPlan(l.dock.w).scrubW} wide`);
+    });
+  }
 });
 
 test("the pile box stays inside the middle band at every window and safe area", () => {

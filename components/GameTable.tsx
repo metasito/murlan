@@ -90,7 +90,7 @@ import {
 import { useSelection } from "@/components/table/useSelection";
 import { GiocaControl, settledSelection } from "@/components/table/selectionLeaves";
 import { passRefusalLabel } from "@/lib/table/playRefusal";
-import { KeyClockRing, PassaButton } from "@/components/table/actions";
+import { KeyClockRing, PassaButton, RetryKey } from "@/components/table/actions";
 import { useKeyClock } from "@/components/table/useKeyClock";
 import { Felt } from "@/components/table/feltSkia";
 import { useLampRig } from "@/components/table/useLampRig";
@@ -247,6 +247,8 @@ export interface GameTableProps {
   railExtra?: (knobSize: number) => React.ReactNode;
   /** Transient strips under the top bar (the replay's transport). */
   banners?: React.ReactNode;
+  /** A strip standing on the hand zone's top edge, clear of every seat (the replay's transport). */
+  dock?: React.ReactNode;
   /** The server's refusal, floated while it stands (online only). */
   error?: ServerError | null;
   /** How many times the viewer's turn was passed for them: each new count floats the pass under its own title. */
@@ -310,6 +312,7 @@ export function GameTable({
   disconnectedSeats = NO_DISCONNECTS,
   railExtra,
   banners,
+  dock,
   error = null,
   autoPassed = 0,
   endMatchVote = null,
@@ -348,6 +351,7 @@ export function GameTable({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const touchSpent = useRef(false);
   const [scoreOpen, setScoreOpen] = useState(false);
+  const [refusedGives, setRefusedGives] = useState(0);
   // Who opens the round, held over the table for as long as that opening has
   // yet to be played. The opening ending is what turns the sentence into a
   // statement about the past, so it is a condition of showing it at all rather
@@ -376,6 +380,10 @@ export function GameTable({
   const behindSheetOnly = a11yVeiled(veil.sheetOnly);
   const behindCoverOnly = a11yVeiled(veil.coverOnly);
   const clockVeil = a11yVeiled(veil.clock);
+  const refuseGive = useCallback(() => {
+    event([{ kind: "reject" }]);
+    setRefusedGives((n) => n + 1);
+  }, []);
   const closeSettings = useCallback(() => setSettingsOpen(false), [setSettingsOpen]);
 
   const focusFadeStyle = useFocusFade(focusMode);
@@ -488,7 +496,7 @@ export function GameTable({
   );
 
   const seating = React.useMemo<Seating>(() => ({ viewerSeat, players, opponents }), [viewerSeat, players, opponents]);
-  const { frame, handCardH, pill: pillAnchor } = layout;
+  const { frame, handCardH } = layout;
   const pillStandings =
     matchScore &&
     scorePillStandings({
@@ -499,6 +507,8 @@ export function GameTable({
       finishingOrder: gameState.finishingOrder,
       viewerId: sideId,
     });
+  const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
+  const pillAnchor = { ...layout.pill, rows: pillRows };
   const matchBoard =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({
@@ -1019,6 +1029,7 @@ export function GameTable({
                 countdown={countdown}
                 active={turn.clock.active}
                 revealed={turn.clock.revealed}
+                keyClock={turn.keyClock}
                 warns={turn.clock.warns}
                 connection={choiceOpen && connectionNote?.state === "reconnected" ? null : connectionNote}
               />
@@ -1034,6 +1045,7 @@ export function GameTable({
             <ScorePill
               standings={pillStandings}
               target={matchScore.target}
+              single={matchScore.single}
               open={scoreOpen}
               onPress={() => setScoreOpen((open) => !open)}
               anchor={pillAnchor}
@@ -1050,7 +1062,7 @@ export function GameTable({
             pointerEvents="box-none"
             style={[
               styles.voteSpot,
-              { right: layout.votes.right, top: layout.votes.top.rest },
+              { right: layout.votes.right, top: layout.votes.top },
             ]}
           >
             <A11yVeil veil={behindVeil}>
@@ -1066,7 +1078,8 @@ export function GameTable({
             pointerEvents="box-none"
             style={[
               styles.voteSpot,
-              { right: layout.votes.right, top: layout.votes.top.open },
+              styles.resultSpot,
+              { left: layout.result.x, top: layout.result.y, width: layout.result.w, height: layout.result.h },
               roundVoteStyle,
             ]}
           >
@@ -1075,7 +1088,7 @@ export function GameTable({
                 <LeftTable {...leftTable} live={leftTableLive} scale={scale} />
               ) : (
                 <View pointerEvents="box-none" style={[styles.roundResult, { gap: panelParts(scale).rowGap }]}>
-                  {roundPlace > 0 && <RoundResultNote place={roundPlace} scale={scale} onContinue={roundResult?.onContinue} />}
+                  {roundPlace > 0 && <RoundResultNote place={roundPlace} scale={scale} room={layout.result.w} onContinue={roundResult?.onContinue} />}
                   {roundVote && <RoundVote {...roundVote} scale={scale} />}
                 </View>
               )}
@@ -1093,6 +1106,7 @@ export function GameTable({
         {exchangePrompt && (
           <GivePrompt
             text={exchangePrompt}
+            pulse={refusedGives}
             x={anchors.pile.x}
             bottom={layout.givePromptBottom}
             scale={scale}
@@ -1169,6 +1183,16 @@ export function GameTable({
         >
           <A11yVeil veil={behindVeil}>{banners}</A11yVeil>
         </View>
+
+        {dock && (
+          <View
+            testID="dock"
+            {...behindVeil}
+            style={[styles.dock, { left: layout.dock.x, top: layout.dock.y, width: layout.dock.w, height: layout.dock.h }]}
+          >
+            <A11yVeil veil={behindVeil}>{dock}</A11yVeil>
+          </View>
+        )}
 
 
         {/* Same coordinates, overflow visible so slots and buttons can extend out.
@@ -1320,13 +1344,25 @@ export function GameTable({
                     scale,
                     onOrigins: onHandOrigins,
                   }}
-                  selection={{ store: shownSelection, ui: uiSelection, onActivate: handleCardPress }}
+                  moves={{ seq: gameState.lastMove.seq, ownPlay: gameState.lastMove.kind === "play" && viewerOwnsSeat(gameState.lastMove.seat, viewerSeat, spectating) }}
+                  selection={{
+                    store: shownSelection,
+                    ui: uiSelection,
+                    onActivate: handleCardPress,
+                    onRefused: refuseGive,
+                  }}
                 />
               )}
               </A11yVeil>
               </Animated.View>
 
-              {!spectating && (
+              {!spectating && connectionNote?.state === "lost" && connectionNote.action && (
+                <View testID="retry-slot" style={[styles.handButton, layout.placed.gioca]}>
+                  <RetryKey onPress={connectionNote.action.onPress} label={connectionNote.action.label} size={actionBtn} scale={scale} />
+                </View>
+              )}
+
+              {!spectating && !(connectionNote?.state === "lost" && connectionNote.action) && (
                 <Animated.View
                   testID="gioca-slot"
                   pointerEvents={giocaFade.pointerEvents}
@@ -1376,8 +1412,10 @@ const styles = StyleSheet.create({
     zIndex: BANNER_BAND_Z,
     pointerEvents: "box-none",
   },
+  dock: { position: "absolute", justifyContent: "center", zIndex: BANNER_BAND_Z, pointerEvents: "box-none" },
   voteSpot: { position: "absolute", zIndex: BANNER_BAND_Z },
-  roundResult: { alignItems: "flex-end" },
+  roundResult: { alignItems: "center" },
+  resultSpot: { alignItems: "center", justifyContent: "center" },
 
   hudLeft: { position: "absolute", zIndex: Layer.moment },
   hudCentre: { position: "absolute", zIndex: Layer.moment },

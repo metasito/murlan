@@ -11,6 +11,7 @@ import { cardSpokenName } from '@/lib/cardNames';
 import { t, tn } from '@/lib/i18n';
 import { motionMs } from '@/lib/tokens';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
+import { playerLabel } from '@/lib/game/playerLabel';
 import { activate } from './tapHelpers';
 import { setMotion } from './harness/env';
 import { aThreePlayed } from '../support/game';
@@ -101,9 +102,8 @@ describe('the score pill', () => {
     const r = await render(table());
     await press(pill());
     expect(pill().props.accessibilityState).toEqual(expect.objectContaining({ expanded: true }));
-    const you = t('scorePill.you');
     const panel = shownStandings(
-      standingsSaying([row(1, 'Besi', 12), row(2, 'Cimi', 9), row(3, you, 7), row(4, 'Drin', 3)])
+      standingsSaying([row(1, 'Besi', 12), row(2, 'Cimi', 9), row(3, playerLabel(true, 'Ana', t), 7), row(4, 'Drin', 3)])
     );
     await press(pill());
     expect(pill().props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));

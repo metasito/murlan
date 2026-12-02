@@ -49,6 +49,7 @@ function current(c: { viewport: string; insets: string }) {
     floatTop: layout.floatTop,
     chipsBottom: bannerTop(at.width > at.height ? layout : null, at.insets.top),
     tableBox: layout.tableBox,
+    dock: layout.dock,
     pill: layout.pill,
     voteTop: layout.votes.top,
   };
@@ -66,7 +67,7 @@ function derived(c: { viewport: string; insets: string }) {
       tableCentre: layout.tableCentre,
     },
     expected: {
-      votes: { right: at.width - pill.right, top: { rest: voteTop(pill, false, at.scale), open: voteTop(pill, true, at.scale) } },
+      votes: { right: at.width - pill.right, top: voteTop(pill, at.scale) },
       floatBeside: { giocaTopFromBottom: at.height - buttons.gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: false },
       bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
       tableCentre: { x: (frame.tableLeft + at.width - frame.tableRight) / 2, y: (frame.tableTop + at.height - frame.surplus) / 2 },

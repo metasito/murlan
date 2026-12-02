@@ -166,6 +166,9 @@ export const Pewter = '#BFC3C8';
 
 /** A team's colour, the same on every screen. */
 export const TeamColor = { A: Colors.gold, B: Pewter } as const;
+export type Team = keyof typeof TeamColor;
+/** A team ring's stroke, in the unit of whatever draws it. */
+export const TEAM_RING = 1.5;
 
 /**
  * The selected state of a chip, a segment or a picker tile. Opaque, so it reads the same on the

@@ -9,6 +9,8 @@ import {
   pulseRepeats,
   CLOCK_RUNNING_OUT_SECONDS,
   turnPresentation,
+  chipDrawsSeconds,
+  keyClockShows,
 } from "../../components/turnTimerUi.ts";
 import { describeTableForA11y, type TableA11yStrings } from "../../components/tableA11y.ts";
 import type { TFn } from "../../lib/i18n.ts";
@@ -427,6 +429,19 @@ describe("the turn chip and its clocks", () => {
     assert.equal(turnPresentation({ ...mine, vote: { seconds: 10, resetKey: "v", voted: false } }).clock.active, true, "the floor: a vote runs the chip");
     assert.equal(turnPresentation({ ...mine, vote: { seconds: 10, resetKey: "v", voted: false } }).keyClock, false, "a vote");
     assert.equal(turnPresentation({ ...mine, timer: undefined }).keyClock, false, "no clock at all");
+  });
+
+  test("the chip draws the seconds only where the keys do not: one count on screen at a time", () => {
+    const mine = { ...base, shownTurnIsMine: true, isMyTurn: true, timer: { seconds: 30, table: "offline" as const } };
+    const urgent = urgentThresholdSeconds(30);
+    const chip = (p: ReturnType<typeof turnPresentation>, left: number) => chipDrawsSeconds({ revealed: p.clock.revealed, keyClock: p.keyClock }, left, 30);
+    assert.deepEqual([keyClockShows(urgent * 1000, 30), keyClockShows(urgent * 1000 + 1, 30)], [true, false]);
+    const keyed = turnPresentation(mine);
+    assert.deepEqual([keyed.keyClock, chip(keyed, urgent + 1), chip(keyed, urgent)], [true, true, false], "the chip counts until the keys' ring shows");
+    const vote = turnPresentation({ ...mine, roundOver: true, vote: { seconds: 10, resetKey: "v", voted: false } });
+    assert.deepEqual([vote.keyClock, chip(vote, 1)], [false, true]);
+    const seat = turnPresentation({ ...mine, shownTurnIsMine: false, isMyTurn: false, shownTurnSeat: 1 });
+    assert.equal(chip(seat, 30), false, "a seat's turn draws no count in the chip");
   });
 
   test("the give row is the policy's too: offline it has no deadline, online it has one the chip counts down", () => {

@@ -141,6 +141,16 @@ export interface TurnPresentation {
   window: { seconds: number; resetKey: string; running: boolean; held: boolean; onExpire?: () => void };
 }
 
+/** Whether PASSA and GIOCA draw their clock, `msLeft` before a `seconds` deadline: in its urgent window only. */
+export function keyClockShows(msLeft: number, seconds: number): boolean {
+  return msLeft <= urgentThresholdSeconds(seconds) * 1000;
+}
+
+/** Whether the turn chip draws its seconds: a revealed count, unless PASSA and GIOCA are drawing it already. */
+export function chipDrawsSeconds(turn: { revealed: boolean; keyClock: boolean }, secondsLeft: number, seconds: number): boolean {
+  return turn.revealed && !(turn.keyClock && keyClockShows(secondsLeft * 1000, seconds));
+}
+
 /** The turn chip, its countdown and the seat ring's, from one reading of the turn. */
 export function turnPresentation(i: {
   roundOver: boolean;

@@ -7,7 +7,7 @@ import { useTranslation } from "@/lib/i18n";
 import { event, silence } from "@/lib/device/feedback";
 import type { PillNote } from "../exchangeModel";
 import type { ConnectionNote } from "../connectionNote";
-import { urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
+import { chipDrawsSeconds, urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
 import { NoticeDot, NoticeIcon, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
 import { noticeBox } from "../noticeModel";
 import { useClockFade } from "../useClockFade";
@@ -65,13 +65,15 @@ type TurnChipProps = {
   active: boolean;
   /** False keeps an active clock counting toward its deadline without drawing it: the table has not shown the turn yet. */
   revealed?: boolean;
+  /** True while PASSA and GIOCA carry the deadline: the chip leaves them the seconds they draw (`chipDrawsSeconds`). */
+  keyClock?: boolean;
   /** False lets an active clock run out without the running-out alarm. */
   warns?: boolean;
   scale: number;
   /** The widest the chip may be drawn: the seat state's words ellipsize, the clock stays. */
   room?: number;
   lit: boolean;
-  /** The seat state as the chip draws it: short, uppercase, glanceable. */
+  /** The seat state as the chip draws it: short, glanceable. */
   chipText: string;
   /** The same state as a sentence, which is what the group's name opens with. */
   spokenSeat: string;
@@ -112,6 +114,7 @@ export function WindowTurnChip({
   spokenSeat,
   connection: carried = null,
   revealed = true,
+  keyClock = false,
   warns = true,
 }: TurnChipProps & { countdown: CountdownClock }) {
   const { tn } = useTranslation();
@@ -139,7 +142,8 @@ export function WindowTurnChip({
     };
   }, [runningOut, countdown.key]);
 
-  const count = useClockFade(active && revealed && !connection ? timeLeft : null, String);
+  const muted = connection?.state === "reconnecting" || connection?.state === "lost" || connection?.state === "offline";
+  const count = useClockFade(active && chipDrawsSeconds({ revealed, keyClock }, timeLeft, seconds) && (!connection || muted) ? timeLeft : null, String);
   const countFade = useAnimatedStyle(() => ({ opacity: count.opacity.value }));
   const threshold = urgentThresholdSeconds(seconds);
   const ember = lit && active && timeLeft > 0 && timeLeft <= CLOCK_RUNNING_OUT_SECONDS;
@@ -173,7 +177,7 @@ export function WindowTurnChip({
         {action && <NoticeKey testID="turn-chip-retry">{action.label}</NoticeKey>}
         {count.shown !== null && (
           <Animated.View testID="turn-chip-clock" style={countFade}>
-            <NoticeText strong warn={count.shown <= threshold} testID="turn-chip-count">
+            <NoticeText strong={!muted} warn={!muted && count.shown <= threshold} testID="turn-chip-count">
               {count.shown}
             </NoticeText>
           </Animated.View>
