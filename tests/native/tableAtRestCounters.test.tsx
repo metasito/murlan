@@ -54,16 +54,17 @@ function Table() {
 }
 const rigNow = () => held.rig!;
 
-/** Callback runs of the lamp (slot 0) and the light it draws, sampled every frame, over `seconds`. */
+/** Callback runs a second of the lamp (slot 0), the motes (slot 1) and all, and the lights the felt drew, sampled every frame, over `seconds`. */
 async function window(seconds: number) {
   const runs = mockRuns[0];
+  const moteRuns = mockRuns[1];
   const all = total();
   const drawn = new Set<number>();
   for (let i = 0; i < seconds * SECOND; i++) {
     await frames(1);
     drawn.add(rigNow().lamp.value.drawn.lx);
   }
-  return { lampRuns: (mockRuns[0] - runs) / seconds, allRuns: (total() - all) / seconds, lights: drawn.size };
+  return { lampRuns: (mockRuns[0] - runs) / seconds, moteRuns: (mockRuns[1] - moteRuns) / seconds, allRuns: (total() - all) / seconds, lights: drawn.size };
 }
 
 beforeEach(() => {
@@ -82,6 +83,16 @@ describe('a resting table with motion', () => {
     const w = await window(4);
     expect(w.lampRuns * 4).toBeLessThanOrEqual(w.lights + 2);
     expect(w.lights).toBeGreaterThanOrEqual(8);
+    await view.unmount();
+  });
+
+  it('runs the motes once per 30 Hz step, not once a frame, while only the motes drift', async () => {
+    await setMotion('off');
+    const view = await render(<Table />);
+    await frames(SECOND);
+    const w = await window(4);
+    expect(w.moteRuns).toBeLessThanOrEqual(31);
+    expect(w.moteRuns).toBeGreaterThanOrEqual(25);
     await view.unmount();
   });
 
