@@ -348,7 +348,7 @@ for (const size of SIZES) {
       const remove = copy["playerMenu.openA11yLabel"].replace("{{username}}", sender);
       await otherPage.getByRole("button", { name: remove }).scrollIntoViewIfNeeded({ timeout: 15_000 });
       await settled(otherPage, 2500);
-      await sweepSizes(otherPage, "friends, a friend", [], [remove]);
+      await sweepSizes(otherPage, "friends, a friend", [], [remove.slice(0, 50)]);
 
       await openApp(page, baseURL!);
       await goToOnlineLobby(page);

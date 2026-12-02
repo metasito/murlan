@@ -201,8 +201,8 @@ for (const screen of SCREENS) {
   }
 }
 
-// The ladder's card sizes to its rows, so on a tall portrait window the note
-// under it sits beneath the content rather than at the floor (the header's back is at the top).
+// The ladder's card sizes to its rows, so on a tall portrait window the empty
+// state in it ends with the content, not at the floor (the note below is pinned there).
 test("/leaderboard sizes its board to its content on a tall portrait window", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 1600 });
@@ -211,6 +211,6 @@ test("/leaderboard sizes its board to its content on a tall portrait window", as
   await page.goto("/leaderboard");
   await page.getByText("Classifica", { exact: true }).first().waitFor();
   await settled(page, SETTLE_CEILING_MS);
-  const note = (await page.getByText(copy["ladder.rankedOnlyNote"]).boundingBox())!;
-  expect(note.y + note.height).toBeLessThan(1100);
+  const empty = (await page.getByText(copy["ladder.emptyTitle"]).boundingBox())!;
+  expect(empty.y + empty.height).toBeLessThan(1100);
 });
