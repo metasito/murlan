@@ -186,11 +186,11 @@ describe('a table with motion', () => {
     await view.unmount();
   });
 
-  it('releases the link hold; the lamp and the motes keep their cadence (tableAtRestCounters.test.tsx)', async () => {
+  it('keeps the lamp and the particles running, and releases the link hold', async () => {
     await setMotion('off');
     const view = await render(<Table link="up" dim={false} />);
     await frames(60);
-    expect(mockControllers[1].isActive).toBe(false);
+    expect(running()).toBe(2);
     await view.unmount();
   });
 });

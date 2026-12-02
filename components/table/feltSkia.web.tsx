@@ -1,10 +1,9 @@
 // CanvasKit stays out of the web first load (docs/BUNDLE.md): the boundary that loads it is its
 // own chunk, mounted a frame after the table has painted, and the fallback holds the felt until
 // Skia has drawn — or for good, where WebGL is drawn on the CPU.
-import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { Component, lazy, type ComponentType, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import { drawsOnGpu } from "./drawsOnGpu";
 import { FeltFallback } from "./feltFallback";
 import type { FeltProps } from "./feltReady";
 import { levelShade } from "./rail";
@@ -19,8 +18,6 @@ export function skiaPiece<P>(pick: (m: typeof import("./feltSkiaBoundary")) => C
   });
 }
 
-const SkiaFelt = skiaPiece((m) => m.default);
-
 /** When the Skia chunk itself cannot load, the fallback felt stays and the table plays on. */
 export class SkiaLoadFailed extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -32,26 +29,13 @@ export class SkiaLoadFailed extends Component<{ children: ReactNode }, { failed:
   }
 }
 
-export function Felt({ rig, stops, pool, ready, onReady, cards }: FeltProps) {
-  const [skia, setSkia] = useState(false);
+/** The baked studio light (look A): the cloth is lit once into one DOM canvas and never redrawn while the light holds; no Skia felt. */
+export function Felt({ rig, stops, pool }: FeltProps) {
   const shadeStyle = useAnimatedStyle(() => ({ opacity: levelShade(rig.lamp.value.level) }));
-
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setSkia(drawsOnGpu()));
-    return () => cancelAnimationFrame(id);
-  }, []);
-
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {!ready && <FeltFallback stops={stops} pool={pool} sx={rig.sx} sy={rig.sy} />}
-      {!ready && <Animated.View testID="felt-level-shade" style={[StyleSheet.absoluteFill, styles.shade, shadeStyle]} />}
-      {skia && (
-        <SkiaLoadFailed>
-          <Suspense fallback={null}>
-            <SkiaFelt lamp={rig.lamp} now={rig.now} tracks={rig.tracks} sx={rig.sx} sy={rig.sy} stops={stops} onReady={onReady} cards={cards} />
-          </Suspense>
-        </SkiaLoadFailed>
-      )}
+      <FeltFallback stops={stops} pool={pool} sx={rig.sx} sy={rig.sy} />
+      <Animated.View testID="felt-level-shade" style={[StyleSheet.absoluteFill, styles.shade, shadeStyle]} />
     </View>
   );
 }

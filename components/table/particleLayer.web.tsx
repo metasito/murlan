@@ -1,11 +1,9 @@
-// The web's particle layer: the rest air (moteLayer) and a 2D canvas that stays mounted and draws only while a burst flies, whether or not
-// CanvasKit has loaded — the felt swaps renderers, this never does (#1252).
-import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+// The web's particle layer: a 2D canvas that stays mounted and draws only while a burst flies (#1252).
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { FrameInfo, SharedValue } from "react-native-reanimated";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useDuring } from "@/lib/motion";
-import { MOTES } from "./air";
 import { DESIGN } from "./lampRig";
 import type { LampRig } from "./useLampRig";
 import { bombFx, landingDust, spawn, tableRng, type ParticleEmitter } from "./particles";
@@ -17,8 +15,6 @@ import { useBombBeat } from "./useBombBeat";
 import type { LandingSignal } from "./useFlightClock";
 import { CELLS, D, DRAW_STRIDE, SHEET, SPARK_LEN, SPRITE_R } from "./particleSprites";
 
-// A chunk of its own: the rest air is not on the first paint's path, and the web first load is budgeted.
-const MoteLayer = lazy(() => import("./moteLayer").then((m) => ({ default: m.MoteLayer })));
 
 function bakeSheet(): HTMLCanvasElement {
   const sheet = document.createElement("canvas");
@@ -143,15 +139,12 @@ export function ParticleLayer({ ref, rig, landing }: {
     },
   }), [scene, reduced, wake]);
 
-  // The motes are live from the first frame, whether or not their chunk has loaded.
-  useTraceSource("live", useCallback(() => scene.s.live + MOTES, [scene]));
+  // The baked studio light (look A) has no ambient motes.
+  useTraceSource("live", useCallback(() => scene.s.live, [scene]));
   useTraceSource("dropped", useCallback(() => scene.s.dropped, [scene]));
 
   return (
     <>
-      <Suspense fallback={null}>
-        <MoteLayer rig={rig} />
-      </Suspense>
       <canvas
         ref={canvas}
         data-testid="particles"

@@ -98,7 +98,7 @@ import { useLampRig } from "@/components/table/useLampRig";
 import { useLinkHold } from "@/components/table/useLinkHold";
 import type { OwnLink } from "@/lib/ownLink";
 import { CardTableProvider, useCardTableValue } from "@/components/table/useCardRects";
-import { lampOval, lampPools } from "@/components/table/lampRig";
+import { lampOval, lampPools, studioPool } from "@/components/table/lampRig";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import { useRoundEnding } from "@/components/table/useRoundEnding";
 import { roundVoteShown } from "@/lib/timeline/roundEnding";
@@ -526,7 +526,6 @@ export function GameTable({
   // whatever it was for, so the pill never costs a play. The pill's own box is left to
   // the pill, whose press toggles it.
   const closeScoreElsewhere = (e: GestureResponderEvent) => {
-    rig.touch();
     touchSpent.current = roundEnding.skip() || scoreOpen;
     matchEnding.skip();
     if (scoreOpen) {
@@ -740,13 +739,10 @@ export function GameTable({
   const shownTurnIndex = useShownTurn(gameState.currentTurnIndex, timeline);
   const shownTurnIsMine = viewerOwnsSeat(shownTurnIndex, viewerSeat, spectating);
 
-  // The owner's own remedy for an announcement nobody noticed: swing the lamp
-  // off the seat and onto the middle, where the words are. The table's existing
-  // attention mechanism, pointed somewhere else — not a second device.
   const { anchors } = layout;
   const lampPlaces = lampPools(anchors, W, H);
   const lampSeat = lampToWinner ? winnerDir : holdingForStart ? "centre" : seatDirection(shownTurnIndex, viewerSeat, players.length);
-  const lampAim = lampPlaces[lampSeat];
+  const lampAim = studioPool(lampPlaces);
   const emberFrom = useRef(shownTurnIndex);
   const emberRuns = !holdingForStart && !shownExchange && !gameState.roundOver && gameState.openingCard === null;
   useEffect(() => {

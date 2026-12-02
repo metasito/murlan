@@ -2,7 +2,6 @@ import React, { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
 import { SvgXml } from "react-native-svg";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { e2eMeasure } from "@/lib/e2eConfig";
 import { CardGloss } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
@@ -49,7 +48,8 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
   const h = CARD_BACK_H(backScale);
   const taken = useSyncExternalStore(tracks.subscribe, tracks.get);
   const live = useSyncExternalStore(tracks.subscribe, tracks.live);
-  const reduceMotion = usePrefersReducedMotion();
+  // The baked studio light (look A) does not sway: the gloss stands where the light hangs.
+  const reduceMotion = true;
   const [gaveUp, setGaveUp] = useState(false);
   // Baked where the lamp rests, as the felt's end B is: from the lamp as the store took it at the settle, or when a track ran out.
   const baked = useMemo(() => ({ track: e2eMeasure("gloss-bake", () => endTrack(taken.ph, taken.t, ambientHold?.(1))), ends: [endLamp(taken, -SWAY), endLamp(taken, SWAY)] as const, centre: endLamp(taken, 0) }), [taken]);
