@@ -28,7 +28,7 @@ An ADR is history and is never rewritten. A decision that no longer holds gets
 | [0019](0019-the-ruleset-stays-under-its-line-cap.md) | The ruleset stays under its line cap | Accepted | `RULES.md` keeps its line cap; a rule that does not fit merges or retires another in review. |
 | [0020](0020-the-table-at-rest-plays-precomputed-tracks.md) | The table at rest plays precomputed tracks | Accepted; decisions 1 and 4 amended | Ambient motion baked per settle plays on the compositor; no redraw at rest. |
 | [0021](0021-suits-in-text-fall-back-to-the-system-symbol-face.md) | Suits and a few marks in text fall back to the system symbol face | Accepted | Card art is vector; suits in copy use the platform symbol face. |
-| [0022](0022-the-approved-look-is-pictures-of-the-game.md) | The approved look is pictures of the game, not a mockup | Accepted | The mockup comparison is retired; `tests/e2e/look.spec.ts` compares the game with committed pictures, and the change that moves one re-records it for the owner to approve. |
+| [0022](0022-the-approved-look-is-pictures-of-the-game.md) | The approved look is pictures of the game, not a mockup | Accepted | `tests/e2e/look.spec.ts` compares the game with committed pictures; the change that moves one re-records it for the owner to approve. |
 
 ## Writing one
 

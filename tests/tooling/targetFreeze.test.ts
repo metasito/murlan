@@ -382,7 +382,7 @@ describe("planted diffs", () => {
     write("components/GameTable.tsx", "moved\n");
     commit("the code, a commit later");
     branch("renamed-out", () => {
-      at()(["mv", FIXTURE, inScratch("elsewhere.html")]);
+      at()(["mv", inScratch("spare.nightly.spec.ts"), inScratch("elsewhere.ts")]);
       write("lib/x.ts", "moved\n");
     });
     branch("nightly-deleted", () => {
@@ -465,7 +465,7 @@ describe("planted diffs", () => {
   test("renaming a file out of the targets beside a code change is still refused", () => {
     const { code, out } = judge("renamed-out");
     assert.equal(code, 1);
-    assert.match(out, /Targets:\n {2}tests\/e2e\/helpers\/settle\.ts\n/);
+    assert.match(out, /Targets:\n {2}tests\/e2e\/spare\.nightly\.spec\.ts\n/);
   });
 
   test("deleting a nightly spec beside an app change is refused", () => {

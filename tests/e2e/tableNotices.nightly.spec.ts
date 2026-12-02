@@ -1,4 +1,4 @@
-// tests/e2e/tableNotices.spec.ts — the table's notices fit, stay clear of their neighbours, appear and go.
+// tests/e2e/tableNotices.nightly.spec.ts — the table's notices fit, stay clear of their neighbours, appear and go.
 import { test, expect } from "./fixtures";
 import { appAt, appResumed, type PlatePaint, type Rect, type Stage } from "./helpers/tableStage";
 import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
