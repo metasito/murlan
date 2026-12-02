@@ -6,6 +6,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { speedOf, swept } from "../../lib/swayTable.ts";
+import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
 import type { FlyDirection } from "../seatLayout.ts";
 
 export const DESIGN = { width: 874, height: 402 } as const;
@@ -49,13 +50,6 @@ export function lampPools(anchors: Record<FlyDirection, Point>, width: number, h
   const over = (side: FlyDirection) => poolOver(side, anchors[side], anchors.top, anchors.bottom, width, height);
   const centre: Pool = [anchors.top.x / designScale(width, height).sx, TABLE_CENTRE[1], TABLE_CENTRE[2]];
   return { bottom: over("bottom"), right: over("right"), top: over("top"), left: over("left"), centre };
-}
-
-/** The baked studio light's one place (look A): halfway from the middle of the table toward the viewer's seat, where the moving lamp spent most of a round. */
-export function studioPool(pools: Record<LampTarget, Pool>): Pool {
-  const centre = pools.centre;
-  const viewer = pools.bottom;
-  return [centre[0], (centre[1] + viewer[1]) / 2, (centre[2] + viewer[2]) / 2];
 }
 
 /** The oval a move between seats rides round the table, `[cx, cy, ax, ay]` in design points. */
@@ -398,6 +392,23 @@ export function createLampHold(lamp: { get(): Lamp }, reduced: { get(): boolean 
       hiddenAt = NaN;
     },
   };
+}
+
+/** Seconds a resting table goes untouched before the sway and the motes stop until the next touch or move: a turn's deadline, so only an untimed offline turn waits this long. */
+export const REST_PAUSE_S = TURN_TIMEOUT_MS / 1000;
+
+const FELT_SCAN_S = 1 / 120;
+const FELT_SCAN_MAX_S = 2;
+
+/** Seconds until the sway of a lamp that `isRested` carries its light a `FELT_STEP` off what was last drawn: when the felt would next redraw. */
+export function untilFeltStep(s: Lamp): number {
+  "worklet";
+  const swing = SWAY + SWAY_KICKED * s.kick;
+  for (let dt = FELT_SCAN_S; dt < FELT_SCAN_MAX_S; dt += FELT_SCAN_S) {
+    const lx = lightX(s.x, Math.sin(s.ph + swept(s.t, s.t + dt)) * swing);
+    if (Math.abs(lx - s.drawn.lx) > FELT_STEP) return dt;
+  }
+  return FELT_SCAN_MAX_S;
 }
 
 const SETTLED = 1e-4;

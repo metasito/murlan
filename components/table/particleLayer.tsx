@@ -25,7 +25,7 @@ import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { useDuring } from "@/lib/motion";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { RestAir } from "@/lib/tokens";
-import type { MothPose } from "./air";
+import { MOTES, type MothPose } from "./air";
 import type { Lamp } from "./lampRig";
 import type { LampRig } from "./useLampRig";
 import { bombFx, landingDust, PARTICLE_BUDGET, spawn, type ParticleEmitter } from "./particles";
@@ -35,7 +35,7 @@ import { useGreyLayer } from "./greyLayer";
 import { useLandingReaction } from "./useLandingReaction";
 import { useBombBeat } from "./useBombBeat";
 import type { LandingSignal } from "./useFlightClock";
-import { CELLS, createScene, D, DRAW_STRIDE, sceneAsleep, SHEET, SPARK_LEN, SPRITE_R, stepDue, stepScene, type Scene } from "./particleSprites";
+import { CELLS, createScene, D, DRAW_STRIDE, sceneAsleep, sceneIdle, SHEET, SPARK_LEN, SPRITE_R, stepDue, stepScene, type Scene } from "./particleSprites";
 
 interface Field extends Scene {
   due: number;
@@ -73,22 +73,21 @@ function bakeSheet(): SkImage | null {
   return surface.makeImageSnapshot();
 }
 
-/** The baked studio light (look A) has no ambient air: the motes are held and never drawn, and no moth flies. */
-const AIR_HELD = true;
-
 // `moth` is written only while one flies: `field` changes every frame, and shapes derived from it would rebuild with it.
-function stepper(field: SharedValue<Field>, lamp: SharedValue<Lamp>, moth: SharedValue<MothPose | null>) {
+function stepper(field: SharedValue<Field>, lamp: SharedValue<Lamp>, still: SharedValue<boolean>, moth: SharedValue<MothPose | null>, paused: SharedValue<boolean>) {
   return (frame: FrameInfo): boolean => {
     "worklet";
     const v = field.value;
+    if (paused.value && sceneIdle(v) && v.air.mothT < 0) return false;
     const l = lamp.value;
     const frameS = (frame.timeSincePreviousFrame ?? 0) / 1000;
     v.due += frameS;
-    if (!stepDue(v, v.due, frameS, AIR_HELD)) return true;
-    if (sceneAsleep(v, l, AIR_HELD)) return false;
-    const dt = Math.min(0.05, frameS);
+    if (!stepDue(v, v.due, frameS, still.value)) return true;
+    if (sceneAsleep(v, l, still.value)) return false;
+    // Held still, the time owed spans the sleep: stepping it all at once would jump the light.
+    const dt = Math.min(0.05, still.value ? frameS : v.due);
     v.due = 0;
-    if (stepScene(v, l, dt, AIR_HELD, Math.random)) scheduleOnRN(traceOnset, "moment", "moth");
+    if (stepScene(v, l, dt, still.value, Math.random)) scheduleOnRN(traceOnset, "moment", "moth");
     const p = v.moth;
     if (p || moth.value) moth.value = p;
     field.modify(undefined, true);
@@ -108,12 +107,12 @@ const wingOf = (p: MothPose | null, side: number) => {
 
 export function ParticleLayer({ ref, rig, landing, grey }: {
   ref?: Ref<ParticleEmitter>;
-  rig: Pick<LampRig, "lamp" | "now" | "sx" | "sy">;
+  rig: Pick<LampRig, "lamp" | "now" | "sx" | "sy" | "paused">;
   /** The landing dust is thrown on the contact frame, on this thread. */
   landing: SharedValue<LandingSignal>;
   grey?: SharedValue<number>;
 }) {
-  const { lamp, sx, sy } = rig;
+  const { lamp, sx, sy, paused } = rig;
   const greyLayer = useGreyLayer(grey);
   const [sheet] = useState(bakeSheet);
   const [initial] = useState<Field>(() => ({ ...createScene(Math.random), due: 0 }));
@@ -122,7 +121,7 @@ export function ParticleLayer({ ref, rig, landing, grey }: {
   const reduced = usePrefersReducedMotion();
   const still = useSharedValue(reduced);
   // The compiler drops a `useCallback` around a worklet — useLampRig.ts.
-  const [onFrame] = useState(() => stepper(field, lamp, moth));
+  const [onFrame] = useState(() => stepper(field, lamp, still, moth, paused));
   const wake = useDuring(onFrame, true);
   useEffect(() => {
     still.set(reduced);
@@ -132,6 +131,12 @@ export function ParticleLayer({ ref, rig, landing, grey }: {
     () => lamp.value.t,
     () => {
       wake();
+    }
+  );
+  useAnimatedReaction(
+    () => paused.value,
+    (now) => {
+      if (!now) wake();
     }
   );
   useLandingReaction(landing, (l) => {
@@ -156,7 +161,7 @@ export function ParticleLayer({ ref, rig, landing, grey }: {
     scheduleOnRN(traceOnset, "moment", "bombFx");
   });
 
-  useTraceSource("live", useCallback(() => field.value.s.live, [field]));
+  useTraceSource("live", useCallback(() => field.value.s.live + MOTES, [field]));
   useTraceSource("dropped", useCallback(() => field.value.s.dropped, [field]));
   useTraceSource("motes", useCallback(() => field.value.lit, [field]));
   useTraceSource(
@@ -200,7 +205,7 @@ export function ParticleLayer({ ref, rig, landing, grey }: {
     "worklet";
     const { s, d } = field.value;
     const o = i * DRAW_STRIDE;
-    if (i < s.live) r.setXYWH(d[o + D.x], d[o + D.y], d[o + D.w], d[o + D.h]);
+    if (i < s.live + MOTES) r.setXYWH(d[o + D.x], d[o + D.y], d[o + D.w], d[o + D.h]);
     else r.setXYWH(0, 0, 0, 0);
   });
   const transforms = useRSXformBuffer(PARTICLE_BUDGET, (t, i) => {
@@ -216,7 +221,7 @@ export function ParticleLayer({ ref, rig, landing, grey }: {
     c[0] = d[o + D.r];
     c[1] = d[o + D.g];
     c[2] = d[o + D.b];
-    c[3] = i < s.live ? d[o + D.a] : 0;
+    c[3] = i < s.live + MOTES ? d[o + D.a] : 0;
   });
   const shadow = useDerivedValue(() => {
     const p = moth.value;
