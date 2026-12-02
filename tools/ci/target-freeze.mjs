@@ -19,6 +19,7 @@ export const TARGETS = Object.freeze([
   { pattern: "tests/e2e/handParity*.spec.ts", what: "the hand's layout specs" },
   { pattern: "tests/e2e/lampSeats.spec.ts", what: "the lamp's floors on pull requests" },
   { pattern: "tests/e2e/helpers/seededTables.ts", what: "the seeded tables the specs measure" },
+  { pattern: "tests/e2e/helpers/tableStage.ts", what: "how the notice specs read a plate" },
   { pattern: "tests/e2e/helpers/feltParityGrid.ts", what: "the felt and lamp floors across the grid" },
   { pattern: "tests/e2e/helpers/handParity.ts", what: "the hand's tolerances" },
   { pattern: "tests/e2e/helpers/lampSeat.ts", what: "the lamp-over-seat tolerance" },
