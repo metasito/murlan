@@ -13,7 +13,7 @@ const TOKENS = path.join(root, "lib", "tokens.ts");
 const PROBE_LINES = [
   `import { Motion, motionMs } from "../lib/tokens";`,
   `import { contactMs as touch } from "./flightPose";`,
-  `import { withDelay, withTiming } from "react-native-reanimated";`,
+  `import { useSharedValue, withDelay, withTiming } from "react-native-reanimated";`,
   `import { scheduleOnRN } from "react-native-worklets";`,
   `import { useRef } from "react";`,
   `declare const done: () => void;`,
@@ -35,6 +35,12 @@ const PROBE_LINES = [
   `  setTimeout(done, landsAt - performance.now());`,
   `  withDelay(Motion.duration.shift, withTiming(1));`,
   `  withDelay(motionMs("shift", false), withTiming(1));`,
+  `  const flight = useSharedValue(0);`,
+  `  flight.value = Motion.throw.card;`,
+  `  setTimeout(done, flight.get());`,
+  `  const other = useSharedValue(0);`,
+  `  other.set(Motion.throw.stagger);`,
+  `  setTimeout(done, other.value);`,
   `}`,
 ];
 const PROBE_FLAGGED = [
@@ -47,6 +53,8 @@ const PROBE_FLAGGED = [
   "setTimeout(done, ms);",
   "global.setTimeout(done, Motion.throw.card);",
   "withDelay(Motion.duration.shift, withTiming(1, {}, () => scheduleOnRN(done)));",
+  "setTimeout(done, flight.get());",
+  "setTimeout(done, other.value);",
 ];
 
 const options = ts.getParsedCommandLineOfConfigFile(path.join(root, "tsconfig.json"), {}, {
@@ -68,10 +76,15 @@ function scan(): { file: string; line: number; text: string }[] {
   const writes = new Map<ts.Symbol, ts.Expression[]>();
   for (const f of files) {
     const visit = (n: ts.Node): void => {
-      if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-        const target = ts.isPropertyAccessExpression(n.left) && n.left.name.text === "current" ? n.left.expression : n.left;
+      // A write is keyed by the shared cell it lands in (`x`), never by the `value` property every cell shares.
+      const cell = (e: ts.Expression) => (ts.isPropertyAccessExpression(e) && (e.name.text === "current" || e.name.text === "value") ? e.expression : e);
+      const record = (target: ts.Expression, written: ts.Expression) => {
         const s = resolve(checker.getSymbolAtLocation(target));
-        if (s) writes.set(s, [...(writes.get(s) ?? []), n.right]);
+        if (s) writes.set(s, [...(writes.get(s) ?? []), written]);
+      };
+      if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) record(cell(n.left), n.right);
+      if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "set" && n.arguments.length === 1) {
+        record(n.expression.expression, n.arguments[0]);
       }
       ts.forEachChild(n, visit);
     };
@@ -166,7 +179,7 @@ function scan(): { file: string; line: number; text: string }[] {
 
 const found = scan();
 
-test("the planted probe is flagged on exactly the nine guessed delays", () => {
+test("the planted probe is flagged on exactly the guessed delays", () => {
   const probe = found.filter((f) => f.file === "components/__oneClockProbe.ts").map((f) => `${f.text};`);
   assert.deepEqual(probe, PROBE_FLAGGED);
 });

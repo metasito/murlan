@@ -86,7 +86,7 @@ function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: B
 
 export function ParticleLayer({ ref, rig, landing }: {
   ref?: Ref<ParticleEmitter>;
-  rig: Pick<LampRig, "lamp" | "now" | "sx" | "sy"> & Partial<Pick<LampRig, "stillLight">>;
+  rig: Pick<LampRig, "lamp" | "now" | "sx" | "sy"> & Partial<Pick<LampRig, "stillLight" | "tracks">>;
   landing: SharedValue<LandingSignal>;
 }) {
   const { now, sx, sy } = rig;

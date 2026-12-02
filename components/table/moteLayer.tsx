@@ -2,7 +2,7 @@
 // Each mote is a loop (moteTracks.ts) simulated once; the lamp settling on a seat swaps its keyframes for the ones that seat's
 // light gives, from a cache, and a flight is a one-shot built as the moth sets off. Nothing here runs per frame; the burst
 // canvas (particleLayer) is a separate layer, mounted and idle until something bursts.
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedReaction } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -52,7 +52,7 @@ const boxOf = (r: number): ViewStyle => ({ position: "absolute", left: 0, top: 0
 
 const dotOf = (r: number): ViewStyle => ({ position: "absolute", left: -r, top: -r, width: 2 * r, height: 2 * r, borderRadius: r, backgroundColor: RestAir.mote });
 
-/** The air's own clock: seconds since mount, stopped while the lamp is frozen. */
+/** The air's own clock: seconds since mount, stopped while the lamp is frozen or the table halted. */
 function useAirClock(frozen: boolean) {
   const clock = useRef({ run: -1, acc: 0, on: true });
   const started = useCallback(() => {
@@ -113,12 +113,17 @@ const Moth = memo(function Moth({ stops, paused }: { stops: FlightStop[]; paused
   );
 });
 
-export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | "sy"> & Partial<Pick<LampRig, "stillLight">> }) {
-  const { lamp, now, stillLight, sx, sy } = rig;
+const neverHalts = () => () => {};
+const notHalted = () => false;
+
+export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | "sy"> & Partial<Pick<LampRig, "stillLight" | "tracks">> }) {
+  const { lamp, now, stillLight, tracks, sx, sy } = rig;
   const reduced = usePrefersReducedMotion();
   const frameMs = useFrameIntervalMs();
   const [frozen, setFrozen] = useState(false);
-  const elapsed = useAirClock(frozen);
+  const halted = useSyncExternalStore(tracks?.onHalt ?? neverHalts, tracks?.halted ?? notHalted);
+  const standing = frozen || halted;
+  const elapsed = useAirClock(standing);
   const [air] = useState<Air>(() => createAir(tableRng()));
   const [loops, setLoops] = useState<MoteLoop[] | null>(null);
   const [playing, setPlaying] = useState<Playing | null>(null);
@@ -175,7 +180,7 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
 
   const flights = useRef(0);
   useEffect(() => {
-    if (reduced || frozen || !loops) return;
+    if (reduced || standing || !loops) return;
     let gone: ReturnType<typeof setTimeout> | undefined;
     const arm = () =>
       setTimeout(() => {
@@ -192,7 +197,7 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
       clearTimeout(launch);
       clearTimeout(gone);
     };
-  }, [reduced, frozen, loops, elapsed, lightNow, rng]);
+  }, [reduced, standing, loops, elapsed, lightNow, rng]);
 
   const onMoved = useCallback(() => {
     clearTimeout(settle.current);
@@ -238,10 +243,10 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
         {playing &&
           loops?.map((l, k) => {
             const keyframes = playing.sets[k];
-            return keyframes ? <Mote key={l.i} loop={l} keyframes={keyframes} place={playing.places[k]!} alpha={loopAlpha(l, playing.light, playing.places[k]!)} paused={frozen} frameMs={frameMs} /> : null;
+            return keyframes ? <Mote key={l.i} loop={l} keyframes={keyframes} place={playing.places[k]!} alpha={loopAlpha(l, playing.light, playing.places[k]!)} paused={standing} frameMs={frameMs} /> : null;
           })}
         {still?.map((a, i) => (isDrawn(a) ? <Still key={i} x={air.m[i * MOTE_STRIDE + M.x]} y={air.m[i * MOTE_STRIDE + M.y]} r={air.m[i * MOTE_STRIDE + M.r]} alpha={a} /> : null))}
-        {flight && <Moth key={flight.id} stops={flight.stops} paused={frozen} />}
+        {flight && <Moth key={flight.id} stops={flight.stops} paused={standing} />}
       </View>
     </View>
   );

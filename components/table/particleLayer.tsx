@@ -35,7 +35,7 @@ import { useGreyLayer } from "./greyLayer";
 import { useLandingReaction } from "./useLandingReaction";
 import { useBombBeat } from "./useBombBeat";
 import type { LandingSignal } from "./useFlightClock";
-import { CELLS, createScene, D, DRAW_STRIDE, sceneAsleep, SHEET, SPARK_LEN, SPRITE_R, stepDue, stepScene, type Scene } from "./particleSprites";
+import { CELLS, createScene, D, DRAW_STRIDE, sceneAsleep, sceneIdle, SHEET, SPARK_LEN, SPRITE_R, stepDue, stepScene, type Scene } from "./particleSprites";
 
 interface Field extends Scene {
   due: number;
@@ -74,10 +74,11 @@ function bakeSheet(): SkImage | null {
 }
 
 // `moth` is written only while one flies: `field` changes every frame, and shapes derived from it would rebuild with it.
-function stepper(field: SharedValue<Field>, lamp: SharedValue<Lamp>, still: SharedValue<boolean>, moth: SharedValue<MothPose | null>) {
+function stepper(field: SharedValue<Field>, lamp: SharedValue<Lamp>, still: SharedValue<boolean>, moth: SharedValue<MothPose | null>, paused: SharedValue<boolean>) {
   return (frame: FrameInfo): boolean => {
     "worklet";
     const v = field.value;
+    if (paused.value && sceneIdle(v) && v.air.mothT < 0) return false;
     const l = lamp.value;
     const frameS = (frame.timeSincePreviousFrame ?? 0) / 1000;
     v.due += frameS;
@@ -106,12 +107,12 @@ const wingOf = (p: MothPose | null, side: number) => {
 
 export function ParticleLayer({ ref, rig, landing, grey }: {
   ref?: Ref<ParticleEmitter>;
-  rig: Pick<LampRig, "lamp" | "now" | "sx" | "sy">;
+  rig: Pick<LampRig, "lamp" | "now" | "sx" | "sy" | "paused">;
   /** The landing dust is thrown on the contact frame, on this thread. */
   landing: SharedValue<LandingSignal>;
   grey?: SharedValue<number>;
 }) {
-  const { lamp, sx, sy } = rig;
+  const { lamp, sx, sy, paused } = rig;
   const greyLayer = useGreyLayer(grey);
   const [sheet] = useState(bakeSheet);
   const [initial] = useState<Field>(() => ({ ...createScene(Math.random), due: 0 }));
@@ -120,7 +121,7 @@ export function ParticleLayer({ ref, rig, landing, grey }: {
   const reduced = usePrefersReducedMotion();
   const still = useSharedValue(reduced);
   // The compiler drops a `useCallback` around a worklet — useLampRig.ts.
-  const [onFrame] = useState(() => stepper(field, lamp, still, moth));
+  const [onFrame] = useState(() => stepper(field, lamp, still, moth, paused));
   const wake = useDuring(onFrame, true);
   useEffect(() => {
     still.set(reduced);
@@ -130,6 +131,12 @@ export function ParticleLayer({ ref, rig, landing, grey }: {
     () => lamp.value.t,
     () => {
       wake();
+    }
+  );
+  useAnimatedReaction(
+    () => paused.value,
+    (now) => {
+      if (!now) wake();
     }
   );
   useLandingReaction(landing, (l) => {
