@@ -85,6 +85,24 @@ export function canvasKitCheck(dir, firstLoad) {
     : { ok: true, message: `CanvasKit loads on demand, in ${carrying.join(", ")}.` };
 }
 
+/** NativeSkiaModule.web's side effect, minified: the property names survive, the `global` alias does not. */
+export const SKIA_VIEW_API_MARK = /\.SkiaViewApi\s*=\s*\{\s*views:\s*\{\s*\}\s*,\s*deferedPictures:/;
+
+/** Some bundle file must still assign `SkiaViewApi`; tree shaking drops it when nothing uses the import. */
+export function skiaViewApiCheck(dir) {
+  const found = fs
+    .readdirSync(dir)
+    .some((f) => f.endsWith(".js") && SKIA_VIEW_API_MARK.test(fs.readFileSync(path.join(dir, f), "utf8")));
+  return found
+    ? { ok: true, message: "The bundle still assigns SkiaViewApi." }
+    : {
+        ok: false,
+        message:
+          "No bundle file assigns SkiaViewApi: NativeSkiaModule.web's side effect was tree-shaken away.\n" +
+          "Keep `void skiaViewApi` in components/table/feltSkiaBoundary.tsx.",
+      };
+}
+
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
 
 /** The verdict and the numbers behind it — enough to act on without re-running. */
@@ -120,7 +138,9 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   const deferred = gzippedJsSize(BUNDLE_DIR, (f) => !first.has(f));
   verdicts.push(report(deferred.total, deferred.files, DEFERRED_BUDGET_BYTES, "Deferred web JS"));
   const canvasKit = canvasKitCheck(BUNDLE_DIR, first);
+  const skiaViewApi = skiaViewApiCheck(BUNDLE_DIR);
   for (const v of verdicts) console.log(v.message);
   console.log(canvasKit.message);
-  if (verdicts.some((v) => v.over) || !canvasKit.ok) process.exit(1);
+  console.log(skiaViewApi.message);
+  if (verdicts.some((v) => v.over) || !canvasKit.ok || !skiaViewApi.ok) process.exit(1);
 }
