@@ -105,7 +105,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9A84C;outline-offse
 .nt .dot{flex:none;width:6px;height:6px;border-radius:50%;background:#C9A84C}
 .nt svg{flex:none;display:block}
 .nt u{flex:none;text-decoration:none;background:#C9A84C;color:#17130a;border-radius:8px;padding:3px 7px;letter-spacing:1px;font-weight:700}
-.s-pill{min-height:23.7px;border-radius:999px;padding:4px 12px;background:rgba(3,14,9,.72);border:1px solid rgba(201,168,76,.3);font:600 calc(10px*var(--fs))/1 Rajdhani,sans-serif;letter-spacing:1.55px;text-transform:uppercase;color:rgba(240,234,214,.58);white-space:nowrap;max-width:420px}
+.s-pill{min-height:23.7px;border-radius:999px;padding:4px 12px;background:rgba(3,14,9,.72);border:1px solid rgba(201,168,76,.3);font:600 calc(10px*var(--fs))/1 Rajdhani,sans-serif;letter-spacing:1.55px;color:rgba(240,234,214,.58);white-space:nowrap;max-width:420px}
 .s-float{min-height:23.7px;border-radius:12px;padding:5px 12px;background:rgba(3,14,9,.72);border:1px solid rgba(201,168,76,.3);font:600 calc(11px*var(--fs))/1.25 Rajdhani,sans-serif;letter-spacing:.5px;color:#F0EAD6;white-space:normal;max-width:260px}
 .s-plate{border-radius:12px;padding:8px 14px;background:linear-gradient(180deg,rgba(18,36,26,.95),rgba(3,14,9,.93) 60%);border:1px solid rgba(201,168,76,.5);box-shadow:inset 0 1px 0 rgba(243,224,166,.1),0 10px 24px -8px rgba(0,0,0,.85);font:600 calc(12px*var(--fs))/1.3 Rajdhani,sans-serif;letter-spacing:.4px;color:#F0EAD6;white-space:normal;max-width:300px}
 .s-line{font:600 calc(13px*var(--fs))/1.2 Rajdhani,sans-serif;letter-spacing:.5px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.55)}
@@ -377,14 +377,14 @@ async function copyLine(btn,code,line){try{await navigator.clipboard.writeText(l
 function seg(box,vals,cur,on,labels){box.innerHTML='';vals.forEach((v,i)=>{const b=el('',esc(labels?labels[i]:v),box,'button');b.type='button';b.setAttribute('aria-pressed',v===cur);b.onclick=()=>{$$('button',box).forEach(x=>x.setAttribute('aria-pressed',x===b));on(v);};});}
 
 const G2S={
- it:{tooLow:'carta troppo bassa',wrongLength:'deve avere lo stesso numero di carte di quella sul tavolo',cannotPass:'Non puoi passare',exchangePending:'Devi prima completare lo scambio',
-  waiting:'Hai finito! Aspetti gli altri...',empty:'Carte finite!',voteBtn:'Vota per terminare la partita',withdraw:'Ritira il voto per terminare la partita',tally:'{{votes}} di {{total}} d\'accordo a terminare la partita',tallyVoted:'{{votes}} di {{total}} d\'accordo. Tocca per ritirare il tuo voto.',voteHint:'Ogni giocatore rimasto deve essere d\'accordo — nessuna penalità.',
+ it:{tooLow:'Carta troppo bassa',wrongLength:'Deve avere lo stesso numero di carte di quella sul tavolo',cannotPass:'Non puoi passare',exchangePending:'Devi prima completare lo scambio',
+  waiting:'Hai finito le carte. In attesa degli altri…',empty:'Carte finite',voteBtn:'Vota per terminare la partita',withdraw:'Ritira il voto per terminare la partita',tally:'{{votes}} di {{total}} d\'accordo a terminare la partita',tallyVoted:'{{votes}} di {{total}} d\'accordo. Tocca per ritirare il tuo voto.',voteHint:'Ogni giocatore rimasto deve essere d\'accordo — nessuna penalità.',
   offline:'⚠️ Nessuna connessione Internet',subtitle:'Il Gioco di Carte',playOnline:'Gioca online',modeOffline:'Offline',friends:'Gioca con amici',passPlay:'Passa e gioca',howTo:'Come si gioca'},
- en:{tooLow:'card too low',wrongLength:'it must have the same number of cards as the one on the table',cannotPass:"You can't pass",exchangePending:'You must complete the exchange first',
-  waiting:"You're done! Waiting for the others...",empty:'Hand empty!',voteBtn:'Vote to end match',withdraw:'Withdraw vote to end match',tally:'{{votes}} of {{total}} agreed to end the match',tallyVoted:'{{votes}} of {{total}} agreed. Tap to withdraw your vote.',voteHint:'Every remaining player must agree — nobody is penalised.',
+ en:{tooLow:'Card too low',wrongLength:'It must have the same number of cards as the one on the table',cannotPass:"You can't pass",exchangePending:'You must complete the exchange first',
+  waiting:"You're out. Waiting for the others…",empty:'Hand empty',voteBtn:'Vote to end match',withdraw:'Withdraw vote to end match',tally:'{{votes}} of {{total}} agreed to end the match',tallyVoted:'{{votes}} of {{total}} agreed. Tap to withdraw your vote.',voteHint:'Every remaining player must agree — nobody is penalised.',
   offline:'⚠️ No internet connection',subtitle:'The Card Game',playOnline:'Play online',modeOffline:'Offline',friends:'Play with friends',passPlay:'Pass and play',howTo:'How to play'},
- sq:{tooLow:'letër shumë e ulët',wrongLength:'duhet të ketë të njëjtin numër letrash si ajo në tavolinë',cannotPass:'Nuk mund të kalosh',exchangePending:'Duhet të përfundosh shkëmbimin më parë',
-  waiting:'Ke mbaruar! Duke pritur të tjerët...',empty:'Letrat mbaruan!',voteBtn:'Voto për të përfunduar ndeshjen',withdraw:'Tërhiq votën për të përfunduar ndeshjen',tally:'{{votes}} nga {{total}} u pajtuan të përfundojnë ndeshjen',tallyVoted:'{{votes}} nga {{total}} u pajtuan. Prek për të tërhequr votën tënde.',voteHint:'Çdo lojtar i mbetur duhet të pajtohet — askush nuk penalizohet.',
+ sq:{tooLow:'Letër shumë e ulët',wrongLength:'Duhet të ketë të njëjtin numër letrash si ajo në tavolinë',cannotPass:'Nuk mund të kalosh',exchangePending:'Duhet të përfundosh shkëmbimin më parë',
+  waiting:'I mbarove letrat. Në pritje të të tjerëve…',empty:'Letrat mbaruan',voteBtn:'Voto për të përfunduar ndeshjen',withdraw:'Tërhiq votën për të përfunduar ndeshjen',tally:'{{votes}} nga {{total}} u pajtuan të përfundojnë ndeshjen',tallyVoted:'{{votes}} nga {{total}} u pajtuan. Prek për të tërhequr votën tënde.',voteHint:'Çdo lojtar i mbetur duhet të pajtohet — askush nuk penalizohet.',
   offline:'⚠️ Nuk ka lidhje interneti',subtitle:'Loja e Letrave',playOnline:'Luaj online',modeOffline:'Offline',friends:'Luaj me miq',passPlay:'Kalo dhe luaj',howTo:'Si luhet'}};
 let lang='it',fs=1,hold='mark';
 const HAND=['3h','4c','5c','5d','6s','7h','8s','9c','10d','Ad','Ah','2h'];
@@ -397,7 +397,7 @@ const TONEC={bad:'#e0806f',neutral:'#C9A84C',gold:'#C9A84C',muted:'#C9A84C',soli
 
 const SCENES=[
  {key:'reject',id:'n-reject',kind:'float',title:'(a) The reject hint, beside GIOCA',
-  context:'Your turn; you lift a card GIOCA cannot play and press it. The refusal is a float held for <code>Reading.hint</code>, anchored at the GIOCA end of the hand (it follows GIOCA across when the row is mirrored). The copy is <code>playRefusalLabel</code>\'s, verbatim and lower-case as today.',
+  context:'Your turn; you lift a card GIOCA cannot play and press it. The refusal is a float held for <code>Reading.hint</code>, anchored at the GIOCA end of the hand (it follows GIOCA across when the row is mirrored). The copy is <code>playRefusalLabel</code>\'s, verbatim, opening as a sentence (a capital first letter, table review P10).',
   opts:[['place',['above','beside'],['Above GIOCA','Left of GIOCA']],['tone',['neutral','bad'],['Neutral','Bad']]],
   aids:[['text',['short','long'],['Short reason','Long reason']]],
   pick:{place:'above',tone:'bad'},aid:{text:'short'},
