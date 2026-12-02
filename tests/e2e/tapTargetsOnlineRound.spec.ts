@@ -55,7 +55,12 @@ async function expectTransportClear(page: Page) {
   const dock = await page.getByTestId("transport").boundingBox();
   expect(dock, "the replay transport is drawn").not.toBeNull();
   const boxes: [string, NonNullable<Awaited<ReturnType<ReturnType<Page["getByTestId"]>["boundingBox"]>>>][] = [];
-  for (const seat of ["top-seat", "side-seat-left", "side-seat-right"]) {
+  // A two-seat round draws only the top seat; a side seat that exists is checked too.
+  const top = await page.getByTestId("top-seat").boundingBox();
+  expect(top, "top-seat is drawn").not.toBeNull();
+  boxes.push(["top-seat", top!]);
+  for (const seat of ["side-seat-left", "side-seat-right"]) {
+    if ((await page.getByTestId(seat).count()) === 0) continue;
     const box = await page.getByTestId(seat).boundingBox();
     expect(box, `${seat} is drawn`).not.toBeNull();
     boxes.push([seat, box!]);
