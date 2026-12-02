@@ -19,7 +19,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Path } from "react-native-svg";
-import { getLattice, tableScale } from "@/components/cardFaceModel";
+import { getLattice } from "@/components/cardFaceModel";
 import { Avatar } from "@/components/Avatar";
 import { DEFAULT_CARD_BACK } from "@/lib/cosmetics";
 import { CardBacks } from "@/lib/tokens";
@@ -64,8 +64,7 @@ import { MenuButton } from "@/components/MenuButton";
 import { MenuCard } from "@/components/MenuCard";
 import { useEasedPadTop } from "@/components/MenuLayout";
 import { SLIDE_DURATION, TOP_GAP } from "@/components/NotificationBanner";
-import { useDeviceOffline, useTableClaim } from "@/components/OfflineBanner";
-import { OfflinePill } from "@/components/table/notices/hud";
+import { useDeviceOffline } from "@/components/OfflineBanner";
 import { SettingsModal } from "@/components/SettingsModal";
 import { Wordmark } from "@/components/Wordmark";
 import { a11yHidden, a11yState } from "@/lib/a11y";
@@ -297,7 +296,7 @@ function HomeModeTile({
           {locked ? (
             <View style={styles.tileLock} {...a11yHidden()}>
               <Ionicons
-                name={unreachable ? "cloud-offline" : "lock-closed"}
+                name={unreachable ? "warning" : "lock-closed"}
                 size={LOCK_ICON}
                 color={Colors.textSecondary}
                 {...a11yHidden()}
@@ -659,9 +658,8 @@ export default function HomeScreen() {
   const { invites: gameInvites } = useInvites();
   const { t } = useTranslation();
   const isLandscape = useIsLandscape();
-  const { width: windowWidth, height: windowHeight } = useOrientedWindow();
+  const { width: windowWidth } = useOrientedWindow();
   const offline = useDeviceOffline();
-  useTableClaim(offline);
   const bannerBottom = useBannerBottom();
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [activeRoom, setActiveRoom] = useState(false);
@@ -800,12 +798,6 @@ export default function HomeScreen() {
     />
   );
 
-  const pill = offline ? (
-    <View style={styles.offlinePill} testID="home-offline-pill">
-      <OfflinePill scale={tableScale({ width: windowWidth, height: windowHeight })} />
-    </View>
-  ) : null;
-
   const rows = tileRows(menu.tiles, isLandscape);
   const tiles = (
     <View style={styles.tileGrid}>
@@ -873,8 +865,7 @@ export default function HomeScreen() {
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.playGroup}>
-              {pill}
-              {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
+                      {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
               {hero}
               {tiles}
             </View>
@@ -890,7 +881,6 @@ export default function HomeScreen() {
     <Animated.View style={[styles.container, { paddingBottom: bottomPad }, padTopStyle]}>
       {backdrop}
       <HomeTopBar />
-      {pill}
 
       {/* Logo and play are one group, centred in what the bars leave: the
           slack falls above the logo and below the tiles, never between. */}
@@ -1080,7 +1070,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.goldSoft,
   },
   tileReason: { ...Type.caption, color: Colors.textMuted, textAlign: "center" },
-  offlinePill: { alignItems: "center" },
   pillDead: { opacity: Opacity.disabled },
   pillText: { ...Type.label, color: Colors.text },
   pillBadge: {

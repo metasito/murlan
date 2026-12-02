@@ -177,7 +177,7 @@ test("the floating cards survive the rebuild, in both orientations", async ({ pa
   await expect(page.locator('[data-testid="floating-card"]')).toHaveCount(4);
 });
 
-test("offline, the bots tile leads, Online is disabled with its reason, and the pill sits in the layout", async ({
+test("offline, the bots tile leads, Online is disabled with its reason, and the pill clears the hero", async ({
   page,
   context,
   baseURL,
@@ -195,8 +195,6 @@ test("offline, the bots tile leads, Online is disabled with its reason, and the 
     const pill = (await box(page, '[data-testid="offline-banner-text"]'))!;
     const hero = (await box(page, HERO))!;
     expect(pill.y + pill.height, `${viewport.width}px: the offline pill overlaps the hero`).toBeLessThanOrEqual(hero.y);
-    await expect(page.locator('[data-testid="home-offline-pill"]')).toHaveCount(1);
-    await expect(page.locator('[data-testid="offline-banner-text"]'), "the pill is drawn twice").toHaveCount(1);
 
     await setDeviceOffline(context, page, false);
   }
