@@ -6,8 +6,10 @@ import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { drawsOnGpu } from "./drawsOnGpu";
 import { FeltFallback } from "./feltFallback";
+import { LookFelt } from "./lookFelt";
 import type { FeltProps } from "./feltReady";
 import { levelShade } from "./rail";
+import { STILL_LAMP } from "@/lib/tableLook";
 
 const NoSkia = () => null;
 
@@ -43,9 +45,10 @@ export function Felt({ rig, stops, pool, ready, onReady, cards }: FeltProps) {
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {!ready && <FeltFallback stops={stops} pool={pool} sx={rig.sx} sy={rig.sy} />}
+      {STILL_LAMP && <LookFelt stops={stops} pool={pool} sx={rig.sx} sy={rig.sy} />}
+      {!STILL_LAMP && !ready && <FeltFallback stops={stops} pool={pool} sx={rig.sx} sy={rig.sy} />}
       {!ready && <Animated.View testID="felt-level-shade" style={[StyleSheet.absoluteFill, styles.shade, shadeStyle]} />}
-      {skia && (
+      {skia && !STILL_LAMP && (
         <SkiaLoadFailed>
           <Suspense fallback={null}>
             <SkiaFelt lamp={rig.lamp} now={rig.now} tracks={rig.tracks} sx={rig.sx} sy={rig.sy} stops={stops} onReady={onReady} cards={cards} />

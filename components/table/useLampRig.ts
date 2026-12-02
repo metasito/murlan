@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAnimatedReaction, useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { STILL_LAMP } from "@/lib/tableLook";
 import { RoundMoment, Motion } from "@/lib/theme";
 import { useTraceSource } from "@/lib/e2eTrace";
 import { useDuring } from "@/lib/motion";
@@ -186,7 +187,7 @@ export function useLampRig({
   /** A landing that flares (#765) flares the lamp, and a bomb's kicks it, on the contact frame. */
   landing: SharedValue<LandingSignal>;
 }): LampRig {
-  const reduceMotion = usePrefersReducedMotion();
+  const reduceMotion = usePrefersReducedMotion() || STILL_LAMP;
   const reduced = useSharedValue(reduceMotion);
   const resting = restingLamp(pool, deal ? BREATH_FROM : 1);
   const lamp = useSharedValue<Lamp>(resting);
