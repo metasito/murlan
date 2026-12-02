@@ -62,7 +62,6 @@ function transport(overrides: Partial<React.ComponentProps<typeof ReplayTranspor
       onCycleSpeed={NOOP}
       onJump={NOOP}
       onToggleMoves={NOOP}
-      onExit={NOOP}
       t={t}
       {...overrides}
     />
@@ -112,7 +111,7 @@ describe('the replay speed key', () => {
 describe('the replay move list', () => {
   it('marks only the current move as current', async () => {
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={1} onJumpTo={NOOP} onClose={NOOP} t={t} />
+      <ReplayMoveList replay={REPLAY} index={1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={null} t={t} />
     );
     const passed = { name: 'Deleted player', action: t('replay.movePassed') };
 
@@ -123,7 +122,7 @@ describe('the replay move list', () => {
 
   it('reads one row per move, naming the seat and what it did', async () => {
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={-1} onJumpTo={NOOP} onClose={NOOP} t={t} />
+      <ReplayMoveList replay={REPLAY} index={-1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={null} t={t} />
     );
 
     expect(view.getByLabelText(t('replay.moveRowA11yLabel', { n: 1, name: 'Ana', action: 'Single · 3' }))).toBeTruthy();
@@ -137,7 +136,7 @@ describe('the replay move list', () => {
   it('jumps to the move that was tapped', async () => {
     const onJumpTo = jest.fn();
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={0} onJumpTo={onJumpTo} onClose={NOOP} t={t} />
+      <ReplayMoveList replay={REPLAY} index={0} onJumpTo={onJumpTo} onClose={NOOP} viewerSeat={null} t={t} />
     );
 
     await fireEvent.press(
@@ -151,7 +150,7 @@ describe('the replay move list', () => {
 
   it('names the combination and its cards, reusing the rules screen wording', async () => {
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={0} onJumpTo={NOOP} onClose={NOOP} t={t} />
+      <ReplayMoveList replay={REPLAY} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={null} t={t} />
     );
 
     const bombAction = t('replay.movePlayed', {
@@ -167,7 +166,7 @@ describe('the replay move list', () => {
     const joker = { id: 'joker_colored', rank: 'joker_colored', suit: null, isJoker: true };
     const replay = { ...REPLAY, moves: [{ seat: 0, combo: { type: 'single', cards: [joker], strength: 1 }, handCounts: [0, 3] }] } as unknown as ReplayDto;
     const view = await render(
-      <ReplayMoveList replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} t={t} />
+      <ReplayMoveList replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={null} t={t} />
     );
 
     const action = t('replay.movePlayed', { combo: t('term.combo.single'), cards: t('cardView.jokerColored') });
@@ -179,7 +178,7 @@ describe('the replay move list', () => {
     const royal = combo('royal_straight', ['3', '4', '5', '6', '7'].map((r) => card(r, 'hearts')));
     const replay = { ...REPLAY, moves: [REPLAY.moves[2], { seat: 0, combo: royal, handCounts: [0, 3] }] } as ReplayDto;
     const view = await render(
-      <ReplayMoveList replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} t={lt} />
+      <ReplayMoveList replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={null} t={lt} />
     );
 
     const rows = view.getAllByRole('button').filter((b) => /Ana/.test(String(b.props.accessibilityLabel)));
@@ -194,7 +193,7 @@ describe('the replay move list', () => {
 
   it('says so rather than rendering an empty panel when a round has no moves', async () => {
     const view = await render(
-      <ReplayMoveList
+      <ReplayMoveList viewerSeat={null}
         replay={{ ...REPLAY, moves: [] } as ReplayDto}
         index={-1}
         onJumpTo={NOOP}
@@ -207,14 +206,23 @@ describe('the replay move list', () => {
   });
 });
 
-// A spectator needs a way out that owes the table nothing: the rail's own
-// knob is the table's, and #347 has it clipped off the top edge.
+// The table's rail is the replay's one way out; the transport carries none.
 describe('leaving a replay', () => {
-  it('carries an exit of its own, not one buried in the table rail', async () => {
-    const onExit = jest.fn();
-    const view = await transport({ onExit });
+  it('has no exit key of its own beside the table rail', async () => {
+    const view = await transport();
 
-    await fireEvent.press(view.getByLabelText(t('replay.back')));
-    expect(onExit).toHaveBeenCalledTimes(1);
+    expect(view.queryByLabelText(t('replay.back'))).toBeNull();
+  });
+});
+
+describe('the viewer in the move list', () => {
+  it('reads Tu for the viewer seat and the name for everyone else', async () => {
+    const view = await render(
+      <ReplayMoveList replay={REPLAY} index={-1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} t={t} />
+    );
+
+    expect(view.getByLabelText(t('replay.moveRowA11yLabel', { n: 1, name: t('gameShared.you'), action: 'Single · 3' }))).toBeTruthy();
+    expect(view.queryByLabelText(t('replay.moveRowA11yLabel', { n: 1, name: 'Ana', action: 'Single · 3' }))).toBeNull();
+    expect(view.getByLabelText(t('replay.moveRowA11yLabel', { n: 2, name: 'Deleted player', action: t('replay.movePassed') }))).toBeTruthy();
   });
 });

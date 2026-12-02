@@ -25,6 +25,8 @@ import { a11yHidden } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import type { TFn } from "@/lib/i18n";
 import { comboMark, comboName } from "@/lib/comboName";
+import { playerLabel } from "@/components/table/noticeModel";
+import { viewerOwnsSeat } from "@/components/seatLayout";
 
 
 const SCRUB_TRACK_H = 4;
@@ -33,6 +35,7 @@ const SCRUB_THUMB_RING = 2;
 const MARKER_W = 2;
 const MOVE_PANEL_W = 260;
 const MOVE_NUM_W = 28;
+const COUNTER_W = 56;
 
 /** Autoplay rates, cycled by one button rather than spent on a picker. */
 export const REPLAY_SPEEDS = [1, 2, 0.5] as const;
@@ -102,7 +105,11 @@ function ScrubBar({
               { left: `${total > 0 ? clampRatio((moment.index + 1) / total) * 100 : 0}%` },
             ]}
             {...a11yHidden()}
-          />
+          >
+            {moment.kind !== "end" && (
+              <Ionicons name="flame" size={FontSize.xs} color={Colors.gold} style={styles.markerFlame} {...a11yHidden()} />
+            )}
+          </View>
         ))}
       </View>
       <View style={[styles.thumb, { left: `${progress * 100}%` }]} {...a11yHidden()} />
@@ -169,7 +176,6 @@ export function ReplayTransport({
   onCycleSpeed,
   onJump,
   onToggleMoves,
-  onExit,
   t,
 }: {
   index: number;
@@ -185,13 +191,10 @@ export function ReplayTransport({
   onCycleSpeed: () => void;
   onJump: () => void;
   onToggleMoves: () => void;
-  onExit: () => void;
   t: TFn;
 }) {
   return (
     <View style={styles.transport}>
-      <View style={styles.row}>
-        <TransportKey name="close" label={t("replay.back")} onPress={onExit} />
         <TransportKey name="play-skip-back" label={t("replay.restartA11yLabel")} onPress={onRestart} />
         <TransportKey name="chevron-back" label={t("replay.prevA11yLabel")} onPress={() => onStep(-1)} />
         <TransportKey
@@ -217,8 +220,7 @@ export function ReplayTransport({
         <Text style={styles.counter}>
           {index < 0 ? t("replay.start") : t("replay.moveOf", { n: index + 1, total })}
         </Text>
-      </View>
-      <ScrubBar index={index} total={total} moments={moments} onScrub={onScrub} t={t} />
+        <ScrubBar index={index} total={total} moments={moments} onScrub={onScrub} t={t} />
     </View>
   );
 }
@@ -228,6 +230,7 @@ export function ReplayMoveList({
   index,
   onJumpTo,
   onClose,
+  viewerSeat,
   t,
   veiled,
 }: {
@@ -235,6 +238,7 @@ export function ReplayMoveList({
   index: number;
   onJumpTo: (index: number) => void;
   onClose: () => void;
+  viewerSeat: number | null;
   t: TFn;
   veiled?: AccessibilityProps;
 }) {
@@ -244,11 +248,11 @@ export function ReplayMoveList({
         i,
         // The seats handed in here already carry the deleted-player fallback,
         // so a name an account deletion erased cannot reappear in this list.
-        name: replay.seats[move.seat]?.name ?? "",
+        name: playerLabel(viewerOwnsSeat(move.seat, viewerSeat), replay.seats[move.seat]?.name ?? "", t),
         action: moveActionText(replay, i, t),
         mark: comboMark(move.combo?.type),
       })),
-    [replay, t]
+    [replay, viewerSeat, t]
   );
 
   return (
@@ -300,21 +304,17 @@ export function ReplayMoveList({
 
 const styles = StyleSheet.create({
   transport: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    gap: Spacing.xs,
-  },
-  row: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
   },
   button: {
     minWidth: TOUCH_TARGET_MIN,
     minHeight: TOUCH_TARGET_MIN,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: Radius.full,
+    borderRadius: Radius.key,
     backgroundColor: Colors.chipFill,
     borderWidth: 1,
     borderColor: Colors.goldBorder,
@@ -331,9 +331,12 @@ const styles = StyleSheet.create({
     ...Type.caption,
     color: Colors.textSecondary,
     marginLeft: Spacing.xs,
+    minWidth: COUNTER_W,
     fontVariant: ["tabular-nums"],
   },
   scrubHit: {
+    flex: 1,
+    minWidth: 0,
     height: TOUCH_TARGET_MIN,
     justifyContent: "center",
   },
@@ -354,7 +357,8 @@ const styles = StyleSheet.create({
     bottom: -SCRUB_TRACK_H,
     borderRadius: Radius.full,
   },
-  markerBomb: { backgroundColor: Colors.danger },
+  markerBomb: { backgroundColor: Colors.gold },
+  markerFlame: { position: "absolute", top: -FontSize.xs, left: -(FontSize.xs - MARKER_W) / 2 },
   markerEnd: { backgroundColor: Colors.textMuted },
   thumb: {
     position: "absolute",

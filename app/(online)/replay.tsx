@@ -28,6 +28,7 @@ import {
 } from "@/lib/game/replay";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
+import { useAuth } from "@/context/AuthContext";
 
 /** A replay has no actions; the table's handlers are wired to nothing. */
 const NOOP = () => {};
@@ -55,6 +56,7 @@ function ReplayShell({ children }: { children: React.ReactNode }) {
 export default function ReplayScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
   const [index, setIndex] = useState(-1);
   // Every mover but a step forward and playback is a scrub, which the table shows without a move's feedback.
   const [scrubbed, setScrubbed] = useState(false);
@@ -135,6 +137,8 @@ export default function ReplayScreen() {
     [replay, t]
   );
 
+  const viewerSeat = named?.seats.find((s) => s.userId === user?.id)?.seatIndex ?? null;
+
   const moments = useMemo(() => (named ? replayMoments(named) : []), [named]);
 
   const state = useMemo(
@@ -182,9 +186,8 @@ export default function ReplayScreen() {
       onPass={NOOP}
       onQuit={leaveScreen}
       onExchangeGive={NOOP}
-      banners={
-        <>
-        {refreshFailure}
+      banners={refreshFailure}
+      dock={
         <ReplayTransport
           index={index}
           total={total}
@@ -198,10 +201,6 @@ export default function ReplayScreen() {
           onTogglePlay={() => {
             setPlayRequested((p) => !p);
             uiFeedback("selection");
-          }}
-          onExit={() => {
-            uiFeedback("selection");
-            leaveScreen();
           }}
           onCycleSpeed={() => {
             setSpeedIndex((i) => (i + 1) % REPLAY_SPEEDS.length);
@@ -217,7 +216,6 @@ export default function ReplayScreen() {
           }}
           t={t}
         />
-        </>
       }
       overlays={(veiled) =>
         movesOpen ? (
@@ -226,6 +224,7 @@ export default function ReplayScreen() {
             index={index}
             onJumpTo={goTo}
             onClose={() => setMovesOpen(false)}
+            viewerSeat={viewerSeat}
             t={t}
             veiled={veiled}
           />

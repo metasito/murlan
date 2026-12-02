@@ -35,5 +35,13 @@ test("no control is undersized after an online hand — phone landscape", async 
   await page.waitForURL(/replay/, { timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Riproduci" })).toBeVisible();
   await settled(page, 2500);
+  const dock = await page.getByTestId("dock").boundingBox();
+  expect(dock, "the replay transport is drawn").not.toBeNull();
+  for (const seat of ["top-seat", "side-seat-left", "side-seat-right"]) {
+    const box = await page.getByTestId(seat).boundingBox();
+    if (!box) continue;
+    const apart = dock!.y >= box.y + box.height || dock!.y + dock!.height <= box.y || dock!.x >= box.x + box.width || dock!.x + dock!.width <= box.x;
+    expect(apart, `the replay transport overlaps ${seat}`).toBe(true);
+  }
   await sweepSizes(page, "replay", UNDERSIZED_BY_DESIGN);
 });

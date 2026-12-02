@@ -247,6 +247,8 @@ export interface GameTableProps {
   railExtra?: (knobSize: number) => React.ReactNode;
   /** Transient strips under the top bar (the replay's transport). */
   banners?: React.ReactNode;
+  /** A strip standing on the hand zone's top edge, clear of every seat (the replay's transport). */
+  dock?: React.ReactNode;
   /** The server's refusal, floated while it stands (online only). */
   error?: ServerError | null;
   /** How many times the viewer's turn was passed for them: each new count floats the pass under its own title. */
@@ -310,6 +312,7 @@ export function GameTable({
   disconnectedSeats = NO_DISCONNECTS,
   railExtra,
   banners,
+  dock,
   error = null,
   autoPassed = 0,
   endMatchVote = null,
@@ -1170,6 +1173,16 @@ export function GameTable({
           <A11yVeil veil={behindVeil}>{banners}</A11yVeil>
         </View>
 
+        {dock && (
+          <View
+            testID="dock"
+            {...behindVeil}
+            style={[styles.dock, { left: layout.dock.x, top: layout.dock.y, width: layout.dock.w, height: layout.dock.h }]}
+          >
+            <A11yVeil veil={behindVeil}>{dock}</A11yVeil>
+          </View>
+        )}
+
 
         {/* Same coordinates, overflow visible so slots and buttons can extend out.
             `dataSet` and not `accessibilityLabel`: this sentence is the browser
@@ -1376,6 +1389,7 @@ const styles = StyleSheet.create({
     zIndex: BANNER_BAND_Z,
     pointerEvents: "box-none",
   },
+  dock: { position: "absolute", justifyContent: "center", zIndex: BANNER_BAND_Z, pointerEvents: "box-none" },
   voteSpot: { position: "absolute", zIndex: BANNER_BAND_Z },
   roundResult: { alignItems: "flex-end" },
 
