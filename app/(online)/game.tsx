@@ -205,9 +205,10 @@ export default function OnlineGameScreen() {
         ? { notRecorded: true }
         : undefined;
   const nextRoundVotes = rematchVoteState?.votes ?? [];
-  const voteRematchNow = () => {
+  const votedNext = nextRoundVotes.includes(myUserId);
+  const voteRematchNow = (wants = true) => {
     uiFeedback("medium");
-    voteRematch();
+    voteRematch(wants);
   };
 
   return (
@@ -225,9 +226,9 @@ export default function OnlineGameScreen() {
               again: matchState.continues
                 ? {
                     testID: "btn-rivincita",
-                    onPress: voteRematchNow,
+                    onPress: () => voteRematchNow(!votedNext),
                     tally: {
-                      voted: nextRoundVotes.includes(user?.id ?? ""),
+                      voted: votedNext,
                       votes: nextRoundVotes.length,
                       total: rematchVoteState?.total ?? gameState.players.length,
                     },
@@ -295,10 +296,10 @@ export default function OnlineGameScreen() {
       roundVote={
         roundOnTable && !leftTable
           ? {
-              voted: nextRoundVotes.includes(user?.id ?? ""),
+              voted: votedNext,
               votes: nextRoundVotes.length,
               total: rematchVoteState?.total ?? gameState.players.length,
-              onPress: voteRematchNow,
+              onPress: () => voteRematchNow(),
               deadline:
                 rematchVoteState?.secondsRemaining === undefined
                   ? undefined

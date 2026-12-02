@@ -160,7 +160,8 @@ interface OnlineGameContextValue {
     botPersonality?: BotPersonalityId;
     matchLength?: MatchLength;
   }) => void;
-  voteRematch: () => void;
+  /** Vote for the next round or match, or withdraw that vote. */
+  voteRematch: (wants?: boolean) => void;
   /**
    * Vote to end the match outright, or withdraw that vote — offered only
    * once a seat has been vacated.
@@ -858,8 +859,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     deliver("room:start", opts);
   }, [deliver]);
 
-  const voteRematch = useCallback(() => {
-    deliver("game:rematch_vote");
+  const voteRematch = useCallback((wants = true) => {
+    deliver("game:rematch_vote", { wants });
   }, [deliver]);
 
   const voteToEndMatch = useCallback((wants: boolean) => {

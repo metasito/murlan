@@ -152,8 +152,8 @@ export interface IntentSchemas {
   "room:start": typeof Inbound.RoomStartSchema;
   "game:play": typeof Inbound.GamePlaySchema;
   "game:pass": typeof Inbound.GamePassSchema;
-  "game:rematch_vote": typeof Inbound.NoPayloadSchema;
-  "game:end_match_vote": typeof Inbound.GameEndMatchVoteSchema;
+  "game:rematch_vote": typeof Inbound.GameVoteSchema;
+  "game:end_match_vote": typeof Inbound.GameVoteSchema;
   "game:rejoin": typeof Inbound.GameRejoinSchema;
   "game:reaction": typeof Inbound.GameReactionSchema;
   "game:exchange_give_card": typeof Inbound.GameExchangeGiveCardSchema;
