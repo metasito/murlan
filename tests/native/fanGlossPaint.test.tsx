@@ -1,4 +1,4 @@
-// tests/native/fanGlossPaint.test.ts — the fan's gloss picture, recorded onto a canvas that counts: every back is lit
+// tests/native/fanGlossPaint.test.tsx — the fan's gloss picture, recorded onto a canvas that counts: every back is lit
 // once inside its own clip, what a later back covers is cut out of it, and the sprite's glint is drawn only with a sprite.
 import { describe, it, expect } from '@jest/globals';
 import type { SkCanvas, SkShader } from '@shopify/react-native-skia';
