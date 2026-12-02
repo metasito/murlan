@@ -8,7 +8,7 @@ import { endMatchByAgreement } from "./roundOver.ts";
 import { vacateSeat } from "./gameTurn.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
 import { castEndMatchVote } from "./seatLedger.ts";
-import { castRematchVote, clearRematchVotes, withdrawRematchVote } from "./matchLedger.ts";
+import { castRematchVote, clearRematchVotes, isDealing, withdrawRematchVote } from "./matchLedger.ts";
 import { dealFirstSeatFor, openingAfter, seatsOf, startRound } from "../../lib/game/gameEngine.ts";
 import { dealRound } from "./dealRound.ts";
 import type { TableAction } from "./tableActions.ts";
@@ -98,8 +98,8 @@ export async function rematchVoteAction(
 ): Promise<Outcome> {
   const { roomId, userId, wants } = action;
   // A withdrawal that lands after the deal has nothing left to take back.
-  if (!wants && !game.gameState.roundOver) return OK;
-  if (!game.gameState.roundOver) return { ok: false, code: "NO_LIVE_GAME" };
+  if (!wants && (!game.gameState.roundOver || isDealing(game))) return OK;
+  if (!game.gameState.roundOver || isDealing(game)) return { ok: false, code: "NO_LIVE_GAME" };
   if (seatOfUser(game.playerMap, userId) === null) return { ok: false, code: "NOT_SEATED" };
 
   if (!wants) {
@@ -130,6 +130,7 @@ export async function endMatchVoteAction(
   action: Extract<TableAction, { kind: "endMatchVote" }>
 ): Promise<Outcome> {
   const { roomId, userId, wants } = action;
+  if (isDealing(game)) return { ok: false, code: "NO_LIVE_GAME" };
   if (seatOfUser(game.playerMap, userId) === null) return { ok: false, code: "NOT_SEATED" };
   if (game.vacatedSeats.size === 0) return { ok: false, code: "NO_VACANCY_TO_END" };
 

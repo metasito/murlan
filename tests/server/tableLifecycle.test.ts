@@ -6,6 +6,7 @@ import { activeGames } from "../../server/game/gameRoom.ts";
 import { arm, clearAllTimersForUser, clearRoomTimers, pending, seatKey, usersInLobbyGrace } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { refuse } from "../../server/shared/refusal.ts";
+import { rematchVoteAction, endMatchVoteAction } from "../../server/game/tableVotes.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
 import { packPersistedState } from "../../shared/persistedEnvelope.ts";
@@ -280,6 +281,55 @@ describe("the host starting another match at a table whose match is over", () =>
     assert.notEqual(next, old);
     assert.equal(old.rematchVotes.size, 0, "the finished match's tally outlived it");
     assert.equal(next.gameState.roundOver, false);
+  });
+
+  test("a vote landing while the new match is being dealt is refused, not recorded against the finished one", async (t) => {
+    const { rt, sent } = useTable(t);
+    const old = finished({ rematchVotes: new Set(["besi"]) });
+    const close = roomStore.closeForStart;
+    t.mock.method(roomStore, "closeForStart", async (...args: Parameters<typeof close>) => {
+      const late = { id: "late", kind: "rematchVote" as const, roomId: ROOM, userId: "besi", wants: true };
+      assert.deepEqual(await rematchVoteAction(rt, old, late), { ok: false, code: "NO_LIVE_GAME" });
+      assert.deepEqual(await endMatchVoteAction(rt, old, { ...late, kind: "endMatchVote" }), { ok: false, code: "NO_LIVE_GAME" });
+      return close(...args);
+    });
+    assert.deepEqual(await startMatchAction(rt, start()), { ok: true });
+    assert.equal(old.rematchVotes.size, 0);
+    assert.equal(sent.filter((e) => e.event === "game:vote_state").length, 1, "only the host's own start was announced");
+  });
+
+  test("a second start landing while the first is being dealt is refused and casts no vote", async (t) => {
+    const { rt } = useTable(t);
+    const old = finished({ rematchVotes: new Set(["besi"]) });
+    const close = roomStore.closeForStart;
+    let second: unknown;
+    t.mock.method(roomStore, "closeForStart", async (...args: Parameters<typeof close>) => {
+      second = await startMatchAction(rt, start());
+      assert.equal(old.rematchVotes.size, 0);
+      return close(...args);
+    });
+    assert.deepEqual(await startMatchAction(rt, start()), { ok: true });
+    assert.deepEqual(second, refuse("MATCH_IN_PROGRESS"));
+  });
+
+  test("a refused start tells the room its discarded votes are gone", async (t) => {
+    const { rt, sent } = useTable(t);
+    finished({ rematchVotes: new Set(["besi"]) });
+    t.mock.method(roomStore, "closeForStart", async () => ({ ok: false as const, reason: "not_waiting" as const }));
+    await startMatchAction(rt, start());
+    const states = sent.filter((e) => e.event === "game:vote_state");
+    assert.equal(states.length, 2, "the host's start, then the discard");
+    assert.deepEqual((states[1].payload as { votes: string[] }).votes, []);
+  });
+
+  test("a refused start gives the table its votes back to cast", async (t) => {
+    const { rt } = useTable(t);
+    const old = finished({ rematchVotes: new Set(["besi"]) });
+    t.mock.method(roomStore, "closeForStart", async () => ({ ok: false as const, reason: "not_waiting" as const }));
+    assert.deepEqual(await startMatchAction(rt, start()), { ok: false, code: "ROOM_NOT_WAITING" });
+    const vote = { id: "v", kind: "rematchVote" as const, roomId: ROOM, userId: "besi", wants: true };
+    assert.deepEqual(await rematchVoteAction(rt, old, vote), { ok: true });
+    assert.deepEqual([...old.rematchVotes], ["besi"]);
   });
 
   test("a host who no longer holds a seat does not vote for anyone", async (t) => {

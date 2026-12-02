@@ -32,6 +32,26 @@ export function clearRematchVotes(game: OnlineGameState): void {
   match(game).rematchVotes.clear();
 }
 
+const dealing = new WeakSet<OnlineGameState>();
+
+/**
+ * Discards the tally and holds the table's votes shut until `endDeal`, for a
+ * deal that awaits after the discard. A vote taken in that gap would be counted
+ * for a round it was never cast for.
+ */
+export function beginDeal(game: OnlineGameState): void {
+  clearRematchVotes(game);
+  dealing.add(game);
+}
+
+export function endDeal(game: OnlineGameState): void {
+  dealing.delete(game);
+}
+
+export function isDealing(game: OnlineGameState): boolean {
+  return dealing.has(game);
+}
+
 export function applyRoundFold(
   game: OnlineGameState,
   result: Pick<ResolveRoundEndResult, "cumulativeScores" | "matchTarget" | "matchOver">
