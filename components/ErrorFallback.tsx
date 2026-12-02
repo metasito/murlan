@@ -89,7 +89,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
           label: restarting ? t("errorFallback.restarting") : t("errorFallback.restart"),
           onPress: handleRestart,
           loading: restarting,
-          icon: "refresh",
+          icon: <Ionicons name="refresh" size={18} color={Colors.bg} {...a11yHidden()} />,
           hint: t("errorFallback.restartA11yHint"),
         }}
         secondary={{

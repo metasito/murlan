@@ -13,12 +13,11 @@ type NoticeAction = {
   hint?: string;
   loading?: boolean;
   disabled?: boolean;
-  icon?: IconName;
+  icon?: React.ReactNode;
 };
 
 const DISC = 84;
 const GLYPH = 40;
-const ACTION_ICON = 18;
 const CONTENT_MAX_W = 420;
 
 /**
@@ -61,11 +60,7 @@ export function TerminalNotice({
               loading={primary.loading}
               disabled={primary.disabled}
               hint={primary.hint}
-              icon={
-                primary.icon && !primary.loading ? (
-                  <Ionicons name={primary.icon} size={ACTION_ICON} color={Colors.bg} {...a11yHidden()} />
-                ) : undefined
-              }
+              icon={primary.loading ? undefined : primary.icon}
             />
           ) : null}
           {secondary ? (
