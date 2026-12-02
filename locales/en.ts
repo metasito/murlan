@@ -454,9 +454,6 @@ export const en = {
   "matchBoard.provisional_one": "Provisional – 1 more round",
   "matchBoard.provisional_other": "Provisional – {{count}} more rounds",
   "matchBoard.ratingSpoken": "{{delta}}, now {{rating}}",
-  "matchBoard.notRecorded": "Round not recorded",
-  "matchBoard.tooManyBots": "too many bots at the table",
-  "matchBoard.notRecordedSpoken": "This round was not recorded: too many bots at the table.",
   "matchBoard.finished": "You · {{position}} of {{total}}",
 
   // ----------------------------------------------------- gameSettingsSheet.*

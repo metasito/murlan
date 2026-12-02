@@ -45,3 +45,22 @@ describe('the match board keys', () => {
     expect(order).toEqual(['btn-home', 'btn-new-match']);
   });
 });
+
+describe('the match board, once the viewer has voted for the rematch', () => {
+  const voted = { votes: 1, total: 2, voted: true };
+  const again = (tally?: typeof voted) => ({ onHome: () => {}, again: { onPress: () => {}, testID: 'btn-rivincita', tally } });
+
+  it('wears the check of the vote notice, not the primary key fill', async () => {
+    await render(<MatchBoardButtons actions={again(voted)} unit={1} live />);
+    expect(screen.getByTestId('board-vote-check', HIDDEN)).toBeTruthy();
+    expect(screen.getByTestId('btn-rivincita', HIDDEN).props.accessibilityState).toMatchObject({ selected: true, disabled: true });
+    expect(screen.queryByTestId('board-key-fill', HIDDEN)).toBeNull();
+    expect(screen.getByText(t('roundOverOverlay.nextRoundWaiting', { count: 1, total: 2 }), HIDDEN)).toBeTruthy();
+  });
+
+  it('keeps the fill and no check before the vote', async () => {
+    await render(<MatchBoardButtons actions={again({ ...voted, voted: false, votes: 0 })} unit={1} live />);
+    expect(screen.queryByTestId('board-vote-check', HIDDEN)).toBeNull();
+    expect(screen.getByTestId('board-key-fill', HIDDEN)).toBeTruthy();
+  });
+});

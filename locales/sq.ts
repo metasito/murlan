@@ -455,9 +455,6 @@ export const sq: Record<keyof typeof en, string> = {
   "matchBoard.provisional_one": "I përkohshëm – edhe 1 raund",
   "matchBoard.provisional_other": "I përkohshëm – edhe {{count}} raunde",
   "matchBoard.ratingSpoken": "{{delta}}, tani {{rating}}",
-  "matchBoard.notRecorded": "Raundi nuk u regjistrua",
-  "matchBoard.tooManyBots": "shumë bot-ë në tavolinë",
-  "matchBoard.notRecordedSpoken": "Ky raund nuk u regjistrua: shumë bot-ë në tavolinë.",
   "matchBoard.finished": "Ti · {{position}} nga {{total}}",
 
   // ----------------------------------------------------- gameSettingsSheet.*

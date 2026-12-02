@@ -254,7 +254,7 @@ describe('the viewer rating under the winner', () => {
     expect(screen.getByTestId('match-rating-delta', HIDDEN)).toHaveTextContent('−8');
     expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('1192', { exact: false });
     expect(screen.getByText(t('matchBoard.provisional_other', { count: 2 }), HIDDEN)).toBeTruthy();
-    expect(screen.queryByText(t('matchBoard.notRecorded'), HIDDEN)).toBeNull();
+    expect(screen.queryByText(t('room.botsUnrecordedNote'), HIDDEN)).toBeNull();
     expect(spoken()).toContain(t('matchBoard.ratingSpoken', { delta: '−8', rating: 1192 }));
     await view.unmount();
   });
@@ -268,16 +268,15 @@ describe('the viewer rating under the winner', () => {
 
   it('says when the hand was not recorded, with no delta', async () => {
     const view = await settle('online', lastRound({ recorded: false }));
-    expect(screen.getByText(t('matchBoard.notRecorded'), HIDDEN)).toBeTruthy();
-    expect(screen.getByText(t('matchBoard.tooManyBots'), HIDDEN)).toBeTruthy();
+    expect(screen.getByText(t('room.botsUnrecordedNote'), HIDDEN)).toBeTruthy();
     expect(screen.queryByTestId('match-rating-delta', HIDDEN)).toBeNull();
-    expect(spoken()).toContain(t('matchBoard.notRecordedSpoken'));
+    expect(spoken()).toContain(t('room.botsUnrecordedNote'));
     await view.unmount();
   });
 
   it('says nothing about a match the server closed unscored', async () => {
     const view = await settle('online', lastRound({ recorded: false, matchContinues: false }));
-    expect(screen.queryByText(t('matchBoard.notRecorded'), HIDDEN)).toBeNull();
+    expect(screen.queryByText(t('room.botsUnrecordedNote'), HIDDEN)).toBeNull();
     await view.unmount();
   });
 
@@ -287,7 +286,7 @@ describe('the viewer rating under the winner', () => {
   ])('shows neither on an offline table, with %s online round standing', async (_, round) => {
     const view = await settle('offline', round, true);
     expect(screen.queryByTestId('match-rating', HIDDEN)).toBeNull();
-    expect(screen.queryByText(t('matchBoard.notRecorded'), HIDDEN)).toBeNull();
+    expect(screen.queryByText(t('room.botsUnrecordedNote'), HIDDEN)).toBeNull();
     await view.unmount();
   });
 });
