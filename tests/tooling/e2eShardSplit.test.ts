@@ -429,9 +429,9 @@ describe("the plan prices each spec by its latest green run", () => {
   test("the check exits red on a problem and green on none, refuses to run on less, and reds an unread base", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "e2e-check-"));
     try {
-      // A spec merged since the weekly commit is priced at nothing, so a stale file cannot red this however many have merged.
+      // Every spec at five seconds: the repo's real prices would make the verdict depend on how many specs main has measured.
       const prices = path.join(dir, "t.json");
-      writeFileSync(prices, JSON.stringify({ ...at(0, specFilesIn(E2E_DIR)), ...readTimings() }));
+      writeFileSync(prices, JSON.stringify(at(5, specFilesIn(E2E_DIR))));
       const check = (...args: string[]) => shardCli("check", ...args);
       assert.equal(check('["the split was guessed"]', prices, prices, "", "").status, 1);
       assert.equal(check("[]", prices, prices, "", "").status, 0);
@@ -476,8 +476,8 @@ describe("the plan prices each spec by its latest green run", () => {
         writeFileSync(path.join(dir, "t.json"), JSON.stringify(timings));
         return path.join(dir, "t.json");
       };
-      // A spec merged since the weekly commit is priced at nothing, so a stale file cannot red this however many have merged.
-      const measured = { ...at(0, specFilesIn(E2E_DIR)), ...readTimings() };
+      // Every spec at five seconds: the repo's real prices would make the verdict depend on how many specs main has measured.
+      const measured = at(5, specFilesIn(E2E_DIR));
       assert.equal(shardCli("judge", write(measured)).status, 0);
       const lopsided = shardCli("judge", write({ ...measured, [specFilesIn(E2E_DIR)[0]]: 500 }));
       assert.equal(lopsided.status, 1);
