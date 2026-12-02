@@ -1,8 +1,8 @@
 // tests/e2e/offlineBannerFit.spec.ts — the offline pill off the table (G2: offline.shape=pill
-// offline.tone=solid), in every locale: at the table's font-scale cap, what an OS text size of 3.1
-// becomes, its words stay inside the plate; the pill stays inside the viewport and covers no
-// control, on home and on a standing menu screen. Only a browser runs flexbox; tests/native/offlineBannerLargeText.test.tsx pins the cap
-// and the paint.
+// offline.tone=solid) on a menu screen, and home's own inline banner in its place there, in every
+// locale: at the table's font-scale cap, what an OS text size of 3.1 becomes, the words stay inside
+// the plate; the plate stays inside the viewport and covers no control, standing and lying down.
+// Only a browser runs flexbox; tests/native/offlineBannerLargeText.test.tsx pins the cap and the paint.
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
@@ -12,6 +12,8 @@ import { setDeviceOffline } from "./helpers/deviceNetwork";
 
 const PILL = '[data-testid="notice-offline"]';
 const TEXT = '[data-testid="offline-banner-text"]';
+const HOME_BANNER = '[data-testid="home-offline-banner"]';
+const HOME_BANNER_TEXT = '[data-testid="home-offline-banner-body"]';
 const EXTRAS = pathToFileURL(path.resolve(__dirname, "fixtures", "notice-extras", "index.html")).href;
 const TABLE_FONT_SCALE_MAX = 1.2;
 const EPS = 1;
@@ -38,8 +40,8 @@ const fullyShown = (page: Page, selector: string) =>
     )
     .toBe(1);
 
-/** The pill's box after its words take the capped scale, where its words end and its padding starts, and every control it covers. */
-function measure(page: Page, factor: number) {
+/** The plate's box after its words take the capped scale, where its words end and its padding starts, and every control it covers. */
+function measure(page: Page, factor: number, plate = PILL, words = TEXT) {
   return page.evaluate(
     ([pillSel, textSel, factor]) => {
       const text = document.querySelector<HTMLElement>(textSel)!;
@@ -56,15 +58,18 @@ function measure(page: Page, factor: number) {
         .map(({ name }) => name);
       return { box: { x: r.left, y: r.top, w: r.width, h: r.height }, textRight, inner, controls: focusable.length, covered };
     },
-    [PILL, TEXT, factor] as const
+    [plate, words, factor] as const
   );
 }
 
-const SCREENS = [...VIEWPORTS.map((viewport) => ({ path: "/", viewport })), { path: "/rules", viewport: VIEWPORTS[0] }];
+const SCREENS = VIEWPORTS.flatMap((viewport) => [
+  { path: "/", viewport, plate: HOME_BANNER, words: HOME_BANNER_TEXT },
+  { path: "/rules", viewport, plate: PILL, words: TEXT },
+]);
 
-for (const { path: screenPath, viewport } of SCREENS) {
+for (const { path: screenPath, viewport, plate, words } of SCREENS) {
   for (const locale of LOCALES) {
-    test(`the offline pill at the font cap, ${locale}, ${screenPath}, ${viewport.width}x${viewport.height}`, async ({ browser, baseURL }) => {
+    test(`the offline plate at the font cap, ${locale}, ${screenPath}, ${viewport.width}x${viewport.height}`, async ({ browser, baseURL }) => {
       test.setTimeout(120_000);
       const context = await browser.newContext({ locale, viewport });
       const page = await context.newPage();
@@ -75,17 +80,17 @@ for (const { path: screenPath, viewport } of SCREENS) {
           await page.getByRole("button").first().waitFor();
         }
         await setDeviceOffline(context, page, true);
-        await fullyShown(page, PILL);
-        const m = await measure(page, TABLE_FONT_SCALE_MAX);
+        await fullyShown(page, plate);
+        const m = await measure(page, TABLE_FONT_SCALE_MAX, plate, words);
         await setDeviceOffline(context, page, false);
 
         const box: Box = m.box;
         expect(m.controls, "the screen has controls to keep clear of").toBeGreaterThan(0);
         expect(m.textRight, "its words run past the plate's padding").toBeLessThanOrEqual(m.inner + EPS);
-        expect(box.x, `the pill ${JSON.stringify(box)} leaves the viewport on the left`).toBeGreaterThanOrEqual(-EPS);
+        expect(box.x, `the plate ${JSON.stringify(box)} leaves the viewport on the left`).toBeGreaterThanOrEqual(-EPS);
         expect(box.y).toBeGreaterThanOrEqual(-EPS);
-        expect(box.x + box.w, `the pill ${JSON.stringify(box)} leaves the viewport on the right`).toBeLessThanOrEqual(viewport.width + EPS);
-        expect(m.covered, "the pill covers these controls").toEqual([]);
+        expect(box.x + box.w, `the plate ${JSON.stringify(box)} leaves the viewport on the right`).toBeLessThanOrEqual(viewport.width + EPS);
+        expect(m.covered, "the plate covers these controls").toEqual([]);
       } finally {
         await context.close();
       }
@@ -112,6 +117,8 @@ test("the offline pill sits where G2's #n-offline does, and is as tall", async (
   const page = await context.newPage();
   try {
     await openApp(page, baseURL!);
+    await page.goto(`${baseURL}/rules`);
+    await page.getByRole("button").first().waitFor();
     await setDeviceOffline(context, page, true);
     await fullyShown(page, PILL);
     const got = (await measure(page, 1)).box;

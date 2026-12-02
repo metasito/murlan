@@ -269,6 +269,7 @@ export const en = {
 
   // ---------------------------------------------------------- offlineBanner.*
   "offlineBanner.text": "No internet",
+  "offlineBanner.homeBody": "You can play against the bots until you're back online.",
 
   // -------------------------------------------------------- sessionReplaced.*
   "sessionReplaced.title": "Session opened elsewhere",
