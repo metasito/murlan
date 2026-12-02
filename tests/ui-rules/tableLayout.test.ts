@@ -3,7 +3,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { BACK_SCALE, CARD_H, FIELD_SCALE, HAND_SCALE, handCardSize } from "../../components/cardFaceModel.ts";
+import { BACK_SCALE, CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize } from "../../components/cardFaceModel.ts";
 import { chosenLift, layoutHandRow } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { drawnFanBounds, fanPoint, seatFanArc } from "../../components/fanGeometry.ts";
@@ -27,6 +27,7 @@ import { readThrownPlay } from "../../components/table/throws.ts";
 import { sideSlotHeight, topBandHeight } from "../../components/tableFrame.ts";
 import { noticeBox } from "../../components/table/noticeModel.ts";
 import { transportPlan, MIN_SCRUB_W } from "../../components/replayDock.ts";
+import { pileSlots } from "../../components/flightPose.ts";
 import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { clientSources, scanSources } from "../helpers/sourceScan.ts";
@@ -267,6 +268,20 @@ describe("the replay dock", () => {
       assert.ok(l.dock.y >= l.topBand.y + l.topBand.h - 1e-6, "the dock is clear of the top seat's band");
       assert.ok(transportPlan(l.dock.w).scrubW >= MIN_SCRUB_W, `the scrub bar is ${transportPlan(l.dock.w).scrubW} wide`);
     });
+  }
+});
+
+test("the dock clears the pile's cards at every turn pileSlots gives them, up to the widest play", () => {
+  for (const [width, height] of [[568, 320], [667, 375], [844, 390], [956, 440], [1112, 834]] as const) {
+    const l = phoneTable(width, height, NO_INSETS);
+    const [w, h] = [CARD_W(l.scale * FIELD_SCALE), CARD_H(l.scale * FIELD_SCALE)];
+    for (let n = 1; n <= WIDEST_DEAL; n++) {
+      for (const slot of pileSlots(n, w, l.frame.fieldRoomW, h)) {
+        const r = (slot.rot * Math.PI) / 180;
+        const foot = l.anchors.pile.y + slot.y + (h * Math.cos(r) + w * Math.abs(Math.sin(r))) / 2;
+        assert.ok(l.dock.y >= foot - 1e-6, `${width}×${height}, ${n} cards: a card's corner reaches ${foot - l.dock.y} into the dock`);
+      }
+    }
   }
 });
 
