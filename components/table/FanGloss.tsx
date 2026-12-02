@@ -78,6 +78,14 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
     const elements = () => [fadeANode, fadeBNode, spotNode].map((n) => n.current as unknown as Element | null).filter((e): e is Element => !!e);
     const steer = (to: { place: number } | { paused: boolean }) => elements().forEach((e) => steerAmbient(e, to));
     const place = () => ({ place: placeOf(track, tracks.rig.clock()) });
+    // A hidden page or a paused table steps no rig while its animation keeps the clock: hold it, and put it where the rig is on return.
+    const standOrPlay = () => {
+      if (tracks.halted()) steer({ paused: true });
+      else {
+        steer(place());
+        steer({ paused: false });
+      }
+    };
     // The animation starts when the commit does, not when the track was baked: it is moved to where the rig is the frame it exists.
     let started = false;
     let cancel = () => {};
@@ -85,7 +93,7 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
       const first = elements()[0];
       if (first && ambientPlace(first) !== null) {
         started = true;
-        return steer(place());
+        return standOrPlay();
       }
       // A track that never starts is given up, as the felt's end B is: the backs draw their own, rather than rebaking every check for ever.
       if (left > 1) cancel = afterFrames(1, () => start(left - 1));
@@ -95,24 +103,16 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
     // The rig steps at most `MAX_DT` a frame, so a page that stalls runs it behind the clock the animation keeps: hold them together.
     const check = setInterval(() => {
       const first = elements()[0];
-      if (!started || !first || tracks.live()) return;
+      if (!started || !first || tracks.live() || tracks.halted()) return;
       const next = steering(track, ambientPlace(first), tracks.rig.clock());
       if (next.kind === "rebake") tracks.rebake();
       else if (next.kind === "steer") steer({ place: next.place });
     }, DRIFT_CHECK_MS);
-    // A hidden page steps no rig while its animation keeps the clock: hold it, and put it where the rig is on return.
-    const visibility = () => {
-      if (document.hidden) steer({ paused: true });
-      else {
-        steer(place());
-        steer({ paused: false });
-      }
-    };
-    document.addEventListener("visibilitychange", visibility);
+    const unhalt = tracks.onHalt(standOrPlay);
     return () => {
       cancel();
       clearInterval(check);
-      document.removeEventListener("visibilitychange", visibility);
+      unhalt();
     };
   }, [reduceMotion, gaveUp, track, tracks, fadeANode, fadeBNode, spotNode]);
 

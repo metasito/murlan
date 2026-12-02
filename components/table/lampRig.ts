@@ -343,7 +343,7 @@ export interface LampHold extends LampNow {
   held(): boolean;
   /** Carries the rig's own lamp `s` on to now if it was held, and leaves it to the rig's steps again. */
   resume(s: Lamp): void;
-  /** The page shows or is hidden: a hidden page steps no rig, so a held clock stops with it. */
+  /** The tracks play or stand (`GlossTracks.halted`): a hidden page steps no rig and a paused table plays no track, so a held clock stops with them. */
   shown(visible: boolean): void;
 }
 
@@ -396,6 +396,12 @@ export function createLampHold(lamp: { get(): Lamp }, reduced: { get(): boolean 
 
 /** Seconds a resting table goes untouched before the sway and the motes stop until the next touch or move: a turn's deadline, so only an untimed offline turn waits this long. */
 export const REST_PAUSE_S = TURN_TIMEOUT_MS / 1000;
+
+/** Seconds before a resting table last touched or moved at `touchedT` pauses, at `t` on the same rig clock: 0 once it does. */
+export function untilRestPause(t: number, touchedT: number): number {
+  "worklet";
+  return Math.max(0, touchedT + REST_PAUSE_S - t);
+}
 
 const FELT_SCAN_S = 1 / 120;
 const FELT_SCAN_MAX_S = 2;

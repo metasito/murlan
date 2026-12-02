@@ -128,20 +128,20 @@ export function EndB({ lamp, tracks, settle, content, side, host, canvas: skia }
       if (next.kind === "rebake") bake();
       else if (next.kind === "steer") steerAmbient(element, { place: next.place });
     }, DRIFT_CHECK_MS);
-    // A hidden page steps no rig while its animation keeps the clock: hold it, and put it where the rig is on return.
+    // A hidden page or a paused table steps no rig while its animation keeps the clock: hold it, and put it where the rig is on return.
     const visibility = () => {
-      if (document.hidden) steer({ paused: true });
+      if (tracks.halted()) steer({ paused: true });
       else {
         steer();
         steer({ paused: false });
       }
     };
-    document.addEventListener("visibilitychange", visibility);
+    const unhalt = tracks.onHalt(visibility);
     return () => {
       live = false;
       cancels.forEach((cancel) => cancel());
       clearInterval(check);
-      document.removeEventListener("visibilitychange", visibility);
+      unhalt();
       hide();
       setPlaying(null);
     };

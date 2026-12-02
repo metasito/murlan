@@ -6,7 +6,7 @@ import { useTraceSource } from "@/lib/e2eTrace";
 import { useDuring } from "@/lib/motion";
 import { AppState, Platform } from "react-native";
 import { flareKindFor } from "@/components/impact";
-import { createLampHold, designScale, GLIDE, lampControls, lampMoved, lampSettled, REST_PAUSE_S, restingLamp, resumeLamp, stepLamp, untilFeltStep, steppedLamp, type Lamp, type LampHold, type LampNow, type LampTarget, type LevelOwner, type Oval, type Pool } from "./lampRig";
+import { createLampHold, designScale, GLIDE, lampControls, lampMoved, lampSettled, restingLamp, resumeLamp, stepLamp, untilFeltStep, untilRestPause, steppedLamp, type Lamp, type LampHold, type LampNow, type LampTarget, type LevelOwner, type Oval, type Pool } from "./lampRig";
 import { createGlossTracks, type GlossTracks } from "./glossTrackStore";
 import { endsCarry, isRested, restLight } from "./restEnds";
 import { glossLightOf, nextGlossLight, nextShadeLevel, nextStillLight, type GlossLight } from "./cardGloss";
@@ -41,7 +41,7 @@ export interface LampRig extends LampNow {
   freeze(amount: number): void;
   /** The viewer touched the table: a sway paused after `REST_PAUSE_S` untouched plays again. */
   touch(): void;
-  /** Native only: true while the resting table has paused its sway, until the next touch or move; the motes sleep with it. */
+  /** True while the resting table has paused its sway, until the next touch or move: the motes sleep with it, and on web every track halts (`GlossTracks.halted`). */
   paused: SharedValue<boolean>;
 }
 
@@ -73,7 +73,7 @@ function catchUp(s: Lamp, doze: Doze, reduced: boolean): void {
   resumeLamp(s, (performance.now() - since) / 1000, reduced);
 }
 
-function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight>, stillLight: SharedValue<GlossLight>, shadeLevel: SharedValue<number>, reduced: SharedValue<boolean>, tracks: GlossTracks | undefined, hold: LampHold | undefined, doze: Doze | undefined) {
+function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight>, stillLight: SharedValue<GlossLight>, shadeLevel: SharedValue<number>, reduced: SharedValue<boolean>, tracks: GlossTracks | undefined, hold: LampHold | undefined, doze: Doze | undefined, onHold: (() => void) | undefined) {
   return (frame: FrameInfo): boolean => {
     "worklet";
     const s = lamp.value;
@@ -93,10 +93,11 @@ function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight
     if (level !== null) shadeLevel.value = level;
     if (hold && tracks && endsCarry(s, tracks.ends.value, reduced.value)) {
       hold.hold();
+      onHold?.();
       return false;
     }
     if (doze && !reduced.value && isRested(s)) {
-      if (s.t - doze.touchedT.value >= REST_PAUSE_S) {
+      if (untilRestPause(s.t, doze.touchedT.value) === 0) {
         doze.paused.value = true;
         return false;
       }
@@ -106,6 +107,48 @@ function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight
       return true;
     }
     return !lampSettled(s, reduced.value);
+  };
+}
+
+/** Web: the tracks play on the compositor and no rig frame runs to see the rest deadline pass, so a timer armed as the rig holds asks `untilRestPause`. */
+interface WebRest {
+  onHold(): void;
+  /** Before a control carries the lamp on: a paused table plays again. */
+  wake(): void;
+  /** The tracks and the held clock stand while the page is hidden or the table paused, and run otherwise. */
+  halt(): void;
+  stop(): void;
+}
+
+function createWebRest(hold: LampHold, tracks: GlossTracks, touchedT: SharedValue<number>, paused: SharedValue<boolean>): WebRest {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const halt = () => {
+    const on = document.hidden || paused.value;
+    hold.shown(!on);
+    tracks.halt(on);
+  };
+  const check = () => {
+    if (!hold.held()) return;
+    const left = untilRestPause(hold.clock(), touchedT.value);
+    if (left > 0) {
+      timer = setTimeout(check, left * 1000);
+      return;
+    }
+    paused.value = true;
+    halt();
+  };
+  return {
+    onHold: () => {
+      clearTimeout(timer);
+      check();
+    },
+    wake: () => {
+      if (!paused.value) return;
+      paused.value = false;
+      halt();
+    },
+    halt,
+    stop: () => clearTimeout(timer),
   };
 }
 
@@ -158,18 +201,19 @@ export function useLampRig({
   const paused = useSharedValue(false);
   const wakeAt = useSharedValue(0);
   const [doze] = useState<Doze | undefined>(() => (hold ? undefined : { since: dozeSince, wakeAt, touchedT, paused }));
-  const [step] = useState(() => lampStepper(lamp, glossLight, stillLight, shadeLevel, reduced, tracks, hold, doze));
+  const [webRest] = useState(() => (hold && tracks ? createWebRest(hold, tracks, touchedT, paused) : undefined));
+  const [step] = useState(() => lampStepper(lamp, glossLight, stillLight, shadeLevel, reduced, tracks, hold, doze, webRest?.onHold));
   const wake = useDuring(step, true);
   const [control] = useState(() => (apply: (s: Lamp) => void) => {
     "worklet";
     lamp.modify((s) => {
       "worklet";
+      // Before the hold carries the lamp on: a paused table's clock stood still, and resumes from where it stopped.
+      webRest?.wake();
       hold?.resume(s);
-      if (doze) {
-        catchUp(s, doze, reduced.value);
-        doze.touchedT.value = s.t;
-        doze.paused.value = false;
-      }
+      if (doze) catchUp(s, doze, reduced.value);
+      touchedT.value = s.t;
+      paused.value = false;
       apply(s);
       return s;
     }, true);
@@ -177,12 +221,12 @@ export function useLampRig({
   });
 
   useEffect(() => {
-    if (!doze) return;
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") control(touched);
     });
     return () => sub.remove();
-  }, [doze, control]);
+  }, [control]);
+  useEffect(() => () => webRest?.stop(), [webRest]);
   const [resumeRig] = useState(() => (then?: () => void) => {
     "worklet";
     if (hold?.held())
@@ -203,12 +247,11 @@ export function useLampRig({
   }, [reduceMotion, reduced, control]);
 
   useEffect(() => {
-    if (!hold) return;
-    const shown = () => hold.shown(!document.hidden);
-    shown();
-    document.addEventListener("visibilitychange", shown);
-    return () => document.removeEventListener("visibilitychange", shown);
-  }, [hold]);
+    if (!webRest) return;
+    webRest.halt();
+    document.addEventListener("visibilitychange", webRest.halt);
+    return () => document.removeEventListener("visibilitychange", webRest.halt);
+  }, [webRest]);
 
   const [ox, oy, ax, ay] = oval ?? [];
   useEffect(() => {
@@ -310,9 +353,8 @@ export function useLampRig({
   const controls = useMemo((): Pick<LampRig, "hold" | "freeze" | "touch"> => {
     return {
       touch: () => {
-        if (!doze) return;
         if (paused.value) control(touched);
-        else touchedT.set(lamp.get().t);
+        else touchedT.set(reader.clock());
       },
       hold: (owner, level, rate) =>
         control((s) => {
@@ -325,7 +367,7 @@ export function useLampRig({
           lampControls.freeze(s, amount);
         }),
     };
-  }, [control, doze, paused, touchedT, lamp]);
+  }, [control, paused, touchedT, reader]);
 
   return useMemo(() => ({ lamp, now: reader.now, clock: reader.clock, glossLight, stillLight, tracks, shadeLevel, paused, sx, sy, ...controls }), [lamp, reader, glossLight, stillLight, tracks, shadeLevel, paused, sx, sy, controls]);
 }
