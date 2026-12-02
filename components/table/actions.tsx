@@ -179,6 +179,32 @@ export function GiocaButton({
   );
 }
 
+/** The way back while the link is lost: GIOCA's place, its soft face, since a tap here is a retry and no play. */
+export function RetryKey({ onPress, label, size, scale }: { onPress: () => void; label: string; size: number; scale: number }) {
+  const { pressed, setPress, scale: pressScale } = usePressScale(true);
+  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: pressScale.value }] }));
+  return (
+    <Animated.View testID="btn-retry-box" style={[styles.actionBtn, { width: size, height: size, borderRadius: Radius.key * scale }, pressStyle]}>
+      <Pressable
+        testID="btn-retry"
+        onPress={onPress}
+        onPressIn={() => setPress(true)}
+        onPressOut={() => setPress(false)}
+        style={styles.actionBtnInner}
+        accessibilityLabel={label}
+        {...a11yState({ role: "button" })}
+      >
+        <View style={[styles.actionBtnFace, styles.btnDimFace, styles.softFace, { borderRadius: Radius.key * scale }]}>
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, pressed ? styles.softWashPressed : styles.softWash]} />
+          <TableText {...a11yHidden()} style={[styles.actionBtnLabel, styles.softLabel, { fontSize: tableFontSize(BTN_LABEL_FS, scale), letterSpacing: keyLabelTracking(BTN_TRACKING * scale, PixelRatio.getFontScale()) }]}>
+            {label}
+          </TableText>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 export function PassaButton({
   canPass,
   turn,

@@ -139,7 +139,8 @@ export function WindowTurnChip({
     };
   }, [runningOut, countdown.key]);
 
-  const count = useClockFade(active && revealed && !connection ? timeLeft : null, String);
+  const muted = connection?.state === "reconnecting" || connection?.state === "lost" || connection?.state === "offline";
+  const count = useClockFade(active && revealed && (!connection || muted) ? timeLeft : null, String);
   const countFade = useAnimatedStyle(() => ({ opacity: count.opacity.value }));
   const threshold = urgentThresholdSeconds(seconds);
   const ember = lit && active && timeLeft > 0 && timeLeft <= CLOCK_RUNNING_OUT_SECONDS;
@@ -173,7 +174,7 @@ export function WindowTurnChip({
         {action && <NoticeKey testID="turn-chip-retry">{action.label}</NoticeKey>}
         {count.shown !== null && (
           <Animated.View testID="turn-chip-clock" style={countFade}>
-            <NoticeText strong warn={count.shown <= threshold} testID="turn-chip-count">
+            <NoticeText strong={!muted} warn={!muted && count.shown <= threshold} testID="turn-chip-count">
               {count.shown}
             </NoticeText>
           </Animated.View>
