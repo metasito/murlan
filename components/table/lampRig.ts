@@ -393,6 +393,23 @@ export function createLampHold(lamp: { get(): Lamp }, reduced: { get(): boolean 
   };
 }
 
+/** Seconds a resting table goes untouched before the sway and the motes stop until the next touch or move: an online turn's deadline is shorter, so only an untimed offline turn waits this long. */
+export const REST_PAUSE_S = 30;
+
+const FELT_SCAN_S = 1 / 120;
+const FELT_SCAN_MAX_S = 2;
+
+/** Seconds until the sway of a lamp that `isRested` carries its light a `FELT_STEP` off what was last drawn: when the felt would next redraw. */
+export function untilFeltStep(s: Lamp): number {
+  "worklet";
+  const swing = SWAY + SWAY_KICKED * s.kick;
+  for (let dt = FELT_SCAN_S; dt < FELT_SCAN_MAX_S; dt += FELT_SCAN_S) {
+    const lx = lightX(s.x, Math.sin(s.ph + swept(s.t, s.t + dt)) * swing);
+    if (Math.abs(lx - s.drawn.lx) > FELT_STEP) return dt;
+  }
+  return FELT_SCAN_MAX_S;
+}
+
 const SETTLED = 1e-4;
 
 /** Whether a further step would move nothing: under reduced motion, no aim waiting, converged on its targets, and the flare and kick spent. */

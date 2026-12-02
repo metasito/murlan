@@ -43,7 +43,7 @@ import { setMotion } from './harness/env';
 
 const atRest = async (ms: number, freeze = 0) => {
   const lamp = makeMutable({ ...restingLamp(TABLE_CENTRE), freeze });
-  const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1 };
+  const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1, paused: makeMutable(false) };
   const view = await render(<ParticleLayer rig={rig} landing={makeMutable(NO_LANDING)} />);
   const lit = new Set<unknown>();
   let moths = 0;
@@ -64,7 +64,7 @@ describe('ParticleLayer', () => {
   it('traces its live and dropped counts, the 40 motes inside the budget of 200', async () => {
     const ref = React.createRef<ParticleEmitter>();
     const lamp = makeMutable(restingLamp(TABLE_CENTRE));
-    const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1 };
+    const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1, paused: makeMutable(false) };
     const view = await render(<ParticleLayer ref={ref} rig={rig} landing={makeMutable(NO_LANDING)} />);
     expect(mockSources.get('live')?.()).toBe(40);
     expect(mockSources.get('moth')?.()).toBeNull();
@@ -79,7 +79,7 @@ describe('ParticleLayer', () => {
 
   it('lays the air down once, not on every render', async () => {
     const lamp = makeMutable(restingLamp(TABLE_CENTRE));
-    const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1 };
+    const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1, paused: makeMutable(false) };
     const landing = makeMutable(NO_LANDING);
     const before = mockAirs;
     const view = await render(<ParticleLayer rig={rig} landing={landing} />);
@@ -119,7 +119,7 @@ describe('ParticleLayer', () => {
 
     it('builds the moth\'s shapes only on frames with a moth on the light', async () => {
       const lamp = makeMutable(restingLamp(TABLE_CENTRE));
-      const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1 };
+      const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1, paused: makeMutable(false) };
       const view = await render(<ParticleLayer rig={rig} landing={makeMutable(NO_LANDING)} />);
       let idle = 0;
       let flying = 0;
@@ -140,7 +140,7 @@ describe('ParticleLayer', () => {
       globalThis.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 1) as unknown as number;
       const ref = React.createRef<ParticleEmitter>();
       const lamp = makeMutable(restingLamp(TABLE_CENTRE));
-      const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1 };
+      const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1, paused: makeMutable(false) };
       const view = await render(<ParticleLayer ref={ref} rig={rig} landing={makeMutable(NO_LANDING)} />);
       const laidIn = async (ms: number) => {
         const before = mockLaid;
@@ -162,7 +162,7 @@ describe('ParticleLayer', () => {
         await setMotion(reduced ? 'on' : 'off');
         const ref = React.createRef<ParticleEmitter>();
         const lamp = makeMutable(restingLamp(TABLE_CENTRE));
-        const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1 };
+        const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1, paused: makeMutable(false) };
         const view = await render(<ParticleLayer ref={ref} rig={rig} landing={makeMutable(NO_LANDING)} />);
         await act(async () => jest.advanceTimersByTime(100));
         await act(async () => ref.current!.rain());
@@ -182,7 +182,7 @@ describe('ParticleLayer', () => {
     it('under reduced motion lays the motes out again only when the light moves', async () => {
       await setMotion('on');
       const lamp = makeMutable(restingLamp(TABLE_CENTRE));
-      const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1 };
+      const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1, paused: makeMutable(false) };
       const view = await render(<ParticleLayer rig={rig} landing={makeMutable(NO_LANDING)} />);
       const frames = async (n: number) => {
         const before = mockLaid;
@@ -205,7 +205,7 @@ describe('ParticleLayer', () => {
     it('back under reduced motion lays the motes out again for a light that moved while it was off', async () => {
       await setMotion('on');
       const lamp = makeMutable(restingLamp(TABLE_CENTRE));
-      const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1 };
+      const rig = { lamp, ...steppedLamp(lamp), sx: 1, sy: 1, paused: makeMutable(false) };
       const landing = makeMutable(NO_LANDING);
       const view = await render(<ParticleLayer rig={rig} landing={landing} />);
       const frames = async (n: number) => {

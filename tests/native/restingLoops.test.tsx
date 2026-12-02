@@ -186,11 +186,12 @@ describe('a table with motion', () => {
     await view.unmount();
   });
 
-  it('keeps the lamp and the particles running, and releases the link hold', async () => {
+  it('keeps the particles running, releases the link hold, and lets the resting lamp sleep between its felt steps', async () => {
     await setMotion('off');
     const view = await render(<Table link="up" dim={false} />);
     await frames(60);
-    expect(running()).toBe(2);
+    expect(mockControllers[1].isActive).toBe(false);
+    expect(mockControllers[2].isActive).toBe(true);
     await view.unmount();
   });
 });

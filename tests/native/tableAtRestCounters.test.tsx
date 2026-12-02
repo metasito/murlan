@@ -1,8 +1,8 @@
 // tests/native/tableAtRestCounters.test.tsx — what a resting table with motion costs the UI thread, counted in frame
-// callback runs, not registrations: the lamp steps only when its sway crosses a felt step, and after REST_PAUSE_S
+// callback runs, not registrations: the lamp runs once per light the felt draws, not once a frame, and after REST_PAUSE_S
 // untouched the lamp and the motes stop until the next touch.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { act, render } from '@testing-library/react-native';
 import type { FrameInfo } from 'react-native-reanimated';
 
@@ -43,12 +43,16 @@ const frames = (n: number) => act(async () => void jest.advanceTimersByTime(n * 
 const total = () => mockRuns.reduce((a, b) => a + b, 0);
 const SECOND = Math.round(1000 / FRAME_MS);
 
-let rig: LampRig;
+const held: { rig?: LampRig } = {};
 function Table() {
   const landing = useSharedValue(NO_LANDING);
-  rig = useLampRig({ pool: TABLE_CENTRE, deal: undefined, width: 874, height: 402, landing });
+  const rig = useLampRig({ pool: TABLE_CENTRE, deal: undefined, width: 874, height: 402, landing });
+  useEffect(() => {
+    held.rig = rig;
+  }, [rig]);
   return <ParticleLayer rig={rig} landing={landing} />;
 }
+const rigNow = () => held.rig!;
 
 /** Callback runs of the lamp (slot 0) and the light it draws, sampled every frame, over `seconds`. */
 async function window(seconds: number) {
@@ -57,7 +61,7 @@ async function window(seconds: number) {
   const drawn = new Set<number>();
   for (let i = 0; i < seconds * SECOND; i++) {
     await frames(1);
-    drawn.add(rig.lamp.value.drawn.lx);
+    drawn.add(rigNow().lamp.value.drawn.lx);
   }
   return { lampRuns: (mockRuns[0] - runs) / seconds, allRuns: (total() - all) / seconds, lights: drawn.size };
 }
@@ -76,7 +80,7 @@ describe('a resting table with motion', () => {
     const view = await render(<Table />);
     await frames(SECOND);
     const w = await window(4);
-    expect(w.lampRuns).toBeLessThanOrEqual(10);
+    expect(w.lampRuns * 4).toBeLessThanOrEqual(w.lights + 2);
     expect(w.lights).toBeGreaterThanOrEqual(8);
     await view.unmount();
   });
@@ -88,7 +92,7 @@ describe('a resting table with motion', () => {
     const paused = await window(2);
     expect(paused.allRuns).toBe(0);
     expect(paused.lights).toBe(1);
-    await act(async () => rig.touch());
+    await act(async () => rigNow().touch());
     const woken = await window(2);
     expect(woken.allRuns).toBeGreaterThan(0);
     expect(woken.lights).toBeGreaterThanOrEqual(3);

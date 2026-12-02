@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { scheduleOnRN } from "react-native-worklets";
 import { useAnimatedReaction, useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { RoundMoment, Motion } from "@/lib/theme";
 import { useTraceSource } from "@/lib/e2eTrace";
 import { useDuring } from "@/lib/motion";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { flareKindFor } from "@/components/impact";
-import { createLampHold, designScale, GLIDE, lampControls, lampMoved, lampSettled, restingLamp, stepLamp, steppedLamp, type Lamp, type LampHold, type LampNow, type LampTarget, type LevelOwner, type Oval, type Pool } from "./lampRig";
+import { createLampHold, designScale, GLIDE, lampControls, lampMoved, lampSettled, REST_PAUSE_S, restingLamp, resumeLamp, stepLamp, untilFeltStep, steppedLamp, type Lamp, type LampHold, type LampNow, type LampTarget, type LevelOwner, type Oval, type Pool } from "./lampRig";
 import { createGlossTracks, type GlossTracks } from "./glossTrackStore";
 import { endsCarry, isRested, restLight } from "./restEnds";
 import { glossLightOf, nextGlossLight, nextShadeLevel, nextStillLight, type GlossLight } from "./cardGloss";
@@ -39,13 +40,36 @@ export interface LampRig extends LampNow {
   /** `owner`'s hold on the level, `null` to release it; the lamp sits at the lowest hold. */
   hold(owner: LevelOwner, level: number | null, rate: number): void;
   freeze(amount: number): void;
+  /** The viewer touched the table: a sway paused after `REST_PAUSE_S` untouched plays again. */
+  touch(): void;
+  /** Native only: true while the resting table has paused its sway, until the next touch or move; the motes sleep with it. */
+  paused: SharedValue<boolean>;
 }
 
-function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight>, stillLight: SharedValue<GlossLight>, shadeLevel: SharedValue<number>, reduced: SharedValue<boolean>, tracks: GlossTracks | undefined, hold: LampHold | undefined) {
+/** Native only: the rig stops between the felt steps of a resting lamp's sway, woken by a JS timer, and stops outright after `REST_PAUSE_S` untouched. */
+interface Doze {
+  /** `performance.now()` on the UI thread when the rig stopped between steps; NaN while it steps or is paused. */
+  since: SharedValue<number>;
+  /** The rig's clock at the last touch or control. */
+  touchedT: SharedValue<number>;
+  paused: SharedValue<boolean>;
+  wakeIn: (ms: number) => void;
+}
+
+function catchUp(s: Lamp, doze: Doze, reduced: boolean): void {
+  "worklet";
+  const since = doze.since.value;
+  if (Number.isNaN(since)) return;
+  doze.since.value = NaN;
+  resumeLamp(s, (performance.now() - since) / 1000, reduced);
+}
+
+function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight>, stillLight: SharedValue<GlossLight>, shadeLevel: SharedValue<number>, reduced: SharedValue<boolean>, tracks: GlossTracks | undefined, hold: LampHold | undefined, doze: Doze | undefined) {
   return (frame: FrameInfo): boolean => {
     "worklet";
     const s = lamp.value;
     if (hold?.held()) hold.resume(s);
+    else if (doze && !Number.isNaN(doze.since.value)) catchUp(s, doze, reduced.value);
     else stepLamp(s, hold ? hold.step(frame.timestamp) : (frame.timeSincePreviousFrame ?? 0) / 1000, reduced.value);
     if (lampMoved(s)) lamp.modify(undefined, true);
     const gloss = nextGlossLight(glossLight.value, s);
@@ -58,6 +82,15 @@ function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight
     if (level !== null) shadeLevel.value = level;
     if (hold && tracks && endsCarry(s, tracks.ends.value, reduced.value)) {
       hold.hold();
+      return false;
+    }
+    if (doze && !reduced.value && isRested(s)) {
+      if (s.t - doze.touchedT.value >= REST_PAUSE_S) {
+        doze.paused.value = true;
+        return false;
+      }
+      doze.since.value = performance.now();
+      scheduleOnRN(doze.wakeIn, untilFeltStep(s) * 1000);
       return false;
     }
     return !lampSettled(s, reduced.value);
@@ -108,18 +141,53 @@ export function useLampRig({
 
   // The compiler drops a `useCallback` around a worklet, and `useFrameCallback` re-registers
   // on every new identity, stepping one frame with dt 0 each render.
-  const [step] = useState(() => lampStepper(lamp, glossLight, stillLight, shadeLevel, reduced, tracks, hold));
+  const dozeSince = useSharedValue(NaN);
+  const touchedT = useSharedValue(0);
+  const paused = useSharedValue(false);
+  const wakeRef = useRef<(() => void) | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [doze] = useState<Doze | undefined>(() =>
+    hold
+      ? undefined
+      : {
+          since: dozeSince,
+          touchedT,
+          paused,
+          wakeIn: (ms: number) => {
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => wakeRef.current?.(), ms);
+          },
+        }
+  );
+  const [step] = useState(() => lampStepper(lamp, glossLight, stillLight, shadeLevel, reduced, tracks, hold, doze));
   const wake = useDuring(step, true);
+  useEffect(() => {
+    wakeRef.current = wake;
+    return () => clearTimeout(timer.current);
+  }, [wake]);
   const [control] = useState(() => (apply: (s: Lamp) => void) => {
     "worklet";
     lamp.modify((s) => {
       "worklet";
       hold?.resume(s);
+      if (doze) {
+        catchUp(s, doze, reduced.value);
+        doze.touchedT.value = s.t;
+        doze.paused.value = false;
+      }
       apply(s);
       return s;
     }, true);
     wake();
   });
+
+  useEffect(() => {
+    if (!doze) return;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") control(() => {});
+    });
+    return () => sub.remove();
+  }, [doze, control]);
   const [resumeRig] = useState(() => (then?: () => void) => {
     "worklet";
     if (hold?.held())
@@ -244,8 +312,9 @@ export function useLampRig({
     }, [lamp, reader, hold, tracks, sx, sy])
   );
 
-  const controls = useMemo((): Pick<LampRig, "hold" | "freeze"> => {
+  const controls = useMemo((): Pick<LampRig, "hold" | "freeze" | "touch"> => {
     return {
+      touch: () => control(() => {}),
       hold: (owner, level, rate) =>
         control((s) => {
           "worklet";
@@ -259,5 +328,5 @@ export function useLampRig({
     };
   }, [control]);
 
-  return useMemo(() => ({ lamp, now: reader.now, clock: reader.clock, glossLight, stillLight, tracks, shadeLevel, sx, sy, ...controls }), [lamp, reader, glossLight, stillLight, tracks, shadeLevel, sx, sy, controls]);
+  return useMemo(() => ({ lamp, now: reader.now, clock: reader.clock, glossLight, stillLight, tracks, shadeLevel, paused, sx, sy, ...controls }), [lamp, reader, glossLight, stillLight, tracks, shadeLevel, paused, sx, sy, controls]);
 }
