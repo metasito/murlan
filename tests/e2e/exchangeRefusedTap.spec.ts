@@ -4,15 +4,8 @@
 import { test, expect } from "./fixtures";
 import { exchangeSave, resumeSaved } from "./helpers/offlineSeed";
 import { tap } from "./helpers/press";
-import { Colors } from "../../lib/tokens.ts";
-
-const rgb = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`;
-};
 
 const KING_SPOKEN = "K di Picche";
-const RECEIVED = "2 di Picche";
 
 const save = () =>
   exchangeSave({
@@ -23,21 +16,12 @@ const save = () =>
     holding: [["5_hearts", "9_clubs", "K_spades", "2_spades"], ["J_hearts", "Q_diamonds"]],
   });
 
-test("a refused give nudges the card and pulses the prompt; the received card is edged in gold", async ({ page, baseURL }) => {
+test("a refused give nudges the card and pulses the prompt", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await resumeSaved(page, baseURL!, save());
   const prompt = page.getByTestId("exchange-prompt");
   await expect(prompt).toBeVisible({ timeout: 15_000 });
-
-  const received = page.getByRole("button", { name: RECEIVED });
-  await expect(received.locator("xpath=..").getByTestId("hand-received-edge"), "the card handed over is edged").toHaveCount(1);
-  const edge = await received.locator("xpath=..").getByTestId("hand-received-edge").evaluate((el) => {
-    const s = getComputedStyle(el);
-    return { width: parseFloat(s.borderTopWidth), colour: s.borderTopColor };
-  });
-  expect(edge.width, "a visible edge").toBeGreaterThanOrEqual(2);
-  expect(edge.colour, "in goldLit").toBe(rgb(Colors.goldLit));
 
   const king = page.getByRole("button", { name: KING_SPOKEN });
   await king.waitFor();

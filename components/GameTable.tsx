@@ -377,6 +377,10 @@ export function GameTable({
   const behindSheetOnly = a11yVeiled(veil.sheetOnly);
   const behindCoverOnly = a11yVeiled(veil.coverOnly);
   const clockVeil = a11yVeiled(veil.clock);
+  const refuseGive = useCallback(() => {
+    event([{ kind: "reject" }]);
+    setRefusedGives((n) => n + 1);
+  }, []);
   const closeSettings = useCallback(() => setSettingsOpen(false), [setSettingsOpen]);
 
   const focusFadeStyle = useFocusFade(focusMode);
@@ -1327,10 +1331,7 @@ export function GameTable({
                     store: shownSelection,
                     ui: uiSelection,
                     onActivate: handleCardPress,
-                    onRefused: () => {
-                      event([{ kind: "reject" }]);
-                      setRefusedGives((n) => n + 1);
-                    },
+                    onRefused: refuseGive,
                   }}
                 />
               )}
