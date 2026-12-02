@@ -518,6 +518,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/matchBoard.tsx:styles.ratingLoss": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.btnText": { plate: "styles.btn" },
   "components/table/matchBoard.tsx:styles.btnTextPrimary": { gradient: Gradient.playButton },
+  "components/table/matchBoard.tsx:styles.btnTextVoted": { plate: "styles.btn" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.title": { plate: "portraitOverlayStyles.overlay" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.sub": { plate: "portraitOverlayStyles.overlay" },
   // The disc's own gradient is darker than both stand-in stops.
