@@ -459,7 +459,7 @@ export const Spacing = {
 // own box is the whole target.
 export const TOUCH_TARGET_MIN = 44;
 
-/** Every menu screen's header, its hairline included: the back target and nothing more (owner, decision 3). */
+/** Every menu screen's header, its hairline included: the back target and nothing more. */
 export const SCREEN_HEADER_H = TOUCH_TARGET_MIN + 1;
 
 // How long a press lasts before it is a hold. react-native-gesture-handler's

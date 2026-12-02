@@ -7,7 +7,8 @@ import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigatio
 import { it as copy } from "../../locales/it";
 
 const PHONE = { width: 390, height: 844 };
-const HEADER = '[data-testid="screen-header"]';
+// The stack keeps a screen it navigated away from mounted, hidden.
+const HEADER = '[data-testid="screen-header"]:visible';
 const HALF_PT = 0.5;
 
 async function headerHeight(page: Page, where: string): Promise<number> {
