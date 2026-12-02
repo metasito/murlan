@@ -26,6 +26,11 @@ export interface GlossTracks {
   rebake(): void;
   /** Called with every frame the rig steps: the only writer of `live`, `rest` and `light`. */
   follow(lamp: Lamp): void;
+  /** True while every ambient track stands where it is: the page is hidden, or the resting table has paused (`untilRestPause`). */
+  halted(): boolean;
+  /** Written by the rig alone, which stops its held clock with it. */
+  halt(on: boolean): void;
+  onHalt(listener: () => void): () => void;
 }
 
 type Aim = Pick<Lamp, "tx" | "ty" | "tr" | "lvlT">;
@@ -37,6 +42,8 @@ export function createGlossTracks(rig: LampNow, { rest, light, ends }: { rest: S
   let live = !glossRested(resting);
   let aim = aimOf(resting);
   const listeners = new Set<() => void>();
+  let halted = false;
+  const haltListeners = new Set<() => void>();
   const tell = () => {
     taken = structuredClone(rig.now());
     for (const listener of listeners) listener();
@@ -70,6 +77,16 @@ export function createGlossTracks(rig: LampNow, { rest, light, ends }: { rest: S
         update(rested);
       }
       pose(lamp);
+    },
+    halted: () => halted,
+    halt: (on) => {
+      if (on === halted) return;
+      halted = on;
+      for (const listener of haltListeners) listener();
+    },
+    onHalt: (listener) => {
+      haltListeners.add(listener);
+      return () => void haltListeners.delete(listener);
     },
   };
 }

@@ -25,6 +25,18 @@ function mockProfiled(path: string, names: string[]) {
 jest.mock('@/components/table/seats', () => mockProfiled('@/components/table/seats', ['OpponentSeat']));
 jest.mock('@/components/table/pile', () => mockProfiled('@/components/table/pile', ['PileLayer']));
 jest.mock('@/components/table/hand', () => mockProfiled('@/components/table/hand', ['StraightHand']));
+const mockStandings = new Set<object>();
+const mockPresses = new Set<object>();
+jest.mock('@/components/table/scorePill', () => {
+  const R = jest.requireActual('react') as typeof React;
+  const actual = jest.requireActual('@/components/table/scorePill') as { ScorePill: React.ComponentType<{ standings: object; onPress: object }> };
+  const ScorePill = (p: { standings: object; onPress: object }) => {
+    mockStandings.add(p.standings);
+    mockPresses.add(p.onPress);
+    return R.createElement(actual.ScorePill, p);
+  };
+  return { ...actual, ScorePill };
+});
 jest.mock('react-native-svg', () => {
   const R = jest.requireActual('react') as typeof React;
   const actual = jest.requireActual('react-native-svg') as { default: React.ComponentType<object> };
@@ -39,10 +51,16 @@ const { GameTable } = require('@/components/GameTable') as typeof import('@/comp
 
 const METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
 const noop = () => {};
+const scores = new Map<string, { scores: Record<string, number>; target: number }>();
+const score = (s: GameState) => {
+  const key = s.players.map((p) => p.id).join();
+  if (!scores.has(key)) scores.set(key, { scores: Object.fromEntries(s.players.map((p) => [p.id, 0])), target: 51 });
+  return scores.get(key)!;
+};
 const table = (s: GameState) => (
   <Profiler id="commits" onRender={onCommit}>
     <SafeAreaProvider initialMetrics={METRICS}>
-      <GameTable gameState={s} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} placementPoints={{}} />
+      <GameTable gameState={s} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} placementPoints={{}} matchScore={score(s)} />
     </SafeAreaProvider>
   </Profiler>
 );
@@ -102,8 +120,13 @@ describe('one bot move', () => {
   });
 
   it('renders the hand, the seats and the card art only on the commits that change them', async () => {
+    mockStandings.clear();
+    mockPresses.clear();
     const costs = await costPerMove();
     const commits = total(costs, 'commits');
+    expect(mockStandings.size).toBeGreaterThan(0);
+    expect(mockStandings.size).toBeLessThanOrEqual(MOVES + 1);
+    expect(mockPresses.size).toBe(1);
     expect(total(costs, 'Svg')).toBeGreaterThan(0);
     expect(costs.filter((c) => c.Svg > c.art)).toEqual([]);
     expect(costs).toHaveLength(MOVES);
