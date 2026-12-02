@@ -231,8 +231,8 @@ test("an unknown or missing personality resolves to the default", () => {
   assert.equal(isBotPersonalityId("gent"), true);
 });
 
-test("botSeatNames numbers only the repeated personalities", () => {
-  assert.deepEqual(botSeatNames(["luan", "gent", "luan"]), ["Luan 1", "Gent", "Luan 2"]);
+test("botSeatNames takes repeated personalities from their own name pool", () => {
+  assert.deepEqual(botSeatNames(["luan", "gent", "luan"]), ["Luan", "Gent", "Arben"]);
   assert.deepEqual(botSeatNames([]), []);
 });
 

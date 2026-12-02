@@ -802,7 +802,6 @@ describe("no key outlives its last reader", () => {
     "quickmatch.mode2Label",
     "ladder.seasonOfMonth",
     "tutorial.beat.welcome.intro",
-    "legal.backToApp",
   ];
 
   test("every key in en is named by something outside locales/", () => {

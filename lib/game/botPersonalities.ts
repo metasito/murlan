@@ -12,6 +12,8 @@ export interface BotPersonality {
   id: BotPersonalityId;
   /** A person's name, deliberately not translated — it reads the same in every locale. */
   name: string;
+  /** Same-tier names handed out after `name` when a table seats several of this personality. */
+  aliases: readonly string[];
   /** Which of the engine's strategy tiers this personality plays on. */
   difficulty: BotDifficulty;
   /** 0–1. How readily it spends a 2, a joker or a bomb, and how rarely it passes. */
@@ -27,9 +29,9 @@ export interface BotPersonality {
  * endgame), not the same policy with aggression/unpredictability turned down.
  */
 export const BOT_PERSONALITIES: readonly BotPersonality[] = [
-  { id: "luan", name: "Luan", difficulty: "easy", aggression: 0.5, unpredictability: 0.45 },
-  { id: "besnik", name: "Besnik", difficulty: "medium", aggression: 0.8, unpredictability: 0.2 },
-  { id: "gent", name: "Gent", difficulty: "hard", aggression: 0.85, unpredictability: 0.05 },
+  { id: "luan", name: "Luan", aliases: ["Arben", "Dorian", "Eli"], difficulty: "easy", aggression: 0.5, unpredictability: 0.45 },
+  { id: "besnik", name: "Besnik", aliases: ["Marko", "Ilir", "Dario"], difficulty: "medium", aggression: 0.8, unpredictability: 0.2 },
+  { id: "gent", name: "Gent", aliases: ["Leon", "Alban", "Enzo"], difficulty: "hard", aggression: 0.85, unpredictability: 0.05 },
 ] as const;
 
 export const DEFAULT_BOT_PERSONALITY: BotPersonalityId = "besnik";
@@ -62,19 +64,16 @@ export function difficultyLabelKey(difficulty: BotDifficulty): TranslationKey {
 }
 
 /**
- * Display names for a set of bot seats. Two seats on the same personality would
- * otherwise be two players called "Luan"; only the repeated ones get numbered.
+ * Display names for a set of bot seats. Seats on one personality take its names in turn, so every
+ * name on a table is of the tier it plays at; a number goes on only once those names run out.
  */
 export function botSeatNames(ids: BotPersonalityId[]): string[] {
-  const totals = new Map<BotPersonalityId, number>();
-  for (const id of ids) totals.set(id, (totals.get(id) ?? 0) + 1);
-
-  const used = new Map<BotPersonalityId, number>();
+  const taken = new Map<BotPersonalityId, number>();
   return ids.map((id) => {
-    const name = getBotPersonality(id).name;
-    if ((totals.get(id) ?? 0) === 1) return name;
-    const n = (used.get(id) ?? 0) + 1;
-    used.set(id, n);
-    return `${name} ${n}`;
+    const { name, aliases } = getBotPersonality(id);
+    const pool = [name, ...aliases];
+    const k = taken.get(id) ?? 0;
+    taken.set(id, k + 1);
+    return k < pool.length ? pool[k]! : `${pool[k % pool.length]} ${Math.floor(k / pool.length) + 1}`;
   });
 }

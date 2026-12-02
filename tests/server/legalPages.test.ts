@@ -67,7 +67,7 @@ test("the fixture's SPA shell answers an unknown path, so a fall-through would s
 
 for (const page of Object.keys(LEGAL_PAGES) as LegalPage[]) {
   const source = readFileSync(path.join(repoRoot, SOURCES[page]), "utf8");
-  const headings = [...source.matchAll(/^#{1,2} (.+)$/gm)].map((m) => m[1]!);
+  const headings = [...source.matchAll(/^#{1,2} (.+)$/gm)].map((m) => m[1]!.replace(/^Murlan /, "Murlan Royale "));
 
   for (const [label, port] of [["with a web build", "web"], ["without a web build", "bare"]] as const) {
     test(`${label}, ${LEGAL_PAGES[page]} serves ${SOURCES[page]} as a readable page`, async () => {
@@ -88,6 +88,15 @@ test("markup in a document reaches the page as text", () => {
   assert.match(html, /<title>A &lt;b&gt;title&lt;\/b&gt;<\/title>/);
   assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt; &amp; more"));
   assert.equal(/<script|<b>/.test(html), false);
+});
+
+test("the page is titled Murlan Royale, links back to the app and sets the brand fonts", () => {
+  const html = renderLegalPage("# Murlan — Terms of Use\n\n## One\n\n- a", "it");
+  assert.match(html, /<title>Murlan Royale — Terms of Use<\/title>/);
+  assert.match(html, /<html lang="it">/);
+  assert.ok(html.includes('<a class="back" href="/">&larr; Torna a Murlan Royale</a>'));
+  assert.ok(html.includes("<h2>One</h2>") && html.includes("<ul><li>a</li></ul>"));
+  assert.ok(html.includes('font-family: "Rajdhani_700Bold"') && html.includes("/fonts/Inter_400Regular.woff2"));
 });
 
 test("app.ts sits at the bundle's depth, so its path to docs/ holds in server_dist/ too", () => {
