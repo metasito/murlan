@@ -382,7 +382,7 @@ jobs:
           key: postgresql-client-16-debs-${{ runner.os }}-24.04
       # A stuck mirror once held this step for the job's whole 20 minutes (run 46897422812); it fails here instead.
       - name: Install postgresql-client
-        timeout-minutes: 6
+        timeout-minutes: 8
         env:
           DEBIAN_FRONTEND: noninteractive
           APT_FAST: -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20
