@@ -151,3 +151,13 @@ export function noticeWidth(kind: NoticeKind, locale: NoticeLocale, scale: numbe
 
 /** `TableNotice`'s plate border, which `box-sizing` counts inside the width. */
 export const PLATE_BORDER = 1;
+
+/** The username a vacated badge names: whole where the badge fits `room` at snapped advances, else cut to fit, with an ellipsis. */
+export function vacatedName(username: string, locale: NoticeLocale, scale: number, room: number): string {
+  const fits = (name: string) => noticeWidth("vacated", locale, scale, [{ runs: [{ run: "text:game.seatLeft", slots: [name] }] }]) <= room;
+  if (fits(username)) return username;
+  const chars = [...username];
+  let n = chars.length - 1;
+  while (n > 0 && !fits(`${chars.slice(0, n).join("")}…`)) n--;
+  return `${chars.slice(0, n).join("")}…`;
+}

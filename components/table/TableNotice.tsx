@@ -13,7 +13,8 @@ import Animated, {
 import { LinearGradient } from "expo-linear-gradient";
 import Svg from "react-native-svg";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, Layer, makeShadow, NoticePalette, Scrim, withAlpha } from "@/lib/theme";
+import { Colors, Layer, makeShadow, NoticePalette, Scrim, Type, withAlpha } from "@/lib/theme";
+import { nameInitial } from "@/lib/game/initials";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useLoop, useOwnedValue } from "@/lib/motion";
 import { DIAGNOSTICS, diag, type DiagRows } from "@/lib/diagnostics";
@@ -281,7 +282,6 @@ export function NoticeLine({ line, children }: { line: PanelLine; children: Reac
       style={[
         styles.line,
         NOTICE_FACES[run.face],
-        run.upper && styles.upper,
         line === "hint" && styles.hint,
         { color: line === "main" ? paint.ink : paint.quiet ?? paint.ink, fontSize: type.fontSize, letterSpacing: type.tracking },
       ]}
@@ -294,7 +294,7 @@ export function NoticeLine({ line, children }: { line: PanelLine; children: Reac
 export function NoticeName({ children }: { children: ReactNode }) {
   const { paint, box } = useInk("a panel part");
   const run = noticeRun(box, "name");
-  return <TableText style={[NOTICE_FACES[run.face], run.upper && styles.upper, { color: paint.strong }]}>{children}</TableText>;
+  return <TableText style={[NOTICE_FACES[run.face], { color: paint.strong }]}>{children}</TableText>;
 }
 
 export function NoticeTile({ rank, suit }: { rank: string; suit: Suit }) {
@@ -316,7 +316,7 @@ export function NoticeTile({ rank, suit }: { rank: string; suit: Suit }) {
         { boxShadow: `0px ${part.tileLip}px 0px ${Colors.cardLip}, 0px ${unit}px ${TILE_SHADOW * unit}px ${TILE_CAST}` },
       ]}
     >
-      <TableText style={[NOTICE_FACES[run.face], run.upper && styles.upper, { color: ink, fontSize: part.tileFont }]}>{rank}</TableText>
+      <TableText style={[NOTICE_FACES[run.face], { color: ink, fontSize: part.tileFont }]}>{rank}</TableText>
       <Svg width={part.tileSuit} height={part.tileSuit} viewBox={SUIT_BOX} preserveAspectRatio="xMidYMid meet">
         <SuitShape suit={suit} color={ink} />
       </Svg>
@@ -341,8 +341,8 @@ export function NoticeDisc({ children, initial }: { children?: ReactNode; initia
         makeShadow(Colors.goldLit, 0, 0, 0.3, mockupPx(DISC_GLOW, scale), 0),
       ]}
     >
-      <TableText style={[NOTICE_FACES[run.face], run.upper && styles.upper, { color: paint.ink, fontSize: part.discFont }]}>
-        {initial === undefined ? children : initial.slice(0, 1)}
+      <TableText style={[NOTICE_FACES[run.face], { color: paint.ink, fontSize: part.discFont }]}>
+        {initial === undefined ? children : nameInitial(initial)}
       </TableText>
     </LinearGradient>
   );
@@ -374,7 +374,6 @@ export function NoticeText({
       testID={testID}
       style={[
         styles.text,
-        !run.upper && styles.sentence,
         NOTICE_FACES[run.face],
         run.tabular && styles.strong,
         {
@@ -402,8 +401,8 @@ export function NoticeKey({ testID, children }: { testID?: string; children: Rea
       testID={testID}
       style={[
         styles.text,
-        !run.upper && styles.sentence,
         NOTICE_FACES[run.face],
+        run.upper && styles.keyCase,
         {
           color: Colors.badgeInk,
           backgroundColor: Colors.gold,
@@ -445,7 +444,7 @@ export function NoticeBadge({ children }: { children: ReactNode }) {
         { paddingHorizontal: mockupPx(BADGE.padX, scale), paddingVertical: mockupPx(BADGE.padY, scale), borderRadius: mockupPx(BADGE.radius, scale) },
       ]}
     >
-      <TableText style={[NOTICE_FACES[run.face], run.upper && styles.upper, run.tabular && styles.strong, { color: Colors.badgeInk, fontSize: box.fontSize, letterSpacing: mockupPx(BADGE.tracking, scale) }]}>
+      <TableText style={[NOTICE_FACES[run.face], run.tabular && styles.strong, { color: Colors.badgeInk, fontSize: box.fontSize, letterSpacing: mockupPx(BADGE.tracking, scale) }]}>
         {children}
       </TableText>
     </View>
@@ -453,6 +452,7 @@ export function NoticeBadge({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  keyCase: { textTransform: Type.key.textTransform },
   plate: {
     flexDirection: "row",
     alignItems: "center",
@@ -461,7 +461,6 @@ const styles = StyleSheet.create({
   panel: { borderWidth: PLATE_BORDER },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: Scrim.medium, zIndex: DIM_Z },
   line: { ...NOTICE_FACES.regular },
-  upper: { textTransform: "uppercase" },
   hint: { textAlign: "center" },
   tile: {
     alignItems: "center",
@@ -477,10 +476,8 @@ const styles = StyleSheet.create({
   },
   text: {
     ...NOTICE_FACES.regular,
-    textTransform: "uppercase",
     flexShrink: 1,
   },
-  sentence: { textTransform: "none" },
   strong: { fontVariant: ["tabular-nums"] },
   badge: { backgroundColor: Colors.gold },
 });

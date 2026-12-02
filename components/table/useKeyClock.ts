@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { cancelAnimation, Easing, withTiming, type SharedValue } from "react-native-reanimated";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { CLOCK_RUNNING_OUT_SECONDS, urgentThresholdSeconds } from "@/components/turnTimerUi";
+import { CLOCK_RUNNING_OUT_SECONDS, keyClockShows, urgentThresholdSeconds } from "@/components/turnTimerUi";
 import type { CountdownClock } from "./countdown";
 
 /** Past 1: the ring is not drawn. */
@@ -31,7 +31,7 @@ export function useKeyClock(clock: CountdownClock, on: boolean): { left: SharedV
     }
     const urgentMs = urgentThresholdSeconds(seconds) * 1000;
     const leftMs = Math.max(seconds * 1000 - elapsedMs(), 0);
-    const share = (ms: number) => (ms > urgentMs ? KEY_CLOCK_HIDDEN : ms / urgentMs);
+    const share = (ms: number) => (keyClockShows(ms, seconds) ? ms / urgentMs : KEY_CLOCK_HIDDEN);
     const timers: ReturnType<typeof setTimeout>[] = [];
     timers.push(setTimeout(() => setEmberFor(key), Math.max(0, leftMs - CLOCK_RUNNING_OUT_SECONDS * 1000)));
     if (reduceMotion) {

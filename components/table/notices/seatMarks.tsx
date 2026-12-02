@@ -2,6 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { useTranslation } from "@/lib/i18n";
 import { NoticeText, TableNotice } from "../TableNotice";
 import { markAt, mockupPx } from "../noticeModel";
+import { vacatedName } from "../noticeWidth";
 import { useCountdown, useSecondsLeft } from "../countdown";
 
 /** Any width past the widest mark: the slot only centres it. */
@@ -41,10 +42,11 @@ export function ReconnectingMark({ seconds, resetKey, scale, room }: { seconds: 
 }
 
 export function VacatedMark({ username, scale, room }: { username: string; scale: number; room?: number }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const shown = room === undefined ? username : vacatedName(username, locale, scale, room);
   return (
     <TableNotice kind="vacated" tone="neutral" scale={scale} room={room}>
-      <NoticeText testID="seat-vacated-chip">{t("game.seatLeft", { username })}</NoticeText>
+      <NoticeText testID="seat-vacated-chip">{t("game.seatLeft", { username: shown })}</NoticeText>
     </TableNotice>
   );
 }
