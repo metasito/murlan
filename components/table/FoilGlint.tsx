@@ -1,10 +1,11 @@
-import React from "react";
-import { StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle, useDerivedValue } from "react-native-reanimated";
+import React, { type ReactNode } from "react";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from "react-native-reanimated";
 import { CardGloss } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 import type { CardBackId } from "@/lib/cosmetics";
 import { bandBox, foilGlint } from "./cardGloss";
+import { GLINT_STEPS, stepOpacity } from "./glintSteps";
 import { GLINT_ART, type GlossProps } from "./LampGloss";
 import { useGlossLight, useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
 
@@ -28,8 +29,6 @@ function Glint({ table, rectKey, rects, width, height, art }: { table: CardTable
   const s = table.felt.s;
   const band = bandBox(width, height, CardGloss.foil.width);
   const bandW = band.w;
-  // The band's gradient runs out to nothing across its width: a hard band half as wide carries the same light, as no mask view can shade the sprite along it.
-  const bandH = band.h / 2;
 
   const glint = useDerivedValue(() => {
     const rect = rects.value[rectKey];
@@ -38,11 +37,8 @@ function Glint({ table, rectKey, rects, width, height, art }: { table: CardTable
   const inkStyle = useAnimatedStyle(() => ({ opacity: glint.value?.edge ?? 0 }));
   const bandStyle = useAnimatedStyle(() => {
     const g = glint.value;
-    if (!g) return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: "0rad" }] };
-    return {
-      opacity: (g.peak - g.edge) / (1 - g.edge),
-      transform: [{ translateX: g.band.x * s }, { translateY: g.band.y * s }, { rotate: `${g.ang}rad` }],
-    };
+    if (!g) return { transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: "0rad" }] };
+    return { transform: [{ translateX: g.band.x * s }, { translateY: g.band.y * s }, { rotate: `${g.ang}rad` }] };
   });
   // The inverse of the band's pose, about the same centre: the sprite inside it stays on the card.
   const spriteStyle = useAnimatedStyle(() => {
@@ -54,10 +50,29 @@ function Glint({ table, rectKey, rects, width, height, art }: { table: CardTable
   return (
     <>
       <Animated.Image testID="card-foil-ink" source={art} resizeMode="stretch" style={[StyleSheet.absoluteFill, { width, height }, inkStyle]} />
-      <Animated.View testID="card-foil-band" pointerEvents="none" style={[styles.band, { left: (width - bandW) / 2, top: (height - bandH) / 2, width: bandW, height: bandH }, bandStyle]}>
-        <Animated.Image source={art} resizeMode="stretch" style={[styles.layer, { left: (bandW - width) / 2, top: (bandH - height) / 2, width, height }, spriteStyle]} />
+      <Animated.View testID="card-foil-band" pointerEvents="none" style={[StyleSheet.absoluteFill, bandStyle]}>
+        {Array.from({ length: GLINT_STEPS }, (_, k) => {
+          const bandH = (band.h * (GLINT_STEPS - k)) / GLINT_STEPS;
+          return (
+            <Step key={k} k={k} glint={glint} style={[styles.band, { left: (width - bandW) / 2, top: (height - bandH) / 2, width: bandW, height: bandH }]}>
+              <Animated.Image source={art} resizeMode="stretch" style={[styles.layer, { left: (bandW - width) / 2, top: (bandH - height) / 2, width, height }, spriteStyle]} />
+            </Step>
+          );
+        })}
       </Animated.View>
     </>
+  );
+}
+
+function Step({ k, glint, style, children }: { k: number; glint: SharedValue<ReturnType<typeof foilGlint> | null>; style: StyleProp<ViewStyle>; children: ReactNode }) {
+  const fade = useAnimatedStyle(() => {
+    const g = glint.value;
+    return { opacity: g ? stepOpacity((g.peak - g.edge) / (1 - g.edge), k) : 0 };
+  });
+  return (
+    <Animated.View testID="card-foil-step" pointerEvents="none" style={[style, fade]}>
+      {children}
+    </Animated.View>
   );
 }
 

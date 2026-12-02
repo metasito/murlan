@@ -12,6 +12,7 @@ import { CardView } from '@/components/CardView';
 import { TABLE_AT_REST, type CardRect, type CardRects } from '@/components/table/cardRects';
 import { foilGlint, type GlossLight } from '@/components/table/cardGloss';
 import { CardTableProvider, useCardTableValue, type OwnedRects } from '@/components/table/useCardRects';
+import { GLINT_STEPS } from '@/components/table/glintSteps';
 import { CARD_BACK_IDS } from '@/lib/cosmetics';
 import type { Card } from '@/lib/game/gameEngine';
 
@@ -59,21 +60,24 @@ describe('the foil glint', () => {
       </Table>
     );
     const glint = screen.getByTestId('card-foil-glint', opts);
-    expect(imageUris(glint)).toEqual([0, 1].map(() => expect.stringMatching(new RegExp(`glint_${id}\.webp$`))));
+    expect(imageUris(glint)).toEqual(Array.from({ length: 1 + GLINT_STEPS }, () => expect.stringMatching(new RegExp(`glint_${id}\.webp$`))));
     expect(glint.queryAll((c) => StyleSheet.flatten(c.props.style)?.mixBlendMode !== undefined)).toHaveLength(0);
     const g = foilGlint(437, 300, 0, 40, 58, lightAt(437, 140));
     expect(pose(screen.getByTestId('card-foil-ink', opts)).opacity).toBeCloseTo(g.edge, 6);
-    expect(pose(screen.getByTestId('card-foil-band', opts)).opacity).toBeCloseTo((g.peak - g.edge) / (1 - g.edge), 6);
+    const steps = screen.getAllByTestId('card-foil-step', opts);
+    const clear = steps.reduce((rest, n) => rest * (1 - (pose(n).opacity ?? 0)), 1);
+    expect(1 - clear).toBeCloseTo(((g.peak - g.edge) / (1 - g.edge)) * (GLINT_STEPS - 0.5) / GLINT_STEPS, 6);
+    expect(steps.map((n) => 1 - steps.slice(0, steps.indexOf(n) + 1).reduce((r, m) => r * (1 - (pose(m).opacity ?? 0)), 1))).toEqual(steps.map((_, k) => expect.closeTo(((g.peak - g.edge) / (1 - g.edge)) * (k + 0.5) / GLINT_STEPS, 6)));
   });
 
-  it('costs a back no more host views than its sprite, band and the sprite in it need', async () => {
+  it('costs a back no more host views than its sprite, band and each fade step with its sprite need', async () => {
     await render(
       <Table light={makeMutable(lightAt(437, 140))}>
         <CardView card={CARD} faceDown rectKey="fan:top:0" rects={owned('fan:top:0', backAt(437, 300))} />
       </Table>
     );
     const glint = screen.getByTestId('card-foil-glint', opts);
-    expect(glint.queryAll((c) => typeof c.type === 'string').length).toBe(3);
+    expect(glint.queryAll((c) => typeof c.type === 'string').length).toBe(2 + 2 * GLINT_STEPS);
   });
 
   it('draws nothing on a face-up card or off the table', async () => {
