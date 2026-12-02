@@ -796,7 +796,6 @@ describe("no key outlives its last reader", () => {
    * leaves this list, so the list shrinks to empty and cannot shelter a key that stayed unread.
    */
   const AWAITING_READER = [
-    "legal.backToApp",
   ];
 
   test("every key in en is named by something outside locales/", () => {
@@ -805,7 +804,7 @@ describe("no key outlives its last reader", () => {
   });
 
   test("the list of keys awaiting a reader only shrinks", () => {
-    assert.ok(AWAITING_READER.length <= 1, `${AWAITING_READER.length} keys await a reader: lower the bound as each is read`);
+    assert.ok(AWAITING_READER.length <= 0, `${AWAITING_READER.length} keys await a reader: lower the bound as each is read`);
   });
 
   test("a key awaiting its reader exists and still has none", () => {

@@ -287,7 +287,7 @@ export function burstField({ pile, topBand, midBand }: { pile: Rect; topBand: Re
  * table's own centre section. Each fires on the contact frame of a landing
  * that `pileBursts` (impact.ts) answers yes for.
  */
-export function BombBurst({ landing, scale, field }: { landing: SharedValue<LandingSignal>; scale: number; field?: BurstField }) {
+export function BombBurst({ landing, scale, field }: { landing: SharedValue<LandingSignal>; scale: number; field: BurstField }) {
   const rings = (
     <>
       {WAVE_RINGS.map((ring, i) => (
@@ -296,13 +296,6 @@ export function BombBurst({ landing, scale, field }: { landing: SharedValue<Land
       <Flare landing={landing} scale={scale} />
     </>
   );
-  if (!field) {
-    return (
-      <View pointerEvents="none" style={[momentStyles.overlay, { zIndex: BURST_Z }]}>
-        <View style={momentStyles.anchor}>{rings}</View>
-      </View>
-    );
-  }
   return (
     <View
       testID="bomb-field"
@@ -354,15 +347,6 @@ export function BombFlash({ landing }: { landing: SharedValue<LandingSignal> }) 
 // ─── Styles ─────────────────────────────────────────────────────────────────
 
 const momentStyles = StyleSheet.create({
-  overlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   // A zero-size point at the impact centre — Flare/Wave each centre on
   // it with their own negative half-size offset.
   anchor: { position: "absolute", width: 0, height: 0 },

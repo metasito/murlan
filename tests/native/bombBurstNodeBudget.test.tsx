@@ -74,7 +74,7 @@ function alphaOf(color: unknown): number {
 
 describe("the bomb burst's own node budget (#765)", () => {
   it("stays within the prototype's ~24-node figure", async () => {
-    const r = await render(<BombBurst landing={IDLE} scale={1} />);
+    const r = await render(<BombBurst landing={IDLE} scale={1} field={{ left: 0, top: 0, width: 600, height: 300, anchorX: 300, anchorY: 150 }} />);
 
     const count = countNodes(r.toJSON());
     expect(count).toBeLessThanOrEqual(NODE_BUDGET);
@@ -85,7 +85,7 @@ describe("the bomb burst's own node budget (#765)", () => {
   });
 
   it("the flare is layered, not a single flat-filled disc — a second critique's own finding", async () => {
-    const r = await render(<BombBurst landing={IDLE} scale={1} />);
+    const r = await render(<BombBurst landing={IDLE} scale={1} field={{ left: 0, top: 0, width: 600, height: 300, anchorX: 300, anchorY: 150 }} />);
 
     const flare = findByTestID(r.toJSON(), "bomb-flare");
     const layers = countNodes(flare?.children);
@@ -99,7 +99,7 @@ describe("the bomb burst's own node budget (#765)", () => {
   });
 
   it("the flare's own layers actually paint something, not a transparent fill", async () => {
-    const r = await render(<BombBurst landing={IDLE} scale={1} />);
+    const r = await render(<BombBurst landing={IDLE} scale={1} field={{ left: 0, top: 0, width: 600, height: 300, anchorX: 300, anchorY: 150 }} />);
 
     const flare = findByTestID(r.toJSON(), "bomb-flare");
     const layers = directChildren(flare);
