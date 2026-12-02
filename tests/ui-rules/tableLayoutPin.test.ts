@@ -49,6 +49,7 @@ function current(c: { viewport: string; insets: string }) {
     floatTop: layout.floatTop,
     chipsBottom: bannerTop(at.width > at.height ? layout : null, at.insets.top),
     tableBox: layout.tableBox,
+    dock: layout.dock,
     pill: layout.pill,
     voteTop: layout.votes.top,
   };
