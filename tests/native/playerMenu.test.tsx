@@ -81,6 +81,17 @@ describe('the player menu on a friend row', () => {
     await view.unmount();
   });
 
+  it('removes a friend from the menu only after its own confirm step', async () => {
+    route('DELETE', '/api/friends/f1', { body: { ok: true } });
+    const view = await mount();
+    await fireEvent.press(screen.getByLabelText('More for Besi: report or block'));
+    await fireEvent.press(screen.getByLabelText('Remove Besi from friends'));
+    expect(asked('DELETE', '/api/friends/f1')).toHaveLength(0);
+    await fireEvent.press(screen.getByLabelText('Remove Besi from friends'));
+    await waitFor(() => expect(asked('DELETE', '/api/friends/f1')).toHaveLength(1));
+    await view.unmount();
+  });
+
   it('sends a report with the chosen reason and the words typed, and nothing is blocked', async () => {
     const view = await mount();
     await fireEvent.press(screen.getByLabelText('More for Besi: report or block'));
