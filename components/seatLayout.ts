@@ -55,8 +55,13 @@ export function handRaised(i: { turnShown: boolean; isFinished: boolean; exchang
  */
 export const HAND_ZONE_ALIGN: Align = "flex-end";
 
+/** The scale a key's own face is drawn at: its box, label, radius and ring all follow it, so none outgrows the box. */
+export function keyScale(scale: number): number {
+  return Math.min(scale, ACTION_BTN_MAX_SCALE);
+}
+
 export function actionBtnSize(scale: number): number {
-  return Math.max(ACTION_BTN_FLOOR, ACTION_BTN * Math.min(scale, ACTION_BTN_MAX_SCALE));
+  return Math.max(ACTION_BTN_FLOOR, ACTION_BTN * keyScale(scale));
 }
 
 /** A HUD chip's own height. The chrome over the felt is two of these. */
