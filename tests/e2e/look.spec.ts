@@ -2,12 +2,13 @@
 // moves one re-records it (docs/agents/suites.md § The approved look) and the owner approves the new picture.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { botMove, heldTurnTable, matchLostTable, matchWonTable, playLowest, recorded, roundLostTable, roundWonTable, STAGE } from "./helpers/seededTables";
+import { botMove, heldTurnTable, matchLostTable, matchWonTable, playLowest, roundLostTable, roundWonTable, STAGE } from "./helpers/seededTables";
 import { UNLIT_AIR } from "./helpers/tableTrace";
-import { installVirtualClock, step, STEP_MS, stepUntil } from "./helpers/virtualClock";
+import { installVirtualClock, stepFrames, STEP_MS, stepUntil } from "./helpers/virtualClock";
 
 const SEED = 1255;
-const SETTLE_MS = 6000;
+/** Past the longest entrance a picture waits for. */
+const SETTLE = Math.ceil(6000 / STEP_MS);
 
 test.use({ viewport: STAGE, deviceScaleFactor: 1, reducedMotion: "reduce" });
 test.skip(process.platform !== "linux", "the pictures are drawn on the CI runner; another system draws other pixels");
@@ -21,23 +22,18 @@ const PICTURES: { name: string; open: (page: Page, baseURL: string) => Promise<v
   { name: "match-lost", open: matchLostTable, move: botMove },
 ];
 
-const settle = async (page: Page) => {
-  for (let t = 0; t < SETTLE_MS; t += 4 * STEP_MS) await step(page, 4 * STEP_MS);
-};
-
 for (const { name, open, move } of PICTURES) {
   test(name, async ({ page, baseURL }) => {
-    test.setTimeout(5 * 60_000);
-    const skia = page.waitForResponse((r) => r.url().includes("canvaskit-wasm@"));
+    test.setTimeout(3 * 60_000);
     await installVirtualClock(page, SEED);
     await open(page, baseURL!);
-    await skia;
-    await stepUntil(page, async () => (await recorded(page, -1))[0]?.felt === "skia", "the Skia felt");
+    await stepUntil(page, () => page.evaluate(() => ((globalThis as { murlanShadowBuilds?: number }).murlanShadowBuilds ?? 0) > 0), "the Skia felt's shadows");
+    const felt = await stepFrames<string | undefined>(page, SETTLE, "window.murlanTrace.frames.at(-1)?.felt");
+    expect(felt.at(-1), "the felt drawn").toBe("skia");
     if (move) {
-      await settle(page);
       await move(page);
+      await stepFrames(page, SETTLE);
     }
-    await settle(page);
     await page.waitForLoadState("networkidle");
     // Laid at random on every load, so no picture holds them.
     await page.addStyleTag({ content: UNLIT_AIR });
