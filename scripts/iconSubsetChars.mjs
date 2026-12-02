@@ -31,7 +31,7 @@ import path from "node:path";
 import ts from "typescript";
 
 const SOURCE_DIRS = ["app", "components", "lib", "context"];
-const FAMILIES = ["Ionicons", "Feather"];
+const FAMILIES = ["Ionicons"];
 const ICON_PACKAGE = "@expo/vector-icons";
 const VENDOR_SUBPATH = "build/vendor/react-native-vector-icons";
 
