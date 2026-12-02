@@ -15,7 +15,7 @@ const NoSkia = () => null;
 export function skiaPiece<P>(pick: (m: typeof import("./feltSkiaBoundary")) => ComponentType<P>) {
   return lazy(async (): Promise<{ default: ComponentType<P> }> => {
     const m = await import("./feltSkiaBoundary");
-    return { default: (await m.canvasKitLoads()) ? pick(m) : NoSkia };
+    return { default: (await m.canvasKitLoadsAtMount()) ? pick(m) : NoSkia };
   });
 }
 
