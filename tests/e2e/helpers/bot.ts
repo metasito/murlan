@@ -524,15 +524,19 @@ async function giveCandidateLabels(page: Page): Promise<string[]> {
  * prompt leaving the felt is what proves the give landed — a click that
  * silently missed the gesture responder throws nothing.
  */
-export async function giveExchangeCard(page: Page): Promise<boolean> {
+export async function giveExchangeCard(page: Page, maxSearchMs = DEFAULT_MAX_SEARCH_MS): Promise<boolean> {
   const prompt = page.locator(EXCHANGE_PROMPT);
   if ((await prompt.count()) === 0) return false;
 
+  const deadline = Date.now() + maxSearchMs;
   const picks = (await giveCandidateLabels(page)).filter((l) => GIVEBACK_CARD_LABEL.test(l));
 
   for (const label of picks.reverse()) {
     const card = page.locator(`${HAND_CARDS}${labelSelector(label)}`);
     for (let attempt = 0; attempt < 3; attempt++) {
+      if (Date.now() > deadline) {
+        throw new SearchTimeoutError(`Giving back a card ran past ${maxSearchMs}ms. Picks: [${picks.join(", ")}].`);
+      }
       if ((await card.getAttribute("aria-pressed", { timeout: CARD_CLICK_TIMEOUT_MS }).catch(() => null)) !== "true") await toggle(page, card);
       await tap(page, page.locator(GIOCA_BTN)).catch(() => {});
       if (await expect(prompt).toHaveCount(0, { timeout: 1_000 }).then(() => true, () => false)) return true;
@@ -598,14 +602,21 @@ export function isStalled(now: number, lastChangeAt: number, stallMs: number, se
   return now - Math.max(lastChangeAt, seats?.idleSince ?? lastChangeAt) > stallMs;
 }
 
-async function choosing<T>(seats: SeatActivity | undefined, choose: () => Promise<T>): Promise<T> {
+/** Runs one seat's choice as busy; only a choice that `acted` restarts the shared clock, so a seat polling with nothing to do cannot hold it. */
+export async function choosing<T>(
+  seats: SeatActivity | undefined,
+  choose: () => Promise<T>,
+  acted: (result: T) => boolean
+): Promise<T> {
   if (!seats) return choose();
   seats.busy += 1;
+  let result: T | undefined;
   try {
-    return await choose();
+    result = await choose();
+    return result;
   } finally {
     seats.busy -= 1;
-    seats.idleSince = Date.now();
+    if (result !== undefined && acted(result)) seats.idleSince = Date.now();
   }
 }
 
@@ -689,7 +700,7 @@ export async function driveGameToCompletion(page: Page, opts: DriveOptions): Pro
 
     let acted = false;
     if (desc.startsWith(EXCHANGE_GIVE_PREFIX)) {
-      const gaveCard = await choosing(opts.seats, () => giveExchangeCard(page));
+      const gaveCard = await choosing(opts.seats, () => giveExchangeCard(page, maxSearchMs), (gave) => gave);
       acted = gaveCard;
       if (gaveCard) {
         log(`exchange: gave back a card (${desc})`);
@@ -705,7 +716,11 @@ export async function driveGameToCompletion(page: Page, opts: DriveOptions): Pro
       // No valid giveback card exists — nothing to click; keep polling for the stall watchdog.
     } else if (desc.startsWith(YOUR_TURN_PREFIX)) {
       const searchStartedAt = Date.now();
-      const action = await choosing(opts.seats, () => playOrPass(page, desc, maxCombosTried, maxSearchMs));
+      const action = await choosing(
+        opts.seats,
+        () => playOrPass(page, desc, maxCombosTried, maxSearchMs),
+        (played) => played !== null
+      );
       // Logged before the null branch below, not after: a search that lost its
       // hand partway through is the one whose duration is worth having, and it
       // is exactly the branch that returns null.
