@@ -125,6 +125,15 @@ test("online — a dropped connection says so, and the table comes back", async 
     await expect(retry, "still down past the give-up, the pill offers Riprova").toBeVisible({ timeout: 30_000 });
     expect(await greyOf(), "the table stays grey once it gives up").toBe(GREY);
     await sweepSizes(page, "turn pill, connection lost", UNDERSIZED_BY_DESIGN);
+    const key = page.getByTestId("btn-retry");
+    await expect(key, "the key rail offers Riprova beside the pill").toBeVisible();
+    await expect(page.getByTestId("btn-gioca"), "Riprova takes GIOCA's place").toHaveCount(0);
+    const box = (await key.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(Math.min(box.width, box.height), "a thumb-sized key").toBeGreaterThanOrEqual(44);
+    expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "on screen").toBe(true);
+    const hand = (await page.getByTestId("hand-slot").boundingBox())!;
+    expect(box.x + box.width <= hand.x || box.x >= hand.x + hand.width, "beside the hand, never over it").toBe(true);
     const app = stage(page, null);
     const lost = await plateAndDot(app, page, TURN);
     const mockup = await mockupAt(browser, "reconnect", 8000);
@@ -158,6 +167,8 @@ test("online — a dropped connection says so, and the table comes back", async 
     await backMockup.close();
     await mockup.close();
     await expect(page.getByTestId("notice-turn").getByText(BACK)).toBeHidden({ timeout: 10_000 });
+    await expect(page.getByTestId("btn-retry"), "Riprova goes with the lost link").toHaveCount(0);
+    await expect(page.getByTestId("btn-gioca"), "GIOCA returns with the link").toBeVisible();
     expect(await greyOf(), "the colour comes back").toBe("none");
     await expect(table).toBeVisible();
 

@@ -1,5 +1,6 @@
 // tapTargets.spec.ts's sweep, after an online hand: minutes of bot play on their own, so in a
 // file of their own the shard split can place them apart from the rest.
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby } from "./helpers/online";
@@ -35,5 +36,40 @@ test("no control is undersized after an online hand — phone landscape", async 
   await page.waitForURL(/replay/, { timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Riproduci" })).toBeVisible();
   await settled(page, 2500);
+  await expect(page.getByRole("button", { name: "Mossa successiva" })).toBeVisible();
+  await page.getByRole("button", { name: "Mossa successiva" }).click();
+  await settled(page, 1500);
+  await expectTransportClear(page);
+  await page.setViewportSize({ width: 667, height: 375 });
+  await settled(page, 1500);
+  await expectTransportClear(page);
+  const scrub = await page.getByTestId("scrub-hit").boundingBox();
+  expect(scrub, "the scrub bar is drawn").not.toBeNull();
+  expect(scrub!.width, "the scrub bar at 667x375").toBeGreaterThanOrEqual(120);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await settled(page, 1500);
   await sweepSizes(page, "replay", UNDERSIZED_BY_DESIGN);
 });
+
+async function expectTransportClear(page: Page) {
+  const dock = await page.getByTestId("transport").boundingBox();
+  expect(dock, "the replay transport is drawn").not.toBeNull();
+  const boxes: [string, NonNullable<Awaited<ReturnType<ReturnType<Page["getByTestId"]>["boundingBox"]>>>][] = [];
+  // A two-seat round draws only the top seat; a side seat that exists is checked too.
+  const top = await page.getByTestId("top-seat").boundingBox();
+  expect(top, "top-seat is drawn").not.toBeNull();
+  boxes.push(["top-seat", top!]);
+  for (const seat of ["side-seat-left", "side-seat-right"]) {
+    if ((await page.getByTestId(seat).count()) === 0) continue;
+    const box = await page.getByTestId(seat).boundingBox();
+    expect(box, `${seat} is drawn`).not.toBeNull();
+    boxes.push([seat, box!]);
+  }
+  const cards = page.getByTestId("pile-card");
+  expect(await cards.count(), "a move is on the pile").toBeGreaterThan(0);
+  for (let n = 0; n < (await cards.count()); n++) boxes.push([`pile card ${n}`, (await cards.nth(n).boundingBox())!]);
+  for (const [name, box] of boxes) {
+    const apart = dock!.y >= box.y + box.height || dock!.y + dock!.height <= box.y || dock!.x >= box.x + box.width || dock!.x + dock!.width <= box.x;
+    expect(apart, `the replay transport overlaps ${name}`).toBe(true);
+  }
+}

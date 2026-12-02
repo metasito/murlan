@@ -1,5 +1,8 @@
+import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
-import { Layer } from "@/lib/theme";
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
+import { Layer, Motion } from "@/lib/theme";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { A11yStatus, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
 import { NoticeDot, NoticeText, TableNotice } from "../TableNotice";
 import { mockupPx } from "../noticeModel";
@@ -11,6 +14,8 @@ export type { Float };
 const FLOAT_SLOT = 440;
 /** G2: the reject float's foot over GIOCA's top. */
 const ABOVE_GIOCA = 8;
+const PULSE_SCALE = 1.08;
+const PULSE_DIM = 0.45;
 
 /** GIOCA's top edge, up from the window's foot, and the table's edges it sits against. */
 export type BesideGioca = { giocaTopFromBottom: number; left: number; right: number; mirrored: boolean };
@@ -33,15 +38,32 @@ export function RejectFloat({ text, scale, mirrored = false }: { text: string; s
 }
 
 /** The exchange's ask, its foot at `bottom` up from the window's foot: just over the hand, where the winner's eyes are while choosing. */
-export function GivePrompt({ text, x, bottom, scale, veiled }: { text: string; x: number; bottom: number; scale: number; veiled: boolean }) {
+export function GivePrompt({ text, x, bottom, scale, veiled, pulse = 0 }: { text: string; x: number; bottom: number; scale: number; veiled: boolean; pulse?: number }) {
   const slot = mockupPx(FLOAT_SLOT, scale);
+  const reduceMotion = usePrefersReducedMotion();
+  const beat = useSharedValue(1);
+  const dim = useSharedValue(1);
+  useEffect(() => {
+    if (pulse === 0) return;
+    const leg = Motion.duration.tap;
+    if (reduceMotion) {
+      dim.value = withSequence(withTiming(PULSE_DIM, { duration: leg }), withTiming(1, { duration: leg }), withTiming(PULSE_DIM, { duration: leg }), withTiming(1, { duration: leg }));
+    } else {
+      beat.value = withSequence(withTiming(PULSE_SCALE, { duration: leg }), withTiming(1, { duration: leg }), withTiming(PULSE_SCALE, { duration: leg }), withTiming(1, { duration: leg }));
+    }
+    return () => {
+      cancelAnimation(beat);
+      cancelAnimation(dim);
+    };
+  }, [pulse, reduceMotion, beat, dim]);
+  const beatStyle = useAnimatedStyle(() => ({ opacity: dim.value, transform: [{ scale: beat.value }] }));
   return (
     <View testID="exchange-prompt" pointerEvents="none" {...a11yGroup(text)} {...a11yVeiled(veiled)} style={[styles.slot, { width: slot, left: x - slot / 2, bottom }]}>
-      <View {...a11yHidden()}>
+      <Animated.View testID="exchange-prompt-pulse" {...a11yHidden()} style={beatStyle}>
         <TableNotice kind="passFloat" tone="neutral" scale={scale} still>
           <NoticeText>{text}</NoticeText>
         </TableNotice>
-      </View>
+      </Animated.View>
     </View>
   );
 }

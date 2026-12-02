@@ -7,6 +7,7 @@ import type { CardFrom } from "@/components/flightPose";
 import type { HandOrder } from "@/components/useHandOrder";
 import type { ExchangeStages } from "./exchangeModel";
 import { StraightHand, useHandArrival, type HandDeal } from "./hand";
+import { useReceivedMark } from "./receivedMark";
 import { HandStatus, type SettledSelection } from "./selectionLeaves";
 import { arrangedLabel } from "./spokenLabels";
 import type { TableFacts } from "@/lib/table/stagedPlay";
@@ -25,6 +26,7 @@ export function HandRow({
   deal,
   geometry,
   selection,
+  moves,
 }: {
   facts: TableFacts;
   /** The turn as the table shows it, which waits out the deal. */
@@ -47,7 +49,9 @@ export function HandRow({
     scale: number;
     onOrigins: (origins: ReadonlyMap<string, CardFrom>) => void;
   };
-  selection: { store: SettledSelection; ui: HandSelection; onActivate: (id: string) => void };
+  /** The round's latest move, for the mark on the received card. */
+  moves: { seq: number; ownPlay: boolean };
+  selection: { store: SettledSelection; ui: HandSelection; onActivate: (id: string) => void; onRefused?: () => void };
 }) {
   const { t } = useTranslation();
   const spectating = viewerSeat === null;
@@ -60,6 +64,7 @@ export function HandRow({
     stages: exchange.stages,
     viewerSeat,
   });
+  const markedId = useReceivedMark({ receivedId, round: deal.key, moveSeq: moves.seq, ownPlay: moves.ownPlay });
   // Where the last move put a card. A drag shows its own answer; the discrete
   // actions behind it (WCAG 2.5.7) move a card with nothing on screen changing
   // for whoever asked, so the live region below says where it went.
@@ -109,6 +114,8 @@ export function HandRow({
         arrivingIndex={arrivingIndex}
         descendingId={descendingId}
         receivedId={receivedId}
+        onRefused={selection.onRefused}
+        markedId={markedId}
         lifted={exchange.lifted}
         handBottomPad={geometry.bottomPad}
         ceiling={geometry.ceiling}

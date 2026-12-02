@@ -90,7 +90,7 @@ import {
 import { useSelection } from "@/components/table/useSelection";
 import { GiocaControl, settledSelection } from "@/components/table/selectionLeaves";
 import { passRefusalLabel } from "@/lib/table/playRefusal";
-import { KeyClockRing, PassaButton } from "@/components/table/actions";
+import { KeyClockRing, PassaButton, RetryKey } from "@/components/table/actions";
 import { useKeyClock } from "@/components/table/useKeyClock";
 import { Felt } from "@/components/table/feltSkia";
 import { useLampRig } from "@/components/table/useLampRig";
@@ -247,6 +247,8 @@ export interface GameTableProps {
   railExtra?: (knobSize: number) => React.ReactNode;
   /** Transient strips under the top bar (the replay's transport). */
   banners?: React.ReactNode;
+  /** A strip standing on the hand zone's top edge, clear of every seat (the replay's transport). */
+  dock?: React.ReactNode;
   /** The server's refusal, floated while it stands (online only). */
   error?: ServerError | null;
   /** How many times the viewer's turn was passed for them: each new count floats the pass under its own title. */
@@ -310,6 +312,7 @@ export function GameTable({
   disconnectedSeats = NO_DISCONNECTS,
   railExtra,
   banners,
+  dock,
   error = null,
   autoPassed = 0,
   endMatchVote = null,
@@ -348,6 +351,7 @@ export function GameTable({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const touchSpent = useRef(false);
   const [scoreOpen, setScoreOpen] = useState(false);
+  const [refusedGives, setRefusedGives] = useState(0);
   // Who opens the round, held over the table for as long as that opening has
   // yet to be played. The opening ending is what turns the sentence into a
   // statement about the past, so it is a condition of showing it at all rather
@@ -376,6 +380,10 @@ export function GameTable({
   const behindSheetOnly = a11yVeiled(veil.sheetOnly);
   const behindCoverOnly = a11yVeiled(veil.coverOnly);
   const clockVeil = a11yVeiled(veil.clock);
+  const refuseGive = useCallback(() => {
+    event([{ kind: "reject" }]);
+    setRefusedGives((n) => n + 1);
+  }, []);
   const closeSettings = useCallback(() => setSettingsOpen(false), [setSettingsOpen]);
 
   const focusFadeStyle = useFocusFade(focusMode);
@@ -1093,6 +1101,7 @@ export function GameTable({
         {exchangePrompt && (
           <GivePrompt
             text={exchangePrompt}
+            pulse={refusedGives}
             x={anchors.pile.x}
             bottom={layout.givePromptBottom}
             scale={scale}
@@ -1169,6 +1178,16 @@ export function GameTable({
         >
           <A11yVeil veil={behindVeil}>{banners}</A11yVeil>
         </View>
+
+        {dock && (
+          <View
+            testID="dock"
+            {...behindVeil}
+            style={[styles.dock, { left: layout.dock.x, top: layout.dock.y, width: layout.dock.w, height: layout.dock.h }]}
+          >
+            <A11yVeil veil={behindVeil}>{dock}</A11yVeil>
+          </View>
+        )}
 
 
         {/* Same coordinates, overflow visible so slots and buttons can extend out.
@@ -1320,13 +1339,25 @@ export function GameTable({
                     scale,
                     onOrigins: onHandOrigins,
                   }}
-                  selection={{ store: shownSelection, ui: uiSelection, onActivate: handleCardPress }}
+                  moves={{ seq: gameState.lastMove.seq, ownPlay: gameState.lastMove.kind === "play" && viewerOwnsSeat(gameState.lastMove.seat, viewerSeat, spectating) }}
+                  selection={{
+                    store: shownSelection,
+                    ui: uiSelection,
+                    onActivate: handleCardPress,
+                    onRefused: refuseGive,
+                  }}
                 />
               )}
               </A11yVeil>
               </Animated.View>
 
-              {!spectating && (
+              {!spectating && connectionNote?.state === "lost" && connectionNote.action && (
+                <View testID="retry-slot" style={[styles.handButton, layout.placed.gioca]}>
+                  <RetryKey onPress={connectionNote.action.onPress} label={connectionNote.action.label} size={actionBtn} scale={scale} />
+                </View>
+              )}
+
+              {!spectating && !(connectionNote?.state === "lost" && connectionNote.action) && (
                 <Animated.View
                   testID="gioca-slot"
                   pointerEvents={giocaFade.pointerEvents}
@@ -1376,6 +1407,7 @@ const styles = StyleSheet.create({
     zIndex: BANNER_BAND_Z,
     pointerEvents: "box-none",
   },
+  dock: { position: "absolute", justifyContent: "center", zIndex: BANNER_BAND_Z, pointerEvents: "box-none" },
   voteSpot: { position: "absolute", zIndex: BANNER_BAND_Z },
   roundResult: { alignItems: "flex-end" },
 

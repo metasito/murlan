@@ -25,6 +25,9 @@ import { a11yHidden } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import type { TFn } from "@/lib/i18n";
 import { comboMark, comboName } from "@/lib/comboName";
+import { playerLabel } from "@/components/table/noticeModel";
+import { viewerOwnsSeat } from "@/components/seatLayout";
+import { COUNTER_W, transportPlan } from "@/components/replayDock";
 
 
 const SCRUB_TRACK_H = 4;
@@ -74,6 +77,7 @@ function ScrubBar({
 
   return (
     <View
+      testID="scrub-hit"
       style={styles.scrubHit}
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       onStartShouldSetResponder={() => true}
@@ -91,7 +95,7 @@ function ScrubBar({
         if (event.nativeEvent.actionName === "decrement") onScrub(index - 1);
       }}
     >
-      <View style={styles.scrubTrack}>
+      <View testID="scrub-track" style={styles.scrubTrack}>
         <View style={[styles.scrubFill, { width: `${progress * 100}%` }]} />
         {moments.map((moment) => (
           <View
@@ -102,7 +106,11 @@ function ScrubBar({
               { left: `${total > 0 ? clampRatio((moment.index + 1) / total) * 100 : 0}%` },
             ]}
             {...a11yHidden()}
-          />
+          >
+            {moment.kind !== "end" && (
+              <Ionicons name="flame" size={FontSize.xs} color={Colors.gold} style={styles.markerFlame} {...a11yHidden()} />
+            )}
+          </View>
         ))}
       </View>
       <View style={[styles.thumb, { left: `${progress * 100}%` }]} {...a11yHidden()} />
@@ -169,7 +177,7 @@ export function ReplayTransport({
   onCycleSpeed,
   onJump,
   onToggleMoves,
-  onExit,
+  onQuit,
   t,
 }: {
   index: number;
@@ -185,14 +193,21 @@ export function ReplayTransport({
   onCycleSpeed: () => void;
   onJump: () => void;
   onToggleMoves: () => void;
-  onExit: () => void;
+  onQuit: () => void;
   t: TFn;
 }) {
+  const [width, setWidth] = useState(0);
+  const compact = width > 0 && transportPlan(width).compact;
   return (
-    <View style={styles.transport}>
-      <View style={styles.row}>
-        <TransportKey name="close" label={t("replay.back")} onPress={onExit} />
-        <TransportKey name="play-skip-back" label={t("replay.restartA11yLabel")} onPress={onRestart} />
+    <View
+      testID="transport"
+      style={[styles.transport, compact && styles.transportCompact]}
+      onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
+    >
+        <TransportKey name="arrow-back" label={t("common.back")} onPress={onQuit} />
+        {!compact && (
+          <TransportKey name="play-skip-back" label={t("replay.restartA11yLabel")} onPress={onRestart} />
+        )}
         <TransportKey name="chevron-back" label={t("replay.prevA11yLabel")} onPress={() => onStep(-1)} />
         <TransportKey
           name={playing ? "pause" : "play"}
@@ -206,7 +221,7 @@ export function ReplayTransport({
           text={t("replay.speedValue", { n: speed })}
           onPress={onCycleSpeed}
         />
-        {moments.length > 0 && (
+        {moments.length > 0 && !compact && (
           <TransportKey name="flash" label={t("replay.jumpA11yLabel")} onPress={onJump} />
         )}
         <TransportKey
@@ -214,11 +229,12 @@ export function ReplayTransport({
           label={movesOpen ? t("replay.moveListCloseA11yLabel") : t("replay.movesToggleA11yLabel")}
           onPress={onToggleMoves}
         />
-        <Text style={styles.counter}>
-          {index < 0 ? t("replay.start") : t("replay.moveOf", { n: index + 1, total })}
-        </Text>
-      </View>
-      <ScrubBar index={index} total={total} moments={moments} onScrub={onScrub} t={t} />
+        {!compact && (
+          <Text style={styles.counter}>
+            {index < 0 ? t("replay.start") : t("replay.moveOf", { n: index + 1, total })}
+          </Text>
+        )}
+        <ScrubBar index={index} total={total} moments={moments} onScrub={onScrub} t={t} />
     </View>
   );
 }
@@ -228,6 +244,8 @@ export function ReplayMoveList({
   index,
   onJumpTo,
   onClose,
+  viewerSeat,
+  watching,
   t,
   veiled,
 }: {
@@ -235,6 +253,8 @@ export function ReplayMoveList({
   index: number;
   onJumpTo: (index: number) => void;
   onClose: () => void;
+  viewerSeat: number;
+  watching: boolean;
   t: TFn;
   veiled?: AccessibilityProps;
 }) {
@@ -244,11 +264,11 @@ export function ReplayMoveList({
         i,
         // The seats handed in here already carry the deleted-player fallback,
         // so a name an account deletion erased cannot reappear in this list.
-        name: replay.seats[move.seat]?.name ?? "",
+        name: playerLabel(viewerOwnsSeat(move.seat, viewerSeat, watching), replay.seats[move.seat]?.name ?? "", t),
         action: moveActionText(replay, i, t),
         mark: comboMark(move.combo?.type),
       })),
-    [replay, t]
+    [replay, viewerSeat, watching, t]
   );
 
   return (
@@ -300,25 +320,22 @@ export function ReplayMoveList({
 
 const styles = StyleSheet.create({
   transport: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    gap: Spacing.xs,
-  },
-  row: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
   },
   button: {
     minWidth: TOUCH_TARGET_MIN,
     minHeight: TOUCH_TARGET_MIN,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: Radius.full,
+    borderRadius: Radius.key,
     backgroundColor: Colors.chipFill,
     borderWidth: 1,
     borderColor: Colors.goldBorder,
   },
+  transportCompact: { gap: Spacing.xs },
   buttonPrimary: { backgroundColor: Colors.gold, borderColor: Colors.gold },
   buttonText: {
     fontFamily: Font.rajdhaniBold,
@@ -331,9 +348,12 @@ const styles = StyleSheet.create({
     ...Type.caption,
     color: Colors.textSecondary,
     marginLeft: Spacing.xs,
+    minWidth: COUNTER_W,
     fontVariant: ["tabular-nums"],
   },
   scrubHit: {
+    flex: 1,
+    minWidth: 0,
     height: TOUCH_TARGET_MIN,
     justifyContent: "center",
   },
@@ -354,7 +374,8 @@ const styles = StyleSheet.create({
     bottom: -SCRUB_TRACK_H,
     borderRadius: Radius.full,
   },
-  markerBomb: { backgroundColor: Colors.danger },
+  markerBomb: { backgroundColor: Colors.gold },
+  markerFlame: { position: "absolute", top: -FontSize.xs, left: -(FontSize.xs - MARKER_W) / 2 },
   markerEnd: { backgroundColor: Colors.textMuted },
   thumb: {
     position: "absolute",

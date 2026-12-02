@@ -108,6 +108,8 @@ const RESIZE_EASING = Easing.inOut(Easing.quad);
 // rather than as six cards that cannot be given, and the felt shows through
 // the lot. An opaque veil recedes the card and stacks with nothing.
 const UNGIVEABLE_DIM = Scrim.medium;
+const REFUSED_NUDGE = 4;
+const RECEIVED_EDGE_W = 2;
 // `filter` reaches react-native-web as raw CSS and react-native's own
 // processFilter parses the same string, so the string form is the only one that
 // works on both — an array serialises to `[object Object]` on web.
@@ -210,6 +212,10 @@ interface CardItemProps {
   onDrawn?: (id: string, drawn: DrawnCard) => void;
   /** Just received in an exchange: it glows for `Motion.exchange.highlight`. */
   received?: boolean;
+  /** The card the exchange gave this seat, edged in gold until the first play. */
+  marked?: boolean;
+  /** Counts the refused taps this card has taken; each one is a nudge. */
+  nudge?: number;
   /** Ids drawn by an exchange flier instead, set on the UI thread on the frame it shows. */
   hidden?: SharedValue<string[]>;
   rects?: HandRects;
@@ -261,6 +267,8 @@ function CardItemBase({
   onMove,
   onDrawn,
   received = false,
+  marked = false,
+  nudge = 0,
   hidden,
   rects,
   lift,
@@ -280,6 +288,18 @@ function CardItemBase({
     return () => cancelAnimation(halo);
   }, [received, halo]);
   const haloStyle = useAnimatedStyle(() => ({ opacity: halo.value }));
+  const nudgeX = useSharedValue(0);
+  useEffect(() => {
+    if (nudge === 0 || reduceMotion) return;
+    const leg = Motion.duration.tap;
+    nudgeX.value = withSequence(
+      withTiming(REFUSED_NUDGE, { duration: leg }),
+      withTiming(-REFUSED_NUDGE, { duration: leg }),
+      withTiming(REFUSED_NUDGE, { duration: leg }),
+      withTiming(0, { duration: leg })
+    );
+    return () => cancelAnimation(nudgeX);
+  }, [nudge, reduceMotion, nudgeX]);
   const selectLift = -lift;
   const liftY = useOwnedValue(0);
   const tilt = useOwnedValue(0);
@@ -406,7 +426,7 @@ function CardItemBase({
     const p = resized(posed, resizeFrom.value, resizing.value);
     return {
       opacity: p.opacity,
-      transform: [{ translateX: p.tx }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, { scale: p.scale }],
+      transform: [{ translateX: p.tx + nudgeX.value }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, { scale: p.scale }],
     };
   });
   const registryPlace = rects?.place;
@@ -503,6 +523,13 @@ function CardItemBase({
         a11yActionKeys={MOVE_KEYS}
         style={handStyles.cardLayer}
       />
+      {marked && (
+        <View
+          testID="hand-received-edge"
+          pointerEvents="none"
+          style={[handStyles.receivedEdge, { borderRadius: cardRadius(cardW) }]}
+        />
+      )}
       {giveable === false && (
         <Animated.View
           pointerEvents="none"
@@ -577,6 +604,8 @@ export const StraightHand = React.memo(function StraightHand({
   arrivingIndex,
   descendingId,
   receivedId,
+  onRefused,
+  markedId = null,
   lifted,
   startCardId,
   handBottomPad = 0,
@@ -631,6 +660,10 @@ export const StraightHand = React.memo(function StraightHand({
   descendingId?: string;
   /** The card just received in an exchange, which glows. */
   receivedId?: string;
+  /** The card edged in gold: what the exchange handed over, until the first own play. */
+  markedId?: string | null;
+  /** A tap landed on a card the exchange rules out. */
+  onRefused?: () => void;
   /** Cards an exchange flier draws instead, from its first frame (`ExchangeLegs`). */
   lifted?: SharedValue<string[]>;
   /**
@@ -664,6 +697,14 @@ export const StraightHand = React.memo(function StraightHand({
   // above that section.
   const [heldId, setHeldId] = useState<string | null>(null);
   const onTurn = isMyTurn === true;
+  const [nudge, setNudge] = useState<{ id: string; n: number } | null>(null);
+  const refuse = useCallback(
+    (id: string) => {
+      setNudge((prev) => ({ id, n: (prev?.n ?? 0) + 1 }));
+      onRefused?.();
+    },
+    [onRefused]
+  );
   const size = useMemo(() => handCardSize(scale, onTurn, faceDown), [scale, onTurn, faceDown]);
   const { w: cardW, h: cardH } = size;
   const pile = deal?.pile ?? NO_OFFSET;
@@ -1070,6 +1111,7 @@ export const StraightHand = React.memo(function StraightHand({
 
   const pressed = useSharedValue<string | null>(null);
   const tapSelection = selection.tap;
+  const refusedPress = useSharedValue<string | null>(null);
   const tap = useTapGesture({
     enabled: !disabled && !faceDown,
     maxDistance: DRAG_SLOP,
@@ -1080,13 +1122,16 @@ export const StraightHand = React.memo(function StraightHand({
       if (e.pointerType === PointerType.KEY) return;
       const i = fingerOn(e.x, e.y);
       pressed.value = i === null || refused[i] ? null : strips.ids[i];
+      refusedPress.value = i !== null && refused[i] ? strips.ids[i] : null;
     },
     onActivate: () => {
       const id = pressed.value;
       if (id !== null && !picking.value) tapSelection(id);
+      else if (refusedPress.value !== null) scheduleOnRN(refuse, refusedPress.value);
     },
     onFinalize: () => {
       pressed.value = null;
+      refusedPress.value = null;
     },
   });
   const gestures = useSimultaneousGestures(drag, tap);
@@ -1140,6 +1185,8 @@ export const StraightHand = React.memo(function StraightHand({
           onMove={arrangeable ? moveByAction : undefined}
           onDrawn={onDrawn}
           received={card.id === receivedId}
+          marked={card.id === markedId}
+          nudge={nudge?.id === card.id ? nudge.n : 0}
           hidden={lifted}
           rects={handRow}
           lift={row.lift}
@@ -1284,6 +1331,11 @@ const handStyles = StyleSheet.create({
   // bordered card survives it — a run of them joins into one hard line with a
   // square cap at either end, a frame the cards are trapped in rather than a
   // mark on each. A fill has no edge to join.
+  receivedEdge: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: RECEIVED_EDGE_W,
+    borderColor: Colors.goldLit,
+  },
   giveableHalo: {
     position: "absolute",
     top: -2, left: -2, right: -2, bottom: -2,
