@@ -9,8 +9,8 @@ import { skiaOnSoftware, untilSkiaFelt } from "./helpers/tableTrace";
 
 const VIEWPORT = { width: 874, height: 402 };
 const RESTED = () => (window as unknown as { murlanTrace: { frames: { lamp?: { rested: boolean } }[] } }).murlanTrace.frames.at(-1)?.lamp?.rested === true;
-/** The moth's anchors, present while a flight plays: nothing else in the air is an unnamed child of a child. */
-const MOTH = '[data-testid="air"] > div > div:not([data-testid])';
+/** The moth's anchors, present while a flight waits to set off or plays. */
+const MOTH = '[data-testid^="air-moth"]';
 /** The floor on frames drawn of frames begun, at 60 Hz with the recorder's own frame callback stopped (it would draw them all): without holds every one draws (1.00). Held at the 0.25 pt band, end B changes about 44 times a second and the motes 30, so about nine in ten draw (0.89 measured). 0.95 sits between the two and is only a backstop with that margin; the guard that catches one track losing its hold is the per-track easing test, which reads every gloss track and every mote. */
 const DRAWN_OF_BEGUN = 0.95;
 const STEPS_ONE = /^steps\(1(, (end|jump-end))?\)$/;

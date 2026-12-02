@@ -102,7 +102,7 @@ const Moth = memo(function Moth({ stops, delayMs, paused }: { stops: FlightStop[
   const shadow = useMemo(() => ambient({ keyframes: flightKeyframes(stops, "shadow"), duration: FLIGHT_S * MS, delay: delayMs, iterations: 1, paused }), [stops, delayMs, paused]);
   return (
     <>
-      <Animated.View style={[styles.anchor, { opacity: 0 }, shadow]}>
+      <Animated.View testID="air-moth-shadow" style={[styles.anchor, { opacity: 0 }, shadow]}>
         <View style={styles.shadow} />
       </Animated.View>
       <Animated.View testID="air-moth" style={[styles.anchor, { opacity: 0 }, body]}>

@@ -731,7 +731,7 @@ const REST_WINDOW_MS = 10_000;
 /** The ambient groups, each as the selector whose animation the bisect switches off. */
 const AMBIENT_GROUPS = {
   motes: '[data-testid="air-mote"]',
-  moth: '[data-testid="air"] > div > div:not([data-testid])',
+  moth: '[data-testid^="air-moth"]',
   gloss: '[data-testid="card-gloss"] *',
   endB: '*:has(> [data-testid="felt-end-b"])',
 } as const;
