@@ -290,6 +290,13 @@ function requiredReplySize(desc: string): number | null {
   return REPLY_SIZE.find(([shape]) => shape.test(desc))?.[1] ?? null;
 }
 
+/** The combination sizes worth trying once the singles are done; a bomb answers anything (docs/GAME-RULES.md §5). */
+export function comboSizesToTry(desc: string): number[] {
+  const replySize = requiredReplySize(desc);
+  if (replySize !== null) return Array.from(new Set([replySize === -1 ? 4 : replySize, 4]));
+  return tableSingleStrength(desc) === null ? [2, 3, 4] : [4];
+}
+
 /**
  * Tries, in order, every single/pair/triple/bomb the current hand can form
  * (ascending by rank), playing the first one the real GIOCA button accepts.
@@ -441,11 +448,7 @@ async function playOrPass(
   }
 
   const groups = groupByRank(labels);
-  // A bomb answers anything, so it is always worth trying; a matching-size
-  // reply only when the last play's shape actually calls for it.
-  const sizesToTry =
-    replySize === null ? [2, 3, 4] : Array.from(new Set([replySize === -1 ? 4 : replySize, 4]));
-  for (const size of sizesToTry) {
+  for (const size of comboSizesToTry(desc)) {
     for (const [rank, groupLabels] of groups) {
       if (groupLabels.length < size) continue;
       const outcome = await tryCombo(groupLabels.slice(0, size));
@@ -573,6 +576,49 @@ export interface DriveOptions {
   /** See `SearchTimeoutError`. Overrides `DEFAULT_MAX_SEARCH_MS`. */
   maxSearchMs?: number;
   log?: (line: string) => void;
+  /** Shared by every seat `driveSeats` drives; see `isStalled`. */
+  seats?: SeatActivity;
+}
+
+/** How many seats are choosing a move right now, and when the last of them stopped. */
+export interface SeatActivity {
+  busy: number;
+  idleSince: number;
+}
+
+export const newSeatActivity = (now = Date.now()): SeatActivity => ({ busy: 0, idleSince: now });
+
+/**
+ * Whether a table that last changed at `lastChangeAt` has stalled. A seat choosing its move holds
+ * every other seat's table still for as long as its search runs, which `maxSearchMs` bounds; only
+ * the choosing, never a wait on the table, counts as busy, or a dead server would read as busy too.
+ */
+export function isStalled(now: number, lastChangeAt: number, stallMs: number, seats?: SeatActivity): boolean {
+  if (seats && seats.busy > 0) return false;
+  return now - Math.max(lastChangeAt, seats?.idleSince ?? lastChangeAt) > stallMs;
+}
+
+async function choosing<T>(seats: SeatActivity | undefined, choose: () => Promise<T>): Promise<T> {
+  if (!seats) return choose();
+  seats.busy += 1;
+  try {
+    return await choose();
+  } finally {
+    seats.busy -= 1;
+    seats.idleSince = Date.now();
+  }
+}
+
+/** Drives every seat's page to the end at once, on one stall clock (`isStalled`). */
+export function driveSeats(
+  pages: Page[],
+  opts: Omit<DriveOptions, "log" | "seats"> & { log?: (seat: number, line: string) => void }
+): Promise<void[]> {
+  const seats = newSeatActivity();
+  const { log, ...rest } = opts;
+  return Promise.all(
+    pages.map((page, seat) => driveGameToCompletion(page, { ...rest, seats, log: log && ((line) => log(seat, line)) }))
+  );
 }
 
 /**
@@ -643,7 +689,7 @@ export async function driveGameToCompletion(page: Page, opts: DriveOptions): Pro
 
     let acted = false;
     if (desc.startsWith(EXCHANGE_GIVE_PREFIX)) {
-      const gaveCard = await giveExchangeCard(page);
+      const gaveCard = await choosing(opts.seats, () => giveExchangeCard(page));
       acted = gaveCard;
       if (gaveCard) {
         log(`exchange: gave back a card (${desc})`);
@@ -659,7 +705,7 @@ export async function driveGameToCompletion(page: Page, opts: DriveOptions): Pro
       // No valid giveback card exists — nothing to click; keep polling for the stall watchdog.
     } else if (desc.startsWith(YOUR_TURN_PREFIX)) {
       const searchStartedAt = Date.now();
-      const action = await playOrPass(page, desc, maxCombosTried, maxSearchMs);
+      const action = await choosing(opts.seats, () => playOrPass(page, desc, maxCombosTried, maxSearchMs));
       // Logged before the null branch below, not after: a search that lost its
       // hand partway through is the one whose duration is worth having, and it
       // is exactly the branch that returns null.
@@ -693,7 +739,7 @@ export async function driveGameToCompletion(page: Page, opts: DriveOptions): Pro
       lastChangeAt = Date.now();
     }
 
-    if (Date.now() - lastChangeAt > stallMs) {
+    if (isStalled(Date.now(), lastChangeAt, stallMs, opts.seats)) {
       throw new StuckError(
         `Game stopped progressing for ${stallMs}ms. Last table state: "${lastDesc}".`
       );

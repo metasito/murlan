@@ -3,6 +3,8 @@
 // then; and a table nobody is acting on must still read as stalled.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { comboSizesToTry, isStalled, newSeatActivity } from "../e2e/helpers/bot.ts";
 
 const STALL_MS = 15_000;
@@ -30,6 +32,14 @@ describe("the stall clock across seats", () => {
   test("one seat alone keeps the clock it always had", () => {
     assert.equal(isStalled(STALL_MS + 1, 0, STALL_MS), true);
   });
+});
+
+test("no spec drives two seats on two stall clocks", () => {
+  const dir = path.join(import.meta.dirname, "../e2e");
+  const apart = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".spec.ts") && /Promise\.all\([^;]*driveGameToCompletion/s.test(fs.readFileSync(path.join(dir, f), "utf8")));
+  assert.deepEqual(apart, [], "drive the seats together with driveSeats");
 });
 
 describe("which combinations a reply tries after the singles", () => {
