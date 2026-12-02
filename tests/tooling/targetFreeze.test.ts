@@ -333,7 +333,7 @@ describe("planted diffs", () => {
     const lines: string[] = [];
     return { code: run(base, head, at(), (l) => lines.push(l)), out: lines.join("\n") };
   };
-  const REFUSED = /^::error::this change moves the parity targets and the code they judge together \(RULES\.md 52\)\./;
+  const REFUSED = /^::error::this change moves the targets and the code they judge together \(RULES\.md 52\)\./;
   const pulls: string[] = [];
   const asPullRequest = (name: string, headSha = at().text(["rev-parse", name])) => {
     pulls.push(name);
@@ -441,7 +441,7 @@ describe("planted diffs", () => {
     for (const d of [dir, ...temps]) fs.rmSync(d, { recursive: true, force: true });
   });
 
-  test("a diff moving a mockup and a component is refused, naming both", () => {
+  test("a diff moving a target and a component is refused, naming both", () => {
     const { code, out } = judge("mixed");
     assert.equal(code, 1);
     assert.match(out, REFUSED);
@@ -453,7 +453,7 @@ describe("planted diffs", () => {
   });
 
   test("a code-only diff passes", () => {
-    assert.deepEqual(judge("code-only"), { code: 0, out: "no parity target touched" });
+    assert.deepEqual(judge("code-only"), { code: 0, out: "no target touched" });
   });
 
   test("the target and the code in separate commits of one branch are refused", () => {
@@ -462,7 +462,7 @@ describe("planted diffs", () => {
     assert.match(out, REFUSED);
   });
 
-  test("renaming a mockup out of the targets beside a code change is still refused", () => {
+  test("renaming a file out of the targets beside a code change is still refused", () => {
     const { code, out } = judge("renamed-out");
     assert.equal(code, 1);
     assert.match(out, /Targets:\n {2}tests\/e2e\/helpers\/settle\.ts\n/);
@@ -587,7 +587,7 @@ describe("planted diffs", () => {
       assert.equal(own.status, 0, `${name}: the planted bypass no longer bypasses head's copy, so this test proves nothing\n${own.stdout}`);
       const { code, out } = asPullRequest(name);
       assert.equal(code, 1, out);
-      assert.match(out, /^::error::this change moves the parity targets/m);
+      assert.match(out, /^::error::this change moves the targets/m);
     }
     at()(["switch", "-q", "main"]);
   });
@@ -598,9 +598,9 @@ describe("planted diffs", () => {
     assert.match(targets.out, /^targets only \(1 files\)$/m);
     const code = asPullRequest("code-only");
     assert.equal(code.code, 0, code.out);
-    assert.match(code.out, /^no parity target touched$/m);
+    assert.match(code.out, /^no target touched$/m);
     const mixed = asPullRequest("mixed");
     assert.equal(mixed.code, 1, mixed.out);
-    assert.match(mixed.out, /^::error::this change moves the parity targets/m);
+    assert.match(mixed.out, /^::error::this change moves the targets/m);
   });
 });
