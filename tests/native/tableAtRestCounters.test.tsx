@@ -4,6 +4,7 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React, { useEffect } from 'react';
 import { act, render } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import type { FrameInfo } from 'react-native-reanimated';
 
 const mockRuns: number[] = [];
@@ -32,7 +33,7 @@ jest.mock('@shopify/react-native-skia', () => {
 });
 
 import { useSharedValue } from 'react-native-reanimated';
-import { REST_PAUSE_S, TABLE_CENTRE } from '@/components/table/lampRig';
+import { REST_PAUSE_S, TABLE_CENTRE, type Pool } from '@/components/table/lampRig';
 import { ParticleLayer } from '@/components/table/particleLayer';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import { useLampRig, type LampRig } from '@/components/table/useLampRig';
@@ -45,9 +46,9 @@ const total = () => mockRuns.reduce((a, b) => a + b, 0);
 const SECOND = Math.round(1000 / FRAME_MS);
 
 const held: { rig?: LampRig } = {};
-function Table() {
+function Table({ pool = TABLE_CENTRE }: { pool?: Pool } = {}) {
   const landing = useSharedValue(NO_LANDING);
-  const rig = useLampRig({ pool: TABLE_CENTRE, deal: undefined, width: 874, height: 402, landing });
+  const rig = useLampRig({ pool, deal: undefined, width: 874, height: 402, landing });
   useEffect(() => {
     held.rig = rig;
   }, [rig]);
@@ -97,10 +98,65 @@ describe('a resting table with motion', () => {
     const paused = await window(2);
     expect(paused.allRuns).toBe(0);
     expect(paused.lights).toBe(1);
+    expect(rigNow().paused.value).toBe(true);
     await act(async () => rigNow().touch());
+    expect(rigNow().paused.value).toBe(false);
     const woken = await window(2);
     expect(woken.allRuns).toBeGreaterThan(0);
     expect(woken.lights).toBeGreaterThanOrEqual(3);
     await view.unmount();
+  });
+
+  describe('once paused, whatever else moves the table plays it again', () => {
+    const paused = async (ui: React.ReactElement) => {
+      const view = await render(ui);
+      await frames((REST_PAUSE_S + 1) * SECOND);
+      expect((await window(1)).allRuns).toBe(0);
+      return view;
+    };
+
+    it('a turn to another seat', async () => {
+      await setMotion('off');
+      const view = await paused(<Table />);
+      await view.rerender(<Table pool={[300, 200, 400]} />);
+      expect((await window(2)).lights).toBeGreaterThanOrEqual(3);
+      await view.unmount();
+    });
+
+    it('a hold on the level', async () => {
+      await setMotion('off');
+      const view = await paused(<Table />);
+      await act(async () => rigNow().hold('link', 0.5, 4));
+      expect((await window(2)).lights).toBeGreaterThanOrEqual(3);
+      await view.unmount();
+    });
+
+    it('the app coming back to the foreground, and not leaving a listener behind', async () => {
+      await setMotion('off');
+      const subs: { handler: (s: string) => void; remove: jest.Mock }[] = [];
+      jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, handler: (s: string) => void) => {
+        const sub = { handler, remove: jest.fn() };
+        subs.push(sub);
+        return sub;
+      }) as never);
+      const view = await paused(<Table />);
+      expect(subs).toHaveLength(1);
+      await act(async () => subs[0].handler('background'));
+      expect((await window(1)).allRuns).toBe(0);
+      await act(async () => subs[0].handler('active'));
+      expect((await window(2)).lights).toBeGreaterThanOrEqual(3);
+      await view.unmount();
+      expect(subs[0].remove).toHaveBeenCalledTimes(1);
+    });
+
+    it('reduced motion switched on and off again', async () => {
+      await setMotion('off');
+      const view = await paused(<Table />);
+      await setMotion('on');
+      await frames(SECOND);
+      await setMotion('off');
+      expect((await window(2)).lights).toBeGreaterThanOrEqual(3);
+      await view.unmount();
+    });
   });
 });
