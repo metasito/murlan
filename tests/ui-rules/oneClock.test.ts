@@ -76,10 +76,15 @@ function scan(): { file: string; line: number; text: string }[] {
   const writes = new Map<ts.Symbol, ts.Expression[]>();
   for (const f of files) {
     const visit = (n: ts.Node): void => {
-      if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-        const target = ts.isPropertyAccessExpression(n.left) && n.left.name.text === "current" ? n.left.expression : n.left;
+      // A write is keyed by the shared cell it lands in (`x`), never by the `value` property every cell shares.
+      const cell = (e: ts.Expression) => (ts.isPropertyAccessExpression(e) && (e.name.text === "current" || e.name.text === "value") ? e.expression : e);
+      const record = (target: ts.Expression, written: ts.Expression) => {
         const s = resolve(checker.getSymbolAtLocation(target));
-        if (s) writes.set(s, [...(writes.get(s) ?? []), n.right]);
+        if (s) writes.set(s, [...(writes.get(s) ?? []), written]);
+      };
+      if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) record(cell(n.left), n.right);
+      if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "set" && n.arguments.length === 1) {
+        record(n.expression.expression, n.arguments[0]);
       }
       ts.forEachChild(n, visit);
     };

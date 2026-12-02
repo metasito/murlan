@@ -136,7 +136,7 @@ function createWebRest(hold: LampHold, tracks: GlossTracks, { touchedT, paused }
   };
   const check = () => {
     if (!hold.held()) return;
-    const left = untilRestPause(hold.clock(), touchedT.get());
+    const left = untilRestPause(hold.clock(), touchedT.value);
     if (left > 0) {
       timer = setTimeout(check, left * 1000);
       return;
