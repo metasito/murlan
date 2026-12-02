@@ -8,6 +8,7 @@
 // runs on `react-test-renderer`, which never runs flexbox, so "the quiet row is
 // against the bottom edge" and "the account block is never one line" are true
 // or false only in a browser.
+import { atRest } from "./helpers/atRest";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { OFFLINE_SAVE_KEY } from "../../lib/storageKeys.ts";
@@ -177,7 +178,16 @@ test("the floating cards survive the rebuild, in both orientations", async ({ pa
   await expect(page.locator('[data-testid="floating-card"]')).toHaveCount(4);
 });
 
-test("offline, the bots tile leads, Online is disabled with its reason, and the pill clears the hero", async ({
+/** How much of the floating offline pill shows, through every ancestor's opacity. */
+const pillShown = (page: Page) =>
+  page.evaluate(() => {
+    const pill = document.querySelector('[data-testid="notice-offline"]');
+    let o = pill ? 1 : 0;
+    for (let n: Element | null = pill; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
+    return o;
+  });
+
+test("offline, the bots tile leads, Online is disabled with its reason, and home says so between the hero and the tiles", async ({
   page,
   context,
   baseURL,
@@ -192,12 +202,37 @@ test("offline, the bots tile leads, Online is disabled with its reason, and the 
     await expect(online).toHaveAttribute("aria-disabled", "true");
     await expect(online).toContainText(copy["offlineBanner.text"]);
 
-    const pill = (await box(page, '[data-testid="offline-banner-text"]'))!;
+    const banner = page.locator('[data-testid="home-offline-banner"]');
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText(copy["offlineBanner.homeBody"]);
+    await expect.poll(() => pillShown(page), `${viewport.width}px: the floating pill still shows on home`).toBe(0);
+
+    await atRest(page, HERO);
+    const b = (await banner.boundingBox())!;
     const hero = (await box(page, HERO))!;
-    expect(pill.y + pill.height, `${viewport.width}px: the offline pill overlaps the hero`).toBeLessThanOrEqual(hero.y);
+    const tiles = (await page.locator(TILE).evaluateAll((els) => els.map((el) => el.getBoundingClientRect()))).map((r) => ({ y: r.top, height: r.height, x: r.left, width: r.width }));
+    expect(tiles.length).toBeGreaterThan(0);
+    expect(b.y, `${viewport.width}px: the banner is not below the hero`).toBeGreaterThanOrEqual(hero.y + hero.height);
+    for (const tile of tiles)
+      expect(b.y + b.height, `${viewport.width}px: the banner overlaps a tile ${JSON.stringify(tile)}`).toBeLessThanOrEqual(tile.y);
+    const nav = (await box(page, HOW_TO_PLAY))!;
+    const overlaps = Math.min(b.y + b.height, nav.y + nav.height) - Math.max(b.y, nav.y) > 0 && Math.min(b.x + b.width, nav.x + nav.width) - Math.max(b.x, nav.x) > 0;
+    expect(overlaps, `${viewport.width}px: the banner overlaps How to play`).toBe(false);
 
     await setDeviceOffline(context, page, false);
+    await expect(banner).toHaveCount(0);
   }
+});
+
+test("offline, the floating pill comes back on a screen opened from home", async ({ page, context, baseURL }) => {
+  await page.setViewportSize(PORTRAIT);
+  await openApp(page, baseURL!);
+  await setDeviceOffline(context, page, true);
+  await expect(page.locator('[data-testid="home-offline-banner"]')).toBeVisible();
+  await page.locator(HOW_TO_PLAY).click();
+  await page.waitForURL(/\/rules/);
+  await expect.poll(() => pillShown(page), "the pill stays hidden over a screen home opened").toBe(1);
+  await setDeviceOffline(context, page, false);
 });
 
 test("a discarded-save banner does not cover the hero in landscape", async ({ page, baseURL }) => {

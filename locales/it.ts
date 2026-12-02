@@ -262,6 +262,7 @@ export const it: Record<keyof typeof en, string> = {
 
   // ---------------------------------------------------------- offlineBanner.*
   "offlineBanner.text": "Senza Internet",
+  "offlineBanner.homeBody": "Puoi giocare contro i bot finché torna la connessione.",
 
   // -------------------------------------------------------- sessionReplaced.*
   // The body copy is server.SESSION_REPLACED — the server says why.
@@ -437,11 +438,11 @@ export const it: Record<keyof typeof en, string> = {
   "scorePill.you": "Tu",
   "scorePill.standings": "Classifica",
   "scorePill.race": "Partita a {{target}} punti",
-  "scorePill.a11yLabel_one": "Hai {{count}} punto su {{target}}, {{place}}° posto.",
-  "seat.finishedA11yLabel": "Ha finito al {{place}}° posto",
-  "scorePill.a11yLabel_other": "Hai {{count}} punti su {{target}}, {{place}}° posto.",
-  "scorePill.a11yRow_one": "{{place}}° {{name}}, {{count}} punto.",
-  "scorePill.a11yRow_other": "{{place}}° {{name}}, {{count}} punti.",
+  "scorePill.a11yLabel_one": "Hai {{count}} punto su {{target}}, {{position}} posto.",
+  "seat.finishedA11yLabel": "Ha finito al {{position}} posto",
+  "scorePill.a11yLabel_other": "Hai {{count}} punti su {{target}}, {{position}} posto.",
+  "scorePill.a11yRow_one": "{{position}} {{name}}, {{count}} punto.",
+  "scorePill.a11yRow_other": "{{position}} {{name}}, {{count}} punti.",
   "matchBoard.youWon": "Hai vinto",
   "matchBoard.withdrawVoteA11yHint": "Tocca di nuovo per ritirare il tuo voto.",
   "matchBoard.wins": "Vince",
@@ -583,8 +584,8 @@ export const it: Record<keyof typeof en, string> = {
   "ladder.meRetryA11yLabel": "Riprova a caricare il tuo punteggio",
   "ladder.emptyTitle": "Classifica vuota",
   "ladder.emptyBody": "Servono {{n}} smazzate classificate per comparire qui.",
-  "ladder.rowA11yLabel": "{{rank}}º: {{name}}, punteggio {{rating}}",
-  "ladder.rowSelfA11yLabel": "{{rank}}º: {{name}} (tu), punteggio {{rating}}",
+  "ladder.rowA11yLabel": "{{rank}}: {{name}}, punteggio {{rating}}",
+  "ladder.rowSelfA11yLabel": "{{rank}}: {{name}} (tu), punteggio {{rating}}",
   "ladder.rankedOnlyNote": "Solo partite online tutti contro tutti, senza bot.",
   "ladder.scopeGlobal": "Globale",
   "ladder.scopeFriends": "Amici",

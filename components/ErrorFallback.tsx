@@ -120,7 +120,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
                   hitSlop={Spacing.xs}
                   style={({ pressed }) => [styles.closeButton, { opacity: pressed ? 0.6 : 1 }]}
                 >
-                  <Ionicons name="close" size={24} color={Colors.text} {...a11yHidden()} />
+                  <Ionicons name="close-outline" size={24} color={Colors.text} {...a11yHidden()} />
                 </Pressable>
               </View>
 

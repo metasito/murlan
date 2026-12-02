@@ -269,6 +269,7 @@ export const en = {
 
   // ---------------------------------------------------------- offlineBanner.*
   "offlineBanner.text": "No internet",
+  "offlineBanner.homeBody": "You can play against the bots until you're back online.",
 
   // -------------------------------------------------------- sessionReplaced.*
   "sessionReplaced.title": "Session opened elsewhere",
@@ -443,11 +444,11 @@ export const en = {
   "scorePill.you": "You",
   "scorePill.standings": "Standings",
   "scorePill.race": "Match to {{target}} points",
-  "scorePill.a11yLabel_one": "Your score: {{count}} point of {{target}}, place {{place}}.",
-  "seat.finishedA11yLabel": "Finished in place {{place}}",
-  "scorePill.a11yLabel_other": "Your score: {{count}} points of {{target}}, place {{place}}.",
-  "scorePill.a11yRow_one": "{{place}}. {{name}}, {{count}} point.",
-  "scorePill.a11yRow_other": "{{place}}. {{name}}, {{count}} points.",
+  "scorePill.a11yLabel_one": "Your score: {{count}} point of {{target}}, {{position}} place.",
+  "seat.finishedA11yLabel": "Finished {{position}}",
+  "scorePill.a11yLabel_other": "Your score: {{count}} points of {{target}}, {{position}} place.",
+  "scorePill.a11yRow_one": "{{position}}: {{name}}, {{count}} point.",
+  "scorePill.a11yRow_other": "{{position}}: {{name}}, {{count}} points.",
   "matchBoard.youWon": "You won",
   "matchBoard.withdrawVoteA11yHint": "Tap again to withdraw your vote.",
   "matchBoard.wins": "Wins",

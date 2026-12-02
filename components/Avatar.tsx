@@ -74,7 +74,7 @@ export function Avatar({
       )}
       {bot ? (
         <View style={[styles.badge, { width: badge, height: badge }]}>
-          <Ionicons name="sparkles" size={Math.round(badge * BADGE_GLYPH_RATIO)} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name="sparkles-outline" size={Math.round(badge * BADGE_GLYPH_RATIO)} color={Colors.gold} {...a11yHidden()} />
         </View>
       ) : online !== undefined && (
         <View

@@ -542,7 +542,7 @@ function SeatRing({
           ]}
         >
           {finishPos !== undefined ? (
-            <View {...a11yGroup(t("seat.finishedA11yLabel", { place: finishPos }))}>
+            <View {...a11yGroup(t("seat.finishedA11yLabel", { position: positionLabel(finishPos, t) }))}>
               {finishPos === 1 ? (
                 <Ionicons testID="seat-finish-trophy" name="trophy" size={badge * 0.5} color={Colors.gold} {...a11yHidden()} />
               ) : (

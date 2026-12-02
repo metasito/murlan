@@ -102,7 +102,7 @@ function ActionRow({
       <Ionicons name={icon} size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
       <Text style={styles.actionLabel} {...a11yHidden()}>{busy && busyLabel ? busyLabel : label}</Text>
       <Ionicons
-        name={leaves ? "open-outline" : "chevron-forward"}
+        name={leaves ? "open-outline" : "chevron-forward-outline"}
         size={TRAILING_ICON}
         color={Colors.textMuted}
         {...a11yHidden()}
@@ -287,7 +287,7 @@ export function SettingsModal({ visible, onClose }: Props) {
               hitSlop={Spacing.xs}
               style={({ pressed }) => [styles.closeBtn, pressed && { opacity: Opacity.pressed }]}
             >
-              <Ionicons name="close" size={FontSize.xl} color={Colors.text} {...a11yHidden()} />
+              <Ionicons name="close-outline" size={FontSize.xl} color={Colors.text} {...a11yHidden()} />
             </Pressable>
           </View>
 
@@ -379,7 +379,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                   <Ionicons name="alert-circle-outline" size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
                   <Text style={styles.actionLabel} {...a11yHidden()}>{t("settings.reportBug")}</Text>
                   <Ionicons
-                    name={bugOpen ? "chevron-up" : "chevron-down"}
+                    name={bugOpen ? "chevron-up-outline" : "chevron-down-outline"}
                     size={TRAILING_ICON}
                     color={Colors.textMuted}
                     {...a11yHidden()}

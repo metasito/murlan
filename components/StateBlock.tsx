@@ -84,7 +84,7 @@ export function ErrorBlock({
         size="sm"
         fullWidth={false}
         accessibilityLabel={retry.a11yLabel}
-        icon={<Ionicons name="refresh" size={RETRY_ICON} color={Colors.gold} />}
+        icon={<Ionicons name="refresh-outline" size={RETRY_ICON} color={Colors.gold} />}
       />
     </View>
   );

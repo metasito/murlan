@@ -461,7 +461,8 @@ function parseAll(repoRoot) {
 
 /**
  * The one pass everything else reads: every glyph name the app resolves to a
- * literal, by family, plus every `name={…}` this could not resolve.
+ * literal, by family, plus every `name={…}` this could not resolve, and
+ * `literals`: where each resolved name is written, which a wrapper's caller is.
  * `describeFile` names a parsed entry for `unresolved`'s file/line; absent
  * for a synthetic snippet with no path of its own (see `analyzeSnippet`).
  */
@@ -470,6 +471,7 @@ function analyzeParsed(parsed, describeFile) {
 
   const found = Object.fromEntries(FAMILIES.map((f) => [f, new Set()]));
   const unresolved = [];
+  const literals = [];
 
   for (const { file, sf } of parsed) {
     const named = (node) => ({
@@ -497,7 +499,16 @@ function analyzeParsed(parsed, describeFile) {
             result.length > 0 &&
             result.every((n) => ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n));
           if (allStrings) {
-            for (const n of result) found[family].add(n.text);
+            for (const n of result) {
+              found[family].add(n.text);
+              const at = n.getSourceFile();
+              literals.push({
+                family,
+                name: n.text,
+                file: describeFile ? describeFile(at.fileName) : at.fileName,
+                line: at.getLineAndCharacterOfPosition(n.getStart(at)).line + 1,
+              });
+            }
           } else {
             unresolved.push({
               ...named(node),
@@ -515,6 +526,7 @@ function analyzeParsed(parsed, describeFile) {
   return {
     ...Object.fromEntries(FAMILIES.map((f) => [f, [...found[f]].sort()])),
     unresolved,
+    literals,
   };
 }
 

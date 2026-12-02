@@ -7,14 +7,14 @@ import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { OfflineBanner, useTableClaim } from '@/components/OfflineBanner';
+import { OfflineBanner, useConnectionClaim } from '@/components/OfflineBanner';
 import { Colors, Layer, TABLE_FONT_SCALE_MAX } from '@/lib/theme';
 import { setConnectivity, setMotion } from './harness/env';
 
 const METRICS = { frame: { x: 0, y: 0, width: 874, height: 402 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 const hidden = { includeHiddenElements: true };
 const Table = () => {
-  useTableClaim(true);
+  useConnectionClaim(true);
   return null;
 };
 

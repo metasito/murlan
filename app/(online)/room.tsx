@@ -311,7 +311,7 @@ function InviteFriendsPanel({
                   {friend.username}
                 </Text>
                 {sent ? (
-                  <Ionicons name="checkmark-circle" size={INVITE_ICON} color={Colors.success} {...a11yHidden()} />
+                  <Ionicons name="checkmark-circle-outline" size={INVITE_ICON} color={Colors.success} {...a11yHidden()} />
                 ) : (
                   <View style={inviteStyles.inviteBtn} {...a11yHidden()}>
                     <Text style={inviteStyles.inviteBtnText}>{t("room.invite")}</Text>
