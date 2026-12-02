@@ -14,7 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg from "react-native-svg";
 import { a11yHidden } from "@/lib/a11y";
 import { Colors, Layer, makeShadow, NoticePalette, Scrim, Type, withAlpha } from "@/lib/theme";
-import { nameInitial } from "@/lib/initials";
+import { nameInitial } from "@/lib/game/initials";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useLoop, useOwnedValue } from "@/lib/motion";
 import { DIAGNOSTICS, diag, type DiagRows } from "@/lib/diagnostics";

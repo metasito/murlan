@@ -49,8 +49,8 @@ import type { ArcCard } from "@/components/tableArc";
 import { BACK_SCALE, tableFontSize } from "@/components/cardFaceModel";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Font, LastCard, makeShadow, Motion, motionMs, Spacing, TeamColor, Tracking, withAlpha } from "@/lib/theme";
-import { nameInitial } from "@/lib/initials";
+import { Colors, Font, LastCard, makeShadow, Motion, motionMs, Spacing, TEAM_RING, TeamColor, Tracking, withAlpha, type Team } from "@/lib/theme";
+import { nameInitial } from "@/lib/game/initials";
 import { positionLabel } from "@/lib/placement";
 import { pulseRepeats, RING_PULSE_MS, urgentThresholdSeconds } from "@/components/turnTimerUi";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -808,10 +808,7 @@ const SEAT_GLOW = { blur: 14, opacity: 0.35 } as const;
 const SEAT_INITIAL_FS = 13;
 const SEAT_DISC_FILL = [Colors.seatDisc, Colors.seatDiscDeep] as const;
 /** The team ring, inside the disc's rim so the gold rim and the turn's sweep outside it stay the turn's alone. */
-const TEAM_RING = 1.5;
 const TEAM_RING_INSET = 2.5;
-
-type Team = keyof typeof TeamColor;
 
 const seatStyles = StyleSheet.create({
   // The fan sits between the player and the table, never above them: the top

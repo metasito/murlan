@@ -6,7 +6,7 @@ import type { StyleProp, ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, Font, FontSize, Radius } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
-import { nameInitial } from "@/lib/initials";
+import { nameInitial } from "@/lib/game/initials";
 
 export type AvatarSize = "sm" | "md" | "lg" | "xl";
 

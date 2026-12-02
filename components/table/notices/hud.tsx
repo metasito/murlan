@@ -7,7 +7,7 @@ import { useTranslation } from "@/lib/i18n";
 import { event, silence } from "@/lib/device/feedback";
 import type { PillNote } from "../exchangeModel";
 import type { ConnectionNote } from "../connectionNote";
-import { urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
+import { chipDrawsSeconds, urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
 import { NoticeDot, NoticeIcon, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
 import { noticeBox } from "../noticeModel";
 import { useClockFade } from "../useClockFade";
@@ -65,8 +65,8 @@ type TurnChipProps = {
   active: boolean;
   /** False keeps an active clock counting toward its deadline without drawing it: the table has not shown the turn yet. */
   revealed?: boolean;
-  /** False keeps a revealed count spoken but undrawn: `chipDrawsSeconds`, the keys drawing it instead. */
-  countDrawn?: boolean;
+  /** True while PASSA and GIOCA carry the deadline: the chip leaves them the seconds they draw (`chipDrawsSeconds`). */
+  keyClock?: boolean;
   /** False lets an active clock run out without the running-out alarm. */
   warns?: boolean;
   scale: number;
@@ -114,7 +114,7 @@ export function WindowTurnChip({
   spokenSeat,
   connection: carried = null,
   revealed = true,
-  countDrawn = revealed,
+  keyClock = false,
   warns = true,
 }: TurnChipProps & { countdown: CountdownClock }) {
   const { tn } = useTranslation();
@@ -142,7 +142,7 @@ export function WindowTurnChip({
     };
   }, [runningOut, countdown.key]);
 
-  const count = useClockFade(active && countDrawn && !connection ? timeLeft : null, String);
+  const count = useClockFade(active && chipDrawsSeconds({ revealed, keyClock }, timeLeft, seconds) && !connection ? timeLeft : null, String);
   const countFade = useAnimatedStyle(() => ({ opacity: count.opacity.value }));
   const threshold = urgentThresholdSeconds(seconds);
   const ember = lit && active && timeLeft > 0 && timeLeft <= CLOCK_RUNNING_OUT_SECONDS;

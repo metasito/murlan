@@ -41,6 +41,8 @@ import {
   Layer,
   motionMs,
   TeamColor,
+  TEAM_RING,
+  type Team,
   TOUCH_TARGET_MIN,
   Tracking,
   Type,
@@ -113,10 +115,7 @@ const PX = {
   tickH: 8,
   cell: 20,
   meBar: 2,
-  teamRing: 1.5,
 };
-
-type Team = keyof typeof TeamColor;
 
 export function ScorePill({
   standings,
@@ -459,7 +458,7 @@ function StandingRowView({
         style={[
           styles.disc,
           { width: PX.disc * u, height: PX.disc * u, borderRadius: (PX.disc * u) / 2 },
-          team && { borderColor: TeamColor[team], borderWidth: PX.teamRing * u },
+          team && { borderColor: TeamColor[team], borderWidth: TEAM_RING * u },
           won && [styles.discWon, { boxShadow: `0px 0px ${PX.discGlow * u}px ${DISC_GLOW}` }],
         ]}
       >

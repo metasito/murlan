@@ -55,7 +55,7 @@ import {
 } from "@/components/table/notices/netNotes";
 import { WaitingLine } from "@/components/table/notices/tableLines";
 import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
-import { chipDrawsSeconds, keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
+import { keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent } from "@/components/tableA11y";
 import { ScorePill } from "@/components/table/scorePill";
 import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoard";
@@ -500,7 +500,7 @@ export function GameTable({
       viewerId: sideId,
     });
   const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
-  const pillAnchor = React.useMemo(() => ({ ...layout.pill, rows: pillRows }), [layout.pill, pillRows]);
+  const pillAnchor = { ...layout.pill, rows: pillRows };
   const matchBoard =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({
@@ -1021,7 +1021,7 @@ export function GameTable({
                 countdown={countdown}
                 active={turn.clock.active}
                 revealed={turn.clock.revealed}
-                countDrawn={chipDrawsSeconds(turn)}
+                keyClock={turn.keyClock}
                 warns={turn.clock.warns}
                 connection={choiceOpen && connectionNote?.state === "reconnected" ? null : connectionNote}
               />

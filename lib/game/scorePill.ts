@@ -4,7 +4,7 @@
 // "Node's TypeScript loader".
 import { aggregateTeamScores } from "./gameEngine.ts";
 import { standings } from "./standings.ts";
-import { nameInitial } from "../initials.ts";
+import { nameInitial } from "./initials.ts";
 import type { TranslationKey, TranslationParams } from "../../shared/i18n.ts";
 
 type T = (key: TranslationKey, params?: TranslationParams) => string;
