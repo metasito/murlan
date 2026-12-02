@@ -48,8 +48,15 @@ function playStates(n: Node | Node[] | string | null, into: string[] = []): stri
 }
 const motes = (view: Awaited<ReturnType<typeof render>>) => playStates(view.toJSON() as Node | Node[] | null);
 
-const restUntouched = async (ui: React.ReactElement) => {
+/** Renders and lets the motes build (a timer, a commit, a timer): one `advanceTimersByTime` call commits nothing between its timers. */
+const mount = async (ui: React.ReactElement) => {
   const view = await render(ui);
+  await frames(3);
+  return view;
+};
+
+const restUntouched = async (ui: React.ReactElement) => {
+  const view = await mount(ui);
   await frames((REST_PAUSE_S + 2) * SECOND);
   return view;
 };
@@ -69,7 +76,7 @@ afterEach(() => {
 describe('the web table at rest', () => {
   it('plays its ambience before REST_PAUSE_S untouched, and stops it all after', async () => {
     await setMotion('off');
-    const view = await render(<Table />);
+    const view = await mount(<Table />);
     await frames((REST_PAUSE_S - 2) * SECOND);
     expect(rig().paused.value).toBe(false);
     expect(rig().tracks!.halted()).toBe(false);
@@ -163,7 +170,7 @@ describe('the web table at rest', () => {
 
   it('a touch before the deadline puts the pause off by a whole REST_PAUSE_S', async () => {
     await setMotion('off');
-    const view = await render(<Table />);
+    const view = await mount(<Table />);
     await frames((REST_PAUSE_S - 5) * SECOND);
     await act(async () => rig().touch());
     await frames(10 * SECOND);
@@ -190,7 +197,7 @@ describe('the web table at rest', () => {
 
     it('stands the ambience while hidden and plays it on return, with no touch to wait for', async () => {
       await setMotion('off');
-      const view = await render(<Table />);
+      const view = await mount(<Table />);
       await frames(2 * SECOND);
       await page(true);
       expect(rig().tracks!.halted()).toBe(true);
@@ -202,7 +209,7 @@ describe('the web table at rest', () => {
 
     it('leaves no listener behind on unmount', async () => {
       await setMotion('off');
-      const view = await render(<Table />);
+      const view = await mount(<Table />);
       await frames(2 * SECOND);
       expect(listeners.size).toBeGreaterThan(0);
       await view.unmount();
