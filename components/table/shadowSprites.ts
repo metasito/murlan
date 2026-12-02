@@ -35,8 +35,9 @@ export function spriteReach(sigma: number): number {
   return 3 * sigma + 1;
 }
 
-// A blur sampled at this many pixels a sigma scales up within a 255th of its alpha; finer costs memory and shows nothing.
-const SIGMA_PX = 2.5;
+// Fewer pixels a sigma and the bake, scaled up, falls off wider than the blur drawn in place: at 2.5 a 9 pt glow
+// at 1x read 0.11 brighter 7 pt out on WebGL. At 10 it matches the screen-pixel bake.
+const SIGMA_PX = 10;
 
 /** Pixels a point a sprite blurred at `sigma` points is baked at, never past the screen's own. */
 export function spriteDensity(sigma: number, dpr: number): number {
