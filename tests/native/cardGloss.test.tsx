@@ -59,7 +59,7 @@ afterEach(() => {
 });
 
 describe('the lamp gloss on the table', () => {
-  it('lights a seat back from its registry entry and leaves a face card one unbroken paper tone', async () => {
+  it('lights the seat backs from their fan, and leaves a face card one unbroken paper tone', async () => {
     const view = await throwPair(3);
     await frames(2000);
     const opts = { includeHiddenElements: true };
@@ -69,8 +69,10 @@ describe('the lamp gloss on the table', () => {
       pile: screen.queryAllByTestId('pile-card', opts)[0],
     };
     const lit = Object.fromEntries(Object.entries(kinds).map(([k, n]) => [k, n && glossIn(n) ? (pose(glossIn(n)).opacity ?? 0) > 0 : 'no gloss']));
+    const fans = screen.queryAllByTestId('fan-gloss', opts).length;
     await view.unmount();
-    expect(lit).toEqual({ hand: 'no gloss', seat: true, pile: 'no gloss' });
+    expect(lit).toEqual({ hand: 'no gloss', seat: 'no gloss', pile: 'no gloss' });
+    expect(fans).toBe(3);
   }, 120_000);
 });
 

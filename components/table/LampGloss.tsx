@@ -1,14 +1,13 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from "react-native-reanimated";
+import { Platform, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
-import { CardBacks, CardGloss, Layer, Scrim, withAlpha } from "@/lib/theme";
+import { CardGloss, Layer, Scrim, withAlpha } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 import type { CardBackId } from "@/lib/cosmetics";
 import { cardRadius } from "@/components/cardFaceModel";
-import { bandBox, cardGloss, foilGlint, foilGlintColor, glossSpot, type GlossLight } from "./cardGloss";
+import { bandBox, cardGloss, glossSpot } from "./cardGloss";
 import { scopeOf, type CardScope } from "./cardRects";
-import { FoilMask } from "./FoilMask";
 import { levelShade } from "./rail";
 import { useGlossLight, useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
 
@@ -16,25 +15,25 @@ export const GLOSS_SPOT_ART = () => require("../../assets/images/cards/gloss_spo
 
 const STREAK = [withAlpha(CardGloss.streak.color, 0), CardGloss.streak.color, withAlpha(CardGloss.streak.color, 0)] as const;
 
-interface Props {
+export interface GlossProps {
   /** The card's key in its publisher's own rects (`useCardRect`, `useStaticCardRects`); either missing draws nothing, as off the table. */
   rectKey: string | undefined;
   rects: OwnedRects | undefined;
   width: number;
   height: number;
-  /** The fan it is in lights this back as one, and only its foil glint stays. */
+  /** The fan it is in lights this back as one (`FanGlossSlot`). */
   tracked?: boolean;
 }
 
 /** The lamp's spot and streak on one card, read from its own rect and the lamp on the UI thread: the card never re-renders for it. */
-export function LampGloss({ rectKey, rects, width, height, tracked }: Props) {
+export function LampGloss({ rectKey, rects, width, height, tracked }: GlossProps) {
   const table = useCardTable();
   if (!table || !rectKey || !rects) return null;
-  if (table.tracks && tracked) return null;
+  if (tracked) return null;
   return <Lit table={table} rectKey={rectKey} rects={rects} width={width} height={height} />;
 }
 
-function Lit({ table, rectKey, rects, width, height }: Props & { table: CardTable; rectKey: string; rects: OwnedRects }) {
+function Lit({ table, rectKey, rects, width, height }: GlossProps & { table: CardTable; rectKey: string; rects: OwnedRects }) {
   const { felt } = table;
   const light = useGlossLight(table, rectKey);
   const s = felt.s;
@@ -77,55 +76,23 @@ export const FOIL_ART: Record<CardBackId, () => number> = {
   inchiostro: () => require("../../assets/images/cards/foil_inchiostro.webp") as number,
 };
 
-/** A back's foil glint: the lamp's band over the back's foil ink alone. */
-export function FoilGlint({ backKey, ...props }: Props & { backKey: CardBackId }) {
-  const table = useCardTable();
-  if (!table || !props.rectKey || !props.rects) return null;
-  return (
-    <FoilMask art={FOIL_ART[backKey]()}>
-      <Glint table={table} rectKey={props.rectKey} rects={props.rects} width={props.width} height={props.height} at={table.tracks && props.tracked ? table.tracks.rest : undefined} color={foilGlintColor(CardBacks[backKey].ink)} />
-    </FoilMask>
-  );
-}
-
-/** `at`: where the lamp rests, for a back whose gloss the fan draws as one: its glint then stands still. */
-function Glint({ table, rectKey, rects, width, height, color, at }: Omit<Props, "rectKey" | "rects"> & { table: CardTable; rectKey: string; rects: OwnedRects; color: string; at?: SharedValue<GlossLight> }) {
-  const { felt } = table;
-  const lit = useGlossLight(table, rectKey);
-  const light = at ?? lit;
-  const s = felt.s;
-  const { w: bandW, h: bandH } = bandBox(width, height, CardGloss.foil.width);
-
-  const glint = useDerivedValue(() => {
-    const rect = rects.value[rectKey];
-    return rect ? foilGlint(rect.x, rect.y, rect.rot, width / s, height / s, light.value) : null;
-  });
-  const inkStyle = useAnimatedStyle(() => ({ opacity: glint.value?.edge ?? 0 }));
-  const bandStyle = useAnimatedStyle(() => {
-    const g = glint.value;
-    if (!g) return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: "0rad" }] };
-    return {
-      opacity: (g.peak - g.edge) / (1 - g.edge),
-      transform: [{ translateX: g.band.x * s }, { translateY: g.band.y * s }, { rotate: `${g.ang}rad` }],
-    };
-  });
-
-  return (
-    <>
-      <Animated.View testID="card-foil-ink" pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color }, inkStyle]} />
-      <Animated.View testID="card-foil-band" pointerEvents="none" style={[styles.layer, { left: (width - bandW) / 2, top: (height - bandH) / 2, width: bandW, height: bandH }, bandStyle]}>
-        <LinearGradient colors={[withAlpha(color, 0), color, withAlpha(color, 0)]} style={StyleSheet.absoluteFill} />
-      </Animated.View>
-    </>
-  );
-}
+/** A back's foil glint baked as native draws it: the glint screened over the back's own art, through its foil (`scripts/bake-card-art.mjs`). */
+export const GLINT_ART: Record<CardBackId, () => number> = {
+  smeraldo:   () => require("../../assets/images/cards/glint_smeraldo.webp") as number,
+  oro:        () => require("../../assets/images/cards/glint_oro.webp") as number,
+  rubino:     () => require("../../assets/images/cards/glint_rubino.webp") as number,
+  zaffiro:    () => require("../../assets/images/cards/glint_zaffiro.webp") as number,
+  inchiostro: () => require("../../assets/images/cards/glint_inchiostro.webp") as number,
+};
 
 const LIT_SCOPES: readonly CardScope[] = ["hand", "fan", "pile"];
 
 /** The lamp's level over a hand, fan or pile card, a play still flying to the pile included; a deal or exchange flight (`deal`, `leg`) stays bright, as the mockup's `#fly` above its `#shade`. */
-export function LevelShade({ rectKey, rects, width, height }: Props) {
+export function LevelShade({ rectKey, rects, width, height, tracked }: GlossProps) {
   const table = useCardTable();
   if (!table || !rectKey || !rects || !LIT_SCOPES.includes(scopeOf(rectKey))) return null;
+  // Native's fan draws its backs' shade with their gloss (`FanGlossSlot`); web's leaves it to them.
+  if (tracked && Platform.OS !== "web") return null;
   return <Shade level={table.shadeLevel} width={width} height={height} />;
 }
 

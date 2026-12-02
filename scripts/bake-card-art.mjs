@@ -1,4 +1,4 @@
-// Bakes the card backs, their foil masks and the face's plastic stock into assets/images/cards/.
+// Bakes the card backs, their foil masks and glints and the face's plastic stock into assets/images/cards/.
 //
 //   node scripts/bake-card-art.mjs [outDir]
 //
@@ -12,6 +12,7 @@ import path from "node:path";
 
 import { CardBacks, CardFaceGradient, CardGloss } from "../lib/tokens.ts";
 import { SPOT_STOPS } from "../components/table/glossStops.ts";
+import { foilGlintColor } from "../components/table/cardGloss.ts";
 import { CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W } from "../components/cardFaceModel.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -61,28 +62,43 @@ function paint(style, rgba, width = 0) {
   return p;
 }
 
-function render(w, h, draw, grain) {
+const UNPREMUL = (w, h) => ({ width: w, height: h, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB });
+
+function encode(w, h, px) {
+  const image = CK.MakeImage(UNPREMUL(w, h), px, w * 4);
+  const bytes = image.encodeToBytes(CK.ImageFormat.WEBP, QUALITY);
+  image.delete();
+  return bytes;
+}
+
+function snapshot(w, h, draw) {
   const surface = CK.MakeSurface(w, h);
   const canvas = surface.getCanvas();
   canvas.clear(CK.TRANSPARENT);
   draw(canvas, w, h);
   const snap = surface.makeImageSnapshot();
-  let image = snap;
-  if (grain) {
-    const info = { width: w, height: h, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB };
-    const px = snap.readPixels(0, 0, info);
-    const next = mulberry32(3);
-    for (let i = 0; i < px.length; i += 4) {
-      if (!px[i + 3]) continue;
-      const v = (next() - 0.5) * grain;
-      for (let c = 0; c < 3; c++) px[i + c] = Math.max(0, Math.min(255, Math.round(px[i + c] + v)));
-    }
-    image = CK.MakeImage(info, px, w * 4);
-  }
-  const bytes = image.encodeToBytes(CK.ImageFormat.WEBP, QUALITY);
-  if (image !== snap) image.delete();
-  snap.delete();
   surface.delete();
+  return snap;
+}
+
+function pixels(w, h, draw, grain) {
+  const snap = snapshot(w, h, draw);
+  const px = snap.readPixels(0, 0, UNPREMUL(w, h));
+  snap.delete();
+  const next = mulberry32(3);
+  for (let i = 0; grain && i < px.length; i += 4) {
+    if (!px[i + 3]) continue;
+    const v = (next() - 0.5) * grain;
+    for (let c = 0; c < 3; c++) px[i + c] = Math.max(0, Math.min(255, Math.round(px[i + c] + v)));
+  }
+  return px;
+}
+
+function render(w, h, draw, grain) {
+  if (grain) return encode(w, h, pixels(w, h, draw, grain));
+  const snap = snapshot(w, h, draw);
+  const bytes = snap.encodeToBytes(CK.ImageFormat.WEBP, QUALITY);
+  snap.delete();
   return bytes;
 }
 
@@ -167,18 +183,38 @@ function drawGlossSpot(canvas, w) {
   canvas.drawRect(CK.XYWHRect(0, 0, w, w), p);
 }
 
+// A back's foil glint as native draws it (`FoilGlint`, `FanGlossSlot`): the glint colour screened over the back's own pixels, through its foil.
+// Drawn plainly at an opacity, it is exactly that screen at that alpha, with no mask view or blend at draw time.
+function glint(spec) {
+  return (w, h) => {
+    const back = pixels(w, h, drawBack(spec), GRAIN);
+    const foil = pixels(w, h, drawFoil(spec), 0);
+    const tint = rgb(foilGlintColor(spec.ink));
+    const out = new Uint8Array(back.length);
+    for (let i = 0; i < out.length; i += 4) {
+      if (!foil[i + 3]) continue;
+      for (let c = 0; c < 3; c++) out[i + c] = Math.round(255 - ((255 - tint[c]) * (255 - back[i + c])) / 255);
+      out[i + 3] = foil[i + 3];
+    }
+    return encode(w, h, out);
+  };
+}
+
+const drawn = (draw, grain) => (w, h) => render(w, h, draw, grain);
+
 const jobs = [
   ...Object.entries(CardBacks).flatMap(([id, spec]) => [
-    [`back_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawBack(spec), GRAIN],
-    [`foil_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawFoil(spec), 0],
+    [`back_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawn(drawBack(spec), GRAIN)],
+    [`foil_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawn(drawFoil(spec), 0)],
+    [`glint_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), glint(spec)],
   ]),
-  ["stock", CARD_W(BASE_SCALE), CARD_H(BASE_SCALE), drawStock, GRAIN],
-  ["gloss_spot", 2 * CardGloss.spot.radius * BASE_SCALE, 2 * CardGloss.spot.radius * BASE_SCALE, drawGlossSpot, 0],
+  ["stock", CARD_W(BASE_SCALE), CARD_H(BASE_SCALE), drawn(drawStock, GRAIN)],
+  ["gloss_spot", 2 * CardGloss.spot.radius * BASE_SCALE, 2 * CardGloss.spot.radius * BASE_SCALE, drawn(drawGlossSpot, 0)],
 ];
 
 mkdirSync(outDir, { recursive: true });
-for (const [name, w, h, draw, grain] of jobs) {
+for (const [name, w, h, produce] of jobs) {
   for (const [suffix, density] of DENSITIES) {
-    writeFileSync(path.join(outDir, `${name}${suffix}.webp`), render(w * density, h * density, draw, grain));
+    writeFileSync(path.join(outDir, `${name}${suffix}.webp`), produce(w * density, h * density));
   }
 }
