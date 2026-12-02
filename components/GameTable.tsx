@@ -1150,7 +1150,7 @@ export function GameTable({
                 size={knobSize}
                 expanded={settingsOpen}
               >
-                <Ionicons name={settingsOpen ? "close" : "menu"} size={knobSize * MENU_GLYPH} color={Colors.textMuted} {...a11yHidden()} />
+                <Ionicons name={settingsOpen ? "close-outline" : "menu-outline"} size={knobSize * MENU_GLYPH} color={Colors.textMuted} {...a11yHidden()} />
               </RailKnob>
             }
             bottom={

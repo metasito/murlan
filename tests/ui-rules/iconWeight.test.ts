@@ -48,12 +48,7 @@ const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
 };
 
 /** Still filled, still to be ported; delete an entry when it is, and never add one. */
-const PENDING: Record<string, [number, string]> = {
-  "components/table/matchBoard.tsx trophy": [1, "the match board is another change's, in flight"],
-  "components/table/voteLook.tsx checkmark-circle": [1, "the rematch vote is another change's, in flight"],
-  "components/GameTable.tsx close": [1, "a table glyph: its swap owes RULES 51's captures"],
-  "components/GameTable.tsx menu": [1, "a table glyph: its swap owes RULES 51's captures"],
-};
+const PENDING: Record<string, [number, string]> = {};
 
 const isFilled = (name: string) => !/-(outline|sharp)$/.test(name) && glyphMap[`${name}-outline`] !== undefined;
 

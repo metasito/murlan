@@ -131,7 +131,7 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
           },
         ]}
       >
-        <Ionicons name="trophy" size={PX.trophy * u} color={Colors.gold} {...a11yHidden()} />
+        <Ionicons name="trophy-outline" size={PX.trophy * u} color={Colors.gold} {...a11yHidden()} />
       </View>
       <TableText style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>
         {winnerLabel(winner, t)}
