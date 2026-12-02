@@ -32,6 +32,14 @@ describe('CanvasKit loading', () => {
     expect(mockLoadSkiaWeb).toHaveBeenCalledTimes(2);
   });
 
+  it('shares one retry between tables mounting together after a failure', async () => {
+    mockLoadSkiaWeb.mockRejectedValueOnce(new Error('network')).mockResolvedValue(undefined);
+    expect(await boundary.canvasKitLoads()).toBe(false);
+    const both = await Promise.all([boundary.canvasKitLoadsAtMount(), boundary.canvasKitLoadsAtMount()]);
+    expect(both).toEqual([true, true]);
+    expect(mockLoadSkiaWeb).toHaveBeenCalledTimes(2);
+  });
+
   it('never loads again after a success', async () => {
     mockLoadSkiaWeb.mockResolvedValue(undefined);
     expect(await boundary.canvasKitLoads()).toBe(true);
