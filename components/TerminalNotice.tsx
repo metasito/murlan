@@ -36,7 +36,7 @@ export function TerminalNotice({
   icon: IconName;
   title: string;
   body: string;
-  primary: NoticeAction;
+  primary?: NoticeAction;
   secondary?: NoticeAction;
 }) {
   return (
@@ -53,19 +53,21 @@ export function TerminalNotice({
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.body}>{body}</Text>
         <View style={styles.actions}>
-          <MenuButton
-            label={primary.label}
-            onPress={primary.onPress}
-            variant="primary"
-            loading={primary.loading}
-            disabled={primary.disabled}
-            hint={primary.hint}
-            icon={
-              primary.icon && !primary.loading ? (
-                <Ionicons name={primary.icon} size={ACTION_ICON} color={Colors.bg} {...a11yHidden()} />
-              ) : undefined
-            }
-          />
+          {primary ? (
+            <MenuButton
+              label={primary.label}
+              onPress={primary.onPress}
+              variant="primary"
+              loading={primary.loading}
+              disabled={primary.disabled}
+              hint={primary.hint}
+              icon={
+                primary.icon && !primary.loading ? (
+                  <Ionicons name={primary.icon} size={ACTION_ICON} color={Colors.bg} {...a11yHidden()} />
+                ) : undefined
+              }
+            />
+          ) : null}
           {secondary ? (
             <MenuButton
               label={secondary.label}

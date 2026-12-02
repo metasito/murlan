@@ -36,7 +36,7 @@ export function SessionReplacedNotice({
           onPress: onReconnect,
           hint: t("sessionReplaced.reconnectA11yHint"),
         }}
-        secondary={{ label: t("notFound.link"), onPress: onLeave }}
+        secondary={{ label: t("common.backToMenu"), onPress: onLeave }}
       />
     </AppModal>
   );

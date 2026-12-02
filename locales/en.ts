@@ -265,7 +265,7 @@ export const en = {
   // ---------------------------------------------------------- notFound.*
   "notFound.screenTitle": "Page not found",
   "notFound.title": "This link doesn't lead anywhere.",
-  "notFound.link": "Back to menu",
+  "common.backToMenu": "Back to menu",
 
   // ---------------------------------------------------------- offlineBanner.*
   "offlineBanner.text": "No internet",
@@ -969,6 +969,7 @@ export const en = {
   "updateRequired.title": "Update required",
   "updateRequired.body": "The server has moved on to a newer version of the game. Reload to continue.",
   "updateRequired.bodyStore": "The server has moved on to a newer version of the game. Update the app from the store to continue.",
+  "updateRequired.bodyIos": "The server has moved on to a newer version of the game. Update the app from the App Store to continue.",
   "updateRequired.store": "Open the store",
   "updateRequired.reload": "Reload",
   "errorFallback.errorLabel": "Error: {{message}}\n\n",

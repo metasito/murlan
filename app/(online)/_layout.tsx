@@ -2,6 +2,7 @@ import { Stack, Redirect, useGlobalSearchParams, useSegments } from "expo-router
 import { useAuth } from "@/context/AuthContext";
 import { returnPathFor } from "@/lib/authRedirect";
 import { OnlineGameProvider } from "@/context/OnlineGameContext";
+import { useResumeOnline } from "@/context/SocketContext";
 import { useOnlineRouting } from "@/context/useOnlineRouting";
 import { View, ActivityIndicator } from "react-native";
 import { Colors } from '@/lib/theme';
@@ -11,6 +12,7 @@ export const ErrorBoundary = routeErrorBoundary("online");
 
 function FollowTable() {
   useOnlineRouting();
+  useResumeOnline();
   return null;
 }
 

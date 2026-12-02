@@ -258,7 +258,7 @@ export const it: Record<keyof typeof en, string> = {
   // ---------------------------------------------------------- notFound.*
   "notFound.screenTitle": "Pagina non trovata",
   "notFound.title": "Questo link non porta da nessuna parte.",
-  "notFound.link": "Torna al menu",
+  "common.backToMenu": "Torna al menu",
 
   // ---------------------------------------------------------- offlineBanner.*
   "offlineBanner.text": "Senza Internet",
@@ -963,6 +963,7 @@ export const it: Record<keyof typeof en, string> = {
   "updateRequired.title": "Aggiornamento necessario",
   "updateRequired.body": "Il server usa una versione più recente del gioco. Ricarica per continuare.",
   "updateRequired.bodyStore": "Il server usa una versione più recente del gioco. Aggiorna l'app dallo store per continuare.",
+  "updateRequired.bodyIos": "Il server usa una versione più recente del gioco. Aggiorna l'app dall'App Store per continuare.",
   "updateRequired.store": "Apri lo store",
   "updateRequired.reload": "Ricarica",
   "errorFallback.errorLabel": "Errore: {{message}}\n\n",

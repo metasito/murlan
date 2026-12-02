@@ -274,7 +274,7 @@ export const sq: Record<keyof typeof en, string> = {
   // ---------------------------------------------------------- notFound.*
   "notFound.screenTitle": "Faqja nuk u gjet",
   "notFound.title": "Kjo lidhje nuk të çon askund.",
-  "notFound.link": "Kthehu te menyja",
+  "common.backToMenu": "Kthehu te menyja",
 
   // ---------------------------------------------------------- offlineBanner.*
   "offlineBanner.text": "Pa internet",
@@ -970,6 +970,7 @@ export const sq: Record<keyof typeof en, string> = {
   "updateRequired.title": "Duhet përditësim",
   "updateRequired.body": "Serveri përdor një version më të ri të lojës. Ringarko për të vazhduar.",
   "updateRequired.bodyStore": "Serveri përdor një version më të ri të lojës. Përditëso aplikacionin nga dyqani për të vazhduar.",
+  "updateRequired.bodyIos": "Serveri përdor një version më të ri të lojës. Përditëso aplikacionin nga App Store për të vazhduar.",
   "updateRequired.store": "Hap dyqanin",
   "updateRequired.reload": "Ringarko",
   "errorFallback.errorLabel": "Gabim: {{message}}\n\n",

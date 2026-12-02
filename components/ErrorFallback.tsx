@@ -93,7 +93,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
           hint: t("errorFallback.restartA11yHint"),
         }}
         secondary={{
-          label: t("notFound.link"),
+          label: t("common.backToMenu"),
           onPress: () => {
             void leaveTable();
             leaveToHome();
