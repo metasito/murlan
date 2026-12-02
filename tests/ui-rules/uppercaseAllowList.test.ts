@@ -24,7 +24,7 @@ const NOT_DISPLAY: Record<string, number> = {
   "components/table/floatModel.ts": 1, // capitalises a sentence's first letter
   "lib/relativeTime.ts": 1, // capitalises a sentence's first letter
   "components/table/noticeWidth.ts": 1, // measures the width the renderer's `upper` run draws
-  "lib/initials.ts": 1, // a name's monogram: one letter written as a capital, not a word set in caps
+  "lib/game/initials.ts": 1, // a name's monogram: one letter written as a capital, not a word set in caps
 };
 
 // Delete an entry when its file stops shouting; the list never grows.
@@ -53,8 +53,8 @@ test("uppercase appears only on the keys, the named non-display uses and the pen
   assert.deepEqual(pendingProblems(counts(sources), allowed(), PENDING), []);
 });
 
-test("every disc drawing a player's letter asks lib/initials.ts for it", async () => {
-  const { nameInitial } = await import("../../lib/initials.ts");
+test("every disc drawing a player's letter asks lib/game/initials.ts for it", async () => {
+  const { nameInitial } = await import("../../lib/game/initials.ts");
   assert.deepEqual(["ana", "  luan", "émile", "Besnik 2", ""].map(nameInitial), ["A", "L", "É", "B", ""]);
   const sources = new Map(clientSources(root));
   for (const file of ["components/Avatar.tsx", "components/table/seats.tsx", "components/table/TableNotice.tsx", "lib/game/scorePill.ts"]) {

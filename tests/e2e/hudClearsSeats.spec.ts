@@ -4,9 +4,8 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { driveGameToCompletion } from "./helpers/bot";
-import { offlineSave, oneCardFromFinishing, resumeSaved } from "./helpers/offlineSeed";
+import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { atRest } from "./helpers/settle";
-import { card } from "../support/game.ts";
 
 type Box = { x: number; y: number; width: number; height: number };
 const PHONES = [
@@ -56,7 +55,7 @@ test("the open standings cover no seat on four seats — phone landscape, 844 an
 test("the round's result stands over the pile, clear of every seat", async ({ page, baseURL }) => {
   test.setTimeout(3 * 60_000);
   await page.setViewportSize(PHONES[0]);
-  await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 4, length: "match", last: card("5", "hearts") }));
+  await resumeSaved(page, baseURL!, offlineSave({ seats: 4, length: "match", holding: [["5_hearts"], ["6_clubs"], ["7_diamonds"], ["8_spades"]] }));
   const result = page.getByTestId("notice-roundResult");
   await driveGameToCompletion(page, { isFinished: () => result.isVisible() });
   for (const vp of PHONES) {
