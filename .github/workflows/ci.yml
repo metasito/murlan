@@ -380,13 +380,18 @@ jobs:
         with:
           path: ${{ runner.temp }}/pg-debs
           key: postgresql-client-16-debs-${{ runner.os }}-24.04
+      # A stuck mirror once held this step for the job's whole 20 minutes (run 46897422812); it fails here instead.
       - name: Install postgresql-client
+        timeout-minutes: 6
+        env:
+          DEBIAN_FRONTEND: noninteractive
+          APT_FAST: -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20
         run: |
           debs="$RUNNER_TEMP/pg-debs"
-          if ! { ls "$debs"/*.deb > /dev/null 2>&1 && sudo apt-get install -y --no-install-recommends "$debs"/*.deb; }; then
+          if ! { ls "$debs"/*.deb > /dev/null 2>&1 && sudo -E apt-get install -y --no-install-recommends "$debs"/*.deb; }; then
             mkdir -p "$debs/partial"
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends -o Dir::Cache::archives="$debs" postgresql-client-16
+            sudo -E apt-get update $APT_FAST
+            sudo -E apt-get install $APT_FAST -y --no-install-recommends -o Dir::Cache::archives="$debs" postgresql-client-16
             # apt's root-only lock would fail the cache's save.
             sudo rm -rf "$debs/lock" "$debs/partial"
           fi

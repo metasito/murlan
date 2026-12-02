@@ -33,3 +33,14 @@ test("each device compile is capped at the budget rule 46 gives it", () => {
     ],
   );
 });
+
+test("every step that runs apt-get caps its own run time", () => {
+  const uncapped = workflowFiles().flatMap((file) =>
+    Object.entries(loadWorkflow(file).jobs).flatMap(([id, job]) =>
+      (job.steps ?? [])
+        .filter((step: { run?: string; "timeout-minutes"?: unknown }) => /\bapt-get\b/.test(step.run ?? "") && step["timeout-minutes"] === undefined)
+        .map((step: { name?: string }) => `${file}:${id}:${step.name}`),
+    ),
+  );
+  assert.deepEqual(uncapped, [], "a stuck apt mirror would hold the step for the whole job's timeout");
+});
