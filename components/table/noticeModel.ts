@@ -27,7 +27,7 @@ const MOCKUP = {
   "#score": { padX: 10, gapX: 6, radius: 12, font: 9.5, weight: 700, tracking: 2 },
   "#panel": { padX: 10, padY: 10, gapX: 6, radius: 12, font: 15, weight: 700, tracking: 0.3, width: 280 },
   "#n-offline": EXTRA_PILL,
-  "#n-reject": { minHeight: FULL, padX: 12, padY: 5, gapX: 7, radius: 12, font: 11, weight: 600, tracking: 0.5, leading: 1.25, maxWidth: 260, lines: 2, sentence: true },
+  "#n-reject": { minHeight: FULL, padX: 12, padY: 5, gapX: 7, radius: 12, font: 11, weight: 600, tracking: 0.5, leading: 1.25, maxWidth: 260, lines: 2 },
   "#n-toast": { ...EXTRA_PILL, maxWidth: 420 },
   "#n-waiting": EXTRA_PILL,
   "#n-empty": EXTRA_PILL,
@@ -86,7 +86,6 @@ export type NoticeBox = {
   width: number | undefined;
   maxWidth: number | undefined;
   lines: number;
-  upper: boolean;
   lineHeight: number | undefined;
   padX: number;
   padY: number;
@@ -133,7 +132,6 @@ export function selectorBox(selector: NoticeSelector, scale: number): NoticeBox 
     width: "width" in px ? at(px.width, scale) : undefined,
     maxWidth: "maxWidth" in px ? at(px.maxWidth, scale) : undefined,
     lines: "lines" in px ? px.lines : 1,
-    upper: !("sentence" in px),
     lineHeight: "leading" in px ? fontSize * px.leading : undefined,
     padX: at(px.padX, scale),
     padY: "padY" in px ? at(px.padY, scale) : 0,
@@ -180,6 +178,7 @@ export const NOTICE_FACES = {
   bold: { fontFamily: Font.rajdhaniBold },
 } as const;
 
+/** `upper` is a key's alone: every other run is set in the case its words are written in. */
 export type NoticeRun = { face: keyof typeof NOTICE_FACES; upper: boolean; tabular: boolean };
 
 /** What a notice sets in a run of words: `NoticeText`'s plain and counted runs, `NoticeKey`, `NoticeDisc`'s word and initial, `NoticeName`, `NoticeTile`'s rank, `NoticeBadge` and `NoticeLine`'s three. */
@@ -187,12 +186,12 @@ export type NoticeRole = "text" | "strong" | "key" | "disc" | "initial" | "name"
 
 export function noticeRun(box: NoticeBox, role: NoticeRole): NoticeRun {
   if (role === "text" || role === "strong") {
-    return { face: role === "strong" || box.bold ? "bold" : "regular", upper: box.upper, tabular: role === "strong" };
+    return { face: role === "strong" || box.bold ? "bold" : "regular", upper: false, tabular: role === "strong" };
   }
-  if (role === "key" || role === "initial") return { face: "bold", upper: true, tabular: false };
-  if (role === "disc" || role === "name" || role === "tile") return { face: "bold", upper: false, tabular: false };
+  if (role === "key") return { face: "bold", upper: true, tabular: false };
+  if (role === "initial" || role === "disc" || role === "name" || role === "tile") return { face: "bold", upper: false, tabular: false };
   if (role === "badge") return { face: "bold", upper: false, tabular: true };
-  return { face: PANEL_LINES[role].weight === 700 ? "bold" : "regular", upper: role === "hint", tabular: false };
+  return { face: PANEL_LINES[role].weight === 700 ? "bold" : "regular", upper: false, tabular: false };
 }
 
 const MARK_AT = { top: { x: -60, y: -8 }, side: { x: 0, y: 27 } } as const;

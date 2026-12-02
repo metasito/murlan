@@ -6,6 +6,7 @@ import type { StyleProp, ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, Font, FontSize, Radius } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
+import { nameInitial } from "@/lib/initials";
 
 export type AvatarSize = "sm" | "md" | "lg" | "xl";
 
@@ -68,7 +69,7 @@ export function Avatar({
         />
       ) : (
         <Text style={[styles.initial, bot && styles.botInitial, { fontSize: INITIAL[size] }]}>
-          {name.charAt(0).toUpperCase()}
+          {nameInitial(name)}
         </Text>
       )}
       {bot ? (

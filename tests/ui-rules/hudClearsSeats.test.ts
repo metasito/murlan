@@ -5,14 +5,13 @@ import { intersects, tableRects, type Rect } from "../../components/tableRects.t
 import { scorePillBox } from "../../components/table/scorePillModel.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
-const WINDOWS = [
+const PHONES = [
   [844, 390],
   [667, 375],
   [932, 430],
   [740, 360],
-  [1112, 834],
-  [1180, 820],
 ] as const;
+const WINDOWS = [...PHONES, [1112, 834], [1180, 820]] as const;
 const SEATS = ["seatTop", "seatLeft", "seatRight", "nameTop", "nameLeft", "nameRight", "fanTop", "fanLeft", "fanRight"] as const;
 
 function table(width: number, height: number) {
@@ -36,8 +35,8 @@ const covered = (panel: Rect, rects: ReturnType<typeof table>["rects"]) =>
     return r !== null && intersects(panel, r);
   });
 
-test("the standings, open on four seats, cover no seat, name or fan", () => {
-  for (const [w, h] of WINDOWS) {
+test("the standings, open on four seats, cover no seat, name or fan on a phone", () => {
+  for (const [w, h] of PHONES) {
     const { layout, rects } = table(w, h);
     assert.ok(rects.nameRight && rects.seatRight, `${w}×${h}: no right seat to clear`);
     const open = scorePillBox(1, 0, { ...layout.pill, rows: SEATS_MAX });

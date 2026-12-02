@@ -4,7 +4,20 @@
 // "Node's TypeScript loader".
 import { aggregateTeamScores } from "./gameEngine.ts";
 import { standings } from "./standings.ts";
+import { nameInitial } from "../initials.ts";
 import type { TranslationKey, TranslationParams } from "../../shared/i18n.ts";
+
+type T = (key: TranslationKey, params?: TranslationParams) => string;
+
+/** A row's name wherever the standings show it: a team by its label, a seat by its player's name, the viewer's included. */
+export function pillRowName(row: Pick<PillRow, "name">, teams: boolean, t: T): string {
+  return teams ? t("lobby.team", { team: row.name }) : row.name;
+}
+
+/** What the standings race to: the target, or the single round's format, which has none. */
+export function pillRace(score: { target: number; single?: boolean }, t: T): string {
+  return score.single ? t("result.singleRoundFormat") : t("scorePill.race", { target: score.target });
+}
 
 export interface PillRow {
   /** Engine player id, or the team letter in teams mode. */
@@ -70,7 +83,7 @@ export function scorePillStandings({
     entries = players.map((p) => ({
       key: p.id,
       name: p.name,
-      initial: p.name.slice(0, 1).toUpperCase(),
+      initial: nameInitial(p.name),
       total: scores[p.id] ?? 0,
       gain: placementPoints[p.id] ?? 0,
       mine: p.id === viewerId,
@@ -108,19 +121,19 @@ export function matchBoardFor<Actions, Rating>(i: {
   score: { target: number; single?: boolean };
   actions: Actions;
   rating?: Rating;
-  t: (key: TranslationKey, params?: TranslationParams) => string;
+  t: T;
 }): MatchBoard<Actions, Rating> {
   const { standings: pill, t } = i;
   const teamOf: Record<string, string | undefined> = Object.fromEntries(i.players.map((p) => [p.id, p.team]));
   const winnerKeys = i.winners.map((id) => (pill.teams ? (teamOf[id] ?? id) : id));
   const won = pill.rows.filter((row) => winnerKeys.includes(row.key));
   const lostAt = won.length > 0 && !won.some((row) => row.mine) ? pill.mine?.place : undefined;
-  const race = i.score.single ? t("result.singleRoundFormat") : t("scorePill.race", { target: i.score.target });
+  const race = pillRace(i.score, t);
   return {
     winnerKeys,
     actions: i.actions,
     winner: {
-      name: won.map((row) => (pill.teams ? t("lobby.team", { team: row.name }) : row.name)).join(" · "),
+      name: won.map((row) => pillRowName(row, pill.teams, t)).join(" · "),
       mine: won.length === 1 && won[0].mine,
       draw: won.length > 1,
       line: won.length === 1 ? `${race} · ${won[0].total}` : race,

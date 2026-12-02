@@ -55,7 +55,7 @@ import {
 } from "@/components/table/notices/netNotes";
 import { WaitingLine } from "@/components/table/notices/tableLines";
 import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
-import { keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
+import { chipDrawsSeconds, keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent } from "@/components/tableA11y";
 import { ScorePill } from "@/components/table/scorePill";
 import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoard";
@@ -488,7 +488,7 @@ export function GameTable({
   );
 
   const seating = React.useMemo<Seating>(() => ({ viewerSeat, players, opponents }), [viewerSeat, players, opponents]);
-  const { frame, handCardH, pill: pillAnchor } = layout;
+  const { frame, handCardH } = layout;
   const pillStandings =
     matchScore &&
     scorePillStandings({
@@ -499,6 +499,8 @@ export function GameTable({
       finishingOrder: gameState.finishingOrder,
       viewerId: sideId,
     });
+  const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
+  const pillAnchor = React.useMemo(() => ({ ...layout.pill, rows: pillRows }), [layout.pill, pillRows]);
   const matchBoard =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({
@@ -1019,6 +1021,7 @@ export function GameTable({
                 countdown={countdown}
                 active={turn.clock.active}
                 revealed={turn.clock.revealed}
+                countDrawn={chipDrawsSeconds(turn)}
                 warns={turn.clock.warns}
                 connection={choiceOpen && connectionNote?.state === "reconnected" ? null : connectionNote}
               />
@@ -1034,6 +1037,7 @@ export function GameTable({
             <ScorePill
               standings={pillStandings}
               target={matchScore.target}
+              single={matchScore.single}
               open={scoreOpen}
               onPress={() => setScoreOpen((open) => !open)}
               anchor={pillAnchor}
@@ -1050,7 +1054,7 @@ export function GameTable({
             pointerEvents="box-none"
             style={[
               styles.voteSpot,
-              { right: layout.votes.right, top: layout.votes.top.rest },
+              { right: layout.votes.right, top: layout.votes.top },
             ]}
           >
             <A11yVeil veil={behindVeil}>
@@ -1066,7 +1070,8 @@ export function GameTable({
             pointerEvents="box-none"
             style={[
               styles.voteSpot,
-              { right: layout.votes.right, top: layout.votes.top.open },
+              styles.resultSpot,
+              { left: layout.result.x, top: layout.result.y, width: layout.result.w, height: layout.result.h },
               roundVoteStyle,
             ]}
           >
@@ -1075,7 +1080,7 @@ export function GameTable({
                 <LeftTable {...leftTable} live={leftTableLive} scale={scale} />
               ) : (
                 <View pointerEvents="box-none" style={[styles.roundResult, { gap: panelParts(scale).rowGap }]}>
-                  {roundPlace > 0 && <RoundResultNote place={roundPlace} scale={scale} onContinue={roundResult?.onContinue} />}
+                  {roundPlace > 0 && <RoundResultNote place={roundPlace} scale={scale} room={layout.result.w} onContinue={roundResult?.onContinue} />}
                   {roundVote && <RoundVote {...roundVote} scale={scale} />}
                 </View>
               )}
@@ -1377,7 +1382,8 @@ const styles = StyleSheet.create({
     pointerEvents: "box-none",
   },
   voteSpot: { position: "absolute", zIndex: BANNER_BAND_Z },
-  roundResult: { alignItems: "flex-end" },
+  roundResult: { alignItems: "center" },
+  resultSpot: { alignItems: "center", justifyContent: "center" },
 
   hudLeft: { position: "absolute", zIndex: Layer.moment },
   hudCentre: { position: "absolute", zIndex: Layer.moment },

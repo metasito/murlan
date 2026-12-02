@@ -65,13 +65,15 @@ type TurnChipProps = {
   active: boolean;
   /** False keeps an active clock counting toward its deadline without drawing it: the table has not shown the turn yet. */
   revealed?: boolean;
+  /** False keeps a revealed count spoken but undrawn: `chipDrawsSeconds`, the keys drawing it instead. */
+  countDrawn?: boolean;
   /** False lets an active clock run out without the running-out alarm. */
   warns?: boolean;
   scale: number;
   /** The widest the chip may be drawn: the seat state's words ellipsize, the clock stays. */
   room?: number;
   lit: boolean;
-  /** The seat state as the chip draws it: short, uppercase, glanceable. */
+  /** The seat state as the chip draws it: short, glanceable. */
   chipText: string;
   /** The same state as a sentence, which is what the group's name opens with. */
   spokenSeat: string;
@@ -112,6 +114,7 @@ export function WindowTurnChip({
   spokenSeat,
   connection: carried = null,
   revealed = true,
+  countDrawn = revealed,
   warns = true,
 }: TurnChipProps & { countdown: CountdownClock }) {
   const { tn } = useTranslation();
@@ -139,7 +142,7 @@ export function WindowTurnChip({
     };
   }, [runningOut, countdown.key]);
 
-  const count = useClockFade(active && revealed && !connection ? timeLeft : null, String);
+  const count = useClockFade(active && countDrawn && !connection ? timeLeft : null, String);
   const countFade = useAnimatedStyle(() => ({ opacity: count.opacity.value }));
   const threshold = urgentThresholdSeconds(seconds);
   const ember = lit && active && timeLeft > 0 && timeLeft <= CLOCK_RUNNING_OUT_SECONDS;

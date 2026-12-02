@@ -49,7 +49,9 @@ import type { ArcCard } from "@/components/tableArc";
 import { BACK_SCALE, tableFontSize } from "@/components/cardFaceModel";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Font, LastCard, makeShadow, Motion, motionMs, Spacing, Tracking, withAlpha } from "@/lib/theme";
+import { Colors, Font, LastCard, makeShadow, Motion, motionMs, Spacing, TeamColor, Tracking, withAlpha } from "@/lib/theme";
+import { nameInitial } from "@/lib/initials";
+import { positionLabel } from "@/lib/placement";
 import { pulseRepeats, RING_PULSE_MS, urgentThresholdSeconds } from "@/components/turnTimerUi";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { repeatTimes, thereAndBack, useAmbient } from "@/lib/motion";
@@ -396,10 +398,13 @@ function SeatRing({
   focusMode = false,
   mark,
   side,
+  team,
 }: {
   name: string;
   isActive: boolean;
   side: OpponentSide;
+  /** In teams mode, the seat's team: a ring inside the disc in its colour, the disc its plate. */
+  team?: Team;
   cardCount: number;
   /** The seat's real hand, where `cardCount` is only what a running deal has landed so far. */
   held: number;
@@ -460,17 +465,11 @@ function SeatRing({
   const breatheStyle = useAmbient(breathing ? { keyframes: BREATHE, duration: BREATHE_MS } : null);
 
   const { t } = useTranslation();
-  const initials = name
-    .split(" ")
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-
   const size = drawnDisc(scale);
   const lastCard = finishPos === undefined && held === 1;
   const badge = SEAT_BADGE * (lastCard ? LAST_CARD_BADGE : 1) * scale;
-  const showCount = finishPos !== undefined || !focusMode;
+  const showCount = finishPos !== undefined || (!focusMode && cardCount > 0);
+  const outer = side === "left" ? { left: -badge / 2 } : { right: -badge / 2 };
   return (
     <View ref={probe} testID="seat-ring" {...({ dataSet: { seatLit: String(lit) } } as ViewProps)} style={{ width: size, height: size }}>
       <Animated.View
@@ -507,8 +506,18 @@ function SeatRing({
             : makeShadow(Colors.shadow, 0, SEAT_SHADOW_Y * scale, 0.62, SEAT_SHADOW * scale, 0),
         ]}
       >
+        {team && (
+          <View
+            testID="seat-team-ring"
+            pointerEvents="none"
+            style={[
+              seatStyles.teamRing,
+              { top: TEAM_RING_INSET * scale, right: TEAM_RING_INSET * scale, bottom: TEAM_RING_INSET * scale, left: TEAM_RING_INSET * scale, borderRadius: size / 2, borderWidth: TEAM_RING * scale, borderColor: TeamColor[team] },
+            ]}
+          />
+        )}
         <TableText style={[seatStyles.discInitials, { fontSize: tableFontSize(SEAT_INITIAL_FS, scale) }]}>
-          {initials}
+          {nameInitial(name)}
         </TableText>
       </LinearGradient>
       {clock.shown && (
@@ -527,19 +536,20 @@ function SeatRing({
             seatStyles.countBubble,
             finishPos !== undefined && seatStyles.countBubbleFinished,
             lastCard && seatStyles.countBubbleLast,
-            {
-              minWidth: badge,
-              height: badge,
-              borderRadius: badge / 2,
-              bottom: -RING_GAP * scale,
-              right: -RING_GAP * scale,
-            },
+            { minWidth: badge, height: badge, borderRadius: badge / 2, bottom: -badge / 2 },
+            outer,
             lastCard && makeShadow(LastCard.glow, 0, 0, LAST_CARD_GLOW.opacity, mockupPx(LAST_CARD_GLOW.blur, scale) * LAST_CARD_BADGE, 0),
           ]}
         >
           {finishPos !== undefined ? (
             <View {...a11yGroup(t("seat.finishedA11yLabel", { place: finishPos }))}>
-              <Ionicons testID="seat-finish-trophy" name="trophy" size={badge * 0.5} color={Colors.gold} {...a11yHidden()} />
+              {finishPos === 1 ? (
+                <Ionicons testID="seat-finish-trophy" name="trophy" size={badge * 0.5} color={Colors.gold} {...a11yHidden()} />
+              ) : (
+                <TableText testID="seat-finish-place" {...a11yHidden()} style={[seatStyles.countBubbleText, { fontSize: tableFontSize(SEAT_BADGE_FS, scale) }]}>
+                  {positionLabel(finishPos, t)}
+                </TableText>
+              )}
             </View>
           ) : (
             <TableText
@@ -644,6 +654,7 @@ export const OpponentSeat = memo(function OpponentSeat({
     >
       <SeatWho
         name={player.name}
+        team={player.team}
         isActive={isActive}
         count={displayed}
         held={held}
@@ -675,6 +686,7 @@ export const OpponentSeat = memo(function OpponentSeat({
  */
 function SeatWho({
   name,
+  team,
   isActive,
   count,
   held,
@@ -691,6 +703,7 @@ function SeatWho({
   mark,
 }: {
   name: string;
+  team?: Team;
   isActive: boolean;
   mark?: SeatMark;
   count: number;
@@ -735,7 +748,6 @@ function SeatWho({
               {
                 fontSize: nameSet.size,
                 letterSpacing: nameSet.tracking,
-                textTransform: nameSet.upper ? "uppercase" : "none",
                 maxWidth: labelW,
               },
               lit && seatStyles.oppNameActive,
@@ -762,6 +774,7 @@ function SeatWho({
         focusMode={focusMode}
         mark={mark}
         side={place}
+        team={team}
       />
       {passed && !focusMode && <PassedMark side={place === "top" ? "top" : "side"} disc={disc} scale={scale} />}
     </View>
@@ -794,6 +807,11 @@ const SEAT_GLOW = { blur: 14, opacity: 0.35 } as const;
 /** The initial in the middle of the disc. */
 const SEAT_INITIAL_FS = 13;
 const SEAT_DISC_FILL = [Colors.seatDisc, Colors.seatDiscDeep] as const;
+/** The team ring, inside the disc's rim so the gold rim and the turn's sweep outside it stay the turn's alone. */
+const TEAM_RING = 1.5;
+const TEAM_RING_INSET = 2.5;
+
+type Team = keyof typeof TeamColor;
 
 const seatStyles = StyleSheet.create({
   // The fan sits between the player and the table, never above them: the top
@@ -837,6 +855,7 @@ const seatStyles = StyleSheet.create({
     borderColor: Colors.goldSoft,
   },
   discActive: { borderColor: Colors.goldLitDisc },
+  teamRing: { position: "absolute" },
   discInitials: {
     fontFamily: Font.rajdhaniBold,
     color: Colors.text,

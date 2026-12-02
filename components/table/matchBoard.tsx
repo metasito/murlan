@@ -225,10 +225,10 @@ export function BoardButton({
       {...a11yState({ role: "button", disabled: disabled || !live })}
       style={{ height: h + 2 * slop, marginVertical: -slop, justifyContent: "center" }}
     >
-      <View style={[styles.btnSeat, { borderRadius: Radius.md * u }]}>
+      <View style={[styles.btnSeat, { borderRadius: Radius.key * u }]}>
         <View
           testID="board-key-face"
-          style={[styles.btn, primary && styles.btnPrimary, { height: h, borderRadius: Radius.md * u, paddingHorizontal: PX.btnPadH * u }]}
+          style={[styles.btn, primary && styles.btnPrimary, { height: h, borderRadius: Radius.key * u, paddingHorizontal: PX.btnPadH * u }]}
         >
           {primary && (
             <LinearGradient colors={Gradient.playButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
     borderRightColor: Colors.goldMuted,
   },
   ring: { alignItems: "center", justifyContent: "center", borderColor: Colors.goldStrong, backgroundColor: Colors.goldMuted },
-  label: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted, textTransform: "uppercase", textAlign: "center" },
+  label: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted, textAlign: "center" },
   name: { fontFamily: Font.rajdhaniBold, color: Colors.text, textAlign: "center" },
   nameMine: { color: Colors.goldLit, textShadowColor: withAlpha(Colors.goldLit, 0.5) },
   rating: { alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.goldSoft },

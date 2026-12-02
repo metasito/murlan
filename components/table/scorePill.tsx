@@ -40,8 +40,10 @@ import {
   Gradient,
   Layer,
   motionMs,
+  TeamColor,
   TOUCH_TARGET_MIN,
   Tracking,
+  Type,
   withAlpha,
 } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -49,7 +51,7 @@ import { useTranslation } from "@/lib/i18n";
 import { a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
 import { useTraceSource } from "@/lib/e2eTrace";
 import { positionLabel } from "@/lib/placement";
-import type { PillRow, PillStandings } from "@/lib/game/scorePill";
+import { pillRace, pillRowName, type PillRow, type PillStandings } from "@/lib/game/scorePill";
 import { tableFontSize } from "@/components/cardFaceModel";
 import {
   BOARD_H,
@@ -62,6 +64,7 @@ import {
   scorePillHeader,
   scorePillHitBox,
   scorePillLift,
+  scorePillOpen,
   scorePillRow,
   type PillAnchor,
 } from "./scorePillModel";
@@ -110,11 +113,15 @@ const PX = {
   tickH: 8,
   cell: 20,
   meBar: 2,
+  teamRing: 1.5,
 };
+
+type Team = keyof typeof TeamColor;
 
 export function ScorePill({
   standings,
   target,
+  single = false,
   open,
   onPress,
   anchor,
@@ -123,6 +130,8 @@ export function ScorePill({
 }: {
   standings: PillStandings;
   target: number;
+  /** A single round races to no target: the header names the format instead. */
+  single?: boolean;
   open: boolean;
   /** Toggles `open`. A tap elsewhere on the table closing it is the table's job. */
   onPress: () => void;
@@ -199,6 +208,7 @@ export function ScorePill({
     const hit = scorePillHitBox(shownOpen.value, boardProgress.value, anchor, TOUCH_TARGET_MIN);
     return { top: box.y - hit.y, width: box.w, height: box.h, borderRadius: box.radius };
   });
+  const boardFloorStyle = useAnimatedStyle(() => ({ opacity: boardProgress.value }));
   const liftStyle = useAnimatedStyle(() => ({ opacity: scorePillLift(shownOpen.value, boardProgress.value) }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: roundGlow(clock.value, glows, steps) }));
   const winnerBoxStyle = useAnimatedStyle(() => ({ opacity: matchWinnerBox(clock.value) }));
@@ -224,8 +234,8 @@ export function ScorePill({
     return { transform: [{ translateX: at.x }, { translateY: at.y }] };
   });
 
-  const nameOf = (row: PillRow) =>
-    standings.teams ? t("lobby.team", { team: row.name }) : row.mine ? t("scorePill.you") : row.name;
+  const nameOf = (row: PillRow) => pillRowName(row, standings.teams, t);
+  const { fit } = scorePillOpen(anchor);
   const mine = standings.mine;
   const label = mine
     ? tn("scorePill.a11yLabel", mine.total, { target, place: mine.place })
@@ -253,6 +263,7 @@ export function ScorePill({
       <Animated.View pointerEvents="none" style={[styles.shadow, shadowOf(PILL_SHADOW.rest), pillStyle]} />
       <Animated.View pointerEvents="none" style={[styles.shadow, shadowOf(PILL_SHADOW.lifted), pillStyle, liftStyle]} />
       <Animated.View testID="score-pill-plate" pointerEvents="none" style={[styles.pill, pillStyle]}>
+        <Animated.View testID="score-pill-board-floor" style={[StyleSheet.absoluteFill, styles.boardFloor, boardFloorStyle]} />
         <LinearGradient
           colors={[Colors.scorePillTop, Colors.scorePillFoot, Colors.scorePillFoot]}
           locations={PILL_PLATE_STOPS}
@@ -332,10 +343,10 @@ export function ScorePill({
               {t("scorePill.standings")}
             </TableText>
             <View style={[styles.headSub, { gap: PX.between * u }]}>
-              <TableText style={[styles.sub, { fontSize: small, letterSpacing: PX.subTracking * u }]}>
-                {t("scorePill.race", { target })}
+              <TableText testID="score-pill-race" style={[styles.sub, { fontSize: small, letterSpacing: PX.subTracking * u }]}>
+                {pillRace({ target, single }, t)}
               </TableText>
-              <Chevron up unit={u} />
+              {!boarding && <Chevron up unit={u} />}
             </View>
             <LinearGradient
               colors={[Colors.goldBorder, Colors.goldGhost]}
@@ -356,7 +367,9 @@ export function ScorePill({
               ending={clock}
               steps={steps}
               won={boardFilled && (match?.winnerKeys.includes(row.key) ?? false)}
+              team={standings.teams ? (row.key as Team) : null}
               unit={u}
+              fit={fit}
               target={target}
             />
           ))}
@@ -381,7 +394,9 @@ function StandingRowView({
   ending,
   steps,
   won,
+  team,
   unit: u,
+  fit,
   target,
   shown: { total, place },
 }: {
@@ -393,7 +408,11 @@ function StandingRowView({
   ending: SharedValue<number>;
   steps: EndingSteps;
   won: boolean;
+  /** In teams mode, the team the row stands for: its disc is ringed in the team's colour. */
+  team: Team | null;
   unit: number;
+  /** `scorePillOpen`'s: how much of their size the rows of the open panel are drawn at. */
+  fit: number;
   target: number;
   shown: { total: number; place: number };
 }) {
@@ -401,7 +420,7 @@ function StandingRowView({
   const h = PILL_ROW.h * u;
   const { before, total: after, order, beforePos } = row;
   const placed = useAnimatedStyle(() => {
-    const at = scorePillRow(beforePos + (pos - beforePos) * roundRerank(ending.value, steps), board.value, u);
+    const at = scorePillRow(beforePos + (pos - beforePos) * roundRerank(ending.value, steps), board.value, u, fit);
     return {
       transform: [
         { translateX: at.x + (w * (at.scale - 1)) / 2 },
@@ -440,6 +459,7 @@ function StandingRowView({
         style={[
           styles.disc,
           { width: PX.disc * u, height: PX.disc * u, borderRadius: (PX.disc * u) / 2 },
+          team && { borderColor: TeamColor[team], borderWidth: PX.teamRing * u },
           won && [styles.discWon, { boxShadow: `0px 0px ${PX.discGlow * u}px ${DISC_GLOW}` }],
         ]}
       >
@@ -499,8 +519,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.goldStrong,
   },
+  // The plate's own fill lets the felt through; the board covers the pile, which must not show.
+  boardFloor: { backgroundColor: Colors.bg },
   chip: { position: "absolute", left: 0, top: 0, right: 0, flexDirection: "row", alignItems: "center" },
-  you: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted, textTransform: "uppercase" },
+  you: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted },
   total: { fontFamily: Font.rajdhaniBold, color: Colors.goldLit, fontVariant: ["tabular-nums"] },
   of: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted },
   sep: { width: StyleSheet.hairlineWidth, backgroundColor: Colors.goldBorder },
@@ -509,9 +531,9 @@ const styles = StyleSheet.create({
   track: { position: "absolute", backgroundColor: Colors.track, overflow: "hidden" },
   trackFill: { position: "absolute", left: 0, top: 0, bottom: 0 },
   header: { position: "absolute", left: 0, top: 0, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  head: { fontFamily: Font.rajdhaniBold, color: Colors.gold, textTransform: "uppercase" },
+  head: { ...Type.sectionLabel },
   headSub: { flexDirection: "row", alignItems: "center" },
-  sub: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted, textTransform: "uppercase" },
+  sub: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted },
   headRule: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth },
   row: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center", overflow: "hidden" },
   rowMine: { backgroundColor: Colors.goldMuted },
@@ -522,7 +544,7 @@ const styles = StyleSheet.create({
   discWon: { borderColor: Colors.goldLit },
   actions: { position: "absolute", left: 0, top: 0 },
   discText: { fontFamily: Font.rajdhaniBold, color: Colors.text },
-  name: { flex: 1, fontFamily: Font.rajdhaniSemiBold, color: Colors.textSecondary, textTransform: "uppercase" },
+  name: { flex: 1, fontFamily: Font.rajdhaniSemiBold, color: Colors.textSecondary },
   nameMine: { color: Colors.goldLit },
   bar: { backgroundColor: Colors.track, overflow: "hidden" },
   barFill: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, overflow: "hidden" },

@@ -141,6 +141,11 @@ export interface TurnPresentation {
   window: { seconds: number; resetKey: string; running: boolean; held: boolean; onExpire?: () => void };
 }
 
+/** Whether the turn chip draws its seconds: a revealed count, unless PASSA and GIOCA are drawing it already. */
+export function chipDrawsSeconds(turn: Pick<TurnPresentation, "clock" | "keyClock">): boolean {
+  return turn.clock.revealed && !turn.keyClock;
+}
+
 /** The turn chip, its countdown and the seat ring's, from one reading of the turn. */
 export function turnPresentation(i: {
   roundOver: boolean;
