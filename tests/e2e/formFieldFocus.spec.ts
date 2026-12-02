@@ -3,7 +3,7 @@
 import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
 
-test("focus rings the row, and a sign-in error is the danger-scrim banner", async ({ page, baseURL }) => {
+test("focus rings the row, and a sign-in error is the danger-scrim banner", async ({ page, baseURL, browserErrors }) => {
   await openApp(page, baseURL!);
   await page.getByRole("button", { name: "Accedi", exact: true }).click();
   await page.waitForURL(/\/auth/);
@@ -47,4 +47,9 @@ test("focus rings the row, and a sign-in error is the danger-scrim banner", asyn
   expect(bg).toBe("rgba(198, 40, 40, 0.92)");
   const box = await banner.boundingBox();
   expect(box!.width).toBeGreaterThan(200);
+
+  // The refused sign-in is the one console error this test provokes; anything else still fails it.
+  expect(browserErrors.entries).toHaveLength(1);
+  expect(browserErrors.entries[0]).toContain("401");
+  browserErrors.entries.length = 0;
 });

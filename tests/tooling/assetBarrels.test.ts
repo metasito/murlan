@@ -89,7 +89,7 @@ describe("asset barrels", () => {
     }
     assert.deepEqual(
       [...families].sort(),
-      ["Feather", "Ionicons"],
+      ["Ionicons"],
       "each family adds its whole .ttf and glyph map to the bundle — update this list deliberately"
     );
   });
