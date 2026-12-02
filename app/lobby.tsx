@@ -188,15 +188,15 @@ export default function LobbyScreen() {
   const configSection = (
     <>
       <View style={styles.section}>
-        <SectionLabel>{t("lobby.modeLabel")}</SectionLabel>
-        <ModePicker value={gameMode} onChange={setGameMode} seats={playerCount} />
-        {teamsLocked && <LockedNote text={t("room.teamsNeedFour")} />}
-      </View>
-
-      <View style={styles.section}>
         <SectionLabel>{t("lobby.playerCountLabel")}</SectionLabel>
         <SeatCountPicker value={playerCount} onChange={handleCountChange} mode={gameMode} />
         {gameMode === "teams" && <LockedNote text={t("room.teamsNeedFour")} />}
+      </View>
+
+      <View style={styles.section}>
+        <SectionLabel>{t("lobby.modeLabel")}</SectionLabel>
+        <ModePicker value={gameMode} onChange={setGameMode} seats={playerCount} />
+        {teamsLocked && <LockedNote text={t("room.teamsNeedFour")} />}
       </View>
 
       <View style={styles.section}>
