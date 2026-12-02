@@ -40,6 +40,8 @@ import {
 /** Four seats fills the top seat and both side columns — the arrangement with the most to measure. */
 const SEATS = 4;
 
+const MIN_HAND_SHARE = 0.6;
+
 const REPO = path.resolve(__dirname, "..", "..");
 const RECORD = path.join(REPO, ONLINE_TABLE);
 const AUDIT_DIR = path.dirname(RECORD);
@@ -436,6 +438,14 @@ test.describe("the online table, at the audit's viewports", () => {
           online.handSlot.width,
           "the online hand rendered cards with no width"
         ).toBeGreaterThan(20);
+
+        // The keys either side of the hand are sized in the table's own scale, so a
+        // tablet's grow with it and the hand gives up the room: at 64pt keys the
+        // tablet's hand was a smaller share of its table than any phone's.
+        expect(
+          online.hand.width / online.table.width,
+          `the hand is ${online.hand.width}px of a ${online.table.width}px table at ${vp.name}`
+        ).toBeGreaterThanOrEqual(MIN_HAND_SHARE);
 
         expect(
           online.wide,

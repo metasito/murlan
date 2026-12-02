@@ -28,6 +28,7 @@ import {
 import { isOneWay, type ExchangeAnnounceData, type ExchangeHold } from "@/lib/game/sharedGameFlow";
 import {
   handRaised,
+  keyScale,
   handVisibleH,
   HAND_ZONE_ALIGN,
   arrangeOpponents,
@@ -1311,9 +1312,9 @@ export function GameTable({
                     onPress={handlePass}
                     a11yLabel={passKey === "lead" ? t("gameTable.passA11yLead") : t("gameTable.passA11yLabel")}
                     size={actionBtn}
-                    scale={scale}
+                    scale={keyScale(scale)}
                   />
-                  {turn.keyClock && <KeyClockRing left={keyClock.left} ember={keyClock.ember} size={actionBtn} scale={scale} />}
+                  {turn.keyClock && <KeyClockRing left={keyClock.left} ember={keyClock.ember} size={actionBtn} scale={keyScale(scale)} />}
                 </Animated.View>
               )}
 
@@ -1358,7 +1359,7 @@ export function GameTable({
 
               {!spectating && connectionNote?.state === "lost" && connectionNote.action && (
                 <View testID="retry-slot" style={[styles.handButton, layout.placed.gioca]}>
-                  <RetryKey onPress={connectionNote.action.onPress} label={connectionNote.action.label} size={actionBtn} scale={scale} />
+                  <RetryKey onPress={connectionNote.action.onPress} label={connectionNote.action.label} size={actionBtn} scale={keyScale(scale)} />
                 </View>
               )}
 
@@ -1380,9 +1381,9 @@ export function GameTable({
                     onPlay={onPlay}
                     onGive={onExchangeGive}
                     size={actionBtn}
-                    scale={scale}
+                    scale={keyScale(scale)}
                   />
-                  {turn.keyClock && <KeyClockRing left={keyClock.left} ember={keyClock.ember} size={actionBtn} scale={scale} />}
+                  {turn.keyClock && <KeyClockRing left={keyClock.left} ember={keyClock.ember} size={actionBtn} scale={keyScale(scale)} />}
                 </Animated.View>
               )}
             </View>

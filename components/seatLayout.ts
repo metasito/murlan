@@ -25,6 +25,8 @@ export const SIDE_SECTION_W = 96;
 // PASSA and GIOCA are square: they read as two keys either side of the hand
 // rather than as two columns of it, which is what a card-height button was.
 const ACTION_BTN = 64;
+/** The scale past which a key stops growing: the largest phone's, so a tablet's keys leave the hand the room its cards scaled with. */
+const ACTION_BTN_MAX_SCALE = 1.2;
 /** GIOCA's sub-label, under its word: two lines at most. */
 export const KEY_SUB_FS = 10;
 /** The hairline round a lit or soft key's face. */
@@ -53,8 +55,13 @@ export function handRaised(i: { turnShown: boolean; isFinished: boolean; exchang
  */
 export const HAND_ZONE_ALIGN: Align = "flex-end";
 
+/** The scale a key's own face is drawn at: its box, label, radius and ring all follow it, so none outgrows the box. */
+export function keyScale(scale: number): number {
+  return Math.min(scale, ACTION_BTN_MAX_SCALE);
+}
+
 export function actionBtnSize(scale: number): number {
-  return Math.max(ACTION_BTN_FLOOR, ACTION_BTN * scale);
+  return Math.max(ACTION_BTN_FLOOR, ACTION_BTN * keyScale(scale));
 }
 
 /** A HUD chip's own height. The chrome over the felt is two of these. */

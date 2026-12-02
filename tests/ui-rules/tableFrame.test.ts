@@ -138,6 +138,12 @@ describe("computeTableFrame", () => {
     assert.equal(actionBtnSize(0.1), 48);
   });
 
+  test("a tablet's keys stay a phone's size, so the hand keeps most of its table", () => {
+    assert.equal(actionBtnSize(2.14), actionBtnSize(1.2));
+    const f = frameOf({ width: 1112, scale: 2.14 });
+    assert.ok(f.handAvailW / (1112 - f.tableLeft - f.tableRight) > 0.6);
+  });
+
   test("the hand aims at its share of the width and never stretches past it", () => {
     const f = frameOf({ width: 844 });
     assert.equal(f.handRoomW, 844 * HAND_WIDTH_SHARE);
