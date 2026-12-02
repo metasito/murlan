@@ -13,7 +13,7 @@ function scrubWidth(dockW: number, compact: boolean): number {
   const keys = compact ? COMPACT_KEYS : FULL_KEYS;
   const gap = compact ? Spacing.xs : Spacing.sm;
   const items = keys + (compact ? 0 : 1) + 1;
-  const pad = compact ? 0 : 2 * Spacing.md;
+  const pad = 2 * Spacing.md;
   return dockW - pad - keys * TOUCH_TARGET_MIN - (compact ? 0 : COUNTER_W) - (items - 1) * gap;
 }
 

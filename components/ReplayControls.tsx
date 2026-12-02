@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.goldBorder,
   },
-  transportCompact: { gap: Spacing.xs, paddingHorizontal: 0 },
+  transportCompact: { gap: Spacing.xs },
   buttonPrimary: { backgroundColor: Colors.gold, borderColor: Colors.gold },
   buttonText: {
     fontFamily: Font.rajdhaniBold,
