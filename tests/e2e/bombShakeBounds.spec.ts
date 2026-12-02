@@ -319,4 +319,34 @@ test.describe("a bomb's landing never moves the felt off the window (#101)", () 
       `the flare stayed at ${landing.flareOpacity.toFixed(3)} opacity across ${landing.frames} frames of a bomb's landing`
     ).toBeGreaterThan(0.8);
   });
+
+  /**
+   * The rings grow to seven times their size, so they are clipped to the felt the table stands
+   * on: past the rail on one side and the keys on the other they would paint over both. The
+   * clip's own box is what a browser can measure; `getBoundingClientRect` on a ring ignores it.
+   */
+  test("the burst's clip stops at the rail and above the keys", async ({ page, baseURL }) => {
+    test.setTimeout(90_000);
+    await armedBomb(page, baseURL!);
+    const box = async (id: string) => {
+      const r = await page.getByTestId(id).boundingBox();
+      if (!r) throw new Error(`${id} has no box`);
+      return r;
+    };
+    const field = await box("bomb-field");
+    const rail = await box("control-rail");
+    const felt = await box("table-felt");
+    const topBand = await box("table-top-section");
+    expect(
+      await page.getByTestId("bomb-field").evaluate((el) => getComputedStyle(el).overflow),
+      "the burst's clip does not clip"
+    ).toBe("hidden");
+    expect(field.x + field.width, "the burst's clip runs past the felt's right edge").toBeLessThanOrEqual(felt.x + felt.width + 0.5);
+    expect(field.y, "the burst's clip starts above the top band").toBeGreaterThanOrEqual(topBand.y - 0.5);
+    expect(field.x, "the burst's clip starts under the rail").toBeGreaterThanOrEqual(rail.x + rail.width - 0.5);
+    for (const key of ["btn-gioca-box", "btn-passa-box"]) {
+      const k = await box(key);
+      expect(field.y + field.height, `the burst's clip runs down over ${key}`).toBeLessThanOrEqual(k.y + 0.5);
+    }
+  });
 });

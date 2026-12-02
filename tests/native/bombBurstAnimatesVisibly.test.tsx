@@ -41,6 +41,8 @@ function opacityOf(testID: string): number {
   return style.opacity ?? 0;
 }
 
+const FIELD = { left: 0, top: 0, width: 600, height: 300, anchorX: 300, anchorY: 150 };
+
 function entry(transform: Record<string, unknown>[], key: string) {
   return transform.find((t) => key in t);
 }
@@ -48,7 +50,7 @@ function entry(transform: Record<string, unknown>[], key: string) {
 describe("the bomb burst actually moves once fired (#765)", () => {
   it("the flare's opacity and scale leave their rest values partway through a bomb's own window", async () => {
     jest.useFakeTimers();
-    const r = await landed((landing) => <BombBurst landing={landing} scale={1} />, "bomb");
+    const r = await landed((landing) => <BombBurst landing={landing} scale={1} field={FIELD} />, "bomb");
 
     // Solidly inside the flare's first leg (6% of its 1500ms window) — well
     // before the sequence would settle back at either rest value.
@@ -68,7 +70,7 @@ describe("the bomb burst actually moves once fired (#765)", () => {
 
   it("both shockwave rings leave their rest opacity and scale, and no view draws a spark", async () => {
     jest.useFakeTimers();
-    const r = await landed((landing) => <BombBurst landing={landing} scale={1} />, "bomb");
+    const r = await landed((landing) => <BombBurst landing={landing} scale={1} field={FIELD} />, "bomb");
 
     await act(async () => {
       jest.advanceTimersByTime(Motion.duration.travel + 40);
@@ -92,7 +94,7 @@ describe("the flare blends only where blending is cheap (#1514)", () => {
   const blended = Platform.OS === "web" ? "screen" : undefined;
 
   it(`the bomb flare's mixBlendMode on ${Platform.OS} is ${String(blended)}, and it carries no shadow on native`, async () => {
-    const r = await render(<BombBurst landing={makeMutable(NO_LANDING)} scale={1} />);
+    const r = await render(<BombBurst landing={makeMutable(NO_LANDING)} scale={1} field={FIELD} />);
     const style = styleOf("bomb-flare");
     expect(style.mixBlendMode).toBe(blended);
     if (Platform.OS !== "web") {
