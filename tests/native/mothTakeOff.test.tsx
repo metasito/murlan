@@ -1,8 +1,7 @@
-// tests/native/mothTakeOff.test.tsx — the moth is on the table before it sets off, so the first frame that shows it is its
-// take-off: a flight committed at take-off is shown a commit late, its path frames ahead of the mockup's (rest-air parity).
+// tests/native/mothTakeOff.test.tsx — the moth's clock and its view start together, at the commit of its flight.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React, { useEffect } from 'react';
-import { StyleSheet, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { act, render } from '@testing-library/react-native';
 import { useSharedValue } from 'react-native-reanimated';
 
@@ -23,24 +22,18 @@ import { setMotion } from './harness/env';
 const g = globalThis as Record<string, unknown>;
 const savedDocument = g.document;
 const frames = (n: number) => act(async () => void jest.advanceTimersByTime(n * FRAME_MS));
+/** Half a second between a timer and its commit. */
+const LATE = 30;
 const SECOND = Math.round(1000 / FRAME_MS);
 
+const held: { rig?: LampRig } = {};
 function Table() {
   const rig = useLampRig({ pool: TABLE_CENTRE, deal: undefined, width: 874, height: 402, landing: useSharedValue(NO_LANDING) });
-  useEffect(() => void rig.tracks!.ends.set(1), [rig]);
+  useEffect(() => {
+    held.rig = rig;
+    rig.tracks!.ends.set(1);
+  }, [rig]);
   return <MoteLayer rig={rig as LampRig} />;
-}
-
-type Node = { props?: Record<string, unknown>; children?: (Node | string)[] | null };
-/** The moth's animation delay in ms, or undefined while no moth view is mounted. */
-function mothDelay(n: Node | Node[] | string | null): number | undefined {
-  if (!n || typeof n === 'string') return undefined;
-  if (Array.isArray(n)) return n.map(mothDelay).find((d) => d !== undefined);
-  if (n.props?.testID === 'air-moth') {
-    const style = StyleSheet.flatten(n.props.jestInlineStyle as never) as { animationDelay?: string } | undefined;
-    return parseFloat(style?.animationDelay ?? 'NaN');
-  }
-  return (n.children ?? []).map((c) => mothDelay(c as Node)).find((d) => d !== undefined);
 }
 
 type Point = { x: number; y: number };
@@ -59,21 +52,33 @@ afterEach(() => {
 });
 
 describe('the moth at rest', () => {
-  it('is mounted, waiting, before it sets off, and its first traced frame is the start of its crossing', async () => {
+  it('starts its clock when its flight commits, however long after the timer that asked for it', async () => {
     await setMotion('off');
     const view = await render(<Table />);
     await frames(3);
-    let first: { moth: Point; lamp: Point; waiting: number | undefined } | null = null;
-    for (let n = 0; n < 20 * SECOND && !first; n++) {
-      const waiting = mothDelay(view.toJSON() as Node | Node[] | null);
-      await frames(1);
-      const moth = mockSources.get('moth')?.() as Point | null | undefined;
-      if (moth) first = { moth, lamp: mockSources.get('lamp')!() as Point, waiting };
-    }
-    expect(first).not.toBeNull();
-    expect(first!.waiting).toBeGreaterThan(0);
-    // `mothPose` at q = 0 is 130 pt left of the light and 32 above it; a frame of the crossing moves it under 3 pt.
-    expect(Math.hypot(first!.moth.x - first!.lamp.x + 130, first!.moth.y - first!.lamp.y + 32)).toBeLessThan(3.5);
+    const at = () => mockSources.get('moth')?.() as Point | null | undefined;
+    // Nothing commits between the timers of one `frames` call, so the timer fires inside it and the commit waits for its end.
+    for (let n = 0; n < 40 && !at(); n++) await frames(LATE);
+    // `mothPose`'s height has no sway in it: 32 pt above the light at the start of the crossing.
+    expect(at()!.y - (mockSources.get('lamp')!() as Point).y).toBeCloseTo(-32, 1);
+    await view.unmount();
+  });
+
+  it('leaves after a pause in its flight, with no other flight to replace it', async () => {
+    await setMotion('off');
+    const view = await render(<Table />);
+    await frames(3);
+    const nodes = () => JSON.stringify(view.toJSON()).length;
+    const still = nodes();
+    const moth = () => mockSources.get('moth')?.();
+    for (let n = 0; n < 40 && !moth(); n++) await frames(LATE);
+    const flying = nodes();
+    expect(flying).toBeGreaterThan(still);
+    await act(async () => held.rig!.freeze(1));
+    await frames(SECOND);
+    await act(async () => held.rig!.freeze(0));
+    for (let n = 0; n < 6; n++) await frames(SECOND);
+    expect(nodes()).toBeLessThan(flying);
     await view.unmount();
   });
 });
