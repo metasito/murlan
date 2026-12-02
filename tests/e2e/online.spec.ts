@@ -4,6 +4,7 @@
 // screens share one component and the same accessibility contract.
 
 import type { Page } from "@playwright/test";
+import { it } from "../../locales/it.ts";
 import { test, expect, isExpectedNoise } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
@@ -248,4 +249,27 @@ test("browser back on the waiting room asks, and Cancel keeps the room, its URL 
     await hostContext.close();
     await guestContext.close();
   }
+});
+
+test("online — a session replaced by a second tab is stated, and re-entering the lobby reconnects", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ locale: "it-IT" });
+  const first = await context.newPage();
+  await openApp(first, baseURL!);
+  await registerNewAccount(first, uniqueUsername("e2erepl"));
+
+  const second = await context.newPage();
+  await openApp(second, baseURL!);
+
+  await expect(first.getByText(it["sessionReplaced.title"])).toBeVisible();
+  await first.getByRole("button", { name: it["common.backToMenu"] }).click();
+  await expect(first.getByText(it["sessionReplaced.title"])).toHaveCount(0);
+
+  await second.close();
+  await goToOnlineLobby(first);
+  await expect(first.getByRole("button", { name: it["onlineLobby.createRoom"] })).toBeEnabled();
+  await expect(first.getByText(it["sessionReplaced.title"])).toHaveCount(0);
+  await context.close();
 });

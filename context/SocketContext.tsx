@@ -135,6 +135,18 @@ export function useSocketConnection(): Socket | null {
   return socket;
 }
 
+/**
+ * Entering the online screens is the player's own act, so it is where a socket the server halted
+ * (`SESSION_REPLACED`, left by "Torna al menu") is taken back. Nothing else reopens it: an
+ * automatic retry would evict the other device, which would evict this one back.
+ */
+export function useResumeOnline(): void {
+  const socket = useSocketConnection();
+  useEffect(() => {
+    if (socket && isHalted(socket)) reopenSocket(socket);
+  }, [socket]);
+}
+
 export function usePresence(): Presence {
   const ctx = useContext(PresenceContext);
   if (!ctx) throw new Error("usePresence must be used within SocketProvider");
@@ -275,6 +287,11 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     const socket = socketRef.current;
     if (!socket) return;
     reopenSocket(socket);
+  }, []);
+
+  const leaveReplaced = useCallback(() => {
+    setSessionReplaced(null);
+    router.replace("/");
   }, []);
 
   // Everything below describes one account's connection, so the account
@@ -611,7 +628,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         <InvitesContext.Provider value={invites}>
           {children}
           {sessionReplaced ? (
-            <SessionReplacedNotice payload={sessionReplaced} onReconnect={reconnectHere} />
+            <SessionReplacedNotice payload={sessionReplaced} onReconnect={reconnectHere} onLeave={leaveReplaced} />
           ) : null}
         </InvitesContext.Provider>
       </PresenceContext.Provider>

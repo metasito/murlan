@@ -20,7 +20,7 @@ export default function NotFoundScreen() {
         <ScreenHeader onBack={goHome} />
         <View style={styles.body}>
           <EmptyBlock icon="compass-outline" title={t("notFound.screenTitle")} body={t("notFound.title")} />
-          <MenuButton label={t("notFound.link")} onPress={goHome} fullWidth={false} />
+          <MenuButton label={t("common.backToMenu")} onPress={goHome} fullWidth={false} />
         </View>
       </MenuLayout>
     </>
