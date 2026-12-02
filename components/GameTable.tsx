@@ -352,6 +352,7 @@ export function GameTable({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const touchSpent = useRef(false);
   const [scoreOpen, setScoreOpen] = useState(false);
+  const toggleScore = () => setScoreOpen((open) => !open);
   const [refusedGives, setRefusedGives] = useState(0);
   // Who opens the round, held over the table for as long as that opening has
   // yet to be played. The opening ending is what turns the sentence into a
@@ -1051,7 +1052,7 @@ export function GameTable({
               target={matchScore.target}
               single={matchScore.single}
               open={scoreOpen}
-              onPress={() => setScoreOpen((open) => !open)}
+              onPress={toggleScore}
               anchor={pillAnchor}
               ending={matchOnTable ? matchEnding.clock : roundEnding.clock}
               match={matchOnTable ? matchBoard : null}
