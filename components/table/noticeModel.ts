@@ -292,8 +292,7 @@ export function noticeTiming(
   return { enter: ms, hold: null, exit: ms };
 }
 
-/** Who the HUD pill names for the play on top. */
-export const playerLabel = (viewers: boolean, name: string, t: TFn): string => (viewers ? t("gameShared.you") : name);
+export { playerLabel } from "../../lib/game/playerLabel.ts";
 
 /** The HUD pill's combination text: its kind, and how many cards once there are more than two. */
 export function comboLabel(combo: Combination | null, t: TFn): string | null {

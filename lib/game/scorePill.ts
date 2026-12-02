@@ -5,13 +5,14 @@
 import { aggregateTeamScores } from "./gameEngine.ts";
 import { standings } from "./standings.ts";
 import { nameInitial } from "./initials.ts";
+import { playerLabel } from "./playerLabel.ts";
 import type { TranslationKey, TranslationParams } from "../../shared/i18n.ts";
 
 type T = (key: TranslationKey, params?: TranslationParams) => string;
 
-/** A row's name wherever the standings show it: a team by its label, a seat by its player's name, the viewer's included. */
-export function pillRowName(row: Pick<PillRow, "name">, teams: boolean, t: T): string {
-  return teams ? t("lobby.team", { team: row.name }) : row.name;
+/** A row's name wherever the standings show it: a team by its label, a seat by `playerLabel`. */
+export function pillRowName(row: Pick<PillRow, "name" | "mine">, teams: boolean, t: T): string {
+  return teams ? t("lobby.team", { team: row.name }) : playerLabel(row.mine, row.name, t);
 }
 
 /** What the standings race to: the target, or the single round's format, which has none. */
