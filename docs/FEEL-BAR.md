@@ -432,7 +432,7 @@ moments, each a checkable frame property rather than a claim of quality:
   landing sound by `tests/e2e/landingContact.spec.ts`) the trace's `live`
   count rises by `16 + 5n` dust and three puffs for `n` cards, and the landed cards' scale
   departs from 1 by under 3.5% (`landWobble`) and is back at exactly 1 by `LAND_WOBBLE_MS` —
-  held to the mockup by `trick-landings` in `tests/e2e/helpers/mockupParity.ts`. Their shadow
+  held to the contact frame by `tests/e2e/landingContact.spec.ts`. Their shadow
   does not wobble: from contact it lies at the cards' rest, on the felt and on the cards beneath
   alike, so the felt places none of their shadow sprites anew through the wobble
   (`tests/e2e/landingShadowStill.spec.ts`, `tests/ui-rules/cardShadows.test.ts`, #1414).

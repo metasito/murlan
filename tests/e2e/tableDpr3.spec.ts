@@ -6,8 +6,7 @@
 // Text is hidden from both: glyphs are hinted per DPR and differ by more than any limit here.
 import type { Browser } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { heldTurnTable } from "./helpers/mockupParity";
-import { TABLE } from "./helpers/parityRegions";
+import { heldTurnTable, STAGE } from "./helpers/seededTables";
 import { installVirtualClock, stepFrames, stepUntil } from "./helpers/virtualClock";
 import { HAND_CARD_BOXES } from "./helpers/selectors";
 import { UNLIT_AIR } from "./helpers/tableTrace";
@@ -36,7 +35,7 @@ const RUN_LENGTH = 14;
 type Rgba = { width: number; height: number; data: Buffer };
 
 async function tableAt(browser: Browser, baseURL: string, deviceScaleFactor: number): Promise<Rgba> {
-  const context = await browser.newContext({ viewport: TABLE, deviceScaleFactor, locale: "it-IT", baseURL, reducedMotion: "reduce" });
+  const context = await browser.newContext({ viewport: STAGE, deviceScaleFactor, locale: "it-IT", baseURL, reducedMotion: "reduce" });
   try {
     const page = await context.newPage();
     await installVirtualClock(page, SEED);
@@ -47,7 +46,7 @@ async function tableAt(browser: Browser, baseURL: string, deviceScaleFactor: num
     expect(felt.at(-1), "the felt drawn").toBe("skia");
     expect(await page.evaluate(() => devicePixelRatio)).toBe(deviceScaleFactor);
     const shot = PNG.sync.read(await page.screenshot({ type: "png", style: NO_TEXT }));
-    expect([shot.width, shot.height]).toEqual([TABLE.width * deviceScaleFactor, TABLE.height * deviceScaleFactor]);
+    expect([shot.width, shot.height]).toEqual([STAGE.width * deviceScaleFactor, STAGE.height * deviceScaleFactor]);
     return shot;
   } finally {
     await context.close();
@@ -55,13 +54,13 @@ async function tableAt(browser: Browser, baseURL: string, deviceScaleFactor: num
 }
 
 function perPoint({ width, data }: Rgba, dpr: number): Float32Array {
-  const out = new Float32Array(TABLE.width * TABLE.height * 3);
-  for (let y = 0; y < TABLE.height; y++)
-    for (let x = 0; x < TABLE.width; x++)
+  const out = new Float32Array(STAGE.width * STAGE.height * 3);
+  for (let y = 0; y < STAGE.height; y++)
+    for (let x = 0; x < STAGE.width; x++)
       for (let c = 0; c < 3; c++) {
         let sum = 0;
         for (let dy = 0; dy < dpr; dy++) for (let dx = 0; dx < dpr; dx++) sum += data[((y * dpr + dy) * width + x * dpr + dx) * 4 + c];
-        out[(y * TABLE.width + x) * 3 + c] = sum / (dpr * dpr);
+        out[(y * STAGE.width + x) * 3 + c] = sum / (dpr * dpr);
       }
   return out;
 }
@@ -69,7 +68,7 @@ function perPoint({ width, data }: Rgba, dpr: number): Float32Array {
 type Run = { x: number; y: number; along: "row" | "column"; length: number };
 
 function runs(diff: Float32Array, atLeast: number): Run[] {
-  const { width, height } = TABLE;
+  const { width, height } = STAGE;
   const found: Run[] = [];
   const scan = (along: Run["along"], lines: number, span: number, at: (line: number, i: number) => number) => {
     for (let line = 0; line < lines; line++)
@@ -86,11 +85,11 @@ function runs(diff: Float32Array, atLeast: number): Run[] {
 
 test("a seeded table at DPR 3 draws what it draws at DPR 2, point for point", async ({ browser, baseURL }) => {
   test.setTimeout(3 * 60_000);
-  expect({ width: PHONE.width, height: PHONE.height }).toEqual(TABLE);
+  expect({ width: PHONE.width, height: PHONE.height }).toEqual(STAGE);
   const [three, two] = await Promise.all([3, 2].map(async (dpr) => perPoint(await tableAt(browser, baseURL!, dpr), dpr)));
-  const diff = new Float32Array(TABLE.width * TABLE.height);
+  const diff = new Float32Array(STAGE.width * STAGE.height);
   for (let i = 0; i < diff.length; i++) diff[i] = Math.max(...[0, 1, 2].map((c) => Math.abs(three[i * 3 + c] - two[i * 3 + c])));
-  const off = [...diff.keys()].filter((i) => diff[i] >= POINT_DIFF).map((i) => ({ x: i % TABLE.width, y: Math.floor(i / TABLE.width), by: Math.round(diff[i]) }));
+  const off = [...diff.keys()].filter((i) => diff[i] >= POINT_DIFF).map((i) => ({ x: i % STAGE.width, y: Math.floor(i / STAGE.width), by: Math.round(diff[i]) }));
   const seams = runs(diff, RUN_DIFF);
   console.log(`worst point ${diff.reduce((a, b) => Math.max(a, b), 0).toFixed(1)}, ${off.length} at ${POINT_DIFF} or more; ${seams.length} runs of ${RUN_LENGTH} at ${RUN_DIFF} or more`);
   expect(off.slice(0, 20), `${off.length} points on ${PHONE.name} at DPR 3 are ${POINT_DIFF} or more levels off DPR 2`).toEqual([]);

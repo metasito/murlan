@@ -1,5 +1,5 @@
 <!-- Fixture: the card exchange, approved by the owner on 2026-09-29 as variant "Through the pile" with the timings in PLAN (#1259 plan 2, Task 9).
-     Forked from ../lantern-table (its table, cards, deal and sounds). The other three variants stay selectable as the rejected alternatives.
+     Forked from ../lantern-table (its table, cards and deal). The other three variants stay selectable as the rejected alternatives.
      The numbers in this file are the specification. Do not edit it; drive it from the spec. -->
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Exchange Variants</title>
@@ -24,7 +24,6 @@ a{color:var(--glit)}
 .pill:hover,#chapters button:hover,.looks button:hover{border-color:var(--gold)}
 #reel{background:linear-gradient(160deg,#F3E0A6,#C9A84C 48%,#A8832B);color:#1d1606;border-color:#F3E0A6}
 #reel[aria-pressed="true"]{background:var(--sel);color:var(--glit);border-color:var(--gold)}
-#snd[aria-pressed="false"]{color:var(--muted)}
 .hint{font:600 14px/1.3 Rajdhani,sans-serif;color:var(--muted);letter-spacing:.03em;margin-left:auto}
 #chapters{display:flex;flex-wrap:wrap;gap:6px}
 #chapters button .n{font-size:11px;color:var(--muted);letter-spacing:.04em}
@@ -208,7 +207,6 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <button class="pill" id="replay">Replay</button>
     <button class="pill" id="pause" aria-pressed="false">Pause</button>
     <select class="pill" id="speed" aria-label="Speed"><option value="1">1&times;</option><option value="0.5">0.5&times;</option><option value="0.25">0.25&times;</option></select>
-    <button class="pill" id="snd" aria-pressed="true">Sound on</button>
     <span class="hint" id="hint">Drag the bar under the table to scrub.</span>
   </div>
   <span class="vlab">Case</span>
@@ -413,7 +411,7 @@ function cardHTML(id,w,h){const r=id.slice(0,-1),s=id.slice(-1),col=s==='h'||s==
   let body='';
   if(PIPS[r]){const sp=PIPS[r],sz=h*.145*(sp.length>6?.7:1);body=sp.map(([c,row])=>suit(s,w*COL[c],h*(.16+row*.68),sz,row>.5)).join('');}
   else if(r==='A')body=suit(s,w/2,h/2,h*.30);
-  else body=`<image href="../lantern-table/img/${COURT[r]}_of_${SUITN[s]}.png" x="${(w*.305).toFixed(2)}" y="${(h*.105).toFixed(2)}" width="${(w*.39).toFixed(2)}" height="${(h*.79).toFixed(2)}" preserveAspectRatio="none"/>`;
+  else body=`<image href="../../../../assets/images/cards/${COURT[r]}_of_${SUITN[s]}.png" x="${(w*.305).toFixed(2)}" y="${(h*.105).toFixed(2)}" width="${(w*.39).toFixed(2)}" height="${(h*.79).toFixed(2)}" preserveAspectRatio="none"/>`;
   return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" fill="${col}">${body}${corner}<g transform="rotate(180 ${w/2} ${h/2})">${corner}</g></svg>`;}
 function sized(d,w,h){d.style.width=w+'px';d.style.height=h+'px';d.style.borderRadius=(w*.05).toFixed(2)+'px';d._w=w;d._h=h;d._gl=el('gl','',d);return d;}
 const card=(id,w,h)=>sized(el('card',cardHTML(id,w,h)),w,h);
@@ -430,14 +428,9 @@ function tw(dur,fn,o={}){TW.push({s:sceneT+(o.delay||0),dur,fn,ease:o.ease||lin,
 function runEvents(){const due=EV.filter(e=>e.t<=sceneT);if(!due.length)return;EV=EV.filter(e=>e.t>sceneT);due.sort((a,b)=>a.t-b.t).forEach(e=>e.fn());}
 function runTweens(){const list=TW;TW=[];for(const x of list){const k=(sceneT-x.s)/x.dur;if(k<0){TW.push(x);continue;}x.fn(x.ease(Math.min(1,k)));if(k>=1){if(x.done)x.done();}else TW.push(x);}}
 
-/* ---------------- sound: the picks from Murlan by Ear (#1237) ---------------- */
-const SND={select:'select-2',play:'play-kenney1',combo:'combo-2',pass:'pass-2',bomb:'bomb-final',deal:'deal-now',exchange:'exchange-1',turn:'turn-2',clock:'clock-2',mwin:'mwin-6',mlose:'mlose-1',pwin:'pwin-3',plose:'plose-1',reconnect:'reconnect-1'};
-let ac=null,loading=null,soundOn=true,quiet=false;const bufs={};
-function ensureAudio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return Promise.resolve();}}
-  if(ac.state==='suspended')ac.resume();
-  if(!loading)loading=Promise.all(Object.values(SND).map(n=>fetch('../lantern-table/audio/'+n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>ac.decodeAudioData(b)).then(d=>{bufs[n]=d;}).catch(()=>{})));
-  return loading;}
-function sfx(k){const n=SND[k];if(!soundOn||quiet||!ac||!bufs[n])return;const s=ac.createBufferSource();s.buffer=bufs[n];s.connect(ac.destination);s.start();}
+/* ---------------- sound: this page plays none ---------------- */
+let quiet=false;
+function sfx(){}
 
 /* ---------------- particles and the lamp (#1242) ---------------- */
 const P=[],GOLDS=['#ffe2a8','#e9c46a','#fff6d8'];
@@ -751,8 +744,6 @@ $('#chapters').addEventListener('click',e=>{const b=e.target.closest('button');i
 function syncReel(){}
 $('#speed').onchange=e=>speed=+e.target.value;
 $('#replay').onclick=()=>start(chI);
-$('#snd').onclick=e=>{soundOn=!soundOn;e.currentTarget.setAttribute('aria-pressed',soundOn);e.currentTarget.textContent=soundOn?'Sound on':'Sound off';};
-document.addEventListener('pointerdown',()=>{if(soundOn)ensureAudio();});
 const swatch=(k,it)=>k==='felt'?`<span class="sw" style="background:linear-gradient(135deg,${it.s.join(',')})"></span>`:`<span class="sw" style="background:linear-gradient(135deg,${it.spec.field.join(',')})"><i style="background:${it.spec.starInk||it.spec.ink}"></i></span>`;
 function pickers(){for(const[k,list,box]of[['felt',FELTS,'#felts'],['back',BACKS,'#backs']]){const g=$(box);g.querySelectorAll('button').forEach(b=>b.remove());
   list.forEach(it=>{const b=el('',swatch(k,it)+it.name,g,'button');b.setAttribute('aria-pressed',look[k]===it.id);b.onclick=()=>{look[k]=it.id;pickers();renderSeats();};});}}

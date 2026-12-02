@@ -2,16 +2,12 @@
 // ruling of 2026-11-03 (#1966) thins them (#1259 plan 4, task 12).
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import vm from "node:vm";
 import fs from "node:fs";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cardOutline, castOffset, glowOutlines, handCardZ, inFlight, pileGroupZ, restingCast, feltContactPaths, inPath, shadowFall, shadowKind, shadowPaint, shadowRect, shadowShape, shadowCardId, shadowTransform, SHADOW_PATHS, viewContact, contactPose } from "../../components/table/cardShadows.ts";
 import type { CardRect } from "../../components/table/cardRects.ts";
-import { CARD_ON_CARD_CSS } from "../e2e/helpers/cardOnCardCss.ts";
 import { LIGHT_ABOVE } from "../../components/table/lampRig.ts";
-import { CardGlow, CardShadow, Colors, Layer as Layers, Motion } from "../../lib/tokens.ts";
-import { fixtureLine } from "../helpers/lanternFixture.ts";
+import { CardGlow, CardShadow, Colors, Layer as Layers } from "../../lib/tokens.ts";
 
 // The owner's ruling of 2026-11-03 (#1966) overrides the mockup's shadow values: cards lie skin to skin.
 describe("the card shadows are the owner's ruling, not the mockup's", () => {
@@ -34,14 +30,11 @@ describe("the card shadows are the owner's ruling, not the mockup's", () => {
     assert.deepEqual(fs.readdirSync(fileURLToPath(new URL("../../components/table/", import.meta.url))).filter((f) => /^handShade/.test(f)), []);
   });
 
-  test("the Skia felt's passes paint the tokens, and the mockup's Skia-mode card-on-card is the contact tokens alone", () => {
+  test("the Skia felt's passes paint the tokens", () => {
     const felt = fs.readFileSync(fileURLToPath(new URL("../../components/table/feltCanvas.tsx", import.meta.url)), "utf8");
     assert.match(felt, /shadowPaint\(/);
     assert.match(felt, /shadowFall\(/);
     assert.doesNotMatch(felt, /CardShadow\.(cast|contact|fall)\.\w+\s*[*/+-]/);
-    assert.ok(!CARD_ON_CARD_CSS.includes("var(--shx)"), CARD_ON_CARD_CSS);
-    assert.ok(CARD_ON_CARD_CSS.includes(`.card{box-shadow:0 1.5px 0 #D6D0BC,0 .5px ${CardShadow.contact.blur}px rgba(0,0,0,.3)`), CARD_ON_CARD_CSS);
-    assert.ok(CARD_ON_CARD_CSS.includes(`.card.bkc{box-shadow:0 .5px ${CardShadow.contact.blur}px rgba(0,0,0,.35)`), CARD_ON_CARD_CSS);
   });
 
   test("on the felt the cast is a third of the old (fall 26, 30, drop 3, blur 10), a lifted card's shadow larger", () => {
@@ -56,21 +49,6 @@ describe("the card shadows are the owner's ruling, not the mockup's", () => {
     assert.equal(Colors.shadow, "#000000");
   });
 
-  test("the mockup carries the ruling's values, and its cast falls away from the light as `--shx`/`--shy` do", () => {
-    for (const [rule, y, blur, a] of [[".card{", CardShadow.contact.y, CardShadow.contact.blur, CardShadow.alpha.face], [".card.bkc{", CardShadow.contact.y, CardShadow.contact.blur, CardShadow.alpha.back], [".bk{", CardShadow.contact.y, CardShadow.contact.blur, CardShadow.alpha.fan]] as const) {
-      const css = /box-shadow:([^;}]+)/.exec(fixtureLine(rule))![1];
-      assert.ok(css.includes(`0 ${y === 0.5 ? ".5" : y}px ${blur}px rgba(0,0,0,${String(a).replace(/^0/, "")})`), `${rule} ${css}`);
-      if (rule !== ".bk{") assert.ok(css.includes(`var(--shx) var(--shy) ${CardShadow.cast.blur}px rgba(0,0,0,${String(CardShadow.cast.alpha).replace(/^0/, "")})`), `${rule} ${css}`);
-    }
-    const line = fixtureLine("  stage.style.setProperty('--shx'");
-    const [, shx, shy] = /'--shx',\((.+?)\)\.toFixed\(1\)\+'px'\);stage\.style\.setProperty\('--shy',\((.+?)\)\.toFixed/.exec(line)!;
-    const pile = { x: 457, y: 222 };
-    for (const light of [{ x: 437, y: 360 }, { x: 120, y: 40 }, { x: 800, y: 222 }]) {
-      const run = (expr: string) => vm.runInNewContext(expr, { PILE: [pile.x, pile.y], lx: light.x, ly: light.y }) as number;
-      const got = castOffset(pile, light);
-      assert.ok(Math.abs(got.x - run(shx)) < 1e-9 && Math.abs(got.y - run(shy)) < 1e-9, JSON.stringify({ light, got }));
-    }
-  });
 });
 
 describe("the shadow paths", () => {
@@ -203,12 +181,6 @@ describe("the shadow paths", () => {
 
 describe("the felt's gold glow", () => {
   const rect = (over: Partial<CardRect> = {}): CardRect => ({ x: 100, y: 50, w: 64, h: 90, rot: 0, back: false, lift: 0, glow: 0, seen: 1, ...over });
-
-  test("is G1's, as its fixture's defaults", () => {
-    const fixture = fs.readFileSync(path.resolve(import.meta.dirname, "..", "e2e", "fixtures", "card-glow", "index.html"), "utf8");
-    const g0 = vm.runInNewContext(`(${/^const G0=(\{.*?\});$/m.exec(fixture)![1]})`) as Record<string, unknown>;
-    assert.deepEqual({ ...g0 }, { color: CardGlow.color, opacity: CardGlow.alpha, blur: CardGlow.blur, spread: 0, fade: Motion.duration.tap, follow: false });
-  });
 
   test("lights each glowing card's own outline once, at its own strength", () => {
     const rects = { "hand:a": rect({ glow: 1 }), "hand:b": rect(), "pile:c": rect({ glow: 0.5 }), "hand:d": rect({ glow: 1, seen: 0 }) };

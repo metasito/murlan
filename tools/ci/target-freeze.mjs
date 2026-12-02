@@ -14,20 +14,13 @@ import { matcher } from "./codeowners.mjs";
 import { CHECK as VERDICT } from "./verdict-name.mjs";
 
 export const TARGETS = Object.freeze([
-  { pattern: "tests/e2e/fixtures/", what: "the mockups" },
-  { pattern: "*.nightly.spec.ts", what: "the parity and pixel specs, with their thresholds" },
+  { pattern: "*.nightly.spec.ts", what: "the pixel specs, with their thresholds" },
   { pattern: "tests/e2e/tiers.mjs", what: "which specs are nightly" },
-  { pattern: "tests/e2e/handParity*.spec.ts", what: "the hand's parity specs" },
+  { pattern: "tests/e2e/handParity*.spec.ts", what: "the hand's layout specs" },
   { pattern: "tests/e2e/lampSeats.spec.ts", what: "the lamp's floors on pull requests" },
-  { pattern: "tests/e2e/helpers/mockupParity.ts", what: "the moments and their per-moment exemptions" },
-  { pattern: "tests/e2e/helpers/mockupStage.ts", what: "how the mockup is staged beside the app" },
-  { pattern: "tests/e2e/helpers/parityRegions.ts", what: "the regions a moment is read in" },
-  { pattern: "tests/e2e/helpers/traceDiff.ts", what: "the trace tolerances" },
-  { pattern: "tests/e2e/helpers/reconnectDiff.ts", what: "the reconnect moment's tolerances" },
-  { pattern: "tests/e2e/helpers/reconnectParity.ts", what: "the reconnect moment's staging" },
-  { pattern: "tests/e2e/helpers/lanternDepartures.ts", what: "where the mockup is made to do what the app does" },
-  { pattern: "tests/helpers/lanternFixture.ts", what: "the mockup read as an oracle by unit tests" },
-  { pattern: "tests/helpers/clothDepartures.ts", what: "the mockup's cloth lines the app departs from" },
+  { pattern: "tests/e2e/look.spec.ts", what: "which pictures hold the approved look, and how they are compared" },
+  { pattern: "tests/e2e/helpers/seededTables.ts", what: "the seeded tables the specs measure" },
+  { pattern: "tests/e2e/helpers/tableStage.ts", what: "how the notice specs read a plate" },
   { pattern: "tests/e2e/helpers/feltParityGrid.ts", what: "the felt and lamp floors across the grid" },
   { pattern: "tests/e2e/helpers/handParity.ts", what: "the hand's tolerances" },
   { pattern: "tests/e2e/helpers/lampSeat.ts", what: "the lamp-over-seat tolerance" },
@@ -37,7 +30,6 @@ export const TARGETS = Object.freeze([
   { pattern: "tests/e2e/helpers/renderCounters.ts", what: "what the speed budgets count as a render" },
   { pattern: "tests/e2e/helpers/virtualClock.ts", what: "the clock the speed budgets are read in" },
   { pattern: "tests/helpers/phoneTable.ts", what: "the table layout and insets the lamp is measured against" },
-  { pattern: "tests/e2e/helpers/cardOnCardCss.ts", what: "how the mockup draws a card's shadow on a card" },
   { pattern: "tests/e2e/helpers/cardContact.ts", what: "how the specs read a card's contact shadow and what the felt rebuilt" },
   { pattern: "tests/e2e/helpers/phones.ts", what: "the viewports every spec is measured at" },
   { pattern: "tests/e2e/helpers/settle.ts", what: "when a spec decides the table has stopped moving" },
@@ -97,6 +89,10 @@ export const JUDGES = Object.freeze([
   { pattern: "tests/helpers/processWorlds.ts", what: "the process worlds the runners' process-tree tests run in" },
   { pattern: "tests/tooling/proc.test.ts", what: "the plants the runners' process-tree ending is held to" },
   { pattern: "tests/tooling/testHangs.test.ts", what: "the plants the runners' stall and exit guards are held to" },
+  { pattern: "tests/e2e/look.spec.ts-snapshots/", what: "the approved look, re-recorded by the change that moves it" },
+  { pattern: "tests/e2e/fixtures/", what: "the reference formulas the unit tests read" },
+  { pattern: "tests/helpers/lanternFixture.ts", what: "how the unit tests read them" },
+  { pattern: "tests/helpers/clothDepartures.ts", what: "where the app's cloth departs from them" },
   { pattern: "tests/e2e/seatNameContrast.spec.ts", what: "the lit seat name's regression floor" },
   { pattern: "tests/tooling/litFloor.test.ts", what: "the floor held equal to its ruling" },
   { pattern: "docs/GAME-RULES.md", what: "the rulings the floors are held to" },
@@ -133,12 +129,12 @@ export function freezeVerdict(changed) {
     const list = (/** @type {string[]} */ fs) => fs.map((f) => `  ${f}`).join("\n");
     return {
       ok: false,
-      why: `this change moves the parity targets and the code they judge together (RULES.md 52).\nTargets:\n${list(targets)}\nCode:\n${list(code)}\nLand the target change as its own pull request, touching nothing under ${CODE.join(", ")}.`,
+      why: `this change moves the targets and the code they judge together (RULES.md 52).\nTargets:\n${list(targets)}\nCode:\n${list(code)}\nLand the target change as its own pull request, touching nothing under ${CODE.join(", ")}.`,
       targets,
       code,
     };
   }
-  const why = targets.length ? `targets only (${targets.length} files)` : changed.length ? "no parity target touched" : "no file changed";
+  const why = targets.length ? `targets only (${targets.length} files)` : changed.length ? "no target touched" : "no file changed";
   return { ok: true, why, targets, code };
 }
 

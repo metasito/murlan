@@ -41,58 +41,43 @@ to CI is rules 1–3 in `docs/agents/RULES.md`.
 file weekly in line-range shards of at most `SHARD_MUTANTS` mutants (`tools/ci/mutation.mjs`), and
 files the survivors under `mutation`.
 
-## Effect parity (#1252)
+## The approved look
 
-For a moment, a sound, a haptic, the lamp, the shake: the `mockupParity*.nightly.spec.ts` file
-running its moment alone (rule 3), the moment registered in `MOMENTS` in
-`tests/e2e/helpers/mockupParity.ts`. Each test records in real time on one worker, so iterate on
-one variant's file and never run the whole set for a single tweak.
+`tests/e2e/look.spec.ts` compares the table at rest, the open standings, and a round and a match won
+and lost with the PNGs in `tests/e2e/look.spec.ts-snapshots/` (ADR-0022). It runs on every pull
+request, on Linux only: the pictures are drawn on CI's runner. A change that moves the look
+re-records them in its own pull request, and the owner approves the new pictures:
 
-The parity and pixel specs (every `*.nightly.spec.ts`; `tests/e2e/tiers.mjs` holds the tiers, and
-the suffix is the tier) are out of pull-request CI: `.github/workflows/parity-nightly.yml` runs
-them nightly, report-only, files a red run under `parity` and publishes the side-by-side page as
-its `mockup-parity` artifact. Locally,
+```sh
+gh workflow run parity-nightly.yml --ref <branch> -f record=true
+gh run download <run> -n look-pictures -D tests/e2e/look.spec.ts-snapshots
+```
+
+The record run draws each picture, then draws it ten times more and fails if one differs. Every
+pixel must match (threshold 0; `match-lost` 0.0038, one level of 255). Never add a tolerance to pass: a picture that differs from itself is a defect in the spec.
+
+The pixel specs (every `*.nightly.spec.ts`; `tests/e2e/tiers.mjs` holds the tiers, and the suffix is
+the tier) are out of pull-request CI: `.github/workflows/parity-nightly.yml` runs them nightly,
+report-only, and files a red run under `parity`. Locally,
 `npx playwright test --config tests/e2e/playwright.parity.config.ts` runs them all, or one file
-named after it (the default config ignores them, so rule 3's command finds no test), and
-`node scripts/mockupParityPage.mjs <report> <out>` builds the page.
-
-What it compares: the app's trace against the picked mockup's on one virtual clock — onsets,
-particle counts, lamp, shake, region brightness, the moth's path, an onset held to a window, the
-particle layer's frames apart (`tests/e2e/helpers/traceDiff.ts`). Each sampled frame is held to
-the mockup lit as the felt that drew the app's frame lights it (`underAppFelt`, from the trace's
-`felt`): a web-fallback frame, which bakes its light, against the mockup's felt and rail at rest,
-a Skia one against the swaying mockup, so a Skia run's frames before Skia's first are fallback
-frames; the lamp's trace sways on both sides, and both sides count from the mount.
+named after it (the default config ignores them, so rule 3's command finds no test).
 
 ## The viewer's own connection
 
-The drop, the hold, give-up, the way back: `tests/ui-rules/{ownLink,reconnectDiff}.test.ts` and
-`tests/native/{ownLinkHold,onlineCatchUp}.test.tsx`, then `tests/e2e/reconnect.spec.ts` and
-`tests/e2e/mockupParityReconnect.nightly.spec.ts` alone, the latter under
-`tests/e2e/playwright.parity.config.ts`.
+The drop, the hold, give-up, the way back: `tests/ui-rules/ownLink.test.ts` and
+`tests/native/{ownLinkHold,onlineCatchUp}.test.tsx`, then `tests/e2e/reconnect.spec.ts`.
 
-The parity spec runs the app on **real time** (the socket's timers stall under the virtual clock,
-#1250) beside the mockup on the virtual one, drops the socket through `page.routeWebSocket` and
-refuses retries by going offline: a retry must fail with an error, since socket.io ignores a close
-while opening and waits its 20 s `timeout`.
-
-They catch the pill's states and Riprova, and (native only) the turn pill's lost state and Riprova
-handed to the table over a finished match; the grey, the lamp's freeze, the pill's onsets, the
-recovery sound and the give-up's dimmed lamp against the mockup's `reconnect` chapter, each side
-on its own drops, return and give-up (`tests/e2e/helpers/reconnectDiff.ts`); the app's give-up
-waits out `Reconnect.giveUp`, so the parity spec takes ~1.5 min.
+They catch the pill's states and paint and Riprova, and (native only) the turn pill's lost state
+and Riprova handed to the table over a finished match.
 
 ## A table card's shadow
 
 `tests/ui-rules/cardShadows.test.ts`, `tests/ui-rules/shadowSprites.test.ts`, `tests/native/tableCards.test.tsx`,
 `tests/native/shadowSprites.test.tsx` (no blur at draw time, one Atlas per pass), `tests/e2e/tableCanvases.spec.ts` (blocking: one WebGL context, the felt's),
 `tests/e2e/landingShadowStill.spec.ts` (blocking: no shadow rebuilt through a landing wobble),
-then `tests/e2e/cardShadowParity.nightly.spec.ts` and `mockupParity.nightly.spec.ts`'s `rest`
-alone, and `mockupParityBomb{Skia,Fallback}.nightly.spec.ts`, under
-`tests/e2e/playwright.parity.config.ts`. They catch: the mockup's numbers; any card view carrying
-its own shadow; the card shade's canvas, the hand's and pile's paint order and rebuild on a
-resize; the felt's shadow against the mockup's `.card` under the same light, a hand card's on the
-card beneath (the `hand` region) and a pile card's (the bomb's `pile` region).
+then `tests/e2e/cardShadowViews.nightly.spec.ts` under `tests/e2e/playwright.parity.config.ts`. They
+catch: any card view carrying its own shadow; the card shade's canvas, the hand's and pile's paint
+order and rebuild on a resize.
 
 ## Differential: how a round plays
 

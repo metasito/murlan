@@ -4,9 +4,8 @@
 // steps; a frame the rig neither steps nor may hold is a stuck rig. On the virtual clock.
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { heldTurnTable } from "./helpers/mockupParity";
-import { installVirtualClock, stepThen, stepUntil } from "./helpers/virtualClock";
-import { STEP_MS } from "./helpers/traceDiff";
+import { heldTurnTable } from "./helpers/seededTables";
+import { installVirtualClock, stepThen, stepUntil, STEP_MS } from "./helpers/virtualClock";
 import { HAND_CARD_BOXES } from "./helpers/selectors";
 import { bakeSway, speedOf, TRACK_SECONDS, TRACK_STEP, trackAt } from "../../lib/swayTable";
 import { END_B_LEAN, END_B_SAMPLE, type EndBLean, type EndBSample, SWAY_PT, swayOfOpacity, swayShows } from "./helpers/renderCounters";

@@ -1,8 +1,8 @@
-// One virtual clock for both sides of tests/e2e/helpers/mockupParity.ts (#1255). The measurements
-// behind each step are #1250's findings, § "What I measured".
+// The page on a stepped clock (#1255). The measurements behind each step are #1250's findings, § "What I measured".
 import type { Page } from "@playwright/test";
-import { STEP_MS } from "./traceDiff.ts";
 import { mulberry32 } from "../../support/game.ts";
+
+export const STEP_MS = 16;
 
 declare global {
   interface Window {

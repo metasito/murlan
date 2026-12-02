@@ -61,7 +61,7 @@ describe('every notice kind paints one plate, in its tone', () => {
   }
 });
 
-// No layout runs here: mockupPolish's 1.2x case measures the fit; this pins the two halves of it.
+// No layout runs here: tests/e2e/tableNotices.nightly.spec.ts's 1.2x case measures the fit; this pins the two halves of it.
 describe('the who-starts tile', () => {
   it('caps its rank like all table text, and grows to hold it rather than clipping', async () => {
     const r = await render(NOTICE_GALLERY.whoStarts[0].render(1));

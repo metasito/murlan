@@ -69,7 +69,6 @@ const PLUMBING: Record<string, string> = {
   "tests/e2e/helpers/offlineSeed.ts": "puts the app in a saved state before a spec measures; the reading is taken after it",
   "tests/e2e/helpers/press.ts": "a press that takes time; it drives the app and reads nothing",
   "tests/e2e/helpers/navigation.ts": "menu clicks that cross the chrome before a table exists",
-  "tests/e2e/helpers/online.ts": "registers and joins an online room; it reads nothing",
   "tests/e2e/helpers/bot.ts": "plays a game through the UI; it asserts progress, not geometry or cost",
   "tests/e2e/helpers/labels.ts": "the Italian copy a spec looks a control up by; a changed label fails the lookup",
   "tests/support/game.ts": "builds game states for the engine; no time, size or count is read through it",
@@ -105,16 +104,18 @@ describe("the list looks at the repository as it is", () => {
 
   test("every nightly spec is a target, so tiers.mjs and the freeze cannot drift apart", () => {
     const nightly = tracked.filter((f) => NIGHTLY.test(f));
-    assert.ok(nightly.length >= 20, `only ${nightly.length} nightly specs found`);
+    assert.ok(nightly.length >= 8, `only ${nightly.length} nightly specs found`);
     assert.deepEqual(nightly.filter((f) => !isTarget(f)), []);
   });
 
-  test("the mockups and their staging are targets; readings of the app and their neighbours are not", () => {
-    for (const f of ["tests/e2e/fixtures/lantern-table/index.html", "tests/e2e/helpers/mockupStage.ts", "tests/helpers/lanternFixture.ts", "tests/e2e/handParityLarge.spec.ts", WORKFLOW]) {
+  test("the specs that measure and their helpers are targets; pictures and readings of the app and their neighbours are not", () => {
+    for (const f of ["tests/e2e/look.spec.ts", "tests/e2e/helpers/seededTables.ts", "tests/e2e/handParityLarge.spec.ts", WORKFLOW]) {
       assert.ok(isTarget(f), f);
     }
     for (const f of [
       "tests/e2e/fixtures.ts",
+      "tests/e2e/fixtures/lantern-table/index.html",
+      "tests/e2e/look.spec.ts-snapshots/rest-chromium-linux.png",
       "tests/e2e/57-polish-audit/online-table.txt",
       "tests/e2e/57-polish-audit/captures/online-table__tablet.png",
       "tests/fixtures/handRow.json",
@@ -332,7 +333,7 @@ describe("planted diffs", () => {
     const lines: string[] = [];
     return { code: run(base, head, at(), (l) => lines.push(l)), out: lines.join("\n") };
   };
-  const REFUSED = /^::error::this change moves the parity targets and the code they judge together \(RULES\.md 52\)\./;
+  const REFUSED = /^::error::this change moves the targets and the code they judge together \(RULES\.md 52\)\./;
   const pulls: string[] = [];
   const asPullRequest = (name: string, headSha = at().text(["rev-parse", name])) => {
     pulls.push(name);
@@ -353,10 +354,10 @@ describe("planted diffs", () => {
     return spawnSync(process.execPath, [path.join(dir, SELF), "main", name], { cwd: dir, encoding: "utf8" });
   };
   const representative = [...TARGETS.map((t) => tracked.find(matcher(t.pattern))!), ...CODE.map((d) => tracked.find((f) => f.startsWith(d))!)];
-  const spares = ["tests/e2e/fixtures/lantern-table/index.html", "tests/e2e/fixtures/spare/index.html", inScratch("spare.nightly.spec.ts")];
+  const spares = ["tests/e2e/helpers/settle.ts", "tests/e2e/helpers/phones.ts", inScratch("spare.nightly.spec.ts")];
   const SELF = "tools/ci/target-freeze.mjs";
   const tools = [SELF, "tools/ci/codeowners.mjs", "scripts/lib/entry.mjs", "tools/loop/cli.mjs", "tools/loop/session-env.mjs", "tools/ci/verdict-name.mjs", ".github/workflows/test-verdict.yml"];
-  const FIXTURE = "tests/e2e/fixtures/lantern-table/index.html";
+  const FIXTURE = "tests/e2e/helpers/settle.ts";
   const targetAndCode = () => {
     write(FIXTURE, "moved\n");
     write("components/GameTable.tsx", "moved\n");
@@ -381,7 +382,7 @@ describe("planted diffs", () => {
     write("components/GameTable.tsx", "moved\n");
     commit("the code, a commit later");
     branch("renamed-out", () => {
-      at()(["mv", FIXTURE, inScratch("elsewhere.html")]);
+      at()(["mv", inScratch("spare.nightly.spec.ts"), inScratch("elsewhere.ts")]);
       write("lib/x.ts", "moved\n");
     });
     branch("nightly-deleted", () => {
@@ -440,11 +441,11 @@ describe("planted diffs", () => {
     for (const d of [dir, ...temps]) fs.rmSync(d, { recursive: true, force: true });
   });
 
-  test("a diff moving a mockup and a component is refused, naming both", () => {
+  test("a diff moving a target and a component is refused, naming both", () => {
     const { code, out } = judge("mixed");
     assert.equal(code, 1);
     assert.match(out, REFUSED);
-    assert.match(out, /Targets:\n {2}tests\/e2e\/fixtures\/lantern-table\/index\.html\nCode:\n {2}components\/GameTable\.tsx/);
+    assert.match(out, /Targets:\n {2}tests\/e2e\/helpers\/settle\.ts\nCode:\n {2}components\/GameTable\.tsx/);
   });
 
   test("a target-only diff passes, and says it moved targets", () => {
@@ -452,7 +453,7 @@ describe("planted diffs", () => {
   });
 
   test("a code-only diff passes", () => {
-    assert.deepEqual(judge("code-only"), { code: 0, out: "no parity target touched" });
+    assert.deepEqual(judge("code-only"), { code: 0, out: "no target touched" });
   });
 
   test("the target and the code in separate commits of one branch are refused", () => {
@@ -461,10 +462,10 @@ describe("planted diffs", () => {
     assert.match(out, REFUSED);
   });
 
-  test("renaming a mockup out of the targets beside a code change is still refused", () => {
+  test("renaming a file out of the targets beside a code change is still refused", () => {
     const { code, out } = judge("renamed-out");
     assert.equal(code, 1);
-    assert.match(out, /Targets:\n {2}tests\/e2e\/fixtures\/lantern-table\/index\.html\n/);
+    assert.match(out, /Targets:\n {2}tests\/e2e\/spare\.nightly\.spec\.ts\n/);
   });
 
   test("deleting a nightly spec beside an app change is refused", () => {
@@ -586,7 +587,7 @@ describe("planted diffs", () => {
       assert.equal(own.status, 0, `${name}: the planted bypass no longer bypasses head's copy, so this test proves nothing\n${own.stdout}`);
       const { code, out } = asPullRequest(name);
       assert.equal(code, 1, out);
-      assert.match(out, /^::error::this change moves the parity targets/m);
+      assert.match(out, /^::error::this change moves the targets/m);
     }
     at()(["switch", "-q", "main"]);
   });
@@ -597,9 +598,9 @@ describe("planted diffs", () => {
     assert.match(targets.out, /^targets only \(1 files\)$/m);
     const code = asPullRequest("code-only");
     assert.equal(code.code, 0, code.out);
-    assert.match(code.out, /^no parity target touched$/m);
+    assert.match(code.out, /^no target touched$/m);
     const mixed = asPullRequest("mixed");
     assert.equal(mixed.code, 1, mixed.out);
-    assert.match(mixed.out, /^::error::this change moves the parity targets/m);
+    assert.match(mixed.out, /^::error::this change moves the targets/m);
   });
 });

@@ -6,10 +6,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { heldTurnTable } from "./helpers/mockupParity";
-import { installVirtualClock, stepFrames, stepThen, stepUntil } from "./helpers/virtualClock";
+import { heldTurnTable } from "./helpers/seededTables";
+import { installVirtualClock, stepFrames, stepThen, stepUntil, STEP_MS } from "./helpers/virtualClock";
 import { rgbaOf, UNLIT_AIR } from "./helpers/tableTrace";
-import { STEP_MS } from "./helpers/traceDiff";
 import { HAND_CARD_BOXES } from "./helpers/selectors";
 
 const VIEWPORT = { width: 874, height: 402 };

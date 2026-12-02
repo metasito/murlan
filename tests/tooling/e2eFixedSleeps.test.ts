@@ -28,7 +28,6 @@ const LEGACY: Record<string, number | { n: number; why: string }> = {
   "tests/e2e/handScroll.spec.ts": 5,
   "tests/e2e/handTapStrips.spec.ts": 2,
   "tests/e2e/helpers/mailSink.ts": { n: 1, why: "the cadence of polling the server's mail sink, which pushes nothing" },
-  "tests/e2e/helpers/mockupParity.ts": 1,
   "tests/e2e/helpers/settle.ts": {
     n: 1,
     why: "the cadence of `settled`'s stillness readings: three equal readings this far apart are what still means",

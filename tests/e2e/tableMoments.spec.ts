@@ -13,8 +13,7 @@ import { settled } from "./helpers/settle";
 import { Motion } from "../../lib/tokens";
 import { playerLabel } from "../../lib/game/playerLabel";
 import { it as copy } from "../../locales/it";
-import { STEP_MS } from "./helpers/traceDiff";
-import { paintedFrames, type EachPaint } from "./helpers/virtualClock";
+import { paintedFrames, type EachPaint, STEP_MS } from "./helpers/virtualClock";
 
 const VIEWPORT = { width: 874, height: 402 };
 const SEAT_HAND = 13;

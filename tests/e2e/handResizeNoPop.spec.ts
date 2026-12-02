@@ -3,8 +3,7 @@
 import { test, expect } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 import { offlineSave, resumeOnVirtualClock } from "./helpers/offlineSeed";
-import { installVirtualClock, paintedFrames, step, stepThen, stepUntil, type EachPaint } from "./helpers/virtualClock";
-import { STEP_MS } from "./helpers/traceDiff";
+import { installVirtualClock, paintedFrames, step, stepThen, stepUntil, type EachPaint, STEP_MS } from "./helpers/virtualClock";
 import { HAND_SCALE, HAND_SCALE_ON_TURN } from "../../components/cardFaceModel";
 import { Motion } from "../../lib/tokens";
 

@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures";
 import { installVirtualClock, step, takeOver } from "./helpers/virtualClock";
-import { belowCapsTable, botMove } from "./helpers/mockupParity";
+import { belowCapsTable, botMove } from "./helpers/seededTables";
 
 const badgeOf = async (page: import("@playwright/test").Page) =>
   Object.fromEntries(

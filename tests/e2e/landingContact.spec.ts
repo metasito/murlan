@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures";
 import { installVirtualClock, step, takeOver } from "./helpers/virtualClock";
-import { botMove, pairsTable, pass, playLowest, recorded } from "./helpers/mockupParity";
+import { botMove, pairsTable, pass, playLowest, recorded } from "./helpers/seededTables";
 
 test.use({ launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] } });
 
