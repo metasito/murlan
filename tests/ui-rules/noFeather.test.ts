@@ -11,9 +11,6 @@ const FEATHER_NAMED = /import\s*\{[^}]*\bFeather\b[^}]*\}\s*from\s+["']@expo\/ve
 
 // Delete an entry when its file is ported; the list never grows.
 const PENDING: Record<string, number> = {
-  "components/ErrorFallback.tsx": 1,
-  "components/SessionReplacedNotice.tsx": 1,
-  "components/SettingsModal.tsx": 1,
 };
 
 test("Feather is imported only by the files still to be ported", () => {

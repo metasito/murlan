@@ -53,6 +53,7 @@ test("the portrait composition never carries a landscape-only pair", async ({ pa
 
   await expect(page.locator('[data-testid="home-account-pair"]')).toHaveCount(0);
   await expect(page.locator('[data-testid="home-account-avatar"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="home-people-pair"]:visible')).toHaveCount(1);
 });
 
 test("Friends and Ranking read as one word each, in every locale, at a tight landscape width", async ({

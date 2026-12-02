@@ -9,6 +9,7 @@
 // reaching x=612 in a 390px window (tests/e2e/57-polish-audit/content.txt).
 import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
+import { it } from "../../locales/it";
 
 /** The ticket's own list — real devices, both orientations, phone and tablet. */
 const VIEWPORTS = [
@@ -77,3 +78,16 @@ for (const vp of VIEWPORTS) {
     await expect(page.getByTestId("menu-more-below")).toBeAttached();
   });
 }
+
+test("/rules shows every card of the strength row inside the window, none clipped", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page, baseURL!);
+  await page.goto(`${baseURL}/rules`);
+  for (const key of ["rules.strengthJokerColored", "rules.strengthTwo", "rules.strengthTen", "rules.strengthThree"] as const) {
+    const label = page.getByText(it[key], { exact: true }).first();
+    await label.scrollIntoViewIfNeeded();
+    const box = (await label.boundingBox())!;
+    expect(box.x, `${key} starts left of the window`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `${key} runs past the right edge`).toBeLessThanOrEqual(390);
+  }
+});

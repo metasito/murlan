@@ -74,14 +74,13 @@ test("How to play sits against the bottom edge, not trailing the tiles", async (
   expect(below, `${below}px of dead screen under the bottom row`).toBeLessThan(above);
 });
 
-test("signed out, the account-only tiles are refused rather than redirected", async ({
+test("signed out, the account-only tiles are locked but lead to sign-in", async ({
   page,
   baseURL,
 }) => {
   await page.setViewportSize(PORTRAIT);
   // With a save the hero is Resume, so both account-only ways of playing sit
-  // in the grid where this test can refuse them. Without one, Online is the
-  // hero (homeMenu) and is tested there, not as a tile.
+  // in the grid. Without one, Online is the hero and is tested there.
   await openWithSave(page, baseURL!);
 
   const labels = await page.locator(TILE).evaluateAll((els) =>
@@ -90,21 +89,12 @@ test("signed out, the account-only tiles are refused rather than redirected", as
   for (const name of [copy["onlineLobby.title"], copy["quickmatch.title"]]) {
     const label = labels.find((l) => l.startsWith(name));
     expect(label, `${name} is not offered at all`).toBeTruthy();
-    expect(label, `${name} is offered with no reason it cannot be taken`).toContain(
+    expect(label, `${name} is offered with no reason it is locked`).toContain(
       copy["home.requiresAccount"]
     );
   }
 
-  // The reason is spoken, not drawn: a caption under one tile of a row made it
-  // taller than its neighbour, and the hero's "Sign in to play" already says it.
-  const drawn = await page.locator(TILE).evaluateAll((els) =>
-    els.map((el) => (el as HTMLElement).innerText.replace(/\s+/g, " ").trim())
-  );
-  expect(
-    drawn.filter((text) => text.includes(copy["home.requiresAccount"])),
-    "a disabled tile draws its reason"
-  ).toHaveLength(0);
-  const rows = await page.locator(TILE).evaluateAll((els) => {
+  const tops = await page.locator(TILE).evaluateAll((els) => {
     const byTop = new Map<number, number[]>();
     for (const el of els) {
       const r = el.getBoundingClientRect();
@@ -113,14 +103,26 @@ test("signed out, the account-only tiles are refused rather than redirected", as
     }
     return [...byTop.values()];
   });
-  for (const row of rows) {
+  for (const row of tops) {
     expect(new Set(row).size, `tiles sharing a row drawn at different heights: ${row}`).toBe(1);
   }
 
-  // The redirect is the defect: clicking a refused tile must leave the player
-  // where they are.
-  await page.locator(TILE).nth(1).click({ force: true });
-  await expect(page.locator(HERO), "a disabled tile navigated away from home").toHaveCount(1);
+  // The icon discs of one row start at one height whatever the label wraps to.
+  const discTops = await page.locator(TILE).evaluateAll((els) =>
+    els.map((el) => {
+      const disc = [...el.querySelectorAll<HTMLElement>("*")].find((d) => {
+        const r = d.getBoundingClientRect();
+        return Math.round(r.width) === 48 && Math.round(r.height) === 48;
+      });
+      return disc ? Math.round(disc.getBoundingClientRect().top - el.getBoundingClientRect().top) : -1;
+    })
+  );
+  expect(discTops, "every tile has its 48pt icon disc").not.toContain(-1);
+  expect(new Set(discTops).size, `icon offsets differ across tiles: ${discTops}`).toBe(1);
+
+  await page.locator(TILE).nth(1).click();
+  await expect(page, "a locked tile did not lead to sign-in").toHaveURL(/\/auth/);
+  await expect(page.getByText(copy["home.lockedFriends"])).toBeVisible();
 });
 
 test("landscape composes the account block down the column, never along one line", async ({

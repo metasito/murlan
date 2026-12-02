@@ -8,7 +8,7 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
 } from 'react-native-reanimated';
-import { Colors, Font, Spacing, Radius, FontSize, Gradient, Motion, Shadow, TopEdgeLight, TOUCH_TARGET_MIN } from '@/lib/theme';
+import { Colors, Font, Spacing, Radius, FontSize, Gradient, Motion, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Opacity, Type } from '@/lib/theme';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { useOwnedValue } from '@/lib/motion';
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
@@ -31,6 +31,8 @@ interface MenuButtonProps {
   testID?: string;
   /** Working, with the label still shown: `loading` replaces it with a spinner. */
   busy?: boolean;
+  /** Why the button is disabled, shown under it and spoken as its hint while it is. */
+  reason?: string;
 }
 
 // Whole-pixel travel. The button holds a text label, and React Native
@@ -41,12 +43,14 @@ const PRESS_TRAVEL = 2;
 export function MenuButton({
   label, onPress, variant = 'primary', size = 'md',
   disabled, loading, icon, style, fullWidth = true,
-  accessibilityLabel, hint, testID, busy,
+  accessibilityLabel, hint, testID, busy, reason,
 }: MenuButtonProps) {
   const isDisabled = !!(disabled || loading);
+  const dead = !!disabled && !loading;
+  const reasonText = dead ? reason : undefined;
   const reduceMotion = usePrefersReducedMotion();
   const [pressed, setPressed] = useState(false);
-  const hintProps = useA11yHint(hint);
+  const hintProps = useA11yHint(reasonText ?? hint);
   const press = useOwnedValue(0);
 
   const setPress = (down: boolean) => {
@@ -59,9 +63,9 @@ export function MenuButton({
     transform: [{ translateY: press.value * PRESS_TRAVEL }],
   }));
 
-  return (
+  const button = (
     <Animated.View
-      style={[styles.shell, shellShadows[variant], fullWidth && styles.fullWidth, isDisabled && styles.disabled, animStyle]}
+      style={[styles.shell, !dead && shellShadows[variant], fullWidth && styles.fullWidth, loading && styles.loading, animStyle]}
     >
       <Pressable
         testID={testID}
@@ -76,6 +80,7 @@ export function MenuButton({
         style={[
           styles.base,
           styles[variant],
+          dead && variant !== 'ghost' && styles.dead,
           variant === 'ghost' ? styles.ghostSize : sizeStyles[size],
           fullWidth && styles.fullWidth,
           pressed && !isDisabled && pressedStyles[variant],
@@ -83,7 +88,7 @@ export function MenuButton({
         ]}
       >
         {hintProps.node}
-        {variant === 'primary' && (
+        {variant === 'primary' && !dead && (
           <LinearGradient
             colors={pressed ? PRIMARY_GRADIENT_PRESSED : PRIMARY_GRADIENT}
             start={{ x: 0, y: 0 }}
@@ -92,7 +97,7 @@ export function MenuButton({
             {...a11yHidden()}
           />
         )}
-        {variant !== 'ghost' && <View pointerEvents="none" style={styles.topHighlight} {...a11yHidden()} />}
+        {variant !== 'ghost' && !dead && <View pointerEvents="none" style={styles.topHighlight} {...a11yHidden()} />}
         {loading ? (
           <ActivityIndicator color={variant === 'primary' ? Colors.bg : Colors.gold} />
         ) : (
@@ -101,7 +106,7 @@ export function MenuButton({
             {icon ? <View {...a11yHidden()}>{icon}</View> : null}
             <Text
               {...a11yHidden()}
-              style={[styles.label, labelStyles[variant], variant !== 'ghost' && sizeLabelStyles[size]]}
+              style={[styles.label, labelStyles[variant], dead && styles.deadLabel, variant !== 'ghost' && sizeLabelStyles[size]]}
               numberOfLines={2}
             >
               {label}
@@ -110,6 +115,13 @@ export function MenuButton({
         )}
       </Pressable>
     </Animated.View>
+  );
+  if (!reasonText) return button;
+  return (
+    <View style={fullWidth && styles.fullWidth}>
+      {button}
+      <Text style={styles.reason} {...a11yHidden()}>{reasonText}</Text>
+    </View>
   );
 }
 
@@ -142,7 +154,11 @@ const styles = StyleSheet.create({
   ghost: { backgroundColor: 'transparent' },
   ghostSize: { minHeight: TOUCH_TARGET_MIN, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md },
 
-  disabled: { opacity: 0.4 },
+  loading: { opacity: Opacity.disabled },
+  // A flat, hairlined plate with muted ink: dimming the variant's own fill turns gold into olive.
+  dead: { backgroundColor: Colors.bgSurface, borderWidth: 1, borderColor: Colors.border },
+  deadLabel: { color: Colors.textMuted },
+  reason: { ...Type.caption, textAlign: 'center', marginTop: Spacing.xxs },
 });
 
 // A text link casts nothing: on the web a shadow on a transparent box draws the box's outline.
