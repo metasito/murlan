@@ -62,7 +62,8 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9A84C;outline-offse
 .seat.gone .disc,.seat.gone .nm{opacity:.38}
 .ring{position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(#F3E0A6 calc(var(--p,100) * 1%),rgba(201,168,76,.14) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 2px));opacity:0}
 .seat.on .ring{opacity:1}
-.badge{position:absolute;left:19.7px;top:19.7px;width:18.55px;height:18.55px;box-sizing:border-box;border-radius:50%;background:#03110A;border:1px solid rgba(201,168,76,.5);display:grid;place-items:center;font:700 10.3px/1 Rajdhani,sans-serif;color:#E2C06A}
+.seat[data-k="gent"] .badge{left:-10.28px}
+.badge{position:absolute;left:23.73px;top:23.73px;width:18.55px;height:18.55px;box-sizing:border-box;border-radius:50%;background:#03110A;border:1px solid rgba(201,168,76,.5);display:grid;place-items:center;font:700 10.3px/1 Rajdhani,sans-serif;color:#E2C06A}
 .badge.won{background:#C9A84C;border-color:rgba(201,168,76,.15)}
 .badge.last{transform:scale(1.25);background:#9e1f26;border-color:#ffb3a0;color:#fff;box-shadow:0 0 10px rgba(255,90,70,.6)}
 .fan{position:absolute;width:0;height:0}
@@ -338,7 +339,7 @@ function makeTable(frame){
     for(const k of SEATK){const[x,y]=DISC[k],[fx,fy,rot]=FANAT[k],gone=S.gone.includes(k),out=S.out.includes(k),n=S.counts[k];
       if(!gone&&n>0){const f=el('fan',fanHTML(Math.min(n,FANMAX[k])),sb);f.style.left=fx+'px';f.style.top=fy+'px';f.style.transform=`rotate(${rot}deg) perspective(560px) rotateX(-17deg)`;}
       const e=el('seat'+(S.turn===k?' on':'')+(gone?' gone':''),`<div class="nm">${NAMES[k]}</div><div class="disc"><div class="ring" style="--p:62"></div>${INIT[k]}<div class="badge${out?' won':n===1?' last':''}">${out?`<div style="width:9px;height:9px">${TROPHY('#03110A')}</div>`:gone?'':n}</div></div>`,sb);
-      e.style.left=x+'px';e.style.top=y+'px';}
+      e.style.left=x+'px';e.style.top=y+'px';e.dataset.k=k;}
     const hb=$('.hand',stage);hb.innerHTML='';const ids=S.hand,on=S.turn==='you',w=on?79.16:71.25,h=on?111.32:100.19,n=ids.length,step=n>6?(on?36.4:38):48.5,Rr=2268,mm=(n-1)/2||1;T.cards=[];
     ids.forEach((id,i)=>{const c=card(id,w,h),m=i-(n-1)/2,deg=m*step/Rr*180/Math.PI,left=437+m*step-w/2,top=402-(h-h*.2889)-15.5*(1-(m/mm)**2)-(S.sel.includes(id)?16:0);
       c.style.left=left.toFixed(2)+'px';c.style.top=top.toFixed(2)+'px';c.style.transform=`rotate(${deg.toFixed(2)}deg)`;c.style.transformOrigin='50% 100%';hb.append(c);T.cards.push([c,left+w/2,top+h/2]);});

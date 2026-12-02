@@ -80,7 +80,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .seat.on .nm{color:#F3E0A6}
 .ring{position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(#F3E0A6 calc(var(--p,100) * 1%),rgba(201,168,76,.14) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 2px));opacity:0;transition:opacity .1s}
 .seat.on .ring{opacity:1;transition:opacity .1s .1s}
-.badge{position:absolute;left:19.7px;top:19.7px;width:18.55px;height:18.55px;box-sizing:border-box;border-radius:50%;background:#03110A;border:1px solid rgba(201,168,76,.5);display:grid;place-items:center;font:700 10.3px/1 Rajdhani,sans-serif;color:#E2C06A}
+.seat[data-k="gent"] .badge{left:-10.28px}
+.badge{position:absolute;left:23.73px;top:23.73px;width:18.55px;height:18.55px;box-sizing:border-box;border-radius:50%;background:#03110A;border:1px solid rgba(201,168,76,.5);display:grid;place-items:center;font:700 10.3px/1 Rajdhani,sans-serif;color:#E2C06A}
 .badge.won{background:#C9A84C;border-color:rgba(201,168,76,.15)}
 .badge.last{transform:scale(1.25);background:#9e1f26;border-color:#ffb3a0;color:#fff;box-shadow:0 0 10px rgba(255,90,70,.6)}
 .passo{position:absolute;height:15px;padding:0 7px;border-radius:8px;border:1px solid rgba(201,168,76,.35);background:rgba(3,14,9,.85);color:rgba(240,234,214,.7);font:700 8px/13px Rajdhani,sans-serif;letter-spacing:.16em;text-transform:uppercase;opacity:0;transform:translateX(-50%);white-space:nowrap}
@@ -487,7 +488,7 @@ const seatEls={};
 for(const k of SEATK){const sb=$('#seats'),[x,y]=DISC[k],[fx,fy,rot]=FANAT[k];
   const f=el('fan','',sb);f.style.left=fx+'px';f.style.top=fy+'px';f.style.transform=`rotate(${rot}deg) perspective(560px) rotateX(-17deg)`;
   const e=el('seat',`<div class="nm">${NAMES[k]}</div><div class="disc"><div class="ring"></div>${INIT[k]}<div class="badge"></div></div><div class="passo">Passo</div>`,sb);
-  e.style.left=x+'px';e.style.top=y+'px';e.dataset.side=k==='besnik'?'top':'side';
+  e.style.left=x+'px';e.style.top=y+'px';e.dataset.k=k;e.dataset.side=k==='besnik'?'top':'side';
   seatEls[k]={e,f,badge:e.querySelector('.badge'),ring:e.querySelector('.ring'),passo:e.querySelector('.passo'),key:''};}
 function renderSeats(){for(const k of SEATK){const s=seatEls[k],n=S.counts[k],out=S.out.includes(k),key=n+'|'+out+'|'+look.back;
   if(s.key!==key){s.key=key;s.f.innerHTML=fanHTML(Math.min(n,FANMAX[k]));s.badge.className='badge'+(out?' won':n===1?' last':'');s.badge.innerHTML=out?`<div style="width:9px;height:9px">${TROPHY.replace('#F3E0A6','#03110A')}</div>`:n;}
