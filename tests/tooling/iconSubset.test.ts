@@ -21,29 +21,22 @@ interface Unresolved {
 }
 interface Analysis {
   Ionicons: string[];
-  Feather: string[];
   unresolved: Unresolved[];
 }
 
 test("every icon name the app uses exists in its family's glyphmap", () => {
   const names = analyzeIcons(repoRoot) as Analysis;
-  for (const family of ["Ionicons", "Feather"] as const) {
+  for (const family of ["Ionicons"] as const) {
     const glyphMap = JSON.parse(readFileSync(path.join(glyphmapDir, `${family}.json`), "utf8"));
     const unknown = names[family].filter((n) => glyphMap[n] === undefined);
     assert.deepEqual(unknown, [], `${family}: names not in its glyphmap — ${unknown.join(", ")}`);
   }
 });
 
-// Measured on this branch: Ionicons is 23,720 B of 389,724 B (6.1%) over 83
-// glyphs, Feather 4,336 B of 55,596 B (7.8%) over 18. Ionicons has room for
-// hundreds more names; **Feather has about five**, at the ~250 B a glyph it
-// costs here. So this ceiling is no longer only catching a subset that stopped
-// subsetting — the next handful of Feather icons will reach it, and the answer
-// then is to raise it deliberately, not to stop subsetting.
 const MAX_SUBSET_RATIO = 0.1;
 
 test("the subsets exist and are much smaller than the originals", () => {
-  for (const family of ["Ionicons", "Feather"] as const) {
+  for (const family of ["Ionicons"] as const) {
     const subset = path.join(repoRoot, "assets", "fonts", `${family}.subset.ttf`);
     assert.ok(existsSync(subset), `${subset} is missing — run node scripts/build-icon-fonts.mjs`);
     const original = path.join(fontsDir, `${family}.ttf`);
@@ -124,12 +117,9 @@ test("the family is the one imported, not the one the tag is spelled", () => {
 
 test("the shipped subsets carry a glyph for every name the app renders", async () => {
   const chars = iconCharacters(repoRoot) as Record<string, string>;
-  for (const family of ["Ionicons", "Feather"] as const) {
+  for (const family of ["Ionicons"] as const) {
     const wanted = [...chars[family]].map((c) => c.codePointAt(0) as number);
-    // Feather is banned outright (tests/ui-rules/noFeather.test.ts), so it alone may want nothing.
-    if (family === "Ionicons") {
-      assert.ok(wanted.length > 0, `${family}: the source scan found no icon characters at all`);
-    }
+    assert.ok(wanted.length > 0, `${family}: the source scan found no icon characters at all`);
 
     const covered = await cmapCodepoints(readFileSync(path.join(repoRoot, "assets", "fonts", `${family}.subset.ttf`)));
     const missing = wanted.filter((cp) => !covered.has(cp)).map((cp) => cp.toString(16));
@@ -140,4 +130,12 @@ test("the shipped subsets carry a glyph for every name the app renders", async (
         `run node scripts/build-icon-fonts.mjs`
     );
   }
+});
+
+test("no Feather font ships", () => {
+  assert.equal(existsSync(path.join(repoRoot, "assets", "fonts", "Feather.subset.ttf")), false);
+  const manifest = JSON.parse(readFileSync(path.join(repoRoot, "scripts", "icon-subset.json"), "utf8"));
+  assert.deepEqual(Object.keys(manifest), ["Ionicons"]);
+  assert.equal(Object.keys(iconCharacters(repoRoot)).includes("Feather"), false);
+  assert.doesNotMatch(readFileSync(path.join(repoRoot, "metro.config.js"), "utf8"), /Feather/);
 });

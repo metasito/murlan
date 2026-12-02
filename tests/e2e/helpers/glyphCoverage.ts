@@ -8,8 +8,8 @@
 //
 // U+FFFE is a Unicode noncharacter: reserved by the standard to never be
 // assigned to a glyph, in any font, ever — so measuring it always exercises
-// exactly the fallback a genuinely missing codepoint in "ionicons"/"feather"
-// would hit (both fonts are referenced with no CSS fallback list — see
+// exactly the fallback a genuinely missing codepoint in "ionicons"
+// would hit (the font is referenced with no CSS fallback list — see
 // metro.config.js and expo-font's web loader — so a codepoint absent from
 // the subset resolves however the browser handles an uncovered character in
 // an otherwise-loaded, fallback-less font). Every real glyph in both subsets
@@ -20,7 +20,7 @@
 import { expect, type Page } from "@playwright/test";
 
 const MISSING_PROBE_CODEPOINT = 0xfffe;
-const ICON_FAMILIES = new Set(["ionicons", "feather"]);
+const ICON_FAMILIES = new Set(["ionicons"]);
 
 interface GlyphFailure {
   family: string;
@@ -34,7 +34,7 @@ interface GlyphSweep {
 }
 
 /**
- * Every codepoint currently rendered through the "ionicons"/"feather"
+ * Every codepoint currently rendered through the "ionicons"
  * font-family in the live DOM whose advance width matches the
  * definitely-missing baseline — i.e. every glyph on screen right now that is
  * not actually in the loaded font — alongside how many icon nodes carried a

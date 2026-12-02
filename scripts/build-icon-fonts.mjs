@@ -1,14 +1,14 @@
 /**
- * Rebuilds assets/fonts/{Ionicons,Feather}.subset.ttf and the manifest recording
+ * Rebuilds assets/fonts/Ionicons.subset.ttf and the manifest recording
  * what they were built from.
  *
  *   node scripts/build-icon-fonts.mjs
  *
- * @expo/vector-icons ships both faces whole — 389,724 B and 55,596 B — for the
+ * @expo/vector-icons ships the face whole — 389,724 B — for the
  * few dozen glyphs this app draws. Committed rather than built on deploy, the
  * same way public/fonts/ and assets/sounds/ are, so the host needs no extra
  * tooling. tests/tooling/iconSubset.test.ts fails if a new icon is used that the shipped
- * subsets were not built with.
+ * subset was not built with.
  *
  * TTF out, not WOFF2: metro.config.js resolves the vendor .ttf specifier to
  * these, and @expo/vector-icons' own font loading expects a TTF.
@@ -27,7 +27,7 @@ const chars = iconCharacters(ROOT);
 mkdirSync(OUT_DIR, { recursive: true });
 
 const manifest = {};
-for (const family of ["Ionicons", "Feather"]) {
+for (const family of ["Ionicons"]) {
   const sourcePath = path.join(VENDOR, `${family}.ttf`);
   const subset = await subsetFont(readFileSync(sourcePath), chars[family], {
     targetFormat: "truetype",

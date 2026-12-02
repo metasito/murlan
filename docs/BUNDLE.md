@@ -67,7 +67,6 @@ Total: **6.43 MB** across 83 files.
 | assets/sounds/trick_win.mp3 | 4.6 KB |
 | assets/images/cards/foil_zaffiro@2x.webp | 4.4 KB |
 | assets/sounds/round_neutral.mp3 | 4.0 KB |
-| assets/fonts/Feather.subset.ttf | 3.7 KB |
 | assets/images/cards/foil_oro@2x.webp | 3.7 KB |
 | assets/images/cards/foil_rubino@2x.webp | 3.7 KB |
 | assets/images/cards/foil_smeraldo@2x.webp | 3.7 KB |
