@@ -13,7 +13,7 @@ import { dealRound } from "./dealRound.ts";
 import type { TableAction } from "./tableActions.ts";
 import type { RehydrateOutcome } from "./tableRouter.ts";
 import { everySeatedVoted } from "./tableVotes.ts";
-import { beginDeal, castRematchVote, endDeal } from "./matchLedger.ts";
+import { beginDeal, castRematchVote, endDeal, isDealing } from "./matchLedger.ts";
 import { armSeatGrace } from "./tableHandlers.ts";
 import { claimRoom, enterTable, ownsRoom, releaseRoom } from "./gameOwnership.ts";
 import { inFlight } from "./tableRouter.ts";
@@ -119,6 +119,7 @@ export async function startMatchAction(
       // being scored.
       return refuse("MATCH_IN_PROGRESS");
     }
+    if (isDealing(previous)) return refuse("MATCH_IN_PROGRESS");
 
     // A finished match releases every player's commitment, so the next one is
     // a new agreement: it needs the whole table ready, not the host alone.
