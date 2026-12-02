@@ -1,6 +1,6 @@
 // tests/native/tableAtRestCounters.test.tsx — what a resting table with motion costs the UI thread, counted in frame
-// callback runs, not registrations: the lamp runs once per light the felt draws, not once a frame, and after REST_PAUSE_S
-// untouched the lamp and the motes stop until the next touch.
+// callback runs and lamp steps, not registrations: the lamp steps once per light the felt draws, not once a frame, and
+// after REST_PAUSE_S untouched the lamp and the motes stop until the next touch.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React, { useEffect } from 'react';
 import { act, render } from '@testing-library/react-native';
@@ -55,17 +55,17 @@ function Table() {
 }
 const rigNow = () => held.rig!;
 
-/** Callback runs a second of the lamp (slot 0), the motes (slot 1) and all, and the lights the felt drew, sampled every frame, over `seconds`. */
+/** Per second over `seconds`: the lamp's steps (each moves its clock), all callback runs, and the lights the felt drew, sampled every frame. */
 async function window(seconds: number) {
-  const runs = mockRuns[0];
-  const moteRuns = mockRuns[1];
   const all = total();
   const drawn = new Set<number>();
+  const steps = new Set<number>();
   for (let i = 0; i < seconds * SECOND; i++) {
     await frames(1);
     drawn.add(rigNow().lamp.value.drawn.lx);
+    steps.add(rigNow().lamp.value.t);
   }
-  return { lampRuns: (mockRuns[0] - runs) / seconds, moteRuns: (mockRuns[1] - moteRuns) / seconds, allRuns: (total() - all) / seconds, lights: drawn.size };
+  return { lampSteps: steps.size / seconds, allRuns: (total() - all) / seconds, lights: drawn.size };
 }
 
 // The moth steps every frame while it flies: a seed fixes when it does, so the windows count the same frames each run.
@@ -85,18 +85,8 @@ describe('a resting table with motion', () => {
     const view = await render(<Table />);
     await frames(SECOND);
     const w = await window(4);
-    expect(w.lampRuns * 4).toBeLessThanOrEqual(w.lights + 2);
+    expect(w.lampSteps * 4).toBeLessThanOrEqual(w.lights + 2);
     expect(w.lights).toBeGreaterThanOrEqual(8);
-    await view.unmount();
-  });
-
-  it('runs the motes once per 30 Hz step, not once a frame, while only the motes drift', async () => {
-    await setMotion('off');
-    const view = await render(<Table />);
-    await frames(SECOND);
-    const w = await window(4);
-    expect(w.moteRuns).toBeLessThanOrEqual(31);
-    expect(w.moteRuns).toBeGreaterThanOrEqual(25);
     await view.unmount();
   });
 

@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { scheduleOnRN } from "react-native-worklets";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAnimatedReaction, useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { RoundMoment, Motion } from "@/lib/theme";
@@ -46,14 +45,19 @@ export interface LampRig extends LampNow {
   paused: SharedValue<boolean>;
 }
 
-/** Native only: the rig stops between the felt steps of a resting lamp's sway, woken by a JS timer, and stops outright after `REST_PAUSE_S` untouched. */
+/**
+ * Native only: between the felt steps of a resting lamp's sway the rig only reads the clock, and after `REST_PAUSE_S`
+ * untouched it stops outright. Not a JS timer: React Native polls one due within a second on every vsync anyway
+ * (`RCTTiming`), and each wake would cost two thread hops.
+ */
 interface Doze {
-  /** `performance.now()` on the UI thread when the rig stopped between steps; NaN while it steps or is paused. */
+  /** `performance.now()` on the UI thread when the rig last stepped at rest; NaN while it steps every frame or is paused. */
   since: SharedValue<number>;
+  /** When the sway next crosses a felt step, on the same clock. */
+  wakeAt: SharedValue<number>;
   /** The rig's clock at the last touch or control. */
   touchedT: SharedValue<number>;
   paused: SharedValue<boolean>;
-  wakeIn: (ms: number) => void;
 }
 
 function catchUp(s: Lamp, doze: Doze, reduced: boolean): void {
@@ -69,8 +73,10 @@ function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight
     "worklet";
     const s = lamp.value;
     if (hold?.held()) hold.resume(s);
-    else if (doze && !Number.isNaN(doze.since.value)) catchUp(s, doze, reduced.value);
-    else stepLamp(s, hold ? hold.step(frame.timestamp) : (frame.timeSincePreviousFrame ?? 0) / 1000, reduced.value);
+    else if (doze && !Number.isNaN(doze.since.value)) {
+      if (performance.now() < doze.wakeAt.value) return true;
+      catchUp(s, doze, reduced.value);
+    } else stepLamp(s, hold ? hold.step(frame.timestamp) : (frame.timeSincePreviousFrame ?? 0) / 1000, reduced.value);
     if (lampMoved(s)) lamp.modify(undefined, true);
     const gloss = nextGlossLight(glossLight.value, s);
     if (gloss) glossLight.value = gloss;
@@ -89,9 +95,10 @@ function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight
         doze.paused.value = true;
         return false;
       }
-      doze.since.value = performance.now();
-      scheduleOnRN(doze.wakeIn, untilFeltStep(s) * 1000);
-      return false;
+      const now = performance.now();
+      doze.since.value = now;
+      doze.wakeAt.value = now + untilFeltStep(s) * 1000;
+      return true;
     }
     return !lampSettled(s, reduced.value);
   };
@@ -144,27 +151,10 @@ export function useLampRig({
   const dozeSince = useSharedValue(NaN);
   const touchedT = useSharedValue(0);
   const paused = useSharedValue(false);
-  const wakeRef = useRef<(() => void) | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [doze] = useState<Doze | undefined>(() =>
-    hold
-      ? undefined
-      : {
-          since: dozeSince,
-          touchedT,
-          paused,
-          wakeIn: (ms: number) => {
-            clearTimeout(timer.current);
-            timer.current = setTimeout(() => wakeRef.current?.(), ms);
-          },
-        }
-  );
+  const wakeAt = useSharedValue(0);
+  const [doze] = useState<Doze | undefined>(() => (hold ? undefined : { since: dozeSince, wakeAt, touchedT, paused }));
   const [step] = useState(() => lampStepper(lamp, glossLight, stillLight, shadeLevel, reduced, tracks, hold, doze));
   const wake = useDuring(step, true);
-  useEffect(() => {
-    wakeRef.current = wake;
-    return () => clearTimeout(timer.current);
-  }, [wake]);
   const [control] = useState(() => (apply: (s: Lamp) => void) => {
     "worklet";
     lamp.modify((s) => {

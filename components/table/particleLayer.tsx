@@ -1,6 +1,6 @@
 // The native particle layer: one Skia <Atlas> over the felt, its simulation stepped on the UI
 // thread in one frame callback. The web's is `particleLayer.web.tsx`.
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { StyleSheet } from "react-native";
 import {
   Atlas,
@@ -35,7 +35,7 @@ import { useGreyLayer } from "./greyLayer";
 import { useLandingReaction } from "./useLandingReaction";
 import { useBombBeat } from "./useBombBeat";
 import type { LandingSignal } from "./useFlightClock";
-import { ambientSleep, CELLS, createScene, D, DRAW_STRIDE, sceneAsleep, sceneIdle, SHEET, SPARK_LEN, SPRITE_R, stepDue, stepScene, type Scene } from "./particleSprites";
+import { CELLS, createScene, D, DRAW_STRIDE, sceneAsleep, sceneIdle, SHEET, SPARK_LEN, SPRITE_R, stepDue, stepScene, type Scene } from "./particleSprites";
 
 interface Field extends Scene {
   due: number;
@@ -74,34 +74,15 @@ function bakeSheet(): SkImage | null {
 }
 
 // `moth` is written only while one flies: `field` changes every frame, and shapes derived from it would rebuild with it.
-/** Native motes between their 30 Hz steps: the callback releases and a JS timer wakes it, so a frame between steps runs nothing. */
-interface Nap {
-  /** `performance.now()` on the UI thread when the callback released; NaN while it runs. */
-  at: SharedValue<number>;
-  wakeIn: (ms: number) => void;
-}
-
-function stepper(field: SharedValue<Field>, lamp: SharedValue<Lamp>, still: SharedValue<boolean>, moth: SharedValue<MothPose | null>, paused: SharedValue<boolean>, nap: Nap) {
-  // The timer wakes a frame early: the frame after it is the one the step falls due on.
-  const sleep = (v: Field, span: number): boolean => {
-    "worklet";
-    const s = ambientSleep(v, v.due + span, still.value);
-    if (s === null) return true;
-    nap.at.value = performance.now();
-    scheduleOnRN(nap.wakeIn, s * 1000);
-    return false;
-  };
+function stepper(field: SharedValue<Field>, lamp: SharedValue<Lamp>, still: SharedValue<boolean>, moth: SharedValue<MothPose | null>, paused: SharedValue<boolean>) {
   return (frame: FrameInfo): boolean => {
     "worklet";
     const v = field.value;
     if (paused.value && sceneIdle(v) && v.air.mothT < 0) return false;
     const l = lamp.value;
-    const napped = nap.at.value;
-    nap.at.value = NaN;
-    const span = (frame.timeSincePreviousFrame ?? 0) / 1000;
-    const frameS = Number.isNaN(napped) ? span : (performance.now() - napped) / 1000;
+    const frameS = (frame.timeSincePreviousFrame ?? 0) / 1000;
     v.due += frameS;
-    if (!stepDue(v, v.due, frameS, still.value)) return sleep(v, span);
+    if (!stepDue(v, v.due, frameS, still.value)) return true;
     if (sceneAsleep(v, l, still.value)) return false;
     // Held still, the time owed spans the sleep: stepping it all at once would jump the light.
     const dt = Math.min(0.05, still.value ? frameS : v.due);
@@ -110,7 +91,7 @@ function stepper(field: SharedValue<Field>, lamp: SharedValue<Lamp>, still: Shar
     const p = v.moth;
     if (p || moth.value) moth.value = p;
     field.modify(undefined, true);
-    return sleep(v, span);
+    return true;
   };
 }
 
@@ -140,22 +121,8 @@ export function ParticleLayer({ ref, rig, landing, grey }: {
   const reduced = usePrefersReducedMotion();
   const still = useSharedValue(reduced);
   // The compiler drops a `useCallback` around a worklet — useLampRig.ts.
-  const napAt = useSharedValue(NaN);
-  const wakeRef = useRef<(() => void) | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [nap] = useState<Nap>(() => ({
-    at: napAt,
-    wakeIn: (ms: number) => {
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => wakeRef.current?.(), ms);
-    },
-  }));
-  const [onFrame] = useState(() => stepper(field, lamp, still, moth, paused, nap));
+  const [onFrame] = useState(() => stepper(field, lamp, still, moth, paused));
   const wake = useDuring(onFrame, true);
-  useEffect(() => {
-    wakeRef.current = wake;
-    return () => clearTimeout(timer.current);
-  }, [wake]);
   useEffect(() => {
     still.set(reduced);
     wake();
@@ -163,7 +130,7 @@ export function ParticleLayer({ ref, rig, landing, grey }: {
   useAnimatedReaction(
     () => lamp.value.t,
     () => {
-      if (still.value) wake();
+      wake();
     }
   );
   useAnimatedReaction(
