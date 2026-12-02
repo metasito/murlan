@@ -49,7 +49,7 @@ export function ScreenHeader({
         ) : null}
         {typeof subtitle === "string" ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle}
       </View>
-      {right ?? <View style={styles.balance} />}
+      {right ? <View style={styles.rightSlot}>{right}</View> : <View style={styles.balance} />}
     </View>
   );
 }
@@ -73,4 +73,6 @@ const styles = StyleSheet.create({
   },
   subtitle: { ...Type.caption, textAlign: "center" },
   balance: { width: TOUCH_TARGET_MIN },
+  // A control's own margin must not grow the bar past the back target.
+  rightSlot: { height: TOUCH_TARGET_MIN, justifyContent: "center" },
 });
