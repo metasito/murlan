@@ -67,7 +67,6 @@ import {
   scorePillHeader,
   scorePillHitBox,
   scorePillLift,
-  scorePillOpen,
   scorePillRow,
   type PillAnchor,
 } from "./scorePillModel";
@@ -230,11 +229,11 @@ export function ScorePill({
     const panel = scorePillFades(shownOpen.value, boardProgress.value).panel;
     return { opacity: panel, display: panel > 0 ? "flex" : "none" };
   });
-  const { fit } = scorePillOpen(anchor);
   const headerStyle = useAnimatedStyle(() => {
-    const at = scorePillHeader(boardProgress.value, u, fit);
+    const at = scorePillHeader(boardProgress.value, u, anchor.fit);
     return { transformOrigin: "top left", transform: [{ translateX: at.x }, { translateY: at.y }, { scale: at.scale }] };
   });
+  const ruleStyle = useAnimatedStyle(() => ({ transform: [{ translateY: boardProgress.value * (PX.headRule.board - PX.headRule.open) * u }] }));
 
   const nameOf = (row: PillRow) => pillRowName(row, standings.teams, t);
   const mine = standings.mine;
@@ -349,13 +348,9 @@ export function ScorePill({
               </TableText>
               {!boarding && <Chevron up unit={u} />}
             </View>
-            <LinearGradient
-              testID="score-pill-rule"
-              colors={[Colors.goldBorder, Colors.goldGhost]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[styles.headRule, { bottom: -(boarding ? PX.headRule.board : PX.headRule.open) * u }]}
-            />
+            <Animated.View testID="score-pill-rule" style={[styles.headRule, { bottom: -PX.headRule.open * u }, ruleStyle]}>
+              <LinearGradient colors={[Colors.goldBorder, Colors.goldGhost]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+            </Animated.View>
           </Animated.View>
           {standings.rows.map((row, pos) => (
             <StandingRowView
@@ -369,9 +364,9 @@ export function ScorePill({
               ending={clock}
               steps={steps}
               won={boardFilled && (match?.winnerKeys.includes(row.key) ?? false)}
+              fit={anchor.fit}
               team={standings.teams ? (row.key as Team) : null}
               unit={u}
-              fit={fit}
               target={target}
             />
           ))}
@@ -397,8 +392,8 @@ function StandingRowView({
   steps,
   won,
   team,
-  unit: u,
   fit,
+  unit: u,
   target,
   shown: { total, place },
 }: {
@@ -412,9 +407,9 @@ function StandingRowView({
   won: boolean;
   /** In teams mode, the team the row stands for: its disc is ringed in the team's colour. */
   team: Team | null;
-  unit: number;
-  /** `scorePillOpen`'s: how much of their size the rows of the open panel are drawn at. */
+  /** The anchor's: the share of its size a row of the open panel is drawn at. */
   fit: number;
+  unit: number;
   target: number;
   shown: { total: number; place: number };
 }) {

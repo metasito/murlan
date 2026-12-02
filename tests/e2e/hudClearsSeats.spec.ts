@@ -1,5 +1,5 @@
-// The table's HUD leaves every seat readable: the open standings, the round's result and a last
-// card's badge each stand clear of what they used to cover (Impeccable F5, F13). Only a browser
+// The table's HUD: the round's result and a last card's badge stand clear of the seats (Impeccable
+// F5, F13), and the standings grow out of the score pill, short of the turn chip. Only a browser
 // can say it: `react-test-renderer` runs no flexbox.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
@@ -29,6 +29,12 @@ async function boxes(page: Page, selector: string): Promise<Box[]> {
   );
 }
 
+function inPlace(panel: Box, rest: Box, where: string) {
+  expect(panel.width, `${where}: the standings never opened`).toBeGreaterThan(rest.width + 20);
+  expect(Math.abs(panel.x + panel.width - rest.x - rest.width), `${where}: the standings leave the pill's right edge`).toBeLessThanOrEqual(TOLERANCE);
+  expect(Math.abs(panel.y - rest.y), `${where}: the standings leave the pill's top`).toBeLessThanOrEqual(TOLERANCE);
+}
+
 async function clearOfSeats(page: Page, what: string, selector: string, where: string) {
   const [panel] = await boxes(page, selector);
   expect(panel, `${where}: ${what} is not laid out`).toBeTruthy();
@@ -38,18 +44,19 @@ async function clearOfSeats(page: Page, what: string, selector: string, where: s
   expect(hit, `${where}: ${what} at ${JSON.stringify(panel)} covers ${JSON.stringify(hit)}`).toEqual([]);
 }
 
-test("the open standings cover no seat and not the turn chip on four seats — 844, 667 and 1180", async ({ page, baseURL }) => {
+test("the open standings keep the closed pill's right edge and top, and stop short of the turn chip — 844, 667 and 1180", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   await resumeSaved(page, baseURL!, offlineSave({ seats: 4, hand: 8, scores: { player_0: 3, player_1: 2, player_2: 1 } }), { holdTurn: true });
   for (const vp of [...PHONES, { width: 1180, height: 820 }]) {
     await page.setViewportSize(vp);
     await atRest(page, '[data-testid="game-table"]');
+    const [rest] = await boxes(page, '[data-testid="score-pill-plate"]');
     await page.getByTestId("score-pill").click();
     await atRest(page, '[data-testid="score-pill-plate"]');
-    await clearOfSeats(page, "the open standings", '[data-testid="score-pill-plate"]', `${vp.width}×${vp.height}`);
     const [panel] = await boxes(page, '[data-testid="score-pill-plate"]');
     const [chip] = await boxes(page, '[data-testid="notice-turn"]');
     expect(panel.x, `${vp.width}×${vp.height}: the standings reach the turn chip`).toBeGreaterThan(chip.x + chip.width);
+    inPlace(panel, rest, `${vp.width}×${vp.height}`);
     await page.getByTestId("score-pill").click();
     await atRest(page, '[data-testid="score-pill-plate"]');
   }
@@ -101,6 +108,7 @@ for (const { outcome, turn, holding, medals, trophy } of ENDINGS) {
     await page.setViewportSize(ENDING_SIZES[0]);
     await watchEnding(page);
     await resumeSaved(page, baseURL!, offlineSave({ seats: 4, length: "match", turn, holding }));
+    const [rest] = await boxes(page, '[data-testid="score-pill-plate"]');
     const result = page.getByTestId("notice-roundResult");
     if (outcome === "win") await driveGameToCompletion(page, { isFinished: () => result.isVisible() });
     await result.waitFor({ timeout: 60_000 });
@@ -108,6 +116,7 @@ for (const { outcome, turn, holding, medals, trophy } of ENDINGS) {
     await expect(page.getByTestId("round-result-trophy")).toHaveCount(trophy);
     await atRest(page, '[data-testid="round-result"]');
     await atRest(page, '[data-testid="score-pill-plate"]');
+    inPlace((await boxes(page, '[data-testid="score-pill-plate"]'))[0], rest, `${outcome} at ${ENDING_SIZES[0].width}`);
     const seen = await page.evaluate(() => (window as unknown as { __seen: { hits: string[]; piles: number; notes: number } }).__seen);
     expect(seen.notes, "the result was never sampled").toBeGreaterThan(0);
     expect(seen.piles, "the pile was never drawn beside the result").toBeGreaterThan(0);
@@ -123,7 +132,7 @@ for (const { outcome, turn, holding, medals, trophy } of ENDINGS) {
       const names = await boxes(page, '[data-testid="seat-name"]');
       expect([panel, chip].every(Boolean) && struck.length === medals && names.length === 3, `${where}: not everything is laid out`).toBe(true);
       expect(panel.x, `${where}: the standings reach the turn chip`).toBeGreaterThan(chip.x + chip.width);
-      expect(struck.filter((m) => [panel, ...names].some((b) => overlaps(m, b))), `${where}: a medal covers a name or the standings`).toEqual([]);
+      expect(struck.filter((m) => names.some((b) => overlaps(m, b))), `${where}: a medal covers a name`).toEqual([]);
       const [rule] = await page.getByTestId("score-pill-rule").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
       const tops = await boxes(page, '[data-testid="score-pill-row"]');
       expect(tops.length, `${where}: the standings' rows`).toBe(4);

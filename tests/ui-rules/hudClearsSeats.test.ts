@@ -1,4 +1,4 @@
-// The HUD's two end-of-round panels never cover a seat: the open standings and the round's result.
+// The HUD's end-of-round panels: the round's result covers no seat, the open standings no turn chip.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { intersects, tableRects, type Rect } from "../../components/tableRects.ts";
@@ -6,7 +6,7 @@ import { pileReachBelow } from "../../components/flightPose.ts";
 import { CARD_H, CARD_W, FIELD_SCALE } from "../../components/cardFaceModel.ts";
 import { handVisibleH } from "../../components/seatLayout.ts";
 import { noticeBox, panelLine } from "../../components/table/noticeModel.ts";
-import { pillClearOf, scorePillBox } from "../../components/table/scorePillModel.ts";
+import { pillFit, scorePillBox } from "../../components/table/scorePillModel.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
 const PHONES = [
@@ -39,28 +39,18 @@ const covered = (panel: Rect, rects: ReturnType<typeof table>["rects"]) =>
     return r !== null && intersects(panel, r);
   });
 
-test("the standings, open on four seats, cover no seat, name or fan on a phone", () => {
-  for (const [w, h] of PHONES) {
-    const { layout, rects } = table(w, h);
-    assert.ok(rects.nameRight && rects.seatRight, `${w}×${h}: no right seat to clear`);
-    const open = scorePillBox(1, 0, { ...layout.pill, rows: SEATS_MAX });
-    assert.deepEqual(covered(open, rects), [], `${w}×${h}: the open standings at ${JSON.stringify(open)}`);
-  }
-});
-
-test("the standings, open on four seats, stop short of the turn chip and the top seat, at the opening's overshoot too", () => {
+test("the standings, open on four seats, stop short of the turn chip, at the opening's overshoot too", () => {
   const phrase = { it: 119, long: 190 };
   for (const [w, h] of WINDOWS) {
-    const { layout, rects } = table(w, h);
+    const { layout } = table(w, h);
     for (const atScaleOne of Object.values(phrase)) {
       const { turn } = layout.chipRow({ combo: 0, turn: atScaleOne * layout.chips });
       for (const rows of [2, SEATS_MAX]) {
-        const pill = { ...layout.pill, rows, clearOf: pillClearOf(layout.pill, turn) };
+        const pill = { ...layout.pill, rows, fit: pillFit(layout.pill, turn) };
         for (const open of [1, 1.1]) {
           const box = scorePillBox(open, 0, pill);
           assert.ok(box.x > turn.left + turn.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the chip's ${turn.left + turn.w}`);
         }
-        assert.deepEqual(covered(scorePillBox(1, 0, pill), rects), [], `${w}×${h}, ${rows} rows: the open standings`);
       }
     }
   }

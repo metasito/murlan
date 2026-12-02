@@ -61,7 +61,7 @@ import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, t
 import { ScorePill } from "@/components/table/scorePill";
 import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoard";
 import { matchDim } from "@/lib/timeline/matchEnding";
-import { pillClearOf, scorePillHitBox } from "@/components/table/scorePillModel";
+import { pillFit, scorePillHitBox } from "@/components/table/scorePillModel";
 import { matchBoardFor, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
 import { HudComboPill, PileNote, WindowTurnChip } from "@/components/table/notices/hud";
@@ -512,7 +512,7 @@ export function GameTable({
       viewerId: sideId,
     });
   const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
-  const pillAnchor = { ...layout.pill, rows: pillRows, clearOf: pillClearOf(layout.pill, hud.turn) };
+  const pillAnchor = { ...layout.pill, rows: pillRows, fit: pillFit(layout.pill, hud.turn) };
   const matchBoard =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({

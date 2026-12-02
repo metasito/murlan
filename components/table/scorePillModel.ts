@@ -37,14 +37,12 @@ export interface PillAnchor {
   unit: number;
   /** The standings' rows, which the open panel is as tall as. */
   rows: number;
-  /** The right seat, a pad out: its name's top, and its disc's left edge, which the name hangs inboard of. */
-  seat: { top: number; left: number };
-  /** The top seat's side: an open panel moving inboard of the right seat stops its left edge here. */
-  clearOf: number;
+  /** The share of its size the open panel is drawn at: below 1 only where the turn chip leaves it less room (`pillFit`). */
+  fit: number;
 }
 
 /** The pill at rest in the chip row's right end, on the felt's centre line, sized for a full table's rows. */
-export function pillAnchorFor(frame: TableFrame, windowWidth: number, scale: number, seat: PillAnchor["seat"], clearOf: number): PillAnchor {
+export function pillAnchorFor(frame: TableFrame, windowWidth: number, scale: number): PillAnchor {
   return {
     right: windowWidth - frame.tableRight - frame.pad,
     top: frame.tableTop,
@@ -52,42 +50,14 @@ export function pillAnchorFor(frame: TableFrame, windowWidth: number, scale: num
     centreX: (frame.tableLeft + windowWidth - frame.tableRight) / 2,
     unit: drawnShortEdge(scale) / MOCKUP_STAGE_H,
     rows: SEATS_MAX,
-    seat,
-    clearOf,
+    fit: 1,
   };
 }
 
-// Ahead of every worklet that calls them: a worklet closes over them as it is declared.
-function lerp(a: number, b: number, k: number): number {
-  "worklet";
-  return a + (b - a) * k;
-}
-
-function clamp01(v: number): number {
-  "worklet";
-  return Math.max(0, Math.min(1, v));
-}
-
-/** Where an open panel's left edge stops: clear of the top seat and of the turn chip, by what its opening overshoots. */
-export function pillClearOf(pill: PillAnchor, turn: { left: number; w: number }): number {
-  return Math.max(pill.clearOf, turn.left + turn.w + OPEN_OVERSHOOT * (OPEN_W - REST_W) * pill.unit + OPEN_AIR * pill.unit);
-}
-
-/**
- * How the open panel keeps off the right seat, the top seat and the turn chip: at full size where it
- * ends above the right seat; else moved inboard of it, as far as `clearOf` allows; else, still over
- * it, the whole panel drawn at `fit` of its size so it ends above it and short of `clearOf`.
- */
-export function scorePillOpen(a: PillAnchor): { right: number; fit: number; h: number } {
-  "worklet";
-  const u = a.unit;
-  const full = PILL_ROW.y + a.rows * PILL_ROW.step + OPEN_FOOT;
-  const across = clamp01((a.right - a.clearOf) / (OPEN_W * u));
-  if (a.top + full * u <= a.seat.top) return { right: a.right, fit: across, h: full * across };
-  const right = Math.min(a.right, a.clearOf + OPEN_W * u);
-  if (right <= a.seat.left) return { right, fit: 1, h: full };
-  const fit = Math.min(across, clamp01((a.seat.top - a.top) / (full * u)));
-  return { right: a.right, fit, h: full * fit };
+/** The open panel's `fit` beside this turn chip: a tablet's and an iPhone SE's is narrower than the mockup's. */
+export function pillFit(pill: PillAnchor, turn: { left: number; w: number }): number {
+  const room = (pill.right - turn.left - turn.w) / pill.unit - OPEN_AIR + OPEN_OVERSHOOT * REST_W;
+  return Math.min(1, room / ((1 + OPEN_OVERSHOOT) * OPEN_W));
 }
 
 /** G2: a vote's top edge, under the pill at rest. */
@@ -105,15 +75,25 @@ export interface PillBox {
   radius: number;
 }
 
-/** `open` may overshoot 1 on its back-out; `board` takes over from the open panel once past 0. */
+function lerp(a: number, b: number, k: number): number {
+  "worklet";
+  return a + (b - a) * k;
+}
+
+function clamp01(v: number): number {
+  "worklet";
+  return Math.max(0, Math.min(1, v));
+}
+
+/** `open` may overshoot 1 on its back-out; `board` takes over from the open panel once past 0. Until then the pill's right edge and top hold. */
 export function scorePillBox(open: number, board: number, a: PillAnchor): PillBox {
   "worklet";
   const u = a.unit;
-  const { right: openRight, h: openH, fit } = scorePillOpen(a);
-  const openW = OPEN_W * fit;
+  const openW = OPEN_W * a.fit;
+  const openH = (PILL_ROW.y + a.rows * PILL_ROW.step + OPEN_FOOT) * a.fit;
   if (board > 0) {
     return {
-      x: lerp(openRight - openW * u, a.centreX - (BOARD_W / 2) * u, board),
+      x: lerp(a.right - openW * u, a.centreX - (BOARD_W / 2) * u, board),
       y: lerp(a.top, a.top + BOARD_DROP * u, board),
       w: lerp(openW, BOARD_W, board) * u,
       h: lerp(openH, BOARD_H, board) * u,
@@ -122,7 +102,7 @@ export function scorePillBox(open: number, board: number, a: PillAnchor): PillBo
   }
   const w = lerp(REST_W, openW, open) * u;
   return {
-    x: lerp(a.right, openRight, clamp01(open)) - w,
+    x: a.right - w,
     y: a.top,
     w,
     h: lerp(a.restH, openH * u, open),
@@ -151,8 +131,8 @@ export function scorePillFades(open: number, board: number): { chip: number; pan
   return { chip: 1 - clamp01(open * 3), panel: clamp01((open - 0.3) / 0.5) };
 }
 
-/** The top-left corner and scale of the row at `pos`, best first, inside the box; `fit` is `scorePillOpen`'s. */
-export function scorePillRow(pos: number, board: number, unit: number, fit = 1): { x: number; y: number; scale: number } {
+/** The top-left corner and scale of the row at `pos`, best first, inside the box. */
+export function scorePillRow(pos: number, board: number, unit: number, fit: number): { x: number; y: number; scale: number } {
   "worklet";
   return {
     x: lerp(PILL_ROW.x * fit, BOARD_ROW.x, board) * unit,
@@ -161,7 +141,7 @@ export function scorePillRow(pos: number, board: number, unit: number, fit = 1):
   };
 }
 
-export function scorePillHeader(board: number, unit: number, fit = 1): { x: number; y: number; scale: number } {
+export function scorePillHeader(board: number, unit: number, fit: number): { x: number; y: number; scale: number } {
   "worklet";
   return {
     x: lerp(PILL_HEADER.x * fit, PILL_HEADER.boardX, board) * unit,
