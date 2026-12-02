@@ -169,7 +169,7 @@ test("subsetting is what makes the web build small, not a rounding error", () =>
  * Characters the app writes that neither shipped face draws, so the platform's own symbol face does
  * (docs/adr/0021-suits-in-text-fall-back-to-the-system-symbol-face.md). The card art never relies on it.
  */
-const SYSTEM_SYMBOLS = "";
+const SYSTEM_SYMBOLS = "─▸♠♣♦";
 
 const EMOJI = /[\u{1F000}-\u{1FFFF}️]/u;
 

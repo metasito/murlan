@@ -27,6 +27,7 @@ An ADR is history and is never rewritten. A decision that no longer holds gets
 | [0018](0018-the-skia-table-is-held-to-counted-budgets.md) | The Skia table is held to counted budgets, and to no time budget | Accepted | `tests/e2e/skiaPerf.spec.ts` gates every draw and style write its counters see (WebGL, 2D, offscreen, `readPixels`, style writes under `game-root`, and card writes and felt frames on their own) at 4x CPU, at rest and through a turn, against `tests/e2e/helpers/skiaPerfBudgets.ts`. Script time is not gated: the virtual clock hides frame work from it, so a pure-CPU regression passes. |
 | [0019](0019-the-ruleset-stays-under-its-line-cap.md) | The ruleset stays under its line cap | Accepted | `RULES.md` keeps its line cap; a rule that does not fit merges or retires another in review. |
 | [0020](0020-the-table-at-rest-plays-precomputed-tracks.md) | The table at rest plays precomputed tracks | Accepted; decisions 1 and 4 amended | Ambient motion baked per settle plays on the compositor; no redraw at rest. |
+| [0021](0021-suits-in-text-fall-back-to-the-system-symbol-face.md) | Suits and a few marks in text fall back to the system symbol face | Accepted | Card art is vector; suits in copy use the platform symbol face, pinned by `fontSubset.test.ts`. |
 
 ## Writing one
 
