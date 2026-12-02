@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@jest/globals';
-import { act, renderHook } from '@testing-library/react-native';
+import { renderHook } from '@testing-library/react-native';
 import { useReceivedMark } from '@/components/table/receivedMark';
 
 type In = { receivedId?: string; round: number; moveSeq: number; ownPlay: boolean };

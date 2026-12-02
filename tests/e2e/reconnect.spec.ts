@@ -167,6 +167,8 @@ test("online — a dropped connection says so, and the table comes back", async 
     await backMockup.close();
     await mockup.close();
     await expect(page.getByTestId("notice-turn").getByText(BACK)).toBeHidden({ timeout: 10_000 });
+    await expect(page.getByTestId("btn-retry"), "Riprova goes with the lost link").toHaveCount(0);
+    await expect(page.getByTestId("btn-gioca"), "GIOCA returns with the link").toBeVisible();
     expect(await greyOf(), "the colour comes back").toBe("none");
     await expect(table).toBeVisible();
 

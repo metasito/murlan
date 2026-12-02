@@ -15,6 +15,7 @@ const FLOAT_SLOT = 440;
 /** G2: the reject float's foot over GIOCA's top. */
 const ABOVE_GIOCA = 8;
 const PULSE_SCALE = 1.08;
+const PULSE_DIM = 0.45;
 
 /** GIOCA's top edge, up from the window's foot, and the table's edges it sits against. */
 export type BesideGioca = { giocaTopFromBottom: number; left: number; right: number; mirrored: boolean };
@@ -41,13 +42,21 @@ export function GivePrompt({ text, x, bottom, scale, veiled, pulse = 0 }: { text
   const slot = mockupPx(FLOAT_SLOT, scale);
   const reduceMotion = usePrefersReducedMotion();
   const beat = useSharedValue(1);
+  const dim = useSharedValue(1);
   useEffect(() => {
-    if (pulse === 0 || reduceMotion) return;
+    if (pulse === 0) return;
     const leg = Motion.duration.tap;
-    beat.value = withSequence(withTiming(PULSE_SCALE, { duration: leg }), withTiming(1, { duration: leg }), withTiming(PULSE_SCALE, { duration: leg }), withTiming(1, { duration: leg }));
-    return () => cancelAnimation(beat);
-  }, [pulse, reduceMotion, beat]);
-  const beatStyle = useAnimatedStyle(() => ({ transform: [{ scale: beat.value }] }));
+    if (reduceMotion) {
+      dim.value = withSequence(withTiming(PULSE_DIM, { duration: leg }), withTiming(1, { duration: leg }), withTiming(PULSE_DIM, { duration: leg }), withTiming(1, { duration: leg }));
+    } else {
+      beat.value = withSequence(withTiming(PULSE_SCALE, { duration: leg }), withTiming(1, { duration: leg }), withTiming(PULSE_SCALE, { duration: leg }), withTiming(1, { duration: leg }));
+    }
+    return () => {
+      cancelAnimation(beat);
+      cancelAnimation(dim);
+    };
+  }, [pulse, reduceMotion, beat, dim]);
+  const beatStyle = useAnimatedStyle(() => ({ opacity: dim.value, transform: [{ scale: beat.value }] }));
   return (
     <View testID="exchange-prompt" pointerEvents="none" {...a11yGroup(text)} {...a11yVeiled(veiled)} style={[styles.slot, { width: slot, left: x - slot / 2, bottom }]}>
       <Animated.View testID="exchange-prompt-pulse" {...a11yHidden()} style={beatStyle}>

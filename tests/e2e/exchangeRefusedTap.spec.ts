@@ -4,6 +4,12 @@
 import { test, expect } from "./fixtures";
 import { exchangeSave, resumeSaved } from "./helpers/offlineSeed";
 import { tap } from "./helpers/press";
+import { Colors } from "../../lib/tokens.ts";
+
+const rgb = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`;
+};
 
 const KING_SPOKEN = "K di Picche";
 const RECEIVED = "2 di Picche";
@@ -31,7 +37,7 @@ test("a refused give nudges the card and pulses the prompt; the received card is
     return { width: parseFloat(s.borderTopWidth), colour: s.borderTopColor };
   });
   expect(edge.width, "a visible edge").toBeGreaterThanOrEqual(2);
-  expect(edge.colour, "in gold, not the felt's ink").not.toBe("rgba(0, 0, 0, 0)");
+  expect(edge.colour, "in goldLit").toBe(rgb(Colors.goldLit));
 
   const king = page.getByRole("button", { name: KING_SPOKEN });
   await king.waitFor();

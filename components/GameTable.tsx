@@ -1322,7 +1322,16 @@ export function GameTable({
                     scale,
                     onOrigins: onHandOrigins,
                   }}
-                  selection={{ store: shownSelection, ui: uiSelection, onActivate: handleCardPress, onRefused: () => setRefusedGives((n) => n + 1) }}
+                  moves={{ seq: gameState.lastMove.seq, ownPlay: gameState.lastMove.kind === "play" && viewerOwnsSeat(gameState.lastMove.seat, viewerSeat, spectating) }}
+                  selection={{
+                    store: shownSelection,
+                    ui: uiSelection,
+                    onActivate: handleCardPress,
+                    onRefused: () => {
+                      event([{ kind: "reject" }]);
+                      setRefusedGives((n) => n + 1);
+                    },
+                  }}
                 />
               )}
               </A11yVeil>

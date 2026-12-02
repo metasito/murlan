@@ -605,6 +605,7 @@ export const StraightHand = React.memo(function StraightHand({
   descendingId,
   receivedId,
   onRefused,
+  markedId = null,
   lifted,
   startCardId,
   handBottomPad = 0,
@@ -659,6 +660,8 @@ export const StraightHand = React.memo(function StraightHand({
   descendingId?: string;
   /** The card just received in an exchange, which glows. */
   receivedId?: string;
+  /** The card edged in gold: what the exchange handed over, until the first own play. */
+  markedId?: string | null;
   /** A tap landed on a card the exchange rules out. */
   onRefused?: () => void;
   /** Cards an exchange flier draws instead, from its first frame (`ExchangeLegs`). */
@@ -694,14 +697,6 @@ export const StraightHand = React.memo(function StraightHand({
   // above that section.
   const [heldId, setHeldId] = useState<string | null>(null);
   const onTurn = isMyTurn === true;
-  const [mark, setMark] = useState<{ id: string | null; count: number; live: boolean }>({ id: null, count: n, live: false });
-  const exchanging = giveableIds !== undefined || receivedId !== undefined;
-  if (receivedId !== undefined && receivedId !== mark.id) setMark({ id: receivedId, count: n, live: true });
-  else if (mark.live) {
-    if (exchanging) {
-      if (mark.count !== n) setMark({ ...mark, count: n });
-    } else if (n < mark.count) setMark({ ...mark, live: false });
-  }
   const [nudge, setNudge] = useState<{ id: string; n: number } | null>(null);
   const refuse = useCallback(
     (id: string) => {
@@ -1190,7 +1185,7 @@ export const StraightHand = React.memo(function StraightHand({
           onMove={arrangeable ? moveByAction : undefined}
           onDrawn={onDrawn}
           received={card.id === receivedId}
-          marked={mark.live && card.id === mark.id}
+          marked={card.id === markedId}
           nudge={nudge?.id === card.id ? nudge.n : 0}
           hidden={lifted}
           rects={handRow}
