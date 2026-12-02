@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState, type ComponentProps, type ReactElement } from "react";
+import { Asset } from "expo-asset";
 import { Image, StyleSheet, View } from "react-native";
 import { useDerivedValue, type SharedValue } from "react-native-reanimated";
 import { Canvas, FilterMode, MipmapMode, Picture, Skia, TileMode, type SkImage } from "@shopify/react-native-skia";
@@ -60,9 +61,11 @@ function useSprite(art: number): Sprite | null {
     let made: SkImage | null = null;
     const source = Image.resolveAssetSource(art);
     if (!source?.width || !source.height) return;
-    const { uri, width, height } = source;
+    const { width, height } = source;
     void (async () => {
-      const image = Skia.Image.MakeImageFromEncoded(await Skia.Data.fromURI(uri));
+      // Not `source.uri`: a release build on Android names a drawable there, which no URI loader reads.
+      const asset = await Asset.fromModule(art).downloadAsync();
+      const image = Skia.Image.MakeImageFromEncoded(await Skia.Data.fromURI(asset.localUri ?? asset.uri));
       if (!image) return;
       if (!live) return image.dispose();
       made = image;
