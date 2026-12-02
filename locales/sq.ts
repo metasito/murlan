@@ -342,10 +342,10 @@ export const sq: Record<keyof typeof en, string> = {
   "exchangeAnnouncement.noExchangeText": "Pa shkëmbim – dy xholat",
 
   // ------------------------------------------------------- gameOverOverlay.*
-  "result.position1": "1°",
-  "result.position2": "2°",
-  "result.position3": "3°",
-  "result.position4": "4°",
+  "result.position1": "1º",
+  "result.position2": "2º",
+  "result.position3": "3º",
+  "result.position4": "4º",
   "roundOverOverlay.nextRoundWaiting": "{{count}}/{{total}} gati",
   "roundOverOverlay.nextRoundA11yLabel": "Gati për raundin tjetër",
   "roundOverOverlay.waitingA11yLabel": "Në pritje të të tjerëve: {{count}} nga {{total}} gati",
@@ -674,7 +674,7 @@ export const sq: Record<keyof typeof en, string> = {
   "rules.faq.q7": "Kur fitohet një xhiro?",
   "rules.faq.a7": "Kur të gjithë lojtarët e tjerë kalojnë njëri pas tjetrit, kush ka luajtur kombinimin e fundit fiton xhiron. Ai lojtar hap xhiron tjetër me çfarëdo kombinimi.",
   "rules.faq.q8": "Si llogariten pikët?",
-  "rules.faq.a8": "Në një ndeshje me N lojtarë, çdo raund jep pikë sipas rendit të mbërritjes:\n• Vendi 1: N-1 pikë\n• Vendi 2: N-2 pikë\n• …\n• Vendi i fundit: 0 pikë\n\nShembuj:\n▸ 2 lojtarë: 1° = 1 pikë, 2° = 0 pikë\n▸ 3 lojtarë: 1° = 2 pikë, 2° = 1 pikë, 3° = 0 pikë\n▸ 4 lojtarë: 1° = 3 pikë, 2° = 2 pikë, 3° = 1 pikë, 4° = 0 pikë\n\nPikët mblidhen nga raundi në raund. Objektivi i ndeshjes ndryshon sipas numrit të lojtarëve, kështu që një ndeshje zgjat afërsisht po aq raunde në çdo tavolinë:\n▸ 2 lojtarë: 7, pastaj 10, 14, 17\n▸ 3 lojtarë: 14, pastaj 21, 27, 34\n▸ 4 lojtarë: 21, pastaj 31, 41, 51\n\nFiton ndeshjen kush arrin i pari objektivin. Nëse më shumë se një lojtar e arrin në të njëjtin raund, objektivi ngjitet te i ardhshmi: nëse barazimi vazhdon edhe te i fundit, ndeshja mbyllet barazim.",
+  "rules.faq.a8": "Në një ndeshje me N lojtarë, çdo raund jep pikë sipas rendit të mbërritjes:\n• Vendi 1: N-1 pikë\n• Vendi 2: N-2 pikë\n• …\n• Vendi i fundit: 0 pikë\n\nShembuj:\n▸ 2 lojtarë: 1º = 1 pikë, 2º = 0 pikë\n▸ 3 lojtarë: 1º = 2 pikë, 2º = 1 pikë, 3º = 0 pikë\n▸ 4 lojtarë: 1º = 3 pikë, 2º = 2 pikë, 3º = 1 pikë, 4º = 0 pikë\n\nPikët mblidhen nga raundi në raund. Objektivi i ndeshjes ndryshon sipas numrit të lojtarëve, kështu që një ndeshje zgjat afërsisht po aq raunde në çdo tavolinë:\n▸ 2 lojtarë: 7, pastaj 10, 14, 17\n▸ 3 lojtarë: 14, pastaj 21, 27, 34\n▸ 4 lojtarë: 21, pastaj 31, 41, 51\n\nFiton ndeshjen kush arrin i pari objektivin. Nëse më shumë se një lojtar e arrin në të njëjtin raund, objektivi ngjitet te i ardhshmi: nëse barazimi vazhdon edhe te i fundit, ndeshja mbyllet barazim.",
   "rules.faq.q9": "Cilat modalitete ka?",
   "rules.faq.a9": "Murlan Royale ka dy modalitete:\n\n• Të gjithë kundër të gjithëve – nga 2 deri në 4 lojtarë, secili për vete\n• Në çifte – katër lojtarë në dy çifte nga dy, me partnerët ulur përballë njëri-tjetrit. Raundi luhet deri në fund: nuk mbyllet kur një lojtar, apo edhe një çift i tërë, mbetet pa letra, por vetëm kur një lojtar i vetëm ka ende letra në dorë. Pikët e vendit të dy partnerëve mblidhen: fiton çifti me totalin më të lartë, dhe me totale të barabarta është barazim.\n\nNdeshja e shpejtë ofron 1 kundër 1, 3 lojtarë, 4 lojtarë dhe 2 kundër 2. Me miqtë ose offline, numrin e lojtarëve dhe modalitetin i zgjedh vetë.",
   "rules.faq.q10": "Si funksionon shkëmbimi i letrave?",
@@ -694,7 +694,7 @@ export const sq: Record<keyof typeof en, string> = {
   "rules.faq.q17": "Si luajnë bot-ët?",
   "rules.faq.a17": "Çdo bot luan në një nga tre nivelet e vështirësisë:\n• Luan (Lehtë): impulsiv dhe i paparashikueshëm\n• Besnik (Normal): e kundërshton çdo xhiro\n• Gent (Vështirë): i pamëshirshëm, nuk lë asgjë të kalojë\nVështirësia vendos sa fort një bot e kundërshton një xhiro, dhe kur e lëshon. Gent e ruan një 2, një xhol ose një katërshe për kur nuk mbetet asgjë e zakonshme për të luajtur; Luan dhe Besnik e shpenzojnë kur stili i tyre thotë të ngulmojnë. Vështirësia nuk ndryshon kurrë cilat kombinime janë të vlefshme.",
   "rules.faq.q18": "A mbyllet raundi menjëherë kur mbaroj letrat e mia?",
-  "rules.faq.a18": "Jo. Nëse ka lojtarë të tjerë, raundi vazhdon mes tyre, dhe ti pret që të mbarojnë. Renditja e mbërritjes shfaqet në fund të raundit (1°, 2°, 3°, 4°).",
+  "rules.faq.a18": "Jo. Nëse ka lojtarë të tjerë, raundi vazhdon mes tyre, dhe ti pret që të mbarojnë. Renditja e mbërritjes shfaqet në fund të raundit (1º, 2º, 3º, 4º).",
 
   // ----------------------------------------------------------------- result.*
   "result.matchOverTitle": "Ndeshja mbaroi",

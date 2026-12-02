@@ -8,7 +8,7 @@ import { Colors, Font, FontSize, Highlight, Radius, Spacing, Type } from "@/lib/
 import { useTranslation } from "@/lib/i18n";
 import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
-import { positionLabelKey } from "@/lib/placement";
+import { positionLabel } from "@/lib/placement";
 import { modeLabel } from "@/lib/modeLabel";
 import type { RoundHistoryDto } from "@/shared/http";
 
@@ -31,8 +31,7 @@ const PLAY_ICON = 28;
 export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   const { t, tn } = useTranslation();
 
-  const labelKey = positionLabelKey(hand.placement);
-  const posText = labelKey ? t(labelKey) : `${hand.placement}°`;
+  const posText = positionLabel(hand.placement, t);
   const modeText = modeLabel(hand.gameMode, t);
   const timeText = relativeTime(hand.finishedAt, t, tn);
   const pointsText = t("common.pointsAbbrev", { n: hand.points });
