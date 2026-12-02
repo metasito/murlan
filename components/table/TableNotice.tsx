@@ -9,6 +9,7 @@ import Animated, {
   useSharedValue,
   withSequence,
   withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg from "react-native-svg";
@@ -25,6 +26,8 @@ import { TableText } from "./TableText";
 import {
   NOTICES,
   noticeBlink,
+  BADGE,
+  RESULT_MEDAL,
   noticeBox,
   noticeGlow,
   noticeRise,
@@ -42,6 +45,7 @@ import {
   type PanelLine,
 } from "./noticeModel";
 import { PLATE_BORDER } from "./noticeWidth";
+import { ResultMedal, type Metal } from "./medal";
 import { PILL_PLATE_STOPS, PILL_SHADOW } from "./scorePillModel";
 
 type Paint = {
@@ -66,7 +70,6 @@ const TILE_SHADOW = 3;
 const TILE_CAST = withAlpha(Colors.shadow, 0.5);
 const SUIT_BOX = "-5.2 -5.2 10.4 10.4";
 const DIM_Z = Layer.hint;
-const BADGE = { padX: 7, padY: 3, radius: 8, tracking: 1 } as const;
 // A one-off: how often diagnostics read the calm dot, not a motion the player sees.
 const DOT_SAMPLE_MS = 100;
 // `noticeTiming` already answers the app's preference. Left to the root's ReduceMotion.Always, a
@@ -291,6 +294,18 @@ export function NoticeLine({ line, children }: { line: PanelLine; children: Reac
   );
 }
 
+/** The viewer's own medal, struck on the ending's clock. */
+export function NoticeMedal({ metal, order, ending }: { metal: Metal; order: number; ending: SharedValue<number> }) {
+  const { scale } = useInk("a panel part");
+  return <ResultMedal metal={metal} size={mockupPx(RESULT_MEDAL, scale)} order={order} ending={ending} />;
+}
+
+/** A hairline between two parts of a strip. */
+export function NoticeRule() {
+  const { paint } = useInk("a panel part");
+  return <View style={[styles.rule, { backgroundColor: paint.edge }]} />;
+}
+
 export function NoticeName({ children }: { children: ReactNode }) {
   const { paint, box } = useInk("a panel part");
   const run = noticeRun(box, "name");
@@ -462,6 +477,7 @@ const styles = StyleSheet.create({
   dim: { ...StyleSheet.absoluteFill, backgroundColor: Scrim.medium, zIndex: DIM_Z },
   line: { ...NOTICE_FACES.regular },
   hint: { textAlign: "center" },
+  rule: { width: PLATE_BORDER, alignSelf: "stretch" },
   tile: {
     alignItems: "center",
     justifyContent: "center",

@@ -19,6 +19,7 @@ import {
   roundRerank,
   roundRowCount,
   roundRowPop,
+  roundRowTotal,
   type EndingSteps,
 } from "@/lib/timeline/roundEnding";
 import { MATCH_STEPS, matchActions, matchBoard, matchWinnerBox } from "@/lib/timeline/matchEnding";
@@ -66,7 +67,6 @@ import {
   scorePillHeader,
   scorePillHitBox,
   scorePillLift,
-  scorePillOpen,
   scorePillRow,
   type PillAnchor,
 } from "./scorePillModel";
@@ -103,7 +103,8 @@ const PX = {
   progH: 1.5,
   headTracking: CAPS_TRACKING,
   subTracking: CAPS_TRACKING,
-  headRule: 7,
+  /** Under the header: the open panel's first row starts right below it, the board's lower. */
+  headRule: { open: 2, board: 7 },
   rowRadius: 6,
   rowPadL: 6,
   rowPadR: 7,
@@ -118,6 +119,8 @@ const PX = {
 };
 
 export function ScorePill({
+  liveFit,
+  fit,
   standings,
   target,
   single = false,
@@ -127,6 +130,10 @@ export function ScorePill({
   ending,
   match = null,
 }: {
+  /** `pillFit` beside the turn chip as it is now. */
+  liveFit: number;
+  /** `liveFit` as it stood when the panel last started to open: an open panel keeps its size, short of a window change. */
+  fit: SharedValue<number>;
   standings: PillStandings;
   target: number;
   /** A single round races to no target: the header names the format instead. */
@@ -149,6 +156,17 @@ export function ScorePill({
   const boarding = match !== null;
   const boardProgress = useDerivedValue(() => (boarding ? matchBoard(clock.value) : 0));
   const shownOpen = useDerivedValue(() => Math.max(progress.value, roundOpen(clock.value, steps)));
+  // A window that changed since the panel opened measures the chip afresh, so the fit follows it.
+  const openedIn = useSharedValue(anchor.centreX);
+  const windowAt = anchor.centreX;
+  useAnimatedReaction(
+    () => ({ up: shownOpen.value > 0 || boardProgress.value > 0, now: liveFit }),
+    ({ up, now }) => {
+      if (!up) openedIn.set(windowAt);
+      if (!up || openedIn.value !== windowAt) fit.set(now);
+    }
+  );
+  const held = useDerivedValue(() => ({ ...anchor, fit: fit.value }));
   const [boardFilled, setBoardFilled] = useState(false);
   const [actionsLive, setActionsLive] = useState(false);
   useAnimatedReaction(
@@ -169,7 +187,7 @@ export function ScorePill({
       const e = clock.value;
       const reranked = roundRerank(e, steps) >= 0.5;
       return counts
-        .map((r) => `${Math.round(r.before + (r.total - r.before) * roundRowCount(e, r.order, steps))}:${reranked ? r.place : r.beforePlace}`)
+        .map((r) => `${roundRowTotal(e, r, steps)}:${reranked ? r.place : r.beforePlace}`)
         .join(",");
     },
     (key, prev) => {
@@ -193,18 +211,18 @@ export function ScorePill({
   }, [open, reduce, progress]);
 
   const traceRead = useCallback(() => {
-    const box = scorePillBox(shownOpen.value, boardProgress.value, anchor);
+    const box = scorePillBox(shownOpen.value, boardProgress.value, held.value);
     return { x: box.x, y: box.y, w: box.w, h: box.h, open: shownOpen.value };
-  }, [shownOpen, boardProgress, anchor]);
+  }, [shownOpen, boardProgress, held]);
   useTraceSource("scorePill", traceRead);
 
   const hitStyle = useAnimatedStyle(() => {
-    const hit = scorePillHitBox(shownOpen.value, boardProgress.value, anchor, TOUCH_TARGET_MIN);
+    const hit = scorePillHitBox(shownOpen.value, boardProgress.value, held.value, TOUCH_TARGET_MIN);
     return { left: hit.x, top: hit.y, width: hit.w, height: hit.h };
   });
   const pillStyle = useAnimatedStyle(() => {
-    const box = scorePillBox(shownOpen.value, boardProgress.value, anchor);
-    const hit = scorePillHitBox(shownOpen.value, boardProgress.value, anchor, TOUCH_TARGET_MIN);
+    const box = scorePillBox(shownOpen.value, boardProgress.value, held.value);
+    const hit = scorePillHitBox(shownOpen.value, boardProgress.value, held.value, TOUCH_TARGET_MIN);
     return { top: box.y - hit.y, width: box.w, height: box.h, borderRadius: box.radius };
   });
   const boardFloorStyle = useAnimatedStyle(() => ({ opacity: boardProgress.value }));
@@ -212,8 +230,8 @@ export function ScorePill({
   const glowStyle = useAnimatedStyle(() => ({ opacity: roundGlow(clock.value, glows, steps) }));
   const winnerBoxStyle = useAnimatedStyle(() => ({ opacity: matchWinnerBox(clock.value) }));
   const actionsStyle = useAnimatedStyle(() => {
-    const box = scorePillBox(shownOpen.value, boardProgress.value, anchor);
-    const hit = scorePillHitBox(shownOpen.value, boardProgress.value, anchor, TOUCH_TARGET_MIN);
+    const box = scorePillBox(shownOpen.value, boardProgress.value, held.value);
+    const hit = scorePillHitBox(shownOpen.value, boardProgress.value, held.value, TOUCH_TARGET_MIN);
     return {
       transform: [{ translateX: box.x - hit.x + BOARD_ACTIONS_AT.x * u }, { translateY: box.y - hit.y + BOARD_ACTIONS_AT.y * u }],
       opacity: matchActions(clock.value),
@@ -229,12 +247,12 @@ export function ScorePill({
     return { opacity: panel, display: panel > 0 ? "flex" : "none" };
   });
   const headerStyle = useAnimatedStyle(() => {
-    const at = scorePillHeader(boardProgress.value, u);
-    return { transform: [{ translateX: at.x }, { translateY: at.y }] };
+    const at = scorePillHeader(boardProgress.value, u, fit.value);
+    return { transformOrigin: "top left", transform: [{ translateX: at.x }, { translateY: at.y }, { scale: at.scale }] };
   });
+  const ruleStyle = useAnimatedStyle(() => ({ transform: [{ translateY: boardProgress.value * (PX.headRule.board - PX.headRule.open) * u }] }));
 
   const nameOf = (row: PillRow) => pillRowName(row, standings.teams, t);
-  const { fit } = scorePillOpen(anchor);
   const mine = standings.mine;
   const label = mine
     ? tn("scorePill.a11yLabel", mine.total, { target, position: positionLabel(mine.place, t) })
@@ -347,12 +365,9 @@ export function ScorePill({
               </TableText>
               {!boarding && <Chevron up unit={u} />}
             </View>
-            <LinearGradient
-              colors={[Colors.goldBorder, Colors.goldGhost]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[styles.headRule, { bottom: -PX.headRule * u }]}
-            />
+            <Animated.View testID="score-pill-rule" style={[styles.headRule, { bottom: -PX.headRule.open * u }, ruleStyle]}>
+              <LinearGradient colors={[Colors.goldBorder, Colors.goldGhost]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+            </Animated.View>
           </Animated.View>
           {standings.rows.map((row, pos) => (
             <StandingRowView
@@ -366,9 +381,9 @@ export function ScorePill({
               ending={clock}
               steps={steps}
               won={boardFilled && (match?.winnerKeys.includes(row.key) ?? false)}
+              fit={fit}
               team={standings.teams ? (row.key as Team) : null}
               unit={u}
-              fit={fit}
               target={target}
             />
           ))}
@@ -394,8 +409,8 @@ function StandingRowView({
   steps,
   won,
   team,
-  unit: u,
   fit,
+  unit: u,
   target,
   shown: { total, place },
 }: {
@@ -409,9 +424,8 @@ function StandingRowView({
   won: boolean;
   /** In teams mode, the team the row stands for: its disc is ringed in the team's colour. */
   team: Team | null;
+  fit: SharedValue<number>;
   unit: number;
-  /** `scorePillOpen`'s: how much of their size the rows of the open panel are drawn at. */
-  fit: number;
   target: number;
   shown: { total: number; place: number };
 }) {
@@ -419,7 +433,7 @@ function StandingRowView({
   const h = PILL_ROW.h * u;
   const { before, total: after, order, beforePos } = row;
   const placed = useAnimatedStyle(() => {
-    const at = scorePillRow(beforePos + (pos - beforePos) * roundRerank(ending.value, steps), board.value, u, fit);
+    const at = scorePillRow(beforePos + (pos - beforePos) * roundRerank(ending.value, steps), board.value, u, fit.value);
     return {
       transform: [
         { translateX: at.x + (w * (at.scale - 1)) / 2 },
@@ -440,6 +454,7 @@ function StandingRowView({
   return (
     <Animated.View
       {...a11yHidden()}
+      testID="score-pill-row"
       style={[
         styles.row,
         { width: w, height: h, borderRadius: PX.rowRadius * u, paddingLeft: PX.rowPadL * u, paddingRight: PX.rowPadR * u, gap: PX.between * u },

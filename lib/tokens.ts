@@ -164,6 +164,13 @@ export const Colors = {
 
 export const Pewter = PEWTER;
 
+/** A podium medal's metal, struck round its `podium*` colour: the lit edge, the shade, the bezel's foot and the engraved trophy. */
+export const PodiumMetal = {
+  gold: { light: '#FFF1BF', mid: Colors.podiumGold, deep: '#8F6A1E', edge: '#6B4C12', ink: '#3A2705' },
+  silver: { light: '#FFFFFF', mid: Colors.podiumSilver, deep: '#7F868E', edge: '#565D65', ink: '#22282E' },
+  bronze: { light: '#FFD3A3', mid: Colors.podiumBronze, deep: '#7A4216', edge: '#57300F', ink: '#2E1605' },
+} as const;
+
 /** A team's colour, the same on every screen. */
 export const TeamColor = { A: Colors.gold, B: Pewter } as const;
 export type Team = keyof typeof TeamColor;
