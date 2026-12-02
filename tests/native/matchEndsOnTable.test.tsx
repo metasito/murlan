@@ -209,15 +209,21 @@ describe('New match on the board', () => {
     await view.unmount();
   });
 
-  it('sends the rematch vote online and shows its count', async () => {
+  it('sends the rematch vote online, shows its count, and withdraws it from the same key', async () => {
     const view = await mount('online');
     await advance(settled + 100);
     await fireEvent.press(screen.getByTestId('btn-rivincita', HIDDEN));
-    expect(live.sentAs('game:rematch_vote')).toHaveLength(1);
+    expect(live.sentAs('game:rematch_vote').map((v) => v.wants)).toEqual([true]);
 
     await live.deliver('game:vote_state', { votes: ['alice'], total: 4 });
     expect(screen.getAllByText(t('roundOverOverlay.nextRoundWaiting', { count: 1, total: 4 }), HIDDEN).length).toBe(1);
-    expect(pressable('btn-rivincita')).toBe(false);
+    expect(pressable('btn-rivincita')).toBe(true);
+
+    await fireEvent.press(screen.getByTestId('btn-rivincita', HIDDEN));
+    expect(live.sentAs('game:rematch_vote').map((v) => v.wants)).toEqual([true, false]);
+    await live.deliver('game:vote_state', { votes: [], total: 4 });
+    expect(screen.getAllByText(t('result.newMatch'), HIDDEN).length).toBe(1);
+    expect(screen.queryByTestId('board-vote-check', HIDDEN)).toBeNull();
     await view.unmount();
   });
 

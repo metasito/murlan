@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { GAME_SCHEMA_VERSION, unpackPersistedState } from "../../shared/persistedEnvelope.ts";
 import { decodeOfflineSave } from "../../lib/offlineSave.ts";
 import {
-  GameEndMatchVoteSchema,
+  GameVoteSchema,
   GamePlaySchema,
   NoPayloadSchema,
   RoomStartSchema,
@@ -174,7 +174,7 @@ describe("a payload this revision's bundle sends or reads", () => {
     assert.equal(parsed(GamePlaySchema, { cardIds: [], turn: "t41" }), "refused");
   });
 
-  test("an event with no payload, room:start and the end-match vote read as they did", () => {
+  test("an event with no payload, room:start and both votes read as they did", () => {
     assert.deepStrictEqual([undefined, null, { a: 1 }, 5].map((v) => parsed(NoPayloadSchema, v)), [{}, {}, {}, "refused"]);
     assert.deepStrictEqual(
       [undefined, null, {}, { fillWithBots: true, botPersonality: "gent", matchLength: "single", extra: 1 }].map((v) =>
@@ -183,7 +183,7 @@ describe("a payload this revision's bundle sends or reads", () => {
       [{}, {}, {}, { fillWithBots: true, botPersonality: "gent", matchLength: "single" }],
     );
     assert.deepStrictEqual(
-      [undefined, null, {}, { wants: false }, { wants: "no" }].map((v) => parsed(GameEndMatchVoteSchema, v)),
+      [undefined, null, {}, { wants: false }, { wants: "no" }].map((v) => parsed(GameVoteSchema, v)),
       [{ wants: true }, { wants: true }, { wants: true }, { wants: false }, "refused"],
     );
   });

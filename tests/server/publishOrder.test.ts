@@ -119,7 +119,7 @@ test("a deal serves every viewer, then persists", async (t) => {
   useAnaTable(t, state, { roundsPlayed: 1 });
   const { rt, journal } = recordingRuntime({ persist: "real" });
   await heldRoom(t, ROOM);
-  assert.deepEqual(await applyOrForward(rt, { kind: "rematchVote", roomId: ROOM, userId: "ana" }), { ok: true });
+  assert.deepEqual(await applyOrForward(rt, { kind: "rematchVote", roomId: ROOM, userId: "ana", wants: true }), { ok: true });
   await settle();
   assert.ok(journal.some((e) => e.kind === "send" && e.event === "game:started"), "the vote dealt nothing");
   assertServedThenPersisted(journal);

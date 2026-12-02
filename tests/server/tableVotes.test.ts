@@ -83,7 +83,7 @@ describe("a tally holding an id no seat holds", () => {
         } as never,
       },
     });
-    const outcome = await rematchVoteAction(rt, game, { id: "v1", kind: "rematchVote", roomId: game.roomId, userId: "u0" });
+    const outcome = await rematchVoteAction(rt, game, { id: "v1", kind: "rematchVote", roomId: game.roomId, userId: "u0", wants: true });
     assert.deepEqual(outcome, { ok: true });
     assert.equal(roomReads, 0, "a gate the stray vote closed would read the room to deal");
     assert.deepEqual([...game.rematchVotes].sort(), ["stranger", "u0"]);
@@ -141,7 +141,7 @@ describe("the next-round vote at a table between rounds", () => {
     return game;
   }
 
-  const ballot = (userId: string) => ({ id: `v-${userId}`, kind: "rematchVote" as const, roomId: ROOM, userId });
+  const ballot = (userId: string, wants = true) => ({ id: `v-${userId}-${wants}`, kind: "rematchVote" as const, roomId: ROOM, userId, wants });
   const started = (sent: { event: string }[]) => sent.filter((e) => e.event === "game:started");
   const voteStates = (sent: { event: string; payload: unknown }[]) =>
     sent.filter((e) => e.event === "game:vote_state").map((e) => e.payload);
@@ -176,6 +176,47 @@ describe("the next-round vote at a table between rounds", () => {
     ]);
     assert.ok(sent.every((e) => "room" in e.to && e.to.room === ROOM));
     assert.equal(started(sent).length, 0, "two of three must not deal");
+  });
+
+  test("a vote, its withdrawal and the vote again each tell the room the tally, and deal nothing", async (t) => {
+    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
+    const { rt, sent } = recordingRuntime();
+    const game = overTable();
+    assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana")), { ok: true });
+    assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana", false)), { ok: true });
+    assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana")), { ok: true });
+    assert.deepEqual(voteStates(sent), [
+      { votes: ["ana"], total: 3 },
+      { votes: [], total: 3 },
+      { votes: ["ana"], total: 3 },
+    ]);
+    assert.equal(started(sent).length, 0);
+  });
+
+  test("a withdrawal once the next round is dealt changes nothing and tells nobody", async (t) => {
+    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
+    const { rt, sent } = recordingRuntime();
+    const game = overTable({ gameState: { ...startRound(SEATS, "free_for_all"), roundOver: false } });
+    assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana", false)), { ok: true });
+    assert.equal(game.rematchVotes.size, 0);
+    assert.deepEqual(sent, []);
+  });
+
+  test("a withdrawal from a user holding no seat is refused and recorded nowhere", async (t) => {
+    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
+    const { rt, sent } = recordingRuntime();
+    const game = overTable({ rematchVotes: new Set(["ana"]) });
+    assert.deepEqual(await rematchVoteAction(rt, game, ballot("stranger", false)), { ok: false, code: "NOT_SEATED" });
+    assert.deepEqual([...game.rematchVotes], ["ana"]);
+    assert.deepEqual(sent, []);
+  });
+
+  test("a withdrawal on a match ended by the vote is not refused", async (t) => {
+    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
+    const { rt } = recordingRuntime();
+    const game = overTable({ rematchVotes: new Set(["ana"]), endedByVote: true });
+    assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana", false)), { ok: true });
+    assert.equal(game.rematchVotes.size, 0);
   });
 
   test("the last vote deals the next round once, clears the votes and keeps every seat", async (t) => {
@@ -296,6 +337,23 @@ describe("the next-round vote at a table between rounds", () => {
       assert.equal(game.gameState, restarted);
       assert.deepEqual([...game.rematchVotes].sort(), ["ana", "besi", "carl"]);
     });
+  });
+
+  test("a withdrawal landing while the closing vote reads the room keeps the round from being dealt", async (t) => {
+    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
+    const { rt, sent } = recordingRuntime();
+    const game = overTable({ rematchVotes: new Set(["ana", "besi"]) });
+    const read = roomStore.getRoomById;
+    t.mock.method(roomStore, "getRoomById", async (...args: Parameters<typeof read>) => {
+      const room = await read(...args);
+      assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana", false)), { ok: true });
+      return room;
+    });
+    assert.deepEqual(await rematchVoteAction(rt, game, ballot("carl")), { ok: true });
+    assert.equal(started(sent).length, 0);
+    assert.equal(game.gameState.roundOver, true);
+    assert.deepEqual([...game.rematchVotes].sort(), ["besi", "carl"]);
+    assert.deepEqual(voteStates(sent).at(-1), { votes: ["besi", "carl"], total: 3 });
   });
 
   describe("the vote deadline", () => {
