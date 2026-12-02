@@ -50,6 +50,13 @@ export function contactMs(n: number, from: CardFrom[], to: CardSlot[], catchUp: 
   return end;
 }
 
+/** How far below its slot's centre a card of `n` plays reaches, its outermost card at the turn `pileSlots` gives it. */
+export function pileReachBelow(n: number, cardW: number, cardH: number): number {
+  "worklet";
+  const turn = (((n - 1) / 2) * SLOT_ROT * Math.PI) / 180;
+  return (cardH * Math.cos(turn) + cardW * Math.sin(turn)) / 2;
+}
+
 /** `roomW` bounds the cards as drawn: the outer two are turned `SLOT_ROT` a step, which takes their corners past their slots. */
 export function pileSlots(n: number, cardW: number, roomW: number, cardH: number): CardSlot[] {
   "worklet";
