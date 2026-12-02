@@ -7,7 +7,7 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import { IconButton } from "@/components/IconButton";
-import { Colors, FontSize, Spacing, TOUCH_TARGET_MIN, Tracking, Type } from "@/lib/theme";
+import { Colors, FontSize, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN, Tracking, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 
 /** A typed URL or an opened link can start the stack here, with nothing under it. */
@@ -35,7 +35,7 @@ export function ScreenHeader({
 }) {
   const { t } = useTranslation();
   return (
-    <View style={styles.bar}>
+    <View style={styles.bar} testID="screen-header">
       <IconButton
         name="chevron-back"
         label={backLabel ?? t("common.back")}
@@ -59,16 +59,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     width: "100%",
-    paddingBottom: Spacing.sm,
+    minHeight: SCREEN_HEADER_H,
     marginBottom: Spacing.xs,
-    borderBottomWidth: 1,
+    borderBottomWidth: SCREEN_HEADER_H - TOUCH_TARGET_MIN,
     borderBottomColor: Colors.border,
   },
   titleBlock: { flex: 1, alignItems: "center" },
   title: {
     textAlign: "center",
     ...Type.heading,
-    fontSize: FontSize.xl,
+    fontSize: FontSize.lg,
     letterSpacing: Tracking.title,
   },
   subtitle: { ...Type.caption, textAlign: "center" },
