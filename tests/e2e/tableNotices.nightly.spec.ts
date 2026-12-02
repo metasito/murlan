@@ -4,10 +4,13 @@ import { appAt, appResumed, type PlatePaint, type Rect, type Stage } from "./hel
 import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { tap } from "./helpers/press";
 import { captureGameState, captureStateById, seatedSituation, type CaptureState } from "../../lib/captureStates";
+import { CARD_H, HAND_SCALE, tableScale } from "../../components/cardFaceModel";
+import { handVisibleH } from "../../components/seatLayout";
 import type { Card } from "../../lib/game/gameEngine";
 import { HAND_CARD_BOXES, HAND_SELECTED } from "./helpers/selectors.ts";
 
 const ONE_PT = 1;
+const HALF_PT = 0.5;
 const TURN = '[data-testid="notice-turn"]';
 const STAGES = [
   { name: "iPhone 16 Pro", width: 874, height: 402 },
@@ -245,12 +248,12 @@ test("waiting: a seat gone out waits on a pill over the hand's row, centred on i
   const app = await appResumed(browser, baseURL!, save);
   await expect.poll(async () => (await app.plate(WAITING))?.opacity, { message: "the line shown", timeout: 30_000 }).toBe(1);
   const [got] = await app.boxes(WAITING);
-  const [row] = await app.boxes('[data-testid="hand-zone"]');
+  const [zone] = await app.boxes('[data-testid="hand-zone"]');
   await app.close();
 
-  expect.soft(Math.abs(got.x + got.w / 2 - DESIGN.width / 2), "the pill's centre off the table's").toBeLessThanOrEqual(DESIGN.width / 4);
-  expect.soft(got.y, "the pill starts inside the hand's row").toBeGreaterThanOrEqual(row.y - ONE_PT);
-  expect.soft(got.y + got.h, "the pill ends on screen").toBeLessThanOrEqual(DESIGN.height);
+  const row = zone.y + zone.h - handVisibleH(CARD_H(tableScale(DESIGN) * HAND_SCALE)) / 2;
+  expect.soft(Math.abs(got.x + got.w / 2 - (zone.x + zone.w / 2)), "the pill's centre off the row's").toBeLessThanOrEqual(ONE_PT);
+  expect.soft(Math.abs(got.y + got.h / 2 - row), "the pill's middle off the row's").toBeLessThanOrEqual(HALF_PT);
 });
 
 const LAST_BADGE = '[data-testid="top-seat"] [data-testid="seat-card-count"]';

@@ -109,7 +109,7 @@ describe("the list looks at the repository as it is", () => {
   });
 
   test("the specs that measure and their helpers are targets; pictures and readings of the app and their neighbours are not", () => {
-    for (const f of ["tests/e2e/helpers/seededTables.ts", "tests/e2e/handParityLarge.spec.ts", WORKFLOW]) {
+    for (const f of ["tests/e2e/look.spec.ts", "tests/e2e/helpers/seededTables.ts", "tests/e2e/handParityLarge.spec.ts", WORKFLOW]) {
       assert.ok(isTarget(f), f);
     }
     for (const f of [
