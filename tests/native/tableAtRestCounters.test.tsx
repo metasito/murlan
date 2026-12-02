@@ -36,6 +36,7 @@ import { REST_PAUSE_S, TABLE_CENTRE } from '@/components/table/lampRig';
 import { ParticleLayer } from '@/components/table/particleLayer';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import { useLampRig, type LampRig } from '@/components/table/useLampRig';
+import { mulberry32 } from '@/lib/game/simulate';
 import { FRAME_MS } from './helpers/frames';
 import { setMotion } from './harness/env';
 
@@ -67,11 +68,14 @@ async function window(seconds: number) {
   return { lampRuns: (mockRuns[0] - runs) / seconds, moteRuns: (mockRuns[1] - moteRuns) / seconds, allRuns: (total() - all) / seconds, lights: drawn.size };
 }
 
+// The moth steps every frame while it flies: a seed fixes when it does, so the windows count the same frames each run.
 beforeEach(() => {
   mockRuns.length = 0;
   jest.useFakeTimers();
+  jest.spyOn(Math, 'random').mockImplementation(mulberry32(7));
 });
 afterEach(() => {
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 

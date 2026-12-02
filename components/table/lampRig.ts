@@ -6,6 +6,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { speedOf, swept } from "../../lib/swayTable.ts";
+import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
 import type { FlyDirection } from "../seatLayout.ts";
 
 export const DESIGN = { width: 874, height: 402 } as const;
@@ -393,8 +394,8 @@ export function createLampHold(lamp: { get(): Lamp }, reduced: { get(): boolean 
   };
 }
 
-/** Seconds a resting table goes untouched before the sway and the motes stop until the next touch or move: an online turn's deadline is shorter, so only an untimed offline turn waits this long. */
-export const REST_PAUSE_S = 30;
+/** Seconds a resting table goes untouched before the sway and the motes stop until the next touch or move: a turn's deadline, so only an untimed offline turn waits this long. */
+export const REST_PAUSE_S = TURN_TIMEOUT_MS / 1000;
 
 const FELT_SCAN_S = 1 / 120;
 const FELT_SCAN_MAX_S = 2;

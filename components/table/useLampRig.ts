@@ -314,7 +314,11 @@ export function useLampRig({
 
   const controls = useMemo((): Pick<LampRig, "hold" | "freeze" | "touch"> => {
     return {
-      touch: () => control(() => {}),
+      touch: () => {
+        if (!doze) return;
+        if (paused.value) control(() => {});
+        else touchedT.set(lamp.get().t);
+      },
       hold: (owner, level, rate) =>
         control((s) => {
           "worklet";
@@ -326,7 +330,7 @@ export function useLampRig({
           lampControls.freeze(s, amount);
         }),
     };
-  }, [control]);
+  }, [control, doze, paused, touchedT, lamp]);
 
   return useMemo(() => ({ lamp, now: reader.now, clock: reader.clock, glossLight, stillLight, tracks, shadeLevel, paused, sx, sy, ...controls }), [lamp, reader, glossLight, stillLight, tracks, shadeLevel, paused, sx, sy, controls]);
 }
