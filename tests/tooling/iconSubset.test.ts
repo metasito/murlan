@@ -126,7 +126,10 @@ test("the shipped subsets carry a glyph for every name the app renders", async (
   const chars = iconCharacters(repoRoot) as Record<string, string>;
   for (const family of ["Ionicons", "Feather"] as const) {
     const wanted = [...chars[family]].map((c) => c.codePointAt(0) as number);
-    assert.ok(wanted.length > 0, `${family}: the source scan found no icon characters at all`);
+    // Feather is banned outright (tests/ui-rules/noFeather.test.ts), so it alone may want nothing.
+    if (family === "Ionicons") {
+      assert.ok(wanted.length > 0, `${family}: the source scan found no icon characters at all`);
+    }
 
     const covered = await cmapCodepoints(readFileSync(path.join(repoRoot, "assets", "fonts", `${family}.subset.ttf`)));
     const missing = wanted.filter((cp) => !covered.has(cp)).map((cp) => cp.toString(16));
