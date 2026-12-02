@@ -1,8 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState, type ComponentProps, type ReactElement } from "react";
-import { Image, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { useDerivedValue, type SharedValue } from "react-native-reanimated";
 import { BlendMode, Canvas, ClipOp, FilterMode, MipmapMode, Picture, Skia, TileMode, type SkImage } from "@shopify/react-native-skia";
-import { CardGloss, Scrim, withAlpha } from "@/lib/theme";
+import { CardGloss, Layer, Scrim, withAlpha } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 import { useCardBackId } from "@/lib/cosmetics";
 import { CARD_BACK_H, CARD_BACK_W, cardRadius } from "@/components/cardFaceModel";
@@ -38,7 +38,7 @@ export function FanGlossSlot({ felt, cards, box, backScale, tilt, onCover, rects
   if (!table) return null;
   const w = CARD_BACK_W(backScale);
   return (
-    <View testID="fan-gloss" pointerEvents="none" style={tilt} {...a11yHidden()}>
+    <View testID="fan-gloss" pointerEvents="none" style={[tilt, styles.over]} {...a11yHidden()}>
       <Canvas style={{ position: "absolute", left: -w, top: -w, width: box.w + 2 * w, height: box.h + 2 * w }}>
         <Lit light={table.stillLight} shade={table.shadeLevel} s={felt.s} cards={cards} boxW={box.w} backScale={backScale} rects={rects} ids={ids} sprite={sprite} />
       </Canvas>
@@ -97,6 +97,7 @@ function Lit({ light, shade, s, cards, boxW, backScale, rects, ids, sprite }: Li
       streak: Skia.Shader.MakeLinearGradient({ x: 0, y: -streak.h / 2 }, { x: 0, y: streak.h / 2 }, stops(STREAK_STOPS), STREAK_STOPS.map((p) => p.at), TileMode.Clamp),
       streakRect: { x: -streak.w / 2, y: -streak.h / 2, width: streak.w, height: streak.h },
       foilHalf: bandBox(w, h, CardGloss.foil.width).h / 2,
+      card: { rect: { x: 0, y: 0, width: w, height: h }, rx: cardRadius(w), ry: cardRadius(w) },
       shade: Skia.Color(Scrim.solid),
     };
   }, [w, h, s]);
@@ -112,8 +113,7 @@ function Lit({ light, shade, s, cards, boxW, backScale, rects, ids, sprite }: Li
     const all = rects.value;
     const lamp = light.value;
     const shadeAlpha = levelShade(shade.value);
-    const r = cardRadius(w);
-    const card = { rect: { x: 0, y: 0, width: w, height: h }, rx: r, ry: r };
+    const { card } = fixed;
     const paint = Skia.Paint();
     paint.setAntiAlias(true);
     // Into back i's own frame and out again, by hand: a restore would also drop the clip just set in it.
@@ -189,3 +189,6 @@ function Lit({ light, shade, s, cards, boxW, backScale, rects, ids, sprite }: Li
 
   return <Picture picture={picture} />;
 }
+
+// Over the backs as their shade is: iOS does not paint siblings in tree order.
+const styles = StyleSheet.create({ over: { zIndex: Layer.levelShade } });
