@@ -37,6 +37,7 @@ import { MenuCard } from "@/components/MenuCard";
 import { ListDivider } from "@/components/HistoryRow";
 import { modeFits } from "@/lib/game/gameEngine";
 import type { MatchLength } from "@/lib/game/gameEngine";
+import { isContestedTable } from "@/lib/game/contestedTable";
 import { DEFAULT_BOT_PERSONALITY, botBlurbKey } from "@/lib/game/botPersonalities";
 import type { BotPersonalityId } from "@/lib/game/botPersonalities";
 import { DifficultyLadder } from "@/components/DifficultyLadder";
@@ -106,7 +107,9 @@ function BotFillControls({
   onToggleFillWithBots,
   botPersonality,
   onChangeBotPersonality,
+  unrecorded,
 }: {
+  unrecorded: boolean;
   fillWithBots: boolean;
   onToggleFillWithBots: (value: boolean) => void;
   botPersonality: BotPersonalityId;
@@ -141,6 +144,11 @@ function BotFillControls({
               a11yName={t("room.fillWithBotsLabel")}
             />
             <Text style={botFillStyles.sublabel}>{t(botBlurbKey(botPersonality))}</Text>
+            {unrecorded && (
+              <Text style={botFillStyles.note} testID="bots-unrecorded-note" accessibilityRole="alert">
+                {t("room.botsUnrecordedNote")}
+              </Text>
+            )}
           </>
         )}
       </View>
@@ -377,6 +385,7 @@ export default function RoomScreen() {
   // otherwise at least 2 seated humans are required.
   const notEnoughPlayers = !fillWithBots && room.players.length < 2;
   const seatsAtStart = fillWithBots ? maxSeats : room.players.length;
+  const unrecorded = fillWithBots && !isContestedTable(room.players.length, maxSeats - room.players.length);
   const teamsNeedFour = !modeFits(room.gameMode, seatsAtStart);
   const canStart =
     isHost && connected && !notEnoughPlayers && !teamsNeedFour && room.status === "waiting";
@@ -457,6 +466,7 @@ export default function RoomScreen() {
       onToggleFillWithBots={setFillWithBots}
       botPersonality={botPersonality}
       onChangeBotPersonality={setBotPersonality}
+      unrecorded={unrecorded}
     />
   ) : (
     hostIsWaiting && <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} />
@@ -686,6 +696,7 @@ const botFillStyles = StyleSheet.create({
   rowText: { flex: 1, gap: Spacing.xxs },
   label: { ...Type.subheading, color: Colors.text },
   sublabel: { ...Type.caption },
+  note: { ...Type.caption, color: Colors.gold },
 });
 
 const inviteStyles = StyleSheet.create({

@@ -535,16 +535,10 @@ export default function ProfileScreen() {
 
       <View style={styles.contentWrapper}>
         {user && <UserCard user={user} />}
-        {user && <ChangePasswordCard />}
-        {user && shouldShowAddEmailCard(user) && <AddEmailCard />}
-        {user && shouldShowVerifyEmailCard(user) && <VerifyEmailCard email={user.email!} />}
 
-        <LookPicker />
-        {signedOut && <SignInCard />}
-
-        {/* ── Classifica ── */}
-        {/* Ahead of Statistiche: it's the one card whose control (open the
-            ladder) is useful before a player has any stats to show. */}
+        {/* Play data first, then the account's settings. Classifica leads
+            Statistiche: its control (open the ladder) is useful before a
+            player has any stats to show. */}
         {user && (
         <>
           <Animated.View entering={entering}>
@@ -787,6 +781,13 @@ export default function ProfileScreen() {
           </Animated.View>
         </>
         )}
+
+        {user && <ChangePasswordCard />}
+        {user && shouldShowAddEmailCard(user) && <AddEmailCard />}
+        {user && shouldShowVerifyEmailCard(user) && <VerifyEmailCard email={user.email!} />}
+
+        <LookPicker />
+        {signedOut && <SignInCard />}
       </View>
     </MenuLayout>
   );

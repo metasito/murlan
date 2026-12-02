@@ -20,7 +20,7 @@ import {
   type PlayerReportReason,
 } from "@/shared/httpSchemas";
 
-type Step = "menu" | "report" | "block";
+type Step = "menu" | "report" | "block" | "remove";
 
 const REASON_LABEL = {
   offensive_username: "playerMenu.reasonOffensiveUsername",
@@ -40,9 +40,12 @@ const DETAILS_LINES = 3;
 export function PlayerMenu({
   player,
   onBlocked,
+  onRemoveFriend,
 }: {
   player: { id: string; username: string };
   onBlocked?: () => void;
+  /** Offered only on a friend's row: removing is confirmed here, in the menu's own modal. */
+  onRemoveFriend?: () => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -117,6 +120,14 @@ export function PlayerMenu({
                   variant="secondary"
                   onPress={() => setStep("report")}
                 />
+                {onRemoveFriend && (
+                  <MenuButton
+                    label={t("playerMenu.removeFriend")}
+                    accessibilityLabel={t("friends.removeA11yLabel", { username })}
+                    variant="secondary"
+                    onPress={() => setStep("remove")}
+                  />
+                )}
                 <MenuButton
                   label={t("playerMenu.block")}
                   accessibilityLabel={t("playerMenu.blockA11yLabel", { username })}
@@ -124,6 +135,31 @@ export function PlayerMenu({
                   onPress={() => setStep("block")}
                 />
                 <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} />
+              </>
+            )}
+
+            {step === "remove" && onRemoveFriend && (
+              <>
+                <Text style={styles.title} accessibilityRole="header">
+                  {t("friends.removeConfirmTitle")}
+                </Text>
+                <Text style={styles.body}>{t("friends.removeConfirmBody", { username })}</Text>
+                <View style={styles.actions}>
+                  <View style={styles.action}>
+                    <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} />
+                  </View>
+                  <View style={styles.action}>
+                    <MenuButton
+                      label={t("friends.removeConfirmConfirm")}
+                      accessibilityLabel={t("friends.removeA11yLabel", { username })}
+                      variant="danger"
+                      onPress={() => {
+                        close();
+                        onRemoveFriend();
+                      }}
+                    />
+                  </View>
+                </View>
               </>
             )}
 
