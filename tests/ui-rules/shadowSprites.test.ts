@@ -1,10 +1,13 @@
 // tests/ui-rules/shadowSprites.test.ts — the felt's pre-blurred card sprites: a card draws its own outline from a
 // sprite shared with every card of its size, and the sheet packs each sprite in a cell of its own.
-import { test, describe } from "node:test";
+import { test, describe, before } from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { cardOutline, type Outline } from "../../components/table/cardShadows.ts";
 import type { CardRect } from "../../components/table/cardRects.ts";
 import { cellSize, EMPTY_SHELF, pack, placeSprite, spriteDensity, spriteReach, type Cell } from "../../components/table/shadowSprites.ts";
+
+const require = createRequire(import.meta.url);
 
 const rect = (over: Partial<CardRect> = {}): CardRect => ({ x: 100, y: 50, w: 64, h: 90, rot: 0, back: false, lift: 0, glow: 0, seen: 1, ...over });
 const felt = { sx: 1.2, sy: 1.1, s: 1.3 };
@@ -43,11 +46,72 @@ describe("a card's sprite", () => {
     assert.ok(widths(false) > widths(true) * 2, `${widths(false)} vs ${widths(true)}`);
   });
 
-  test("is baked dense enough that its blur scales up smoothly, never past the screen's own pixels", () => {
+  test("is baked never past the screen's own pixels, and reaches its blur's three sigma", () => {
     assert.equal(spriteDensity(0.5, 3), 3);
-    assert.ok(spriteDensity(1.75, 3) * 1.75 >= 2.5 - 1e-9 && spriteDensity(1.75, 3) < 3);
-    assert.ok(spriteDensity(9, 3) * 9 >= 2.5 - 1e-9);
+    assert.ok(spriteDensity(9, 3) < 3);
     assert.equal(spriteReach(2), 7);
+  });
+});
+
+describe("a sprite scaled up from its bake", () => {
+  type CanvasKit = any;
+  let ck: CanvasKit;
+  before(async () => {
+    const init = require("canvaskit-wasm/bin/full/canvaskit.js");
+    ck = await init({ locateFile: (f: string) => require.resolve(`canvaskit-wasm/bin/full/${f}`) });
+  });
+
+  /** A blurred 40 x 56 pt card's alpha, drawn at `dpr` directly, or baked at `density` and drawn through `drawAtlas`. */
+  const card = (sigma: number, dpr: number, density?: number): Uint8Array => {
+    const [w, h, k, reach] = [40, 56, 4, spriteReach(sigma)];
+    const side = Math.ceil((h + 2 * reach) * dpr + 4);
+    const blur = (canvas: any, scale: number) => {
+      const paint = new ck.Paint();
+      paint.setAntiAlias(true);
+      paint.setMaskFilter(ck.MaskFilter.MakeBlur(ck.BlurStyle.Normal, sigma, true));
+      canvas.scale(scale, scale);
+      canvas.drawRRect(ck.RRectXY(ck.XYWHRect(-w / 2, -h / 2, w, h), k, k), paint);
+    };
+    const out = ck.MakeSurface(side, side);
+    const canvas = out.getCanvas();
+    canvas.clear(ck.TRANSPARENT);
+    if (density === undefined) {
+      canvas.translate(side / 2, side / 2);
+      blur(canvas, dpr);
+    } else {
+      const cw = Math.ceil((w + 2 * reach) * density), ch = Math.ceil((h + 2 * reach) * density);
+      const sheet = ck.MakeSurface(cw, ch);
+      sheet.getCanvas().clear(ck.TRANSPARENT);
+      sheet.getCanvas().translate(cw / 2, ch / 2);
+      blur(sheet.getCanvas(), density);
+      const image = sheet.makeImageSnapshot();
+      const up = dpr / density;
+      canvas.drawAtlas(image, Float32Array.of(0, 0, cw, ch), Float32Array.of(up, 0, side / 2 - (up * cw) / 2, side / 2 - (up * ch) / 2), new ck.Paint(), ck.BlendMode.SrcOver, null, { filter: ck.FilterMode.Linear, mipmap: ck.MipmapMode.None });
+      image.delete();
+      sheet.delete();
+    }
+    const image = out.makeImageSnapshot();
+    const px = image.readPixels(0, 0, { width: side, height: side, colorType: ck.ColorType.RGBA_8888, alphaType: ck.AlphaType.Premul, colorSpace: ck.ColorSpace.SRGB });
+    image.delete();
+    out.delete();
+    return px.filter((_: number, i: number) => i % 4 === 3);
+  };
+
+  test("blurs as the card blurred at the screen's own pixels does, within a 200th of its alpha", () => {
+    for (const dpr of [1, 3]) {
+      for (const sigma of [0.5, 1.75, 4.5, 9, 13]) {
+        const want = card(sigma, dpr);
+        const got = card(sigma, dpr, spriteDensity(sigma, dpr));
+        let sum = 0;
+        let n = 0;
+        for (let i = 0; i < want.length; i++) {
+          if (want[i] === 0 && got[i] === 0) continue;
+          sum += Math.abs(got[i] - want[i]) / 255;
+          n++;
+        }
+        assert.ok(sum / n < 0.005, `sigma ${sigma} pt at ${dpr}x: mean gap ${(sum / n).toFixed(4)}`);
+      }
+    }
   });
 });
 
