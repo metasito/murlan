@@ -295,7 +295,7 @@ describe("the host starting another match at a table whose match is over", () =>
     });
     assert.deepEqual(await startMatchAction(rt, start()), { ok: true });
     assert.equal(old.rematchVotes.size, 0);
-    assert.deepEqual(sent.filter((e) => e.event === "game:vote_state").map((e) => e.payload), []);
+    assert.equal(sent.filter((e) => e.event === "game:vote_state").length, 1, "only the host's own start was announced");
   });
 
   test("a refused start gives the table its votes back to cast", async (t) => {

@@ -13,7 +13,7 @@ import { dealRound } from "./dealRound.ts";
 import type { TableAction } from "./tableActions.ts";
 import type { RehydrateOutcome } from "./tableRouter.ts";
 import { everySeatedVoted } from "./tableVotes.ts";
-import { castRematchVote, clearRematchVotes } from "./matchLedger.ts";
+import { beginDeal, castRematchVote, endDeal } from "./matchLedger.ts";
 import { armSeatGrace } from "./tableHandlers.ts";
 import { claimRoom, enterTable, ownsRoom, releaseRoom } from "./gameOwnership.ts";
 import { inFlight } from "./tableRouter.ts";
@@ -142,79 +142,84 @@ export async function startMatchAction(
   // The finished match's tally, discarded before any seat leaves: releasing one
   // lowers the rematch gate, and a stale full count would deal that match one
   // more round underneath the new one being dealt here.
-  if (previous) clearRematchVotes(previous);
-  if (absent.size > 0) {
-    const seated = await rt.store.rooms.getRoomPlayers(room.id);
-    for (const p of seated.filter((p) => absent.has(p.userId))) {
-      await handleSeatRelease(rt, roomId, p.userId, { source: "disconnect" });
+  if (previous) beginDeal(previous);
+  try {
+    if (absent.size > 0) {
+      const seated = await rt.store.rooms.getRoomPlayers(room.id);
+      for (const p of seated.filter((p) => absent.has(p.userId))) {
+        await handleSeatRelease(rt, roomId, p.userId, { source: "disconnect" });
+      }
     }
-  }
 
-  // Engine seat index is the position in this roster, sorted by seat, and
-  // playerMap is keyed the same way. Bot seats are left out of playerMap,
-  // which armTurn already reads as "drive this seat with the bot".
-  const rosterOf = (seated: { seatIndex: number; userId: string; user: { username: string } }[]) =>
-    buildSeatRoster(
-      seated.map((p) => ({ seatIndex: p.seatIndex, userId: p.userId, username: p.user.username })),
-      room.maxPlayers,
-      { fillWithBots, botPersonality }
+    // Engine seat index is the position in this roster, sorted by seat, and
+    // playerMap is keyed the same way. Bot seats are left out of playerMap,
+    // which armTurn already reads as "drive this seat with the bot".
+    const rosterOf = (seated: { seatIndex: number; userId: string; user: { username: string } }[]) =>
+      buildSeatRoster(
+        seated.map((p) => ({ seatIndex: p.seatIndex, userId: p.userId, username: p.user.username })),
+        room.maxPlayers,
+        { fillWithBots, botPersonality }
+      );
+    const refusal = (seated: Parameters<typeof rosterOf>[0]): Refusal | null => {
+      // With bots filling every empty seat, one seated human is enough — the
+      // min-2 guard only matters for an all-human table.
+      if (!fillWithBots && seated.length < 2) return refuse("MIN_PLAYERS_REQUIRED");
+      if (seated.length < 1) return { ok: false, code: "MIN_PLAYERS_REQUIRED" };
+      return teamsSizeRefusal(room.gameMode, rosterOf(seated).length);
+    };
+
+    const closed = await rt.store.rooms.closeForStart(roomId, userId, {
+      liveMatch: previous !== undefined,
+      renumber: !fillWithBots,
+      admits: (seated) => refusal(seated) === null,
+    });
+    if (!closed.ok) {
+      if (closed.reason === "refused") {
+        return refusal(closed.roster) ?? { ok: false, code: "MIN_PLAYERS_REQUIRED" };
+      }
+      return { ok: false, code: closed.reason === "not_waiting" ? "ROOM_NOT_WAITING" : "NOT_THE_HOST" };
+    }
+    const players = closed.roster;
+
+    clearRoomTimers(roomId);
+
+    const roster = rosterOf(players);
+
+    const newGame = newTable(room, roster, previous, matchLength);
+    const { playerMap } = newGame;
+    // `closeForStart` read this roster and closed the room in one transaction
+    // under the rooms row lock, which every claim and release also takes: nobody
+    // can be seated or unseated between the roster and this deal.
+    // Not awaited: nothing below reads the rows, and the deal must not wait on it.
+    void track(retireRoomInvites(rt, roomId, room.code).catch((err: unknown) =>
+      logger.warn({ err, roomId }, "Failed to retire the invites of a room that started")
+    ));
+    activeGames.set(roomId, newGame);
+    // Awaited: until a dealt-in player has left `spectators` on every instance,
+    // the table they watched keeps sending its state to their user room.
+    await Promise.all(Object.values(playerMap).map((uid) => stopSpectatingEverywhere(rt, uid))).catch(
+      (err: unknown) => logger.warn({ err, roomId }, "Failed to stop a dealt-in player spectating")
     );
-  const refusal = (seated: Parameters<typeof rosterOf>[0]): Refusal | null => {
-    // With bots filling every empty seat, one seated human is enough — the
-    // min-2 guard only matters for an all-human table.
-    if (!fillWithBots && seated.length < 2) return refuse("MIN_PLAYERS_REQUIRED");
-    if (seated.length < 1) return { ok: false, code: "MIN_PLAYERS_REQUIRED" };
-    return teamsSizeRefusal(room.gameMode, rosterOf(seated).length);
-  };
 
-  const closed = await rt.store.rooms.closeForStart(roomId, userId, {
-    liveMatch: previous !== undefined,
-    renumber: !fillWithBots,
-    admits: (seated) => refusal(seated) === null,
-  });
-  if (!closed.ok) {
-    if (closed.reason === "refused") {
-      return refusal(closed.roster) ?? { ok: false, code: "MIN_PLAYERS_REQUIRED" };
-    }
-    return { ok: false, code: closed.reason === "not_waiting" ? "ROOM_NOT_WAITING" : "NOT_THE_HOST" };
+    // The room hears that it started, before anyone is sent their cards.
+    // `game:state` is addressed to one player and carries both facts at once —
+    // here is your hand, and the lobby is over — so a player who misses theirs is
+    // left on the room screen with no way back: the room id is only remembered
+    // once a `room:state` says `in_progress`, and without it `game:rejoin` has
+    // nothing to ask about. This is a room broadcast, so it does not depend on
+    // resolving any one player.
+    rt.out.room(roomId).emit("room:state", await roomStatePayload(closed.room, players));
+
+    await dealRound(rt, newGame, newGame.gameState);
+    logger.info(
+      { roomId, playerCount: players.length, botCount: roster.length - players.length },
+      "Game started"
+    );
+    return OK;
+  } finally {
+    // A start that refused leaves this table standing, and its votes must open again.
+    if (previous) endDeal(previous);
   }
-  const players = closed.roster;
-
-  clearRoomTimers(roomId);
-
-  const roster = rosterOf(players);
-
-  const newGame = newTable(room, roster, previous, matchLength);
-  const { playerMap } = newGame;
-  // `closeForStart` read this roster and closed the room in one transaction
-  // under the rooms row lock, which every claim and release also takes: nobody
-  // can be seated or unseated between the roster and this deal.
-  // Not awaited: nothing below reads the rows, and the deal must not wait on it.
-  void track(retireRoomInvites(rt, roomId, room.code).catch((err: unknown) =>
-    logger.warn({ err, roomId }, "Failed to retire the invites of a room that started")
-  ));
-  activeGames.set(roomId, newGame);
-  // Awaited: until a dealt-in player has left `spectators` on every instance,
-  // the table they watched keeps sending its state to their user room.
-  await Promise.all(Object.values(playerMap).map((uid) => stopSpectatingEverywhere(rt, uid))).catch(
-    (err: unknown) => logger.warn({ err, roomId }, "Failed to stop a dealt-in player spectating")
-  );
-
-  // The room hears that it started, before anyone is sent their cards.
-  // `game:state` is addressed to one player and carries both facts at once —
-  // here is your hand, and the lobby is over — so a player who misses theirs is
-  // left on the room screen with no way back: the room id is only remembered
-  // once a `room:state` says `in_progress`, and without it `game:rejoin` has
-  // nothing to ask about. This is a room broadcast, so it does not depend on
-  // resolving any one player.
-  rt.out.room(roomId).emit("room:state", await roomStatePayload(closed.room, players));
-
-  await dealRound(rt, newGame, newGame.gameState);
-  logger.info(
-    { roomId, playerCount: players.length, botCount: roster.length - players.length },
-    "Game started"
-  );
-  return OK;
 }
 
 /**
