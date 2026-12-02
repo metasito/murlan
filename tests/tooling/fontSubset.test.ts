@@ -16,6 +16,7 @@ import path from "node:path";
 import subsetFont from "subset-font";
 import { subsetCharacters, WEB_FONTS } from "../../scripts/fontSubsetChars.mjs";
 import { cmapCodepoints } from "../helpers/cmap.ts";
+import { SUIT_GLYPHS } from "../../components/cardFaceModel.ts";
 import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -162,4 +163,40 @@ test("subsetting is what makes the web build small, not a rounding error", () =>
   const total = manifest.files.reduce((sum, f) => sum + statSync(path.join(fontsDir, f)).size, 0);
   const BUDGET = 300_000;
   assert.ok(total < BUDGET, `${total} B of web fonts, over the ${BUDGET} B budget`);
+});
+
+/**
+ * Characters the app writes that neither shipped face draws, so the platform's own symbol face does
+ * (docs/adr/0021-suits-in-text-fall-back-to-the-system-symbol-face.md). The card art never relies on it.
+ */
+const SYSTEM_SYMBOLS = "";
+
+const EMOJI = /[\u{1F000}-\u{1FFFF}️]/u;
+
+/** Each character the app can write that no shipped face draws and is neither emoji nor a recorded system symbol. */
+async function undrawnSymbols(needed: string, recorded: string): Promise<string[]> {
+  const drawn = new Set<number>();
+  for (const font of fonts)
+    for (const cp of await cmapCodepoints(readFileSync(require.resolve(`${font.pkg}/${font.weight}/${font.family}.ttf`)))) drawn.add(cp);
+  return [...needed].filter((ch) => !drawn.has(ch.codePointAt(0)!) && !EMOJI.test(ch) && !recorded.includes(ch));
+}
+
+test("every non-emoji character the app writes is drawn by a shipped face or recorded as a system symbol", async () => {
+  assert.deepEqual(await undrawnSymbols(subsetCharacters(repoRoot) as string, SYSTEM_SYMBOLS), []);
+});
+
+test("a recorded system symbol is one no shipped face draws, so the record shrinks when a face gains it", async () => {
+  const stale = [...SYSTEM_SYMBOLS].filter((ch) => !EMOJI.test(ch));
+  assert.deepEqual(await undrawnSymbols(SYSTEM_SYMBOLS, ""), stale, "a recorded symbol is now drawn by a shipped face: remove it from SYSTEM_SYMBOLS");
+});
+
+test("all four suits are written in text and drawn as card art without a font", () => {
+  const needed = subsetCharacters(repoRoot) as string;
+  for (const suit of "♠♣♦♥") assert.ok(needed.includes(suit), `no source writes ${suit} any more: the suit check is not looking`);
+  assert.deepEqual(Object.keys(SUIT_GLYPHS).sort(), ["clubs", "diamonds", "hearts", "spades"]);
+  for (const path of Object.values(SUIT_GLYPHS)) assert.match(path, /^M/, "a suit's card art is a vector path");
+});
+
+test("a character no face draws and nothing records is caught", async () => {
+  assert.deepEqual(await undrawnSymbols("♠a", ""), ["♠"]);
 });
