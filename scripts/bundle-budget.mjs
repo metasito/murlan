@@ -86,7 +86,7 @@ export function canvasKitCheck(dir, firstLoad) {
 }
 
 /** NativeSkiaModule.web's side effect, minified: the property names survive, the `global` alias does not. */
-export const SKIA_VIEW_API_MARK = /\.SkiaViewApi\s*=\s*\{\s*views:\s*\{\s*\}\s*,\s*deferedPicturess*:/;
+export const SKIA_VIEW_API_MARK = /\.SkiaViewApi\s*=\s*\{\s*views\s*:\s*\{\s*\}\s*,\s*deferedPictures\s*:/;
 
 /** Some bundle file must still assign `SkiaViewApi`; tree shaking drops it when nothing uses the import. */
 export function skiaViewApiCheck(dir) {
