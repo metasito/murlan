@@ -134,7 +134,7 @@ function UserCard({ user }: { user: { username: string } }) {
           </Text>
         </View>
         <IconButton
-          name="pencil"
+          name="pencil-outline"
           label={t("profile.renameA11yLabel")}
           onPress={open}
           size={GLYPH}
@@ -583,14 +583,14 @@ export default function ProfileScreen() {
               )}
               {stats && stats.roundsPlayed > 0 && (
                 <View style={styles.statsGrid}>
-                  <StatTile icon="game-controller" value={String(stats.roundsPlayed)} label={t("profile.statRoundsPlayed")} />
-                  <StatTile icon="trophy" value={String(stats.roundsWon)} label={t("profile.statRoundsWon")} />
-                  <StatTile icon="stats-chart" value={`${winRate}%`} label={t("profile.statWinRate")} />
-                  <StatTile icon="ribbon" value={String(stats.matchesWon)} label={t("profile.statMatchesWon")} />
-                  <StatTile icon="flame" value={String(stats.currentStreak)} label={t("profile.statCurrentStreak")} />
-                  <StatTile icon="flash" value={String(stats.bestStreak)} label={t("profile.statBestStreak")} />
-                  <StatTile icon="rocket" value={String(stats.bombsPlayed)} label={t("profile.statBombsPlayed")} />
-                  <StatTile icon="calendar" value={String(stats.dailyStreak)} label={t("profile.statDailyStreak")} />
+                  <StatTile icon="game-controller-outline" value={String(stats.roundsPlayed)} label={t("profile.statRoundsPlayed")} />
+                  <StatTile icon="trophy-outline" value={String(stats.roundsWon)} label={t("profile.statRoundsWon")} />
+                  <StatTile icon="stats-chart-outline" value={`${winRate}%`} label={t("profile.statWinRate")} />
+                  <StatTile icon="ribbon-outline" value={String(stats.matchesWon)} label={t("profile.statMatchesWon")} />
+                  <StatTile icon="flame-outline" value={String(stats.currentStreak)} label={t("profile.statCurrentStreak")} />
+                  <StatTile icon="flash-outline" value={String(stats.bestStreak)} label={t("profile.statBestStreak")} />
+                  <StatTile icon="rocket-outline" value={String(stats.bombsPlayed)} label={t("profile.statBombsPlayed")} />
+                  <StatTile icon="calendar-outline" value={String(stats.dailyStreak)} label={t("profile.statDailyStreak")} />
                 </View>
               )}
             </MenuCard>
@@ -716,7 +716,7 @@ export default function ProfileScreen() {
                         {t("history.door", { count: history.length })}
                       </Text>
                       <Ionicons
-                        name="chevron-forward"
+                        name="chevron-forward-outline"
                         size={GLYPH}
                         color={Colors.gold}
                         {...a11yHidden()}
@@ -759,7 +759,7 @@ export default function ProfileScreen() {
                           {...a11yHidden()}
                         >
                           <Ionicons
-                            name={a.unlocked ? "trophy" : "lock-closed"}
+                            name={a.unlocked ? "trophy-outline" : "lock-closed-outline"}
                             size={GLYPH}
                             color={a.unlocked ? Colors.bgCard : Colors.textMuted}
                             {...a11yHidden()}

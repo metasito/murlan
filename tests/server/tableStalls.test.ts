@@ -71,7 +71,7 @@ const twoHumans = () => [player("player_0", "Ana"), player("player_1", "Besi")];
 const room = { id: ROOM, code: "AAAAAA", gameMode: "free_for_all" as const, maxPlayers: 2 };
 
 const vote = (rt: TableRuntime, userId: string) =>
-  applyOrForward(rt, { kind: "rematchVote", roomId: ROOM, userId });
+  applyOrForward(rt, { kind: "rematchVote", roomId: ROOM, userId, wants: true });
 
 afterEach(() => {
   for (const userId of ["ana", "besi"]) clearAllTimersForUser(userId, ROOM);

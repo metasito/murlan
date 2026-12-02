@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { TableText } from "./TableText";
 import { Colors, Font, FontSize, Gradient, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, Type, withAlpha } from "@/lib/theme";
 import { tn, useTranslation } from "@/lib/i18n";
-import { a11yHidden, a11yState } from "@/lib/a11y";
+import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { useVoteTallyCues } from "./useVoteTallyCues";
@@ -210,21 +210,24 @@ export function BoardButton({
   testID: string;
   onPress: () => void;
   primary?: boolean;
-  /** The viewer's vote is in: the key reads as spent, not as the call to action, and stays pressed down. */
+  /** The viewer's vote is in: the key reads as cast, not as the call to action, and a tap withdraws it. */
   voted?: boolean;
   disabled?: boolean;
   live: boolean;
   unit: number;
 }) {
+  const { t } = useTranslation();
+  const hint = useA11yHint(voted ? t("matchBoard.withdrawVoteA11yHint") : undefined);
   const h = PX.btnH * u;
   const slop = Math.max(0, (TOUCH_TARGET_MIN - h) / 2);
   return (
     <Pressable
       testID={testID}
       onPress={onPress}
-      disabled={disabled || voted || !live}
+      disabled={disabled || !live}
       accessibilityLabel={a11yLabel ?? label}
-      {...a11yState({ role: "button", disabled: disabled || voted || !live, selected: voted })}
+      {...a11yState({ role: "button", disabled: disabled || !live, selected: voted })}
+      {...hint.props}
       style={{ height: h + 2 * slop, marginVertical: -slop, justifyContent: "center" }}
     >
       <View style={[styles.btnSeat, { borderRadius: Radius.key * u }]}>
@@ -254,6 +257,7 @@ export function BoardButton({
           </TableText>
         </View>
       </View>
+      {hint.node}
     </Pressable>
   );
 }

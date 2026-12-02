@@ -9,7 +9,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 21;
+export const PROTOCOL_VERSION = 22;
 export const MIN_PROTOCOL_VERSION = 14;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -152,8 +152,8 @@ export interface IntentSchemas {
   "room:start": typeof Inbound.RoomStartSchema;
   "game:play": typeof Inbound.GamePlaySchema;
   "game:pass": typeof Inbound.GamePassSchema;
-  "game:rematch_vote": typeof Inbound.NoPayloadSchema;
-  "game:end_match_vote": typeof Inbound.GameEndMatchVoteSchema;
+  "game:rematch_vote": typeof Inbound.GameVoteSchema;
+  "game:end_match_vote": typeof Inbound.GameVoteSchema;
   "game:rejoin": typeof Inbound.GameRejoinSchema;
   "game:reaction": typeof Inbound.GameReactionSchema;
   "game:exchange_give_card": typeof Inbound.GameExchangeGiveCardSchema;

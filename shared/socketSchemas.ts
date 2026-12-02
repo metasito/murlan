@@ -78,12 +78,13 @@ export const RoomStartSchema = z
   .transform((v) => v ?? {});
 
 /**
- * The vote to end a match a seat has been vacated from, as a toggle rather
- * than a second event. `wants` defaults to `true` when the field is absent —
- * an old native client, built before withdrawal existed, emits no payload at
- * all and must keep voting yes; it simply cannot withdraw until it updates.
+ * Both table votes — the rematch and the end of a match a seat has been
+ * vacated from — as a toggle rather than a second event. `wants` defaults to
+ * `true` when the field is absent — an old native client, built before
+ * withdrawal existed, emits no payload at all and must keep voting yes; it
+ * simply cannot withdraw until it updates.
  */
-export const GameEndMatchVoteSchema = z
+export const GameVoteSchema = z
   .union([z.undefined(), z.null(), z.looseObject({ wants: z.boolean().optional() })])
   .transform((v) => ({ wants: v?.wants ?? true }));
 

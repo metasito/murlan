@@ -14,7 +14,7 @@ import { applyOrForward } from "../../server/game/tableRouter.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
-import { GameEndMatchVoteSchema } from "../../shared/socketSchemas.ts";
+import { GameVoteSchema } from "../../shared/socketSchemas.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
@@ -299,6 +299,7 @@ describe("a match ended by the vote is never rematched (docs/GAME-RULES.md § De
         kind: "rematchVote",
         roomId: ROOM,
         userId: "alice",
+        wants: true,
       });
       assert.deepEqual(outcome, refuse("REMATCH_DECLINED"));
       assert.equal(game.gameState.exchangePhase, undefined, "nothing was dealt");
@@ -332,6 +333,7 @@ describe("a match ended by the vote is never rematched (docs/GAME-RULES.md § De
         kind: "rematchVote",
         roomId: ROOM,
         userId: "alice",
+        wants: true,
       });
       assert.deepEqual(outcome, refuse("REMATCH_DECLINED"));
     } finally {
@@ -341,15 +343,15 @@ describe("a match ended by the vote is never rematched (docs/GAME-RULES.md § De
   });
 });
 
-describe("GameEndMatchVoteSchema — an old client's absent payload must still vote yes", () => {
+describe("GameVoteSchema — an old client's absent payload must still vote yes", () => {
   test("no payload at all defaults to wants: true", () => {
-    assert.deepEqual(GameEndMatchVoteSchema.parse(undefined), { wants: true });
-    assert.deepEqual(GameEndMatchVoteSchema.parse(null), { wants: true });
-    assert.deepEqual(GameEndMatchVoteSchema.parse({}), { wants: true });
+    assert.deepEqual(GameVoteSchema.parse(undefined), { wants: true });
+    assert.deepEqual(GameVoteSchema.parse(null), { wants: true });
+    assert.deepEqual(GameVoteSchema.parse({}), { wants: true });
   });
 
   test("an explicit wants is respected either way", () => {
-    assert.deepEqual(GameEndMatchVoteSchema.parse({ wants: false }), { wants: false });
-    assert.deepEqual(GameEndMatchVoteSchema.parse({ wants: true }), { wants: true });
+    assert.deepEqual(GameVoteSchema.parse({ wants: false }), { wants: false });
+    assert.deepEqual(GameVoteSchema.parse({ wants: true }), { wants: true });
   });
 });

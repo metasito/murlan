@@ -22,6 +22,7 @@ interface Unresolved {
 interface Analysis {
   Ionicons: string[];
   unresolved: Unresolved[];
+  literals: unknown[];
 }
 
 test("every icon name the app uses exists in its family's glyphmap", () => {

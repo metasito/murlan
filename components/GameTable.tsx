@@ -67,7 +67,7 @@ import { useTranslation } from "@/lib/i18n";
 import { HudComboPill, PileNote, WindowTurnChip } from "@/components/table/notices/hud";
 import { tableConnection, type ConnectionNote } from "@/components/table/connectionNote";
 import { useCountdown } from "@/components/table/countdown";
-import { useDeviceOffline, useTableClaim } from "@/components/OfflineBanner";
+import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import {
   ControlRail,
   useFocusFade,
@@ -391,7 +391,7 @@ export function GameTable({
   const ownPill = connection?.state === "reconnecting" || connection?.state === "lost" || connection?.state === "back";
   const stackFocused = focusMode && !ownPill;
   const stackFadeStyle = useFocusFade(stackFocused);
-  useTableClaim(!stackFocused && !tableCovered);
+  useConnectionClaim(!stackFocused && !tableCovered);
 
   // ── Derived view of the game ────────────────────────────────────────────────
 

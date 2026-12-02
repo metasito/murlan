@@ -104,7 +104,7 @@ function CaptureHarness() {
             onPress={() => move(swing)}
             style={styles.swing}
           >
-            <Ionicons name="arrow-forward" size={SWING_GLYPH} color={Colors.textMuted} {...a11yHidden()} />
+            <Ionicons name="arrow-forward-outline" size={SWING_GLYPH} color={Colors.textMuted} {...a11yHidden()} />
           </Pressable>
           {gameState.lastPlayedCombination && (
             <Pressable
@@ -113,7 +113,7 @@ function CaptureHarness() {
               onPress={() => move(rethrow)}
               style={styles.swing}
             >
-              <Ionicons name="refresh" size={SWING_GLYPH} color={Colors.textMuted} {...a11yHidden()} />
+              <Ionicons name="refresh-outline" size={SWING_GLYPH} color={Colors.textMuted} {...a11yHidden()} />
             </Pressable>
           )}
         </View>

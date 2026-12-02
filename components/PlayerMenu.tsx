@@ -99,7 +99,7 @@ export function PlayerMenu({
   return (
     <>
       <IconButton
-        name="ellipsis-horizontal"
+        name="ellipsis-horizontal-outline"
         label={t("playerMenu.openA11yLabel", { username })}
         onPress={() => setStep("menu")}
         color={Colors.textMuted}

@@ -1,9 +1,9 @@
 // tests/native/matchBoardFinish.test.tsx — a lost match's board says where the viewer finished, as an
 // ordinal of the table's size, and the board's keys read as the table's keys do.
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { MatchBoardButtons, MatchWinnerBox, matchWinnerSpoken, type MatchWinner } from '@/components/table/matchBoard';
 import { t } from '@/lib/i18n';
 
@@ -53,14 +53,24 @@ describe('the match board, once the viewer has voted for the rematch', () => {
   it('wears the check of the vote notice, not the primary key fill', async () => {
     await render(<MatchBoardButtons actions={again(voted)} unit={1} live />);
     expect(screen.getByTestId('board-vote-check', HIDDEN)).toBeTruthy();
-    expect(screen.getByTestId('btn-rivincita', HIDDEN).props.accessibilityState).toMatchObject({ selected: true, disabled: true });
+    expect(screen.getByTestId('btn-rivincita', HIDDEN).props.accessibilityState).toMatchObject({ selected: true, disabled: false });
     expect(screen.queryByTestId('board-key-fill', HIDDEN)).toBeNull();
     expect(screen.getByText(t('roundOverOverlay.nextRoundWaiting', { count: 1, total: 2 }), HIDDEN)).toBeTruthy();
+  });
+
+  it('stays pressable, and says a tap withdraws the vote', async () => {
+    const onPress = jest.fn();
+    await render(<MatchBoardButtons actions={{ onHome: () => {}, again: { onPress, testID: 'btn-rivincita', tally: voted } }} unit={1} live />);
+    const key = screen.getByTestId('btn-rivincita', HIDDEN);
+    expect(key.props.accessibilityHint).toBe(t('matchBoard.withdrawVoteA11yHint'));
+    await fireEvent.press(key);
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the fill and no check before the vote', async () => {
     await render(<MatchBoardButtons actions={again({ ...voted, voted: false, votes: 0 })} unit={1} live />);
     expect(screen.queryByTestId('board-vote-check', HIDDEN)).toBeNull();
     expect(screen.getByTestId('board-key-fill', HIDDEN)).toBeTruthy();
+    expect(screen.getByTestId('btn-rivincita', HIDDEN).props.accessibilityHint).toBeUndefined();
   });
 });

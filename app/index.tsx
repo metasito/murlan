@@ -64,10 +64,10 @@ import { MenuButton } from "@/components/MenuButton";
 import { MenuCard } from "@/components/MenuCard";
 import { useEasedPadTop } from "@/components/MenuLayout";
 import { SLIDE_DURATION, TOP_GAP } from "@/components/NotificationBanner";
-import { useDeviceOffline } from "@/components/OfflineBanner";
+import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { SettingsModal } from "@/components/SettingsModal";
 import { Wordmark } from "@/components/Wordmark";
-import { a11yHidden, a11yState } from "@/lib/a11y";
+import { A11yStatus, a11yHidden, a11yState } from "@/lib/a11y";
 import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
 
 
@@ -326,6 +326,26 @@ function HomeModeTile({
         </MenuCard>
       </Pressable>
     </Animated.View>
+  );
+}
+
+const OFFLINE_ICON = 18;
+
+/** No connection, said where the ways to play are, with the one that still works named. */
+function HomeOfflineBanner() {
+  const { t } = useTranslation();
+  const title = t("offlineBanner.text");
+  const body = t("offlineBanner.homeBody");
+  return (
+    <View testID="home-offline-banner" style={styles.offlineBanner}>
+      <A11yStatus label={`${title}. ${body}`} role="alert" />
+      <Ionicons name="cloud-offline-outline" size={OFFLINE_ICON} color={Colors.dangerDim} {...a11yHidden()} />
+      <Text style={styles.offlineText} {...a11yHidden()}>
+        <Text style={styles.offlineTitle}>{title}</Text>
+        {" "}
+        <Text testID="home-offline-banner-body">{body}</Text>
+      </Text>
+    </View>
   );
 }
 
@@ -667,6 +687,7 @@ export default function HomeScreen() {
   // table and unmounts with the `(online)` route, so the only moment home can
   // trust is the one it is looked at.
   const homeFocused = useIsFocused();
+  useConnectionClaim(homeFocused);
   useEffect(() => {
     let cancelled = false;
     const read = homeFocused && user ? holdsLiveTable() : Promise.resolve(false);
@@ -867,6 +888,7 @@ export default function HomeScreen() {
             <View style={styles.playGroup}>
                       {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
               {hero}
+              {offline && <HomeOfflineBanner />}
               {tiles}
             </View>
             {nav}
@@ -893,6 +915,7 @@ export default function HomeScreen() {
         <View style={styles.playBlock}>
           {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
           {hero}
+          {offline && <HomeOfflineBanner />}
           {tiles}
           {user ? <HomePeople testID="home-people-pair" /> : null}
         </View>
@@ -967,6 +990,20 @@ const styles = StyleSheet.create({
   portraitNav: { paddingHorizontal: Spacing.lg, marginTop: Spacing.md },
 
   heroSublabel: { ...Type.caption, textAlign: "center" },
+
+  offlineBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.snug,
+    paddingVertical: Spacing.snug,
+    paddingHorizontal: Spacing.wide,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.redMuted,
+    borderWidth: HAIRLINE,
+    borderColor: Colors.dangerDim,
+  },
+  offlineText: { ...Type.caption, flex: 1, color: Colors.textSecondary },
+  offlineTitle: { fontFamily: Font.rajdhaniBold, fontSize: FontSize.md, color: Colors.text },
 
   tileGrid: { gap: Spacing.cosy },
   tileRow: { flexDirection: "row", gap: Spacing.cosy },

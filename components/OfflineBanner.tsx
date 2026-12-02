@@ -27,7 +27,7 @@ export function useDeviceOffline(): boolean {
   return isOffline;
 }
 
-let tables = 0;
+let claims = 0;
 const watchers = new Set<() => void>();
 const tell = () => watchers.forEach((w) => w());
 const watch = (w: () => void) => {
@@ -36,25 +36,28 @@ const watch = (w: () => void) => {
     watchers.delete(w);
   };
 };
-const tableOnScreen = () => tables > 0;
+const claimed = () => claims > 0;
 
-/** A table whose turn pill can be seen carries the connection in it (Q8), so the pill off the table yields to it. */
-export function useTableClaim(claim: boolean) {
+/**
+ * A screen that says the connection in its own layout — a table whose turn pill can be seen (Q8),
+ * home while it is in front — so the floating pill yields to it.
+ */
+export function useConnectionClaim(claim: boolean) {
   useEffect(() => {
     if (!claim) return;
-    tables += 1;
+    claims += 1;
     tell();
     return () => {
-      tables -= 1;
+      claims -= 1;
       tell();
     };
   }, [claim]);
 }
 
-/** `overTable`: drawn where no table can carry it, such as the settings sheet opened over one. */
+/** `overTable`: drawn where no claiming screen can carry it, such as the settings sheet opened over one. */
 export function OfflineBanner({ overTable = false }: { overTable?: boolean }) {
   const offline = useDeviceOffline();
-  const underTable = useSyncExternalStore(watch, tableOnScreen, tableOnScreen);
+  const underTable = useSyncExternalStore(watch, claimed, claimed);
   const insets = useSafeAreaInsets();
   const { width, height } = useOrientedWindow();
   const scale = tableScale({ width, height });

@@ -278,6 +278,7 @@ export const sq: Record<keyof typeof en, string> = {
 
   // ---------------------------------------------------------- offlineBanner.*
   "offlineBanner.text": "Pa internet",
+  "offlineBanner.homeBody": "Mund të luash kundër bot-ëve derisa të kthehet lidhja.",
 
   // -------------------------------------------------------- sessionReplaced.*
   "sessionReplaced.title": "Seanca u hap diku tjetër",
@@ -444,12 +445,13 @@ export const sq: Record<keyof typeof en, string> = {
   "scorePill.you": "Ti",
   "scorePill.standings": "Renditja",
   "scorePill.race": "Ndeshje deri në {{target}} pikë",
-  "scorePill.a11yLabel_one": "Ke {{count}} pikë nga {{target}}, vendi {{place}}.",
-  "seat.finishedA11yLabel": "Përfundoi në vendin {{place}}",
-  "scorePill.a11yLabel_other": "Ke {{count}} pikë nga {{target}}, vendi {{place}}.",
-  "scorePill.a11yRow_one": "{{place}}. {{name}}, {{count}} pikë.",
-  "scorePill.a11yRow_other": "{{place}}. {{name}}, {{count}} pikë.",
+  "scorePill.a11yLabel_one": "Ke {{count}} pikë nga {{target}}, vendi {{position}}.",
+  "seat.finishedA11yLabel": "Përfundoi në vendin {{position}}",
+  "scorePill.a11yLabel_other": "Ke {{count}} pikë nga {{target}}, vendi {{position}}.",
+  "scorePill.a11yRow_one": "{{position}}: {{name}}, {{count}} pikë.",
+  "scorePill.a11yRow_other": "{{position}}: {{name}}, {{count}} pikë.",
   "matchBoard.youWon": "Fitove",
+  "matchBoard.withdrawVoteA11yHint": "Prek përsëri për të tërhequr votën tënde.",
   "matchBoard.wins": "Fiton",
   "matchBoard.ratingLabel": "Vlerësimi yt",
   "matchBoard.provisional_one": "I përkohshëm – edhe 1 raund",

@@ -35,13 +35,13 @@ interface Props {
 }
 
 const ICON_MAP: Record<NotificationType, React.ComponentProps<typeof Ionicons>["name"]> = {
-  friend_request: "person-add",
-  friend_accepted: "people",
-  game_invite: "game-controller",
-  game_info: "information-circle",
-  game_error: "alert-circle",
+  friend_request: "person-add-outline",
+  friend_accepted: "people-outline",
+  game_invite: "game-controller-outline",
+  game_info: "information-circle-outline",
+  game_error: "alert-circle-outline",
   afk: "timer-outline",
-  connection: "wifi",
+  connection: "wifi-outline",
 };
 
 const COLOR_MAP: Record<NotificationType, string> = {
@@ -159,7 +159,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
 
   // Always render — animation controls visibility, never unmount
   const color = notification ? COLOR_MAP[notification.type] : Colors.gold;
-  const icon = notification ? ICON_MAP[notification.type] : "notifications";
+  const icon = notification ? ICON_MAP[notification.type] : "notifications-outline";
   const a11yLabel = notification
     ? `${notification.title}. ${notification.message}`
     : undefined;
@@ -201,7 +201,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
           </View>
         </Pressable>
         <IconButton
-          name="close"
+          name="close-outline"
           label={t("notificationBanner.closeA11yLabel")}
           onPress={handlePress}
           size={GLYPH}

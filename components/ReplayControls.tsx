@@ -204,28 +204,28 @@ export function ReplayTransport({
       style={[styles.transport, compact && styles.transportCompact]}
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
     >
-        <TransportKey name="arrow-back" label={t("common.back")} onPress={onQuit} />
+        <TransportKey name="arrow-back-outline" label={t("common.back")} onPress={onQuit} />
         {!compact && (
-          <TransportKey name="play-skip-back" label={t("replay.restartA11yLabel")} onPress={onRestart} />
+          <TransportKey name="play-skip-back-outline" label={t("replay.restartA11yLabel")} onPress={onRestart} />
         )}
-        <TransportKey name="chevron-back" label={t("replay.prevA11yLabel")} onPress={() => onStep(-1)} />
+        <TransportKey name="chevron-back-outline" label={t("replay.prevA11yLabel")} onPress={() => onStep(-1)} />
         <TransportKey
           name={playing ? "pause" : "play"}
           label={playing ? t("replay.pauseA11yLabel") : t("replay.playA11yLabel")}
           onPress={onTogglePlay}
           primary
         />
-        <TransportKey name="chevron-forward" label={t("replay.nextA11yLabel")} onPress={() => onStep(1)} />
+        <TransportKey name="chevron-forward-outline" label={t("replay.nextA11yLabel")} onPress={() => onStep(1)} />
         <TextButton
           label={t("replay.speedA11yLabel", { value: t("replay.speedValue", { n: speed }) })}
           text={t("replay.speedValue", { n: speed })}
           onPress={onCycleSpeed}
         />
         {moments.length > 0 && !compact && (
-          <TransportKey name="flash" label={t("replay.jumpA11yLabel")} onPress={onJump} />
+          <TransportKey name="flash-outline" label={t("replay.jumpA11yLabel")} onPress={onJump} />
         )}
         <TransportKey
-          name={movesOpen ? "list-circle" : "list"}
+          name={movesOpen ? "list-circle-outline" : "list-outline"}
           label={movesOpen ? t("replay.moveListCloseA11yLabel") : t("replay.movesToggleA11yLabel")}
           onPress={onToggleMoves}
         />
@@ -275,7 +275,7 @@ export function ReplayMoveList({
     <View {...veiled} style={styles.movePanel}>
       <View style={styles.movePanelHead}>
         <Text style={styles.movePanelTitle}>{t("replay.moveListTitle")}</Text>
-        <TransportKey name="close" label={t("replay.moveListCloseA11yLabel")} onPress={onClose} />
+        <TransportKey name="close-outline" label={t("replay.moveListCloseA11yLabel")} onPress={onClose} />
       </View>
       {rows.length === 0 ? (
         <Text style={styles.moveEmpty}>{t("replay.moveListEmpty")}</Text>

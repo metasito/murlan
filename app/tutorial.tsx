@@ -41,7 +41,7 @@ function FeedbackBox({ feedback }: { feedback: { ok: boolean; text: string } | n
           {...a11yHidden()}
         >
           <Ionicons
-            name={feedback.ok ? "checkmark-circle" : "close-circle"}
+            name={feedback.ok ? "checkmark-circle-outline" : "close-circle-outline"}
             size={18}
             color={feedback.ok ? Colors.success : Colors.dangerDim}
             {...a11yHidden()}

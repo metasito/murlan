@@ -19,13 +19,12 @@ import type { Outcome } from "../shared/refusal.ts";
 import { seatSocket } from "./seating.ts";
 import { rejoinFailure } from "./rejoinFailure.ts";
 import {
-  NoPayloadSchema,
   GamePlaySchema,
   GamePassSchema,
   GameRejoinSchema,
   GameReactionSchema,
   GameExchangeGiveCardSchema,
-  GameEndMatchVoteSchema,
+  GameVoteSchema,
 } from "../../shared/socketSchemas.ts";
 
 const GAME_ACTION_RATE_LIMIT = 60;
@@ -55,9 +54,9 @@ export function registerGameplayHandlers({ rt, socket, userId }: HandlerContext)
 
     onEvent(socket, "game:pass", GamePassSchema, atTable(({ turn }) => ({ kind: "move", move: { kind: "pass" }, turn })), { limit: GAME_ACTION_RATE_LIMIT, windowMs: 60_000 });
 
-    onEvent(socket, "game:rematch_vote", NoPayloadSchema, atTable(() => ({ kind: "rematchVote" })), { limit: 20, windowMs: 60_000 });
+    onEvent(socket, "game:rematch_vote", GameVoteSchema, atTable(({ wants }) => ({ kind: "rematchVote", wants })), { limit: 20, windowMs: 60_000 });
 
-    onEvent(socket, "game:end_match_vote", GameEndMatchVoteSchema, atTable(({ wants }) => ({ kind: "endMatchVote", wants })), { limit: 20, windowMs: 60_000 });
+    onEvent(socket, "game:end_match_vote", GameVoteSchema, atTable(({ wants }) => ({ kind: "endMatchVote", wants })), { limit: 20, windowMs: 60_000 });
 
     onEvent(
       socket,

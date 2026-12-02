@@ -72,7 +72,7 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
       </View>
       {/* Held open on a row with no replay too, so every row's points share one right edge. */}
       <View style={styles.trail} {...a11yHidden()}>
-        {hand.replayId !== null && <Ionicons name="play-circle" size={PLAY_ICON} color={Colors.gold} {...a11yHidden()} />}
+        {hand.replayId !== null && <Ionicons name="play-circle-outline" size={PLAY_ICON} color={Colors.gold} {...a11yHidden()} />}
       </View>
     </>
   );

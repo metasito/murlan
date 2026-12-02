@@ -15,7 +15,7 @@ const MODE_ICON = 16;
 const MODE_ICON_COMPACT = 14;
 
 export function ModeIcon({ mode, size, color }: { mode: GameMode; size: number; color: string }) {
-  return <Ionicons name={mode === "teams" ? "people" : "person"} size={size} color={color} {...a11yHidden()} />;
+  return <Ionicons name={mode === "teams" ? "people-outline" : "person-outline"} size={size} color={color} {...a11yHidden()} />;
 }
 
 export function SeatCountPicker({

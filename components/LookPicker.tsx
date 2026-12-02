@@ -62,7 +62,7 @@ function Option({
         {children}
         {selected && (
           <View style={styles.check}>
-            <Ionicons name="checkmark-circle" size={CHECK} color={Colors.goldLight} {...a11yHidden()} />
+            <Ionicons name="checkmark-circle-outline" size={CHECK} color={Colors.goldLight} {...a11yHidden()} />
           </View>
         )}
       </View>
