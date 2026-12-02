@@ -55,6 +55,10 @@ interface Doze {
   since: SharedValue<number>;
   /** When the sway next crosses a felt step, on the same clock. */
   wakeAt: SharedValue<number>;
+}
+
+/** What `untilRestPause` is asked of, on both platforms. */
+interface Rest {
   /** The rig's clock at the last touch or control. */
   touchedT: SharedValue<number>;
   paused: SharedValue<boolean>;
@@ -73,7 +77,7 @@ function catchUp(s: Lamp, doze: Doze, reduced: boolean): void {
   resumeLamp(s, (performance.now() - since) / 1000, reduced);
 }
 
-function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight>, stillLight: SharedValue<GlossLight>, shadeLevel: SharedValue<number>, reduced: SharedValue<boolean>, tracks: GlossTracks | undefined, hold: LampHold | undefined, doze: Doze | undefined, onHold: (() => void) | undefined) {
+function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight>, stillLight: SharedValue<GlossLight>, shadeLevel: SharedValue<number>, reduced: SharedValue<boolean>, tracks: GlossTracks | undefined, hold: LampHold | undefined, rest: Rest, doze: Doze | undefined, web: WebRest | undefined) {
   return (frame: FrameInfo): boolean => {
     "worklet";
     const s = lamp.value;
@@ -93,14 +97,17 @@ function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight
     if (level !== null) shadeLevel.value = level;
     if (hold && tracks && endsCarry(s, tracks.ends.value, reduced.value)) {
       hold.hold();
-      onHold?.();
+      web?.onHold();
       return false;
     }
-    if (doze && !reduced.value && isRested(s)) {
-      if (untilRestPause(s.t, doze.touchedT.value) === 0) {
-        doze.paused.value = true;
+    // On web only where the tracks cannot carry the sway (the fallback felt, or an end B given up): the rig steps it.
+    if (!reduced.value && isRested(s)) {
+      if (untilRestPause(s.t, rest.touchedT.value) === 0) {
+        rest.paused.value = true;
+        web?.halt();
         return false;
       }
+      if (!doze) return true;
       const now = performance.now();
       doze.since.value = now;
       doze.wakeAt.value = now + untilFeltStep(s) * 1000;
@@ -110,7 +117,7 @@ function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight
   };
 }
 
-/** Web: the tracks play on the compositor and no rig frame runs to see the rest deadline pass, so a timer armed as the rig holds asks `untilRestPause`. */
+/** Web: where the tracks carry the sway on the compositor no rig frame runs to see the rest deadline pass, so a timer armed as the rig holds asks `untilRestPause`. */
 interface WebRest {
   onHold(): void;
   /** Before a control carries the lamp on: a paused table plays again. */
@@ -120,7 +127,7 @@ interface WebRest {
   stop(): void;
 }
 
-function createWebRest(hold: LampHold, tracks: GlossTracks, touchedT: SharedValue<number>, paused: SharedValue<boolean>): WebRest {
+function createWebRest(hold: LampHold, tracks: GlossTracks, { touchedT, paused }: Rest): WebRest {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const halt = () => {
     const on = document.hidden || paused.value;
@@ -200,9 +207,9 @@ export function useLampRig({
   const touchedT = useSharedValue(0);
   const paused = useSharedValue(false);
   const wakeAt = useSharedValue(0);
-  const [doze] = useState<Doze | undefined>(() => (hold ? undefined : { since: dozeSince, wakeAt, touchedT, paused }));
-  const [webRest] = useState(() => (hold && tracks ? createWebRest(hold, tracks, touchedT, paused) : undefined));
-  const [step] = useState(() => lampStepper(lamp, glossLight, stillLight, shadeLevel, reduced, tracks, hold, doze, webRest?.onHold));
+  const [doze] = useState<Doze | undefined>(() => (hold ? undefined : { since: dozeSince, wakeAt }));
+  const [webRest] = useState(() => (hold && tracks ? createWebRest(hold, tracks, { touchedT, paused }) : undefined));
+  const [step] = useState(() => lampStepper(lamp, glossLight, stillLight, shadeLevel, reduced, tracks, hold, { touchedT, paused }, doze, webRest));
   const wake = useDuring(step, true);
   const [control] = useState(() => (apply: (s: Lamp) => void) => {
     "worklet";
