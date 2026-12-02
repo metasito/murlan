@@ -26,11 +26,13 @@ jest.mock('@/components/table/seats', () => mockProfiled('@/components/table/sea
 jest.mock('@/components/table/pile', () => mockProfiled('@/components/table/pile', ['PileLayer']));
 jest.mock('@/components/table/hand', () => mockProfiled('@/components/table/hand', ['StraightHand']));
 const mockStandings = new Set<object>();
+const mockPresses = new Set<object>();
 jest.mock('@/components/table/scorePill', () => {
   const R = jest.requireActual('react') as typeof React;
-  const actual = jest.requireActual('@/components/table/scorePill') as { ScorePill: React.ComponentType<{ standings: object }> };
-  const ScorePill = (p: { standings: object }) => {
+  const actual = jest.requireActual('@/components/table/scorePill') as { ScorePill: React.ComponentType<{ standings: object; onPress: object }> };
+  const ScorePill = (p: { standings: object; onPress: object }) => {
     mockStandings.add(p.standings);
+    mockPresses.add(p.onPress);
     return R.createElement(actual.ScorePill, p);
   };
   return { ...actual, ScorePill };
@@ -119,10 +121,12 @@ describe('one bot move', () => {
 
   it('renders the hand, the seats and the card art only on the commits that change them', async () => {
     mockStandings.clear();
+    mockPresses.clear();
     const costs = await costPerMove();
     const commits = total(costs, 'commits');
     expect(mockStandings.size).toBeGreaterThan(0);
     expect(mockStandings.size).toBeLessThanOrEqual(MOVES + 1);
+    expect(mockPresses.size).toBe(1);
     expect(total(costs, 'Svg')).toBeGreaterThan(0);
     expect(costs.filter((c) => c.Svg > c.art)).toEqual([]);
     expect(costs).toHaveLength(MOVES);
