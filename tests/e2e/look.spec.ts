@@ -29,33 +29,26 @@ const PICTURES: { name: string; open: (page: Page, baseURL: string) => Promise<v
   { name: "match-lost", open: matchLostTable, move: playLowest(1) },
 ];
 
-async function draw(page: Page, baseURL: string, { open, move, frames = SETTLE }: (typeof PICTURES)[number]) {
-  test.setTimeout(3 * 60_000);
-  await installVirtualClock(page, SEED);
-  await open(page, baseURL);
-  await stepUntil(page, () => page.evaluate(() => ((globalThis as { murlanShadowBuilds?: number }).murlanShadowBuilds ?? 0) > 0), "the Skia felt's shadows");
-  const felt = await stepFrames<string | undefined>(page, SETTLE, "window.murlanTrace.frames.at(-1)?.felt");
-  expect(felt.at(-1), "the felt drawn").toBe("skia");
-  if (move) {
-    await move(page);
-    await stepFrames(page, frames);
-  }
-  await page.waitForLoadState("networkidle");
-  // Laid at random on every load, so no picture holds them.
-  await page.addStyleTag({ content: UNLIT_AIR });
-}
-
-for (const picture of PICTURES) {
-  test(picture.name, async ({ page, baseURL }) => {
-    await draw(page, baseURL!, picture);
-    await expect(page).toHaveScreenshot(`${picture.name}.png`, EXACT);
+for (const { name, open, move, frames = SETTLE } of PICTURES) {
+  test(name, async ({ page, baseURL }) => {
+    test.setTimeout(3 * 60_000);
+    await installVirtualClock(page, SEED);
+    await open(page, baseURL!);
+    await stepUntil(page, () => page.evaluate(() => ((globalThis as { murlanShadowBuilds?: number }).murlanShadowBuilds ?? 0) > 0), "the Skia felt's shadows");
+    const felt = await stepFrames<string | undefined>(page, SETTLE, "window.murlanTrace.frames.at(-1)?.felt");
+    expect(felt.at(-1), "the felt drawn").toBe("skia");
+    if (move) {
+      await move(page);
+      await stepFrames(page, frames);
+    }
+    await page.waitForLoadState("networkidle");
+    // Laid at random on every load, so no picture holds them.
+    await page.addStyleTag({ content: UNLIT_AIR });
+    await expect(page).toHaveScreenshot(`${name}.png`, EXACT);
+    if (name !== "rest") return;
+    await page.addStyleTag({ content: FAINT_TINT });
+    await expect(page, "the same picture under a clear overlay").toHaveScreenshot("rest.png", EXACT);
+    await page.addStyleTag({ content: ":root { --tint: 0.02; }" });
+    await expect(page, "the picture faintly tinted").not.toHaveScreenshot("rest.png", EXACT);
   });
 }
-
-test("a faint recolour fails", async ({ page, baseURL }) => {
-  await draw(page, baseURL!, PICTURES[0]);
-  await page.addStyleTag({ content: FAINT_TINT });
-  await expect(page, "the same picture under a clear overlay").toHaveScreenshot("rest.png", EXACT);
-  await page.addStyleTag({ content: ":root { --tint: 0.02; }" });
-  await expect(page, "the picture tinted").not.toHaveScreenshot("rest.png", EXACT);
-});
