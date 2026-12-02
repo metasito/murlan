@@ -11,7 +11,7 @@ import { layoutHandRow } from "./handLayout.ts";
 import { CHIP_H, drawnDisc, SEAT_LABEL_ALIGN, SEAT_NAME_LINE, seatAnchor, seatLabelLeft, seatBadgeSlot, seatLabelW, seatNameRise, seatNameSet } from "./seatLayout.ts";
 import type { OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
-import { faceWordsWidth, noticeWidth, widestDigits, type NoticeContent, type NoticeLocale, type Pricing } from "./table/noticeWidth.ts";
+import { faceWordsWidth, noticeWidth, vacatedName, widestDigits, type NoticeContent, type NoticeLocale, type Pricing } from "./table/noticeWidth.ts";
 import { seatBadgeH } from "./table/noticeModel.ts";
 import { scorePillBox } from "./table/scorePillModel.ts";
 import type { EdgeInsets } from "./tableFrame.ts";
@@ -179,13 +179,13 @@ export function tableRects(input: {
     const who = state.seats[dir];
     if (!who?.badge) return null;
     const { kind } = who.badge;
-    const counted = (words: string): NoticeContent =>
-      kind === "vacated"
-        ? [{ runs: [{ run: "text:game.seatLeft", slots: [who.name] }] }]
-        : [{ runs: [{ run: "text:gameTable.seatReconnecting", slots: [words] }] }];
-    const shown = who.badge.kind === "reconnecting" ? String(who.badge.seconds) : "";
     const h = seatBadgeH(kind, scale);
     const slot = seatBadgeSlot(dir, scale, layout.nameInset[dir], h, rise(dir), layout.badgeRoom[dir]);
+    const counted = (words: string): NoticeContent =>
+      kind === "vacated"
+        ? [{ runs: [{ run: "text:game.seatLeft", slots: [vacatedName(who.name, locale, scale, slot.width)] }] }]
+        : [{ runs: [{ run: "text:gameTable.seatReconnecting", slots: [words] }] }];
+    const shown = who.badge.kind === "reconnecting" ? String(who.badge.seconds) : "";
     const widest = counted(widestDigits(kind, scale, shown.length));
     const w = noticeWidth(kind, locale, scale, widest, "snapped", slot.width);
     overcount[as] = w - noticeWidth(kind, locale, scale, counted(shown), "linear", slot.width);

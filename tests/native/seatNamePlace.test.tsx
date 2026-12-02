@@ -35,7 +35,8 @@ describe("a seat's name sits where tableRects places it", () => {
       expect(name.fontFamily).toBe(NOTICE_FACES[set.face].fontFamily);
       expect(name.fontSize).toBe(set.size);
       expect(name.letterSpacing).toBe(set.tracking);
-      expect(name.textTransform).toBe(set.upper ? 'uppercase' : 'none');
+      expect(set.upper).toBe(false);
+      expect(name.textTransform ?? 'none').toBe('none');
       await r.unmount();
     });
 
