@@ -3,9 +3,9 @@
 
 import { test, expect } from "./fixtures";
 import { exchangeSave, resumeSaved } from "./helpers/offlineSeed";
-import { tap } from "./helpers/press";
+import { tapPoint } from "./helpers/press";
 
-const KING_SPOKEN = "K di Picche";
+const KING = "hand-card-K_spades";
 
 const save = () =>
   exchangeSave({
@@ -23,12 +23,12 @@ test("a refused give nudges the card and pulses the prompt", async ({ page, base
   const prompt = page.getByTestId("exchange-prompt");
   await expect(prompt).toBeVisible({ timeout: 15_000 });
 
-  const king = page.getByRole("button", { name: KING_SPOKEN });
-  await king.waitFor();
+  const king = page.getByTestId(KING);
+  await expect(king).toBeAttached();
   await page.evaluate(() => {
     const w = window as unknown as { __seen: { dx: number; pulse: number } };
     w.__seen = { dx: 0, pulse: 1 };
-    const card = document.querySelector('[aria-label="K di Picche"]')!.closest('[data-testid^="hand-card-"]') as HTMLElement;
+    const card = document.querySelector('[data-testid="hand-card-K_spades"]') as HTMLElement;
     const pulse = document.querySelector('[data-testid="exchange-prompt-pulse"]') as HTMLElement;
     const left0 = card.getBoundingClientRect().left;
     const wide0 = pulse.getBoundingClientRect().width;
@@ -39,7 +39,8 @@ test("a refused give nudges the card and pulses the prompt", async ({ page, base
     };
     requestAnimationFrame(frame);
   });
-  await tap(page, king);
+  const box = (await king.boundingBox())!;
+  await tapPoint(page, box.x + box.width * 0.12, box.y + box.height * 0.3);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __seen: { dx: number } }).__seen.dx), "the refused card nudges").toBeGreaterThan(1);
   const seen = await page.evaluate(() => (window as unknown as { __seen: { pulse: number } }).__seen.pulse);
   expect(seen, "the prompt pulses").toBeGreaterThan(1.02);
