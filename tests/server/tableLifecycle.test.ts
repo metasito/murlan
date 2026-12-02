@@ -298,6 +298,20 @@ describe("the host starting another match at a table whose match is over", () =>
     assert.equal(sent.filter((e) => e.event === "game:vote_state").length, 1, "only the host's own start was announced");
   });
 
+  test("a second start landing while the first is being dealt is refused and casts no vote", async (t) => {
+    const { rt } = useTable(t);
+    const old = finished({ rematchVotes: new Set(["besi"]) });
+    const close = roomStore.closeForStart;
+    let second: unknown;
+    t.mock.method(roomStore, "closeForStart", async (...args: Parameters<typeof close>) => {
+      second = await startMatchAction(rt, start());
+      assert.equal(old.rematchVotes.size, 0);
+      return close(...args);
+    });
+    assert.deepEqual(await startMatchAction(rt, start()), { ok: true });
+    assert.deepEqual(second, refuse("MATCH_IN_PROGRESS"));
+  });
+
   test("a refused start gives the table its votes back to cast", async (t) => {
     const { rt } = useTable(t);
     const old = finished({ rematchVotes: new Set(["besi"]) });
