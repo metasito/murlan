@@ -8,7 +8,7 @@ import { a11yHidden, a11yState } from "@/lib/a11y";
 import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { useVoteTallyCues } from "./useVoteTallyCues";
-import { VOTED_GLYPH } from "./voteLook";
+import { VOTED_GLYPH, VOTED_INK } from "./voteLook";
 
 // The end-of-match board's own content, inside the score pill's board state: the mockup's
 // `.bx` winner box and `.bt` actions (#1267).
@@ -224,7 +224,7 @@ export function BoardButton({
       onPress={onPress}
       disabled={disabled || voted || !live}
       accessibilityLabel={a11yLabel ?? label}
-      {...a11yState({ role: "button", disabled: disabled || voted || !live })}
+      {...a11yState({ role: "button", disabled: disabled || voted || !live, selected: voted })}
       style={{ height: h + 2 * slop, marginVertical: -slop, justifyContent: "center" }}
     >
       <View style={[styles.btnSeat, { borderRadius: Radius.key * u }]}>
@@ -237,7 +237,7 @@ export function BoardButton({
           )}
           <View pointerEvents="none" style={TopEdgeLight} />
           {voted && (
-            <Ionicons testID="board-vote-check" name={VOTED_GLYPH} size={FontSize.sm * u} color={Colors.goldLit} {...a11yHidden()} />
+            <Ionicons testID="board-vote-check" name={VOTED_GLYPH} size={FontSize.sm * u} color={VOTED_INK} {...a11yHidden()} />
           )}
           <TableText
             {...a11yHidden()}
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   },
   btnPrimary: { borderColor: Colors.goldLit },
   btnVoted: { flexDirection: "row" },
-  btnTextVoted: { color: Colors.goldLit },
+  btnTextVoted: { color: VOTED_INK },
   btnText: { ...Type.key, color: Colors.gold },
   btnTextPrimary: { color: Colors.bg },
 });
