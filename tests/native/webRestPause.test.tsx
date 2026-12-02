@@ -19,13 +19,14 @@ const frames = (n: number) => act(async () => void jest.advanceTimersByTime(n * 
 const SECOND = Math.round(1000 / FRAME_MS);
 
 const held: { rig?: LampRig } = {};
-function Table({ pool = TABLE_CENTRE }: { pool?: Pool } = {}) {
+/** `endB` false is the fallback felt, or an end B given up: the rig steps the sway itself and never holds. */
+function Table({ pool = TABLE_CENTRE, endB = true }: { pool?: Pool; endB?: boolean } = {}) {
   const rig = useLampRig({ pool, deal: undefined, width: 874, height: 402, landing: useSharedValue(NO_LANDING) });
   useEffect(() => {
     held.rig = rig;
     // The felt's end B shows a rested lamp's end: what lets the web rig hold (`endsCarry`).
-    rig.tracks!.ends.set(1);
-  }, [rig]);
+    if (endB) rig.tracks!.ends.set(1);
+  }, [rig, endB]);
   return <MoteLayer rig={rig} />;
 }
 const rig = () => held.rig!;
@@ -142,6 +143,22 @@ describe('the web table at rest', () => {
       await playsAgain(view);
       await view.unmount();
     });
+  });
+
+  it('pauses the same where no end B lets the rig hold, and stops stepping it', async () => {
+    await setMotion('off');
+    const view = await restUntouched(<Table endB={false} />);
+    expect(rig().paused.value).toBe(true);
+    expect(rig().tracks!.halted()).toBe(true);
+    expect(motes(view).every((s) => s === 'paused')).toBe(true);
+    const t = rig().lamp.value.t;
+    await frames(2 * SECOND);
+    expect(rig().lamp.value.t).toBe(t);
+    await act(async () => rig().touch());
+    await frames(SECOND);
+    expect(rig().tracks!.halted()).toBe(false);
+    expect(rig().lamp.value.t).toBeGreaterThan(t);
+    await view.unmount();
   });
 
   it('a touch before the deadline puts the pause off by a whole REST_PAUSE_S', async () => {
