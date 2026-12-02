@@ -123,8 +123,8 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
   "components/table/matchBoard.tsx": {
     why: "the match board's own words; its BoardButton is imported by the vote notices",
     keys: [
-      "matchBoard.notRecorded", "matchBoard.provisional", "matchBoard.ratingLabel", "matchBoard.tooManyBots", "matchBoard.wins", "matchBoard.youWon",
-      "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel", "result.home", "result.matchDrawTitle", "result.matchOverTitle", "result.newMatch", "result.tableStops", "matchBoard.notRecordedSpoken", "matchBoard.ratingSpoken", "matchBoard.finished",
+      "room.botsUnrecordedNote", "matchBoard.provisional", "matchBoard.ratingLabel", "matchBoard.wins", "matchBoard.youWon",
+      "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel", "result.home", "result.matchDrawTitle", "result.matchOverTitle", "result.newMatch", "result.tableStops", "matchBoard.ratingSpoken", "matchBoard.finished",
     ],
     opaque: [],
   },

@@ -8,6 +8,7 @@ import { a11yHidden, a11yState } from "@/lib/a11y";
 import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { useVoteTallyCues } from "./useVoteTallyCues";
+import { VOTED_GLYPH } from "./voteLook";
 
 // The end-of-match board's own content, inside the score pill's board state: the mockup's
 // `.bx` winner box and `.bt` actions (#1267).
@@ -44,6 +45,7 @@ const PX = {
   btnH: 40,
   btnPadH: 18,
   btnGap: 10,
+  voteMarkGap: 6,
   actionsW: 264,
   rating: 118,
   ratingAround: 9,
@@ -65,7 +67,7 @@ const signed = (delta: number) => (delta < 0 ? `−${-delta}` : `+${delta}`);
 
 function ratingSpoken(rating: MatchRating | undefined, t: ReturnType<typeof useTranslation>["t"]): string[] {
   if (!rating) return [];
-  if ("notRecorded" in rating) return [t("matchBoard.notRecordedSpoken")];
+  if ("notRecorded" in rating) return [t("room.botsUnrecordedNote")];
   return [
     t("matchBoard.ratingLabel"),
     rating.rating === undefined
@@ -87,10 +89,7 @@ function MatchRatingSlot({ rating, unit: u }: { rating: MatchRating; unit: numbe
       ]}
     >
       {"notRecorded" in rating ? (
-        <>
-          <TableText style={[styles.label, small]}>{t("matchBoard.notRecorded")}</TableText>
-          <TableText style={[styles.label, small]}>{t("matchBoard.tooManyBots")}</TableText>
-        </>
+        <TableText style={[styles.label, small]}>{t("room.botsUnrecordedNote")}</TableText>
       ) : (
         <>
           <TableText style={[styles.label, small]}>{t("matchBoard.ratingLabel")}</TableText>
@@ -181,7 +180,7 @@ export function MatchBoardButtons({ actions, unit: u, live }: { actions: MatchBo
               ? t("roundOverOverlay.waitingA11yLabel", { count: tally.votes, total: tally.total })
               : t("roundOverOverlay.newMatchA11yLabel")
           }
-          disabled={tally?.voted}
+          voted={tally?.voted}
           onPress={actions.again.onPress}
           unit={u}
           live={live}
@@ -201,6 +200,7 @@ export function BoardButton({
   testID,
   onPress,
   primary = false,
+  voted = false,
   disabled = false,
   live,
   unit: u,
@@ -210,6 +210,8 @@ export function BoardButton({
   testID: string;
   onPress: () => void;
   primary?: boolean;
+  /** The viewer's vote is in: the key reads as spent, not as the call to action, and stays pressed down. */
+  voted?: boolean;
   disabled?: boolean;
   live: boolean;
   unit: number;
@@ -220,27 +222,31 @@ export function BoardButton({
     <Pressable
       testID={testID}
       onPress={onPress}
-      disabled={disabled || !live}
+      disabled={disabled || voted || !live}
       accessibilityLabel={a11yLabel ?? label}
-      {...a11yState({ role: "button", disabled: disabled || !live })}
+      {...a11yState({ role: "button", disabled: disabled || voted || !live })}
       style={{ height: h + 2 * slop, marginVertical: -slop, justifyContent: "center" }}
     >
       <View style={[styles.btnSeat, { borderRadius: Radius.key * u }]}>
         <View
           testID="board-key-face"
-          style={[styles.btn, primary && styles.btnPrimary, { height: h, borderRadius: Radius.key * u, paddingHorizontal: PX.btnPadH * u }]}
+          style={[styles.btn, primary && styles.btnPrimary, voted && styles.btnVoted, { height: h, borderRadius: Radius.key * u, paddingHorizontal: PX.btnPadH * u, gap: voted ? PX.voteMarkGap * u : 0 }]}
         >
-          {primary && (
-            <LinearGradient colors={Gradient.playButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          {primary && !voted && (
+            <LinearGradient testID="board-key-fill" colors={Gradient.playButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           )}
           <View pointerEvents="none" style={TopEdgeLight} />
+          {voted && (
+            <Ionicons testID="board-vote-check" name={VOTED_GLYPH} size={FontSize.sm * u} color={Colors.goldLit} {...a11yHidden()} />
+          )}
           <TableText
             {...a11yHidden()}
             testID="board-key-label"
             numberOfLines={1}
             style={[
               styles.btnText,
-              primary && styles.btnTextPrimary,
+              primary && !voted && styles.btnTextPrimary,
+              voted && styles.btnTextVoted,
               { fontSize: tableFontSize(FontSize.sm, u), letterSpacing: FontSize.sm * Tracking.caps * u },
             ]}
           >
@@ -282,6 +288,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bgSurface,
   },
   btnPrimary: { borderColor: Colors.goldLit },
+  btnVoted: { flexDirection: "row" },
+  btnTextVoted: { color: Colors.goldLit },
   btnText: { ...Type.key, color: Colors.gold },
   btnTextPrimary: { color: Colors.bg },
 });

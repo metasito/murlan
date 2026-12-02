@@ -50,7 +50,7 @@ describe('the match board, once the viewer has voted for the rematch', () => {
   const voted = { votes: 1, total: 2, voted: true };
   const again = (tally?: typeof voted) => ({ onHome: () => {}, again: { onPress: () => {}, testID: 'btn-rivincita', tally } });
 
-  it('wears the vote notice's check and not the primary key's fill', async () => {
+  it('wears the check of the vote notice, not the primary key fill', async () => {
     await render(<MatchBoardButtons actions={again(voted)} unit={1} live />);
     expect(screen.getByTestId('board-vote-check', HIDDEN)).toBeTruthy();
     expect(screen.queryByTestId('board-key-fill', HIDDEN)).toBeNull();

@@ -448,9 +448,6 @@ export const it: Record<keyof typeof en, string> = {
   "matchBoard.provisional_one": "Provvisorio – ancora 1 smazzata",
   "matchBoard.provisional_other": "Provvisorio – ancora {{count}} smazzate",
   "matchBoard.ratingSpoken": "{{delta}}, ora {{rating}}",
-  "matchBoard.notRecorded": "Smazzata non registrata",
-  "matchBoard.tooManyBots": "troppi bot al tavolo",
-  "matchBoard.notRecordedSpoken": "Questa smazzata non è stata registrata: troppi bot al tavolo.",
   "matchBoard.finished": "Tu · {{position}} su {{total}}",
 
   // ----------------------------------------------------- gameSettingsSheet.*
