@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { matchBoardFor, pillRace, pillRowName, scorePillStandings } from "../../lib/game/scorePill.ts";
+import { playerLabel } from "../../lib/game/playerLabel.ts";
 import type { TFn } from "../../lib/i18n.ts";
 
 const four = [
@@ -179,13 +180,13 @@ describe("matchBoardFor", () => {
     assert.deepEqual(board, {
       winnerKeys: ["player_0"],
       actions,
-      winner: { name: "Arta", mine: true, draw: false, line: "scorePill.race(21) · 21", rating: 7, finish: undefined },
+      winner: { name: playerLabel(true, "Arta", t), mine: true, draw: false, line: "scorePill.race(21) · 21", rating: 7, finish: undefined },
     });
   });
 
   test("a draw names every winner and gives the race alone", () => {
     const board = matchBoardFor({ standings: solo, players: four, winners: ["player_0", "player_2"], score: { target: 21 }, actions, t });
-    assert.deepEqual(board.winner, { name: "Arta · Besnik", mine: false, draw: true, line: "scorePill.race(21)", rating: undefined, finish: undefined });
+    assert.deepEqual(board.winner, { name: `${playerLabel(true, "Arta", t)} · Besnik`, mine: false, draw: true, line: "scorePill.race(21)", rating: undefined, finish: undefined });
   });
 
   test("a loss says where the viewer finished, and of how many", () => {
@@ -245,7 +246,7 @@ describe("matchBoardFor", () => {
     assert.equal(pillRace({ target: 21 }, t), "scorePill.race(21)");
     assert.equal(pillRace({ target: 21, single: true }, t), "result.singleRoundFormat");
     const mine = solo.rows.find((r) => r.mine)!;
-    assert.equal(pillRowName(mine, false, t), "Arta");
+    assert.equal(pillRowName(mine, false, t), playerLabel(true, "Arta", t));
     assert.equal(mine.initial, "A");
     const board = matchBoardFor({ standings: solo, players: four, winners: ["player_0"], score: { target: 21 }, actions, t });
     assert.equal(board.winner.name, pillRowName(mine, false, t));
