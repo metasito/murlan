@@ -26,6 +26,7 @@ import { keyboardBehavior } from "@/lib/device/keyboard";
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
+import { InlineError } from "@/components/InlineError";
 import { ModePicker, SeatCountPicker } from "@/components/lobbyPickers";
 import type { GameMode } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
@@ -128,13 +129,13 @@ export default function OnlineLobbyScreen() {
     <View style={sectionFlex}>
       <MenuCard title={t("onlineLobby.createRoomTitle")} style={isLandscape ? styles.compactCard : undefined}>
         <View style={isLandscape ? styles.optSectionLandscape : styles.optSection}>
-          <SectionLabel style={styles.optLabelSmall}>{t("onlineLobby.modeLabel")}</SectionLabel>
-          <ModePicker value={createMode} onChange={setCreateMode} seats={createPlayers} compact={isLandscape} />
+          <SectionLabel style={styles.optLabelSmall}>{t("lobby.playerCountLabel")}</SectionLabel>
+          <SeatCountPicker value={createPlayers} onChange={setCreatePlayers} mode={createMode} compact={isLandscape} />
         </View>
 
         <View style={isLandscape ? styles.optSectionLandscape : styles.optSection}>
-          <SectionLabel style={styles.optLabelSmall}>{t("onlineLobby.playersLabel")}</SectionLabel>
-          <SeatCountPicker value={createPlayers} onChange={setCreatePlayers} mode={createMode} compact={isLandscape} />
+          <SectionLabel style={styles.optLabelSmall}>{t("lobby.modeLabel")}</SectionLabel>
+          <ModePicker value={createMode} onChange={setCreateMode} seats={createPlayers} compact={isLandscape} />
         </View>
 
         <View style={{ marginTop: isLandscape ? Spacing.xs : Spacing.sm }}>
@@ -193,34 +194,8 @@ export default function OnlineLobbyScreen() {
           to rest on the create button and swallows its taps. `Alert` is not an
           option — react-native-web implements it as a no-op. */}
       {error && (
-        <View style={styles.errorBanner} accessibilityRole="alert">
-          <Ionicons
-            name="alert-circle"
-            size={16}
-            color={Colors.white}
-            {...a11yHidden()}
-          />
-          {/* Capped rather than free to wrap: this sits above a body that has
-              nowhere to scroll, so a long message would take its height out of
-              the cards below. */}
-          <Text style={styles.errorBannerText} numberOfLines={2}>
-            {error.text}
-          </Text>
-          {/* A floor-sized box laid out at the icon's size: a box taking its own room
-              would take the banner from 32pt to 60 on a single-line message. */}
-          <Pressable
-            onPress={() => clearError(error.seq)}
-            style={styles.errorBannerClose}
-            accessibilityRole="button"
-            accessibilityLabel={t("common.close")}
-          >
-            <Ionicons
-              name="close"
-              size={CLOSE_ICON}
-              color={Colors.white}
-              {...a11yHidden()}
-            />
-          </Pressable>
+        <View style={styles.errorSlot}>
+          <InlineError message={error.text} onDismiss={() => clearError(error.seq)} lines={2} />
         </View>
       )}
 
@@ -320,6 +295,7 @@ export default function OnlineLobbyScreen() {
                 label={t("onlineLobby.enter")}
                 onPress={handleJoin}
                 disabled={!canJoin}
+                reason={t("onlineLobby.roomCodeA11yHint")}
                 size={isLandscape ? "sm" : "md"}
               />
               <View style={styles.modalRow}>
@@ -328,6 +304,7 @@ export default function OnlineLobbyScreen() {
                     label={t("onlineLobby.watch")}
                     onPress={handleSpectate}
                     disabled={!canJoin}
+                    reason={t("onlineLobby.roomCodeA11yHint")}
                     variant="secondary"
                     size="sm"
                     hint={t("onlineLobby.watchA11yHint")}
@@ -345,28 +322,11 @@ export default function OnlineLobbyScreen() {
   );
 }
 
-const CLOSE_ICON = 16;
 const MODAL_MAX_W = 400;
 const MODAL_MAX_W_LANDSCAPE = 520;
 
 const styles = StyleSheet.create({
-  errorBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    backgroundColor: Colors.dangerScrim,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    marginBottom: Spacing.sm,
-  },
-  errorBannerClose: {
-    width: TOUCH_TARGET_MIN,
-    height: TOUCH_TARGET_MIN,
-    margin: -(TOUCH_TARGET_MIN - CLOSE_ICON) / 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  errorSlot: { marginBottom: Spacing.sm },
   joiningBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -382,13 +342,8 @@ const styles = StyleSheet.create({
     color: Colors.gold,
     flex: 1,
   },
-  errorBannerText: {
-    ...Type.body,
-    color: Colors.white,
-    flex: 1,
-  },
   body: { gap: Spacing.lg },
-  bodyPortrait: { flexGrow: 1, justifyContent: "center", paddingTop: Spacing.sm },
+  bodyPortrait: { flexGrow: 1, paddingTop: Spacing.xs },
   // No gap: the two spacers are the composition, and a gap between them and
   // the block is height taken off a body that cannot scroll.
   // `flexGrow`, not `flex: 1`: this is a scroll container's content, and a zero
@@ -397,6 +352,8 @@ const styles = StyleSheet.create({
   // window tall enough to have slack to give them.
   bodyLandscape: { gap: 0, flexGrow: 1 },
   contentWrapper: {
+    flexGrow: 1,
+    justifyContent: "space-evenly",
     gap: Spacing.md,
   },
   // A radio group and a single button have one right height, so the answer to a

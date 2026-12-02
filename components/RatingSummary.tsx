@@ -8,7 +8,7 @@ import type { RatingDto } from "@/shared/http";
 
 export function RatingSummary({ rating, style }: { rating: RatingDto; style?: StyleProp<ViewStyle> }) {
   const { t, tn } = useTranslation();
-  const season = t("ladder.seasonLabel", { season: formatSeason(rating.season, t) });
+  const season = t("ladder.seasonOfMonth", { month: formatSeason(rating.season, t) });
   const left = provisionalLeft(rating);
   const rounds =
     left === undefined ? t("ladder.roundsLabel", { n: rating.rounds }) : tn("ladder.provisional", left);

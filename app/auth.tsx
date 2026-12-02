@@ -22,7 +22,7 @@ import { useTranslation } from "@/lib/i18n";
 import { serverErrorMessage } from "@/lib/apiError";
 import { a11yHidden, useA11yHint } from "@/lib/a11y";
 import { EmptyBlock } from "@/components/StateBlock";
-import { destinationAfterAuth } from "@/lib/authRedirect";
+import { authReasonFor, destinationAfterAuth } from "@/lib/authRedirect";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
 import { Wordmark } from "@/components/Wordmark";
@@ -45,6 +45,7 @@ export default function AuthScreen() {
   const openLegalPage = useOpenLegalPage();
   const params = useLocalSearchParams<{ notice?: string; next?: string }>();
   const afterAuth = destinationAfterAuth(params.next);
+  const reason = authReasonFor(params.next);
   const [tab, setTab] = useState<Tab>("login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -115,7 +116,13 @@ export default function AuthScreen() {
       <View style={[styles.contentWrapper, isLandscape && styles.contentWrapperWide]}>
         <View style={[styles.header, isLandscape && styles.headerWide]}>
           <Wordmark width={WORDMARK_W} />
-          <Text style={styles.subtitle}>{t("auth.subtitle")}</Text>
+          <Text style={styles.subtitle}>
+            {reason
+              ? reason.key === "auth.joinCodeKept"
+                ? t(reason.key, reason.params)
+                : t(reason.key)
+              : t("auth.subtitle")}
+          </Text>
         </View>
 
         <MenuCard style={isLandscape ? styles.cardWide : styles.card} padding={isLandscape ? "md" : "lg"}>

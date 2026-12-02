@@ -195,6 +195,13 @@ export default function TutorialScreen() {
               {p}
             </Text>
           ))}
+          {beat.kind === "info" && beat.cards && (
+            <View style={styles.cardRow} {...a11yHidden()}>
+              {beat.cards.map((c) => (
+                <CardView key={c.id} card={c} scale={0.625} compact decorative />
+              ))}
+            </View>
+          )}
           {beat.kind === "info" && beat.clockSeconds !== undefined && (
             <View style={styles.clockRow}>
               <TurnChip
