@@ -119,3 +119,16 @@ test("subsetting is what makes the web build small, not a rounding error", () =>
   const BUDGET = 300_000;
   assert.ok(total < BUDGET, `${total} B of web fonts, over the ${BUDGET} B budget`);
 });
+
+test("each Rajdhani face carries the masculine ordinal indicator the place labels are spelled with", async () => {
+  for (const font of fonts.filter((f) => f.pkg.endsWith("rajdhani"))) {
+    const shipped = await cmapCodepoints(readFileSync(path.join(fontsDir, `${font.family}.woff2`)));
+    assert.ok(shipped.has(0x00ba), `${font.family}.woff2 has no glyph for U+00BA (º)`);
+  }
+});
+
+test("no catalogue spells a place with the degree sign", () => {
+  for (const locale of SUPPORTED_LOCALES)
+    for (const [key, text] of Object.entries(catalogs[locale] as Record<string, string>))
+      assert.ok(!/[\d}]\u00b0/u.test(text), `${locale} ${key} writes an ordinal with U+00B0: use U+00BA`);
+});
