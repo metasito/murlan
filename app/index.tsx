@@ -19,7 +19,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Path } from "react-native-svg";
-import { getLattice } from "@/components/cardFaceModel";
+import { getLattice, tableScale } from "@/components/cardFaceModel";
 import { Avatar } from "@/components/Avatar";
 import { DEFAULT_CARD_BACK } from "@/lib/cosmetics";
 import { CardBacks } from "@/lib/tokens";
@@ -39,7 +39,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { queryKey, useApi } from "@/lib/queries";
 import { useAuth } from "@/context/AuthContext";
 import { useLocalSession } from "@/context/gameHooks";
-import { useNotification } from "@/context/NotificationContext";
+import { useBannerBottom, useNotification } from "@/context/NotificationContext";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useInvites } from "@/context/SocketContext";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -62,6 +62,10 @@ import {
 import { useTranslation } from "@/lib/i18n";
 import { MenuButton } from "@/components/MenuButton";
 import { MenuCard } from "@/components/MenuCard";
+import { useEasedPadTop } from "@/components/MenuLayout";
+import { SLIDE_DURATION, TOP_GAP } from "@/components/NotificationBanner";
+import { useDeviceOffline, useTableClaim } from "@/components/OfflineBanner";
+import { OfflinePill } from "@/components/table/notices/hud";
 import { SettingsModal } from "@/components/SettingsModal";
 import { Wordmark } from "@/components/Wordmark";
 import { a11yHidden, a11yState } from "@/lib/a11y";
@@ -255,11 +259,14 @@ const ACCOUNT_DESTINATION = { friends: "/(online)", online: "/(online)/quickmatc
 function HomeModeTile({
   label,
   reason,
+  offlineReason,
   icon,
   onPress,
   step,
 }: {
   label: string;
+  /** Set when the way needs the network and there is none: disabled, with this said under the label. */
+  offlineReason?: string;
   /** Set when the way is behind an account: it stays tappable and leads to
       sign-in, and the reason is spoken while sighted players read the lock. */
   reason?: string;
@@ -269,7 +276,8 @@ function HomeModeTile({
 }) {
   const entrance = useEntrance(step);
   const { style: pressed, press } = usePressScale();
-  const locked = reason !== undefined;
+  const unreachable = offlineReason !== undefined;
+  const locked = reason !== undefined || unreachable;
 
   return (
     <Animated.View style={[styles.tileSlot, entrance, pressed]}>
@@ -280,14 +288,20 @@ function HomeModeTile({
           uiFeedback("light");
           onPress();
         }}
-        accessibilityLabel={locked ? `${label}. ${reason}` : label}
-        {...a11yState({ role: "button" })}
+        disabled={unreachable}
+        accessibilityLabel={locked ? `${label}. ${offlineReason ?? reason}` : label}
+        {...a11yState({ role: "button", disabled: unreachable })}
         style={({ pressed: down }) => [styles.tile, down && styles.pressed]}
       >
         <MenuCard muted={locked} style={styles.tileCard} contentStyle={styles.tileContent}>
           {locked ? (
             <View style={styles.tileLock} {...a11yHidden()}>
-              <Ionicons name="lock-closed" size={LOCK_ICON} color={Colors.textSecondary} {...a11yHidden()} />
+              <Ionicons
+                name={unreachable ? "cloud-offline" : "lock-closed"}
+                size={LOCK_ICON}
+                color={Colors.textSecondary}
+                {...a11yHidden()}
+              />
             </View>
           ) : null}
           <View style={[styles.tileDisc, locked && styles.tileDiscLocked]} {...a11yHidden()}>
@@ -305,6 +319,11 @@ function HomeModeTile({
           >
             {label}
           </Text>
+          {unreachable ? (
+            <Text {...a11yHidden()} style={styles.tileReason} numberOfLines={1}>
+              {offlineReason}
+            </Text>
+          ) : null}
         </MenuCard>
       </Pressable>
     </Animated.View>
@@ -633,7 +652,10 @@ export default function HomeScreen() {
   const { invites: gameInvites } = useInvites();
   const { t } = useTranslation();
   const isLandscape = useIsLandscape();
-  const { width: windowWidth } = useOrientedWindow();
+  const { width: windowWidth, height: windowHeight } = useOrientedWindow();
+  const offline = useDeviceOffline();
+  useTableClaim(offline);
+  const bannerBottom = useBannerBottom();
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [activeRoom, setActiveRoom] = useState(false);
   // Re-read on focus rather than from a context: `OnlineGameContext` holds the
@@ -708,10 +730,12 @@ export default function HomeScreen() {
   // against the browser's raw edge is not a safe area, it's a missing margin.
   const topPad = Math.max(insets.top, Spacing.roomy);
   const bottomPad = Math.max(insets.bottom, Spacing.roomy);
+  // The banner floats over the navigator, so home lays itself out under it unless told.
+  const padTopStyle = useEasedPadTop(topPad, Math.max(0, bannerBottom + TOP_GAP - topPad), SLIDE_DURATION);
   const leftPad = isLandscape ? insets.left : 0;
   const rightPad = isLandscape ? insets.right : 0;
 
-  const menu = homeMenu({ savedGame: hasSavedGame, account: !!user, activeRoom });
+  const menu = homeMenu({ savedGame: hasSavedGame, account: !!user, activeRoom, offline });
   // The most recent, because an invitation that has just arrived is the one
   // the player is looking for. `SocketContext` appends.
   const invite = gameInvites.at(-1) ?? null;
@@ -769,6 +793,12 @@ export default function HomeScreen() {
     />
   );
 
+  const pill = offline ? (
+    <View style={styles.offlinePill}>
+      <OfflinePill scale={tableScale({ width: windowWidth, height: windowHeight })} />
+    </View>
+  ) : null;
+
   const rows = tileRows(menu.tiles, isLandscape);
   const tiles = (
     <View style={styles.tileGrid}>
@@ -779,6 +809,7 @@ export default function HomeScreen() {
               key={tile.action}
               label={label[tile.action]}
               reason={tile.locked ? t("home.requiresAccount") : undefined}
+              offlineReason={tile.unreachable ? t("offlineBanner.text") : undefined}
               icon={TILE_ICONS[tile.action]}
               onPress={tile.locked ? signInFor(ACCOUNT_DESTINATION[tile.action as "friends" | "online"]) : go[tile.action]}
               step={STEP_TILES + r * rows[0].length + i}
@@ -815,10 +846,11 @@ export default function HomeScreen() {
 
   if (isLandscape) {
     return (
-      <View
+      <Animated.View
         style={[
           styles.container,
-          { paddingTop: topPad, paddingBottom: bottomPad, paddingLeft: leftPad, paddingRight: rightPad },
+          { paddingBottom: bottomPad, paddingLeft: leftPad, paddingRight: rightPad },
+          padTopStyle,
         ]}
       >
         {backdrop}
@@ -834,6 +866,7 @@ export default function HomeScreen() {
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.playGroup}>
+              {pill}
               {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
               {hero}
               {tiles}
@@ -842,14 +875,15 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
         <SettingsModal visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
-      </View>
+      </Animated.View>
     );
   }
 
   return (
-    <View style={[styles.container, { paddingTop: topPad, paddingBottom: bottomPad }]}>
+    <Animated.View style={[styles.container, { paddingBottom: bottomPad }, padTopStyle]}>
       {backdrop}
       <HomeTopBar />
+      {pill}
 
       {/* Logo and play are one group, centred in what the bars leave: the
           slack falls above the logo and below the tiles, never between. */}
@@ -869,7 +903,7 @@ export default function HomeScreen() {
 
       <View style={styles.portraitNav}>{nav}</View>
       <SettingsModal visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
-    </View>
+    </Animated.View>
   );
 }
 
@@ -1038,12 +1072,14 @@ const styles = StyleSheet.create({
     borderWidth: HAIRLINE,
     borderColor: Colors.goldSoft,
   },
+  tileReason: { ...Type.caption, color: Colors.textMuted, textAlign: "center" },
+  offlinePill: { alignItems: "center" },
   pillText: { ...Type.label, color: Colors.text },
   pillBadge: {
     minWidth: BADGE_SIZE,
     height: BADGE_SIZE,
     borderRadius: Radius.full,
-    backgroundColor: Colors.danger,
+    backgroundColor: Colors.gold,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: Spacing.xs,
@@ -1052,7 +1088,7 @@ const styles = StyleSheet.create({
   badgeText: {
     fontFamily: Font.interSemiBold,
     fontSize: FontSize.xxs,
-    color: Colors.white,
+    color: Colors.bg,
   },
 
   // The field clips, never a card: a card past the edge widens the page into a sideways scroll.

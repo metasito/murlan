@@ -31,6 +31,7 @@ export function over(base: string, top: string, alpha: number): string {
 }
 
 const GOLD = '#C9A84C';
+const PEWTER = '#BFC3C8';
 const SURFACE = '#0E2920';
 const SUCCESS = '#4CAF50';
 const DANGER = '#C62828';
@@ -157,12 +158,12 @@ export const Colors = {
   bombText:     '#FF8080',
   bombFill:    'rgba(255,80,80,0.22)',
 
-  podiumGold:   '#C9A84C',
-  podiumSilver: '#C0C0C0',
+  podiumGold:   GOLD,
+  podiumSilver: PEWTER,
   podiumBronze: '#CD7F32',
 };
 
-export const Pewter = '#BFC3C8';
+export const Pewter = PEWTER;
 
 /** A team's colour, the same on every screen. */
 export const TeamColor = { A: Colors.gold, B: Pewter } as const;
