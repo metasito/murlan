@@ -61,6 +61,50 @@ test("each shipped face draws every catalogue string in the case the app draws i
   }
 });
 
+const ORDINAL_MARKS = /[°ºª]/gu;
+
+/** Each ordinal mark the catalogue writes that a display face's own source cannot draw: those fall back to another face. */
+async function ordinalsOutsideDisplayFaces(marks: Set<string>): Promise<string[]> {
+  const display = fonts.filter((f) => f.family.startsWith("Rajdhani"));
+  assert.ok(display.length > 0, "no Rajdhani face is shipped: the check is not looking");
+  const missing = new Set<string>();
+  for (const font of display) {
+    const source = await cmapCodepoints(readFileSync(require.resolve(`${font.pkg}/${font.weight}/${font.family}.ttf`)));
+    for (const mark of marks) if (!source.has(mark.codePointAt(0)!)) missing.add(mark);
+  }
+  return [...missing];
+}
+
+const catalogueOrdinals = () => {
+  const marks = new Set<string>();
+  for (const locale of SUPPORTED_LOCALES)
+    for (const text of Object.values(catalogs[locale] as Record<string, string>)) for (const m of text.match(ORDINAL_MARKS) ?? []) marks.add(m);
+  return marks;
+};
+
+test("every ordinal mark the catalogue writes is one the display face draws", async () => {
+  const marks = catalogueOrdinals();
+  assert.ok(marks.size > 0, "no catalogue string carries an ordinal mark: the check is not looking");
+  assert.deepEqual(await ordinalsOutsideDisplayFaces(marks), []);
+});
+
+test("an ordinal mark the display face lacks is caught", async () => {
+  assert.deepEqual(await ordinalsOutsideDisplayFaces(new Set(["º"])), ["º"]);
+});
+
+test("a sentence takes its place's ordinal from positionLabel, never writes the mark after a placeholder", () => {
+  const owner = /^result\.position\d$/;
+  const restated: string[] = [];
+  let owned = 0;
+  for (const locale of SUPPORTED_LOCALES)
+    for (const [key, text] of Object.entries(catalogs[locale] as Record<string, string>)) {
+      if (owner.test(key)) owned += 1;
+      else if (/\}\}[°ºª]/u.test(text)) restated.push(`${locale}:${key}`);
+    }
+  assert.equal(owned, 4 * SUPPORTED_LOCALES.length, "the ordinal's owner keys are gone: the check is not looking");
+  assert.deepEqual(restated, []);
+});
+
 test("a face subset without one needed glyph is caught", async () => {
   const needed = subsetCharacters(repoRoot) as string;
   const [font] = fonts;
