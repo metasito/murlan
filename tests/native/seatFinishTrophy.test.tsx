@@ -9,6 +9,7 @@ import { render, screen } from '@testing-library/react-native';
 import { TeamColor } from '@/lib/theme';
 
 import { t } from '@/lib/i18n';
+import { positionLabel } from '@/lib/placement';
 import { OpponentSeat } from '@/components/table/seats';
 import type { Player } from '@/lib/game/gameEngine';
 import { setMotion } from './harness/env';
@@ -27,7 +28,7 @@ describe('the finished-seat trophy', () => {
   it('shows a trophy in the count bubble once the seat has gone out', async () => {
     const r = await render(<OpponentSeat place="top" player={player(1)} isActive={false} cardCount={0} />);
     expect(screen.getByTestId('seat-finish-trophy', { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getByLabelText(t('seat.finishedA11yLabel', { place: 1 }))).toBeTruthy();
+    expect(screen.getByLabelText(t('seat.finishedA11yLabel', { position: positionLabel(1, t) }))).toBeTruthy();
     await r.unmount();
   });
 
@@ -35,7 +36,7 @@ describe('the finished-seat trophy', () => {
     const r = await render(<OpponentSeat place="left" player={player(place)} isActive={false} cardCount={0} />);
     expect(screen.queryByTestId('seat-finish-trophy', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId('seat-finish-place', { includeHiddenElements: true }).props.children).toBe(t(`result.position${place}` as 'result.position2'));
-    expect(screen.getByLabelText(t('seat.finishedA11yLabel', { place }))).toBeTruthy();
+    expect(screen.getByLabelText(t('seat.finishedA11yLabel', { position: positionLabel(place, t) }))).toBeTruthy();
     await r.unmount();
   });
 

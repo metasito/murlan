@@ -9,6 +9,7 @@ import { getAnimatedStyle } from './harness/animatedStyle';
 import { GameTable } from '@/components/GameTable';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t, tn } from '@/lib/i18n';
+import { positionLabel } from '@/lib/placement';
 import { motionMs } from '@/lib/tokens';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { playerLabel } from '@/lib/game/playerLabel';
@@ -68,7 +69,7 @@ const press = async (node: ReturnType<typeof screen.getByTestId>) => {
     jest.advanceTimersByTime(motionMs('shift', true) + FRAME_MS);
   });
 };
-const row = (place: number, name: string, points: number) => tn('scorePill.a11yRow', points, { place, name });
+const row = (place: number, name: string, points: number) => tn('scorePill.a11yRow', points, { position: positionLabel(place, t), name });
 const standingsSaying = (rows: string[]) => [t('scorePill.standings'), ...rows].join(' ');
 // RNTL judges hiddenness by the mount-time style; the panel's `display` is animated, so read it live.
 const shownStandings = (label: string) => {
@@ -91,7 +92,7 @@ describe('the score pill', () => {
 
   it('is one button naming your points and place, closed', async () => {
     const r = await render(table());
-    expect(pill().props.accessibilityLabel).toBe(tn('scorePill.a11yLabel', 7, { target: 21, place: 3 }));
+    expect(pill().props.accessibilityLabel).toBe(tn('scorePill.a11yLabel', 7, { target: 21, position: positionLabel(3, t) }));
     expect(pill().props.accessibilityRole).toBe('button');
     expect(pill().props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
     expect(screen.queryByLabelText(new RegExp(`^${t('scorePill.standings')} `))).toBeNull();
@@ -113,7 +114,7 @@ describe('the score pill', () => {
 
   it('reads one row per team in teams mode, partners summed', async () => {
     const r = await render(table({ teams: true }));
-    expect(pill().props.accessibilityLabel).toBe(tn('scorePill.a11yLabel', 16, { target: 21, place: 1 }));
+    expect(pill().props.accessibilityLabel).toBe(tn('scorePill.a11yLabel', 16, { target: 21, position: positionLabel(1, t) }));
     await press(pill());
     const team = (x: string) => t('lobby.team', { team: x });
     shownStandings(standingsSaying([row(1, team('A'), 16), row(2, team('B'), 15)]));

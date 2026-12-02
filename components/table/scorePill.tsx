@@ -237,12 +237,12 @@ export function ScorePill({
   const { fit } = scorePillOpen(anchor);
   const mine = standings.mine;
   const label = mine
-    ? tn("scorePill.a11yLabel", mine.total, { target, place: mine.place })
+    ? tn("scorePill.a11yLabel", mine.total, { target, position: positionLabel(mine.place, t) })
     : t("scorePill.standings");
   const spokenStandings = [
     ...(match && boardFilled ? [matchWinnerSpoken(match.winner, t)] : []),
     t("scorePill.standings"),
-    ...standings.rows.map((row) => tn("scorePill.a11yRow", row.total, { place: row.place, name: nameOf(row) })),
+    ...standings.rows.map((row) => tn("scorePill.a11yRow", row.total, { position: positionLabel(row.place, t), name: nameOf(row) })),
   ].join(" ");
 
   const small = tableFontSize(FontSize.xs, u);
