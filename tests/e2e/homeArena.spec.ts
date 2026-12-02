@@ -110,11 +110,14 @@ test("signed out, the account-only tiles are locked but lead to sign-in", async 
   // The icon discs of one row start at one height whatever the label wraps to.
   const discTops = await page.locator(TILE).evaluateAll((els) =>
     els.map((el) => {
-      const icons = el.querySelectorAll("svg");
-      const icon = icons[icons.length - 1];
-      return Math.round(icon.getBoundingClientRect().top - el.getBoundingClientRect().top);
+      const disc = [...el.querySelectorAll<HTMLElement>("*")].find((d) => {
+        const r = d.getBoundingClientRect();
+        return Math.round(r.width) === 48 && Math.round(r.height) === 48;
+      });
+      return disc ? Math.round(disc.getBoundingClientRect().top - el.getBoundingClientRect().top) : -1;
     })
   );
+  expect(discTops, "every tile has its 48pt icon disc").not.toContain(-1);
   expect(new Set(discTops).size, `icon offsets differ across tiles: ${discTops}`).toBe(1);
 
   await page.locator(TILE).nth(1).click();

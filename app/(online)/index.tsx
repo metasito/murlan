@@ -352,6 +352,8 @@ const styles = StyleSheet.create({
   // window tall enough to have slack to give them.
   bodyLandscape: { gap: 0, flexGrow: 1 },
   contentWrapper: {
+    flexGrow: 1,
+    justifyContent: "space-evenly",
     gap: Spacing.md,
   },
   // A radio group and a single button have one right height, so the answer to a
