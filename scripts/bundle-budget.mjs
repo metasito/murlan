@@ -99,7 +99,8 @@ export function skiaViewApiCheck(dir) {
         ok: false,
         message:
           "No bundle file assigns SkiaViewApi: NativeSkiaModule.web's side effect was tree-shaken away.\n" +
-          "Keep `void skiaViewApi` in components/table/feltSkiaBoundary.tsx.",
+          "Keep `void skiaViewApi` in components/table/feltSkiaBoundary.tsx,\n" +
+          "or SKIA_VIEW_API_MARK no longer matches NativeSkiaModule.web in @shopify/react-native-skia; update the regex.",
       };
 }
 
