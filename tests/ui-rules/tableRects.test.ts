@@ -219,7 +219,7 @@ describe("a seat's badge is drawn whole", () => {
       const t = tableRects({ ...c.vp, insets: INSETS["0/0"], locale: c.locale, state: { ...DEALT, seats: { top: { ...FULL.top, name: LONGEST_USERNAME, badge: c.badge }, left: { ...FULL.left, name: LONGEST_USERNAME, badge: c.badge }, right: { ...FULL.right, name: LONGEST_USERNAME, badge: c.badge } }, chips: { combo: [], turn: [] } } });
       for (const name of ["badgeTop", "badgeLeft", "badgeRight"] as const) {
         assert.ok(t.rects[name]!.w <= SEAT_BADGE_SLOT_W * t.layout.scale + 1e-6, `${c.vp.name}, ${c.locale}: ${name} is ${t.rects[name]!.w} wide`);
-        assert.equal(t.capped[name], true);
+        assert.equal(t.capped[name], undefined, `${c.vp.name}, ${c.locale}: ${name} is held to its room's edge, not cut to fit it`);
       }
       assert.deepEqual(brokenRules(t).filter((rule) => rule.includes("badge")), [], `${c.vp.name}, ${c.locale}: a cut badge touches something`);
     }
