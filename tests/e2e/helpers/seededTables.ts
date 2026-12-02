@@ -51,8 +51,8 @@ const outInOrder = (save: OfflineSave, ...seats: number[]) => {
   Object.assign(save.gameState, { finishingOrder: seats.map((seat) => `player_${seat}`) });
 };
 
-/** One move from a round you win: you and besnik out, luan on move with his last card, the 2c, over gent's 9h. */
-export const roundWonTable = (page: Page, baseURL: string) => {
+/** One move from a match you win: you and besnik out, luan on move with his last card, the 2c, over gent's 9h. */
+export const matchWonTable = (page: Page, baseURL: string) => {
   const save = offlineSave({ seats: 4, turn: SEAT.luan, scores: scoresBy({ you: 19, besnik: 17, luan: 14, gent: 13 }), holding: [
     [], ["2_clubs"], [], ["3_clubs", "4_diamonds", "5_spades", "6_hearts"],
   ] });
@@ -60,8 +60,8 @@ export const roundWonTable = (page: Page, baseURL: string) => {
   return pileTable(page, baseURL, save, ["9_hearts"], SEAT.gent);
 };
 
-/** One move from a round you lose: besnik and luan out, your last card the Ks, over gent's Jh. */
-export const roundLostTable = (page: Page, baseURL: string) => {
+/** One move from a match you lose: besnik and luan out, your last card the Ks, over gent's Jh. */
+export const matchLostTable = (page: Page, baseURL: string) => {
   const save = offlineSave({ seats: 4, turn: SEAT.you, scores: scoresBy({ you: 19, besnik: 19, luan: 14, gent: 13 }), holding: [
     ["K_spades"], [], [], ["3_clubs", "4_diamonds", "5_spades"],
   ] });
@@ -69,8 +69,8 @@ export const roundLostTable = (page: Page, baseURL: string) => {
   return pileTable(page, baseURL, save, ["J_hearts"], SEAT.gent);
 };
 
-/** One move from a match you win: you and gent out, besnik on move with his last card, the Kd, over luan's 8c. */
-export const matchWonTable = (page: Page, baseURL: string) => {
+/** One move from a round you win: you and gent out, besnik on move with his last card, the Kd, over luan's 8c. */
+export const roundWonTable = (page: Page, baseURL: string) => {
   const save = offlineSave({ seats: 4, turn: SEAT.besnik, scores: scoresBy({ you: 15, besnik: 16, luan: 11, gent: 10 }), holding: [
     [], ["3_clubs", "4_diamonds", "5_spades", "6_hearts", "9_spades"], ["K_diamonds"], [],
   ] });
@@ -78,8 +78,8 @@ export const matchWonTable = (page: Page, baseURL: string) => {
   return pileTable(page, baseURL, save, ["8_clubs"], SEAT.luan);
 };
 
-/** One move from a match you lose: luan and besnik out, gent on move with his last card, the Ac, over your 7c. */
-export const matchLostTable = (page: Page, baseURL: string) => {
+/** One move from a round you lose: luan and besnik out, gent on move with his last card, the Ac, over your 7c. */
+export const roundLostTable = (page: Page, baseURL: string) => {
   const save = offlineSave({ seats: 4, turn: SEAT.gent, scores: scoresBy({ you: 18, besnik: 17, luan: 11, gent: 12 }), holding: [
     ["4_diamonds", "8_diamonds", "10_hearts", "Q_diamonds"], [], [], ["A_clubs"],
   ] });

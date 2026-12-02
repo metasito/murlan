@@ -9,20 +9,22 @@ import { installVirtualClock, stepFrames, STEP_MS, stepUntil } from "./helpers/v
 const SEED = 1255;
 /** Past the longest entrance a picture waits for. */
 const SETTLE = Math.ceil(6000 / STEP_MS);
+/** Inside a round result's hold: the next deal, after it, is random. */
+const ROUND_HELD = Math.ceil(3000 / STEP_MS);
 
 test.use({ viewport: STAGE, deviceScaleFactor: 1, reducedMotion: "reduce" });
 test.skip(process.platform !== "linux", "the pictures are drawn on the CI runner; another system draws other pixels");
 
-const PICTURES: { name: string; open: (page: Page, baseURL: string) => Promise<void>; move?: (page: Page) => Promise<unknown> }[] = [
+const PICTURES: { name: string; open: (page: Page, baseURL: string) => Promise<void>; move?: (page: Page) => Promise<unknown>; frames?: number }[] = [
   { name: "rest", open: heldTurnTable },
   { name: "standings", open: heldTurnTable, move: (page) => page.getByTestId("score-pill").click({ force: true }) },
-  { name: "round-won", open: roundWonTable, move: botMove },
-  { name: "round-lost", open: roundLostTable, move: playLowest(1) },
+  { name: "round-won", open: roundWonTable, move: botMove, frames: ROUND_HELD },
+  { name: "round-lost", open: roundLostTable, move: botMove, frames: ROUND_HELD },
   { name: "match-won", open: matchWonTable, move: botMove },
-  { name: "match-lost", open: matchLostTable, move: botMove },
+  { name: "match-lost", open: matchLostTable, move: playLowest(1) },
 ];
 
-for (const { name, open, move } of PICTURES) {
+for (const { name, open, move, frames = SETTLE } of PICTURES) {
   test(name, async ({ page, baseURL }) => {
     test.setTimeout(3 * 60_000);
     await installVirtualClock(page, SEED);
@@ -32,7 +34,7 @@ for (const { name, open, move } of PICTURES) {
     expect(felt.at(-1), "the felt drawn").toBe("skia");
     if (move) {
       await move(page);
-      await stepFrames(page, SETTLE);
+      await stepFrames(page, frames);
     }
     await page.waitForLoadState("networkidle");
     // Laid at random on every load, so no picture holds them.
