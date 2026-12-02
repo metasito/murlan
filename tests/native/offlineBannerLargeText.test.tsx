@@ -33,7 +33,7 @@ describe('the offline pill', () => {
     expect(ink.color).toBe(Colors.white);
     expect(text.props.maxFontSizeMultiplier).toBe(TABLE_FONT_SCALE_MAX);
     expect(text.props.numberOfLines).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId('notice-offline', hidden).props.style).backgroundColor).toBe(Colors.offlineAlert);
+    expect(StyleSheet.flatten(screen.getByTestId('notice-offline', hidden).props.style).backgroundColor).toBe(Colors.danger);
     const banner = screen.getByTestId('offline-banner', hidden);
     expect(StyleSheet.flatten(banner.props.style).zIndex).toBe(Layer.alert);
     expect(banner.props.accessibilityRole).toBe('alert');
