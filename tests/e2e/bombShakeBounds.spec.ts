@@ -335,6 +335,14 @@ test.describe("a bomb's landing never moves the felt off the window (#101)", () 
     };
     const field = await box("bomb-field");
     const rail = await box("control-rail");
+    const felt = await box("table-felt");
+    const topBand = await box("table-top-section");
+    expect(
+      await page.getByTestId("bomb-field").evaluate((el) => getComputedStyle(el).overflow),
+      "the burst's clip does not clip"
+    ).toBe("hidden");
+    expect(field.x + field.width, "the burst's clip runs past the felt's right edge").toBeLessThanOrEqual(felt.x + felt.width + 0.5);
+    expect(field.y, "the burst's clip starts above the top band").toBeGreaterThanOrEqual(topBand.y - 0.5);
     expect(field.x, "the burst's clip starts under the rail").toBeGreaterThanOrEqual(rail.x + rail.width - 0.5);
     for (const key of ["btn-gioca-box", "btn-passa-box"]) {
       const k = await box(key);
