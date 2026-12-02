@@ -68,6 +68,7 @@ test("a save with no deal rotation at all is not trusted", () => {
   const blob = JSON.parse(encodeOfflineSave(save()));
   delete blob.dealFirstSeat;
   assert.equal(kindOf(JSON.stringify(blob)), "incompatible");
+  assert.equal((decode(JSON.stringify(blob)) as { cause?: string }).cause, "invalid");
 });
 
 // A blob older than the oldest version still resumed is discarded rather than
@@ -78,6 +79,7 @@ test("a save from another version is discarded, not migrated, and says so", () =
   const older = JSON.parse(encodeOfflineSave(save()));
   older.version = OLDEST_OFFLINE_SAVE_VERSION - 1;
   assert.equal(kindOf(JSON.stringify(older)), "incompatible");
+  assert.equal((decode(JSON.stringify(older)) as { cause?: string }).cause, "version");
   older.version = OFFLINE_SAVE_VERSION + 1;
   assert.equal(kindOf(JSON.stringify(older)), "incompatible");
   assert.equal(kindOf(encodeOfflineSave(save())), "ok");

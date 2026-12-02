@@ -20,6 +20,8 @@ export interface HomeTile {
   action: HomeAction;
   /** Offered, but behind an account — it renders with a lock and routes to sign-in. */
   locked: boolean;
+  /** Needs the network and the device has none: it shows why and does nothing. */
+  unreachable: boolean;
 }
 
 export interface HomeMenu {
@@ -36,6 +38,7 @@ export function homeMenu(has: {
   savedGame: boolean;
   account: boolean;
   activeRoom?: boolean;
+  offline?: boolean;
 }): HomeMenu {
   // A save is the offline game, so it is resumable with no account at all.
   // Without one the hero is `online` itself, which is why the tile list below
@@ -47,7 +50,9 @@ export function homeMenu(has: {
     ? "returnToTable"
     : has.savedGame
       ? "resume"
-      : "online";
+      : has.offline
+        ? "offline"
+        : "online";
   return {
     hero,
     heroNeedsAccount: hero === "online" && !has.account,
@@ -58,6 +63,7 @@ export function homeMenu(has: {
       .map((action) => ({
         action,
         locked: !has.account && NEEDS_ACCOUNT.includes(action),
+        unreachable: !!has.offline && NEEDS_ACCOUNT.includes(action),
       })),
   };
 }

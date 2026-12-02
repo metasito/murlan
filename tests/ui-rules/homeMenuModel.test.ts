@@ -130,3 +130,22 @@ test("the hero states it leads to signing in, and only then", () => {
   // not ask for one.
   assert.equal(homeMenu({ savedGame: true, account: false }).heroNeedsAccount, false);
 });
+
+test("offline with nothing to resume, the bots lead and Online and Friends are tiles that cannot be reached", () => {
+  const menu = homeMenu({ savedGame: false, account: true, offline: true });
+  assert.equal(menu.hero, "offline");
+  assert.deepEqual(menu.tiles.filter((t) => t.unreachable).map((t) => t.action).sort(), ["friends", "online"]);
+});
+
+test("offline does not outrank a save, and online nothing is unreachable", () => {
+  assert.equal(homeMenu({ savedGame: true, account: true, offline: true }).hero, "resume");
+  assert.ok(!homeMenu({ savedGame: false, account: true }).tiles.some((t) => t.unreachable));
+});
+
+test("offline, every way that needs the network is unreachable and the rest are not", () => {
+  for (const state of STATES) {
+    for (const tile of homeMenu({ ...state, offline: true }).tiles) {
+      assert.equal(tile.unreachable, tile.action === "friends" || tile.action === "online", `${describe(state)}: ${tile.action}`);
+    }
+  }
+});

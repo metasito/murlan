@@ -40,7 +40,7 @@ const MENU_MAX_W = 800;
  * animate, and sliding its content down on arrival would be a second movement
  * nobody asked for.
  */
-function useEasedPadTop(base: number, target: number, fullDuration: number) {
+export function useEasedPadTop(base: number, target: number, fullDuration: number) {
   const reserved = useSharedValue(target);
   const reduceMotion = usePrefersReducedMotion();
   const duration = reduceMotion ? 0 : fullDuration;

@@ -57,11 +57,12 @@ void declaresMatchState;
 
 export type OfflineDecode =
   | { kind: "none" }
-  | { kind: "incompatible" }
+  | { kind: "incompatible"; cause: "version" | "invalid" }
   | { kind: "ok"; save: OfflineSave };
 
 const NONE: OfflineDecode = { kind: "none" };
-const INCOMPATIBLE: OfflineDecode = { kind: "incompatible" };
+const OUT_OF_VERSION: OfflineDecode = { kind: "incompatible", cause: "version" };
+const INVALID: OfflineDecode = { kind: "incompatible", cause: "invalid" };
 
 /**
  * A stored blob; `incompatible` when a save was there and cannot be trusted,
@@ -81,13 +82,13 @@ export function decodeOfflineSave(raw: string | null): OfflineDecode {
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return NONE;
   const { version, gameState, match, dealFirstSeat } = parsed as Record<string, unknown>;
   if (typeof version !== "number" || version < OLDEST_OFFLINE_SAVE_VERSION || version > OFFLINE_SAVE_VERSION) {
-    return INCOMPATIBLE;
+    return OUT_OF_VERSION;
   }
 
   const state = parseGameState(gameState, storedShapeAt(version, SHAPES_SINCE));
   const verdict = matchSchema.safeParse(match);
-  if (!state.ok || !verdict.success) return INCOMPATIBLE;
-  if (typeof dealFirstSeat !== "number" || !Number.isInteger(dealFirstSeat)) return INCOMPATIBLE;
+  if (!state.ok || !verdict.success) return INVALID;
+  if (typeof dealFirstSeat !== "number" || !Number.isInteger(dealFirstSeat)) return INVALID;
 
   return { kind: "ok", save: { version, gameState: state.state, match: verdict.data, dealFirstSeat } };
 }

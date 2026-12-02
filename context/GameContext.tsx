@@ -222,7 +222,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           showNotification({
             type: "game_info",
             title: t("offlineGame.saveDiscardedTitle"),
-            message: t("offlineGame.saveDiscardedBody"),
+            message: t(stored.cause === "version" ? "offlineGame.saveDiscardedBody" : "offlineGame.resumeUnavailableBody"),
           });
         }
         bootRef.current = stored.kind === "ok" ? stored.save : null;
