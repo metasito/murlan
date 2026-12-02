@@ -196,11 +196,11 @@ export function useLampRig({
   });
 
   useEffect(() => {
-    resumeRig(() => {
+    control(() => {
       "worklet";
       reduced.set(reduceMotion);
     });
-  }, [reduceMotion, reduced, resumeRig]);
+  }, [reduceMotion, reduced, control]);
 
   useEffect(() => {
     if (!hold) return;
