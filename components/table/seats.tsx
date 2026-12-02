@@ -161,6 +161,7 @@ const CardFan = memo(function CardFan({
   const fanRects = useStaticCardRects(table, `fan:${side}:`, drawn);
   // Until the fan's gloss is drawn, and while the lamp glides, kicks or dims, each back draws its own.
   const [covered, setCovered] = useState(false);
+  const ids = useMemo(() => Array.from({ length: count }, (_, i) => `fan:${side}:${i}`), [count, side]);
   if (count === 0) return null;
 
   const backScale = scale * BACK_SCALE;
@@ -192,8 +193,8 @@ const CardFan = memo(function CardFan({
           <FanBack key={i} id={`fan:${side}:${i}`} rects={fanRects} tracked={covered} at={card} boxW={full.box.w} backScale={backScale} zIndex={i} />
         ))}
       </View>
-      {table?.tracks ? (
-        <FanGlossSlot tracks={table.tracks} felt={table.felt} drawn={drawn} cards={full.cards} box={full.box} backScale={backScale} tilt={tilt as never} onCover={setCovered} />
+      {table ? (
+        <FanGlossSlot tracks={table.tracks} felt={table.felt} drawn={drawn} cards={full.cards} box={full.box} backScale={backScale} tilt={tilt as never} onCover={setCovered} rects={fanRects} ids={ids} />
       ) : null}
     </View>
   );

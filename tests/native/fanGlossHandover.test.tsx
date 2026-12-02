@@ -63,9 +63,9 @@ describe('an opponent\'s back on a table with tracks', () => {
     expect(spots()).toBe(1);
   });
 
-  it('draws it live without tracks too, as native does', async () => {
+  it('draws none of its own without tracks either, which native draws for the fan', async () => {
     await render(<Table tracks={false}><CardView card={card} faceDown rectKey="fan:top:0" rects={fan()} tracked /></Table>);
-    expect(spots()).toBe(1);
+    expect(spots()).toBe(0);
   });
 
   it('draws it live from the still light at rest, and from the light the tracks pose through a glide', async () => {

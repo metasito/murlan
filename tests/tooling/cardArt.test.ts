@@ -20,7 +20,7 @@ test("every committed card WebP is byte-identical to a fresh bake, and none is m
     execFileSync(process.execPath, [path.join(repoRoot, "scripts", "bake-card-art.mjs"), out], { stdio: "pipe" });
     const baked = webps(out);
     const expected = [
-      ...Object.keys(CardBacks).flatMap((id) => [`back_${id}`, `foil_${id}`]),
+      ...Object.keys(CardBacks).flatMap((id) => [`back_${id}`, `foil_${id}`, `glint_${id}`]),
       "stock",
       "gloss_spot",
     ].flatMap((name) => ["", "@2x", "@3x"].map((s) => `${name}${s}.webp`)).sort();

@@ -17,7 +17,8 @@ import {
 import { CardCastContext, cardContacts, useCardShadowsOn } from "@/components/table/feltReady";
 import { contactPose, shadowKind } from "@/components/table/cardShadows";
 import { useCardTable } from "@/components/table/useCardRects";
-import { FOIL_ART, FoilGlint, GLOSS_SPOT_ART, LampGloss, LevelShade } from "@/components/table/LampGloss";
+import { FOIL_ART, GLINT_ART, GLOSS_SPOT_ART, LampGloss, LevelShade } from "@/components/table/LampGloss";
+import { FoilGlint } from "@/components/table/FoilGlint";
 import type { OwnedRects } from "@/components/table/useCardRects";
 import { cardBackId, getCardBack, useCardBackId, type CardBackId } from "@/lib/cosmetics";
 import { useTranslation } from "@/lib/i18n";
@@ -161,7 +162,7 @@ let cardArtWarmed: Promise<void> | null = null;
  */
 export function warmCardArt(): void {
   if (cardArtWarmed) return;
-  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), ...Object.values(FOIL_ART), STOCK_ART, GLOSS_SPOT_ART];
+  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), ...Object.values(Platform.OS === "web" ? FOIL_ART : GLINT_ART), STOCK_ART, GLOSS_SPOT_ART];
   cardArtWarmed = Asset.loadAsync(art.map((load) => load()))
     .then(() => undefined)
     .catch(() => undefined);
@@ -272,7 +273,7 @@ interface CardViewProps {
   /** The key this view is drawn as in `rects`, its publisher's own: the lamp's gloss reads its centre there. */
   rectKey?: string;
   rects?: OwnedRects;
-  /** The fan it is in lights this back as one, and only its foil glint stays (`LampGloss`). */
+  /** The fan it is in lights this back as one (`FanGlossSlot`). */
   tracked?: boolean;
   /**
    * Discrete equivalents of a gesture this card also answers, for assistive
@@ -369,7 +370,7 @@ function CardViewBase({
           <LampGloss rectKey={rectKey} rects={rects} width={w} height={h} tracked={tracked} />
           <FoilGlint backKey={backKey} rectKey={rectKey} rects={rects} width={w} height={h} tracked={tracked} />
         </View>
-        <LevelShade rectKey={rectKey} rects={rects} width={w} height={h} />
+        <LevelShade rectKey={rectKey} rects={rects} width={w} height={h} tracked={tracked} />
       </View>
     );
   }

@@ -1,8 +1,8 @@
-// tests/native/foilGlint.test.tsx — every back on the table glints through its own foil mask, following
+// tests/native/foilGlint.test.tsx — a back drawn on its own glints from its baked sprite, following
 // the lamp on the UI thread, so moving the lamp re-renders no card (#1465).
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
 import { makeMutable, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -12,9 +12,9 @@ import { CardView } from '@/components/CardView';
 import { TABLE_AT_REST, type CardRect, type CardRects } from '@/components/table/cardRects';
 import { foilGlint, type GlossLight } from '@/components/table/cardGloss';
 import { CardTableProvider, useCardTableValue, type OwnedRects } from '@/components/table/useCardRects';
+import { GLINT_STEPS } from '@/components/table/glintSteps';
 import { CARD_BACK_IDS } from '@/lib/cosmetics';
 import type { Card } from '@/lib/game/gameEngine';
-import { CardGloss } from '@/lib/theme';
 
 const mockCardRenders = { n: 0 };
 jest.mock('@/lib/cosmetics', () => {
@@ -53,30 +53,31 @@ const opts = { includeHiddenElements: true };
 const imageUris = (n: TestInstance) => n.queryAll((c) => c.type === 'Image').map((i) => (i.props.source as { testUri?: string }).testUri);
 
 describe('the foil glint', () => {
-  it.each(CARD_BACK_IDS)('masks the %s back with its own foil, in its own colour', async (id) => {
+  it.each(CARD_BACK_IDS)('glints the %s back from its own baked sprite, with no blend', async (id) => {
     await render(
       <Table light={makeMutable(lightAt(437, 140))}>
         <CardView card={CARD} faceDown backId={id} rectKey="fan:top:0" rects={owned('fan:top:0', backAt(437, 300))} />
       </Table>
     );
     const glint = screen.getByTestId('card-foil-glint', opts);
-    expect(imageUris(glint)).toEqual([expect.stringMatching(new RegExp(`foil_${id}\\.webp$`))]);
-    expect(StyleSheet.flatten(glint.props.style)).toEqual(expect.objectContaining({ mixBlendMode: 'screen' }));
-    const ink = screen.getByTestId('card-foil-ink', opts);
-    expect(ink.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ backgroundColor: id === 'zaffiro' ? CardGloss.foil.silver : CardGloss.foil.gold })]));
+    expect(imageUris(glint)).toEqual(Array.from({ length: 1 + GLINT_STEPS }, () => expect.stringMatching(new RegExp(`glint_${id}\.webp$`))));
+    expect(glint.queryAll((c) => StyleSheet.flatten(c.props.style)?.mixBlendMode !== undefined)).toHaveLength(0);
     const g = foilGlint(437, 300, 0, 40, 58, lightAt(437, 140));
-    expect(pose(ink).opacity).toBeCloseTo(g.edge, 6);
-    expect(pose(screen.getByTestId('card-foil-band', opts)).opacity).toBeCloseTo((g.peak - g.edge) / (1 - g.edge), 6);
+    expect(pose(screen.getByTestId('card-foil-ink', opts)).opacity).toBeCloseTo(g.edge, 6);
+    const steps = screen.getAllByTestId('card-foil-step', opts);
+    const clear = steps.reduce((rest, n) => rest * (1 - (pose(n).opacity ?? 0)), 1);
+    expect(1 - clear).toBeCloseTo(((g.peak - g.edge) / (1 - g.edge)) * (GLINT_STEPS - 0.5) / GLINT_STEPS, 6);
+    expect(steps.map((n) => 1 - steps.slice(0, steps.indexOf(n) + 1).reduce((r, m) => r * (1 - (pose(m).opacity ?? 0)), 1))).toEqual(steps.map((_, k) => expect.closeTo(((g.peak - g.edge) / (1 - g.edge)) * (k + 0.5) / GLINT_STEPS, 6)));
   });
 
-  it('costs a back no more host views than its mask, ink and band need', async () => {
+  it('costs a back no more host views than its sprite, band and each fade step with its sprite need', async () => {
     await render(
       <Table light={makeMutable(lightAt(437, 140))}>
         <CardView card={CARD} faceDown rectKey="fan:top:0" rects={owned('fan:top:0', backAt(437, 300))} />
       </Table>
     );
     const glint = screen.getByTestId('card-foil-glint', opts);
-    expect(glint.queryAll((c) => typeof c.type === 'string').length).toBe(Platform.select({ ios: 6, default: 7 }));
+    expect(glint.queryAll((c) => typeof c.type === 'string').length).toBe(2 + 2 * GLINT_STEPS);
   });
 
   it('draws nothing on a face-up card or off the table', async () => {
