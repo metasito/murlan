@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import Feather from "@expo/vector-icons/Feather";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, Font, Spacing, Radius, FontSize, Shadow, TOUCH_TARGET_MIN, Tracking, Layer } from "@/lib/theme";
 import { MenuButton } from "@/components/MenuButton";
 import { useTranslation } from "@/lib/i18n";
@@ -80,13 +80,13 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
             { top: insets.top + Spacing.md, opacity: pressed ? 0.7 : 1 },
           ]}
         >
-          <Feather name="alert-circle" size={20} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name="alert-circle-outline" size={20} color={Colors.gold} {...a11yHidden()} />
         </Pressable>
       ) : null}
 
       <View style={styles.content}>
         <View style={styles.iconBadge}>
-          <Feather name="alert-triangle" size={40} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name="warning-outline" size={40} color={Colors.gold} {...a11yHidden()} />
         </View>
 
         <Text style={styles.title}>{t("errorFallback.title")}</Text>
@@ -101,7 +101,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
             onPress={handleRestart}
             variant="primary"
             loading={restarting}
-            icon={!restarting ? <Feather name="refresh-cw" size={18} color={Colors.bg} /> : undefined}
+            icon={!restarting ? <Ionicons name="refresh" size={18} color={Colors.bg} /> : undefined}
             hint={t("errorFallback.restartA11yHint")}
           />
           <MenuButton
@@ -134,7 +134,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
                   hitSlop={Spacing.xs}
                   style={({ pressed }) => [styles.closeButton, { opacity: pressed ? 0.6 : 1 }]}
                 >
-                  <Feather name="x" size={24} color={Colors.text} {...a11yHidden()} />
+                  <Ionicons name="close" size={24} color={Colors.text} {...a11yHidden()} />
                 </Pressable>
               </View>
 
@@ -253,8 +253,6 @@ const styles = StyleSheet.create({
     fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.xl,
     color: Colors.gold,
-    letterSpacing: Tracking.label,
-    textTransform: "uppercase",
   },
   closeButton: {
     width: TOUCH_TARGET_MIN,

@@ -482,7 +482,7 @@ describe("a glossary word is keyed once, as term.*", () => {
    * Each locale's own count, exact: lower it when a repeat goes; a new one reads the key that
    * already holds the word. The key floor is the catalogue's size when this was set.
    */
-  const REPEATED_VALUES: Record<LocaleName, number> = { en: 72, it: 70, sq: 72 };
+  const REPEATED_VALUES: Record<LocaleName, number> = { en: 71, it: 68, sq: 70 };
   const KEY_FLOOR = 900;
 
   for (const name of LOCALE_NAMES) {
@@ -795,14 +795,7 @@ describe("no key outlives its last reader", () => {
    * exempt only while nothing reads it: the first reader fails the test below until the key
    * leaves this list, so the list shrinks to empty and cannot shelter a key that stayed unread.
    */
-  const AWAITING_READER = [
-    "home.lockedFriends",
-    "common.inlineError",
-    "auth.joinCodeKept",
-    "room.startNeedsPlayers",
-    "quickmatch.mode2Label",
-    "ladder.seasonOfMonth",
-    "tutorial.beat.welcome.intro",
+  const AWAITING_READER: string[] = [
   ];
 
   test("every key in en is named by something outside locales/", () => {
@@ -811,7 +804,7 @@ describe("no key outlives its last reader", () => {
   });
 
   test("the list of keys awaiting a reader only shrinks", () => {
-    assert.ok(AWAITING_READER.length <= 7, `${AWAITING_READER.length} keys await a reader: lower the bound as each is read`);
+    assert.ok(AWAITING_READER.length <= 0, `${AWAITING_READER.length} keys await a reader: lower the bound as each is read`);
   });
 
   test("a key awaiting its reader exists and still has none", () => {

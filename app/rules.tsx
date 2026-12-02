@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ScrollView,
   type LayoutChangeEvent,
 } from "react-native";
 import { router } from "expo-router";
@@ -171,17 +170,7 @@ export default function RulesScreen() {
         </View>
 
         <MenuCard title={t("rules.strengthSectionLabel")} padding="sm" style={styles.section}>
-          {/* Bounded, or the row sizes to its cards and takes the page
-              sideways with it instead of scrolling inside it: React Native
-              defaults `flexShrink` to 0, so a child wider than its parent
-              overflows rather than shrinking (`MenuLayout`'s `bounded` carries
-              the same note). At 390 the content reached x=612. */}
-          <ScrollView
-            horizontal
-            style={styles.strengthScroller}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.strengthRow}
-          >
+          <View style={styles.strengthRow}>
             {strength.map((item) => (
               <StrengthCard key={item.card.id} {...item} />
             ))}
@@ -189,7 +178,7 @@ export default function RulesScreen() {
               <Ionicons name="ellipsis-horizontal" size={CTA_ICON} color={Colors.textMuted} {...a11yHidden()} />
             </View>
             <StrengthCard {...weakest} />
-          </ScrollView>
+          </View>
         </MenuCard>
 
         <MenuCard title={t("rules.combosSectionLabel")} padding="sm" style={styles.section}>
@@ -266,18 +255,17 @@ const styles = StyleSheet.create({
   heroCtaLandscape: { flex: 1 },
   heroCtaNote: { ...Type.body, textAlign: "center" },
 
-  strengthScroller: {
-    width: "100%",
-    flexGrow: 0,
-    flexShrink: 1,
-  },
   strengthRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
     alignItems: "flex-start",
-    gap: Spacing.xs,
+    columnGap: Spacing.xs,
+    rowGap: Spacing.sm,
     padding: Spacing.xs,
   },
   strengthItem: { width: STRENGTH_ITEM_W, alignItems: "center", gap: Spacing.slim },
-  strengthGap: { height: CARD_H(STRENGTH_SCALE), justifyContent: "center" },
+  strengthGap: { width: STRENGTH_ITEM_W, height: CARD_H(STRENGTH_SCALE), alignItems: "center", justifyContent: "center" },
   strengthLabel: { ...Type.caption, color: Colors.textSecondary, textAlign: "center" },
 
   comboRow: {

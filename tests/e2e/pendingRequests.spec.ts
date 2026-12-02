@@ -19,7 +19,7 @@ async function openFriends(page: Page): Promise<void> {
 
 /** Searches for `username` and sends them a request, from the friends screen. */
 async function sendRequestTo(page: Page, username: string): Promise<void> {
-  await page.getByRole("textbox", { name: copy["friends.searchA11yLabel"] }).fill(username);
+  await page.getByRole("textbox", { name: copy["friends.searchByUsername"] }).fill(username);
   await page.getByRole("button", { name: copy["friends.searchButtonA11yLabel"] }).click();
   const send = page.getByRole("button", {
     name: copy["friends.sendRequestA11yLabel"].replace("{{username}}", username),
@@ -51,7 +51,7 @@ test("pending requests — the section is there when empty, and names both direc
     // 1. A brand-new account has nothing pending in either direction, and the
     //    section still says so rather than rendering nothing at all.
     await openFriends(pageA);
-    const emptyLine = copy["friends.emptyPending"].split("\n")[0];
+    const emptyLine = copy["friends.emptyPendingTitle"];
     await expect(pageA.getByText(emptyLine)).toBeVisible();
     await expect(pageA.getByText(copy["friends.pendingIncoming"])).toBeHidden();
     await expect(pageA.getByText(copy["friends.pendingOutgoing"])).toBeHidden();
