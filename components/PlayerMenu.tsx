@@ -122,7 +122,7 @@ export function PlayerMenu({
                 />
                 {onRemoveFriend && (
                   <MenuButton
-                    label={t("playerMenu.removeFriend")}
+                    label={t("friends.removeConfirmTitle")}
                     accessibilityLabel={t("friends.removeA11yLabel", { username })}
                     variant="secondary"
                     onPress={() => setStep("remove")}

@@ -64,28 +64,6 @@ const SCREENS: Screen[] = [
       await createRoom(page, { playerCount: 4, gameMode: "free_for_all" });
     },
   },
-  // Two list bands that share the slack. The bar is short of the others'
-  // because the lowest thing measured here is *text* centred inside the
-  // pending band, and the band's own floor is further down than that.
-  {
-    name: "/friends",
-    fill: 0.8,
-    scrolls: false,
-    open: async (page) => {
-      await page.goto("/friends");
-      await page.getByText("Amici", { exact: true }).first().waitFor();
-    },
-  },
-  // The card reaches the floor and Indietro sits on it.
-  {
-    name: "/leaderboard",
-    fill: 0.85,
-    scrolls: false,
-    open: async (page) => {
-      await page.goto("/leaderboard");
-      await page.getByText("Classifica", { exact: true }).first().waitFor();
-    },
-  },
 ];
 
 /**

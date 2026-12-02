@@ -65,7 +65,7 @@ describe('the player menu on a friend row', () => {
 
   it('blocks only after the confirm, then lists the player under Blocked, and unblocks from there', async () => {
     const view = await mount();
-    await fireEvent.press(screen.getByLabelText('More for Besi: report or block'));
+    await fireEvent.press(screen.getByLabelText('More for Besi: report, remove or block'));
     await fireEvent.press(screen.getByLabelText('Block Besi'));
     expect(asked('POST', '/api/blocks/f1')).toHaveLength(0);
 
@@ -84,7 +84,7 @@ describe('the player menu on a friend row', () => {
   it('removes a friend from the menu only after its own confirm step', async () => {
     route('DELETE', '/api/friends/f1', { body: { ok: true } });
     const view = await mount();
-    await fireEvent.press(screen.getByLabelText('More for Besi: report or block'));
+    await fireEvent.press(screen.getByLabelText('More for Besi: report, remove or block'));
     await fireEvent.press(screen.getByLabelText('Remove Besi from friends'));
     expect(asked('DELETE', '/api/friends/f1')).toHaveLength(0);
     await fireEvent.press(screen.getByLabelText('Remove Besi from friends'));
@@ -94,7 +94,7 @@ describe('the player menu on a friend row', () => {
 
   it('sends a report with the chosen reason and the words typed, and nothing is blocked', async () => {
     const view = await mount();
-    await fireEvent.press(screen.getByLabelText('More for Besi: report or block'));
+    await fireEvent.press(screen.getByLabelText('More for Besi: report, remove or block'));
     await fireEvent.press(screen.getByLabelText('Report Besi'));
     await fireEvent.press(screen.getByLabelText('Harassment'));
     await fireEvent.changeText(screen.getByLabelText('Details for the report, optional'), '  keeps insulting me  ');

@@ -6,6 +6,7 @@ import {
   Pressable,
   TextInput,
   ActivityIndicator,
+  AppState,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -91,9 +92,10 @@ export default function FriendsScreen() {
   } = useApi(queryKey("friends"), { refetchOnWindowFocus: true });
   const friends = friendsData ?? [];
 
+  const [heldId, setHeldId] = useState<string | null>(null);
   const requestsQuery = useApi(queryKey("friends/requests"), { refetchOnWindowFocus: true });
   const sentQuery = useApi(queryKey("friends/sent"), { refetchOnWindowFocus: true });
-  const requests = requestsQuery.data ?? [];
+  const requests = (requestsQuery.data ?? []).filter((r) => r.id !== heldId);
   const sentRequests = sentQuery.data ?? [];
   const pendingLoading = requestsQuery.isLoading || sentQuery.isLoading;
   const pendingErrored = requestsQuery.isError || sentQuery.isError;
@@ -129,45 +131,58 @@ export default function FriendsScreen() {
     mutationFn: async (id: string) => {
       await api("POST friends/decline/:id", { params: { id } });
     },
+    onMutate: (id: string) => {
+      qc.setQueryData<Row<"friends/requests">[]>(queryKey("friends/requests"), (old = []) => old.filter((x) => x.id !== id));
+    },
     onError: (e: unknown) => {
       markStale(qc, [queryKey("friends/requests")]);
-      notifyError(serverErrorMessage(e, t("friends.actionFailed")));
+      if (!(e instanceof ApiError && e.status === 404)) notifyError(serverErrorMessage(e, t("friends.actionFailed")));
     },
     onSuccess: () => markStale(qc, [queryKey("friends/requests")]),
   });
-
   const { mutate: sendDecline } = declineMutation;
 
-  // Declining is held for the length of the toast, so the undo is a local
-  // restore and the server never sees a request it would have to un-decline.
-  const pendingDecline = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  // A decline is held for the length of its toast: the row is hidden from the
+  // list by id, so Undo only lifts the hold and a refetch cannot bring it back.
+  const held = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const releaseHold = useCallback(() => {
+    if (held.current) clearTimeout(held.current.timer);
+    held.current = null;
+    setHeldId(null);
+  }, []);
   const commitDecline = useCallback(() => {
-    const held = pendingDecline.current;
-    if (!held) return;
-    clearTimeout(held.timer);
-    pendingDecline.current = null;
-    sendDecline(held.id);
-  }, [sendDecline]);
+    const h = held.current;
+    if (!h) return;
+    releaseHold();
+    sendDecline(h.id);
+  }, [releaseHold, sendDecline]);
   useEffect(() => commitDecline, [commitDecline]);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") commitDecline();
+    });
+    return () => sub.remove();
+  }, [commitDecline]);
 
-  function handleDecline(r: { id: string; username: string }) {
+  function handleDecline(r: { id: string }) {
+    if (held.current?.id === r.id) return;
     commitDecline();
-    const key = queryKey("friends/requests");
-    const previous = qc.getQueryData<Row<"friends/requests">[]>(key);
-    qc.setQueryData<Row<"friends/requests">[]>(key, (old = []) => old.filter((x) => x.id !== r.id));
-    pendingDecline.current = { id: r.id, timer: setTimeout(commitDecline, Reading.notice) };
+    held.current = { id: r.id, timer: setTimeout(commitDecline, Reading.notice) };
+    setHeldId(r.id);
     showNotification({
       type: "game_info",
       title: t("friends.declinedTitle"),
       message: t("friends.declinedUndo"),
       duration: Reading.notice,
       onPress: () => {
-        if (pendingDecline.current?.id !== r.id) return;
-        clearTimeout(pendingDecline.current.timer);
-        pendingDecline.current = null;
-        qc.setQueryData(key, previous);
+        if (held.current?.id === r.id) releaseHold();
       },
     });
+  }
+
+  function handleAccept(id: string) {
+    if (held.current?.id === id) releaseHold();
+    acceptMutation.mutate(id);
   }
 
   const cancelMutation = useMutation({
@@ -505,7 +520,7 @@ export default function FriendsScreen() {
                         />
                         <MenuButton
                           label={t("friends.accept")}
-                          onPress={() => acceptMutation.mutate(r.id)}
+                          onPress={() => handleAccept(r.id)}
                           size="sm"
                           fullWidth={false}
                           style={styles.requestBtn}
