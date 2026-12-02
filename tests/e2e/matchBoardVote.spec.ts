@@ -15,10 +15,12 @@ test("a voted rematch key shows the check and its tally inside the key — phone
   const guestContext = await browser.newContext({ locale: "it-IT", viewport: PHONE });
   try {
     const guest = await guestContext.newPage();
+    await guest.emulateMedia({ reducedMotion: "reduce" });
     await openApp(guest, baseURL!);
     await registerNewAccount(guest, uniqueUsername("voteguest"));
 
     await page.setViewportSize(PHONE);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await openApp(page, baseURL!);
     await registerNewAccount(page, uniqueUsername("votehost"));
     await goToOnlineLobby(page);
@@ -29,8 +31,12 @@ test("a voted rematch key shows the check and its tally inside the key — phone
     await startRoom(page);
     await guest.waitForURL(/\/game/);
 
-    const finished = (p: typeof page) => ({ isFinished: () => p.getByTestId("btn-home").isVisible() });
-    await Promise.all([driveGameToCompletion(page, finished(page)), driveGameToCompletion(guest, finished(guest))]);
+    const drive = (p: typeof page, seat: string) =>
+      driveGameToCompletion(p, {
+        isFinished: () => p.getByTestId("btn-home").isVisible(),
+        log: (line) => test.info().annotations.push({ type: seat, description: line }),
+      });
+    await Promise.all([drive(page, "move-host"), drive(guest, "move-guest")]);
     await settled(page, 2500);
 
     const key = page.getByTestId("btn-rivincita");
