@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
-import { driveGameToCompletion } from "./helpers/bot";
+import { driveSeats } from "./helpers/bot";
 import { HAND_CARDS } from "./helpers/selectors";
 import { E2E_VOTE_DEADLINE_MS } from "./helpers/voteDeadline";
 import { it as copy } from "../../locales/it";
@@ -37,9 +37,7 @@ test("online — a player vacated by the vote deadline takes the seat back, with
     await startRoom(voter);
     await silent.waitForURL(/\/game/);
 
-    await Promise.all(
-      [voter, silent].map((p) => driveGameToCompletion(p, { isFinished: () => nextRoundVote(p).isVisible() }))
-    );
+    await driveSeats([voter, silent], { isFinished: (p) => nextRoundVote(p).isVisible() });
     await nextRoundVote(voter).click();
 
     await expect(silent.getByTestId("left-table")).toBeVisible({ timeout: E2E_VOTE_DEADLINE_MS + 30_000 });

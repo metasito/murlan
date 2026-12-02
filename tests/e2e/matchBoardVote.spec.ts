@@ -5,7 +5,7 @@
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
-import { driveGameToCompletion } from "./helpers/bot";
+import { driveSeats } from "./helpers/bot";
 import { settled } from "./helpers/settle";
 import { it as copy } from "../../locales/it";
 
@@ -32,12 +32,11 @@ test("a voted rematch key shows the check and its tally inside the key, and a se
     await startRoom(page);
     await guest.waitForURL(/\/game/);
 
-    const drive = (p: typeof page, seat: string) =>
-      driveGameToCompletion(p, {
-        isFinished: () => p.getByTestId("btn-home").isVisible(),
-        log: (line) => test.info().annotations.push({ type: seat, description: line }),
-      });
-    await Promise.all([drive(page, "move-host"), drive(guest, "move-guest")]);
+    const seats = ["move-host", "move-guest"];
+    await driveSeats([page, guest], {
+      isFinished: (p) => p.getByTestId("btn-home").isVisible(),
+      log: (seat, line) => test.info().annotations.push({ type: seats[seat], description: line }),
+    });
     await settled(page, 2500);
 
     const key = page.getByTestId("btn-rivincita");

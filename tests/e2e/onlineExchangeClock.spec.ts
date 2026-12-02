@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { dismissStartAnnouncement, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
-import { driveGameToCompletion } from "./helpers/bot";
+import { driveSeats } from "./helpers/bot";
 
 const nextRoundVote = (page: Page) => page.getByRole("button", { name: "Vai alla prossima smazzata", exact: true });
 /** The prompt's wrapper is on both seats' chips; only the winner's reads "Scegli da 3 a 10". */
@@ -35,7 +35,7 @@ test("online — the exchange winner's chip counts the server's clock down", asy
     await startRoom(pages[0]);
     await pages[1].waitForURL(/\/game/);
 
-    await Promise.all(pages.map((p) => driveGameToCompletion(p, { isFinished: (q) => nextRoundVote(q).isVisible() })));
+    await driveSeats(pages, { isFinished: (q) => nextRoundVote(q).isVisible() });
     let winner = -1;
     for (let deal = 0; winner < 0; deal++) {
       for (const p of pages) await nextRoundVote(p).click();
@@ -53,7 +53,7 @@ test("online — the exchange winner's chip counts the server's clock down", asy
         const holder = (await Promise.all(pages.map((p) => p.locator(JOLLY).count()))).indexOf(2);
         const leads = holder < 0 ? "" : await pages[holder].locator(TURN_PILL).innerText();
         if (holder < 0 || !leads.toLowerCase().includes(names[1 - holder].toLowerCase()) || deal >= 4) throw noPrompt;
-        await Promise.all(pages.map((p) => driveGameToCompletion(p, { isFinished: (q) => nextRoundVote(q).isVisible() })));
+        await driveSeats(pages, { isFinished: (q) => nextRoundVote(q).isVisible() });
       }
     }
     const page = pages[winner];
