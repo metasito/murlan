@@ -237,7 +237,7 @@ export function BoardButton({
           )}
           <View pointerEvents="none" style={TopEdgeLight} />
           {voted && (
-            <VoteCheck testID="board-vote-check" size={FontSize.sm * u} {...a11yHidden()} />
+            <VoteCheck testID="board-vote-check" size={FontSize.sm * u} />
           )}
           <TableText
             {...a11yHidden()}
