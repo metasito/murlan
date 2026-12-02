@@ -450,6 +450,7 @@ export const sq: Record<keyof typeof en, string> = {
   "scorePill.a11yRow_one": "{{place}}. {{name}}, {{count}} pikë.",
   "scorePill.a11yRow_other": "{{place}}. {{name}}, {{count}} pikë.",
   "matchBoard.youWon": "Fitove",
+  "matchBoard.withdrawVoteA11yHint": "Prek përsëri për të tërhequr votën tënde.",
   "matchBoard.wins": "Fiton",
   "matchBoard.ratingLabel": "Vlerësimi yt",
   "matchBoard.provisional_one": "I përkohshëm – edhe 1 raund",

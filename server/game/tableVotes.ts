@@ -8,7 +8,7 @@ import { endMatchByAgreement } from "./roundOver.ts";
 import { vacateSeat } from "./gameTurn.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
 import { castEndMatchVote } from "./seatLedger.ts";
-import { castRematchVote, clearRematchVotes } from "./matchLedger.ts";
+import { castRematchVote, clearRematchVotes, withdrawRematchVote } from "./matchLedger.ts";
 import { dealFirstSeatFor, openingAfter, seatsOf, startRound } from "../../lib/game/gameEngine.ts";
 import { dealRound } from "./dealRound.ts";
 import type { TableAction } from "./tableActions.ts";
@@ -96,9 +96,17 @@ export async function rematchVoteAction(
   game: OnlineGameState,
   action: Extract<TableAction, { kind: "rematchVote" }>
 ): Promise<Outcome> {
-  const { roomId, userId } = action;
+  const { roomId, userId, wants } = action;
+  // A withdrawal that lands after the deal has nothing left to take back.
+  if (!wants && !game.gameState.roundOver) return OK;
   if (!game.gameState.roundOver) return { ok: false, code: "NO_LIVE_GAME" };
   if (seatOfUser(game.playerMap, userId) === null) return { ok: false, code: "NOT_SEATED" };
+
+  if (!wants) {
+    withdrawRematchVote(game, userId);
+    emitVoteState(rt.out.room(roomId), game);
+    return OK;
+  }
 
   // Nobody gets to restart it from the results screen after that.
   if (rematchRefused(game)) return refuse("REMATCH_DECLINED");
