@@ -94,7 +94,7 @@ export interface TableLayout {
   pile: Rect;
   /** The hand zone at its designed place; its row and buttons stand on `frame.bottomPad`. */
   handZone: Rect;
-  /** One key's height of table width, standing on the hand zone's top edge: below the pile, clear of every seat's plate and fan. */
+  /** One key's height of table width, standing on the hand zone's top edge or, where the pile reaches lower, under the pile's foot: clear of every seat's plate and fan, and over the hand zone's empty padding. */
   dock: Rect;
   /** The span the hand row is drawn in between PASSA and GIOCA, centred on the hand zone, over its padding: a row wider than it scrolls under it. */
   handWindow: Rect;
@@ -231,7 +231,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     pileBand,
     pile,
     handZone,
-    dock: { x: frame.tableLeft, y: handZone.y - knob, w: tableW, h: knob },
+    dock: { x: frame.tableLeft, y: Math.max(handZone.y - knob, pileY + pileHalfH), w: tableW, h: knob },
     handWindow,
     handCeiling: handFloor - pileFoot,
     placed: {

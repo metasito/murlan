@@ -137,7 +137,9 @@ export default function ReplayScreen() {
     [replay, t]
   );
 
-  const viewerSeat = named?.seats.find((s) => s.userId === user?.id)?.seatIndex ?? null;
+  const mySeat = named?.seats.find((s) => s.userId === user?.id)?.seatIndex;
+  const viewerSeat = mySeat ?? 0;
+  const watching = mySeat === undefined;
 
   const moments = useMemo(() => (named ? replayMoments(named) : []), [named]);
 
@@ -179,7 +181,7 @@ export default function ReplayScreen() {
   return (
     <GameTable
       gameState={state}
-      viewerSeat={0}
+      viewerSeat={viewerSeat}
       spectating
       scrubbed={scrubbed}
       onPlay={NOOP}
@@ -210,6 +212,7 @@ export default function ReplayScreen() {
             const moment = nextMoment(moments, index);
             if (moment) goTo(moment.index);
           }}
+          onQuit={leaveScreen}
           onToggleMoves={() => {
             setMovesOpen((open) => !open);
             uiFeedback("selection");
@@ -225,6 +228,7 @@ export default function ReplayScreen() {
             onJumpTo={goTo}
             onClose={() => setMovesOpen(false)}
             viewerSeat={viewerSeat}
+            watching={watching}
             t={t}
             veiled={veiled}
           />

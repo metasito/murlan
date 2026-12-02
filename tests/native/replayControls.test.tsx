@@ -8,6 +8,7 @@
 import { describe, it, expect, jest } from '@jest/globals';
 
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ReplayTransport, ReplayMoveList } from '@/components/ReplayControls';
@@ -62,6 +63,7 @@ function transport(overrides: Partial<React.ComponentProps<typeof ReplayTranspor
       onCycleSpeed={NOOP}
       onJump={NOOP}
       onToggleMoves={NOOP}
+      onQuit={NOOP}
       t={t}
       {...overrides}
     />
@@ -111,7 +113,7 @@ describe('the replay speed key', () => {
 describe('the replay move list', () => {
   it('marks only the current move as current', async () => {
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={null} t={t} />
+      <ReplayMoveList replay={REPLAY} index={1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={t} />
     );
     const passed = { name: 'Deleted player', action: t('replay.movePassed') };
 
@@ -122,7 +124,7 @@ describe('the replay move list', () => {
 
   it('reads one row per move, naming the seat and what it did', async () => {
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={-1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={null} t={t} />
+      <ReplayMoveList replay={REPLAY} index={-1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={t} />
     );
 
     expect(view.getByLabelText(t('replay.moveRowA11yLabel', { n: 1, name: 'Ana', action: 'Single · 3' }))).toBeTruthy();
@@ -136,7 +138,7 @@ describe('the replay move list', () => {
   it('jumps to the move that was tapped', async () => {
     const onJumpTo = jest.fn();
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={0} onJumpTo={onJumpTo} onClose={NOOP} viewerSeat={null} t={t} />
+      <ReplayMoveList replay={REPLAY} index={0} onJumpTo={onJumpTo} onClose={NOOP} viewerSeat={0} watching t={t} />
     );
 
     await fireEvent.press(
@@ -150,7 +152,7 @@ describe('the replay move list', () => {
 
   it('names the combination and its cards, reusing the rules screen wording', async () => {
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={null} t={t} />
+      <ReplayMoveList replay={REPLAY} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={t} />
     );
 
     const bombAction = t('replay.movePlayed', {
@@ -166,7 +168,7 @@ describe('the replay move list', () => {
     const joker = { id: 'joker_colored', rank: 'joker_colored', suit: null, isJoker: true };
     const replay = { ...REPLAY, moves: [{ seat: 0, combo: { type: 'single', cards: [joker], strength: 1 }, handCounts: [0, 3] }] } as unknown as ReplayDto;
     const view = await render(
-      <ReplayMoveList replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={null} t={t} />
+      <ReplayMoveList replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={t} />
     );
 
     const action = t('replay.movePlayed', { combo: t('term.combo.single'), cards: t('cardView.jokerColored') });
@@ -178,7 +180,7 @@ describe('the replay move list', () => {
     const royal = combo('royal_straight', ['3', '4', '5', '6', '7'].map((r) => card(r, 'hearts')));
     const replay = { ...REPLAY, moves: [REPLAY.moves[2], { seat: 0, combo: royal, handCounts: [0, 3] }] } as ReplayDto;
     const view = await render(
-      <ReplayMoveList replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={null} t={lt} />
+      <ReplayMoveList replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={lt} />
     );
 
     const rows = view.getAllByRole('button').filter((b) => /Ana/.test(String(b.props.accessibilityLabel)));
@@ -193,7 +195,7 @@ describe('the replay move list', () => {
 
   it('says so rather than rendering an empty panel when a round has no moves', async () => {
     const view = await render(
-      <ReplayMoveList viewerSeat={null}
+      <ReplayMoveList viewerSeat={0} watching
         replay={{ ...REPLAY, moves: [] } as ReplayDto}
         index={-1}
         onJumpTo={NOOP}
@@ -206,19 +208,41 @@ describe('the replay move list', () => {
   });
 });
 
-// The table's rail is the replay's one way out; the transport carries none.
 describe('leaving a replay', () => {
-  it('has no exit key of its own beside the table rail', async () => {
-    const view = await transport();
+  it('carries a visible back key that quits', async () => {
+    const onQuit = jest.fn();
+    const view = await transport({ onQuit });
 
-    expect(view.queryByLabelText(t('replay.back'))).toBeNull();
+    await fireEvent.press(view.getByLabelText(t('common.back')));
+    expect(onQuit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the transport on a narrow dock', () => {
+  it('drops restart, jump and the counter text below the width that keeps the scrub bar', async () => {
+    const view = await transport();
+    expect(view.queryByLabelText(t('replay.restartA11yLabel'))).not.toBeNull();
+
+    await fireEvent(view.getByTestId('transport'), 'layout', { nativeEvent: { layout: { width: 452, height: 44 } } });
+    expect(view.queryByLabelText(t('replay.restartA11yLabel'))).toBeNull();
+    expect(view.queryByLabelText(t('replay.jumpA11yLabel'))).toBeNull();
+    expect(view.queryByLabelText(t('replay.prevA11yLabel'))).not.toBeNull();
+  });
+});
+
+describe('the scrub bar markers', () => {
+  it('stand on a track that clips nothing, so the flame tick is drawn whole', async () => {
+    const view = await transport();
+    for (const id of ['scrub-hit', 'scrub-track']) {
+      expect(StyleSheet.flatten(view.getByTestId(id).props.style).overflow).not.toBe('hidden');
+    }
   });
 });
 
 describe('the viewer in the move list', () => {
   it('reads Tu for the viewer seat and the name for everyone else', async () => {
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={-1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} t={t} />
+      <ReplayMoveList replay={REPLAY} index={-1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching={false} t={t} />
     );
 
     expect(view.getByLabelText(t('replay.moveRowA11yLabel', { n: 1, name: t('gameShared.you'), action: 'Single · 3' }))).toBeTruthy();

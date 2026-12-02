@@ -27,6 +27,7 @@ import type { TFn } from "@/lib/i18n";
 import { comboMark, comboName } from "@/lib/comboName";
 import { playerLabel } from "@/components/table/noticeModel";
 import { viewerOwnsSeat } from "@/components/seatLayout";
+import { COUNTER_W, transportPlan } from "@/components/replayDock";
 
 
 const SCRUB_TRACK_H = 4;
@@ -35,7 +36,6 @@ const SCRUB_THUMB_RING = 2;
 const MARKER_W = 2;
 const MOVE_PANEL_W = 260;
 const MOVE_NUM_W = 28;
-const COUNTER_W = 56;
 
 /** Autoplay rates, cycled by one button rather than spent on a picker. */
 export const REPLAY_SPEEDS = [1, 2, 0.5] as const;
@@ -77,6 +77,7 @@ function ScrubBar({
 
   return (
     <View
+      testID="scrub-hit"
       style={styles.scrubHit}
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       onStartShouldSetResponder={() => true}
@@ -94,7 +95,7 @@ function ScrubBar({
         if (event.nativeEvent.actionName === "decrement") onScrub(index - 1);
       }}
     >
-      <View style={styles.scrubTrack}>
+      <View testID="scrub-track" style={styles.scrubTrack}>
         <View style={[styles.scrubFill, { width: `${progress * 100}%` }]} />
         {moments.map((moment) => (
           <View
@@ -176,6 +177,7 @@ export function ReplayTransport({
   onCycleSpeed,
   onJump,
   onToggleMoves,
+  onQuit,
   t,
 }: {
   index: number;
@@ -191,11 +193,21 @@ export function ReplayTransport({
   onCycleSpeed: () => void;
   onJump: () => void;
   onToggleMoves: () => void;
+  onQuit: () => void;
   t: TFn;
 }) {
+  const [width, setWidth] = useState(0);
+  const compact = width > 0 && transportPlan(width).compact;
   return (
-    <View style={styles.transport}>
-        <TransportKey name="play-skip-back" label={t("replay.restartA11yLabel")} onPress={onRestart} />
+    <View
+      testID="transport"
+      style={[styles.transport, compact && styles.transportCompact]}
+      onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
+    >
+        <TransportKey name="arrow-back" label={t("common.back")} onPress={onQuit} />
+        {!compact && (
+          <TransportKey name="play-skip-back" label={t("replay.restartA11yLabel")} onPress={onRestart} />
+        )}
         <TransportKey name="chevron-back" label={t("replay.prevA11yLabel")} onPress={() => onStep(-1)} />
         <TransportKey
           name={playing ? "pause" : "play"}
@@ -209,7 +221,7 @@ export function ReplayTransport({
           text={t("replay.speedValue", { n: speed })}
           onPress={onCycleSpeed}
         />
-        {moments.length > 0 && (
+        {moments.length > 0 && !compact && (
           <TransportKey name="flash" label={t("replay.jumpA11yLabel")} onPress={onJump} />
         )}
         <TransportKey
@@ -217,9 +229,11 @@ export function ReplayTransport({
           label={movesOpen ? t("replay.moveListCloseA11yLabel") : t("replay.movesToggleA11yLabel")}
           onPress={onToggleMoves}
         />
-        <Text style={styles.counter}>
-          {index < 0 ? t("replay.start") : t("replay.moveOf", { n: index + 1, total })}
-        </Text>
+        {!compact && (
+          <Text style={styles.counter}>
+            {index < 0 ? t("replay.start") : t("replay.moveOf", { n: index + 1, total })}
+          </Text>
+        )}
         <ScrubBar index={index} total={total} moments={moments} onScrub={onScrub} t={t} />
     </View>
   );
@@ -231,6 +245,7 @@ export function ReplayMoveList({
   onJumpTo,
   onClose,
   viewerSeat,
+  watching,
   t,
   veiled,
 }: {
@@ -238,7 +253,8 @@ export function ReplayMoveList({
   index: number;
   onJumpTo: (index: number) => void;
   onClose: () => void;
-  viewerSeat: number | null;
+  viewerSeat: number;
+  watching: boolean;
   t: TFn;
   veiled?: AccessibilityProps;
 }) {
@@ -248,11 +264,11 @@ export function ReplayMoveList({
         i,
         // The seats handed in here already carry the deleted-player fallback,
         // so a name an account deletion erased cannot reappear in this list.
-        name: playerLabel(viewerOwnsSeat(move.seat, viewerSeat), replay.seats[move.seat]?.name ?? "", t),
+        name: playerLabel(viewerOwnsSeat(move.seat, viewerSeat, watching), replay.seats[move.seat]?.name ?? "", t),
         action: moveActionText(replay, i, t),
         mark: comboMark(move.combo?.type),
       })),
-    [replay, viewerSeat, t]
+    [replay, viewerSeat, watching, t]
   );
 
   return (
@@ -319,6 +335,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.goldBorder,
   },
+  transportCompact: { gap: Spacing.xs, paddingHorizontal: 0 },
   buttonPrimary: { backgroundColor: Colors.gold, borderColor: Colors.gold },
   buttonText: {
     fontFamily: Font.rajdhaniBold,
