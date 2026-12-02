@@ -176,6 +176,13 @@ export function stepDue(v: Scene, owed: number, frameS: number, still: boolean):
   return (still ? owed > 0 : owed >= AMBIENT_STEP_S - frameS / 2) || !sceneIdle(v) || v.air.mothT >= 0;
 }
 
+/** Seconds a scene with nothing but drifting motes may sleep before its next step is due, owing `owed`; null while anything else moves or it is held still. */
+export function ambientSleep(v: Scene, owed: number, still: boolean): number | null {
+  "worklet";
+  if (still || !sceneIdle(v) || v.air.mothT >= 0) return null;
+  return Math.max(0, AMBIENT_STEP_S - owed);
+}
+
 /** Steps the scene `dt` seconds and lays it out into `v.d`; true when a moth sets off. */
 export function stepScene(v: Scene, l: Lamp, dt: number, still: boolean, rng: Rng): boolean {
   "worklet";
