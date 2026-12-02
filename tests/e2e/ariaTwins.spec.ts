@@ -40,6 +40,27 @@ test.describe("the aria twins reach the DOM", () => {
     }
   });
 
+  test("the settings hints do not truncate on the narrowest phone", async ({ page, baseURL }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openApp(page, baseURL!);
+    await registerNewAccount(page, uniqueUsername("hints"));
+    await page.getByRole("button", { name: "Impostazioni" }).first().click();
+    await expect(page.getByTestId("settings-scroll")).toBeVisible();
+
+    const clipped = await page.getByTestId("settings-scroll").evaluate((root) => {
+      const lines = Array.from(root.querySelectorAll<HTMLElement>("*")).filter(
+        (el) => getComputedStyle(el).textOverflow === "ellipsis"
+      );
+      return {
+        total: lines.length,
+        clipped: lines.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
+      };
+    });
+    expect(clipped.total, "no single-line text found, so this checks nothing").toBeGreaterThan(0);
+    expect(clipped.clipped, "a settings label or hint is cut off at 320pt").toEqual([]);
+  });
+
   test("a control that stays operable is not announced as disabled", async ({ page, baseURL }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 844, height: 390 });
