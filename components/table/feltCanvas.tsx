@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { PixelRatio, Platform, StyleSheet, View } from "react-native";
 import {
   AlphaType,
+  BlendMode,
   BlurStyle,
   Canvas,
   ColorType,
@@ -24,8 +25,10 @@ import {
   Shader,
   Skia,
   type SkCanvas,
+  type SkColor,
   type SkImage,
-  type SkPath,
+  type SkMaskFilter,
+  type SkPaint,
   type SkPicture,
   type SkRRect,
   type SkShader,
@@ -48,7 +51,8 @@ import type { GlossTracks } from "./glossTrackStore";
 import { useGreyLayer } from "./greyLayer";
 import { CLOTH_SKSL, clothUniforms, flareShare, HAND_CLOTH_SKSL, HAND_LIT_SKSL, LIT_SKSL, opaquePlane, REST_SKSL, settledDraws, WEAVE_PLANES, WEAVE_SKSL, weaveUniforms, type ClothUniforms } from "./feltShader";
 import { levelShade, paintRail, RAIL_BAND, RAIL_LIGHT, ringRect, ROOM } from "./rail";
-import { buildGlow, buildShadow, inPath, shadowClusterId, shadowClusters, shadowFall, shadowKind, shadowShape, shadowPaint, shadowTransform, type GlowSink, type ShadowPath } from "./cardShadows";
+import { cardOutline, glowOutlines, inFlight, inPath, shadowCardId, shadowFall, shadowKind, shadowRect, shadowShape, shadowPaint, shadowTransform, type ShadowPath } from "./cardShadows";
+import { cellSize, EMPTY_SHELF, pack, placeSprite, spriteDensity, type Cell, type CellSize, type Placed, type Shelf } from "./shadowSprites";
 import type { CardRects } from "./cardRects";
 import type { CardTable } from "./useCardRects";
 import { cardContacts, useCardShadowsOn } from "./feltReady";
@@ -114,18 +118,140 @@ function countBuild(counter: "murlanShadowBuilds" | "murlanGlowBuilds") {
   e2e[counter] = (e2e[counter] ?? 0) + 1;
 }
 
-// Out of the hook, so the React Compiler cannot lift its callback out of the worklet (tests/ui-rules/workletHoisting.test.ts).
-function noClusters(sets: readonly (readonly unknown[])[]): boolean {
-  "worklet";
-  return sets.every((s) => s.length === 0);
-}
-
-function countClusterBuild(kind: ShadowPath, members: readonly string[]) {
+/** Each card whose shadow on `kinds` is placed anew since `built`, counted under `path|card`: the `path|members` key tests/e2e/helpers/cardContact.ts splits. */
+function countCardBuilds(kinds: readonly ShadowPath[], all: CardRects, felt: CardTable["felt"], midX: number, built: Record<string, boolean>): Record<string, boolean> {
   "worklet";
   const e2e = globalThis as { murlanShadowClusterBuilds?: Record<string, number> };
   const builds = (e2e.murlanShadowClusterBuilds ??= {});
-  const cluster = `${kind}|${[...members].sort().join(",")}`;
-  builds[cluster] = (builds[cluster] ?? 0) + 1;
+  const now: Record<string, boolean> = {};
+  for (const kind of kinds) {
+    for (const key of Object.keys(all)) {
+      const r = shadowRect(all[key]);
+      if (!inPath(kind, shadowKind(key, r)) || !cardOutline(r, felt, midX)) continue;
+      const id = shadowCardId(kind, all, felt, midX, key);
+      if (!built[id]) builds[`${kind}|${key}`] = (builds[`${kind}|${key}`] ?? 0) + 1;
+      now[id] = true;
+    }
+    countBuild("murlanShadowBuilds");
+  }
+  return now;
+}
+
+/** A blur and colour a pass bakes its sprites in. */
+interface Ink { paint: SkPaint; blur: SkMaskFilter; sigma: number }
+
+function makeInk(color: string, sigma: number): Ink {
+  const paint = Skia.Paint();
+  const blur = Skia.MaskFilter.MakeBlur(BlurStyle.Normal, sigma, true);
+  paint.setAntiAlias(true);
+  paint.setColor(Skia.Color(color));
+  paint.setMaskFilter(blur);
+  return { paint, blur, sigma };
+}
+
+const disposeInks = (inks: readonly Ink[]) =>
+  disposeAfterReactions(() => {
+    for (const { paint, blur } of inks) {
+      paint.dispose();
+      blur.dispose();
+    }
+  });
+
+/** A card's sprite, keyed by the ink it is baked in as well as its shape. */
+interface Want { key: string; ink: number; at: Placed }
+
+interface SpriteSheet { surface: SkSurface | null; image: SkImage | null; cells: Record<string, Cell>; shelf: Shelf; width: number; height: number }
+const NO_SHEET: SpriteSheet = { surface: null, image: null, cells: {}, shelf: EMPTY_SHELF, width: 0, height: 0 };
+// A sheet's side in points at its finest density: a few dozen card sprites before it starts over.
+const SHEET_PT = 512;
+const LINEAR = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
+const CLEAR = Float32Array.of(0, 0, 0, 0);
+
+function want(key: string, ink: number, inks: readonly Ink[], at: Placed): Want {
+  "worklet";
+  return { key: `${ink}@${inks[ink].sigma}|${at.sprite.key}`, ink, at };
+}
+
+/** Every card on `kinds` its sprite and draw, in order. */
+function shadowWants(kinds: readonly ShadowPath[], inks: readonly Ink[], all: CardRects, felt: CardTable["felt"], midX: number): Want[] {
+  "worklet";
+  const wanted: Want[] = [];
+  for (let ink = 0; ink < kinds.length; ink++) {
+    for (const key of Object.keys(all)) {
+      const r = shadowRect(all[key]);
+      const outline = inPath(kinds[ink], shadowKind(key, r)) ? cardOutline(r, felt, midX) : null;
+      if (outline) wanted.push(want(key, ink, inks, placeSprite(outline, inFlight(key))));
+    }
+  }
+  return wanted;
+}
+
+/** `sheet` with a blurred cell for every sprite `wanted` names; where they do not fit, a fresh sheet holding `wanted` alone. */
+function stocked(sheet: SpriteSheet, wanted: readonly Want[], inks: readonly Ink[], dpr: number): SpriteSheet {
+  "worklet";
+  const size = (w: Want) => cellSize(w.key, w.at.sprite, inks[w.ink].sigma, spriteDensity(inks[w.ink].sigma, dpr));
+  const missing: CellSize[] = [];
+  for (const w of wanted) if (!sheet.cells[w.key]) missing.push(size(w));
+  if (missing.length === 0) return sheet;
+  const added = sheet.surface ? pack(missing, sheet.shelf, sheet.width, sheet.height) : null;
+  let next: SpriteSheet;
+  if (sheet.surface && added) {
+    next = { ...sheet, cells: { ...sheet.cells, ...added.cells }, shelf: added.shelf };
+  } else {
+    const all: CellSize[] = [];
+    let width = 0;
+    for (const ink of inks) width = Math.max(width, Math.ceil(SHEET_PT * spriteDensity(ink.sigma, dpr)));
+    for (const w of wanted) {
+      const s = size(w);
+      all.push(s);
+      width = Math.max(width, s.w);
+    }
+    let height = width;
+    let packed = pack(all, EMPTY_SHELF, width, height);
+    while (!packed) {
+      height *= 2;
+      packed = pack(all, EMPTY_SHELF, width, height);
+    }
+    const surface = Skia.Surface.Make(width, height);
+    if (!surface) return sheet;
+    surface.getCanvas().clear(CLEAR);
+    next = { surface, image: null, cells: packed.cells, shelf: packed.shelf, width, height };
+  }
+  const canvas = next.surface!.getCanvas();
+  const drawn: Record<string, boolean> = {};
+  for (const w of wanted) {
+    if (drawn[w.key] || (next.surface === sheet.surface && sheet.cells[w.key])) continue;
+    drawn[w.key] = true;
+    const cell = next.cells[w.key];
+    const { sprite } = w.at;
+    canvas.save();
+    canvas.translate(cell.x + cell.w / 2, cell.y + cell.h / 2);
+    canvas.scale(cell.density, cell.density);
+    canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(-sprite.w / 2, -sprite.h / 2, sprite.w, sprite.h), sprite.k, sprite.k), inks[w.ink].paint);
+    canvas.restore();
+  }
+  return { ...next, image: next.surface!.makeImageSnapshot() };
+}
+
+/** What `now` no longer holds of `last`. */
+function dropSheet(last: SpriteSheet, now: SpriteSheet) {
+  "worklet";
+  if (last.image && last.image !== now.image) last.image.dispose();
+  if (last.surface && last.surface !== now.surface) last.surface.dispose();
+}
+
+/** Every card in `wanted` drawn from `sheet` in one call, each in `colors`' alpha where given. */
+function drawSprites(canvas: SkCanvas, sheet: SpriteSheet, wanted: readonly Want[], paint: SkPaint, colors?: SkColor[]) {
+  "worklet";
+  if (!sheet.image || wanted.length === 0) return;
+  const sprites = [];
+  const transforms = [];
+  for (const w of wanted) {
+    const cell = sheet.cells[w.key];
+    sprites.push(Skia.XYWHRect(cell.x, cell.y, cell.w, cell.h));
+    transforms.push(Skia.RSXformFromRadians(w.at.scale / cell.density, w.at.t, w.at.x, w.at.y, cell.w / 2, cell.h / 2));
+  }
+  canvas.drawAtlas(sheet.image, sprites, transforms, paint, BlendMode.Modulate, colors, LINEAR);
 }
 
 /** Each moves on when the outline of a card in its paths does, and not when only its lift or glow does. */
@@ -154,39 +280,42 @@ function useShadowShapes(contacts: readonly ShadowPath[], rects: SharedValue<Car
 
 const CAST: readonly ShadowPath[] = ["cast"];
 
-function useShadowPicture(kinds: readonly ShadowPath[], shape: SharedValue<number>, rects: SharedValue<CardRects>, felt: CardTable["felt"], midX: number): SharedValue<SkPicture> {
+/** What a pass records its picture with. */
+function useRecorder() {
   const recorder = useMemo(() => Skia.PictureRecorder(), []);
-  const builder = useMemo(() => Skia.PathBuilder.Make(), []);
-  const paints = useMemo(
-    () =>
-      kinds.map((kind) => {
-        const { sigma, alpha } = shadowPaint(kind, felt.s);
-        const paint = Skia.Paint();
-        const blur = Skia.MaskFilter.MakeBlur(BlurStyle.Normal, sigma, true);
-        paint.setAntiAlias(true);
-        paint.setColor(Skia.Color(withAlpha(Colors.shadow, alpha)));
-        paint.setMaskFilter(blur);
-        // Skia's kernel stops at three sigma; the point more covers a pixel's rounding.
-        return { paint, blur, reach: 3 * sigma + 1 };
-      }),
-    [kinds, felt.s]
-  );
-  useEffect(
-    () => () =>
-      disposeAfterReactions(() => {
-        for (const { paint, blur } of paints) {
-          paint.dispose();
-          blur.dispose();
-        }
-      }),
-    [paints]
-  );
+  const plain = useMemo(() => Skia.Paint(), []);
   const empty = useMemo(() => {
     recorder.beginRecording();
     return recorder.finishRecordingAsPicture();
   }, [recorder]);
+  return { recorder, plain, empty };
+}
+
+/** A pass's picture, its sprite sheet and what it records with, freed. */
+function freePass({ recorder, plain, empty }: ReturnType<typeof useRecorder>, drawn: SharedValue<SkPicture>, sheet: SharedValue<SpriteSheet>) {
+  disposeAfterReactions(() => {
+    if (drawn.value !== empty) drawn.value.dispose();
+    dropSheet(sheet.value, NO_SHEET);
+    empty.dispose();
+    plain.dispose();
+    recorder.dispose();
+  });
+}
+
+function useShadowPicture(kinds: readonly ShadowPath[], shape: SharedValue<number>, rects: SharedValue<CardRects>, felt: CardTable["felt"], midX: number, dpr: number): SharedValue<SkPicture> {
+  const { recorder, plain, empty } = useRecorder();
   const drawn = useSharedValue<SkPicture>(empty);
-  const paths = useSharedValue<Record<string, SkPath>>({});
+  const sheet = useSharedValue<SpriteSheet>(NO_SHEET);
+  const inks = useMemo(
+    () =>
+      kinds.map((kind) => {
+        const { sigma, alpha } = shadowPaint(kind, felt.s);
+        return makeInk(withAlpha(Colors.shadow, alpha), sigma);
+      }),
+    [kinds, felt.s]
+  );
+  useEffect(() => () => disposeInks(inks), [inks]);
+  const built = useSharedValue<Record<string, boolean>>({});
   const e2e = E2E_FAST;
   // A reaction, not a derived value: a mapper takes every shared value in its closure as an input, and one writing `drawn` re-ran each frame.
   // `rects` is read in the handler, outside the inputs, so a glow-only change builds nothing.
@@ -194,73 +323,42 @@ function useShadowPicture(kinds: readonly ShadowPath[], shape: SharedValue<numbe
     () => shape.value,
     () => {
       const all = rects.value;
-      const sets = kinds.map((kind, i) => shadowClusters(kind, all, felt, midX, paints[i].reach));
-      if (drawn.value === empty && noClusters(sets)) return;
+      const wanted = shadowWants(kinds, inks, all, felt, midX);
+      if (drawn.value === empty && wanted.length === 0) return;
+      if (e2e) built.value = countCardBuilds(kinds, all, felt, midX, built.value);
+      const last = { picture: drawn.value, sheet: sheet.value };
+      sheet.value = stocked(last.sheet, wanted, inks, dpr);
       const canvas = recorder.beginRecording();
-      const built = paths.value;
-      const kept: Record<string, SkPath> = {};
-      kinds.forEach((kind, i) => {
-        for (const keys of sets[i]) {
-          const id = shadowClusterId(kind, all, felt, midX, keys);
-          let path = built[id];
-          if (!path) {
-            builder.reset();
-            buildShadow(builder, kind, all, felt, midX, keys);
-            path = builder.build();
-            if (e2e) countClusterBuild(kind, keys);
-          }
-          kept[id] = path;
-          canvas.drawPath(path, paints[i].paint);
-        }
-        if (e2e) countBuild("murlanShadowBuilds");
-      });
-      const last = drawn.value;
+      drawSprites(canvas, sheet.value, wanted, plain);
       drawn.value = recorder.finishRecordingAsPicture();
-      paths.value = kept;
       if (!DISPOSE_PATHS) return;
-      if (last !== empty) last.dispose();
-      for (const id of Object.keys(built)) if (kept[id] !== built[id]) built[id].dispose();
+      if (last.picture !== empty) last.picture.dispose();
+      dropSheet(last.sheet, sheet.value);
     },
-    webDeps([recorder, builder, paints, kinds, rects, felt, midX, empty, paths, e2e])
+    webDeps([recorder, plain, inks, kinds, rects, felt, midX, dpr, empty, sheet, built, e2e])
   );
-  useEffect(
-    () => () =>
-      disposeAfterReactions(() => {
-        if (drawn.value !== empty) drawn.value.dispose();
-        for (const path of Object.values(paths.value)) path.dispose();
-        empty.dispose();
-        builder.dispose();
-        recorder.dispose();
-      }),
-    [recorder, builder, drawn, empty, paths]
-  );
+  useEffect(() => () => freePass({ recorder, plain, empty }, drawn, sheet), [recorder, plain, empty, drawn, sheet]);
   return drawn;
 }
 
-function useGlow(rects: SharedValue<CardRects>, felt: CardTable["felt"], midX: number): SharedValue<SkPicture> {
-  const recorder = useMemo(() => Skia.PictureRecorder(), []);
-  const builder = useMemo(() => Skia.PathBuilder.Make(), []);
-  const [paint, blur] = useMemo(() => {
-    const p = Skia.Paint();
-    const b = Skia.MaskFilter.MakeBlur(BlurStyle.Normal, (CardGlow.blur / 2) * felt.s, true);
-    p.setAntiAlias(true);
-    p.setColor(Skia.Color(CardGlow.color));
-    p.setMaskFilter(b);
-    return [p, b] as const;
-  }, [felt.s]);
-  useEffect(
-    () => () =>
-      disposeAfterReactions(() => {
-        paint.dispose();
-        blur.dispose();
-      }),
-    [paint, blur]
-  );
-  const empty = useMemo(() => {
-    recorder.beginRecording();
-    return recorder.finishRecordingAsPicture();
-  }, [recorder]);
+/** Each glowing card's sprite, and its strength as the colour its sprite is modulated by. */
+function glowWants(inks: readonly Ink[], all: CardRects, felt: CardTable["felt"], midX: number): { wanted: Want[]; colors: SkColor[] } {
+  "worklet";
+  const wanted: Want[] = [];
+  const colors: SkColor[] = [];
+  for (const { key, outline, alpha } of glowOutlines(all, felt, midX)) {
+    wanted.push(want(key, 0, inks, placeSprite(outline, inFlight(key))));
+    colors.push(Float32Array.of(1, 1, 1, alpha));
+  }
+  return { wanted, colors };
+}
+
+function useGlow(rects: SharedValue<CardRects>, felt: CardTable["felt"], midX: number, dpr: number): SharedValue<SkPicture> {
+  const { recorder, plain, empty } = useRecorder();
   const drawn = useSharedValue<SkPicture>(empty);
+  const sheet = useSharedValue<SpriteSheet>(NO_SHEET);
+  const inks = useMemo(() => [makeInk(CardGlow.color, (CardGlow.blur / 2) * felt.s)], [felt.s]);
+  useEffect(() => () => disposeInks(inks), [inks]);
   const lit = useSharedValue(false);
   const e2e = E2E_FAST;
   useAnimatedReaction(
@@ -269,45 +367,26 @@ function useGlow(rects: SharedValue<CardRects>, felt: CardTable["felt"], midX: n
       const any = Object.keys(all).some((k) => all[k].glow > 0);
       if (!any && !lit.value) return;
       lit.value = any;
-      const last = drawn.value;
+      const last = { picture: drawn.value, sheet: sheet.value };
       if (!any) {
         drawn.value = empty;
         if (e2e) countBuild("murlanGlowBuilds");
-        if (DISPOSE_PATHS) last.dispose();
+        if (DISPOSE_PATHS && last.picture !== empty) last.picture.dispose();
         return;
       }
+      const { wanted, colors } = glowWants(inks, all, felt, midX);
+      sheet.value = stocked(last.sheet, wanted, inks, dpr);
       const canvas = recorder.beginRecording();
-      builder.reset();
-      const sink: GlowSink = {
-        moveTo: (x, y) => builder.moveTo(x, y),
-        lineTo: (x, y) => builder.lineTo(x, y),
-        conicTo: (x1, y1, x2, y2, w) => builder.conicTo(x1, y1, x2, y2, w),
-        close: () => builder.close(),
-        fill: (alpha) => {
-          const path = builder.build();
-          builder.reset();
-          paint.setAlphaf(alpha);
-          canvas.drawPath(path, paint);
-          if (DISPOSE_PATHS) path.dispose();
-        },
-      };
-      buildGlow(sink, all, felt, midX);
+      drawSprites(canvas, sheet.value, wanted, plain, colors);
       drawn.value = recorder.finishRecordingAsPicture();
       if (e2e) countBuild("murlanGlowBuilds");
-      if (DISPOSE_PATHS && last !== empty) last.dispose();
+      if (!DISPOSE_PATHS) return;
+      if (last.picture !== empty) last.picture.dispose();
+      dropSheet(last.sheet, sheet.value);
     },
-    webDeps([recorder, builder, paint, empty, felt, midX, e2e])
+    webDeps([recorder, plain, inks, empty, felt, midX, dpr, sheet, e2e])
   );
-  useEffect(
-    () => () =>
-      disposeAfterReactions(() => {
-        if (drawn.value !== empty) drawn.value.dispose();
-        empty.dispose();
-        builder.dispose();
-        recorder.dispose();
-      }),
-    [recorder, builder, drawn, empty]
-  );
+  useEffect(() => () => freePass({ recorder, plain, empty }, drawn, sheet), [recorder, plain, empty, drawn, sheet]);
   return drawn;
 }
 
@@ -607,9 +686,9 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
   const { rects, felt } = cards;
   const contactPaths = useMemo(() => cardContacts().felt, []);
   const shapes = useShadowShapes(contactPaths, rects);
-  const cast = useShadowPicture(CAST, shapes.cast, rects, felt, cards.hand.x);
-  const contacts = useShadowPicture(contactPaths, shapes.contact, rects, felt, cards.hand.x);
-  const glow = useGlow(rects, felt, cards.hand.x);
+  const cast = useShadowPicture(CAST, shapes.cast, rects, felt, cards.hand.x, dpr);
+  const contacts = useShadowPicture(contactPaths, shapes.contact, rects, felt, cards.hand.x, dpr);
+  const glow = useGlow(rects, felt, cards.hand.x, dpr);
   const pile = { x: cards.pile.x / sx, y: cards.pile.y / sy };
   const fall = useDerivedValue(() => shadowTransform(shadowFall("cast", pile, { x: view.value.lx, y: view.value.ly }), felt));
   const contact = shadowTransform(shadowFall("fan", pile, pile), felt);

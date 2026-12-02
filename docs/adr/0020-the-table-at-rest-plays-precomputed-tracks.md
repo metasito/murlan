@@ -57,6 +57,7 @@ the mockup wins.
   `8b7b571ca`. The 33 fps that motivated it was taken at 4x CPU throttle, which a pixel cap does not move. In play,
   with the blurred card shadows and glow off, the window's total GPU time falls 16% (730 against 864 ms); the
   per-frame figure is noise-dominated and is not quoted. The 16% above is the share of the window's GPU time that the shadows and glow cost, under the 20% that would have justified a cap or held shadow and glow images. A cap needs a new decision with a moire plan.
+  The shadows and glow have since become held images on the owner's ruling of 2026-12-02: pre-blurred sprites the felt draws through one `drawAtlas` a pass (`components/table/shadowSprites.ts`).
 
 ## Consequences
 
