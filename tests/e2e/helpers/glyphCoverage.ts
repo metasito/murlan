@@ -12,11 +12,11 @@
 // would hit (the font is referenced with no CSS fallback list — see
 // metro.config.js and expo-font's web loader — so a codepoint absent from
 // the subset resolves however the browser handles an uncovered character in
-// an otherwise-loaded, fallback-less font). Every real glyph in both subsets
-// renders at a uniform advance width (one em, confirmed empirically for both
-// families) that is never within a device pixel of that fallback's width, so
-// the comparison does not depend on which specific codepoints happen to be
-// present the day this was written.
+// an otherwise-loaded, fallback-less font). Every real glyph in the subset
+// renders at a uniform advance width (one em, confirmed empirically) that is
+// never within a device pixel of that fallback's width, so the comparison does
+// not depend on which specific codepoints happen to be present the day this was
+// written.
 import { expect, type Page } from "@playwright/test";
 
 const MISSING_PROBE_CODEPOINT = 0xfffe;

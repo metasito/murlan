@@ -67,3 +67,11 @@ test("an export with no platform warns and does not shake", () => {
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /--platform/);
 });
+
+test("a trailing platform flag with no value is no platform", () => {
+  for (const argv of [["export", "-p"], ["export", "--platform"], ["export", "-p", "--source-maps"]]) {
+    const { shaken, warnings } = configured(argv);
+    assert.deepEqual(shaken, [null, null], argv.join(" "));
+    assert.equal(warnings.length, 1, argv.join(" "));
+  }
+});

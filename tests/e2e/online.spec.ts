@@ -8,7 +8,7 @@ import { it } from "../../locales/it.ts";
 import { test, expect, isExpectedNoise } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
-import { driveGameToCompletion } from "./helpers/bot";
+import { driveGameToCompletion, driveSeats } from "./helpers/bot";
 
 const LEAVE_BUTTON = { role: "button" as const, name: "Lascia la partita" };
 const nextRoundVote = (page: Page) => page.getByRole("button", { name: "Vai alla prossima smazzata", exact: true });
@@ -88,16 +88,10 @@ test("online — two real browsers play a live 2-player game against each other"
     await startRoom(pageA);
     await pageB.waitForURL(/\/game/);
 
-    await Promise.all([
-      driveGameToCompletion(pageA, {
-        isFinished: isRoundOver,
-        log: (line) => test.info().annotations.push({ type: "move-A", description: line }),
-      }),
-      driveGameToCompletion(pageB, {
-        isFinished: isRoundOver,
-        log: (line) => test.info().annotations.push({ type: "move-B", description: line }),
-      }),
-    ]);
+    await driveSeats([pageA, pageB], {
+      isFinished: isRoundOver,
+      log: (seat, line) => test.info().annotations.push({ type: `move-${"AB"[seat]}`, description: line }),
+    });
     await voteForTheNextDeal([pageA, pageB]);
 
     expect(errorsA, "no console errors/warnings for player A").toEqual([]);

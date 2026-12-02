@@ -3,7 +3,10 @@ const WEB_EXPORT_ENV = { EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH: "1", EXPO_UNSTABLE_
 function platformsOf(argv) {
   const found = [];
   argv.forEach((arg, i) => {
-    if (arg === "--platform" || arg === "-p") found.push(argv[i + 1]);
+    if (arg === "--platform" || arg === "-p") {
+      const value = argv[i + 1];
+      if (value !== undefined && !value.startsWith("-")) found.push(value);
+    }
     else if (arg.startsWith("--platform=")) found.push(arg.slice("--platform=".length));
   });
   return found;
