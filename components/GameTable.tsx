@@ -526,6 +526,7 @@ export function GameTable({
   // whatever it was for, so the pill never costs a play. The pill's own box is left to
   // the pill, whose press toggles it.
   const closeScoreElsewhere = (e: GestureResponderEvent) => {
+    rig.touch();
     touchSpent.current = roundEnding.skip() || scoreOpen;
     matchEnding.skip();
     if (scoreOpen) {
