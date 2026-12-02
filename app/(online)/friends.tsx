@@ -131,7 +131,8 @@ export default function FriendsScreen() {
     mutationFn: async (id: string) => {
       await api("POST friends/decline/:id", { params: { id } });
     },
-    onMutate: (id: string) => {
+    onMutate: async (id: string) => {
+      await qc.cancelQueries({ queryKey: queryKey("friends/requests") });
       qc.setQueryData<Row<"friends/requests">[]>(queryKey("friends/requests"), (old = []) => old.filter((x) => x.id !== id));
     },
     onError: (e: unknown) => {

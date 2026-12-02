@@ -11,6 +11,7 @@ import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigatio
 import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
+import { it as copy } from "../../locales/it";
 
 // The handset comes from the one list that holds them; the iPad has no entry
 // there because that file is the phones the *table* is laid out for.
@@ -199,3 +200,17 @@ for (const screen of SCREENS) {
     });
   }
 }
+
+// The ladder's card sizes to its rows, so on a tall portrait window the note
+// under it sits beneath the content rather than at the floor (the header's back is at the top).
+test("/leaderboard sizes its board to its content on a tall portrait window", async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 1600 });
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("h"));
+  await page.goto("/leaderboard");
+  await page.getByText("Classifica", { exact: true }).first().waitFor();
+  await settled(page, SETTLE_CEILING_MS);
+  const note = (await page.getByText(copy["ladder.rankedOnlyNote"]).boundingBox())!;
+  expect(note.y + note.height).toBeLessThan(1100);
+});
