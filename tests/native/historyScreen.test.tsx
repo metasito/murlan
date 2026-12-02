@@ -82,6 +82,14 @@ beforeEach(() => {
 });
 
 describe('the full history screen', () => {
+  it("words a round's place with the catalogue ordinal", async () => {
+    const view = await rounds(hands(1));
+    await act(async () => {});
+
+    expect(view.getByLabelText(new RegExp(`^${t('result.position2')}`))).toBeTruthy();
+    await view.unmount();
+  });
+
   it('shows one page of rounds and says which page it is', async () => {
     const view = await rounds(hands(23));
     await act(async () => {});
