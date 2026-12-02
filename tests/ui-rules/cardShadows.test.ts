@@ -6,7 +6,7 @@ import vm from "node:vm";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { addOutline, buildGlow, buildShadow, castOffset, handCardZ, pileGroupZ, restingCast, shadowClusters, feltContactPaths, inPath, shadowFall, shadowKind, shadowPaint, shadowShape, shadowClusterId, shadowTransform, SHADOW_PATHS, viewContact, contactPose, type GlowSink, type PathSink } from "../../components/table/cardShadows.ts";
+import { cardOutline, castOffset, glowOutlines, handCardZ, inFlight, pileGroupZ, restingCast, feltContactPaths, inPath, shadowFall, shadowKind, shadowPaint, shadowRect, shadowShape, shadowCardId, shadowTransform, SHADOW_PATHS, viewContact, contactPose } from "../../components/table/cardShadows.ts";
 import type { CardRect } from "../../components/table/cardRects.ts";
 import { CARD_ON_CARD_CSS } from "../e2e/helpers/cardOnCardCss.ts";
 import { LIGHT_ABOVE } from "../../components/table/lampRig.ts";
@@ -87,11 +87,8 @@ describe("the shadow paths", () => {
     for (const boxShadow of [true, false]) for (const k of kinds) assert.equal(feltContactPaths(boxShadow).filter((p) => inPath(p, k)).length + Number(viewContact(k, boxShadow) !== null), 1, `${k} ${boxShadow}`);
     assert.deepEqual(kinds.map((k) => inPath("cast", k)), [false, true, true, true, true]);
     assert.deepEqual(kinds.map((k) => inPath("fan", k)), [true, false, false, false, false]);
-    const counted = (path: (typeof SHADOW_PATHS)[number]) => {
-      let n = 0;
-      buildShadow({ moveTo: () => n++, lineTo: () => {}, conicTo: () => {}, close: () => {} }, path, { "fan:left:0": rect({ back: true }), "deal:0": rect({ back: true }), "pile:a": rect() }, { sx: 1, sy: 1, s: 1 }, 0);
-      return n;
-    };
+    const cards = { "fan:left:0": rect({ back: true }), "deal:0": rect({ back: true }), "pile:a": rect() };
+    const counted = (path: (typeof SHADOW_PATHS)[number]) => Object.entries(cards).filter(([key, r]) => inPath(path, shadowKind(key, r))).length;
     assert.deepEqual(SHADOW_PATHS.map(counted), [2, 1, 1, 1]);
   });
 
@@ -117,19 +114,8 @@ describe("the shadow paths", () => {
     assert.equal(contactPose(undefined, felt, viewW), null);
   });
 
-  test("split into the sets of cards whose blurs meet, each card in one of them", () => {
-    const felt = { sx: 1, sy: 1, s: 1 };
-    const at = (x: number, y = 50) => rect({ x, y, back: true });
-    const rects = { "fan:right:0": at(800), "fan:left:0": at(100), "fan:top:0": at(400, 300), "fan:left:2": at(200), "fan:left:1": at(150), "pile:a": at(100, 300) };
-    assert.deepEqual(shadowClusters("fan", rects, felt, 0, 3), [["fan:right:0"], ["fan:top:0"], ["fan:left:1", "fan:left:0", "fan:left:2"]]);
-    const gap = (g: number) => shadowClusters("fan", { "fan:left:0": at(100), "fan:left:1": at(164 + g) }, felt, 0, 3).length;
-    assert.deepEqual([gap(5.9), gap(6.1)], [1, 2]);
-  });
-
-  test("a deal or exchange flight is a set of its own, so it never drags the cards it crosses into a rebuild", () => {
-    const felt = { sx: 1, sy: 1, s: 1 };
-    const rects = { "hand:a": rect({ x: 200 }), "deal:0": rect({ x: 210, back: true }), "hand:b": rect({ x: 220 }), "leg:x": rect({ x: 230 }), "deal:1": rect({ x: 240, back: true }) };
-    assert.deepEqual(shadowClusters("cast", rects, felt, 0, 3), [["deal:0"], ["hand:b", "hand:a"], ["leg:x"], ["deal:1"]]);
+  test("a deal or exchange flight is in flight, and no resting card is", () => {
+    assert.deepEqual(["deal:0", "leg:x", "hand:a", "pile:a", "fan:top:0"].map(inFlight), [true, true, false, false, false]);
   });
 
   test("the pile paints by its groups' zIndex, the flight over every resting play", () => {
@@ -151,39 +137,31 @@ describe("the shadow paths", () => {
     assert.equal(new Set([shape({}), shape({}, "fan:top:0"), ...moved]).size, moved.length + 2);
   });
 
-  test("a cluster is the same path for the same kind, felt and members' shapes, in any order", () => {
+  test("a card's shadow is placed anew for its own kind, felt or shape, and for no other card's", () => {
     const felt = { sx: 1, sy: 1, s: 1 };
-    const rects = { "pile:a": rect(), "pile:b": rect({ x: 200 }), "pile:c": rect({ x: 900 }) };
-    const id = (over: Partial<Record<string, CardRect>> = {}, f = felt, midX = 0, keys = ["pile:a", "pile:b"]) =>
-      shadowClusterId("fan", { ...rects, ...over } as Record<string, CardRect>, f, midX, keys);
-    assert.equal(id({}, felt, 0, ["pile:b", "pile:a"]), id());
-    assert.equal(id({ "pile:c": rect({ x: 901 }) }), id());
-    const changed = [id({ "pile:b": rect({ x: 201 }) }), id({}, { ...felt, sx: 2 }), id({}, { ...felt, sy: 2 }), id({}, { ...felt, s: 2 }), id({}, felt, 1), shadowClusterId("cast", rects, felt, 0, ["pile:a", "pile:b"])];
+    const rects = { "pile:a": rect(), "pile:b": rect({ x: 200 }) };
+    const id = (over: Partial<Record<string, CardRect>> = {}, f = felt, midX = 0) => shadowCardId("fan", { ...rects, ...over } as Record<string, CardRect>, f, midX, "pile:a");
+    assert.equal(id({ "pile:b": rect({ x: 201 }) }), id());
+    assert.equal(id({ "pile:a": rect({ lift: 1, glow: 1 }) }), id());
+    const changed = [id({ "pile:a": rect({ x: 101 }) }), id({}, { ...felt, sx: 2 }), id({}, { ...felt, sy: 2 }), id({}, { ...felt, s: 2 }), id({}, felt, 1), shadowCardId("cast", rects, felt, 0, "pile:a")];
     assert.equal(new Set([id(), ...changed]).size, changed.length + 1);
   });
 
-  test("a card's `shadow` pose is where its shadow is shaped, clustered and drawn; its glow stays on the card", () => {
+  test("a card's `shadow` pose is where its shadow is shaped and drawn; its glow stays on the card", () => {
     const felt = { sx: 1, sy: 1, s: 1 };
     const held = rect({ x: 300, rot: 4, glow: 1, shadow: { x: 100, y: 50, w: 64, h: 90, rot: 0 } });
     const there = rect({ glow: 1 });
-    const first = (draw: (sink: GlowSink) => void) => {
-      let at: number[] = [];
-      draw({ moveTo: (x, y) => void (at = at.length ? at : [x, y]), lineTo: () => {}, conicTo: () => {}, close: () => {}, fill: () => {} });
-      return at;
-    };
     assert.equal(shadowShape({ "pile:a": held }), shadowShape({ "pile:a": there }));
-    assert.deepEqual(first((s) => buildShadow(s, "cast", { "pile:a": held }, felt, 0)), first((s) => buildShadow(s, "cast", { "pile:a": there }, felt, 0)));
-    assert.deepEqual(shadowClusters("cast", { "pile:a": held, "pile:b": rect({ x: 160 }) }, felt, 0, 3), [["pile:b", "pile:a"]]);
-    assert.notDeepEqual(first((s) => buildGlow(s, { "pile:a": held }, felt, 0)), first((s) => buildGlow(s, { "pile:a": there }, felt, 0)));
+    assert.deepEqual(cardOutline(shadowRect(held), felt, 0), cardOutline(shadowRect(there), felt, 0));
+    assert.notDeepEqual(glowOutlines({ "pile:a": held }, felt, 0), glowOutlines({ "pile:a": there }, felt, 0));
   });
 
   function bounds(r: CardRect, felt = { sx: 2, sy: 1.5, s: 1.25 }, midX = 0) {
-    const xs: number[] = [];
-    const ys: number[] = [];
-    const at = (x: number, y: number) => void (xs.push(x), ys.push(y));
-    const sink: PathSink = { moveTo: at, lineTo: at, conicTo: (_x1, _y1, x, y) => at(x, y), close: () => {} };
-    addOutline(sink, r, felt, midX);
-    return xs.length ? { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) } : null;
+    const o = cardOutline(r, felt, midX);
+    if (!o) return null;
+    const [c, s] = [Math.abs(Math.cos(o.t)), Math.abs(Math.sin(o.t))];
+    const [hx, hy] = [o.a * c + o.b * s, o.a * s + o.b * c];
+    return { x0: o.x - hx, x1: o.x + hx, y0: o.y - hy, y1: o.y + hy };
   }
   const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
@@ -232,12 +210,8 @@ describe("the felt's gold glow", () => {
     assert.deepEqual({ ...g0 }, { color: CardGlow.color, opacity: CardGlow.alpha, blur: CardGlow.blur, spread: 0, fade: Motion.duration.tap, follow: false });
   });
 
-  test("fills each glowing card's own outline once, at its own strength", () => {
-    const fills: [number, number][] = [];
-    let moves = 0;
-    const sink: GlowSink = { moveTo: () => moves++, lineTo: () => {}, conicTo: () => {}, close: () => {}, fill: (a) => fills.push([moves, a]) };
+  test("lights each glowing card's own outline once, at its own strength", () => {
     const rects = { "hand:a": rect({ glow: 1 }), "hand:b": rect(), "pile:c": rect({ glow: 0.5 }), "hand:d": rect({ glow: 1, seen: 0 }) };
-    buildGlow(sink, rects, { sx: 1, sy: 1, s: 1 }, 0);
-    assert.deepEqual(fills, [[1, CardGlow.alpha], [2, CardGlow.alpha / 2]]);
+    assert.deepEqual(glowOutlines(rects, { sx: 1, sy: 1, s: 1 }, 0).map(({ key, alpha }) => [key, alpha]), [["hand:a", CardGlow.alpha], ["pile:c", CardGlow.alpha / 2]]);
   });
 });

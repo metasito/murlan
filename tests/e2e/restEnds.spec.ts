@@ -37,6 +37,17 @@ const READ = `(() => {
   return { ${LAMP}, t0: Number(canvas.dataset.trackT), at: timing ? (timing.progress * timing.duration) / 1000 : null, o: Number(getComputedStyle(layer).opacity), playing: layer.getAnimations().filter((a) => a.playState === "running" || a.playState === "paused").length };
 })()`;
 
+/** What held end B back: the rig's last frame, the layer and its animations, and the felt's rebuilds so far. */
+const WHY = `(() => {
+  const w = window, f = w.murlanTrace.frames.at(-1), canvas = document.querySelector('${END}');
+  const layer = canvas?.parentElement;
+  return {
+    lamp: f && { ${LAMP} },
+    end: canvas && { visibility: canvas.style.visibility, t0: canvas.dataset.trackT, animations: layer.getAnimations().map((a) => a.playState) },
+    builds: { shadow: w.murlanShadowBuilds, glow: w.murlanGlowBuilds },
+  };
+})()`;
+
 interface Sample {
   /** The drawn lamp's clock, the rig's own, which stops while it holds the lamp, the clock it was when the track was baked, and where the animation is in its pass, in seconds. */
   clock: number;
@@ -71,7 +82,11 @@ async function restedTable(browser: Browser, baseURL: string): Promise<{ page: P
   for (;;) {
     const shown = await stepThen<Sample | null>(page, STEP_MS, READ);
     if (shown) return { page, context, shown };
-    if (Date.now() > deadline) throw new Error("the table resting on its two ends: not shown after 120000 ms");
+    if (Date.now() > deadline) {
+      const then = await page.evaluate(WHY);
+      const now = await stepThen(page, STEP_MS * 60, WHY);
+      throw new Error(`the table resting on its two ends: not shown after 120000 ms; 60 frames apart: ${JSON.stringify(then)} ${JSON.stringify(now)}`);
+    }
   }
 }
 
