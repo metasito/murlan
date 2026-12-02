@@ -20,6 +20,7 @@ import {
   firstLoadFiles,
   gzippedJsSize,
   report,
+  SKIA_VIEW_API_MARK,
   skiaViewApiCheck,
 } from "../../scripts/bundle-budget.mjs";
 
@@ -176,5 +177,28 @@ describe("the SkiaViewApi side effect", () => {
     } finally {
       rmSync(dir, { recursive: true });
     }
+  });
+
+  test("passes on whitespace the minifier did not strip", () => {
+    const dir = tempBundle({ "a.js": "e.SkiaViewApi = { views : { } , deferedPictures:{}" });
+    try {
+      assert.equal(skiaViewApiCheck(dir).ok, true);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  test("says when the regex itself may be stale", () => {
+    const dir = tempBundle({ "a.js": "var x=1;" });
+    try {
+      assert.match(skiaViewApiCheck(dir).message, /SKIA_VIEW_API_MARK no longer matches NativeSkiaModule\.web in @shopify\/react-native-skia; update the regex/);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  test("still matches the assignment in the installed NativeSkiaModule.web", () => {
+    const source = readFileSync(require.resolve("@shopify/react-native-skia/lib/module/specs/NativeSkiaModule.web.js"), "utf8");
+    assert.match(source, SKIA_VIEW_API_MARK);
   });
 });
