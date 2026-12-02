@@ -61,12 +61,14 @@ test("an open panel reaching down to the right seat opens inboard of it, and one
   close(scorePillBox(1, 0, { ...seated, rows: 2 }), { x: 610.2, h: 80 });
 });
 
-test("with no room inboard of the right seat, the rows shrink until the panel ends above it", () => {
+test("with no room inboard of the right seat, the panel shrinks until it ends above it", () => {
   const boxed = { ...MOCKUP, seat: { top: 100, left: 700 }, clearOf: 500 };
-  const fit = (100 - 13.4 - 26 - 6) / 96;
+  const fit = (100 - 13.4) / 128;
   assert.ok(Math.abs(scorePillOpen(boxed).fit - fit) < 1e-9);
-  close(scorePillBox(1, 0, boxed), { x: 610.2, h: 86.6 });
-  close(scorePillRow(3, 0, 1, fit), { y: 26 + 3 * 24 * fit, scale: fit });
+  close(scorePillBox(1, 0, boxed), { x: 846.2 - 236 * fit, w: 236 * fit, h: 86.6 });
+  close(scorePillRow(3, 0, 1, fit), { x: 8 * fit, y: (26 + 3 * 24) * fit, scale: fit });
   close(scorePillRow(3, 1, 1, fit), { y: 46 + 3 * 38, scale: 1.2 });
   assert.equal(scorePillOpen({ ...boxed, clearOf: 400 }).fit, 1, "room inboard at 400: the panel moves instead");
+  close(scorePillBox(1, 0, { ...boxed, clearOf: 700 }), { x: 700, w: 146.2 });
+  close(scorePillBox(1, 0, { ...boxed, rows: 2, clearOf: 700 }), { x: 700, w: 146.2 });
 });

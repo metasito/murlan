@@ -9,6 +9,7 @@ import Animated, {
   useSharedValue,
   withSequence,
   withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg from "react-native-svg";
@@ -42,6 +43,7 @@ import {
   type PanelLine,
 } from "./noticeModel";
 import { PLATE_BORDER } from "./noticeWidth";
+import { ResultMedal } from "./medal";
 import { PILL_PLATE_STOPS, PILL_SHADOW } from "./scorePillModel";
 
 type Paint = {
@@ -291,6 +293,18 @@ export function NoticeLine({ line, children }: { line: PanelLine; children: Reac
   );
 }
 
+/** The viewer's own medal, struck on the ending's clock. */
+export function NoticeMedal({ place, order, ending }: { place: number; order: number; ending: SharedValue<number> }) {
+  const { scale } = useInk("a panel part");
+  return <ResultMedal place={place} size={mockupPx(RESULT_MEDAL, scale)} order={order} ending={ending} />;
+}
+
+/** A hairline between two parts of a strip. */
+export function NoticeRule() {
+  const { paint } = useInk("a panel part");
+  return <View style={[styles.rule, { backgroundColor: paint.edge }]} />;
+}
+
 export function NoticeName({ children }: { children: ReactNode }) {
   const { paint, box } = useInk("a panel part");
   const run = noticeRun(box, "name");
@@ -451,6 +465,9 @@ export function NoticeBadge({ children }: { children: ReactNode }) {
   );
 }
 
+/** The result's medal, in the mockup's px. */
+const RESULT_MEDAL = 30;
+
 const styles = StyleSheet.create({
   keyCase: { textTransform: Type.key.textTransform },
   plate: {
@@ -462,6 +479,7 @@ const styles = StyleSheet.create({
   dim: { ...StyleSheet.absoluteFill, backgroundColor: Scrim.medium, zIndex: DIM_Z },
   line: { ...NOTICE_FACES.regular },
   hint: { textAlign: "center" },
+  rule: { width: PLATE_BORDER, alignSelf: "stretch" },
   tile: {
     alignItems: "center",
     justifyContent: "center",

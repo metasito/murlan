@@ -81,9 +81,28 @@ describe('the round result, held offline', () => {
     await view.unmount();
   });
 
-  it('names a last place as such', async () => {
+  it('counts the points won and the new total with the viewer\'s row of the standings', async () => {
+    const view = await render(table(jest.fn()));
+    const cell = (id: string) => screen.getByTestId(id, HIDDEN).props.children;
+    await advance(gains[0] - 50);
+    expect([cell('round-result-gain'), cell('round-result-total')]).toEqual(['+0', '7']);
+    await advance(close);
+    expect([cell('round-result-gain'), cell('round-result-total')]).toEqual(['+3', '10']);
+    expect(screen.getByTestId('round-result-trophy', HIDDEN)).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('draws no play chip once the round is over', async () => {
+    const view = await render(table(jest.fn()));
+    await advance(close);
+    expect(getAnimatedStyle(screen.getByTestId('notice-hudCombo', HIDDEN)).opacity).toBe(0);
+    await view.unmount();
+  });
+
+  it('names a last place as such, with no medal', async () => {
     const view = await render(table(jest.fn(), LAST));
     await advance(close);
+    expect(screen.queryByTestId('round-result-trophy', HIDDEN)).toBeNull();
     expect(screen.getAllByText('You finished 4th', HIDDEN).length).toBeGreaterThan(0);
     await view.unmount();
   });
@@ -131,7 +150,7 @@ describe('the round result, held offline', () => {
     const view = await render(table(onContinue));
     await advance(close);
     expect(getAnimatedStyle(screen.getByTestId('round-result', HIDDEN)).display).toBe('flex');
-    await fireEvent.press(screen.getByRole('button', { name: 'You finished 1st. Tap to continue', ...HIDDEN }));
+    await fireEvent.press(screen.getByRole('button', { name: 'You finished 1st. 3 points this round, 10 in all. Tap to continue', ...HIDDEN }));
     expect(onContinue).toHaveBeenCalledTimes(1);
     await view.unmount();
   });

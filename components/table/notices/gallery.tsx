@@ -1,6 +1,8 @@
 import type { ReactElement } from "react";
 import { View } from "react-native";
+import { useSharedValue } from "react-native-reanimated";
 import { drawnDisc } from "@/components/seatLayout";
+import { roundEndingOnsets } from "@/lib/timeline/roundEnding";
 import { START_CARD } from "@/lib/game/gameEngine";
 import type { KindTone, NoticeKind } from "../noticeModel";
 import { ErrorToast, PassFloat, RejectFloat } from "./floats";
@@ -10,6 +12,14 @@ import { EndMatchVote, LeftTable, RoundVote } from "./netNotes";
 import { RoundResultNote, WhoStartsCard } from "./panels";
 import { TrickWinnerMark } from "./pileNotices";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./seatMarks";
+
+const PODIUM_ROWS = [3, 2, 1, 0].map((gain, order) => ({ before: 8, total: 8 + gain, gain, order }));
+
+/** The result as its ending holds it. */
+function SettledResult({ place, scale, onContinue }: { place: number; scale: number; onContinue?: () => void }) {
+  const ending = useSharedValue(roundEndingOnsets(PODIUM_ROWS.length).close);
+  return <RoundResultNote place={place} scale={scale} onContinue={onContinue} row={PODIUM_ROWS[place - 1]} ending={ending} />;
+}
 
 const underDisc = (scale: number) => {
   const disc = drawnDisc(scale);
@@ -83,10 +93,10 @@ export const NOTICE_GALLERY = {
     },
   ],
   roundResult: [
-    { name: "you finished first, offline", tone: "neutral", render: (scale) => <RoundResultNote place={1} scale={scale} onContinue={() => {}} /> },
-    { name: "you finished second, online", tone: "neutral", render: (scale) => <RoundResultNote place={2} scale={scale} /> },
-    { name: "you finished third, online", tone: "neutral", render: (scale) => <RoundResultNote place={3} scale={scale} /> },
-    { name: "you finished last, online", tone: "neutral", render: (scale) => <RoundResultNote place={4} scale={scale} /> },
+    { name: "you finished first, offline", tone: "neutral", render: (scale) => <SettledResult place={1} scale={scale} onContinue={() => {}} /> },
+    { name: "you finished second, online", tone: "neutral", render: (scale) => <SettledResult place={2} scale={scale} /> },
+    { name: "you finished third, online", tone: "neutral", render: (scale) => <SettledResult place={3} scale={scale} /> },
+    { name: "you finished last, online", tone: "neutral", render: (scale) => <SettledResult place={4} scale={scale} /> },
   ],
   whoStarts: [
     {

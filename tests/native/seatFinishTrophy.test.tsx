@@ -1,12 +1,12 @@
 // tests/native/seatFinishTrophy.test.tsx — a seat that has gone out shows a
-// trophy in its count bubble (components/table/seats.tsx `SeatRing`) instead
+// medal (components/table/medal.tsx) instead
 // of its card count. The swap is the whole of what says "finished" — nothing
 // asserted it existed before now.
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
-import { TeamColor } from '@/lib/theme';
+import { PodiumMetal, TeamColor } from '@/lib/theme';
 
 import { t } from '@/lib/i18n';
 import { positionLabel } from '@/lib/placement';
@@ -25,18 +25,26 @@ const player = (finishPosition?: number): Player => ({
 beforeEach(() => setMotion('on'));
 
 describe('the finished-seat trophy', () => {
-  it('shows a trophy in the count bubble once the seat has gone out', async () => {
+  it('shows a trophy in place of the count once the seat has gone out', async () => {
     const r = await render(<OpponentSeat place="top" player={player(1)} isActive={false} cardCount={0} />);
     expect(screen.getByTestId('seat-finish-trophy', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByLabelText(t('seat.finishedA11yLabel', { position: positionLabel(1, t) }))).toBeTruthy();
     await r.unmount();
   });
 
-  it.each([2, 3])('names place %i in the bubble, a trophy being the winner\'s alone', async (place) => {
+  it.each([[1, PodiumMetal.gold], [2, PodiumMetal.silver], [3, PodiumMetal.bronze]] as const)('strikes place %i in its own metal', async (place, metal) => {
     const r = await render(<OpponentSeat place="left" player={player(place)} isActive={false} cardCount={0} />);
-    expect(screen.queryByTestId('seat-finish-trophy', { includeHiddenElements: true })).toBeNull();
-    expect(screen.getByTestId('seat-finish-place', { includeHiddenElements: true }).props.children).toBe(t(`result.position${place}` as 'result.position2'));
+    const trophy = screen.getByTestId('seat-finish-trophy', { includeHiddenElements: true });
+    expect(StyleSheet.flatten(trophy.props.style).color).toBe(metal.ink);
+    expect(screen.queryByTestId('seat-card-count', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByLabelText(t('seat.finishedA11yLabel', { position: positionLabel(place, t) }))).toBeTruthy();
+    await r.unmount();
+  });
+
+  it('names a place past the podium in the bubble, with no medal', async () => {
+    const r = await render(<OpponentSeat place="left" player={player(4)} isActive={false} cardCount={0} />);
+    expect(screen.queryByTestId('seat-finish-trophy', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId('seat-finish-place', { includeHiddenElements: true }).props.children).toBe(t('result.position4'));
     await r.unmount();
   });
 

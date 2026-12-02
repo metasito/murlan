@@ -1,13 +1,17 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentProps } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { Layer, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { OPENING_NOTICE_MS } from "@/lib/timeline/turnGates";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState, A11yStatus } from "@/lib/a11y";
-import { positionLabel } from "@/lib/placement";
+import { placementMetal, positionLabel } from "@/lib/placement";
+import type { PillRow } from "@/lib/game/scorePill";
+import { ROUND_STEPS, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnding";
 import { getCardDisplayRank, getSuitSymbol, type StartReason } from "@/lib/game/gameEngine";
-import { NoticeDim, NoticeDisc, NoticeLine, NoticeName, NoticeTile, TableNotice } from "../TableNotice";
-import { panelParts } from "../noticeModel";
+import { NoticeDim, NoticeDisc, NoticeLine, NoticeMedal, NoticeName, NoticeRule, NoticeText, NoticeTile, TableNotice } from "../TableNotice";
+import { noticeBox, panelParts } from "../noticeModel";
 
 const GATE_Z = Layer.hint;
 const PANEL_Z = Layer.hint + 1;
@@ -132,24 +136,90 @@ export function WhoStartsPanel({
   );
 }
 
-/** Where the viewer finished the round, over its held result; where the viewer moves the table on, a press continues. */
-export function RoundResultNote({ place, scale, room, onContinue }: { place: number; scale: number; room?: number; onContinue?: () => void }) {
+type ResultRow = Pick<PillRow, "before" | "total" | "gain" | "order">;
+
+function ResultCell({ caption, testID, pop, children }: { caption: string; testID: string; pop?: ComponentProps<typeof Animated.View>["style"]; children: string }) {
+  return (
+    <View style={styles.cell}>
+      <Animated.View style={pop}>
+        <NoticeText strong runtime testID={testID}>
+          {children}
+        </NoticeText>
+      </Animated.View>
+      <NoticeLine line="hint">{caption}</NoticeLine>
+    </View>
+  );
+}
+
+/** What the round gave and what it makes, counting with the viewer's own row of the standings. */
+function ResultPoints({ row, ending }: { row: ResultRow; ending: SharedValue<number> }) {
+  const { t } = useTranslation();
+  const [total, setTotal] = useState(row.total);
+  useAnimatedReaction(
+    () => roundRowTotal(ending.value, row, ROUND_STEPS),
+    (now, prev) => {
+      if (now !== prev) scheduleOnRN(setTotal, now);
+    }
+  );
+  const pop = useAnimatedStyle(() => {
+    const k = roundRowPop(ending.value, row.order, ROUND_STEPS);
+    return { opacity: Math.min(1, k), transform: [{ scale: k }] };
+  });
+  return (
+    <>
+      <NoticeRule />
+      <ResultCell testID="round-result-gain" pop={pop} caption={t("gameTable.roundPoints")}>{`+${total - row.before}`}</ResultCell>
+      <NoticeRule />
+      <ResultCell testID="round-result-total" caption={t("gameTable.roundTotal")}>{`${total}`}</ResultCell>
+    </>
+  );
+}
+
+/** Where the viewer finished the round and what it paid, between the pile and the hand; where the viewer moves the table on, a press continues. */
+export function RoundResultNote({
+  place,
+  scale,
+  room,
+  onContinue,
+  row,
+  ending,
+}: {
+  place: number;
+  scale: number;
+  room?: number;
+  onContinue?: () => void;
+  /** The viewer's row of the standings, a team's in teams mode; absent in a round with none. */
+  row?: ResultRow;
+  ending: SharedValue<number>;
+}) {
   const { t } = useTranslation();
   const headline = t("gameTable.roundFinished", { position: positionLabel(place, t) });
+  const spoken = row ? `${headline}. ${t("gameTable.roundPointsA11yLabel", { gain: row.gain, total: row.total })}` : headline;
   const hint = t("gameShared.startReasonDismiss");
+  const { gap } = noticeBox("roundResult", scale);
   const card = (
     <View {...a11yHidden()}>
-      <TableNotice kind="roundResult" tone="neutral" scale={scale} room={room}>
-        <NoticeLine line="main">{headline}</NoticeLine>
-        {onContinue && <NoticeLine line="hint">{hint}</NoticeLine>}
+      <TableNotice kind="roundResult" tone="neutral" scale={scale} room={room} still>
+        <View style={[styles.row, { gap }]}>
+          {placementMetal(place) && <NoticeMedal place={place} order={row?.order ?? place - 1} ending={ending} />}
+          <View>
+            <NoticeLine line="main">{headline}</NoticeLine>
+            {onContinue && (
+              <View style={styles.row}>
+                <NoticeLine line="hint">{hint}</NoticeLine>
+              </View>
+            )}
+          </View>
+          {row && <ResultPoints row={row} ending={ending} />}
+        </View>
       </TableNotice>
     </View>
   );
   return (
     <>
-      <A11yStatus label={headline} />
+      <A11yStatus label={spoken} />
       {onContinue ? (
-        <Pressable testID="round-result-continue" style={styles.reach} onPress={onContinue} accessibilityLabel={`${headline}. ${hint}`} {...a11yState({ role: "button" })}>
+        <Pressable testID="round-result-continue" style={styles.reach} onPress={onContinue} accessibilityLabel={`${spoken}. ${hint}`} {...a11yState({ role: "button" })}>
           {card}
         </Pressable>
       ) : (
@@ -171,5 +241,6 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", alignItems: "center" },
   words: { flex: 1, minWidth: 0 },
+  cell: { alignItems: "center" },
   reach: { minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN, justifyContent: "center" },
 });

@@ -19,6 +19,7 @@ import {
   roundRerank,
   roundRowCount,
   roundRowPop,
+  roundRowTotal,
   type EndingSteps,
 } from "@/lib/timeline/roundEnding";
 import { MATCH_STEPS, matchActions, matchBoard, matchWinnerBox } from "@/lib/timeline/matchEnding";
@@ -103,7 +104,8 @@ const PX = {
   progH: 1.5,
   headTracking: CAPS_TRACKING,
   subTracking: CAPS_TRACKING,
-  headRule: 7,
+  /** Under the header: the open panel's first row starts right below it, the board's lower. */
+  headRule: { open: 2, board: 7 },
   rowRadius: 6,
   rowPadL: 6,
   rowPadR: 7,
@@ -169,7 +171,7 @@ export function ScorePill({
       const e = clock.value;
       const reranked = roundRerank(e, steps) >= 0.5;
       return counts
-        .map((r) => `${Math.round(r.before + (r.total - r.before) * roundRowCount(e, r.order, steps))}:${reranked ? r.place : r.beforePlace}`)
+        .map((r) => `${roundRowTotal(e, r, steps)}:${reranked ? r.place : r.beforePlace}`)
         .join(",");
     },
     (key, prev) => {
@@ -228,13 +230,13 @@ export function ScorePill({
     const panel = scorePillFades(shownOpen.value, boardProgress.value).panel;
     return { opacity: panel, display: panel > 0 ? "flex" : "none" };
   });
+  const { fit } = scorePillOpen(anchor);
   const headerStyle = useAnimatedStyle(() => {
-    const at = scorePillHeader(boardProgress.value, u);
-    return { transform: [{ translateX: at.x }, { translateY: at.y }] };
+    const at = scorePillHeader(boardProgress.value, u, fit);
+    return { transformOrigin: "top left", transform: [{ translateX: at.x }, { translateY: at.y }, { scale: at.scale }] };
   });
 
   const nameOf = (row: PillRow) => pillRowName(row, standings.teams, t);
-  const { fit } = scorePillOpen(anchor);
   const mine = standings.mine;
   const label = mine
     ? tn("scorePill.a11yLabel", mine.total, { target, position: positionLabel(mine.place, t) })
@@ -348,10 +350,11 @@ export function ScorePill({
               {!boarding && <Chevron up unit={u} />}
             </View>
             <LinearGradient
+              testID="score-pill-rule"
               colors={[Colors.goldBorder, Colors.goldGhost]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
-              style={[styles.headRule, { bottom: -PX.headRule * u }]}
+              style={[styles.headRule, { bottom: -(boarding ? PX.headRule.board : PX.headRule.open) * u }]}
             />
           </Animated.View>
           {standings.rows.map((row, pos) => (
@@ -440,6 +443,7 @@ function StandingRowView({
   return (
     <Animated.View
       {...a11yHidden()}
+      testID="score-pill-row"
       style={[
         styles.row,
         { width: w, height: h, borderRadius: PX.rowRadius * u, paddingLeft: PX.rowPadL * u, paddingRight: PX.rowPadR * u, gap: PX.between * u },
