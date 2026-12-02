@@ -20,6 +20,8 @@ import {
   firstLoadFiles,
   gzippedJsSize,
   report,
+  SKIA_VIEW_API_MARK,
+  skiaViewApiCheck,
 } from "../../scripts/bundle-budget.mjs";
 
 const require = createRequire(import.meta.url);
@@ -151,5 +153,52 @@ describe("CanvasKit stays out of the web first load", () => {
   test("the mark is a string canvaskit-wasm's loader really carries", () => {
     const loader = require.resolve("canvaskit-wasm/bin/full/canvaskit.js");
     assert.ok(readFileSync(loader, "utf8").includes(CANVASKIT_MARK));
+  });
+});
+
+describe("the SkiaViewApi side effect", () => {
+  const assigned = 'var n=1;e.SkiaViewApi={views:{},deferedPictures:{},unregisteredViews:new Set,deferedOnSize:{},web:!0};';
+
+  test("passes when a bundle file assigns it", () => {
+    const dir = tempBundle({ "a.js": "var x=1;", "b.js": assigned });
+    try {
+      assert.equal(skiaViewApiCheck(dir).ok, true);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  test("fails when tree shaking dropped it, naming feltSkiaBoundary.tsx", () => {
+    const dir = tempBundle({ "a.js": "var x=1;e.SkiaViewApi.views;" });
+    try {
+      const { ok, message } = skiaViewApiCheck(dir);
+      assert.equal(ok, false);
+      assert.match(message, /feltSkiaBoundary\.tsx/);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  test("passes on whitespace the minifier did not strip", () => {
+    const dir = tempBundle({ "a.js": "e.SkiaViewApi = { views : { } , deferedPictures:{}" });
+    try {
+      assert.equal(skiaViewApiCheck(dir).ok, true);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  test("says when the regex itself may be stale", () => {
+    const dir = tempBundle({ "a.js": "var x=1;" });
+    try {
+      assert.match(skiaViewApiCheck(dir).message, /SKIA_VIEW_API_MARK no longer matches NativeSkiaModule\.web in @shopify\/react-native-skia; update the regex/);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  test("still matches the assignment in the installed NativeSkiaModule.web", () => {
+    const source = readFileSync(require.resolve("@shopify/react-native-skia/lib/module/specs/NativeSkiaModule.web.js"), "utf8");
+    assert.match(source, SKIA_VIEW_API_MARK);
   });
 });
