@@ -218,8 +218,12 @@ export async function startMatchAction(
     );
     return OK;
   } finally {
-    // A start that refused leaves this table standing, and its votes must open again.
-    if (previous) endDeal(previous);
+    // A start that refused leaves this table standing: its votes open again, and the
+    // room is told the discarded ones are gone.
+    if (previous) {
+      endDeal(previous);
+      if (activeGames.get(roomId) === previous) emitVoteState(rt.out.room(roomId), previous);
+    }
   }
 }
 
