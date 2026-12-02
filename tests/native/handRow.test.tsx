@@ -6,13 +6,15 @@
 // its move actions exactly when the row passes `onReorder`, which is what is read here.
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { screen, render, fireEvent } from '@testing-library/react-native';
+import { screen, render, fireEvent, within } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
 import { HandRow } from '@/components/table/handRow';
 import type { TableFacts } from '@/lib/table/stagedPlay';
 import type { ExchangeStages } from '@/components/table/exchangeModel';
 import type { ExchangeAnnounceData } from '@/lib/game/sharedGameFlow';
 import type { Card, Rank } from '@/lib/game/gameEngine';
+import { StyleSheet } from 'react-native';
+import { Colors } from '@/lib/theme';
 import { stillSelection, storeOf } from './tapHelpers';
 
 const card = (rank: Rank): Card => ({ id: `${rank}_spades`, suit: 'spades', rank, isJoker: false });
@@ -42,12 +44,12 @@ const stages = (receive: ExchangeStages['receive'], give: ExchangeStages['give']
   ready: false,
 });
 
-function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeStages }, moveTo = jest.fn()) {
+function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeStages }, moveTo = jest.fn(), moves = { seq: 0, ownPlay: false }) {
   return (
     <HandRow
       facts={facts}
       turnShown={false}
-      moves={{ seq: 0, ownPlay: false }}
+      moves={moves}
       viewerSeat={0}
       arrangement={{ arranged: HAND, moveTo, order: HAND.map((c) => c.id) }}
       exchange={{ ...exchange, giveableIds: undefined, lifted: makeMutable<string[]>([]) }}
@@ -88,5 +90,22 @@ describe('the hand row arranges only a hand it draws whole', () => {
   it('turns it back on once the card has landed', async () => {
     await render(view({ shown: ANNOUNCED, stages: stages('landed') }));
     expect(movable()).toHaveLength(HAND.length);
+  });
+});
+
+describe('the card the exchange handed over', () => {
+  const hidden = { includeHiddenElements: true };
+  it('is edged in goldLit on that card alone, until the first own play', async () => {
+    const r = await render(view({ shown: ANNOUNCED, stages: stages('landed') }));
+    const edges = screen.getAllByTestId('hand-received-edge', hidden);
+    expect(edges).toHaveLength(1);
+    expect(StyleSheet.flatten(edges[0].props.style)).toMatchObject({ borderColor: Colors.goldLit });
+    expect(within(screen.getByTestId(`hand-card-${RECEIVED.id}`, hidden)).getByTestId('hand-received-edge', hidden)).toBeTruthy();
+
+    await r.rerender(view({ shown: null, stages: stages('landed') }, jest.fn(), { seq: 1, ownPlay: false }));
+    expect(screen.getAllByTestId('hand-received-edge', hidden)).toHaveLength(1);
+
+    await r.rerender(view({ shown: null, stages: stages('landed') }, jest.fn(), { seq: 2, ownPlay: true }));
+    expect(screen.queryByTestId('hand-received-edge', hidden)).toBeNull();
   });
 });
