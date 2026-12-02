@@ -172,4 +172,52 @@ describe('the web table at rest', () => {
     expect(rig().paused.value).toBe(true);
     await view.unmount();
   });
+
+  describe('the page', () => {
+    const listeners = new Set<() => void>();
+    const page = async (hidden: boolean) => {
+      (g.document as { hidden: boolean }).hidden = hidden;
+      await act(async () => listeners.forEach((l) => l()));
+    };
+    beforeEach(() => {
+      listeners.clear();
+      g.document = {
+        hidden: false,
+        addEventListener: (_: string, l: () => void) => listeners.add(l),
+        removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+      };
+    });
+
+    it('stands the ambience while hidden and plays it on return, with no touch to wait for', async () => {
+      await setMotion('off');
+      const view = await render(<Table />);
+      await frames(2 * SECOND);
+      await page(true);
+      expect(rig().tracks!.halted()).toBe(true);
+      expect(rig().paused.value).toBe(false);
+      await page(false);
+      expect(rig().tracks!.halted()).toBe(false);
+      await view.unmount();
+    });
+
+    it('leaves no listener behind on unmount', async () => {
+      await setMotion('off');
+      const view = await render(<Table />);
+      await frames(2 * SECOND);
+      expect(listeners.size).toBeGreaterThan(0);
+      await view.unmount();
+      expect(listeners.size).toBe(0);
+    });
+
+    it('plays again when reduced motion is switched while paused', async () => {
+      await setMotion('off');
+      const view = await restUntouched(<Table />);
+      expect(rig().paused.value).toBe(true);
+      await setMotion('on');
+      await frames(SECOND);
+      expect(rig().paused.value).toBe(false);
+      expect(rig().tracks!.halted()).toBe(false);
+      await view.unmount();
+    });
+  });
 });
