@@ -4,7 +4,6 @@ import { useTranslation } from "@/lib/i18n";
 import { TOUCH_TARGET_MIN } from "@/lib/theme";
 import { BoardButton } from "../matchBoard";
 import { useVoteTallyCues } from "../useVoteTallyCues";
-import { VOTED_GLYPH } from "../voteLook";
 import { NoticeBadge, NoticeGlyph, NoticeLine, NoticeText, TableNotice } from "../TableNotice";
 import { mockupPx, noticeBox, panelParts, type NoticeKind } from "../noticeModel";
 
@@ -84,7 +83,7 @@ export function RoundVote({ scale, voted, votes, total, onPress }: RoundVoteNote
       >
         <View {...a11yHidden()}>
           <TableNotice kind="roundVote" tone={voted ? "lit" : "neutral"} scale={scale}>
-            <NoticeGlyph name={voted ? VOTED_GLYPH : "play-forward-outline"} px={12} />
+            <NoticeGlyph name={voted ? "checkmark-circle" : "play-forward-outline"} px={12} />
             <NoticeText>{voted ? t("roundOverOverlay.nextRoundWaiting", { count: votes, total }) : t("result.nextRound")}</NoticeText>
             {!voted && <NoticeBadge>{`${votes}/${total}`}</NoticeBadge>}
           </TableNotice>

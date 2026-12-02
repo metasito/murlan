@@ -8,7 +8,7 @@ import { a11yHidden, a11yState } from "@/lib/a11y";
 import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { useVoteTallyCues } from "./useVoteTallyCues";
-import { VOTED_GLYPH, VOTED_INK } from "./voteLook";
+import { VOTED_INK, VoteCheck } from "./voteLook";
 
 // The end-of-match board's own content, inside the score pill's board state: the mockup's
 // `.bx` winner box and `.bt` actions (#1267).
@@ -237,7 +237,7 @@ export function BoardButton({
           )}
           <View pointerEvents="none" style={TopEdgeLight} />
           {voted && (
-            <Ionicons testID="board-vote-check" name={VOTED_GLYPH} size={FontSize.sm * u} color={VOTED_INK} {...a11yHidden()} />
+            <VoteCheck testID="board-vote-check" size={FontSize.sm * u} />
           )}
           <TableText
             {...a11yHidden()}
