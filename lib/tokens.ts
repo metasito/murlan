@@ -88,7 +88,6 @@ export const Colors = {
   dangerDim:    '#E8857E',                    // the same alarm below that bar
   dangerScrim:  withAlpha(DANGER, 0.92),      // the lobby's error banner
   redMuted:     withAlpha(DANGER, 0.15),      // the error box's wash, bordered by dangerDim
-  offlineAlert: '#D32F2F',              // the offline pill's fill: danger, deep enough for body-size white text
   // The lantern mockup's #turn.ok and #turn.bad: the turn pill carrying the connection, and `offline*`
   // also a refusal's float.
   onlineInk:    '#D4ECCE',
@@ -361,7 +360,7 @@ export const NoticePalette = {
     },
     ok: { fill: Colors.chipFill, edge: Colors.onlineEdge, ink: Colors.onlineInk, strong: Colors.onlineInk, dot: { color: Colors.onlineDot } },
     bad: { fill: Colors.chipFill, edge: Colors.offlineEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
-    solid: { fill: Colors.offlineAlert, edge: Colors.offlineAlert, ink: Colors.white, strong: Colors.white },
+    solid: { fill: Colors.danger, edge: Colors.danger, ink: Colors.white, strong: Colors.white },
     gold: { fill: Colors.chipFill, edge: Colors.goldStrong, ink: Colors.goldLit, strong: Colors.goldLit },
   },
   chip: {

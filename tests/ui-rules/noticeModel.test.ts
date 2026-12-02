@@ -133,7 +133,7 @@ test("the offline pill is G2's #n-offline: a .chip with a 7 px gap, solid red wi
   }
   assert.deepEqual([...NOTICES.offline.tones], ["solid"]);
   const solid = NoticePalette.pill.solid;
-  assert.deepEqual([solid.fill, solid.edge, solid.ink], ["#D32F2F", "#D32F2F", "#FFFFFF"]);
+  assert.deepEqual([solid.fill, solid.edge, solid.ink], [Colors.danger, Colors.danger, "#FFFFFF"]);
 });
 
 test("the lit pill is #turn.lit: its edge, its glow, its count and its dot", () => {
