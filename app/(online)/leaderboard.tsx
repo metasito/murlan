@@ -76,7 +76,7 @@ export default function LeaderboardScreen() {
         {standing}
 
         <MenuCard padding="sm" width={isLandscape ? "auto" : "100%"} style={isLandscape ? styles.boardCardLandscape : styles.boardCard}>
-          <View style={styles.board}>
+          <View testID="ladder-board" style={styles.board}>
             {boardQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
 
             {boardQuery.isError && (
