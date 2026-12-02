@@ -795,7 +795,7 @@ describe("no key outlives its last reader", () => {
    * exempt only while nothing reads it: the first reader fails the test below until the key
    * leaves this list, so the list shrinks to empty and cannot shelter a key that stayed unread.
    */
-  const AWAITING_READER = [
+  const AWAITING_READER: string[] = [
   ];
 
   test("every key in en is named by something outside locales/", () => {
