@@ -57,7 +57,7 @@ export function SettingsRow({
         )}
         {hint &&
           (scale === undefined ? (
-            <Text numberOfLines={1} style={[styles.hint, { fontSize: tableFontSize(FontSize.xs, s) }]}>
+            <Text numberOfLines={2} style={[styles.hint, { fontSize: tableFontSize(FontSize.xs, s) }]}>
               {hint}
             </Text>
           ) : (
