@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
+import { atRest } from "./helpers/atRest";
 import { setDeviceOffline } from "./helpers/deviceNetwork";
 
 const PILL = '[data-testid="notice-offline"]';
@@ -81,6 +82,7 @@ for (const { path: screenPath, viewport, plate, words } of SCREENS) {
         }
         await setDeviceOffline(context, page, true);
         await fullyShown(page, plate);
+        if (plate === HOME_BANNER) await atRest(page, '[data-testid="home-hero"]');
         const m = await measure(page, TABLE_FONT_SCALE_MAX, plate, words);
         await setDeviceOffline(context, page, false);
 

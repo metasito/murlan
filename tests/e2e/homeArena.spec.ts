@@ -8,6 +8,7 @@
 // runs on `react-test-renderer`, which never runs flexbox, so "the quiet row is
 // against the bottom edge" and "the account block is never one line" are true
 // or false only in a browser.
+import { atRest } from "./helpers/atRest";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { OFFLINE_SAVE_KEY } from "../../lib/storageKeys.ts";
@@ -206,6 +207,7 @@ test("offline, the bots tile leads, Online is disabled with its reason, and home
     await expect(banner).toContainText(copy["offlineBanner.homeBody"]);
     await expect.poll(() => pillShown(page), `${viewport.width}px: the floating pill still shows on home`).toBe(0);
 
+    await atRest(page, HERO);
     const b = (await banner.boundingBox())!;
     const hero = (await box(page, HERO))!;
     const tiles = (await page.locator(TILE).evaluateAll((els) => els.map((el) => el.getBoundingClientRect()))).map((r) => ({ y: r.top, height: r.height, x: r.left, width: r.width }));
