@@ -130,3 +130,14 @@ test("the hero states it leads to signing in, and only then", () => {
   // not ask for one.
   assert.equal(homeMenu({ savedGame: true, account: false }).heroNeedsAccount, false);
 });
+
+test("offline with nothing to resume, the bots lead and Online is a tile that cannot be reached", () => {
+  const menu = homeMenu({ savedGame: false, account: true, offline: true });
+  assert.equal(menu.hero, "offline");
+  assert.deepEqual(menu.tiles.filter((t) => t.unreachable).map((t) => t.action), ["online"]);
+});
+
+test("offline does not outrank a save, and online nothing is unreachable", () => {
+  assert.equal(homeMenu({ savedGame: true, account: true, offline: true }).hero, "resume");
+  assert.ok(!homeMenu({ savedGame: false, account: true }).tiles.some((t) => t.unreachable));
+});

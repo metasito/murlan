@@ -10,6 +10,8 @@
 // or false only in a browser.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { OFFLINE_SAVE_KEY } from "../../lib/storageKeys.ts";
+import { setDeviceOffline } from "./helpers/deviceNetwork";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { offlineSave, seedSave } from "./helpers/offlineSeed";
 // The suite runs the app in Italian. Read from the locale rather than restated
@@ -173,4 +175,44 @@ test("the floating cards survive the rebuild, in both orientations", async ({ pa
 
   await page.setViewportSize(LANDSCAPE);
   await expect(page.locator('[data-testid="floating-card"]')).toHaveCount(4);
+});
+
+test("offline, the bots tile leads, Online is disabled with its reason, and the pill sits in the layout", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  for (const viewport of [PORTRAIT, LANDSCAPE]) {
+    await page.setViewportSize(viewport);
+    await openApp(page, baseURL!);
+    await setDeviceOffline(context, page, true);
+
+    await expect(page.locator(HERO)).toHaveAttribute("aria-label", new RegExp(copy["lobby.titleVsBot"]));
+    const online = page.locator(TILE).filter({ hasText: copy["quickmatch.title"] });
+    await expect(online).toHaveAttribute("aria-disabled", "true");
+    await expect(online).toContainText(copy["offlineBanner.text"]);
+
+    const pill = (await box(page, '[data-testid="offline-banner-text"]'))!;
+    const hero = (await box(page, HERO))!;
+    expect(pill.y + pill.height, `${viewport.width}px: the offline pill overlaps the hero`).toBeLessThanOrEqual(hero.y);
+    expect(await page.locator('[data-testid="offline-banner-text"]').count(), "the pill is drawn twice").toBe(1);
+
+    await setDeviceOffline(context, page, false);
+  }
+});
+
+test("a discarded-save banner does not cover the hero in landscape", async ({ page, baseURL }) => {
+  await page.setViewportSize(LANDSCAPE);
+  await page.addInitScript(
+    (key) => window.localStorage.setItem(key, JSON.stringify({ version: 1 })),
+    OFFLINE_SAVE_KEY
+  );
+  await openApp(page, baseURL!);
+
+  const banner = page.locator('[data-testid="notification-banner"]');
+  await expect(banner).toContainText(copy["offlineGame.saveDiscardedTitle"]);
+  await page.waitForTimeout(500);
+  const b = (await box(page, '[data-testid="notification-banner"]'))!;
+  const hero = (await box(page, HERO))!;
+  expect(b.y + b.height, "the banner covers Gioca online").toBeLessThanOrEqual(hero.y + 1);
 });
