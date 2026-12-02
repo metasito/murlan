@@ -54,6 +54,8 @@ jest.mock('@shopify/react-native-skia', () => {
   });
 });
 
+jest.mock('@/components/table/cardShadows', () => jest.requireActual('@/components/table/cardShadows'));
+
 const rect = (over: Partial<CardRect> = {}): CardRect => ({ x: 200, y: 200, w: 64, h: 90, rot: 0, back: false, lift: 0, glow: 0, seen: 1, ...over });
 const blurred = (ops: Op[]) => ops.filter(({ args }) => args.some((a) => (a as Paint | null)?.mask)).map(({ op }) => op);
 
