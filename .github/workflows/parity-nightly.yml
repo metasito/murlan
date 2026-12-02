@@ -60,7 +60,7 @@ jobs:
       - name: The pictures are drawn the same again
         if: inputs.record
         timeout-minutes: 20
-        run: npm run test:e2e -- look.spec.ts --repeat-each=2
+        run: npm run test:e2e -- look.spec.ts --repeat-each=10
 
       - name: Nightly pixel specs
         if: ${{ !inputs.record }}
