@@ -312,6 +312,16 @@ describe("the host starting another match at a table whose match is over", () =>
     assert.deepEqual(second, refuse("MATCH_IN_PROGRESS"));
   });
 
+  test("a refused start tells the room its discarded votes are gone", async (t) => {
+    const { rt, sent } = useTable(t);
+    finished({ rematchVotes: new Set(["besi"]) });
+    t.mock.method(roomStore, "closeForStart", async () => ({ ok: false as const, reason: "not_waiting" as const }));
+    await startMatchAction(rt, start());
+    const states = sent.filter((e) => e.event === "game:vote_state");
+    assert.equal(states.length, 2, "the host's start, then the discard");
+    assert.deepEqual((states[1].payload as { votes: string[] }).votes, []);
+  });
+
   test("a refused start gives the table its votes back to cast", async (t) => {
     const { rt } = useTable(t);
     const old = finished({ rematchVotes: new Set(["besi"]) });
