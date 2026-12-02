@@ -11,6 +11,8 @@ import { TABLE, HAND_ZONE } from "./helpers/selectors";
 import { tap } from "./helpers/press";
 import { settled } from "./helpers/settle";
 import { Motion } from "../../lib/tokens";
+import { playerLabel } from "../../lib/game/playerLabel";
+import { it as copy } from "../../locales/it";
 import { STEP_MS } from "./helpers/traceDiff";
 import { paintedFrames, type EachPaint } from "./helpers/virtualClock";
 
@@ -146,7 +148,7 @@ test.describe("a match won on the felt", () => {
 
     await expect(page.getByTestId("btn-new-match")).toBeVisible({ timeout: 20_000 });
     await expect(page).toHaveURL(/\/game/);
-    await expect(page.getByTestId("match-winner-name")).toHaveText("Ana");
+    await expect(page.getByTestId("match-winner-name")).toHaveText(playerLabel(true, "Ana", (key) => copy[key]));
     await expect(page.getByText("Hai vinto")).toBeVisible();
 
     await test.info().attach("match-board.png", {
