@@ -104,7 +104,7 @@ function FAQItem({ item, isLast, index }: { item: FAQ; isLast: boolean; index: n
       >
         <Text style={styles.faqQuestionText} {...a11yHidden()}>{item.question}</Text>
         <Ionicons
-          name={open ? "chevron-up" : "chevron-down"}
+          name={open ? "chevron-up-outline" : "chevron-down-outline"}
           size={FAQ_ICON}
           color={Colors.gold}
           {...a11yHidden()}
@@ -175,7 +175,7 @@ export default function RulesScreen() {
               <StrengthCard key={item.card.id} {...item} />
             ))}
             <View style={styles.strengthGap} {...a11yHidden()}>
-              <Ionicons name="ellipsis-horizontal" size={CTA_ICON} color={Colors.textMuted} {...a11yHidden()} />
+              <Ionicons name="ellipsis-horizontal-outline" size={CTA_ICON} color={Colors.textMuted} {...a11yHidden()} />
             </View>
             <StrengthCard {...weakest} />
           </View>

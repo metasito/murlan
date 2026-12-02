@@ -446,7 +446,7 @@ export default function FriendsScreen() {
                         accessibilityLabel={t("friends.dismissInviteA11yLabel", { username: invite.from })}
                       >
                         <View style={styles.disc}>
-                          <Ionicons name="close" size={ACTION_ICON} color={Colors.textSecondary} {...a11yHidden()} />
+                          <Ionicons name="close-outline" size={ACTION_ICON} color={Colors.textSecondary} {...a11yHidden()} />
                         </View>
                       </Pressable>
                       <MenuButton
@@ -555,7 +555,7 @@ export default function FriendsScreen() {
                         accessibilityLabel={t("friends.cancelRequestA11yLabel", { username: r.username })}
                       >
                         <View style={styles.disc}>
-                          <Ionicons name="close" size={ACTION_ICON} color={Colors.textSecondary} {...a11yHidden()} />
+                          <Ionicons name="close-outline" size={ACTION_ICON} color={Colors.textSecondary} {...a11yHidden()} />
                         </View>
                       </Pressable>
                     </View>

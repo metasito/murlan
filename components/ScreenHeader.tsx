@@ -37,7 +37,7 @@ export function ScreenHeader({
   return (
     <View style={styles.bar} testID="screen-header">
       <IconButton
-        name="chevron-back"
+        name="chevron-back-outline"
         label={backLabel ?? t("common.back")}
         onPress={onBack ?? leaveScreen}
       />

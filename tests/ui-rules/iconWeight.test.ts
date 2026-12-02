@@ -26,6 +26,8 @@ const ALLOWED: Record<string, typeof GOLD_CTA | typeof SMALL_MARK> = {
   "app/tutorial.tsx play": GOLD_CTA,
   "app/tutorial.tsx swap-horizontal": GOLD_CTA,
   "components/ErrorFallback.tsx refresh": GOLD_CTA,
+  "components/ReplayControls.tsx pause": GOLD_CTA,
+  "components/ReplayControls.tsx play": GOLD_CTA,
   "app/(online)/friends.tsx ellipse": SMALL_MARK,
   "app/index.tsx lock-closed": SMALL_MARK,
   "app/index.tsx warning": SMALL_MARK,
