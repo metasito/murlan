@@ -14,5 +14,6 @@ export function useReceivedMark(input: Input): string | null {
   const [mark, advance] = useReducer(next, null);
   const { receivedId, round, moveSeq, ownPlay } = input;
   useEffect(() => advance({ receivedId, round, moveSeq, ownPlay }), [receivedId, round, moveSeq, ownPlay]);
-  return mark?.live && mark.round === round ? mark.id : null;
+  const played = mark !== null && ownPlay && moveSeq > mark.seq;
+  return mark?.live && !played && mark.round === round ? mark.id : null;
 }
