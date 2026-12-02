@@ -29,7 +29,6 @@ const NOT_DISPLAY: Record<string, number> = {
 
 // Delete an entry when its file stops shouting; the list never grows.
 const PENDING: Record<string, number> = {
-  "components/ErrorFallback.tsx": 1,
 };
 
 function allowed(): Record<string, number> {

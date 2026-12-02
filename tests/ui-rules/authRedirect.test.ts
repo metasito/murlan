@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { destinationAfterAuth, returnPathFor } from "../../lib/authRedirect.ts";
+import { authReasonFor, destinationAfterAuth, returnPathFor } from "../../lib/authRedirect.ts";
 
 test("with no destination, signing in lands on home", () => {
   assert.equal(destinationAfterAuth(undefined), "/");
@@ -32,4 +32,12 @@ test("an online screen sends sign-in back to itself, its params included", () =>
 
 test("a place the destination check refuses sends sign-in home, as before", () => {
   assert.equal(returnPathFor(["", "evil.example.com"], {}), "/");
+});
+
+test("a join link keeps its code in view, and friends says why it is locked", () => {
+  assert.deepEqual(authReasonFor("/join/abcd"), { key: "auth.joinCodeKept", params: { code: "ABCD" } });
+  assert.deepEqual(authReasonFor("/(online)"), { key: "home.lockedFriends" });
+  assert.equal(authReasonFor("/(online)/quickmatch"), null);
+  assert.equal(authReasonFor(undefined), null);
+  assert.equal(authReasonFor("/join/not a code"), null);
 });

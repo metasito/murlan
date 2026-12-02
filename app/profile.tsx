@@ -459,21 +459,17 @@ function VerifyEmailCard({ email }: { email: string }) {
         </Text>
       )}
 
-      <View style={styles.renameActions}>
-        <View style={styles.renameAction}>
-          <MenuButton
-            label={t("profile.verifyEmailEnterCode")}
-            onPress={() => router.push("/verify-email")}
-          />
-        </View>
-        <View style={styles.renameAction}>
-          <MenuButton
-            label={resending ? t("profile.verifyEmailResendSaving") : t("profile.verifyEmailResend")}
-            variant="secondary"
-            onPress={resend}
-            disabled={resending}
-          />
-        </View>
+      <View style={styles.stackedActions}>
+        <MenuButton
+          label={t("profile.verifyEmailEnterCode")}
+          onPress={() => router.push("/verify-email")}
+        />
+        <MenuButton
+          label={resending ? t("profile.verifyEmailResendSaving") : t("profile.verifyEmailResend")}
+          variant="secondary"
+          onPress={resend}
+          disabled={resending}
+        />
       </View>
     </MenuCard>
   );
@@ -843,6 +839,7 @@ const styles = StyleSheet.create({
   renameError: { ...Type.caption, color: Colors.dangerDim },
   renameActions: { flexDirection: "row", gap: Spacing.sm },
   renameAction: { flex: 1 },
+  stackedActions: { gap: Spacing.sm },
   username: { ...Type.heading, fontSize: FontSize.lg },
 
   modalBackdrop: modalSurface.backdrop,

@@ -53,30 +53,30 @@ test("resume is the hero only when there is something to resume", () => {
   }
 });
 
-// The defect being fixed: signed out, these two silently redirected to /auth.
-// Disabled with a reason is the whole point, so "not disabled" and "disabled
-// but still routes" are the same bug.
-test("signed out, the account-only ways are disabled rather than routed", () => {
+// The defect being fixed: signed out, these two were dead taps. A locked tile
+// stays tappable and sends the player to sign in, so "locked" is only a flag
+// the screen turns into a lock glyph and a route to /auth.
+test("signed out, the account-only ways are locked and still offered", () => {
   const menu = homeMenu({ savedGame: true, account: false });
   for (const action of ["friends", "online"] as HomeAction[]) {
     const tile = menu.tiles.find((t) => t.action === action);
     assert.ok(tile, `${action} is not offered at all when signed out`);
-    assert.equal(tile.disabled, true, `${action} is live for a player with no account`);
+    assert.equal(tile.locked, true, `${action} is live for a player with no account`);
   }
   assert.equal(
-    menu.tiles.find((t) => t.action === "offline")?.disabled,
+    menu.tiles.find((t) => t.action === "offline")?.locked,
     false,
-    "offline play was disabled for want of an account it does not need"
+    "offline play was locked for want of an account it does not need"
   );
 });
 
-test("signed in, nothing is disabled", () => {
+test("signed in, nothing is locked", () => {
   for (const savedGame of [false, true]) {
     const menu = homeMenu({ savedGame, account: true });
     assert.deepEqual(
-      menu.tiles.filter((t) => t.disabled).map((t) => t.action),
+      menu.tiles.filter((t) => t.locked).map((t) => t.action),
       [],
-      `signed in with ${savedGame ? "a save" : "no save"}: a tile was disabled anyway`
+      `signed in with ${savedGame ? "a save" : "no save"}: a tile was locked anyway`
     );
   }
 });

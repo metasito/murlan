@@ -31,7 +31,7 @@ const mount = async () => {
   return view;
 };
 
-const ONE_VS_ONE = new RegExp(`^${en['quickmatch.mode1v1Label']},`);
+const ONE_VS_ONE = new RegExp(`^${en['quickmatch.mode2Label']},`);
 const pickOneVsOne = () =>
   act(async () => {
     fireEvent.press(screen.getByLabelText(ONE_VS_ONE));

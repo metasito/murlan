@@ -82,7 +82,8 @@ function LockedNote({ text }: { text: string }) {
   );
 }
 
-const START_BAR_CLEARANCE = 120;
+const START_BAR_FALLBACK_H = 150;
+const START_BAR_FADE_END = 0.4;
 
 export default function LobbyScreen() {
   const insets = useSafeAreaInsets();
@@ -103,6 +104,7 @@ export default function LobbyScreen() {
   const [playerCount, setPlayerCount] = useState(2);
   const [gameMode, setGameMode] = useState<GameMode>("free_for_all");
   const [matchLength, setMatchLength] = useState<MatchLength>("match");
+  const [startBarH, setStartBarH] = useState(START_BAR_FALLBACK_H);
 
   /** A bot seat is called after its personality; humans keep the name they were given. */
   const withBotNames = (configs: PlayerSetupConfig[]): PlayerSetupConfig[] => {
@@ -244,13 +246,17 @@ export default function LobbyScreen() {
         </View>
       ) : (
         <>
-          <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomInset + START_BAR_CLEARANCE }]} showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: startBarH + Spacing.md }]} showsVerticalScrollIndicator={false}>
             {configSection}
             {playerListSection}
           </ScrollView>
 
-          <View style={[styles.startContainer, { paddingBottom: bottomInset + Spacing.md }]} pointerEvents="box-none">
-            <LinearGradient colors={[Colors.bgClear, Colors.bg, Colors.bg]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+          <View
+            style={[styles.startContainer, { paddingBottom: bottomInset + Spacing.md }]}
+            pointerEvents="box-none"
+            onLayout={(e) => setStartBarH(Math.ceil(e.nativeEvent.layout.height))}
+          >
+            <LinearGradient colors={[Colors.bgClear, Colors.bg, Colors.bg]} locations={[0, START_BAR_FADE_END, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
             {startButton}
           </View>
         </>
