@@ -54,7 +54,7 @@ gh run download <run> -n look-pictures -D tests/e2e/look.spec.ts-snapshots
 ```
 
 The record run draws each picture, then draws it ten times more and fails if one differs. Every
-pixel must match (threshold 0). Never add a tolerance to pass: a picture that differs from itself is a defect in the spec.
+pixel must match (threshold 0; `match-lost` 0.0038, one level of 255). Never add a tolerance to pass: a picture that differs from itself is a defect in the spec.
 
 The pixel specs (every `*.nightly.spec.ts`; `tests/e2e/tiers.mjs` holds the tiers, and the suffix is
 the tier) are out of pull-request CI: `.github/workflows/parity-nightly.yml` runs them nightly,

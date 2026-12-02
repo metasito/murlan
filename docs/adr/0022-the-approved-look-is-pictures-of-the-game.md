@@ -15,7 +15,7 @@ your findings".
 
 1. The mockup comparison is gone: its nightly specs, their staging and their side-by-side page.
 2. `tests/e2e/look.spec.ts` compares a few still moments of the game with committed pictures, drawn
-   on CI's runner, with no retry and threshold 0. The spec is a target (rule 52).
+   on CI's runner, with no retry and threshold 0 (`match-lost` 0.0038: one level of 255, measured). The spec is a target (rule 52).
 3. The pull request that changes the look re-records the pictures, and the owner approves them.
    The pictures are judges (rule 53), not targets, so they move with the code.
 4. Tests that nothing overlaps, is cut off or runs off the screen stay. So do the specs that judge

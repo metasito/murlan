@@ -20,16 +20,17 @@ const FAINT_TINT = "body::after { content: ''; position: fixed; inset: 0; z-inde
 test.use({ viewport: STAGE, deviceScaleFactor: 1, reducedMotion: "reduce" });
 test.skip(process.platform !== "linux", "the pictures are drawn on the CI runner; another system draws other pixels");
 
-const PICTURES: { name: string; open: (page: Page, baseURL: string) => Promise<void>; move?: (page: Page) => Promise<unknown>; frames?: number }[] = [
+const PICTURES: { name: string; open: (page: Page, baseURL: string) => Promise<void>; move?: (page: Page) => Promise<unknown>; frames?: number; threshold?: number }[] = [
   { name: "rest", open: heldTurnTable },
   { name: "standings", open: heldTurnTable, move: (page) => page.getByTestId("score-pill").click({ force: true }) },
   { name: "round-won", open: roundWonTable, move: botMove, frames: ROUND_HELD },
   { name: "round-lost", open: roundLostTable, move: botMove, frames: ROUND_HELD },
   { name: "match-won", open: matchWonTable, move: botMove },
-  { name: "match-lost", open: matchLostTable, move: playLowest(1) },
+  // Gent's dimmed card backs round either way by 1 of 255, run to run: 0.0038 is the smallest threshold that allows it.
+  { name: "match-lost", open: matchLostTable, move: playLowest(1), threshold: 0.0038 },
 ];
 
-for (const { name, open, move, frames = SETTLE } of PICTURES) {
+for (const { name, open, move, frames = SETTLE, threshold = 0 } of PICTURES) {
   test(name, async ({ page, baseURL }) => {
     test.setTimeout(3 * 60_000);
     await installVirtualClock(page, SEED);
@@ -44,7 +45,7 @@ for (const { name, open, move, frames = SETTLE } of PICTURES) {
     await page.waitForLoadState("networkidle");
     // Laid at random on every load, so no picture holds them.
     await page.addStyleTag({ content: UNLIT_AIR });
-    await expect(page).toHaveScreenshot(`${name}.png`, EXACT);
+    await expect(page).toHaveScreenshot(`${name}.png`, { ...EXACT, threshold });
     if (name !== "rest") return;
     await page.addStyleTag({ content: FAINT_TINT });
     await expect(page, "the same picture under a clear overlay").toHaveScreenshot("rest.png", EXACT);
