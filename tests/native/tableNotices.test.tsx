@@ -21,7 +21,8 @@ import { TurnChip } from '@/components/table/notices/hud';
 import type { ConnectionNote } from '@/components/table/connectionNote';
 import { CHIP_H } from '@/components/seatLayout';
 import { CLOCK_RUNNING_OUT_SECONDS, urgentThresholdSeconds } from '@/components/turnTimerUi';
-import { Colors, makeShadow, NoticePalette, TABLE_FONT_SCALE_MAX } from '@/lib/theme';
+import { Colors, makeShadow, NoticePalette, Radius, TABLE_FONT_SCALE_MAX } from '@/lib/theme';
+import { RetryKey } from '@/components/table/actions';
 import { buildCombination, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { setConnectivity, setStoredMotion } from './harness/env';
 import { renderApp } from './harness/renderApp';
@@ -225,12 +226,25 @@ describe('the turn pill', () => {
       expect(StyleSheet.flatten(plate.props.style).borderColor).toBe(edge);
       expect(dotStyle.backgroundColor).toBe(dot);
       expect(StyleSheet.flatten(within(plate).getByText('Note', hidden).props.style).color).toBe(ink);
-      expect(screen.queryByTestId('turn-chip-count', hidden)).toBeNull();
+      expect(screen.queryByTestId('turn-chip-count', hidden) !== null).toBe(['offline', 'reconnecting', 'lost'].includes(state));
       expect(screen.queryByText('Your turn', hidden)).toBeNull();
       expect(dotStyle.opacity ?? 1).toBe(1);
       await r.unmount();
     });
   }
+
+  it('keeps a muted count while the link is down, and none for a seat that is not on the clock', async () => {
+    const hidden = { includeHiddenElements: true };
+    for (const state of ['reconnecting', 'lost'] as const) {
+      const r = await render(connected(state));
+      const count = screen.getByTestId('turn-chip-count', hidden);
+      expect(StyleSheet.flatten(count.props.style).color).not.toBe(Colors.emberCount);
+      await r.unmount();
+    }
+    const idle = await render(connected('reconnecting', false));
+    expect(screen.queryByTestId('turn-chip-count', hidden)).toBeNull();
+    await idle.unmount();
+  });
 
   it('turns bad on the table when the device goes offline, and reads the online screen\'s note otherwise', async () => {
     const table = (connection?: ConnectionNote) => (
@@ -625,6 +639,17 @@ describe('the end-match vote', () => {
     expect(screen.getAllByTestId('notice-endMatchVote', hidden)).toHaveLength(1);
     await fireEvent.press(screen.getByTestId('score-pill', hidden));
     expect(screen.queryAllByTestId('notice-endMatchVote', hidden)).toHaveLength(0);
+    await r.unmount();
+  });
+});
+
+describe('the Riprova key', () => {
+  it('retries on a press, in the key radius', async () => {
+    const retry = jest.fn();
+    const r = await render(<RetryKey onPress={retry} label="Riprova" size={64} scale={1} />);
+    expect(StyleSheet.flatten(screen.getByTestId('btn-retry-box').props.style).borderRadius).toBe(Radius.key);
+    await fireEvent.press(screen.getByRole('button', { name: 'Riprova' }));
+    expect(retry).toHaveBeenCalledTimes(1);
     await r.unmount();
   });
 });

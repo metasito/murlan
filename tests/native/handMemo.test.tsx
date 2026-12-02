@@ -184,6 +184,8 @@ describe('cardItemPropsEqual compares every prop it is given', () => {
     onMove: [fn, () => {}],
     onDrawn: [fn, () => {}],
     received: [false, true],
+    marked: [false, true],
+    nudge: [0, 1],
     hidden: [{ value: [] }, { value: [] }],
     rects: [{ place: { x: 0 } }, { place: { x: 0 } }],
     lift: [16, 12],
