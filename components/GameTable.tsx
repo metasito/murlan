@@ -90,7 +90,7 @@ import {
 import { useSelection } from "@/components/table/useSelection";
 import { GiocaControl, settledSelection } from "@/components/table/selectionLeaves";
 import { passRefusalLabel } from "@/lib/table/playRefusal";
-import { KeyClockRing, PassaButton } from "@/components/table/actions";
+import { KeyClockRing, PassaButton, RetryKey } from "@/components/table/actions";
 import { useKeyClock } from "@/components/table/useKeyClock";
 import { Felt } from "@/components/table/feltSkia";
 import { useLampRig } from "@/components/table/useLampRig";
@@ -348,6 +348,7 @@ export function GameTable({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const touchSpent = useRef(false);
   const [scoreOpen, setScoreOpen] = useState(false);
+  const [refusedGives, setRefusedGives] = useState(0);
   // Who opens the round, held over the table for as long as that opening has
   // yet to be played. The opening ending is what turns the sentence into a
   // statement about the past, so it is a condition of showing it at all rather
@@ -1093,6 +1094,7 @@ export function GameTable({
         {exchangePrompt && (
           <GivePrompt
             text={exchangePrompt}
+            pulse={refusedGives}
             x={anchors.pile.x}
             bottom={layout.givePromptBottom}
             scale={scale}
@@ -1320,13 +1322,19 @@ export function GameTable({
                     scale,
                     onOrigins: onHandOrigins,
                   }}
-                  selection={{ store: shownSelection, ui: uiSelection, onActivate: handleCardPress }}
+                  selection={{ store: shownSelection, ui: uiSelection, onActivate: handleCardPress, onRefused: () => setRefusedGives((n) => n + 1) }}
                 />
               )}
               </A11yVeil>
               </Animated.View>
 
-              {!spectating && (
+              {!spectating && connectionNote?.state === "lost" && connectionNote.action && (
+                <View testID="retry-slot" style={[styles.handButton, layout.placed.gioca]}>
+                  <RetryKey onPress={connectionNote.action.onPress} label={connectionNote.action.label} size={actionBtn} scale={scale} />
+                </View>
+              )}
+
+              {!spectating && !(connectionNote?.state === "lost" && connectionNote.action) && (
                 <Animated.View
                   testID="gioca-slot"
                   pointerEvents={giocaFade.pointerEvents}

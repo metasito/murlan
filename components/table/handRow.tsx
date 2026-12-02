@@ -47,7 +47,7 @@ export function HandRow({
     scale: number;
     onOrigins: (origins: ReadonlyMap<string, CardFrom>) => void;
   };
-  selection: { store: SettledSelection; ui: HandSelection; onActivate: (id: string) => void };
+  selection: { store: SettledSelection; ui: HandSelection; onActivate: (id: string) => void; onRefused?: () => void };
 }) {
   const { t } = useTranslation();
   const spectating = viewerSeat === null;
@@ -109,6 +109,7 @@ export function HandRow({
         arrivingIndex={arrivingIndex}
         descendingId={descendingId}
         receivedId={receivedId}
+        onRefused={selection.onRefused}
         lifted={exchange.lifted}
         handBottomPad={geometry.bottomPad}
         ceiling={geometry.ceiling}
