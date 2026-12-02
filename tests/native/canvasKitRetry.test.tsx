@@ -1,16 +1,16 @@
 import { beforeEach, describe, it, expect, jest } from '@jest/globals';
 
-const loadSkiaWeb = jest.fn<() => Promise<void>>();
+const mockLoadSkiaWeb = jest.fn<() => Promise<void>>();
 
 jest.mock('@shopify/react-native-skia/lib/module/specs/NativeSkiaModule', () => ({ __esModule: true, default: {} }));
-jest.mock('@shopify/react-native-skia/lib/module/web', () => ({ LoadSkiaWeb: () => loadSkiaWeb(), WithSkiaWeb: () => null }));
+jest.mock('@shopify/react-native-skia/lib/module/web', () => ({ LoadSkiaWeb: () => mockLoadSkiaWeb(), WithSkiaWeb: () => null }));
 jest.mock('@/components/table/skiaCanvases', () => ({}));
 
 type Boundary = typeof import('@/components/table/feltSkiaBoundary');
 let boundary: Boundary;
 
 beforeEach(() => {
-  loadSkiaWeb.mockReset();
+  mockLoadSkiaWeb.mockReset();
   jest.isolateModules(() => {
     boundary = require('@/components/table/feltSkiaBoundary');
   });
@@ -18,24 +18,24 @@ beforeEach(() => {
 
 describe('CanvasKit loading', () => {
   it('retries once at table mount after a failed load, and the retry answers true', async () => {
-    loadSkiaWeb.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(undefined);
+    mockLoadSkiaWeb.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(undefined);
     expect(await boundary.canvasKitLoads()).toBe(false);
     expect(await boundary.canvasKitLoadsAtMount()).toBe(true);
-    expect(loadSkiaWeb).toHaveBeenCalledTimes(2);
+    expect(mockLoadSkiaWeb).toHaveBeenCalledTimes(2);
   });
 
   it('keeps a second failure cached, so a table mounting again does not load again', async () => {
-    loadSkiaWeb.mockRejectedValue(new Error('network'));
+    mockLoadSkiaWeb.mockRejectedValue(new Error('network'));
     expect(await boundary.canvasKitLoads()).toBe(false);
     expect(await boundary.canvasKitLoadsAtMount()).toBe(false);
     expect(await boundary.canvasKitLoadsAtMount()).toBe(false);
-    expect(loadSkiaWeb).toHaveBeenCalledTimes(2);
+    expect(mockLoadSkiaWeb).toHaveBeenCalledTimes(2);
   });
 
   it('never loads again after a success', async () => {
-    loadSkiaWeb.mockResolvedValue(undefined);
+    mockLoadSkiaWeb.mockResolvedValue(undefined);
     expect(await boundary.canvasKitLoads()).toBe(true);
     expect(await boundary.canvasKitLoadsAtMount()).toBe(true);
-    expect(loadSkiaWeb).toHaveBeenCalledTimes(1);
+    expect(mockLoadSkiaWeb).toHaveBeenCalledTimes(1);
   });
 });
