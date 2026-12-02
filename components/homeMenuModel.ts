@@ -63,7 +63,7 @@ export function homeMenu(has: {
       .map((action) => ({
         action,
         locked: !has.account && NEEDS_ACCOUNT.includes(action),
-        unreachable: !!has.offline && action === "online",
+        unreachable: !!has.offline && NEEDS_ACCOUNT.includes(action),
       })),
   };
 }

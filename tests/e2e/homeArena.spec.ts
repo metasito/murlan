@@ -195,7 +195,8 @@ test("offline, the bots tile leads, Online is disabled with its reason, and the 
     const pill = (await box(page, '[data-testid="offline-banner-text"]'))!;
     const hero = (await box(page, HERO))!;
     expect(pill.y + pill.height, `${viewport.width}px: the offline pill overlaps the hero`).toBeLessThanOrEqual(hero.y);
-    expect(await page.locator('[data-testid="offline-banner-text"]').count(), "the pill is drawn twice").toBe(1);
+    await expect(page.locator('[data-testid="home-offline-pill"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid="offline-banner-text"]'), "the pill is drawn twice").toHaveCount(1);
 
     await setDeviceOffline(context, page, false);
   }
@@ -211,8 +212,11 @@ test("a discarded-save banner does not cover the hero in landscape", async ({ pa
 
   const banner = page.locator('[data-testid="notification-banner"]');
   await expect(banner).toContainText(copy["offlineGame.saveDiscardedTitle"]);
-  await page.waitForTimeout(500);
-  const b = (await box(page, '[data-testid="notification-banner"]'))!;
-  const hero = (await box(page, HERO))!;
-  expect(b.y + b.height, "the banner covers Gioca online").toBeLessThanOrEqual(hero.y + 1);
+  await expect
+    .poll(async () => {
+      const b = (await box(page, '[data-testid="notification-banner"]'))!;
+      const hero = (await box(page, HERO))!;
+      return b.y < 0 ? -Infinity : hero.y - (b.y + b.height);
+    }, { message: "the banner covers Gioca online" })
+    .toBeGreaterThanOrEqual(-1);
 });

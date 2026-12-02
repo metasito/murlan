@@ -66,8 +66,7 @@ const INVALID: OfflineDecode = { kind: "incompatible", cause: "invalid" };
 
 /**
  * A stored blob; `incompatible` when a save was there and cannot be trusted,
- * which the player is told about (`cause` says whether a release moved the
- * version out of range or the blob is simply invalid), and `none` when there was never one. The
+ * which the player is told about, and `none` when there was never one. The
  * engine state is held to `parseGameState`, the same document `active_games`
  * restores through.
  */

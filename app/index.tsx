@@ -477,6 +477,7 @@ function HomeTopBar() {
 function HomePeople({ testID }: { testID: string }) {
   const { t, tn } = useTranslation();
   const requests = useFriendRequestCount();
+  const offlineReason = useDeviceOffline() ? t("offlineBanner.text") : undefined;
   return (
     <View style={styles.pillPair} testID={testID}>
       <HomePill
@@ -484,12 +485,14 @@ function HomePeople({ testID }: { testID: string }) {
         text={t("home.friendsLabel")}
         icon={<Ionicons name="people-outline" size={PILL_ICON} color={Colors.gold} />}
         badge={requests}
+        offlineReason={offlineReason}
         onPress={goFriends}
       />
       <HomePill
         label={t("ladder.title")}
         text={t("ladder.title")}
         icon={<Ionicons name="podium-outline" size={PILL_ICON} color={Colors.gold} />}
+        offlineReason={offlineReason}
         onPress={goRanking}
       />
     </View>
@@ -542,12 +545,15 @@ function HomePill({
   text,
   icon,
   badge,
+  offlineReason,
   onPress,
 }: {
   label: string;
   text: string;
   icon: React.ReactNode;
   badge?: number;
+  /** Set when the destination needs the network and there is none: the pill is disabled and says why. */
+  offlineReason?: string;
   onPress: () => void;
 }) {
   return (
@@ -556,9 +562,10 @@ function HomePill({
         uiFeedback("light");
         onPress();
       }}
-      accessibilityLabel={label}
-      {...a11yState({ role: "button" })}
-      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+      disabled={offlineReason !== undefined}
+      accessibilityLabel={offlineReason ? `${label}. ${offlineReason}` : label}
+      {...a11yState({ role: "button", disabled: offlineReason !== undefined })}
+      style={({ pressed }) => [styles.pill, pressed && styles.pressed, offlineReason !== undefined && styles.pillDead]}
     >
       <View {...a11yHidden()}>{icon}</View>
       <Text {...a11yHidden()} style={styles.pillText}>
@@ -794,7 +801,7 @@ export default function HomeScreen() {
   );
 
   const pill = offline ? (
-    <View style={styles.offlinePill}>
+    <View style={styles.offlinePill} testID="home-offline-pill">
       <OfflinePill scale={tableScale({ width: windowWidth, height: windowHeight })} />
     </View>
   ) : null;
@@ -1074,6 +1081,7 @@ const styles = StyleSheet.create({
   },
   tileReason: { ...Type.caption, color: Colors.textMuted, textAlign: "center" },
   offlinePill: { alignItems: "center" },
+  pillDead: { opacity: Opacity.disabled },
   pillText: { ...Type.label, color: Colors.text },
   pillBadge: {
     minWidth: BADGE_SIZE,
