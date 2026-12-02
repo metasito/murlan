@@ -6,6 +6,7 @@ import { pileReachBelow } from "../../components/flightPose.ts";
 import { CARD_H, CARD_W, FIELD_SCALE } from "../../components/cardFaceModel.ts";
 import { handVisibleH } from "../../components/seatLayout.ts";
 import { noticeBox, panelLine } from "../../components/table/noticeModel.ts";
+import { roundRowScale, roundRowWidth, type NoticeLocale } from "../../components/table/noticeWidth.ts";
 import { pillFit, scorePillBox } from "../../components/table/scorePillModel.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
@@ -80,5 +81,22 @@ test("the round's result holds its strip between the pile and the hand, with roo
     assert.ok(result.y + result.h <= handWindow.y + handWindow.h - handVisibleH(handCardH), `${w}×${h}: the result meets the hand`);
     assert.ok(Math.abs(result.x + result.w / 2 - anchors.pile.x) < 0.5, `${w}×${h}: off the pile's centre`);
     assert.deepEqual(covered({ ...result, y: top, h: tall }, rects), [], `${w}×${h}`);
+  }
+});
+
+test("the round's result fits its strip in every language, the next round's vote beside it, and keeps the table's scale where there is room", () => {
+  const locales: NoticeLocale[] = ["en", "it", "sq"];
+  for (const [w, h] of [...WINDOWS, [568, 320], [874, 402], [1024, 768], [1366, 1024]] as const) {
+    const { layout } = table(w, h);
+    for (const locale of locales) {
+      for (const vote of [false, true]) {
+        const drawn = roundRowScale(locale, layout.scale, layout.result.w, vote);
+        const wide = roundRowWidth(locale, drawn, vote, "linear");
+        assert.ok(wide <= layout.result.w, `${w}×${h} ${locale}, vote ${vote}: ${wide} wide in ${layout.result.w}`);
+        // Snapped glyphs may spend the pad beside the strip; at 320 tall the 10 pt floor leaves them more than that.
+        if (h > 320) assert.ok(roundRowWidth(locale, drawn, vote) <= layout.result.w + layout.frame.pad, `${w}×${h} ${locale}, vote ${vote}: snapped glyphs leave the felt`);
+        if (!vote) assert.equal(drawn, layout.scale, `${w}×${h} ${locale}: the result alone is drawn smaller`);
+      }
+    }
   }
 });

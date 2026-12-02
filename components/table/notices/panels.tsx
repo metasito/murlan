@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ComponentProps } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -136,7 +136,7 @@ export function WhoStartsPanel({
   );
 }
 
-type ResultRow = Pick<PillRow, "before" | "total" | "gain" | "order">;
+type ResultRow = Pick<PillRow, "before" | "total" | "gain" | "order" | "mine">;
 
 function ResultCell({ caption, testID, pop, children }: { caption: string; testID: string; pop?: ComponentProps<typeof Animated.View>["style"]; children: string }) {
   return (
@@ -178,30 +178,39 @@ function ResultPoints({ row, ending }: { row: ResultRow; ending: SharedValue<num
 /** Where the viewer finished the round and what it paid, between the pile and the hand; where the viewer moves the table on, a press continues. */
 export function RoundResultNote({
   place,
+  seats,
   scale,
   room,
   onContinue,
-  row,
+  touchSpent,
+  rows,
   ending,
 }: {
   place: number;
+  /** How many sit at the table: its last place wins no medal. */
+  seats: number;
   scale: number;
   room?: number;
   onContinue?: () => void;
-  /** The viewer's row of the standings, a team's in teams mode; absent in a round with none. */
-  row?: ResultRow;
+  /** The touch under way already did something else: it settled the count or closed the panel. */
+  touchSpent?: RefObject<boolean>;
+  /** The standings, whose own row of the viewer's, a team's in teams mode, is what the round paid; absent in a round with none. */
+  rows?: readonly ResultRow[];
   ending: SharedValue<number>;
 }) {
-  const { t } = useTranslation();
+  const { t, tn } = useTranslation();
+  const metal = placementMetal(place, seats);
+  const spent = useRef(false);
+  const row = rows?.find((r) => r.mine);
   const headline = t("gameTable.roundFinished", { position: positionLabel(place, t) });
-  const spoken = row ? `${headline}. ${t("gameTable.roundPointsA11yLabel", { gain: row.gain, total: row.total })}` : headline;
+  const spoken = row ? `${headline}. ${tn("gameTable.roundPointsA11yLabel", row.gain, { total: row.total })}` : headline;
   const hint = t("gameShared.startReasonDismiss");
   const { gap } = noticeBox("roundResult", scale);
   const card = (
     <View {...a11yHidden()}>
       <TableNotice kind="roundResult" tone="neutral" scale={scale} room={room} still>
         <View style={[styles.row, { gap }]}>
-          {placementMetal(place) && <NoticeMedal place={place} order={row?.order ?? place - 1} ending={ending} />}
+          {metal && <NoticeMedal metal={metal} order={row?.order ?? place - 1} ending={ending} />}
           <View>
             <NoticeLine line="main">{headline}</NoticeLine>
             {onContinue && (
@@ -219,7 +228,21 @@ export function RoundResultNote({
     <>
       <A11yStatus label={spoken} />
       {onContinue ? (
-        <Pressable testID="round-result-continue" style={styles.reach} onPress={onContinue} accessibilityLabel={`${spoken}. ${hint}`} {...a11yState({ role: "button" })}>
+        <Pressable
+          testID="round-result-continue"
+          style={styles.reach}
+          // Only a touch passes here, after the table's own capture: a key or a screen reader presses without one.
+          onStartShouldSetResponderCapture={() => {
+            spent.current = touchSpent?.current ?? false;
+            return false;
+          }}
+          onPress={() => {
+            if (!spent.current) onContinue();
+            spent.current = false;
+          }}
+          accessibilityLabel={`${spoken}. ${hint}`}
+          {...a11yState({ role: "button" })}
+        >
           {card}
         </Pressable>
       ) : (

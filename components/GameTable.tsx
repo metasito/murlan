@@ -61,6 +61,7 @@ import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, t
 import { ScorePill } from "@/components/table/scorePill";
 import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoard";
 import { matchDim } from "@/lib/timeline/matchEnding";
+import { roundRowScale } from "@/components/table/noticeWidth";
 import { pillFit, scorePillHitBox } from "@/components/table/scorePillModel";
 import { matchBoardFor, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
@@ -329,7 +330,7 @@ export function GameTable({
   overlays,
   tableCovered = false,
 }: GameTableProps) {
-  const { t, tn } = useTranslation();
+  const { t, tn, locale } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useOrientedWindow();
   const portrait = usePortraitInterface();
@@ -342,6 +343,7 @@ export function GameTable({
   const { chips, rail, buttons } = layout;
   const [chipWidths, setChipWidths] = useState<ChipWidths>({ combo: 0, turn: 0 });
   const hud = layout.chipRow(chipWidths);
+  const liveFit = pillFit(layout.pill, hud.turn);
   // What the player sees of a hand card, and how tall PASSA and GIOCA are —
   // the row reads as one band even though only the cards are cropped.
   const actionBtn = buttons.gioca.w;
@@ -354,6 +356,7 @@ export function GameTable({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const touchSpent = useRef(false);
   const [scoreOpen, setScoreOpen] = useState(false);
+  const panelFit = useSharedValue(1);
   const toggleScore = () => setScoreOpen((open) => !open);
   const [refusedGives, setRefusedGives] = useState(0);
   // Who opens the round, held over the table for as long as that opening has
@@ -512,7 +515,7 @@ export function GameTable({
       viewerId: sideId,
     });
   const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
-  const pillAnchor = { ...layout.pill, rows: pillRows, fit: pillFit(layout.pill, hud.turn) };
+  const pillAnchor = { ...layout.pill, rows: pillRows };
   const matchBoard =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({
@@ -712,6 +715,7 @@ export function GameTable({
     const shown = roundVoteShown(roundEnding.clock.value);
     return { opacity: shown, display: shown > 0 ? "flex" : "none" };
   });
+  const rowScale = roundRowScale(locale, scale, layout.result.w, roundVote !== null);
   const noteRise = NOTE_RISE * scale;
   const roundNoteStyle = useAnimatedStyle(() => {
     const shown = roundNoteShown(roundEnding.clock.value);
@@ -766,7 +770,7 @@ export function GameTable({
     touchSpent.current = roundEnding.skip() || scoreOpen;
     matchEnding.skip();
     if (scoreOpen) {
-      const hit = scorePillHitBox(1, 0, pillAnchor, TOUCH_TARGET_MIN);
+      const hit = scorePillHitBox(1, 0, { ...pillAnchor, fit: panelFit.get() }, TOUCH_TARGET_MIN);
       const { pageX: x, pageY: y } = e.nativeEvent;
       if (x < hit.x || x > hit.x + hit.w || y < hit.y || y > hit.y + hit.h) setScoreOpen(false);
     }
@@ -955,6 +959,7 @@ export function GameTable({
           countdown={turn.clockSeat === opponent.seat ? countdown : undefined}
           focusMode={focusMode}
           ending={roundEnding.clock}
+          seats={players.length}
           flash={ringFlash}
         />
       )
@@ -1062,6 +1067,8 @@ export function GameTable({
               open={scoreOpen}
               onPress={toggleScore}
               anchor={pillAnchor}
+              liveFit={liveFit}
+              fit={panelFit}
               ending={matchOnTable ? matchEnding.clock : roundEnding.clock}
               match={matchOnTable ? matchBoard : null}
             />
@@ -1109,7 +1116,7 @@ export function GameTable({
             style={[
               styles.voteSpot,
               styles.resultSpot,
-              { left: layout.result.x, top: layout.result.y, width: layout.result.w, height: layout.result.h, gap: panelParts(scale).rowGap },
+              { left: layout.result.x, top: layout.result.y, width: layout.result.w, height: layout.result.h, gap: panelParts(rowScale).rowGap },
             ]}
           >
             <A11yVeil veil={behindVeil}>
@@ -1117,17 +1124,19 @@ export function GameTable({
                 <Animated.View testID="round-result" pointerEvents="box-none" style={roundNoteStyle}>
                   <RoundResultNote
                     place={roundPlace}
-                    scale={scale}
+                    seats={players.length}
+                    scale={rowScale}
                     room={layout.result.w}
                     onContinue={roundResult?.onContinue}
-                    row={pillStandings?.rows.find((r) => r.mine)}
+                    touchSpent={touchSpent}
+                    rows={pillStandings?.rows}
                     ending={roundEnding.clock}
                   />
                 </Animated.View>
               )}
               {roundVote && (
                 <Animated.View testID="round-vote" pointerEvents="box-none" style={roundVoteStyle}>
-                  <RoundVote {...roundVote} scale={scale} />
+                  <RoundVote {...roundVote} scale={rowScale} />
                 </Animated.View>
               )}
             </A11yVeil>

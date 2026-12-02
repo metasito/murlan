@@ -41,6 +41,14 @@ describe('the finished-seat trophy', () => {
     await r.unmount();
   });
 
+  it.each([2, 3, 4])('of %i seats, strikes every place but the last', async (seats) => {
+    for (let place = 1; place <= seats; place++) {
+      const r = await render(<OpponentSeat place="left" player={player(place)} seats={seats} isActive={false} cardCount={0} />);
+      expect(screen.queryAllByTestId('seat-finish-trophy', { includeHiddenElements: true })).toHaveLength(place < seats ? 1 : 0);
+      await r.unmount();
+    }
+  });
+
   it('names a place past the podium in the bubble, with no medal', async () => {
     const r = await render(<OpponentSeat place="left" player={player(4)} isActive={false} cardCount={0} />);
     expect(screen.queryByTestId('seat-finish-trophy', { includeHiddenElements: true })).toBeNull();

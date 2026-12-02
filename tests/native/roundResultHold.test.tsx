@@ -145,6 +145,46 @@ describe('the round result, held offline', () => {
     await view.unmount();
   });
 
+  it.each([2, 3, 4])('of %i seats, strikes the viewer a medal in every place but the last', async (seats) => {
+    const all = FIRST.slice(0, seats);
+    for (let place = 1; place <= seats; place++) {
+      const rest = all.slice(1);
+      const order = [...rest.slice(0, place - 1), 'player_0', ...rest.slice(place - 1)];
+      const state = { ...ended(order), players: ended(order).players.slice(0, seats) };
+      const view = await render(table(jest.fn(), order, { gameState: state }));
+      await advance(close);
+      expect(screen.queryAllByTestId('round-result-trophy', HIDDEN)).toHaveLength(place < seats ? 1 : 0);
+      await view.unmount();
+    }
+  });
+
+  it('a press on the strip while it counts in settles it, and the next press moves on', async () => {
+    const onContinue = jest.fn();
+    const view = await render(table(onContinue));
+    const press = async () => {
+      const strip = screen.getByTestId('round-result-continue', HIDDEN);
+      await touch(strip);
+      await fireEvent.press(strip);
+    };
+    await advance(gains[0] - 100);
+    await press();
+    await advance(16);
+    expect(onContinue).not.toHaveBeenCalled();
+    await press();
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
+  it('a key or a screen reader, pressing the strip without a touch, moves on even after a spent one', async () => {
+    const onContinue = jest.fn();
+    const view = await render(table(onContinue));
+    await advance(gains[0] - 100);
+    await tapTable();
+    await fireEvent.press(screen.getByTestId('round-result-continue', HIDDEN));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
   it('the headline itself is a control that moves on', async () => {
     const onContinue = jest.fn();
     const view = await render(table(onContinue));

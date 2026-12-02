@@ -26,6 +26,8 @@ import { TableText } from "./TableText";
 import {
   NOTICES,
   noticeBlink,
+  BADGE,
+  RESULT_MEDAL,
   noticeBox,
   noticeGlow,
   noticeRise,
@@ -43,7 +45,7 @@ import {
   type PanelLine,
 } from "./noticeModel";
 import { PLATE_BORDER } from "./noticeWidth";
-import { ResultMedal } from "./medal";
+import { ResultMedal, type Metal } from "./medal";
 import { PILL_PLATE_STOPS, PILL_SHADOW } from "./scorePillModel";
 
 type Paint = {
@@ -68,7 +70,6 @@ const TILE_SHADOW = 3;
 const TILE_CAST = withAlpha(Colors.shadow, 0.5);
 const SUIT_BOX = "-5.2 -5.2 10.4 10.4";
 const DIM_Z = Layer.hint;
-const BADGE = { padX: 7, padY: 3, radius: 8, tracking: 1 } as const;
 // A one-off: how often diagnostics read the calm dot, not a motion the player sees.
 const DOT_SAMPLE_MS = 100;
 // `noticeTiming` already answers the app's preference. Left to the root's ReduceMotion.Always, a
@@ -294,9 +295,9 @@ export function NoticeLine({ line, children }: { line: PanelLine; children: Reac
 }
 
 /** The viewer's own medal, struck on the ending's clock. */
-export function NoticeMedal({ place, order, ending }: { place: number; order: number; ending: SharedValue<number> }) {
+export function NoticeMedal({ metal, order, ending }: { metal: Metal; order: number; ending: SharedValue<number> }) {
   const { scale } = useInk("a panel part");
-  return <ResultMedal place={place} size={mockupPx(RESULT_MEDAL, scale)} order={order} ending={ending} />;
+  return <ResultMedal metal={metal} size={mockupPx(RESULT_MEDAL, scale)} order={order} ending={ending} />;
 }
 
 /** A hairline between two parts of a strip. */
@@ -464,9 +465,6 @@ export function NoticeBadge({ children }: { children: ReactNode }) {
     </View>
   );
 }
-
-/** The result's medal, in the mockup's px. */
-const RESULT_MEDAL = 30;
 
 const styles = StyleSheet.create({
   keyCase: { textTransform: Type.key.textTransform },

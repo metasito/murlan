@@ -51,6 +51,7 @@ import { useTranslation } from "@/lib/i18n";
 import { Colors, Font, LastCard, makeShadow, Motion, motionMs, Spacing, TEAM_RING, TeamColor, Tracking, withAlpha, type Team } from "@/lib/theme";
 import { nameInitial } from "@/lib/game/initials";
 import { placementMetal, positionLabel } from "@/lib/placement";
+import { SEATS_MAX } from "@/shared/seats";
 import { SEAT_MEDAL, SeatMedal } from "@/components/table/medal";
 import { pulseRepeats, RING_PULSE_MS, urgentThresholdSeconds } from "@/components/turnTimerUi";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -401,8 +402,10 @@ function SeatRing({
   side,
   team,
   ending,
+  seats,
 }: {
   ending?: SharedValue<number>;
+  seats: number;
   name: string;
   isActive: boolean;
   side: OpponentSide;
@@ -471,8 +474,8 @@ function SeatRing({
   const size = drawnDisc(scale);
   const lastCard = finishPos === undefined && held === 1;
   const badge = SEAT_BADGE * (lastCard ? LAST_CARD_BADGE : 1) * scale;
-  const medal = finishPos !== undefined && placementMetal(finishPos) !== null;
-  const showCount = !medal && (finishPos !== undefined || (!focusMode && cardCount > 0));
+  const metal = finishPos === undefined ? null : placementMetal(finishPos, seats);
+  const showCount = !metal && (finishPos !== undefined || (!focusMode && cardCount > 0));
   const outer = side === "left" ? { left: -badge / 2 } : { right: -badge / 2 };
   // A seat drawn already out keeps its medal still; one that holds cards again has its next medal struck.
   const [restored, setRestored] = useState(finishPos !== undefined);
@@ -537,13 +540,13 @@ function SeatRing({
           fade={clock.opacity}
         />
       )}
-      {medal && (
+      {metal && finishPos !== undefined && (
         <View
           testID="seat-medal"
           {...a11yGroup(t("seat.finishedA11yLabel", { position: positionLabel(finishPos, t) }))}
           style={[seatStyles.medal, { bottom: medalReach }, side === "left" ? { left: medalReach } : { right: medalReach }]}
         >
-          <SeatMedal place={finishPos} scale={scale} arrives={!restored} ending={ending} />
+          <SeatMedal place={finishPos} metal={metal} scale={scale} arrives={!restored} ending={ending} />
         </View>
       )}
       {showCount && (
@@ -624,10 +627,13 @@ export const OpponentSeat = memo(function OpponentSeat({
   nameInset = 0,
   badgeRoom = Infinity,
   ending,
+  seats = SEATS_MAX,
   ...marking
 }: SlotMark & {
   /** The round's ending clock, which a finished seat's medal shines on. */
   ending?: SharedValue<number>;
+  /** How many sit at the table: its last place wins no medal. */
+  seats?: number;
   place: OpponentSide;
   player: Player;
   isActive: boolean;
@@ -686,6 +692,7 @@ export const OpponentSeat = memo(function OpponentSeat({
         focusMode={focusMode}
         mark={mark}
         ending={ending}
+        seats={seats}
       />
       {wentOut === undefined && displayed > 0 && <CardFan count={displayed} side={place} scale={scale} />}
     </View>
@@ -719,8 +726,10 @@ function SeatWho({
   focusMode = false,
   mark,
   ending,
+  seats,
 }: {
   ending?: SharedValue<number>;
+  seats: number;
   name: string;
   team?: Team;
   isActive: boolean;
@@ -795,6 +804,7 @@ function SeatWho({
         side={place}
         team={team}
         ending={ending}
+        seats={seats}
       />
       {passed && !focusMode && <PassedMark side={place === "top" ? "top" : "side"} disc={disc} scale={scale} />}
     </View>

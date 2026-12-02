@@ -84,7 +84,7 @@ const BEATEN_EASING = Easing.bezierFn(0, 0, 0.58, 1);
 // CSS's default `ease`, as the mockup's `.grp` filter takes it: the darkening runs ahead of the ease-out turn.
 const SHADE_EASING = Easing.bezierFn(0.25, 0.1, 0.25, 1);
 
-interface GroupMotion { sweep: SweepMotion | null; flinchY: SharedValue<number>; asideX: SharedValue<number>; flinchBy: SharedValue<string>; beaten: boolean; key: string; shown: SharedValue<number> }
+interface GroupMotion { sweep: SweepMotion | null; flinchY: SharedValue<number>; asideX: SharedValue<number>; flinchBy: SharedValue<string>; beaten: boolean; key: string; drawn: SharedValue<boolean> }
 
 /** A play is knocked only by a later play's contact, and only while it is the beaten one (#764). */
 function groupPose(g: GroupMotion, turn: number): GroupPose & { opacity: number } {
@@ -137,7 +137,7 @@ const SHADE_Z = Layer.table + 1;
  * One play's cards, from the throw to the sweep: they fly on the play's own
  * clock, rest on the felt, are beaten, buried and swept on these same views.
  */
-function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, shown, lit, flinchY, asideX, flinchBy, signal, bombClock, report, cardScale, roomW }: {
+function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, drawn, lit, flinchY, asideX, flinchBy, signal, bombClock, report, cardScale, roomW }: {
   play: TrickPlay;
   /** Its top card is lit. */
   lit: boolean;
@@ -149,7 +149,7 @@ function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, shown, lit, fl
   /** Out of sight at rest; a play still moving is drawn regardless. */
   hidden: boolean;
   /** The whole pile's opacity: a pile faded out casts nothing on the felt. */
-  shown: SharedValue<number>;
+  drawn: SharedValue<boolean>;
   flinchY: SharedValue<number>;
   asideX: SharedValue<number>;
   /** The play whose contact set off the flinch. */
@@ -228,7 +228,7 @@ function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, shown, lit, fl
     turned.set(withTiming(to, { duration: Math.max(0, ms - TURN_LEAD_MS), easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   }, [beaten, buried, reduced, turned]);
   const key = play.key;
-  const group = useMemo(() => ({ sweep, flinchY, asideX, flinchBy, beaten, key, shown }), [sweep, flinchY, asideX, flinchBy, beaten, key, shown]);
+  const group = useMemo(() => ({ sweep, flinchY, asideX, flinchBy, beaten, key, drawn }), [sweep, flinchY, asideX, flinchBy, beaten, key, drawn]);
   // The beaten pose rides this one worklet with the flinch (#764) and the sweep: React Native
   // replaces a style's `transform` wholesale.
   const pose = useAnimatedStyle(() => {
@@ -299,7 +299,7 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, turned
       "worklet";
       if (!pile || !felt || !motion || out) return null;
       const g = groupPose(group, turned.value);
-      if (g.opacity <= 0 || group.shown.value <= 0) return null;
+      if (g.opacity <= 0 || !group.drawn.value) return null;
       const c = catching?.value ?? 0;
       const at = (t: number, held: boolean) => {
         const p = flightPose(t, i, spec.n, from, to, spec.catchUp, spec.native);
@@ -401,6 +401,7 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   const opaque = useSharedValue(1);
   const shown = props.opacity ?? opaque;
   const fadeStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
+  const drawn = useDerivedValue(() => shown.value > 0);
 
   const on = useRef(props);
   useEffect(() => {
@@ -505,7 +506,7 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
             sweepTop={sweepTop}
             hidden={hidden}
             lit={lit && motion === null && play.key === top?.key}
-            shown={shown}
+            drawn={drawn}
             flinchY={flinchY}
             asideX={asideX}
             flinchBy={flinchBy}
