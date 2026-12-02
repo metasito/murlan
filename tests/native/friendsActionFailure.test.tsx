@@ -3,7 +3,8 @@
 // says that instead of "nothing pending".
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 
 import { queryClient as qc } from '@/lib/query-client';
 import { bannerLog } from './harness/bannerLog';
@@ -65,7 +66,6 @@ describe('a refused friend action is undone and reported', () => {
 
   const cases: [string, RegExp, string, string, string, typeof REFUSED | typeof unreachable][] = [
     ['accept', /accept dora/i, 'Dora', 'POST', '/api/friends/accept/r1', REFUSED],
-    ['decline', /decline dora/i, 'Dora', 'POST', '/api/friends/decline/r1', unreachable],
     ['cancel', /cancel your request to gent/i, 'Gent', 'DELETE', '/api/friends/requests/s1', REFUSED],
   ];
   for (const [name, label, username, method, path, answer] of cases) {
@@ -83,11 +83,103 @@ describe('a refused friend action is undone and reported', () => {
   it('remove puts the friend back and shows the error', async () => {
     route('DELETE', '/api/friends/f1', REFUSED);
     const view = await mount();
+    await fireEvent.press(screen.getByLabelText('More for Besi: report, remove or block'));
     await fireEvent.press(screen.getByLabelText(/remove besi/i));
-    await fireEvent.press(screen.getByTestId('confirm-accept'));
+    await fireEvent.press(screen.getByLabelText(/remove besi/i));
     expect(screen.getByText('Besi')).toBeTruthy();
     await waitFor(() => expect(shown).toContainEqual(expect.objectContaining({ type: 'game_error' })));
     expect(asked('DELETE', '/api/friends/f1')).toBe(1);
+    await view.unmount();
+  });
+});
+
+describe('declining a request is held for the undo toast', () => {
+  const DECLINE = '/api/friends/decline/r1';
+  const declined = () => httpRequests().filter((r) => r.method === 'POST' && r.path === DECLINE).length;
+
+  beforeEach(() => {
+    shown.length = 0;
+  });
+
+  it('hides the row at once, offers the undo, and restores the row without calling the server', async () => {
+    route('POST', DECLINE, { body: { ok: true } });
+    const view = await mount();
+    await fireEvent.press(screen.getByLabelText(/decline dora/i));
+    expect(screen.queryByText('Dora')).toBeNull();
+    const toast = shown.find((n) => n.title === 'Request declined')!;
+    expect(toast.onPress).toBeDefined();
+    await act(async () => toast.onPress!());
+    expect(await screen.findByText('Dora')).toBeTruthy();
+    expect(declined()).toBe(0);
+    await view.unmount();
+  });
+
+  it('sends the decline once the toast has had its time, and puts the row back if it fails', async () => {
+    route('POST', DECLINE, unreachable);
+    const view = await mount();
+    await fireEvent.press(screen.getByLabelText(/decline dora/i));
+    expect(declined()).toBe(0);
+    await waitFor(() => expect(declined()).toBe(1), { timeout: 7000 });
+    await waitFor(() => expect(screen.getByText('Dora')).toBeTruthy());
+    await waitFor(() => expect(shown).toContainEqual(expect.objectContaining({ type: 'game_error' })));
+    await view.unmount();
+  }, 15000);
+
+  it('sends it at once when the screen closes first', async () => {
+    route('POST', DECLINE, { body: { ok: true } });
+    const view = await mount();
+    await fireEvent.press(screen.getByLabelText(/decline dora/i));
+    await view.unmount();
+    await waitFor(() => expect(declined()).toBe(1));
+  });
+
+  it('sends a held decline when the app goes to the background', async () => {
+    route('POST', DECLINE, { body: { ok: true } });
+    const listeners: ((state: string) => void)[] = [];
+    const add = AppState.addEventListener as unknown as jest.Mock<(type: string, cb: (state: string) => void) => unknown>;
+    const original = add.getMockImplementation();
+    add.mockImplementation((type, cb) => {
+      if (!new Error().stack?.includes('friends.tsx')) return original?.(type, cb) ?? { remove: () => {} };
+      listeners.push(cb);
+      return { remove: () => {} };
+    });
+    const view = await mount();
+    await fireEvent.press(screen.getByLabelText(/decline dora/i));
+    expect(declined()).toBe(0);
+    await act(async () => listeners.forEach((cb) => cb('background')));
+    await waitFor(() => expect(declined()).toBe(1));
+    if (original) add.mockImplementation(original);
+    await view.unmount();
+  });
+
+  it('keeps a held row hidden through a refetch, and undo re-shows it once', async () => {
+    route('POST', DECLINE, { body: { ok: true } });
+    const view = await mount();
+    await fireEvent.press(screen.getByLabelText(/decline dora/i));
+    await act(async () => {
+      await qc.refetchQueries({ queryKey: ['/api/friends/requests'] });
+    });
+    expect(screen.queryByText('Dora')).toBeNull();
+    await act(async () => shown.find((n) => n.title === 'Request declined')!.onPress!());
+    expect(await screen.findAllByText('Dora')).toHaveLength(1);
+    expect(declined()).toBe(0);
+    await view.unmount();
+  });
+
+  it('counts a decline of a request that is already gone as done', async () => {
+    route('POST', DECLINE, { status: 404, body: { message: 'Request not found' } });
+    const view = await mount();
+    await fireEvent.press(screen.getByLabelText(/decline dora/i));
+    await act(async () => view.unmount());
+    await waitFor(() => expect(declined()).toBe(1));
+    expect(shown.filter((n) => n.type === 'game_error')).toHaveLength(0);
+  });
+
+  it('shows the age of an incoming request and no player menu on it', async () => {
+    const view = await mount();
+    expect(screen.getByText(/^Received /)).toBeTruthy();
+    expect(screen.getByLabelText(/accept dora/i)).toBeTruthy();
+    expect(screen.queryByLabelText(/more for dora/i)).toBeNull();
     await view.unmount();
   });
 });

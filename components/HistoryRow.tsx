@@ -61,12 +61,10 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
         <Text style={[styles.posBadgeText, won && styles.posBadgeTextWinner]}>{posText}</Text>
       </View>
       <View style={styles.rowInfo} {...a11yHidden()}>
-        <Text style={styles.rowName} numberOfLines={1}>
-          {modeText} · {playersText}
+        <Text style={styles.rowName} numberOfLines={1}>{modeText}</Text>
+        <Text style={styles.rowSub} numberOfLines={1}>
+          {withText === "" ? playersText : `${playersText} · ${withText}`}
         </Text>
-        {withText !== "" && (
-          <Text style={styles.rowSub} numberOfLines={1}>{withText}</Text>
-        )}
       </View>
       <View style={styles.tally} {...a11yHidden()}>
         <Text style={[styles.rowPoints, pointsTone]}>{pointsText}</Text>

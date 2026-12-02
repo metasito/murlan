@@ -75,11 +75,8 @@ export default function LeaderboardScreen() {
       <View style={isLandscape ? styles.bodyLandscape : styles.body}>
         {standing}
 
-        {/* The board is the screen's elastic part: the rating above it and the
-            note below keep their own heights, so a taller window shows more of
-            the ladder rather than more backdrop under it. */}
-        <MenuCard grow padding="sm" width={isLandscape ? "auto" : "100%"} style={styles.boardCard}>
-          <View style={[styles.board, board.length === 0 && styles.boardCentred]}>
+        <MenuCard padding="sm" width={isLandscape ? "auto" : "100%"} style={isLandscape ? styles.boardCardLandscape : styles.boardCard}>
+          <View testID="ladder-board" style={styles.board}>
             {boardQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
 
             {boardQuery.isError && (
@@ -175,9 +172,9 @@ const styles = StyleSheet.create({
   asideLandscape: { width: ASIDE_W },
   selfBlock: { paddingTop: Spacing.md },
   scope: { marginBottom: Spacing.md },
-  boardCard: { marginBottom: Spacing.sm, flexShrink: 1 },
-  board: { ...takesSlack, paddingHorizontal: Spacing.xs },
-  boardCentred: { justifyContent: "center" },
+  boardCard: { marginBottom: Spacing.sm },
+  boardCardLandscape: { ...takesSlack, marginBottom: Spacing.sm, flexShrink: 1 },
+  board: { paddingHorizontal: Spacing.xs },
   row: {
     flexDirection: "row",
     alignItems: "center",

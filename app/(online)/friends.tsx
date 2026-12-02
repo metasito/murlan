@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   Pressable,
   TextInput,
   ActivityIndicator,
+  AppState,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -20,7 +21,7 @@ import { useOnlineConnection, useServerError } from "@/context/onlineGameHooks";
 import { ApiError, serverErrorMessage } from "@/lib/apiError";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, Font, Spacing, FontSize, Opacity, Radius, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { Colors, Font, Spacing, FontSize, Opacity, Radius, Reading, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { MenuLayout, takesSlack } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { FormField, fieldStyles } from "@/components/FormField";
@@ -28,13 +29,11 @@ import { MenuButton } from "@/components/MenuButton";
 import { Avatar } from "@/components/Avatar";
 import { ErrorBlock, EmptyBlock, LoadingBlock } from "@/components/StateBlock";
 import { ListDivider, LIST_ROW_MIN_H } from "@/components/HistoryRow";
-import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { useTranslation } from "@/lib/i18n";
 import { relativeTime } from "@/lib/relativeTime";
 import { registerForPush } from "@/lib/device/pushRegistration";
 import { A11yStatus, a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
-import type { FriendInfo } from "@/shared/http";
 
 
 interface SearchResult { id: string; username: string }
@@ -76,7 +75,6 @@ export default function FriendsScreen() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchDone, setSearchDone] = useState(false);
   const [searchNonce, setSearchNonce] = useState(0);
-  const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const { showNotification, notifyError } = useNotification();
 
   useEffect(() => {
@@ -94,9 +92,10 @@ export default function FriendsScreen() {
   } = useApi(queryKey("friends"), { refetchOnWindowFocus: true });
   const friends = friendsData ?? [];
 
+  const [heldId, setHeldId] = useState<string | null>(null);
   const requestsQuery = useApi(queryKey("friends/requests"), { refetchOnWindowFocus: true });
   const sentQuery = useApi(queryKey("friends/sent"), { refetchOnWindowFocus: true });
-  const requests = requestsQuery.data ?? [];
+  const requests = (requestsQuery.data ?? []).filter((r) => r.id !== heldId);
   const sentRequests = sentQuery.data ?? [];
   const pendingLoading = requestsQuery.isLoading || sentQuery.isLoading;
   const pendingErrored = requestsQuery.isError || sentQuery.isError;
@@ -132,9 +131,60 @@ export default function FriendsScreen() {
     mutationFn: async (id: string) => {
       await api("POST friends/decline/:id", { params: { id } });
     },
-    ...dropRow(queryKey("friends/requests")),
+    onMutate: async (id: string) => {
+      await qc.cancelQueries({ queryKey: queryKey("friends/requests") });
+      qc.setQueryData<Row<"friends/requests">[]>(queryKey("friends/requests"), (old = []) => old.filter((x) => x.id !== id));
+    },
+    onError: (e: unknown) => {
+      markStale(qc, [queryKey("friends/requests")]);
+      if (!(e instanceof ApiError && e.status === 404)) notifyError(serverErrorMessage(e, t("friends.actionFailed")));
+    },
     onSuccess: () => markStale(qc, [queryKey("friends/requests")]),
   });
+  const { mutate: sendDecline } = declineMutation;
+
+  // A decline is held for the length of its toast: the row is hidden from the
+  // list by id, so Undo only lifts the hold and a refetch cannot bring it back.
+  const held = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const releaseHold = useCallback(() => {
+    if (held.current) clearTimeout(held.current.timer);
+    held.current = null;
+    setHeldId(null);
+  }, []);
+  const commitDecline = useCallback(() => {
+    const h = held.current;
+    if (!h) return;
+    releaseHold();
+    sendDecline(h.id);
+  }, [releaseHold, sendDecline]);
+  useEffect(() => commitDecline, [commitDecline]);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") commitDecline();
+    });
+    return () => sub.remove();
+  }, [commitDecline]);
+
+  function handleDecline(r: { id: string }) {
+    if (held.current?.id === r.id) return;
+    commitDecline();
+    held.current = { id: r.id, timer: setTimeout(commitDecline, Reading.notice) };
+    setHeldId(r.id);
+    showNotification({
+      type: "game_info",
+      title: t("friends.declinedTitle"),
+      message: t("friends.declinedUndo"),
+      duration: Reading.notice,
+      onPress: () => {
+        if (held.current?.id === r.id) releaseHold();
+      },
+    });
+  }
+
+  function handleAccept(id: string) {
+    if (held.current?.id === id) releaseHold();
+    acceptMutation.mutate(id);
+  }
 
   const cancelMutation = useMutation({
     mutationFn: async (requestId: string) => {
@@ -164,17 +214,6 @@ export default function FriendsScreen() {
     setSearchQuery("");
     setSearchResult(null);
     setSearchDone(false);
-  }
-
-  function handleRemoveFriend(friend: FriendInfo) {
-    setConfirming({
-      title: t("friends.removeConfirmTitle"),
-      body: t("friends.removeConfirmBody", { username: friend.username }),
-      cancelLabel: t("common.cancel"),
-      confirmLabel: t("friends.removeConfirmConfirm"),
-      destructive: true,
-      onConfirm: () => removeMutation.mutate(friend.id),
-    });
   }
 
   const { busy: searchLoading, submit: handleSearchUsername, field: searchField } = useGuardedSubmit(async () => {
@@ -345,10 +384,8 @@ export default function FriendsScreen() {
           title={t("friends.sectionFriends")}
           count={friends.length > 0 ? friends.length : undefined}
         />
-        {/* The two lists are what grows with the account, so they are what takes
-            a tall window's spare height: two shares to friends, one to pending. */}
-        <MenuCard grow padding="sm" style={{ ...styles.section, ...styles.friendsBand }}>
-          <View style={[styles.band, friends.length === 0 && styles.bandCentred]}>
+        <MenuCard padding="sm" style={styles.section}>
+          <View style={styles.band}>
             {friendsLoading && <LoadingBlock label={t("common.loading")} />}
             {!friendsLoading && friendsErrored && (
               <ErrorBlock
@@ -380,15 +417,7 @@ export default function FriendsScreen() {
                         </Text>
                       </View>
                     </View>
-                    <PlayerMenu player={item} />
-                    <Pressable
-                      onPress={() => handleRemoveFriend(item)}
-                      style={styles.iconBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("friends.removeA11yLabel", { username: item.username })}
-                    >
-                      <Ionicons name="person-remove-outline" size={ACTION_ICON} color={Colors.textMuted} {...a11yHidden()} />
-                    </Pressable>
+                    <PlayerMenu player={item} onRemoveFriend={() => removeMutation.mutate(item.id)} />
                   </View>
                 </React.Fragment>
               );
@@ -447,8 +476,8 @@ export default function FriendsScreen() {
           title={t("friends.sectionPending")}
           count={pendingCount > 0 ? pendingCount : undefined}
         />
-        <MenuCard grow padding="sm" style={styles.section}>
-          <View style={[styles.band, pendingCount === 0 && styles.bandCentred]}>
+        <MenuCard padding="sm" style={styles.section}>
+          <View style={styles.band}>
             {pendingLoading && <LoadingBlock label={t("common.loading")} />}
             {!pendingLoading && pendingErrored && (
               <ErrorBlock
@@ -470,32 +499,35 @@ export default function FriendsScreen() {
                 {requests.map((r, i) => (
                   <React.Fragment key={r.id}>
                     {i > 0 && <ListDivider />}
-                    <View style={styles.row}>
-                      <Avatar name={r.username} />
-                      <View style={styles.rowInfo}>
-                        <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
+                    <View style={styles.requestRow} testID="incoming-request">
+                      <View style={styles.row}>
+                        <Avatar name={r.username} />
+                        <View style={styles.rowInfo}>
+                          <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
+                          <Text style={styles.rowSub} numberOfLines={1}>
+                            {t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })}
+                          </Text>
+                        </View>
                       </View>
-                      <PlayerMenu player={{ id: r.userId, username: r.username }} />
-                      <Pressable
-                        onPress={() => declineMutation.mutate(r.id)}
-                        style={styles.iconBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel={t("friends.declineRequestA11yLabel", { username: r.username })}
-                      >
-                        <View style={styles.disc}>
-                          <Ionicons name="close" size={ACTION_ICON} color={Colors.textSecondary} {...a11yHidden()} />
-                        </View>
-                      </Pressable>
-                      <Pressable
-                        onPress={() => acceptMutation.mutate(r.id)}
-                        style={styles.iconBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel={t("friends.acceptRequestA11yLabel", { username: r.username })}
-                      >
-                        <View style={[styles.disc, styles.discGold]}>
-                          <Ionicons name="checkmark" size={ACTION_ICON} color={Colors.bg} {...a11yHidden()} />
-                        </View>
-                      </Pressable>
+                      <View style={styles.requestActions}>
+                        <MenuButton
+                          label={t("friends.decline")}
+                          onPress={() => handleDecline(r)}
+                          variant="secondary"
+                          size="sm"
+                          fullWidth={false}
+                          style={styles.requestBtn}
+                          accessibilityLabel={t("friends.declineRequestA11yLabel", { username: r.username })}
+                        />
+                        <MenuButton
+                          label={t("friends.accept")}
+                          onPress={() => handleAccept(r.id)}
+                          size="sm"
+                          fullWidth={false}
+                          style={styles.requestBtn}
+                          accessibilityLabel={t("friends.acceptRequestA11yLabel", { username: r.username })}
+                        />
+                      </View>
                     </View>
                   </React.Fragment>
                 ))}
@@ -565,8 +597,6 @@ export default function FriendsScreen() {
           </>
         )}
       </View>
-
-      <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
     </MenuLayout>
   );
 }
@@ -576,6 +606,7 @@ const STATUS_DOT = 8;
 /** An action's visible disc, seated inside its 44pt target. */
 const ACTION_DISC = 36;
 const COUNT_MIN_W = 22;
+const REQUEST_BTN_MIN_W = 112;
 
 const styles = StyleSheet.create({
   joiningBanner: {
@@ -598,9 +629,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   section: { marginBottom: Spacing.sm },
-  friendsBand: { flexGrow: 2 },
-  band: { ...takesSlack, paddingHorizontal: Spacing.xs },
-  bandCentred: { justifyContent: "center" },
+  band: { paddingHorizontal: Spacing.xs },
 
   sectionHeader: {
     flexDirection: "row",
@@ -638,6 +667,9 @@ const styles = StyleSheet.create({
   rowInfo: { flex: 1, gap: Spacing.xxs },
   rowName: { ...Type.bodyStrong, fontSize: FontSize.md },
   rowStatus: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
+  requestRow: { paddingVertical: Spacing.xs, gap: Spacing.xs },
+  requestActions: { flexDirection: "row", justifyContent: "flex-end", gap: Spacing.sm },
+  requestBtn: { minWidth: REQUEST_BTN_MIN_W },
   rowSub: { ...Type.caption, flexShrink: 1 },
   rowSubOnline: { color: Colors.success },
   rowPill: { paddingHorizontal: Spacing.md },

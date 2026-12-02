@@ -198,3 +198,42 @@ function seated(n: number, second = 'p1') {
     username: `P${i}`,
   }));
 }
+
+describe('the room screen note about an unrecorded table', () => {
+  async function botsOn(players: { seatIndex: number; userId: string; username: string }[]) {
+    route('GET', '/api/friends', { body: [] });
+    await setWindow({ width: 390, height: 844 });
+    const view = await renderApp(<RoomScreen />, { user: { id: 'host', username: 'Ana' }, online: true, connected: true });
+    await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', players }));
+    await act(async () => {
+      jest.advanceTimersByTime(BOTS_OFFERED_AFTER_MS);
+    });
+    await fireEvent.press(view.getByRole('switch', { name: BOTS }));
+    return view;
+  }
+  const NOTE = locale['room.botsUnrecordedNote'];
+  const host = { seatIndex: 0, userId: 'host', username: 'Ana' };
+
+  it('says so when one human would sit with three bots', async () => {
+    jest.useFakeTimers();
+    try {
+      const view = await botsOn([host]);
+      expect(view.getByText(NOTE)).toBeTruthy();
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('stays quiet when two humans would sit with two bots', async () => {
+    jest.useFakeTimers();
+    try {
+      const view = await botsOn([host, { seatIndex: 1, userId: 'guest', username: 'Besi' }]);
+      expect(view.getByRole('switch', { name: BOTS, checked: true })).toBeTruthy();
+      expect(view.queryByText(NOTE)).toBeNull();
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});

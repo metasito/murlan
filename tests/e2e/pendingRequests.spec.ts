@@ -77,6 +77,22 @@ test("pending requests — the section is there when empty, and names both direc
     });
     await expect(accept).toBeVisible();
 
+    // The request row names what each control does, keeps both at the touch
+    // minimum, says how old the request is, and has no ••• beside them.
+    const decline = pageB.getByRole("button", {
+      name: copy["friends.declineRequestA11yLabel"].replace("{{username}}", userA),
+    });
+    await expect(accept).toHaveText(copy["friends.accept"]);
+    await expect(decline).toHaveText(copy["friends.decline"]);
+    for (const control of [accept, decline]) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    const incoming = pageB.getByTestId("incoming-request");
+    await expect(incoming.getByTestId("player-menu")).toHaveCount(0);
+    await expect(
+      incoming.getByText(copy["friends.requestAge"].replace("{{time}}", copy["friends.timeJustNow"]))
+    ).toBeVisible();
+
     // 4. Accepting empties both directions, and the section survives it.
     await accept.click();
     await expect(pageB.getByText(emptyLine)).toBeVisible();
@@ -153,4 +169,15 @@ test("friends screen — Add Friend is the first section, above the lists", asyn
     copy["friends.sectionFriends"],
     copy["friends.sectionPending"],
   ]);
+});
+
+test("friends screen — the list cards size to their content on a tall window", async ({ page, baseURL }) => {
+  test.setTimeout(2 * 60_000);
+  await page.setViewportSize({ width: 390, height: 1600 });
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("e2etall"));
+  await openFriends(page);
+
+  const lastCard = (await page.getByText(copy["friends.emptyPendingTitle"]).boundingBox())!;
+  expect(lastCard.y + lastCard.height).toBeLessThan(1100);
 });

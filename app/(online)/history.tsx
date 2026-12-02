@@ -42,8 +42,8 @@ export default function HistoryScreen() {
     <MenuLayout scrollable centered={false} scrollRef={scrollRef}>
       <ScreenHeader title={t("history.title")} />
 
-      <MenuCard grow>
-        <View style={[styles.body, rows.length === 0 && styles.bodyCentred]}>
+      <MenuCard>
+        <View>
           {historyQuery.isLoading && <LoadingBlock label={t("history.loadingA11yLabel")} />}
 
           {historyQuery.isError && (
@@ -106,9 +106,6 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  body: { flexGrow: 1 },
-  // A state block alone in a card the height of the window sits in its middle, not under the header.
-  bodyCentred: { justifyContent: "center" },
   pager: {
     flexDirection: "row",
     alignItems: "center",
