@@ -1,33 +1,28 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { Linking } from "react-native";
 import { reloadAppAsync } from "expo";
 import { AppModal } from "@/components/AppModal";
-import { ErrorBlock } from "@/components/StateBlock";
-import { Colors } from "@/lib/theme";
+import { TerminalNotice } from "@/components/TerminalNotice";
 import { useTranslation } from "@/lib/i18n";
+import { storeListingUrl } from "@/lib/storeListing";
 import { useUpdateRequired } from "@/lib/updateRequired";
 
 export function UpdateRequired() {
   const required = useUpdateRequired();
   const { t } = useTranslation();
   if (!required) return null;
+  const store = storeListingUrl();
   return (
     <AppModal onRequestClose={() => {}} accessibilityLabel={t("updateRequired.title")}>
-      <View style={styles.backdrop}>
-        <ErrorBlock
-          title={t("updateRequired.title")}
-          body={t("updateRequired.body")}
-          retry={{
-            label: t("updateRequired.reload"),
-            a11yLabel: t("updateRequired.reload"),
-            onPress: () => void reloadAppAsync().catch(() => {}),
-          }}
-        />
-      </View>
+      <TerminalNotice
+        icon="download-outline"
+        title={t("updateRequired.title")}
+        body={store ? t("updateRequired.bodyStore") : t("updateRequired.body")}
+        primary={{
+          label: store ? t("updateRequired.store") : t("updateRequired.reload"),
+          onPress: () => void (store ? Linking.openURL(store) : reloadAppAsync()).catch(() => {}),
+        }}
+      />
     </AppModal>
   );
 }
-
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: "center", backgroundColor: Colors.bg },
-});

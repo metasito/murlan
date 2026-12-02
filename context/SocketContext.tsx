@@ -277,6 +277,11 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     reopenSocket(socket);
   }, []);
 
+  const leaveReplaced = useCallback(() => {
+    setSessionReplaced(null);
+    router.replace("/");
+  }, []);
+
   // Everything below describes one account's connection, so the account
   // changing — signing out, or signing in as someone else — retires all of it in
   // the same render. Left to the effect, a new session would read the previous
@@ -611,7 +616,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         <InvitesContext.Provider value={invites}>
           {children}
           {sessionReplaced ? (
-            <SessionReplacedNotice payload={sessionReplaced} onReconnect={reconnectHere} />
+            <SessionReplacedNotice payload={sessionReplaced} onReconnect={reconnectHere} onLeave={leaveReplaced} />
           ) : null}
         </InvitesContext.Provider>
       </PresenceContext.Provider>

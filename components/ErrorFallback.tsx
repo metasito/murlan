@@ -10,10 +10,9 @@ import {
   Platform,
 } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, Font, Spacing, Radius, FontSize, Shadow, TOUCH_TARGET_MIN, Tracking, Layer } from "@/lib/theme";
-import { MenuButton } from "@/components/MenuButton";
+import { Colors, Font, Spacing, Radius, FontSize, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
+import { TerminalNotice } from "@/components/TerminalNotice";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
 import { AppModal } from "./AppModal";
@@ -67,8 +66,6 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={[Colors.bg, Colors.bgCard]} style={StyleSheet.absoluteFill} />
-
       {__DEV__ ? (
         <Pressable
           onPress={() => setIsModalVisible(true)}
@@ -84,38 +81,27 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
         </Pressable>
       ) : null}
 
-      <View style={styles.content}>
-        <View style={styles.iconBadge}>
-          <Ionicons name="warning-outline" size={40} color={Colors.gold} {...a11yHidden()} />
-        </View>
-
-        <Text style={styles.title}>{t("errorFallback.title")}</Text>
-
-        <Text style={styles.message}>
-          {t("errorFallback.message")}
-        </Text>
-
-        <View style={styles.actions}>
-          <MenuButton
-            label={restarting ? t("errorFallback.restarting") : t("errorFallback.restart")}
-            onPress={handleRestart}
-            variant="primary"
-            loading={restarting}
-            icon={!restarting ? <Ionicons name="refresh" size={18} color={Colors.bg} /> : undefined}
-            hint={t("errorFallback.restartA11yHint")}
-          />
-          <MenuButton
-            label={t("errorFallback.continue")}
-            onPress={() => {
-              void leaveTable();
-              leaveToHome();
-            }}
-            variant="ghost"
-            disabled={restarting}
-            hint={t("errorFallback.continueA11yHint")}
-          />
-        </View>
-      </View>
+      <TerminalNotice
+        icon="warning-outline"
+        title={t("errorFallback.title")}
+        body={t("errorFallback.message")}
+        primary={{
+          label: restarting ? t("errorFallback.restarting") : t("errorFallback.restart"),
+          onPress: handleRestart,
+          loading: restarting,
+          icon: "refresh",
+          hint: t("errorFallback.restartA11yHint"),
+        }}
+        secondary={{
+          label: t("notFound.link"),
+          onPress: () => {
+            void leaveTable();
+            leaveToHome();
+          },
+          disabled: restarting,
+          hint: t("errorFallback.continueA11yHint"),
+        }}
+      />
 
       {__DEV__ ? (
         <AppModal
@@ -168,47 +154,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: Spacing.lg,
-  },
-  content: {
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.md,
-    width: "100%",
-    maxWidth: 420,
-  },
-  iconBadge: {
-    width: 84,
-    height: 84,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.bgSurface,
-    borderWidth: 1.5,
-    borderColor: Colors.goldMuted,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: Spacing.xs,
-    ...Shadow.button,
-  },
-  title: {
-    fontFamily: Font.rajdhaniBold,
-    fontSize: FontSize.xxl,
-    color: Colors.gold,
-    textAlign: "center",
-    letterSpacing: Tracking.title,
-  },
-  message: {
-    fontFamily: Font.inter,
-    fontSize: FontSize.md,
-    color: Colors.textSecondary,
-    textAlign: "center",
-    lineHeight: 22,
-  },
-  actions: {
-    width: "100%",
-    marginTop: Spacing.md,
-    gap: Spacing.xs,
+    backgroundColor: Colors.bg,
   },
   devButton: {
     position: "absolute",
