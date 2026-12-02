@@ -103,7 +103,7 @@ const Moth = memo(function Moth({ stops, paused }: { stops: FlightStop[]; paused
       <Animated.View style={[styles.anchor, { opacity: 0 }, shadow]}>
         <View style={styles.shadow} />
       </Animated.View>
-      <Animated.View style={[styles.anchor, { opacity: 0 }, body]}>
+      <Animated.View testID="air-moth" style={[styles.anchor, { opacity: 0 }, body]}>
         <View style={styles.wings}>
           <View style={styles.wing} />
           <View style={styles.wing} />
