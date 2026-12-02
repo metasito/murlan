@@ -1,6 +1,6 @@
 // tests/e2e/helpers/cardContact.ts — a computed `box-shadow` read as its layers, and what a table card's own view
 // may cast once the Skia felt draws: a contact, one layer at CardShadow.contact scaled by the table, never a cast.
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { CardShadow, Colors, RoundMoment } from "../../../lib/tokens";
 import { shadowKind, type ShadowKind, type ShadowPath } from "../../../components/table/cardShadows";
 import type { CardRect } from "../../../components/table/cardRects";
@@ -117,7 +117,13 @@ export async function feltHolds(page: Page, settle: () => Promise<unknown>, draw
   const feltNow = () => page.evaluate(() => JSON.stringify((globalThis as unknown as { murlanCardFelt: () => unknown }).murlanCardFelt()));
   const before = await feltNow();
   // `setViewportSize` does not wait for the page: the app learns of it on the browser's next real rendering update.
-  const feltSeen = (at: "nudged" | "back") => stepUntil(page, async () => ((await feltNow()) === before) === (at === "back"), `the felt did not report the ${at} size`);
+  // Only a page under `installVirtualClock` has `murlanStepAnimations`, and only there does time need stepping.
+  const virtual = await page.evaluate(() => typeof (window as { murlanStepAnimations?: unknown }).murlanStepAnimations === "function");
+  const feltSeen = (at: "nudged" | "back") => {
+    const reported = async () => ((await feltNow()) === before) === (at === "back");
+    const what = `the felt did not report the ${at} size`;
+    return virtual ? stepUntil(page, reported, what) : expect.poll(reported, { message: what }).toBe(true);
+  };
   await page.setViewportSize({ width: size.width + RESIZE_NUDGE, height: size.height });
   await feltSeen("nudged");
   await settle();
