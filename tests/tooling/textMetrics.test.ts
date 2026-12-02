@@ -178,6 +178,7 @@ const NOT_A_RUN: Record<string, string> = {
   "gameTable.a11yYourTurn": "spoken to a screen reader, never drawn",
   "gameTable.passA11yLabel": "spoken to a screen reader, never drawn",
   "gameTable.passA11yLead": "spoken to a screen reader, never drawn",
+  "gameTable.roundPointsA11yLabel": "spoken to a screen reader, never drawn",
   "gameTable.settingsA11yLabel": "spoken to a screen reader, never drawn",
   "roundOverOverlay.nextRoundA11yLabel": "spoken to a screen reader, never drawn",
   "roundOverOverlay.waitingA11yLabel": "spoken to a screen reader, never drawn",

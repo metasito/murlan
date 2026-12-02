@@ -44,7 +44,7 @@ const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
   "components/table/notices/pileNotices.tsx star": [1, SMALL_MARK],
   "components/table/notices/tableLines.tsx checkmark-circle": [1, SMALL_MARK],
   "components/table/notices/tableLines.tsx trophy": [1, SMALL_MARK],
-  "components/table/seats.tsx trophy": [1, SMALL_MARK],
+  "components/table/medal.tsx trophy": [1, SMALL_MARK],
 };
 
 /** Still filled, still to be ported; delete an entry when it is, and never add one. */

@@ -50,6 +50,8 @@ type Spec<S extends NoticeShape> = {
   selector: NoticeSelector;
   tones: readonly ToneOf<S>[];
   tableChip?: true;
+  /** One row, as wide as its words, in place of the panel's stack. */
+  strip?: true;
   keepsEmber?: true;
 };
 export type NoticeSpec = { [S in NoticeShape]: Spec<S> }[NoticeShape];
@@ -60,7 +62,7 @@ export const NOTICES = {
   offline: { shape: "pill", selector: "#n-offline", tones: ["solid"] },
   whoStarts: { shape: "panel", selector: "#panel", tones: ["neutral"] },
   leftTable: { shape: "panel", selector: "#panel", tones: ["neutral"] },
-  roundResult: { shape: "panel", selector: "#panel", tones: ["neutral"] },
+  roundResult: { shape: "panel", selector: "#panel", tones: ["neutral"], strip: true },
   passed: { shape: "chip", selector: ".passo", tones: ["neutral"] },
   reconnecting: { shape: "chip", selector: ".passo", tones: ["neutral"] },
   vacated: { shape: "chip", selector: ".passo", tones: ["neutral"] },
@@ -109,6 +111,7 @@ const HUD_NAME_MAX_W = 88;
 const CLOCK_CHARS = clockDigits(CLOCK_CEILING_MS);
 /** Only a suited card draws a tile. */
 const RANK_CHARS = Math.max(...createDeck().filter((card) => card.suit !== null).map((card) => getCardDisplayRank(card.rank).length));
+const POINTS_CHARS = 3;
 const TALLY_CHARS = `${SEATS_MAX}/${SEATS_MAX}`.length;
 
 const RUNTIME: { [K in NoticeKind]?: Partial<Record<NoticeRole, RuntimePx>> } = {
@@ -119,6 +122,7 @@ const RUNTIME: { [K in NoticeKind]?: Partial<Record<NoticeRole, RuntimePx>> } = 
   rejectFloat: { text: "plate" },
   errorToast: { text: "plate" },
   roundVote: { badge: { chars: TALLY_CHARS } },
+  roundResult: { strong: { chars: POINTS_CHARS } },
   endMatchVote: { badge: { chars: TALLY_CHARS } },
 };
 
@@ -149,7 +153,7 @@ export function selectorBox(selector: NoticeSelector, scale: number): NoticeBox 
 
 /** `room` is the width the table gives the plate, which it is held to whatever it holds. */
 export function noticeBox(kind: NoticeKind, scale: number, room?: number): NoticeBox {
-  const fitted = onTableChip(NOTICES[kind], selectorBox(NOTICES[kind].selector, scale), scale);
+  const fitted = onStrip(NOTICES[kind], onTableChip(NOTICES[kind], selectorBox(NOTICES[kind].selector, scale), scale), scale);
   const box = room === undefined ? fitted : { ...fitted, maxWidth: Math.min(room, fitted.maxWidth ?? room) };
   const runtime: NoticeBox["runtime"] = {};
   for (const [role, bound] of Object.entries(RUNTIME[kind] ?? {}) as [NoticeRole, RuntimePx][]) {
@@ -158,6 +162,18 @@ export function noticeBox(kind: NoticeKind, scale: number, room?: number): Notic
     else runtime[role] = { maxWidth: box.maxWidth, lines: box.lines, on: "plate" };
   }
   return { ...box, runtime };
+}
+
+/** A count on gold at a plate's end, the vote's glyph and the result's medal, in the mockup's px. */
+export const BADGE = { padX: 7, padY: 3, radius: 8, tracking: 1 } as const;
+export const VOTE_GLYPH = 12;
+export const RESULT_MEDAL = 30;
+
+const STRIP = { padX: 14, padY: 4, gapX: 12 } as const;
+
+function onStrip(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {
+  if (!spec.strip) return box;
+  return { ...box, width: undefined, padX: at(STRIP.padX, scale), padY: at(STRIP.padY, scale), gap: at(STRIP.gapX, scale) };
 }
 
 function onTableChip(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {

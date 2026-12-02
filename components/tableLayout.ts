@@ -7,10 +7,10 @@
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, CARD_W, chipScale, FIELD_SCALE, HAND_SCALE, handCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
 import { pileReachBelow, type CardFrom } from "./flightPose.ts";
-import { actionBtnSize, CHIP_H, drawnDisc, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, SEAT_NAME_LINE, SIDE_SECTION_W, seatGap, seatLabelH, seatNameRise } from "./seatLayout.ts";
+import { actionBtnSize, CHIP_H, drawnDisc, handRowHeadroom, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, SIDE_SECTION_W, seatGap, seatLabelH } from "./seatLayout.ts";
 import type { FlyDirection, OpponentArrangement, OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
-import { drawnFanBounds, seatLabelRise } from "./fanGeometry.ts";
+import { drawnFanBounds } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { sideNameInset } from "./table/legibilityRing.ts";
 import { pillAnchorFor, scorePillBox, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
@@ -68,8 +68,10 @@ export interface TableLayout {
   bannerBand: { left: number; right: number };
   /** A vote's corner under the score pill at rest: `right` from the window's right edge, `top` from its top. */
   votes: { right: number; top: number };
-  /** The round's result, the vote under it and a leaving seat's panel: the panel's width centred on the pile, the pile band's height, clear of every seat. */
+  /** The round's result and the vote beside it: the strip between the pile and the hand, its content at the foot. */
   result: Rect;
+  /** The panel of a viewer whose seat was given away, centred on the pile, clear of every seat. */
+  seatLost: Rect;
   /** The middle of the felt the table is drawn on, between the rail and the far margin and inside the surplus. */
   tableCentre: Point;
   /** The scale the HUD's chips are drawn at: the table's, or less where the window is too narrow for the row. */
@@ -196,19 +198,12 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     left: sideNameInset("left", anchors.left.x, ring, width),
     right: sideNameInset("right", anchors.right.x, ring, width),
   };
-  const rightDisc = { x: anchors.right.x - ring / 2, y: anchors.right.y - ring / 2 };
-  const nameRise = seatNameRise("right", scale, 0, seatLabelRise("right", scale));
   const { sideReach, topW } = drawnFanBounds(scale);
-  const pill = pillAnchorFor(
-    frame,
-    width,
-    scale,
-    { top: rightDisc.y - nameRise - SEAT_NAME_LINE * scale - frame.pad, left: rightDisc.x - frame.pad },
-    anchors.top.x + topW / 2 + frame.pad
-  );
+  const pill = pillAnchorFor(frame, width, scale);
   const fansApart = Math.min(anchors.pile.x - (anchors.left.x + sideReach), anchors.right.x - sideReach - anchors.pile.x) - frame.pad;
-  const resultW = Math.min(noticeBox("roundResult", scale).width ?? Infinity, 2 * fansApart);
-  const result = { x: anchors.pile.x - resultW / 2, y: pileBand.y, w: resultW, h: pileBand.h };
+  const lostW = Math.min(noticeBox("leftTable", scale).width ?? Infinity, 2 * fansApart);
+  const seatLost = { x: anchors.pile.x - lostW / 2, y: pileBand.y, w: lostW, h: pileBand.h };
+  const result = { x: frame.tableLeft + frame.pad, y: pileFoot, w: tableW - 2 * frame.pad, h: handZone.y + handRowHeadroom(handCardH) - handGap - pileFoot };
   const [fanLeft, fanRight] = [anchors.top.x - topW / 2, anchors.top.x + topW / 2];
   const badgeRoom = {
     top: Infinity,
@@ -230,6 +225,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
     votes: { right: width - pill.right, top: voteTop(pill, scale) },
     result,
+    seatLost,
     tableCentre: { x: (frame.tableLeft + width - frame.tableRight) / 2, y: (frame.tableTop + height - frame.surplus) / 2 },
     chips,
     chipRow: (widths) => chipRow(frame, pill, widths),

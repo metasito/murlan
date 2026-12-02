@@ -61,7 +61,8 @@ import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, t
 import { ScorePill } from "@/components/table/scorePill";
 import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoard";
 import { matchDim } from "@/lib/timeline/matchEnding";
-import { scorePillHitBox } from "@/components/table/scorePillModel";
+import { roundRowScale } from "@/components/table/noticeWidth";
+import { pillFit, scorePillHitBox } from "@/components/table/scorePillModel";
 import { matchBoardFor, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
 import { HudComboPill, PileNote, WindowTurnChip } from "@/components/table/notices/hud";
@@ -101,7 +102,7 @@ import { CardTableProvider, useCardTableValue } from "@/components/table/useCard
 import { lampOval, lampPools } from "@/components/table/lampRig";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import { useRoundEnding } from "@/components/table/useRoundEnding";
-import { roundVoteShown } from "@/lib/timeline/roundEnding";
+import { roundNoteShown, roundVoteShown } from "@/lib/timeline/roundEnding";
 import { roundOutcomeFor, matchOutcomeFor, onViewersSide, scoredOutcome } from "@/lib/game/matchState";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { HandRow } from "@/components/table/handRow";
@@ -163,6 +164,8 @@ const HELD_CLOCK_Z = { zIndex: Layer.clock } as const;
 const NO_DISMISS = () => {};
 /** The menu glyph against its knob: the only way off the table, so it reads at a glance. */
 const MENU_GLYPH = 0.45;
+/** How far below its place the round's result rises from, at scale 1. */
+const NOTE_RISE = 8;
 const NO_POINTS: Record<string, number> = {};
 const NO_DISCONNECTS: Record<number, { seconds: number; resetKey: string }> = {};
 const trickStart = () => event([{ kind: "trickStart" }]);
@@ -327,7 +330,7 @@ export function GameTable({
   overlays,
   tableCovered = false,
 }: GameTableProps) {
-  const { t, tn } = useTranslation();
+  const { t, tn, locale } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useOrientedWindow();
   const portrait = usePortraitInterface();
@@ -340,6 +343,7 @@ export function GameTable({
   const { chips, rail, buttons } = layout;
   const [chipWidths, setChipWidths] = useState<ChipWidths>({ combo: 0, turn: 0 });
   const hud = layout.chipRow(chipWidths);
+  const liveFit = pillFit(layout.pill, hud.turn);
   // What the player sees of a hand card, and how tall PASSA and GIOCA are —
   // the row reads as one band even though only the cards are cropped.
   const actionBtn = buttons.gioca.w;
@@ -352,6 +356,7 @@ export function GameTable({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const touchSpent = useRef(false);
   const [scoreOpen, setScoreOpen] = useState(false);
+  const panelFit = useSharedValue(1);
   const toggleScore = () => setScoreOpen((open) => !open);
   const [refusedGives, setRefusedGives] = useState(0);
   // Who opens the round, held over the table for as long as that opening has
@@ -710,6 +715,12 @@ export function GameTable({
     const shown = roundVoteShown(roundEnding.clock.value);
     return { opacity: shown, display: shown > 0 ? "flex" : "none" };
   });
+  const rowScale = roundRowScale(locale, scale, layout.result.w, roundVote !== null);
+  const noteRise = NOTE_RISE * scale;
+  const roundNoteStyle = useAnimatedStyle(() => {
+    const shown = roundNoteShown(roundEnding.clock.value);
+    return { opacity: shown, display: shown > 0 ? "flex" : "none", transform: [{ translateY: (1 - shown) * noteRise }] };
+  });
   const [leftTableLive, setLeftTableLive] = useState(false);
   useAnimatedReaction(
     () => roundVoteShown(roundEnding.clock.value) >= 1,
@@ -759,7 +770,7 @@ export function GameTable({
     touchSpent.current = roundEnding.skip() || scoreOpen;
     matchEnding.skip();
     if (scoreOpen) {
-      const hit = scorePillHitBox(1, 0, pillAnchor, TOUCH_TARGET_MIN);
+      const hit = scorePillHitBox(1, 0, { ...pillAnchor, fit: panelFit.get() }, TOUCH_TARGET_MIN);
       const { pageX: x, pageY: y } = e.nativeEvent;
       if (x < hit.x || x > hit.x + hit.w || y < hit.y || y > hit.y + hit.h) setScoreOpen(false);
     }
@@ -947,6 +958,8 @@ export function GameTable({
           scale={scale}
           countdown={turn.clockSeat === opponent.seat ? countdown : undefined}
           focusMode={focusMode}
+          ending={roundEnding.clock}
+          seats={players.length}
           flash={ringFlash}
         />
       )
@@ -994,7 +1007,7 @@ export function GameTable({
           {/* The chip draws the words the group's label already says. */}
           {exchangeChip === null && (
             <View {...a11yHidden()}>
-              <HudComboPill scale={chips} room={hud.combo.room} play={comboLabel === null ? null : { name: lastPlayName, combo: comboLabel, mark: comboMark(onTop?.type) }} />
+              <HudComboPill scale={chips} room={hud.combo.room} shown={!gameState.roundOver} play={comboLabel === null ? null : { name: lastPlayName, combo: comboLabel, mark: comboMark(onTop?.type) }} />
             </View>
           )}
         </Animated.View>
@@ -1054,6 +1067,8 @@ export function GameTable({
               open={scoreOpen}
               onPress={toggleScore}
               anchor={pillAnchor}
+              liveFit={liveFit}
+              fit={panelFit}
               ending={matchOnTable ? matchEnding.clock : roundEnding.clock}
               match={matchOnTable ? matchBoard : null}
             />
@@ -1076,29 +1091,56 @@ export function GameTable({
           </View>
         )}
 
-        {(leftTable || roundVote || (roundResult && roundPlace > 0)) && (
+        {leftTable && (
           <Animated.View
             {...behindVeil}
-            testID={leftTable ? "left-table" : roundVote ? "round-vote" : "round-result"}
+            testID="left-table"
             pointerEvents="box-none"
             style={[
               styles.voteSpot,
-              styles.resultSpot,
-              { left: layout.result.x, top: layout.result.y, width: layout.result.w, height: layout.result.h },
+              styles.seatLostSpot,
+              { left: layout.seatLost.x, top: layout.seatLost.y, width: layout.seatLost.w, height: layout.seatLost.h },
               roundVoteStyle,
             ]}
           >
             <A11yVeil veil={behindVeil}>
-              {leftTable ? (
-                <LeftTable {...leftTable} live={leftTableLive} scale={scale} />
-              ) : (
-                <View pointerEvents="box-none" style={[styles.roundResult, { gap: panelParts(scale).rowGap }]}>
-                  {roundPlace > 0 && <RoundResultNote place={roundPlace} scale={scale} room={layout.result.w} onContinue={roundResult?.onContinue} />}
-                  {roundVote && <RoundVote {...roundVote} scale={scale} />}
-                </View>
-              )}
+              <LeftTable {...leftTable} live={leftTableLive} scale={scale} />
             </A11yVeil>
           </Animated.View>
+        )}
+
+        {!leftTable && (roundVote || (roundResult && roundPlace > 0)) && (
+          <View
+            {...behindVeil}
+            pointerEvents="box-none"
+            style={[
+              styles.voteSpot,
+              styles.resultSpot,
+              { left: layout.result.x, top: layout.result.y, width: layout.result.w, height: layout.result.h, gap: panelParts(rowScale).rowGap },
+            ]}
+          >
+            <A11yVeil veil={behindVeil}>
+              {roundPlace > 0 && (
+                <Animated.View testID="round-result" pointerEvents="box-none" style={roundNoteStyle}>
+                  <RoundResultNote
+                    place={roundPlace}
+                    seats={players.length}
+                    scale={rowScale}
+                    room={layout.result.w}
+                    onContinue={roundResult?.onContinue}
+                    touchSpent={touchSpent}
+                    rows={pillStandings?.rows}
+                    ending={roundEnding.clock}
+                  />
+                </Animated.View>
+              )}
+              {roundVote && (
+                <Animated.View testID="round-vote" pointerEvents="box-none" style={roundVoteStyle}>
+                  <RoundVote {...roundVote} scale={rowScale} />
+                </Animated.View>
+              )}
+            </A11yVeil>
+          </View>
         )}
 
         <FloatSlot
@@ -1241,7 +1283,7 @@ export function GameTable({
                   onFlightClock={onFlightClock}
                   onSweepEnd={endSweep}
                   trickWinner={
-                    trickWinnerTag === null
+                    trickWinnerTag === null || gameState.roundOver
                       ? null
                       : playerLabel(viewerOwnsSeat(trickWinnerTag.seat, viewerSeat, spectating), players[trickWinnerTag.seat]?.name ?? "", t)
                   }
@@ -1419,8 +1461,8 @@ const styles = StyleSheet.create({
   },
   dock: { position: "absolute", justifyContent: "center", zIndex: BANNER_BAND_Z, pointerEvents: "box-none" },
   voteSpot: { position: "absolute", zIndex: BANNER_BAND_Z },
-  roundResult: { alignItems: "center" },
-  resultSpot: { alignItems: "center", justifyContent: "center" },
+  resultSpot: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center" },
+  seatLostSpot: { alignItems: "center", justifyContent: "center" },
 
   hudLeft: { position: "absolute", zIndex: Layer.moment },
   hudCentre: { position: "absolute", zIndex: Layer.moment },

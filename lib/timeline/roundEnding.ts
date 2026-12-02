@@ -98,6 +98,12 @@ export function roundRowCount(e: number, order: number, s: EndingSteps): number 
   return easeOut(clamp01((e - (s.gain + order * s.gainStep)) / s.countFor));
 }
 
+/** The row's total as it stands at `e`, whole points. */
+export function roundRowTotal(e: number, row: { before: number; total: number; order: number }, s: EndingSteps): number {
+  "worklet";
+  return Math.round(row.before + (row.total - row.before) * roundRowCount(e, row.order, s));
+}
+
 /** From the order before the round (0) to the order after it (1). */
 export function roundRerank(e: number, s: EndingSteps): number {
   "worklet";
@@ -110,6 +116,39 @@ export function roundVoteShown(e: number): number {
   "worklet";
   const from = M.rerank + M.rerankFor;
   return clamp01((e - from) / (M.close - from));
+}
+
+/** The viewer's result, in as the standings open; it stays until the table leaves the ending. */
+export function roundNoteShown(e: number): number {
+  "worklet";
+  return easeOut(clamp01((e - M.open) / M.openFor));
+}
+
+/** A medal's shine as its seat's gain counts in, 0 and 1 both at rest. */
+export function roundMedalBeat(e: number, order: number): number {
+  "worklet";
+  return clamp01((e - (M.gain + order * M.gainStep)) / M.countFor);
+}
+
+const STRIKE_SHARE = 0.55;
+
+/** A medal's size as it is struck: past its place and back, over the first share of its entrance. */
+export function medalEntrance(k: number): number {
+  "worklet";
+  return backOut(clamp01(k / STRIKE_SHARE));
+}
+
+/** Where the light stands across a medal, over the rest of its entrance or its beat. */
+export function medalSheen(k: number): number {
+  "worklet";
+  return easeInOut(clamp01((k - STRIKE_SHARE / 2) / (1 - STRIKE_SHARE / 2)));
+}
+
+const MEDAL_PULSE = 0.18;
+
+export function medalPulse(k: number): number {
+  "worklet";
+  return 1 + MEDAL_PULSE * Math.sin(Math.PI * clamp01(k / STRIKE_SHARE));
 }
 
 export function roundGlow(e: number, changed: boolean, s: EndingSteps): number {

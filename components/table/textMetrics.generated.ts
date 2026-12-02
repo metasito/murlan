@@ -773,6 +773,24 @@ export const TEXT_METRICS = {
           "chars": 20,
           "fallback": [],
           "slots": []
+        },
+        "hint:gameTable.roundPoints": {
+          "face": "regular",
+          "upper": false,
+          "tabular": false,
+          "units": 2146,
+          "chars": 5,
+          "fallback": [],
+          "slots": []
+        },
+        "hint:gameTable.roundTotal": {
+          "face": "regular",
+          "upper": false,
+          "tabular": false,
+          "units": 2527,
+          "chars": 6,
+          "fallback": [],
+          "slots": []
         }
       },
       "passed": {
@@ -1394,6 +1412,24 @@ export const TEXT_METRICS = {
           "tabular": false,
           "units": 6332,
           "chars": 15,
+          "fallback": [],
+          "slots": []
+        },
+        "hint:gameTable.roundPoints": {
+          "face": "regular",
+          "upper": false,
+          "tabular": false,
+          "units": 2568,
+          "chars": 6,
+          "fallback": [],
+          "slots": []
+        },
+        "hint:gameTable.roundTotal": {
+          "face": "regular",
+          "upper": false,
+          "tabular": false,
+          "units": 2034,
+          "chars": 5,
           "fallback": [],
           "slots": []
         }
@@ -2019,6 +2055,24 @@ export const TEXT_METRICS = {
           "chars": 20,
           "fallback": [],
           "slots": []
+        },
+        "hint:gameTable.roundPoints": {
+          "face": "regular",
+          "upper": false,
+          "tabular": false,
+          "units": 1710,
+          "chars": 4,
+          "fallback": [],
+          "slots": []
+        },
+        "hint:gameTable.roundTotal": {
+          "face": "regular",
+          "upper": false,
+          "tabular": false,
+          "units": 3038,
+          "chars": 8,
+          "fallback": [],
+          "slots": []
         }
       },
       "passed": {
@@ -2204,6 +2258,16 @@ export const TEXT_METRICS = {
         "tabular": false,
         "bound": {
           "chars": 2
+        }
+      }
+    },
+    "roundResult": {
+      "strong": {
+        "face": "bold",
+        "upper": false,
+        "tabular": true,
+        "bound": {
+          "chars": 3
         }
       }
     },

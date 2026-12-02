@@ -30,14 +30,16 @@ export function HudComboPill({
   scale,
   room,
   play,
+  shown = true,
 }: {
   scale: number;
   room?: number;
+  shown?: boolean;
   play: { name: string; combo: string; mark?: "bomb" | "royal" | null } | null;
 }) {
   const { t } = useTranslation();
   return (
-    <TableNotice kind="hudCombo" tone="neutral" scale={scale} room={room}>
+    <TableNotice kind="hudCombo" tone="neutral" scale={scale} room={room} shown={shown}>
       {play === null ? (
         <NoticeText>{t("gameShared.emptyTable")}</NoticeText>
       ) : (

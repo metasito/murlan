@@ -1,6 +1,6 @@
 // Where a seat finished, as the app draws it: the podium colour and the words
 // on the badge.
-import { Colors } from "./theme";
+import { Colors, PodiumMetal } from "./theme";
 import type { TranslationKey } from "../shared/i18n.ts";
 
 const PLACEMENT_COLORS = [
@@ -13,6 +13,13 @@ const PLACEMENT_COLORS = [
 /** 1-based, as `round_history.placement` and the engine's finishingOrder state it. */
 export function placementColor(placement: number): string {
   return PLACEMENT_COLORS[placement - 1] ?? Colors.textMuted;
+}
+
+const PLACEMENT_METALS = [PodiumMetal.gold, PodiumMetal.silver, PodiumMetal.bronze] as const;
+
+/** What a place's medal is struck in, or null past the podium and for the last of `seats`. */
+export function placementMetal(placement: number, seats: number): (typeof PLACEMENT_METALS)[number] | null {
+  return placement < seats ? (PLACEMENT_METALS[placement - 1] ?? null) : null;
 }
 
 const POSITION_LABEL_KEYS: TranslationKey[] = [
