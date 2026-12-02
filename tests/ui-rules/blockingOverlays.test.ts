@@ -29,7 +29,7 @@ const BLOCKING_OVERLAYS: [string, string][] = [
   ["components/PlayerMenu.tsx", "StyleSheet.absoluteFill"],
   ["components/SettingsModal.tsx", "StyleSheet.absoluteFill"],
   ["components/ErrorFallback.tsx", "styles.modalOverlay"],
-  ["components/SessionReplacedNotice.tsx", "styles.overlay"],
+  ["components/SessionReplacedNotice.tsx", "<TerminalNotice"],
   ["app/(online)/index.tsx", "StyleSheet.absoluteFill"],
   ["app/profile.tsx", "StyleSheet.absoluteFill"],
 ];
