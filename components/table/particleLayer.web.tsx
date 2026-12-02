@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useRef, us
 import type { FrameInfo, SharedValue } from "react-native-reanimated";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { STILL_LAMP } from "@/lib/tableLook";
 import { useDuring } from "@/lib/motion";
 import { MOTES } from "./air";
 import { DESIGN } from "./lampRig";
@@ -149,9 +150,11 @@ export function ParticleLayer({ ref, rig, landing }: {
 
   return (
     <>
-      <Suspense fallback={null}>
-        <MoteLayer rig={rig} />
-      </Suspense>
+      {!STILL_LAMP && (
+        <Suspense fallback={null}>
+          <MoteLayer rig={rig} />
+        </Suspense>
+      )}
       <canvas
         ref={canvas}
         data-testid="particles"

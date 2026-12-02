@@ -99,6 +99,9 @@ import { useLinkHold } from "@/components/table/useLinkHold";
 import type { OwnLink } from "@/lib/ownLink";
 import { CardTableProvider, useCardTableValue } from "@/components/table/useCardRects";
 import { lampOval, lampPools } from "@/components/table/lampRig";
+import { STILL_LAMP } from "@/lib/tableLook";
+import { studioPool } from "@/components/table/lookPool";
+import { LookEvents } from "@/components/table/lookFelt";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import { useRoundEnding } from "@/components/table/useRoundEnding";
 import { roundVoteShown } from "@/lib/timeline/roundEnding";
@@ -745,7 +748,7 @@ export function GameTable({
   const { anchors } = layout;
   const lampPlaces = lampPools(anchors, W, H);
   const lampSeat = lampToWinner ? winnerDir : holdingForStart ? "centre" : seatDirection(shownTurnIndex, viewerSeat, players.length);
-  const lampAim = lampPlaces[lampSeat];
+  const lampAim = STILL_LAMP ? studioPool(lampPlaces.centre, lampPlaces.bottom) : lampPlaces[lampSeat];
   const emberFrom = useRef(shownTurnIndex);
   const emberRuns = !holdingForStart && !shownExchange && !gameState.roundOver && gameState.openingCard === null;
   useEffect(() => {
@@ -966,6 +969,20 @@ export function GameTable({
       >
         <Felt rig={rig} stops={felt} pool={lampAim} ready={feltReady} onReady={onFeltReady} cards={cardTable} grey={grey} />
         <FeltScrim dim={feltDim} />
+        {STILL_LAMP && (
+          <LookEvents
+            W={W}
+            H={H}
+            sx={rig.sx}
+            sy={rig.sy}
+            scale={scale}
+            anchors={anchors}
+            seat={holdingForStart || gameState.roundOver ? null : seatDirection(shownTurnIndex, viewerSeat, players.length)}
+            landing={landingSignal}
+            outcome={shown}
+            winner={winnerAt}
+          />
+        )}
       </Animated.View>
 
       {/* The game, and everything a landing displaces. It clips at its own
