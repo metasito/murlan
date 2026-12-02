@@ -42,7 +42,7 @@ function buildModes(t: ReturnType<typeof useTranslation>["t"]): ModeOption[] {
       maxPlayers: 2,
       gameMode: "free_for_all",
       icon: "person-outline",
-      label: t("quickmatch.mode1v1Label"),
+      label: t("quickmatch.mode2Label"),
       desc: t("quickmatch.mode1v1Desc"),
       playerLabel: "2",
     },
@@ -57,7 +57,7 @@ function buildModes(t: ReturnType<typeof useTranslation>["t"]): ModeOption[] {
     {
       maxPlayers: 4,
       gameMode: "free_for_all",
-      icon: "apps-outline",
+      icon: "people-circle-outline",
       label: t("quickmatch.mode4FreeLabel"),
       desc: t("quickmatch.mode4FreeDesc"),
       playerLabel: "4",
@@ -65,7 +65,7 @@ function buildModes(t: ReturnType<typeof useTranslation>["t"]): ModeOption[] {
     {
       maxPlayers: 4,
       gameMode: "teams",
-      icon: "shield-half-outline",
+      icon: "shield-outline",
       label: t("quickmatch.mode2v2Label"),
       desc: t("quickmatch.mode2v2Desc"),
       playerLabel: "4",

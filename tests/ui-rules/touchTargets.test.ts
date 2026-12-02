@@ -233,7 +233,8 @@ test("every control whose width comes from layout is measured by a named sweep",
 // a shared component moves them from this count to the shared-use count, so the
 // two are also held together to the floor each had before a move: a move is
 // neutral there, and only a control the scan stops seeing lowers the total.
-const PRESSABLE_FLOOR = 56;
+const PRESSABLE_OPENING = /<(?:Pressable|TouchableOpacity)/g;
+const openingsIn = (file: string) => read(file).match(PRESSABLE_OPENING)?.length ?? 0;
 const COVERAGE_FLOOR = 60 + 40;
 
 /**
@@ -318,10 +319,20 @@ test("raw pressables and shared-control uses together cover what they did before
 const MEASURED_SHARE = 0.7;
 
 test("the scan finds the app's controls, and reads a real box", () => {
-  const candidates = pressableBoxes(scannedFiles(repoRoot), read);
+  const files = scannedFiles(repoRoot);
+  const candidates = pressableBoxes(files, read);
+  const scannedDirs = new Set(files.map((f) => f.split("/")[0]));
+  for (const dir of ["components", "app"]) {
+    assert.ok(scannedDirs.has(dir), `the scan no longer reads ${dir}/`);
+  }
+  const foundIn = new Map<string, number>();
+  for (const c of candidates) foundIn.set(c.file, (foundIn.get(c.file) ?? 0) + 1);
+  const silent = files.filter((f) => openingsIn(f) > 0 && !foundIn.has(f));
+  assert.deepEqual(silent, [], "files render a Pressable the scan reads nothing from");
+  const openings = files.reduce((n, f) => n + openingsIn(f), 0);
   assert.ok(
-    candidates.length >= PRESSABLE_FLOOR,
-    `only ${candidates.length} pressables found, against a floor of ${PRESSABLE_FLOOR}`
+    candidates.length >= openings,
+    `only ${candidates.length} pressables found, against ${openings} written`
   );
   // The count is what a consolidation moves; the spread is not. A reader that
   // has stopped parsing returns nothing, or everything from one lucky file, and

@@ -23,6 +23,7 @@ import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { Colors, Font, Spacing, FontSize, Opacity, Radius, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { MenuLayout, takesSlack } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
+import { FormField, fieldStyles } from "@/components/FormField";
 import { MenuButton } from "@/components/MenuButton";
 import { Avatar } from "@/components/Avatar";
 import { ErrorBlock, EmptyBlock, LoadingBlock } from "@/components/StateBlock";
@@ -252,27 +253,30 @@ export default function FriendsScreen() {
         <SectionHeader title={t("friends.sectionAddFriend")} />
         <MenuCard style={styles.section}>
           <View style={styles.searchBody}>
-            <Text style={styles.inputCardLabel}>{t("friends.searchByUsername")}</Text>
             <View style={styles.inputRow}>
-              <TextInput
-                style={styles.input}
-                value={searchQuery}
-                onChangeText={(v) => {
-                  setSearchQuery(v);
-                  setSearchDone(false);
-                  setSearchResult(null);
-                  setSearchError(null);
-                }}
-                placeholder={t("friends.usernamePlaceholder")}
-                placeholderTextColor={Colors.textMuted}
-                autoCapitalize="none"
-                autoCorrect={false}
-                maxLength={30}
-                returnKeyType="search"
-                accessibilityLabel={t("friends.searchA11yLabel")}
-                {...searchHint.props}
-                {...searchField}
-              />
+              <View style={styles.inputField}>
+                <FormField label={t("friends.searchByUsername")} icon="person-outline">
+                  <TextInput
+                    style={fieldStyles.input}
+                    value={searchQuery}
+                    onChangeText={(v) => {
+                      setSearchQuery(v);
+                      setSearchDone(false);
+                      setSearchResult(null);
+                      setSearchError(null);
+                    }}
+                    placeholder={t("friends.usernamePlaceholder")}
+                    placeholderTextColor={Colors.textMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    maxLength={30}
+                    returnKeyType="search"
+                    accessibilityLabel={t("friends.searchByUsername")}
+                    {...searchHint.props}
+                    {...searchField}
+                  />
+                </FormField>
+              </View>
               {searchHint.node}
               <Pressable
                 onPress={handleSearchUsername}
@@ -354,7 +358,7 @@ export default function FriendsScreen() {
               />
             )}
             {!friendsLoading && !friendsErrored && friends.length === 0 && (
-              <EmptyBlock icon="people-outline" title={t("friends.emptyFriends")} />
+              <EmptyBlock icon="people-outline" title={t("friends.emptyFriendsTitle")} body={t("friends.emptyFriendsBody")} />
             )}
             {friends.map((item, i) => {
               const isOnline = onlineIds.has(item.id);
@@ -458,7 +462,7 @@ export default function FriendsScreen() {
               />
             )}
             {!pendingLoading && !pendingErrored && requests.length === 0 && sentRequests.length === 0 && (
-              <EmptyBlock icon="hourglass-outline" title={t("friends.emptyPending")} />
+              <EmptyBlock icon="hourglass-outline" title={t("friends.emptyPendingTitle")} body={t("friends.emptyPendingBody")} />
             )}
             {requests.length > 0 && (
               <>
@@ -651,21 +655,10 @@ const styles = StyleSheet.create({
   discGold: { backgroundColor: Colors.gold, borderColor: Colors.gold },
 
   searchBody: { gap: Spacing.sm },
-  inputCardLabel: { ...Type.caption, color: Colors.textSecondary },
-  inputRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
-  input: {
-    flex: 1,
-    backgroundColor: Colors.bgCard,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.goldBorder,
-    color: Colors.text,
-    fontFamily: Font.inter,
-    fontSize: FontSize.md,
-    minHeight: TOUCH_TARGET_MIN,
-    paddingHorizontal: Spacing.cosy,
-  },
+  inputRow: { flexDirection: "row", alignItems: "flex-end", gap: Spacing.sm },
+  inputField: { flex: 1 },
   searchBtn: {
+    marginBottom: Spacing.xs,
     width: TOUCH_TARGET_MIN,
     height: TOUCH_TARGET_MIN,
     alignItems: "center",

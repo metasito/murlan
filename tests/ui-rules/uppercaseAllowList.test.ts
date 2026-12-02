@@ -29,7 +29,6 @@ const NOT_DISPLAY: Record<string, number> = {
 // Delete an entry when its file stops shouting; the list never grows.
 const PENDING: Record<string, number> = {
   "components/Avatar.tsx": 1,
-  "components/ErrorFallback.tsx": 1,
   "components/table/TableNotice.tsx": 2,
   "components/table/matchBoard.tsx": 1,
   "components/table/scorePill.tsx": 4,

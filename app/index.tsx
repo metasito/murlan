@@ -249,6 +249,8 @@ const TILE_DISC = 48;
 const TILE_MIN_H = 104;
 const LOCK_ICON = 12;
 
+const ACCOUNT_DESTINATION = { friends: "/(online)", online: "/(online)/quickmatch" } as const;
+
 /** A way to play that is not the hero: icon over label, and nowhere to look next. */
 function HomeModeTile({
   label,
@@ -258,8 +260,8 @@ function HomeModeTile({
   step,
 }: {
   label: string;
-  /** Why it cannot be taken — spoken only; sighted players read the lock and
-      the hero's "Sign in to play" above it. */
+  /** Set when the way is behind an account: it stays tappable and leads to
+      sign-in, and the reason is spoken while sighted players read the lock. */
   reason?: string;
   icon: IconName;
   onPress: () => void;
@@ -267,7 +269,7 @@ function HomeModeTile({
 }) {
   const entrance = useEntrance(step);
   const { style: pressed, press } = usePressScale();
-  const disabled = reason !== undefined;
+  const locked = reason !== undefined;
 
   return (
     <Animated.View style={[styles.tileSlot, entrance, pressed]}>
@@ -278,28 +280,27 @@ function HomeModeTile({
           uiFeedback("light");
           onPress();
         }}
-        disabled={disabled}
-        accessibilityLabel={disabled ? `${label}. ${reason}` : label}
-        {...a11yState({ role: "button", disabled })}
+        accessibilityLabel={locked ? `${label}. ${reason}` : label}
+        {...a11yState({ role: "button" })}
         style={({ pressed: down }) => [styles.tile, down && styles.pressed]}
       >
-        <MenuCard muted={disabled} style={styles.tileCard} contentStyle={styles.tileContent}>
-          {disabled ? (
+        <MenuCard muted={locked} style={styles.tileCard} contentStyle={styles.tileContent}>
+          {locked ? (
             <View style={styles.tileLock} {...a11yHidden()}>
               <Ionicons name="lock-closed" size={LOCK_ICON} color={Colors.textSecondary} {...a11yHidden()} />
             </View>
           ) : null}
-          <View style={[styles.tileDisc, disabled && styles.tileDiscDisabled]} {...a11yHidden()}>
+          <View style={[styles.tileDisc, locked && styles.tileDiscLocked]} {...a11yHidden()}>
             <Ionicons
               name={icon}
               size={TILE_ICON}
-              color={disabled ? Colors.textMuted : Colors.gold}
+              color={locked ? Colors.textMuted : Colors.gold}
               {...a11yHidden()}
             />
           </View>
           <Text
             {...a11yHidden()}
-            style={[styles.tileLabel, disabled && styles.tileLabelDisabled]}
+            style={[styles.tileLabel, locked && styles.tileLabelLocked]}
             numberOfLines={2}
           >
             {label}
@@ -311,7 +312,6 @@ function HomeModeTile({
 }
 
 const NAV_ICON = 20;
-const ACCOUNT_ICON = 20;
 const PILL_ICON = 16;
 
 /** One of the quiet destinations along the bottom: icon over word, no fill. */
@@ -381,38 +381,6 @@ function HomeNav({ onSettings, step }: { onSettings: () => void; step: number })
   );
 }
 
-/** A place you land on rather than pass through, which is why it has no chevron. */
-function HomeAccountButton({
-  label,
-  icon,
-  badge,
-  onPress,
-}: {
-  label: string;
-  icon: React.ReactNode;
-  badge?: number;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={() => {
-        uiFeedback("light");
-        onPress();
-      }}
-      accessibilityLabel={label}
-      {...a11yState({ role: "button" })}
-      style={({ pressed }) => [styles.accountBtn, pressed && styles.pressed]}
-    >
-      <View {...a11yHidden()}>{icon}</View>
-      {badge ? (
-        <View style={styles.badge} {...a11yHidden()}>
-          <Text style={styles.badgeText}>{badge > BADGE_MAX ? `${BADGE_MAX}+` : String(badge)}</Text>
-        </View>
-      ) : null}
-    </Pressable>
-  );
-}
-
 const BADGE_MAX = 9;
 
 /** How many friend requests are waiting, for whoever is signed in. */
@@ -451,11 +419,10 @@ function HomeSignIn() {
   );
 }
 
-/** Portrait: who you are on the left, the places about other people on the right. */
+/** Portrait: who you are, with the sign-in or the profile it leads to. */
 function HomeTopBar() {
   const { user } = useAuth();
-  const { t, tn } = useTranslation();
-  const requests = useFriendRequestCount();
+  const { t } = useTranslation();
   const entrance = useEntrance(0);
 
   if (!user) {
@@ -483,20 +450,30 @@ function HomeTopBar() {
           {user.username}
         </Text>
       </Pressable>
-      <View style={styles.topBarActions}>
-        <HomeAccountButton
-          label={requests > 0 ? tn("home.friendsA11yLabel", requests) : t("home.friendsLabel")}
-          icon={<Ionicons name="people-outline" size={ACCOUNT_ICON} color={Colors.gold} />}
-          badge={requests}
-          onPress={goFriends}
-        />
-        <HomeAccountButton
-          label={t("ladder.title")}
-          icon={<Ionicons name="podium-outline" size={ACCOUNT_ICON} color={Colors.gold} />}
-          onPress={goRanking}
-        />
-      </View>
     </Animated.View>
+  );
+}
+
+/** Friends and Ranking, both about other people, named in words beside their icons. */
+function HomePeople({ testID }: { testID: string }) {
+  const { t, tn } = useTranslation();
+  const requests = useFriendRequestCount();
+  return (
+    <View style={styles.pillPair} testID={testID}>
+      <HomePill
+        label={requests > 0 ? tn("home.friendsA11yLabel", requests) : t("home.friendsLabel")}
+        text={t("home.friendsLabel")}
+        icon={<Ionicons name="people-outline" size={PILL_ICON} color={Colors.gold} />}
+        badge={requests}
+        onPress={goFriends}
+      />
+      <HomePill
+        label={t("ladder.title")}
+        text={t("ladder.title")}
+        icon={<Ionicons name="podium-outline" size={PILL_ICON} color={Colors.gold} />}
+        onPress={goRanking}
+      />
+    </View>
   );
 }
 
@@ -507,8 +484,7 @@ function HomeTopBar() {
  */
 function HomePlayerUnit() {
   const { user } = useAuth();
-  const { t, tn } = useTranslation();
-  const requests = useFriendRequestCount();
+  const { t } = useTranslation();
   const entrance = useEntrance(1);
 
   if (!user) {
@@ -537,21 +513,7 @@ function HomePlayerUnit() {
         </Text>
       </Pressable>
 
-      <View style={styles.pillPair} testID="home-account-pair">
-        <HomePill
-          label={requests > 0 ? tn("home.friendsA11yLabel", requests) : t("home.friendsLabel")}
-          text={t("home.friendsLabel")}
-          icon={<Ionicons name="people-outline" size={PILL_ICON} color={Colors.gold} />}
-          badge={requests}
-          onPress={goFriends}
-        />
-        <HomePill
-          label={t("ladder.title")}
-          text={t("ladder.title")}
-          icon={<Ionicons name="podium-outline" size={PILL_ICON} color={Colors.gold} />}
-          onPress={goRanking}
-        />
-      </View>
+      <HomePeople testID="home-account-pair" />
     </Animated.View>
   );
 }
@@ -756,6 +718,7 @@ export default function HomeScreen() {
   const openSettings = () => setSettingsVisible(true);
 
   // Resuming restores the context first; the table renders from what it finds.
+  const signInFor = (next: string) => () => router.push({ pathname: "/auth", params: { next } });
   const go: Record<HomeAction, () => void> = {
     returnToTable: () => router.push("/(online)"),
     resume: () => {
@@ -770,8 +733,8 @@ export default function HomeScreen() {
       });
     },
     offline: () => router.push({ pathname: "/lobby", params: { mode: "bot" } }),
-    friends: () => router.push("/(online)"),
-    online: () => router.push("/(online)/quickmatch"),
+    friends: () => router.push(ACCOUNT_DESTINATION.friends),
+    online: () => router.push(ACCOUNT_DESTINATION.online),
     passAndPlay: () => router.push({ pathname: "/lobby", params: { mode: "local" } }),
   };
 
@@ -799,7 +762,7 @@ export default function HomeScreen() {
       icon={TILE_ICONS[menu.hero]}
       onPress={
         menu.heroNeedsAccount
-          ? () => router.push({ pathname: "/auth", params: { next: "/(online)/quickmatch" } })
+          ? signInFor(ACCOUNT_DESTINATION.online)
           : go[menu.hero]
       }
       step={STEP_HERO}
@@ -815,9 +778,9 @@ export default function HomeScreen() {
             <HomeModeTile
               key={tile.action}
               label={label[tile.action]}
-              reason={tile.disabled ? t("home.requiresAccount") : undefined}
+              reason={tile.locked ? t("home.requiresAccount") : undefined}
               icon={TILE_ICONS[tile.action]}
-              onPress={go[tile.action]}
+              onPress={tile.locked ? signInFor(ACCOUNT_DESTINATION[tile.action as "friends" | "online"]) : go[tile.action]}
               step={STEP_TILES + r * rows[0].length + i}
             />
           ))}
@@ -900,6 +863,7 @@ export default function HomeScreen() {
           {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
           {hero}
           {tiles}
+          {user ? <HomePeople testID="home-people-pair" /> : null}
         </View>
       </ScrollView>
 
@@ -921,8 +885,6 @@ const WORDMARK_W = 330;
 const WORDMARK_W_LANDSCAPE = 200;
 const HAIRLINE = 1;
 const BADGE_SIZE = 18;
-const BADGE_OFFSET = -4;
-const BADGE_RING = 1.5;
 const CARD_EDGE = 1.5;
 const PROFILE_NAME_MAX = 160;
 
@@ -938,7 +900,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   topBarEnd: { justifyContent: "flex-end" },
-  topBarActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   profileChip: {
     flexDirection: "row",
     alignItems: "center",
@@ -952,17 +913,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.goldSoft,
   },
   profileName: { ...Type.bodyStrong, maxWidth: PROFILE_NAME_MAX },
-  accountBtn: {
-    width: TOUCH_TARGET_MIN,
-    height: TOUCH_TARGET_MIN,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: Radius.full,
-    backgroundColor: Colors.bgSurface,
-    borderWidth: HAIRLINE,
-    borderColor: Colors.goldSoft,
-  },
-
   wordmarkRow: { alignSelf: "center" },
   devBadge: {
     position: "absolute",
@@ -996,7 +946,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     minHeight: TILE_MIN_H,
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "flex-start",
     gap: Spacing.sm,
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.sm,
@@ -1012,14 +962,14 @@ const styles = StyleSheet.create({
     borderWidth: HAIRLINE,
     borderColor: Colors.goldSoft,
   },
-  tileDiscDisabled: { backgroundColor: "transparent", borderColor: Colors.border },
+  tileDiscLocked: { backgroundColor: "transparent", borderColor: Colors.border },
   tileLabel: {
     fontFamily: Font.rajdhaniSemiBold,
     fontSize: FontSize.md,
     color: Colors.text,
     textAlign: "center",
   },
-  tileLabelDisabled: { color: Colors.textSecondary },
+  tileLabelLocked: { color: Colors.textSecondary },
 
   nav: {
     flexDirection: "row",
@@ -1099,20 +1049,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
   },
 
-  badge: {
-    position: "absolute",
-    top: BADGE_OFFSET,
-    right: BADGE_OFFSET,
-    minWidth: BADGE_SIZE,
-    height: BADGE_SIZE,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.danger,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.xs,
-    borderWidth: BADGE_RING,
-    borderColor: Colors.bg,
-  },
   badgeText: {
     fontFamily: Font.interSemiBold,
     fontSize: FontSize.xxs,

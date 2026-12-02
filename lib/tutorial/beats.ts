@@ -53,6 +53,8 @@ export interface InfoBeat {
   cta: string;
   /** Runs the table's own turn clock under the text, from this many seconds. */
   clockSeconds?: number;
+  /** Shown as a row of faces under the text. */
+  cards?: Card[];
 }
 
 export interface CompleteBeat {
@@ -158,11 +160,8 @@ export function buildBeats(t: TFn): Beat[] {
       kind: "info",
       id: "welcome",
       title: t("tutorial.beat.welcome.title"),
-      body: [
-        t("tutorial.beat.welcome.body1"),
-        t("tutorial.beat.welcome.body2"),
-        t("tutorial.beat.welcome.body3"),
-      ],
+      body: [t("tutorial.beat.welcome.intro")],
+      cards: [JOKER_COLORED, mk("2", "hearts"), mk("A", "spades"), mk("K", "diamonds"), threeSpades],
       cta: t("tutorial.beat.welcome.cta"),
     },
     {

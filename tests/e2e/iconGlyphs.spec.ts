@@ -86,7 +86,7 @@ test("online screens render every icon glyph, across the states reachable once s
   // All four MODES render at once (mode.icon), but the "selected mode" chip
   // (selectedMode.icon) only exists after a card is tapped.
   await assertAllGlyphsRender(page, "quickmatch — mode list, nothing selected", 5);
-  await page.getByText("1 vs 1", { exact: true }).click();
+  await page.getByText(copy["quickmatch.mode2Label"], { exact: true }).click();
   await expect(page.getByText("Cerco giocatori")).toBeVisible();
   await assertAllGlyphsRender(page, "quickmatch — mode selected", 2);
   releaseQuickmatch();
