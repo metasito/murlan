@@ -686,20 +686,18 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     };
 
     const onRejoinFailed = (data: ServerPayload & { roomId?: string }) => {
-      // Act only on a reply for the room still being waited on. The server
-      // echoes the requested room id verbatim at every emit site, and live
-      // state for any room clears the ref — so anything that does not match
-      // answers an attempt the player has already moved past.
-      if (!rejoin.answers(data.roomId)) return;
-
-      // SERVER_ERROR is the rejoin handler's blanket catch — a database blip
-      // during the round-trip, not a table that has gone. Everything the next
-      // attempt needs is kept and the attempt stays outstanding, so its reply
-      // is still allowed to act. A retry that sends nothing is the end of the
-      // line: no reply is coming.
-      if (data.code === "SERVER_ERROR" && rejoin.retry(() => abandonRejoin(data))) return;
-
-      abandonRejoin(data);
+      const verdict = rejoin.failed(data.roomId, data.code, () => abandonRejoin(data));
+      if (verdict === "ended") {
+        abandonRejoin(data);
+      } else if (verdict === "exhausted") {
+        showNotification({
+          type: "game_error",
+          title: t("onlineGame.rejoinFailedTitle"),
+          message: translateServerPayload(data),
+          duration: Reading.notice,
+          onPress: () => rejoin.attempt(),
+        });
+      }
     };
 
     // The room-wide announcement that the lobby is over. `game:state` is

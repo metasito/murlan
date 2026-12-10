@@ -87,7 +87,7 @@ describe('useRejoin', () => {
 
     result.current.failed('R1', 'TABLE_UNREACHABLE', () => {});
     result.current.failed('R1', 'TABLE_UNREACHABLE', () => {});
-    await act(async () => jest.advanceTimersByTime(REJOIN_RETRY_DELAYS_MS[0]));
+    await act(async () => jest.advanceTimersByTime(60_000));
 
     expect(rejoins()).toBe(2);
     await unmount();
