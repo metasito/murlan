@@ -110,11 +110,16 @@ describe("a table's round trip through active_games", () => {
     assert.deepEqual(withoutMemoryOnly(back.game), withoutMemoryOnly(game));
   });
 
+  test("the votes cast before the restore come back, so a deadline at the next owner counts them", () => {
+    const back = fromEnvelope(persisted(midMatch()));
+    assert.ok(back.ok);
+    assert.deepEqual(back.game.rematchVotes, new Set(["alice"]));
+    assert.deepEqual(back.game.endMatchVotes, new Set(["carl"]));
+  });
+
   test("the memory-only fields come back empty", () => {
     const back = fromEnvelope(persisted(midMatch()));
     assert.ok(back.ok);
-    assert.deepEqual(back.game.rematchVotes, new Set());
-    assert.deepEqual(back.game.endMatchVotes, new Set());
     assert.deepEqual(back.game.spectators, new Set());
     assert.equal(back.game.turnDeadlineMs, undefined);
     assert.equal(back.game.lastRoundOverPayload, undefined);
@@ -180,12 +185,14 @@ describe("a table's round trip through active_games", () => {
         roundsPlayed: 2,
         endedByVote: true,
         matchOver: true,
+        rematchVotes: ["alice"],
       },
       seats: {
         vacatedSeats: [[1, { userId: "bob", username: "Bob" }]],
         releasedSeats: ["bob"],
         weakSeats: [1],
         abandonedSeats: [[1, "bob"]],
+        endMatchVotes: ["carl"],
       },
       moveLog: game.moveLog,
       replayOpening: game.replayOpening,

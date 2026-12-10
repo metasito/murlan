@@ -35,6 +35,7 @@ const match: PersistedMatch = {
   roundsPlayed: 2,
   endedByVote: true,
   matchOver: true,
+  rematchVotes: ["alice"],
 };
 
 const seats: PersistedSeats = {
@@ -42,7 +43,10 @@ const seats: PersistedSeats = {
   releasedSeats: ["bob"],
   weakSeats: [1],
   abandonedSeats: [[1, "bob"]],
+  endMatchVotes: ["dan"],
 };
+
+const NO_SEATS: PersistedSeats = { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] };
 
 const JOIN_CODE = "QW3RTY";
 
@@ -86,12 +90,13 @@ describe("persisted game_state envelope", () => {
     // table at the deploy that ships the fix.
     const { seats: _dropped, ...older } = pack();
     const restored = restore({ ...older, schemaVersion: GAME_SCHEMA_VERSION });
-    assert.deepEqual(restored.seats, {
-      vacatedSeats: [],
-      releasedSeats: [],
-      weakSeats: [],
-      abandonedSeats: [],
-    });
+    assert.deepEqual(restored.seats, NO_SEATS);
+  });
+
+  test("the votes cast before the restore survive a round trip", () => {
+    const restored = restore(JSON.parse(JSON.stringify(pack())));
+    assert.deepEqual(restored.match.rematchVotes, ["alice"]);
+    assert.deepEqual(restored.seats.endMatchVotes, ["dan"]);
   });
 
   test("the engine state comes back byte-for-byte, with no envelope fields on it", () => {
@@ -193,6 +198,15 @@ describe("a row an older revision wrote, through the same gate", () => {
     const move = chooseMove(back.gameState, seat, "floor");
     assert.equal(move?.kind, "play");
     assert.ok(applyMove(back.gameState, seat, move!).ok, "the engine refused the move");
+  });
+
+  test("a version-13 row, written before votes were stored, restores whole with none cast", () => {
+    const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v13.json", import.meta.url), "utf8"));
+    assert.equal(raw.schemaVersion, 13);
+    assert.ok(OLDEST_GAME_SCHEMA_VERSION <= 13 && 13 < GAME_SCHEMA_VERSION);
+    const back = restore(raw);
+    assert.deepEqual(back.match, { ...raw.match, rematchVotes: [] });
+    assert.deepEqual(back.seats, { ...raw.seats, endMatchVotes: [] });
   });
 
   test("a row of this version in the older shape is refused, not read as one", () => {
@@ -316,12 +330,14 @@ describe("rows the restore path refuses", () => {
   test("a malformed seat block degrades to empty rather than refusing the row", () => {
     // The row is attacker-influenced through gameplay, and a throw here loses
     // the whole table rather than one courtesy.
-    assert.deepEqual(restore({ ...pack(), seats: "nonsense" }).seats, {
-      vacatedSeats: [],
-      releasedSeats: [],
-      weakSeats: [],
-      abandonedSeats: [],
-    });
+    assert.deepEqual(restore({ ...pack(), seats: "nonsense" }).seats, NO_SEATS);
+  });
+
+  test("a vote entry the restore path cannot read is dropped, and the rest are kept", () => {
+    const restored = restore(pack({ rematchVotes: ["alice", 7, null] as never }, { endMatchVotes: [{}, "dan"] as never }));
+    assert.deepEqual(restored.match.rematchVotes, ["alice"]);
+    assert.deepEqual(restored.seats.endMatchVotes, ["dan"]);
+    assert.deepEqual(restore(pack({ rematchVotes: "alice" as never })).match.rematchVotes, []);
   });
 
   test("a seat entry the restore path cannot read is dropped, not restored", () => {
@@ -338,11 +354,6 @@ describe("rows the restore path refuses", () => {
         abandonedSeats: [[1, "bob"], [2, null]] as never,
       }),
     );
-    assert.deepEqual(restored.seats, {
-      vacatedSeats: [[1, { userId: "bob", username: "Bob" }]],
-      releasedSeats: ["bob"],
-      weakSeats: [1],
-      abandonedSeats: [[1, "bob"]],
-    });
+    assert.deepEqual(restored.seats, seats);
   });
 });
