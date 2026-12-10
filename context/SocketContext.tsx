@@ -61,7 +61,7 @@ function seatRow<P extends ListRead>(qc: QueryClient, key: ApiKey<P>, row: Row<P
  * else. Terminal by design: reconnecting would evict that other session in
  * turn, and the two would trade the account forever.
  */
-const SESSION_REPLACED = "SESSION_REPLACED";
+export const SESSION_REPLACED = "SESSION_REPLACED";
 
 interface PendingInvite {
   from: string;

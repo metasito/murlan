@@ -9,7 +9,7 @@ import React, {
   ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSocketConnection } from "@/context/SocketContext";
+import { SESSION_REPLACED, useSocketConnection } from "@/context/SocketContext";
 import { reconnectSocket } from "@/lib/socket";
 import { useNotification, type NotificationData } from "@/context/NotificationContext";
 import { t, translateServerPayload, useTranslation, type ServerPayload } from "@/lib/i18n";
@@ -726,6 +726,12 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       else reportError(new Error(`game:turn_deadline does not match this bundle's protocol: ${String(parsed.error)}`));
     };
 
+    // A replaced session asks nothing more on this socket; its notice would ask on a closed one.
+    const onSocketError = (payload: ServerPayload) => {
+      if (payload.code === SESSION_REPLACED) rejoin.answered();
+    };
+
+    socket?.on("socket:error", onSocketError);
     socket?.on("game:started", onGameStarted);
     socket?.on("connect", onConnect);
     socket?.on("room:state", onRoomState);
@@ -746,6 +752,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     socket?.on("game:rejoin_failed", onRejoinFailed);
 
     return () => {
+      socket?.off("socket:error", onSocketError);
       socket?.off("game:started", onGameStarted);
       socket?.off("connect", onConnect);
       socket?.off("room:state", onRoomState);

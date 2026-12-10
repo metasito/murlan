@@ -123,11 +123,12 @@ export function NotificationProvider({
       const same = (q: NotificationData) =>
         q.type === n.type && q.title === n.title && q.message === n.message;
       if (prev.some(same)) return prev;
-      const next = [...prev, n];
-      // The banner on screen stays; the stalest of those waiting behind it go.
-      return next.length > NOTIFICATION_QUEUE_MAX
-        ? [...next.slice(0, 1), ...next.slice(next.length - NOTIFICATION_QUEUE_MAX + 1)]
-        : next;
+      const [shown, ...waiting] = [...prev, n];
+      // The banner on screen stays; the stalest of those waiting behind it go, never a sticky one,
+      // which nothing would show again.
+      const excess = Math.max(0, waiting.length - (NOTIFICATION_QUEUE_MAX - 1));
+      const stalest = waiting.filter((q) => !q.sticky).slice(0, excess);
+      return [shown, ...waiting.filter((q) => !stalest.includes(q))];
     });
   }, []);
 
