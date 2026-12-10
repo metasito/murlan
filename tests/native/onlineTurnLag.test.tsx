@@ -27,7 +27,7 @@ const state = (currentTurnIndex: number, turnDeadlineMs: number, turnSecondsRema
   finishingOrder: [],
   openingCard: null,
   playedRanks: aThreePlayed(),
-  lastMove: { seq: currentTurnIndex, kind: 'deal' },
+  lastMove: { seq: 0, kind: 'deal' },
   turn: String(currentTurnIndex),
   viewerSeatIndex: 0,
   turnDeadlineMs,
