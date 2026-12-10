@@ -12,6 +12,7 @@ import { fakeClock } from "../helpers/fakeClock.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { forwardedTo, ownedElsewhere, recordingRuntime } from "../helpers/recordingRuntime.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
+import { scraped } from "../helpers/scrape.ts";
 
 const ROOM = "table-router-room";
 
@@ -190,6 +191,16 @@ describe("a client's retry of an action", () => {
 });
 
 describe("an action for a table this instance holds", () => {
+  test("is timed once by its kind, a throw included, and the throw still reaches the caller", async () => {
+    const { rt } = recordingRuntime();
+    const game = hold();
+    const timed = await scraped("table_action_seconds", { kind: "reaction" });
+    await applyOrForward(rt, reaction("ana", "t1"));
+    game.gameState = undefined as never;
+    await assert.rejects(applyOrForward(rt, reaction("ana", "t2")));
+    assert.equal((await scraped("table_action_seconds", { kind: "reaction" })) - timed, 2);
+  });
+
   test("is applied here without asking anyone", async () => {
     const { peers, asks } = ownedElsewhere(() => ({ ok: true }));
     let looked = 0;

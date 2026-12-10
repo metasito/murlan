@@ -48,6 +48,8 @@ export interface DiagRows {
   /** A screenshot for the runner to take; the state stays until it says so, `acked` false when it never did. */
   shot: { id: string };
   shotAcked: { id: string; acked: boolean };
+  /** How long a player's turn chip still showed when the server's AFK pass for that turn landed (`turnLag.ts`). */
+  turnLag: { ms: number };
 }
 
 export type DiagRow = { [K in keyof DiagRows]: { k: K; t: number } & DiagRows[K] }[keyof DiagRows];

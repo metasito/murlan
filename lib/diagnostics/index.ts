@@ -42,6 +42,28 @@ export function diag(row: DiagRow): void {
   recorder?.push(row);
 }
 
+const turnLag: typeof import("./turnLag").turnLag | null =
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- a static import would ship the store
+  process.env.EXPO_PUBLIC_DIAGNOSTICS === "1" ? require("./turnLag").turnLag : null;
+
+type TurnClock = { seconds: number; counting: boolean; elapsedMs: () => number };
+
+function useTurnWindow(clock: TurnClock, name: string | undefined): void {
+  useEffect(() => {
+    if (name !== undefined) turnLag!.window(name, clock.counting ? Date.now() + clock.seconds * 1000 - clock.elapsedMs() : null);
+  }, [clock, name]);
+}
+
+/** Files the window `clock` runs for `name`, the seat on the clock, for `turnLagAutoPassed`; nothing outside diagnostics. */
+export const useTurnLag: (clock: TurnClock, name: string | undefined) => void =
+  DIAGNOSTICS ? useTurnWindow : () => {};
+
+/** Records how long `name`'s turn chip still had to run when the server's auto-pass for that turn landed. */
+export function turnLagAutoPassed(name: string): void {
+  const ms = turnLag?.autoPassed(name, Date.now());
+  if (ms != null) diag({ k: "turnLag", t: performance.now(), ms });
+}
+
 export function holdRecorder(on: boolean): void {
   recorder?.hold?.(on);
 }

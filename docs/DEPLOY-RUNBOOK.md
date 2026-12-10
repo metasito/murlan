@@ -245,6 +245,10 @@ says `status` ok and both links `connected`.
   `redis_reconnects_total`, `redis_stream_lag_seconds` and `redis_stream_read_age_seconds` climbing, read beside the instances'
   readiness.
 
+The game's own families carry no alert until launch gives them a baseline: `tables_live`,
+`sockets_connected`, `socket_closes_total` (by reason, #870), `rejoins_total`, `graces_expired_total`,
+`seat_bot_takeovers_total`, `afk_moves_total`, `table_takeovers_total` and `table_action_seconds`.
+
 Each feature registers its own metric on `@prometheus-io/client`'s default registry, which `/metrics` serves.
 
 ## Backups

@@ -136,7 +136,7 @@ import {
 import { useTableFelt } from "@/lib/cosmetics";
 import { useTableChoices } from "@/context/SettingsContext";
 import { A11yStatus, A11yVeil, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
-import { useBenchHandle } from "@/lib/diagnostics";
+import { useBenchHandle, useTurnLag } from "@/lib/diagnostics";
 
 /** The banner band sits over the felt. */
 const BANNER_BAND_Z = Layer.band;
@@ -916,6 +916,8 @@ export function GameTable({
     t,
   });
   const countdown = useCountdown(turn.window);
+  // Only while the ring sits on the true turn: the shown turn trails a move, and the window it keeps meanwhile is already the next seat's.
+  useTurnLag(countdown, turn.clockSeat === gameState.currentTurnIndex ? players[turn.clockSeat]?.name : undefined);
   const keyClock = useKeyClock(countdown, turn.keyClock);
   const keys = keysShown({ roundOver: gameState.roundOver, isFinished, exchangeOpen: exchange.open, isNewTrick, matchOnTable });
   const passaFade = useReachFade(keys.passa);

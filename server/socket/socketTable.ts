@@ -32,6 +32,7 @@ import { refuse, type Refusal } from "../shared/refusal.ts";
 import type { ServerToClientEvents, WireRoomState } from "../../shared/protocol.ts";
 import { bumpSocial } from "../store/presence.ts";
 import { track } from "../shared/inFlight.ts";
+import { gracesExpired } from "../shared/metrics.ts";
 
 /**
  * Async because the seat holds are part of the room, not an extra message:
@@ -239,6 +240,7 @@ export function armLobbyGrace(
         // straight into a different lobby is no longer holding this seat, and
         // asking only whether they have a socket would leave it held.
         if (await rt.presence.isAtTable(userId, roomId)) return;
+        gracesExpired.inc({ grace: "lobby" });
         await handleSeatRelease(rt, roomId, userId, { source: "disconnect" });
         logger.info({ userId, roomId }, "Lobby grace expired — seat released");
       } catch (err) {

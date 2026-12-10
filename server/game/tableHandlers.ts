@@ -19,6 +19,7 @@ import { OK, type Outcome } from "../shared/refusal.ts";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
 import { trackEvent } from "../shared/events.ts";
+import { gracesExpired } from "../shared/metrics.ts";
 import { activeGames, isShuttingDown, seatName } from "./gameRoom.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
 import { publishState, sendGameStateTo } from "./gamePersistence.ts";
@@ -163,6 +164,7 @@ export function armSeatGrace(
         // table need not be the one holding the player's socket. Back at this
         // table, not merely online: a socket in the lobby cannot play the seat.
         if (await rt.presence.isAtTable(userId, roomId)) return;
+        gracesExpired.inc({ grace: "disconnect" });
 
         await rt.store.rooms
           .releaseSeat(roomId, userId)

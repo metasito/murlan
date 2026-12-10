@@ -16,6 +16,7 @@ import { onlineTable } from "../helpers/onlineTable.ts";
 import { forwardedTo, ownedElsewhere, recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { aThreePlayed } from "../support/game.ts";
+import { scraped } from "../helpers/scrape.ts";
 
 const ROOM = "table-takeover-room";
 const keyOf = ownershipKey(ROOM);
@@ -106,7 +107,9 @@ describe("an action for a table no instance holds, from a player who sat at it",
   test("is applied here, and the instance keeps the table and its claim", async (t) => {
     const lock = scriptLock(t);
     const { rt, sent } = useInstance(t);
+    const takeovers = await scraped("table_takeovers_total");
     assert.deepEqual(await applyOrForward(rt, resume()), { ok: true });
+    assert.equal((await scraped("table_takeovers_total")) - takeovers, 1);
     assert.equal(activeGames.get(ROOM)?.roomId, ROOM);
     assert.equal(ownsRoom(ROOM), true);
     assert.deepEqual(lock.unlocked, []);

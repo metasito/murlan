@@ -48,6 +48,7 @@ import { markStale, stale } from "@/lib/queries";
 import { useOwnLink } from "@/lib/useOwnLink";
 import { gameErrorText } from "@/components/table/spokenLabels";
 import { linkPill, type LinkPill, type OwnLink } from "@/lib/ownLink";
+import { turnLagAutoPassed } from "@/lib/diagnostics";
 
 /** How many tables a client remembers the order of: the one it is at and the few it just left. */
 const TABLES_ORDERED = 8;
@@ -542,6 +543,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       const text = translateServerPayload(payload);
       const dealt = gameStateRef.current;
       const me = dealt?.players[dealt.viewerSeatIndex ?? -1]?.name;
+      if (payload.code === "PLAYER_AFK_AUTO_PASS") turnLagAutoPassed(String(payload.params?.username));
       // The server names the seat by the dealt `players[seat].name`, so that is what is compared; the
       // viewer's own pass is the table's float, not a banner.
       if (payload.code === "PLAYER_AFK_AUTO_PASS" && me !== undefined && payload.params?.username === me) {

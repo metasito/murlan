@@ -13,6 +13,7 @@ import { installClock } from "../../server/http/clock.ts";
 import { actingSeat, createDeck, startRound, type GameState, type Opening } from "../../lib/game/gameEngine.ts";
 import { autoMoveForSeat } from "../../lib/game/autoMove.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
+import { scraped } from "../helpers/scrape.ts";
 
 const ROOM = "game-turn-room";
 const AFK_MS = 45_000;
@@ -100,12 +101,13 @@ describe("armTurn on a seat a person holds", () => {
     assert.deepEqual(deadlines(events).at(-1), { turnDeadlineMs: clock.now() + CLOCK_CEILING_MS, turnSecondsRemaining: CLOCK_CEILING_MS / 1000 });
   });
 
-  test("lets the AFK window run to its end, then plays the seat at the floor and says so", () => {
+  test("lets the AFK window run to its end, then plays the seat at the floor and says so", async () => {
     const { rt, clock, events } = setup();
     const state = afterOpening(dealt([0, 1, 2, 3]));
     const mover = actingSeat(state);
     const game = seat(state, [0, 1, 2, 3]);
     const seq = game.gameState.lastMove.seq;
+    const afk = await scraped("afk_moves_total", { move: "move" });
     armTurn(rt, ROOM);
 
     clock.advance(AFK_MS - 1);
@@ -119,18 +121,21 @@ describe("armTurn on a seat a person holds", () => {
     assert.equal(note?.type, "afk");
     assert.equal(note?.code, "PLAYER_AFK_AUTO_PASS");
     assert.deepEqual(note?.params, { username: NAMES[mover] });
+    assert.equal((await scraped("afk_moves_total", { move: "move" })) - afk, 1);
   });
 
-  test("an AFK exchange giver is made to give, and the notice says an exchange", () => {
+  test("an AFK exchange giver is made to give, and the notice says an exchange", async () => {
     const { rt, clock, events } = setup();
     const state = dealt([0, 1, 2, 3], { kind: "exchange", winnerSeat: 0, loserSeat: 3 });
     const game = seat(state, [0, 1, 2, 3]);
     assert.equal(game.gameState.exchangePhase?.kind, "open");
+    const afk = await scraped("afk_moves_total", { move: "exchange" });
     armTurn(rt, ROOM);
 
     clock.advance(game.turnDeadlineMs! - clock.now());
 
     assert.equal(game.gameState.exchangePhase?.kind, "settled");
+    assert.equal((await scraped("afk_moves_total", { move: "exchange" })) - afk, 1);
     const [note] = events("game:notification") as { code: string; params: unknown }[];
     assert.equal(note?.code, "PLAYER_AFK_AUTO_EXCHANGE");
     assert.deepEqual(note?.params, { username: NAMES[0] });
@@ -390,9 +395,11 @@ describe("vacateSeat", () => {
   test("mid-round, a table that survives hands the seat to a bot and tells the room", async () => {
     const { rt, events } = setup();
     const game = seat(afterOpening(dealt([0, 1, 2, 3])), [0, 1, 2, 3]);
+    const takeovers = await scraped("seat_bot_takeovers_total");
 
     await vacateSeat(rt, ROOM, "dee");
 
+    assert.equal((await scraped("seat_bot_takeovers_total")) - takeovers, 1);
     assert.deepEqual(events("game:seat_bot_takeover").map(withoutMessage), [takeover("Dee", 3, "dee")]);
     assert.deepEqual(events("game:player_left"), []);
     assert.equal(game.playerMap[3], undefined);
@@ -404,9 +411,11 @@ describe("vacateSeat", () => {
     castRematchVote(game, "cai");
     castRematchVote(game, "ana");
     arm("afk", seatKey(ROOM, "cai"), 10_000, () => {});
+    const takeovers = await scraped("seat_bot_takeovers_total");
 
     await vacateSeat(rt, ROOM, "cai");
 
+    assert.equal((await scraped("seat_bot_takeovers_total")) - takeovers, 1);
     assert.deepEqual(events("game:seat_bot_takeover").map(withoutMessage), [takeover("Cai", 2, "cai")]);
     assert.deepEqual(events("game:vote_state"), [{ votes: ["ana"], total: 2 }]);
     assert.equal(pending("afk", seatKey(ROOM, "cai")), false);
@@ -414,12 +423,25 @@ describe("vacateSeat", () => {
     assert.equal(activeGames.has(ROOM), true);
   });
 
+  test("between rounds, the last person leaving closes the table, which no bot takes over", async () => {
+    const { rt } = setup();
+    seat({ ...afterOpening(dealt([0, 1, 2])), roundOver: true }, [2]);
+    const takeovers = await scraped("seat_bot_takeovers_total");
+
+    await vacateSeat(rt, ROOM, "cai");
+
+    assert.equal(activeGames.has(ROOM), false);
+    assert.equal((await scraped("seat_bot_takeovers_total")) - takeovers, 0);
+  });
+
   test("a walkout that leaves one person ends the match unplayed, and says who left and why", async () => {
     const { rt, events } = setup();
     seat(afterOpening(dealt([0, 1], undefined, 2)), [0, 1]);
+    const takeovers = await scraped("seat_bot_takeovers_total");
 
     await vacateSeat(rt, ROOM, "ben");
 
+    assert.equal((await scraped("seat_bot_takeovers_total")) - takeovers, 0, "a walkout that ends the match counted as a takeover");
     assert.deepEqual(events("game:player_left"), [{ userId: "ben", username: "Ben", seatIndex: 1 }]);
     const [note] = events("game:notification") as { type: string; code: string; params: unknown }[];
     assert.equal(note?.type, "abandoned");
