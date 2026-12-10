@@ -172,6 +172,16 @@ takes the locks again, so the process never loses a room to its own half-dead se
 The owner remembers each applied intent for 120 s, up to 50,000 of them, so a re-sent intent is
 answered from that record and never applied twice.
 
+**A crashed owner's tables are woken by its absence:** its turn, bot and grace timers die with it,
+and a table whose players all sit on peers has nobody to act on it. The peer whose presence sweep
+removes the dead instance from `instances` (`INSTANCE_TTL_MS` after its last beat, once
+cluster-wide; `onInstanceGone` in `server/store/presence.ts`) runs the sweeper's pass at once
+(`sweepNow`), whose `resumeOrphanedTables` takes each held-by-nobody table with a seat online
+through the ordinary `resume` route: the claim, then a fresh epoch. The same wake follows a left
+instance once `LEAVING_MS` has passed, for a table its shutdown kept. A lock still held by an
+owner that died without a FIN is left to the next periodic sweep.
+`tests/integration/crashedOwner.test.ts` kills an owner with every player on a peer.
+
 **Shutdown hands each table off (`server/game/tableHandOff.ts`, ADR-0014 decision 11):** before a
 socket closes, a process on its way out stops applying the room's intents, lets its last write land,
 releases the lock — keeping its owner record, so askers still reach it — and offers the room to a

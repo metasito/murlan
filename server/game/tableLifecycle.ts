@@ -231,8 +231,9 @@ export async function startMatchAction(
 
 /**
  * Takes over every persisted table no instance holds while one of its seats is
- * online. Nothing else wakes a table whose owner died on a turn no connected
- * player takes; a table nobody is watching stays asleep.
+ * online: the one wake for a table whose owner died on a turn no connected
+ * player takes, run by the sweeper and as soon as presence finds an instance
+ * gone. A table nobody is watching stays asleep.
  */
 export async function resumeOrphanedTables(rt: TableRuntime): Promise<void> {
   if (isShuttingDown()) return;

@@ -78,6 +78,11 @@ export interface PresenceStore {
   onLost(handler: LostHandler): void;
   /** Called with this instance's accounts once it has put back what a sweep, during its lapse, took. */
   onRestored(handler: (userIds: string[]) => void): void;
+  /**
+   * Called once cluster-wide, on the instance whose sweep removed it, with an instance that has no
+   * liveness: a crashed one, or a left one once LEAVING_MS has passed, whether it held accounts or not.
+   */
+  onGone(handler: (instance: string) => void): void;
   /** Marks each account's friend and invite lists as changed. Never rejects; a failed mark is retried on the beat. */
   bumpSocial(userIds: readonly string[]): void;
   /** What the account's lists were last marked with; null when that cannot be known. Rejects while Redis is unreachable. */
@@ -155,6 +160,7 @@ export function openPresenceStore({
   let newestStamp = 0n;
   let lost: LostHandler = () => {};
   let restored: (userIds: string[]) => void = () => {};
+  let gone: (instance: string) => void = () => {};
   let alive = true;
   /** Set once `leave()`'s mark has landed: from then on no peer reads this instance as alive. */
   let marked = false;
@@ -167,10 +173,15 @@ export function openPresenceStore({
 
   /**
    * Reads `keys` under WATCH and runs what `plan` makes of their values as one transaction;
-   * resolves with what `plan` returned, or null when it planned nothing. Another writer moving a
-   * key, or the link reconnecting between WATCH and EXEC, reads the keys again.
+   * resolves with what `plan` returned, or what `settle` makes of the transaction's replies, or null
+   * when it planned nothing. Another writer moving a key, or the link reconnecting between WATCH
+   * and EXEC, reads the keys again.
    */
-  function guard<T>(keys: string[], plan: (values: (string | null)[], tx: ReturnType<RedisClient["multi"]>) => T | null): Promise<T | null> {
+  function guard<T>(
+    keys: string[],
+    plan: (values: (string | null)[], tx: ReturnType<RedisClient["multi"]>) => T | null,
+    settle: (replies: unknown[], planned: T) => T = (_, planned) => planned
+  ): Promise<T | null> {
     const run = guardTail.then(async () => {
       for (let attempt = 1; ; attempt++) {
         try {
@@ -183,8 +194,7 @@ export function openPresenceStore({
             return null;
           }
           await hooks.beforeExec?.(keys);
-          await tx.exec();
-          return planned;
+          return settle(await tx.exec(), planned);
         } catch (err) {
           // node-redis keeps a WATCH's epoch across a reconnect until an UNWATCH clears it.
           await guarded.unwatch().catch(() => {});
@@ -414,11 +424,17 @@ export function openPresenceStore({
       // Told per batch: a later batch failing must not cost these their friends' notice.
       if (took) lost(took.ids, took.leftAt, took.connectedAt);
     }
-    await guard([key.instance(dead)], ([liveness], tx) => {
-      if (liveness !== null) return null;
-      tx.del([key.users(dead), key.left(dead)]).sRem(key.instances, dead);
-      return true;
-    });
+    const removed = await guard(
+      [key.instance(dead)],
+      ([liveness], tx) => {
+        if (liveness !== null) return null;
+        tx.sRem(key.instances, dead).del([key.users(dead), key.left(dead)]);
+        return true;
+      },
+      // Every peer that saw it lapse can run this transaction; the one whose SREM removed it reports it.
+      ([took]) => Number(took) === 1
+    );
+    if (removed) gone(dead);
   }
 
   function markEpoch(): Promise<unknown> {
@@ -552,6 +568,9 @@ export function openPresenceStore({
     onRestored(handler) {
       restored = handler;
     },
+    onGone(handler) {
+      gone = handler;
+    },
     leave() {
       if (!alive) return Promise.resolve();
       alive = false;
@@ -590,6 +609,7 @@ export function openPresenceStore({
 let store: PresenceStore | null = null;
 let lostHandler: LostHandler = () => {};
 let restoredHandler: (userIds: string[]) => void = () => {};
+let goneHandler: (instance: string) => void = () => {};
 
 /** Opened at boot; until then, and after `closePresence`, nothing is recorded and nobody is found. */
 export function openPresence(url?: string): PresenceStore {
@@ -597,6 +617,7 @@ export function openPresence(url?: string): PresenceStore {
   store = openPresenceStore({ url });
   store.onLost(lostHandler);
   store.onRestored(restoredHandler);
+  store.onGone(goneHandler);
   return store;
 }
 
@@ -617,6 +638,11 @@ export function onPresenceLost(handler: LostHandler): void {
 export function onPresenceRestored(handler: (userIds: string[]) => void): void {
   restoredHandler = handler;
   store?.onRestored(handler);
+}
+
+export function onInstanceGone(handler: (instance: string) => void): void {
+  goneHandler = handler;
+  store?.onGone(handler);
 }
 
 export function recordPresence(userId: string, socketId: string): void {

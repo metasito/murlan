@@ -283,6 +283,7 @@ export function safeTimer(rt: TableRuntime, label: string, roomId: string, fn: (
 }
 
 let sweeper: ReturnType<typeof setInterval> | null = null;
+let sweep: ((asked?: boolean) => void) | null = null;
 
 /**
  * Drops finished tables nobody is still looking at.
@@ -319,7 +320,8 @@ export async function sweepFinishedTables(rt: TableRuntime): Promise<void> {
 export function startSweeper(rt: TableRuntime, resumeOrphans: (rt: TableRuntime) => Promise<void>) {
   if (sweeper) return;
   let sweeping = false;
-  sweeper = setInterval(() => {
+  let again = false;
+  sweep = (asked = false) => {
     try {
       // Only reachable through a bug — every path that puts a game in memory
       // claims the room first — but what it would be reporting is two
@@ -330,7 +332,11 @@ export function startSweeper(rt: TableRuntime, resumeOrphans: (rt: TableRuntime)
         logger.error({ rooms: unclaimed }, "Holding games for rooms this instance does not own");
       }
 
-      if (sweeping) return;
+      if (sweeping) {
+        // A pass already past a table that was stranded since would leave it to the next tick.
+        again = again || asked;
+        return;
+      }
       sweeping = true;
       void track(Promise.allSettled([
         resumeOrphans(rt).catch((err: unknown) => logger.error({ err }, "Resuming ownerless tables failed")),
@@ -338,13 +344,22 @@ export function startSweeper(rt: TableRuntime, resumeOrphans: (rt: TableRuntime)
         sweepRetention(),
       ]).finally(() => {
         sweeping = false;
+        if (!again) return;
+        again = false;
+        sweep?.(true);
       }));
     } catch (err) {
       sweeping = false;
       logger.error({ err }, "Sweeper failed");
     }
-  }, sweepIntervalMs());
+  };
+  sweeper = setInterval(() => sweep?.(), sweepIntervalMs());
   (sweeper as unknown as { unref?: () => void }).unref?.();
+}
+
+/** The sweeper's pass now rather than at its next tick, or again once the one running ends. */
+export function sweepNow(): void {
+  sweep?.(true);
 }
 
 

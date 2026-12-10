@@ -137,6 +137,25 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.equal((await a.locate(["alive"])).has("alive"), true, "a live instance's account was swept");
   });
 
+  test("a dead instance that held no accounts is reported gone exactly once however many instances sweep it, and a live one never", async () => {
+    const c = cluster();
+    const [a, b, dead] = [c.open(), c.open(), c.open()];
+    await redisReady();
+    await Promise.all([a.beat(), b.beat(), dead.beat()]);
+    const gone: string[] = [];
+    for (const x of [a, b]) x.onGone((instance) => gone.push(instance));
+    await Promise.all([a.beat(), b.beat()]);
+    assert.deepEqual(gone, [], "a live instance was reported gone");
+
+    dead.close();
+    await probe.del(c.key(`instance:${dead.id}`));
+    await Promise.all([a.beat(), b.beat(), a.beat(), b.beat()]);
+    await Promise.all([a.beat(), b.beat()]);
+
+    assert.deepEqual(gone, [dead.id]);
+    assert.equal(await probe.sIsMember(c.key("instances"), dead.id), 0);
+  });
+
   test("a leaving instance's departures are reported by a peer's sweep once the reconnect window has passed, and one that came back elsewhere never", async () => {
     const c = cluster();
     const [peer, leaving] = [c.open(), c.open()];
