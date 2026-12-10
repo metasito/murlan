@@ -16,7 +16,7 @@ import {
   botMoveDelayMs,
   clearAfkTimer,
   clearTurnTimers,
-  secondsUntil,
+  turnDeadlineOf,
 } from "./gameTimers.ts";
 import { closeTable, disposeGame, publishState, safeTimer } from "./gamePersistence.ts";
 import { handleRoundOver, voidAbandonedMatch } from "./roundOver.ts";
@@ -37,10 +37,7 @@ import { afkMoves, seatBotTakeovers } from "../shared/metrics.ts";
  * to zero while the server still held a full window reads as a frozen table.
  */
 function emitTurnDeadline(rt: TableRuntime, roomId: string, game: OnlineGameState) {
-  rt.out.room(roomId).emit("game:turn_deadline", {
-    turnDeadlineMs: game.turnDeadlineMs,
-    turnSecondsRemaining: secondsUntil(game.turnDeadlineMs),
-  });
+  rt.out.room(roomId).emit("game:turn_deadline", turnDeadlineOf(game.turnDeadlineMs));
 }
 
 /**

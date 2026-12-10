@@ -162,6 +162,16 @@ describe('the turn chip', () => {
     await r.unmount();
   });
 
+  it('sounds once for a window the server re-syncs inside its last seconds, under the same key', async () => {
+    const r = await render(keyed('A', CLOCK_RUNNING_OUT_SECONDS + 1));
+    await runFor(2000);
+    expect(clockVoices()).toHaveLength(1);
+    await r.rerender(keyed('A', CLOCK_RUNNING_OUT_SECONDS - 1.05));
+    await runFor(2000);
+    expect(clockVoices()).toHaveLength(1);
+    await r.unmount();
+  });
+
   it('mounting inside the last seconds is silent, and the first tick down sounds', async () => {
     const r = await render(keyed('short', CLOCK_RUNNING_OUT_SECONDS - 1));
     expect(clockVoices()).toHaveLength(0);

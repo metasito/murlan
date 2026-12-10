@@ -76,7 +76,7 @@ export function pulseRepeats(urgentMs: number, leftMs: number): number {
 // ─── The turn, presented ─────────────────────────────────────────────────────
 
 export interface TurnTimerConfig {
-  /** Length of the countdown, in seconds. */
+  /** Length of the countdown, in seconds; online a fraction, to the server's millisecond. */
   seconds: number;
   /**
    * Restarts the countdown when it changes, on top of the turn itself. Online

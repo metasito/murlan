@@ -62,7 +62,7 @@ export default function OnlineGameScreen() {
     leftTable,
     reclaimSeat,
   } = useOnlineTable();
-  const { turnSeconds, turnDeadlineMs } = useOnlineTurnClock();
+  const { turnRemainingMs, turnDeadlineMs } = useOnlineTurnClock();
   const { room, isSpectator, entrySource, leaveRoom } = useOnlineRoom();
   const {
     pill,
@@ -250,7 +250,7 @@ export default function OnlineGameScreen() {
       onExchangeGive={giveExchangeCard}
       onQuit={requestLeave}
       turnTimer={{
-        seconds: turnSeconds,
+        seconds: turnRemainingMs / 1000,
         resetKey: String(turnDeadlineMs ?? ""),
         table: "online",
         // No onExpire: the server auto-passes, the client only shows the clock.

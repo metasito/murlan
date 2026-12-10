@@ -21,6 +21,7 @@ import {
   gameStateSchema,
   roomStateSchema,
   turnDeadlineSchema,
+  remainingMsOf,
   type StateOrder,
   type TurnDeadline,
   type WireGameState,
@@ -112,8 +113,8 @@ interface OnlineGameContextValue {
   rejoinFailed: boolean;
   reconnectNotice: ReconnectNotice | null;
   mySeatIndex: number;
-  /** The acting seat's remaining AFK window, as the server measured it. */
-  turnSeconds: number;
+  /** The acting seat's remaining AFK window, as the server measured it at sending. */
+  turnRemainingMs: number;
   /** Opaque: changes whenever the server re-arms, so the clock restarts. */
   turnDeadlineMs: number | undefined;
   entrySource: EntrySource;
@@ -241,7 +242,7 @@ type TableSlice = Pick<
   | "leftTable"
   | "reclaimSeat"
 >;
-type TurnClockSlice = Pick<OnlineGameContextValue, "turnSeconds" | "turnDeadlineMs">;
+type TurnClockSlice = Pick<OnlineGameContextValue, "turnRemainingMs" | "turnDeadlineMs">;
 type MatchSlice = Pick<
   OnlineGameContextValue,
   | "matchState"
@@ -506,6 +507,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         setTurnDeadline({
           turnDeadlineMs: state.turnDeadlineMs,
           turnSecondsRemaining: state.turnSecondsRemaining,
+          turnRemainingMs: state.turnRemainingMs,
         });
       }
       if (typeof state.viewerSeatIndex === "number") {
@@ -976,7 +978,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
 
   const turnClockValue = useMemo(
     () => ({
-      turnSeconds: turnDeadline.turnSecondsRemaining,
+      turnRemainingMs: remainingMsOf(turnDeadline),
       turnDeadlineMs: turnDeadline.turnDeadlineMs,
     }),
     [turnDeadline]

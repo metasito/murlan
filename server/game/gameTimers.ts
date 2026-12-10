@@ -4,6 +4,7 @@ import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 import { BOT_THINK_MS } from "../../lib/game/turnSchedule.ts";
 import { clock, now } from "../http/clock.ts";
+import type { TurnDeadline } from "../../shared/protocol.ts";
 
 /**
  * Keys: `afk` and `lobbyGrace` are `roomId:userId` (`seatKey`), `bot`,
@@ -139,10 +140,26 @@ export function clearAutoStart(roomId: string) {
   clear("autoStart", roomId);
 }
 
-/** Whole seconds left on a deadline, floored at 0. Zero when nothing is armed. */
+/** Milliseconds left on a deadline, floored at 0. Zero when nothing is armed. */
+export function msUntil(deadlineMs: number | undefined): number {
+  return deadlineMs === undefined ? 0 : Math.max(0, deadlineMs - now());
+}
+
+const wholeSeconds = (ms: number) => Math.ceil(ms / 1000);
+
+/** Whole seconds left on a deadline, rounded up. */
 export function secondsUntil(deadlineMs: number | undefined): number {
-  if (deadlineMs === undefined) return 0;
-  return Math.max(0, Math.ceil((deadlineMs - now()) / 1000));
+  return wholeSeconds(msUntil(deadlineMs));
+}
+
+/**
+ * The turn's deadline as a table is told it: time left, never the deadline itself, which rides
+ * along only as a reset key, since a device clock off by minutes would draw an absolute time as a
+ * clock already over. `turnSecondsRemaining` is for a bundle before protocol 23.
+ */
+export function turnDeadlineOf(deadlineMs: number | undefined): TurnDeadline {
+  const ms = msUntil(deadlineMs);
+  return { turnDeadlineMs: deadlineMs, turnSecondsRemaining: wholeSeconds(ms), turnRemainingMs: ms };
 }
 
 /** Keyed per room, so one account can hold a seat in only one lobby. */

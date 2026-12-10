@@ -3,7 +3,7 @@ import { cancelAnimation, Easing, withTiming, type SharedValue } from "react-nat
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { CLOCK_RUNNING_OUT_SECONDS, keyClockShows, urgentThresholdSeconds } from "@/components/turnTimerUi";
-import type { CountdownClock } from "./countdown";
+import { wholeSeconds, type CountdownClock } from "./countdown";
 
 /** Past 1: the ring is not drawn. */
 export const KEY_CLOCK_HIDDEN = 2;
@@ -36,8 +36,9 @@ export function useKeyClock(clock: CountdownClock, on: boolean): { left: SharedV
     timers.push(setTimeout(() => setEmberFor(key), Math.max(0, leftMs - CLOCK_RUNNING_OUT_SECONDS * 1000)));
     if (reduceMotion) {
       const tick = (ms: number) => {
-        left.set(share(Math.ceil(ms / 1000) * 1000));
-        const next = Math.min((Math.ceil(ms / 1000) - 1) * 1000, urgentMs);
+        const shown = wholeSeconds(ms);
+        left.set(share(shown * 1000));
+        const next = Math.min((shown - 1) * 1000, urgentMs);
         if (next >= 0) timers.push(setTimeout(() => tick(next), ms - next));
       };
       tick(leftMs);

@@ -85,7 +85,7 @@ const ONLINE: Record<string, string[]> = {
     "gameState", "mySeatIndex", "playCards", "pass", "sendReaction", "disconnectedSeats", "autoPassed",
     "leftTable", "reclaimSeat",
   ],
-  useOnlineTurnClock: ["turnSeconds", "turnDeadlineMs"],
+  useOnlineTurnClock: ["turnRemainingMs", "turnDeadlineMs"],
   useOnlineMatch: [
     "matchState", "cumulativeScores", "placementPoints", "placementPointsCurrent", "ratingDeltas", "roundRecorded", "ratingsAfter",
     "rematchVoteState", "endMatchVoteState", "voteRematch", "voteToEndMatch",

@@ -14,8 +14,8 @@ import {
   clearRoomTimers,
   clearRoomDisconnectTimers,
   clearRoomLobbyGraces,
-  secondsUntil,
   stopArming,
+  turnDeadlineOf,
 } from "./gameTimers.ts";
 import {
   seatOfUser,
@@ -42,11 +42,7 @@ export function sanitizeStateForPlayer(
   return {
     ...state,
     viewerSeatIndex,
-    // Seconds rather than the deadline itself: a device whose clock is off by
-    // minutes would render an absolute timestamp as a clock that is already
-    // over or never moves. The deadline rides along only as a reset key.
-    turnDeadlineMs,
-    turnSecondsRemaining: secondsUntil(turnDeadlineMs),
+    ...turnDeadlineOf(turnDeadlineMs),
     turn: turnOf(state),
     exchangePhase: visibleExchangePhase(state.exchangePhase, viewerSeatIndex, now()),
     players: state.players.map((p, idx) => {

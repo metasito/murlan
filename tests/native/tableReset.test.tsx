@@ -91,7 +91,7 @@ describe('a table torn down', () => {
         'roundRecorded',
         'ratingsAfter',
         'matchState',
-        'turnSeconds',
+        'turnRemainingMs',
         'turnDeadlineMs',
       ]) {
         expect({ [field]: played[field] }).not.toEqual({ [field]: fresh[field] });

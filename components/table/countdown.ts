@@ -10,7 +10,7 @@ export interface Countdown {
   expired: boolean;
 }
 
-/** The window after `i`: a new key starts it full, a hold freezes what has run, and it ends once. */
+/** The window after `i`: a new key or a new length starts it over, a hold freezes what has run, and it ends once. */
 export function countdownStep(
   c: Countdown | undefined,
   i: { key: string; running: boolean; now: number; totalMs: number }
@@ -42,6 +42,10 @@ export interface CountdownClock {
  * The one owner of a window: the chip and the ring read the clock it returns and only it steps the
  * window, so their key, hold and expiry cannot disagree. It never re-renders its owner by itself.
  * `onExpire` fires once per window, never while held.
+ *
+ * A window is its `resetKey`: a new `seconds` under the same key is the same window re-synced, so
+ * it counts on from the new length while the clock's key, and with it the ring's sweep and the
+ * chip's sound, carry on.
  */
 export function useCountdown(o: {
   seconds: number;
@@ -55,7 +59,7 @@ export function useCountdown(o: {
   const totalMs = seconds * 1000;
   const counting = o.running && !o.held;
   const expires = onExpire !== undefined;
-  const key = `${resetKey}|${seconds}`;
+  const key = resetKey;
   const state = useRef<Countdown | undefined>(undefined);
   const expire = useEffectEvent(() => onExpire?.());
 
@@ -86,16 +90,22 @@ export function useCountdown(o: {
   return useMemo(() => ({ key, seconds, counting, elapsedMs }), [key, seconds, counting, elapsedMs]);
 }
 
+/** The whole seconds a window shows with `ms` left: rounded up, so it reads 0 only once it has ended. */
+export function wholeSeconds(ms: number): number {
+  return Math.ceil(ms / 1000);
+}
+
 /** Whole seconds left in `clock`, re-rendering only its reader on each whole second of what remains, and only while `on`. */
 export function useSecondsLeft(clock: CountdownClock, on = true): number {
   // A new window shows full in the same render, so its first frame is never the last one's remainder.
-  const [shown, setShown] = useState({ key: clock.key, left: clock.seconds });
-  if (shown.key !== clock.key) setShown({ key: clock.key, left: clock.seconds });
+  const full = wholeSeconds(clock.seconds * 1000);
+  const [shown, setShown] = useState({ key: clock.key, left: full });
+  if (shown.key !== clock.key) setShown({ key: clock.key, left: full });
   useEffect(() => {
     let id: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
       const ms = Math.max(0, clock.seconds * 1000 - clock.elapsedMs());
-      const left = Math.ceil(ms / 1000);
+      const left = wholeSeconds(ms);
       setShown((s) => (s.key === clock.key && s.left === left ? s : { key: clock.key, left }));
       if (on && clock.counting && ms > 0) id = setTimeout(tick, ms % 1000 || 1000);
     };

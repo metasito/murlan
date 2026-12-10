@@ -449,6 +449,33 @@ describe('the chip and the ring on one window', () => {
     );
   }
 
+  function Resynced({ seconds }: { seconds: number }) {
+    const clock = useCountdown({ seconds, resetKey: 'turn', running: true });
+    return <CountdownRing size={40} clock={clock} leaving={false} scale={1} fade={makeMutable(1)} />;
+  }
+
+  it('keeps its sweep when the server re-syncs the same window, and ends with what the server says is left', async () => {
+    const swept = () =>
+      (['seat-turn-clock-right', 'seat-turn-clock-left'] as const).reduce(
+        (sum, testID) => sum + parseFloat((getAnimatedStyle(screen.getByTestId(testID)) as { transform: { rotate: string }[] }).transform[0].rotate),
+        0
+      ) / 360;
+    const advance = async (ms: number) => {
+      await act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+    };
+    const view = await render(<Resynced seconds={30} />);
+    await advance(15_000);
+    expect(swept()).toBeCloseTo(0.5, 1);
+    await view.rerender(<Resynced seconds={14.95} />);
+    await advance(0);
+    expect(swept()).toBeGreaterThan(0.45);
+    await advance(14_950);
+    expect(swept()).toBeCloseTo(1, 2);
+    await view.unmount();
+  });
+
   it("shows the ring's own remainder as the chip's count, across a hold and a resume", async () => {
     const count = () => screen.getByTestId('turn-chip-count', { includeHiddenElements: true }).props.children;
     const ringLeftMs = () => {
