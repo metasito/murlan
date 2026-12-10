@@ -128,7 +128,7 @@ describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipM
       10_000
     );
     const ownerId = await eventually(() => peer.rt.peers.instanceOf(host.user.id), "the host's presence entry", 10_000);
-    await eventually(() => peer.rt.peers.heard(ownerId), "the peer to hear the owner", 10_000);
+    await eventually(() => peer.rt.peers.up(ownerId), "the peer to hear the owner", 10_000);
     assert.ok((await peer.rt.presence.onlineAmong([host.user.id]))?.has(host.user.id), "the host was never online to the peer");
 
     await stopInstance(owner.child);

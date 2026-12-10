@@ -37,6 +37,27 @@ test("an instance is subscribed while its heartbeat's uid is, and forgotten once
   assert.equal(peers.heardFrom("instance-c", 1), true);
 });
 
+test("an instance is up only while it is both heard within the grace and subscribed, and its subscriptions are read only once it is heard", async () => {
+  const peers = new RoutingPeers();
+  let reads = 0;
+  const subscribedAs = (...uids: string[]) => async () => {
+    reads++;
+    return new Set(uids);
+  };
+  peers.heard("uid-a", beat("instance-a"), 0);
+  assert.equal(await peers.up("instance-a", 1, subscribedAs("uid-a")), true);
+  assert.equal(await peers.up("instance-a", 1, subscribedAs()), false, "a heard instance between subscriptions read as up");
+  peers.heard("uid-a", beat("instance-a"), 0);
+  assert.equal(await peers.up("instance-a", GRACE_MS, subscribedAs("uid-a")), false, "an instance past the grace read as up on its subscription alone");
+  assert.equal(reads, 2);
+  const unreadable = async (): Promise<Set<string>> => {
+    throw new Error("Redis is down");
+  };
+  assert.equal(await peers.up("instance-never-heard", 1, unreadable), false);
+  peers.heard("uid-a", beat("instance-a"), 0);
+  await assert.rejects(peers.up("instance-a", 1, unreadable), /Redis is down/);
+});
+
 test("an instance that says it is leaving is forgotten at once", () => {
   const peers = new RoutingPeers();
   peers.heard("uid-a", beat("instance-a"), 0);

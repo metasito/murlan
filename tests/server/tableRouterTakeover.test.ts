@@ -236,7 +236,7 @@ describe("a table whose owner was killed", () => {
     const lock = scriptLock(t);
     const { rt } = useInstance(t);
     const owner = ownedElsewhere(() => "silent");
-    Object.assign(rt.peers, owner.peers, { stillSubscribed: async () => false });
+    Object.assign(rt.peers, owner.peers, { up: async () => false });
     const pauses: unknown[] = [];
     const real = globalThis.setTimeout;
     t.mock.method(globalThis, "setTimeout", (fn: () => void, ms?: number, ...rest: unknown[]) => {
