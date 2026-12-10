@@ -11,7 +11,8 @@ import { eventually } from "../helpers/client.ts";
 import { rehydrateGame } from "../../server/game/tableLifecycle.ts";
 import { applyOrForward } from "../../server/game/tableRouter.ts";
 import { activeGames, type OnlineGameState } from "../../server/game/gameRoom.ts";
-import { clearRoomDisconnectTimers, clearRoomTimers } from "../../server/game/gameTimers.ts";
+import { clearRoomDisconnectTimers, clearRoomTimers, pending } from "../../server/game/gameTimers.ts";
+import { roomStore } from "../../server/store/roomStore.ts";
 import { unpackPersistedState } from "../../shared/persistedEnvelope.ts";
 import { toEnvelope } from "../../server/game/tableState.ts";
 import { refuse } from "../../server/shared/refusal.ts";
@@ -120,7 +121,7 @@ describe("a vote cast before a restore", () => {
 });
 
 describe("a table restored between rounds with every seated human's vote already cast", () => {
-  test("deals the next round at once, rather than waiting out the deadline", async (t) => {
+  const fullRow = (t: TestContext) => {
     const full = onlineTable({
       roomId: ROOM,
       roundsPlayed: 1,
@@ -138,11 +139,35 @@ describe("a table restored between rounds with every seated human's vote already
       clearRoomTimers(ROOM);
       activeGames.delete(ROOM);
     });
+  };
+
+  test("deals the next round at once, rather than waiting out the deadline", async (t) => {
+    fullRow(t);
 
     assert.equal(await rehydrateClaimed(t, recordingRuntime().rt, ROOM, "alice"), "restored");
     const game = activeGames.get(ROOM)!;
     assert.equal(game.gameState.roundOver, false, "the restored table did not deal the round every seat voted for");
     assert.deepEqual(game.rematchVotes, new Set());
     assert.equal(game.roundsPlayed, 1);
+  });
+
+  test("whose deal throws is still restored, with its votes, and leaves the deal to the vote deadline", async (t) => {
+    fullRow(t);
+    const { rt } = recordingRuntime({
+      store: {
+        rooms: {
+          ...roomStore,
+          getRoomById: async () => {
+            throw new Error("planted: the deal's room read failed");
+          },
+        },
+      },
+    });
+
+    assert.equal(await rehydrateClaimed(t, rt, ROOM, "alice"), "restored");
+    const game = activeGames.get(ROOM)!;
+    assert.equal(game.gameState.roundOver, true);
+    assert.deepEqual(game.rematchVotes, new Set(["alice", "bob"]));
+    assert.ok(pending("voteDeadline", ROOM), "nothing is left to deal the round the votes asked for");
   });
 });
