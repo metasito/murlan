@@ -14,8 +14,8 @@ const YEAR_S = 31_536_000;
  * root can be another version. Throws unless it is the version CANVASKIT_URL names, because that URL is
  * cached as immutable.
  */
-export function canvasKitDir(skiaPackageJson = SKIA_PACKAGE): string {
-  const dir = path.dirname(createRequire(skiaPackageJson).resolve("canvaskit-wasm/bin/full/canvaskit.wasm"));
+export function canvasKitDir(wasm = createRequire(SKIA_PACKAGE).resolve("canvaskit-wasm/bin/full/canvaskit.wasm")): string {
+  const dir = path.dirname(wasm);
   const { version } = JSON.parse(readFileSync(path.join(dir, "..", "..", "package.json"), "utf8")) as { version: string };
   if (version !== CANVASKIT_VERSION)
     throw new Error(`canvaskit-wasm ${version} is installed for skia, but CANVASKIT_URL names ${CANVASKIT_VERSION}`);

@@ -102,12 +102,10 @@ test("the served copy is the one skia resolves, at the version in CANVASKIT_URL"
 test("a copy at another version than CANVASKIT_URL names refuses to be served", () => {
   const fake = mkdtempSync(path.join(tmpdir(), "murlan-skia-"));
   try {
-    const kit = path.join(fake, "node_modules", "canvaskit-wasm");
-    mkdirSync(path.join(kit, "bin", "full"), { recursive: true });
-    writeFileSync(path.join(kit, "package.json"), JSON.stringify({ name: "canvaskit-wasm", version: "0.41.1" }));
-    writeFileSync(path.join(kit, "bin", "full", "canvaskit.wasm"), "");
-    writeFileSync(path.join(fake, "package.json"), JSON.stringify({ name: "@shopify/react-native-skia" }));
-    assert.throws(() => canvasKitDir(path.join(fake, "package.json")), /0\.41\.1.*0\.41\.0|0\.41\.0.*0\.41\.1/);
+    mkdirSync(path.join(fake, "bin", "full"), { recursive: true });
+    writeFileSync(path.join(fake, "package.json"), JSON.stringify({ name: "canvaskit-wasm", version: "0.41.1" }));
+    writeFileSync(path.join(fake, "bin", "full", "canvaskit.wasm"), "");
+    assert.throws(() => canvasKitDir(path.join(fake, "bin", "full", "canvaskit.wasm")), /0\.41\.1.*0\.41\.0|0\.41\.0.*0\.41\.1/);
   } finally {
     rmSync(fake, { recursive: true, force: true });
   }

@@ -6,6 +6,7 @@ import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../h
 import { mountedRoutes } from "../helpers/mountedRoutes.ts";
 import { HTTP } from "../../shared/http.ts";
 import { LEGAL_PAGES } from "../../shared/legalPages.ts";
+import { CANVASKIT_URL } from "../../lib/canvaskit.ts";
 
 /** Every route outside the player API, each answered on purpose without the contract. */
 const NON_API = new Set([
@@ -18,6 +19,7 @@ const NON_API = new Set([
   ...Object.values(LEGAL_PAGES).map((path) => `GET ${path}`),
   "GET /admin",
   "GET /api/admin/version",
+  `GET ${CANVASKIT_URL}canvaskit.wasm`,
   // configureWebBuild mounts one or the other, as dist/ exists or not.
   "GET *path",
   "GET /",
