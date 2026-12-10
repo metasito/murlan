@@ -79,7 +79,7 @@ describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipM
     sockets.push(hostOnB);
     assert.deepEqual(await hostOnB.timeout(5_000).emitWithAck("game:rejoin", { roomId: room.roomId }), { ok: true });
     assert.ok(await hostLeftA, "the host's socket on the owner was not replaced");
-    return { owner, room, host: hostOnB, guest: guest.socket };
+    return { owner, room, host: hostOnB, guest: guest.socket, humans: [host.user.id, guest.user.id] };
   }
 
   test("plays its bot and AFK turns on at a peer, woken by nothing but the owner being gone", { timeout: 120_000 }, async () => {
@@ -106,22 +106,20 @@ describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipM
     assert.equal(await scraped("table_takeovers_total") - takeoversBefore, 1, "the peer did not take the table over exactly once");
   });
 
-  test("between rounds, runs out its vote deadline at a peer and deals on", { timeout: 180_000 }, async (t) => {
+  test("between rounds, runs out its next-round vote deadline at a peer", { timeout: 180_000 }, async (t) => {
     // A deadline at the owner that never runs out before the kill.
-    const { owner, room, host, guest } = await tableOwnedElsewhere("v", { MURLAN_VOTE_DEADLINE_MS: String(CLOCK_CEILING_MS) });
+    const { owner, room, host, guest, humans } = await tableOwnedElsewhere("v", { MURLAN_VOTE_DEADLINE_MS: String(CLOCK_CEILING_MS) });
     process.env.MURLAN_VOTE_DEADLINE_MS = String(VOTE_DEADLINE_MS);
     t.after(() => delete process.env.MURLAN_VOTE_DEADLINE_MS);
     await playRoundOut([host, guest], () => host.emit("game:rejoin", { roomId: room.roomId }), 90_000);
-    assert.deepEqual(await host.timeout(5_000).emitWithAck("game:rematch_vote", { wants: true }), { ok: true });
-    const states: { at: number; state: WireGameState }[] = [];
-    host.on("game:state", (state: WireGameState) => states.push({ at: performance.now(), state }));
+    const seated = async () =>
+      (await observer.query("SELECT 1 FROM room_players WHERE room_id = $1 AND user_id = ANY($2)", [room.roomId, humans])).rowCount;
+    assert.equal(await seated(), 2, "a seat went before the owner died");
+    const takeoversBefore = await scraped("table_takeovers_total");
 
     await stopInstance(owner.child);
-    const killedAt = performance.now();
-    await eventually(
-      () => states.some((s) => s.at > killedAt && s.state.roundOver === false),
-      "the next round to be dealt after the owner died",
-      RESUMED_WITHIN_MS + VOTE_DEADLINE_MS
-    );
+    // Nobody votes, so the deadline releases both seats (docs/GAME-RULES.md § Decisions): the one sign its clock ran.
+    await eventually(async () => (await seated()) === 0, "the vote deadline to run out after the owner died", RESUMED_WITHIN_MS + VOTE_DEADLINE_MS);
+    assert.equal(await scraped("table_takeovers_total") - takeoversBefore, 1, "the peer did not take the table over exactly once");
   });
 });
