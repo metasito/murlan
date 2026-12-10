@@ -197,11 +197,11 @@ describe("store reads select only what their callers use", { skip: hasDatabase()
   });
 
   test("the orphan sweep reads seat ids, never an envelope, and only of rows it could resume or owes a commit", async () => {
-    const envelope = (schemaVersion: unknown, roundOver: unknown, playerMap: unknown, pendingResults?: unknown[]) => ({
+    const envelope = (schemaVersion: unknown, roundOver: unknown, playerMap: unknown, pendingResults?: unknown[], matchOver = false) => ({
       schemaVersion,
       joinCode: "AAAAAA",
       gameState: { roundOver, hands: [[{ id: "c1", suit: "hearts", rank: 3 }]] },
-      match: { playerMap, scores: {} },
+      match: { playerMap, scores: {}, matchOver },
       ...(pendingResults ? { pendingResults } : {}),
     });
     const rows: [string, unknown][] = [
@@ -214,6 +214,8 @@ describe("store reads select only what their callers use", { skip: hasDatabase()
       ["between-rounds", envelope(GAME_SCHEMA_VERSION, true, { 0: "ana" })],
       ["between-rounds-settled", envelope(GAME_SCHEMA_VERSION, true, { 0: "ana" }, [])],
       ["between-rounds-owed", envelope(GAME_SCHEMA_VERSION, true, { 0: "gent" }, [{ round: 1 }])],
+      ["match-over", envelope(GAME_SCHEMA_VERSION, true, { 0: "ana" }, [], true)],
+      ["match-over-owed", envelope(GAME_SCHEMA_VERSION, true, { 0: "ilir" }, [{ round: 3 }], true)],
       ["live-owed", envelope(GAME_SCHEMA_VERSION, false, { 0: "hana" }, [{ round: 1 }])],
       ["too-old", envelope(OLDEST_GAME_SCHEMA_VERSION - 1, false, { 0: "ana" })],
       ["too-new", envelope(GAME_SCHEMA_VERSION + 1, false, { 0: "ana" })],
@@ -232,14 +234,17 @@ describe("store reads select only what their callers use", { skip: hasDatabase()
     assert.deepEqual(
       [...result].sort((a, b) => (a.roomId < b.roomId ? -1 : 1)),
       [
-        { roomId: "between-rounds-owed", userIds: ["gent"], roundOver: true, pending: true },
-        { roomId: "live", userIds: ["ana", "besi", "cara"], roundOver: false, pending: false },
-        { roomId: "live-owed", userIds: ["hana"], roundOver: false, pending: true },
-        { roomId: "map-not-object", userIds: [], roundOver: false, pending: false },
-        { roomId: "odd-seats", userIds: ["edi"], roundOver: false, pending: false },
-        { roomId: "oldest", userIds: ["dren"], roundOver: false, pending: false },
-        { roomId: "seatless", userIds: [], roundOver: false, pending: false },
-        { roomId: "with-move-log", userIds: ["fana"], roundOver: false, pending: false },
+        { roomId: "between-rounds", userIds: ["ana"], matchOver: false, pending: false },
+        { roomId: "between-rounds-owed", userIds: ["gent"], matchOver: false, pending: true },
+        { roomId: "between-rounds-settled", userIds: ["ana"], matchOver: false, pending: false },
+        { roomId: "live", userIds: ["ana", "besi", "cara"], matchOver: false, pending: false },
+        { roomId: "live-owed", userIds: ["hana"], matchOver: false, pending: true },
+        { roomId: "map-not-object", userIds: [], matchOver: false, pending: false },
+        { roomId: "match-over-owed", userIds: ["ilir"], matchOver: true, pending: true },
+        { roomId: "odd-seats", userIds: ["edi"], matchOver: false, pending: false },
+        { roomId: "oldest", userIds: ["dren"], matchOver: false, pending: false },
+        { roomId: "seatless", userIds: [], matchOver: false, pending: false },
+        { roomId: "with-move-log", userIds: ["fana"], matchOver: false, pending: false },
       ]
     );
   });

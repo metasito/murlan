@@ -480,7 +480,7 @@ describe("restoring a table from active_games", () => {
 });
 
 describe("the sweep for tables nobody holds", () => {
-  const live = (_roomId: string, over: Partial<GameState> = {}) =>
+  const live = (_roomId: string, over: Partial<GameState> = {}, matchOver = false) =>
     packPersistedState(
       { ...overHand([human("player_0", "Ana"), human("player_1", "Besi")], []), roundOver: false, ...over },
       {},
@@ -495,7 +495,7 @@ describe("the sweep for tables nobody holds", () => {
         maxPlayers: 2,
         roundsPlayed: 0,
         endedByVote: false,
-        matchOver: false,
+        matchOver,
       },
       { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [] }
     );
@@ -521,8 +521,12 @@ describe("the sweep for tables nobody holds", () => {
     assert.deepEqual(await sweep(useCluster(t, [["r1", live("r1")]], ["stranger"])), []);
   });
 
-  test("leaves a table between rounds alone: the vote deadline wakes it", async (t) => {
-    assert.deepEqual(await sweep(useCluster(t, [["r1", live("r1", { roundOver: true })]], ["besi"])), []);
+  test("wakes a table between the rounds of a match: its vote deadline died with its owner", async (t) => {
+    assert.deepEqual(await sweep(useCluster(t, [["r1", live("r1", { roundOver: true })]], ["besi"])), [{ kind: "resume", roomId: "r1", userId: "besi" }]);
+  });
+
+  test("leaves a finished match alone: no clock runs at it", async (t) => {
+    assert.deepEqual(await sweep(useCluster(t, [["r1", live("r1", { roundOver: true }, true)]], ["besi"])), []);
   });
 
   test("leaves a row it cannot restore alone", async (t) => {

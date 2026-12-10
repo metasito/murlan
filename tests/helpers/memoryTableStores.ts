@@ -52,16 +52,15 @@ export function useMemoryTableStores(t: TestContext, seed: MemoryTableSeed = {})
     [...rows].flatMap(([roomId, stored]) => {
       const row = stored as {
         schemaVersion?: unknown;
-        gameState?: { roundOver?: unknown };
-        match?: { playerMap?: unknown };
+        match?: { playerMap?: unknown; matchOver?: unknown };
         pendingResults?: unknown[];
       };
       const version = row?.schemaVersion;
       const supported = typeof version === "number" && version >= OLDEST_GAME_SCHEMA_VERSION && version <= GAME_SCHEMA_VERSION;
-      const roundOver = row?.gameState?.roundOver === true;
+      const matchOver = row?.match?.matchOver === true;
       const pending = (row?.pendingResults?.length ?? 0) > 0;
-      return supported && (!roundOver || pending)
-        ? [{ roomId, userIds: Object.values(readPersistedPlayerMap(row.match?.playerMap)), roundOver, pending }]
+      return supported && (!matchOver || pending)
+        ? [{ roomId, userIds: Object.values(readPersistedPlayerMap(row.match?.playerMap)), matchOver, pending }]
         : [];
     })
   );

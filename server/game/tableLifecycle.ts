@@ -243,12 +243,12 @@ export async function resumeOrphanedTables(rt: TableRuntime): Promise<void> {
     if (isShuttingDown()) return;
     await settleOrphanedResults(rt, row.roomId);
   }
-  const asleep = rows.filter((row) => !row.roundOver && !activeGames.has(row.roomId));
+  const asleep = rows.filter((row) => !row.matchOver && !activeGames.has(row.roomId));
   if (asleep.length === 0) return;
   const online = await rt.presence.onlineAmong([...new Set(asleep.flatMap((row) => row.userIds))]);
   if (!online) return;
   for (const row of asleep) {
-    if (row.roundOver || activeGames.has(row.roomId) || isShuttingDown()) continue;
+    if (activeGames.has(row.roomId) || isShuttingDown()) continue;
     const userId = row.userIds.find((id) => online.has(id));
     if (userId === undefined) continue;
     await rt.route({ kind: "resume", roomId: row.roomId, userId });
