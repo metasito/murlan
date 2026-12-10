@@ -31,6 +31,7 @@ describe("a waiting-room seat held on an instance killed outright", { skip: hasD
   let peer: TestServer;
   const killed: Instance[] = [];
   const sockets: TestSocket[] = [];
+  const saved = Object.fromEntries(Object.keys(env).map((name) => [name, process.env[name]]));
 
   before(async () => {
     Object.assign(process.env, env);
@@ -41,6 +42,10 @@ describe("a waiting-room seat held on an instance killed outright", { skip: hasD
     for (const s of sockets) s.close();
     for (const i of killed) i.child.kill("SIGKILL");
     await peer?.stop().catch(() => {});
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   });
 
   const seated = async (roomId: string) => (await roomStore.getRoomPlayers(roomId)).map((p) => p.userId);
@@ -96,7 +101,7 @@ describe("a waiting-room seat held on an instance killed outright", { skip: hasD
     back.emit("room:rejoin", { code: room.code });
     await rejoined;
 
-    await new Promise((resolve) => setTimeout(resolve, lobbyGraceMs() + 2_000));
+    assert.equal(pending("lobbyGrace", seatKey(room.roomId, guest.user.id)), false, "the rejoin left the sweep's grace to run out");
     assert.ok((await seated(room.roomId)).includes(guest.user.id), "a player back inside the grace lost the seat");
   });
 });

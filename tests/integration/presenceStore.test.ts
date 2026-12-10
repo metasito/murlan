@@ -191,11 +191,15 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     leaving.record("early", "s-early");
     leaving.record("gone", "s-gone");
     leaving.record("back", "s-back");
+    leaving.seat("s-gone", "room-l");
     await eventually(async () => (await peer.locate(["early", "gone", "back"])).size === 3, "the entries");
+    await eventually(async () => (await probe.exists(c.key("table:s-gone"))) === 1, "the seat");
     const reported: string[] = [];
+    const seats: [string, string][] = [];
     let leftAt: Date | null = null;
-    peer.onLost((ids, at) => {
+    peer.onLost((ids, at, _, sat) => {
       reported.push(...ids);
+      seats.push(...sat);
       leftAt = at;
     });
 
@@ -222,6 +226,8 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.deepEqual([...(await peer.shownOnline(["gone"]))], ["gone"], "a departure was shown offline before the sweep that tells its friends");
     await peer.beat();
     assert.deepEqual(reported, ["gone"]);
+    assert.deepEqual(seats, [], "a seat a left instance's own disconnect already dropped was dropped again");
+    assert.equal(await probe.exists(c.key("table:s-gone")), 0, "the swept socket's seat outlived its sweep");
     assert.deepEqual([...(await peer.shownOnline(["gone"]))], [], "a reported departure is still shown online");
     const said = leftAt as Date | null;
     assert.ok(said && Math.abs(said.getTime() - leaveAt) < 2_000, `the sweep said the instance left at ${said?.toISOString()}`);
