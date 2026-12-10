@@ -279,6 +279,33 @@ describe("a seat lost", () => {
     assert.equal(pending("disconnect", "besi"), false);
   });
 
+  describe("after a rejoin on a newer socket", () => {
+    async function rejoinedOn(t: TestContext, socketId: string) {
+      t.after(installClock(fakeClock()));
+      useMemoryTableStores(t);
+      t.mock.method(roomStore, "upsertRoomPlayer", async () => {});
+      const harness = recordingRuntime();
+      live();
+      await applyTableAction(harness.rt, act({ kind: "rejoin", userId: "besi", socketId }));
+      harness.sent.length = 0;
+      return harness;
+    }
+
+    test("the older socket's drop, landing before the new one is at the table, announces nothing", async (t) => {
+      const { rt, sent } = await rejoinedOn(t, "s2");
+      assert.deepEqual(await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", socketId: "s1" })), { ok: true });
+      assert.deepEqual(sent, []);
+      assert.equal(pending("disconnect", "besi"), false);
+    });
+
+    test("the drop of the socket they rejoined with holds the seat under the grace", async (t) => {
+      const { rt, sent } = await rejoinedOn(t, "s2");
+      await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", socketId: "s2" }));
+      assert.equal(pending("disconnect", "besi"), true);
+      assert.equal(disconnects(sent).length, 1);
+    });
+  });
+
   test("mid-round a socket in another room is not back", async (t) => {
     t.after(installClock(fakeClock()));
     const { rt, cluster } = recordingRuntime();
