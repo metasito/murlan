@@ -202,6 +202,7 @@ export const gameStateSchema = z.looseObject({
   playedRanks: z.array(z.number()),
   openingCard: card.nullable(),
   turn: z.string(),
+  turnRemainingMs: z.number().optional(),
 });
 
 /** One seat's line on the end-of-round scoreboard, in every identity it is indexed by. */

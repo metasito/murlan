@@ -145,9 +145,11 @@ export function msUntil(deadlineMs: number | undefined): number {
   return deadlineMs === undefined ? 0 : Math.max(0, deadlineMs - now());
 }
 
+const wholeSeconds = (ms: number) => Math.ceil(ms / 1000);
+
 /** Whole seconds left on a deadline, rounded up. */
 export function secondsUntil(deadlineMs: number | undefined): number {
-  return Math.ceil(msUntil(deadlineMs) / 1000);
+  return wholeSeconds(msUntil(deadlineMs));
 }
 
 /**
@@ -156,7 +158,8 @@ export function secondsUntil(deadlineMs: number | undefined): number {
  * clock already over. `turnSecondsRemaining` is for a bundle before protocol 23.
  */
 export function turnDeadlineOf(deadlineMs: number | undefined): TurnDeadline {
-  return { turnDeadlineMs: deadlineMs, turnSecondsRemaining: secondsUntil(deadlineMs), turnRemainingMs: msUntil(deadlineMs) };
+  const ms = msUntil(deadlineMs);
+  return { turnDeadlineMs: deadlineMs, turnSecondsRemaining: wholeSeconds(ms), turnRemainingMs: ms };
 }
 
 /** Keyed per room, so one account can hold a seat in only one lobby. */

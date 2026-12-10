@@ -241,7 +241,9 @@ can't be armed once and then silently stop covering later turns.
 `game:turn_deadline` carry `turnRemainingMs` (`turnDeadlineOf`, `server/game/gameTimers.ts`), and
 the turn chip counts it down from the message's arrival (`remainingMsOf`, `shared/protocol.ts`).
 A device's clock skew therefore never moves the chip, and it reaches zero no earlier than the
-server's deadline: it runs late by the delivery delay alone. It shows whole seconds rounded up
+server's deadline. It runs late by the delivery delay, plus any time a state waited queued
+behind one the client had not yet acknowledged (`server/socket/delivery.ts`), since the time left
+is measured when the state is built. It shows whole seconds rounded up
 (`wholeSeconds`, `components/table/countdown.ts`). `turnDeadlineMs` rides along as a reset key
 only; `turnSecondsRemaining` is still sent for bundles before protocol 23.
 

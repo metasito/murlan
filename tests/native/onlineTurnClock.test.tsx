@@ -5,6 +5,7 @@ import { renderApp, renderAppHook } from './harness/renderApp';
 import { wire } from './harness/wire';
 
 import type { TurnTimerConfig } from '@/components/turnTimerUi';
+import type { WireGameState } from '@/shared/protocol';
 import { useOnlineTurnClock } from '@/context/onlineGameHooks';
 import { state } from '../support/game';
 
@@ -51,7 +52,7 @@ describe("the online turn clock's window", () => {
 
   it('never takes a state whose milliseconds are not a number', async () => {
     const view = await mount();
-    const bad = { ...wire(state(), 0, { turnDeadlineMs: 1000, turnSecondsRemaining: 3 }), turnRemainingMs: '2100' };
+    const bad = { ...wire(state(), 0, { turnDeadlineMs: 1000, turnSecondsRemaining: 3 }), turnRemainingMs: '2100' } as unknown as WireGameState;
     await view.socket().deliver('game:state', bad, () => {});
     expect(view.result.current.turnRemainingMs).toBe(0);
     await view.unmount();
