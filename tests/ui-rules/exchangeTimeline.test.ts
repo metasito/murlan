@@ -133,6 +133,11 @@ test("a one-way exchange ends on the beat after the choice would have opened, wh
   }
 });
 
+test("a one-way exchange at full motion ends at the instant the browser spec once waited for", () => {
+  assert.equal(oneWayEndsAt(false), 6744);
+  assert.equal(oneWayEndsAt(true), 4244);
+});
+
 test("the server's gates hold a one-way loser's first move until the client's ceremony has ended, and no more than a read past it", () => {
   for (const dealt of [[27, 27], [18, 18, 18], [14, 14, 13, 13]]) {
     for (const offset of [0, Motion.duration.reveal]) {
