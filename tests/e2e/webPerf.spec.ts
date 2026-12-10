@@ -12,6 +12,8 @@
 // `npm run perf:web`, and see docs/WEB-PERF.md for what the numbers mean and
 // what to compare them against.
 import { loadavg } from "node:os";
+import path from "node:path";
+import { build } from "esbuild";
 import type { CDPSession, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, startOfflineGame } from "./helpers/navigation";
@@ -54,9 +56,11 @@ interface RenderReport {
 
 interface FrameReport extends Partial<RenderReport> {
   frames: number;
-  /** Main-thread milliseconds a second, from CDP's `Performance.getMetrics`. */
+  /** Main-thread milliseconds a second, from CDP's `Performance.getMetrics`; of them, script, style recalculation and layout. */
   taskMsPerS: number;
   scriptMsPerS: number;
+  styleMsPerS: number;
+  layoutMsPerS: number;
   /** Presented frames per second over the window; 60 is a table holding the display's rate. */
   fps: number;
   /** Milliseconds between presented frames — 16.7 is one frame at 60fps. */
@@ -83,6 +87,34 @@ const PHONE_CPU_RATE = 4;
 
 const throttles = new WeakMap<Page, CDPSession>();
 
+/** A `game:state` emit as socket.io frames it, with or without an ack id. */
+const GAME_STATE_FRAME = /^42\d*\["game:state"/;
+
+/** Whole four-bot rounds, each move's choice timed around the call both tables make. */
+const BOT_TIMING_ROUNDS = 20;
+const BOT_TIMING_ENTRY = `
+import { mulberry32, simulateMatch } from "./simulate.ts";
+import { autoMoveForSeat } from "./autoMove.ts";
+globalThis.murlanTimeBotMoves = (rounds) => {
+  const ms = [];
+  for (let seed = 1; seed <= rounds; seed++)
+    simulateMatch({
+      seed,
+      players: ["A", "B", "C", "D"].map((name) => ({ name, type: "bot" })),
+      gameMode: "free_for_all",
+      length: "single",
+      botRng: mulberry32,
+      move: (state, seat, botRng) => {
+        const from = performance.now();
+        const move = autoMoveForSeat(state, seat, "bot", botRng);
+        ms.push(performance.now() - from);
+        return move;
+      },
+    });
+  return ms;
+};
+`;
+
 /** One session a page: a throttle is that session's own override, so a second session's would not replace it. */
 async function throttleCpu(page: Page, rate: number): Promise<void> {
   const cdp = throttles.get(page) ?? (await page.context().newCDPSession(page));
@@ -102,7 +134,7 @@ async function startRecording(page: Page): Promise<{ stop(): Promise<FrameReport
   const metrics = async () => {
     const { metrics: all } = await cdp.send("Performance.getMetrics");
     const of = (name: string) => all.find((m) => m.name === name)?.value ?? 0;
-    return { at: Date.now(), task: of("TaskDuration"), script: of("ScriptDuration") };
+    return { at: Date.now(), task: of("TaskDuration"), script: of("ScriptDuration"), style: of("RecalcStyleDuration"), layout: of("LayoutDuration") };
   };
   if (SKIA) {
     await startRenderCounts(page);
@@ -135,7 +167,8 @@ async function startRecording(page: Page): Promise<{ stop(): Promise<FrameReport
       const to = await metrics();
       const seconds = (to.at - from.at) / 1000;
       const perS = (n: number | undefined) => +((n ?? 0) / seconds).toFixed(1);
-      const cost = { taskMsPerS: perS((to.task - from.task) * 1000), scriptMsPerS: perS((to.script - from.script) * 1000) };
+      const msPerS = (key: "task" | "script" | "style" | "layout") => perS((to[key] - from[key]) * 1000);
+      const cost = { taskMsPerS: msPerS("task"), scriptMsPerS: msPerS("script"), styleMsPerS: msPerS("style"), layoutMsPerS: msPerS("layout") };
       const render = SKIA ? await renderReport(page, perS) : {};
       const frames = await page.evaluate(() => {
         const rec = (window as unknown as {
@@ -190,6 +223,27 @@ async function renderReport(page: Page, perS: (n: number | undefined) => number)
     felts,
     feltKs,
   };
+}
+
+/**
+ * Elements one face card and one card back bring to the document: the subtree of the outermost
+ * ancestor of its `card-box` that holds no other card, so the card's shadow and wrappers count.
+ */
+async function cardNodes(page: Page) {
+  return page.evaluate(() => {
+    const CARD = '[data-testid="card-box"], [data-testid="card-box-back"]';
+    const own = (box: Element) => {
+      let root = box;
+      while (root.parentElement && root.parentElement.querySelectorAll(CARD).length === 1) root = root.parentElement;
+      return root.querySelectorAll("*").length + 1;
+    };
+    const of = (testId: string) => {
+      // The median: a lone card in a pile climbs into the pile's own wrappers.
+      const sizes = [...document.querySelectorAll(`[data-testid="${testId}"]`)].map(own).sort((a, b) => a - b);
+      return { count: sizes.length, nodes: sizes[Math.floor(sizes.length / 2)] ?? 0, smallest: sizes[0] ?? 0, largest: sizes.at(-1) ?? 0 };
+    };
+    return { face: of("card-box"), back: of("card-box-back"), domNodes: document.querySelectorAll("*").length };
+  });
 }
 
 async function record(page: Page, ms: number): Promise<FrameReport> {
@@ -398,10 +452,14 @@ test.describe("web frame performance", () => {
     await page.waitForTimeout(2_000);
     await skiaFelt(page);
     const idle = await record(page, 2_000);
+    const nodes = await cardNodes(page);
 
     perfLine("deal", deal);
     perfLine("idle", idle);
+    perfLine("card-nodes", nodes);
     expectSkia(idle, "the settled table");
+    expect(nodes.face.count, "no face card was found to count").toBeGreaterThan(0);
+    expect(nodes.back.count, "no card back was found to count").toBeGreaterThan(0);
 
     // The only assertions are anti-vacuity ones. A threshold here would be the
     // flaky gate this was explicitly not to become — the numbers above are the
@@ -583,8 +641,31 @@ test.describe("web frame performance", () => {
     expect(round.frames, "no frames were observed through the round").toBeGreaterThan(100);
   });
 
+  test("times the bot's move choice at phone speed", async ({ page }) => {
+    test.setTimeout(5 * 60_000);
+    const { outputFiles } = await build({
+      stdin: { contents: BOT_TIMING_ENTRY, resolveDir: path.resolve(__dirname, "../../lib/game"), loader: "ts" },
+      bundle: true,
+      format: "iife",
+      platform: "browser",
+      write: false,
+    });
+    await page.setContent("<!doctype html><title>bot move timing</title>");
+    await page.addScriptTag({ content: outputFiles[0]!.text });
+    await throttleCpu(page, PHONE_CPU_RATE);
+    const ms = await page.evaluate(
+      (rounds) => (globalThis as unknown as { murlanTimeBotMoves(rounds: number): number[] }).murlanTimeBotMoves(rounds),
+      BOT_TIMING_ROUNDS
+    );
+    expect(ms.length, "no bot move was timed").toBeGreaterThan(BOT_TIMING_ROUNDS * 20);
+    const sorted = [...ms].sort((a, b) => a - b);
+    const at = (q: number) => +sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))]!.toFixed(2);
+    perfLine("bot-move-4x", { moves: ms.length, p50: at(0.5), p95: at(0.95), p99: at(0.99), worst: at(1), over16ms: ms.filter((t) => t > 16.7).length });
+  });
+
   test("records a settled online table", async ({ browser, baseURL }) => {
     test.setTimeout(3 * 60_000);
+    const stateFrames = new Map<Page, number[]>();
     const table = await openOnlineTable(browser, baseURL!, {
       playerCount: 2,
       gameMode: "free_for_all",
@@ -592,6 +673,11 @@ test.describe("web frame performance", () => {
       deviceScaleFactor: SKIA ? 1 : 3,
       motion: true,
       prepare: async (seat) => {
+        const sizes: number[] = [];
+        stateFrames.set(seat, sizes);
+        seat.on("websocket", (ws) =>
+          ws.on("framereceived", ({ payload }) => void (GAME_STATE_FRAME.test(String(payload)) && sizes.push(Buffer.byteLength(payload))))
+        );
         if (!SKIA) return;
         await countRenders(seat);
         await skiaOnSoftware(seat);
@@ -602,6 +688,14 @@ test.describe("web frame performance", () => {
       await skiaFelt(table.page);
       const onlineIdle = await record(table.page, 2_000);
       perfLine("online-idle", onlineIdle);
+      const sizes = stateFrames.get(table.page) ?? [];
+      perfLine("game-state-bytes", {
+        events: sizes.length,
+        mean: sizes.length ? Math.round(sizes.reduce((a, b) => a + b, 0) / sizes.length) : 0,
+        smallest: Math.min(...sizes),
+        largest: Math.max(...sizes),
+      });
+      expect(sizes.length, "the viewer received no game:state frame").toBeGreaterThan(0);
       expectSkia(onlineIdle, "the settled online table");
       expect(onlineIdle.frames, "no frames were observed on the online table").toBeGreaterThan(20);
       expect(onlineIdle.domNodes, "the table never rendered").toBeGreaterThan(100);
