@@ -211,7 +211,7 @@
   },
   "table_takeovers_total": {
     "type": "counter",
-    "help": "Tables this instance restored from active_games because no instance held them",
+    "help": "Tables this instance restored from active_games: one nobody held, one a peer handed off, or one a sweep resumed",
     "samples": {
       "table_takeovers_total": []
     }

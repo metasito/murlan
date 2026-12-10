@@ -223,7 +223,7 @@ export const afkMoves = new Counter({
 
 export const tableTakeovers = new Counter({
   name: "table_takeovers_total",
-  help: "Tables this instance restored from active_games because no instance held them",
+  help: "Tables this instance restored from active_games: one nobody held, one a peer handed off, or one a sweep resumed",
 });
 
 export const tableActionSeconds = new Histogram({
