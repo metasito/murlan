@@ -46,7 +46,7 @@ export async function isShownOnline(userId: string): Promise<boolean> {
 }
 
 /** Connected now, so a live socket will see what is emitted to it. Never rejects. */
-export function isOnline(userId: string): Promise<boolean> {
+export function isOnline(userId: string): Promise<boolean | null> {
   return presence().isOnline(userId);
 }
 

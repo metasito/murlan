@@ -20,8 +20,8 @@ test("a user with no socket here is offline when the store does not answer", asy
   assert.equal(await storeThatFails().isOnline("nobody-here"), false);
 });
 
-test("a user with no socket here is online when the store has an entry for them", async () => {
-  const presence = storePresence(async (ids) => new Map(ids.map((id) => [id, { instance: "b", socket: "s" }])));
+test("a user with no socket here is online when the store has an entry for them on a peer that is up", async () => {
+  const presence = storePresence(async (ids) => new Map(ids.map((id) => [id, { instance: "b", socket: "s" }])), undefined, async () => true);
   assert.equal(await presence.isOnline("elsewhere"), true);
 });
 
@@ -39,7 +39,7 @@ test("an account connected here is online and at its table here before the store
   });
   const presence = storePresence(async () => new Map());
   assert.deepEqual([...(await presence.onlineAmong([USER, "elsewhere"]))!], [USER]);
-  assert.deepEqual(await presence.tablePresence("room-here", [USER]), { online: new Set([USER]), atTable: new Set([USER]) });
+  assert.deepEqual(await presence.tablePresence("room-here", [USER]), { online: new Map([[USER, true]]), atTable: new Map([[USER, true]]) });
 });
 
 test("an account on a peer not both heard and subscribed leaves the answer open: killed, between subscriptions or just booted, it is read neither as connected nor as gone", async () => {

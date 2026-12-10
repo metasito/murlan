@@ -159,8 +159,8 @@ export function recordingRuntime(options: RecordingOptions = {}) {
       cluster.down
         ? null
         : {
-            online: new Set(userIds.filter((u) => cluster.online.has(u))),
-            atTable: new Set(userIds.filter((u) => cluster.atTable.get(u)?.has(roomId))),
+            online: new Map(userIds.filter((u) => cluster.online.has(u)).map((u) => [u, true] as const)),
+            atTable: new Map(userIds.filter((u) => cluster.atTable.get(u)?.has(roomId)).map((u) => [u, true] as const)),
           },
     onlineAmong: async (userIds) => (cluster.down ? null : new Set(userIds.filter((u) => cluster.online.has(u)))),
     shownAmong: async (userIds) => new Set(userIds.filter((u) => (cluster.down ? userSocketMap.has(u) : cluster.online.has(u)))),

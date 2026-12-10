@@ -112,7 +112,7 @@ async function seatLostAction(
   if (action.connectedAt !== undefined && rejoined !== undefined && action.connectedAt < rejoined) return OK;
   // Only a socket back in this room counts: one elsewhere in the cluster
   // cannot play this seat.
-  if (await rt.presence.isAtTable(userId, roomId)) return OK;
+  if ((await rt.presence.isAtTable(userId, roomId)) !== false) return OK;
   const seat = seatOfUser(game.playerMap, userId);
   if (seat === null) return { ok: false, code: "NOT_SEATED" };
 
@@ -163,7 +163,7 @@ export function armSeatGrace(
         // Asked of the cluster, not of this process: the instance that owns a
         // table need not be the one holding the player's socket. Back at this
         // table, not merely online: a socket in the lobby cannot play the seat.
-        if (await rt.presence.isAtTable(userId, roomId)) return;
+        if ((await rt.presence.isAtTable(userId, roomId)) !== false) return;
         gracesExpired.inc({ grace: "disconnect" });
 
         await rt.store.rooms

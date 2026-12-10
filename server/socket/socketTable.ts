@@ -239,7 +239,7 @@ export function armLobbyGrace(
         // Back in *this* room, not merely back online: a player who reconnects
         // straight into a different lobby is no longer holding this seat, and
         // asking only whether they have a socket would leave it held.
-        if (await rt.presence.isAtTable(userId, roomId)) return;
+        if ((await rt.presence.isAtTable(userId, roomId)) !== false) return;
         gracesExpired.inc({ grace: "lobby" });
         await handleSeatRelease(rt, roomId, userId, { source: "disconnect" });
         logger.info({ userId, roomId }, "Lobby grace expired — seat released");
