@@ -1,10 +1,12 @@
-import { Counter, Gauge } from "@prometheus-io/client";
+import { Counter, Gauge, Histogram } from "@prometheus-io/client";
 import { pgConnectionHeadroom, poolMeters } from "../store/pool.ts";
 import { eventLoopDelayMs } from "./eventLoop.ts";
 import { now } from "../http/clock.ts";
-import { pendingResultsHeld } from "../game/gameRoom.ts";
+import { activeGames, pendingResultsHeld, userSocketMap } from "../game/gameRoom.ts";
 import { coalescedWrites } from "../game/roomWriteChain.ts";
 import { telemetryRowsDropped } from "./telemetryBatch.ts";
+import { SOCKET_CLOSE_REASONS } from "../../shared/events.ts";
+import { rejoinCode } from "../socket/rejoinFailure.ts";
 
 new Gauge({
   name: "event_loop_lag_p99_seconds",
@@ -162,6 +164,74 @@ function mirror(name: string, help: string, total: () => number): void {
     },
   });
 }
+
+new Gauge({
+  name: "tables_live",
+  help: "Tables this instance holds in memory",
+  collect() {
+    this.set(activeGames.size);
+  },
+});
+
+new Gauge({
+  name: "sockets_connected",
+  help: "Accounts with a socket on this instance, which holds one socket per account",
+  collect() {
+    this.set(userSocketMap.size);
+  },
+});
+
+const socketCloses = new Counter({
+  name: "socket_closes_total",
+  help: "Sockets closed on this instance, by Socket.IO's reason; a reason it never named before is `other`",
+  labelNames: ["reason"],
+});
+
+const CLOSE_REASONS: ReadonlySet<string> = new Set(SOCKET_CLOSE_REASONS);
+
+export function countSocketClose(reason: string): void {
+  socketCloses.inc({ reason: CLOSE_REASONS.has(reason) ? reason : "other" });
+}
+
+const rejoins = new Counter({
+  name: "rejoins_total",
+  help: "game:rejoin attempts answered, by the code the client was told; a client retries, so one return can count more than once",
+  labelNames: ["code"],
+});
+
+/** `OK` for a rejoin the table accepted, otherwise the refusal's code. */
+export function countRejoin(code: string): void {
+  rejoins.inc({ code: code === "OK" ? code : rejoinCode(code) });
+}
+
+export const gracesExpired = new Counter({
+  name: "graces_expired_total",
+  help: "Seats released because their player was not back when the grace ran out, by which grace",
+  labelNames: ["grace"],
+});
+
+export const seatBotTakeovers = new Counter({
+  name: "seat_bot_takeovers_total",
+  help: "Seats handed to a bot: a grace that ran out, or a player who left",
+});
+
+export const afkMoves = new Counter({
+  name: "afk_moves_total",
+  help: "Moves the server made for a player whose turn ran out, by whether it was a move or the exchange",
+  labelNames: ["move"],
+});
+
+export const tableTakeovers = new Counter({
+  name: "table_takeovers_total",
+  help: "Tables this instance restored from active_games because no instance held them",
+});
+
+export const tableActionSeconds = new Histogram({
+  name: "table_action_seconds",
+  help: "From a table action reaching the router to its outcome, forwarding and takeover included, by kind",
+  labelNames: ["kind"],
+  buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 4],
+});
 
 mirror("coalesced_writes_total", "Table snapshots replaced by a newer one before they were written", coalescedWrites);
 mirror(
