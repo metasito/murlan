@@ -107,6 +107,26 @@ describe('the turn countdown', () => {
     await r.unmount();
   });
 
+  // Online the window is the server's milliseconds left, rarely a whole second.
+  it('speaks and draws a window to the millisecond in whole seconds rounded up, reaching 0 only at its end', async () => {
+    const r = await render(clock(2.1, true));
+    const drawn = (n: number) => screen.queryByText(String(n), { includeHiddenElements: true });
+
+    expect(heard()).toBe(secondsLeft(3));
+    expect(drawn(3)).not.toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(2_099);
+    });
+    expect(drawn(1)).not.toBeNull();
+    expect(drawn(0)).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(drawn(0)).not.toBeNull();
+
+    await r.unmount();
+  });
+
   // Silence is not stillness: the number on the chip goes on falling once a
   // second while the region says nothing. What a reader hears for it is the
   // chip's own name, which `turnChipLabel.test.tsx` follows down.
