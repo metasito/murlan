@@ -237,6 +237,14 @@ single round.
 human or automated, lands through `tableMoves.ts` `commitMove`, which ends in `armTurn`, so it
 can't be armed once and then silently stop covering later turns.
 
+**The turn clock a table is told** is the time left, never the deadline: `game:state` and
+`game:turn_deadline` carry `turnRemainingMs` (`turnDeadlineOf`, `server/game/gameTimers.ts`), and
+the turn chip counts it down from the message's arrival (`remainingMsOf`, `shared/protocol.ts`).
+A device's clock skew therefore never moves the chip, and it reaches zero no earlier than the
+server's deadline: it runs late by the delivery delay alone. It shows whole seconds rounded up
+(`wholeSeconds`, `components/table/countdown.ts`). `turnDeadlineMs` rides along as a reset key
+only; `turnSecondsRemaining` is still sent for bundles before protocol 23.
+
 ## 4. Persistence
 
 - **`active_games`** (`shared/schema.ts`): one row per room, and only three columns —
