@@ -13,7 +13,7 @@ import { dealRound } from "./dealRound.ts";
 import type { TableAction } from "./tableActions.ts";
 import type { RehydrateOutcome } from "./tableRouter.ts";
 import { dealIfSeatLeftGateClosed, nextDealTallyStands, voteForNextDeal } from "./tableVotes.ts";
-import { beginDeal, endDeal, isDealing } from "./matchLedger.ts";
+import { beginDeal, endDeal, isDealing, matchStillPlayed } from "./matchLedger.ts";
 import { armSeatGrace } from "./tableHandlers.ts";
 import { claimRoom, enterTable, ownsRoom, releaseRoom } from "./gameOwnership.ts";
 import { inFlight } from "./tableRouter.ts";
@@ -253,7 +253,7 @@ export async function resumeOrphanedTables(rt: TableRuntime): Promise<boolean> {
     if (isShuttingDown()) return true;
     await settleOrphanedResults(rt, row.roomId);
   }
-  const asleep = rows.filter((row) => !row.matchOver && !activeGames.has(row.roomId));
+  const asleep = rows.filter((row) => matchStillPlayed(row) && !activeGames.has(row.roomId));
   if (asleep.length === 0) return true;
   const online = await rt.presence.onlineAmong([...new Set(asleep.flatMap((row) => row.userIds))]);
   if (!online) return false;

@@ -177,9 +177,11 @@ timers die with it, and a table whose players all sit on peers has nobody to act
 removes the dead instance from `instances` (`INSTANCE_TTL_MS` after its last beat, once
 cluster-wide; `onInstanceGone` in `server/store/presence.ts`) wakes the orphans at once
 (`wakeOrphans`): `resumeOrphanedTables` alone, never the finished-table sweep, which would dispose
-a table between rounds whose players that same sweep had just read offline. It takes each
+a finished match whose players that same sweep had just read offline. It takes each
 held-by-nobody table of a match still being played, mid-deal or between rounds, with a seat
-online through the ordinary `resume` route: the claim, then a fresh epoch. A pass that leaves a
+online through the ordinary `resume` route: the claim, then a fresh epoch. The finished-table
+sweep keeps exactly those tables, between rounds too, so the vote deadline judges their players;
+both ask `matchStillPlayed` (`server/game/matchLedger.ts`). A pass that leaves a
 table stranded (presence did not answer, or a resume was refused, as while a lock an owner that
 died without a FIN still holds) is run again on `WAKE_RETRY_MS`, about a minute in all, and then
 left to the periodic sweep. An instance shutting down sweeps no peer (`quiesce`), so the wake

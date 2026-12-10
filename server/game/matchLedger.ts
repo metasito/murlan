@@ -52,6 +52,15 @@ export function isDealing(game: OnlineGameState): boolean {
   return dealing.has(game);
 }
 
+/**
+ * A match its players are still owed — a round being played, or the next-round vote and its
+ * deadline — with a human seated to play it. The finished-table sweep keeps such a table and the
+ * orphan wake restores one; both ask here, in memory or from the row.
+ */
+export function matchStillPlayed(table: { matchOver: boolean; userIds: readonly string[] }): boolean {
+  return !table.matchOver && table.userIds.length > 0;
+}
+
 export function applyRoundFold(
   game: OnlineGameState,
   result: Pick<ResolveRoundEndResult, "cumulativeScores" | "matchTarget" | "matchOver">

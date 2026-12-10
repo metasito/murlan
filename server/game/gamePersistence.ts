@@ -1,7 +1,8 @@
 import { logger } from "../shared/logger.ts";
 import { commitRoundResults } from "./roundResults.ts";
 import { sweepRetention } from "./retention.ts";
-import { activeGames, audienceOf } from "./gameRoom.ts";
+import { activeGames, audienceOf, seatedVoters } from "./gameRoom.ts";
+import { matchStillPlayed } from "./matchLedger.ts";
 import { payload } from "../shared/payload.ts";
 import { now } from "../http/clock.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
@@ -286,7 +287,8 @@ let resuming: Promise<boolean> | null = null;
 export const WAKE_RETRY_MS = [2_000, 4_000, 8_000, 16_000, 32_000];
 
 /**
- * Drops finished tables nobody is still looking at.
+ * Drops finished tables nobody is still looking at: a table between rounds is its vote
+ * deadline's to judge (`matchStillPlayed`).
  *
  * "Nobody" is asked of presence, not of `userSocketMap`: the instance that
  * owns a table need not be the one holding its players' sockets, so a local
@@ -294,7 +296,9 @@ export const WAKE_RETRY_MS = [2_000, 4_000, 8_000, 16_000, 32_000];
  * their results screen. A store that did not answer disposes nothing.
  */
 export async function sweepFinishedTables(rt: TableRuntime): Promise<void> {
-  const finished = [...activeGames.entries()].filter(([, game]) => game.gameState.roundOver);
+  const finished = [...activeGames.entries()].filter(
+    ([, game]) => game.gameState.roundOver && !matchStillPlayed({ matchOver: game.matchOver, userIds: seatedVoters(game) })
+  );
   if (finished.length === 0) return;
   const connected = await rt.presence.onlineAmong([...new Set(finished.flatMap(([, game]) => Object.values(game.playerMap)))]);
   if (!connected) return;
