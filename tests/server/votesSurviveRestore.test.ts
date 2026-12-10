@@ -121,13 +121,14 @@ describe("a vote cast before a restore", () => {
 });
 
 describe("a table restored between rounds with every seated human's vote already cast", () => {
-  const fullRow = (t: TestContext) => {
+  const fullRow = (t: TestContext, match: Partial<OnlineGameState> = {}) => {
     const full = onlineTable({
       roomId: ROOM,
       roundsPlayed: 1,
       gameState: state({ players: [seat(0), seat(1)], roundOver: true, finishingOrder: ["p0", "p1"], playedRanks: aThreePlayed() }),
       playerMap: { 0: "alice", 1: "bob" },
       rematchVotes: new Set(["alice", "bob"]),
+      ...match,
     });
     t.after(() => {
       const live = activeGames.get(ROOM);
@@ -149,6 +150,26 @@ describe("a table restored between rounds with every seated human's vote already
     assert.equal(game.gameState.roundOver, false, "the restored table did not deal the round every seat voted for");
     assert.deepEqual(game.rematchVotes, new Set());
     assert.equal(game.roundsPlayed, 1);
+  });
+
+  test("at match end deals the next match at once, as the same tally does live", async (t) => {
+    useMemoryTableStores(t, fullRow(t, { matchOver: true }));
+
+    assert.equal(await rehydrateClaimed(t, recordingRuntime().rt, ROOM, "alice"), "restored");
+    const game = activeGames.get(ROOM)!;
+    assert.equal(game.gameState.roundOver, false, "the restored table did not deal the match every seat voted for");
+    assert.equal(game.matchOver, false);
+    assert.equal(game.roundsPlayed, 0, "the deal carried on the finished match rather than starting the next");
+    assert.deepEqual(game.rematchVotes, new Set());
+  });
+
+  test("at the end of a match ended by agreement deals nothing", async (t) => {
+    useMemoryTableStores(t, fullRow(t, { matchOver: true, endedByVote: true }));
+
+    assert.equal(await rehydrateClaimed(t, recordingRuntime().rt, ROOM, "alice"), "restored");
+    const game = activeGames.get(ROOM)!;
+    assert.equal(game.gameState.roundOver, true, "a match ended by agreement was dealt again");
+    assert.equal(game.matchOver, true);
   });
 
   test("whose deal throws is still restored, with its votes, and leaves the deal to the vote deadline", async (t) => {
