@@ -288,25 +288,38 @@ describe("a seat lost", () => {
       return recordingRuntime();
     }
 
-    async function rejoinOn(harness: ReturnType<typeof recordingRuntime>, socketId: string) {
-      await applyTableAction(harness.rt, act({ kind: "rejoin", userId: "besi", socketId }));
+    const s1 = { socketId: "s1", connectedAt: 1_000 };
+    const s2 = { socketId: "s2", connectedAt: 2_000 };
+    const s3 = { socketId: "s3", connectedAt: 3_000 };
+
+    async function rejoinOn(harness: ReturnType<typeof recordingRuntime>, socket: typeof s2) {
+      await applyTableAction(harness.rt, act({ kind: "rejoin", userId: "besi", ...socket }));
       harness.sent.length = 0;
     }
 
     test("the older socket's drop, landing before the new one is at the table, announces nothing", async (t) => {
       const harness = useTable(t);
-      await rejoinOn(harness, "s2");
+      await rejoinOn(harness, s2);
       const { rt, sent } = harness;
-      assert.deepEqual(await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", socketId: "s1" })), { ok: true });
+      assert.deepEqual(await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", ...s1 })), { ok: true });
       assert.deepEqual(sent, []);
       assert.equal(pending("disconnect", "besi"), false);
     });
 
     test("the drop of the socket they rejoined with holds the seat under the grace", async (t) => {
       const harness = useTable(t);
-      await rejoinOn(harness, "s2");
+      await rejoinOn(harness, s2);
       const { rt, sent } = harness;
-      await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", socketId: "s2" }));
+      await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", ...s2 }));
+      assert.equal(pending("disconnect", "besi"), true);
+      assert.equal(disconnects(sent).length, 1);
+    });
+
+    test("the drop of a newer socket that never rejoined holds the seat under the grace", async (t) => {
+      const harness = useTable(t);
+      await rejoinOn(harness, s2);
+      const { rt, sent } = harness;
+      await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", ...s3 }));
       assert.equal(pending("disconnect", "besi"), true);
       assert.equal(disconnects(sent).length, 1);
     });

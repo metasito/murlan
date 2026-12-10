@@ -177,6 +177,17 @@ describe('game:rejoin_failed', () => {
       await hook.unmount();
     });
 
+    it('a replaced session takes the notice down', async () => {
+      const hook = await mountRefused('TABLE_UNREACHABLE');
+      await exhaust(hook, refusal('TABLE_UNREACHABLE'));
+      expect(hook.result.current.notification?.sticky).toBe(true);
+
+      await live.deliver('socket:error', { code: 'SESSION_REPLACED', message: 'Signed in elsewhere' });
+
+      expect(hook.result.current.notification).toBeNull();
+      await hook.unmount();
+    });
+
     it('live state after the schedule is spent takes the notice down', async () => {
       const hook = await mountRefused('TABLE_UNREACHABLE');
       await exhaust(hook, refusal('TABLE_UNREACHABLE'));
