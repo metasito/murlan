@@ -423,6 +423,17 @@ describe("vacateSeat", () => {
     assert.equal(activeGames.has(ROOM), true);
   });
 
+  test("between rounds, the last person leaving closes the table, which no bot takes over", async () => {
+    const { rt } = setup();
+    seat({ ...afterOpening(dealt([0, 1, 2])), roundOver: true }, [2]);
+    const takeovers = await scraped("seat_bot_takeovers_total");
+
+    await vacateSeat(rt, ROOM, "cai");
+
+    assert.equal(activeGames.has(ROOM), false);
+    assert.equal((await scraped("seat_bot_takeovers_total")) - takeovers, 0);
+  });
+
   test("a walkout that leaves one person ends the match unplayed, and says who left and why", async () => {
     const { rt, events } = setup();
     seat(afterOpening(dealt([0, 1], undefined, 2)), [0, 1]);

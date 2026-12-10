@@ -52,5 +52,6 @@ test("the gate is exercised, not merely unviolated", () => {
     "app/_layout.tsx -> lib/diagnostics/BenchAutostart",
     "app/bench.tsx -> components/BenchScreen",
     "lib/diagnostics/index.ts -> lib/diagnostics/recorder",
+    "lib/diagnostics/index.ts -> lib/diagnostics/turnLag",
   ]);
 });
