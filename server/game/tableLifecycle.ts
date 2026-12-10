@@ -81,9 +81,9 @@ export async function rehydrateGame(
   activeGames.set(roomId, game);
   tableTakeovers.inc();
   logger.info({ roomId }, "Took over a table from active_games");
-  if (game.gameState.roundOver && !game.matchOver) {
+  if (game.gameState.roundOver) {
     // Not a grace: it vacates connected players too, so it needs no presence.
-    armVoteDeadline(rt, roomId);
+    if (!game.matchOver) armVoteDeadline(rt, roomId);
     // The row can hold a tally that had closed the gate when its owner went. A deal that throws
     // must not fail the restore: the table is live by now, and the deadline above deals it.
     await dealIfSeatLeftGateClosed(rt, roomId).catch((err: unknown) =>
