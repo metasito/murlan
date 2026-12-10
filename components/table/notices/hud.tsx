@@ -11,7 +11,7 @@ import { chipDrawsSeconds, urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } f
 import { NoticeDot, NoticeIcon, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
 import { noticeBox } from "../noticeModel";
 import { useClockFade } from "../useClockFade";
-import { useCountdown, useSecondsLeft, type CountdownClock } from "../countdown";
+import { useCountdown, useSecondsLeft, wholeSeconds, type CountdownClock } from "../countdown";
 
 const CONNECTION_TONE = { offline: "bad", reconnecting: "neutral", reconnected: "ok", back: "ok", lost: "bad" } as const;
 
@@ -159,7 +159,7 @@ export function WindowTurnChip({
   // already in it announces nothing, so the node has to outlive the turn.
   const announce = connection
     ? connection.text
-    : active && (timeLeft === seconds || timeLeft === threshold)
+    : active && (timeLeft === wholeSeconds(seconds * 1000) || timeLeft === threshold)
       ? tn("gameTable.a11ySecondsLeft", timeLeft)
       : "";
   const label = connection
