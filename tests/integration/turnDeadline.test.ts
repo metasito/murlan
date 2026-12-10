@@ -73,13 +73,14 @@ describe("turn deadline", { skip: hasDatabase() ? false : skipMessage() }, () =>
         clients[0].socket.emit("room:start", {});
         await armed;
 
-        const elapsedMs = 2500;
+        const elapsedMs = 2_400;
         clock.advance(elapsedMs);
 
         const rejoined = waitFor(clients[0].socket, "game:state");
         clients[0].socket.emit("game:rejoin", { roomId: room.roomId });
         const state = await rejoined;
 
+        assert.equal(state.turnRemainingMs, (AFK_SECONDS + OPENING_GRACE_SECONDS) * 1000 - elapsedMs);
         assert.equal(state.turnSecondsRemaining, Math.ceil(AFK_SECONDS + OPENING_GRACE_SECONDS - elapsedMs / 1000));
       } finally {
         restore();

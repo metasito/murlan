@@ -71,7 +71,7 @@ function seat(state: GameState, humans: readonly number[], overrides: Partial<On
 }
 
 const deadlines = (events: (name: string) => unknown[]) =>
-  events("game:turn_deadline") as { turnDeadlineMs: number | undefined; turnSecondsRemaining: number }[];
+  events("game:turn_deadline") as { turnDeadlineMs: number | undefined; turnSecondsRemaining: number; turnRemainingMs: number }[];
 
 describe("armTurn on a seat a person holds", () => {
   test("gives the person a clock of the AFK window and tells the room how long is left", () => {
@@ -83,7 +83,7 @@ describe("armTurn on a seat a person holds", () => {
     armTurn(rt, ROOM);
 
     assert.equal(game.turnDeadlineMs, clock.now() + AFK_MS);
-    assert.deepEqual(deadlines(events), [{ turnDeadlineMs: clock.now() + AFK_MS, turnSecondsRemaining: AFK_MS / 1000 }]);
+    assert.deepEqual(deadlines(events), [{ turnDeadlineMs: clock.now() + AFK_MS, turnSecondsRemaining: AFK_MS / 1000, turnRemainingMs: AFK_MS }]);
     assert.equal(pending("afk", seatKey(ROOM, NAMES[mover]!.toLowerCase())), true);
     assert.equal(pending("bot", ROOM), false, "a person's turn was handed to the bot");
   });
@@ -98,7 +98,11 @@ describe("armTurn on a seat a person holds", () => {
     clearRoomTimers(ROOM);
     process.env.MURLAN_AFK_TIMEOUT_MS = String(CLOCK_CEILING_MS);
     armTurn(rt, ROOM);
-    assert.deepEqual(deadlines(events).at(-1), { turnDeadlineMs: clock.now() + CLOCK_CEILING_MS, turnSecondsRemaining: CLOCK_CEILING_MS / 1000 });
+    assert.deepEqual(deadlines(events).at(-1), {
+      turnDeadlineMs: clock.now() + CLOCK_CEILING_MS,
+      turnSecondsRemaining: CLOCK_CEILING_MS / 1000,
+      turnRemainingMs: CLOCK_CEILING_MS,
+    });
   });
 
   test("lets the AFK window run to its end, then plays the seat at the floor and says so", async () => {
@@ -224,7 +228,7 @@ describe("armTurn on a vacant seat", () => {
     armTurn(rt, ROOM);
 
     assert.equal(game.turnDeadlineMs, undefined);
-    assert.deepEqual(deadlines(events), [{ turnDeadlineMs: undefined, turnSecondsRemaining: 0 }]);
+    assert.deepEqual(deadlines(events), [{ turnDeadlineMs: undefined, turnSecondsRemaining: 0, turnRemainingMs: 0 }]);
     assert.equal(pending("bot", ROOM), true);
     assert.equal(deadline("bot", ROOM), clock.now() + THINK_MS);
 
@@ -296,14 +300,15 @@ describe("armTurnIfIdle", () => {
     const game = seat(afterOpening(dealt([0, 1, 2, 3])), [0, 1, 2, 3]);
     armTurn(rt, ROOM);
     const armedFor = game.turnDeadlineMs;
-    clock.advance(10_000);
+    clock.advance(10_400);
 
     armTurnIfIdle(rt, ROOM);
 
     assert.equal(game.turnDeadlineMs, armedFor, "a rejoin gave the seat a fresh window");
     const last = deadlines(events).at(-1);
     assert.equal(last?.turnDeadlineMs, armedFor);
-    assert.equal(last?.turnSecondsRemaining, (AFK_MS - 10_000) / 1000);
+    assert.equal(last?.turnRemainingMs, AFK_MS - 10_400);
+    assert.equal(last?.turnSecondsRemaining, Math.ceil((AFK_MS - 10_400) / 1000));
   });
 
   test("arms a bot's move on a table with nothing pending, as after a restart", () => {

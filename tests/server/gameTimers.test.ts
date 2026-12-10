@@ -16,6 +16,7 @@ import {
   deadline,
   disconnectGraceMs,
   lobbyGraceMs,
+  msUntil,
   pending,
   pendingKeys,
   seatHoldMs,
@@ -24,6 +25,7 @@ import {
   stateAckTimeoutMs,
   sweepIntervalMs,
   TIMER_KINDS,
+  turnDeadlineOf,
   usersInLobbyGrace,
   voteDeadlineMs,
 } from "../../server/game/gameTimers.ts";
@@ -148,6 +150,25 @@ describe("whole seconds left on a deadline", () => {
     assert.equal(secondsUntil(clock.now() + 1_000), 1);
     assert.equal(secondsUntil(clock.now()), 0);
     assert.equal(secondsUntil(clock.now() - 5_000), 0);
+  });
+});
+
+describe("milliseconds left on a deadline", () => {
+  test("are exact, floor at zero, and are zero when nothing is armed", () => {
+    const clock = fakeClock();
+    restoreClock = installClock(clock);
+    assert.equal(msUntil(undefined), 0);
+    assert.equal(msUntil(clock.now() + 1_500), 1_500);
+    assert.equal(msUntil(clock.now()), 0);
+    assert.equal(msUntil(clock.now() - 5_000), 0);
+  });
+
+  test("are what a table is told of its turn, beside the whole seconds a bundle before protocol 23 reads", () => {
+    const clock = fakeClock();
+    restoreClock = installClock(clock);
+    const at = clock.now() + 19_600;
+    assert.deepEqual(turnDeadlineOf(at), { turnDeadlineMs: at, turnSecondsRemaining: 20, turnRemainingMs: 19_600 });
+    assert.deepEqual(turnDeadlineOf(undefined), { turnDeadlineMs: undefined, turnSecondsRemaining: 0, turnRemainingMs: 0 });
   });
 });
 
