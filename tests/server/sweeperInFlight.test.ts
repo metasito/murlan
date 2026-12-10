@@ -24,8 +24,8 @@ test("a tick that lands while the last sweep runs starts nothing", async (t) => 
   let finish: () => void = () => {};
   const resumeOrphans = () => {
     started++;
-    return new Promise<void>((resolve) => {
-      finish = resolve;
+    return new Promise<boolean>((resolve) => {
+      finish = () => resolve(true);
     });
   };
   startSweeper({} as TableRuntime, resumeOrphans);

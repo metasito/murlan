@@ -175,11 +175,16 @@ answered from that record and never applied twice.
 **A crashed owner's tables are woken by its absence:** its turn, bot, grace and vote-deadline
 timers die with it, and a table whose players all sit on peers has nobody to act on it. The peer whose presence sweep
 removes the dead instance from `instances` (`INSTANCE_TTL_MS` after its last beat, once
-cluster-wide; `onInstanceGone` in `server/store/presence.ts`) runs the sweeper's pass at once
-(`sweepNow`), whose `resumeOrphanedTables` takes each held-by-nobody table of a match still being
-played, mid-deal or between rounds, with a seat online through the ordinary `resume` route: the claim, then a fresh epoch. The same wake follows a left
-instance once `LEAVING_MS` has passed, for a table its shutdown kept. A lock still held by an
-owner that died without a FIN is left to the next periodic sweep.
+cluster-wide; `onInstanceGone` in `server/store/presence.ts`) wakes the orphans at once
+(`wakeOrphans`): `resumeOrphanedTables` alone, never the finished-table sweep, which would dispose
+a table between rounds whose players that same sweep had just read offline. It takes each
+held-by-nobody table of a match still being played, mid-deal or between rounds, with a seat
+online through the ordinary `resume` route: the claim, then a fresh epoch. A pass that leaves a
+table stranded (presence did not answer, or a resume was refused, as while a lock an owner that
+died without a FIN still holds) is run again on `WAKE_RETRY_MS`, about a minute in all, and then
+left to the periodic sweep. An instance shutting down sweeps no peer (`quiesce`), so the wake
+falls to one that stays. The same wake follows a left instance once `LEAVING_MS` has passed, for
+a table its shutdown kept.
 `tests/integration/crashedOwner.test.ts` kills an owner with every player on a peer.
 
 **Shutdown hands each table off (`server/game/tableHandOff.ts`, ADR-0014 decision 11):** before a

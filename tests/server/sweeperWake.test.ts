@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SQL } from "drizzle-orm";
 import { db, openDatabase } from "../../server/store/db.ts";
-import { startSweeper, sweepNow, WAKE_RETRY_MS } from "../../server/game/gamePersistence.ts";
+import { startSweeper, wakeOrphans, WAKE_RETRY_MS } from "../../server/game/gamePersistence.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
@@ -33,7 +33,7 @@ test("a wake leaves a table between rounds to its vote deadline, though its play
   t.after(() => activeGames.delete(room));
   passes.length = 0;
 
-  sweepNow();
+  wakeOrphans();
   await settle();
 
   assert.equal(passes.length, 1, "the wake did not resume orphans");
@@ -46,7 +46,7 @@ test("a wake whose pass leaves a table stranded passes again on its backoff, unt
   passes.length = 0;
   settles = (pass) => pass >= 2;
 
-  sweepNow();
+  wakeOrphans();
   await settle();
   for (const delay of WAKE_RETRY_MS.slice(0, 2)) {
     t.mock.timers.tick(delay);
@@ -64,7 +64,7 @@ test("a wake that never settles stops after its last backoff, leaving the table 
   passes.length = 0;
   settles = () => false;
 
-  sweepNow();
+  wakeOrphans();
   await settle();
   for (const delay of [...WAKE_RETRY_MS, ...WAKE_RETRY_MS]) {
     t.mock.timers.tick(delay);

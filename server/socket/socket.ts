@@ -36,7 +36,7 @@ import {
 import { bindSocketRuntime, registerRevocation } from "./socketRegistry.ts";
 import { allowSocketAction, answerUnknownEvents } from "./socketSafety.ts";
 import { userRoom, userSocketMap } from "../game/gameRoom.ts";
-import { startSweeper, sweepNow, tableWriters } from "../game/gamePersistence.ts";
+import { startSweeper, tableWriters, wakeOrphans } from "../game/gamePersistence.ts";
 import { resumeOrphanedTables } from "../game/tableLifecycle.ts";
 import { createTableRuntime } from "../game/tableRuntime.ts";
 import { activeGameStore } from "../store/activeGameStore.ts";
@@ -230,7 +230,7 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
 
   startSweeper(rt, resumeOrphanedTables);
   // The timers of every table a dead instance owned died with it.
-  onInstanceGone(sweepNow);
+  onInstanceGone(wakeOrphans);
 
   return { io, rt };
 }

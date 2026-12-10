@@ -164,6 +164,7 @@ export function openPresenceStore({
   let restored: (userIds: string[]) => void = () => {};
   let gone: (instance: string) => void = () => {};
   let alive = true;
+  let sweepsPeers = true;
   /** Set once `leave()`'s mark has landed: from then on no peer reads this instance as alive. */
   let marked = false;
   /** Accounts `forget` left to the sweep, by the socket their entry names. */
@@ -486,6 +487,7 @@ export function openPresenceStore({
     }
     await retryClears();
     if (unbumped.size > 0) await bump(unbumped).catch(warn("Could not mark friend lists as changed"));
+    if (!sweepsPeers) return;
     const members = await client.sMembers(key.instances);
     const live = await liveAmong(members);
     const leaving = await leavingAmong(members, live);
@@ -573,7 +575,9 @@ export function openPresenceStore({
     onGone(handler) {
       gone = handler;
     },
-    quiesce() {},
+    quiesce() {
+      sweepsPeers = false;
+    },
     leave() {
       if (!alive) return Promise.resolve();
       alive = false;
@@ -627,6 +631,10 @@ export function openPresence(url?: string): PresenceStore {
 export function closePresence(): void {
   store?.close();
   store = null;
+}
+
+export function quiescePresence(): void {
+  store?.quiesce();
 }
 
 export function leavePresence(): Promise<void> {

@@ -233,26 +233,29 @@ export async function startMatchAction(
  * Takes over every persisted table no instance holds while one of its seats is
  * online: the one wake for a table whose owner died on a turn no connected
  * player takes, run by the sweeper and as soon as presence finds an instance
- * gone. A table nobody is watching stays asleep.
+ * gone. A table nobody is watching stays asleep. Resolves false when it may have left one
+ * stranded: presence did not answer, or a resume was refused.
  */
-export async function resumeOrphanedTables(rt: TableRuntime): Promise<void> {
-  if (isShuttingDown()) return;
+export async function resumeOrphanedTables(rt: TableRuntime): Promise<boolean> {
+  if (isShuttingDown()) return true;
   const rows = await rt.store.games.listResumable();
   for (const row of rows) {
     if (!row.pending || activeGames.has(row.roomId) || ownsRoom(row.roomId) || inFlight.has(row.roomId)) continue;
-    if (isShuttingDown()) return;
+    if (isShuttingDown()) return true;
     await settleOrphanedResults(rt, row.roomId);
   }
   const asleep = rows.filter((row) => !row.matchOver && !activeGames.has(row.roomId));
-  if (asleep.length === 0) return;
+  if (asleep.length === 0) return true;
   const online = await rt.presence.onlineAmong([...new Set(asleep.flatMap((row) => row.userIds))]);
-  if (!online) return;
+  if (!online) return false;
+  let settled = true;
   for (const row of asleep) {
     if (activeGames.has(row.roomId) || isShuttingDown()) continue;
     const userId = row.userIds.find((id) => online.has(id));
     if (userId === undefined) continue;
-    await rt.route({ kind: "resume", roomId: row.roomId, userId });
+    if (!(await rt.route({ kind: "resume", roomId: row.roomId, userId })).ok) settled = false;
   }
+  return settled;
 }
 
 /**
