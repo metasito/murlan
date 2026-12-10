@@ -171,7 +171,20 @@ describe('game:rejoin_failed', () => {
       expect(rejoins()).toHaveLength(REJOIN_RETRY_DELAYS_MS.length);
       expect(await AsyncStorage.getItem(ACTIVE_ROOM_KEY)).toBe('R1');
       expect(hook.result.current.game.rejoinFailed).toBe(false);
-      expect(hook.result.current.notification?.message).toBe(notice(payload));
+      expect(hook.result.current.notification).toEqual(
+        expect.objectContaining({ title: locale['onlineGame.rejoinStalledTitle'], message: notice(payload), sticky: true })
+      );
+      await hook.unmount();
+    });
+
+    it('live state after the schedule is spent takes the notice down', async () => {
+      const hook = await mountRefused('TABLE_UNREACHABLE');
+      await exhaust(hook, refusal('TABLE_UNREACHABLE'));
+      expect(hook.result.current.notification?.sticky).toBe(true);
+
+      await live.deliver('game:state', wire(state(), 0), () => {});
+
+      expect(hook.result.current.notification).toBeNull();
       await hook.unmount();
     });
 
@@ -268,6 +281,46 @@ describe('game:rejoin_failed', () => {
       await hook.unmount();
     });
 
+    it('a schedule spent unanswered leaves a notice that stays and asks afresh', async () => {
+      const hook = await mountRejoining('R1');
+      live.reset();
+
+      await advance(REJOIN_RETRY_DELAYS_MS.reduce((a, b) => a + b, 0) + (REJOIN_RETRY_DELAYS_MS.length + 1) * INTENT_ACK_TIMEOUT_MS);
+      expect(rejoins()).toHaveLength(REJOIN_RETRY_DELAYS_MS.length);
+      expect(hook.result.current.notification).toEqual(
+        expect.objectContaining({
+          title: locale['onlineGame.rejoinStalledTitle'],
+          message: locale['onlineGame.rejoinUnanswered'],
+          sticky: true,
+        })
+      );
+
+      await act(async () => hook.result.current.notification?.onPress?.());
+      expect(rejoins()).toHaveLength(REJOIN_RETRY_DELAYS_MS.length + 1);
+      await hook.unmount();
+    });
+
+    it('a room:error after an unanswered room:rejoin ran out is not read as its refusal', async () => {
+      const hook = await mountAsking(WAITING_ROOM_KEY, 'ABCD', 'room:rejoin', { code: 'ABCD' });
+      live.reset();
+      await advance(REJOIN_RETRY_DELAYS_MS.reduce((a, b) => a + b, 0) + (REJOIN_RETRY_DELAYS_MS.length + 1) * INTENT_ACK_TIMEOUT_MS);
+
+      await live.deliver('room:error', { code: 'ROOM_NOT_FOUND', message: 'gone' });
+
+      expect(await AsyncStorage.getItem(WAITING_ROOM_KEY)).toBe('ABCD');
+      await hook.unmount();
+    });
+
+    it.each(['RATE_LIMITED', 'SERVER_ERROR'])('a room:rejoin refused as %s is asked again', async (code) => {
+      const hook = await mountAsking(WAITING_ROOM_KEY, 'ABCD', 'room:rejoin', { code: 'ABCD' });
+      live.acks.forEach((ack) => ack.answer({ ok: false, code }));
+      live.reset();
+
+      await advance(REJOIN_RETRY_DELAYS_MS[0]);
+      expect(live.sentAs('room:rejoin')).toEqual([expect.objectContaining({ code: 'ABCD' })]);
+      await hook.unmount();
+    });
+
     it('an unanswered room:rejoin is asked again', async () => {
       const hook = await mountAsking(WAITING_ROOM_KEY, 'ABCD', 'room:rejoin', { code: 'ABCD' });
       live.reset();
@@ -338,6 +391,17 @@ describe('game:rejoin_failed', () => {
       expect(rejoins()).toEqual([{ event: 'game:rejoin', payload: expect.objectContaining({ roomId: 'R1' }) }]);
       await hook.unmount();
     });
+  });
+
+  it('a refusal naming no room, with nothing asked, tears nothing down', async () => {
+    const hook = await mountRejoining('R1');
+    await live.deliver('game:state', wire(state(), 0), () => {});
+
+    await live.deliver('game:rejoin_failed', { code: 'INVALID_PAYLOAD', message: 'bad' });
+
+    expect(hook.result.current.game.rejoinFailed).toBe(false);
+    expect(await AsyncStorage.getItem(ACTIVE_ROOM_KEY)).toBe('R1');
+    await hook.unmount();
   });
 
   // The provider outlives the game screen, so the flag has to be cleared by
