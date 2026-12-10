@@ -7,7 +7,7 @@
 // server the guest sits through, then SIGKILLed.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
-import { eventually, reconnectWith, register, connectAs, waitFor, waitForWhere, type TestSocket } from "../helpers/client.ts";
+import { DEADLINE_SCALE, eventually, reconnectWith, register, connectAs, waitFor, waitForWhere, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { boot, stopInstance, type Instance } from "../helpers/instance.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
@@ -16,7 +16,8 @@ import { lobbyGraceMs, pending, seatKey } from "../../server/game/gameTimers.ts"
 import { roomStore } from "../../server/store/roomStore.ts";
 import type { WireRoomState } from "../../shared/protocol.ts";
 
-const LOBBY_GRACE_MS = 4_000;
+/** Real time, so long enough for the keep case's reconnect and rejoin on a slow runner. */
+const LOBBY_GRACE_MS = 4_000 * DEADLINE_SCALE;
 /** B's liveness lapsing after the kill, and A's next beat sweeping it. */
 const SWEPT_WITHIN_MS = INSTANCE_TTL_MS + 2 * HEARTBEAT_MS + 5_000;
 
@@ -77,7 +78,7 @@ describe("a waiting-room seat held on an instance killed outright", { skip: hasD
     return { room, host, guest };
   }
 
-  test("is released once the lobby grace runs out", { timeout: 90_000 }, async () => {
+  test("is released once the lobby grace runs out", { timeout: 180_000 }, async () => {
     const { room, host, guest } = await guestOnKilledInstance("r");
     await eventually(
       async () => !(await seated(room.roomId)).includes(guest.user.id),
@@ -87,7 +88,7 @@ describe("a waiting-room seat held on an instance killed outright", { skip: hasD
     assert.deepEqual(await seated(room.roomId), [host.user.id]);
   });
 
-  test("is kept by a player who comes back within the grace", { timeout: 90_000 }, async () => {
+  test("is kept by a player who comes back within the grace", { timeout: 180_000 }, async () => {
     const { room, guest } = await guestOnKilledInstance("k");
     const back = await reconnectWith(peer, guest.cookie);
     sockets.push(back);
