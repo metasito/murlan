@@ -20,11 +20,6 @@ const WINDOW = 240;
 const BOT_MOVES = [60, 120, 180];
 /** The lamp's glide redraws the felt nearly every frame between moves; fewer and the bots never moved. */
 const TURN_FELT_FLOOR = 0.8;
-/** Frames whose document is counted besides the window's last: a quarter-second into each throw of the turn. */
-const DOCUMENT_SAMPLES = new Set([15, 75, 135, 195]);
-/** Fewer elements than half the budget and the table never rendered. */
-const DOCUMENT_FLOOR = 0.5;
-
 /** The same predicate as the recorder's `transformed` (tests/e2e/webPerf.spec.ts), so the two read alike. */
 const DOCUMENT_COUNTS = () => {
   const all = [...document.querySelectorAll("*")];
@@ -83,17 +78,14 @@ async function measure(page: Page, cdp: CDPSession, at: Record<number, (page: Pa
     frames.push(await stepThen<RenderCounts>(page, STEP_MS, TAKE_RENDER_COUNTS));
     if (i === 1 || i === 60 || i === 120) sway.push(await page.evaluate<EndBSample | null>(END_B_SAMPLE));
     if (i === 120) picture = await page.evaluate<EndBLean | null>(END_B_LEAN);
-    if (DOCUMENT_SAMPLES.has(i)) {
-      const before = await metrics(cdp);
-      documents.push(await page.evaluate(DOCUMENT_COUNTS));
-      const after = await metrics(cdp);
-      aside.task += after.task - before.task;
-      aside.script += after.script - before.script;
-    }
+    const before = await metrics(cdp);
+    documents.push(await page.evaluate(DOCUMENT_COUNTS));
+    const after = await metrics(cdp);
+    aside.task += after.task - before.task;
+    aside.script += after.script - before.script;
     await at[i]?.(page);
   }
   const to = await metrics(cdp);
-  documents.push(await page.evaluate(DOCUMENT_COUNTS));
   const { longTasks, felts } = await page.evaluate(() => {
     const w = window as unknown as { murlanLongTasks: number; murlanTrace: { frames: TraceFrame[] } };
     return { longTasks: w.murlanLongTasks, felts: [...new Set(w.murlanTrace.frames.map((f) => f.felt))] };
@@ -134,7 +126,7 @@ function holds(m: Measured, budget: WindowBudget, what: string) {
   if (budget.feltFrames !== undefined) expect.soft(m.feltFrames, `frames the felt drew through ${what}`).toBeLessThanOrEqual(budget.feltFrames);
   for (const count of ["domNodes", "transformed"] as const) {
     expect.soft(m[count], `${count} in the document through ${what}`).toBeLessThanOrEqual(budget[count]);
-    expect.soft(m[count], `${count} in the document through ${what}, against its floor`).toBeGreaterThanOrEqual(budget[count] * DOCUMENT_FLOOR);
+    expect.soft(m[count], `${count} in the document through ${what}, against its floor`).toBeGreaterThanOrEqual(budget[`${count}Floor`]);
   }
 }
 

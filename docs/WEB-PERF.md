@@ -344,7 +344,7 @@ three bots answering. Each window is held to `tests/e2e/helpers/skiaPerfBudgets.
 - through the turn, style writes inside the cards, between a floor and a ceiling;
 - the frames the felt drew in: at rest a ceiling, through the turn a floor;
 - the elements in the document (`domNodes`) and those a computed transform moves (`transformed`),
-  the most of five samples, each between a floor of half its budget and the budget.
+  the most any frame counted, each between a floor of about 90% of what it measured and its budget.
 
 A slow runner steps the same frames as a fast one, so these counts do not move with the runner.
 
@@ -360,7 +360,7 @@ The budgets and the spec are targets (rule 52), set by
 its own, touching nothing under `app/`, `components/` or `lib/`, and `@rotonmeta` owns both files.
 
 The gate's `domNodes` and `transformed` are read on its own table (Skia felt, DPR 1, seed 1255), not
-the recorder's: 1,079 and 280 at rest, 1,298 and 344 through the turn, where the recorder's settled
+the recorder's: 1,079 and 280 at rest, 1,299 and 344 through the turn, where the recorder's settled
 tables read 1,020 to 1,363 and 202 to 350. Their headroom is less than one card (§ What a card
 costs in the document).
 

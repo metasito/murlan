@@ -79,25 +79,36 @@ The owner can overrule it in a pull request that touches only the targets.
    - `transformed`, those of them whose computed `transform` is not `none`, by the same predicate
      as `tests/e2e/webPerf.spec.ts`.
 
-   Each is the most of five samples: frames 15, 75, 135 and 195, a quarter-second into the
-   viewer's throw and each bot's, and the window's last. The samples' own style reads are taken
-   out of the annotation's script and task ms. Measured on `c4ac06f1` (main after #2198), on
-   this gate's table, in three unplanted runs on one machine:
+   Each is a high-water mark: the document is counted after every one of the window's 240
+   frames, and the most is held. An element that lives a single frame counts. The counts' own
+   style reads are taken out of the annotation's script and task ms, but not out of its long
+   tasks. Measured on `df054959` (main after #2199), on this gate's table. Every unplanted run read the
+   same counts, locally and on CI:
 
    | Window | Count | Budget | Floor | Measured |
    |---|---|---|---|---|
-   | rest | `domNodes` | 1089 | 545 | 1079 every run |
-   | rest | `transformed` | 288 | 144 | 280 every run |
-   | turn | `domNodes` | 1308 | 654 | 1298 every run |
-   | turn | `transformed` | 354 | 177 | 344 every run |
+   | rest | `domNodes` | 1089 | 971 | 1079 |
+   | rest | `transformed` | 288 | 252 | 280 |
+   | turn | `domNodes` | 1309 | 1169 | 1299 |
+   | turn | `transformed` | 354 | 310 | 344 |
 
-   - **The headroom is under one card.** A face card is 15 elements and a back is 17
-     (`docs/WEB-PERF.md` § What a card costs in the document), so ten elements over the measured
-     count fails one more card. A plant of one transformed `View` inside every card's box added 30
-     elements at rest and 33 through the turn. It passed a 3% `domNodes` budget (1,111 and 1,336)
-     and failed this one in all four counts. `transformed` keeps about 3%: eight and ten.
-   - **The floor is half the budget.** A count that reads fewer has not seen the table. A plant
-     that counted a selector matching nothing read 0 and failed all four floors.
+   - **The `domNodes` headroom is under one card.** A face card is 15 elements and a back is 17
+     (`docs/WEB-PERF.md` § What a card costs in the document). Ten over the measured count fails
+     any added card, or a wrapper on every card.
+     - A plant of one transformed `View` inside every card's box added 30 elements at rest and 33
+       through the turn, and failed all four counts.
+     - That plant passed a 3% `domNodes` budget (1,111 and 1,336).
+     - `transformed` keeps about 3%: eight and ten.
+   - **A transient counts.** Forty transformed elements planted for ten frames (100 to 110) failed:
+     - rest `domNodes` (1,119), rest `transformed` (320) and turn `transformed` (366);
+     - not turn `domNodes`, which those frames left under the turn's own high-water mark.
+   - **The floor is about 90% of the measured count, set on its own, not from the budget.** A
+     counter blind to one element in five read 863, 221, 1,039 and 277, and failed all four floors.
+
+   **Raising a budget.** Re-measure on main and on the pull request's own CI run, and quote the
+   `skia perf at 4x` line. Name the change that added the elements. Set the budget from the new
+   count with the same headroom, and the floor at about 90% of it. A budget is never widened to
+   absorb a count that nobody explains.
 
 ## Consequences
 
@@ -107,6 +118,6 @@ The owner can overrule it in a pull request that touches only the targets.
   turn draws per frame by 0.16. Each budget leaves about 3% for that jitter, so a regression smaller
   than that passes.
 - The document counts read the same in every run, so their headroom is not for jitter. It is less
-  than one card. A change that adds a wrapper to every card, or one more card's worth of elements,
-  moves these budgets in a pull request of its own, and so does a change that adds a transformed
-  layer to a handful of views.
+  than one card. A change that adds any card or a wrapper to every card moves these budgets in a
+  pull request of its own, and so does one that adds a transformed layer to a handful of views.
+  So does a browser update that moves a single element.

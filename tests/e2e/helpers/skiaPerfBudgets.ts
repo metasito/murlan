@@ -17,10 +17,13 @@ export interface WindowBudget {
   cardStylesFloor?: number;
   /** Frames, of the window's, the felt's canvas drew in. */
   feltFrames?: number;
-  /** Elements in the document, the most any of the window's samples counted; half of it is the floor. */
+  /** Elements in the document, the most any frame of the window counted. */
   domNodes: number;
-  /** Of `domNodes`, those with a computed transform; half of it is the floor. */
+  /** The least `domNodes` a window that saw the table reads: about 90% of what it measured. */
+  domNodesFloor: number;
+  /** Of `domNodes`, those with a computed transform, the most any frame counted. */
   transformed: number;
+  transformedFloor: number;
 }
 
 /**
@@ -28,6 +31,6 @@ export interface WindowBudget {
  * bakes its target's two ends offscreen, each read back to the CPU, and a rested table copies end B once. The rest window is unchanged.
  */
 export const BUDGETS = {
-  rest: { feltFrames: 89, glDrawsPerFrame: 5.1, canvas2dDraws: 1580, offscreenDraws: 0, readPixels: 0, styleWrites: 0, domNodes: 1089, transformed: 288 },
-  turn: { glDrawsPerFrame: 35.5, canvas2dDraws: 11854, offscreenDraws: 12, readPixels: 8, styleWrites: 17700, cardStyles: 16800, cardStylesFloor: 400, domNodes: 1308, transformed: 354 },
+  rest: { feltFrames: 89, glDrawsPerFrame: 5.1, canvas2dDraws: 1580, offscreenDraws: 0, readPixels: 0, styleWrites: 0, domNodes: 1089, domNodesFloor: 971, transformed: 288, transformedFloor: 252 },
+  turn: { glDrawsPerFrame: 35.5, canvas2dDraws: 11854, offscreenDraws: 12, readPixels: 8, styleWrites: 17700, cardStyles: 16800, cardStylesFloor: 400, domNodes: 1309, domNodesFloor: 1169, transformed: 354, transformedFloor: 310 },
 } as const satisfies Record<string, WindowBudget>;
