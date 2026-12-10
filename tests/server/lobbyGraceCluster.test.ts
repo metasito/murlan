@@ -9,11 +9,33 @@ import { clearLobbyGrace } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { socketRoomMap, userSocketMap } from "../../server/game/gameRoom.ts";
+import { scraped } from "../helpers/scrape.ts";
 
 const ROOM = "lobby-grace-cluster-room";
 const USER = "back-elsewhere";
 
+test("a seat whose player is not back when the lobby grace runs out is released and counted", async (t) => {
+  const expiries: (() => void)[] = [];
+  const restoreClock = installClock({ now: () => 0, setTimeout: (fn) => expiries.push(fn), clearTimeout: () => {} });
+  t.after(() => {
+    restoreClock();
+    clearLobbyGrace(ROOM, USER);
+  });
+  const released = t.mock.method(roomStore, "releaseSeat", async () => null);
+  const { rt } = recordingRuntime();
+  const before = await scraped("graces_expired_total", { grace: "lobby" });
+
+  armLobbyGrace(rt, ROOM, USER);
+  expiries[0]();
+  for (let i = 0; i < 20 && released.mock.callCount() === 0; i++) await new Promise((r) => setImmediate(r));
+
+  assert.equal(released.mock.callCount(), 1, "the seat was not released");
+  assert.equal((await scraped("graces_expired_total", { grace: "lobby" })) - before, 1);
+});
+
 test("a seat is kept for a player back at the table on another instance", async (t) => {
+  const before = await scraped("graces_expired_total");
+  t.after(async () => assert.equal((await scraped("graces_expired_total")) - before, 0, "a kept seat counted as expired"));
   const expiries: (() => void)[] = [];
   const restoreClock = installClock({ now: () => 0, setTimeout: (fn) => expiries.push(fn), clearTimeout: () => {} });
   t.after(() => {

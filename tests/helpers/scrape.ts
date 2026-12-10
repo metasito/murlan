@@ -1,6 +1,7 @@
 // What a scrape of the default registry reads for one family. Every metric is process-global,
 // so a test reads it before and after and asserts the difference.
 import { register } from "@prometheus-io/client";
+import "../../server/shared/metrics.ts";
 
 /** The sum over the samples whose labels include `labels`; a histogram's is its `_count`. */
 export async function scraped(name: string, labels: Record<string, string> = {}): Promise<number> {

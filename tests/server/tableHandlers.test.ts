@@ -20,6 +20,7 @@ import { onlineTable } from "../helpers/onlineTable.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { aThreePlayed, card, seat, state } from "../support/game.ts";
+import { scraped } from "../helpers/scrape.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import type { GameState } from "../../lib/game/gameEngine.ts";
 
@@ -388,7 +389,11 @@ describe("a seat lost", () => {
     }
 
     test("a player still away loses the seat to a bot and the room is told", async (t) => {
+      const expired = await scraped("graces_expired_total", { grace: "disconnect" });
+      const takeovers = await scraped("seat_bot_takeovers_total");
       const { game, release, sent } = await expire(useGrace(t));
+      assert.equal((await scraped("graces_expired_total", { grace: "disconnect" })) - expired, 1);
+      assert.equal((await scraped("seat_bot_takeovers_total")) - takeovers, 1);
       assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
       assert.equal(game.gameState.players[1]?.type, "bot");
       assert.deepEqual(release.mock.calls.map((c) => c.arguments), [[ROOM, "besi"]]);
@@ -412,7 +417,9 @@ describe("a seat lost", () => {
     });
 
     test("a player back at this table keeps it", async (t) => {
+      const expired = await scraped("graces_expired_total");
       const { game, release, sent } = await expire(useGrace(t, { where: "table" }));
+      assert.equal((await scraped("graces_expired_total")) - expired, 0, "a grace that found the player back counted as expired");
       assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
       assert.equal(release.mock.callCount(), 0);
       assert.ok(!sent.some((e) => e.event === "game:seat_bot_takeover"));
