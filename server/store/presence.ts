@@ -74,6 +74,8 @@ export interface PresenceStore {
    * account whose socket went after this instance's `leave()` once its entry was already gone.
    * `leftAt` is when a left instance left, and null for a crash or one whose leave time has expired;
    * then `connectedAt` says when each entry was written, the latest the store knows them there.
+   * `seats` names the room each swept socket was still seated in: one whose own instance never
+   * unseated it, so no disconnect ran for it anywhere.
    */
   onLost(handler: LostHandler): void;
   /** Called with this instance's accounts once it has put back what a sweep, during its lapse, took. */
@@ -99,7 +101,12 @@ export interface PresenceStore {
   close(): void;
 }
 
-export type LostHandler = (userIds: string[], leftAt: Date | null, connectedAt: ReadonlyMap<string, Date>) => void;
+export type LostHandler = (
+  userIds: string[],
+  leftAt: Date | null,
+  connectedAt: ReadonlyMap<string, Date>,
+  seats: ReadonlyMap<string, string>
+) => void;
 
 const SEPARATOR = "|";
 
@@ -315,7 +322,7 @@ export function openPresenceStore({
     }
     if (value !== null || departed.get(userId) !== socketId) return;
     departed.delete(userId);
-    lost([userId], new Date(leftAt ?? now()), new Map());
+    lost([userId], new Date(leftAt ?? now()), new Map(), new Map());
   }
 
   /** Only the clear still owed for this socket: a later socket's clear that failed meanwhile stays owed. */
@@ -411,21 +418,33 @@ export function openPresenceStore({
     const users = await client.sMembers(key.users(dead));
     for (let i = 0; i < users.length; i += SWEEP_BATCH) {
       const batch = users.slice(i, i + SWEEP_BATCH);
-      const took = await guard([key.instance(dead), key.left(dead), ...batch.map(key.presence)], ([liveness, left, ...values], tx) => {
-        if (liveness !== null) return null;
-        const ids: string[] = [];
-        const connectedAt = new Map<string, Date>();
-        values.forEach((value, j) => {
-          const entry = parse(value);
-          if (entry?.instance !== dead) return;
-          tx.del([key.presence(batch[j]!), key.table(entry.socket), key.handed(entry.socket)]);
-          ids.push(batch[j]!);
-          connectedAt.set(batch[j]!, new Date(Number(entry.at / 1000n)));
-        });
-        return ids.length > 0 ? { ids, connectedAt, leftAt: left && /^\d+$/.test(left) ? new Date(Number(left)) : null } : null;
-      });
+      const took = await guard(
+        [key.instance(dead), key.left(dead), ...batch.map(key.presence)],
+        ([liveness, left, ...values], tx) => {
+          if (liveness !== null) return null;
+          const ids: string[] = [];
+          const connectedAt = new Map<string, Date>();
+          values.forEach((value, j) => {
+            const entry = parse(value);
+            if (entry?.instance !== dead) return;
+            tx.del([key.presence(batch[j]!), key.handed(entry.socket)]).getDel(key.table(entry.socket));
+            ids.push(batch[j]!);
+            connectedAt.set(batch[j]!, new Date(Number(entry.at / 1000n)));
+          });
+          const leftAt = left && /^\d+$/.test(left) ? new Date(Number(left)) : null;
+          return ids.length > 0 ? { ids, connectedAt, leftAt, seats: new Map<string, string>() } : null;
+        },
+        // Read from the transaction that deleted them, so only the sweep that took an entry drops its seat.
+        (replies, took) => {
+          took.ids.forEach((userId, j) => {
+            const room = replies[2 * j + 1];
+            if (typeof room === "string") took.seats.set(userId, room);
+          });
+          return took;
+        }
+      );
       // Told per batch: a later batch failing must not cost these their friends' notice.
-      if (took) lost(took.ids, took.leftAt, took.connectedAt);
+      if (took) lost(took.ids, took.leftAt, took.connectedAt, took.seats);
     }
     const removed = await guard(
       [key.instance(dead)],
