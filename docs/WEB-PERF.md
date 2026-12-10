@@ -29,18 +29,30 @@ not sway, the motes sleep and the particle loop idles, so a number taken there m
 nobody plays (rule 51). The two `-4x` cases also set CDP's CPU throttle to 4x, Lighthouse's mobile
 preset; a desktop at full speed hides what a phone pays.
 
-It prints eight lines:
+It prints these lines, among the research cases' own:
 
 ```
 [web-perf] deal {...}
 [web-perf] idle {...}
+[web-perf] card-nodes {...}
 [web-perf] drag {...}
 [web-perf] idle-4x {...}
 [web-perf] turn-4x {...}
 [web-perf] round-4x {...}
+[web-perf] bot-move-4x {...}
 [web-perf] online-idle {...}
+[web-perf] game-state-bytes {...}
 [web-perf] throttled-load {...}
 ```
+
+`card-nodes` counts, on the settled `idle` table, the elements one face card (`card-box`) and one back
+(`card-box-back`) bring: the subtree of the outermost ancestor that holds no other card, so its
+shadow and wrappers count; the median over every card of the kind, with the smallest and largest.
+`bot-move-4x` times `autoMoveForSeat` (`lib/game/autoMove.ts`, the call both tables make) around
+every move of twenty seeded four-bot rounds, bundled by esbuild into a blank page at 4x CPU.
+`game-state-bytes` sizes the `game:state` frames the online viewer receives through `online-idle`.
+A production export carries no `murlanTrace`, so under `PERF_URL` the render counter's own check
+(the planted loop) skips.
 
 and under `PERF_SKIA=1` two more, `idle-dpr3` and `turn-dpr3` (§ The Skia felt at 3x).
 
@@ -85,6 +97,7 @@ refuses to publish a number unless the hand's order actually changed.
 | `transformed` | elements carrying a non-identity transform when sampled |
 | `domNodes` | elements in the document |
 | `taskMsPerS`, `scriptMsPerS` | main-thread and script milliseconds a second, CDP's `Performance.getMetrics` `TaskDuration` and `ScriptDuration` |
+| `styleMsPerS`, `layoutMsPerS` | of `taskMsPerS`, style recalculation and layout, `RecalcStyleDuration` and `LayoutDuration`; what is left of the task time is paint, compositing, garbage collection and the rest, which these metrics do not split |
 | `feltFps`, `particlesFps` | `PERF_SKIA` only: frames a second the Skia felt's and the motes' canvas drew in (`tests/e2e/helpers/renderCounters.ts`) |
 | `cardStylesPerS` | `PERF_SKIA` only: style writes a second inside cards' own views |
 | `felts` | `PERF_SKIA` only: which felt the trace saw draw through the window |
@@ -114,33 +127,85 @@ Server capacity is `npm run soak -- --tables 8 --minutes 1`: moves/sec and broad
 
 ## The baseline
 
-Production web export of `12aae41c` (main after #1968), Chromium via Playwright, headless, DPR 3, motion on, 874x402
-(online: 844x390, 2 seats), 2026-11-03, one run, on a shared machine at load average 8 to 12, so
-read the figures to the nearest 5fps. Not a phone: it is a software-rendered desktop browser, 4x slower where marked.
+Production web export (`node scripts/e2e-server.mjs --play`) of `867c7e84` (main after #2185),
+Chromium via Playwright, headless, DPR 3, motion on, 874x402 (online: 844x390, 2 seats),
+2026-12-10, one run. The machine is Windows 11 on 16 logical cores, shared with other sessions
+running their own builds and suites; Node reports no load average on Windows, so every line's
+`load` reads 0 and says nothing. Read the figures to the nearest 5fps. Not a phone: it is a
+software-rendered desktop browser, 4x slower where marked.
 
-| | CPU | frames | fps | p50 | p95 | worst | janky | longTasks | longTaskMs | transformed | domNodes |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| **deal** | 1x | 168 | 53.9 | 16.7 | 33.3 | 133.4 | 3 | 1 | 124 | 157 | 958 |
-| **idle** | 1x | 103 | 49.8 | 16.7 | 33.4 | 133.3 | 3 | 1 | 129 | 169 | 1055 |
-| **drag** | 1x | 87 | 60.0 | 16.7 | 16.8 | 16.8 | 0 | 0 | 0 | 141 | 885 |
-| **online-idle** | 1x | 101 | 47.0 | 16.7 | 50.0 | 66.7 | 8 | 1 | 58 | 108 | 902 |
-| **idle-4x** | 4x | 213 | 50.9 | 16.7 | 33.4 | 66.6 | 7 | 0 | 0 | 146 | 920 |
-| **round-4x** | 4x | 9076 | 27.2 | 33.3 | 83.3 | 350.0 | 3121 | 410 | 28587 | 57 | 428 |
+| | CPU | frames | fps | p50 | p95 | worst | janky | longTasks | longTaskMs | transformed | domNodes | task | script | style | layout |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **deal** | 1x | 157 | 51.5 | 16.7 | 33.4 | 99.9 | 7 | 3 | 191 | 287 | 1140 | 472 | 189 | 60 | 4.0 |
+| **idle** | 1x | 121 | 59.0 | 16.7 | 16.8 | 49.9 | 1 | 0 | 0 | 350 | 1363 | 305 | 55 | 39 | 0.7 |
+| **drag** | 1x | 88 | 60.0 | 16.7 | 16.8 | 16.8 | 0 | 0 | 0 | 275 | 1083 | 453 | 40 | 30 | 0.2 |
+| **online-idle** | 1x | 122 | 59.0 | 16.7 | 16.8 | 50.0 | 1 | 1 | 52 | 202 | 1020 | 272 | 40 | 38 | 0.8 |
+| **idle-4x** | 4x | 191 | 43.7 | 16.7 | 33.3 | 499.9 | 6 | 4 | 732 | 277 | 1103 | 819 | 136 | 165 | 1.9 |
+| **turn-4x** | 4x | 25 | 6.8 | 66.7 | 450.0 | 883.3 | 21 | 17 | 2506 | 320 | 1278 | 993 | 406 | 176 | 9.2 |
+| **round-4x** | 4x | 3243 | 14.4 | 50.0 | 200.0 | 1049.9 | 1923 | 496 | 64879 | 79 | 463 | 992 | 234 | 120 | 6.6 |
+
+`task`, `script`, `style` and `layout` are milliseconds a second (`taskMsPerS` and its parts).
 
 | | fcp | lcp | tbt |
 |---|---|---|---|
-| **throttled-load** | 8540 | 8616 | 2067 |
+| **throttled-load** | 480 | 3072 | 1630 |
 
-Read it as: a settled table holds about 50fps with motion on, even at 4x CPU, but **a whole round
-at 4x runs at 27fps, a third of its frames janky, with 410 long tasks totalling 28.6s.** The
-settled table is not where a phone hurts; the throws, replies and result are. A drag still holds
-60fps at 1x.
+Read it as: a settled table holds about 60fps at 1x and 45 at 4x, a drag still holds 60 at 1x, but
+**a whole round at 4x runs at 14fps, 59% of its frames janky, with 496 long tasks totalling 64.9 s,
+and the main thread busy 992 ms of every second.** The throws, replies and result are where a phone
+hurts, as on 2026-11-03; first paint is now 0.5 s on a throttled load, where it was 8.5 s.
 
-The table before this re-recording (`eb0d4825`, 2026-09-17) was desktop, 1280x720, DPR 1 and never
+**Where the round's time goes.** Of `round-4x`'s 992 ms a second, script is 234 (24%: React,
+Reanimated's JavaScript, the bots), style recalculation 120 (12%), layout 7 (under 1%), and the
+remaining 632 (64%) is paint, layerization and compositing, garbage collection and the rest, which
+`Performance.getMetrics` does not split. `turn-4x` splits 406 script, 176 style, 9 layout and 402
+the rest; the settled `idle-4x` 136, 165, 2 and 517. So the round is not mostly script, and moving
+JavaScript off the interaction path would reach about a quarter of it; style and the unsplit
+paint and compositing share are the larger part. At rest the research case `bisect` says which
+ambient group pays: in this run, switching the gloss's animations off alone (330 elements) took a
+settled 1x table's main thread from 141 to 2 ms a second.
+
+**Unsettled: the round is slower than on 2026-11-03** (14.4 against 27.2fps, 64.9 s of long tasks
+against 28.6 s), and two explanations survive: the table did more since (`transformed` on a
+settled table is 275 to 350 here against 108 to 169 then), or this machine and its load did (a
+Linux container at load 8 to 12 then, a Windows desktop shared with other sessions now, one run
+each). Telling them apart needs the 2026-11-03 build re-run beside this one on one machine.
+
+### What a card costs in the document
+
+`card-nodes` on the settled `idle` table: a **face card is 15 elements** (median of 20; 13 to 19),
+**a back is 17** (all 17 backs). The 20 faces and 17 backs on that table come to about 590 of its
+1,363 elements, 43%. Lighthouse warns above about 800 elements and errors above about 1,400; the
+settled tables above sit at 1,020 to 1,363.
+
+### Settled by a number
+
+- **The bot's move choice, `bot-move-4x`:** 1,580 moves over twenty seeded four-bot rounds at 4x
+  CPU: p50 0.3 ms, p95 0.7, p99 1.5, worst 11.9 (13.6 on an earlier run), none over a 16.7 ms
+  frame. Moving the bot search off the interaction path would save under a millisecond a move; it
+  is not done.
+- **First load:** 967.6 KB of gzipped JS in one file, against `bundle-budget.mjs`'s 995 KB (27.4 KB
+  headroom); deferred JS 159.4 KB in five files.
+- **`asyncRoutes` (`app.json`):** an export of the same tree with it on loads 868.0 KB first, 99.6 KB
+  (10%) less, and the switch is the whole app's, not one group's. Of the saving, the `(online)`
+  group's own route chunks are 48 to 65 KB (37.5 KB for friends, history, leaderboard, quickmatch,
+  replay and room, plus its game, index and layout chunks, which the export names only by file, so
+  the range spans the candidates); the rest moves to shared and per-route chunks fetched on
+  navigation. Five percent of the first load does not pay for every route fetching its chunk on
+  navigation, so it stays off; it is the lever when the 27 KB of headroom runs out.
+- **`game:state`:** the one frame a settled two-seat online viewer received was 1,697 bytes (one
+  sample; the research's 1.1 KB average stands for a played table).
+
+The table before this re-recording (`12aae41c`, 2026-11-03, a Linux container at load average 8 to
+12) read: deal 53.9fps, idle 49.8, drag 60.0, online-idle 47.0, idle-4x 50.9, round-4x 27.2fps
+(p95 83.3, worst 350.0, 3,121 janky, 410 long tasks, 28,587 ms); `transformed` 108 to 169 and
+`domNodes` 885 to 1,055 on the settled tables; throttled-load fcp 8,540, lcp 8,616, tbt 2,067.
+
+The table before that (`eb0d4825`, 2026-09-17) was desktop, 1280x720, DPR 1 and never
 throttled: deal 9 janky, idle 0, drag 0, and its online case ran under reduced motion. Its "a settled
 table holds 60fps" was true of that table and of no phone. The research measured the same settled
 table at 57.8fps at 1x and 17.3fps at 4x before #1968
-(`docs/research/2026-11-03-table-perf/REPORT.md`); the 50.9fps above is after it.
+(`docs/research/2026-11-03-table-perf/REPORT.md`); the 2026-11-03 table's 50.9fps is after it.
 
 **A drag has headroom to spare.** Every frame arrives on time, so a
 change that removes work from the gesture cannot show up here — the saving is
@@ -150,7 +215,7 @@ evidence the work was free.
 
 Two things worth carrying forward:
 
-- **`transformed` is 146 on a settled table**, against #95's ~100
+- **`transformed` is 275 to 350 on a settled table**, against #95's ~100
   ceiling. The two are not the same measurement — a *static* transform counts
   here, and #95's number is about components *concurrently animating* — but it
   says the budget is not empty, and it is the cheapest proxy available for how
@@ -220,12 +285,13 @@ regression this floor catches; it moves only with a new calibration recorded her
 ### What counts as a regression
 
 The thresholds that block are the gate's (§ The gate). This recorder has none, deliberately.
-Compare against the table above by hand, and treat as a regression:
+Compare against a run of the base build on the same machine by hand (the table above moved with its
+machine, § The baseline), and treat as a regression:
 
-- `fps` on `idle-4x` falling below ~45, or on `round-4x` below ~25
+- `fps` on `idle-4x` or `round-4x` falling more than ~5 below the base's
 - `janky` on `deal` rising above single figures
 - any `janky` at all on `drag`, or its `p95` leaving ~16.7
-- `longTasks` on `idle-4x` becoming non-zero, or `longTaskMs` on `round-4x` rising
+- `longTasks` on `idle-4x` or `longTaskMs` on `round-4x` rising
 
 A change to the table is measured the way rule 51 says: this check, before and after, in the same
 session, alternating, with the load average beside the figures.
@@ -264,6 +330,11 @@ budget, and this runner cannot hold one.
 The budgets and the spec are targets (rule 52), set by
 `docs/adr/0018-the-skia-table-is-held-to-counted-budgets.md`. A budget moves in a pull request of
 its own, touching nothing under `app/`, `components/` or `lib/`, and `@rotonmeta` owns both files.
+
+Not covered yet: the document's own size. `domNodes` and `transformed` (§ The baseline, and a card's
+share in § What a card costs in the document) are counts the gate could hold beside these, but the
+budgets and the spec are targets, so they land in a pull request of their own that measures them in
+the gate's two windows and amends ADR-0018 (#2191).
 
 Not covered: DPR 3, where SwiftShader had not finished the rest window after six minutes. The
 recorder's 3x case (§ The Skia felt at 3x) prints figures there and holds no budget.

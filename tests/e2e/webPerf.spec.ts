@@ -709,6 +709,8 @@ test.describe("web frame performance", () => {
   // released again: the counts must show it and then lose it.
   test("the render counter sees a loop it is planted and loses it when it is released", async ({ page, baseURL }) => {
     test.setTimeout(3 * 60_000);
+    // The counter wraps requestAnimationFrame when the app installs `murlanTrace`, which only an e2e build does.
+    test.skip(!!process.env.PERF_URL, "a production export carries no trace for the counter to wrap");
     if (!SKIA) await countRenders(page);
     await page.setViewportSize(PHONE_VIEWPORT);
     await openApp(page, baseURL!);
