@@ -34,7 +34,7 @@ export type TableAction =
    * The half of `game:rejoin` that needs the game. The socket's own half —
    * `socket.join`, `socketRoomMap` — stays where the socket is.
    */
-  | (TableActionBase & { kind: "rejoin" })
+  | (TableActionBase & { kind: "rejoin"; socketId?: string })
   | (TableActionBase & { kind: "spectate" })
   | (TableActionBase & { kind: "unspectate" })
   | (TableActionBase & {
@@ -44,8 +44,11 @@ export type TableAction =
       botPersonality?: string;
       matchLength?: MatchLength;
     })
-  /** A seated player's socket went away on some instance. */
-  | (TableActionBase & { kind: "seatLost" })
+  /**
+   * A seated player's socket went away on some instance. `socketId` here and on `rejoin` is absent
+   * only from a peer on an older revision.
+   */
+  | (TableActionBase & { kind: "seatLost"; socketId?: string })
   /** The seat is given up for good: a leave, an expired grace, a deleted account. */
   | (TableActionBase & { kind: "vacate" })
   /** A sweep found the table ownerless while `userId`, one of its seats, is online. */

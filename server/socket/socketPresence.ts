@@ -260,6 +260,7 @@ export function registerDisconnect({ rt, socket, userId }: HandlerContext) {
                 kind: "seatLost",
                 roomId: currentRoomId,
                 userId,
+                socketId: socket.id,
               });
           // Only "no game anywhere" is a lobby. `NOT_SEATED` is the owner
           // saying the table is live and this account holds no seat at it, and
