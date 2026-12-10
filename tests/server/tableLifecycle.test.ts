@@ -463,6 +463,30 @@ describe("restoring a table from active_games", () => {
     assert.deepEqual(usersInLobbyGrace(ROOM), ["besi"]);
   });
 
+  test("a seat whose player is on a peer not confirmed up, as a killed owner's own players are, is held like an absent one", async (t) => {
+    t.after(installClock(fakeClock()));
+    useMemoryTableStores(t, { rows: [[ROOM, row(midRound())]] });
+    const { rt, cluster } = recordingRuntime();
+    for (const userId of ["besi", "carl"]) cluster.online.add(userId);
+    cluster.unconfirmed.add("carl");
+    await rehydrateClaimed(t, rt, ROOM, "ana");
+    assert.equal(pending("disconnect", "carl"), true, "carl's seat is auto-passed with no grace to end it");
+    assert.equal(pending("disconnect", "besi"), false);
+  });
+
+  test("between rounds, a player at the table through a peer not confirmed up is held by a lobby grace", async (t) => {
+    t.after(installClock(fakeClock()));
+    useMemoryTableStores(t, { rows: [[ROOM, row(overHand(players(), ["player_0", "player_1", "player_2"]))]] });
+    const { rt, cluster } = recordingRuntime();
+    for (const userId of ["besi", "carl"]) {
+      cluster.online.add(userId);
+      cluster.atTable.set(userId, new Set([ROOM]));
+    }
+    cluster.unconfirmed.add("carl");
+    await rehydrateClaimed(t, rt, ROOM, "ana");
+    assert.deepEqual(usersInLobbyGrace(ROOM), ["carl"]);
+  });
+
   test("when the cluster cannot say who is here, no seat is held on a guess", async (t) => {
     useMemoryTableStores(t, { rows: [[ROOM, row(midRound())]] });
     const { rt, cluster, sent } = recordingRuntime();
