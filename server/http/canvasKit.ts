@@ -25,14 +25,20 @@ export function canvasKitDir(skiaPackageJson = SKIA_PACKAGE): string {
 const brotli = promisify(zlib.brotliCompress);
 const gzip = promisify(zlib.gzip);
 
+export type Encoders = Partial<Record<string, (raw: Buffer) => Promise<Buffer>>>;
+
+const ENCODERS: Encoders = {
+  br: (raw) => brotli(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } }),
+  gzip: (raw) => gzip(raw, { level: 9 }),
+};
+
 /** Serves the wasm compressed once per encoding, on first request, rather than by `compression()` on every one. */
-export function mountCanvasKit(app: express.Application, dir = canvasKitDir()): void {
+export function mountCanvasKit(app: express.Application, dir = canvasKitDir(), encoders = ENCODERS): void {
   let read: Buffer | undefined;
   const raw = () => (read ??= readFileSync(path.join(dir, "canvaskit.wasm")));
-  const encoded: Partial<Record<string, () => Promise<Buffer>>> = {
-    br: () => brotli(raw(), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw().length } }),
-    gzip: () => gzip(raw(), { level: 9 }),
-  };
+  const encoded: Partial<Record<string, () => Promise<Buffer>>> = Object.fromEntries(
+    Object.entries(encoders).map(([name, encode]) => [name, () => encode!(raw())])
+  );
   const cache = new Map<string, Promise<Buffer>>();
   app.get(`${CANVASKIT_URL}canvaskit.wasm`, async (req, res, next) => {
     try {

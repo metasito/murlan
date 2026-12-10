@@ -5,12 +5,12 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import http from "node:http";
-import { brotliDecompressSync, gunzipSync } from "node:zlib";
+import { brotliDecompressSync, gunzipSync, gzipSync } from "node:zlib";
 import type { AddressInfo } from "node:net";
 import compression from "compression";
 import express from "express";
 import { __testables } from "../../server/app.ts";
-import { canvasKitDir } from "../../server/http/canvasKit.ts";
+import { canvasKitDir, mountCanvasKit } from "../../server/http/canvasKit.ts";
 import { CANVASKIT_URL, CANVASKIT_VERSION } from "../../lib/canvaskit.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -40,10 +40,10 @@ after(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function get(pathname: string, encoding: string): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> {
+function get(pathname: string, encoding: string, at = port): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> {
   return new Promise((resolve, reject) => {
     http
-      .get({ port, path: pathname, agent: false, headers: { "accept-encoding": encoding } }, (res) => {
+      .get({ port: at, path: pathname, agent: false, headers: { "accept-encoding": encoding } }, (res) => {
         const chunks: Buffer[] = [];
         res.on("data", (c: Buffer) => chunks.push(c));
         res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }));
@@ -66,6 +66,32 @@ for (const [encoding, accept] of [["br", "gzip, deflate, br"], ["gzip", "gzip"],
     assert.deepEqual(decoders[encoding]!(res.body), readFileSync(skiaWasm));
   });
 }
+
+test("a compression that failed is tried again on the next request, not served as a failure until restart", async () => {
+  let calls = 0;
+  const app = express();
+  mountCanvasKit(app, canvasKitDir(), {
+    gzip: async (raw) => {
+      calls++;
+      if (calls === 1) throw new Error("planted compression failure");
+      return gzipSync(raw);
+    },
+  });
+  app.use((_err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => void res.status(500).end());
+  const other = app.listen(0);
+  await new Promise((resolve) => other.once("listening", resolve));
+  try {
+    const at = (other.address() as AddressInfo).port;
+    const first = await get(`${CANVASKIT_URL}canvaskit.wasm`, "gzip", at);
+    const second = await get(`${CANVASKIT_URL}canvaskit.wasm`, "gzip", at);
+    assert.equal(first.status, 500);
+    assert.equal(second.status, 200);
+    assert.equal(calls, 2);
+    assert.deepEqual(gunzipSync(second.body), readFileSync(skiaWasm));
+  } finally {
+    await new Promise((resolve) => other.close(resolve));
+  }
+});
 
 test("the served copy is the one skia resolves, at the version in CANVASKIT_URL", () => {
   const dir = canvasKitDir();
