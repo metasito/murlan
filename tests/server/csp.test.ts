@@ -17,9 +17,10 @@ test("no inline script runs on the strength of being inline", () => {
   assert.equal(CSP_DIRECTIVES["script-src"].includes("'unsafe-inline'"), false);
 });
 
-test("the web felt can fetch and compile CanvasKit, and nothing else from its CDN", () => {
-  assert.ok(CSP_DIRECTIVES["connect-src"].includes(CANVASKIT_URL));
-  assert.equal(CSP_DIRECTIVES["connect-src"].some((s) => s.startsWith("https://") && s !== CANVASKIT_URL), false);
+test("the web felt fetches CanvasKit from the app's own origin and may compile it", () => {
+  assert.match(CANVASKIT_URL, /^\/canvaskit-wasm@\d+\.\d+\.\d+\/bin\/full\/$/);
+  assert.ok(CSP_DIRECTIVES["connect-src"].includes("'self'"));
+  assert.deepEqual(CSP_DIRECTIVES["connect-src"].filter((s) => s.startsWith("https://")), []);
   assert.ok(CSP_DIRECTIVES["script-src"].includes("'wasm-unsafe-eval'"));
   assert.equal(CSP_DIRECTIVES["script-src"].includes("'unsafe-eval'"), false);
 });
