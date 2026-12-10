@@ -1,0 +1,126 @@
+// tests/integration/crashedOwner.test.ts — a table whose owner dies plays on at a peer, with
+// nobody acting on it and no sweep to wake it.
+//
+// A is a spawned server that deals the table and is then killed; B is this process's server, where
+// every player sits by the time A dies, so nothing A held reaches B as a lost account.
+import { test, before, after, describe } from "node:test";
+import assert from "node:assert/strict";
+import pg from "pg";
+import { connectAs, dropped, eventually, reconnectWith, register, waitFor, type TestSocket } from "../helpers/client.ts";
+import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
+import { boot, stopInstance, type Instance } from "../helpers/instance.ts";
+import { uniqueUsername } from "../helpers/uniqueUsername.ts";
+import { scraped } from "../helpers/scrape.ts";
+import { playRoundOut } from "../helpers/gameDriver.ts";
+import { INSTANCE_TTL_MS, HEARTBEAT_MS } from "../../server/store/presence.ts";
+import type { WireGameState, WireRoomState } from "../../shared/protocol.ts";
+import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
+
+const BOT_DELAY_MS = 150;
+const AFK_MS = 1_500;
+const VOTE_DEADLINE_MS = 1_500;
+/** The owner's liveness lapsing, a peer's next beat seeing it, the silent ask to it, and the restore. */
+const RESUMED_WITHIN_MS = INSTANCE_TTL_MS + 2 * HEARTBEAT_MS + 5_000;
+
+const env = {
+  MURLAN_BOT_MOVE_DELAY_MS: String(BOT_DELAY_MS),
+  MURLAN_AFK_TIMEOUT_MS: String(AFK_MS),
+  // Off: whatever wakes the table must not be the five-minute sweep.
+  MURLAN_SWEEP_INTERVAL_MS: "3600000",
+  // The owner signs cookies and tickets with this, so a player moves between the two.
+  SESSION_SECRET: "cross-instance-secret",
+};
+
+describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipMessage() }, () => {
+  let peer: TestServer;
+  let observer: pg.Pool;
+  const owners: Instance[] = [];
+  const sockets: TestSocket[] = [];
+
+  before(async () => {
+    Object.assign(process.env, env);
+    peer = await startTestServer();
+    // The servers' pools sit behind them; this one reads the seats a deadline at the peer releases.
+    observer = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+  });
+
+  after(async () => {
+    for (const s of sockets) s.close();
+    for (const o of owners) o.child.kill("SIGKILL");
+    await observer?.end().catch(() => {});
+    await peer?.stop().catch(() => {});
+  });
+
+  /** A four-seat table of two humans and two bots, dealt on a fresh owner A, with both humans then seated through B. */
+  async function tableOwnedElsewhere(tag: string, ownerEnv: Record<string, string> = {}) {
+    const owner = await boot(process.env.DATABASE_URL!, { ...env, ...ownerEnv });
+    owners.push(owner);
+    const onA = { url: `http://127.0.0.1:${owner.port}` } as TestServer;
+    const host = await register(onA, uniqueUsername(`co${tag}h`));
+    const hostOnA = await reconnectWith(onA, host.cookie);
+    const guest = await connectAs(peer, uniqueUsername(`co${tag}g`));
+    sockets.push(hostOnA, guest.socket);
+    const created = waitFor(hostOnA, "room:state");
+    hostOnA.emit("room:create", { gameMode: "free_for_all", maxPlayers: 4 });
+    const room: WireRoomState = await created;
+    const joined = waitFor(hostOnA, "room:state");
+    guest.socket.emit("room:join", { code: room.code });
+    await joined;
+    const dealt = waitFor(guest.socket, "game:state", 15_000);
+    hostOnA.emit("room:start", { fillWithBots: true });
+    await dealt;
+    await eventually(
+      async () => (await observer.query("SELECT 1 FROM active_games WHERE room_id = $1", [room.roomId])).rowCount,
+      "the deal to be persisted",
+      10_000
+    );
+
+    const hostLeftA = dropped(hostOnA, 10_000);
+    const hostOnB = await reconnectWith(peer, host.cookie);
+    sockets.push(hostOnB);
+    assert.deepEqual(await hostOnB.timeout(5_000).emitWithAck("game:rejoin", { roomId: room.roomId }), { ok: true });
+    assert.ok(await hostLeftA, "the host's socket on the owner was not replaced");
+    return { owner, room, host: hostOnB, guest: guest.socket, humans: [host.user.id, guest.user.id] };
+  }
+
+  test("plays its bot and AFK turns on at a peer, woken by nothing but the owner being gone", { timeout: 120_000 }, async () => {
+    const { owner, guest } = await tableOwnedElsewhere("a");
+    const states: { at: number; state: WireGameState }[] = [];
+    guest.on("game:state", (state: WireGameState) => states.push({ at: performance.now(), state }));
+    await eventually(() => states.some(({ state }) => state.lastMove?.kind === "play" || state.lastMove?.kind === "pass"), "moves to be flowing at the owner", 10_000);
+    const takeoversBefore = await scraped("table_takeovers_total");
+
+    await stopInstance(owner.child);
+    const killedAt = performance.now();
+    const sinceKill = () => states.filter((s) => s.at > killedAt);
+    const moved = (type: "bot" | "human") =>
+      sinceKill().some(({ state }) => {
+        const last = state.lastMove;
+        return last !== undefined && last.kind !== "deal" && state.players[last.seat]?.type === type;
+      });
+
+    await eventually(() => sinceKill().length > 0, "a move at the table after its owner died", RESUMED_WITHIN_MS);
+    const resumedMs = Math.round(sinceKill()[0]!.at - killedAt);
+    await eventually(() => moved("bot") && moved("human"), "a bot's turn and an AFK turn to play after the owner died", 3 * AFK_MS + 5_000);
+    console.log(`crashed owner: first move ${resumedMs} ms after the kill`);
+
+    assert.equal(await scraped("table_takeovers_total") - takeoversBefore, 1, "the peer did not take the table over exactly once");
+  });
+
+  test("between rounds, runs out its next-round vote deadline at a peer", { timeout: 180_000 }, async (t) => {
+    // A deadline at the owner that never runs out before the kill.
+    const { owner, room, host, guest, humans } = await tableOwnedElsewhere("v", { MURLAN_VOTE_DEADLINE_MS: String(CLOCK_CEILING_MS) });
+    process.env.MURLAN_VOTE_DEADLINE_MS = String(VOTE_DEADLINE_MS);
+    t.after(() => delete process.env.MURLAN_VOTE_DEADLINE_MS);
+    await playRoundOut([host, guest], () => host.emit("game:rejoin", { roomId: room.roomId }), 90_000);
+    const seated = async () =>
+      (await observer.query("SELECT 1 FROM room_players WHERE room_id = $1 AND user_id = ANY($2)", [room.roomId, humans])).rowCount;
+    assert.equal(await seated(), 2, "a seat went before the owner died");
+    const takeoversBefore = await scraped("table_takeovers_total");
+
+    await stopInstance(owner.child);
+    // Nobody votes, so the deadline releases both seats (docs/GAME-RULES.md § Decisions): the one sign its clock ran.
+    await eventually(async () => (await seated()) === 0, "the vote deadline to run out after the owner died", RESUMED_WITHIN_MS + VOTE_DEADLINE_MS);
+    assert.equal(await scraped("table_takeovers_total") - takeoversBefore, 1, "the peer did not take the table over exactly once");
+  });
+});

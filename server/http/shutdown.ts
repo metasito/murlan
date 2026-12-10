@@ -7,7 +7,7 @@ import { beginShutdown, isShuttingDown } from "../game/gameRoom.ts";
 import { closeRedis } from "../store/redis.ts";
 import { stopInbox } from "../store/instanceInbox.ts";
 import { closeTableOwners } from "../store/tableOwners.ts";
-import { closePresence, leavePresence } from "../store/presence.ts";
+import { closePresence, leavePresence, quiescePresence } from "../store/presence.ts";
 import { cancelRevocationRetries } from "../socket/socketRegistry.ts";
 import { closeOwnership, forgetOwnerRecords } from "../game/gameOwnership.ts";
 import type { TableRuntime } from "../game/tableRuntime.ts";
@@ -106,6 +106,7 @@ export async function shutdown(
 ): Promise<void> {
   if (isShuttingDown()) return;
   beginShutdown();
+  quiescePresence();
   logger.info({ signal }, "Graceful shutdown initiated");
 
   const forceExit = setTimeout(() => {

@@ -283,6 +283,11 @@ export function safeTimer(rt: TableRuntime, label: string, roomId: string, fn: (
 }
 
 let sweeper: ReturnType<typeof setInterval> | null = null;
+let wake: (() => void) | null = null;
+let wakeTimer: ReturnType<typeof setTimeout> | null = null;
+let resuming: Promise<boolean> | null = null;
+/** Between a gone instance's wake passes while one leaves a table stranded; their sum outlasts a lock a dead owner's Postgres session still holds. */
+export const WAKE_RETRY_MS = [2_000, 4_000, 8_000, 16_000, 32_000];
 
 /**
  * Drops finished tables nobody is still looking at.
@@ -316,9 +321,38 @@ export async function sweepFinishedTables(rt: TableRuntime): Promise<void> {
  * Long-running server hygiene: drop finished tables nobody is connected to and
  * forget public rooms that are no longer joinable.
  */
-export function startSweeper(rt: TableRuntime, resumeOrphans: (rt: TableRuntime) => Promise<void>) {
+export function startSweeper(rt: TableRuntime, resumeOrphans: (rt: TableRuntime) => Promise<boolean>) {
   if (sweeper) return;
   let sweeping = false;
+  const resume = (): Promise<boolean> =>
+    (resuming ??= new Promise<boolean>((resolve) => resolve(resumeOrphans(rt)))
+      .catch((err: unknown) => {
+        logger.error({ err }, "Resuming ownerless tables failed");
+        return false;
+      })
+      .finally(() => {
+        resuming = null;
+      }));
+  let attempt = 0;
+  const pass = () => {
+    void track(
+      (async () => {
+        // A pass already running may be past a table stranded since it began.
+        while (resuming) await resuming;
+        if (await resume()) return;
+        const delay = WAKE_RETRY_MS[attempt++];
+        if (delay === undefined) return;
+        if (wakeTimer) clearTimeout(wakeTimer);
+        wakeTimer = setTimeout(pass, delay);
+        (wakeTimer as unknown as { unref?: () => void }).unref?.();
+      })()
+    );
+  };
+  wake = () => {
+    if (wakeTimer) clearTimeout(wakeTimer);
+    attempt = 0;
+    pass();
+  };
   sweeper = setInterval(() => {
     try {
       // Only reachable through a bug — every path that puts a game in memory
@@ -333,7 +367,7 @@ export function startSweeper(rt: TableRuntime, resumeOrphans: (rt: TableRuntime)
       if (sweeping) return;
       sweeping = true;
       void track(Promise.allSettled([
-        resumeOrphans(rt).catch((err: unknown) => logger.error({ err }, "Resuming ownerless tables failed")),
+        resume(),
         sweepFinishedTables(rt).catch((err: unknown) => logger.error({ err }, "Sweeping finished tables failed")),
         sweepRetention(),
       ]).finally(() => {
@@ -345,6 +379,15 @@ export function startSweeper(rt: TableRuntime, resumeOrphans: (rt: TableRuntime)
     }
   }, sweepIntervalMs());
   (sweeper as unknown as { unref?: () => void }).unref?.();
+}
+
+/**
+ * Resumes what a gone instance left stranded, and only that: its players were just swept offline,
+ * and a finished-table sweep now would dispose a table they may still come back to. Runs after the
+ * pass under way, and again on WAKE_RETRY_MS while a pass leaves a table stranded.
+ */
+export function wakeOrphans(): void {
+  wake?.();
 }
 
 

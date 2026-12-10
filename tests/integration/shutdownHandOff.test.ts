@@ -7,6 +7,7 @@
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
+import { createClient } from "redis";
 import type { ChildProcess } from "node:child_process";
 import { connectAs, DEADLINE_SCALE, eventually, reconnectWith, waitFor, waitForWhere, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
@@ -19,12 +20,16 @@ import { pending, usersInLobbyGrace } from "../../server/game/gameTimers.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import type { WireGameState, WireRoomState } from "../../shared/protocol.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
+import { HEARTBEAT_MS, LEAVING_MS } from "../../server/store/presence.ts";
+import { keyspace } from "../../server/store/redis.ts";
+import { REJOIN_RETRY_DELAYS_MS, rejoinEnds } from "../../shared/rejoin.ts";
 
 const BOT_DELAY_MS = 150;
 const AFK_MS = 400;
 const LOBBY_GRACE_MS = 20_000;
 const DISCONNECT_GRACE_MS = 60_000;
 const HELD_FROM_MS = 15_000;
+const ACK_MS = 5_000 * DEADLINE_SCALE;
 
 /** Real timers below HELD_FROM_MS; longer ones wait for `fireUpTo`, which a grace never outruns on its own. */
 function holdingClock() {
@@ -104,7 +109,8 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
   let observer: pg.Pool;
   const owners: Instance[] = [];
   const sockets: TestSocket[] = [];
-  const env = { MURLAN_BOT_MOVE_DELAY_MS: String(BOT_DELAY_MS), MURLAN_AFK_TIMEOUT_MS: String(AFK_MS) };
+  // The owner signs with this secret, so a player whose session began there reconnects to the peer.
+  const env = { MURLAN_BOT_MOVE_DELAY_MS: String(BOT_DELAY_MS), MURLAN_AFK_TIMEOUT_MS: String(AFK_MS), SESSION_SECRET: "cross-instance-secret" };
 
   before(async () => {
     Object.assign(process.env, env);
@@ -167,7 +173,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
       const sentAt = performance.now();
       rejoins.push(
         guest.socket
-          .timeout(5_000 * DEADLINE_SCALE)
+          .timeout(ACK_MS)
           .emitWithAck("game:rejoin", { roomId: room.roomId })
           .catch((e: Error) => e.message)
           .then((reply) => {
@@ -265,7 +271,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
     owner.child.kill("SIGTERM");
     await eventually(() => lock.holder() !== ownerPid, "the owner to release the lock", 10_000);
 
-    const hostReply = host.socket.timeout(5_000 * DEADLINE_SCALE).emitWithAck("game:rejoin", { roomId: room.roomId });
+    const hostReply = host.socket.timeout(ACK_MS).emitWithAck("game:rejoin", { roomId: room.roomId });
     guest.socket.close();
     await eventually(() => !userSocketMap.has(guest.user.id), "the peer to see the guest's socket go");
     assert.equal(ownsRoom(room.roomId) && activeGames.has(room.roomId), false, "the peer finished the claim before the seat was lost");
@@ -289,9 +295,75 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
     const back = await reconnectWith(peer, guest.cookie);
     sockets.push(back);
     const restored = waitForWhere(back, "game:state", (s) => s.viewerSeatIndex !== null && s.viewerSeatIndex !== undefined, 10_000);
-    assert.deepEqual(await back.timeout(5_000 * DEADLINE_SCALE).emitWithAck("game:rejoin", { roomId: room.roomId }), { ok: true });
+    assert.deepEqual(await back.timeout(ACK_MS).emitWithAck("game:rejoin", { roomId: room.roomId }), { ok: true });
     const state = await restored;
     assert.ok(state.players[state.viewerSeatIndex!]!.hand.length > 0, "the rejoined seat has no hand");
     assert.equal(pending("disconnect", guest.user.id), false, "the rejoin did not clear the grace");
+  });
+
+  test("a hand-off held past the owner's exit and the presence sweep leaves the player rejoining through it seated", { timeout: 260_000 }, async (t) => {
+    const slow = { MURLAN_AFK_TIMEOUT_MS: String(CLOCK_CEILING_MS), MURLAN_BOT_MOVE_DELAY_MS: "600000" };
+    Object.assign(process.env, slow);
+    t.after(() => Object.assign(process.env, env));
+    const redis = createClient({ url: process.env.REDIS_URL });
+    await redis.connect();
+    t.after(() => redis.destroy());
+    const instances = `${keyspace(process.env.DATABASE_URL)}:instances`;
+    const listed = new Set(await redis.sMembers(instances));
+    const { owner, host, room } = await openTable("hd", { maxPlayers: 2, fillWithBots: false, ownerEnv: slow });
+    const [ownerId] = (await redis.sMembers(instances)).filter((id) => !listed.has(id));
+    assert.ok(ownerId, "the owner never listed itself in presence");
+
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    let gatedAt: number | undefined;
+    t.after(() => open());
+    const claim = activeGameStore.claim.bind(activeGameStore);
+    t.mock.method(activeGameStore, "claim", async (roomId: string) => {
+      if (roomId === room.roomId) {
+        gatedAt ??= performance.now();
+        await gate;
+      }
+      return claim(roomId);
+    });
+
+    const hostGone = waitFor(host.socket, "disconnect", 15_000);
+    owner.child.kill("SIGTERM");
+    await eventually(() => gatedAt, "the peer to reach the claim", 10_000);
+    await hostGone;
+    const back = await reconnectWith(peer, host.cookie);
+    sockets.push(back);
+    const seated = waitForWhere(back, "game:state", (s) => s.viewerSeatIndex !== null && s.viewerSeatIndex !== undefined, 60_000);
+
+    // The client's rejoin: an unanswered ask is asked again, and a reply that is not an answer is
+    // retried on its schedule; only a verdict ends it.
+    const replies: unknown[] = [];
+    const rejoined = (async () => {
+      for (const delay of [0, ...REJOIN_RETRY_DELAYS_MS]) {
+        await new Promise((r) => setTimeout(r, delay));
+        const reply = (await back
+          .timeout(ACK_MS)
+          .emitWithAck("game:rejoin", { roomId: room.roomId })
+          .catch(() => ({ ok: false, code: "UNANSWERED" }))) as { ok: boolean; code?: string };
+        replies.push(reply);
+        if (reply.ok || rejoinEnds(reply.code)) return reply;
+      }
+      return replies.at(-1);
+    })();
+
+    // Past the owner's exit, and past the presence sweep that reads its sockets as lost.
+    assert.equal(await exited(owner.child), 0);
+    // The peer's sweep of the departed owner, and the wake it sets off here, land under the held claim.
+    await eventually(async () => (await redis.sIsMember(instances, ownerId)) === 0, "the owner's presence sweep", LEAVING_MS + 3 * HEARTBEAT_MS + 5_000);
+    assert.ok(performance.now() - gatedAt! > 10_000, "the hand-off was held under 10 s");
+    assert.equal(activeGames.has(room.roomId), false, "the hand-off was not held");
+    open();
+
+    assert.deepEqual(await rejoined, { ok: true }, `the rejoin through the held hand-off ended: ${JSON.stringify(replies)}`);
+    const state = await seated;
+    assert.ok(state.players[state.viewerSeatIndex!]!.hand.length > 0, "the rejoined seat has no hand");
+    const seats = await observer.query<{ user_id: string }>("SELECT user_id FROM room_players WHERE room_id = $1", [room.roomId]);
+    assert.ok(seats.rows.some((r) => r.user_id === host.user.id), "the rejoining player's seat was released");
+    assert.deepEqual(usersInLobbyGrace(room.roomId), [], "a seat at a live table was held as a lobby seat");
   });
 });

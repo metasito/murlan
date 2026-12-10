@@ -27,8 +27,8 @@ const nextEpoch = sql<string>`nextval(${sql.raw(`'${ownerEpochs.seqName}'`)})`;
 export interface ResumableRow {
   roomId: string;
   userIds: string[];
-  /** Its deal is over: only its pending results are owed. */
-  roundOver: boolean;
+  /** Its match is over: no clock runs at it, and only its pending results are owed. */
+  matchOver: boolean;
   /** It holds a round whose results have not committed. */
   pending: boolean;
 }
@@ -37,7 +37,7 @@ const row = { roomId: activeGames.roomId, gameState: activeGames.gameState };
 const mine = (roomId: string, epoch: number) => and(eq(activeGames.roomId, roomId), eq(activeGames.ownerEpoch, epoch));
 
 const pending = sql`${activeGames.gameState}->'pendingResults'`;
-const roundOver = sql`(${activeGames.gameState}->'gameState'->>'roundOver') is not distinct from 'true'`;
+const matchOver = sql`(${activeGames.gameState}->'match'->>'matchOver') is not distinct from 'true'`;
 const version = sql`${activeGames.gameState}->'schemaVersion'`;
 const playerMap = sql`${activeGames.gameState}->'match'->'playerMap'`;
 // String ids in seat order. Narrower than `readPersistedPlayerMap`, which takes any key `Number()`
@@ -77,15 +77,16 @@ export const activeGameStore = {
   },
 
   /**
-   * Every table at a version `unpackPersistedState` accepts whose deal is still in play, or whose
-   * results are still pending: what the orphan sweep may wake or commit.
+   * Every table at a version `unpackPersistedState` accepts whose match is still being played, a
+   * deal or a next-round vote, or whose results are still pending: what the orphan sweep may wake or
+   * commit.
    */
   listResumable(): Promise<ResumableRow[]> {
     return db()
       .select({
         roomId: activeGames.roomId,
         userIds: seatedUserIds,
-        roundOver: sql<boolean>`${roundOver}`,
+        matchOver: sql<boolean>`${matchOver}`,
         pending: sql<boolean>`not ${activeGameSettled}`,
       })
       .from(activeGames)
@@ -95,7 +96,7 @@ export const activeGameStore = {
           sql`case when jsonb_typeof(${version}) = 'number'
             then (${version})::numeric between ${OLDEST_GAME_SCHEMA_VERSION} and ${GAME_SCHEMA_VERSION}
             else false end`,
-          sql`(not ${roundOver} or not ${activeGameSettled})`
+          sql`(not ${matchOver} or not ${activeGameSettled})`
         )
       );
   },

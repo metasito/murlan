@@ -137,6 +137,44 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.equal((await a.locate(["alive"])).has("alive"), true, "a live instance's account was swept");
   });
 
+  test("a dead instance that held no accounts is reported gone exactly once however many instances sweep it, and a live one never", async () => {
+    const c = cluster();
+    const [a, b, dead] = [c.open(), c.open(), c.open()];
+    await redisReady();
+    await Promise.all([a.beat(), b.beat(), dead.beat()]);
+    const gone: string[] = [];
+    for (const x of [a, b]) x.onGone((instance) => gone.push(instance));
+    await Promise.all([a.beat(), b.beat()]);
+    assert.deepEqual(gone, [], "a live instance was reported gone");
+
+    dead.close();
+    await probe.del(c.key(`instance:${dead.id}`));
+    await Promise.all([a.beat(), b.beat(), a.beat(), b.beat()]);
+    await Promise.all([a.beat(), b.beat()]);
+
+    assert.deepEqual(gone, [dead.id]);
+    assert.equal(await probe.sIsMember(c.key("instances"), dead.id), 0);
+  });
+
+  test("an instance stopping sweeps no peer, so a dead one is reported by an instance that stays", async () => {
+    const c = cluster();
+    const [stopping, stays, dead] = [c.open(), c.open(), c.open()];
+    await redisReady();
+    await Promise.all([stopping.beat(), stays.beat(), dead.beat()]);
+    const gone: string[] = [];
+    stopping.onGone((instance) => gone.push(`stopping:${instance}`));
+    stays.onGone((instance) => gone.push(`stays:${instance}`));
+    stopping.quiesce();
+
+    dead.close();
+    await probe.del(c.key(`instance:${dead.id}`));
+    await stopping.beat();
+    assert.deepEqual(gone, [], "an instance on its way out swept a peer");
+    assert.equal(await probe.sIsMember(c.key("instances"), dead.id), 1);
+    await stays.beat();
+    assert.deepEqual(gone, [`stays:${dead.id}`]);
+  });
+
   test("a leaving instance's departures are reported by a peer's sweep once the reconnect window has passed, and one that came back elsewhere never", async () => {
     const c = cluster();
     const [peer, leaving] = [c.open(), c.open()];
@@ -488,7 +526,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     const seats = ["Ana", "Besi"].map((name, i) => ({ name, type: "human" as const, id: `player_${i}` }));
     activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: { 0: "ana", 1: "besi" }, gameState: { ...startRound(seats, "free_for_all"), roundOver: true } }));
     t.after(() => activeGames.delete(ROOM));
-    t.mock.method(activeGameStore, "listResumable", async () => [{ roomId: `${ROOM}-asleep`, userIds: ["ana"], roundOver: false, pending: false }]);
+    t.mock.method(activeGameStore, "listResumable", async () => [{ roomId: `${ROOM}-asleep`, userIds: ["ana"], matchOver: false, pending: false }]);
     const routed = t.mock.method(rt, "route", async () => ({ ok: true }));
 
     assert.equal(await presence.tablePresence(ROOM, ["ana", "besi"]), null, "a restore would read nobody at the table");

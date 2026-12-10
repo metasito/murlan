@@ -40,6 +40,10 @@
       "n": 1,
       "why": "the database is held closed while two writes race, and that window is the race"
     },
+    "tests/integration/shutdownHandOff.test.ts": {
+      "n": 1,
+      "why": "the client's own rejoin retry schedule, which is real time on the client"
+    },
     "tests/integration/socketHandshakeLimit.test.ts": {
       "n": 3,
       "why": "the server's offline notice waits on a real 400ms timer no installed clock reaches, which quiet() and after() outwait; and the connect's second friends read is fire-and-forget"

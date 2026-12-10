@@ -44,7 +44,7 @@ test("a sweep that throws leaves the next tick free to sweep, finished tables in
   const resumeOrphans = () => {
     ticks++;
     if (ticks === 1) throw new Error("the store was not ready");
-    return Promise.resolve();
+    return Promise.resolve(true);
   };
   const { rt } = recordingRuntime();
   startSweeper(rt, resumeOrphans);
