@@ -45,7 +45,15 @@ export function mountCanvasKit(app: express.Application, dir = canvasKitDir(), e
       // One at a time: given several, `acceptsEncodings` picks by the client's order, and browsers list gzip before br.
       const encoding = ["br", "gzip"].find((e) => req.acceptsEncodings(e) === e) ?? "identity";
       const make = encoded[encoding];
-      const body = make ? await (cache.get(encoding) ?? cache.set(encoding, make()).get(encoding)!) : raw();
+      const cached = (): Promise<Buffer> => {
+        const made = make!().catch((err: unknown) => {
+          cache.delete(encoding);
+          throw err;
+        });
+        cache.set(encoding, made);
+        return made;
+      };
+      const body = make ? await (cache.get(encoding) ?? cached()) : raw();
       res.vary("Accept-Encoding");
       res.set({ "Content-Type": "application/wasm", "Cache-Control": `public, max-age=${YEAR_S}, immutable` });
       if (make) res.set("Content-Encoding", encoding);
