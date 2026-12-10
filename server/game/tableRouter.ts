@@ -22,6 +22,7 @@ import { applyTableAction } from "./tableHandlers.ts";
 import { rehydrateGame } from "./tableLifecycle.ts";
 import { HAND_OFF, HAND_OFF_ANSWER, handOffOf, noteApplying, type HandedOff } from "./tableHandOff.ts";
 import { track } from "../shared/inFlight.ts";
+import { tableActionSeconds } from "../shared/metrics.ts";
 
 export const TABLE_ASK = "table-ask";
 export const TABLE_ANSWER = "table-answer";
@@ -386,10 +387,16 @@ async function askClaimAndApply(
  * instance dying a non-event — the next action from any player picks the table
  * up — and the claim is what stops two instances doing it at once.
  */
-export async function applyOrForward(
-  rt: TableRuntime,
-  draft: TableActionDraft
-): Promise<Outcome> {
+export async function applyOrForward(rt: TableRuntime, draft: TableActionDraft): Promise<Outcome> {
+  const startedAt = now();
+  try {
+    return await routeAction(rt, draft);
+  } finally {
+    tableActionSeconds.observe({ kind: draft.kind }, (now() - startedAt) / 1_000);
+  }
+}
+
+async function routeAction(rt: TableRuntime, draft: TableActionDraft): Promise<Outcome> {
   // Stamped once and kept across every retry below: a forward whose answer was
   // slow is re-sent, and the owner must recognise it rather than play it again.
   // Scoped by user so one player's id can never answer for another's intent.

@@ -41,9 +41,14 @@ test("/metrics exposes the recorded names, types and labels", async () => {
       ["cluster_messages_total", "channel"],
       ["limiter_fallbacks_total", "limiter"],
       ["store_misconfigured_total", "reason"],
+      ["socket_closes_total", "reason"],
+      ["rejoins_total", "code"],
+      ["graces_expired_total", "grace"],
+      ["afk_moves_total", "move"],
     ] as const) {
       (register.getSingleMetric(name) as unknown as { inc(labels: Record<string, string>): void }).inc({ [label]: "x" });
     }
+    (register.getSingleMetric("table_action_seconds") as unknown as { observe(labels: Record<string, string>, v: number): void }).observe({ kind: "x" }, 0.01);
     assert.equal(register.contentType, "text/plain; version=0.0.4; charset=utf-8");
     assert.deepEqual(parse(await register.metrics()), recorded satisfies Exposed);
   } finally {

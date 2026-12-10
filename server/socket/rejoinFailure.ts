@@ -32,7 +32,8 @@ const REJOIN_FAILURE: Record<RejoinCode, ReturnType<typeof payload>> = {
 // Own keys only: `in` would also accept "constructor" and every other prototype name.
 export const isRejoinCode = (code: string): code is RejoinCode => Object.hasOwn(REJOIN_FAILURE, code);
 
+export const rejoinCode = (code: string): RejoinCode => (isRejoinCode(code) ? code : "SERVER_ERROR");
+
 export function rejoinFailure(code: string, roomId: unknown): ReturnType<typeof payload> & { roomId?: string } {
-  const failure = isRejoinCode(code) ? REJOIN_FAILURE[code] : REJOIN_FAILURE.SERVER_ERROR;
-  return { ...failure, roomId: typeof roomId === "string" ? roomId : undefined };
+  return { ...REJOIN_FAILURE[rejoinCode(code)], roomId: typeof roomId === "string" ? roomId : undefined };
 }

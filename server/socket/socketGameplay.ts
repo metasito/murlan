@@ -19,6 +19,7 @@ import type { Outcome } from "../shared/refusal.ts";
 import { seatSocket } from "./seating.ts";
 import { rejoinFailure } from "./rejoinFailure.ts";
 import { REJOIN_LIMIT } from "../../shared/rejoin.ts";
+import { countRejoin } from "../shared/metrics.ts";
 import {
   GamePlaySchema,
   GamePassSchema,
@@ -39,6 +40,7 @@ type DraftBody = TableActionDraft extends infer T
 export function registerGameplayHandlers({ rt, socket, userId }: HandlerContext) {
 
     const rejoinFailed = (code: string, roomId: unknown) => {
+      countRejoin(code);
       socket.emit("game:rejoin_failed", rejoinFailure(code, roomId));
     };
 
@@ -69,6 +71,7 @@ export function registerGameplayHandlers({ rt, socket, userId }: HandlerContext)
         // Only once the table has accepted them: a socket joined to a room it
         // holds no seat at would receive every broadcast for that table.
         await seatSocket(rt, socket, userId, roomId);
+        countRejoin("OK");
         return outcome;
       },
       {

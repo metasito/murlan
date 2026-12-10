@@ -83,15 +83,6 @@
       ]
     }
   },
-  "limiter_fallbacks_total": {
-    "type": "counter",
-    "help": "Requests a rate limiter counted only in this instance's memory because Redis did not answer",
-    "samples": {
-      "limiter_fallbacks_total": [
-        "limiter"
-      ]
-    }
-  },
   "store_used_memory_bytes": {
     "type": "gauge",
     "help": "Memory the key-value store holds",
@@ -161,6 +152,86 @@
       "round_results_pending_age_seconds": []
     }
   },
+  "tables_live": {
+    "type": "gauge",
+    "help": "Tables this instance holds in memory",
+    "samples": {
+      "tables_live": []
+    }
+  },
+  "sockets_connected": {
+    "type": "gauge",
+    "help": "Accounts with a socket on this instance, which holds one socket per account",
+    "samples": {
+      "sockets_connected": []
+    }
+  },
+  "socket_closes_total": {
+    "type": "counter",
+    "help": "Sockets closed on this instance, by Socket.IO's reason; a reason it never named before is `other`",
+    "samples": {
+      "socket_closes_total": [
+        "reason"
+      ]
+    }
+  },
+  "rejoins_total": {
+    "type": "counter",
+    "help": "game:rejoin attempts answered, by the code the client was told; a client retries, so one return can count more than once",
+    "samples": {
+      "rejoins_total": [
+        "code"
+      ]
+    }
+  },
+  "graces_expired_total": {
+    "type": "counter",
+    "help": "Graces that ran out with their player not back at the table, by which grace; seat_bot_takeovers_total counts the seats a bot then played",
+    "samples": {
+      "graces_expired_total": [
+        "grace"
+      ]
+    }
+  },
+  "seat_bot_takeovers_total": {
+    "type": "counter",
+    "help": "Seats handed to a bot: a grace that ran out, or a player who left",
+    "samples": {
+      "seat_bot_takeovers_total": []
+    }
+  },
+  "afk_moves_total": {
+    "type": "counter",
+    "help": "Moves the server made for a player whose turn ran out, by whether it was a move or the exchange",
+    "samples": {
+      "afk_moves_total": [
+        "move"
+      ]
+    }
+  },
+  "table_takeovers_total": {
+    "type": "counter",
+    "help": "Tables this instance restored from active_games: one nobody held, one a peer handed off, or one a sweep resumed",
+    "samples": {
+      "table_takeovers_total": []
+    }
+  },
+  "table_action_seconds": {
+    "type": "histogram",
+    "help": "From a table action reaching the router to its outcome, forwarding and takeover included, by kind",
+    "samples": {
+      "table_action_seconds_bucket": [
+        "kind",
+        "le"
+      ],
+      "table_action_seconds_sum": [
+        "kind"
+      ],
+      "table_action_seconds_count": [
+        "kind"
+      ]
+    }
+  },
   "coalesced_writes_total": {
     "type": "counter",
     "help": "Table snapshots replaced by a newer one before they were written",
@@ -173,6 +244,15 @@
     "help": "Diagnostic rows lost: pushed out of a full queue, refused by the database, or for a deleted account",
     "samples": {
       "telemetry_rows_dropped_total": []
+    }
+  },
+  "limiter_fallbacks_total": {
+    "type": "counter",
+    "help": "Requests a rate limiter counted only in this instance's memory because Redis did not answer",
+    "samples": {
+      "limiter_fallbacks_total": [
+        "limiter"
+      ]
     }
   }
 }
