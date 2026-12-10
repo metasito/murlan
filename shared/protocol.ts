@@ -9,7 +9,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 22;
+export const PROTOCOL_VERSION = 23;
 export const MIN_PROTOCOL_VERSION = 14;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -47,6 +47,7 @@ export type ViewerGameState = Omit<ViewedGameState, "players"> & {
   viewerSeatIndex: number | null;
   turnDeadlineMs?: number;
   turnSecondsRemaining: number;
+  turnRemainingMs?: number;
   /** Opaque to the client: a move intent echoes it as `turn`, and the server refuses one that names any other. */
   turn: string;
 };
@@ -278,9 +279,15 @@ export const roomStateSchema = z.looseObject({
 export const turnDeadlineSchema = z.looseObject({
   turnDeadlineMs: z.number().optional(),
   turnSecondsRemaining: z.number(),
+  turnRemainingMs: z.number().optional(),
 });
 
 export type TurnDeadline = z.infer<typeof turnDeadlineSchema>;
+
+/** What the turn has left, counted from the deadline's arrival; a server before protocol 23 sends whole seconds only. */
+export function remainingMsOf(deadline: TurnDeadline): number {
+  return deadline.turnRemainingMs ?? deadline.turnSecondsRemaining * 1000;
+}
 
 export function handCountOf(player: Player | WirePlayer): number {
   return "handCount" in player ? player.handCount : player.hand.length;
