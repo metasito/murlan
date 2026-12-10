@@ -16,3 +16,23 @@ export function windowAfter(prev: TurnWindow | undefined, deadline: TurnDeadline
 export function chipLateMs(window: TurnWindow, at: number): number {
   return window.endsAt - at;
 }
+
+let windows = new Map<string, TurnWindow>();
+
+/**
+ * Each player's last window, by the name an AFK notice carries: the server publishes the
+ * auto-pass's state, and with it the next turn's deadline, before the notice.
+ */
+export const turnLag = {
+  deadline(table: { players: readonly { name: string }[]; currentTurnIndex: number } | null, deadline: TurnDeadline, at: number): void {
+    const actor = table?.players[table.currentTurnIndex]?.name;
+    if (actor !== undefined) windows.set(actor, windowAfter(windows.get(actor), deadline, at));
+  },
+  autoPassed(name: string, at: number): number | null {
+    const window = windows.get(name);
+    return window ? chipLateMs(window, at) : null;
+  },
+  forgetTable(): void {
+    windows = new Map();
+  },
+};

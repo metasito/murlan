@@ -20,13 +20,13 @@ test("a new deadline, or the same one with other seconds, restarts the window", 
 });
 
 test("an auto-pass reads the window of the player it names, though the next turn's deadline came first", () => {
-  turnLag.clear();
+  turnLag.forgetTable();
   const table = (turn: number) => ({ players: [{ name: "Ana" }, { name: "Ben" }], currentTurnIndex: turn });
   turnLag.deadline(table(0), { turnDeadlineMs: 10_000, turnSecondsRemaining: 3 }, 1_000);
   turnLag.deadline(table(1), { turnDeadlineMs: 13_000, turnSecondsRemaining: 30 }, 3_500);
   assert.equal(turnLag.autoPassed("Ana", 3_600), 400);
   assert.equal(turnLag.autoPassed("Dee", 3_600), null, "a player with no window was read as one");
-  turnLag.clear();
+  turnLag.forgetTable();
   assert.equal(turnLag.autoPassed("Ana", 3_600), null, "a table's windows outlived it");
 });
 
