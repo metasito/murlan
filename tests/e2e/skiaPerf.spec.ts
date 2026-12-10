@@ -20,6 +20,17 @@ const WINDOW = 240;
 const BOT_MOVES = [60, 120, 180];
 /** The lamp's glide redraws the felt nearly every frame between moves; fewer and the bots never moved. */
 const TURN_FELT_FLOOR = 0.8;
+/** The same predicate as the recorder's `transformed` (tests/e2e/webPerf.spec.ts), so the two read alike. */
+const DOCUMENT_COUNTS = () => {
+  const all = [...document.querySelectorAll("*")];
+  return {
+    domNodes: all.length,
+    transformed: all.filter((el) => {
+      const t = getComputedStyle(el).transform;
+      return t && t !== "none";
+    }).length,
+  };
+};
 
 interface Measured {
   frames: number;
@@ -32,6 +43,8 @@ interface Measured {
   readPixels: number;
   styleWrites: number;
   cardStyles: number;
+  domNodes: number;
+  transformed: number;
   scriptMsPerFrame: number;
   taskMsPerFrame: number;
   longTasks: number;
@@ -58,10 +71,18 @@ async function measure(page: Page, cdp: CDPSession, at: Record<number, (page: Pa
   const frames: RenderCounts[] = [];
   const sway: (EndBSample | null)[] = [];
   let picture: EndBLean | null = null;
+  const documents: ReturnType<typeof DOCUMENT_COUNTS>[] = [];
+  // The counts' own style reads are kept out of the window's script and task ms.
+  const aside = { task: 0, script: 0 };
   for (let i = 1; i <= WINDOW; i++) {
     frames.push(await stepThen<RenderCounts>(page, STEP_MS, TAKE_RENDER_COUNTS));
     if (i === 1 || i === 60 || i === 120) sway.push(await page.evaluate<EndBSample | null>(END_B_SAMPLE));
     if (i === 120) picture = await page.evaluate<EndBLean | null>(END_B_LEAN);
+    const before = await metrics(cdp);
+    documents.push(await page.evaluate(DOCUMENT_COUNTS));
+    const after = await metrics(cdp);
+    aside.task += after.task - before.task;
+    aside.script += after.script - before.script;
     await at[i]?.(page);
   }
   const to = await metrics(cdp);
@@ -82,8 +103,10 @@ async function measure(page: Page, cdp: CDPSession, at: Record<number, (page: Pa
     readPixels: sum((f) => f.readPixels),
     styleWrites: sum((f) => Object.values(f.styles).reduce((t, v) => t + v, 0)),
     cardStyles: sum((f) => f.styles.cards ?? 0),
-    scriptMsPerFrame: per(to.script - from.script),
-    taskMsPerFrame: per(to.task - from.task),
+    domNodes: Math.max(...documents.map((d) => d.domNodes)),
+    transformed: Math.max(...documents.map((d) => d.transformed)),
+    scriptMsPerFrame: per(to.script - from.script - aside.script),
+    taskMsPerFrame: per(to.task - from.task - aside.task),
     longTasks,
     felts,
   };
@@ -101,6 +124,10 @@ function holds(m: Measured, budget: WindowBudget, what: string) {
   expect.soft(m.styleWrites, `style writes through ${what}`).toBeLessThanOrEqual(budget.styleWrites);
   if (budget.cardStyles !== undefined) expect.soft(m.cardStyles, `style writes inside cards through ${what}`).toBeLessThanOrEqual(budget.cardStyles);
   if (budget.feltFrames !== undefined) expect.soft(m.feltFrames, `frames the felt drew through ${what}`).toBeLessThanOrEqual(budget.feltFrames);
+  for (const count of ["domNodes", "transformed"] as const) {
+    expect.soft(m[count], `${count} in the document through ${what}`).toBeLessThanOrEqual(budget[count]);
+    expect.soft(m[count], `${count} in the document through ${what}, against its floor`).toBeGreaterThanOrEqual(budget[`${count}Floor`]);
+  }
 }
 
 test("the Skia table at a phone's CPU stays inside its budgets, at rest and through a turn", async ({ browser, baseURL }, info) => {
