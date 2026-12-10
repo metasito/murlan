@@ -18,7 +18,8 @@ import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
  *   `drift` the neighbour was drawn narrower than it was priced: it may sit that far outside its priced
  *   rect, and be that much wider, and is held to the rect so extended instead of to its alignment.
  *   A pill held to its room by the table (`capped`) is the room wide, not its words: its plate is held
- *   to the rect's width, whatever the renderer drew the clipped words at.
+ *   to the rect's width, whatever the renderer drew the clipped words at; or, words a hinting renderer
+ *   drew narrower than the room although at linear advances they reach it, as wide as it drew them.
  * - `inside`: a knob of its own fixed size, centred in the slot the solver gives it.
  * - `line`: a seat's name. Its words are held as a pill's, and the label reserves a taller line
  *   than the font draws, under which the drawn line sits: the bottoms meet, the top may be lower.
@@ -67,6 +68,7 @@ function linearly(a: Box, b: Rect, overcount: number | undefined, drift = 0, cap
   if (capped && Math.abs(a.w - b.w) <= drift + TOLERANCE) return true;
   const hinted = text.drawn - text.linear;
   if (Math.abs(hinted) > HINT_PER_GLYPH * [...text.words].length) return false;
+  if (capped && a.w < b.w && a.w - hinted >= b.w) return true;
   const [drawn, solved] = [a.w - hinted, b.w - overcount];
   return drawn <= solved + drift + TOLERANCE && solved - drawn <= unpriced(text) + drift + TOLERANCE;
 }

@@ -82,6 +82,20 @@ describe("the drawn fits see what they are for", () => {
     assert.ok(!fits.line(name(ROW.w), priced, { ...held, capped: false }));
   });
 
+  test("a name too long for its label at linear advances, drawn whole by a hinting renderer, is its drawn words wide", () => {
+    // CI's Chrome on an iPhone SE, the room and the words as measured there.
+    const room = { x: 238.05, y: 31.18, w: 91.9, h: 13.95 };
+    const held = { align: "center" as const, overcount: 0, capped: true };
+    const words = (drawn: number, linear = 94): Box["text"] => ({ words: "online1i1fj0a6llel", em: 10, drawn, linear });
+    const name = (w: number, text = words(w)): Box => ({ x: room.x + (room.w - w) / 2, y: 33.13, w, h: 12, text });
+    assert.ok(fits.line(name(90), room, held));
+    assert.ok(!fits.line(name(90), room, { ...held, capped: false }));
+    assert.ok(!fits.line(name(86, words(90)), room, held), "cut short of its words");
+    assert.ok(!fits.line(name(88, words(88, 89)), room, held), "words that fit the room at linear advances are not held to it");
+    const budget = HINT_PER_GLYPH * [..."online1i1fj0a6llel"].length;
+    assert.ok(!fits.line(name(84, words(84, 84 + budget + 1)), room, held), "hinted past the budget");
+  });
+
   test("a plate drawn wider than its linear price does not fit", () => {
     assert.ok(!fits.words(plate(ROW.x, linearW + TOLERANCE + 0.5), priced, { align: "flex-start", overcount: OVERCOUNT }));
   });

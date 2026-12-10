@@ -29,14 +29,28 @@ test.describe("a seat's badge is drawn in the solver's rects: online", () => {
       return out;
     }, SIDES);
 
-  /** The seats and the rects, read until the same badges, with the same digit counts, stood before and after the rects were. */
+  const BADGE = { top: "badgeTop", left: "badgeLeft", right: "badgeRight" } as const;
+
+  /**
+   * The seats and the rects, read until the same badges stood before and after the rects were. A countdown's
+   * seconds are the ones the rects' own read drew: one ticking between the reads would price other digits.
+   */
   async function read(page: Page) {
     for (let tries = 0; tries < 10; tries++) {
       const before = await seated(page);
       const got = await settled(page, BADGES);
       const after = await seated(page);
-      const shape = (seats: typeof before) => JSON.stringify(Object.entries(seats).map(([dir, seat]) => [dir, seat.name, seat.badge?.kind, seat.badge && "seconds" in seat.badge ? String(seat.badge.seconds).length : 0]));
-      if (shape(before) === shape(after)) return { got, seats: after };
+      const shape = (seats: typeof before) => JSON.stringify(Object.entries(seats).map(([dir, seat]) => [dir, seat.name, seat.badge?.kind]));
+      if (shape(before) !== shape(after)) continue;
+      const seats = Object.fromEntries(
+        Object.entries(after).map(([dir, seat]) => {
+          if (seat.badge?.kind !== "reconnecting") return [dir, seat];
+          const shown = got.boxes[BADGE[dir as keyof typeof BADGE]]?.text?.words.match(/\d+/)?.[0];
+          expect(shown, `${dir}'s badge draws its seconds`).toBeDefined();
+          return [dir, { ...seat, badge: { kind: "reconnecting" as const, seconds: Number(shown) } }];
+        })
+      ) as typeof after;
+      return { got, seats };
     }
     throw new Error("the badges kept changing shape under the read");
   }
@@ -68,8 +82,7 @@ test.describe("a seat's badge is drawn in the solver's rects: online", () => {
         await table.page.setViewportSize({ width: vp.width, height: vp.height });
         const { got, seats } = await read(table.page);
         expect(Object.entries(seats).map(([dir, seat]) => `${dir} ${seat.badge?.kind ?? "bare"}`).sort(), `${vp.name}: ${what}`).toEqual([...badged].sort());
-        const rect = { top: "badgeTop", left: "badgeLeft", right: "badgeRight" } as const;
-        const drawn = Object.entries(seats).filter(([, seat]) => seat.badge).map(([dir]) => rect[dir as keyof typeof rect]);
+        const drawn = Object.entries(seats).filter(([, seat]) => seat.badge).map(([dir]) => BADGE[dir as keyof typeof BADGE]);
         for (const name of drawn) expect(got.boxes[name], `${vp.name}, ${what}: ${name} is drawn`).toBeDefined();
         expect(misfits(got, solve(vp, seats), BADGES), `${vp.name}, ${what}`).toEqual([]);
       }
