@@ -40,6 +40,7 @@ describe("a row this revision writes", () => {
       row.pendingResults.length > 0 && row.moveLog.length > 0 && row.match.rematchVotes.length > 0 && row.seats.endMatchVotes.length > 0,
       "the capture exercises every block"
     );
+    assert.equal(row.gameState.roundOver, true, "a next-round vote stands only between rounds, so the capture is taken there");
     assert.deepStrictEqual(restored(row), {
       ok: true,
       ...without(row, "schemaVersion"),

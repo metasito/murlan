@@ -4,7 +4,7 @@ import { test, describe } from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
-import { heldRoom } from "../helpers/heldRoom.ts";
+import { heldRoom, rehydrateClaimed } from "../helpers/heldRoom.ts";
 import { useMemoryTableStores, type MemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { eventually } from "../helpers/client.ts";
@@ -13,6 +13,8 @@ import { applyOrForward } from "../../server/game/tableRouter.ts";
 import { activeGames, type OnlineGameState } from "../../server/game/gameRoom.ts";
 import { clearRoomDisconnectTimers, clearRoomTimers } from "../../server/game/gameTimers.ts";
 import { unpackPersistedState } from "../../shared/persistedEnvelope.ts";
+import { toEnvelope } from "../../server/game/tableState.ts";
+import { refuse } from "../../server/shared/refusal.ts";
 import { aThreePlayed, seat, state } from "../support/game.ts";
 
 const ROOM = "votes-survive-restore-room";
@@ -59,7 +61,7 @@ describe("a vote cast before a restore", () => {
     applyOrForward(rt, { kind: "rematchVote", roomId: ROOM, userId: "alice", wants });
 
   test("for the next round is in the row, and counted by the table restored from it", async (t) => {
-    const { rt, stored, restored } = await heldTable(t, useMemoryTableStores(t),betweenRounds());
+    const { rt, stored, restored } = await heldTable(t, useMemoryTableStores(t), betweenRounds());
 
     assert.deepEqual(await rematchVote(rt, true), { ok: true });
     await eventually(() => stored()?.match.rematchVotes.includes("alice"), "the vote to reach the row");
@@ -69,7 +71,7 @@ describe("a vote cast before a restore", () => {
   });
 
   test("and then withdrawn is gone from the row, so the restore does not revive it", async (t) => {
-    const { rt, stored, restored } = await heldTable(t, useMemoryTableStores(t),betweenRounds());
+    const { rt, stored, restored } = await heldTable(t, useMemoryTableStores(t), betweenRounds());
 
     await rematchVote(rt, true);
     await eventually(() => stored()?.match.rematchVotes.includes("alice"), "the vote to reach the row");
@@ -101,5 +103,46 @@ describe("a vote cast before a restore", () => {
 
     const game = await restored();
     assert.deepEqual(game.endMatchVotes, new Set(["alice"]));
+  });
+
+  test("for a new match, refused until the table is ready, is in the row, and counted by the table restored from it", async (t) => {
+    const stores = useMemoryTableStores(t, {
+      rooms: [[ROOM, { hostUserId: "alice", code: "AAAAAA", gameMode: "free_for_all", maxPlayers: 2, status: "finished" }]],
+    });
+    const { rt, stored, restored } = await heldTable(t, stores, { ...betweenRounds(), matchOver: true });
+
+    assert.deepEqual(await applyOrForward(rt, { kind: "startMatch", roomId: ROOM, userId: "alice" }), refuse("NEW_MATCH_NOT_READY"));
+    await eventually(() => stored()?.match.rematchVotes.includes("alice"), "the vote to reach the row");
+
+    const game = await restored();
+    assert.deepEqual(game.rematchVotes, new Set(["alice"]));
+  });
+});
+
+describe("a table restored between rounds with every seated human's vote already cast", () => {
+  test("deals the next round at once, rather than waiting out the deadline", async (t) => {
+    const full = onlineTable({
+      roomId: ROOM,
+      roundsPlayed: 1,
+      gameState: state({ players: [seat(0), seat(1)], roundOver: true, finishingOrder: ["p0", "p1"], playedRanks: aThreePlayed() }),
+      playerMap: { 0: "alice", 1: "bob" },
+      rematchVotes: new Set(["alice", "bob"]),
+    });
+    useMemoryTableStores(t, {
+      rooms: [[ROOM, { hostUserId: "alice", code: "AAAAAA", gameMode: "free_for_all", maxPlayers: 2, status: "finished" }]],
+      rows: [[ROOM, JSON.parse(JSON.stringify(toEnvelope(full)))]],
+    });
+    t.after(() => {
+      const live = activeGames.get(ROOM);
+      if (live) clearRoomDisconnectTimers(live);
+      clearRoomTimers(ROOM);
+      activeGames.delete(ROOM);
+    });
+
+    assert.equal(await rehydrateClaimed(t, recordingRuntime().rt, ROOM, "alice"), "restored");
+    const game = activeGames.get(ROOM)!;
+    assert.equal(game.gameState.roundOver, false, "the restored table did not deal the round every seat voted for");
+    assert.deepEqual(game.rematchVotes, new Set());
+    assert.equal(game.roundsPlayed, 1);
   });
 });
