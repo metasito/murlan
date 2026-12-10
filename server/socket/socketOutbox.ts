@@ -54,17 +54,13 @@ export function storePresence(locate: Locate = locateInStore, shown: Shown = sho
     async onlineAmong(userIds) {
       try {
         const where = await locate(userIds);
-        // Presence liveness outlives a killed peer by up to INSTANCE_TTL_MS; its subscription does not.
+        // Presence liveness outlives a killed peer by up to INSTANCE_TTL_MS. A peer not confirmed up is
+        // left open rather than read as gone: one between subscriptions is still live.
         const peers = [...new Set([...where.values()].map((l) => l.instance))].filter((i) => i !== instanceId);
-        const verdicts = await Promise.all(peers.map(up));
-        if (verdicts.includes(null)) return null;
-        const gone = new Set(peers.filter((_, i) => !verdicts[i]));
-        return new Set([
-          ...[...where].filter(([, l]) => !gone.has(l.instance)).map(([userId]) => userId),
-          ...userIds.filter((id) => userSocketMap.has(id)),
-        ]);
+        if (!(await Promise.all(peers.map(up))).every(Boolean)) return null;
+        return new Set([...where.keys(), ...userIds.filter((id) => userSocketMap.has(id))]);
       } catch (err) {
-        logger.warn({ err }, "Presence unreachable");
+        logger.warn({ err }, "Presence or the cluster's subscriptions unreachable");
         return null;
       }
     },

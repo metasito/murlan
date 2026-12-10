@@ -62,12 +62,12 @@ export async function stillSubscribed(instance: string): Promise<boolean> {
 }
 
 /**
- * True while `instance` is connected to the cluster, false once its subscription has gone, null when it
- * was not heard within the grace: a just-booted peer and a long-dead one look alike until one beats.
+ * Whether `instance` was heard within the grace and is subscribed now. False is not proof it is gone:
+ * one just booted is not heard yet, and one between subscriptions is heard but not subscribed.
  * Rejects when the subscriptions cannot be read.
  */
-export async function peerUp(instance: string): Promise<boolean | null> {
-  return heardFrom(instance) ? stillSubscribed(instance) : null;
+export async function peerUp(instance: string): Promise<boolean> {
+  return heardFrom(instance) && stillSubscribed(instance);
 }
 
 interface AdapterLinks {
