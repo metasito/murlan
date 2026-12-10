@@ -70,8 +70,23 @@ function seat(state: GameState, humans: readonly number[], overrides: Partial<On
   return game;
 }
 
+type SentDeadline = { turnDeadlineMs: number | undefined; turnSecondsRemaining: number; turnRemainingMs: number; roomId: string; epoch: number; seq: number };
+
+/** Each `game:turn_deadline`'s clock; its order is asserted on its own. */
 const deadlines = (events: (name: string) => unknown[]) =>
-  events("game:turn_deadline") as { turnDeadlineMs: number | undefined; turnSecondsRemaining: number; turnRemainingMs: number }[];
+  (events("game:turn_deadline") as SentDeadline[]).map(({ roomId: _r, epoch: _e, seq: _s, ...clock }) => clock);
+
+describe("a game:turn_deadline's place in the table's order", () => {
+  test("is the last state built for the table, so a state built before it is older and one built after newer", () => {
+    const { rt, events } = setup();
+    seat(afterOpening(dealt([0, 1, 2, 3])), [0, 1, 2, 3], { seq: 7 });
+
+    armTurn(rt, ROOM);
+
+    const [sent] = events("game:turn_deadline") as SentDeadline[];
+    assert.deepEqual({ roomId: sent?.roomId, epoch: sent?.epoch, seq: sent?.seq }, { roomId: ROOM, epoch: 0, seq: 7 });
+  });
+});
 
 describe("armTurn on a seat a person holds", () => {
   test("gives the person a clock of the AFK window and tells the room how long is left", () => {

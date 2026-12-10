@@ -10,6 +10,8 @@ import { APP_QUERY_BOUND_MS } from "../../server/store/pool.ts";
 import { activeGames, userRoom } from "../../server/game/gameRoom.ts";
 import type { InstanceHandler, InstanceMessage } from "../../server/store/instanceInbox.ts";
 import type { OrderedGameState } from "../../shared/protocol.ts";
+import { installClock } from "../../server/http/clock.ts";
+import { fakeClock } from "../helpers/fakeClock.ts";
 
 const ROOM = "delivery-room";
 
@@ -116,6 +118,28 @@ test("50 states to one slow socket leave one outstanding and one queued, and the
   a.states("ana")[1].ack(null);
   await ticks();
   assert.equal(a.states("ana").length, 2, "a state was sent after the queue emptied");
+});
+
+test("a state queued behind an unanswered one is told the turn's time left when it leaves, not when it was built", async (t) => {
+  const clock = fakeClock();
+  t.after(installClock(clock));
+  const { instance } = cluster();
+  const a = instance("a");
+  a.connect("ana");
+  const turnDeadlineMs = clock.now() + 30_000;
+  const timed = (seq: number) =>
+    ({ ...stateOf(seq), turnDeadlineMs, turnSecondsRemaining: 30, turnRemainingMs: 30_000 }) as OrderedGameState;
+  a.out.state("ana", () => timed(1));
+  a.out.state("ana", () => timed(2));
+  assert.deepEqual(a.states("ana").map((s) => s.state.seq), [1], "the second state did not wait for the first's ack");
+
+  clock.advance(2_250);
+  a.states("ana")[0].ack(null);
+  const sent = a.states("ana")[1]!.state;
+  assert.equal(sent.seq, 2);
+  assert.equal(sent.turnRemainingMs, 27_750);
+  assert.equal(sent.turnSecondsRemaining, 28);
+  assert.equal(sent.turnDeadlineMs, turnDeadlineMs);
 });
 
 test("an old owner's late state never displaces a new owner's in the queue", async () => {
