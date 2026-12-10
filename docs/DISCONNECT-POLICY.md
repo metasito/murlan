@@ -371,9 +371,10 @@ the return is announced as clearly as the departure was.
 
 **Socket.IO's `connectionStateRecovery` is not adopted (#2189, settled by reading the code, not
 by a run).** The way back stays the snapshot rejoin the client sends on every connect. Recovery
-would work mechanically: `lib/socket.ts` reconnects the same client `Socket`, which keeps its
-recovery `pid` and offset across the fresh ticket each attempt mints, and the streams adapter
-persists sessions. It would bring nothing back:
+would work mechanically after a transport drop: `lib/socket.ts` reconnects the same client
+`Socket`, which keeps its recovery `pid` and offset across the fresh ticket each attempt mints, and
+the streams adapter persists sessions. The client's own `disconnect().connect()` is a namespace
+disconnect, which Socket.IO never recovers. Where it applies, it would bring nothing back:
 - It replays only what went through the adapter's stream. Every table event, a room's included,
   goes to each recipient through `server/socket/delivery.ts` (direct, or the owning instance's
   inbox), never through the stream.

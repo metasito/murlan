@@ -29,6 +29,7 @@ const DISCONNECT_GRACE_MS = 60_000;
 const HELD_FROM_MS = 15_000;
 /** Past presence's verdict on the departed owner, a peer's sweep once LEAVING_MS has passed. */
 const HAND_OFF_HELD_MS = LEAVING_MS + 2 * HEARTBEAT_MS;
+const ACK_MS = 5_000 * DEADLINE_SCALE;
 
 /** Real timers below HELD_FROM_MS; longer ones wait for `fireUpTo`, which a grace never outruns on its own. */
 function holdingClock() {
@@ -172,7 +173,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
       const sentAt = performance.now();
       rejoins.push(
         guest.socket
-          .timeout(5_000 * DEADLINE_SCALE)
+          .timeout(ACK_MS)
           .emitWithAck("game:rejoin", { roomId: room.roomId })
           .catch((e: Error) => e.message)
           .then((reply) => {
@@ -270,7 +271,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
     owner.child.kill("SIGTERM");
     await eventually(() => lock.holder() !== ownerPid, "the owner to release the lock", 10_000);
 
-    const hostReply = host.socket.timeout(5_000 * DEADLINE_SCALE).emitWithAck("game:rejoin", { roomId: room.roomId });
+    const hostReply = host.socket.timeout(ACK_MS).emitWithAck("game:rejoin", { roomId: room.roomId });
     guest.socket.close();
     await eventually(() => !userSocketMap.has(guest.user.id), "the peer to see the guest's socket go");
     assert.equal(ownsRoom(room.roomId) && activeGames.has(room.roomId), false, "the peer finished the claim before the seat was lost");
@@ -294,13 +295,13 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
     const back = await reconnectWith(peer, guest.cookie);
     sockets.push(back);
     const restored = waitForWhere(back, "game:state", (s) => s.viewerSeatIndex !== null && s.viewerSeatIndex !== undefined, 10_000);
-    assert.deepEqual(await back.timeout(5_000 * DEADLINE_SCALE).emitWithAck("game:rejoin", { roomId: room.roomId }), { ok: true });
+    assert.deepEqual(await back.timeout(ACK_MS).emitWithAck("game:rejoin", { roomId: room.roomId }), { ok: true });
     const state = await restored;
     assert.ok(state.players[state.viewerSeatIndex!]!.hand.length > 0, "the rejoined seat has no hand");
     assert.equal(pending("disconnect", guest.user.id), false, "the rejoin did not clear the grace");
   });
 
-  test("a hand-off held past the owner's exit and the presence sweep leaves the player rejoining through it seated", { timeout: 120_000 }, async (t) => {
+  test("a hand-off held past the owner's exit and the presence sweep leaves the player rejoining through it seated", { timeout: 60_000 + REJOIN_RETRY_DELAYS_MS.reduce((a, b) => a + b, ACK_MS * (REJOIN_RETRY_DELAYS_MS.length + 1)) }, async (t) => {
     const slow = { MURLAN_AFK_TIMEOUT_MS: String(CLOCK_CEILING_MS), MURLAN_BOT_MOVE_DELAY_MS: "600000" };
     Object.assign(process.env, slow);
     t.after(() => Object.assign(process.env, env));
@@ -334,7 +335,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
       for (const delay of [0, ...REJOIN_RETRY_DELAYS_MS]) {
         await new Promise((r) => setTimeout(r, delay));
         const reply = (await back
-          .timeout(5_000 * DEADLINE_SCALE)
+          .timeout(ACK_MS)
           .emitWithAck("game:rejoin", { roomId: room.roomId })
           .catch(() => ({ ok: false, code: "UNANSWERED" }))) as { ok: boolean; code?: string };
         replies.push(reply);
