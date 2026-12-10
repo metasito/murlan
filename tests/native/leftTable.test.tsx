@@ -8,7 +8,7 @@ import type { FakeSocket } from './mocks/socketIo';
 
 import type { WireGameState } from '@/shared/protocol';
 import { useOnlineGame } from './onlineSurface';
-import { REJOIN_RETRY_DELAY_MS } from '@/context/useRejoin';
+import { REJOIN_RETRY_DELAYS_MS } from '@/shared/rejoin';
 import { aThreePlayed } from '../support/game';
 
 const ROOM = room({
@@ -113,7 +113,7 @@ describe('leftTable', () => {
       await live.deliver('game:rejoin_failed', { roomId: 'R1', code: 'SERVER_ERROR', message: 'blip' });
       expect(view.result.current.leftTable).toBe('reclaiming');
       await act(async () => {
-        jest.advanceTimersByTime(REJOIN_RETRY_DELAY_MS);
+        jest.advanceTimersByTime(REJOIN_RETRY_DELAYS_MS[0]);
       });
       expect(rejoins()).toHaveLength(2);
       await view.unmount();

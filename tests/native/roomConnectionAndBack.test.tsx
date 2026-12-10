@@ -72,7 +72,7 @@ type View = Awaited<ReturnType<typeof mount>>;
 const left = (view: View) => view.socket().sentAs('room:leave').length;
 /** The server telling the player their room is gone. */
 const goneAway = (view: View) =>
-  view.socket().deliver('game:rejoin_failed', { code: 'ROOM_NOT_FOUND', message: 'That room has closed.' });
+  view.socket().deliver('game:rejoin_failed', { code: 'GAME_NOT_FOUND', message: 'That room has closed.' });
 
 beforeEach(() => {
   mockGuard.prevent = null;

@@ -42,7 +42,7 @@ async function refusedRejoin() {
   mockPush.mockClear();
   view.socket().reset();
   flags = [];
-  await view.socket().deliver('game:rejoin_failed', { roomId: 'R1', code: 'ROOM_NOT_FOUND', message: 'gone' });
+  await view.socket().deliver('game:rejoin_failed', { roomId: 'R1', code: 'GAME_NOT_FOUND', message: 'gone' });
   return view;
 }
 
