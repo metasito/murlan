@@ -29,6 +29,7 @@ import { armTurnIfIdle } from "../game/gameTurn.ts";
 import { payload } from "../shared/payload.ts";
 import { modeFits, type GameMode } from "../../lib/game/gameEngine.ts";
 import { refuse, type Refusal } from "../shared/refusal.ts";
+import { knownAway } from "../game/presenceAnswer.ts";
 import type { ServerToClientEvents, WireRoomState } from "../../shared/protocol.ts";
 import { bumpSocial } from "../store/presence.ts";
 import { track } from "../shared/inFlight.ts";
@@ -239,7 +240,7 @@ export function armLobbyGrace(
         // Back in *this* room, not merely back online: a player who reconnects
         // straight into a different lobby is no longer holding this seat, and
         // asking only whether they have a socket would leave it held.
-        if ((await rt.presence.isAtTable(userId, roomId)) !== false) return;
+        if (!knownAway(await rt.presence.isAtTable(userId, roomId))) return;
         gracesExpired.inc({ grace: "lobby" });
         await handleSeatRelease(rt, roomId, userId, { source: "disconnect" });
         logger.info({ userId, roomId }, "Lobby grace expired — seat released");

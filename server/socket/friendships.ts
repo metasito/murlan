@@ -9,6 +9,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "../../shared/
 import { logger } from "../shared/logger.ts";
 import { notifyUser } from "./push.ts";
 import { announceRoom, emitToUser, isOnline, isShownOnline } from "./socketRegistry.ts";
+import { confirmedThere } from "../game/presenceAnswer.ts";
 import { bumpSocial } from "../store/presence.ts";
 import { track } from "../shared/inFlight.ts";
 
@@ -238,7 +239,7 @@ export function createFriendships(deps: FriendshipDeps) {
       // Read now, not at the handshake: a rename in between would send the
       // name a stranger may have registered since.
       const username = (await deps.userStore.getUser(fromId))?.username ?? "";
-      const friendIsHere = (await deps.isOnline(friendUserId)) !== false;
+      const friendIsHere = confirmedThere(await deps.isOnline(friendUserId));
       if (friendIsHere) {
         deps.emitToUser(friendUserId, "friend:invite", { from: username, roomCode });
       } else {

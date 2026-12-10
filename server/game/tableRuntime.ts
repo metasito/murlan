@@ -37,7 +37,7 @@ export interface TableOutbox {
 /**
  * Where accounts are connected, asked of the presence store; none throws. An account the store places
  * on a peer not confirmed up (`Peers.up`) is null, neither connected nor gone: killed and not yet
- * swept, between subscriptions, or just booted.
+ * swept, between subscriptions, or just booted. What a caller may do on an answer is `presenceAnswer.ts`'s.
  */
 export interface Presence {
   /** False when the store fails, unless the account is connected to this instance. */
