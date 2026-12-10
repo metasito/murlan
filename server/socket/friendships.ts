@@ -9,6 +9,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "../../shared/
 import { logger } from "../shared/logger.ts";
 import { notifyUser } from "./push.ts";
 import { announceRoom, emitToUser, isOnline, isShownOnline } from "./socketRegistry.ts";
+import { confirmedThere } from "../game/presenceAnswer.ts";
 import { bumpSocial } from "../store/presence.ts";
 import { track } from "../shared/inFlight.ts";
 
@@ -33,7 +34,7 @@ export interface FriendshipDeps {
   emitToUser: typeof emitToUser;
   isShownOnline: (userId: string) => Promise<boolean>;
   /** Strict: an account shown online while its instance leaves has no socket to show an invite on. */
-  isOnline: (userId: string) => Promise<boolean>;
+  isOnline: (userId: string) => Promise<boolean | null>;
   announceRoomChanged: (roomId: string) => Promise<void>;
   notifyUser: typeof notifyUser;
   /** Marks each account's friend and invite lists as changed (`server/store/presence.ts`). */
@@ -238,7 +239,7 @@ export function createFriendships(deps: FriendshipDeps) {
       // Read now, not at the handshake: a rename in between would send the
       // name a stranger may have registered since.
       const username = (await deps.userStore.getUser(fromId))?.username ?? "";
-      const friendIsHere = await deps.isOnline(friendUserId);
+      const friendIsHere = confirmedThere(await deps.isOnline(friendUserId));
       if (friendIsHere) {
         deps.emitToUser(friendUserId, "friend:invite", { from: username, roomCode });
       } else {

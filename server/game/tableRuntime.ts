@@ -34,17 +34,27 @@ export interface TableOutbox {
   state(userId: string, render: (retrying: boolean) => OrderedGameState | null): void;
 }
 
-/** Where accounts are connected, asked of the presence store; none throws. */
+/**
+ * Where accounts are connected, asked of the presence store; none throws. An account the store places
+ * on a peer not confirmed up (`Peers.up`) is null, neither connected nor gone: killed and not yet
+ * swept, between subscriptions, or just booted. What a caller may do on an answer is `presenceAnswer.ts`'s.
+ */
 export interface Presence {
   /** False when the store fails, unless the account is connected to this instance. */
-  isOnline(userId: string): Promise<boolean>;
+  isOnline(userId: string): Promise<boolean | null>;
   /** False when the store fails, unless the account is seated there through this instance. */
-  isAtTable(userId: string, roomId: string): Promise<boolean>;
-  /** Of `userIds`, who is connected and who is seated at `roomId`. Null when the store did not answer. */
-  tablePresence(roomId: string, userIds: readonly string[]): Promise<{ online: Set<string>; atTable: Set<string> } | null>;
+  isAtTable(userId: string, roomId: string): Promise<boolean | null>;
   /**
-   * Of `userIds`, who is connected. Null when the store did not answer, or one of them is connected through a
-   * peer not confirmed up, which may have died — never read as "nobody": the sweep disposes on it.
+   * Of `userIds`, who is connected and who is seated at `roomId`, each mapped to true or null; one
+   * absent is not. Null when the store did not answer.
+   */
+  tablePresence(
+    roomId: string,
+    userIds: readonly string[]
+  ): Promise<{ online: ReadonlyMap<string, true | null>; atTable: ReadonlyMap<string, true | null> } | null>;
+  /**
+   * Of `userIds`, who is connected. Null when the store did not answer, or any of them is null — never
+   * read as "nobody": the sweep disposes on it.
    */
   onlineAmong(userIds: readonly string[]): Promise<Set<string> | null>;
   /**

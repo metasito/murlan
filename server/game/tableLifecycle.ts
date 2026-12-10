@@ -1,5 +1,6 @@
 import type { TableRuntime } from "./tableRuntime.ts";
 import { OK, refuse, type Outcome, type Refusal } from "../shared/refusal.ts";
+import { confirmedThere } from "./presenceAnswer.ts";
 import { logger } from "../shared/logger.ts";
 import { activeGames, isShuttingDown } from "./gameRoom.ts";
 import { stopSpectatingEverywhere } from "../socket/seating.ts";
@@ -97,7 +98,7 @@ export async function rehydrateGame(
   if (!presence) return "restored";
   const back = game.gameState.roundOver ? presence.atTable : presence.online;
   for (const [seat, userId] of Object.entries(playerMap)) {
-    if (userId === forUserId || back.has(userId)) continue;
+    if (userId === forUserId || confirmedThere(back.get(userId))) continue;
     await armSeatGrace(rt, game, roomId, userId, Number(seat));
   }
   return "restored";

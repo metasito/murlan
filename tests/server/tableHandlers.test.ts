@@ -326,6 +326,17 @@ describe("a seat lost", () => {
     });
   });
 
+  test("mid-round holds the seat under the grace for a player at this table only through a peer not confirmed up", async (t) => {
+    t.after(installClock(fakeClock()));
+    const { rt, cluster } = recordingRuntime();
+    cluster.online.add("besi");
+    cluster.atTable.set("besi", new Set([ROOM]));
+    cluster.unconfirmed.add("besi");
+    live();
+    await applyTableAction(rt, gone("besi"));
+    assert.equal(pending("disconnect", "besi"), true);
+  });
+
   test("mid-round a socket in another room is not back", async (t) => {
     t.after(installClock(fakeClock()));
     const { rt, cluster } = recordingRuntime();
@@ -367,7 +378,7 @@ describe("a seat lost", () => {
   describe("when the grace runs out", () => {
     function useGrace(
       t: TestContext,
-      over: { where?: "away" | "lobby" | "table"; release?: () => Promise<unknown> } = {}
+      over: { where?: "away" | "lobby" | "table" | "unconfirmed"; release?: () => Promise<unknown> } = {}
     ) {
       const clock = fakeClock();
       t.after(installClock(clock));
@@ -381,7 +392,8 @@ describe("a seat lost", () => {
     async function expire({ clock, release, where, harness, game }: ReturnType<typeof useGrace>) {
       await applyTableAction(harness.rt, gone("besi"));
       if (where === "lobby") harness.cluster.online.add("besi");
-      if (where === "table") harness.cluster.atTable.set("besi", new Set([ROOM]));
+      if (where === "table" || where === "unconfirmed") harness.cluster.atTable.set("besi", new Set([ROOM]));
+      if (where === "unconfirmed") harness.cluster.unconfirmed.add("besi");
       harness.sent.length = 0;
       clock.advance(60_000);
       for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
@@ -423,6 +435,15 @@ describe("a seat lost", () => {
       assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
       assert.equal(release.mock.callCount(), 0);
       assert.ok(!sent.some((e) => e.event === "game:seat_bot_takeover"));
+    });
+
+    test("a player at this table through a peer not confirmed up, which may be between subscriptions, keeps it", async (t) => {
+      const { game, release, sent } = await expire(useGrace(t, { where: "unconfirmed" }));
+      assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
+      assert.equal(release.mock.callCount(), 0);
+      const back = sent.find((e) => e.event === "game:player_reconnected");
+      assert.deepEqual(back?.to, { room: ROOM }, "the room's disconnected banner for besi is never taken down");
+      assert.equal((back?.payload as { userId?: string } | undefined)?.userId, "besi");
     });
   });
 });

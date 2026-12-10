@@ -132,7 +132,8 @@ export function recordingRuntime(options: RecordingOptions = {}) {
     sent.push(entry);
   };
   const missed = new Set<string>();
-  const cluster = { online: new Set<string>(), atTable: new Map<string, Set<string>>(), down: false };
+  /** `unconfirmed`: of those online, the ones on a peer not confirmed up, whom presence answers null. */
+  const cluster = { online: new Set<string>(), atTable: new Map<string, Set<string>>(), unconfirmed: new Set<string>(), down: false };
 
   const emitter = (to: Address): Emitter => ({
     emit: (event, ...args) => {
@@ -152,17 +153,21 @@ export function recordingRuntime(options: RecordingOptions = {}) {
     },
   };
 
+  const verdict = (userId: string): true | null => (cluster.unconfirmed.has(userId) ? null : true);
   const presence: Presence = {
-    isOnline: async (userId) => !cluster.down && cluster.online.has(userId),
-    isAtTable: async (userId, roomId) => !cluster.down && (cluster.atTable.get(userId)?.has(roomId) ?? false),
+    isOnline: async (userId) => !cluster.down && (cluster.online.has(userId) ? verdict(userId) : false),
+    isAtTable: async (userId, roomId) => !cluster.down && (cluster.atTable.get(userId)?.has(roomId) ? verdict(userId) : false),
     tablePresence: async (roomId, userIds) =>
       cluster.down
         ? null
         : {
-            online: new Set(userIds.filter((u) => cluster.online.has(u))),
-            atTable: new Set(userIds.filter((u) => cluster.atTable.get(u)?.has(roomId))),
+            online: new Map(userIds.filter((u) => cluster.online.has(u)).map((u) => [u, verdict(u)] as const)),
+            atTable: new Map(userIds.filter((u) => cluster.atTable.get(u)?.has(roomId)).map((u) => [u, verdict(u)] as const)),
           },
-    onlineAmong: async (userIds) => (cluster.down ? null : new Set(userIds.filter((u) => cluster.online.has(u)))),
+    onlineAmong: async (userIds) =>
+      cluster.down || userIds.some((u) => cluster.online.has(u) && verdict(u) === null)
+        ? null
+        : new Set(userIds.filter((u) => cluster.online.has(u))),
     shownAmong: async (userIds) => new Set(userIds.filter((u) => (cluster.down ? userSocketMap.has(u) : cluster.online.has(u)))),
     ...options.presence,
   };
