@@ -165,11 +165,33 @@ paint and compositing share are the larger part. At rest the research case `bise
 ambient group pays: in this run, switching the gloss's animations off alone (330 elements) took a
 settled 1x table's main thread from 141 to 2 ms a second.
 
-**Unsettled: the round is slower than on 2026-11-03** (14.4 against 27.2fps, 64.9 s of long tasks
-against 28.6 s), and two explanations survive: the table did more since (`transformed` on a
-settled table is 275 to 350 here against 108 to 169 then), or this machine and its load did (a
-Linux container at load 8 to 12 then, a Windows desktop shared with other sessions now, one run
-each). Telling them apart needs the 2026-11-03 build re-run beside this one on one machine.
+**The round really is slower than on 2026-11-03: the table, not the machine.** On 2026-12-10, on
+this machine, the two production exports were run back to back. The first was `12aae41c`, recorded
+by that day's recorder (`5daaf559`). The second was `c4ac06f1` (main after #2198), recorded by its
+own. Two runs each:
+
+| | `round-4x` fps | p95 | janky | longTasks | longTaskMs | settled `transformed` | settled `domNodes` |
+|---|---|---|---|---|---|---|---|
+| **`12aae41c`** | 29.4, 29.0 | 83.3, 83.3 | 1910, 1828 | 115, 176 | 9454, 15439 | 165 | 1029 |
+| **`c4ac06f1`** | 11.6, 13.4 | 266.6, 216.7 | 1682, 1947 | 563, 581 | 82454, 88926 | 304 | 1193 |
+
+The old build reads here what it read on the Linux container (27.2fps), and the new one reads what
+it read in § The baseline (14.4fps). So the gap is the code's. The rounds took 225 to 260 s on
+both builds, so the work in a round grew, not its length.
+
+**Where the transformed elements came from.** A settled four-seat table at DPR 3, with each
+transformed element attributed to its nearest `testID`:
+- **`card-gloss`, 162 of 328 now, none then.** These are the fans' gloss pictures from #2046 (2026-11-10,
+  `rest/e-gloss-compositor`), which draws the opponents' gloss as one SVG picture per fan per end.
+  Their SVG elements carry `transform` attributes, so these 162 are SVG nodes, not compositor
+  layers.
+- **`air-mote`, 33 now, none then.** These are the motes on the compositor, from #2038 (2026-11-10,
+  `rest/f-motes`).
+- **The per-back gloss shrank:** `card-gloss-spot` and `card-gloss-streak` are 17 each now, 33 each
+  then.
+
+The long-task time, eight times larger, is not attributed by element. The bisect case above
+points at the gloss at rest; through a round, it is not measured.
 
 ### What a card costs in the document
 
