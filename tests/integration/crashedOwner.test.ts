@@ -40,6 +40,7 @@ describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipM
   before(async () => {
     Object.assign(process.env, env);
     peer = await startTestServer();
+    // The servers' pools sit behind them; this one reads the seats a deadline at the peer releases.
     observer = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
   });
 

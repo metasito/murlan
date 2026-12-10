@@ -301,7 +301,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
     assert.equal(pending("disconnect", guest.user.id), false, "the rejoin did not clear the grace");
   });
 
-  test("a hand-off held past the owner's exit and the presence sweep leaves the player rejoining through it seated", { timeout: 60_000 + REJOIN_RETRY_DELAYS_MS.reduce((a, b) => a + b, ACK_MS * (REJOIN_RETRY_DELAYS_MS.length + 1)) }, async (t) => {
+  test("a hand-off held past the owner's exit and the presence sweep leaves the player rejoining through it seated", { timeout: 260_000 }, async (t) => {
     const slow = { MURLAN_AFK_TIMEOUT_MS: String(CLOCK_CEILING_MS), MURLAN_BOT_MOVE_DELAY_MS: "600000" };
     Object.assign(process.env, slow);
     t.after(() => Object.assign(process.env, env));
