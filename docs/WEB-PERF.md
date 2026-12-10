@@ -176,15 +176,18 @@ own. Two runs each:
 | **`c4ac06f1`** | 11.6, 13.4 | 266.6, 216.7 | 1682, 1947 | 563, 581 | 82454, 88926 | 304 | 1193 |
 
 The old build reads here what it read on the Linux container (27.2fps), and the new one reads what
-it read in § The baseline (14.4fps). So the gap is the code's. The rounds took 225 to 260 s on
+it read in § The baseline (14.4fps). So the gap is the code's. Each build was recorded by its
+own recorder, and the two differ: the new one reads CDP metrics and starts a `single` round. So
+"the table, not the recorder" is likely, given eight times the long-task time, but not
+isolated. The rounds took 225 to 260 s on
 both builds, so the work in a round grew, not its length.
 
 **Where the transformed elements came from.** A settled four-seat table at DPR 3, with each
 transformed element attributed to its nearest `testID`:
 - **`card-gloss`, 162 of 328 now, none then.** These are the fans' gloss pictures from #2046 (2026-11-10,
   `rest/e-gloss-compositor`), which draws the opponents' gloss as one SVG picture per fan per end.
-  Their SVG elements carry `transform` attributes, so these 162 are SVG nodes, not compositor
-  layers.
+  Going by the component's structure, these are mostly SVG elements inside those pictures rather
+  than compositor layers. That was not counted by element type.
 - **`air-mote`, 33 now, none then.** These are the motes on the compositor, from #2038 (2026-11-10,
   `rest/f-motes`).
 - **The per-back gloss shrank:** `card-gloss-spot` and `card-gloss-streak` are 17 each now, 33 each
