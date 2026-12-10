@@ -33,8 +33,8 @@ import { moveAction } from "./tableMoves.ts";
 import { dealIfSeatLeftGateClosed, endMatchVoteAction, rematchVoteAction } from "./tableVotes.ts";
 import { startMatchAction } from "./tableLifecycle.ts";
 
-/** By table, the socket each player last rejoined it with. */
-const rejoinedWith = new WeakMap<OnlineGameState, Map<string, string>>();
+/** By table, when the newest socket each player rejoined it with connected. */
+const rejoinedWith = new WeakMap<OnlineGameState, Map<string, number>>();
 
 async function rejoinAction(
   rt: TableRuntime,
@@ -65,9 +65,9 @@ async function rejoinAction(
   // The grace timer lives on whichever instance saw the socket go, and the
   // player may well have come back on another one. Clearing it here is what
   // makes the answer independent of that.
-  if (action.socketId) {
-    const sockets = rejoinedWith.get(game) ?? new Map<string, string>();
-    sockets.set(userId, action.socketId);
+  if (action.connectedAt !== undefined) {
+    const sockets = rejoinedWith.get(game) ?? new Map<string, number>();
+    sockets.set(userId, Math.max(sockets.get(userId) ?? action.connectedAt, action.connectedAt));
     rejoinedWith.set(game, sockets);
   }
   clearDisconnectGrace(userId);
@@ -103,9 +103,12 @@ async function seatLostAction(
   if (isShuttingDown()) return OK;
   // Forwarded from another instance, this can land after the player's rejoin
   // has already cleared the graces it would arm, and before the new socket's
-  // presence write says it is at the table: the socket it names is the proof.
+  // presence write says it is at the table. A socket that connected before the
+  // one they rejoined with is stale; a newer one, seated without a rejoin, is not.
+  // Two instances' clocks order this, as they order the session eviction
+  // (`evictOlderSessions`), with the same skew.
   const rejoined = rejoinedWith.get(game)?.get(userId);
-  if (action.socketId && rejoined && rejoined !== action.socketId) return OK;
+  if (action.connectedAt !== undefined && rejoined !== undefined && action.connectedAt < rejoined) return OK;
   // Only a socket back in this room counts: one elsewhere in the cluster
   // cannot play this seat.
   if (await rt.presence.isAtTable(userId, roomId)) return OK;

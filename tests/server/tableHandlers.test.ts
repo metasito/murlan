@@ -288,9 +288,9 @@ describe("a seat lost", () => {
       return recordingRuntime();
     }
 
-    const s1 = { socketId: "s1", connectedAt: 1_000 };
-    const s2 = { socketId: "s2", connectedAt: 2_000 };
-    const s3 = { socketId: "s3", connectedAt: 3_000 };
+    const s1 = { connectedAt: 1_000 };
+    const s2 = { connectedAt: 2_000 };
+    const s3 = { connectedAt: 3_000 };
 
     async function rejoinOn(harness: ReturnType<typeof recordingRuntime>, socket: typeof s2) {
       await applyTableAction(harness.rt, act({ kind: "rejoin", userId: "besi", ...socket }));
