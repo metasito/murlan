@@ -92,15 +92,15 @@ describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipM
 
     await stopInstance(owner.child);
     const killedAt = performance.now();
-    const after = () => states.filter((s) => s.at > killedAt);
+    const sinceKill = () => states.filter((s) => s.at > killedAt);
     const moved = (type: "bot" | "human") =>
-      after().some(({ state }) => {
+      sinceKill().some(({ state }) => {
         const last = state.lastMove;
         return last !== undefined && last.kind !== "deal" && state.players[last.seat]?.type === type;
       });
 
-    await eventually(() => after().length > 0, "a move at the table after its owner died", RESUMED_WITHIN_MS);
-    const resumedMs = Math.round(after()[0]!.at - killedAt);
+    await eventually(() => sinceKill().length > 0, "a move at the table after its owner died", RESUMED_WITHIN_MS);
+    const resumedMs = Math.round(sinceKill()[0]!.at - killedAt);
     await eventually(() => moved("bot") && moved("human"), "a bot's turn and an AFK turn to play after the owner died", 3 * AFK_MS + 5_000);
     console.log(`crashed owner: first move ${resumedMs} ms after the kill`);
 

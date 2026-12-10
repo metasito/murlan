@@ -7,6 +7,7 @@
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
+import { createClient } from "redis";
 import type { ChildProcess } from "node:child_process";
 import { connectAs, DEADLINE_SCALE, eventually, reconnectWith, waitFor, waitForWhere, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
@@ -20,6 +21,7 @@ import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import type { WireGameState, WireRoomState } from "../../shared/protocol.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 import { HEARTBEAT_MS, LEAVING_MS } from "../../server/store/presence.ts";
+import { keyspace } from "../../server/store/redis.ts";
 import { REJOIN_RETRY_DELAYS_MS, rejoinEnds } from "../../shared/rejoin.ts";
 
 const BOT_DELAY_MS = 150;
@@ -27,8 +29,6 @@ const AFK_MS = 400;
 const LOBBY_GRACE_MS = 20_000;
 const DISCONNECT_GRACE_MS = 60_000;
 const HELD_FROM_MS = 15_000;
-/** Past presence's verdict on the departed owner, a peer's sweep once LEAVING_MS has passed. */
-const HAND_OFF_HELD_MS = LEAVING_MS + 2 * HEARTBEAT_MS;
 const ACK_MS = 5_000 * DEADLINE_SCALE;
 
 /** Real timers below HELD_FROM_MS; longer ones wait for `fireUpTo`, which a grace never outruns on its own. */
@@ -305,7 +305,14 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
     const slow = { MURLAN_AFK_TIMEOUT_MS: String(CLOCK_CEILING_MS), MURLAN_BOT_MOVE_DELAY_MS: "600000" };
     Object.assign(process.env, slow);
     t.after(() => Object.assign(process.env, env));
+    const redis = createClient({ url: process.env.REDIS_URL });
+    await redis.connect();
+    t.after(() => redis.destroy());
+    const instances = `${keyspace(process.env.DATABASE_URL)}:instances`;
+    const listed = new Set(await redis.sMembers(instances));
     const { owner, host, room } = await openTable("hd", { maxPlayers: 2, fillWithBots: false, ownerEnv: slow });
+    const [ownerId] = (await redis.sMembers(instances)).filter((id) => !listed.has(id));
+    assert.ok(ownerId, "the owner never listed itself in presence");
 
     let open!: () => void;
     const gate = new Promise<void>((resolve) => (open = resolve));
@@ -346,7 +353,9 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
 
     // Past the owner's exit, and past the presence sweep that reads its sockets as lost.
     assert.equal(await exited(owner.child), 0);
-    await new Promise((r) => setTimeout(r, Math.max(0, gatedAt! + HAND_OFF_HELD_MS - performance.now())));
+    // The peer's sweep of the departed owner, and the wake it sets off here, land under the held claim.
+    await eventually(async () => (await redis.sIsMember(instances, ownerId)) === 0, "the owner's presence sweep", LEAVING_MS + 3 * HEARTBEAT_MS + 5_000);
+    assert.ok(performance.now() - gatedAt! > 10_000, "the hand-off was held under 10 s");
     assert.equal(activeGames.has(room.roomId), false, "the hand-off was not held");
     open();
 
