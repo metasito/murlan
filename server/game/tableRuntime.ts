@@ -42,7 +42,10 @@ export interface Presence {
   isAtTable(userId: string, roomId: string): Promise<boolean>;
   /** Of `userIds`, who is connected and who is seated at `roomId`. Null when the store did not answer. */
   tablePresence(roomId: string, userIds: readonly string[]): Promise<{ online: Set<string>; atTable: Set<string> } | null>;
-  /** Of `userIds`, who is connected. Null when the store did not answer — never read as "nobody": the sweep disposes on it. */
+  /**
+   * Of `userIds`, who is connected; never one whose instance has died. Null when the store did not answer, or an
+   * instance one of them is connected to cannot yet be told from a dead one — never read as "nobody": the sweep disposes on it.
+   */
   onlineAmong(userIds: readonly string[]): Promise<Set<string> | null>;
   /**
    * Of `userIds`, those their friends are shown as online: these, and those a left instance handed to the sweep
