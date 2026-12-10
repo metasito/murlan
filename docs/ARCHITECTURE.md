@@ -241,11 +241,15 @@ can't be armed once and then silently stop covering later turns.
 `game:turn_deadline` carry `turnRemainingMs` (`turnDeadlineOf`, `server/game/gameTimers.ts`), and
 the turn chip counts it down from the message's arrival (`remainingMsOf`, `shared/protocol.ts`).
 A device's clock skew therefore never moves the chip, and it reaches zero no earlier than the
-server's deadline. It runs late by the delivery delay, plus any time a state waited queued
-behind one the client had not yet acknowledged (`server/socket/delivery.ts`), since the time left
-is measured when the state is built. It shows whole seconds rounded up
-(`wholeSeconds`, `components/table/countdown.ts`). `turnDeadlineMs` rides along as a reset key
-only; `turnSecondsRemaining` is still sent for bundles before protocol 23.
+server's deadline. It runs late by the delivery delay alone: a state's time left is read as it
+leaves (`server/socket/delivery.ts`), so one that waited queued behind an unacknowledged state is
+not late by the wait. `game:turn_deadline` carries the table's order as the last state built for
+it (`tableOrderOf`, `server/game/gamePersistence.ts`), and the client takes no clock from a state at
+or below the deadline it holds, which was built before that deadline whenever it arrives. It shows
+whole seconds rounded up (`wholeSeconds`, `components/table/countdown.ts`). `turnDeadlineMs` rides
+along as a reset key only; `turnSecondsRemaining` is still sent for bundles before protocol 23.
+The next-round vote is told the same way (`voteDeadlineOf`): `remainingMs`, with
+`secondsRemaining` for bundles before protocol 24.
 
 ## 4. Persistence
 

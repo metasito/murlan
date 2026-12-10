@@ -4,7 +4,7 @@ import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 import { BOT_THINK_MS } from "../../lib/game/turnSchedule.ts";
 import { clock, now } from "../http/clock.ts";
-import type { TurnDeadline } from "../../shared/protocol.ts";
+import type { TurnDeadline, VoteState } from "../../shared/protocol.ts";
 
 /**
  * Keys: `afk` and `lobbyGrace` are `roomId:userId` (`seatKey`), `bot`,
@@ -147,19 +147,26 @@ export function msUntil(deadlineMs: number | undefined): number {
 
 const wholeSeconds = (ms: number) => Math.ceil(ms / 1000);
 
-/** Whole seconds left on a deadline, rounded up. */
-export function secondsUntil(deadlineMs: number | undefined): number {
-  return wholeSeconds(msUntil(deadlineMs));
+/**
+ * A deadline as a table is told it: time left, never the deadline itself, which rides along only
+ * as a reset key, since a device clock off by minutes would draw an absolute time as a clock
+ * already over. The whole seconds are for a bundle before the milliseconds.
+ */
+function timeLeftOf(deadlineMs: number | undefined): { ms: number; seconds: number } {
+  const ms = msUntil(deadlineMs);
+  return { ms, seconds: wholeSeconds(ms) };
 }
 
-/**
- * The turn's deadline as a table is told it: time left, never the deadline itself, which rides
- * along only as a reset key, since a device clock off by minutes would draw an absolute time as a
- * clock already over. `turnSecondsRemaining` is for a bundle before protocol 23.
- */
+/** The turn's deadline, `timeLeftOf`; `turnSecondsRemaining` is for a bundle before protocol 23. */
 export function turnDeadlineOf(deadlineMs: number | undefined): TurnDeadline {
-  const ms = msUntil(deadlineMs);
-  return { turnDeadlineMs: deadlineMs, turnSecondsRemaining: wholeSeconds(ms), turnRemainingMs: ms };
+  const { ms, seconds } = timeLeftOf(deadlineMs);
+  return { turnDeadlineMs: deadlineMs, turnSecondsRemaining: seconds, turnRemainingMs: ms };
+}
+
+/** The next-round vote's deadline, `timeLeftOf`; `secondsRemaining` is for a bundle before protocol 24. */
+export function voteDeadlineOf(deadlineMs: number): Required<Pick<VoteState, "deadlineMs" | "secondsRemaining" | "remainingMs">> {
+  const { ms, seconds } = timeLeftOf(deadlineMs);
+  return { deadlineMs, secondsRemaining: seconds, remainingMs: ms };
 }
 
 /** Keyed per room, so one account can hold a seat in only one lobby. */

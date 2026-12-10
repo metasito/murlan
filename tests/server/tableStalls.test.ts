@@ -108,8 +108,9 @@ describe("a table restored after a restart", () => {
 
     const tally = emitted.filter((e) => e.event === "game:vote_state").pop();
     assert.ok(tally, "a client still showing its pre-restart vote is never corrected");
-    const { deadlineMs, ...counts } = tally.payload as { deadlineMs?: number; secondsRemaining?: number };
-    assert.deepEqual(counts, { votes: [], total: 2, secondsRemaining: 30, remainingMs: 30_000 });
+    const { deadlineMs, remainingMs, ...counts } = tally.payload as { deadlineMs?: number; secondsRemaining?: number; remainingMs?: number };
+    assert.deepEqual(counts, { votes: [], total: 2, secondsRemaining: 30 });
+    assert.ok(remainingMs !== undefined && remainingMs > 29_000 && remainingMs <= 30_000, `told ${remainingMs} ms of a fresh 30 s vote`);
     assert.ok(deadlineMs, "the restore re-armed no vote deadline");
   });
 

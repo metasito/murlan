@@ -24,6 +24,7 @@ import {
   remainingMsOf,
   type StateOrder,
   type TurnDeadline,
+  type VoteState,
   type WireGameState,
   type WireRoomState,
   type RatingAfter,
@@ -56,12 +57,7 @@ const TABLES_ORDERED = 8;
 
 export type RoomState = WireRoomState;
 
-export interface RematchVoteState {
-  votes: string[];
-  total: number;
-  deadlineMs?: number;
-  secondsRemaining?: number;
-}
+export type RematchVoteState = VoteState;
 
 /** The running match, as the server reports it. */
 export interface OnlineMatchState extends MatchVerdict {
@@ -349,6 +345,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   const gameStateRef = useRef<WireGameState | null>(null);
   /** The last order applied for each table seen lately, so a table returned to keeps its own. */
   const stateOrderRef = useRef(new Map<string, StateOrder>());
+  /** The order of the last `game:turn_deadline` taken: a state at or below it carries an older clock. */
+  const deadlineOrderRef = useRef<StateOrder | null>(null);
   const reconnectNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The server stamps every game:state with the viewer's seat index
   // (sanitizeStateForPlayer). -1 is an explicit "unknown" — never a real seat.
@@ -397,6 +395,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     setGameState(null);
     setMySeatIndex(-1);
     setTurnDeadline(NO_TURN_DEADLINE);
+    deadlineOrderRef.current = null;
     setIsSpectator(false);
     setPlayerLeft(false);
     setRejoinFailed(false);
@@ -503,7 +502,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         }
       }
       rejoin.answered();
-      if (typeof state.turnSecondsRemaining === "number") {
+      if (typeof state.turnSecondsRemaining === "number" && supersedes(order, deadlineOrderRef.current)) {
         setTurnDeadline({
           turnDeadlineMs: state.turnDeadlineMs,
           turnSecondsRemaining: state.turnSecondsRemaining,
@@ -726,8 +725,10 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
 
     const onTurnDeadline = (raw: unknown) => {
       const parsed = turnDeadlineSchema.safeParse(raw);
-      if (parsed.success) setTurnDeadline(parsed.data);
-      else reportError(new Error(`game:turn_deadline does not match this bundle's protocol: ${String(parsed.error)}`));
+      if (parsed.success) {
+        deadlineOrderRef.current = orderOf(parsed.data);
+        setTurnDeadline(parsed.data);
+      } else reportError(new Error(`game:turn_deadline does not match this bundle's protocol: ${String(parsed.error)}`));
     };
 
     // A replaced session asks nothing more on this socket; its notice would ask on a closed one.

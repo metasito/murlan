@@ -5,7 +5,7 @@ import type { GameState, LastMove, MatchLength } from "../../lib/game/gameEngine
 import type { ReplayMove } from "../../lib/game/replay.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
 import type { PendingResult } from "../../shared/persistedEnvelope.ts";
-import { deadline, secondsUntil } from "./gameTimers.ts";
+import { deadline, voteDeadlineOf } from "./gameTimers.ts";
 
 export interface OnlineGameState {
   gameState: GameState;
@@ -257,7 +257,7 @@ export function voteStateOf(game: OnlineGameState) {
   return {
     votes: Array.from(game.rematchVotes),
     total: seatedVoters(game).length,
-    ...(deadlineMs === undefined ? {} : { deadlineMs, secondsRemaining: secondsUntil(deadlineMs) }),
+    ...(deadlineMs === undefined ? {} : voteDeadlineOf(deadlineMs)),
   };
 }
 

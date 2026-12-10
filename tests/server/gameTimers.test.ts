@@ -21,13 +21,13 @@ import {
   pendingKeys,
   seatHoldMs,
   seatKey,
-  secondsUntil,
   stateAckTimeoutMs,
   sweepIntervalMs,
   TIMER_KINDS,
   turnDeadlineOf,
   usersInLobbyGrace,
   voteDeadlineMs,
+  voteDeadlineOf,
 } from "../../server/game/gameTimers.ts";
 import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
 import { BOT_THINK_MS } from "../../lib/game/turnSchedule.ts";
@@ -145,6 +145,7 @@ describe("whole seconds left on a deadline", () => {
   test("round up, floor at zero, and are zero when nothing is armed", () => {
     const clock = fakeClock();
     restoreClock = installClock(clock);
+    const secondsUntil = (at: number | undefined) => turnDeadlineOf(at).turnSecondsRemaining;
     assert.equal(secondsUntil(undefined), 0);
     assert.equal(secondsUntil(clock.now() + 1_500), 2);
     assert.equal(secondsUntil(clock.now() + 1_000), 1);
@@ -169,6 +170,13 @@ describe("milliseconds left on a deadline", () => {
     const at = clock.now() + 19_600;
     assert.deepEqual(turnDeadlineOf(at), { turnDeadlineMs: at, turnSecondsRemaining: 20, turnRemainingMs: 19_600 });
     assert.deepEqual(turnDeadlineOf(undefined), { turnDeadlineMs: undefined, turnSecondsRemaining: 0, turnRemainingMs: 0 });
+  });
+
+  test("are what a table is told of the next-round vote, beside the whole seconds a bundle before protocol 24 reads", () => {
+    const clock = fakeClock();
+    restoreClock = installClock(clock);
+    const at = clock.now() + 19_600;
+    assert.deepEqual(voteDeadlineOf(at), { deadlineMs: at, secondsRemaining: 20, remainingMs: 19_600 });
   });
 });
 

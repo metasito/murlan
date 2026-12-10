@@ -9,7 +9,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 23;
+export const PROTOCOL_VERSION = 24;
 export const MIN_PROTOCOL_VERSION = 14;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -86,12 +86,13 @@ interface SeatEvent {
 /** A seat the server could not place is sent as `null`. */
 type MaybeSeated = Omit<SeatEvent, "seatIndex"> & { seatIndex: number | null };
 
-interface VoteState {
+export interface VoteState {
   votes: string[];
   total: number;
   /** The next-round vote's deadline: a reset key, never read as a time, since device clocks drift. */
   deadlineMs?: number;
   secondsRemaining?: number;
+  remainingMs?: number;
 }
 
 /** A bundle older than 17 reads only `onlineIds`. */
@@ -111,7 +112,8 @@ export interface ServerToClientEvents {
   "game:match_state": (match: { target: number; length: MatchLength; roundsPlayed: number; scores: Record<string, number> }) => void;
   "game:vote_state": (votes: VoteState) => void;
   "game:end_match_vote_state": (votes: VoteState) => void;
-  "game:turn_deadline": (deadline: TurnDeadline) => void;
+  /** Ordered as the last state built for the table: a state at or below it was built before it. A server before protocol 24 sends no order. */
+  "game:turn_deadline": (deadline: TurnDeadline & Partial<StateOrder>) => void;
   "game:notification": (notice: ServerPayload & { type: string }) => void;
   "game:player_left": (seat: SeatEvent) => void;
   "game:seat_bot_takeover": (seat: SeatEvent & ServerPayload) => void;
@@ -285,9 +287,16 @@ export const turnDeadlineSchema = z.looseObject({
 
 export type TurnDeadline = z.infer<typeof turnDeadlineSchema>;
 
+const msOr = (ms: number | undefined, seconds: number) => ms ?? seconds * 1000;
+
 /** What the turn has left, counted from the deadline's arrival; a server before protocol 23 sends whole seconds only. */
 export function remainingMsOf(deadline: TurnDeadline): number {
-  return deadline.turnRemainingMs ?? deadline.turnSecondsRemaining * 1000;
+  return msOr(deadline.turnRemainingMs, deadline.turnSecondsRemaining);
+}
+
+/** What the next-round vote has left, counted from arrival, undefined with no deadline armed; a server before protocol 24 sends whole seconds only. */
+export function voteRemainingMsOf(vote: VoteState): number | undefined {
+  return vote.secondsRemaining === undefined ? undefined : msOr(vote.remainingMs, vote.secondsRemaining);
 }
 
 export function handCountOf(player: Player | WirePlayer): number {

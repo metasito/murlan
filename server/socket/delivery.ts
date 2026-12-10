@@ -7,7 +7,7 @@ import type { OrderedGameState, ServerToClientEvents } from "../../shared/protoc
 import { logger } from "../shared/logger.ts";
 import { stateAcksMissed } from "../shared/metrics.ts";
 import { heldAudience, userRoom } from "../game/gameRoom.ts";
-import { stateAckTimeoutMs } from "../game/gameTimers.ts";
+import { stateAckTimeoutMs, turnDeadlineOf } from "../game/gameTimers.ts";
 import { instanceId } from "../store/redis.ts";
 import { onInstanceMessage, sendToInstance, type InstanceHandler, type InstanceMessage } from "../store/instanceInbox.ts";
 import { instancesOf } from "../store/presence.ts";
@@ -102,7 +102,9 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
       return;
     }
     slot.sent = pending;
-    socket.timeout(stateAckTimeoutMs()).emit("game:state", pending.state, (err: unknown) => {
+    // Time left is read as the state leaves: one queued here waited out the last one's ack since it was built.
+    const state = { ...pending.state, ...turnDeadlineOf(pending.state.turnDeadlineMs) };
+    socket.timeout(stateAckTimeoutMs()).emit("game:state", state, (err: unknown) => {
       if (err) stateAcksMissed.inc();
       const next = slot.queued;
       slot.queued = null;
