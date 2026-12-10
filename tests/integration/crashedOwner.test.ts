@@ -11,11 +11,14 @@ import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../h
 import { boot, stopInstance, type Instance } from "../helpers/instance.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { scraped } from "../helpers/scrape.ts";
+import { playRoundOut } from "../helpers/gameDriver.ts";
 import { INSTANCE_TTL_MS, HEARTBEAT_MS } from "../../server/store/presence.ts";
 import type { WireGameState, WireRoomState } from "../../shared/protocol.ts";
+import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 
 const BOT_DELAY_MS = 150;
 const AFK_MS = 1_500;
+const VOTE_DEADLINE_MS = 1_500;
 /** The owner's liveness lapsing, a peer's next beat seeing it, the silent ask to it, and the restore. */
 const RESUMED_WITHIN_MS = INSTANCE_TTL_MS + 2 * HEARTBEAT_MS + 5_000;
 
@@ -48,8 +51,8 @@ describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipM
   });
 
   /** A four-seat table of two humans and two bots, dealt on a fresh owner A, with both humans then seated through B. */
-  async function tableOwnedElsewhere(tag: string) {
-    const owner = await boot(process.env.DATABASE_URL!, env);
+  async function tableOwnedElsewhere(tag: string, ownerEnv: Record<string, string> = {}) {
+    const owner = await boot(process.env.DATABASE_URL!, { ...env, ...ownerEnv });
     owners.push(owner);
     const onA = { url: `http://127.0.0.1:${owner.port}` } as TestServer;
     const host = await register(onA, uniqueUsername(`co${tag}h`));
@@ -101,5 +104,24 @@ describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipM
     console.log(`crashed owner: first move ${resumedMs} ms after the kill`);
 
     assert.equal(await scraped("table_takeovers_total") - takeoversBefore, 1, "the peer did not take the table over exactly once");
+  });
+
+  test("between rounds, runs out its vote deadline at a peer and deals on", { timeout: 180_000 }, async (t) => {
+    // A deadline at the owner that never runs out before the kill.
+    const { owner, room, host, guest } = await tableOwnedElsewhere("v", { MURLAN_VOTE_DEADLINE_MS: String(CLOCK_CEILING_MS) });
+    process.env.MURLAN_VOTE_DEADLINE_MS = String(VOTE_DEADLINE_MS);
+    t.after(() => delete process.env.MURLAN_VOTE_DEADLINE_MS);
+    await playRoundOut([host, guest], () => host.emit("game:rejoin", { roomId: room.roomId }), 90_000);
+    assert.deepEqual(await host.timeout(5_000).emitWithAck("game:rematch_vote", { wants: true }), { ok: true });
+    const states: { at: number; state: WireGameState }[] = [];
+    host.on("game:state", (state: WireGameState) => states.push({ at: performance.now(), state }));
+
+    await stopInstance(owner.child);
+    const killedAt = performance.now();
+    await eventually(
+      () => states.some((s) => s.at > killedAt && s.state.roundOver === false),
+      "the next round to be dealt after the owner died",
+      RESUMED_WITHIN_MS + VOTE_DEADLINE_MS
+    );
   });
 });
