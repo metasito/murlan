@@ -29,6 +29,7 @@ const say = (strings: Strings, key: string, vars: Record<string, string> = {}) =
 
 async function play(page: Page, baseURL: string, locale: string, strings: Strings) {
   await installVirtualClock(page, 1833);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
   await resumeOnVirtualClock(page, baseURL, oneWaySave(), () => rigTheDeal(page), undefined, strings["home.resumeGame"]);
   await stepUntil(page, () => page.locator(NOTE).isVisible(), "the receive resting on the pile", { chunkMs: 100 });
