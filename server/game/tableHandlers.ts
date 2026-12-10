@@ -94,12 +94,9 @@ async function seatLostAction(
   // from active_games and arms the graces itself.
   if (isShuttingDown()) return OK;
   // Forwarded from another instance, this can land after the player's rejoin
-  // has already cleared the graces it would arm. Between hands the seat holds
-  // the rematch gate, so only a socket back in this room counts.
-  const back = game.gameState.roundOver
-    ? await rt.presence.isAtTable(userId, roomId)
-    : await rt.presence.isOnline(userId);
-  if (back) return OK;
+  // has already cleared the graces it would arm. Only a socket back in this
+  // room counts: one elsewhere in the cluster cannot play this seat.
+  if (await rt.presence.isAtTable(userId, roomId)) return OK;
   const seat = seatOfUser(game.playerMap, userId);
   if (seat === null) return { ok: false, code: "NOT_SEATED" };
 
@@ -148,9 +145,9 @@ export function armSeatGrace(
     void track((async () => {
       try {
         // Asked of the cluster, not of this process: the instance that owns a
-        // table need not be the one holding the player's socket, and reading
-        // the local map alone hands a connected player's seat to a bot.
-        if (await rt.presence.isOnline(userId)) return;
+        // table need not be the one holding the player's socket. Back at this
+        // table, not merely online: a socket in the lobby cannot play the seat.
+        if (await rt.presence.isAtTable(userId, roomId)) return;
 
         await rt.store.rooms
           .releaseSeat(roomId, userId)
