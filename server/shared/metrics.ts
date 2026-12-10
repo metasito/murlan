@@ -206,7 +206,7 @@ export function countRejoin(code: string): void {
 
 export const gracesExpired = new Counter({
   name: "graces_expired_total",
-  help: "Seats released because their player was not back when the grace ran out, by which grace",
+  help: "Graces that ran out with their player not back at the table, by which grace; seat_bot_takeovers_total counts the seats a bot then played",
   labelNames: ["grace"],
 });
 

@@ -245,6 +245,7 @@ export async function vacateSeat(rt: TableRuntime, roomId: string, userId: strin
     emitVoteState(rt.out.room(roomId), game);
     // `seat_bot_takeover` above already told the table.
     if (remaining === 0) return closeTable(rt, roomId, null);
+    seatBotTakeovers.inc();
     // The same write the mid-round tail makes. Nothing above this branch records an abandonment
     // a round there is none of, but `releasedSeats` and `vacatedSeats` were both
     // written, and a seat vacated between rounds is as reclaimable as one vacated
@@ -291,6 +292,7 @@ export async function vacateSeat(rt: TableRuntime, roomId: string, userId: strin
   // playing. This must NOT be `game:player_left`: that event drives the
   // client's "Match interrupted" teardown, which would eject every
   // remaining human from a game the server is still keeping alive.
+  seatBotTakeovers.inc();
   announceBotTakeover(rt, roomId, userId, username, seat);
 
   armTurn(rt, roomId, false);
@@ -298,7 +300,6 @@ export async function vacateSeat(rt: TableRuntime, roomId: string, userId: strin
 }
 
 function announceBotTakeover(rt: TableRuntime, roomId: string, userId: string, username: string, seat: number) {
-  seatBotTakeovers.inc();
   rt.out.room(roomId).emit("game:seat_bot_takeover", {
     userId,
     username,
