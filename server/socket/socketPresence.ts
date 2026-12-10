@@ -205,8 +205,11 @@ export function registerRestoredPresence(): void {
 }
 
 /**
- * A seated socket is gone: seen by its own instance's disconnect, or by the sweep of an instance
- * that died holding it. The seat is held under the grace its table's state calls for.
+ * A seated socket is gone, or may be: seen by its own instance's disconnect, or by the sweep of an
+ * instance whose liveness lapsed, dead or only stalled. The seat is held under the grace its
+ * table's state calls for, whose expiry asks the cluster again. `connectedAt` is the handshake on
+ * the socket's own clock, or from a sweep the store's stamp of its connect: `seatLostAction`
+ * orders it against a rejoin's handshake across that skew, as it does between instances.
  */
 async function seatDropped(rt: TableRuntime, roomId: string, userId: string, connectedAt: number | undefined): Promise<void> {
   // Whether this is a round in progress, a finished table or a waiting

@@ -74,8 +74,10 @@ export interface PresenceStore {
    * account whose socket went after this instance's `leave()` once its entry was already gone.
    * `leftAt` is when a left instance left, and null for a crash or one whose leave time has expired;
    * then `connectedAt` says when each entry was written, the latest the store knows them there.
-   * `seats` names the room each swept socket was still seated in: one whose own instance never
-   * unseated it, so no disconnect ran for it anywhere.
+   * `seats` names the room each swept socket was still seated in, unless its instance left, whose
+   * own disconnects dropped them. The sweep cannot tell a crash from a lapse: a stalled instance's,
+   * or every instance's through a Redis partition, whose sockets are still open and whose next beat
+   * puts the seats back.
    */
   onLost(handler: LostHandler): void;
   /** Called with this instance's accounts once it has put back what a sweep, during its lapse, took. */
@@ -435,7 +437,9 @@ export function openPresenceStore({
           return ids.length > 0 ? { ids, connectedAt, leftAt, seats: new Map<string, string>() } : null;
         },
         // Read from the transaction that deleted them, so only the sweep that took an entry drops its seat.
+        // A left instance's own disconnects dropped its seats; a key left is an unseat that did not land.
         (replies, took) => {
+          if (took.leftAt !== null) return took;
           took.ids.forEach((userId, j) => {
             const room = replies[2 * j + 1];
             if (typeof room === "string") took.seats.set(userId, room);
