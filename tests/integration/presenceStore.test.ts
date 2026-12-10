@@ -538,7 +538,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     const { rt } = recordingRuntime({ presence });
     const ROOM = `stopped-${randomUUID()}`;
     const seats = ["Ana", "Besi"].map((name, i) => ({ name, type: "human" as const, id: `player_${i}` }));
-    activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: { 0: "ana", 1: "besi" }, gameState: { ...startRound(seats, "free_for_all"), roundOver: true } }));
+    activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: { 0: "ana", 1: "besi" }, matchOver: true, gameState: { ...startRound(seats, "free_for_all"), roundOver: true } }));
     t.after(() => activeGames.delete(ROOM));
     t.mock.method(activeGameStore, "listResumable", async () => [{ roomId: `${ROOM}-asleep`, userIds: ["ana"], matchOver: false, pending: false }]);
     const routed = t.mock.method(rt, "route", async () => ({ ok: true }));

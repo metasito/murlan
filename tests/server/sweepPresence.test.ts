@@ -1,10 +1,13 @@
 // The finished-table sweep disposes a table only on the cluster's word that
-// nobody at it is connected; a cluster that did not answer said nothing.
+// nobody at it is connected; a cluster that did not answer said nothing. A
+// table between rounds is the vote deadline's to judge, not the sweep's.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { sweepFinishedTables } from "../../server/game/gamePersistence.ts";
+import { armVoteDeadline } from "../../server/game/roundOver.ts";
+import { clearRoomTimers, pending } from "../../server/game/gameTimers.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { startRound } from "../../lib/game/gameEngine.ts";
 
@@ -17,12 +20,39 @@ function finishedTable() {
     onlineTable({
       roomId: ROOM,
       playerMap: { 0: "ana", 1: "besi" },
+      matchOver: true,
       gameState: { ...startRound(SEATS, "free_for_all"), roundOver: true },
     })
   );
 }
 
-afterEach(() => activeGames.delete(ROOM));
+afterEach(() => {
+  clearRoomTimers(ROOM);
+  activeGames.delete(ROOM);
+});
+
+test("a sweep leaves a table between rounds to its vote deadline, though nobody at it is connected", async () => {
+  const { rt } = recordingRuntime();
+  activeGames.set(
+    ROOM,
+    onlineTable({ roomId: ROOM, playerMap: { 0: "ana", 1: "besi" }, gameState: { ...startRound(SEATS, "free_for_all"), roundOver: true } })
+  );
+  armVoteDeadline(rt, ROOM);
+
+  await sweepFinishedTables(rt);
+
+  assert.equal(activeGames.has(ROOM), true, "the sweep disposed a table whose next-round vote was still open");
+  assert.ok(pending("voteDeadline", ROOM), "the vote deadline no longer judges the table");
+});
+
+test("a sweep disposes a table between rounds with no human left at it", async () => {
+  const { rt } = recordingRuntime();
+  activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: {}, gameState: { ...startRound(SEATS, "free_for_all"), roundOver: true } }));
+
+  await sweepFinishedTables(rt);
+
+  assert.equal(activeGames.has(ROOM), false, "a table nobody can vote at outlived the sweep");
+});
 
 test("a sweep whose presence query fails disposes nothing", async () => {
   const { rt, cluster, sent } = recordingRuntime();
