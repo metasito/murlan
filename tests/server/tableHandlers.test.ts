@@ -259,24 +259,34 @@ describe("a seat lost", () => {
     assert.ok(sent.some((e) => e.event === "game:turn_deadline"));
   });
 
-  test("mid-round is a no-op for a player connected anywhere in the cluster", async (t) => {
+  test("mid-round holds the seat under the grace for a player online but not at this table", async (t) => {
     t.after(installClock(fakeClock()));
     const { rt, sent, cluster } = recordingRuntime();
     cluster.online.add("besi");
+    live();
+    await applyTableAction(rt, gone("besi"));
+    assert.equal(pending("disconnect", "besi"), true);
+    assert.equal(disconnects(sent).length, 1);
+  });
+
+  test("mid-round is a no-op for a player back at this table", async (t) => {
+    t.after(installClock(fakeClock()));
+    const { rt, sent, cluster } = recordingRuntime();
+    cluster.atTable.set("besi", new Set([ROOM]));
     live();
     assert.deepEqual(await applyTableAction(rt, gone("besi")), { ok: true });
     assert.deepEqual(sent, []);
     assert.equal(pending("disconnect", "besi"), false);
   });
 
-  test("mid-round counts a socket in another room as back, since only being online matters", async (t) => {
+  test("mid-round a socket in another room is not back", async (t) => {
     t.after(installClock(fakeClock()));
     const { rt, cluster } = recordingRuntime();
     cluster.online.add("besi");
     cluster.atTable.set("besi", new Set(["elsewhere"]));
     live();
     await applyTableAction(rt, gone("besi"));
-    assert.equal(pending("disconnect", "besi"), false);
+    assert.equal(pending("disconnect", "besi"), true);
   });
 
   test("an account with no seat is refused", async (t) => {
@@ -308,19 +318,23 @@ describe("a seat lost", () => {
   });
 
   describe("when the grace runs out", () => {
-    function useGrace(t: TestContext, over: { online?: boolean; release?: () => Promise<unknown> } = {}) {
+    function useGrace(
+      t: TestContext,
+      over: { where?: "away" | "lobby" | "table"; release?: () => Promise<unknown> } = {}
+    ) {
       const clock = fakeClock();
       t.after(installClock(clock));
       useMemoryTableStores(t, {
         rooms: [[ROOM, { code: "AAAAAA", gameMode: "free_for_all", maxPlayers: 3, status: "in_progress", hostUserId: "ana" }]],
       });
       const release = t.mock.method(roomStore, "releaseSeat", over.release ?? (async () => null));
-      return { clock, release, online: over.online ?? false, harness: recordingRuntime(), game: live() };
+      return { clock, release, where: over.where ?? "away", harness: recordingRuntime(), game: live() };
     }
 
-    async function expire({ clock, release, online, harness, game }: ReturnType<typeof useGrace>) {
+    async function expire({ clock, release, where, harness, game }: ReturnType<typeof useGrace>) {
       await applyTableAction(harness.rt, gone("besi"));
-      if (online) harness.cluster.online.add("besi");
+      if (where === "lobby") harness.cluster.online.add("besi");
+      if (where === "table") harness.cluster.atTable.set("besi", new Set([ROOM]));
       harness.sent.length = 0;
       clock.advance(60_000);
       for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
@@ -344,8 +358,15 @@ describe("a seat lost", () => {
       assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
     });
 
-    test("a player who came back keeps it", async (t) => {
-      const { game, release, sent } = await expire(useGrace(t, { online: true }));
+    test("a player online at the lobby, not at the table, loses the seat to a bot and the room is told", async (t) => {
+      const { game, sent } = await expire(useGrace(t, { where: "lobby" }));
+      assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
+      assert.equal(game.gameState.players[1]?.type, "bot");
+      assert.ok(sent.some((e) => e.event === "game:seat_bot_takeover"));
+    });
+
+    test("a player back at this table keeps it", async (t) => {
+      const { game, release, sent } = await expire(useGrace(t, { where: "table" }));
       assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
       assert.equal(release.mock.callCount(), 0);
       assert.ok(!sent.some((e) => e.event === "game:seat_bot_takeover"));
