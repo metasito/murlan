@@ -23,6 +23,7 @@ import { driveGameToCompletion, labelSelector, legalGioca, tapAt, toggle } from 
 import { cardLabel, YOUR_TURN_PREFIX } from "./helpers/labels";
 import { HAND_CARDS, TABLE_STATE } from "./helpers/selectors";
 import { PAST_HOLD_MS } from "./helpers/press";
+import type { timeBotMoves } from "./helpers/botMoveTiming";
 import { skiaOnSoftware, untilSkiaFelt } from "./helpers/tableTrace";
 import { compositeFailures, traced } from "./helpers/restTrace";
 import { COUNTED, countRenders, startRenderCounts, TAKE_RENDER_COUNTS, type RenderCounts } from "./helpers/renderCounters";
@@ -90,30 +91,8 @@ const throttles = new WeakMap<Page, CDPSession>();
 /** A `game:state` emit as socket.io frames it, with or without an ack id. */
 const GAME_STATE_FRAME = /^42\d*\["game:state"/;
 
-/** Whole four-bot rounds, each move's choice timed around the call both tables make. */
+/** Whole four-bot rounds whose every move `bot-move-4x` times. */
 const BOT_TIMING_ROUNDS = 20;
-const BOT_TIMING_ENTRY = `
-import { mulberry32, simulateMatch } from "./simulate.ts";
-import { autoMoveForSeat } from "./autoMove.ts";
-globalThis.murlanTimeBotMoves = (rounds) => {
-  const ms = [];
-  for (let seed = 1; seed <= rounds; seed++)
-    simulateMatch({
-      seed,
-      players: ["A", "B", "C", "D"].map((name) => ({ name, type: "bot" })),
-      gameMode: "free_for_all",
-      length: "single",
-      botRng: mulberry32,
-      move: (state, seat, botRng) => {
-        const from = performance.now();
-        const move = autoMoveForSeat(state, seat, "bot", botRng);
-        ms.push(performance.now() - from);
-        return move;
-      },
-    });
-  return ms;
-};
-`;
 
 /** One session a page: a throttle is that session's own override, so a second session's would not replace it. */
 async function throttleCpu(page: Page, rate: number): Promise<void> {
@@ -644,7 +623,8 @@ test.describe("web frame performance", () => {
   test("times the bot's move choice at phone speed", async ({ page }) => {
     test.setTimeout(5 * 60_000);
     const { outputFiles } = await build({
-      stdin: { contents: BOT_TIMING_ENTRY, resolveDir: path.resolve(__dirname, "../../lib/game"), loader: "ts" },
+      entryPoints: [path.resolve(__dirname, "helpers/botMoveTiming.ts")],
+      globalName: "murlanBotTiming",
       bundle: true,
       format: "iife",
       platform: "browser",
@@ -654,7 +634,7 @@ test.describe("web frame performance", () => {
     await page.addScriptTag({ content: outputFiles[0]!.text });
     await throttleCpu(page, PHONE_CPU_RATE);
     const ms = await page.evaluate(
-      (rounds) => (globalThis as unknown as { murlanTimeBotMoves(rounds: number): number[] }).murlanTimeBotMoves(rounds),
+      (rounds) => (globalThis as unknown as { murlanBotTiming: { timeBotMoves: typeof timeBotMoves } }).murlanBotTiming.timeBotMoves(rounds),
       BOT_TIMING_ROUNDS
     );
     expect(ms.length, "no bot move was timed").toBeGreaterThan(BOT_TIMING_ROUNDS * 20);
@@ -689,13 +669,13 @@ test.describe("web frame performance", () => {
       const onlineIdle = await record(table.page, 2_000);
       perfLine("online-idle", onlineIdle);
       const sizes = stateFrames.get(table.page) ?? [];
+      expect(sizes.length, "the viewer received no game:state frame").toBeGreaterThan(0);
       perfLine("game-state-bytes", {
         events: sizes.length,
-        mean: sizes.length ? Math.round(sizes.reduce((a, b) => a + b, 0) / sizes.length) : 0,
+        mean: Math.round(sizes.reduce((a, b) => a + b, 0) / sizes.length),
         smallest: Math.min(...sizes),
         largest: Math.max(...sizes),
       });
-      expect(sizes.length, "the viewer received no game:state frame").toBeGreaterThan(0);
       expectSkia(onlineIdle, "the settled online table");
       expect(onlineIdle.frames, "no frames were observed on the online table").toBeGreaterThan(20);
       expect(onlineIdle.domNodes, "the table never rendered").toBeGreaterThan(100);

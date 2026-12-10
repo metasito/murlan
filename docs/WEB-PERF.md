@@ -181,9 +181,10 @@ settled tables above sit at 1,020 to 1,363.
 ### Settled by a number
 
 - **The bot's move choice, `bot-move-4x`:** 1,580 moves over twenty seeded four-bot rounds at 4x
-  CPU: p50 0.3 ms, p95 0.7, p99 1.5, worst 11.9 (13.6 on an earlier run), none over a 16.7 ms
-  frame. Moving the bot search off the interaction path would save under a millisecond a move; it
-  is not done.
+  CPU: p50 0.3 ms, p95 0.7, p99 1.5, worst 11.9, none over a 16.7 ms frame. Two more runs of the
+  same moves read p95 0.5 and 0.6, worst 13.6 and 41, and 0 and 3 moves over a frame, the last on
+  a machine busy with another session's build. Moving the bot search off the interaction path
+  would save under a millisecond at p95; it is not done.
 - **First load:** 967.6 KB of gzipped JS in one file, against `bundle-budget.mjs`'s 995 KB (27.4 KB
   headroom); deferred JS 159.4 KB in five files.
 - **`asyncRoutes` (`app.json`):** an export of the same tree with it on loads 868.0 KB first, 99.6 KB
