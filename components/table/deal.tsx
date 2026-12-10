@@ -12,11 +12,11 @@ import { CardView } from "@/components/CardView";
 import { BACK_SCALE, CARD_BACK_H, CARD_BACK_W } from "@/components/cardFaceModel";
 import { Layer, Motion } from "@/lib/theme";
 import { withdraw } from "@/lib/device/feedback";
-import { useDuring } from "@/lib/motion";
+import { useDuring, whenIdle } from "@/lib/motion";
 import { handCountOf } from "@/shared/protocol";
 import type { Seating, TableLayout } from "@/components/tableLayout";
 import type { HandDeal } from "@/components/table/hand";
-import { dealArrivalsMs, dealEndMs } from "@/lib/timeline/dealTimeline";
+import { dealArrivalsMs, dealEndMs, dealHoldMs } from "@/lib/timeline/dealTimeline";
 import { armGateWatchdog, gateForced } from "@/components/table/gateForced";
 import { dealLegs, dealSlotOf, dealSlots, legAt, type DealLeg } from "@/components/table/dealSlots";
 import { dealBreath, dealFlight, dealPose } from "@/components/table/dealPose";
@@ -160,7 +160,9 @@ function DealtBack({ legs, scale, clock }: { legs: readonly DealLeg[]; scale: nu
   );
 }
 
-function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, startMs: number, endMs: number, started: (at: number) => void, landed: () => void) {
+interface Hold { idle: SharedValue<boolean>; since: SharedValue<number>; ms: number }
+
+function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, hold: Hold, startMs: number, endMs: number, started: (at: number) => void, landed: () => void) {
   return (frame: FrameInfo) => {
     "worklet";
     if (clock.value >= endMs) {
@@ -171,6 +173,10 @@ function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, st
       return false;
     }
     if (origin.value < 0) {
+      if (!hold.idle.value) {
+        if (hold.since.value < 0) hold.since.value = frame.timestamp;
+        if (frame.timestamp - hold.since.value < hold.ms) return true;
+      }
       origin.value = frame.timestamp;
       scheduleOnRN(started, frame.timestamp + startMs);
     }
@@ -185,9 +191,10 @@ function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, st
 
 /**
  * The opponents' hands leaving the pile, round-robin, all on the deal's one clock, drawn by as
- * few backs as legs are ever in the air at once. On its first frame it reports `onStarted(at)`,
- * when the first card will leave in `performance.now()` ms, so the cue is sent ahead; `onLanded`
- * when the last lands, and its frame callback goes idle.
+ * few backs as legs are ever in the air at once. Its clock starts in the first idle period after
+ * the commit that mounts it and the hand, or once `dealHoldMs` has passed. On that frame it reports
+ * `onStarted(at)`, when the first card will leave in `performance.now()` ms, so the cue is sent
+ * ahead; `onLanded` when the last lands, and its frame callback goes idle.
  */
 export function DealFlights({ cards, scale, clock, startMs, endMs, onStarted, onLanded }: {
   cards: readonly DealLeg[];
@@ -199,8 +206,12 @@ export function DealFlights({ cards, scale, clock, startMs, endMs, onStarted, on
   onLanded: () => void;
 }) {
   const origin = useSharedValue(-1);
-  const [step] = useState(() => dealStepper(clock, origin, startMs, endMs, onStarted, onLanded));
+  const holdMs = dealHoldMs(startMs);
+  const idle = useSharedValue(holdMs === 0);
+  const since = useSharedValue(-1);
+  const [step] = useState(() => dealStepper(clock, origin, { idle, since, ms: holdMs }, startMs, endMs, onStarted, onLanded));
   useDuring(step, true);
+  useEffect(() => whenIdle(() => idle.set(true)), [idle]);
   useEffect(() => () => withdraw("deal"), []);
   const slots = useMemo(() => dealSlots(cards), [cards]);
   return (

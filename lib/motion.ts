@@ -217,6 +217,16 @@ export function afterFrames(frames: number, step: () => void): () => void {
   return () => cancelAnimationFrame(id);
 }
 
+/** `run` in the next idle period, or after the tasks already queued where the platform has none (Safari); returns the cancel. */
+export function whenIdle(run: () => void): () => void {
+  if (typeof requestIdleCallback === "function") {
+    const id = requestIdleCallback(run);
+    return () => cancelIdleCallback(id);
+  }
+  const id = setTimeout(run);
+  return () => clearTimeout(id);
+}
+
 const held = new WeakMap<Element, Animation>();
 
 // `getAnimations()` flushes style, so it is asked once per animation; a cancelled CSS animation reads `currentTime === null`.
