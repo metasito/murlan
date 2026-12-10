@@ -40,7 +40,12 @@ interface DocHigh {
 }
 
 /** Read after every frame in the page itself, so the high-water mark costs no round trip per frame. */
-const FRAME_READ = `(() => {
+const FRAME_READ = `(async () => {
+  await new Promise((resolve) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => resolve();
+    ch.port2.postMessage(null);
+  });
   const counts = ${TAKE_RENDER_COUNTS};
   const t0 = performance.now();
   const d = (${DOCUMENT_COUNTS})();
