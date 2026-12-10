@@ -111,10 +111,11 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
   useEffect(() => {
     if (notification) {
       const visibleDuration = notification.duration ?? DEFAULT_VISIBLE_DURATION;
+      const sticky = notification.sticky === true;
       // The hold is reading time, not motion: under the system's reduced motion
       // Reanimated skips a delay not marked `Never`, and the banner flashes.
       translateY.value = withTiming(0, { duration: slideDur }, (finished) => {
-        if (!finished) return;
+        if (!finished || sticky) return;
         translateY.value = withDelay(
           visibleDuration,
           withTiming(-120, { duration: slideDur }, (finished) => {
@@ -124,7 +125,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
         );
       });
       opacity.value = withTiming(1, { duration: slideDur }, (finished) => {
-        if (!finished) return;
+        if (!finished || sticky) return;
         opacity.value = withDelay(
           visibleDuration + slideDur * 0.5,
           withTiming(0, { duration: slideDur }),
@@ -135,6 +136,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
       // callback, and `finished` is false for any interruption — so a chain
       // broken anywhere leaves the banner standing over the table for the rest
       // of the session. Late enough that it never cuts a healthy one short.
+      if (sticky) return;
       const floor = setTimeout(onDismiss, visibleDuration + slideDur * 4 + FLOOR_GRACE_MS);
       return () => clearTimeout(floor);
     } else {

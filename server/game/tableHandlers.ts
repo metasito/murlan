@@ -33,6 +33,9 @@ import { moveAction } from "./tableMoves.ts";
 import { dealIfSeatLeftGateClosed, endMatchVoteAction, rematchVoteAction } from "./tableVotes.ts";
 import { startMatchAction } from "./tableLifecycle.ts";
 
+/** By table, when the newest socket each player rejoined it with connected. */
+const rejoinedWith = new WeakMap<OnlineGameState, Map<string, number>>();
+
 async function rejoinAction(
   rt: TableRuntime,
   game: OnlineGameState,
@@ -62,6 +65,11 @@ async function rejoinAction(
   // The grace timer lives on whichever instance saw the socket go, and the
   // player may well have come back on another one. Clearing it here is what
   // makes the answer independent of that.
+  if (action.connectedAt !== undefined) {
+    const sockets = rejoinedWith.get(game) ?? new Map<string, number>();
+    sockets.set(userId, Math.max(sockets.get(userId) ?? action.connectedAt, action.connectedAt));
+    rejoinedWith.set(game, sockets);
+  }
   clearDisconnectGrace(userId);
   clearLobbyGrace(roomId, userId);
 
@@ -94,12 +102,16 @@ async function seatLostAction(
   // from active_games and arms the graces itself.
   if (isShuttingDown()) return OK;
   // Forwarded from another instance, this can land after the player's rejoin
-  // has already cleared the graces it would arm. Between hands the seat holds
-  // the rematch gate, so only a socket back in this room counts.
-  const back = game.gameState.roundOver
-    ? await rt.presence.isAtTable(userId, roomId)
-    : await rt.presence.isOnline(userId);
-  if (back) return OK;
+  // has already cleared the graces it would arm, and before the new socket's
+  // presence write says it is at the table. A socket that connected before the
+  // one they rejoined with is stale; a newer one, seated without a rejoin, is not.
+  // Two instances' clocks order this, as they order the session eviction
+  // (`evictOlderSessions`), with the same skew.
+  const rejoined = rejoinedWith.get(game)?.get(userId);
+  if (action.connectedAt !== undefined && rejoined !== undefined && action.connectedAt < rejoined) return OK;
+  // Only a socket back in this room counts: one elsewhere in the cluster
+  // cannot play this seat.
+  if (await rt.presence.isAtTable(userId, roomId)) return OK;
   const seat = seatOfUser(game.playerMap, userId);
   if (seat === null) return { ok: false, code: "NOT_SEATED" };
 
@@ -148,9 +160,9 @@ export function armSeatGrace(
     void track((async () => {
       try {
         // Asked of the cluster, not of this process: the instance that owns a
-        // table need not be the one holding the player's socket, and reading
-        // the local map alone hands a connected player's seat to a bot.
-        if (await rt.presence.isOnline(userId)) return;
+        // table need not be the one holding the player's socket. Back at this
+        // table, not merely online: a socket in the lobby cannot play the seat.
+        if (await rt.presence.isAtTable(userId, roomId)) return;
 
         await rt.store.rooms
           .releaseSeat(roomId, userId)

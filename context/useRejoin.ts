@@ -1,15 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
-import { send } from "@/lib/sendIntent";
+import { send, type IntentOutcome } from "@/lib/sendIntent";
 import type { Socket } from "@/lib/socket";
 import { readTableHandles, storeTableHandles, type TableHandles } from "@/lib/tableHandles";
-import type { WireGameState, WireRoomState } from "@/shared/protocol";
-
-// A SERVER_ERROR rejoin failure is the server handler's blanket catch, not a
-// verdict on the table, so it is retried rather than treated as terminal. The
-// cap keeps the retries well inside the server's 20-per-60s rejoin limit,
-// past which the reply would be a `game:error` this path does not listen for.
-export const REJOIN_RETRY_DELAY_MS = 2000;
-export const MAX_REJOIN_RETRIES = 3;
+import type { ServerPayload, WireGameState, WireRoomState } from "@/shared/protocol";
+import { NOT_AN_ANSWER, REJOIN_RETRY_DELAYS_MS, rejoinEnds } from "@/shared/rejoin";
 
 // The `room:rejoin` rejections that mean the seat is gone for good (see the
 // handler in server/socket/socketRooms.ts). `room:error` carries no room id, so the code is
@@ -25,12 +19,19 @@ const TERMINAL_ROOM_REJOIN_CODES = new Set([
   "INVALID_PAYLOAD",
 ]);
 
+const ANY_CODE_ANSWERS: ReadonlySet<string> = new Set();
+
+export type RejoinVerdict = "stale" | "retrying" | "ended" | "exhausted";
+
+/** The schedule ran out: on `cause`, the last refusal, or with every ask unanswered when it is null. */
+export type RejoinSpent = { cause: ServerPayload | null };
+
 export interface Rejoin {
   /**
    * Asks the server for whatever the table still holds: a live game, or a seat
-   * in a waiting lobby. Returns whether anything was sent — an in-progress room
-   * with no game state matches no branch, and a caller waiting for a reply has
-   * to know it will never come.
+   * in a waiting lobby, with the retry schedule started afresh. Returns whether
+   * anything was sent — an in-progress room with no game state matches no
+   * branch, and a caller waiting for a reply has to know it will never come.
    */
   attempt(): boolean;
   /** Live state arrived: nothing is outstanding, and no reply may act. */
@@ -38,13 +39,13 @@ export interface Rejoin {
   hold(next: Partial<TableHandles>): void;
   /** The table is gone: no handle may bring it back, and nothing is outstanding. */
   release(): void;
-  /** Whether a `game:rejoin_failed` naming `roomId` answers the attempt still outstanding. */
-  answers(roomId: string | undefined): boolean;
   /**
-   * Schedules another attempt after a SERVER_ERROR. False once the cap is spent;
-   * `onNothingSent` runs if the retry finds nothing left to ask for.
+   * What a `game:rejoin_failed` means: `stale` when it does not answer the attempt outstanding,
+   * `ended` on a verdict, `retrying` when the next step of the schedule is armed, `exhausted`
+   * when the steps are spent — nothing is outstanding then, the handles are kept, and `onSpent`
+   * has been told. `onNothingSent` runs if an armed retry finds nothing left to ask for.
    */
-  retry(onNothingSent: () => void): boolean;
+  failed(refusal: ServerPayload & { roomId?: string }, onNothingSent: () => void): RejoinVerdict;
   /**
    * Whether a `room:error` with `code` is the refusal of the outstanding `room:rejoin`. Sound only
    * because every new room request calls `cancelLobby` first: `room:error` carries no tag.
@@ -54,13 +55,17 @@ export interface Rejoin {
   cancelLobby(): void;
 }
 
-/** Owns the stored handles and every outstanding rejoin; returns one object per socket. */
+/**
+ * Owns the stored handles and every outstanding rejoin; returns one object per socket. `onSpent`
+ * hears when a schedule runs out, and null once an attempt, an answer or a release follows it.
+ */
 export function useRejoin(
   socket: Socket | null,
   userId: string,
   roomRef: RefObject<WireRoomState | null>,
   gameStateRef: RefObject<WireGameState | null>,
-  seatLossRef: RefObject<"vacated" | "reclaiming" | null>
+  seatLossRef: RefObject<"vacated" | "reclaiming" | null>,
+  onSpent: (spent: RejoinSpent | null) => void
 ): Rejoin {
   const handlesRef = useRef<TableHandles>({ roomId: null, waitingCode: null });
   // The room id a `game:rejoin` is in flight for. The round-trip is async, so a
@@ -68,13 +73,31 @@ export function useRejoin(
   // and would wipe that one out instead.
   const requestedRoomIdRef = useRef<string | null>(null);
   const rejoiningCodeRef = useRef<string | null>(null);
-  const retriesRef = useRef(0);
+  const stepRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const askSeqRef = useRef(0);
+  const spentRef = useRef(false);
 
   const clearRetryTimer = useCallback(() => {
     if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     retryTimerRef.current = null;
   }, []);
+
+  const spend = useCallback(
+    (cause: ServerPayload | null) => {
+      requestedRoomIdRef.current = null;
+      rejoiningCodeRef.current = null;
+      spentRef.current = true;
+      onSpent({ cause });
+    },
+    [onSpent]
+  );
+
+  const unspend = useCallback(() => {
+    if (!spentRef.current) return;
+    spentRef.current = false;
+    onSpent(null);
+  }, [onSpent]);
 
   const hold = useCallback((next: Partial<TableHandles>) => {
     handlesRef.current = { ...handlesRef.current, ...next };
@@ -84,73 +107,103 @@ export function useRejoin(
   const answered = useCallback(() => {
     requestedRoomIdRef.current = null;
     rejoiningCodeRef.current = null;
-    retriesRef.current = 0;
+    stepRef.current = 0;
     clearRetryTimer();
-  }, [clearRetryTimer]);
+    unspend();
+  }, [clearRetryTimer, unspend]);
+
+  const ask = useCallback(
+    (onSilence: () => void): boolean => {
+      // A disconnected socket's silence is left to the `connect` handler. `noAnswer` are the
+      // refusals that count as silence: none for `game:rejoin`, whose refusals reach `failed`.
+      const asked = (outcome: Promise<IntentOutcome>, noAnswer = ANY_CODE_ANSWERS): true => {
+        const seq = ++askSeqRef.current;
+        void outcome.then(({ ok, code }) => {
+          if (ok || (code && !noAnswer.has(code)) || seq !== askSeqRef.current || !socket?.connected) return;
+          if (requestedRoomIdRef.current ?? rejoiningCodeRef.current) onSilence();
+        });
+        return true;
+      };
+
+
+      const currentRoom = roomRef.current;
+      const currentGame = gameStateRef.current;
+      // A room the server calls `in_progress` is worth rejoining even with no
+      // hand on this side: requiring one made the client's own copy of the deal
+      // the only route into the table.
+      // A seat the vote deadline gave away comes back only on the player's own press (docs/GAME-RULES.md
+      // § Decisions), and the press is the fact the table is live: the rooms row reads `finished`
+      // between the rounds of a running match.
+      const seatLoss = seatLossRef.current;
+      if (seatLoss === "vacated") return false;
+      const playing = currentRoom?.status === "in_progress" || seatLoss === "reclaiming";
+      if (currentRoom && ((currentGame && !currentGame.roundOver) || playing)) {
+        requestedRoomIdRef.current = currentRoom.roomId;
+        return asked(send(socket, "game:rejoin", { roomId: currentRoom.roomId }, { retry: false }));
+      }
+      const stored = handlesRef.current;
+      if (!currentRoom && stored.roomId) {
+        requestedRoomIdRef.current = stored.roomId;
+        return asked(send(socket, "game:rejoin", { roomId: stored.roomId }, { retry: false }));
+      }
+
+      // A waiting lobby has no game to rejoin, only a seat — released the moment
+      // the old socket dropped. `room:rejoin` takes it back and re-maps the new
+      // socket to the room; without it the server answers no later room event.
+      if (currentGame) return false;
+      const waitingCode = currentRoom
+        ? currentRoom.status === "waiting"
+          ? currentRoom.code
+          : null
+        : stored.waitingCode;
+      if (waitingCode) {
+        rejoiningCodeRef.current = waitingCode;
+        return asked(send(socket, "room:rejoin", { code: waitingCode }, { retry: false }), NOT_AN_ANSWER);
+      }
+      return false;
+    },
+    [socket, roomRef, gameStateRef, seatLossRef]
+  );
+
+  const schedule = useCallback(
+    (onNothingSent: () => void, cause: ServerPayload | null): boolean => {
+      const arm = (nothingSent: () => void, why: ServerPayload | null): boolean => {
+        if (retryTimerRef.current) return true;
+        const delay = REJOIN_RETRY_DELAYS_MS[stepRef.current];
+        if (delay === undefined) {
+          spend(why);
+          return false;
+        }
+        stepRef.current += 1;
+        retryTimerRef.current = setTimeout(() => {
+          retryTimerRef.current = null;
+          if (!ask(() => arm(() => {}, null))) nothingSent();
+        }, delay);
+        return true;
+      };
+      return arm(onNothingSent, cause);
+    },
+    [ask, spend]
+  );
 
   const attempt = useCallback((): boolean => {
-    const currentRoom = roomRef.current;
-    const currentGame = gameStateRef.current;
-    // A room the server calls `in_progress` is worth rejoining even with no
-    // hand on this side: requiring one made the client's own copy of the deal
-    // the only route into the table.
-    // A seat the vote deadline gave away comes back only on the player's own press (docs/GAME-RULES.md
-    // § Decisions), and the press is the fact the table is live: the rooms row reads `finished`
-    // between the rounds of a running match.
-    const seatLoss = seatLossRef.current;
-    if (seatLoss === "vacated") return false;
-    const playing = currentRoom?.status === "in_progress" || seatLoss === "reclaiming";
-    if (currentRoom && ((currentGame && !currentGame.roundOver) || playing)) {
-      requestedRoomIdRef.current = currentRoom.roomId;
-      void send(socket, "game:rejoin", { roomId: currentRoom.roomId }, { retry: false });
-      return true;
-    }
-    const stored = handlesRef.current;
-    if (!currentRoom && stored.roomId) {
-      requestedRoomIdRef.current = stored.roomId;
-      void send(socket, "game:rejoin", { roomId: stored.roomId }, { retry: false });
-      return true;
-    }
-
-    // A waiting lobby has no game to rejoin, only a seat — released the moment
-    // the old socket dropped. `room:rejoin` takes it back and re-maps the new
-    // socket to the room; without it the server answers no later room event.
-    if (currentGame) return false;
-    const waitingCode = currentRoom
-      ? currentRoom.status === "waiting"
-        ? currentRoom.code
-        : null
-      : stored.waitingCode;
-    if (waitingCode) {
-      rejoiningCodeRef.current = waitingCode;
-      void send(socket, "room:rejoin", { code: waitingCode }, { retry: false });
-      return true;
-    }
-    return false;
-  }, [socket, roomRef, gameStateRef, seatLossRef]);
+    stepRef.current = 0;
+    unspend();
+    return ask(() => schedule(() => {}, null));
+  }, [ask, schedule, unspend]);
 
   const release = useCallback(() => {
     answered();
     hold({ roomId: null, waitingCode: null });
   }, [answered, hold]);
 
-  const answers = useCallback(
-    (roomId: string | undefined) => !roomId || roomId === requestedRoomIdRef.current,
-    []
-  );
-
-  const retry = useCallback(
-    (onNothingSent: () => void) => {
-      if (retriesRef.current >= MAX_REJOIN_RETRIES) return false;
-      retriesRef.current += 1;
-      clearRetryTimer();
-      retryTimerRef.current = setTimeout(() => {
-        retryTimerRef.current = null;
-        if (!attempt()) onNothingSent();
-      }, REJOIN_RETRY_DELAY_MS);
-      return true;
+  const failed = useCallback(
+    (refusal: ServerPayload & { roomId?: string }, onNothingSent: () => void): RejoinVerdict => {
+      if (refusal.roomId && refusal.roomId !== requestedRoomIdRef.current) return "stale";
+      if (rejoinEnds(refusal.code)) return "ended";
+      return schedule(onNothingSent, refusal) ? "retrying" : "exhausted";
     },
-    [attempt, clearRetryTimer]
+    [schedule]
   );
 
   const lobbyRefused = useCallback((code: string | undefined) => {
@@ -177,11 +230,17 @@ export function useRejoin(
     };
   }, [socket, userId, attempt]);
 
-  // The retry timer emits; it must not outlive the socket it was set for.
-  useEffect(() => clearRetryTimer, [socket, clearRetryTimer]);
+  // The retry timer emits, and an outcome still in flight arms it: neither may outlive the socket it was set for.
+  useEffect(
+    () => () => {
+      askSeqRef.current += 1;
+      clearRetryTimer();
+    },
+    [socket, clearRetryTimer]
+  );
 
   return useMemo(
-    () => ({ attempt, answered, hold, release, answers, retry, lobbyRefused, cancelLobby }),
-    [attempt, answered, hold, release, answers, retry, lobbyRefused, cancelLobby]
+    () => ({ attempt, answered, hold, release, failed, lobbyRefused, cancelLobby }),
+    [attempt, answered, hold, release, failed, lobbyRefused, cancelLobby]
   );
 }

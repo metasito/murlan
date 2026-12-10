@@ -193,7 +193,8 @@ against bots plays a complete match to the target, the same as a full human tabl
 single round.
 
 **Disconnect → grace period → bot takeover (not abandonment):**
-- On `disconnect`, if the user has no other live socket, the server emits
+- On `disconnect`, unless the user has a socket back at this table (`rt.presence.isAtTable`;
+  being online in the lobby or another room does not count), the server emits
   `game:player_disconnected` to the room, arms a fresh turn cycle so the table doesn't
   stall on the disconnected seat, and starts a `disconnectGraceMs()` (60s default) timer.
 - If the same `userId` reconnects and emits `game:rejoin` before the timer fires, the timer
@@ -210,8 +211,11 @@ single round.
   marker (`SeatBadges` in `components/table/seats.tsx`) for the rest of the match, not just
   the four-second `game:notification` banner — a player who looks away has to be able to
   tell, on return, that the seat is no longer human.
-- `game:rejoin` failures (room gone after a restart, stale room code, etc.) reply
-  `game:rejoin_failed`; the client leaves the room and returns to the lobby.
+- `game:rejoin` failures reply `game:rejoin_failed`. The client leaves the room and returns
+  to the lobby only on a verdict code (`rejoinEnds`, `shared/rejoin.ts`); any other code, and
+  an ask left unanswered, is asked again on `REJOIN_RETRY_DELAYS_MS`. A spent schedule, refused
+  or unanswered, keeps the seat's handles and shows a notice that stays until it is pressed,
+  and the press asks again. A seat reclaim in flight goes back to its reclaim button.
 
 **AFK (distinct from disconnect):** a connected-but-idle player gets a 30s-default
 (`afkTimeoutMs()`) auto-pass/auto-play timer, re-armed on every turn transition: every move,

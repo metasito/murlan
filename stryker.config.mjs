@@ -35,6 +35,7 @@ export const SCANS = [
   "tests/server/protocolEvents.test.ts",
   "tests/server/protocolVersion.test.ts",
   "tests/server/rateLimiterFactory.test.ts",
+  "tests/server/rejoinCodesClassified.test.ts",
   "tests/server/rejoinFailure.test.ts",
   "tests/server/retentionOffWritePath.test.ts",
   "tests/server/schemaIndexScan.test.ts",

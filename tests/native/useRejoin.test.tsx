@@ -1,10 +1,11 @@
-// tests/native/useRejoin.test.tsx — a SERVER_ERROR is retried, three times,
-// two seconds apart, and then given up on.
+// tests/native/useRejoin.test.tsx — a refusal that is no verdict is asked again
+// on the shared schedule, and the schedule's end keeps the way back in.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { useRejoin } from '@/context/useRejoin';
+import { REJOIN_RETRY_DELAYS_MS } from '@/shared/rejoin';
 import type { Socket } from '@/lib/socket';
 import type { WireGameState, WireRoomState } from '@/shared/protocol';
 
@@ -37,9 +38,12 @@ async function mount(room: WireRoomState | null) {
   const roomRef = { current: room };
   const gameStateRef = { current: null as WireGameState | null };
   const seatLossRef = { current: null };
-  const view = await renderHook(() => useRejoin(mockSocket, 'u1', roomRef, gameStateRef, seatLossRef));
-  return { ...view, roomRef };
+  const onSpent = jest.fn();
+  const view = await renderHook(() => useRejoin(mockSocket, 'u1', roomRef, gameStateRef, seatLossRef, onSpent));
+  return { ...view, roomRef, onSpent };
 }
+
+const said = (roomId: string, code: string) => ({ roomId, code, message: code });
 
 const rejoins = () => emitted.filter((e) => e.event === 'game:rejoin').length;
 
@@ -53,52 +57,86 @@ describe('useRejoin', () => {
     jest.useRealTimers();
   });
 
-  it('retries three times at 2000 ms, then refuses a fourth', async () => {
-    const { result, unmount } = await mount(playing);
+  it('asks again after each step of the schedule, then reports it spent', async () => {
+    const { result, unmount, onSpent } = await mount(playing);
     const nothingSent = jest.fn();
+    result.current.attempt();
 
-    for (let n = 1; n <= 3; n++) {
-      expect(result.current.retry(nothingSent)).toBe(true);
-      await act(async () => jest.advanceTimersByTime(1999));
-      expect(rejoins()).toBe(n - 1);
+    for (const [step, ms] of REJOIN_RETRY_DELAYS_MS.entries()) {
+      expect(result.current.failed(said('R1', 'TABLE_UNREACHABLE'), nothingSent)).toBe('retrying');
+      await act(async () => jest.advanceTimersByTime(ms - 1));
+      expect(rejoins()).toBe(step + 1);
       await act(async () => jest.advanceTimersByTime(1));
-      expect(rejoins()).toBe(n);
+      expect(rejoins()).toBe(step + 2);
     }
-    expect(result.current.retry(nothingSent)).toBe(false);
+    expect(result.current.failed(said('R1', 'TABLE_UNREACHABLE'), nothingSent)).toBe('exhausted');
+    expect(result.current.failed(said('R1', 'TABLE_UNREACHABLE'), nothingSent)).toBe('stale');
     expect(nothingSent).not.toHaveBeenCalled();
+    expect(onSpent.mock.calls).toEqual([[{ cause: said('R1', 'TABLE_UNREACHABLE') }]]);
+    result.current.attempt();
+    expect(onSpent.mock.calls.at(-1)).toEqual([null]);
     await unmount();
   });
 
-  it('gives the cap back once live state answers', async () => {
+  it('ends on a verdict and ignores a reply for another room', async () => {
     const { result, unmount } = await mount(playing);
+    result.current.attempt();
 
-    for (let n = 0; n < 3; n++) result.current.retry(() => {});
+    expect(result.current.failed(said('R2', 'TABLE_UNREACHABLE'), () => {})).toBe('stale');
+    expect(result.current.failed(said('R1', 'SEAT_RELEASED'), () => {})).toBe('ended');
+    await unmount();
+  });
+
+  it('arms one retry however many refusals arrive before it fires', async () => {
+    const { result, unmount } = await mount(playing);
+    result.current.attempt();
+
+    result.current.failed(said('R1', 'TABLE_UNREACHABLE'), () => {});
+    result.current.failed(said('R1', 'TABLE_UNREACHABLE'), () => {});
+    await act(async () => jest.advanceTimersByTime(60_000));
+
+    expect(rejoins()).toBe(2);
+    await unmount();
+  });
+
+  it('gives the schedule back once live state answers', async () => {
+    const { result, unmount } = await mount(playing);
+    result.current.attempt();
+    for (const ms of REJOIN_RETRY_DELAYS_MS) {
+      result.current.failed(said('R1', 'SERVER_ERROR'), () => {});
+      await act(async () => jest.advanceTimersByTime(ms));
+    }
+    expect(result.current.failed(said('R1', 'SERVER_ERROR'), () => {})).toBe('exhausted');
+
     result.current.answered();
+    result.current.attempt();
 
-    expect(result.current.retry(() => {})).toBe(true);
+    expect(result.current.failed(said('R1', 'SERVER_ERROR'), () => {})).toBe('retrying');
     await unmount();
   });
 
   it('calls a retry that finds nothing to ask for the end of the line', async () => {
     const { result, roomRef, unmount } = await mount(playing);
     const nothingSent = jest.fn();
+    result.current.attempt();
 
-    result.current.retry(nothingSent);
+    result.current.failed(said('R1', 'SERVER_ERROR'), nothingSent);
     roomRef.current = null;
-    await act(async () => jest.advanceTimersByTime(2000));
+    await act(async () => jest.advanceTimersByTime(REJOIN_RETRY_DELAYS_MS[0]));
 
     expect(nothingSent).toHaveBeenCalledTimes(1);
-    expect(rejoins()).toBe(0);
+    expect(rejoins()).toBe(1);
     await unmount();
   });
 
   it('sends nothing once the socket it was set for is gone', async () => {
     const { result, unmount } = await mount(playing);
+    result.current.attempt();
 
-    result.current.retry(() => {});
+    result.current.failed(said('R1', 'SERVER_ERROR'), () => {});
     await unmount();
-    await act(async () => jest.advanceTimersByTime(2000));
+    await act(async () => jest.advanceTimersByTime(REJOIN_RETRY_DELAYS_MS[0]));
 
-    expect(rejoins()).toBe(0);
+    expect(rejoins()).toBe(1);
   });
 });

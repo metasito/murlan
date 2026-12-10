@@ -18,6 +18,7 @@ import type { TableActionDraft } from "../game/tableActions.ts";
 import type { Outcome } from "../shared/refusal.ts";
 import { seatSocket } from "./seating.ts";
 import { rejoinFailure } from "./rejoinFailure.ts";
+import { REJOIN_LIMIT } from "../../shared/rejoin.ts";
 import {
   GamePlaySchema,
   GamePassSchema,
@@ -63,7 +64,7 @@ export function registerGameplayHandlers({ rt, socket, userId }: HandlerContext)
       "game:rejoin",
       GameRejoinSchema,
       async ({ roomId }) => {
-        const outcome = await rt.route({ kind: "rejoin", roomId, userId });
+        const outcome = await rt.route({ kind: "rejoin", roomId, userId, connectedAt: socket.handshake.issued });
         if (!outcome.ok) return outcome;
         // Only once the table has accepted them: a socket joined to a room it
         // holds no seat at would receive every broadcast for that table.
@@ -71,8 +72,7 @@ export function registerGameplayHandlers({ rt, socket, userId }: HandlerContext)
         return outcome;
       },
       {
-        limit: 20,
-        windowMs: 60_000,
+        ...REJOIN_LIMIT,
         // Every failure, a thrown handler's SERVER_ERROR included, resolves on
         // the one channel the client's rejoin handling listens on.
         refuse: (refusal, raw) => rejoinFailed(refusal.code, (raw as { roomId?: unknown } | undefined)?.roomId),

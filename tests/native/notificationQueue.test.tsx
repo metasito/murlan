@@ -45,6 +45,36 @@ describe('the notification queue', () => {
     await view.unmount();
   });
 
+  it('withdraws a notification, shown or waiting, and only that one', async () => {
+    const view = await render(<NotificationProvider><Probe /></NotificationProvider>);
+    const shown = note('shown');
+    const waiting = note('waiting');
+    await act(async () => {
+      ctx().showNotification(shown);
+      ctx().showNotification(waiting);
+      ctx().showNotification(note('kept'));
+    });
+    await act(async () => {
+      ctx().withdrawNotification(waiting);
+      ctx().withdrawNotification(shown);
+      ctx().withdrawNotification(note('kept'));
+    });
+    expect(await drain()).toEqual(['kept']);
+    await view.unmount();
+  });
+
+  it('never trims a waiting sticky notification', async () => {
+    const view = await render(<NotificationProvider><Probe /></NotificationProvider>);
+    const sent = Array.from({ length: NOTIFICATION_QUEUE_MAX + 2 }, (_, i) => `m${i}`);
+    await act(async () => {
+      ctx().showNotification(note('shown'));
+      ctx().showNotification({ ...note('sticky'), sticky: true });
+      sent.forEach((m) => ctx().showNotification(note(m)));
+    });
+    expect(await drain()).toContain('sticky');
+    await view.unmount();
+  });
+
   it('keeps the banner on screen and the newest behind it once full', async () => {
     const view = await render(<NotificationProvider><Probe /></NotificationProvider>);
     const sent = Array.from({ length: NOTIFICATION_QUEUE_MAX + 4 }, (_, i) => `m${i}`);
