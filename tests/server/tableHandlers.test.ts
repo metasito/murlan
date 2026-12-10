@@ -280,26 +280,32 @@ describe("a seat lost", () => {
   });
 
   describe("after a rejoin on a newer socket", () => {
-    async function rejoinedOn(t: TestContext, socketId: string) {
+    function useTable(t: TestContext) {
       t.after(installClock(fakeClock()));
       useMemoryTableStores(t);
       t.mock.method(roomStore, "upsertRoomPlayer", async () => {});
-      const harness = recordingRuntime();
       live();
+      return recordingRuntime();
+    }
+
+    async function rejoinOn(harness: ReturnType<typeof recordingRuntime>, socketId: string) {
       await applyTableAction(harness.rt, act({ kind: "rejoin", userId: "besi", socketId }));
       harness.sent.length = 0;
-      return harness;
     }
 
     test("the older socket's drop, landing before the new one is at the table, announces nothing", async (t) => {
-      const { rt, sent } = await rejoinedOn(t, "s2");
+      const harness = useTable(t);
+      await rejoinOn(harness, "s2");
+      const { rt, sent } = harness;
       assert.deepEqual(await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", socketId: "s1" })), { ok: true });
       assert.deepEqual(sent, []);
       assert.equal(pending("disconnect", "besi"), false);
     });
 
     test("the drop of the socket they rejoined with holds the seat under the grace", async (t) => {
-      const { rt, sent } = await rejoinedOn(t, "s2");
+      const harness = useTable(t);
+      await rejoinOn(harness, "s2");
+      const { rt, sent } = harness;
       await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", socketId: "s2" }));
       assert.equal(pending("disconnect", "besi"), true);
       assert.equal(disconnects(sent).length, 1);
