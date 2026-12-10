@@ -137,7 +137,7 @@ describe("a row this revision writes", () => {
     const gameState = (over: Record<string, unknown>) => ({ ...row, gameState: { ...row.gameState, ...over } });
     const players = (seat: number, over: Record<string, unknown>) =>
       row.gameState.players.map((p: Record<string, unknown>, i: number) => (i === seat ? { ...p, ...over } : p));
-    const held = row.gameState.players[0].hand[0];
+    const held = row.gameState.players[2].hand[0];
     assert.equal(
       reason(gameState({ players: players(2, { personality: "nope" }) })),
       "game state players.2.personality: an unknown bot personality",

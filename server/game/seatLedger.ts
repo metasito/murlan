@@ -91,6 +91,11 @@ export function clearForDeal(game: OnlineGameState): void {
   ledger.endMatchVotes.clear();
 }
 
+/** A closed match has nothing left to end. */
+export function clearEndMatchVotes(game: OnlineGameState): void {
+  seats(game).endMatchVotes.clear();
+}
+
 export function castEndMatchVote(game: OnlineGameState, userId: string, wants: boolean): void {
   if (wants) seats(game).endMatchVotes.add(userId);
   else seats(game).endMatchVotes.delete(userId);

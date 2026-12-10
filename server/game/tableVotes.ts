@@ -29,13 +29,32 @@ function rematchAnswered(game: OnlineGameState): boolean {
 }
 
 /**
- * Writes a tally the table is left standing on: the row is where the table's next owner reads it
- * from. A tally that deals or ends the match is not written here, or the row would land before
- * the deal has been served.
+ * Writes the tally the table is left standing on to the row its next owner restores it from. A
+ * vote that deals or ends the match is written by that deal or close instead, once it has been
+ * served (`publishState`).
  */
-function standing(rt: TableRuntime, game: OnlineGameState): Outcome {
+function standing(rt: TableRuntime, game: OnlineGameState): void {
   void track(rt.writers.persistGameState(game.roomId, game));
-  return OK;
+}
+
+/** The next-deal tally as it now stands, told to the room and written. */
+export function nextDealTallyStands(rt: TableRuntime, game: OnlineGameState): void {
+  emitVoteState(rt.out.room(game.roomId), game);
+  standing(rt, game);
+}
+
+/**
+ * `userId`'s yes to the table's next deal (the next round, or after the match the next one),
+ * counted only from a seat. True once every seated human has said it, for the caller to deal on.
+ */
+export function voteForNextDeal(rt: TableRuntime, game: OnlineGameState, userId: string): boolean {
+  if (seatOfUser(game.playerMap, userId) !== null) castRematchVote(game, userId);
+  if (!rematchAnswered(game)) {
+    nextDealTallyStands(rt, game);
+    return false;
+  }
+  emitVoteState(rt.out.room(game.roomId), game);
+  return true;
 }
 
 /** A match ended by the vote is never rematched (docs/GAME-RULES.md § Decisions). */
@@ -59,8 +78,9 @@ async function dealVotedRound(
   notifyUserId: string | null
 ): Promise<Outcome> {
   const decline = (code: "ROOM_NOT_FOUND" | "MIN_PLAYERS_REQUIRED"): Outcome => {
-    emitVoteState(rt.out.room(roomId), game);
-    standing(rt, game);
+    // A room that is gone has no table to restore.
+    if (code === "ROOM_NOT_FOUND") emitVoteState(rt.out.room(roomId), game);
+    else nextDealTallyStands(rt, game);
     if (notifyUserId) return refuse(code);
     logger.warn({ roomId, code }, "The next round could not be dealt");
     return { ok: false, code };
@@ -116,16 +136,14 @@ export async function rematchVoteAction(
 
   if (!wants) {
     withdrawRematchVote(game, userId);
-    emitVoteState(rt.out.room(roomId), game);
-    return standing(rt, game);
+    nextDealTallyStands(rt, game);
+    return OK;
   }
 
   // Nobody gets to restart it from the results screen after that.
   if (rematchRefused(game)) return refuse("REMATCH_DECLINED");
 
-  castRematchVote(game, userId);
-  emitVoteState(rt.out.room(roomId), game);
-  if (!rematchAnswered(game)) return standing(rt, game);
+  if (!voteForNextDeal(rt, game, userId)) return OK;
   return dealVotedRound(rt, game, roomId, userId);
 }
 
@@ -142,13 +160,16 @@ export async function endMatchVoteAction(
   action: Extract<TableAction, { kind: "endMatchVote" }>
 ): Promise<Outcome> {
   const { roomId, userId, wants } = action;
-  if (isDealing(game)) return { ok: false, code: "NO_LIVE_GAME" };
+  if (isDealing(game) || game.matchOver) return { ok: false, code: "NO_LIVE_GAME" };
   if (seatOfUser(game.playerMap, userId) === null) return { ok: false, code: "NOT_SEATED" };
   if (game.vacatedSeats.size === 0) return { ok: false, code: "NO_VACANCY_TO_END" };
 
   castEndMatchVote(game, userId, wants);
   emitEndMatchVoteState(rt.out.room(roomId), game);
-  if (!wants || !everySeatedVoted(game.endMatchVotes, game)) return standing(rt, game);
+  if (!wants || !everySeatedVoted(game.endMatchVotes, game)) {
+    standing(rt, game);
+    return OK;
+  }
 
   rt.out.room(roomId).emit("game:notification", {
     type: "info",
@@ -159,8 +180,8 @@ export async function endMatchVoteAction(
 }
 
 /**
- * The gate again, after a seat has gone: it counts votes against the seats
- * still there, and a vote is the only thing that ever evaluates it.
+ * The gate again, after a seat has gone or the table was restored: it counts the votes standing
+ * against the seats still there.
  */
 export async function dealIfSeatLeftGateClosed(
   rt: TableRuntime,
