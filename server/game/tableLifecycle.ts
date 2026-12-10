@@ -83,8 +83,11 @@ export async function rehydrateGame(
   if (game.gameState.roundOver && !game.matchOver) {
     // Not a grace: it vacates connected players too, so it needs no presence.
     armVoteDeadline(rt, roomId);
-    // The row can hold a tally that had closed the gate when its owner went.
-    await dealIfSeatLeftGateClosed(rt, roomId);
+    // The row can hold a tally that had closed the gate when its owner went. A deal that throws
+    // must not fail the restore: the table is live by now, and the deadline above deals it.
+    await dealIfSeatLeftGateClosed(rt, roomId).catch((err: unknown) =>
+      logger.error({ err, roomId }, "The restored table's voted deal failed; the vote deadline deals it")
+    );
   }
 
   // The graces their disconnects armed died with the process that held them.

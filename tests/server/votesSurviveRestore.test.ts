@@ -129,20 +129,20 @@ describe("a table restored between rounds with every seated human's vote already
       playerMap: { 0: "alice", 1: "bob" },
       rematchVotes: new Set(["alice", "bob"]),
     });
-    useMemoryTableStores(t, {
-      rooms: [[ROOM, { hostUserId: "alice", code: "AAAAAA", gameMode: "free_for_all", maxPlayers: 2, status: "finished" }]],
-      rows: [[ROOM, JSON.parse(JSON.stringify(toEnvelope(full)))]],
-    });
     t.after(() => {
       const live = activeGames.get(ROOM);
       if (live) clearRoomDisconnectTimers(live);
       clearRoomTimers(ROOM);
       activeGames.delete(ROOM);
     });
+    return {
+      rooms: [[ROOM, { hostUserId: "alice", code: "AAAAAA", gameMode: "free_for_all", maxPlayers: 2, status: "finished" }]],
+      rows: [[ROOM, JSON.parse(JSON.stringify(toEnvelope(full)))]],
+    } satisfies Parameters<typeof useMemoryTableStores>[1];
   };
 
   test("deals the next round at once, rather than waiting out the deadline", async (t) => {
-    fullRow(t);
+    useMemoryTableStores(t, fullRow(t));
 
     assert.equal(await rehydrateClaimed(t, recordingRuntime().rt, ROOM, "alice"), "restored");
     const game = activeGames.get(ROOM)!;
@@ -152,7 +152,7 @@ describe("a table restored between rounds with every seated human's vote already
   });
 
   test("whose deal throws is still restored, with its votes, and leaves the deal to the vote deadline", async (t) => {
-    fullRow(t);
+    useMemoryTableStores(t, fullRow(t));
     const { rt } = recordingRuntime({
       store: {
         rooms: {
