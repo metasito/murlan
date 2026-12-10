@@ -23,9 +23,8 @@ import { ANSWERED_BY_SHELL, CONTENT_HASHED } from "./http/staticPaths.ts";
 import { testOnlyEnv } from "./http/testOnlyEnv.ts";
 import { registerAppLinks } from "./http/appLinks.ts";
 import { registerLegalPages } from "./http/legalPages.ts";
-import { CANVASKIT_URL } from "../lib/canvaskit.ts";
+import { mountCanvasKit } from "./http/canvasKit.ts";
 import { createHash } from "node:crypto";
-import { createRequire } from "node:module";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -39,10 +38,6 @@ declare module "http" {
 // root exactly as the bundle `server_dist/index.mjs` does, so one relative path finds docs/
 // from source and from the build (tests/server/legalPages.test.ts pins the depths).
 const DOCS = new URL("../docs/", import.meta.url);
-
-/** The installed full build, the one `@shopify/react-native-skia`'s web loader is bundled with. */
-const CANVASKIT_DIR = path.dirname(createRequire(import.meta.url).resolve("canvaskit-wasm/bin/full/canvaskit.wasm"));
-const YEAR_MS = 31_536_000_000;
 
 function distRoot(): string {
   return path.resolve(process.cwd(), testOnlyEnv("MURLAN_WEB_DIST") ?? "dist");
@@ -155,8 +150,7 @@ function configureWebBuild(app: express.Application) {
   // so this cannot be cached as long as the content-hashed build output below.
   app.use("/assets", express.static(path.resolve(process.cwd(), "assets"), { maxAge: "1h" }));
 
-  // Immutable only because CANVASKIT_URL carries the package's version: new bytes get a new URL.
-  app.use(CANVASKIT_URL, express.static(CANVASKIT_DIR, { immutable: true, maxAge: YEAR_MS }));
+  mountCanvasKit(app);
 
   if (hasWebBuild) {
     // dist/ is a mix, so the header is decided per file rather than per mount:
