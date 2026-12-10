@@ -314,6 +314,16 @@ describe('game:rejoin_failed', () => {
       await hook.unmount();
     });
 
+    it('silence that lands after unmount asks nothing', async () => {
+      const hook = await mountRejoining('R1');
+      live.reset();
+
+      await hook.unmount();
+      await advance(60_000);
+
+      expect(rejoins()).toEqual([]);
+    });
+
     it('silence while the socket is down is left to the connect handler', async () => {
       const hook = await mountRejoining('R1');
       live.reset();

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
-import { send } from "@/lib/sendIntent";
+import { send, type IntentOutcome } from "@/lib/sendIntent";
 import type { Socket } from "@/lib/socket";
 import { readTableHandles, storeTableHandles, type TableHandles } from "@/lib/tableHandles";
 import type { WireGameState, WireRoomState } from "@/shared/protocol";
@@ -66,6 +66,7 @@ export function useRejoin(
   const rejoiningCodeRef = useRef<string | null>(null);
   const stepRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const askSeqRef = useRef(0);
 
   const clearRetryTimer = useCallback(() => {
     if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
@@ -84,59 +85,58 @@ export function useRejoin(
     clearRetryTimer();
   }, [clearRetryTimer]);
 
-  const ask = useCallback((): boolean => {
-    const currentRoom = roomRef.current;
-    const currentGame = gameStateRef.current;
-    // A room the server calls `in_progress` is worth rejoining even with no
-    // hand on this side: requiring one made the client's own copy of the deal
-    // the only route into the table.
-    // A seat the vote deadline gave away comes back only on the player's own press (docs/GAME-RULES.md
-    // § Decisions), and the press is the fact the table is live: the rooms row reads `finished`
-    // between the rounds of a running match.
-    const seatLoss = seatLossRef.current;
-    if (seatLoss === "vacated") return false;
-    const playing = currentRoom?.status === "in_progress" || seatLoss === "reclaiming";
-    if (currentRoom && ((currentGame && !currentGame.roundOver) || playing)) {
-      requestedRoomIdRef.current = currentRoom.roomId;
-      void send(socket, "game:rejoin", { roomId: currentRoom.roomId }, { retry: false });
+  // `ask` re-arms `schedule` on silence and `schedule`'s timer calls `ask`: one closure holds both.
+  const { ask, schedule } = useMemo(() => {
+    // Silence is no answer: an outcome with no code is an ack that timed out. Only the latest ask's
+    // may re-arm, and a disconnected socket's is left to the `connect` handler.
+    const asked = (outcome: Promise<IntentOutcome>): true => {
+      const seq = ++askSeqRef.current;
+      void outcome.then(({ ok, code }) => {
+        if (ok || code || seq !== askSeqRef.current || !socket?.connected) return;
+        if (requestedRoomIdRef.current ?? rejoiningCodeRef.current) schedule(() => {});
+      });
       return true;
+    };
+
+    function ask(): boolean {
+      const currentRoom = roomRef.current;
+      const currentGame = gameStateRef.current;
+      // A room the server calls `in_progress` is worth rejoining even with no
+      // hand on this side: requiring one made the client's own copy of the deal
+      // the only route into the table.
+      // A seat the vote deadline gave away comes back only on the player's own press (docs/GAME-RULES.md
+      // § Decisions), and the press is the fact the table is live: the rooms row reads `finished`
+      // between the rounds of a running match.
+      const seatLoss = seatLossRef.current;
+      if (seatLoss === "vacated") return false;
+      const playing = currentRoom?.status === "in_progress" || seatLoss === "reclaiming";
+      if (currentRoom && ((currentGame && !currentGame.roundOver) || playing)) {
+        requestedRoomIdRef.current = currentRoom.roomId;
+        return asked(send(socket, "game:rejoin", { roomId: currentRoom.roomId }, { retry: false }));
+      }
+      const stored = handlesRef.current;
+      if (!currentRoom && stored.roomId) {
+        requestedRoomIdRef.current = stored.roomId;
+        return asked(send(socket, "game:rejoin", { roomId: stored.roomId }, { retry: false }));
+      }
+
+      // A waiting lobby has no game to rejoin, only a seat — released the moment
+      // the old socket dropped. `room:rejoin` takes it back and re-maps the new
+      // socket to the room; without it the server answers no later room event.
+      if (currentGame) return false;
+      const waitingCode = currentRoom
+        ? currentRoom.status === "waiting"
+          ? currentRoom.code
+          : null
+        : stored.waitingCode;
+      if (waitingCode) {
+        rejoiningCodeRef.current = waitingCode;
+        return asked(send(socket, "room:rejoin", { code: waitingCode }, { retry: false }));
+      }
+      return false;
     }
-    const stored = handlesRef.current;
-    if (!currentRoom && stored.roomId) {
-      requestedRoomIdRef.current = stored.roomId;
-      void send(socket, "game:rejoin", { roomId: stored.roomId }, { retry: false });
-      return true;
-    }
 
-    // A waiting lobby has no game to rejoin, only a seat — released the moment
-    // the old socket dropped. `room:rejoin` takes it back and re-maps the new
-    // socket to the room; without it the server answers no later room event.
-    if (currentGame) return false;
-    const waitingCode = currentRoom
-      ? currentRoom.status === "waiting"
-        ? currentRoom.code
-        : null
-      : stored.waitingCode;
-    if (waitingCode) {
-      rejoiningCodeRef.current = waitingCode;
-      void send(socket, "room:rejoin", { code: waitingCode }, { retry: false });
-      return true;
-    }
-    return false;
-  }, [socket, roomRef, gameStateRef, seatLossRef]);
-
-  const attempt = useCallback((): boolean => {
-    stepRef.current = 0;
-    return ask();
-  }, [ask]);
-
-  const release = useCallback(() => {
-    answered();
-    hold({ roomId: null, waitingCode: null });
-  }, [answered, hold]);
-
-  const schedule = useCallback(
-    (onNothingSent: () => void): boolean => {
+    function schedule(onNothingSent: () => void): boolean {
       if (retryTimerRef.current) return true;
       const delay = REJOIN_RETRY_DELAYS_MS[stepRef.current];
       if (delay === undefined) {
@@ -149,9 +149,20 @@ export function useRejoin(
         if (!ask()) onNothingSent();
       }, delay);
       return true;
-    },
-    [ask]
-  );
+    }
+
+    return { ask, schedule };
+  }, [socket, roomRef, gameStateRef, seatLossRef]);
+
+  const attempt = useCallback((): boolean => {
+    stepRef.current = 0;
+    return ask();
+  }, [ask]);
+
+  const release = useCallback(() => {
+    answered();
+    hold({ roomId: null, waitingCode: null });
+  }, [answered, hold]);
 
   const failed = useCallback(
     (roomId: string | undefined, code: string | undefined, onNothingSent: () => void): RejoinVerdict => {
@@ -186,8 +197,14 @@ export function useRejoin(
     };
   }, [socket, userId, attempt]);
 
-  // The retry timer emits; it must not outlive the socket it was set for.
-  useEffect(() => clearRetryTimer, [socket, clearRetryTimer]);
+  // The retry timer emits, and an outcome still in flight arms it: neither may outlive the socket it was set for.
+  useEffect(
+    () => () => {
+      askSeqRef.current += 1;
+      clearRetryTimer();
+    },
+    [socket, clearRetryTimer]
+  );
 
   return useMemo(
     () => ({ attempt, answered, hold, release, failed, lobbyRefused, cancelLobby }),
