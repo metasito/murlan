@@ -25,10 +25,14 @@ export interface NotificationData {
   onPress?: () => void;
   /** How long it stays readable. Defaults to `Reading.notice`. */
   duration?: number;
+  /** Stays until pressed or withdrawn, whatever `duration` says. */
+  sticky?: boolean;
 }
 
 export interface NotificationCommands {
   showNotification: (n: NotificationData) => void;
+  /** Takes down this very notification, shown or still waiting. */
+  withdrawNotification: (n: NotificationData) => void;
   /** A `game_error` banner titled `common.error` unless `opts.title` says otherwise. */
   notifyError: (message: string, opts?: { title?: string; duration?: number }) => void;
   /** A server refusal in the player's language, as a `game_error` banner. */
@@ -51,7 +55,8 @@ interface BannerValue {
 export const NOTIFICATION_QUEUE_MAX = 3;
 
 export function createNotifyCommands(
-  showNotification: (n: NotificationData) => void
+  showNotification: (n: NotificationData) => void,
+  withdrawNotification: (n: NotificationData) => void
 ): NotificationCommands {
   const notifyError: NotificationCommands["notifyError"] = (message, opts) =>
     showNotification({
@@ -62,6 +67,7 @@ export function createNotifyCommands(
     });
   return {
     showNotification,
+    withdrawNotification,
     notifyError,
     notifyServerError: (payload) =>
       notifyError(translateServerPayload(payload), { duration: Reading.notice }),
@@ -117,12 +123,17 @@ export function NotificationProvider({
       const same = (q: NotificationData) =>
         q.type === n.type && q.title === n.title && q.message === n.message;
       if (prev.some(same)) return prev;
-      const next = [...prev, n];
-      // The banner on screen stays; the stalest of those waiting behind it go.
-      return next.length > NOTIFICATION_QUEUE_MAX
-        ? [...next.slice(0, 1), ...next.slice(next.length - NOTIFICATION_QUEUE_MAX + 1)]
-        : next;
+      const [shown, ...waiting] = [...prev, n];
+      // The banner on screen stays; the stalest of those waiting behind it go, never a sticky one,
+      // which nothing would show again.
+      const excess = Math.max(0, waiting.length - (NOTIFICATION_QUEUE_MAX - 1));
+      const stalest = waiting.filter((q) => !q.sticky).slice(0, excess);
+      return [shown, ...waiting.filter((q) => !stalest.includes(q))];
     });
+  }, []);
+
+  const withdrawNotification = useCallback((n: NotificationData) => {
+    setQueue((prev) => (prev.includes(n) ? prev.filter((q) => q !== n) : prev));
   }, []);
 
   const notification = queue[0] ?? null;
@@ -141,7 +152,10 @@ export function NotificationProvider({
     setBannerBottom((prev) => (Math.abs(prev - bottom) < 1 ? prev : bottom));
   }, []);
 
-  const commands = useMemo(() => createNotifyCommands(showNotification), [showNotification]);
+  const commands = useMemo(
+    () => createNotifyCommands(showNotification, withdrawNotification),
+    [showNotification, withdrawNotification]
+  );
 
   const banner = useMemo(
     () => ({

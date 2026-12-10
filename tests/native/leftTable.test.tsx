@@ -8,7 +8,7 @@ import type { FakeSocket } from './mocks/socketIo';
 
 import type { WireGameState } from '@/shared/protocol';
 import { useOnlineGame } from './onlineSurface';
-import { REJOIN_RETRY_DELAY_MS } from '@/context/useRejoin';
+import { REJOIN_RETRY_DELAYS_MS } from '@/shared/rejoin';
 import { aThreePlayed } from '../support/game';
 
 const ROOM = room({
@@ -113,9 +113,32 @@ describe('leftTable', () => {
       await live.deliver('game:rejoin_failed', { roomId: 'R1', code: 'SERVER_ERROR', message: 'blip' });
       expect(view.result.current.leftTable).toBe('reclaiming');
       await act(async () => {
-        jest.advanceTimersByTime(REJOIN_RETRY_DELAY_MS);
+        jest.advanceTimersByTime(REJOIN_RETRY_DELAYS_MS[0]);
       });
       expect(rejoins()).toHaveLength(2);
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a reclaim whose schedule is spent can be pressed again', async () => {
+    jest.useFakeTimers();
+    try {
+      const view = await mount();
+      await live.deliver('game:seat_bot_takeover', takeover('u1', 'Ana', 0));
+      await act(async () => view.result.current.reclaimSeat());
+
+      for (const ms of [...REJOIN_RETRY_DELAYS_MS, 0]) {
+        await live.deliver('game:rejoin_failed', { roomId: 'R1', code: 'TABLE_UNREACHABLE', message: 'unreachable' });
+        await act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
+      }
+      expect(view.result.current.leftTable).toBe('vacated');
+
+      const spent = rejoins().length;
+      await act(async () => view.result.current.reclaimSeat());
+      expect(view.result.current.leftTable).toBe('reclaiming');
+      expect(rejoins()).toHaveLength(spent + 1);
       await view.unmount();
     } finally {
       jest.useRealTimers();
