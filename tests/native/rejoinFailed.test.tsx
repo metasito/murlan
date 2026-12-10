@@ -293,7 +293,7 @@ describe('game:rejoin_failed', () => {
       live.reset();
 
       await live.deliver('game:rejoin_failed', refusal('TABLE_UNREACHABLE'));
-      await advance(INTENT_ACK_TIMEOUT_MS + REJOIN_RETRY_DELAYS_MS[1]);
+      await advance(INTENT_ACK_TIMEOUT_MS + REJOIN_RETRY_DELAYS_MS[0] + REJOIN_RETRY_DELAYS_MS[1] - 1);
 
       expect(rejoins()).toHaveLength(1);
       await hook.unmount();

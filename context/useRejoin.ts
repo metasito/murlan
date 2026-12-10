@@ -85,20 +85,19 @@ export function useRejoin(
     clearRetryTimer();
   }, [clearRetryTimer]);
 
-  // `ask` re-arms `schedule` on silence and `schedule`'s timer calls `ask`: one closure holds both.
-  const { ask, schedule } = useMemo(() => {
-    // Silence is no answer: an outcome with no code is an ack that timed out. Only the latest ask's
-    // may re-arm, and a disconnected socket's is left to the `connect` handler.
-    const asked = (outcome: Promise<IntentOutcome>): true => {
-      const seq = ++askSeqRef.current;
-      void outcome.then(({ ok, code }) => {
-        if (ok || code || seq !== askSeqRef.current || !socket?.connected) return;
-        if (requestedRoomIdRef.current ?? rejoiningCodeRef.current) schedule(() => {});
-      });
-      return true;
-    };
+  const ask = useCallback(
+    (onSilence: () => void): boolean => {
+      // A disconnected socket's silence is left to the `connect` handler.
+      const asked = (outcome: Promise<IntentOutcome>): true => {
+        const seq = ++askSeqRef.current;
+        void outcome.then(({ ok, code }) => {
+          if (ok || code || seq !== askSeqRef.current || !socket?.connected) return;
+          if (requestedRoomIdRef.current ?? rejoiningCodeRef.current) onSilence();
+        });
+        return true;
+      };
 
-    function ask(): boolean {
+
       const currentRoom = roomRef.current;
       const currentGame = gameStateRef.current;
       // A room the server calls `in_progress` is worth rejoining even with no
@@ -134,30 +133,35 @@ export function useRejoin(
         return asked(send(socket, "room:rejoin", { code: waitingCode }, { retry: false }));
       }
       return false;
-    }
+    },
+    [socket, roomRef, gameStateRef, seatLossRef]
+  );
 
-    function schedule(onNothingSent: () => void): boolean {
-      if (retryTimerRef.current) return true;
-      const delay = REJOIN_RETRY_DELAYS_MS[stepRef.current];
-      if (delay === undefined) {
-        requestedRoomIdRef.current = null;
-        return false;
-      }
-      stepRef.current += 1;
-      retryTimerRef.current = setTimeout(() => {
-        retryTimerRef.current = null;
-        if (!ask()) onNothingSent();
-      }, delay);
-      return true;
-    }
-
-    return { ask, schedule };
-  }, [socket, roomRef, gameStateRef, seatLossRef]);
+  const schedule = useCallback(
+    (onNothingSent: () => void): boolean => {
+      const arm = (nothingSent: () => void): boolean => {
+        if (retryTimerRef.current) return true;
+        const delay = REJOIN_RETRY_DELAYS_MS[stepRef.current];
+        if (delay === undefined) {
+          requestedRoomIdRef.current = null;
+          return false;
+        }
+        stepRef.current += 1;
+        retryTimerRef.current = setTimeout(() => {
+          retryTimerRef.current = null;
+          if (!ask(() => arm(() => {}))) nothingSent();
+        }, delay);
+        return true;
+      };
+      return arm(onNothingSent);
+    },
+    [ask]
+  );
 
   const attempt = useCallback((): boolean => {
     stepRef.current = 0;
-    return ask();
-  }, [ask]);
+    return ask(() => schedule(() => {}));
+  }, [ask, schedule]);
 
   const release = useCallback(() => {
     answered();
