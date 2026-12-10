@@ -48,6 +48,8 @@ import { markStale, stale } from "@/lib/queries";
 import { useOwnLink } from "@/lib/useOwnLink";
 import { gameErrorText } from "@/components/table/spokenLabels";
 import { linkPill, type LinkPill, type OwnLink } from "@/lib/ownLink";
+import { DIAGNOSTICS, diag } from "@/lib/diagnostics";
+import { turnLag } from "@/lib/diagnostics/turnLag";
 
 /** How many tables a client remembers the order of: the one it is at and the few it just left. */
 const TABLES_ORDERED = 8;
@@ -395,6 +397,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     setGameState(null);
     setMySeatIndex(-1);
     setTurnDeadline(NO_TURN_DEADLINE);
+    turnLag.forgetTable();
     setIsSpectator(false);
     setPlayerLeft(false);
     setRejoinFailed(false);
@@ -502,10 +505,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       }
       rejoin.answered();
       if (typeof state.turnSecondsRemaining === "number") {
-        setTurnDeadline({
-          turnDeadlineMs: state.turnDeadlineMs,
-          turnSecondsRemaining: state.turnSecondsRemaining,
-        });
+        const deadline = { turnDeadlineMs: state.turnDeadlineMs, turnSecondsRemaining: state.turnSecondsRemaining };
+        if (DIAGNOSTICS) turnLag.deadline(state, deadline, Date.now());
+        setTurnDeadline(deadline);
       }
       if (typeof state.viewerSeatIndex === "number") {
         setMySeatIndex(state.viewerSeatIndex);
@@ -542,6 +544,10 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       const text = translateServerPayload(payload);
       const dealt = gameStateRef.current;
       const me = dealt?.players[dealt.viewerSeatIndex ?? -1]?.name;
+      if (DIAGNOSTICS && payload.code === "PLAYER_AFK_AUTO_PASS") {
+        const ms = turnLag.autoPassed(String(payload.params?.username), Date.now());
+        if (ms !== null) diag({ k: "turnLag", t: performance.now(), ms });
+      }
       // The server names the seat by the dealt `players[seat].name`, so that is what is compared; the
       // viewer's own pass is the table's float, not a banner.
       if (payload.code === "PLAYER_AFK_AUTO_PASS" && me !== undefined && payload.params?.username === me) {
@@ -722,8 +728,10 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
 
     const onTurnDeadline = (raw: unknown) => {
       const parsed = turnDeadlineSchema.safeParse(raw);
-      if (parsed.success) setTurnDeadline(parsed.data);
-      else reportError(new Error(`game:turn_deadline does not match this bundle's protocol: ${String(parsed.error)}`));
+      if (parsed.success) {
+        if (DIAGNOSTICS) turnLag.deadline(gameStateRef.current, parsed.data, Date.now());
+        setTurnDeadline(parsed.data);
+      } else reportError(new Error(`game:turn_deadline does not match this bundle's protocol: ${String(parsed.error)}`));
     };
 
     // A replaced session asks nothing more on this socket; its notice would ask on a closed one.
