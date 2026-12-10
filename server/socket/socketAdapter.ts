@@ -61,6 +61,15 @@ export async function stillSubscribed(instance: string): Promise<boolean> {
   return routing.subscribed(instance, await subscribedUids());
 }
 
+/**
+ * True while `instance` is connected to the cluster, false once its subscription has gone, null when it
+ * was not heard within the grace: a just-booted peer and a long-dead one look alike until one beats.
+ * Rejects when the subscriptions cannot be read.
+ */
+export async function peerUp(instance: string): Promise<boolean | null> {
+  return heardFrom(instance) ? stillSubscribed(instance) : null;
+}
+
 interface AdapterLinks {
   client: RedisClient;
   /** Every connection is up, the subscriber has subscribed and the read loop has started reading, so a peer's reply can reach us. */

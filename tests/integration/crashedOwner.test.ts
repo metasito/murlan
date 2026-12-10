@@ -132,7 +132,15 @@ describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipM
     assert.ok((await peer.rt.presence.onlineAmong([host.user.id]))?.has(host.user.id), "the host was never online to the peer");
 
     await stopInstance(owner.child);
-    await eventually(async () => !(await peer.rt.peers.stillSubscribed(ownerId)), "the owner's subscription to go with it", 5_000);
+    await eventually(
+      async () => {
+        const online = await peer.rt.presence.onlineAmong([host.user.id]);
+        return online !== null && !online.has(host.user.id);
+      },
+      "the host to stop counting as connected once its instance's subscription went",
+      // Well inside the owner's liveness, which outlives the kill by INSTANCE_TTL_MS less one beat.
+      INSTANCE_TTL_MS - 2 * HEARTBEAT_MS
+    );
     // Inside the owner's liveness, which outlives the kill by up to INSTANCE_TTL_MS: the host still has a presence entry.
     assert.equal(await peer.rt.peers.instanceOf(host.user.id), ownerId);
     await resumeOrphanedTables(peer.rt);

@@ -5,21 +5,13 @@ import { logger } from "../shared/logger.ts";
 import { socketRoomMap, userSocketMap } from "../game/gameRoom.ts";
 import { locate as locateInStore, shownOnline as shownInStore, type Located } from "../store/presence.ts";
 import { instanceId } from "../store/redis.ts";
-import { heardFrom, stillSubscribed } from "./socketAdapter.ts";
+import { peerUp } from "./socketAdapter.ts";
 
 type Locate = (userIds: readonly string[], opts?: { tables?: boolean }) => Promise<Map<string, Located>>;
 type Shown = (userIds: readonly string[]) => Promise<Set<string>>;
-/** True while a peer is connected to the cluster, false once it is not, null when it cannot be told apart from gone yet. */
-type PeerUp = (instance: string) => Promise<boolean | null>;
-
-/**
- * A killed peer's presence liveness outlives it by up to INSTANCE_TTL_MS, but its subscription goes at
- * once. One not heard within the grace is either just booted or long gone, and only its heartbeat tells.
- */
-const peerUp: PeerUp = async (instance) => (heardFrom(instance) ? stillSubscribed(instance) : null);
 
 /** Answers from this instance's own sockets first: a store that cannot answer must not unseat them. */
-export function storePresence(locate: Locate = locateInStore, shown: Shown = shownInStore, up: PeerUp = peerUp): Presence {
+export function storePresence(locate: Locate = locateInStore, shown: Shown = shownInStore, up: typeof peerUp = peerUp): Presence {
   return {
     async isOnline(userId) {
       if (userSocketMap.has(userId)) return true;
@@ -62,6 +54,7 @@ export function storePresence(locate: Locate = locateInStore, shown: Shown = sho
     async onlineAmong(userIds) {
       try {
         const where = await locate(userIds);
+        // Presence liveness outlives a killed peer by up to INSTANCE_TTL_MS; its subscription does not.
         const peers = [...new Set([...where.values()].map((l) => l.instance))].filter((i) => i !== instanceId);
         const verdicts = await Promise.all(peers.map(up));
         if (verdicts.includes(null)) return null;
