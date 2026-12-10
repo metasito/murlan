@@ -28,6 +28,7 @@ import { gateMs } from "../../lib/timeline/turnGates.ts";
 import { handCountOf } from "../../shared/protocol.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 import { track } from "../shared/inFlight.ts";
+import { afkMoves, seatBotTakeovers } from "../shared/metrics.ts";
 
 /**
  * Tells the table how long the acting seat has left. Sent on its own as well
@@ -200,6 +201,7 @@ function startAfkTimer(
       // Only announce when something actually happened, not on an early
       // return that did nothing.
       if (acted) {
+        afkMoves.inc({ move: acted });
         const exchanged = acted === "exchange";
         rt.out.room(roomId).emit("game:notification", {
           type: "afk",
@@ -239,12 +241,7 @@ export async function vacateSeat(rt: TableRuntime, roomId: string, userId: strin
     // This must NOT be `game:player_left`: that event drives the client's
     // "Match interrupted" teardown, which would eject everyone still sitting
     // at a table the server is about to restart.
-    rt.out.room(roomId).emit("game:seat_bot_takeover", {
-      userId,
-      username,
-      seatIndex: seat,
-      ...payload("PLAYER_LEFT_BOT_TAKEOVER", { username }),
-    });
+    announceBotTakeover(rt, roomId, userId, username, seat);
     emitVoteState(rt.out.room(roomId), game);
     // `seat_bot_takeover` above already told the table.
     if (remaining === 0) return closeTable(rt, roomId, null);
@@ -294,13 +291,18 @@ export async function vacateSeat(rt: TableRuntime, roomId: string, userId: strin
   // playing. This must NOT be `game:player_left`: that event drives the
   // client's "Match interrupted" teardown, which would eject every
   // remaining human from a game the server is still keeping alive.
+  announceBotTakeover(rt, roomId, userId, username, seat);
+
+  armTurn(rt, roomId, false);
+  void track(publishState(rt, game));
+}
+
+function announceBotTakeover(rt: TableRuntime, roomId: string, userId: string, username: string, seat: number) {
+  seatBotTakeovers.inc();
   rt.out.room(roomId).emit("game:seat_bot_takeover", {
     userId,
     username,
     seatIndex: seat,
     ...payload("PLAYER_LEFT_BOT_TAKEOVER", { username }),
   });
-
-  armTurn(rt, roomId, false);
-  void track(publishState(rt, game));
 }

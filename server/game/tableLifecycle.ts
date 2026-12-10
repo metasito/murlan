@@ -18,6 +18,7 @@ import { armSeatGrace } from "./tableHandlers.ts";
 import { claimRoom, enterTable, ownsRoom, releaseRoom } from "./gameOwnership.ts";
 import { inFlight } from "./tableRouter.ts";
 import { track } from "../shared/inFlight.ts";
+import { tableTakeovers } from "../shared/metrics.ts";
 
 /**
  * Puts a persisted game back in memory, for an instance that has just claimed
@@ -78,6 +79,7 @@ export async function rehydrateGame(
     await settleRoundResults(rt, game);
   }
   activeGames.set(roomId, game);
+  tableTakeovers.inc();
   logger.info({ roomId }, "Took over a table from active_games");
   // Not a grace: it vacates connected players too, so it needs no presence.
   if (game.gameState.roundOver && !game.matchOver) armVoteDeadline(rt, roomId);
