@@ -117,17 +117,25 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       dead.record(u, `s-${u}`);
       dead.seat(`s-${u}`, "room-d");
     }
+    dead.record("standing", "s-standing");
     a.record("alive", "s-alive");
-    await eventually(async () => (await a.locate(users)).size === users.length, "the dead instance's entries");
+    await eventually(async () => (await a.locate([...users, "standing"])).size === users.length + 1, "the dead instance's entries");
+    await eventually(async () => (await probe.exists(users.map((u) => c.key(`table:s-${u}`)))) === users.length, "the dead instance's seats");
 
     const reported: string[] = [];
     const leftAts = new Set<Date | null>();
-    for (const x of [a, b]) x.onLost((ids, leftAt) => (reported.push(...ids), leftAts.add(leftAt)));
+    const seats: [string, string][] = [];
+    for (const x of [a, b]) x.onLost((ids, leftAt, _, sat) => (reported.push(...ids), leftAts.add(leftAt), seats.push(...sat)));
     dead.close();
     await probe.del(c.key(`instance:${dead.id}`));
     await Promise.all([a.beat(), b.beat(), a.beat(), b.beat()]);
 
-    assert.deepEqual([...reported].sort(), [...users].sort(), "an account was reported twice, or not at all");
+    assert.deepEqual([...reported].sort(), [...users, "standing"].sort(), "an account was reported twice, or not at all");
+    assert.deepEqual(
+      seats.sort(),
+      users.map((u) => [u, "room-d"]).sort(),
+      "a seat was reported twice, not at all, or for an account that sat nowhere"
+    );
     assert.deepEqual([...leftAts], [null], "a crashed instance was said to have left at a time");
     assert.equal((await a.locate(users)).size, 0);
     assert.equal(await probe.exists(users.map((u) => c.key(`online:${u}`))), 0);
