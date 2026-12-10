@@ -18,6 +18,7 @@ import {
   announceRoomChanged,
 } from "./socketTable.ts";
 import { seatSocket, stopSpectating, unseatSocket } from "./seating.ts";
+import { REJOIN_LIMIT } from "../../shared/rejoin.ts";
 import {
   type LobbyPort,
   createRoomIntent,
@@ -93,8 +94,7 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
     // Without this the returning socket has no socketRoomMap entry, so every
     // later room event resolves to no room and is refused.
     onEvent(socket, "room:rejoin", RoomRejoinSchema, (p) => rejoinRoomIntent(lobby, p), {
-      limit: 20,
-      windowMs: 60_000,
+      ...REJOIN_LIMIT,
     });
 
     onEvent(

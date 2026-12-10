@@ -18,6 +18,7 @@ import type { TableActionDraft } from "../game/tableActions.ts";
 import type { Outcome } from "../shared/refusal.ts";
 import { seatSocket } from "./seating.ts";
 import { rejoinFailure } from "./rejoinFailure.ts";
+import { REJOIN_LIMIT } from "../../shared/rejoin.ts";
 import {
   GamePlaySchema,
   GamePassSchema,
@@ -71,8 +72,7 @@ export function registerGameplayHandlers({ rt, socket, userId }: HandlerContext)
         return outcome;
       },
       {
-        limit: 20,
-        windowMs: 60_000,
+        ...REJOIN_LIMIT,
         // Every failure, a thrown handler's SERVER_ERROR included, resolves on
         // the one channel the client's rejoin handling listens on.
         refuse: (refusal, raw) => rejoinFailed(refusal.code, (raw as { roomId?: unknown } | undefined)?.roomId),

@@ -16,6 +16,7 @@ import type {
   RoomSetVisibilitySchema,
 } from "../../shared/socketSchemas.ts";
 import type { ServerCode } from "../shared/payload.ts";
+import { NOT_AN_ANSWER } from "../../shared/rejoin.ts";
 import { teamsSizeRefusal } from "./socketTable.ts";
 import { logger } from "../shared/logger.ts";
 import { OK, refuse, type Outcome } from "../shared/refusal.ts";
@@ -82,12 +83,6 @@ async function takeClaimedSeat(
   await port.announceFilled(room, players.length);
 }
 
-/**
- * Codes that say nothing about the room: the table could not be asked. They go
- * back as they came, so the client can retry the ones it retries.
- */
-const UNANSWERED: ReadonlySet<string> = new Set(["TABLE_UNREACHABLE", "UNKNOWN_ACTION", "SERVER_ERROR"]);
-
 export async function createRoomIntent(
   port: LobbyPort,
   p: z.infer<typeof RoomCreateSchema>
@@ -137,7 +132,7 @@ export async function spectateRoomIntent(
 
   const admitted = await port.table({ kind: "spectate", roomId: room.id, userId: port.userId });
   if (!admitted.ok) {
-    if (UNANSWERED.has(admitted.code)) return admitted;
+    if (NOT_AN_ANSWER.has(admitted.code)) return admitted;
     return admitted.code === "ALREADY_IN_ROOM" ? refuse("ALREADY_IN_ROOM") : refuse("GAME_NOT_FOUND");
   }
 

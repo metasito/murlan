@@ -1,6 +1,9 @@
 import { payload } from "../shared/payload.ts";
 
 type RejoinCode =
+  | "TABLE_UNREACHABLE"
+  | "UNKNOWN_ACTION"
+  | "RATE_LIMITED"
   | "UNAUTHORIZED"
   | "SEAT_RELEASED"
   | "NO_LIVE_GAME"
@@ -20,11 +23,14 @@ const REJOIN_FAILURE: Record<RejoinCode, ReturnType<typeof payload>> = {
   NO_LIVE_GAME: payload("GAME_NOT_FOUND"),
   GAME_NO_LONGER_VALID: payload("GAME_NO_LONGER_VALID"),
   INVALID_PAYLOAD: payload("INVALID_PAYLOAD"),
+  TABLE_UNREACHABLE: payload("TABLE_UNREACHABLE"),
+  UNKNOWN_ACTION: payload("TABLE_UNREACHABLE"),
+  RATE_LIMITED: payload("RATE_LIMITED"),
   SERVER_ERROR: payload("SERVER_ERROR"),
 };
 
 // Own keys only: `in` would also accept "constructor" and every other prototype name.
-const isRejoinCode = (code: string): code is RejoinCode => Object.hasOwn(REJOIN_FAILURE, code);
+export const isRejoinCode = (code: string): code is RejoinCode => Object.hasOwn(REJOIN_FAILURE, code);
 
 export function rejoinFailure(code: string, roomId: unknown): ReturnType<typeof payload> & { roomId?: string } {
   const failure = isRejoinCode(code) ? REJOIN_FAILURE[code] : REJOIN_FAILURE.SERVER_ERROR;

@@ -87,6 +87,7 @@ export const it: Record<keyof typeof en, string> = {
   "server.GAME_NOT_FOUND": "Partita non trovata",
   "server.GAME_NO_LONGER_VALID": "Partita non più valida",
   "server.SERVER_ERROR": "Errore del server",
+  "server.TABLE_UNREACHABLE": "Impossibile raggiungere il tavolo. Riprova tra poco.",
   "server.INVALID_CARD": "Carta non valida",
   "server.NOT_FRIENDS": "Non siete amici",
   "server.PLAYER_DISCONNECTED_GRACE": "{{username}} ha perso la connessione. Ha {{seconds}} secondi per rientrare.",

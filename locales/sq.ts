@@ -103,6 +103,7 @@ export const sq: Record<keyof typeof en, string> = {
   "server.GAME_NOT_FOUND": "Ndeshja nuk u gjet",
   "server.GAME_NO_LONGER_VALID": "Ndeshja nuk është më e vlefshme",
   "server.SERVER_ERROR": "Gabim i serverit",
+  "server.TABLE_UNREACHABLE": "Tavolina nuk u arrit. Provo sërish pas pak.",
   "server.INVALID_CARD": "Letër e pavlefshme",
   "server.NOT_FRIENDS": "Nuk jeni miq",
   "server.PLAYER_DISCONNECTED_GRACE": "{{username}} humbi lidhjen. Ka {{seconds}} sekonda për t'u rikthyer.",

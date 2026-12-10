@@ -94,6 +94,7 @@ export const en = {
   "server.GAME_NOT_FOUND": "Match not found",
   "server.GAME_NO_LONGER_VALID": "Match no longer valid",
   "server.SERVER_ERROR": "Server error",
+  "server.TABLE_UNREACHABLE": "The table could not be reached. Try again in a moment.",
   "server.INVALID_CARD": "Invalid card",
   "server.NOT_FRIENDS": "You're not friends",
   "server.PLAYER_DISCONNECTED_GRACE": "{{username}} disconnected. They have {{seconds}} seconds to rejoin.",
