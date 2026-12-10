@@ -1,7 +1,9 @@
 // When each dealt card leaves the pile and lands, against the lantern mockup's `dealRun` (#1262).
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { dealArrivalsMs, dealEndMs, dealLeaveMs } from "../../lib/timeline/dealTimeline.ts";
+import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs, dealHoldMs, dealLeaveMs } from "../../lib/timeline/dealTimeline.ts";
+import { gateMs } from "../../lib/timeline/turnGates.ts";
+import { Motion } from "../../lib/tokens.ts";
 import { dealSlotOf } from "../../components/table/dealSlots.ts";
 
 describe("the deal's schedule", () => {
@@ -28,6 +30,15 @@ describe("the deal's schedule", () => {
     assert.equal(dealEndMs([13, 13, 13, 13], 0), 906);
     assert.equal(dealEndMs([14, 13, 13, 14], 600), 600 + 40 + 14 * 42 + 320);
     assert.equal(dealEndMs([], 0), 0);
+  });
+
+  test("a deal may wait for an idle frame only as long as the server's deal gate leaves it: 600 ms after the deal, none with the entry beat", () => {
+    assert.equal(dealHoldMs(0), DEAL_GATE_OFFSET_MS);
+    assert.equal(dealHoldMs(Motion.duration.reveal), 0);
+    assert.equal(dealHoldMs(DEAL_GATE_OFFSET_MS + 100), 0);
+    for (const offset of [0, 200, Motion.duration.reveal]) {
+      assert.equal(dealEndMs([13, 13], offset + dealHoldMs(offset)), gateMs(["deal"], [13, 13], false), `offset ${offset}`);
+    }
   });
 
   test("ends after every seat's last card has landed", () => {
