@@ -369,6 +369,21 @@ Two guards it must keep: the AFK window is **not** re-armed on a rejoin (already
 `clearDisconnectGrace`'s comment; re-arming lets a client loop hold a table open forever), and
 the return is announced as clearly as the departure was.
 
+**Socket.IO's `connectionStateRecovery` is not adopted (#2189, settled by reading the code, not
+by a run).** The way back stays the snapshot rejoin the client sends on every connect. Recovery
+would work mechanically: `lib/socket.ts` reconnects the same client `Socket`, which keeps its
+recovery `pid` and offset across the fresh ticket each attempt mints, and the streams adapter
+persists sessions. It would bring nothing back:
+- It replays only what went through the adapter's stream. Every table event, a room's included,
+  goes to each recipient through `server/socket/delivery.ts` (direct, or the owning instance's
+  inbox), never through the stream.
+- A recovered socket keeps its id and rooms, not this server's process-local maps
+  (`socketRoomMap`, `userSocketMap`) on whichever instance it lands. The rejoin has to run all
+  the same.
+- By default (`skipMiddlewares`) a recovered socket skips the handshake middleware: the `pid`
+  alone would authenticate it, beside the session and the single-use ticket (`server/CLAUDE.md`,
+  ticket auth only).
+
 ### Q6 — The other players
 
 | Option | Consequence | Exploit |
