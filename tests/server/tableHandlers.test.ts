@@ -438,9 +438,12 @@ describe("a seat lost", () => {
     });
 
     test("a player at this table through a peer not confirmed up, which may be between subscriptions, keeps it", async (t) => {
-      const { game, release } = await expire(useGrace(t, { where: "unconfirmed" }));
+      const { game, release, sent } = await expire(useGrace(t, { where: "unconfirmed" }));
       assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
       assert.equal(release.mock.callCount(), 0);
+      const back = sent.find((e) => e.event === "game:player_reconnected");
+      assert.deepEqual(back?.to, { room: ROOM }, "the room's disconnected banner for besi is never taken down");
+      assert.equal((back?.payload as { userId?: string } | undefined)?.userId, "besi");
     });
   });
 });
