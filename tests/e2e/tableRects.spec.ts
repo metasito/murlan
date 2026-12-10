@@ -60,6 +60,7 @@ test.describe("the table at its limits is drawn in the solver's rects", () => {
       test.setTimeout(120_000);
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await installVirtualClock(page, 1833);
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "it"]);
       const save = exchangeSave({ seats: 3, hand: DEAL_SIZE[3], winner: 0, loser: 1, names: [EXCHANGE_NAME, EXCHANGE_NAME, EXCHANGE_NAME] });
       await resumeOnVirtualClock(page, baseURL!, save);

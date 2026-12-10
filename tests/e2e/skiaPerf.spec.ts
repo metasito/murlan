@@ -32,6 +32,30 @@ const DOCUMENT_COUNTS = () => {
   };
 };
 
+interface DocHigh {
+  domNodes: number;
+  transformed: number;
+  /** What the counts themselves took, kept out of the window's script and task ms. */
+  ms: number;
+}
+
+/** Read after every frame in the page itself, so the high-water mark costs no round trip per frame. */
+const FRAME_READ = `(async () => {
+  await new Promise((resolve) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => resolve();
+    ch.port2.postMessage(null);
+  });
+  const counts = ${TAKE_RENDER_COUNTS};
+  const t0 = performance.now();
+  const d = (${DOCUMENT_COUNTS})();
+  const h = window.murlanDocHigh;
+  h.domNodes = Math.max(h.domNodes, d.domNodes);
+  h.transformed = Math.max(h.transformed, d.transformed);
+  h.ms += performance.now() - t0;
+  return counts;
+})()`;
+
 interface Measured {
   frames: number;
   feltFrames: number;
@@ -66,26 +90,21 @@ async function measure(page: Page, cdp: CDPSession, at: Record<number, (page: Pa
     w.murlanLongTaskObserver = new PerformanceObserver((list) => (w.murlanLongTasks += list.getEntries().length));
     w.murlanLongTaskObserver.observe({ type: "longtask" });
   });
+  await page.evaluate(() => ((window as unknown as { murlanDocHigh: DocHigh }).murlanDocHigh = { domNodes: 0, transformed: 0, ms: 0 }));
   await stepThen(page, null, TAKE_RENDER_COUNTS);
   const from = await metrics(cdp);
   const frames: RenderCounts[] = [];
   const sway: (EndBSample | null)[] = [];
   let picture: EndBLean | null = null;
-  const documents: ReturnType<typeof DOCUMENT_COUNTS>[] = [];
-  // The counts' own style reads are kept out of the window's script and task ms.
-  const aside = { task: 0, script: 0 };
   for (let i = 1; i <= WINDOW; i++) {
-    frames.push(await stepThen<RenderCounts>(page, STEP_MS, TAKE_RENDER_COUNTS));
+    frames.push(await stepThen<RenderCounts>(page, STEP_MS, FRAME_READ));
     if (i === 1 || i === 60 || i === 120) sway.push(await page.evaluate<EndBSample | null>(END_B_SAMPLE));
     if (i === 120) picture = await page.evaluate<EndBLean | null>(END_B_LEAN);
-    const before = await metrics(cdp);
-    documents.push(await page.evaluate(DOCUMENT_COUNTS));
-    const after = await metrics(cdp);
-    aside.task += after.task - before.task;
-    aside.script += after.script - before.script;
     await at[i]?.(page);
   }
   const to = await metrics(cdp);
+  const high = await page.evaluate(() => (window as unknown as { murlanDocHigh: DocHigh }).murlanDocHigh);
+  const aside = { task: high.ms, script: high.ms };
   const { longTasks, felts } = await page.evaluate(() => {
     const w = window as unknown as { murlanLongTasks: number; murlanTrace: { frames: TraceFrame[] } };
     return { longTasks: w.murlanLongTasks, felts: [...new Set(w.murlanTrace.frames.map((f) => f.felt))] };
@@ -103,8 +122,8 @@ async function measure(page: Page, cdp: CDPSession, at: Record<number, (page: Pa
     readPixels: sum((f) => f.readPixels),
     styleWrites: sum((f) => Object.values(f.styles).reduce((t, v) => t + v, 0)),
     cardStyles: sum((f) => f.styles.cards ?? 0),
-    domNodes: Math.max(...documents.map((d) => d.domNodes)),
-    transformed: Math.max(...documents.map((d) => d.transformed)),
+    domNodes: high.domNodes,
+    transformed: high.transformed,
     scriptMsPerFrame: per(to.script - from.script - aside.script),
     taskMsPerFrame: per(to.task - from.task - aside.task),
     longTasks,
