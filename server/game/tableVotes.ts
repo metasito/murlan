@@ -31,7 +31,7 @@ function rematchAnswered(game: OnlineGameState): boolean {
 /**
  * Writes the tally the table is left standing on to the row its next owner restores it from. A
  * vote that deals or ends the match is written by that deal or close instead, once it has been
- * served (`publishState`).
+ * served (`publishState`); the crash window that leaves is docs/ARCHITECTURE.md's, accepted.
  */
 function standing(rt: TableRuntime, game: OnlineGameState): void {
   void track(rt.writers.persistGameState(game.roomId, game));

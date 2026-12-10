@@ -181,7 +181,14 @@ a finished match whose players that same sweep had just read offline. It takes e
 held-by-nobody table of a match still being played, mid-deal or between rounds, with a seat
 online through the ordinary `resume` route: the claim, then a fresh epoch. The finished-table
 sweep keeps exactly those tables, between rounds too, so the vote deadline judges their players;
-both ask `matchStillPlayed` (`server/game/matchLedger.ts`). A pass that leaves a
+both ask `matchStillPlayed` (`server/game/matchLedger.ts`).
+A restored table counts the next-deal votes its row holds and deals at once on a closed gate. The
+vote that closes the gate is the one never written before the deal: the deal's own write carries
+it, after every viewer is served (`tests/server/publishOrder.test.ts`), and any write of the tally
+ahead of the deal lands before those serves, awaited or not. An owner dying between that vote and
+the deal's write — a room read and a row write, tens of milliseconds — leaves a row without it, and
+the restored table's deadline vacates that voter unless they vote again. That window is accepted
+(#2218). A pass that leaves a
 table stranded (presence did not answer, or a resume was refused, as while a lock an owner that
 died without a FIN still holds) is run again on `WAKE_RETRY_MS`, about a minute in all, and then
 left to the periodic sweep. An instance shutting down sweeps no peer (`quiesce`), so the wake
