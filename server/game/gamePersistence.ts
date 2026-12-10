@@ -284,6 +284,8 @@ export function safeTimer(rt: TableRuntime, label: string, roomId: string, fn: (
 
 let sweeper: ReturnType<typeof setInterval> | null = null;
 let sweep: ((asked?: boolean) => void) | null = null;
+/** Between a gone instance's wake passes while one leaves a table stranded; their sum outlasts a lock a dead owner's Postgres session still holds. */
+export const WAKE_RETRY_MS = [2_000, 4_000, 8_000, 16_000, 32_000];
 
 /**
  * Drops finished tables nobody is still looking at.

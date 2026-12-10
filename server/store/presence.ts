@@ -94,6 +94,8 @@ export interface PresenceStore {
    * when the mark has landed or failed; never rejects.
    */
   leave(): Promise<void>;
+  /** From now on sweeps no peer, for a graceful stop: what a dead one owned is left to an instance that stays to wake it. */
+  quiesce(): void;
   close(): void;
 }
 
@@ -571,6 +573,7 @@ export function openPresenceStore({
     onGone(handler) {
       gone = handler;
     },
+    quiesce() {},
     leave() {
       if (!alive) return Promise.resolve();
       alive = false;
