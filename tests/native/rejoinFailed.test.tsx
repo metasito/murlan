@@ -230,12 +230,14 @@ describe('game:rejoin_failed', () => {
       await hook.unmount();
     });
 
-    it('two connects in quick succession leave one retry pending', async () => {
+    it('two connects in quick succession, each refused, leave one retry pending', async () => {
       const hook = await mountRefused('TABLE_UNREACHABLE');
 
       await live.deliver('game:rejoin_failed', refusal('TABLE_UNREACHABLE'));
-      await live.deliver('connect');
-      await live.deliver('connect');
+      for (let i = 0; i < 2; i++) {
+        await live.deliver('connect');
+        await live.deliver('game:rejoin_failed', refusal('TABLE_UNREACHABLE'));
+      }
       await advance(REJOIN_RETRY_DELAYS_MS[0]);
 
       expect(rejoins()).toHaveLength(3);
