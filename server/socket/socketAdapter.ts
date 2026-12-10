@@ -40,6 +40,15 @@ export class RoutingPeers {
     for (const [name, { uid }] of this.named) if (!uids.has(uid)) this.named.delete(name);
     return this.named.has(instance);
   }
+
+  /**
+   * Heard within the grace and subscribed now. False is not proof it is gone: one just booted is not
+   * heard yet, and one between subscriptions is heard but not subscribed. Reads the subscriptions
+   * only for one heard, and rejects when they cannot be read.
+   */
+  async up(instance: string, at: number, subscribedNow: () => Promise<ReadonlySet<string>>): Promise<boolean> {
+    return this.heardFrom(instance, at) && this.subscribed(instance, await subscribedNow());
+  }
 }
 
 export const heartbeatPacket = (): Packet => [HEARTBEAT, instanceId];
@@ -53,21 +62,14 @@ export function heardFrom(instance: string): boolean {
 }
 
 /**
- * Whether `instance`'s adapter is subscribed now: a killed process loses its subscription at once,
- * though it is still heard for the grace. Rejects when the subscriptions cannot be read.
+ * `RoutingPeers.up` against this process's adapter: a killed process loses its subscription at once,
+ * though it is still heard for the grace.
  */
-export async function stillSubscribed(instance: string): Promise<boolean> {
-  if (!subscribedUids) throw new Error("the socket adapter is not running");
-  return routing.subscribed(instance, await subscribedUids());
-}
-
-/**
- * Whether `instance` was heard within the grace and is subscribed now. False is not proof it is gone:
- * one just booted is not heard yet, and one between subscriptions is heard but not subscribed.
- * Rejects when the subscriptions cannot be read.
- */
-export async function peerUp(instance: string): Promise<boolean> {
-  return heardFrom(instance) && stillSubscribed(instance);
+export function peerUp(instance: string): Promise<boolean> {
+  return routing.up(instance, now(), () => {
+    if (!subscribedUids) throw new Error("the socket adapter is not running");
+    return subscribedUids();
+  });
 }
 
 interface AdapterLinks {
