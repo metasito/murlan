@@ -490,6 +490,8 @@ export const sq: Record<keyof typeof en, string> = {
   "onlineGame.playerLeftTitle": "Ndeshja u ndërpre",
   "onlineGame.playerLeftBody": "Një lojtar u largua nga ndeshja.",
   "onlineGame.rejoinFailedTitle": "Rikthimi dështoi",
+  "onlineGame.rejoinStalledTitle": "Prek për të provuar sërish",
+  "onlineGame.rejoinUnanswered": "Tavolina nuk po përgjigjet.",
   "onlineGame.seatReleasedTitle": "Vendi yt u lirua",
   "onlineGame.leftTableTitle": "Vendi yt kaloi te një bot",
   "onlineGame.leftTableBody": "Koha për të votuar raundin tjetër mbaroi pa votën tënde.",

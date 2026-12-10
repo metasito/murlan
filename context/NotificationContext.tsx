@@ -25,10 +25,14 @@ export interface NotificationData {
   onPress?: () => void;
   /** How long it stays readable. Defaults to `Reading.notice`. */
   duration?: number;
+  /** Stays until pressed or withdrawn, whatever `duration` says. */
+  sticky?: boolean;
 }
 
 export interface NotificationCommands {
   showNotification: (n: NotificationData) => void;
+  /** Takes down this very notification, shown or still waiting. */
+  withdrawNotification: (n: NotificationData) => void;
   /** A `game_error` banner titled `common.error` unless `opts.title` says otherwise. */
   notifyError: (message: string, opts?: { title?: string; duration?: number }) => void;
   /** A server refusal in the player's language, as a `game_error` banner. */
@@ -51,7 +55,8 @@ interface BannerValue {
 export const NOTIFICATION_QUEUE_MAX = 3;
 
 export function createNotifyCommands(
-  showNotification: (n: NotificationData) => void
+  showNotification: (n: NotificationData) => void,
+  withdrawNotification: (n: NotificationData) => void
 ): NotificationCommands {
   const notifyError: NotificationCommands["notifyError"] = (message, opts) =>
     showNotification({
@@ -62,6 +67,7 @@ export function createNotifyCommands(
     });
   return {
     showNotification,
+    withdrawNotification,
     notifyError,
     notifyServerError: (payload) =>
       notifyError(translateServerPayload(payload), { duration: Reading.notice }),
@@ -125,6 +131,10 @@ export function NotificationProvider({
     });
   }, []);
 
+  const withdrawNotification = useCallback((n: NotificationData) => {
+    setQueue((prev) => (prev.includes(n) ? prev.filter((q) => q !== n) : prev));
+  }, []);
+
   const notification = queue[0] ?? null;
 
   // Keyed on the notification being dismissed, so the two banners that show the
@@ -141,7 +151,10 @@ export function NotificationProvider({
     setBannerBottom((prev) => (Math.abs(prev - bottom) < 1 ? prev : bottom));
   }, []);
 
-  const commands = useMemo(() => createNotifyCommands(showNotification), [showNotification]);
+  const commands = useMemo(
+    () => createNotifyCommands(showNotification, withdrawNotification),
+    [showNotification, withdrawNotification]
+  );
 
   const banner = useMemo(
     () => ({

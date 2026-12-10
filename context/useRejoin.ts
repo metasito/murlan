@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 import { send, type IntentOutcome } from "@/lib/sendIntent";
 import type { Socket } from "@/lib/socket";
 import { readTableHandles, storeTableHandles, type TableHandles } from "@/lib/tableHandles";
-import type { WireGameState, WireRoomState } from "@/shared/protocol";
-import { REJOIN_RETRY_DELAYS_MS, rejoinEnds } from "@/shared/rejoin";
+import type { ServerPayload, WireGameState, WireRoomState } from "@/shared/protocol";
+import { NOT_AN_ANSWER, REJOIN_RETRY_DELAYS_MS, rejoinEnds } from "@/shared/rejoin";
 
 // The `room:rejoin` rejections that mean the seat is gone for good (see the
 // handler in server/socket/socketRooms.ts). `room:error` carries no room id, so the code is
@@ -19,7 +19,12 @@ const TERMINAL_ROOM_REJOIN_CODES = new Set([
   "INVALID_PAYLOAD",
 ]);
 
+const ANY_CODE_ANSWERS: ReadonlySet<string> = new Set();
+
 export type RejoinVerdict = "stale" | "retrying" | "ended" | "exhausted";
+
+/** The schedule ran out: on `cause`, the last refusal, or with every ask unanswered when it is null. */
+export type RejoinSpent = { cause: ServerPayload | null };
 
 export interface Rejoin {
   /**
@@ -37,10 +42,10 @@ export interface Rejoin {
   /**
    * What a `game:rejoin_failed` means: `stale` when it does not answer the attempt outstanding,
    * `ended` on a verdict, `retrying` when the next step of the schedule is armed, `exhausted`
-   * when the steps are spent — nothing is outstanding then, and the handles are kept.
-   * `onNothingSent` runs if an armed retry finds nothing left to ask for.
+   * when the steps are spent — nothing is outstanding then, the handles are kept, and `onSpent`
+   * has been told. `onNothingSent` runs if an armed retry finds nothing left to ask for.
    */
-  failed(roomId: string | undefined, code: string | undefined, onNothingSent: () => void): RejoinVerdict;
+  failed(refusal: ServerPayload & { roomId?: string }, onNothingSent: () => void): RejoinVerdict;
   /**
    * Whether a `room:error` with `code` is the refusal of the outstanding `room:rejoin`. Sound only
    * because every new room request calls `cancelLobby` first: `room:error` carries no tag.
@@ -50,13 +55,17 @@ export interface Rejoin {
   cancelLobby(): void;
 }
 
-/** Owns the stored handles and every outstanding rejoin; returns one object per socket. */
+/**
+ * Owns the stored handles and every outstanding rejoin; returns one object per socket. `onSpent`
+ * hears when a schedule runs out, and null once an attempt, an answer or a release follows it.
+ */
 export function useRejoin(
   socket: Socket | null,
   userId: string,
   roomRef: RefObject<WireRoomState | null>,
   gameStateRef: RefObject<WireGameState | null>,
-  seatLossRef: RefObject<"vacated" | "reclaiming" | null>
+  seatLossRef: RefObject<"vacated" | "reclaiming" | null>,
+  onSpent: (spent: RejoinSpent | null) => void
 ): Rejoin {
   const handlesRef = useRef<TableHandles>({ roomId: null, waitingCode: null });
   // The room id a `game:rejoin` is in flight for. The round-trip is async, so a
@@ -67,11 +76,28 @@ export function useRejoin(
   const stepRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const askSeqRef = useRef(0);
+  const spentRef = useRef(false);
 
   const clearRetryTimer = useCallback(() => {
     if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     retryTimerRef.current = null;
   }, []);
+
+  const spend = useCallback(
+    (cause: ServerPayload | null) => {
+      requestedRoomIdRef.current = null;
+      rejoiningCodeRef.current = null;
+      spentRef.current = true;
+      onSpent({ cause });
+    },
+    [onSpent]
+  );
+
+  const unspend = useCallback(() => {
+    if (!spentRef.current) return;
+    spentRef.current = false;
+    onSpent(null);
+  }, [onSpent]);
 
   const hold = useCallback((next: Partial<TableHandles>) => {
     handlesRef.current = { ...handlesRef.current, ...next };
@@ -83,15 +109,17 @@ export function useRejoin(
     rejoiningCodeRef.current = null;
     stepRef.current = 0;
     clearRetryTimer();
-  }, [clearRetryTimer]);
+    unspend();
+  }, [clearRetryTimer, unspend]);
 
   const ask = useCallback(
     (onSilence: () => void): boolean => {
-      // A disconnected socket's silence is left to the `connect` handler.
-      const asked = (outcome: Promise<IntentOutcome>): true => {
+      // A disconnected socket's silence is left to the `connect` handler. `noAnswer` are the
+      // refusals that count as silence: none for `game:rejoin`, whose refusals reach `failed`.
+      const asked = (outcome: Promise<IntentOutcome>, noAnswer = ANY_CODE_ANSWERS): true => {
         const seq = ++askSeqRef.current;
         void outcome.then(({ ok, code }) => {
-          if (ok || code || seq !== askSeqRef.current || !socket?.connected) return;
+          if (ok || (code && !noAnswer.has(code)) || seq !== askSeqRef.current || !socket?.connected) return;
           if (requestedRoomIdRef.current ?? rejoiningCodeRef.current) onSilence();
         });
         return true;
@@ -130,7 +158,7 @@ export function useRejoin(
         : stored.waitingCode;
       if (waitingCode) {
         rejoiningCodeRef.current = waitingCode;
-        return asked(send(socket, "room:rejoin", { code: waitingCode }, { retry: false }));
+        return asked(send(socket, "room:rejoin", { code: waitingCode }, { retry: false }), NOT_AN_ANSWER);
       }
       return false;
     },
@@ -138,30 +166,31 @@ export function useRejoin(
   );
 
   const schedule = useCallback(
-    (onNothingSent: () => void): boolean => {
-      const arm = (nothingSent: () => void): boolean => {
+    (onNothingSent: () => void, cause: ServerPayload | null): boolean => {
+      const arm = (nothingSent: () => void, why: ServerPayload | null): boolean => {
         if (retryTimerRef.current) return true;
         const delay = REJOIN_RETRY_DELAYS_MS[stepRef.current];
         if (delay === undefined) {
-          requestedRoomIdRef.current = null;
+          spend(why);
           return false;
         }
         stepRef.current += 1;
         retryTimerRef.current = setTimeout(() => {
           retryTimerRef.current = null;
-          if (!ask(() => arm(() => {}))) nothingSent();
+          if (!ask(() => arm(() => {}, null))) nothingSent();
         }, delay);
         return true;
       };
-      return arm(onNothingSent);
+      return arm(onNothingSent, cause);
     },
-    [ask]
+    [ask, spend]
   );
 
   const attempt = useCallback((): boolean => {
     stepRef.current = 0;
-    return ask(() => schedule(() => {}));
-  }, [ask, schedule]);
+    unspend();
+    return ask(() => schedule(() => {}, null));
+  }, [ask, schedule, unspend]);
 
   const release = useCallback(() => {
     answered();
@@ -169,10 +198,10 @@ export function useRejoin(
   }, [answered, hold]);
 
   const failed = useCallback(
-    (roomId: string | undefined, code: string | undefined, onNothingSent: () => void): RejoinVerdict => {
-      if (roomId && roomId !== requestedRoomIdRef.current) return "stale";
-      if (rejoinEnds(code)) return "ended";
-      return schedule(onNothingSent) ? "retrying" : "exhausted";
+    (refusal: ServerPayload & { roomId?: string }, onNothingSent: () => void): RejoinVerdict => {
+      if (refusal.roomId && refusal.roomId !== requestedRoomIdRef.current) return "stale";
+      if (rejoinEnds(refusal.code)) return "ended";
+      return schedule(onNothingSent, refusal) ? "retrying" : "exhausted";
     },
     [schedule]
   );

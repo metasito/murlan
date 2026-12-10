@@ -393,17 +393,6 @@ describe('game:rejoin_failed', () => {
     });
   });
 
-  it('a refusal naming no room, with nothing asked, tears nothing down', async () => {
-    const hook = await mountRejoining('R1');
-    await live.deliver('game:state', wire(state(), 0), () => {});
-
-    await live.deliver('game:rejoin_failed', { code: 'INVALID_PAYLOAD', message: 'bad' });
-
-    expect(hook.result.current.game.rejoinFailed).toBe(false);
-    expect(await AsyncStorage.getItem(ACTIVE_ROOM_KEY)).toBe('R1');
-    await hook.unmount();
-  });
-
   // The provider outlives the game screen, so the flag has to be cleared by
   // every entry into a table as well as on the way out of one — a spectator
   // arriving with it still set is bounced out of the game screen on sight.

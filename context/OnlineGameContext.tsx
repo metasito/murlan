@@ -11,7 +11,7 @@ import React, {
 import { useQueryClient } from "@tanstack/react-query";
 import { useSocketConnection } from "@/context/SocketContext";
 import { reconnectSocket } from "@/lib/socket";
-import { useNotification } from "@/context/NotificationContext";
+import { useNotification, type NotificationData } from "@/context/NotificationContext";
 import { t, translateServerPayload, useTranslation, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
 import { send, undelivered, type IntentEvent, type IntentOutcome, type SendArgs } from "@/lib/sendIntent";
@@ -34,7 +34,7 @@ import type { EntrySource } from "@/context/onlineRouting";
 import { clearReactions, pushReaction } from "@/lib/reactions";
 import { joinCode } from "@/lib/deepLink";
 import { handlesFor } from "@/lib/tableHandles";
-import { useRejoin } from "@/context/useRejoin";
+import { useRejoin, type RejoinSpent } from "@/context/useRejoin";
 import { orderOf, supersedes } from "@/shared/stateOrder";
 import type { MatchLength } from "@/lib/game/gameEngine";
 import type { MatchVerdict } from "@/lib/game/matchState";
@@ -302,7 +302,7 @@ export type { TurnDeadline };
 const NO_TURN_DEADLINE: TurnDeadline = { turnSecondsRemaining: 0 };
 
 export function OnlineGameProvider({ userId, children }: { userId: string; children: ReactNode }) {
-  const { showNotification, notifyError } = useNotification();
+  const { showNotification, withdrawNotification, notifyError } = useNotification();
   const qc = useQueryClient();
   const [room, setRoom] = useState<RoomState | null>(null);
   const [gameState, setGameState] = useState<WireGameState | null>(null);
@@ -355,7 +355,29 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
 
   const socket = useSocketConnection();
   const { link: ownLink, connected } = useOwnLink(socket);
-  const rejoin = useRejoin(socket, userId, roomRef, gameStateRef, seatLossRef);
+  const [rejoinSpent, setRejoinSpent] = useState<RejoinSpent | null>(null);
+  const onRejoinSpent = useCallback(
+    (spent: RejoinSpent | null) => {
+      setRejoinSpent(spent);
+      if (spent && seatLossRef.current === "reclaiming") setLeftTable("vacated");
+    },
+    [setLeftTable]
+  );
+  const rejoin = useRejoin(socket, userId, roomRef, gameStateRef, seatLossRef, onRejoinSpent);
+
+  // Nothing else asks again while the socket stays up, so the way back stays on screen until used.
+  useEffect(() => {
+    if (!rejoinSpent) return;
+    const notice: NotificationData = {
+      type: "game_error",
+      title: t("onlineGame.rejoinStalledTitle"),
+      message: rejoinSpent.cause ? translateServerPayload(rejoinSpent.cause) : t("onlineGame.rejoinUnanswered"),
+      sticky: true,
+      onPress: () => rejoin.attempt(),
+    };
+    showNotification(notice);
+    return () => withdrawNotification(notice);
+  }, [rejoinSpent, rejoin, showNotification, withdrawNotification]);
 
   const refuse = useCallback((payload: ServerPayload) => {
     const surface = gameStateRef.current ? "table" : roomRef.current ? "room" : "lobby";
@@ -686,18 +708,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     };
 
     const onRejoinFailed = (data: ServerPayload & { roomId?: string }) => {
-      const verdict = rejoin.failed(data.roomId, data.code, () => abandonRejoin(data));
-      if (verdict === "ended") {
-        abandonRejoin(data);
-      } else if (verdict === "exhausted") {
-        showNotification({
-          type: "game_error",
-          title: t("onlineGame.rejoinFailedTitle"),
-          message: translateServerPayload(data),
-          duration: Reading.notice,
-          onPress: () => rejoin.attempt(),
-        });
-      }
+      if (rejoin.failed(data, () => abandonRejoin(data)) === "ended") abandonRejoin(data);
     };
 
     // The room-wide announcement that the lobby is over. `game:state` is

@@ -38,9 +38,12 @@ async function mount(room: WireRoomState | null) {
   const roomRef = { current: room };
   const gameStateRef = { current: null as WireGameState | null };
   const seatLossRef = { current: null };
-  const view = await renderHook(() => useRejoin(mockSocket, 'u1', roomRef, gameStateRef, seatLossRef));
-  return { ...view, roomRef };
+  const onSpent = jest.fn();
+  const view = await renderHook(() => useRejoin(mockSocket, 'u1', roomRef, gameStateRef, seatLossRef, onSpent));
+  return { ...view, roomRef, onSpent };
 }
+
+const said = (roomId: string, code: string) => ({ roomId, code, message: code });
 
 const rejoins = () => emitted.filter((e) => e.event === 'game:rejoin').length;
 
@@ -55,20 +58,23 @@ describe('useRejoin', () => {
   });
 
   it('asks again after each step of the schedule, then reports it spent', async () => {
-    const { result, unmount } = await mount(playing);
+    const { result, unmount, onSpent } = await mount(playing);
     const nothingSent = jest.fn();
     result.current.attempt();
 
     for (const [step, ms] of REJOIN_RETRY_DELAYS_MS.entries()) {
-      expect(result.current.failed('R1', 'TABLE_UNREACHABLE', nothingSent)).toBe('retrying');
+      expect(result.current.failed(said('R1', 'TABLE_UNREACHABLE'), nothingSent)).toBe('retrying');
       await act(async () => jest.advanceTimersByTime(ms - 1));
       expect(rejoins()).toBe(step + 1);
       await act(async () => jest.advanceTimersByTime(1));
       expect(rejoins()).toBe(step + 2);
     }
-    expect(result.current.failed('R1', 'TABLE_UNREACHABLE', nothingSent)).toBe('exhausted');
-    expect(result.current.failed('R1', 'TABLE_UNREACHABLE', nothingSent)).toBe('stale');
+    expect(result.current.failed(said('R1', 'TABLE_UNREACHABLE'), nothingSent)).toBe('exhausted');
+    expect(result.current.failed(said('R1', 'TABLE_UNREACHABLE'), nothingSent)).toBe('stale');
     expect(nothingSent).not.toHaveBeenCalled();
+    expect(onSpent.mock.calls).toEqual([[{ cause: said('R1', 'TABLE_UNREACHABLE') }]]);
+    result.current.attempt();
+    expect(onSpent.mock.calls.at(-1)).toEqual([null]);
     await unmount();
   });
 
@@ -76,8 +82,8 @@ describe('useRejoin', () => {
     const { result, unmount } = await mount(playing);
     result.current.attempt();
 
-    expect(result.current.failed('R2', 'TABLE_UNREACHABLE', () => {})).toBe('stale');
-    expect(result.current.failed('R1', 'SEAT_RELEASED', () => {})).toBe('ended');
+    expect(result.current.failed(said('R2', 'TABLE_UNREACHABLE'), () => {})).toBe('stale');
+    expect(result.current.failed(said('R1', 'SEAT_RELEASED'), () => {})).toBe('ended');
     await unmount();
   });
 
@@ -85,8 +91,8 @@ describe('useRejoin', () => {
     const { result, unmount } = await mount(playing);
     result.current.attempt();
 
-    result.current.failed('R1', 'TABLE_UNREACHABLE', () => {});
-    result.current.failed('R1', 'TABLE_UNREACHABLE', () => {});
+    result.current.failed(said('R1', 'TABLE_UNREACHABLE'), () => {});
+    result.current.failed(said('R1', 'TABLE_UNREACHABLE'), () => {});
     await act(async () => jest.advanceTimersByTime(60_000));
 
     expect(rejoins()).toBe(2);
@@ -97,15 +103,15 @@ describe('useRejoin', () => {
     const { result, unmount } = await mount(playing);
     result.current.attempt();
     for (const ms of REJOIN_RETRY_DELAYS_MS) {
-      result.current.failed('R1', 'SERVER_ERROR', () => {});
+      result.current.failed(said('R1', 'SERVER_ERROR'), () => {});
       await act(async () => jest.advanceTimersByTime(ms));
     }
-    expect(result.current.failed('R1', 'SERVER_ERROR', () => {})).toBe('exhausted');
+    expect(result.current.failed(said('R1', 'SERVER_ERROR'), () => {})).toBe('exhausted');
 
     result.current.answered();
     result.current.attempt();
 
-    expect(result.current.failed('R1', 'SERVER_ERROR', () => {})).toBe('retrying');
+    expect(result.current.failed(said('R1', 'SERVER_ERROR'), () => {})).toBe('retrying');
     await unmount();
   });
 
@@ -114,7 +120,7 @@ describe('useRejoin', () => {
     const nothingSent = jest.fn();
     result.current.attempt();
 
-    result.current.failed('R1', 'SERVER_ERROR', nothingSent);
+    result.current.failed(said('R1', 'SERVER_ERROR'), nothingSent);
     roomRef.current = null;
     await act(async () => jest.advanceTimersByTime(REJOIN_RETRY_DELAYS_MS[0]));
 
@@ -127,7 +133,7 @@ describe('useRejoin', () => {
     const { result, unmount } = await mount(playing);
     result.current.attempt();
 
-    result.current.failed('R1', 'SERVER_ERROR', () => {});
+    result.current.failed(said('R1', 'SERVER_ERROR'), () => {});
     await unmount();
     await act(async () => jest.advanceTimersByTime(REJOIN_RETRY_DELAYS_MS[0]));
 

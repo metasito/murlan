@@ -489,6 +489,8 @@ export const en = {
   "onlineGame.playerLeftTitle": "Match interrupted",
   "onlineGame.playerLeftBody": "A player has left the match.",
   "onlineGame.rejoinFailedTitle": "Could not rejoin",
+  "onlineGame.rejoinStalledTitle": "Tap to try again",
+  "onlineGame.rejoinUnanswered": "The table is not answering.",
   "onlineGame.seatReleasedTitle": "Your seat was given up",
   "onlineGame.leftTableTitle": "Your seat went to a bot",
   "onlineGame.leftTableBody": "The time to vote for the next round ran out without your vote.",
