@@ -36,7 +36,11 @@ function reason(doc: unknown): string {
 describe("a row this revision writes", () => {
   test("restores exactly as written", () => {
     assert.equal(row.schemaVersion, GAME_SCHEMA_VERSION);
-    assert.ok(row.pendingResults.length > 0 && row.moveLog.length > 0, "the capture exercises every block");
+    assert.ok(
+      row.pendingResults.length > 0 && row.moveLog.length > 0 && row.match.rematchVotes.length > 0 && row.seats.endMatchVotes.length > 0,
+      "the capture exercises every block"
+    );
+    assert.equal(row.gameState.roundOver, true, "a next-round vote stands only between rounds, so the capture is taken there");
     assert.deepStrictEqual(restored(row), {
       ok: true,
       ...without(row, "schemaVersion"),
@@ -56,9 +60,9 @@ describe("a row this revision writes", () => {
     replayOpening: null,
     pendingResults: [],
     seq: 0,
-    seats: { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [] },
+    seats: { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] },
   };
-  const matchFallbacks = { playerMap: {}, roundsPlayed: 0, endedByVote: false };
+  const matchFallbacks = { playerMap: {}, roundsPlayed: 0, endedByVote: false, rematchVotes: [] };
   const rows = {
     "absent": {
       ...without(row, ...Object.keys(fallbacks)),
@@ -67,12 +71,12 @@ describe("a row this revision writes", () => {
     "malformed": {
       ...row,
       moveLog: "x", replayOpening: 5, pendingResults: "x", seq: -1, seats: 3,
-      match: { ...row.match, playerMap: 4, roundsPlayed: "x", endedByVote: 1 },
+      match: { ...row.match, playerMap: 4, roundsPlayed: "x", endedByVote: 1, rematchVotes: "x" },
     },
     "null": {
       ...row,
       moveLog: null, replayOpening: null, pendingResults: null, seq: null, seats: null,
-      match: { ...row.match, playerMap: null, roundsPlayed: null, endedByVote: null },
+      match: { ...row.match, playerMap: null, roundsPlayed: null, endedByVote: null, rematchVotes: null },
     },
   };
   for (const [name, doc] of Object.entries(rows)) {
@@ -133,7 +137,7 @@ describe("a row this revision writes", () => {
     const gameState = (over: Record<string, unknown>) => ({ ...row, gameState: { ...row.gameState, ...over } });
     const players = (seat: number, over: Record<string, unknown>) =>
       row.gameState.players.map((p: Record<string, unknown>, i: number) => (i === seat ? { ...p, ...over } : p));
-    const held = row.gameState.players[0].hand[0];
+    const held = row.gameState.players[2].hand[0];
     assert.equal(
       reason(gameState({ players: players(2, { personality: "nope" }) })),
       "game state players.2.personality: an unknown bot personality",

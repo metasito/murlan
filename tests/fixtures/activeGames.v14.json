@@ -1,0 +1,603 @@
+{
+  "schemaVersion": 14,
+  "gameState": {
+    "players": [
+      {"id":"player_0","name":"Ana","hand":[],"type":"human","finishPosition":2},
+      {"id":"player_1","name":"Besa","hand":[],"type":"human","finishPosition":1},
+      {
+        "id": "player_2",
+        "name": "Dren",
+        "hand": [
+          {"id":"3_diamonds","suit":"diamonds","rank":"3","isJoker":false},
+          {"id":"4_clubs","suit":"clubs","rank":"4","isJoker":false},
+          {"id":"5_diamonds","suit":"diamonds","rank":"5","isJoker":false},
+          {"id":"5_spades","suit":"spades","rank":"5","isJoker":false},
+          {"id":"6_clubs","suit":"clubs","rank":"6","isJoker":false},
+          {"id":"6_hearts","suit":"hearts","rank":"6","isJoker":false},
+          {"id":"6_spades","suit":"spades","rank":"6","isJoker":false},
+          {"id":"7_clubs","suit":"clubs","rank":"7","isJoker":false},
+          {"id":"7_hearts","suit":"hearts","rank":"7","isJoker":false},
+          {"id":"8_clubs","suit":"clubs","rank":"8","isJoker":false},
+          {"id":"10_diamonds","suit":"diamonds","rank":"10","isJoker":false},
+          {"id":"10_hearts","suit":"hearts","rank":"10","isJoker":false},
+          {"id":"J_hearts","suit":"hearts","rank":"J","isJoker":false},
+          {"id":"Q_diamonds","suit":"diamonds","rank":"Q","isJoker":false},
+          {"id":"K_diamonds","suit":"diamonds","rank":"K","isJoker":false},
+          {"id":"K_hearts","suit":"hearts","rank":"K","isJoker":false},
+          {"id":"A_diamonds","suit":"diamonds","rank":"A","isJoker":false},
+          {"id":"joker_colored","suit":null,"rank":"joker_colored","isJoker":true}
+        ],
+        "type": "bot",
+        "finishPosition": 3
+      }
+    ],
+    "lastPlayedCombination": {"type":"single","cards":[{"id":"joker_bw","suit":null,"rank":"joker_bw","isJoker":true}],"strength":13},
+    "playedRanks": [3,3,2,1,2,3,4,2,3,3,2,3,4,1,0],
+    "passCount": 0,
+    "gameMode": "free_for_all",
+    "roundOver": true,
+    "finishingOrder": ["player_1","player_0","player_2"],
+    "openingCard": null,
+    "lastMove": {"seq":89,"kind":"play","seat":0},
+    "currentTurnIndex": 0,
+    "lastPlayedBy": 0,
+    "startReason": {"type":"start_card","card":{"id":"3_spades","suit":"spades","rank":"3","isJoker":false},"playerIdx":1},
+    "dealtAt": 1796935823887
+  },
+  "roundFlags": {"0":{"bomb":false,"joker":true},"1":{"bomb":false,"joker":false}},
+  "dealFirstSeat": 0,
+  "joinCode": "QW3RTY",
+  "match": {
+    "playerMap": {"0":"user-0","1":"user-1"},
+    "scores": {"user-1":2,"user-0":1,"bot:2":0},
+    "gameMode": "free_for_all",
+    "matchLength": "match",
+    "matchTarget": 14,
+    "maxPlayers": 3,
+    "roundsPlayed": 1,
+    "endedByVote": false,
+    "matchOver": false,
+    "rematchVotes": ["user-0"]
+  },
+  "seats": {
+    "vacatedSeats": [[2,{"userId":"user-3","username":"Dren"}]],
+    "releasedSeats": ["user-3"],
+    "weakSeats": [2],
+    "abandonedSeats": [[2,"user-3"]],
+    "endMatchVotes": ["user-1"]
+  },
+  "moveLog": [
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"3_spades","suit":"spades","rank":"3","isJoker":false}],"strength":0},
+      "handCounts": [18,17,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,17,18]},
+    {"seat":2,"combo":null,"handCounts":[18,17,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"3_clubs","suit":"clubs","rank":"3","isJoker":false}],"strength":0},
+      "handCounts": [18,16,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,16,18]},
+    {"seat":2,"combo":null,"handCounts":[18,16,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"4_spades","suit":"spades","rank":"4","isJoker":false}],"strength":1},
+      "handCounts": [18,15,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,15,18]},
+    {"seat":2,"combo":null,"handCounts":[18,15,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"6_diamonds","suit":"diamonds","rank":"6","isJoker":false}],"strength":3},
+      "handCounts": [18,14,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,14,18]},
+    {"seat":2,"combo":null,"handCounts":[18,14,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"7_spades","suit":"spades","rank":"7","isJoker":false}],"strength":4},
+      "handCounts": [18,13,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,13,18]},
+    {"seat":2,"combo":null,"handCounts":[18,13,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"8_hearts","suit":"hearts","rank":"8","isJoker":false}],"strength":5},
+      "handCounts": [18,12,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,12,18]},
+    {"seat":2,"combo":null,"handCounts":[18,12,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"8_spades","suit":"spades","rank":"8","isJoker":false}],"strength":5},
+      "handCounts": [18,11,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,11,18]},
+    {"seat":2,"combo":null,"handCounts":[18,11,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"9_clubs","suit":"clubs","rank":"9","isJoker":false}],"strength":6},
+      "handCounts": [18,10,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,10,18]},
+    {"seat":2,"combo":null,"handCounts":[18,10,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"9_diamonds","suit":"diamonds","rank":"9","isJoker":false}],"strength":6},
+      "handCounts": [18,9,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,9,18]},
+    {"seat":2,"combo":null,"handCounts":[18,9,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"9_spades","suit":"spades","rank":"9","isJoker":false}],"strength":6},
+      "handCounts": [18,8,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,8,18]},
+    {"seat":2,"combo":null,"handCounts":[18,8,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"10_clubs","suit":"clubs","rank":"10","isJoker":false}],"strength":7},
+      "handCounts": [18,7,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,7,18]},
+    {"seat":2,"combo":null,"handCounts":[18,7,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"Q_clubs","suit":"clubs","rank":"Q","isJoker":false}],"strength":9},
+      "handCounts": [18,6,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,6,18]},
+    {"seat":2,"combo":null,"handCounts":[18,6,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"Q_hearts","suit":"hearts","rank":"Q","isJoker":false}],"strength":9},
+      "handCounts": [18,5,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,5,18]},
+    {"seat":2,"combo":null,"handCounts":[18,5,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"K_clubs","suit":"clubs","rank":"K","isJoker":false}],"strength":10},
+      "handCounts": [18,4,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,4,18]},
+    {"seat":2,"combo":null,"handCounts":[18,4,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"K_spades","suit":"spades","rank":"K","isJoker":false}],"strength":10},
+      "handCounts": [18,3,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,3,18]},
+    {"seat":2,"combo":null,"handCounts":[18,3,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"2_diamonds","suit":"diamonds","rank":"2","isJoker":false}],"strength":12},
+      "handCounts": [18,2,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,2,18]},
+    {"seat":2,"combo":null,"handCounts":[18,2,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"2_hearts","suit":"hearts","rank":"2","isJoker":false}],"strength":12},
+      "handCounts": [18,1,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,1,18]},
+    {"seat":2,"combo":null,"handCounts":[18,1,18]},
+    {
+      "seat": 1,
+      "combo": {"type":"single","cards":[{"id":"2_spades","suit":"spades","rank":"2","isJoker":false}],"strength":12},
+      "handCounts": [18,0,18]
+    },
+    {"seat":0,"combo":null,"handCounts":[18,0,18]},
+    {"seat":2,"combo":null,"handCounts":[18,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"3_hearts","suit":"hearts","rank":"3","isJoker":false}],"strength":0},
+      "handCounts": [17,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[17,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"4_diamonds","suit":"diamonds","rank":"4","isJoker":false}],"strength":1},
+      "handCounts": [16,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[16,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"4_hearts","suit":"hearts","rank":"4","isJoker":false}],"strength":1},
+      "handCounts": [15,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[15,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"5_clubs","suit":"clubs","rank":"5","isJoker":false}],"strength":2},
+      "handCounts": [14,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[14,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"5_hearts","suit":"hearts","rank":"5","isJoker":false}],"strength":2},
+      "handCounts": [13,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[13,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"7_diamonds","suit":"diamonds","rank":"7","isJoker":false}],"strength":4},
+      "handCounts": [12,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[12,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"8_diamonds","suit":"diamonds","rank":"8","isJoker":false}],"strength":5},
+      "handCounts": [11,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[11,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"9_hearts","suit":"hearts","rank":"9","isJoker":false}],"strength":6},
+      "handCounts": [10,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[10,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"10_spades","suit":"spades","rank":"10","isJoker":false}],"strength":7},
+      "handCounts": [9,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[9,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"J_clubs","suit":"clubs","rank":"J","isJoker":false}],"strength":8},
+      "handCounts": [8,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[8,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"J_diamonds","suit":"diamonds","rank":"J","isJoker":false}],"strength":8},
+      "handCounts": [7,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[7,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"J_spades","suit":"spades","rank":"J","isJoker":false}],"strength":8},
+      "handCounts": [6,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[6,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"Q_spades","suit":"spades","rank":"Q","isJoker":false}],"strength":9},
+      "handCounts": [5,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[5,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"A_clubs","suit":"clubs","rank":"A","isJoker":false}],"strength":11},
+      "handCounts": [4,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[4,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"A_hearts","suit":"hearts","rank":"A","isJoker":false}],"strength":11},
+      "handCounts": [3,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[3,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"A_spades","suit":"spades","rank":"A","isJoker":false}],"strength":11},
+      "handCounts": [2,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[2,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"2_clubs","suit":"clubs","rank":"2","isJoker":false}],"strength":12},
+      "handCounts": [1,0,18]
+    },
+    {"seat":2,"combo":null,"handCounts":[1,0,18]},
+    {
+      "seat": 0,
+      "combo": {"type":"single","cards":[{"id":"joker_bw","suit":null,"rank":"joker_bw","isJoker":true}],"strength":13},
+      "handCounts": [0,0,18]
+    }
+  ],
+  "replayOpening": {"seq":0,"kind":"deal"},
+  "pendingResults": [
+    {
+      "round": 1796935824421,
+      "finishedAt": 1796935824421,
+      "gameMode": "free_for_all",
+      "results": [
+        {
+          "userId": "user-1",
+          "placement": 1,
+          "playerCount": 3,
+          "playedBomb": false,
+          "playedJoker": false,
+          "matchWon": false,
+          "opponentsFinished": 1,
+          "abandoned": false
+        },
+        {
+          "userId": "user-0",
+          "placement": 2,
+          "playerCount": 3,
+          "playedBomb": false,
+          "playedJoker": true,
+          "matchWon": false,
+          "opponentsFinished": 1,
+          "abandoned": false
+        },
+        {
+          "userId": "user-3",
+          "placement": 3,
+          "playerCount": 3,
+          "playedBomb": false,
+          "playedJoker": false,
+          "matchWon": false,
+          "opponentsFinished": 2,
+          "abandoned": true
+        }
+      ],
+      "outcome": {
+        "finishingOrder": ["player_1","player_0","player_2"],
+        "scores": [
+          {"seatIndex":0,"engineId":"player_0","userId":"user-0","username":"Ana","points":1,"total":1,"vacated":false},
+          {"seatIndex":1,"engineId":"player_1","userId":"user-1","username":"Besa","points":2,"total":2,"vacated":false},
+          {"seatIndex":2,"engineId":"player_2","userId":"user-3","username":"Dren","points":0,"total":0,"vacated":true}
+        ],
+        "matchTarget": 14,
+        "matchLength": "match",
+        "roundsPlayed": 1,
+        "matchOver": false,
+        "matchWinnerIds": [],
+        "matchContinues": true,
+        "isDraw": false,
+        "recorded": true,
+        "voided": false
+      },
+      "seats": [
+        {"seatIndex":0,"userId":"user-0","vacatedBy":null,"name":"Ana"},
+        {"seatIndex":1,"userId":"user-1","vacatedBy":null,"name":"Besa"},
+        {"seatIndex":2,"userId":null,"vacatedBy":"user-3","name":"Dren"}
+      ],
+      "opening": {"seq":0,"kind":"deal"},
+      "moveLog": [
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"3_spades","suit":"spades","rank":"3","isJoker":false}],"strength":0},
+          "handCounts": [18,17,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,17,18]},
+        {"seat":2,"combo":null,"handCounts":[18,17,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"3_clubs","suit":"clubs","rank":"3","isJoker":false}],"strength":0},
+          "handCounts": [18,16,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,16,18]},
+        {"seat":2,"combo":null,"handCounts":[18,16,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"4_spades","suit":"spades","rank":"4","isJoker":false}],"strength":1},
+          "handCounts": [18,15,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,15,18]},
+        {"seat":2,"combo":null,"handCounts":[18,15,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"6_diamonds","suit":"diamonds","rank":"6","isJoker":false}],"strength":3},
+          "handCounts": [18,14,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,14,18]},
+        {"seat":2,"combo":null,"handCounts":[18,14,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"7_spades","suit":"spades","rank":"7","isJoker":false}],"strength":4},
+          "handCounts": [18,13,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,13,18]},
+        {"seat":2,"combo":null,"handCounts":[18,13,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"8_hearts","suit":"hearts","rank":"8","isJoker":false}],"strength":5},
+          "handCounts": [18,12,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,12,18]},
+        {"seat":2,"combo":null,"handCounts":[18,12,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"8_spades","suit":"spades","rank":"8","isJoker":false}],"strength":5},
+          "handCounts": [18,11,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,11,18]},
+        {"seat":2,"combo":null,"handCounts":[18,11,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"9_clubs","suit":"clubs","rank":"9","isJoker":false}],"strength":6},
+          "handCounts": [18,10,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,10,18]},
+        {"seat":2,"combo":null,"handCounts":[18,10,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"9_diamonds","suit":"diamonds","rank":"9","isJoker":false}],"strength":6},
+          "handCounts": [18,9,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,9,18]},
+        {"seat":2,"combo":null,"handCounts":[18,9,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"9_spades","suit":"spades","rank":"9","isJoker":false}],"strength":6},
+          "handCounts": [18,8,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,8,18]},
+        {"seat":2,"combo":null,"handCounts":[18,8,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"10_clubs","suit":"clubs","rank":"10","isJoker":false}],"strength":7},
+          "handCounts": [18,7,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,7,18]},
+        {"seat":2,"combo":null,"handCounts":[18,7,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"Q_clubs","suit":"clubs","rank":"Q","isJoker":false}],"strength":9},
+          "handCounts": [18,6,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,6,18]},
+        {"seat":2,"combo":null,"handCounts":[18,6,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"Q_hearts","suit":"hearts","rank":"Q","isJoker":false}],"strength":9},
+          "handCounts": [18,5,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,5,18]},
+        {"seat":2,"combo":null,"handCounts":[18,5,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"K_clubs","suit":"clubs","rank":"K","isJoker":false}],"strength":10},
+          "handCounts": [18,4,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,4,18]},
+        {"seat":2,"combo":null,"handCounts":[18,4,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"K_spades","suit":"spades","rank":"K","isJoker":false}],"strength":10},
+          "handCounts": [18,3,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,3,18]},
+        {"seat":2,"combo":null,"handCounts":[18,3,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"2_diamonds","suit":"diamonds","rank":"2","isJoker":false}],"strength":12},
+          "handCounts": [18,2,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,2,18]},
+        {"seat":2,"combo":null,"handCounts":[18,2,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"2_hearts","suit":"hearts","rank":"2","isJoker":false}],"strength":12},
+          "handCounts": [18,1,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,1,18]},
+        {"seat":2,"combo":null,"handCounts":[18,1,18]},
+        {
+          "seat": 1,
+          "combo": {"type":"single","cards":[{"id":"2_spades","suit":"spades","rank":"2","isJoker":false}],"strength":12},
+          "handCounts": [18,0,18]
+        },
+        {"seat":0,"combo":null,"handCounts":[18,0,18]},
+        {"seat":2,"combo":null,"handCounts":[18,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"3_hearts","suit":"hearts","rank":"3","isJoker":false}],"strength":0},
+          "handCounts": [17,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[17,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"4_diamonds","suit":"diamonds","rank":"4","isJoker":false}],"strength":1},
+          "handCounts": [16,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[16,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"4_hearts","suit":"hearts","rank":"4","isJoker":false}],"strength":1},
+          "handCounts": [15,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[15,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"5_clubs","suit":"clubs","rank":"5","isJoker":false}],"strength":2},
+          "handCounts": [14,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[14,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"5_hearts","suit":"hearts","rank":"5","isJoker":false}],"strength":2},
+          "handCounts": [13,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[13,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"7_diamonds","suit":"diamonds","rank":"7","isJoker":false}],"strength":4},
+          "handCounts": [12,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[12,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"8_diamonds","suit":"diamonds","rank":"8","isJoker":false}],"strength":5},
+          "handCounts": [11,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[11,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"9_hearts","suit":"hearts","rank":"9","isJoker":false}],"strength":6},
+          "handCounts": [10,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[10,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"10_spades","suit":"spades","rank":"10","isJoker":false}],"strength":7},
+          "handCounts": [9,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[9,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"J_clubs","suit":"clubs","rank":"J","isJoker":false}],"strength":8},
+          "handCounts": [8,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[8,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"J_diamonds","suit":"diamonds","rank":"J","isJoker":false}],"strength":8},
+          "handCounts": [7,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[7,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"J_spades","suit":"spades","rank":"J","isJoker":false}],"strength":8},
+          "handCounts": [6,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[6,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"Q_spades","suit":"spades","rank":"Q","isJoker":false}],"strength":9},
+          "handCounts": [5,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[5,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"A_clubs","suit":"clubs","rank":"A","isJoker":false}],"strength":11},
+          "handCounts": [4,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[4,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"A_hearts","suit":"hearts","rank":"A","isJoker":false}],"strength":11},
+          "handCounts": [3,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[3,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"A_spades","suit":"spades","rank":"A","isJoker":false}],"strength":11},
+          "handCounts": [2,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[2,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"2_clubs","suit":"clubs","rank":"2","isJoker":false}],"strength":12},
+          "handCounts": [1,0,18]
+        },
+        {"seat":2,"combo":null,"handCounts":[1,0,18]},
+        {
+          "seat": 0,
+          "combo": {"type":"single","cards":[{"id":"joker_bw","suit":null,"rank":"joker_bw","isJoker":true}],"strength":13},
+          "handCounts": [0,0,18]
+        }
+      ]
+    }
+  ],
+  "seq": 187
+}

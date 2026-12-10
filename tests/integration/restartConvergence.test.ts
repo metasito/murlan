@@ -383,6 +383,7 @@ describe(
         releasedSeats: [leaver],
         weakSeats: [cSeat],
         abandonedSeats: [[cSeat, leaver]],
+        endMatchVotes: [],
       });
 
       server = await replaceServer(server, [a, b], scoped, SHORT_GRACE);
@@ -470,6 +471,7 @@ describe(
         releasedSeats: [],
         weakSeats: [cSeat],
         abandonedSeats: [[cSeat, leaver]],
+        endMatchVotes: [],
       });
     });
   }

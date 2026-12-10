@@ -1,19 +1,18 @@
 import type { TableRuntime } from "./tableRuntime.ts";
-import { emitVoteState } from "./tableBroadcasts.ts";
 import { OK, refuse, type Outcome, type Refusal } from "../shared/refusal.ts";
 import { logger } from "../shared/logger.ts";
 import { activeGames, isShuttingDown } from "./gameRoom.ts";
 import { stopSpectatingEverywhere } from "../socket/seating.ts";
 import { armVoteDeadline, noteUnreadableResults, settleRoundResults } from "./roundOver.ts";
 import { clearRoomTimers, usersInLobbyGrace } from "./gameTimers.ts";
-import { buildSeatRoster, seatOfUser } from "./onlineGameLogic.ts";
+import { buildSeatRoster } from "./onlineGameLogic.ts";
 import { fromEnvelope, newTable } from "./tableState.ts";
 import { handleSeatRelease, retireRoomInvites, roomStatePayload, teamsSizeRefusal } from "../socket/socketTable.ts";
 import { dealRound } from "./dealRound.ts";
 import type { TableAction } from "./tableActions.ts";
 import type { RehydrateOutcome } from "./tableRouter.ts";
-import { everySeatedVoted } from "./tableVotes.ts";
-import { beginDeal, castRematchVote, endDeal, isDealing } from "./matchLedger.ts";
+import { dealIfSeatLeftGateClosed, nextDealTallyStands, voteForNextDeal } from "./tableVotes.ts";
+import { beginDeal, endDeal, isDealing } from "./matchLedger.ts";
 import { armSeatGrace } from "./tableHandlers.ts";
 import { claimRoom, enterTable, ownsRoom, releaseRoom } from "./gameOwnership.ts";
 import { inFlight } from "./tableRouter.ts";
@@ -81,8 +80,15 @@ export async function rehydrateGame(
   activeGames.set(roomId, game);
   tableTakeovers.inc();
   logger.info({ roomId }, "Took over a table from active_games");
-  // Not a grace: it vacates connected players too, so it needs no presence.
-  if (game.gameState.roundOver && !game.matchOver) armVoteDeadline(rt, roomId);
+  if (game.gameState.roundOver && !game.matchOver) {
+    // Not a grace: it vacates connected players too, so it needs no presence.
+    armVoteDeadline(rt, roomId);
+    // The row can hold a tally that had closed the gate when its owner went. A deal that throws
+    // must not fail the restore: the table is live by now, and the deadline above deals it.
+    await dealIfSeatLeftGateClosed(rt, roomId).catch((err: unknown) =>
+      logger.error({ err, roomId }, "The restored table's voted deal failed; the vote deadline deals it")
+    );
+  }
 
   // The graces their disconnects armed died with the process that held them.
   const presence = await rt.presence.tablePresence(roomId, Object.values(playerMap));
@@ -128,9 +134,7 @@ export async function startMatchAction(
     // Same ready set as game:rematch_vote, and the same abstention — a seat
     // with no playerMap entry (a bot, or a human who left) has nobody who can
     // answer and is not counted.
-    if (seatOfUser(previous.playerMap, userId) !== null) castRematchVote(previous, userId);
-    emitVoteState(rt.out.room(roomId), previous);
-    if (!everySeatedVoted(previous.rematchVotes, previous)) return refuse("NEW_MATCH_NOT_READY");
+    if (!voteForNextDeal(rt, previous, userId)) return refuse("NEW_MATCH_NOT_READY");
   } else if (room.status !== "waiting" && room.status !== "finished") {
     // No game in memory or on disk: the room row is all there is, and a room
     // mid-game there is one a restart stranded, not one to deal into.
@@ -224,7 +228,7 @@ export async function startMatchAction(
     // room is told the discarded ones are gone.
     if (previous) {
       endDeal(previous);
-      if (activeGames.get(roomId) === previous) emitVoteState(rt.out.room(roomId), previous);
+      if (activeGames.get(roomId) === previous) nextDealTallyStands(rt, previous);
     }
   }
 }

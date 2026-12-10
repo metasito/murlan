@@ -23,6 +23,8 @@ export function onlineTable(
     releasedSeats: new Set(),
     vacatedSeats: new Map(),
     weakSeats: new Set(),
+    rematchVotes: new Set(),
+    endMatchVotes: new Set(),
     dealFirstSeat: 0,
     moveLog: null,
     pendingResults: [],

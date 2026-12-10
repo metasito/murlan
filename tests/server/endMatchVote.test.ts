@@ -310,6 +310,29 @@ describe("a match ended by the vote is never rematched (docs/GAME-RULES.md § De
     }
   });
 
+  test("its tally closes with it, and no later vote ends it again", async () => {
+    const { rt, emitted } = stubIo();
+    const game = baseGame({
+      gameState: partlyRanked(),
+      playerMap: { 0: "alice", 2: "carl", 3: "dee" },
+      vacatedSeats: vacated,
+    });
+
+    try {
+      await endByVote(game, rt);
+      assert.equal(game.endedByVote, true);
+      assert.deepEqual(game.endMatchVotes, new Set(), "the closed match's row would keep a full tally");
+
+      const roundsOver = () => emitted.filter((e) => e.event === "game:round_over").length;
+      const before = roundsOver();
+      assert.deepEqual(await vote(rt, "alice"), { ok: false, code: "NO_LIVE_GAME" });
+      assert.equal(roundsOver(), before, "a vote after the close ended the match a second time");
+    } finally {
+      clearRoomTimers(ROOM);
+      activeGames.delete(ROOM);
+    }
+  });
+
   test("a restart does not reopen the rematch", async (t) => {
     const { rt } = recordingRuntime({ persist: "real" });
     const { rows } = useMemoryTableStores(t);

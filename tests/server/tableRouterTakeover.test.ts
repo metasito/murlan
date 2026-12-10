@@ -85,8 +85,9 @@ const row = (over: Record<string, unknown> = {}) => ({
       roundsPlayed: 0,
       endedByVote: false,
       matchOver: false,
+      rematchVotes: [],
     },
-    { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [] }
+    { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] }
   ),
   ...over,
 });

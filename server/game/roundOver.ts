@@ -5,6 +5,7 @@ import { arm, clearRoomTimers, clearRoomDisconnectTimers, voteDeadlineMs } from 
 import { voteStateOf, type OnlineGameState } from "./gameRoom.ts";
 import { resolveRoundEnd, seatTotal } from "./onlineGameLogic.ts";
 import { closeMatch, applyRoundFold, rollForward } from "./matchLedger.ts";
+import { clearEndMatchVotes } from "./seatLedger.ts";
 import { replaySeatsOf } from "./replayShape.ts";
 import { firstTargetFor } from "../../lib/game/gameEngine.ts";
 import { activeGames } from "./gameRoom.ts";
@@ -258,6 +259,7 @@ async function closeMatchWithoutScoring(
   clearRoomDisconnectTimers(game);
   game.gameState.roundOver = true;
   closeMatch(game, { endedByVote: !voided });
+  clearEndMatchVotes(game);
 
   const over: RoundOverPayload = {
     finishingOrder: [],

@@ -374,6 +374,7 @@ describe("restoring a table from active_games", () => {
     roundsPlayed: 1,
     endedByVote: false,
     matchOver: false,
+    rematchVotes: [],
     ...over,
   });
   const seats = (vacated: [number, { userId: string; username: string }][] = []) => ({
@@ -381,6 +382,7 @@ describe("restoring a table from active_games", () => {
     releasedSeats: [],
     weakSeats: [],
     abandonedSeats: [],
+    endMatchVotes: [],
   });
   const players = () => [human("player_0", "Ana"), human("player_1", "Besi"), human("player_2", "Carl")];
   const row = (state: GameState, m = match(), s = seats()) => packPersistedState(state, {}, 0, "AAAAAA", m, s);
@@ -496,8 +498,9 @@ describe("the sweep for tables nobody holds", () => {
         roundsPlayed: 0,
         endedByVote: false,
         matchOver,
+        rematchVotes: [],
       },
-      { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [] }
+      { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] }
     );
 
   function useCluster(t: TestContext, rows: [string, unknown][], online: string[] | null) {

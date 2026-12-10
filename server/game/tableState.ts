@@ -20,8 +20,6 @@ import type { GameMode, MatchLength, Opening } from "../../lib/game/gameEngine.t
 const MEMORY_ONLY_START = {
   landedResults: () => new Set<number>(),
   roundOverDue: () => undefined,
-  rematchVotes: () => new Set<string>(),
-  endMatchVotes: () => new Set<string>(),
   turnDeadlineMs: () => undefined,
   spectators: () => new Set<string>(),
   lastRoundOverPayload: () => undefined,
@@ -54,6 +52,8 @@ const PERSISTED_FIELDS: { [K in Exclude<keyof OnlineGameState, MemoryOnlyField>]
   releasedSeats: true,
   vacatedSeats: true,
   weakSeats: true,
+  rematchVotes: true,
+  endMatchVotes: true,
   dealFirstSeat: true,
   moveLog: true,
   replayOpening: true,
@@ -145,6 +145,8 @@ export function newTable(
     releasedSeats: new Set(),
     vacatedSeats: new Map(),
     weakSeats: new Set(),
+    rematchVotes: new Set(),
+    endMatchVotes: new Set(),
     // Reached only when a match is genuinely starting fresh (no `previous`,
     // or `previous.matchOver`), so `matchOver` is unconditionally `true`.
     dealFirstSeat: dealFirstSeatFor(true, 0, roster.length),
@@ -170,11 +172,13 @@ export function toEnvelope(game: OnlineGameState): PersistedEnvelope {
     roundsPlayed: game.roundsPlayed,
     endedByVote: !!game.endedByVote,
     matchOver: game.matchOver,
+    rematchVotes: [...game.rematchVotes],
   }, {
     vacatedSeats: [...game.vacatedSeats],
     releasedSeats: [...game.releasedSeats],
     weakSeats: [...game.weakSeats],
     abandonedSeats: [...game.abandonedSeats],
+    endMatchVotes: [...game.endMatchVotes],
   }, {
     moveLog: game.moveLog && [...game.moveLog],
     replayOpening: game.replayOpening ?? null,
@@ -193,7 +197,7 @@ export function fromEnvelope(row: { roomId: string; gameState: unknown }): Table
   const restored = unpackPersistedState(row.gameState);
   if (!restored.ok) return restored;
 
-  const { playerMap, scores, matchLength, matchTarget, maxPlayers, roundsPlayed, endedByVote, matchOver } =
+  const { playerMap, scores, matchLength, matchTarget, maxPlayers, roundsPlayed, endedByVote, matchOver, rematchVotes } =
     restored.match;
   const gameState = restored.gameState;
   const vacatedSeats = new Map(restored.seats.vacatedSeats);
@@ -218,6 +222,8 @@ export function fromEnvelope(row: { roomId: string; gameState: unknown }): Table
       releasedSeats: new Set(restored.seats.releasedSeats),
       vacatedSeats,
       weakSeats: new Set(restored.seats.weakSeats),
+      rematchVotes: new Set(rematchVotes),
+      endMatchVotes: new Set(restored.seats.endMatchVotes),
       dealFirstSeat: restored.dealFirstSeat,
       moveLog: restored.moveLog,
       ...(restored.replayOpening ? { replayOpening: restored.replayOpening } : {}),
