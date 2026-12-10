@@ -26,6 +26,7 @@ import { createLogger, setErrorRecorder } from "../../server/shared/logger.ts";
 import { createRequestLogger } from "../../server/http/logger.ts";
 import { errorHandler } from "../../server/http/errorHandler.ts";
 import { ANSWERED_BY_SHELL, unmatchedKind } from "../../server/http/staticPaths.ts";
+import { CANVASKIT_URL } from "../../lib/canvaskit.ts";
 import { blankStrings } from "../helpers/sourceScan.ts";
 
 /** A pino destination that keeps what was written to it. */
@@ -112,6 +113,7 @@ describe("what an unmatched request says about itself", () => {
     assert.equal(unmatchedKind("/assets/icon.png"), "asset");
     assert.equal(unmatchedKind(HASHED), "asset");
     assert.equal(unmatchedKind("/index.html"), "asset");
+    assert.equal(unmatchedKind(`${CANVASKIT_URL}canvaskit.wasm`), "asset");
     assert.equal(unmatchedKind("/room/SECRET7"), "other");
   });
 

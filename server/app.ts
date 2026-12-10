@@ -23,7 +23,7 @@ import { ANSWERED_BY_SHELL, CONTENT_HASHED } from "./http/staticPaths.ts";
 import { testOnlyEnv } from "./http/testOnlyEnv.ts";
 import { registerAppLinks } from "./http/appLinks.ts";
 import { registerLegalPages } from "./http/legalPages.ts";
-import { CANVASKIT_URL } from "../lib/canvaskit.ts";
+import { mountCanvasKit } from "./http/canvasKit.ts";
 import { createHash } from "node:crypto";
 import * as fs from "fs";
 import * as path from "path";
@@ -83,7 +83,7 @@ const cspDirectives = () => ({
   "style-src": ["'self'", "'unsafe-inline'"],
   "img-src": ["'self'", "data:", "blob:"],
   "font-src": ["'self'", "data:"],
-  "connect-src": ["'self'", CANVASKIT_URL, ...socketOrigins()],
+  "connect-src": ["'self'", ...socketOrigins()],
   "worker-src": ["'self'", "blob:"],
   "object-src": ["'none'"],
   "base-uri": ["'self'"],
@@ -149,6 +149,8 @@ function configureWebBuild(app: express.Application) {
   // Unhashed source assets — a deploy can change what a given path serves,
   // so this cannot be cached as long as the content-hashed build output below.
   app.use("/assets", express.static(path.resolve(process.cwd(), "assets"), { maxAge: "1h" }));
+
+  mountCanvasKit(app);
 
   if (hasWebBuild) {
     // dist/ is a mix, so the header is decided per file rather than per mount:
