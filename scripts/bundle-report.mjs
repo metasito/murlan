@@ -186,7 +186,8 @@ function renderMarkdown({ assets, deps }) {
     "- The web first load is the scripts `dist/index.html` names; everything else " +
       "Metro splits out is fetched on demand. `@shopify/react-native-skia` and " +
       "CanvasKit's loader live only in the felt's lazy chunks " +
-      "(`components/table/feltSkia.web.tsx`), and the wasm comes from jsDelivr. " +
+      "(`components/table/feltSkia.web.tsx`), and the server serves the wasm from the " +
+      "installed `canvaskit-wasm` at `CANVASKIT_URL` (`lib/canvaskit.ts`). " +
       "`npm run bundle:budget` holds the first load and the deferred JS to budgets of " +
       "their own and fails if CanvasKit reaches the first load."
   );

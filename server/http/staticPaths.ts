@@ -3,6 +3,7 @@
 // uses it to say what kind of request went unmatched without writing the path,
 // which is the client's own text.
 import path from "node:path";
+import { CANVASKIT_URL } from "../../lib/canvaskit.ts";
 
 // Metro names its build output with a 32-hex content hash — `<name>.<hash>.<ext>`
 // for assets (optionally followed by an `@2x` density suffix) and
@@ -42,7 +43,7 @@ export function unmatchedKind(
   // A URL path, so never the platform-flavoured `path.basename`: on Windows it
   // would cut `/xundle-<hash>.js` at the backslash and the deploy would not.
   const name = path.posix.basename(pathname);
-  if (STATIC_MOUNT.test(pathname) || CONTENT_HASHED.test(name) || SHELL_FILES.has(name))
+  if (STATIC_MOUNT.test(pathname) || pathname.startsWith(CANVASKIT_URL) || CONTENT_HASHED.test(name) || SHELL_FILES.has(name))
     return answeredByShell ? "shell" : "asset";
   return "other";
 }

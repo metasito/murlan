@@ -25,7 +25,7 @@ export function isExpectedNoise(text: string, url: string): boolean {
   return (
     (text.includes("401") && url.endsWith("/api/auth/me")) ||
     (text === UNAUTHORIZED && url.endsWith("/api/client-errors")) ||
-    (text === "Failed to load resource: net::ERR_FAILED" && url.startsWith(CANVASKIT_URL)) ||
+    (text === "Failed to load resource: net::ERR_FAILED" && !!URL.parse(url)?.pathname.startsWith(CANVASKIT_URL)) ||
     CANVASKIT_UNREACHABLE.has(text) ||
     READBACK_NOISE.test(text) ||
     text === OFFLINE_RESOURCE ||
