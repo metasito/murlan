@@ -1,6 +1,6 @@
 import type { TableRuntime } from "./tableRuntime.ts";
 import { OK, refuse, type Outcome, type Refusal } from "../shared/refusal.ts";
-import { confirmedThere } from "./presenceAnswer.ts";
+import { confirmedThere, knownAway } from "./presenceAnswer.ts";
 import { logger } from "../shared/logger.ts";
 import { activeGames, isShuttingDown } from "./gameRoom.ts";
 import { stopSpectatingEverywhere } from "../socket/seating.ts";
@@ -145,16 +145,20 @@ export async function startMatchAction(
   // A seat inside its grace is held for someone who is not here. Dealing them
   // a hand gives the table a player who cannot play it and whom no disconnect
   // can ever hand to a bot, because their disconnect already happened. Release
-  // the seat instead; they can rejoin the next lobby.
-  const absent = new Set(usersInLobbyGrace(roomId));
+  // the seat instead; they can rejoin the next lobby. The grace is this
+  // process's timer, armed by a sweep too, so the cluster is asked as the
+  // grace's own expiry asks: a player back in the room through another
+  // instance never cleared it here.
+  const inGrace = new Set(usersInLobbyGrace(roomId));
   // The finished match's tally, discarded before any seat leaves: releasing one
   // lowers the rematch gate, and a stale full count would deal that match one
   // more round underneath the new one being dealt here.
   if (previous) beginDeal(previous);
   try {
-    if (absent.size > 0) {
+    if (inGrace.size > 0) {
       const seated = await rt.store.rooms.getRoomPlayers(room.id);
-      for (const p of seated.filter((p) => absent.has(p.userId))) {
+      for (const p of seated.filter((p) => inGrace.has(p.userId))) {
+        if (!knownAway(await rt.presence.isAtTable(p.userId, roomId))) continue;
         await handleSeatRelease(rt, roomId, p.userId, { source: "disconnect" });
       }
     }

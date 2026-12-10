@@ -136,7 +136,7 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
   });
   bindSocketRuntime(rt);
   registerRevocation(rt);
-  registerLostPresence();
+  registerLostPresence(rt);
   registerRestoredPresence();
   registerSessionEviction(io);
   registerStopSpectating(rt);

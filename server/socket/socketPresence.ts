@@ -136,15 +136,23 @@ async function onlineList(userId: string, friends: FriendRows): Promise<OnlineLi
 }
 
 interface LostDeps {
+  rt: TableRuntime;
   userStore: Pick<typeof userStore, "updateLastSeen" | "settleLastSeen">;
   friendStore: Pick<typeof friendStore, "getFriends">;
   tellStatus: typeof friendships.tellStatus;
   shownOnlineAmong: (userIds: readonly string[]) => Promise<Set<string>>;
 }
 
-/** What a sweep's report of lost accounts does: their last_seen, then their friends' notice. */
+/** What a sweep's report of lost accounts does: their seats dropped, their last_seen, then their friends' notice. */
 export function lostPresenceHandler(deps: LostDeps): LostHandler {
-  return (userIds, leftAt, connectedAt) => {
+  return (userIds, leftAt, connectedAt, seats) => {
+    for (const [userId, roomId] of seats) {
+      void track(
+        seatDropped(deps.rt, roomId, userId, connectedAt.get(userId)?.getTime()).catch((err: unknown) =>
+          logger.error({ err, userId, roomId }, "Could not drop a swept account's seat")
+        )
+      );
+    }
     const at = leftAt ?? new Date(now());
     const read = (userId: string) => {
       const since = connectedAt.get(userId);
@@ -177,9 +185,9 @@ export function lostPresenceHandler(deps: LostDeps): LostHandler {
   };
 }
 
-/** The friends of accounts a sweep cleared, from a crashed instance or a left one, are told once, by the instance whose sweep it was. */
-export function registerLostPresence(): void {
-  onPresenceLost(lostPresenceHandler({ userStore, friendStore, tellStatus: friendships.tellStatus, shownOnlineAmong }));
+/** The accounts a sweep cleared, from a crashed instance or a left one, are handled once, by the instance whose sweep it was. */
+export function registerLostPresence(rt: TableRuntime): void {
+  onPresenceLost(lostPresenceHandler({ rt, userStore, friendStore, tellStatus: friendships.tellStatus, shownOnlineAmong }));
 }
 
 /** A peer that swept this instance during a lapse told these accounts' friends they went offline. */
@@ -194,6 +202,35 @@ export function registerRestoredPresence(): void {
       );
     }
   });
+}
+
+/**
+ * A seated socket is gone, or may be: seen by its own instance's disconnect, or by the sweep of an
+ * instance whose liveness lapsed, dead or only stalled. The seat is held under the grace its
+ * table's state calls for, whose expiry asks the cluster again. `connectedAt` is the handshake on
+ * the socket's own clock, or from a sweep the store's stamp of its connect: `seatLostAction`
+ * orders it against a rejoin's handshake across that skew, as it does between instances.
+ */
+async function seatDropped(rt: TableRuntime, roomId: string, userId: string, connectedAt: number | undefined): Promise<void> {
+  // Whether this is a round in progress, a finished table or a waiting
+  // lobby is a question about the game, which lives in one instance's
+  // memory — and not necessarily this one. Reading `activeGames` here
+  // read every table held elsewhere as a lobby and released the seat.
+  // A lobby has no game anywhere, so a process on its way out need not
+  // spend its last seconds asking.
+  const lobby = isShuttingDown() && (await roomStore.getRoomById(roomId))?.status === "waiting";
+  const seat = lobby ? { ok: false, code: "NO_LIVE_GAME" } : await rt.route({ kind: "seatLost", roomId, userId, connectedAt });
+  // Only "no game anywhere" is a lobby. `NOT_SEATED` is the owner
+  // saying the table is live and this account holds no seat at it, and
+  // `TABLE_UNREACHABLE` is nobody having answered — releasing a seat on
+  // either would be acting on a question that was never answered.
+  if (seat.code !== "NO_LIVE_GAME") return;
+
+  // No instance holds a game for this room. Nobody is mid-turn, but the
+  // seat is still theirs: releasing it on the disconnect itself made a
+  // two-second hiccup cost a player their place in a room they were
+  // waiting in.
+  await armLobbyGrace(rt, roomId, userId);
 }
 
 export function registerDisconnect({ rt, socket, userId }: HandlerContext) {
@@ -247,34 +284,7 @@ export function registerDisconnect({ rt, socket, userId }: HandlerContext) {
             return;
           }
 
-          // Whether this is a round in progress, a finished table or a waiting
-          // lobby is a question about the game, which lives in one instance's
-          // memory — and not necessarily this one. Reading `activeGames` here
-          // read every table held elsewhere as a lobby and released the seat.
-          // A lobby has no game anywhere, so a process on its way out need not
-          // spend its last seconds asking.
-          const lobby =
-            isShuttingDown() &&
-            (await roomStore.getRoomById(currentRoomId))?.status === "waiting";
-          const seat = lobby
-            ? { ok: false, code: "NO_LIVE_GAME" }
-            : await rt.route({
-                kind: "seatLost",
-                roomId: currentRoomId,
-                userId,
-                connectedAt: socket.handshake.issued,
-              });
-          // Only "no game anywhere" is a lobby. `NOT_SEATED` is the owner
-          // saying the table is live and this account holds no seat at it, and
-          // `TABLE_UNREACHABLE` is nobody having answered — releasing a seat on
-          // either would be acting on a question that was never answered.
-          if (seat.code !== "NO_LIVE_GAME") return;
-
-          // No instance holds a game for this room. Nobody is mid-turn, but the
-          // seat is still theirs: releasing it on the disconnect itself made a
-          // two-second hiccup cost a player their place in a room they were
-          // waiting in.
-          await armLobbyGrace(rt, currentRoomId, userId);
+          await seatDropped(rt, currentRoomId, userId, socket.handshake.issued);
         } catch (err) {
           logger.error({ err, userId }, "disconnect handler failed");
         } finally {

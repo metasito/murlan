@@ -238,6 +238,22 @@ describe("the host starting a match", () => {
     assert.deepEqual(seats.get(ROOM)?.map((s) => s.userId).sort(), ["ana", "carl"]);
     assert.deepEqual(usersInLobbyGrace(ROOM), []);
   });
+
+  test("deals in a player whose seat is in a grace here but who may still be in the room", async (t) => {
+    t.after(installClock(fakeClock()));
+    const { rt, seats, cluster } = useSetup(t, {
+      rooms: [roomRow({ maxPlayers: 4 })],
+      seats: [seatRows(["ana", 0], ["besi", 1], ["carl", 2])],
+    });
+    cluster.atTable.set("besi", new Set([ROOM]));
+    cluster.atTable.set("carl", new Set([ROOM]));
+    cluster.unconfirmed.add("carl");
+    for (const userId of ["besi", "carl"]) arm("lobbyGrace", seatKey(ROOM, userId), 20_000, () => {});
+    assert.deepEqual(await startMatchAction(rt, start()), { ok: true });
+
+    assert.deepEqual(activeGames.get(ROOM)!.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
+    assert.deepEqual(seats.get(ROOM)?.map((s) => s.userId).sort(), ["ana", "besi", "carl"]);
+  });
 });
 
 describe("the host starting another match at a table whose match is over", () => {

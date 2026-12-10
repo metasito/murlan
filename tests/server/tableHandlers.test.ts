@@ -270,6 +270,15 @@ describe("a seat lost", () => {
     assert.equal(disconnects(sent).length, 1);
   });
 
+  test("mid-round, lost again while its grace already runs, tells the room nothing more", async (t) => {
+    t.after(installClock(fakeClock()));
+    const { rt, sent } = recordingRuntime();
+    live();
+    await applyTableAction(rt, gone("besi"));
+    assert.deepEqual(await applyTableAction(rt, gone("besi")), { ok: true });
+    assert.equal(disconnects(sent).length, 1, "a seat whose grace a restore armed was announced again by the loss that followed");
+  });
+
   test("mid-round is a no-op for a player back at this table", async (t) => {
     t.after(installClock(fakeClock()));
     const { rt, sent, cluster } = recordingRuntime();

@@ -25,7 +25,7 @@ import { activeGames, isShuttingDown, seatName } from "./gameRoom.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
 import { publishState, sendGameStateTo } from "./gamePersistence.ts";
 import { armTurnIfIdle, vacateSeat } from "./gameTurn.ts";
-import { disconnectGraceMs, clearDisconnectGrace, clearLobbyGrace, arm } from "./gameTimers.ts";
+import { disconnectGraceMs, clearDisconnectGrace, clearLobbyGrace, arm, pending } from "./gameTimers.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
 import { reclaim } from "./seatLedger.ts";
 import { announceRejoin, armLobbyGrace } from "../socket/socketTable.ts";
@@ -117,6 +117,8 @@ async function seatLostAction(
   const seat = seatOfUser(game.playerMap, userId);
   if (seat === null) return { ok: false, code: "NOT_SEATED" };
 
+  // A restore that found the seat empty armed it already, and the sweep's loss that woke it follows.
+  if (!game.gameState.roundOver && pending("disconnect", userId)) return OK;
   if (!game.gameState.roundOver) {
     // Distinct from losing: the hand was still running when they went.
     trackEvent("game.abandoned", userId, {
