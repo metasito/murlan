@@ -68,7 +68,8 @@ function linearly(a: Box, b: Rect, overcount: number | undefined, drift = 0, cap
   if (capped && Math.abs(a.w - b.w) <= drift + TOLERANCE) return true;
   const hinted = text.drawn - text.linear;
   if (Math.abs(hinted) > HINT_PER_GLYPH * [...text.words].length) return false;
-  if (capped && a.w < b.w && a.w - hinted >= b.w) return true;
+  if (text.drawn > a.w + TOLERANCE) return false;
+  if (capped && a.w < b.w && a.w - hinted >= b.w && Math.abs(a.w - text.drawn) <= TOLERANCE) return true;
   const [drawn, solved] = [a.w - hinted, b.w - overcount];
   return drawn <= solved + drift + TOLERANCE && solved - drawn <= unpriced(text) + drift + TOLERANCE;
 }

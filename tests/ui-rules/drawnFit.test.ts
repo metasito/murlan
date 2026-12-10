@@ -91,6 +91,7 @@ describe("the drawn fits see what they are for", () => {
     assert.ok(fits.line(name(90), room, held));
     assert.ok(!fits.line(name(90), room, { ...held, capped: false }));
     assert.ok(!fits.line(name(86, words(90)), room, held), "cut short of its words");
+    assert.ok(!fits.line(name(88, words(90)), room, held), "cut by less than its hint");
     assert.ok(!fits.line(name(88, words(88, 89)), room, held), "words that fit the room at linear advances are not held to it");
     const budget = HINT_PER_GLYPH * [..."online1i1fj0a6llel"].length;
     assert.ok(!fits.line(name(84, words(84, 84 + budget + 1)), room, held), "hinted past the budget");
