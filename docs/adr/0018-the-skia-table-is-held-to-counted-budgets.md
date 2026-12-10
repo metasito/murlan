@@ -74,6 +74,30 @@ The owner can overrule it in a pull request that touches only the targets.
    such work is wall time, and decision 1 rules that out. Script ms stays in the annotation for a
    person to compare.
 4. **DPR 1 only.** At DPR 3, SwiftShader had not finished the rest window after six minutes.
+5. **The document's size is counted too** (amended 2026-12-10, #2191). Each window also holds:
+   - `domNodes`, the elements in the document;
+   - `transformed`, those of them whose computed `transform` is not `none`, by the same predicate
+     as `tests/e2e/webPerf.spec.ts`.
+
+   Each is the most of five samples: frames 15, 75, 135 and 195, a quarter-second into the
+   viewer's throw and each bot's, and the window's last. The samples' own style reads are taken
+   out of the annotation's script and task ms. Measured on `c4ac06f1` (main after #2198), on
+   this gate's table, in three unplanted runs on one machine:
+
+   | Window | Count | Budget | Floor | Measured |
+   |---|---|---|---|---|
+   | rest | `domNodes` | 1089 | 545 | 1079 every run |
+   | rest | `transformed` | 288 | 144 | 280 every run |
+   | turn | `domNodes` | 1308 | 654 | 1298 every run |
+   | turn | `transformed` | 354 | 177 | 344 every run |
+
+   - **The headroom is under one card.** A face card is 15 elements and a back is 17
+     (`docs/WEB-PERF.md` § What a card costs in the document), so ten elements over the measured
+     count fails one more card. A plant of one transformed `View` inside every card's box added 30
+     elements at rest and 33 through the turn. It passed a 3% `domNodes` budget (1,111 and 1,336)
+     and failed this one in all four counts. `transformed` keeps about 3%: eight and ten.
+   - **The floor is half the budget.** A count that reads fewer has not seen the table. A plant
+     that counted a selector matching nothing read 0 and failed all four floors.
 
 ## Consequences
 
@@ -82,3 +106,7 @@ The owner can overrule it in a pull request that touches only the targets.
 - The counts are near-deterministic but not exact: turn card writes vary by 76 between runs, and
   turn draws per frame by 0.16. Each budget leaves about 3% for that jitter, so a regression smaller
   than that passes.
+- The document counts read the same in every run, so their headroom is not for jitter. It is less
+  than one card. A change that adds a wrapper to every card, or one more card's worth of elements,
+  moves these budgets in a pull request of its own, and so does a change that adds a transformed
+  layer to a handful of views.

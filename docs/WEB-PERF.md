@@ -317,7 +317,9 @@ three bots answering. Each window is held to `tests/e2e/helpers/skiaPerfBudgets.
 - `readPixels` calls;
 - style writes anywhere under `game-root`;
 - through the turn, style writes inside the cards, between a floor and a ceiling;
-- the frames the felt drew in: at rest a ceiling, through the turn a floor.
+- the frames the felt drew in: at rest a ceiling, through the turn a floor;
+- the elements in the document (`domNodes`) and those a computed transform moves (`transformed`),
+  the most of five samples, each between a floor of half its budget and the budget.
 
 A slow runner steps the same frames as a fast one, so these counts do not move with the runner.
 
@@ -332,10 +334,10 @@ The budgets and the spec are targets (rule 52), set by
 `docs/adr/0018-the-skia-table-is-held-to-counted-budgets.md`. A budget moves in a pull request of
 its own, touching nothing under `app/`, `components/` or `lib/`, and `@rotonmeta` owns both files.
 
-Not covered yet: the document's own size. `domNodes` and `transformed` (§ The baseline, and a card's
-share in § What a card costs in the document) are counts the gate could hold beside these, but the
-budgets and the spec are targets, so they land in a pull request of their own that measures them in
-the gate's two windows and amends ADR-0018 (#2191).
+The gate's `domNodes` and `transformed` are read on its own table (Skia felt, DPR 1, seed 1255), not
+the recorder's: 1,079 and 280 at rest, 1,298 and 344 through the turn, where the recorder's settled
+tables read 1,020 to 1,363 and 202 to 350. Their headroom is less than one card (§ What a card
+costs in the document).
 
 Not covered: DPR 3, where SwiftShader had not finished the rest window after six minutes. The
 recorder's 3x case (§ The Skia felt at 3x) prints figures there and holds no budget.
