@@ -218,7 +218,8 @@ describe("visibleExchangePhase", () => {
           roundsPlayed: 0,
           matchTarget: 1,
           maxPlayers: 4,
-        }, { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [] });
+          rematchVotes: [],
+        }, { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] });
         const back = unpackPersistedState(
           JSON.parse(JSON.stringify(stored))
         );

@@ -34,17 +34,24 @@ export function readPersistedPlayerMap(storedMap: unknown): Record<number, strin
 
 /**
  * The vacate bookkeeping, as the stored row carries it: Maps as `[key, value]`
- * pairs, Sets as plain arrays. Its four fields are the live collections of the
+ * pairs, Sets as plain arrays. Its fields are the live collections of the
  * same names on `OnlineGameState`, and the instance taking a table over reads
  * them from here and nowhere else — they are what make a vacated seat
- * reclaimable, the end-match vote reachable, the walkout an abandonment and the
- * takeover weak for the rest of the round (docs/GAME-RULES.md § Decisions).
+ * reclaimable, the end-match vote reachable and its tally kept, the walkout an
+ * abandonment and the takeover weak for the rest of the round
+ * (docs/GAME-RULES.md § Decisions).
  */
 export interface PersistedSeats {
   vacatedSeats: [number, { userId: string; username: string }][];
   releasedSeats: string[];
   weakSeats: number[];
   abandonedSeats: [number, string][];
+  endMatchVotes: string[];
+}
+
+/** The strings of a stored array, dropping any entry that is not one. */
+function readStrings(stored: unknown): string[] {
+  return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : [];
 }
 
 /** The pair entries of a stored Map whose values `readValue` accepts. */
@@ -64,7 +71,7 @@ function readPersistedPairs<V>(
 
 /**
  * The vacate bookkeeping from a stored row, filtered entry by entry the way
- * `readPersistedPlayerMap` is: an absent block reads back as four empty
+ * `readPersistedPlayerMap` is: an absent block reads back as empty
  * collections, which is how a row written without one restores, and a
  * malformed one never throws.
  */
@@ -80,13 +87,12 @@ function readPersistedSeats(stored: unknown): PersistedSeats {
         ? (value as { userId: string; username: string })
         : null
     ),
-    releasedSeats: Array.isArray(block.releasedSeats)
-      ? block.releasedSeats.filter((id): id is string => typeof id === "string")
-      : [],
+    releasedSeats: readStrings(block.releasedSeats),
     weakSeats: Array.isArray(block.weakSeats) ? block.weakSeats.filter(isSeat) : [],
     abandonedSeats: readPersistedPairs(block.abandonedSeats, (value) =>
       typeof value === "string" ? value : null
     ),
+    endMatchVotes: readStrings(block.endMatchVotes),
   };
 }
 
@@ -98,7 +104,7 @@ function readPersistedSeats(stored: unknown): PersistedSeats {
  * `OLDEST_GAME_SCHEMA_VERSION` on are restored, each held to the current parse.
  * Held to the stored shape by tests/server/storedShapeVersions.test.ts.
  */
-export const GAME_SCHEMA_VERSION = 13;
+export const GAME_SCHEMA_VERSION = 14;
 
 /**
  * The oldest row still restored. Raise it to GAME_SCHEMA_VERSION when a bump changes what a
@@ -135,6 +141,7 @@ export const persistedMatchSchema = z.object({
   roundsPlayed: z.number().int().min(0).catch(0).default(0),
   endedByVote: z.boolean().catch(false).default(false),
   matchOver: z.boolean({ error: "match verdict missing" }),
+  rematchVotes: z.unknown().optional().transform(readStrings),
 }, { error: "no match state" });
 
 export type PersistedMatch = z.infer<typeof persistedMatchSchema>;

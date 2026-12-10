@@ -12,6 +12,7 @@ import { castRematchVote, clearRematchVotes, isDealing, withdrawRematchVote } fr
 import { dealFirstSeatFor, openingAfter, seatsOf, startRound } from "../../lib/game/gameEngine.ts";
 import { dealRound } from "./dealRound.ts";
 import type { TableAction } from "./tableActions.ts";
+import { track } from "../shared/inFlight.ts";
 
 /**
  * Unanimous among the seats a human currently holds — a bot, or a seat whose
@@ -25,6 +26,12 @@ export function everySeatedVoted(votes: ReadonlySet<string>, game: OnlineGameSta
 
 function rematchAnswered(game: OnlineGameState): boolean {
   return everySeatedVoted(game.rematchVotes, game);
+}
+
+/** A changed tally, told to the room and written to the row, which is where the table's next owner reads it from. */
+function tallied(rt: TableRuntime, game: OnlineGameState, emit: typeof emitVoteState): void {
+  emit(rt.out.room(game.roomId), game);
+  void track(rt.writers.persistGameState(game.roomId, game));
 }
 
 /** A match ended by the vote is never rematched (docs/GAME-RULES.md § Decisions). */
@@ -104,7 +111,7 @@ export async function rematchVoteAction(
 
   if (!wants) {
     withdrawRematchVote(game, userId);
-    emitVoteState(rt.out.room(roomId), game);
+    tallied(rt, game, emitVoteState);
     return OK;
   }
 
@@ -112,7 +119,7 @@ export async function rematchVoteAction(
   if (rematchRefused(game)) return refuse("REMATCH_DECLINED");
 
   castRematchVote(game, userId);
-  emitVoteState(rt.out.room(roomId), game);
+  tallied(rt, game, emitVoteState);
   if (!rematchAnswered(game)) return OK;
   return dealVotedRound(rt, game, roomId, userId);
 }
@@ -135,7 +142,7 @@ export async function endMatchVoteAction(
   if (game.vacatedSeats.size === 0) return { ok: false, code: "NO_VACANCY_TO_END" };
 
   castEndMatchVote(game, userId, wants);
-  emitEndMatchVoteState(rt.out.room(roomId), game);
+  tallied(rt, game, emitEndMatchVoteState);
   if (!wants || !everySeatedVoted(game.endMatchVotes, game)) return OK;
 
   rt.out.room(roomId).emit("game:notification", {

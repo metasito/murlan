@@ -5,7 +5,7 @@ import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { heldRoom } from "../helpers/heldRoom.ts";
-import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
+import { useMemoryTableStores, type MemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { eventually } from "../helpers/client.ts";
 import { rehydrateGame } from "../../server/game/tableLifecycle.ts";
@@ -17,9 +17,9 @@ import { aThreePlayed, seat, state } from "../support/game.ts";
 
 const ROOM = "votes-survive-restore-room";
 
-async function heldTable(t: TestContext, game: OnlineGameState) {
+/** `game` held here over `stores`, writing its row through the real writers. */
+async function heldTable(t: TestContext, { rows }: MemoryTableStores, game: OnlineGameState) {
   const { rt } = recordingRuntime({ persist: "real" });
-  const { rows } = useMemoryTableStores(t);
   await heldRoom(t, ROOM);
   activeGames.set(ROOM, game);
   t.after(() => {
@@ -59,7 +59,7 @@ describe("a vote cast before a restore", () => {
     applyOrForward(rt, { kind: "rematchVote", roomId: ROOM, userId: "alice", wants });
 
   test("for the next round is in the row, and counted by the table restored from it", async (t) => {
-    const { rt, stored, restored } = await heldTable(t, betweenRounds());
+    const { rt, stored, restored } = await heldTable(t, useMemoryTableStores(t),betweenRounds());
 
     assert.deepEqual(await rematchVote(rt, true), { ok: true });
     await eventually(() => stored()?.match.rematchVotes.includes("alice"), "the vote to reach the row");
@@ -69,7 +69,7 @@ describe("a vote cast before a restore", () => {
   });
 
   test("and then withdrawn is gone from the row, so the restore does not revive it", async (t) => {
-    const { rt, stored, restored } = await heldTable(t, betweenRounds());
+    const { rt, stored, restored } = await heldTable(t, useMemoryTableStores(t),betweenRounds());
 
     await rematchVote(rt, true);
     await eventually(() => stored()?.match.rematchVotes.includes("alice"), "the vote to reach the row");
@@ -83,6 +83,7 @@ describe("a vote cast before a restore", () => {
   test("to end the match is in the row, and counted by the table restored from it", async (t) => {
     const { rt, stored, restored } = await heldTable(
       t,
+      useMemoryTableStores(t),
       onlineTable({
         roomId: ROOM,
         roundsPlayed: 1,

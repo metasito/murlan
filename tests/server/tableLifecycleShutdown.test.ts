@@ -40,8 +40,9 @@ test("a process on its way out wakes no table, however many have a player online
       roundsPlayed: 0,
       endedByVote: false,
       matchOver: false,
+      rematchVotes: [],
     },
-    { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [] }
+    { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] }
   );
   useMemoryTableStores(t, { rows: [["orphan-room", row]] });
   const { rt, cluster } = recordingRuntime();

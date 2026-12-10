@@ -89,8 +89,9 @@ const unpackedMatch = () => ({
   roundsPlayed: 1,
   endedByVote: false,
   matchOver: false,
+  rematchVotes: [],
 });
-const noSeats = { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [] };
+const noSeats = { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] };
 
 const finishedRow = () =>
   packPersistedState(finishedHand(twoHumans(), ["player_0", "player_1"]), {}, 0, "AAAAAA", unpackedMatch(), noSeats);
