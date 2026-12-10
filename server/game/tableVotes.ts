@@ -28,10 +28,14 @@ function rematchAnswered(game: OnlineGameState): boolean {
   return everySeatedVoted(game.rematchVotes, game);
 }
 
-/** A changed tally, told to the room and written to the row, which is where the table's next owner reads it from. */
-function tallied(rt: TableRuntime, game: OnlineGameState, emit: typeof emitVoteState): void {
-  emit(rt.out.room(game.roomId), game);
+/**
+ * Writes a tally the table is left standing on: the row is where the table's next owner reads it
+ * from. A tally that deals or ends the match is not written here, or the row would land before
+ * the deal has been served.
+ */
+function standing(rt: TableRuntime, game: OnlineGameState): Outcome {
   void track(rt.writers.persistGameState(game.roomId, game));
+  return OK;
 }
 
 /** A match ended by the vote is never rematched (docs/GAME-RULES.md § Decisions). */
@@ -56,6 +60,7 @@ async function dealVotedRound(
 ): Promise<Outcome> {
   const decline = (code: "ROOM_NOT_FOUND" | "MIN_PLAYERS_REQUIRED"): Outcome => {
     emitVoteState(rt.out.room(roomId), game);
+    standing(rt, game);
     if (notifyUserId) return refuse(code);
     logger.warn({ roomId, code }, "The next round could not be dealt");
     return { ok: false, code };
@@ -111,16 +116,16 @@ export async function rematchVoteAction(
 
   if (!wants) {
     withdrawRematchVote(game, userId);
-    tallied(rt, game, emitVoteState);
-    return OK;
+    emitVoteState(rt.out.room(roomId), game);
+    return standing(rt, game);
   }
 
   // Nobody gets to restart it from the results screen after that.
   if (rematchRefused(game)) return refuse("REMATCH_DECLINED");
 
   castRematchVote(game, userId);
-  tallied(rt, game, emitVoteState);
-  if (!rematchAnswered(game)) return OK;
+  emitVoteState(rt.out.room(roomId), game);
+  if (!rematchAnswered(game)) return standing(rt, game);
   return dealVotedRound(rt, game, roomId, userId);
 }
 
@@ -142,8 +147,8 @@ export async function endMatchVoteAction(
   if (game.vacatedSeats.size === 0) return { ok: false, code: "NO_VACANCY_TO_END" };
 
   castEndMatchVote(game, userId, wants);
-  tallied(rt, game, emitEndMatchVoteState);
-  if (!wants || !everySeatedVoted(game.endMatchVotes, game)) return OK;
+  emitEndMatchVoteState(rt.out.room(roomId), game);
+  if (!wants || !everySeatedVoted(game.endMatchVotes, game)) return standing(rt, game);
 
   rt.out.room(roomId).emit("game:notification", {
     type: "info",
