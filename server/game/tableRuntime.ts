@@ -42,7 +42,10 @@ export interface Presence {
   isAtTable(userId: string, roomId: string): Promise<boolean>;
   /** Of `userIds`, who is connected and who is seated at `roomId`. Null when the store did not answer. */
   tablePresence(roomId: string, userIds: readonly string[]): Promise<{ online: Set<string>; atTable: Set<string> } | null>;
-  /** Of `userIds`, who is connected. Null when the store did not answer — never read as "nobody": the sweep disposes on it. */
+  /**
+   * Of `userIds`, who is connected. Null when the store did not answer, or one of them is connected through a
+   * peer not confirmed up, which may have died — never read as "nobody": the sweep disposes on it.
+   */
   onlineAmong(userIds: readonly string[]): Promise<Set<string> | null>;
   /**
    * Of `userIds`, those their friends are shown as online: these, and those a left instance handed to the sweep
@@ -69,10 +72,8 @@ export interface Peers {
   ownerOf(roomId: string): Promise<string | null>;
   /** The instance an account's presence entry names, null while offline; rejects when it cannot be read. */
   instanceOf(userId: string): Promise<string | null>;
-  /** Whether that instance's heartbeat was heard within the grace. */
-  heard(instance: string): boolean;
-  /** Whether that instance is connected to the cluster now; rejects when that cannot be read. */
-  stillSubscribed(instance: string): Promise<boolean>;
+  /** Whether that instance was heard within the grace and is connected to the cluster now (`RoutingPeers.up`); rejects when that cannot be read. */
+  up(instance: string): Promise<boolean>;
 }
 
 /** The only path a table's row and room-status writes take (`gamePersistence.ts` `tableWriters`). */

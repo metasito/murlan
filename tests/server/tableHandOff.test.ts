@@ -248,7 +248,7 @@ describe("a table handed off at shutdown", () => {
         return "silent";
       },
       0,
-      { ownerOf: async () => (claimed ? "deaf-peer" : null), heard: () => true, stillSubscribed: async () => true }
+      { ownerOf: async () => (claimed ? "deaf-peer" : null), up: async () => true }
     );
 
     await rt.handOffTables(1_500);
@@ -283,8 +283,7 @@ describe("a peer taken a table at its owner's shutdown", () => {
       peers: {
         on: (kind, handler) => void handlers.set(kind, handler),
         ownerOf: async () => OWNER,
-        heard: () => true,
-        stillSubscribed: async () => true,
+        up: async () => true,
         // The departing owner: it holds this peer's ask until the claim is answered, then forwards
         // the ask back here, the table's new owner, and relays the answer.
         send: async (to, message) => {

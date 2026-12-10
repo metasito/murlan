@@ -228,12 +228,11 @@ async function askOwner(rt: TableRuntime, action: TableAction): Promise<Asked> {
   if (!owner || owner === rt.peers.self) return "unowned";
   const asked = await askAt(rt, owner, action);
   if (asked !== "unanswered") return asked;
-  if (!rt.peers.heard(owner)) return "silent";
-  const subscribed = await rt.peers.stillSubscribed(owner).catch((err: unknown) => {
+  const up = await rt.peers.up(owner).catch((err: unknown) => {
     logger.warn({ err, owner }, "Could not read whether a table's owner is still connected");
     return true;
   });
-  return subscribed ? "unanswered" : "silent";
+  return up ? "unanswered" : "silent";
 }
 
 /**

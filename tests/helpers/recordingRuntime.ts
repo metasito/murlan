@@ -50,8 +50,7 @@ export function lonePeers(overrides: Partial<Peers> = {}): Peers {
     on: () => {},
     ownerOf: async () => null,
     instanceOf: async () => null,
-    heard: () => false,
-    stillSubscribed: async () => false,
+    up: async () => false,
     ...overrides,
   };
 }
@@ -72,8 +71,7 @@ export function ownedElsewhere(
   const peers: Partial<Peers> = {
     on: (kind, handler) => void handlers.set(kind, handler),
     ownerOf: async () => owner,
-    heard: (instance) => instance === owner,
-    stillSubscribed: async (instance) => instance === owner,
+    up: async (instance) => instance === owner,
     send: async (to, message) => {
       if (message.kind !== TABLE_ASK) return void sent.push({ to, message });
       const action = message.action as TableAction;

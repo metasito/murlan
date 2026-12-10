@@ -4,12 +4,14 @@ import type { Presence } from "../game/tableRuntime.ts";
 import { logger } from "../shared/logger.ts";
 import { socketRoomMap, userSocketMap } from "../game/gameRoom.ts";
 import { locate as locateInStore, shownOnline as shownInStore, type Located } from "../store/presence.ts";
+import { instanceId } from "../store/redis.ts";
+import { peerUp } from "./socketAdapter.ts";
 
 type Locate = (userIds: readonly string[], opts?: { tables?: boolean }) => Promise<Map<string, Located>>;
 type Shown = (userIds: readonly string[]) => Promise<Set<string>>;
 
 /** Answers from this instance's own sockets first: a store that cannot answer must not unseat them. */
-export function storePresence(locate: Locate = locateInStore, shown: Shown = shownInStore): Presence {
+export function storePresence(locate: Locate = locateInStore, shown: Shown = shownInStore, up: typeof peerUp = peerUp): Presence {
   return {
     async isOnline(userId) {
       if (userSocketMap.has(userId)) return true;
@@ -52,9 +54,13 @@ export function storePresence(locate: Locate = locateInStore, shown: Shown = sho
     async onlineAmong(userIds) {
       try {
         const where = await locate(userIds);
+        // Presence liveness outlives a killed peer by up to INSTANCE_TTL_MS. A peer not confirmed up is
+        // left open rather than read as gone: one between subscriptions is still live.
+        const peers = [...new Set([...where.values()].map((l) => l.instance))].filter((i) => i !== instanceId);
+        if (!(await Promise.all(peers.map(up))).every(Boolean)) return null;
         return new Set([...where.keys(), ...userIds.filter((id) => userSocketMap.has(id))]);
       } catch (err) {
-        logger.warn({ err }, "Presence unreachable");
+        logger.warn({ err }, "Presence or the cluster's subscriptions unreachable");
         return null;
       }
     },

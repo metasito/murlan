@@ -15,6 +15,8 @@ import { playRoundOut } from "../helpers/gameDriver.ts";
 import { INSTANCE_TTL_MS, HEARTBEAT_MS } from "../../server/store/presence.ts";
 import type { WireGameState, WireRoomState } from "../../shared/protocol.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
+import { activeGames } from "../../server/game/gameRoom.ts";
+import { resumeOrphanedTables } from "../../server/game/tableLifecycle.ts";
 
 const BOT_DELAY_MS = 150;
 const AFK_MS = 1_500;
@@ -105,6 +107,41 @@ describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipM
     console.log(`crashed owner: first move ${resumedMs} ms after the kill`);
 
     assert.equal(await scraped("table_takeovers_total") - takeoversBefore, 1, "the peer did not take the table over exactly once");
+  });
+
+  test("stays asleep while its only human was connected to the owner that died with it", { timeout: 60_000 }, async () => {
+    const owner = await boot(process.env.DATABASE_URL!, env);
+    owners.push(owner);
+    const onA = { url: `http://127.0.0.1:${owner.port}` } as TestServer;
+    const host = await register(onA, uniqueUsername("cos"));
+    const hostOnA = await reconnectWith(onA, host.cookie);
+    sockets.push(hostOnA);
+    const created = waitFor(hostOnA, "room:state");
+    hostOnA.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });
+    const room: WireRoomState = await created;
+    const dealt = waitFor(hostOnA, "game:state", 15_000);
+    hostOnA.emit("room:start", { fillWithBots: true });
+    await dealt;
+    await eventually(
+      async () => (await observer.query("SELECT 1 FROM active_games WHERE room_id = $1", [room.roomId])).rowCount,
+      "the deal to be persisted",
+      10_000
+    );
+    const ownerId = await eventually(() => peer.rt.peers.instanceOf(host.user.id), "the host's presence entry", 10_000);
+    await eventually(() => peer.rt.peers.up(ownerId), "the peer to hear the owner", 10_000);
+    assert.ok((await peer.rt.presence.onlineAmong([host.user.id]))?.has(host.user.id), "the host was never online to the peer");
+
+    await stopInstance(owner.child);
+    await eventually(
+      async () => (await peer.rt.presence.onlineAmong([host.user.id])) === null,
+      "the host to stop counting as connected once its instance's subscription went",
+      // Well inside the owner's liveness, which outlives the kill by INSTANCE_TTL_MS less one beat.
+      INSTANCE_TTL_MS - 2 * HEARTBEAT_MS
+    );
+    // Inside the owner's liveness, which outlives the kill by up to INSTANCE_TTL_MS: the host still has a presence entry.
+    assert.equal(await peer.rt.peers.instanceOf(host.user.id), ownerId);
+    assert.equal(await resumeOrphanedTables(peer.rt), false, "the wake read a pass it could not settle as settled, so it would not retry");
+    assert.equal(activeGames.has(room.roomId), false, "a table nobody is connected to was woken");
   });
 
   test("between rounds, runs out its next-round vote deadline at a peer", { timeout: 180_000 }, async (t) => {

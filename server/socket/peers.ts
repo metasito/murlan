@@ -4,7 +4,7 @@ import { offerToInstance, onInstanceMessage, sendToInstance } from "../store/ins
 import { instanceId } from "../store/redis.ts";
 import { tableOwnerOf } from "../store/tableOwners.ts";
 import { instancesOf, liveInstances } from "../store/presence.ts";
-import { heardFrom, stillSubscribed } from "./socketAdapter.ts";
+import { peerUp } from "./socketAdapter.ts";
 
 export function instancePeers(): Peers {
   return {
@@ -15,7 +15,6 @@ export function instancePeers(): Peers {
     on: onInstanceMessage,
     ownerOf: tableOwnerOf,
     instanceOf: async (userId) => (await instancesOf([userId])).get(userId) ?? null,
-    heard: heardFrom,
-    stillSubscribed,
+    up: peerUp,
   };
 }

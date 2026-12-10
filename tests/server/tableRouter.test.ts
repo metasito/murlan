@@ -272,17 +272,6 @@ describe("an action for a table another instance owns", () => {
     assert.equal(lock.taken, 0);
   });
 
-  test("whose owner was last heard past the grace is taken over though its subscription outlives it", async (t) => {
-    const lock = scriptLock(t, "free");
-    const { peers, asks } = ownedElsewhere(() => "silent");
-    const { rt } = recordingRuntime({ peers: { ...peers, heard: () => false, stillSubscribed: async () => true } });
-    const { value, ms } = await onFrozenClock(t, () => applyOrForward(rt, { kind: "seatLost", roomId: ROOM, userId: "ana" } as TableActionDraft));
-    assert.deepEqual(value, { ok: false, code: "NO_LIVE_GAME" });
-    assert.equal(asks.length, 1, "an owner no longer heard was not asked through its inbox");
-    assert.equal(ms, 1_500);
-    assert.equal(lock.taken, 0);
-  });
-
   test("whose owner is live but silent through every try is unreachable although its lock reads free", async (t) => {
     const lock = scriptLock(t, "free");
     const { peers } = ownedElsewhere(() => "silent");
@@ -292,13 +281,13 @@ describe("an action for a table another instance owns", () => {
     assert.equal(lock.taken, 0);
   });
 
-  test("whose owner is still heard but no longer subscribed, its lock free, is unowned after one try", async (t) => {
+  test("whose owner is not up, last heard past the grace or no longer subscribed, its lock free, is unowned after one try", async (t) => {
     const lock = scriptLock(t, "free");
     const { peers, asks } = ownedElsewhere(() => "silent");
-    const { rt } = recordingRuntime({ peers: { ...peers, stillSubscribed: async () => false } });
+    const { rt } = recordingRuntime({ peers: { ...peers, up: async () => false } });
     const { value, ms } = await onFrozenClock(t, () => applyOrForward(rt, { kind: "seatLost", roomId: ROOM, userId: "ana" } as TableActionDraft));
     assert.deepEqual(value, { ok: false, code: "NO_LIVE_GAME" });
-    assert.equal(asks.length, 1);
+    assert.equal(asks.length, 1, "an owner not up was not asked through its inbox");
     assert.equal(ms, 1_500, "not taken over on the first try");
     assert.equal(lock.taken, 0);
   });
@@ -309,7 +298,7 @@ describe("an action for a table another instance owns", () => {
     const { rt } = recordingRuntime({
       peers: {
         ...peers,
-        stillSubscribed: async () => {
+        up: async () => {
           throw new Error("Redis is down");
         },
       },
