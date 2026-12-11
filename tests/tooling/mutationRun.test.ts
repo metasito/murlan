@@ -71,7 +71,9 @@ test("every file the database-backed tests reach is cut into smaller shards than
 });
 
 test("every mutant Stryker places lands in exactly one shard, and a shard outgrows the budget only where no cut can split it", async () => {
-  const files = MUTATE.flatMap((pattern) => globSync(pattern, { cwd: repoRoot })).sort();
+  const files = MUTATE.flatMap((pattern) => globSync(pattern, { cwd: repoRoot }))
+    .map((file) => file.split(path.sep).join("/"))
+    .sort();
   let total = 0;
   for (const file of files) {
     const mutants = await placed(file);

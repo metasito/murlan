@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { connectAs, nothingArrives, reconnectWith, waitFor, waitForWhere } from "../helpers/client.ts";
-import { at, boot, stopInstance } from "../helpers/instance.ts";
+import { at, boot, NO_SIGTERM, stopInstance } from "../helpers/instance.ts";
 import { befriend } from "../helpers/friends.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { beginShutdown, isShuttingDown } from "../../server/game/gameRoom.ts";
@@ -31,7 +31,7 @@ test("a socket closed while shutting down is announced offline, and stop() waits
   assert.equal(isShuttingDown(), false, "stop() ends the shutdown the test staged, so the next server in this process boots");
 });
 
-test("a drained friend who comes back to a peer is never shown offline, and one who never comes back is, once the reconnect spread has passed", { skip: process.platform === "win32" ? "Windows has no SIGTERM: kill() ends the process outright" : hasDatabase() ? false : skipMessage(), timeout: 90_000 }, async () => {
+test("a drained friend who comes back to a peer is never shown offline, and one who never comes back is, once the reconnect spread has passed", { skip: NO_SIGTERM || (hasDatabase() ? false : skipMessage()), timeout: 90_000 }, async () => {
   const peer = await startTestServer();
   const draining = await boot(process.env.DATABASE_URL!, { SESSION_SECRET: process.env.SESSION_SECRET! });
   try {

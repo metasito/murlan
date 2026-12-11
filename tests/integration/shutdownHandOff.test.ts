@@ -11,7 +11,7 @@ import { createClient } from "redis";
 import type { ChildProcess } from "node:child_process";
 import { connectAs, DEADLINE_SCALE, eventually, reconnectWith, waitFor, waitForWhere, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
-import { boot, type Instance } from "../helpers/instance.ts";
+import { boot, NO_SIGTERM, type Instance } from "../helpers/instance.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { realClock, type Clock } from "../../server/http/clock.ts";
 import { ownershipKey, ownsRoom } from "../../server/game/gameOwnership.ts";
@@ -103,7 +103,7 @@ const exited = (child: ChildProcess) =>
     child.once("exit", (code) => resolve(code));
   });
 
-describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatabase() ? false : skipMessage() }, () => {
+describe("a graceful shutdown hands its tables to a live peer", { skip: NO_SIGTERM || (hasDatabase() ? false : skipMessage()) }, () => {
   const { clock, fireUpTo, holding } = holdingClock();
   let peer: TestServer;
   let observer: pg.Pool;
@@ -331,25 +331,28 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
     owner.child.kill("SIGTERM");
     await eventually(() => gatedAt, "the peer to reach the claim", 10_000);
     await hostGone;
-    const back = await reconnectWith(peer, host.cookie);
-    sockets.push(back);
-    const seated = waitForWhere(back, "game:state", (s) => s.viewerSeatIndex !== null && s.viewerSeatIndex !== undefined, 60_000);
-
     // The client's rejoin: an unanswered ask is asked again, and a reply that is not an answer is
     // retried on its schedule; only a verdict ends it.
     const replies: unknown[] = [];
-    const rejoined = (async () => {
-      for (const delay of [0, ...REJOIN_RETRY_DELAYS_MS]) {
-        await new Promise((r) => setTimeout(r, delay));
-        const reply = (await back
-          .timeout(ACK_MS)
-          .emitWithAck("game:rejoin", { roomId: room.roomId })
-          .catch(() => ({ ok: false, code: "UNANSWERED" }))) as { ok: boolean; code?: string };
-        replies.push(reply);
-        if (reply.ok || rejoinEnds(reply.code)) return reply;
-      }
-      return replies.at(-1);
-    })();
+    const startRejoin = async () => {
+      const back = await reconnectWith(peer, host.cookie);
+      sockets.push(back);
+      const seated = waitForWhere(back, "game:state", (s) => s.viewerSeatIndex !== null && s.viewerSeatIndex !== undefined, 60_000);
+      const rejoined = (async () => {
+        for (const delay of [0, ...REJOIN_RETRY_DELAYS_MS]) {
+          await new Promise((r) => setTimeout(r, delay));
+          const reply = (await back
+            .timeout(ACK_MS)
+            .emitWithAck("game:rejoin", { roomId: room.roomId })
+            .catch(() => ({ ok: false, code: "UNANSWERED" }))) as { ok: boolean; code?: string };
+          replies.push(reply);
+          if (reply.ok || rejoinEnds(reply.code)) return reply;
+        }
+        return replies.at(-1);
+      })();
+      return { rejoined, seated };
+    };
+    const through = await startRejoin();
 
     // Past the owner's exit, and past the presence sweep that reads its sockets as lost.
     assert.equal(await exited(owner.child), 0);
@@ -359,11 +362,20 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
     assert.equal(activeGames.has(room.roomId), false, "the hand-off was not held");
     open();
 
+    const { rejoined, seated } = through;
     assert.deepEqual(await rejoined, { ok: true }, `the rejoin through the held hand-off ended: ${JSON.stringify(replies)}`);
     const state = await seated;
     assert.ok(state.players[state.viewerSeatIndex!]!.hand.length > 0, "the rejoined seat has no hand");
     const seats = await observer.query<{ user_id: string }>("SELECT user_id FROM room_players WHERE room_id = $1", [room.roomId]);
     assert.ok(seats.rows.some((r) => r.user_id === host.user.id), "the rejoining player's seat was released");
     assert.deepEqual(usersInLobbyGrace(room.roomId), [], "a seat at a live table was held as a lobby seat");
+
+    // A second reconnect, past the sweep and with the claim landed, finds the seat as well.
+    assert.ok(activeGames.has(room.roomId), "the peer did not land the hand-off");
+    const late = await startRejoin();
+    assert.deepEqual(await late.rejoined, { ok: true }, `the reconnect after the sweep ended: ${JSON.stringify(replies)}`);
+    const lateState = await late.seated;
+    assert.ok(lateState.players[lateState.viewerSeatIndex!]!.hand.length > 0, "the reconnect after the sweep has no hand");
+    assert.deepEqual(usersInLobbyGrace(room.roomId), [], "the reconnect after the sweep left a lobby seat");
   });
 });
