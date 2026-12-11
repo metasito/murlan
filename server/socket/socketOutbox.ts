@@ -42,7 +42,7 @@ export function storePresence(locate: Locate = locateInStore, shown: Shown = sho
     }
     for (const userId of userIds) {
       const socket = userSocketMap.get(userId);
-      if (socket) at.set(userId, { connected: true, atTable: seated(socketRoomMap.get(socket)) || at.get(userId)?.atTable === true });
+      if (socket) at.set(userId, { connected: true, atTable: seated(socketRoomMap.get(socket)) });
     }
     return at;
   }
