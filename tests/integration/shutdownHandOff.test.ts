@@ -4,14 +4,14 @@
 // A is a spawned server that owns the table and is sent SIGTERM; B is this process's server, the
 // only peer, so the hand-off lands where a test can read its timers. B's clock holds every timer of
 // 15 s or more instead of arming it, so "20 s later" is a call rather than a wait.
-import { test, before, after, describe } from "node:test";
+import { test, before, after, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
 import { createClient } from "redis";
 import type { ChildProcess } from "node:child_process";
 import { connectAs, DEADLINE_SCALE, eventually, reconnectWith, waitFor, waitForWhere, type TestSocket } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
-import { boot, type Instance } from "../helpers/instance.ts";
+import { boot, NO_SIGTERM, type Instance } from "../helpers/instance.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { realClock, type Clock } from "../../server/http/clock.ts";
 import { ownershipKey, ownsRoom } from "../../server/game/gameOwnership.ts";
@@ -103,7 +103,7 @@ const exited = (child: ChildProcess) =>
     child.once("exit", (code) => resolve(code));
   });
 
-describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatabase() ? false : skipMessage() }, () => {
+describe("a graceful shutdown hands its tables to a live peer", { skip: NO_SIGTERM || (hasDatabase() ? false : skipMessage()) }, () => {
   const { clock, fireUpTo, holding } = holdingClock();
   let peer: TestServer;
   let observer: pg.Pool;
@@ -301,7 +301,12 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
     assert.equal(pending("disconnect", guest.user.id), false, "the rejoin did not clear the grace");
   });
 
-  test("a hand-off held past the owner's exit and the presence sweep leaves the player rejoining through it seated", { timeout: 260_000 }, async (t) => {
+  test("a hand-off held past the owner's exit and the presence sweep leaves the player rejoining through it seated", { timeout: 260_000 }, (t) => heldHandOff(t, "through"));
+
+  test("a player who reconnects only after the presence sweep, once the held hand-off has landed, is seated", { timeout: 260_000 }, (t) => heldHandOff(t, "after"));
+
+  /** `through`: the rejoin starts while the claim is held. `after`: it starts once the sweep has run and the claim has landed. */
+  async function heldHandOff(t: TestContext, rejoin: "through" | "after") {
     const slow = { MURLAN_AFK_TIMEOUT_MS: String(CLOCK_CEILING_MS), MURLAN_BOT_MOVE_DELAY_MS: "600000" };
     Object.assign(process.env, slow);
     t.after(() => Object.assign(process.env, env));
@@ -331,25 +336,28 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
     owner.child.kill("SIGTERM");
     await eventually(() => gatedAt, "the peer to reach the claim", 10_000);
     await hostGone;
-    const back = await reconnectWith(peer, host.cookie);
-    sockets.push(back);
-    const seated = waitForWhere(back, "game:state", (s) => s.viewerSeatIndex !== null && s.viewerSeatIndex !== undefined, 60_000);
-
     // The client's rejoin: an unanswered ask is asked again, and a reply that is not an answer is
     // retried on its schedule; only a verdict ends it.
     const replies: unknown[] = [];
-    const rejoined = (async () => {
-      for (const delay of [0, ...REJOIN_RETRY_DELAYS_MS]) {
-        await new Promise((r) => setTimeout(r, delay));
-        const reply = (await back
-          .timeout(ACK_MS)
-          .emitWithAck("game:rejoin", { roomId: room.roomId })
-          .catch(() => ({ ok: false, code: "UNANSWERED" }))) as { ok: boolean; code?: string };
-        replies.push(reply);
-        if (reply.ok || rejoinEnds(reply.code)) return reply;
-      }
-      return replies.at(-1);
-    })();
+    const startRejoin = async () => {
+      const back = await reconnectWith(peer, host.cookie);
+      sockets.push(back);
+      const seated = waitForWhere(back, "game:state", (s) => s.viewerSeatIndex !== null && s.viewerSeatIndex !== undefined, 60_000);
+      const rejoined = (async () => {
+        for (const delay of [0, ...REJOIN_RETRY_DELAYS_MS]) {
+          await new Promise((r) => setTimeout(r, delay));
+          const reply = (await back
+            .timeout(ACK_MS)
+            .emitWithAck("game:rejoin", { roomId: room.roomId })
+            .catch(() => ({ ok: false, code: "UNANSWERED" }))) as { ok: boolean; code?: string };
+          replies.push(reply);
+          if (reply.ok || rejoinEnds(reply.code)) return reply;
+        }
+        return replies.at(-1);
+      })();
+      return { rejoined, seated };
+    };
+    const through = rejoin === "through" ? await startRejoin() : null;
 
     // Past the owner's exit, and past the presence sweep that reads its sockets as lost.
     assert.equal(await exited(owner.child), 0);
@@ -359,11 +367,13 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: hasDatab
     assert.equal(activeGames.has(room.roomId), false, "the hand-off was not held");
     open();
 
-    assert.deepEqual(await rejoined, { ok: true }, `the rejoin through the held hand-off ended: ${JSON.stringify(replies)}`);
+    if (!through) await eventually(() => activeGames.has(room.roomId), "the peer to land the hand-off", 10_000);
+    const { rejoined, seated } = through ?? (await startRejoin());
+    assert.deepEqual(await rejoined, { ok: true }, `the rejoin after the held hand-off ended: ${JSON.stringify(replies)}`);
     const state = await seated;
     assert.ok(state.players[state.viewerSeatIndex!]!.hand.length > 0, "the rejoined seat has no hand");
     const seats = await observer.query<{ user_id: string }>("SELECT user_id FROM room_players WHERE room_id = $1", [room.roomId]);
     assert.ok(seats.rows.some((r) => r.user_id === host.user.id), "the rejoining player's seat was released");
     assert.deepEqual(usersInLobbyGrace(room.roomId), [], "a seat at a live table was held as a lobby seat");
-  });
+  }
 });
