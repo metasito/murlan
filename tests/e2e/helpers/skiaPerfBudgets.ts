@@ -31,6 +31,6 @@ export interface WindowBudget {
  * bakes its target's two ends offscreen, each read back to the CPU, and a rested table copies end B once. The rest window is unchanged.
  */
 export const BUDGETS = {
-  rest: { feltFrames: 89, glDrawsPerFrame: 5.1, canvas2dDraws: 1580, offscreenDraws: 0, readPixels: 0, styleWrites: 0, domNodes: 1089, domNodesFloor: 971, transformed: 288, transformedFloor: 252 },
-  turn: { glDrawsPerFrame: 35.5, canvas2dDraws: 11854, offscreenDraws: 12, readPixels: 8, styleWrites: 17700, cardStyles: 16800, cardStylesFloor: 400, domNodes: 1309, domNodesFloor: 1169, transformed: 354, transformedFloor: 310 },
+  rest: { feltFrames: 89, glDrawsPerFrame: 5.1, canvas2dDraws: 1580, offscreenDraws: 0, readPixels: 0, styleWrites: 0, domNodes: 1089, domNodesFloor: 698, transformed: 288, transformedFloor: 117 },
+  turn: { glDrawsPerFrame: 35.5, canvas2dDraws: 11854, offscreenDraws: 12, readPixels: 8, styleWrites: 17700, cardStyles: 16800, cardStylesFloor: 400, domNodes: 1309, domNodesFloor: 896, transformed: 354, transformedFloor: 175 },
 } as const satisfies Record<string, WindowBudget>;

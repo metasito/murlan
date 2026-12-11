@@ -92,6 +92,12 @@ The owner can overrule it in a pull request that touches only the targets.
    | turn | `domNodes` | 1309 | 1169 | 1299 |
    | turn | `transformed` | 354 | 310 | 344 |
 
+   **Floors lowered (2026-12-11, #2193).** The fans' gloss draws each end of a fan, and its spot,
+   as one picture instead of an inline SVG of every back. On that change the gate read rest 776
+   and 130, turn 996 and 194: under all four floors above. The floors went to about 90% of those,
+   in a pull request of their own before the change (rule 52): rest 698 and 117, turn 896 and 175.
+   The budgets stay where they were until the change has landed, then come down to the new counts.
+
    - **The `domNodes` headroom is under one card.** A face card is 15 elements and a back is 17
      (`docs/WEB-PERF.md` § What a card costs in the document). Ten over the measured count fails
      any added card, or a wrapper on every card.
