@@ -212,6 +212,13 @@ describe("what a reclaim tells the player about their time away", () => {
     assert.deepEqual(reclaim(game, "u-drita")?.away, { rounds: 1, points: 3, cards: 0 });
   });
 
+  test("the mark takes whether a deal is in play from the vacate's own midHand", () => {
+    const game = table({ moveLog: [play(1, 2)] });
+    vacate(game, 1, { midHand: false });
+
+    assert.deepEqual(game.vacatedSeats.get(1)?.away, { rounds: 0, moves: null });
+  });
+
   test("nothing to tell when the bot neither played nor scored", () => {
     const game = table({ moveLog: [] });
     vacate(game, 1, { midHand: true });
