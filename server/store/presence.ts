@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
+import { presenceSweepsFailed } from "../shared/metrics.ts";
 import { currentKeyspace, instanceId, openRedis, WatchError, type RedisClient } from "./redis.ts";
 import { DRAINING_SPREAD_MS } from "../../lib/reconnectDelay.ts";
 import { now } from "../http/clock.ts";
@@ -157,6 +158,8 @@ export function openPresenceStore({
     handed: (socketId: string) => `${ns}:handed:${socketId}`,
     /** Each account with an entry naming this instance, mapped to its socket here and that connect's stamp: what a sweep reads, after the entry moved too. */
     users: (of: string) => `${ns}:instance-sockets:${of}`,
+    /** An earlier version's list, a set this one never reads: it goes with its instance. */
+    oldUsers: (of: string) => `${ns}:instance-users:${of}`,
     social: (userId: string) => `${ns}:social:${userId}`,
     // A counter Redis lost restarts at 1, so a value is read against the store's lifetime too.
     socialEpoch: `${ns}:social-epoch`,
@@ -499,7 +502,7 @@ export function openPresenceStore({
       [key.instance(dead)],
       ([liveness], tx) => {
         if (liveness !== null) return null;
-        tx.sRem(key.instances, dead).del([key.users(dead), key.left(dead)]);
+        tx.sRem(key.instances, dead).del([key.users(dead), key.oldUsers(dead), key.left(dead)]);
         return true;
       },
       // Every peer that saw it lapse can run this transaction; the one whose SREM removed it reports it.
@@ -570,7 +573,10 @@ export function openPresenceStore({
       if (!sweepsPeers) return;
       if (live.has(member) || leaving.has(member)) continue;
       // One member's keys failing, a wrong type left by another version among them, must not stop the sweep of those after it.
-      await sweep(member).catch((err: unknown) => logger.warn({ err, member }, "Could not sweep a dead instance"));
+      await sweep(member).catch((err: unknown) => {
+        presenceSweepsFailed.inc();
+        logger.warn({ err, member }, "Could not sweep a dead instance");
+      });
     }
   }
 

@@ -16,7 +16,7 @@ import type { TableRuntime } from "./tableRuntime.ts";
 import { emitEndMatchVoteState } from "./tableBroadcasts.ts";
 import { payload } from "../shared/payload.ts";
 import { OK, type Outcome } from "../shared/refusal.ts";
-import { armSeatAsking, confirmedThere } from "./presenceAnswer.ts";
+import { armSeatAsking, asking, confirmedThere } from "./presenceAnswer.ts";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
 import { trackEvent } from "../shared/events.ts";
@@ -118,7 +118,7 @@ async function seatLostAction(
   if (seat === null) return { ok: false, code: "NOT_SEATED" };
 
   // A restore that found the seat empty armed it already, and the sweep's loss that woke it follows.
-  if (!game.gameState.roundOver && pending("disconnect", userId)) return OK;
+  if (!game.gameState.roundOver && pending("disconnect", userId) && !asking("disconnect", userId)) return OK;
   if (!game.gameState.roundOver) {
     // Distinct from losing: the hand was still running when they went.
     trackEvent("game.abandoned", userId, {

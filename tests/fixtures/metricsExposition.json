@@ -129,6 +129,13 @@
       ]
     }
   },
+  "presence_sweeps_failed_total": {
+    "type": "counter",
+    "help": "Sweeps of a dead instance that failed part-way or outright, each retried on the next beat",
+    "samples": {
+      "presence_sweeps_failed_total": []
+    }
+  },
   "store_misconfigured_total": {
     "type": "counter",
     "help": "Checks that found the key-value store unlike deploy/runtime.json's, by what differed",

@@ -128,6 +128,11 @@ new Gauge({
   },
 });
 
+export const presenceSweepsFailed = new Counter({
+  name: "presence_sweeps_failed_total",
+  help: "Sweeps of a dead instance that failed part-way or outright, each retried on the next beat",
+});
+
 export const storeMisconfigured = new Counter({
   name: "store_misconfigured_total",
   help: "Checks that found the key-value store unlike deploy/runtime.json's, by what differed",

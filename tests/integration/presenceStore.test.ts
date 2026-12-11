@@ -21,6 +21,7 @@ import { activeGames } from "../../server/game/gameRoom.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { startRound } from "../../lib/game/gameEngine.ts";
 import { settleInFlight } from "../../server/shared/inFlight.ts";
+import { scraped } from "../helpers/scrape.ts";
 
 describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, () => {
   const redisUrl = process.env.REDIS_URL!;
@@ -555,9 +556,11 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
 
     dead.close();
     await probe.del(c.key(`instance:${dead.id}`));
+    const failed = await scraped("presence_sweeps_failed_total");
     await peer.beat();
 
     assert.deepEqual(reported, ["ines"], "a dead instance after the set was never swept");
+    assert.equal((await scraped("presence_sweeps_failed_total")) - failed, 1, "the sweep that failed was not counted");
     assert.equal(await probe.sIsMember(c.key("instances"), "old-version"), 0, "an earlier version's list is read by this one");
     assert.equal(await probe.exists(c.key("instance-users:old-version")), 0, "an earlier version's list outlived its instance");
   });
