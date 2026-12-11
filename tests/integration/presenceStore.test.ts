@@ -520,16 +520,22 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     dead.seat("s-old", "room-h");
     await eventually(async () => (await probe.exists(c.key("table:s-old"))) === 1, "the seat");
     await eventually(async () => (await peer.locate(["hana"])).get("hana")?.socket === "s-old", "the first connection's entry");
+    const firstAt = BigInt((await probe.get(c.key("online:hana")))!.split("|")[2]!);
     peer.record("hana", "s-new");
     await eventually(async () => (await peer.locate(["hana"])).get("hana")?.socket === "s-new", "the reconnect's entry");
-    const reported: [string[], [string, string][]][] = [];
-    peer.onLost((ids, _, __, seats) => reported.push([ids, [...seats]]));
+    const reported: [string[], [string, string][], number | undefined][] = [];
+    peer.onLost((ids, _, connectedAt, seats) => reported.push([ids, [...seats], connectedAt.get("hana")?.getTime()]));
 
     dead.close();
     await probe.del(c.key(`instance:${dead.id}`));
     await Promise.all([peer.beat(), peer.beat()]);
 
-    assert.deepEqual(reported, [[[], [["hana", "room-h"]]]], "the seat was held for good, reported twice, or its account told offline");
+    // Stamped with the old socket's connect, so a seat lost there is ordered behind a rejoin from the new one.
+    assert.deepEqual(
+      reported,
+      [[[], [["hana", "room-h"]], Number(firstAt / 1000n)]],
+      "the seat was held for good, reported twice or unstamped, or its account told offline"
+    );
     assert.equal(await probe.exists(c.key("table:s-old")), 0);
     assert.equal((await peer.locate(["hana"])).get("hana")?.socket, "s-new", "the account's new entry was swept");
   });
