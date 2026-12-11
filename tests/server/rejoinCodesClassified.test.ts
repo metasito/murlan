@@ -18,13 +18,32 @@ const OFF_THE_REJOIN_PATH = new Set(["CLIENT_OUTDATED"]);
 /** Stands for a shorthand `code` the scan cannot resolve: classified nowhere, so the test fails on it. */
 const UNRESOLVED = "<a shorthand code with no declaration in scope>";
 
-/** Every binding named `name` in `scope`: a `const` read for its literals; a parameter or a destructured one forwards a code from elsewhere. */
-function declaredIn(scope: ts.Node, name: string): { initializers: (ts.Expression | undefined)[]; forwarded: boolean } {
+const owningFunction = (node: ts.Node): ts.Node | undefined => {
+  let p = node.parent;
+  while (p && !ts.isFunctionLike(p)) p = p.parent;
+  return p;
+};
+
+/**
+ * Every binding named `name` in `scope` that `use` can see, one owned by the module or by a function
+ * enclosing `use`: a `const` read for its literals; a parameter or a destructured one forwards a code
+ * from elsewhere.
+ */
+function declaredIn(scope: ts.Node, use: ts.Node, name: string): { initializers: (ts.Expression | undefined)[]; forwarded: boolean } {
+  const enclosing = new Set<ts.Node>();
+  for (let p = use.parent; p; p = p.parent) enclosing.add(p);
+  const visible = (node: ts.Node): boolean => {
+    const owner = owningFunction(node);
+    return owner === undefined || enclosing.has(owner);
+  };
   const initializers: (ts.Expression | undefined)[] = [];
   let forwarded = false;
   const visit = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name) initializers.push(node.initializer);
-    if ((ts.isParameter(node) || ts.isBindingElement(node)) && ts.isIdentifier(node.name) && node.name.text === name) forwarded = true;
+    const named = (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)) && ts.isIdentifier(node.name) && node.name.text === name;
+    if (named && visible(node)) {
+      if (ts.isVariableDeclaration(node)) initializers.push(node.initializer);
+      else forwarded = true;
+    }
     ts.forEachChild(node, visit);
   };
   visit(scope);
@@ -59,7 +78,7 @@ function producedCodes(source: string, fileName: string, within?: string): strin
       for (const c of literals(node.initializer)) found.add(c);
     }
     if (ts.isShorthandPropertyAssignment(node) && node.name.text === "code") {
-      const { initializers, forwarded } = declaredIn(root, "code");
+      const { initializers, forwarded } = declaredIn(root, node, "code");
       if (initializers.length === 0 && !forwarded) found.add(UNRESOLVED);
       for (const c of initializers.flatMap(literals)) found.add(c);
     }
@@ -115,6 +134,13 @@ test("every `code` bound in the scope is read, and a shorthand `code` bound nowh
   assert.deepEqual(misclassified(producedCodes(unbound, "x.ts", "f"), (c) => c), [UNRESOLVED]);
   const forwarded = "function f({ code }: { code: string }) { return { ok: false, code }; }";
   assert.deepEqual(producedCodes(forwarded, "x.ts", "f"), []);
+});
+
+test("a `code` bound in a function the shorthand is not inside does not resolve it", () => {
+  const sibling = 'function decoy(code: string) { return code; } function f() { return { ok: false, code }; }';
+  assert.deepEqual(producedCodes(sibling, "x.ts"), [UNRESOLVED]);
+  const nested = 'function f() { const g = ({ code }: { code: string }) => code; const h = () => { const code = "X"; return code; }; return { ok: false, code }; }';
+  assert.deepEqual(producedCodes(nested, "x.ts", "f"), [UNRESOLVED]);
 });
 
 test("a transient code mapped to a verdict is flagged", () => {
