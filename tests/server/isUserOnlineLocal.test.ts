@@ -67,6 +67,20 @@ test("an account on a peer not both heard and subscribed leaves the answer open:
   assert.deepEqual([...(await presence.onlineAmong(["on-live", "nowhere"]))!], ["on-live"]);
 });
 
+test("a read naming accounts on three peers asks which are up once, for all three", async () => {
+  const asked: unknown[] = [];
+  const presence = storePresence(
+    async (ids) => new Map(ids.map((id) => [id, { instance: `peer-${id}`, socket: `s-${id}` }])),
+    undefined,
+    async (instances: readonly string[]) => {
+      asked.push(instances);
+      return new Set(instances);
+    }
+  );
+  assert.equal((await presence.tablePresence("room", ["a", "b", "c", "a"]))?.online.size, 3);
+  assert.deepEqual(asked, [["peer-a", "peer-b", "peer-c"]], "the peers were asked about one at a time");
+});
+
 test("a seat on a killed peer, its entry not yet swept, is neither connected nor gone in all four answers", async () => {
   const ROOM = "room-elsewhere";
   const at = new Map([["on-killed", "killed"], ["on-unreadable", "unreadable"], ["on-live", "live"]]);

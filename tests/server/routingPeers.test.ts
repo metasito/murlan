@@ -60,6 +60,20 @@ test("an instance is up only while it is both heard within the grace and subscri
   await assert.rejects(peers.up("instance-a", 1, unreadable), /Redis is down/);
 });
 
+test("which of several instances are up is one read of the subscriptions, and none while none is heard", async () => {
+  const peers = new RoutingPeers();
+  let reads = 0;
+  const subscribed = async () => {
+    reads++;
+    return new Set(["uid-a", "uid-b"]);
+  };
+  for (const name of ["a", "b", "c"]) peers.heard(`uid-${name}`, beat(`instance-${name}`), 0);
+  assert.deepEqual([...(await peers.upAmong(["instance-a", "instance-b", "instance-c", "instance-never-heard"], 1, subscribed))].sort(), ["instance-a", "instance-b"]);
+  assert.equal(reads, 1);
+  assert.deepEqual([...(await peers.upAmong(["instance-never-heard"], 1, subscribed))], []);
+  assert.equal(reads, 1, "the subscriptions were read with no instance heard");
+});
+
 test("an instance that says it is leaving is forgotten at once", () => {
   const peers = new RoutingPeers();
   peers.heard("uid-a", beat("instance-a"), 0);
