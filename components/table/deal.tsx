@@ -12,11 +12,11 @@ import { CardView } from "@/components/CardView";
 import { BACK_SCALE, CARD_BACK_H, CARD_BACK_W } from "@/components/cardFaceModel";
 import { Layer, Motion } from "@/lib/theme";
 import { withdraw } from "@/lib/device/feedback";
-import { stampChange, startOf, useDuring, whenIdle } from "@/lib/motion";
+import { useDuring } from "@/lib/motion";
 import { handCountOf } from "@/shared/protocol";
 import type { Seating, TableLayout } from "@/components/tableLayout";
 import type { HandDeal } from "@/components/table/hand";
-import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs, dealHoldMs } from "@/lib/timeline/dealTimeline";
+import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs } from "@/lib/timeline/dealTimeline";
 import { armGateWatchdog, gateForced } from "@/components/table/gateForced";
 import { dealLegs, dealSlotOf, dealSlots, legAt, type DealLeg } from "@/components/table/dealSlots";
 import { dealBreath, dealFlight, dealPose } from "@/components/table/dealPose";
@@ -46,7 +46,7 @@ interface Deal {
  * A fresh deal is a round nobody has opened yet. The first one waits out the
  * table's own entry beat, where the server's deal gate places it
  * (`DEAL_GATE_OFFSET_MS`); a later one, dealt onto a table already standing,
- * starts as soon as `DealFlights` lets it.
+ * starts at once.
  */
 export function useDeal({
   layout,
@@ -65,7 +65,7 @@ export function useDeal({
   dealing: boolean;
   /** The latest deal, kept once it lands: a view keyed by it mounts afresh on each deal, whatever it already held. */
   key: number;
-  /** The deal's own clock, ms since its zero; -1 until `DealFlights` starts it, which may be some frames after it mounts. */
+  /** The deal's own clock, ms since its first frame; -1 before it. `DealFlights` steps it. */
   clock: SharedValue<number>;
   startMs: number;
   endMs: number;
@@ -159,10 +159,7 @@ function DealtBack({ legs, scale, clock }: { legs: readonly DealLeg[]; scale: nu
   );
 }
 
-/** `due` is -1 until the first held frame fixes it, `ms` after `from` (`stampChange` at mount) on the frame clock. */
-interface Hold { idle: SharedValue<boolean>; due: SharedValue<number>; ms: number; from: number }
-
-function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, hold: Hold, startMs: number, endMs: number, started: (at: number) => void, landed: () => void) {
+function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, startMs: number, endMs: number, started: (at: number) => void, landed: () => void) {
   return (frame: FrameInfo) => {
     "worklet";
     if (clock.value >= endMs) {
@@ -173,13 +170,8 @@ function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, ho
       return false;
     }
     if (origin.value < 0) {
-      if (!hold.idle.value) {
-        if (hold.due.value < 0) hold.due.value = startOf(frame.timestamp, hold.from) + hold.ms;
-        if (frame.timestamp < hold.due.value) return true;
-      }
-      // A hold run out on a late frame starts at its due time, so the frame's lateness cannot push the deal's end.
-      origin.value = hold.due.value < 0 ? frame.timestamp : Math.min(frame.timestamp, hold.due.value);
-      scheduleOnRN(started, origin.value + startMs);
+      origin.value = frame.timestamp;
+      scheduleOnRN(started, frame.timestamp + startMs);
     }
     clock.value = frame.timestamp - origin.value;
     if (clock.value >= endMs) {
@@ -192,10 +184,9 @@ function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, ho
 
 /**
  * The opponents' hands leaving the pile, round-robin, all on the deal's one clock, drawn by as
- * few backs as legs are ever in the air at once. Its clock starts in the first idle period after
- * the commit that mounts it and the hand, or `dealHoldMs` after that mount. On that frame it reports
- * `onStarted(at)`, when the first card will leave in `performance.now()` ms, so the cue is sent
- * ahead; `onLanded` when the last lands, and its frame callback goes idle.
+ * few backs as legs are ever in the air at once. On its first frame it reports `onStarted(at)`,
+ * when the first card will leave in `performance.now()` ms, so the cue is sent ahead; `onLanded`
+ * when the last lands, and its frame callback goes idle.
  */
 export function DealFlights({ cards, scale, clock, startMs, endMs, onStarted, onLanded }: {
   cards: readonly DealLeg[];
@@ -207,12 +198,8 @@ export function DealFlights({ cards, scale, clock, startMs, endMs, onStarted, on
   onLanded: () => void;
 }) {
   const origin = useSharedValue(-1);
-  const holdMs = dealHoldMs(startMs);
-  const idle = useSharedValue(holdMs === 0);
-  const due = useSharedValue(-1);
-  const [step] = useState(() => dealStepper(clock, origin, { idle, due, ms: holdMs, from: stampChange() }, startMs, endMs, onStarted, onLanded));
+  const [step] = useState(() => dealStepper(clock, origin, startMs, endMs, onStarted, onLanded));
   useDuring(step, true);
-  useEffect(() => whenIdle(() => idle.set(true)), [idle]);
   useEffect(() => () => withdraw("deal"), []);
   const slots = useMemo(() => dealSlots(cards), [cards]);
   return (

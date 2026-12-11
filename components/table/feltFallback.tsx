@@ -2,7 +2,6 @@
 // and rail, lit once per lamp target into one DOM canvas, with no per-frame lighting.
 import { useEffect, useRef } from "react";
 import type { FeltStops } from "@/lib/cosmetics";
-import { whenIdle } from "@/lib/motion";
 import { DESIGN, LIGHT_ABOVE, lightUniforms, type LampTarget, type Pool } from "./lampRig";
 import { drawsOnGpu } from "./drawsOnGpu";
 import { CLOTH_GLSL, clothUniforms, LIT_GLSL, opaquePlane, QUAD_GLSL, WEAVE_GLSL, WEAVE_PLANES, weaveUniforms, type ClothUniforms } from "./feltShader";
@@ -179,8 +178,13 @@ function bakeLater(r: ClothRenderer, key: string, width: number, height: number,
     else if (!steps.next().done) schedule();
   };
   const schedule = () => {
-    const cancel = whenIdle(step);
-    r.pending = { key, cancel: () => (cancel(), steps.return()) };
+    if (typeof requestIdleCallback === "function") {
+      const id = requestIdleCallback(step);
+      r.pending = { key, cancel: () => (cancelIdleCallback(id), steps.return()) };
+    } else {
+      const id = setTimeout(step);
+      r.pending = { key, cancel: () => (clearTimeout(id), steps.return()) };
+    }
   };
   schedule();
 }

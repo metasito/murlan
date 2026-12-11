@@ -1,9 +1,24 @@
 // When each dealt card leaves the pile and lands, against the lantern mockup's `dealRun` (#1262).
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { DEAL_GATE_OFFSET_MS, DEAL_HOLD_MARGIN_MS, dealArrivalsMs, dealEndMs, dealHoldMs, dealLeaveMs } from "../../lib/timeline/dealTimeline.ts";import { gateMs } from "../../lib/timeline/turnGates.ts";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs, dealLeaveMs } from "../../lib/timeline/dealTimeline.ts";
+import { gateMs } from "../../lib/timeline/turnGates.ts";
 import { Motion } from "../../lib/tokens.ts";
 import { dealSlotOf } from "../../components/table/dealSlots.ts";
+import { blankComments, sourcesUnder } from "../helpers/sourceScan.ts";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const PLACED_BY = new Set(["DEAL_GATE_OFFSET_MS", "deal.offsetMs"]);
+
+/** The offset every `dealEndMs` call outside its own module passes, as `file: argument`. */
+function dealEndOffsets(sources: [string, string][]): string[] {
+  return sources
+    .filter(([file]) => file !== "lib/timeline/dealTimeline.ts")
+    .flatMap(([file, src]) => [...blankComments(src).matchAll(/dealEndMs\(([^(),]+),\s*([^()]+?)\)/g)].map((m) => `${file}: ${m[2]!.trim()}`))
+    .sort();
+}
 
 describe("the deal's schedule", () => {
   for (const players of [2, 3, 4]) {
@@ -31,19 +46,20 @@ describe("the deal's schedule", () => {
     assert.equal(dealEndMs([], 0), 0);
   });
 
-  test("a deal held its whole wait for an idle table still ends a real margin before the server's deal gate", () => {
-    assert.ok(DEAL_HOLD_MARGIN_MS >= 10 * 16, `a margin of ${DEAL_HOLD_MARGIN_MS} ms is not one a network can sit in`);
-    assert.ok(dealHoldMs(0) > 0, "a later deal gets no wait at all");
-    for (const offset of [0, 100, DEAL_GATE_OFFSET_MS - DEAL_HOLD_MARGIN_MS - 1]) {
-      assert.ok(dealHoldMs(offset) > 0, `offset ${offset} holds nothing, so says nothing here`);
-      const end = dealEndMs([13, 13], offset + dealHoldMs(offset));
-      assert.ok(end + DEAL_HOLD_MARGIN_MS <= gateMs(["deal"], [13, 13], false), `offset ${offset}: ends at ${end}, gate at ${gateMs(["deal"], [13, 13], false)}`);
-    }
+  test("the server's deal gate places the deal the table's entry beat in", () => {
+    assert.equal(DEAL_GATE_OFFSET_MS, Motion.duration.reveal);
+    assert.equal(gateMs(["deal"], [13, 14, 13, 14], false), dealEndMs([13, 14, 13, 14], DEAL_GATE_OFFSET_MS));
   });
 
-  test("the first deal, behind the entry beat the gate already waits out, holds nothing", () => {
-    assert.equal(dealHoldMs(DEAL_GATE_OFFSET_MS), 0);
-    assert.equal(DEAL_GATE_OFFSET_MS, Motion.duration.reveal);
+  test("every deal's end is placed by DEAL_GATE_OFFSET_MS or the deal's own offset, never a copy of the step", () => {
+    const offsets = dealEndOffsets(sourcesUnder(ROOT, ["app", "components", "context", "lib", "server", "shared"]));
+    assert.ok(offsets.length >= 3, `found only ${offsets.join(", ") || "none"}: the turn gates, the exchange's give arming and the table each place one`);
+    assert.deepEqual(offsets.filter((o) => !PLACED_BY.has(o.split(": ")[1]!)), []);
+  });
+
+  test("probe: a deal end placed by its own copy of the step is caught", () => {
+    const planted = dealEndOffsets([["lib/timeline/planted.ts", "const end = dealEndMs(counts, Motion.duration.reveal);"]]);
+    assert.deepEqual(planted, ["lib/timeline/planted.ts: Motion.duration.reveal"]);
   });
   test("ends after every seat's last card has landed", () => {
     for (const players of [2, 3, 4]) {
