@@ -35,16 +35,16 @@ export class RoutingPeers {
     return false;
   }
 
-  /** Whether `instance`'s uid is among `uids`, the adapter uids subscribed now; forgets every instance whose is not. */
+  /** Whether `instance`'s uid is among `uids`, the adapter uids subscribed now. */
   subscribed(instance: string, uids: ReadonlySet<string>): boolean {
-    for (const [name, { uid }] of this.named) if (!uids.has(uid)) this.named.delete(name);
-    return this.named.has(instance);
+    const peer = this.named.get(instance);
+    return peer !== undefined && uids.has(peer.uid);
   }
 
   /**
    * Heard within the grace and subscribed now. False is not proof it is gone: one just booted is not
-   * heard yet, and one between subscriptions is heard but not subscribed. Reads the subscriptions
-   * only for one heard, and rejects when they cannot be read.
+   * heard yet, and one between subscriptions is heard but not subscribed, until it resubscribes.
+   * Reads the subscriptions only for one heard, and rejects when they cannot be read.
    */
   async up(instance: string, at: number, subscribedNow: () => Promise<ReadonlySet<string>>): Promise<boolean> {
     return this.heardFrom(instance, at) && this.subscribed(instance, await subscribedNow());
