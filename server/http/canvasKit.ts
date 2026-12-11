@@ -5,6 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import zlib from "node:zlib";
 import { CANVASKIT_URL, CANVASKIT_VERSION } from "../../lib/canvaskit.ts";
+import { pickEncoding } from "./negotiate.ts";
 
 const SKIA_PACKAGE = createRequire(import.meta.url).resolve("@shopify/react-native-skia/package.json");
 const YEAR_S = 31_536_000;
@@ -42,8 +43,7 @@ export function mountCanvasKit(app: express.Application, dir = canvasKitDir(), e
   const cache = new Map<string, Promise<Buffer>>();
   app.get(`${CANVASKIT_URL}canvaskit.wasm`, async (req, res, next) => {
     try {
-      // One at a time: given several, `acceptsEncodings` picks by the client's order, and browsers list gzip before br.
-      const encoding = ["br", "gzip"].find((e) => req.acceptsEncodings(e) === e) ?? "identity";
+      const encoding = pickEncoding(req) ?? "identity";
       const make = encoded[encoding];
       const cached = (): Promise<Buffer> => {
         const made = make!().catch((err: unknown) => {

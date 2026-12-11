@@ -123,7 +123,7 @@ function setupBodyParsing(app: express.Application) {
 function setDistCacheControl(res: Response, filePath: string) {
   res.setHeader(
     "Cache-Control",
-    CONTENT_HASHED.test(path.basename(filePath).replace(/\.(br|gz)$/, ""))
+    CONTENT_HASHED.test(path.basename(filePath))
       ? "public, max-age=31536000, immutable"
       : "no-cache"
   );
@@ -154,10 +154,10 @@ function configureWebBuild(app: express.Application) {
   mountCanvasKit(app);
 
   if (hasWebBuild) {
+    app.use(servePrecompressed(distPath));
     // dist/ is a mix, so the header is decided per file rather than per mount:
     // most of it is content-hashed, three files (index.html, favicon.ico,
     // metadata.json) are not.
-    app.use(servePrecompressed(distPath));
     app.use(express.static(distPath, { setHeaders: setDistCacheControl }));
     // Catch-all: any non-API path not matched by static files gets index.html (SPA routing)
     app.get("*path", (req: Request, res: Response, next: NextFunction) => {
