@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { card as c } from "../support/game.ts";
 import { buildCombination, cardIdsInLegalPlays, type Card } from "../../lib/game/gameEngine.ts";
 
-const over = (pile: Card[] | null, hand: Card[], mustInclude: Card | null = null) =>
-  [...cardIdsInLegalPlays(hand, { toBeat: pile && buildCombination(pile), mustInclude })].sort();
+const over = (toBeat: Card[] | null, hand: Card[], mustInclude: Card | null = null) =>
+  [...cardIdsInLegalPlays(hand, { toBeat: toBeat && buildCombination(toBeat), mustInclude })].sort();
 const ids = (cards: Card[]) => cards.map((card) => card.id).sort();
 
 test("J♠ is as playable over 10♦ as J♦", () => {
@@ -28,20 +28,20 @@ test("every jack is in some triple over three 10s", () => {
 
 test("both 10s finish a straight over 5-to-9", () => {
   const hand = [c("6", "spades"), c("7", "diamonds"), c("8", "hearts"), c("9", "clubs"), c("10", "spades"), c("10", "hearts")];
-  const pile = [c("5", "clubs"), c("6", "diamonds"), c("7", "clubs"), c("8", "diamonds"), c("9", "hearts")];
-  assert.deepEqual(over(pile, hand), ids(hand));
+  const toBeat = [c("5", "clubs"), c("6", "diamonds"), c("7", "clubs"), c("8", "diamonds"), c("9", "hearts")];
+  assert.deepEqual(over(toBeat, hand), ids(hand));
 });
 
 test("a royal straight of each suit answers a lower royal", () => {
   const hearts = (["4", "5", "6", "7", "8"] as const).map((rank) => c(rank, "hearts"));
   const spades = (["4", "5", "6", "7", "8"] as const).map((rank) => c(rank, "spades"));
-  const pile = (["3", "4", "5", "6", "7"] as const).map((rank) => c(rank, "clubs"));
-  assert.deepEqual(over(pile, [...hearts, ...spades]), ids([...hearts, ...spades]));
+  const toBeat = (["3", "4", "5", "6", "7"] as const).map((rank) => c(rank, "clubs"));
+  assert.deepEqual(over(toBeat, [...hearts, ...spades]), ids([...hearts, ...spades]));
 });
 
 test("over a royal straight nothing short of a higher royal is playable", () => {
-  const pile = (["3", "4", "5", "6", "7"] as const).map((rank) => c(rank, "clubs"));
-  assert.deepEqual(over(pile, [c("4", "hearts"), c("5", "spades"), c("6", "hearts"), c("7", "hearts"), c("8", "hearts"), c("2", "clubs")]), []);
+  const toBeat = (["3", "4", "5", "6", "7"] as const).map((rank) => c(rank, "clubs"));
+  assert.deepEqual(over(toBeat, [c("4", "hearts"), c("5", "spades"), c("6", "hearts"), c("7", "hearts"), c("8", "hearts"), c("2", "clubs")]), []);
 });
 
 test("the opening card admits only the cards that can go with it", () => {

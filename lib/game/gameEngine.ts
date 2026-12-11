@@ -582,7 +582,7 @@ export function getAllValidPlays(hand: Card[], demand: TableDemand): Combination
   return validPlays(hand, demand.toBeat, demand.mustInclude ? [demand.mustInclude] : []);
 }
 
-/** The ids of the cards in `hand` that some legal play answering `demand` holds. */
+/** Turn-blind, as `getAllValidPlays` is: whether the seat is on move stays the caller's to ask. */
 export function cardIdsInLegalPlays(hand: Card[], demand: TableDemand): Set<string> {
   const required = demand.mustInclude ? [demand.mustInclude] : [];
   const held = new Set(validPlays(hand, demand.toBeat, required).flatMap((play) => play.cards.map((card) => card.id)));
