@@ -1,8 +1,8 @@
 // tests/engine/turnSchedule.test.ts — who acts next, after which gates, and against which deadline.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyMove, buildCombination, createDeck, startRound, type GameState } from "../../lib/game/gameEngine.ts";
-import { BOT_THINK_MS, turnSchedule, type Gate, type TableKind, type TurnAction } from "../../lib/game/turnSchedule.ts";
+import { applyMove, buildCombination, createDeck, startRound, TURN_TIMEOUT_MS, type GameState } from "../../lib/game/gameEngine.ts";
+import { BOT_THINK_MS, isOfflineClock, OFFLINE_CLOCKS, offlineTurnSeconds, turnSchedule, type Gate, type TableKind, type TurnAction } from "../../lib/game/turnSchedule.ts";
 import { aThreePlayed } from "../support/game.ts";
 
 const SEATS = [0, 1, 2, 3].map((i) => ({ name: `S${i}`, type: "human" as const, id: `player_${i}` }));
@@ -118,4 +118,16 @@ test("both Jokers is the round that holds no exchange to give", () => {
 
 test("a round that is over has nobody on move", () => {
   assert.equal(turnSchedule({ ...played(), roundOver: true }, "online", () => true), null);
+});
+
+test("the offline clock runs the online deadline, twice it, or not at all", () => {
+  assert.deepEqual(
+    OFFLINE_CLOCKS.map((clock) => [clock, offlineTurnSeconds(clock)]),
+    [["standard", TURN_TIMEOUT_MS / 1000], ["relaxed", (2 * TURN_TIMEOUT_MS) / 1000], ["off", null]]
+  );
+});
+
+test("a stored offline clock is one of the three, or it is ignored", () => {
+  for (const clock of OFFLINE_CLOCKS) assert.equal(isOfflineClock(clock), true);
+  for (const junk of ["Relaxed", "", 2, null, undefined, {}]) assert.equal(isOfflineClock(junk), false, String(junk));
 });
