@@ -1,27 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
-import { send, type IntentOutcome } from "@/lib/sendIntent";
+import { INTENT_ACK_TIMEOUT_MS, send, type IntentOutcome } from "@/lib/sendIntent";
 import type { Socket } from "@/lib/socket";
 import { readTableHandles, storeTableHandles, type TableHandles } from "@/lib/tableHandles";
 import type { ServerPayload, WireGameState, WireRoomState } from "@/shared/protocol";
-import { NOT_AN_ANSWER, REJOIN_RETRY_DELAYS_MS, rejoinEnds } from "@/shared/rejoin";
+import { notAnAnswer, rejoinEnds, rejoinRetryIn } from "@/shared/rejoin";
 
-// The `room:rejoin` rejections that mean the seat is gone for good (see the
-// handler in server/socket/socketRooms.ts). `room:error` carries no room id, so the code is
-// the only thing that separates the answer to an outstanding rejoin from an
-// error about an action inside a room the player is still sitting in — and only
-// the first may take the lobby down with it.
-const TERMINAL_ROOM_REJOIN_CODES = new Set([
-  "ROOM_NOT_FOUND",
-  "NOT_IN_ROOM",
-  "GAME_ALREADY_STARTED",
-  "ROOM_FULL",
-  "SEAT_HELD",
-  "INVALID_PAYLOAD",
-]);
-
-const ANY_CODE_ANSWERS: ReadonlySet<string> = new Set();
+const ANY_CODE_ANSWERS = (): boolean => false;
 
 export type RejoinVerdict = "stale" | "retrying" | "ended" | "exhausted";
+
+/** What a `room:error` is to the lobby rejoin: its end, a refusal already shown in this run, or news. */
+export type RoomErrorReading = "ends" | "told" | "tell";
 
 /** The schedule ran out: on `cause`, the last refusal, or with every ask unanswered when it is null. */
 export type RejoinSpent = { cause: ServerPayload | null };
@@ -40,17 +29,21 @@ export interface Rejoin {
   /** The table is gone: no handle may bring it back, and nothing is outstanding. */
   release(): void;
   /**
-   * What a `game:rejoin_failed` means: `stale` when it does not answer the attempt outstanding,
+   * What a `game:rejoin_failed` means: `stale` when it names no room or not the one outstanding,
    * `ended` on a verdict, `retrying` when the next step of the schedule is armed, `exhausted`
    * when the steps are spent — nothing is outstanding then, the handles are kept, and `onSpent`
    * has been told. `onNothingSent` runs if an armed retry finds nothing left to ask for.
    */
   failed(refusal: ServerPayload & { roomId?: string }, onNothingSent: () => void): RejoinVerdict;
   /**
-   * Whether a `room:error` with `code` is the refusal of the outstanding `room:rejoin`. Sound only
-   * because every new room request calls `cancelLobby` first: `room:error` carries no tag.
+   * `ends` when a `room:error` with `code` refuses the outstanding `room:rejoin` for good; `told` when
+   * it is a refusal that run asks again on, and the same one was already shown since the last room
+   * intent. Sound only because every new room request calls `cancelLobby` first and every room intent
+   * `roomIntentSent`: `room:error` carries no tag.
    */
-  lobbyRefused(code: string | undefined): boolean;
+  roomError(code: string | undefined): RoomErrorReading;
+  /** A room intent other than the rejoin was sent: its refusal may share a code with the rejoin's, and is shown. */
+  roomIntentSent(): void;
   /** A new room request was sent: no later `room:error` answers the `room:rejoin`. */
   cancelLobby(): void;
 }
@@ -74,6 +67,8 @@ export function useRejoin(
   const requestedRoomIdRef = useRef<string | null>(null);
   const rejoiningCodeRef = useRef<string | null>(null);
   const stepRef = useRef(0);
+  const runStartedAtRef = useRef(0);
+  const toldCodesRef = useRef(new Set<string>());
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const askSeqRef = useRef(0);
   const spentRef = useRef(false);
@@ -116,10 +111,10 @@ export function useRejoin(
     (onSilence: () => void): boolean => {
       // A disconnected socket's silence is left to the `connect` handler. `noAnswer` are the
       // refusals that count as silence: none for `game:rejoin`, whose refusals reach `failed`.
-      const asked = (outcome: Promise<IntentOutcome>, noAnswer = ANY_CODE_ANSWERS): true => {
+      const asked = (outcome: Promise<IntentOutcome>, noAnswer: (code: string) => boolean = ANY_CODE_ANSWERS): true => {
         const seq = ++askSeqRef.current;
         void outcome.then(({ ok, code }) => {
-          if (ok || (code && !noAnswer.has(code)) || seq !== askSeqRef.current || !socket?.connected) return;
+          if (ok || (code && !noAnswer(code)) || seq !== askSeqRef.current || !socket?.connected) return;
           if (requestedRoomIdRef.current ?? rejoiningCodeRef.current) onSilence();
         });
         return true;
@@ -158,7 +153,7 @@ export function useRejoin(
         : stored.waitingCode;
       if (waitingCode) {
         rejoiningCodeRef.current = waitingCode;
-        return asked(send(socket, "room:rejoin", { code: waitingCode }, { retry: false }), NOT_AN_ANSWER);
+        return asked(send(socket, "room:rejoin", { code: waitingCode }, { retry: false }), notAnAnswer);
       }
       return false;
     },
@@ -169,7 +164,7 @@ export function useRejoin(
     (onNothingSent: () => void, cause: ServerPayload | null): boolean => {
       const arm = (nothingSent: () => void, why: ServerPayload | null): boolean => {
         if (retryTimerRef.current) return true;
-        const delay = REJOIN_RETRY_DELAYS_MS[stepRef.current];
+        const delay = rejoinRetryIn(stepRef.current, performance.now() - runStartedAtRef.current, INTENT_ACK_TIMEOUT_MS);
         if (delay === undefined) {
           spend(why);
           return false;
@@ -188,6 +183,8 @@ export function useRejoin(
 
   const attempt = useCallback((): boolean => {
     stepRef.current = 0;
+    runStartedAtRef.current = performance.now();
+    toldCodesRef.current = new Set();
     unspend();
     return ask(() => schedule(() => {}, null));
   }, [ask, schedule, unspend]);
@@ -199,17 +196,27 @@ export function useRejoin(
 
   const failed = useCallback(
     (refusal: ServerPayload & { roomId?: string }, onNothingSent: () => void): RejoinVerdict => {
-      if (refusal.roomId && refusal.roomId !== requestedRoomIdRef.current) return "stale";
+      if (!refusal.roomId || refusal.roomId !== requestedRoomIdRef.current) return "stale";
       if (rejoinEnds(refusal.code)) return "ended";
       return schedule(onNothingSent, refusal) ? "retrying" : "exhausted";
     },
     [schedule]
   );
 
-  const lobbyRefused = useCallback((code: string | undefined) => {
-    if (!rejoiningCodeRef.current || !TERMINAL_ROOM_REJOIN_CODES.has(code ?? "")) return false;
-    rejoiningCodeRef.current = null;
-    return true;
+  const roomError = useCallback((code: string | undefined): RoomErrorReading => {
+    if (!rejoiningCodeRef.current) return "tell";
+    if (rejoinEnds(code)) {
+      rejoiningCodeRef.current = null;
+      return "ends";
+    }
+    if (!code || !notAnAnswer(code)) return "tell";
+    if (toldCodesRef.current.has(code)) return "told";
+    toldCodesRef.current.add(code);
+    return "tell";
+  }, []);
+
+  const roomIntentSent = useCallback(() => {
+    toldCodesRef.current = new Set();
   }, []);
 
   const cancelLobby = useCallback(() => {
@@ -240,7 +247,7 @@ export function useRejoin(
   );
 
   return useMemo(
-    () => ({ attempt, answered, hold, release, failed, lobbyRefused, cancelLobby }),
-    [attempt, answered, hold, release, failed, lobbyRefused, cancelLobby]
+    () => ({ attempt, answered, hold, release, failed, roomError, roomIntentSent, cancelLobby }),
+    [attempt, answered, hold, release, failed, roomError, roomIntentSent, cancelLobby]
   );
 }

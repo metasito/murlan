@@ -16,7 +16,7 @@ import type {
   RoomSetVisibilitySchema,
 } from "../../shared/socketSchemas.ts";
 import type { ServerCode } from "../shared/payload.ts";
-import { NOT_AN_ANSWER } from "../../shared/rejoin.ts";
+import { notAnAnswer } from "../../shared/rejoin.ts";
 import { teamsSizeRefusal } from "./socketTable.ts";
 import { logger } from "../shared/logger.ts";
 import { OK, refuse, type Outcome } from "../shared/refusal.ts";
@@ -132,7 +132,7 @@ export async function spectateRoomIntent(
 
   const admitted = await port.table({ kind: "spectate", roomId: room.id, userId: port.userId });
   if (!admitted.ok) {
-    if (NOT_AN_ANSWER.has(admitted.code)) return admitted;
+    if (notAnAnswer(admitted.code)) return admitted;
     return admitted.code === "ALREADY_IN_ROOM" ? refuse("ALREADY_IN_ROOM") : refuse("GAME_NOT_FOUND");
   }
 

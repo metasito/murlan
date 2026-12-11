@@ -365,6 +365,12 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   );
   const rejoin = useRejoin(socket, userId, roomRef, gameStateRef, seatLossRef, onRejoinSpent);
 
+  const reclaimSeat = useCallback(() => {
+    if (seatLossRef.current !== "vacated") return;
+    setLeftTable("reclaiming");
+    if (!rejoin.attempt()) setLeftTable("vacated");
+  }, [rejoin, setLeftTable]);
+
   // Nothing else asks again while the socket stays up, so the way back stays on screen until used.
   useEffect(() => {
     if (!rejoinSpent) return;
@@ -373,11 +379,15 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       title: t("onlineGame.rejoinStalledTitle"),
       message: rejoinSpent.cause ? translateServerPayload(rejoinSpent.cause) : t("onlineGame.rejoinUnanswered"),
       sticky: true,
-      onPress: () => rejoin.attempt(),
+      // A spent reclaim left the seat `vacated`, which no rejoin asks for unless it is reclaimed.
+      onPress: () => {
+        if (seatLossRef.current === "vacated") reclaimSeat();
+        else rejoin.attempt();
+      },
     };
     showNotification(notice);
     return () => withdrawNotification(notice);
-  }, [rejoinSpent, rejoin, showNotification, withdrawNotification]);
+  }, [rejoinSpent, rejoin, reclaimSeat, showNotification, withdrawNotification]);
 
   const refuse = useCallback((payload: ServerPayload) => {
     const surface = gameStateRef.current ? "table" : roomRef.current ? "room" : "lobby";
@@ -471,13 +481,14 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       // player no longer holds: the lobby on screen is a roster the server has
       // already dropped them from, so it goes with the error rather than
       // leaving them waiting on a game they are not in.
-      if (rejoin.lobbyRefused(payload.code)) resetTable();
+      const reading = rejoin.roomError(payload.code);
+      if (reading === "ends") resetTable();
       // `spectateRoom` claims the flag before the server has answered, and a
       // refusal is the only answer some attempts ever get. Left set it would
       // send `room:unspectate` for the next table the player actually sits at,
       // which releases nothing — the seat stays occupied and keeps being dealt.
       setIsSpectator(false);
-      refuse(payload);
+      if (reading !== "told") refuse(payload);
     };
 
     const onGameState = (
@@ -793,6 +804,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
    */
   const deliver = useCallback(
     <E extends IntentEvent>(event: E, ...args: SendArgs<E>) => {
+      if (event.startsWith("room:")) rejoin.roomIntentSent();
       return send(socket, event, ...args).then((outcome) => {
         if (undelivered(outcome)) {
           notifyError(t(event.startsWith("game:") ? "game.moveNotDelivered" : "room.requestNotDelivered"), {
@@ -802,7 +814,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         return outcome;
       });
     },
-    [socket, notifyError]
+    [socket, notifyError, rejoin]
   );
 
   const createRoom = useCallback((gameMode: "free_for_all" | "teams", maxPlayers: number) => {
@@ -914,12 +926,6 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     const state = gameStateRef.current;
     if (state) void deliver("game:exchange_give_card", { cardId, turn: state.turn }).then(catchUpIfStale);
   }, [deliver, catchUpIfStale]);
-
-  const reclaimSeat = useCallback(() => {
-    if (seatLossRef.current !== "vacated") return;
-    setLeftTable("reclaiming");
-    if (!rejoin.attempt()) setLeftTable("vacated");
-  }, [rejoin, setLeftTable]);
 
   const sendReaction = useCallback((emoji: string) => {
     deliver("game:reaction", { emoji });

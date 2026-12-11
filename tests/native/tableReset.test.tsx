@@ -70,7 +70,10 @@ describe('a table torn down', () => {
     },
     {
       what: 'given up on by a rejoin',
-      run: () => live.deliver('game:rejoin_failed', { code: 'GAME_NOT_FOUND', message: 'Game not found' }),
+      run: async () => {
+        await live.deliver('connect');
+        await live.deliver('game:rejoin_failed', { roomId: 'R1', code: 'GAME_NOT_FOUND', message: 'Game not found' });
+      },
       differs: { rejoinFailed: true },
     },
   ];
@@ -135,7 +138,7 @@ describe('the listener effect', () => {
     await act(async () => {
       void result.current.joinRoom('ABCD');
     });
-    await live.deliver('game:rejoin_failed', { code: 'GAME_NOT_FOUND', message: 'Game not found' });
+    await live.deliver('game:rejoin_failed', { roomId: 'R1', code: 'GAME_NOT_FOUND', message: 'Game not found' });
 
     const EVENTS = ['game:state', 'room:state', 'game:rejoin_failed', 'room:error'];
     for (const event of EVENTS) {
