@@ -44,7 +44,7 @@ test("a seat is kept for a player back at the table on another instance", async 
   });
   const released = t.mock.method(roomStore, "releaseSeat", async () => null);
   const { rt } = recordingRuntime({
-    presence: storePresence(async () => new Map([[USER, { instance: "elsewhere", socket: "s", table: ROOM }]]), undefined, async () => true),
+    presence: storePresence(async () => new Map([[USER, { instance: "elsewhere", socket: "s", table: ROOM }]]), undefined, async (instances) => new Set(instances)),
   });
 
   const asked = t.mock.method(rt.presence, "isAtTable");
@@ -66,7 +66,7 @@ test("a seat is kept for a player at the table through a peer not confirmed up, 
   });
   const released = t.mock.method(roomStore, "releaseSeat", async () => null);
   const { rt } = recordingRuntime({
-    presence: storePresence(async () => new Map([[USER, { instance: "unconfirmed", socket: "s", table: ROOM }]]), undefined, async () => false),
+    presence: storePresence(async () => new Map([[USER, { instance: "unconfirmed", socket: "s", table: ROOM }]]), undefined, async () => new Set()),
   });
   const asked = t.mock.method(rt.presence, "isAtTable");
 

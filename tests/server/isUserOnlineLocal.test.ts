@@ -21,7 +21,7 @@ test("a user with no socket here is offline when the store does not answer", asy
 });
 
 test("a user with no socket here is online when the store has an entry for them on a peer that is up", async () => {
-  const presence = storePresence(async (ids) => new Map(ids.map((id) => [id, { instance: "b", socket: "s" }])), undefined, async () => true);
+  const presence = storePresence(async (ids) => new Map(ids.map((id) => [id, { instance: "b", socket: "s" }])), undefined, async (instances) => new Set(instances));
   assert.equal(await presence.isOnline("elsewhere"), true);
 });
 
@@ -49,7 +49,7 @@ test("an account with a socket here sits where that socket does: a store entry s
     userSocketMap.delete(USER);
     socketRoomMap.delete("local-socket");
   });
-  const presence = storePresence(async (ids) => new Map(ids.map((id) => [id, { instance: "killed", socket: "s-old", table: "room-before" }])), undefined, async () => false);
+  const presence = storePresence(async (ids) => new Map(ids.map((id) => [id, { instance: "killed", socket: "s-old", table: "room-before" }])), undefined, async () => new Set());
   assert.equal(await presence.isAtTable(USER, "room-before"), false);
   const table = await presence.tablePresence("room-before", [USER]);
   assert.deepEqual([...table!.online], [[USER, true]]);
@@ -61,7 +61,7 @@ test("an account on a peer not both heard and subscribed leaves the answer open:
   const presence = storePresence(
     async (ids) => new Map(ids.flatMap((id) => (at.has(id) ? [[id, { instance: at.get(id)!, socket: `s-${id}` }]] : []))),
     undefined,
-    async (instance) => instance === "live"
+    async (instances) => new Set(instances.filter((instance) => instance === "live"))
   );
   assert.equal(await presence.onlineAmong(["on-unconfirmed", "on-live"]), null);
   assert.deepEqual([...(await presence.onlineAmong(["on-live", "nowhere"]))!], ["on-live"]);
@@ -72,7 +72,7 @@ test("a read naming accounts on three peers asks which are up once, for all thre
   const presence = storePresence(
     async (ids) => new Map(ids.map((id) => [id, { instance: `peer-${id}`, socket: `s-${id}` }])),
     undefined,
-    async (instances: readonly string[]) => {
+    async (instances) => {
       asked.push(instances);
       return new Set(instances);
     }
@@ -87,9 +87,9 @@ test("a seat on a killed peer, its entry not yet swept, is neither connected nor
   const presence = storePresence(
     async (ids) => new Map(ids.flatMap((id) => (at.has(id) ? [[id, { instance: at.get(id)!, socket: `s-${id}`, table: ROOM }]] : []))),
     undefined,
-    async (instance) => {
-      if (instance === "unreadable") throw new Error("subscriptions unreadable");
-      return instance === "live";
+    async (instances) => {
+      if (instances.includes("unreadable")) throw new Error("subscriptions unreadable");
+      return new Set(instances.filter((instance) => instance === "live"));
     }
   );
   for (const seat of ["on-killed", "on-unreadable"]) {
