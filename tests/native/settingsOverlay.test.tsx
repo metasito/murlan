@@ -73,8 +73,13 @@ describe('settings modal', () => {
     expect(screen.getByText('clock:relaxed')).toBeTruthy();
     await fireEvent.press(within(screen.getByLabelText(locale['settings.turnClockA11yLabel'])).getByLabelText(locale['settings.turnClockOff']));
     expect(screen.getByText('clock:off')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText(timed(locale['settings.turnClockStandard'], 'standard')));
     await view.unmount();
+
+    const next = await mount();
+    expect(await screen.findByText('clock:off')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(timed(locale['settings.turnClockStandard'], 'standard')));
+    expect(screen.getByText('clock:standard')).toBeTruthy();
+    await next.unmount();
   });
 
   it('puts the delete-account control inside a scroll view', async () => {
