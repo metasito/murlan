@@ -55,7 +55,8 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
   const { track } = baked;
   const shapes = useMemo(() => silhouettes(cards, boxW, w, h), [cards, boxW, w, h]);
   const streaks = useMemo(() => placed.map((p) => streakPose(baked.ends, p, { w: w / s, h: h / s })), [baked, placed, w, h, s]);
-  const pictures = useMemo(() => [0, 1].map((end) => pictureOf(streakXml(end, shapes, cards, streaks, s, w, h, boxW, boxH))), [shapes, cards, streaks, s, w, h, boxW, boxH]);
+  const frame = useMemo(() => ({ w: Math.ceil(boxW + 2 * w), h: Math.ceil(boxH + 2 * w) }), [boxW, boxH, w]);
+  const pictures = useMemo(() => [0, 1].map((end) => pictureOf(streakXml(end, shapes, cards, streaks, s, w, h, boxW, boxH, frame))), [shapes, cards, streaks, s, w, h, boxW, boxH, frame]);
   const spot = useMemo(() => spotOf(baked, placed, cards, shapes, s, w, h), [baked, placed, cards, shapes, s, w, h]);
   const motion = useMemo(
     () => (reduceMotion ? [] : [fadeA(track.sway, ambientHold?.(1)), track.keyframes, spotSlide(track.sway, spot.slide, s, spot.rot, ambientHold?.(1))].map((keyframes) => ambient({ keyframes, duration: track.duration }))),
@@ -116,18 +117,20 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
   }, [reduceMotion, gaveUp, track, tracks, fadeANode, fadeBNode, spotNode]);
 
   const radius = CardGloss.spot.radius * s;
+  const side = Math.ceil(2 * radius);
+  const blob = useMemo(() => blobOf(side / radius), [side, radius]);
   return (
     <View testID="card-gloss" pointerEvents="none" style={[StyleSheet.absoluteFill, (live || gaveUp) && styles.live]} {...a11yHidden()}>
       {pictures.map((picture, end) => (
         <Animated.View key={end} ref={end ? fadeBNode : fadeANode} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: end ? lean : 1 - lean }, motion[end]]}>
           <View pointerEvents="none" style={tilt}>
-            <View pointerEvents="none" style={[{ position: "absolute", left: -w, top: -w, width: boxW + 2 * w, height: boxH + 2 * w }, picture]} />
+            <View pointerEvents="none" style={[{ position: "absolute", left: -w, top: -w, width: frame.w, height: frame.h }, picture]} />
           </View>
         </Animated.View>
       ))}
       <View pointerEvents="none" style={tilt}>
         <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: boxW, height: boxH, ...maskOf(shapes, boxW, boxH) }}>
-          <Animated.View ref={spotNode} pointerEvents="none" style={[{ position: "absolute", left: spot.x - radius, top: spot.y - radius, width: 2 * radius, height: 2 * radius, opacity: spot.alpha }, BLOB, motion[2]]} />
+          <Animated.View ref={spotNode} pointerEvents="none" style={[{ position: "absolute", left: spot.x - radius, top: spot.y - radius, width: side, height: side, opacity: spot.alpha }, blob, motion[2]]} />
         </View>
       </View>
     </View>
@@ -190,10 +193,16 @@ function spotOf({ ends, centre }: { ends: readonly [Shown, Shown]; centre: Shown
 
 const svgUrl = (svg: string) => `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
 
-/** An SVG drawn as its box's background: one element the browser rasterises once, where the same SVG inline is an element per shape for style to walk. */
+/**
+ * An SVG drawn as its box's background: one element the browser rasterises once, where the same SVG inline is an element per shape for
+ * style to walk. Its box is whole points wide and high, its view box grown to match: the browser snaps an image's box to whole pixels and
+ * scales the picture into it, which a fractional box would shift against the backs it lights.
+ */
 const pictureOf = (svg: string): ViewStyle => ({ backgroundImage: svgUrl(svg), backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" }) as ViewStyle;
 
-const BLOB = pictureOf(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 2 2'><defs><radialGradient id='s' cx='0' cy='0' r='1' gradientUnits='userSpaceOnUse'>${stops(SPOT_STOPS)}</radialGradient></defs><circle r='1' fill='url(#s)'/></svg>`);
+/** The spot's blob, of radius 1, in a square `side` radii wide. */
+const blobOf = (side: number) =>
+  pictureOf(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 ${side} ${side}'><defs><radialGradient id='s' cx='0' cy='0' r='1' gradientUnits='userSpaceOnUse'>${stops(SPOT_STOPS)}</radialGradient></defs><circle r='1' fill='url(#s)'/></svg>`);
 
 /** The backs' silhouettes as a static CSS mask: the one clip that follows them, and that leaves the spot free to slide beneath it. */
 function maskOf(shapes: Shape[], boxW: number, boxH: number): ViewStyle {
@@ -202,7 +211,7 @@ function maskOf(shapes: Shape[], boxW: number, boxH: number): ViewStyle {
 }
 
 /** One end's streaks as a single picture: each back's band, in the back's own frame, masked by the backs painted over it. As XML, so that a rebake redraws one picture per end and no per-back element. */
-function streakXml(end: number, shapes: Shape[], cards: readonly ArcCard[], poses: readonly (readonly [StreakEnd, StreakEnd])[], s: number, w: number, h: number, boxW: number, boxH: number): string {
+function streakXml(end: number, shapes: Shape[], cards: readonly ArcCard[], poses: readonly (readonly [StreakEnd, StreakEnd])[], s: number, w: number, h: number, boxW: number, boxH: number, frame: { w: number; h: number }): string {
   const band = bandBox(w, h, CardGloss.streak.width);
   const masks = shapes
     .map((shape, i) => `<mask id='v${end}_${i}' maskUnits='userSpaceOnUse' x='${-w}' y='${-h}' width='${boxW + 2 * w}' height='${boxH + 2 * h}'>${rect(shape.rect, "#fff")}${shape.over.map((j) => rect(shapes[j]!.rect, "#000")).join("")}</mask>`)
@@ -215,7 +224,7 @@ function streakXml(end: number, shapes: Shape[], cards: readonly ArcCard[], pose
     })
     .join("");
   const gradient = `<linearGradient id='g${end}' x1='0' y1='0' x2='0' y2='1'>${stops(STREAK_STOPS)}</linearGradient>`;
-  return `<svg xmlns='http://www.w3.org/2000/svg' width='${boxW + 2 * w}' height='${boxH + 2 * w}' viewBox='${-w} ${-w} ${boxW + 2 * w} ${boxH + 2 * w}'><defs>${gradient}${masks}</defs>${bands}</svg>`;
+  return `<svg xmlns='http://www.w3.org/2000/svg' width='${frame.w}' height='${frame.h}' viewBox='${-w} ${-w} ${frame.w} ${frame.h}'><defs>${gradient}${masks}</defs>${bands}</svg>`;
 }
 
 const styles = StyleSheet.create({ live: { opacity: 0 } });

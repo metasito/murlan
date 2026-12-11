@@ -134,22 +134,26 @@ describe('the fan\'s gloss against the rig', () => {
 });
 
 describe('the fan\'s gloss in the document', () => {
-  type Node = { children: (Node | string)[] };
-  const count = (node: Node): number => 1 + node.children.reduce((n: number, c) => n + (typeof c === 'string' ? 0 : count(c)), 0);
-  const elements = async (backs: number) => {
+  type Node = { props: { style?: unknown }; children: (Node | string)[] };
+  const nodes = (node: Node): Node[] => [node, ...node.children.flatMap((c) => (typeof c === 'string' ? [] : nodes(c)))];
+  const glossOf = async (backs: number) => {
     const fan = Array.from({ length: backs }, (_, i) => ({ x: i * 12 - 12, y: 4, rot: (i - 1) * 8 }));
     const lamp = rested();
     const tracks = createGlossTracks(steppedLamp(lamp), { rest: light, light: makeMutable(light.value), ends: makeMutable(0) }, lamp.get());
     const drawnFan = fan.map((c) => ({ cx: 437 + c.x, cy: 60 + c.y, w: 24, h: 34, rot: c.rot, back: true, lift: 0, glow: 0 }));
     const { unmount } = await render(<FanGloss tracks={tracks} {...props} cards={fan} drawn={drawnFan} onCover={() => {}} />);
-    const n = count(screen.getByTestId('card-gloss', { includeHiddenElements: true }) as unknown as Node);
+    const all = nodes(screen.getByTestId('card-gloss', { includeHiddenElements: true }) as unknown as Node);
+    const images = all.map((n) => (StyleSheet.flatten(n.props.style as never) as { backgroundImage?: string } | undefined)?.backgroundImage).filter((b): b is string => !!b);
     await unmount();
-    return n;
+    const streaks = images.map((b) => decodeURIComponent(b)).filter((svg) => svg.includes('<g mask='));
+    return { elements: all.length, bands: streaks.map((svg) => svg.split('<g mask=').length - 1) };
   };
 
-  it('is as many elements for a fan of nine backs as for one of three: each end is one picture, not a tree of its backs', async () => {
-    const three = await elements(3);
-    expect(three).toBeGreaterThan(3);
-    expect(await elements(9)).toBe(three);
+  it('is as many elements for a fan of nine backs as for one of three: each end is one picture of every back, not a tree of its backs', async () => {
+    const three = await glossOf(3);
+    const nine = await glossOf(9);
+    expect(three.bands).toEqual([3, 3]);
+    expect(nine.bands).toEqual([9, 9]);
+    expect(nine.elements).toBe(three.elements);
   });
 });
