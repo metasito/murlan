@@ -2,6 +2,7 @@ import type { OnlineGameState } from "./gameRoom.ts";
 import { testOnlyEnv } from "../http/testOnlyEnv.ts";
 import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
+import { DISCONNECT_GRACE_MS } from "../../shared/rejoin.ts";
 import { BOT_THINK_MS } from "../../lib/game/turnSchedule.ts";
 import { clock, now } from "../http/clock.ts";
 import type { TurnClock, VoteState } from "../../shared/protocol.ts";
@@ -105,7 +106,7 @@ function timeoutFromEnv(name: string, defaultMs: number, ceilingMs = Infinity): 
 }
 
 export const afkTimeoutMs = () => timeoutFromEnv("MURLAN_AFK_TIMEOUT_MS", TURN_TIMEOUT_MS, CLOCK_CEILING_MS);
-export const disconnectGraceMs = () => timeoutFromEnv("MURLAN_DISCONNECT_GRACE_MS", 60_000);
+export const disconnectGraceMs = () => timeoutFromEnv("MURLAN_DISCONNECT_GRACE_MS", DISCONNECT_GRACE_MS);
 /**
  * Shorter than the in-game grace on purpose. A player who drops mid-round is
  * one everyone is already waiting for, and a minute is worth it. A seat in a

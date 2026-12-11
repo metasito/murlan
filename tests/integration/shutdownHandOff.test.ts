@@ -22,7 +22,8 @@ import type { WireGameState, WireRoomState } from "../../shared/protocol.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
 import { HEARTBEAT_MS, LEAVING_MS } from "../../server/store/presence.ts";
 import { keyspace } from "../../server/store/redis.ts";
-import { REJOIN_RETRY_DELAYS_MS, rejoinEnds } from "../../shared/rejoin.ts";
+import { rejoinEnds } from "../../shared/rejoin.ts";
+import { rejoinRun } from "../support/rejoinRun.ts";
 
 const BOT_DELAY_MS = 150;
 const AFK_MS = 400;
@@ -339,7 +340,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: NO_SIGTE
       sockets.push(back);
       const seated = waitForWhere(back, "game:state", (s) => s.viewerSeatIndex !== null && s.viewerSeatIndex !== undefined, 60_000);
       const rejoined = (async () => {
-        for (const delay of [0, ...REJOIN_RETRY_DELAYS_MS]) {
+        for (const delay of [0, ...rejoinRun()]) {
           await new Promise((r) => setTimeout(r, delay));
           const reply = (await back
             .timeout(ACK_MS)
