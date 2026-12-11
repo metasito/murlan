@@ -39,23 +39,31 @@ async function chipFit(page: Page, words: string[]) {
           const { overflowX, overflowY } = getComputedStyle(a);
           if (overflowX !== "visible" || overflowY !== "visible") clipping.push(a);
         }
-        const window_ = () => ({ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight });
-        const boxes = () => [{ name: "the window", ...window_() }, ...clipping.map((a) => ({ name: "a clipping ancestor", ...a.getBoundingClientRect().toJSON() }))];
-        // Across before scrolling, down after: scrollIntoView also scrolls an overflow-hidden box,
-        // which would bring a chip into view that no player can reach.
+        // scrollIntoView also scrolls an overflow-hidden box, which no player can: put every such
+        // axis back where a player sees it, and measure across before scrolling, down after.
+        const unscrollable = () =>
+          clipping.flatMap((a) => {
+            const { overflowX, overflowY } = getComputedStyle(a);
+            return [
+              ...(/hidden|clip/.test(overflowX) ? [{ a, axis: "scrollLeft" as const }] : []),
+              ...(/hidden|clip/.test(overflowY) ? [{ a, axis: "scrollTop" as const }] : []),
+            ];
+          });
+        for (const { a, axis } of unscrollable()) a[axis] = 0;
+        const boxes = () => [
+          { name: "the window", left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight },
+          ...clipping.map((a) => ({ name: "a clipping ancestor", ...a.getBoundingClientRect().toJSON() })),
+        ];
         const across = el.getBoundingClientRect();
         const wide = boxes().find((b) => across.left < b.left - 1 || across.right > b.right + 1);
         el.scrollIntoView({ block: "nearest", inline: "nearest" });
         const down = el.getBoundingClientRect();
         const tall = boxes().find((b) => down.top < b.top - 1 || down.bottom > b.bottom + 1);
-        const hiddenScrolled = clipping.find((a) => {
-          const { overflowX, overflowY } = getComputedStyle(a);
-          return (/hidden|clip/.test(overflowX) && a.scrollLeft > 0) || (/hidden|clip/.test(overflowY) && a.scrollTop > 0);
-        });
+        const hiddenScrolled = unscrollable().some(({ a, axis }) => a[axis] > 0);
         return {
           textWidth: Math.max(0, ...texts.map((d) => d.scrollWidth)),
           cut: texts.some((d) => d.scrollWidth > d.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1),
-          outside: wide ? `across ${wide.name}` : tall ? `down ${tall.name}` : hiddenScrolled ? "a hidden box it had to scroll" : null,
+          outside: wide ? `across ${wide.name}` : tall ? `down ${tall.name}` : hiddenScrolled ? "a box no player can scroll" : null,
         };
       })),
     });
