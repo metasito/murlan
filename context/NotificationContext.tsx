@@ -123,9 +123,10 @@ export function NotificationProvider({
       const same = (q: NotificationData) =>
         q.type === n.type && q.title === n.title && q.message === n.message;
       if (prev.some(same)) return prev;
-      const [shown, ...waiting] = [...prev, n];
-      // The banner on screen stays; the stalest of those waiting behind it go, never a sticky one,
-      // which nothing would show again.
+      // A sticky one stays until pressed, so it waits behind every other rather than holding them back.
+      const next = [...prev, n];
+      const [shown, ...waiting] = [...next.filter((q) => !q.sticky), ...next.filter((q) => q.sticky)];
+      // The stalest of those waiting go, never a sticky one, which nothing would show again.
       const excess = Math.max(0, waiting.length - (NOTIFICATION_QUEUE_MAX - 1));
       const stalest = waiting.filter((q) => !q.sticky).slice(0, excess);
       return [shown, ...waiting.filter((q) => !stalest.includes(q))];

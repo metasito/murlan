@@ -1,5 +1,6 @@
 import type { ClientToServerEvents, IntentEvent, IntentPayload, IntentReply } from "../shared/protocol.ts";
 import type { Socket } from "./socket.ts";
+import { notAnAnswer } from "../shared/rejoin.ts";
 
 /**
  * How long to wait for the server to say it heard an intent, and how many times
@@ -26,10 +27,13 @@ export type SendArgs<E extends IntentEvent> = PayloadArgs<E, { retry?: boolean }
 type InvitePayload = Parameters<ClientToServerEvents["friend:invite"]>[0];
 
 /**
- * Refusals that mean "not yet" rather than "no": the socket is between a
- * reconnect and its rejoin, or the table's instance was slow to answer.
+ * "Not yet" refusals that are still an intent's answer: a thrown attempt is forgotten by the table
+ * (`applied` in server/game/tableRouter.ts), so resending one may run part of it twice, and a rate
+ * limit refuses with a notice the player has already been shown.
  */
-const RETRYABLE_CODES: ReadonlySet<string> = new Set(["NOT_AT_A_TABLE", "TABLE_UNREACHABLE"]);
+const ANSWERS_AN_INTENT: ReadonlySet<string> = new Set(["SERVER_ERROR", "RATE_LIMITED"]);
+
+const resend = (code: string | undefined): boolean => notAnAnswer(code) && !ANSWERS_AN_INTENT.has(code ?? "");
 
 let minted = 0;
 
@@ -71,7 +75,7 @@ export type IntentOutcome = IntentReply;
  * of an intent it already applied with the first answer rather than applying it
  * again — asserted in `tests/integration/intentAcknowledged.test.ts`.
  *
- * A refusal ends it, unless it is one of `RETRYABLE_CODES`. Repeating
+ * A refusal ends it, unless `resend` says otherwise. Repeating
  * something the server has already rejected only delays telling the player.
  */
 export function sendIntent<E extends IntentEvent>(
@@ -105,7 +109,7 @@ export async function sendIntent(
         );
     });
     if (!outcome) continue;
-    if (!RETRYABLE_CODES.has(outcome.code ?? "")) return outcome;
+    if (!resend(outcome.code)) return outcome;
     last = outcome;
     if (attempt < attempts - 1) await rejoined(socket, timeoutMs);
   }
@@ -133,5 +137,5 @@ export function sendInvite(socket: Socket | null, invite: InvitePayload): Promis
 
 /** Whether the player should be told the intent never landed. */
 export function undelivered(outcome: IntentOutcome): boolean {
-  return !outcome.ok && (!outcome.code || RETRYABLE_CODES.has(outcome.code));
+  return !outcome.ok && (!outcome.code || resend(outcome.code));
 }

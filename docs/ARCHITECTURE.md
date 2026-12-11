@@ -243,9 +243,10 @@ single round.
   tell, on return, that the seat is no longer human.
 - `game:rejoin` failures reply `game:rejoin_failed`. The client leaves the room and returns
   to the lobby only on a verdict code (`rejoinEnds`, `shared/rejoin.ts`); any other code, and
-  an ask left unanswered, is asked again on `REJOIN_RETRY_DELAYS_MS`. A spent schedule, refused
-  or unanswered, keeps the seat's handles and shows a notice that stays until it is pressed,
-  and the press asks again. A seat reclaim in flight goes back to its reclaim button.
+  an ask left unanswered, is asked again on `rejoinRetryIn`, whose run ends within the
+  disconnect grace (`DISCONNECT_GRACE_MS`). A spent run, refused or unanswered, keeps the seat's
+  handles and shows a notice that stays until it is pressed, and the press asks again. A seat
+  reclaim in flight goes back to its reclaim button, and the press reclaims it.
 
 **AFK (distinct from disconnect):** a connected-but-idle player gets a 30s-default
 (`afkTimeoutMs()`) auto-pass/auto-play timer, re-armed on every turn transition: every move,
