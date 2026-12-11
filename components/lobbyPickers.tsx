@@ -5,6 +5,7 @@ import { Colors } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
 import { modeLabel } from "@/lib/modeLabel";
+import { MATCH_LENGTH_TITLE } from "@/lib/matchLengthLabel";
 import {
   MATCH_LENGTHS,
   TEAMS_PLAYER_COUNT,
@@ -107,17 +108,14 @@ export function MatchLengthPicker({
   seats: number;
 }) {
   const { t } = useTranslation();
-  const copy = (length: MatchLength) =>
-    length === "single"
-      ? { title: t("lobby.formatSingle"), detail: t("lobby.formatSingleSub") }
-      : {
-          title: t(length === "short" ? "lobby.formatShort" : "lobby.formatMatch"),
-          detail: t("lobby.formatMatchSub", { target: firstTargetFor(seats, length) }),
-        };
   return (
     <ChoiceChips
       choices={MATCH_LENGTHS.map((length) => {
-        const { title, detail } = copy(length);
+        const title = t(MATCH_LENGTH_TITLE[length]);
+        const detail =
+          length === "single"
+            ? t("lobby.formatSingleSub")
+            : t("lobby.formatMatchSub", { target: firstTargetFor(seats, length) });
         return {
           value: length,
           label: title,

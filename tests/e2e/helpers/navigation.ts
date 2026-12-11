@@ -8,6 +8,15 @@ import { en } from "../../../locales/en.ts";
 import { it } from "../../../locales/it.ts";
 import { sq } from "../../../locales/sq.ts";
 import { usernameProblem } from "../../../shared/username.ts";
+import { DEFAULT_MATCH_LENGTH, type MatchLength } from "../../../lib/game/gameEngine.ts";
+import { MATCH_LENGTH_TITLE } from "../../../lib/matchLengthLabel.ts";
+
+/**
+ * A chip whose accessible name starts with `label`, and not a longer label that starts the same way:
+ * "Partita" must not also find "Partita breve".
+ */
+export const chipName = (label: string): RegExp =>
+  new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\s\\p{L})`, "u");
 
 /**
  * How long the home screen has to become interactive.
@@ -53,12 +62,8 @@ export type LobbyMode = "bot" | "local";
 export interface OfflineSetup {
   playerCount: 2 | 3 | 4;
   gameMode: "free_for_all" | "teams";
-  /**
-   * "match" (first to the target score, several rounds with an exchange
-   * between each — the lobby's default) or "single" (one round, quick). Only
-   * "single" needs a click; "match" is the pre-selected default.
-   */
-  format?: "match" | "single";
+  /** Absent leaves the lobby's pre-selected `DEFAULT_MATCH_LENGTH`. */
+  format?: MatchLength;
 }
 
 /** From the home screen: opens the offline lobby, configures it, and starts the game. */
@@ -71,8 +76,8 @@ export async function startOfflineGame(page: Page, setup: OfflineSetup): Promise
     await page.getByRole("radio", { name, exact: true }).click();
   }
 
-  if (setup.format === "single") {
-    await page.getByRole("radio", { name: "Smazzata singola" }).click();
+  if (setup.format !== undefined && setup.format !== DEFAULT_MATCH_LENGTH) {
+    await page.getByRole("radio", { name: chipName(it[MATCH_LENGTH_TITLE[setup.format]]) }).click();
   }
 
   await page.getByRole("button", { name: it["lobby.start"] }).click();
