@@ -118,6 +118,14 @@ for (const [version, openingCard] of [[5, THREE_SPADES], [6, THREE_SPADES]] as c
   });
 }
 
+test("a version-10 save, written before the short match, resumes exactly as stored", () => {
+  const raw = readFileSync(new URL("../fixtures/offlineSave.v10.json", import.meta.url), "utf8");
+  const stored = JSON.parse(raw);
+  assert.equal(stored.version, 10);
+  assert.ok(OLDEST_OFFLINE_SAVE_VERSION <= 10 && 10 < OFFLINE_SAVE_VERSION);
+  assert.deepStrictEqual(decodeOfflineSave(raw), stored);
+});
+
 for (const [name, kind, moveKind] of [["open", "open", "giveback"], ["twoJokers", "twoJokers", "play"]] as const) {
   test(`a version-7 save written mid-exchange (${name}) resumes as the phase union and plays the legal move`, () => {
     const raw = readFileSync(new URL(`../fixtures/offlineSave.v7.${name}.json`, import.meta.url), "utf8");
