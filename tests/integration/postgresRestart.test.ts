@@ -6,7 +6,7 @@ import pg from "pg";
 import { connectSocket as connectTo, eventually, waitFor, type TestSocket } from "../helpers/client.ts";
 import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage } from "../helpers/testServer.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
-import { boot, type Instance } from "../helpers/instance.ts";
+import { boot, NO_SIGTERM, type Instance } from "../helpers/instance.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { FORCED_EXIT_MS } from "../../server/http/shutdown.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
@@ -170,7 +170,7 @@ describe("the server survives its Postgres backends being terminated", {
   test(
     "SIGTERM after the restart shuts down cleanly",
     {
-      skip: process.platform === "win32" && "Windows has no SIGTERM: kill() ends the process outright",
+      skip: NO_SIGTERM,
       timeout: FORCED_EXIT_MS + 3_000,
     },
     async () => {

@@ -310,9 +310,9 @@ describe("planted diffs", () => {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), content);
   };
-  const real = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
+  const real = (file: string) => fs.readFileSync(path.join(root, file), "utf8").replaceAll("\r\n", "\n");
   const edit = (file: string, from: string, to: string) => {
-    const was = fs.readFileSync(path.join(dir, file), "utf8");
+    const was = fs.readFileSync(path.join(dir, file), "utf8").replaceAll("\r\n", "\n");
     assert.ok(was.includes(from), `${file} has no ${from}`);
     write(file, was.replace(from, to));
   };

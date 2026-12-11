@@ -3,11 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
 
 const sources = (dir: string) =>
   readdirSync(dir, { recursive: true, encoding: "utf8" })
     .filter((f) => /\.(test\.)?ts$/.test(f))
-    .map((f) => ({ file: `${dir}/${f}`, source: readFileSync(`${dir}/${f}`, "utf8") }));
+    .map((f) => ({ file: `${dir}/${f.split(path.sep).join("/")}`, source: readFileSync(`${dir}/${f}`, "utf8") }));
 
 test("a test that spawns the server lets the OS choose its port", () => {
   const spawners = sources("tests").filter(

@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 import { git } from "../loop/cli.mjs";
 import { matcher } from "./codeowners.mjs";
@@ -177,7 +178,7 @@ export function listAt(head, at, node = process.versions.node) {
       for (const [, spec] of text.matchAll(/(?:from|import)\s*["'](\.[^"']+)["']/g)) queue.push(path.posix.join(path.posix.dirname(file), spec));
     }
     const reader = path.join(dir, "read-list.mjs");
-    fs.writeFileSync(reader, `const { TARGETS, CODE } = await import(${JSON.stringify(path.join(dir, SELF))});\nprocess.stdout.write(JSON.stringify({ targets: TARGETS.map((t) => t.pattern), code: [...CODE] }));\n`);
+    fs.writeFileSync(reader, `const { TARGETS, CODE } = await import(${JSON.stringify(pathToFileURL(path.join(dir, SELF)).href)});\nprocess.stdout.write(JSON.stringify({ targets: TARGETS.map((t) => t.pattern), code: [...CODE] }));\n`);
     const r = spawnSync(process.execPath, ["--permission", `--allow-fs-read=${fs.realpathSync(dir)}`, reader], { encoding: "utf8", env: {}, timeout: 20000 });
     if (r.status !== 0) throw new Error(`${head}'s ${SELF} did not evaluate to a list: ${String(r.stderr).split("\n").find((l) => /Error/.test(l)) ?? r.status}`);
     return JSON.parse(r.stdout);
