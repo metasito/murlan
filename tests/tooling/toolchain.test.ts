@@ -51,7 +51,7 @@ test("a broken symlink among the sibling builds is a finding of its own, and the
       mkdirSync(path.join(store, dir));
       writeFileSync(path.join(store, dir, "chrome"), "same bytes");
     }
-    symlinkSync(path.join(store, "gone"), path.join(store, "chromium-1100"));
+    symlinkSync(path.join(store, "gone"), path.join(store, "chromium-1100"), "junction");
     const { browserState, unreadable } = readStore(store);
     const findings = toolchainFindings({ ...asPinned, browserState, unreadable });
     assert.ok(findings.some((f) => /chromium-1248 is a copy of chromium-1243/.test(f.text)), "the comparison stopped at the broken entry");

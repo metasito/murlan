@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { parse } from "yaml";
 import { escape, LEDGER, readArtifacts, renames, run, SUITES, verdict, wiringOf } from "../../tools/ci/test-verdict.mjs";
@@ -56,8 +57,9 @@ const GLOB_EXIT = under("b/exit.test.ts");
 const EXITS = under("c/exits.test.ts");
 const TWINS = under("c/twins.test.ts");
 
-const nodeTest = (...files: string[]) => () => [process.execPath, "--test", `--test-reporter=${path.join(ci, "results-node-reporter.mjs")}`, "--test-reporter-destination=stderr", ...files];
-const npmTest = (glob: string) => () => [process.execPath, path.join(root, "scripts", "nodeTest.mjs"), "--test", `--test-reporter=${path.join(ci, "results-node-reporter.mjs")}`, "--test-reporter-destination=stderr", glob];
+const nodeReporter = pathToFileURL(path.join(ci, "results-node-reporter.mjs")).href;
+const nodeTest = (...files: string[]) => () => [process.execPath, "--test", `--test-reporter=${nodeReporter}`, "--test-reporter-destination=stderr", ...files];
+const npmTest = (glob: string) => () => [process.execPath, path.join(root, "scripts", "nodeTest.mjs"), "--test", `--test-reporter=${nodeReporter}`, "--test-reporter-destination=stderr", glob];
 const resolve = createRequire(import.meta.url).resolve;
 const jestConfig = `module.exports = { rootDir: __dirname, testEnvironment: ${JSON.stringify(resolve("jest-environment-node"))}, transform: {}, reporters: [${JSON.stringify(path.join(ci, "results-jest-reporter.mjs"))}] };\n`;
 const jest = () => [process.execPath, resolve("jest/bin/jest"), "--config", "jest.config.js", "--ci=false"];
@@ -694,7 +696,7 @@ describe("which commit's judge the gate step runs, the step itself run over scra
     }
     const ran = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
       cwd: dir,
-      env: { ...env, EVENT: "pull_request", REF: "refs/pull/1/merge", RUNNER_TEMP: mkdtempSync(path.join(work, "runner-")) },
+      env: { ...env, EVENT: "pull_request", REF: "refs/pull/1/merge", RUNNER_TEMP: mkdtempSync(path.join(work, "runner-")).split(path.sep).join("/").replace(/^([A-Za-z]):/, "/$1") },
       encoding: "utf8",
     });
     return { code: ran.status, out: `${ran.stdout}${ran.stderr}` };

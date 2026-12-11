@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
 import { CHECK, JOB_NAMES, needsOf, resultOf, run, TESTED_PREFIX } from "../../tools/ci/verdict-check.mjs";
 import { NON_TEST_JOBS, SUITES } from "../../tools/ci/test-verdict.mjs";
@@ -143,7 +144,7 @@ describe("a CI run judged over scratch histories", () => {
       return sha;
     };
     const stranger = (sh(origin, "checkout", "-q", "--detach", "main"), write("docs/stranger.md", "x"), commit("stranger"));
-    const merge = mergeOnto("release", "head", "pull/7/merge");
+    const merge = mergeOnto("release", head, "pull/7/merge");
     const strange = mergeOnto("release", stranger, "stranger");
     const forged = sh(origin, "commit-tree", `${strange}^{tree}`, "-p", `${merge}^1`, "-p", head, "-m", "forged");
     sh(origin, "update-ref", "refs/forged", forged);
@@ -151,7 +152,7 @@ describe("a CI run judged over scratch histories", () => {
     sh(origin, "checkout", "-q", "main");
     write(["lib", "code.ts"].join("/"), "1");
     commit("main moves");
-    shas.offBase = mergeOnto("main", "head", "off-base");
+    shas.offBase = mergeOnto("main", head, "off-base");
     sh(origin, "checkout", "-q", "release");
     if (moved) {
       write(later, "");
@@ -159,7 +160,7 @@ describe("a CI run judged over scratch histories", () => {
     }
     const base = sh(origin, "rev-parse", "release");
     sh(origin, "checkout", "-q", "main");
-    return { head, base, shas, origin: `file://${origin}` };
+    return { head, base, shas, origin: pathToFileURL(origin).href };
   }
 
   type Judged = { event?: string; workflowId?: number; jobs?: ReturnType<typeof green>; failed?: boolean; conclusion?: string; listedPr?: boolean; nowAt?: string; newer?: boolean; ciLookup?: () => string; moved?: boolean; recorded?: Recorded };
