@@ -244,7 +244,8 @@ export function openPresenceStore({
 
   /** The connect's write: unconditional, the newest connection taking the entry, stamped by Redis's clock. */
   async function connect(userId: string, held: { socketId: string; at?: bigint }): Promise<void> {
-    await hooks.beforeConnect?.(userId);
+    // Only when set: an await would put the list write a tick behind `record()`.
+    if (hooks.beforeConnect) await hooks.beforeConnect(userId);
     await list([[userId, held.socketId]]);
     const at = await stampNow();
     await client.set(key.presence(userId), format(id, held.socketId, at));
