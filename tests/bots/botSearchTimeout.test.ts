@@ -34,7 +34,7 @@ function specConstant(relPath: string, name: string): number {
   return Number(found[1].replace(/_/g, ""));
 }
 
-test("tableFit's offline clock has not drifted from a fresh profile's", () => {
+test("tableFit's offline clock has not drifted from the Standard clock", () => {
   assert.equal(
     specConstant("tests/e2e/tableFit.spec.ts", "OFFLINE_CLOCK_MS"),
     offlineTurnSeconds("standard")! * 1000,
