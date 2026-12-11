@@ -42,6 +42,20 @@ test("an account connected here is online and at its table here before the store
   assert.deepEqual(await presence.tablePresence("room-here", [USER]), { online: new Map([[USER, true]]), atTable: new Map([[USER, true]]) });
 });
 
+test("an account with a socket here sits where that socket does: a store entry seating it elsewhere is stale", async (t) => {
+  userSocketMap.set(USER, "local-socket");
+  socketRoomMap.set("local-socket", "room-here");
+  t.after(() => {
+    userSocketMap.delete(USER);
+    socketRoomMap.delete("local-socket");
+  });
+  const presence = storePresence(async (ids) => new Map(ids.map((id) => [id, { instance: "killed", socket: "s-old", table: "room-before" }])), undefined, async () => false);
+  assert.equal(await presence.isAtTable(USER, "room-before"), false);
+  const table = await presence.tablePresence("room-before", [USER]);
+  assert.deepEqual([...table!.online], [[USER, true]]);
+  assert.deepEqual([...table!.atTable], [], "the stale entry's table was read as a seat");
+});
+
 test("an account on a peer not both heard and subscribed leaves the answer open: killed, between subscriptions or just booted, it is read neither as connected nor as gone", async () => {
   const at = new Map([["on-unconfirmed", "unconfirmed"], ["on-live", "live"]]);
   const presence = storePresence(
