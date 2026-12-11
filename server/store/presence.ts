@@ -222,6 +222,11 @@ export function openPresenceStore({
     return run;
   }
 
+  /** This instance's sockets whose connect has reached Redis: the only ones a sweep can have taken or a peer can be handed. */
+  function landed(): [string, { socketId: string; at?: bigint }][] {
+    return [...mine].filter(([, held]) => held.at !== undefined);
+  }
+
   async function stampNow(): Promise<bigint> {
     const [seconds = "0", micros = "0"] = await client.time();
     const at = BigInt(seconds) * 1_000_000n + BigInt(micros);
@@ -511,6 +516,8 @@ export function openPresenceStore({
     await markEpoch();
     // Again after the await: a `leave()` meanwhile deleted the liveness, and this would put it back.
     if (!alive) return;
+    // Taken as the pipeline goes out: a connect whose list write is queued behind it would read as swept.
+    const sweepable = landed();
     const written = client
       .multi()
       .set(key.instance(id), "1", { expiration: { type: "PX", value: INSTANCE_TTL_MS }, GET: true })
@@ -526,10 +533,11 @@ export function openPresenceStore({
     // can land after the restore, and then its deleted list is what the next beat sees.
     // So a connect refused meanwhile refills with a stamp no older than this beat.
     await stampNow();
-    if (was === null || (Number(listed) === 0 && mine.size > 0)) {
+    if (was === null || (Number(listed) === 0 && sweepable.length > 0)) {
       await restore();
       // A peer that swept this instance told its friends these accounts went offline.
-      if (mine.size > 0) restored([...mine.keys()]);
+      const back = sweepable.filter(([userId, held]) => mine.get(userId) === held).map(([userId]) => userId);
+      if (back.length > 0) restored(back);
     } else {
       await heal();
     }
@@ -640,7 +648,7 @@ export function openPresenceStore({
           .exec();
         marked = true;
         // After the mark, not in it: the mark's size is a shutdown budget step; a socket gone meanwhile is handed by `forget`.
-        const sockets = [...mine.values()].flatMap((held) => (held.at !== undefined ? [held.socketId] : []));
+        const sockets = landed().map(([, held]) => held.socketId);
         if (sockets.length === 0) return;
         const handing = client.multi();
         for (const socketId of sockets) handing.set(key.handed(socketId), "1", { expiration: { type: "PX", value: LEFT_KEPT_MS } });
