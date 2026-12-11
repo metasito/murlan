@@ -17,7 +17,7 @@ const NUM_RUNS = Number(process.env.FC_RUNS ?? 60);
 const MOVES_CEILING = 2000;
 
 /** The engine entry points the properties compare against; a planted defect replaces one. */
-type Engine = Pick<typeof gameEngine, "buildCombination" | "checkSelection" | "getAllValidPlays" | "applyMove" | "startRound" | "getValidGivebackCards">;
+type Engine = Pick<typeof gameEngine, "buildCombination" | "checkSelection" | "getAllValidPlays" | "cardIdsInLegalPlays" | "applyMove" | "startRound" | "getValidGivebackCards">;
 const REAL: Engine = gameEngine;
 
 const DECK = model.deck();
@@ -162,23 +162,26 @@ function legalPlaysAgree(engine: Engine) {
       const mustInclude = opening && toBeatCards === null && hand.some((c) => c.id === "3_spades") ? "3_spades" : null;
       const { plays, silent } = model.legalPlays(hand, toBeatCards && model.classify(toBeatCards), mustInclude);
       const silentKeys = new Set(silent.map(key));
-      const offered = engine.getAllValidPlays(toEngine(hand), {
-        toBeat: toBeatCards && engine.buildCombination(toEngine(toBeatCards)),
-        mustInclude: mustInclude === null ? null : ENGINE_CARD.get(mustInclude)!,
-      })
+      const demand = { toBeat: toBeatCards && engine.buildCombination(toEngine(toBeatCards)), mustInclude: mustInclude === null ? null : ENGINE_CARD.get(mustInclude)! };
+      const offered = engine.getAllValidPlays(toEngine(hand), demand)
         .map((combo) => ids(combo.cards))
         .filter((cardIds) => !silentKeys.has(key(cardIds)));
       seen.add(toBeatCards === null ? (mustInclude ? "opening" : "lead") : plays.length > 0 ? "answerable" : "unanswerable");
       const modelKeys = new Set(plays.map(key));
       assert.deepEqual(offered.filter((cardIds) => !modelKeys.has(key(cardIds))).map(key), [], "the engine offers plays the model refuses");
       assert.deepEqual([...new Set(offered.map(classOf))].sort(), [...new Set(plays.map(classOf))].sort(), "the classes of play offered");
-      const demand = { toBeat: toBeatCards && engine.buildCombination(toEngine(toBeatCards)), mustInclude: mustInclude === null ? null : ENGINE_CARD.get(mustInclude)! };
       const refused = plays.filter((cardIds) => !engine.checkSelection(toEngine(cardIds.map(byId)), demand).ok).map(key);
       assert.deepEqual(refused, [], "the engine refuses plays the model offers");
+      const legalCards = new Set(plays.flat());
+      const silentOnly = new Set(silent.flat().filter((id) => !legalCards.has(id)));
+      const engineCards = [...engine.cardIdsInLegalPlays(toEngine(hand), demand)].filter((id) => !silentOnly.has(id));
+      assert.deepEqual(engineCards.sort(), [...legalCards].sort(), "the cards some legal play holds");
+      const offeredCards = new Set(offered.flat());
+      if (engineCards.some((id) => !offeredCards.has(id))) seen.add("a legal card no offered play holds");
     },
     NUM_RUNS * 5
   );
-  seen.floor(["opening", "lead", "answerable", "unanswerable"]);
+  seen.floor(["opening", "lead", "answerable", "unanswerable", "a legal card no offered play holds"]);
 }
 
 const HAND_SIZES: Record<number, number[]> = { 2: [14, 14], 3: [18, 18, 18], 4: [14, 14, 13, 13] };
@@ -365,6 +368,11 @@ const bombOnRoyal: Engine = {
   },
 };
 
+const oneCardPerRank: Engine = {
+  ...REAL,
+  cardIdsInLegalPlays: (hand, demand) => new Set(REAL.getAllValidPlays(hand, demand).flatMap((play) => ids(play.cards))),
+};
+
 const closesOnePassEarly: Engine = {
   ...REAL,
   applyMove(state, seat, move) {
@@ -408,6 +416,7 @@ const PLANTED: [string, Engine, (engine: Engine) => void, RegExp][] = [
   ["a 2 above the Ace in a straight", twoAboveAce, classificationAgrees, /^(?=.*\b2_)(?=.*\bA_).*: the combination it is/],
   ["a bomb beating a royal straight", bombOnRoyal, beatsAgrees, /^whether (\w+_\w+,?){4} beats/],
   ["a bomb beating a royal straight", bombOnRoyal, legalPlaysAgree, /the engine offers plays the model refuses/],
+  ["one card per rank", oneCardPerRank, legalPlaysAgree, /the cards some legal play holds/],
   ["a trick closing one pass early", closesOnePassEarly, roundPlayAgrees, /whether pass closed the trick/],
   ["a giveback offering the card just received", givebackKeepsReceived, givebackAgrees, /receiving \w+: the cards offered back/],
   ["a giveback falling back to the lowest card", givebackFallsBackToLowest, givebackAgrees, /receiving \w+: the cards offered back/],
