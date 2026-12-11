@@ -126,8 +126,10 @@ export function MatchLengthPicker({
       value={value}
       onChange={onChange}
       weight="title"
-      // Sized to their words, wrapping: three equal shares cut "Partita" on the smallest phone.
+      // Sized to their words, wrapping: three equal shares cut "Partita" on the smallest phone,
+      // and "Smazzata singola" is wider than the landscape column on one line.
       fill={false}
+      lines={2}
     />
   );
 }
