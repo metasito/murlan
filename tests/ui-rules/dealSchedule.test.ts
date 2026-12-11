@@ -72,10 +72,10 @@ describe("the deal's schedule", () => {
       const b = dealEndMs(players.map(handCountOf), Motion.duration.reveal);
       const c = dealEndMs(counts, motionMs("reveal", reduceMotion));
       const d = dealEndMs(counts, DEAL_GATE_OFFSET_MS);`;
-    assert.deepEqual(misplaced(dealEndOffsets([["lib/timeline/planted.ts", planted]])), [
-      "lib/timeline/planted.ts: Motion.duration.reveal",
-      "lib/timeline/planted.ts: Motion.duration.reveal",
-      'lib/timeline/planted.ts: motionMs("reveal", reduceMotion)',
+    assert.deepEqual(misplaced(dealEndOffsets([["planted.ts", planted]])), [
+      "planted.ts: Motion.duration.reveal",
+      "planted.ts: Motion.duration.reveal",
+      'planted.ts: motionMs("reveal", reduceMotion)',
     ]);
   });
 
