@@ -842,7 +842,7 @@ test.describe("web frame performance", () => {
     for (const type of ROUND_TYPES) expect(census.types[type]?.nodes ?? 0, `the census counted no ${type} through the round`).toBeGreaterThan(0);
   });
 
-  // What Reanimated's web CSS path costs in `CSSStyleSheet.insertRule`, in a round of its own: its calls, their own time,
+  // What Reanimated's web CSS path costs in `CSSStyleSheet.insertRule` on its own stylesheet (`ReanimatedCSSStyleTag`), in a round of its own: its calls, their own time,
   // and how many were a `@keyframes` already inserted (a keyframes object rebuilt per render).
   test("counts the stylesheet's insertRule calls through a round at phone speed", async ({ page, baseURL }) => {
     test.setTimeout(15 * 60_000);
@@ -850,8 +850,10 @@ test.describe("web frame performance", () => {
     await page.addInitScript(() => {
       const probe = { inserts: 0, deletes: 0, ms: 0, keyframes: 0, names: new Set<string>(), styleElements: 0 };
       (window as unknown as { __insertRule: typeof probe }).__insertRule = probe;
+      const reanimated = (sheet: CSSStyleSheet) => (sheet.ownerNode as Element | null)?.id === "ReanimatedCSSStyleTag";
       const insert = CSSStyleSheet.prototype.insertRule;
       CSSStyleSheet.prototype.insertRule = function (this: CSSStyleSheet, rule: string, index?: number) {
+        if (!reanimated(this)) return insert.call(this, rule, index);
         const t = performance.now();
         const at = insert.call(this, rule, index);
         probe.ms += performance.now() - t;
@@ -865,7 +867,7 @@ test.describe("web frame performance", () => {
       };
       const remove = CSSStyleSheet.prototype.deleteRule;
       CSSStyleSheet.prototype.deleteRule = function (this: CSSStyleSheet, index: number) {
-        probe.deletes++;
+        if (reanimated(this)) probe.deletes++;
         return remove.call(this, index);
       };
       const appended = Node.prototype.appendChild;
@@ -896,7 +898,7 @@ test.describe("web frame performance", () => {
       insertMsPerS: +(probe.ms / seconds).toFixed(2),
       repeatedKeyframes: probe.keyframes - probe.distinctKeyframes,
     });
-    expect(probe.inserts, "no rule was inserted, so the probe is not on the path Reanimated writes through").toBeGreaterThan(0);
+    expect(probe.keyframes, "no @keyframes reached Reanimated's own stylesheet (domUtils.ts), so the probe is not on its path").toBeGreaterThan(0);
   });
 
   // Where a stretch of the round spends the main thread, split by cause: the part of `round-4x`'s

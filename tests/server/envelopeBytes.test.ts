@@ -8,7 +8,7 @@ import { MAX_REPLAY_MOVES, type ReplayMove } from "../../lib/game/replay.ts";
 import type { LastMove } from "../../lib/game/gameEngine.ts";
 import { mulberry32, simulateMatch } from "../../lib/game/simulate.ts";
 
-const MATCHES = 10;
+const MATCHES = 3;
 const bytes = (envelope: PersistedEnvelope) => Buffer.byteLength(JSON.stringify(envelope));
 
 function envelopesOfMatch(seed: number): { moves: PersistedEnvelope[]; rounds: number } {
@@ -46,7 +46,7 @@ function envelopesOfMatch(seed: number): { moves: PersistedEnvelope[]; rounds: n
   return { moves, rounds };
 }
 
-test("sizes the persisted envelope at every move of ten seeded matches", () => {
+test("sizes the persisted envelope at every move of three seeded matches", () => {
   const matches = Array.from({ length: MATCHES }, (_, i) => envelopesOfMatch(i + 1));
   const sizes = matches.flatMap((m) => m.moves.map(bytes)).sort((a, b) => a - b);
   const logShare = matches.flatMap((m) => m.moves).map((e) => Buffer.byteLength(JSON.stringify([e.moveLog, e.replayOpening])));

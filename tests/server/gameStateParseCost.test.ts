@@ -8,6 +8,8 @@ import { sanitizeStateForPlayer } from "../../server/game/gamePersistence.ts";
 import { gameStateSchema } from "../../shared/protocol.ts";
 import { mulberry32, simulateMatch } from "../../lib/game/simulate.ts";
 
+// About 7x the p95 measured on this machine (12 to 15 us): a parse that slows past it is no longer noise.
+const CEILING_US = 100;
 const PLAYER_MAP = { 0: "u-viewer", 1: "u-bot-1", 2: "u-bot-2", 3: "u-bot-3" } as const;
 
 test("times the schema parse of every game:state frame of five seeded rounds", () => {
@@ -36,6 +38,5 @@ test("times the schema parse of every game:state frame of five seeded rounds", (
   micros.sort((a, b) => a - b);
   const at = (q: number) => +micros[Math.min(micros.length - 1, Math.floor(micros.length * q))]!.toFixed(1);
   console.log(`[game-state-parse] ${JSON.stringify({ frames: micros.length, p50Us: at(0.5), p95Us: at(0.95), maxUs: at(1) })}`);
-  // A frame is the viewer's whole table; a parse past a millisecond at full speed is a visible slice of a 4x phone's frame.
-  assert.ok(at(0.95) < 1000, `p95 parse of ${at(0.95)} us`);
+  assert.ok(at(0.95) < CEILING_US, `p95 parse of ${at(0.95)} us`);
 });
