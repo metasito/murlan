@@ -65,8 +65,11 @@ The facts this record acts on, from `docs/research/2026-11-02-latest-stable/post
      of waiting on a reader that will never come.
    - **Presence (#1893, #1894):** `presence:<userId>` is the string `<instance>|<socket>`. It is
      written with `SET` and removed with `DELIFEQ`. The table a socket sits at is that socket's
-     own key, `table:<socketId>`. `instance-users:<instance>` is added to before the presence write
-     and removed from only after a `DELIFEQ` that returned 1, so it is always a superset. The
+     own key, `table:<socketId>`. `instance-sockets:<instance>` is added to before the presence write
+     and removed from only after a `DELIFEQ` that returned 1, so it is always a superset. It is a hash, under a
+     new name so no version reads the set the old one kept (#2217), mapping each account to its socket
+     and connect stamp on that instance, so a sweep also finds,
+     and orders behind a rejoin, the seat of an account that reconnected elsewhere before it ran. The
      dead-instance sweep uses `DELIFEQ`'s reply as its claim, so each friend notice is sent once
      with no lock. Delivery reads every recipient with one `MGET`. No presence script exists.
    - **Rate limits:** `rate-limit-redis` stays. The live-count decrement stays a script, sent by

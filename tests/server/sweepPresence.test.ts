@@ -116,7 +116,7 @@ test("a sweep with no finished table asks nobody, and disposes only the finished
     presence: {
       onlineAmong: async (userIds) => {
         asked++;
-        return new Set(userIds.filter((u) => cluster.online.has(u)));
+        return new Map(userIds.map((u) => [u, cluster.online.has(u)]));
       },
     },
   });

@@ -241,6 +241,8 @@ says `status` ok and both links `connected`.
   `docs/research/2026-11-01-system-audit/TICKETS.md`): a finished round's result has not landed.
 - `store_misconfigured_total` above 0, or `store_evicted_keys` above 0: the key-value store is not
   the one `deploy/runtime.json` names, or it lost state.
+- `presence_sweeps_failed_total` climbing every beat: one dead instance's keys fail its sweep each
+  time. The others are still swept; the logged `member` names the instance whose keys to inspect.
 - `event_loop_lag_p99_seconds`, `pg_pool_waiting`, `pg_connection_headroom` below 0, and
   `redis_reconnects_total`, `redis_stream_lag_seconds` and `redis_stream_read_age_seconds` climbing, read beside the instances'
   readiness.

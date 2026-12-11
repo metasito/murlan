@@ -29,7 +29,7 @@ import { armTurnIfIdle } from "../game/gameTurn.ts";
 import { payload } from "../shared/payload.ts";
 import { modeFits, type GameMode } from "../../lib/game/gameEngine.ts";
 import { refuse, type Refusal } from "../shared/refusal.ts";
-import { knownAway } from "../game/presenceAnswer.ts";
+import { armSeatAsking } from "../game/presenceAnswer.ts";
 import type { ServerToClientEvents, WireRoomState } from "../../shared/protocol.ts";
 import { bumpSocial } from "../store/presence.ts";
 import { track } from "../shared/inFlight.ts";
@@ -234,20 +234,17 @@ export function armLobbyGrace(
   if (isShuttingDown()) {
     return handleSeatRelease(rt, roomId, userId, { source: "disconnect" });
   }
-  arm("lobbyGrace", seatKey(roomId, userId), lobbyGraceMs(), () => {
-    void track((async () => {
-      try {
-        // Back in *this* room, not merely back online: a player who reconnects
-        // straight into a different lobby is no longer holding this seat, and
-        // asking only whether they have a socket would leave it held.
-        if (!knownAway(await rt.presence.isAtTable(userId, roomId))) return;
-        gracesExpired.inc({ grace: "lobby" });
-        await handleSeatRelease(rt, roomId, userId, { source: "disconnect" });
-        logger.info({ userId, roomId }, "Lobby grace expired — seat released");
-      } catch (err) {
-        logger.error({ err, userId, roomId }, "Lobby grace handler failed");
-      }
-    })());
+  // Back in *this* room, not merely back online: a player who reconnects
+  // straight into a different lobby is no longer holding this seat, and
+  // asking only whether they have a socket would leave it held.
+  armSeatAsking("lobbyGrace", seatKey(roomId, userId), lobbyGraceMs(), () => rt.presence.isAtTable(userId, roomId), {
+    back: async () => {},
+    away: async () => {
+      gracesExpired.inc({ grace: "lobby" });
+      await handleSeatRelease(rt, roomId, userId, { source: "disconnect" });
+      logger.info({ userId, roomId }, "Lobby grace expired — seat released");
+    },
+    failed: (err) => logger.error({ err, userId, roomId }, "Lobby grace handler failed"),
   });
 }
 

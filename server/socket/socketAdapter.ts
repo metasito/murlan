@@ -35,19 +35,27 @@ export class RoutingPeers {
     return false;
   }
 
-  /** Whether `instance`'s uid is among `uids`, the adapter uids subscribed now; forgets every instance whose is not. */
+  /** Whether `instance`'s uid is among `uids`, the adapter uids subscribed now. */
   subscribed(instance: string, uids: ReadonlySet<string>): boolean {
-    for (const [name, { uid }] of this.named) if (!uids.has(uid)) this.named.delete(name);
-    return this.named.has(instance);
+    const peer = this.named.get(instance);
+    return peer !== undefined && uids.has(peer.uid);
   }
 
   /**
-   * Heard within the grace and subscribed now. False is not proof it is gone: one just booted is not
-   * heard yet, and one between subscriptions is heard but not subscribed. Reads the subscriptions
-   * only for one heard, and rejects when they cannot be read.
+   * Of `instances`, those heard within the grace and subscribed now. Not up is not proof of gone:
+   * one just booted is not heard yet, and one between subscriptions is heard but not subscribed,
+   * until it resubscribes. Reads the subscriptions once, only when one is heard, and rejects when
+   * they cannot be read.
    */
+  async upAmong(instances: readonly string[], at: number, subscribedNow: () => Promise<ReadonlySet<string>>): Promise<Set<string>> {
+    const heard = instances.filter((instance) => this.heardFrom(instance, at));
+    if (heard.length === 0) return new Set();
+    const uids = await subscribedNow();
+    return new Set(heard.filter((instance) => this.subscribed(instance, uids)));
+  }
+
   async up(instance: string, at: number, subscribedNow: () => Promise<ReadonlySet<string>>): Promise<boolean> {
-    return this.heardFrom(instance, at) && this.subscribed(instance, await subscribedNow());
+    return (await this.upAmong([instance], at, subscribedNow)).has(instance);
   }
 }
 
@@ -61,15 +69,21 @@ export function heardFrom(instance: string): boolean {
   return routing.heardFrom(instance, now());
 }
 
+function subscribedHere(): Promise<Set<string>> {
+  if (!subscribedUids) throw new Error("the socket adapter is not running");
+  return subscribedUids();
+}
+
 /**
- * `RoutingPeers.up` against this process's adapter: a killed process loses its subscription at once,
- * though it is still heard for the grace.
+ * `RoutingPeers.upAmong` against this process's adapter: a killed process loses its subscription at
+ * once, though it is still heard for the grace.
  */
+export function peersUp(instances: readonly string[]): Promise<Set<string>> {
+  return routing.upAmong(instances, now(), subscribedHere);
+}
+
 export function peerUp(instance: string): Promise<boolean> {
-  return routing.up(instance, now(), () => {
-    if (!subscribedUids) throw new Error("the socket adapter is not running");
-    return subscribedUids();
-  });
+  return routing.up(instance, now(), subscribedHere);
 }
 
 interface AdapterLinks {

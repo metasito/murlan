@@ -36,17 +36,24 @@ export function stopArming(): void {
   stopped = true;
 }
 
-/** Replaces whatever this key had armed. The entry is gone before `onExpire` runs. */
-export function arm(kind: TimerKind, key: string, ms: number, onExpire: () => void) {
+/** Replaces whatever this key had armed. The entry is gone before `onExpire` runs. Returns the entry, none once stopped. */
+export function arm(kind: TimerKind, key: string, ms: number, onExpire: () => void): object | undefined {
   clear(kind, key);
-  if (stopped) return;
+  if (stopped) return undefined;
   const entries = timers.get(kind)!;
   const handle = clock().setTimeout(() => {
     entries.delete(key);
     onExpire();
   }, ms);
   if (UNREF.has(kind)) (handle as { unref?: () => void }).unref?.();
-  entries.set(key, { handle, deadline: now() + ms });
+  const armed = { handle, deadline: now() + ms };
+  entries.set(key, armed);
+  return armed;
+}
+
+/** Whether `entry`, as `arm` returned it, is still what this key has armed: neither cleared nor replaced. */
+export function stillArmed(kind: TimerKind, key: string, entry: object | undefined): boolean {
+  return entry !== undefined && timers.get(kind)!.get(key) === entry;
 }
 
 /** Returns whether one was armed. */
