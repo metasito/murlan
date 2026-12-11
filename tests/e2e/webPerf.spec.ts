@@ -842,6 +842,63 @@ test.describe("web frame performance", () => {
     for (const type of ROUND_TYPES) expect(census.types[type]?.nodes ?? 0, `the census counted no ${type} through the round`).toBeGreaterThan(0);
   });
 
+  // What Reanimated's web CSS path costs in `CSSStyleSheet.insertRule`, in a round of its own: its calls, their own time,
+  // and how many were a `@keyframes` already inserted (a keyframes object rebuilt per render).
+  test("counts the stylesheet's insertRule calls through a round at phone speed", async ({ page, baseURL }) => {
+    test.setTimeout(15 * 60_000);
+
+    await page.addInitScript(() => {
+      const probe = { inserts: 0, deletes: 0, ms: 0, keyframes: 0, names: new Set<string>(), styleElements: 0 };
+      (window as unknown as { __insertRule: typeof probe }).__insertRule = probe;
+      const insert = CSSStyleSheet.prototype.insertRule;
+      CSSStyleSheet.prototype.insertRule = function (this: CSSStyleSheet, rule: string, index?: number) {
+        const t = performance.now();
+        const at = insert.call(this, rule, index);
+        probe.ms += performance.now() - t;
+        probe.inserts++;
+        const name = /^@keyframes\s+("[^"]*"|[^\s{]+)/.exec(rule)?.[1];
+        if (name !== undefined) {
+          probe.keyframes++;
+          probe.names.add(name);
+        }
+        return at;
+      };
+      const remove = CSSStyleSheet.prototype.deleteRule;
+      CSSStyleSheet.prototype.deleteRule = function (this: CSSStyleSheet, index: number) {
+        probe.deletes++;
+        return remove.call(this, index);
+      };
+      const appended = Node.prototype.appendChild;
+      Node.prototype.appendChild = function <T extends Node>(this: Node, node: T): T {
+        if (node instanceof HTMLStyleElement) probe.styleElements++;
+        return appended.call(this, node) as T;
+      };
+    });
+    await page.setViewportSize(PHONE_VIEWPORT);
+    await openApp(page, baseURL!);
+    await throttleCpu(page, PHONE_CPU_RATE);
+    await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "single" });
+    const started = Date.now();
+    await driveGameToCompletion(page, {
+      isFinished: (p) => p.getByTestId("btn-home").isVisible(),
+      maxTotalMs: 12 * 60_000,
+      stallMs: 60_000,
+    });
+    const seconds = (Date.now() - started) / 1000;
+    const probe = await page.evaluate(() => {
+      const p = (window as unknown as { __insertRule: { inserts: number; deletes: number; ms: number; keyframes: number; names: Set<string>; styleElements: number } }).__insertRule;
+      return { inserts: p.inserts, deletes: p.deletes, ms: p.ms, keyframes: p.keyframes, distinctKeyframes: p.names.size, styleElements: p.styleElements };
+    });
+    perfLine("round-4x-insertRule", {
+      seconds: +seconds.toFixed(1),
+      ...probe,
+      ms: +probe.ms.toFixed(1),
+      insertMsPerS: +(probe.ms / seconds).toFixed(2),
+      repeatedKeyframes: probe.keyframes - probe.distinctKeyframes,
+    });
+    expect(probe.inserts, "no rule was inserted, so the probe is not on the path Reanimated writes through").toBeGreaterThan(0);
+  });
+
   // Where a stretch of the round spends the main thread, split by cause: the part of `round-4x`'s
   // task time `Performance.getMetrics` leaves whole. The trace costs the page it measures, so this
   // window's own frame figures are not comparable with `round-4x`'s.

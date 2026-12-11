@@ -41,6 +41,7 @@ It prints these lines, among the research cases' own:
 [web-perf] round-4x {...}
 [web-perf] round-4x-types {...}
 [web-perf] round-4x-causes {...}
+[web-perf] round-4x-insertRule {...}
 [web-perf] bot-move-4x {...}
 [web-perf] game-state-bytes {...}
 [web-perf] online-idle {...}
@@ -418,6 +419,19 @@ session, alternating, with the load average beside the figures.
 
 Re-record and update this table whenever the baseline legitimately moves, in the
 same commit that moves it, so the number and its cause travel together.
+
+## Candidates measured first (#2239)
+
+Each was a suspected cost with no number. Production export of `867c7e84`, 4x CPU, DPR 3, motion on.
+
+| Candidate | Probe | Measured | Verdict |
+|---|---|---|---|
+| Reanimated `insertRule` | `round-4x-insertRule` | two rounds: 1,066 and 1,234 inserts, 398 and 567 deletes, 517 and 685 `@keyframes`, each name inserted once; 14.2 and 15.7 ms/s of insertRule's own time, 1.4 to 1.6% of the round's ~990 ms/s | no change |
+| Audio decode | arithmetic on the files (`ffprobe`), not a device reading | effects 18.6 s mono, 3.6 MB as float32; each music loop 27.4 s stereo at 48 kHz, 10.5 MB; two resident 21.0 MB; 24.6 MB in all | follow-up ticket: over the 20 MB line on paper, unmeasured on a device |
+| Particle buffers | none yet: native only | 200 slots in each of three buffers, 600 worklet callbacks a 30 Hz step | undecided: needs an `ios.yml` dispatch |
+| Online `safeParse` | `tests/server/gameStateParseCost.test.ts` | p50 9 us, p95 15 us a `game:state` frame at full speed | no change |
+| Persisted envelope | `tests/server/envelopeBytes.test.ts` | p50 7.3 KB, p95 9.7 KB, largest 11.0 KB over 9,007 moves of ten matches; the move log (at most 9.5 KB, 99 moves) restarts each deal, so the row does not grow with the match | no change |
+| Orientation relock | `tests/native/orientationFirstRender.test.tsx` | no relock in landscape: 3 s of fake time, one lock | no change |
 
 ## The gate: `skiaPerf.spec.ts`
 
