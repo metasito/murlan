@@ -35,7 +35,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Colors, Font, Spacing, Radius, FontSize, Gradient, Highlight, Motion, TOUCH_TARGET_MIN, TopEdgeLight, Tracking, Type } from '@/lib/theme';
 import { MenuCard } from "@/components/MenuCard";
 import { ListDivider } from "@/components/HistoryRow";
-import { modeFits } from "@/lib/game/gameEngine";
+import { DEFAULT_MATCH_LENGTH, modeFits } from "@/lib/game/gameEngine";
 import type { MatchLength } from "@/lib/game/gameEngine";
 import { isContestedTable } from "@/lib/game/contestedTable";
 import { DEFAULT_BOT_PERSONALITY, botBlurbKey } from "@/lib/game/botPersonalities";
@@ -344,7 +344,7 @@ export default function RoomScreen() {
   const showBots = useCallback(() => setBotsOffered(true), []);
   const [botsClockStartedAt] = useState(() => Date.now());
   const [botPersonality, setBotPersonality] = useState<BotPersonalityId>(DEFAULT_BOT_PERSONALITY);
-  const [matchLength, setMatchLength] = useState<MatchLength>("match");
+  const [matchLength, setMatchLength] = useState<MatchLength>(DEFAULT_MATCH_LENGTH);
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

@@ -3,11 +3,33 @@ import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 
-import { ModePicker, SeatCountPicker } from '@/components/lobbyPickers';
-import { TEAMS_PLAYER_COUNT, modeFits } from '@/lib/game/gameEngine';
+import { MatchLengthPicker, ModePicker, SeatCountPicker } from '@/components/lobbyPickers';
+import { MATCH_LENGTHS, TEAMS_PLAYER_COUNT, firstTargetFor, modeFits } from '@/lib/game/gameEngine';
 import { en } from '@/locales/en';
 
 const seatLabel = (n: number) => en['lobby.playerCountOptionA11yLabel'].replace('{{n}}', String(n));
+const firstTo = (target: number) => en['lobby.formatMatchSub'].replace('{{target}}', String(target));
+
+describe('MatchLengthPicker', () => {
+  it('offers every length a table may choose, the default first', async () => {
+    const view = await render(<MatchLengthPicker value="match" onChange={() => {}} seats={4} />);
+    expect(view.getAllByRole('radio')).toHaveLength(MATCH_LENGTHS.length);
+    expect(view.getAllByRole('radio')[0].props.accessibilityState.selected).toBe(true);
+    await view.unmount();
+  });
+
+  it("names the short match's first target at every seat count, and answers a press with short", async () => {
+    for (const seats of [2, 3, 4]) {
+      const onChange = jest.fn();
+      const view = await render(<MatchLengthPicker value="match" onChange={onChange} seats={seats} />);
+      const short = view.getByRole('radio', { name: new RegExp(`^${en['lobby.formatShort']}`) });
+      expect(short.props.accessibilityLabel).toContain(firstTo(firstTargetFor(seats, 'short')));
+      await fireEvent.press(short);
+      expect(onChange).toHaveBeenCalledWith('short');
+      await view.unmount();
+    }
+  });
+});
 
 describe('ModePicker', () => {
   it('disables teams for every seat count modeFits rules out, and only those', async () => {

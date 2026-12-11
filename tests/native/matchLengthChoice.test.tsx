@@ -1,0 +1,74 @@
+// tests/native/matchLengthChoice.test.tsx — the short match is chosen where the match length is:
+// the host's format picker in a created room, and the offline lobby (docs/GAME-RULES.md §
+// Decisions, "Short match").
+import { describe, it, expect, beforeEach, jest } from '@jest/globals';
+import React from 'react';
+import { Text } from 'react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { setWindow } from './harness/env';
+import { renderApp } from './harness/renderApp';
+import { room } from './harness/wire';
+import { route } from './mocks/http';
+
+import { useGameTable } from '@/context/GameContext';
+import { firstTargetFor } from '@/lib/game/gameEngine';
+import { en as locale } from '@/locales/en';
+
+jest.mock('expo-router', () => ({
+  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
+  useLocalSearchParams: () => ({ mode: 'bot' }),
+}));
+jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: () => {} }));
+jest.mock('@/lib/browserBack', () => ({ useBrowserBackGuard: () => {} }));
+
+const RoomScreen = (require('@/app/(online)/room') as { default: React.ComponentType }).default;
+const LobbyScreen = (require('@/app/lobby') as { default: React.ComponentType }).default;
+
+const SHORT = new RegExp(`^${locale['lobby.formatShort']}`);
+
+function Match() {
+  const { match, gameState } = useGameTable();
+  return <Text testID="match">{gameState ? `${match.length}:${match.target}` : 'none'}</Text>;
+}
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  await setWindow({ width: 390, height: 844 });
+});
+
+describe('the room host', () => {
+  it('starts a short match by picking it in the format row', async () => {
+    route('GET', '/api/friends', { body: [] });
+    const view = await renderApp(<RoomScreen />, { user: { id: 'host', username: 'Ana' }, online: true, connected: true });
+    await view.socket().deliver(
+      'room:state',
+      room({
+        code: 'ABCDEF',
+        hostUserId: 'host',
+        players: [
+          { seatIndex: 0, userId: 'host', username: 'Ana' },
+          { seatIndex: 1, userId: 'b', username: 'Besi' },
+        ],
+      })
+    );
+
+    await fireEvent.press(screen.getByRole('radio', { name: SHORT }));
+    await fireEvent.press(screen.getByRole('button', { name: locale['room.startGame'] }));
+
+    expect(view.socket().sentAs('room:start')).toEqual([expect.objectContaining({ matchLength: 'short' })]);
+    await view.unmount();
+  });
+});
+
+describe('the offline lobby', () => {
+  it('deals a short match, at the short first target for its seats, when short is picked', async () => {
+    const view = await renderApp(<><LobbyScreen /><Match /></>);
+
+    await fireEvent.press(screen.getByRole('radio', { name: SHORT }));
+    await fireEvent.press(screen.getAllByLabelText(locale['lobby.start'])[0]);
+
+    expect(screen.getByTestId('match').props.children).toBe(`short:${firstTargetFor(2, 'short')}`);
+    await view.unmount();
+  });
+});

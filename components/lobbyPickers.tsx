@@ -5,12 +5,17 @@ import { Colors } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
 import { modeLabel } from "@/lib/modeLabel";
-import { TEAMS_PLAYER_COUNT, firstTargetFor, modeFits, type GameMode, type MatchLength } from "@/lib/game/gameEngine";
+import {
+  MATCH_LENGTHS,
+  TEAMS_PLAYER_COUNT,
+  firstTargetFor,
+  modeFits,
+  type GameMode,
+  type MatchLength,
+} from "@/lib/game/gameEngine";
 
 const SEAT_COUNTS = [2, 3, 4] as const;
 const MODES: readonly GameMode[] = ["free_for_all", "teams"];
-/** Full match first: it is the canonical Murlan match (docs/GAME-RULES.md §12). */
-const MATCH_LENGTHS: readonly MatchLength[] = ["match", "single"];
 const MODE_ICON = 16;
 const MODE_ICON_COMPACT = 14;
 
@@ -103,9 +108,12 @@ export function MatchLengthPicker({
 }) {
   const { t } = useTranslation();
   const copy = (length: MatchLength) =>
-    length === "match"
-      ? { title: t("lobby.formatMatch"), detail: t("lobby.formatMatchSub", { target: firstTargetFor(seats, length) }) }
-      : { title: t("lobby.formatSingle"), detail: t("lobby.formatSingleSub") };
+    length === "single"
+      ? { title: t("lobby.formatSingle"), detail: t("lobby.formatSingleSub") }
+      : {
+          title: t(length === "short" ? "lobby.formatShort" : "lobby.formatMatch"),
+          detail: t("lobby.formatMatchSub", { target: firstTargetFor(seats, length) }),
+        };
   return (
     <ChoiceChips
       choices={MATCH_LENGTHS.map((length) => {
