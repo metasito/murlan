@@ -109,4 +109,22 @@ describe("sendIntent", () => {
     assert.equal(undelivered(outcome), true);
     assert.equal(undelivered({ ok: false, code: "NOT_YOUR_TURN" }), false);
   });
+
+  test("an owner that does not know the intent applied nothing: it is resent, then reported undelivered", async () => {
+    const unknown = { ok: false, code: "UNKNOWN_ACTION" };
+    const { socket, sent } = fakeSocket([unknown, unknown, unknown]);
+    const outcome = await sendIntent(socket, "game:pass", { turn: "t" });
+    assert.equal(sent.length, 3);
+    assert.equal(undelivered(outcome), true);
+  });
+
+  test("a server error or a rate limit is the intent's answer, not resent", async () => {
+    for (const code of ["SERVER_ERROR", "RATE_LIMITED"]) {
+      const { socket, sent } = fakeSocket([{ ok: false, code }, { ok: true }]);
+      const outcome = await sendIntent(socket, "game:pass", { turn: "t" });
+      assert.deepEqual(outcome, { ok: false, code });
+      assert.equal(sent.length, 1, code);
+      assert.equal(undelivered(outcome), false, code);
+    }
+  });
 });

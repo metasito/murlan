@@ -75,6 +75,15 @@ describe('the notification queue', () => {
     await view.unmount();
   });
 
+  it('shows a later banner ahead of a sticky one on screen, which comes back after it', async () => {
+    const view = await render(<NotificationProvider><Probe /></NotificationProvider>);
+    await act(async () => ctx().showNotification({ ...note('sticky'), sticky: true }));
+    await act(async () => ctx().showNotification(note('later')));
+    expect(ctx().notification?.message).toBe('later');
+    expect(await drain()).toEqual(['later', 'sticky']);
+    await view.unmount();
+  });
+
   it('keeps the banner on screen and the newest behind it once full', async () => {
     const view = await render(<NotificationProvider><Probe /></NotificationProvider>);
     const sent = Array.from({ length: NOTIFICATION_QUEUE_MAX + 4 }, (_, i) => `m${i}`);
