@@ -12,6 +12,7 @@ import {
   usersInLobbyGrace,
 } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
+import { INSTANCE_TTL_MS } from "../../server/store/presence.ts";
 import { payload } from "../../server/shared/payload.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import type { TableAction } from "../../server/game/tableActions.ts";
@@ -446,13 +447,32 @@ describe("a seat lost", () => {
       assert.ok(!sent.some((e) => e.event === "game:seat_bot_takeover"));
     });
 
-    test("a player at this table through a peer not confirmed up, which may be between subscriptions, keeps it", async (t) => {
-      const { game, release, sent } = await expire(useGrace(t, { where: "unconfirmed" }));
+    test("a player at this table through a peer not confirmed up, which may be between subscriptions, keeps it, and is asked about again once that peer's entries would have lapsed", async (t) => {
+      const grace = useGrace(t, { where: "unconfirmed" });
+      const { game, release, sent, cluster } = await expire(grace);
       assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
       assert.equal(release.mock.callCount(), 0);
+      assert.ok(!sent.some((e) => e.event === "game:player_reconnected"), "the banner came down on an answer that was not yes");
+      assert.equal(pending("disconnect", "besi"), true, "nothing asks again: the seat is held for good");
+
+      cluster.unconfirmed.delete("besi");
+      grace.clock.advance(INSTANCE_TTL_MS);
+      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
       const back = sent.find((e) => e.event === "game:player_reconnected");
       assert.deepEqual(back?.to, { room: ROOM }, "the room's disconnected banner for besi is never taken down");
       assert.equal((back?.payload as { userId?: string } | undefined)?.userId, "besi");
+      assert.equal(pending("disconnect", "besi"), false);
+    });
+
+    test("a player at this table only through a peer not confirmed up, and gone once its entries lapsed, loses the seat to a bot", async (t) => {
+      const grace = useGrace(t, { where: "unconfirmed" });
+      const { game, release, cluster } = await expire(grace);
+      cluster.atTable.delete("besi");
+      cluster.unconfirmed.delete("besi");
+      grace.clock.advance(INSTANCE_TTL_MS);
+      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
+      assert.deepEqual(release.mock.calls.map((c) => c.arguments), [[ROOM, "besi"]]);
     });
   });
 });
