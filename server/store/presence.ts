@@ -156,7 +156,7 @@ export function openPresenceStore({
     /** Set by a left instance for each socket whose departure it handed to the sweep. */
     handed: (socketId: string) => `${ns}:handed:${socketId}`,
     /** Each account with an entry naming this instance, mapped to its socket here and that connect's stamp: what a sweep reads, after the entry moved too. */
-    users: (of: string) => `${ns}:instance-users:${of}`,
+    users: (of: string) => `${ns}:instance-sockets:${of}`,
     social: (userId: string) => `${ns}:social:${userId}`,
     // A counter Redis lost restarts at 1, so a value is read against the store's lifetime too.
     socialEpoch: `${ns}:social-epoch`,
@@ -244,8 +244,7 @@ export function openPresenceStore({
 
   /** The connect's write: unconditional, the newest connection taking the entry, stamped by Redis's clock. */
   async function connect(userId: string, held: { socketId: string; at?: bigint }): Promise<void> {
-    // Only when set: an await would put the list write a tick behind `record()`.
-    if (hooks.beforeConnect) await hooks.beforeConnect(userId);
+    await hooks.beforeConnect?.(userId);
     const at = await stampNow();
     await list([[userId, held.socketId, at]]);
     await client.set(key.presence(userId), format(id, held.socketId, at));
@@ -535,8 +534,6 @@ export function openPresenceStore({
     await markEpoch();
     // Again after the await: a `leave()` meanwhile deleted the liveness, and this would put it back.
     if (!alive) return;
-    // Taken as the pipeline goes out: a connect whose list write is queued behind it would read as swept.
-    const sweepable = landed();
     const written = client
       .multi()
       .set(key.instance(id), "1", { expiration: { type: "PX", value: INSTANCE_TTL_MS }, GET: true })
@@ -548,6 +545,9 @@ export function openPresenceStore({
     const [was, , listed] = await written.finally(() => {
       if (livenessWrite === settled) livenessWrite = null;
     });
+    // Read as the reply arrives, before any other await: a connect whose list write was queued behind
+    // the pipeline has not landed, and one whose entry was written ahead of it has.
+    const sweepable = landed();
     // Lapsed (a stall, a partition, a Redis restart) or swept by a peer that saw it lapse: a sweep
     // can land after the restore, and then its deleted list is what the next beat sees.
     // So a connect refused meanwhile refills with a stamp no older than this beat.
@@ -568,7 +568,9 @@ export function openPresenceStore({
     const leaving = await leavingAmong(members, live);
     for (const member of members) {
       if (!sweepsPeers) return;
-      if (!live.has(member) && !leaving.has(member)) await sweep(member);
+      if (live.has(member) || leaving.has(member)) continue;
+      // One member's keys failing, a wrong type left by another version among them, must not stop the sweep of those after it.
+      await sweep(member).catch((err: unknown) => logger.warn({ err, member }, "Could not sweep a dead instance"));
     }
   }
 
