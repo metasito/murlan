@@ -183,7 +183,7 @@ function ExpiryProbe() {
         testID="playAsTheClockRunsOut"
         onPress={() => {
           playCards(["4_clubs"]);
-          turnTimer.onExpire();
+          turnTimer!.onExpire();
         }}
       >
         <Text>play as the clock runs out</Text>

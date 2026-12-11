@@ -72,7 +72,7 @@ interface FakeOptions {
   handVanishes?: boolean;
   /**
    * PASSA reads disabled, and the table's own description no longer claims
-   * the viewer's turn — the shape `HUMAN_TURN_SECONDS` auto-passing mid-search
+   * the viewer's turn — the shape the offline turn clock auto-passing mid-search
    * produces, as opposed to the rules genuinely offering no legal move.
    */
   autoPassedMidSearch?: boolean;
@@ -296,7 +296,7 @@ test("a search whose hand goes out from under it still logs how long it ran", as
   assert.ok(Number(searched[1]) > 0, "a search that read the DOM cannot have taken 0ms");
 });
 
-test("HUMAN_TURN_SECONDS auto-passing mid-search abandons the turn, it does not throw", async (t) => {
+test("the offline turn clock auto-passing mid-search abandons the turn, it does not throw", async (t) => {
   // A disabled PASSA read while the app's own auto-pass has already
   // moved the turn on is not "the rules are broken", it is the same race
   // `currentSelection`'s comment names. Only a disabled PASSA on a table

@@ -4,17 +4,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { useLocalExchange, useLocalMatch, useLocalTable } from "@/context/gameHooks";
-import { TURN_TIMEOUT_MS } from "@/lib/game/gameEngine";
 import type { ExchangeHold } from "@/lib/game/sharedGameFlow";
 import { E2E_FAST, e2e, exchangeHold } from "@/lib/e2eConfig";
 import { flushSync } from "@/lib/flushSync";
 import { turnOf } from "@/lib/game/moves";
-import { thinkLeft, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
+import { offlineTurnSeconds, thinkLeft, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
 import { roundResultDealMs } from "@/lib/timeline/roundEnding";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-
-/** Local response deadline. Offline there is no server, so the client enforces it. */
-export const HUMAN_TURN_SECONDS = TURN_TIMEOUT_MS / 1000;
+import { useTableChoices } from "@/context/SettingsContext";
 
 const EXCHANGE_HOLD = exchangeHold(Platform.OS);
 
@@ -28,7 +25,8 @@ export interface OfflineDriver {
   onRoundLanded: ((landsAt: number) => void) | undefined;
   /** The round's result holds the table; `onContinue` deals the next round once the result has landed. */
   roundResult: { onContinue: () => void } | undefined;
-  turnTimer: { seconds: number; table: "offline"; onExpire: () => void; held: boolean };
+  /** Absent while the player has the offline clock off. */
+  turnTimer: { seconds: number; table: "offline"; onExpire: () => void; held: boolean } | undefined;
   exchangeHold: ExchangeHold | undefined;
 }
 
@@ -59,6 +57,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   const { gameState, passTurn, runBotTurn } = useLocalTable();
   const { exchangeAnnouncing } = useLocalExchange();
   const { match, startNextRound } = useLocalMatch();
+  const turnSeconds = offlineTurnSeconds(useTableChoices().offlineClock);
   const [autoPassed, setAutoPassed] = useState(0);
 
   // tests/e2e/helpers/seededTables.ts plays each held seat by hand.
@@ -154,7 +153,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
     onRoundLanded: roundEnding ? setRoundLandedAt : undefined,
     roundResult: roundEnding ? { onContinue: continueRound } : undefined,
     // Nothing else is keeping this clock, so it can be stopped while an announcement holds the table.
-    turnTimer: { seconds: HUMAN_TURN_SECONDS, table: "offline", onExpire, held: menuHeld },
+    turnTimer: turnSeconds === null ? undefined : { seconds: turnSeconds, table: "offline", onExpire, held: menuHeld },
     exchangeHold: EXCHANGE_HOLD,
   };
 }

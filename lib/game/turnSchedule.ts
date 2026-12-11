@@ -1,4 +1,4 @@
-import { actingSeat, openingIsPending, type GameState } from "./gameEngine.ts";
+import { actingSeat, openingIsPending, TURN_TIMEOUT_MS, type GameState } from "./gameEngine.ts";
 import { isOneWay } from "./sharedGameFlow.ts";
 
 export type TableKind = "online" | "offline";
@@ -36,6 +36,26 @@ export function underDeadline(table: TableKind, action: TurnAction, bot: boolean
 }
 
 export const BOT_THINK_MS = 1200;
+
+/** docs/GAME-RULES.md § Decisions, "The turn clock": the offline player's own choice of how long the turns `TURN_POLICY` times there run. */
+export const OFFLINE_CLOCKS = ["standard", "relaxed", "off"] as const;
+export type OfflineClock = (typeof OFFLINE_CLOCKS)[number];
+
+const OFFLINE_TURN_MS: Readonly<Record<OfflineClock, number | null>> = {
+  standard: TURN_TIMEOUT_MS,
+  relaxed: 2 * TURN_TIMEOUT_MS,
+  off: null,
+};
+
+export function isOfflineClock(v: unknown): v is OfflineClock {
+  return OFFLINE_CLOCKS.some((clock) => clock === v);
+}
+
+/** How long an offline human's timed turn runs; null when the player has turned the clock off, and no offline turn is timed. */
+export function offlineTurnSeconds(clock: OfflineClock): number | null {
+  const ms = OFFLINE_TURN_MS[clock];
+  return ms === null ? null : ms / 1000;
+}
 
 /** docs/GAME-RULES.md § Decisions, "The turn clock": whether the table's open menu holds the seat on move. */
 const MENU_HOLDS: Readonly<Record<TableKind, boolean>> = { online: false, offline: true };

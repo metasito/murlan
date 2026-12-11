@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_MAX_SEARCH_MS } from "../e2e/helpers/bot.ts";
 import { blankComments } from "../helpers/sourceScan.ts";
-import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
+import { offlineTurnSeconds } from "../../lib/game/turnSchedule.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -18,13 +18,11 @@ function sourceConstant(relPath: string, name: string): number {
   return Number(found[1].replace(/_/g, ""));
 }
 
-test("tableFit's offline clock has not drifted from HUMAN_TURN_SECONDS", () => {
-  const game = blankComments(readFileSync(path.join(repoRoot, "context/offlineDriver.ts"), "utf8"));
-  assert.match(game, /\bHUMAN_TURN_SECONDS\s*=\s*TURN_TIMEOUT_MS\s*\/\s*1_?000\s*;/);
+test("tableFit's offline clock has not drifted from a fresh profile's", () => {
   assert.equal(
     sourceConstant("tests/e2e/tableFit.spec.ts", "OFFLINE_CLOCK_MS"),
-    TURN_TIMEOUT_MS,
-    "tests/e2e/tableFit.spec.ts's OFFLINE_CLOCK_MS has drifted from HUMAN_TURN_SECONDS"
+    offlineTurnSeconds("standard")! * 1000,
+    "tests/e2e/tableFit.spec.ts's OFFLINE_CLOCK_MS has drifted from offlineTurnSeconds(\"standard\")"
   );
 });
 

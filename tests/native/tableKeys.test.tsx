@@ -15,7 +15,7 @@ import { GameTable } from '@/components/GameTable';
 import { CLOCK_RUNNING_OUT_SECONDS, urgentThresholdSeconds } from '@/components/turnTimerUi';
 import { setMotionPreference } from '@/lib/accessibility';
 import { Colors } from '@/lib/theme';
-import { HUMAN_TURN_SECONDS } from '@/context/offlineDriver';
+import { offlineTurnSeconds } from '@/lib/game/turnSchedule';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t } from '@/lib/i18n';
 import { comboName } from '@/lib/comboName';
@@ -25,6 +25,7 @@ import type { Card, Combination, GameState, Player, Rank, Suit } from '@/lib/gam
 import { aThreePlayed } from '../support/game';
 import { emptyRankTally, getRankStrength } from '@/lib/game/gameEngine';
 
+const HUMAN_TURN_SECONDS = offlineTurnSeconds('standard')!;
 const METRICS = {
   frame: { x: 0, y: 0, width: 844, height: 390 },
   insets: { top: 0, left: 47, right: 34, bottom: 0 },

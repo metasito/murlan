@@ -19,7 +19,6 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
 
-export { HUMAN_TURN_SECONDS } from "@/context/offlineDriver";
 export const ErrorBoundary = routeErrorBoundary("offline");
 
 export default function GameScreen() {

@@ -14,9 +14,11 @@ jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
 }));
 
-import GameScreen, { HUMAN_TURN_SECONDS } from '@/app/game';
+import GameScreen from '@/app/game';
 import { t, tn } from '@/lib/i18n';
-import { BOT_THINK_MS } from '@/lib/game/turnSchedule';
+import { BOT_THINK_MS, offlineTurnSeconds } from '@/lib/game/turnSchedule';
+
+const HUMAN_TURN_SECONDS = offlineTurnSeconds('standard')!;
 
 const c = (rank: Card['rank']): Card => ({ id: `${rank}_spades`, rank, suit: 'spades', isJoker: false });
 /** Ana to answer Luan's 5♠: a follow, which is timed offline. */

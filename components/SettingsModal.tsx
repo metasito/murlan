@@ -35,6 +35,7 @@ import { useOpenLegalPage } from "./useOpenLegalPage";
 import { saveAccountExport } from "@/lib/saveAccountExport";
 import type { LegalPage } from "@/shared/legalPages";
 import type { MotionPreference } from "@/lib/accessibility";
+import { OFFLINE_CLOCKS, offlineTurnSeconds, type OfflineClock } from "@/lib/game/turnSchedule";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import Constants from "expo-constants";
 import { AppModal } from "./AppModal";
@@ -118,6 +119,12 @@ const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
   off: "settings.motionFull",
 };
 
+const CLOCK_LABELS: Record<OfflineClock, TranslationKey> = {
+  standard: "settings.turnClockStandard",
+  relaxed: "settings.turnClockRelaxed",
+  off: "settings.turnClockOff",
+};
+
 
 export function SettingsModal({ visible, onClose }: Props) {
   const {
@@ -126,11 +133,13 @@ export function SettingsModal({ visible, onClose }: Props) {
     hapticsEnabled,
     screenShake,
     motion,
+    offlineClock,
     setSoundVolume,
     setMusicVolume,
     setHapticsEnabled,
     setScreenShake,
     setMotion,
+    setOfflineClock,
   } = useSettings();
   const { logout, forgetSession, user } = useAuth();
   const [exporting, setExporting] = useState(false);
@@ -348,6 +357,22 @@ export function SettingsModal({ visible, onClose }: Props) {
                   onChange={setMotion}
                   weight="caption"
                   a11yLabel={t("settings.motionA11yLabel")}
+                />
+              </SettingsRow>
+              <SettingsRow icon="timer-outline" label={t("settings.turnClock")} hint={t("settings.turnClockSubtitle")} stacked>
+                <ChoiceChips
+                  choices={OFFLINE_CLOCKS.map((v) => {
+                    const seconds = offlineTurnSeconds(v);
+                    const label = t(CLOCK_LABELS[v]);
+                    if (seconds === null) return { value: v, label };
+                    const detail = t("settings.turnClockSeconds", { seconds });
+                    return { value: v, label, detail, a11yLabel: `${label}, ${detail}` };
+                  })}
+                  fill={false}
+                  value={offlineClock}
+                  onChange={setOfflineClock}
+                  weight="caption"
+                  a11yLabel={t("settings.turnClockA11yLabel")}
                 />
               </SettingsRow>
               <SettingsRow icon="globe-outline" label={t("settings.language")} hint={t("settings.languageSubtitle")} stacked>

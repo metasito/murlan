@@ -37,9 +37,12 @@ const LEADING: GameState = state({
   lastMove: { seq: 0, kind: 'deal' },
 });
 
-import GameScreen, { HUMAN_TURN_SECONDS } from '@/app/game';
+import GameScreen from '@/app/game';
+import { offlineTurnSeconds } from '@/lib/game/turnSchedule';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t, tn } from '@/lib/i18n';
+
+const HUMAN_TURN_SECONDS = offlineTurnSeconds('standard')!;
 
 const METRICS = {
   frame: { x: 0, y: 0, width: 844, height: 390 },
