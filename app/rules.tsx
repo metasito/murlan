@@ -24,7 +24,7 @@ import { CARD_H } from "@/components/cardFaceModel";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
-import { dealCards, type Card, type CombinationType, type Rank, type Suit } from "@/lib/game/gameEngine";
+import { dealCards, targetsFor, type Card, type CombinationType, type Rank, type Suit } from "@/lib/game/gameEngine";
 import { a11yHidden, a11yState, a11yVeiled } from "@/lib/a11y";
 import { comboName } from "@/lib/comboName";
 import { Wordmark } from "@/components/Wordmark";
@@ -39,6 +39,13 @@ const FAQ_COUNT = 18;
 /** What the heads-up deal leaves face down, from the deal itself rather than a
  *  number in the copy that a change to `HEADS_UP_HAND` would leave behind. */
 const HEADS_UP_UNDEALT = dealCards(2).excluded.length;
+
+/** Every ladder the copy lists, from the engine's, keyed `match2` … `short4`. */
+const LADDERS = Object.fromEntries(
+  (["match", "short"] as const).flatMap((length) =>
+    [2, 3, 4].map((seats) => [`${length}${seats}`, targetsFor(seats, length).join(" → ")])
+  )
+);
 
 const CTA_ICON = 18;
 const FAQ_ICON = 16;
@@ -61,7 +68,7 @@ function useFaqs(): FAQ[] {
         const n = i + 1;
         return {
           question: t(`rules.faq.q${n}` as TranslationKey),
-          answer: t(`rules.faq.a${n}` as TranslationKey, { undealt: HEADS_UP_UNDEALT }),
+          answer: t(`rules.faq.a${n}` as TranslationKey, { undealt: HEADS_UP_UNDEALT, ...LADDERS }),
         };
       }),
     [t]

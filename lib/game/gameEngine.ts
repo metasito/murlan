@@ -1221,7 +1221,7 @@ export const TURN_TIMEOUT_MS = 30_000;
  * the 8-12 round band a match should land in, and leaves the four-player
  * values docs/GAME-RULES.md §12 documents untouched.
  */
-function targetsFor(playerCount: number, length: MatchLength): number[] {
+export function targetsFor(playerCount: number, length: MatchLength): number[] {
   const ladder = length === "short" ? SHORT_MATCH_TARGETS : MATCH_TARGETS;
   return ladder.map((t) => Math.round((t * (playerCount - 1)) / 3));
 }
