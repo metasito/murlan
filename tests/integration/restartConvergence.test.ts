@@ -155,7 +155,7 @@ async function quiesced(clients: Client[]): Promise<void> {
  * a deadline, and the state's place in the order, which a new owner moves on — are named to be
  * dropped.
  */
-const MOVES_ON_ITS_OWN = new Set(["turnDeadlineMs", "turnSecondsRemaining", "turnRemainingMs", "epoch", "seq"]);
+const MOVES_ON_ITS_OWN = new Set(["turnDeadlineMs", "turnRemainingMs", "epoch", "seq"]);
 
 function held(state: object | null): unknown {
   if (state === null) return null;

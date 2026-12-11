@@ -27,7 +27,7 @@ const DEALT: WireGameState = {
   lastMove: { seq: 0, kind: 'deal' },
   turn: '0',
   viewerSeatIndex: 0,
-  turnSecondsRemaining: 30,
+  turnRemainingMs: 30_000,
 };
 
 const afk = (username: string, code = 'PLAYER_AFK_AUTO_PASS') => ({

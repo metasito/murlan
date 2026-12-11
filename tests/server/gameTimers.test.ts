@@ -21,13 +21,13 @@ import {
   pendingKeys,
   seatHoldMs,
   seatKey,
-  secondsUntil,
   stateAckTimeoutMs,
   sweepIntervalMs,
   TIMER_KINDS,
   turnDeadlineOf,
   usersInLobbyGrace,
   voteDeadlineMs,
+  voteDeadlineOf,
 } from "../../server/game/gameTimers.ts";
 import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
 import { BOT_THINK_MS } from "../../lib/game/turnSchedule.ts";
@@ -141,18 +141,6 @@ describe("a timeout knob", () => {
   }
 });
 
-describe("whole seconds left on a deadline", () => {
-  test("round up, floor at zero, and are zero when nothing is armed", () => {
-    const clock = fakeClock();
-    restoreClock = installClock(clock);
-    assert.equal(secondsUntil(undefined), 0);
-    assert.equal(secondsUntil(clock.now() + 1_500), 2);
-    assert.equal(secondsUntil(clock.now() + 1_000), 1);
-    assert.equal(secondsUntil(clock.now()), 0);
-    assert.equal(secondsUntil(clock.now() - 5_000), 0);
-  });
-});
-
 describe("milliseconds left on a deadline", () => {
   test("are exact, floor at zero, and are zero when nothing is armed", () => {
     const clock = fakeClock();
@@ -163,12 +151,19 @@ describe("milliseconds left on a deadline", () => {
     assert.equal(msUntil(clock.now() - 5_000), 0);
   });
 
-  test("are what a table is told of its turn, beside the whole seconds a bundle before protocol 23 reads", () => {
+  test("are what a table is told of its turn", () => {
     const clock = fakeClock();
     restoreClock = installClock(clock);
     const at = clock.now() + 19_600;
-    assert.deepEqual(turnDeadlineOf(at), { turnDeadlineMs: at, turnSecondsRemaining: 20, turnRemainingMs: 19_600 });
-    assert.deepEqual(turnDeadlineOf(undefined), { turnDeadlineMs: undefined, turnSecondsRemaining: 0, turnRemainingMs: 0 });
+    assert.deepEqual(turnDeadlineOf(at), { turnDeadlineMs: at, turnRemainingMs: 19_600 });
+    assert.deepEqual(turnDeadlineOf(undefined), { turnDeadlineMs: undefined, turnRemainingMs: 0 });
+  });
+
+  test("are what a table is told of the next-round vote", () => {
+    const clock = fakeClock();
+    restoreClock = installClock(clock);
+    const at = clock.now() + 19_600;
+    assert.deepEqual(voteDeadlineOf(at), { deadlineMs: at, remainingMs: 19_600 });
   });
 });
 

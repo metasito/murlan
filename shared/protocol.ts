@@ -9,8 +9,8 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 23;
-export const MIN_PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 25;
+export const MIN_PROTOCOL_VERSION = 25;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
 export const CLIENT_OUTDATED = "CLIENT_OUTDATED";
@@ -46,8 +46,7 @@ export type ViewerGameState = Omit<ViewedGameState, "players"> & {
   players: WirePlayer[];
   viewerSeatIndex: number | null;
   turnDeadlineMs?: number;
-  turnSecondsRemaining: number;
-  turnRemainingMs?: number;
+  turnRemainingMs: number;
   /** Opaque to the client: a move intent echoes it as `turn`, and the server refuses one that names any other. */
   turn: string;
 };
@@ -86,12 +85,12 @@ interface SeatEvent {
 /** A seat the server could not place is sent as `null`. */
 type MaybeSeated = Omit<SeatEvent, "seatIndex"> & { seatIndex: number | null };
 
-interface VoteState {
+export interface VoteState {
   votes: string[];
   total: number;
   /** The next-round vote's deadline: a reset key, never read as a time, since device clocks drift. */
   deadlineMs?: number;
-  secondsRemaining?: number;
+  remainingMs?: number;
 }
 
 /** A bundle older than 17 reads only `onlineIds`. */
@@ -111,6 +110,7 @@ export interface ServerToClientEvents {
   "game:match_state": (match: { target: number; length: MatchLength; roundsPlayed: number; scores: Record<string, number> }) => void;
   "game:vote_state": (votes: VoteState) => void;
   "game:end_match_vote_state": (votes: VoteState) => void;
+  /** Ordered as the last state built for the table: a state at or below it was built before it. */
   "game:turn_deadline": (deadline: TurnDeadline) => void;
   "game:notification": (notice: ServerPayload & { type: string }) => void;
   "game:player_left": (seat: SeatEvent) => void;
@@ -202,7 +202,7 @@ export const gameStateSchema = z.looseObject({
   playedRanks: z.array(z.number()),
   openingCard: card.nullable(),
   turn: z.string(),
-  turnRemainingMs: z.number().optional(),
+  turnRemainingMs: z.number(),
 });
 
 /** One seat's line on the end-of-round scoreboard, in every identity it is indexed by. */
@@ -279,16 +279,16 @@ export const roomStateSchema = z.looseObject({
 
 export const turnDeadlineSchema = z.looseObject({
   turnDeadlineMs: z.number().optional(),
-  turnSecondsRemaining: z.number(),
-  turnRemainingMs: z.number().optional(),
+  turnRemainingMs: z.number(),
+  roomId: z.string(),
+  epoch: z.number(),
+  seq: z.number(),
 });
 
 export type TurnDeadline = z.infer<typeof turnDeadlineSchema>;
 
-/** What the turn has left, counted from the deadline's arrival; a server before protocol 23 sends whole seconds only. */
-export function remainingMsOf(deadline: TurnDeadline): number {
-  return deadline.turnRemainingMs ?? deadline.turnSecondsRemaining * 1000;
-}
+/** The turn's time left, counted from the message's arrival; `turnDeadlineMs` is a reset key only. */
+export type TurnClock = Pick<ViewerGameState, "turnDeadlineMs" | "turnRemainingMs">;
 
 export function handCountOf(player: Player | WirePlayer): number {
   return "handCount" in player ? player.handCount : player.hand.length;

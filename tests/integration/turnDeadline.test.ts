@@ -47,9 +47,9 @@ describe("turn deadline", { skip: hasDatabase() ? false : skipMessage() }, () =>
       clients[0].socket.emit("room:start", {});
       const deadline = await armed;
 
-      assert.equal(
-        deadline.turnSecondsRemaining,
-        AFK_SECONDS + OPENING_GRACE_SECONDS,
+      const fullMs = (AFK_SECONDS + OPENING_GRACE_SECONDS) * 1000;
+      assert.ok(
+        deadline.turnRemainingMs <= fullMs && deadline.turnRemainingMs > fullMs - 1000,
         "the opener's first turn is MURLAN_AFK_TIMEOUT_MS plus the opening announcement's grace (#830), not a client constant"
       );
       assert.ok(
@@ -81,7 +81,6 @@ describe("turn deadline", { skip: hasDatabase() ? false : skipMessage() }, () =>
         const state = await rejoined;
 
         assert.equal(state.turnRemainingMs, (AFK_SECONDS + OPENING_GRACE_SECONDS) * 1000 - elapsedMs);
-        assert.equal(state.turnSecondsRemaining, Math.ceil(AFK_SECONDS + OPENING_GRACE_SECONDS - elapsedMs / 1000));
       } finally {
         restore();
       }

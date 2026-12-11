@@ -114,6 +114,10 @@ Each decision, and why:
    instances ships with its own compatibility plan.
    *Why:* app-store builds stay installed long after a release, so "one release later" is not a
    removal date for a client handler; a server has no such tail while nothing is deployed.
+   While no player runs a bundle (owner, 2026-12-11), the field has no tail either:
+   `MIN_PROTOCOL_VERSION` moves with `PROTOCOL_VERSION`, and a field or fallback kept only for an
+   older bundle or server is removed in the change that would have kept it (#2219: protocol 25
+   dropped `turnSecondsRemaining` and the vote's `secondsRemaining`).
 10. **Every HTTP rate limit is shared in Redis.** On a store error a limiter falls back to its
     in-memory store and counts it, never failing open and never answering 500. Socket action limits
     stay per process. This supersedes the owner's 2026-10-16 decision (the #1650 design audit's D7)

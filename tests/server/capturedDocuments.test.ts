@@ -201,6 +201,7 @@ describe("a payload this revision's bundle sends or reads", () => {
       openingCard: null,
       turn: "t1",
       seq: 4,
+      turnRemainingMs: 30_000,
     };
     assert.deepStrictEqual(parsed(gameStateSchema, sent), { ...sent, finishingOrder: [] });
     assert.deepStrictEqual(parsed(gameStateSchema, { ...sent, finishingOrder: ["player_0"] }), {

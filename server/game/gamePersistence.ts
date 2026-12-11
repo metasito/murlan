@@ -25,7 +25,7 @@ import {
 import { toEnvelope } from "./tableState.ts";
 import type { GameState, Card } from "../../lib/game/gameEngine.ts";
 import { turnOf } from "../../lib/game/moves.ts";
-import type { ViewerGameState } from "../../shared/protocol.ts";
+import type { StateOrder, ViewerGameState } from "../../shared/protocol.ts";
 import { track } from "../shared/inFlight.ts";
 
 export function sanitizeStateForPlayer(
@@ -213,13 +213,17 @@ export function sendGameStateTo(rt: TableRuntime, uid: string, game: OnlineGameS
     // must not go out.
     const live = retrying ? activeGames.get(game.roomId) : game;
     if (!live) return null;
+    live.seq++;
     return {
       ...sanitizeStateForPlayer(live.gameState, uid, live.playerMap, live.turnDeadlineMs, live.vacatedSeats),
-      roomId: live.roomId,
-      epoch: ownerEpochOf(live.roomId) ?? 0,
-      seq: ++live.seq,
+      ...tableOrderOf(live),
     };
   });
+}
+
+/** Where the table's order stands: the last `seq` a state was built under, in this owner's epoch. */
+export function tableOrderOf(game: OnlineGameState): StateOrder {
+  return { roomId: game.roomId, epoch: ownerEpochOf(game.roomId) ?? 0, seq: game.seq };
 }
 
 /**
