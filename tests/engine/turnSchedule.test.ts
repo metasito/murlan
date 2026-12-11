@@ -91,7 +91,7 @@ const ROWS: Row[] = [
 for (const r of ROWS) {
   test(`${r.name} — ${r.table}, ${r.bot ? "bot" : "human"}`, () => {
     const state = r.state();
-    const slot = turnSchedule(state, r.table, () => r.bot);
+    const slot = r.table === "online" ? turnSchedule(state, "online", () => r.bot) : turnSchedule(state, "offline", () => r.bot, "standard");
     assert.ok(slot);
     const seat = state.exchangePhase?.kind === "open" ? state.exchangePhase.winnerIdx : state.currentTurnIndex;
     assert.deepEqual(
@@ -134,6 +134,15 @@ test("with the offline clock off no offline turn is timed, and online keeps its 
     OFFLINE_CLOCKS.map((clock) => [clock, turnSchedule(follow, "offline", human, clock)?.timed]),
     [["standard", true], ["relaxed", true], ["off", false]]
   );
+  assert.equal(turnSchedule(follow, "online", human)?.timed, true);
+});
+
+test("an offline caller cannot leave its clock out, nor an online one pass one", () => {
+  const follow = played();
+  const human = () => false;
+  // @ts-expect-error an offline turn's timing depends on the player's clock
+  assert.equal(turnSchedule(follow, "offline", human)?.timed, false);
+  // @ts-expect-error the online deadline is the server's, never a player's
   assert.equal(turnSchedule(follow, "online", human, "off")?.timed, true);
 });
 
