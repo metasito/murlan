@@ -559,6 +559,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
 
     assert.deepEqual(reported, ["ines"], "a dead instance after the set was never swept");
     assert.equal(await probe.sIsMember(c.key("instances"), "old-version"), 0, "an earlier version's list is read by this one");
+    assert.equal(await probe.exists(c.key("instance-users:old-version")), 0, "an earlier version's list outlived its instance");
   });
 
   test("an instance swept while its liveness lapsed puts its accounts back on its next beat", async () => {
