@@ -567,7 +567,15 @@ describe("rollMatchForward", () => {
     assert.equal(game.matchOver, false);
     assert.equal(game.roundsPlayed, 0);
     assert.deepEqual(game.cumulativeScores, {});
-    assert.equal(game.matchTarget, firstTargetFor(2));
+    assert.equal(game.matchTarget, firstTargetFor(2, "match"));
+  });
+
+  test("a finished short match starts over at the short opening target", () => {
+    const game = makeGame({ matchOver: true, matchLength: "short", matchTarget: 9, cumulativeScores: { u_alice: 9 } });
+
+    rollMatchForward(game);
+
+    assert.deepEqual([game.matchLength, game.matchTarget], ["short", 4]);
   });
 
   test("an unfinished match carries on untouched", () => {

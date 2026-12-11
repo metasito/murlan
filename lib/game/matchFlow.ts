@@ -9,7 +9,7 @@ import type { MatchState } from "./matchState.ts";
 export function freshMatch(length: MatchLength, playerCount: number): MatchState {
   return {
     length,
-    target: firstTargetFor(playerCount),
+    target: firstTargetFor(playerCount, length),
     scores: {},
     rounds: [],
     over: false,

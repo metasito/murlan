@@ -6,6 +6,7 @@ import { isBotPersonalityId, type BotPersonalityId } from "../lib/game/botPerson
 import {
   COMBINATION_TYPES,
   DECK_BY_STRENGTH,
+  MATCH_LENGTHS,
   RANK_ORDER,
   RANK_SLOTS,
   SUITS,
@@ -50,7 +51,7 @@ export const lastMove = z.union([
 ]);
 
 export const gameModeSchema = z.enum(["free_for_all", "teams"]);
-export const matchLengthSchema = z.enum(["match", "single"]);
+export const matchLengthSchema = z.enum(MATCH_LENGTHS);
 
 const playedRanksSchema = z
   .array(z.number().int().nonnegative())

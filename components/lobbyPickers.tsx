@@ -104,7 +104,7 @@ export function MatchLengthPicker({
   const { t } = useTranslation();
   const copy = (length: MatchLength) =>
     length === "match"
-      ? { title: t("lobby.formatMatch"), detail: t("lobby.formatMatchSub", { target: firstTargetFor(seats) }) }
+      ? { title: t("lobby.formatMatch"), detail: t("lobby.formatMatchSub", { target: firstTargetFor(seats, length) }) }
       : { title: t("lobby.formatSingle"), detail: t("lobby.formatSingleSub") };
   return (
     <ChoiceChips

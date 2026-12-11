@@ -400,6 +400,14 @@ describe("the offline table (matchFlow)", () => {
     assert.equal(match.isDraw, false);
   });
 
+  test("a short match opens at the short first rung, and the match after it does too", () => {
+    const table = startTable(seats, "free_for_all", "short");
+    assert.deepEqual([table.match.length, table.match.target], ["short", 7]);
+    const ended = advance(table, finished(table));
+    const next = dealNext({ ...ended, match: { ...ended.match, over: true, target: 14 } });
+    assert.deepEqual([next.match.length, next.match.target, next.match.over], ["short", 7, false]);
+  });
+
   test("the first deal starts from seat 0", () => {
     const table = startTable(seats, "free_for_all", "match");
     assert.equal(table.dealFirstSeat, 0);

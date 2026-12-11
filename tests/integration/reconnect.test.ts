@@ -558,7 +558,7 @@ describe("reconnect", { skip: hasDatabase() ? false : skipMessage() }, () => {
 
       const snapshot = matchSnapshot(room.roomId);
       assert.ok(snapshot, "the table must still be live");
-      assert.equal(snapshot.matchTarget, firstTargetFor(2));
+      assert.equal(snapshot.matchTarget, firstTargetFor(2, "match"));
       assert.notEqual(
         snapshot.matchTarget,
         MATCH_TARGETS[0],

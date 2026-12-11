@@ -53,6 +53,13 @@ test("a save round-trips", () => {
   assert.equal(decoded.dealFirstSeat, 1, "the deal rotation survives a restart");
 });
 
+test("a short match resumes short, at the target it had reached", () => {
+  const stored = save() as unknown as { match: MatchState };
+  const decoded = decodeOfflineSave(encodeOfflineSave({ ...stored, match: { ...stored.match, length: "short", target: 5 } } as never));
+  assert.ok(decoded);
+  assert.deepEqual([decoded.match.length, decoded.match.target], ["short", 5]);
+});
+
 test("a save dealt with a one-way exchange resumes as dealt, and the loser's bot plays", () => {
   const seats = [{ name: "Ana", type: "human" as const }, { name: "Luan", type: "bot" as const }];
   const hands = [[card("K", "clubs"), card("A", "spades")], [card("4", "hearts"), card("Q", "hearts")]];
