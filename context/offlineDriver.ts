@@ -57,7 +57,8 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   const { gameState, passTurn, runBotTurn } = useLocalTable();
   const { exchangeAnnouncing } = useLocalExchange();
   const { match, startNextRound } = useLocalMatch();
-  const turnSeconds = offlineTurnSeconds(useTableChoices().offlineClock);
+  const { offlineClock } = useTableChoices();
+  const turnSeconds = offlineTurnSeconds(offlineClock);
   const [autoPassed, setAutoPassed] = useState(0);
 
   // tests/e2e/helpers/seededTables.ts plays each held seat by hand.
@@ -106,7 +107,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   const [exchangeReady, setExchangeReady] = useState(false);
   if (!exchangeOpen && exchangeReady) setExchangeReady(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const slot = gameState && turnSchedule(gameState, "offline", (seat) => gameState.players[seat]?.type === "bot");
+  const slot = gameState && turnSchedule(gameState, "offline", (seat) => gameState.players[seat]?.type === "bot", offlineClock);
   const gatesObserved = !!slot && gatesPast(slot.gates, { dealing, announcing: exchangeAnnouncing, received: exchangeReady });
   const menuHeld = !!slot?.menuHolds && (menuOpen || asking);
   const botTurnKey = gameState && slot?.bot && gatesObserved && !menuHeld && !e2e.suspendBot ? turnOf(gameState) : null;

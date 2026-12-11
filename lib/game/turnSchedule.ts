@@ -103,9 +103,10 @@ export function turnAction(facts: { exchangeOpen: boolean; leading: boolean }): 
 /**
  * Who acts next, after which gates, and whether against a deadline; null once the round is over.
  * A human's gates are only the opening notice: its own client holds it there, out of the server's
- * sight, while every other gate runs inside the human's own window.
+ * sight, while every other gate runs inside the human's own window. `offlineClock` is the offline
+ * player's setting; online ignores it.
  */
-export function turnSchedule(state: GameState, table: TableKind, isBot: (seat: number) => boolean): TurnSlot | null {
+export function turnSchedule(state: GameState, table: TableKind, isBot: (seat: number) => boolean, offlineClock?: OfflineClock): TurnSlot | null {
   if (state.roundOver) return null;
   const seat = actingSeat(state);
   const bot = isBot(seat);
@@ -116,7 +117,7 @@ export function turnSchedule(state: GameState, table: TableKind, isBot: (seat: n
     bot,
     action,
     gates: bot ? tableGates(state) : openingIsPending(state) ? ["opening"] : NO_GATES,
-    timed: underDeadline(table, action, bot),
+    timed: underDeadline(table, action, bot) && (table === "online" || offlineClock === undefined || offlineTurnSeconds(offlineClock) !== null),
     thinkMs: bot && policy.thinks ? BOT_THINK_MS : 0,
     menuHolds: MENU_HOLDS[table],
   };
