@@ -12,7 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { SESSION_REPLACED, useSocketConnection } from "@/context/SocketContext";
 import { reconnectSocket } from "@/lib/socket";
 import { useNotification, type NotificationData } from "@/context/NotificationContext";
-import { t, translateServerPayload, useTranslation, type ServerPayload } from "@/lib/i18n";
+import { t, tn, translateServerPayload, useTranslation, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
 import { send, undelivered, type IntentEvent, type IntentOutcome, type SendArgs } from "@/lib/sendIntent";
 import { DEFAULT_MATCH_LENGTH, firstTargetFor } from "@/lib/game/gameEngine";
@@ -29,6 +29,7 @@ import {
   type WireRoomState,
   type RatingAfter,
   type ServerToClientEvents,
+  type AwaySummary,
 } from "@/shared/protocol";
 import { requireUpdate } from "@/lib/updateRequired";
 import { reportError } from "@/lib/errorReporting";
@@ -676,6 +677,20 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       clearDisconnectedSeat(payload.seatIndex);
     };
 
+    const onAwaySummary = ({ cards, rounds, points }: AwaySummary) => {
+      const changes = [
+        cards > 0 && tn("onlineGame.awayCards", cards),
+        rounds > 0 && tn("onlineGame.awayRounds", rounds),
+        points > 0 && tn("onlineGame.awayPoints", points),
+      ].filter((change) => change !== false);
+      showNotification({
+        type: "game_info",
+        title: t("onlineGame.awayTitle"),
+        message: changes.join(" · "),
+        duration: Reading.notice,
+      });
+    };
+
     const onPlayerDisconnected = (
       payload: ServerPayload & { userId: string; seatIndex?: number | null }
     ) => {
@@ -763,6 +778,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     socket?.on("game:reaction", onReaction);
     socket?.on("game:player_left", onPlayerLeft);
     socket?.on("game:seat_bot_takeover", onSeatBotTakeover);
+    socket?.on("game:away_summary", onAwaySummary);
     socket?.on("game:player_disconnected", onPlayerDisconnected);
     socket?.on("game:player_reconnected", onPlayerReconnected);
     socket?.on("game:rejoin_failed", onRejoinFailed);
@@ -784,6 +800,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       socket?.off("game:reaction", onReaction);
       socket?.off("game:player_left", onPlayerLeft);
       socket?.off("game:seat_bot_takeover", onSeatBotTakeover);
+      socket?.off("game:away_summary", onAwaySummary);
       socket?.off("game:player_disconnected", onPlayerDisconnected);
       socket?.off("game:player_reconnected", onPlayerReconnected);
       socket?.off("game:rejoin_failed", onRejoinFailed);
