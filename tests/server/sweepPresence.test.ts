@@ -8,7 +8,11 @@ import { onlineTable } from "../helpers/onlineTable.ts";
 import { sweepFinishedTables } from "../../server/game/gamePersistence.ts";
 import { armVoteDeadline } from "../../server/game/roundOver.ts";
 import { clearRoomTimers, pending } from "../../server/game/gameTimers.ts";
-import { activeGames } from "../../server/game/gameRoom.ts";
+import { activeGames, beginShutdown, __resetShutdown } from "../../server/game/gameRoom.ts";
+import { roomWritesLanded } from "../../server/game/roomWriteChain.ts";
+import { toEnvelope } from "../../server/game/tableState.ts";
+import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
+import { heldRoom } from "../helpers/heldRoom.ts";
 import { startRound } from "../../lib/game/gameEngine.ts";
 
 const ROOM = "sweep-presence-room";
@@ -55,6 +59,22 @@ test("a sweep disposes a table between rounds nobody is connected to once nothin
   await sweepFinishedTables(rt);
 
   assert.equal(activeGames.has(ROOM), false, "a table whose vote deadline had passed without a deal outlived the sweep");
+});
+
+test("a sweep once shutdown has begun disposes nothing, so the table's row is left for a peer or the next process", async (t) => {
+  const table = onlineTable({ roomId: ROOM, playerMap: { 0: "ana", 1: "besi" }, gameState: { ...startRound(SEATS, "free_for_all"), roundOver: true } });
+  const { rows } = useMemoryTableStores(t, { rows: [[ROOM, JSON.parse(JSON.stringify(toEnvelope(table)))]] });
+  const { rt } = recordingRuntime({ persist: "real" });
+  await heldRoom(t, ROOM);
+  activeGames.set(ROOM, table);
+  beginShutdown();
+  t.after(__resetShutdown);
+
+  await sweepFinishedTables(rt);
+  await roomWritesLanded(ROOM);
+
+  assert.equal(activeGames.has(ROOM), true, "a sweep disposed a table its shutdown was keeping");
+  assert.ok(rows.has(ROOM), "a sweep deleted the row a peer or the next process restores the table from");
 });
 
 test("a sweep disposes a table between rounds with no human left at it", async () => {
