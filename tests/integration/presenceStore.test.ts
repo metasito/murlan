@@ -662,7 +662,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   });
 
   /** A store counting its guarded transactions over presence entries, with `race` run before each. */
-  function refilling(c: ReturnType<typeof cluster>, race: (keys: string[], n: number) => Promise<void> = async () => {}) {
+  function refilling(c: ReturnType<typeof cluster>, race: (keys: string[]) => Promise<void> = async () => {}) {
     const execs: string[][] = [];
     const x = openPresenceStore({
       ns: c.ns,
@@ -670,7 +670,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       hooks: { beforeExec: async (keys) => {
         if (!keys.every((k) => k.startsWith(c.key("online:")))) return;
         execs.push(keys);
-        await race(keys, execs.length);
+        await race(keys);
       } },
     });
     opened.push(x);
