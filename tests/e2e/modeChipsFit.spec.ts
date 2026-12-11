@@ -1,11 +1,14 @@
 // A chip whose word is cut to an ellipsis names nothing: every lobby's mode chips, and the format
-// chips of the offline lobby and the host's room, show their whole word, in each locale whose
-// words are long, at both orientations of the smallest handset.
+// chips of the offline lobby and the host's room, and the turn clock's chips in the settings menu
+// and an offline table's sheet, show their whole word, in each locale whose words are long, at both
+// orientations of the smallest handset.
 
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { chipName, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { PHONES } from "./helpers/phones";
+import { offlineSave, seedSave } from "./helpers/offlineSeed";
+import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
 import { sq } from "../../locales/sq.ts";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
@@ -71,8 +74,8 @@ async function chipFit(page: Page, words: string[]) {
   return found;
 }
 
-async function expectWholeWords(page: Page, words: string[], where: string) {
-  for (const orientation of Object.keys(ORIENTATIONS) as (keyof typeof ORIENTATIONS)[]) {
+async function expectWholeWords(page: Page, words: string[], where: string, orientations = Object.keys(ORIENTATIONS) as (keyof typeof ORIENTATIONS)[]) {
+  for (const orientation of orientations) {
     await page.setViewportSize(ORIENTATIONS[orientation]);
     // Turning the window rebuilds the lobby, so a chip read mid-turn is a detached one with no size.
     await expect.poll(async () => (await chipFit(page, words)).every((c) => c.textWidth > 0)).toBe(true);
@@ -122,5 +125,42 @@ test("every lobby's mode and format chips show their whole word, in it and sq, p
     await page.goto(room);
     await page.getByRole("heading", { name: L["room.formatLabel"] }).waitFor();
     await expectWholeWords(page, MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]), `${name} /(online)/room formats`);
+  }
+});
+
+test("the turn clock chips show their whole word inside the offline table's settings sheet and the settings menu, in en, it and sq", async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(4 * 60_000);
+  await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
+  for (const [name, L] of Object.entries({ en, ...LOCALES }) as [string, Catalogue][]) {
+    const clocks = [L["settings.turnClockStandard"], L["settings.turnClockRelaxed"], L["settings.turnClockOff"]];
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+
+    await page.setViewportSize(ORIENTATIONS.portrait);
+    await openApp(page, baseURL!);
+    await page.getByRole("button", { name: L["home.settingsA11yLabel"], exact: true }).click();
+    await expectWholeWords(page, clocks, `${name} settings menu`);
+
+    // The table turns a portrait window away behind its rotate notice, so its sheet is read landscape.
+    await page.setViewportSize(ORIENTATIONS.landscape);
+    await page.goto(baseURL!);
+    await page.getByRole("button", { name: L["home.resumeGame"] }).click();
+    await page.locator('[data-testid="game-table"]').waitFor();
+    await page.getByRole("button", { name: L["gameTable.settingsA11yLabel"] }).click();
+    const sheet = page.locator('[data-testid="settings-sheet"]');
+    await sheet.waitFor();
+    await expectWholeWords(page, clocks, `${name} table sheet`, ["landscape"]);
+    for (const word of clocks) {
+      const chip = page.getByRole("radio", { name: chipName(word) });
+      await chip.scrollIntoViewIfNeeded();
+      const box = (await chip.boundingBox())!;
+      const within = (await sheet.boundingBox())!;
+      expect(
+        box.x >= within.x - 1 && box.x + box.width <= within.x + within.width + 1 && box.y >= within.y - 1 && box.y + box.height <= within.y + within.height + 1,
+        `${name} table sheet: "${word}" lies outside the sheet`
+      ).toBe(true);
+    }
   }
 });

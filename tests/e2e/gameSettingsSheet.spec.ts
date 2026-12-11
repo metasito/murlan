@@ -209,7 +209,7 @@ test.describe("the rail's settings sheet", () => {
     );
   });
 
-  test("the row list fits without a scrollbar when there is room, and scrolls cleanly when there is not", async ({
+  test("the shared rows show unscrolled with only the table's own row past the fold, and the list scrolls cleanly when cramped", async ({
     page,
     baseURL,
   }) => {
@@ -222,9 +222,17 @@ test.describe("the rail's settings sheet", () => {
     const overflowOf = async () =>
       rows.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
 
+    // The window's surplus height becomes pad, so the list's room is the same in design units at
+    // every size, and it holds exactly the shared rows: an offline table's turn clock sits below it.
     const roomy = await overflowOf();
-    expect(roomy.scroll, "the list overflows its own box even with plenty of height").toBeLessThanOrEqual(
-      roomy.client + 1
+    const listBox = (await rows.boundingBox())!;
+    const focusBox = (await page.getByTestId("settings-row-Modalità focus").boundingBox())!;
+    expect(focusBox.y + focusBox.height, "a shared row is cut by the list unscrolled").toBeLessThanOrEqual(
+      listBox.y + listBox.height + 1
+    );
+    const clockBox = (await page.getByTestId("settings-row-Tempo per turno").boundingBox())!;
+    expect(roomy.scroll - roomy.client, "more than the table's own row is past the fold").toBeLessThanOrEqual(
+      clockBox.height + 2
     );
 
     // Exit shrinks the window under it — the row list is the only flexible
@@ -241,6 +249,9 @@ test.describe("the rail's settings sheet", () => {
     // instead.
     await page.getByRole("switch", { name: "Modalità focus" }).scrollIntoViewIfNeeded();
     await expect(page.getByRole("switch", { name: "Modalità focus" })).toBeVisible();
+    const clock = page.getByRole("radiogroup", { name: "Tempo per rispondere nelle partite contro i bot" });
+    await clock.scrollIntoViewIfNeeded();
+    await expect(clock).toBeVisible();
 
     // And so is the first, which is the end a centred list loses: the rows
     // centre in the room they are given, and centring overflowing content is
