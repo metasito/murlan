@@ -95,7 +95,7 @@ describe("a vote cast before a restore", () => {
           playedRanks: aThreePlayed(),
         }),
         playerMap: { 0: "alice", 2: "carl" },
-        vacatedSeats: new Map([[1, { userId: "bob", username: "Bob" }]]),
+        vacatedSeats: new Map([[1, { userId: "bob", username: "Bob", away: { rounds: 0, moves: null } }]]),
       })
     );
 

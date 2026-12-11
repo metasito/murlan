@@ -9,7 +9,7 @@ import { refuse } from "../../server/shared/refusal.ts";
 import { rematchVoteAction, endMatchVoteAction } from "../../server/game/tableVotes.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
-import { packPersistedState } from "../../shared/persistedEnvelope.ts";
+import { packPersistedState, type VacatedSeat } from "../../shared/persistedEnvelope.ts";
 import type { TableAction } from "../../server/game/tableActions.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import type { GameState, Player } from "../../lib/game/gameEngine.ts";
@@ -393,7 +393,7 @@ describe("restoring a table from active_games", () => {
     rematchVotes: [],
     ...over,
   });
-  const seats = (vacated: [number, { userId: string; username: string }][] = []) => ({
+  const seats = (vacated: [number, VacatedSeat][] = []) => ({
     vacatedSeats: vacated,
     releasedSeats: [],
     weakSeats: [],
@@ -412,7 +412,7 @@ describe("restoring a table from active_games", () => {
 
   test("puts the table back for a player who sat at it, or sat at it once", async (t) => {
     useMemoryTableStores(t, {
-      rows: [[ROOM, row(midRound(), match({ playerMap: { 0: "ana", 2: "carl" } }), seats([[1, { userId: "besi", username: "Besi" }]]))]],
+      rows: [[ROOM, row(midRound(), match({ playerMap: { 0: "ana", 2: "carl" } }), seats([[1, { userId: "besi", username: "Besi", away: { rounds: 0, moves: 0 } }]]))]],
     });
     const { rt } = recordingRuntime({ presence: { tablePresence: async () => null } });
     assert.equal(await rehydrateClaimed(t, rt, ROOM, "besi"), "restored");
@@ -432,7 +432,7 @@ describe("restoring a table from active_games", () => {
 
   test("keeps it out of memory for an account that never sat there, even when others left seats", async (t) => {
     useMemoryTableStores(t, {
-      rows: [[ROOM, row(midRound(), match({ playerMap: { 0: "ana", 2: "carl" } }), seats([[1, { userId: "besi", username: "Besi" }]]))]],
+      rows: [[ROOM, row(midRound(), match({ playerMap: { 0: "ana", 2: "carl" } }), seats([[1, { userId: "besi", username: "Besi", away: { rounds: 0, moves: 0 } }]]))]],
     });
     assert.equal(await rehydrateClaimed(t, recordingRuntime().rt, ROOM, "stranger"), "not_seated");
     assert.equal(activeGames.has(ROOM), false);

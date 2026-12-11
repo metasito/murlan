@@ -177,7 +177,7 @@ describe("a rejoin", () => {
     const { rt, sent } = recordingRuntime();
     const game = live({
       playerMap: { 0: "ana", 2: "carl" },
-      vacatedSeats: new Map([[1, { userId: "besi", username: "Besi" }]]),
+      vacatedSeats: new Map([[1, { userId: "besi", username: "Besi", away: { rounds: 0, moves: 0 } }]]),
       releasedSeats: new Set(["besi"]),
       endMatchVotes: new Set(["ana"]),
     });

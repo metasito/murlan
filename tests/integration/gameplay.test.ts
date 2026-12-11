@@ -22,7 +22,7 @@ import {
 import { lobbyGraceMs, pending, seatKey } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
-import { driveRound } from "../helpers/gameDriver.ts";
+import { driveRound, playRoundOut } from "../helpers/gameDriver.ts";
 import {
   assertHandSecrecy,
   makeClients as makeClientsOn,
@@ -557,6 +557,36 @@ describe("gameplay integrity", { skip: hasDatabase() ? false : skipMessage() }, 
       { ...payload("UNAUTHORIZED"), roomId: room.roomId },
       "an account that never sat here is still refused, not explained to, in the { code, message } a client renders and with the roomId its stale-reply guard matches"
     );
+
+    back.close();
+  });
+
+  test("the reclaimer alone is told what the bot did with the seat; a seat still held tells nothing", async () => {
+    const [rina, sami, tea] = await makeClients(["away_rina", "away_sami", "away_tea"]);
+    const room = await setUpRoom([rina, sami, tea], 3);
+    await playOpeningRound([rina, sami, tea]);
+    const samiSummaries = collect(sami, "game:away_summary");
+    const teaSummaries = collect(tea, "game:away_summary");
+
+    const held = waitFor(sami.socket, "game:state");
+    sami.socket.emit("game:rejoin", { roomId: room.roomId });
+    await held;
+
+    const takeover = waitFor(sami.socket, "game:seat_bot_takeover", 5_000);
+    rina.socket.disconnect();
+    const { seatIndex } = await takeover;
+
+    const over = await playRoundOut([sami, tea], () => {
+      sami.socket.emit("game:rematch_vote");
+      tea.socket.emit("game:rematch_vote");
+    });
+    const line = over.scores.find((s) => s.seatIndex === seatIndex)!;
+
+    const back = await reconnectWith(server, rina.cookie);
+    const summary = waitFor(back, "game:away_summary", 5_000);
+    back.emit("game:rejoin", { roomId: room.roomId });
+    assert.deepEqual(await summary, { rounds: 1, points: line.points, cards: 0 });
+    assert.deepEqual([...samiSummaries, ...teaSummaries], [], "a rejoin of a seat still held, and the room's peers, are told nothing");
 
     back.close();
   });

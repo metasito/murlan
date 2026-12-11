@@ -62,7 +62,7 @@ describe("a vacated seat is reclaimable by the account that left it (#850 clause
     const game = baseGame({
       gameState: midRound(),
       playerMap: { 0: "alice", 2: "carl", 3: "dee" }, // seat 1 already vacated
-      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita" }]]),
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
       releasedSeats: new Set(["drita"]),
     });
     activeGames.set(ROOM, game);
@@ -140,7 +140,7 @@ describe("a vacated seat is reclaimable by the account that left it (#850 clause
     const game = baseGame({
       gameState: state,
       playerMap: { 0: "alice", 2: "carl", 3: "dee" }, // seat 1 vacant
-      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita" }]]),
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
       releasedSeats: new Set(["drita"]),
     });
     activeGames.set(ROOM, game);
@@ -206,7 +206,7 @@ describe("a reclaim merges the vacated seat's carried points into the returning 
     const game = baseGame({
       gameState: midRound(),
       playerMap: { 0: "alice", 2: "carl", 3: "dee" }, // seat 1 vacated
-      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita" }]]),
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
       releasedSeats: new Set(["drita"]),
       cumulativeScores: { alice: 2, drita: 8, carl: 1, dee: 1 },
       roundsPlayed: 2,
@@ -275,7 +275,7 @@ describe("a reclaim merges the vacated seat's carried points into the returning 
     const game = baseGame({
       gameState: midRound(),
       playerMap: { 0: "alice", 2: "carl", 3: "dee" }, // seat 1 vacated
-      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita" }]]),
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
       releasedSeats: new Set(["drita"]),
       cumulativeScores: { alice: 2, drita: 8, carl: 1, dee: 1 },
       matchTarget: 12,
@@ -334,7 +334,7 @@ describe("a reclaim merges the vacated seat's carried points into the returning 
     const game = baseGame({
       gameState: midRound(),
       playerMap: { 0: "alice", 2: "carl", 3: "dee" }, // seat 1 vacated
-      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita" }]]),
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
       releasedSeats: new Set(["drita"]),
       cumulativeScores: { alice: 2, drita: 8, carl: 1, dee: 1 },
       roundsPlayed: 2,

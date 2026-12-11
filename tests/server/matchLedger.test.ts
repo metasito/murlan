@@ -56,10 +56,10 @@ describe("match ledger", () => {
 
   test("carrying a seat's score moves it onto the account's own key", () => {
     const game = table();
-    carrySeatScore(game, "bot:1", "u-drita");
+    assert.equal(carrySeatScore(game, "bot:1", "u-drita"), 3, "it answers what it carried");
     assert.deepEqual(game.cumulativeScores, { "u-alice": 4, "u-drita": 3 });
 
-    carrySeatScore(game, "bot:2", "u-carl");
+    assert.equal(carrySeatScore(game, "bot:2", "u-carl"), 0);
     assert.deepEqual(game.cumulativeScores, { "u-alice": 4, "u-drita": 3 }, "nothing to carry adds no key");
   });
 

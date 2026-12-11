@@ -30,6 +30,7 @@ import { seatOfUser } from "./onlineGameLogic.ts";
 import { reclaim } from "./seatLedger.ts";
 import { announceRejoin, armLobbyGrace } from "../socket/socketTable.ts";
 import type { TableAction } from "./tableActions.ts";
+import type { AwaySummary } from "../../shared/protocol.ts";
 import { UNKNOWN_ACTION } from "./tableRouter.ts";
 import { moveAction } from "./tableMoves.ts";
 import { dealIfSeatLeftGateClosed, endMatchVoteAction, rematchVoteAction } from "./tableVotes.ts";
@@ -45,14 +46,16 @@ async function rejoinAction(
 ): Promise<Outcome> {
   const { roomId, userId } = action;
   let seat = seatOfUser(game.playerMap, userId);
+  let away: AwaySummary | null = null;
   if (seat === null) {
-    seat = reclaim(game, userId);
-    if (seat === null) {
+    const reclaimed = reclaim(game, userId);
+    if (reclaimed === null) {
       // Reachable only on a restored row that kept `releasedSeats` and lost the
       // seat entry: `seatLedger.ts` writes and clears the two together.
       const code = game.releasedSeats.has(userId) ? "SEAT_RELEASED" : "UNAUTHORIZED";
       return { ok: false, code };
     }
+    ({ seat, away } = reclaimed);
     // Every viewer's own `vacated` flag for this seat must flip false, and
     // the returning player's hand — still theirs; `vacateSeat` never touched
     // it — has to reach them. A normal reconnect skips this: the seat was
@@ -82,6 +85,7 @@ async function rejoinAction(
     .catch((err: unknown) => logger.warn({ err, roomId, userId }, "upsertRoomPlayer failed"));
 
   await announceRejoin(rt, userId, roomId, game);
+  if (away) rt.out.user(userId).emit("game:away_summary", away);
   logger.info({ userId, roomId }, "Player rejoined game");
   return OK;
 }

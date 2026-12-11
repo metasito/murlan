@@ -5,7 +5,7 @@ import { arm, clearRoomTimers, clearRoomDisconnectTimers, voteDeadlineMs } from 
 import { voteStateOf, type OnlineGameState } from "./gameRoom.ts";
 import { resolveRoundEnd, seatTotal } from "./onlineGameLogic.ts";
 import { closeMatch, applyRoundFold, rollForward } from "./matchLedger.ts";
-import { clearEndMatchVotes } from "./seatLedger.ts";
+import { clearEndMatchVotes, restartAway } from "./seatLedger.ts";
 import { replaySeatsOf } from "./replayShape.ts";
 import { firstTargetFor } from "../../lib/game/gameEngine.ts";
 import { activeGames } from "./gameRoom.ts";
@@ -304,7 +304,9 @@ export async function endMatchByAgreement(rt: TableRuntime, roomId: string, game
 
 /** Between rounds: a finished match starts over, an unfinished one carries on. */
 export function rollMatchForward(game: OnlineGameState) {
-  if (game.matchOver) rollForward(game, firstTargetFor(game.gameState.players.length, game.matchLength));
+  if (!game.matchOver) return;
+  rollForward(game, firstTargetFor(game.gameState.players.length, game.matchLength));
+  restartAway(game);
 }
 
 /**
