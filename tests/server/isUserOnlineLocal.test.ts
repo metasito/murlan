@@ -38,7 +38,7 @@ test("an account connected here is online and at its table here before the store
     socketRoomMap.delete("local-socket");
   });
   const presence = storePresence(async () => new Map());
-  assert.deepEqual([...(await presence.onlineAmong([USER, "elsewhere"]))!], [USER]);
+  assert.deepEqual([...(await presence.onlineAmong([USER, "elsewhere"]))!], [[USER, true], ["elsewhere", false]]);
   assert.deepEqual(await presence.tablePresence("room-here", [USER]), { online: new Map([[USER, true]]), atTable: new Map([[USER, true]]) });
 });
 
@@ -63,8 +63,11 @@ test("an account on a peer not both heard and subscribed leaves the answer open:
     undefined,
     async (instances) => new Set(instances.filter((instance) => instance === "live"))
   );
-  assert.equal(await presence.onlineAmong(["on-unconfirmed", "on-live"]), null);
-  assert.deepEqual([...(await presence.onlineAmong(["on-live", "nowhere"]))!], ["on-live"]);
+  assert.deepEqual(
+    [...(await presence.onlineAmong(["on-unconfirmed", "on-live", "nowhere"]))!],
+    [["on-unconfirmed", null], ["on-live", true], ["nowhere", false]],
+    "one account on an unconfirmed peer left every account unanswered"
+  );
 });
 
 test("a read naming accounts on three peers asks which are up once, for all three", async () => {
@@ -99,12 +102,12 @@ test("a seat on a killed peer, its entry not yet swept, is neither connected nor
     const table = await presence.tablePresence(ROOM, [seat, "nowhere"]);
     assert.deepEqual([...table!.online], [[seat, null]], seat);
     assert.deepEqual([...table!.atTable], [[seat, null]], seat);
-    assert.equal(await presence.onlineAmong([seat]), null, seat);
+    assert.deepEqual([...(await presence.onlineAmong([seat]))!], [[seat, null]], seat);
   }
   assert.equal(await presence.isOnline("on-live"), true);
   assert.equal(await presence.isAtTable("on-live", ROOM), true);
   assert.deepEqual([...(await presence.tablePresence(ROOM, ["on-live"]))!.atTable], [["on-live", true]]);
-  assert.deepEqual([...(await presence.onlineAmong(["on-live"]))!], ["on-live"]);
+  assert.deepEqual([...(await presence.onlineAmong(["on-live"]))!], [["on-live", true]]);
 });
 
 test("with presence not open, a friend is shown online only from this instance's sockets, and the read never rejects", async (t) => {
