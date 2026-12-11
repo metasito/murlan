@@ -38,7 +38,7 @@ function dataOf(value: OnlineGameContextValue) {
 async function playARound() {
   const dealt = state({ players: [seat(0, [], { id: 'player_0', name: 'Ana' }), seat(1, [], { id: 'player_1', name: 'Besi' })], openingCard: null, playedRanks: aThreePlayed() });
   await live.deliver('room:state', room({ roomId: 'R1', code: 'ABCD', hostUserId: userId, status: 'in_progress', maxPlayers: 2, players: seated() }));
-  await live.deliver('game:state', wire(dealt, 0, { turnDeadlineMs: 1000, turnSecondsRemaining: 30 }), () => {});
+  await live.deliver('game:state', wire(dealt, 0, { turnDeadlineMs: 1000, turnRemainingMs: 30_000 }), () => {});
   await live.deliver('game:notification', {
     type: 'afk',
     code: 'PLAYER_AFK_AUTO_PASS',

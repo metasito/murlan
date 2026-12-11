@@ -21,8 +21,8 @@ import {
   gameStateSchema,
   roomStateSchema,
   turnDeadlineSchema,
-  remainingMsOf,
   type StateOrder,
+  type TurnClock,
   type TurnDeadline,
   type VoteState,
   type WireGameState,
@@ -297,7 +297,7 @@ export function useServerError(surface: ServerNotice["surface"]): ServerError | 
 
 export type { TurnDeadline };
 
-const NO_TURN_DEADLINE: TurnDeadline = { turnSecondsRemaining: 0 };
+const NO_TURN_DEADLINE: TurnClock = { turnRemainingMs: 0 };
 
 export function OnlineGameProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const { showNotification, withdrawNotification, notifyError } = useNotification();
@@ -351,7 +351,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   // The server stamps every game:state with the viewer's seat index
   // (sanitizeStateForPlayer). -1 is an explicit "unknown" — never a real seat.
   const [mySeatIndex, setMySeatIndex] = useState(-1);
-  const [turnDeadline, setTurnDeadline] = useState<TurnDeadline>(NO_TURN_DEADLINE);
+  const [turnDeadline, setTurnDeadline] = useState<TurnClock>(NO_TURN_DEADLINE);
 
   const socket = useSocketConnection();
   const { link: ownLink, connected } = useOwnLink(socket);
@@ -502,12 +502,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         }
       }
       rejoin.answered();
-      if (typeof state.turnSecondsRemaining === "number" && supersedes(order, deadlineOrderRef.current)) {
-        setTurnDeadline({
-          turnDeadlineMs: state.turnDeadlineMs,
-          turnSecondsRemaining: state.turnSecondsRemaining,
-          turnRemainingMs: state.turnRemainingMs,
-        });
+      if (supersedes(order, deadlineOrderRef.current)) {
+        setTurnDeadline({ turnDeadlineMs: state.turnDeadlineMs, turnRemainingMs: state.turnRemainingMs });
       }
       if (typeof state.viewerSeatIndex === "number") {
         setMySeatIndex(state.viewerSeatIndex);
@@ -727,7 +723,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       const parsed = turnDeadlineSchema.safeParse(raw);
       if (parsed.success) {
         deadlineOrderRef.current = orderOf(parsed.data);
-        setTurnDeadline(parsed.data);
+        setTurnDeadline({ turnDeadlineMs: parsed.data.turnDeadlineMs, turnRemainingMs: parsed.data.turnRemainingMs });
       } else reportError(new Error(`game:turn_deadline does not match this bundle's protocol: ${String(parsed.error)}`));
     };
 
@@ -979,7 +975,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
 
   const turnClockValue = useMemo(
     () => ({
-      turnRemainingMs: remainingMsOf(turnDeadline),
+      turnRemainingMs: turnDeadline.turnRemainingMs,
       turnDeadlineMs: turnDeadline.turnDeadlineMs,
     }),
     [turnDeadline]

@@ -91,7 +91,7 @@ const deliver = async (event: Broadcast['event'], payload: Broadcast['payloads']
   await act(async () => lastSocket().serverEmit(event, ...([payload, () => {}] as never)));
 };
 
-const gameState: Omit<WireGameState, 'viewerSeatIndex' | 'turnSecondsRemaining'> = {
+const gameState: Omit<WireGameState, 'viewerSeatIndex' | 'turnRemainingMs'> = {
   players: [
     { id: 'player_0', name: 'Ana', hand: [], type: 'human', handCount: 0, vacated: false },
     { id: 'player_1', name: 'Besi', hand: [], type: 'human', handCount: 0, vacated: false },
@@ -150,8 +150,8 @@ const CASES: (Broadcast & {
     what: 'a turn deadline',
     event: 'game:turn_deadline',
     payloads: [
-      { turnDeadlineMs: 1000, turnSecondsRemaining: 30 },
-      { turnDeadlineMs: 2000, turnSecondsRemaining: 30 },
+      { turnDeadlineMs: 1000, turnRemainingMs: 30_000, roomId: 'R1', epoch: 1, seq: 1 },
+      { turnDeadlineMs: 2000, turnRemainingMs: 30_000, roomId: 'R1', epoch: 1, seq: 2 },
     ],
     expected: { connection: 0, room: 0, table: 0, turnClock: 2, match: 0, exchange: 0, router: 0, wide: 2, socket: 0, presence: 0, invites: 0 },
   },
@@ -170,8 +170,8 @@ const CASES: (Broadcast & {
     // that moved nothing about it, and a fixture that varied the numbers could
     // not tell that from a handler that only wrote on a change.
     payloads: [
-      { ...gameState, viewerSeatIndex: 0, turnDeadlineMs: 1000, turnSecondsRemaining: 30 },
-      { ...gameState, viewerSeatIndex: 0, turnDeadlineMs: 1000, turnSecondsRemaining: 30 },
+      { ...gameState, viewerSeatIndex: 0, turnDeadlineMs: 1000, turnRemainingMs: 30_000 },
+      { ...gameState, viewerSeatIndex: 0, turnDeadlineMs: 1000, turnRemainingMs: 30_000 },
     ],
     expected: { connection: 0, room: 0, table: 2, turnClock: 2, match: 0, exchange: 0, router: 0, wide: 2, socket: 0, presence: 0, invites: 0 },
   },

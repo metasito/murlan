@@ -26,7 +26,7 @@ import { GameTable } from "@/components/GameTable";
 import { linkNote } from "@/components/table/connectionNote";
 import type { MatchRating } from "@/components/table/matchBoard";
 import { provisionalLeft } from "@/lib/game/rating";
-import { vacatedOf, voteRemainingMsOf } from "@/shared/protocol";
+import { vacatedOf } from "@/shared/protocol";
 import {
   FloatingReactions,
   ReactionPanel,
@@ -205,7 +205,7 @@ export default function OnlineGameScreen() {
         ? { notRecorded: true }
         : undefined;
   const nextRoundVotes = rematchVoteState?.votes ?? [];
-  const voteLeftMs = rematchVoteState ? voteRemainingMsOf(rematchVoteState) : undefined;
+  const voteLeftMs = rematchVoteState?.remainingMs;
   const votedNext = nextRoundVotes.includes(myUserId);
   const voteRematchNow = (wants = true) => {
     uiFeedback("medium");

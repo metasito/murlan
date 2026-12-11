@@ -35,31 +35,26 @@ const mountScreen = () =>
     BOOT
   );
 
+const ORDER = { roomId: 'R1', epoch: 1 };
+
 describe("the online turn clock's window", () => {
-  it("is the server's milliseconds left, not its whole seconds, from a deadline sent on its own", async () => {
+  it("is the server's milliseconds left, from a deadline sent on its own", async () => {
     const view = await mount();
-    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 1000, turnSecondsRemaining: 3, turnRemainingMs: 2_100 });
+    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 1000, turnRemainingMs: 2_100, ...ORDER, seq: 0 });
     expect(view.result.current.turnRemainingMs).toBe(2_100);
     await view.unmount();
   });
 
   it("is the server's milliseconds left from a state", async () => {
     const view = await mount();
-    await view.socket().deliver('game:state', wire(state(), 0, { turnDeadlineMs: 1000, turnSecondsRemaining: 3, turnRemainingMs: 2_100 }), () => {});
+    await view.socket().deliver('game:state', wire(state(), 0, { turnDeadlineMs: 1000, turnRemainingMs: 2_100 }), () => {});
     expect(view.result.current.turnRemainingMs).toBe(2_100);
-    await view.unmount();
-  });
-
-  it('is the whole seconds from a server before protocol 23, which sends no milliseconds', async () => {
-    const view = await mount();
-    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 1000, turnSecondsRemaining: 3 });
-    expect(view.result.current.turnRemainingMs).toBe(3_000);
     await view.unmount();
   });
 
   it('never takes a state whose milliseconds are not a number', async () => {
     const view = await mount();
-    const bad = { ...wire(state(), 0, { turnDeadlineMs: 1000, turnSecondsRemaining: 3 }), turnRemainingMs: '2100' } as unknown as WireGameState;
+    const bad = { ...wire(state(), 0, { turnDeadlineMs: 1000 }), turnRemainingMs: '2100' } as unknown as WireGameState;
     await view.socket().deliver('game:state', bad, () => {});
     expect(view.result.current.turnRemainingMs).toBe(0);
     await view.unmount();
@@ -67,43 +62,41 @@ describe("the online turn clock's window", () => {
 
   it('reaches the table as the countdown length in seconds', async () => {
     const view = await mountScreen();
-    await view.socket().deliver('game:state', wire(state(), 0, { turnDeadlineMs: 1000, turnSecondsRemaining: 3, turnRemainingMs: 2_100 }), () => {});
+    await view.socket().deliver('game:state', wire(state(), 0, { turnDeadlineMs: 1000, turnRemainingMs: 2_100 }), () => {});
     expect(mockTableProps.mock.calls.at(-1)![0].turnTimer).toMatchObject({ seconds: 2.1, resetKey: '1000' });
     await view.unmount();
   });
 
   it('keeps its window when a re-sync of the same deadline lands inside the same whole second', async () => {
     const view = await mountScreen();
-    await view.socket().deliver('game:state', wire(state(), 0, { turnDeadlineMs: 1000, turnSecondsRemaining: 3, turnRemainingMs: 2_900 }), () => {});
-    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 1000, turnSecondsRemaining: 3, turnRemainingMs: 2_100 });
+    await view.socket().deliver('game:state', wire(state(), 0, { turnDeadlineMs: 1000, turnRemainingMs: 2_900 }), () => {});
+    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 1000, turnRemainingMs: 2_100, ...ORDER, seq: 0 });
     expect(mockTableProps.mock.calls.at(-1)![0].turnTimer).toMatchObject({ seconds: 2.1, resetKey: '1000' });
     await view.unmount();
   });
 });
 
 describe("a turn clock's order", () => {
-  const ORDER = { roomId: 'R1', epoch: 1 };
   const mountBoth = () => renderAppHook(() => ({ clock: useOnlineTurnClock(), table: useOnlineTable() }), BOOT);
 
   it('never takes the clock of a state built before the deadline it holds, though it takes the state', async () => {
     const view = await mountBoth();
-    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 2000, turnSecondsRemaining: 12, turnRemainingMs: 12_000, ...ORDER, seq: 5 });
-    const older = wire(state({ passCount: 1 }), 0, { turnDeadlineMs: 1000, turnSecondsRemaining: 15, turnRemainingMs: 15_000, ...ORDER, seq: 5 });
+    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 2000, turnRemainingMs: 12_000, ...ORDER, seq: 5 });
+    const older = wire(state({ passCount: 1 }), 0, { turnDeadlineMs: 1000, turnRemainingMs: 15_000, ...ORDER, seq: 5 });
     await view.socket().deliver('game:state', older, () => {});
     expect(view.result.current.table.gameState?.passCount).toBe(1);
     expect(view.result.current.clock).toEqual({ turnRemainingMs: 12_000, turnDeadlineMs: 2000 });
 
-    const newer = wire(state(), 0, { turnDeadlineMs: 3000, turnSecondsRemaining: 30, turnRemainingMs: 29_500, ...ORDER, seq: 6 });
+    const newer = wire(state(), 0, { turnDeadlineMs: 3000, turnRemainingMs: 29_500, ...ORDER, seq: 6 });
     await view.socket().deliver('game:state', newer, () => {});
     expect(view.result.current.clock).toEqual({ turnRemainingMs: 29_500, turnDeadlineMs: 3000 });
     await view.unmount();
   });
 
-  it('takes a state as it arrives from a server that orders no deadline', async () => {
+  it('refuses a deadline that carries no order', async () => {
     const view = await mountBoth();
-    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 2000, turnSecondsRemaining: 12, turnRemainingMs: 12_000 });
-    await view.socket().deliver('game:state', wire(state(), 0, { turnDeadlineMs: 1000, turnSecondsRemaining: 15, turnRemainingMs: 15_000, ...ORDER, seq: 5 }), () => {});
-    expect(view.result.current.clock).toEqual({ turnRemainingMs: 15_000, turnDeadlineMs: 1000 });
+    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 2000, turnRemainingMs: 12_000 } as never);
+    expect(view.result.current.clock).toEqual({ turnRemainingMs: 0, turnDeadlineMs: undefined });
     await view.unmount();
   });
 });
@@ -120,15 +113,15 @@ describe("the next-round vote's window", () => {
 
   it("is the server's milliseconds left, not its whole seconds", async () => {
     const view = await ended();
-    await view.socket().deliver('game:vote_state', { votes: [], total: 4, deadlineMs: 5000, secondsRemaining: 10, remainingMs: 9_750 });
+    await view.socket().deliver('game:vote_state', { votes: [], total: 4, deadlineMs: 5000, remainingMs: 9_750 });
     expect(voteDeadline()).toEqual({ seconds: 9.75, resetKey: '5000' });
     await view.unmount();
   });
 
-  it('is the whole seconds from a server that sends no milliseconds', async () => {
+  it('is absent while no deadline is armed', async () => {
     const view = await ended();
-    await view.socket().deliver('game:vote_state', { votes: [], total: 4, deadlineMs: 5000, secondsRemaining: 10 });
-    expect(voteDeadline()).toEqual({ seconds: 10, resetKey: '5000' });
+    await view.socket().deliver('game:vote_state', { votes: [], total: 4 });
+    expect(voteDeadline()).toBeUndefined();
     await view.unmount();
   });
 });

@@ -108,8 +108,8 @@ describe("a table restored after a restart", () => {
 
     const tally = emitted.filter((e) => e.event === "game:vote_state").pop();
     assert.ok(tally, "a client still showing its pre-restart vote is never corrected");
-    const { deadlineMs, remainingMs, ...counts } = tally.payload as { deadlineMs?: number; secondsRemaining?: number; remainingMs?: number };
-    assert.deepEqual(counts, { votes: [], total: 2, secondsRemaining: 30 });
+    const { deadlineMs, remainingMs, ...counts } = tally.payload as { deadlineMs?: number; remainingMs?: number };
+    assert.deepEqual(counts, { votes: [], total: 2 });
     assert.ok(remainingMs !== undefined && remainingMs > 29_000 && remainingMs <= 30_000, `told ${remainingMs} ms of a fresh 30 s vote`);
     assert.ok(deadlineMs, "the restore re-armed no vote deadline");
   });
@@ -382,7 +382,7 @@ function expiriesOf(t: TestContext, rt: TableRuntime): Promise<void>[] {
 
 const lastVoteState = (emitted: { event: string; payload: unknown }[]) =>
   emitted.filter((e) => e.event === "game:vote_state").pop()?.payload as
-    | { votes: string[]; total: number; deadlineMs?: number; secondsRemaining?: number; remainingMs?: number }
+    | { votes: string[]; total: number; deadlineMs?: number; remainingMs?: number }
     | undefined;
 
 describe("the next-round vote deadline", () => {
@@ -390,7 +390,7 @@ describe("the next-round vote deadline", () => {
     const { rt, emitted, game, clock, expiries } = await roundJustEnded(t);
     assert.equal(game.matchOver, false);
     assert.ok(pending("voteDeadline", ROOM), "a round of a continuing match ended with no deadline");
-    assert.equal(lastVoteState(emitted)?.secondsRemaining, 30, "the clients were never told the deadline");
+    assert.equal(lastVoteState(emitted)?.remainingMs, 30_000, "the clients were never told the deadline");
 
     await vote(rt, "ana");
     assert.ok(pending("voteDeadline", ROOM), "a vote cleared the deadline the other seat is held to");
@@ -503,8 +503,7 @@ describe("the next-round vote deadline", () => {
     await applyOrForward(rt, { kind: "rejoin", roomId: ROOM, userId: "besi" });
 
     assert.equal(deadline("voteDeadline", ROOM), armedAt, "a rejoin loop would hold the table forever");
-    assert.equal(lastVoteState(emitted)?.secondsRemaining, 10, "the rejoining client sees a full clock");
-    assert.equal(lastVoteState(emitted)?.remainingMs, 9_750, "the vote's time left is rounded to whole seconds");
+    assert.equal(lastVoteState(emitted)?.remainingMs, 9_750, "the rejoining client sees a full clock, or whole seconds");
   });
 
   test("a table where nobody voted loses every human seat", async (t) => {

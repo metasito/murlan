@@ -70,7 +70,7 @@ function seat(state: GameState, humans: readonly number[], overrides: Partial<On
   return game;
 }
 
-type SentDeadline = { turnDeadlineMs: number | undefined; turnSecondsRemaining: number; turnRemainingMs: number; roomId: string; epoch: number; seq: number };
+type SentDeadline = { turnDeadlineMs: number | undefined; turnRemainingMs: number; roomId: string; epoch: number; seq: number };
 
 /** Each `game:turn_deadline`'s clock; its order is asserted on its own. */
 const deadlines = (events: (name: string) => unknown[]) =>
@@ -98,7 +98,7 @@ describe("armTurn on a seat a person holds", () => {
     armTurn(rt, ROOM);
 
     assert.equal(game.turnDeadlineMs, clock.now() + AFK_MS);
-    assert.deepEqual(deadlines(events), [{ turnDeadlineMs: clock.now() + AFK_MS, turnSecondsRemaining: AFK_MS / 1000, turnRemainingMs: AFK_MS }]);
+    assert.deepEqual(deadlines(events), [{ turnDeadlineMs: clock.now() + AFK_MS, turnRemainingMs: AFK_MS }]);
     assert.equal(pending("afk", seatKey(ROOM, NAMES[mover]!.toLowerCase())), true);
     assert.equal(pending("bot", ROOM), false, "a person's turn was handed to the bot");
   });
@@ -115,7 +115,6 @@ describe("armTurn on a seat a person holds", () => {
     armTurn(rt, ROOM);
     assert.deepEqual(deadlines(events).at(-1), {
       turnDeadlineMs: clock.now() + CLOCK_CEILING_MS,
-      turnSecondsRemaining: CLOCK_CEILING_MS / 1000,
       turnRemainingMs: CLOCK_CEILING_MS,
     });
   });
@@ -243,7 +242,7 @@ describe("armTurn on a vacant seat", () => {
     armTurn(rt, ROOM);
 
     assert.equal(game.turnDeadlineMs, undefined);
-    assert.deepEqual(deadlines(events), [{ turnDeadlineMs: undefined, turnSecondsRemaining: 0, turnRemainingMs: 0 }]);
+    assert.deepEqual(deadlines(events), [{ turnDeadlineMs: undefined, turnRemainingMs: 0 }]);
     assert.equal(pending("bot", ROOM), true);
     assert.equal(deadline("bot", ROOM), clock.now() + THINK_MS);
 
@@ -323,7 +322,6 @@ describe("armTurnIfIdle", () => {
     const last = deadlines(events).at(-1);
     assert.equal(last?.turnDeadlineMs, armedFor);
     assert.equal(last?.turnRemainingMs, AFK_MS - 10_400);
-    assert.equal(last?.turnSecondsRemaining, Math.ceil((AFK_MS - 10_400) / 1000));
   });
 
   test("arms a bot's move on a table with nothing pending, as after a restart", () => {

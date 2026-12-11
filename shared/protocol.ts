@@ -9,8 +9,8 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 24;
-export const MIN_PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 25;
+export const MIN_PROTOCOL_VERSION = 25;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
 export const CLIENT_OUTDATED = "CLIENT_OUTDATED";
@@ -46,8 +46,7 @@ export type ViewerGameState = Omit<ViewedGameState, "players"> & {
   players: WirePlayer[];
   viewerSeatIndex: number | null;
   turnDeadlineMs?: number;
-  turnSecondsRemaining: number;
-  turnRemainingMs?: number;
+  turnRemainingMs: number;
   /** Opaque to the client: a move intent echoes it as `turn`, and the server refuses one that names any other. */
   turn: string;
 };
@@ -91,7 +90,6 @@ export interface VoteState {
   total: number;
   /** The next-round vote's deadline: a reset key, never read as a time, since device clocks drift. */
   deadlineMs?: number;
-  secondsRemaining?: number;
   remainingMs?: number;
 }
 
@@ -112,8 +110,8 @@ export interface ServerToClientEvents {
   "game:match_state": (match: { target: number; length: MatchLength; roundsPlayed: number; scores: Record<string, number> }) => void;
   "game:vote_state": (votes: VoteState) => void;
   "game:end_match_vote_state": (votes: VoteState) => void;
-  /** Ordered as the last state built for the table: a state at or below it was built before it. A server before protocol 24 sends no order. */
-  "game:turn_deadline": (deadline: TurnDeadline & Partial<StateOrder>) => void;
+  /** Ordered as the last state built for the table: a state at or below it was built before it. */
+  "game:turn_deadline": (deadline: TurnDeadline) => void;
   "game:notification": (notice: ServerPayload & { type: string }) => void;
   "game:player_left": (seat: SeatEvent) => void;
   "game:seat_bot_takeover": (seat: SeatEvent & ServerPayload) => void;
@@ -204,7 +202,7 @@ export const gameStateSchema = z.looseObject({
   playedRanks: z.array(z.number()),
   openingCard: card.nullable(),
   turn: z.string(),
-  turnRemainingMs: z.number().optional(),
+  turnRemainingMs: z.number(),
 });
 
 /** One seat's line on the end-of-round scoreboard, in every identity it is indexed by. */
@@ -281,23 +279,16 @@ export const roomStateSchema = z.looseObject({
 
 export const turnDeadlineSchema = z.looseObject({
   turnDeadlineMs: z.number().optional(),
-  turnSecondsRemaining: z.number(),
-  turnRemainingMs: z.number().optional(),
+  turnRemainingMs: z.number(),
+  roomId: z.string(),
+  epoch: z.number(),
+  seq: z.number(),
 });
 
 export type TurnDeadline = z.infer<typeof turnDeadlineSchema>;
 
-const msOr = (ms: number | undefined, seconds: number) => ms ?? seconds * 1000;
-
-/** What the turn has left, counted from the deadline's arrival; a server before protocol 23 sends whole seconds only. */
-export function remainingMsOf(deadline: TurnDeadline): number {
-  return msOr(deadline.turnRemainingMs, deadline.turnSecondsRemaining);
-}
-
-/** What the next-round vote has left, counted from arrival, undefined with no deadline armed; a server before protocol 24 sends whole seconds only. */
-export function voteRemainingMsOf(vote: VoteState): number | undefined {
-  return vote.secondsRemaining === undefined ? undefined : msOr(vote.remainingMs, vote.secondsRemaining);
-}
+/** The turn's time left, counted from the message's arrival; `turnDeadlineMs` is a reset key only. */
+export type TurnClock = Pick<ViewerGameState, "turnDeadlineMs" | "turnRemainingMs">;
 
 export function handCountOf(player: Player | WirePlayer): number {
   return "handCount" in player ? player.handCount : player.hand.length;

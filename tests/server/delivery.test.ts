@@ -128,7 +128,7 @@ test("a state queued behind an unanswered one is told the turn's time left when 
   a.connect("ana");
   const turnDeadlineMs = clock.now() + 30_000;
   const timed = (seq: number) =>
-    ({ ...stateOf(seq), turnDeadlineMs, turnSecondsRemaining: 30, turnRemainingMs: 30_000 }) as OrderedGameState;
+    ({ ...stateOf(seq), turnDeadlineMs, turnRemainingMs: 30_000 }) as OrderedGameState;
   a.out.state("ana", () => timed(1));
   a.out.state("ana", () => timed(2));
   assert.deepEqual(a.states("ana").map((s) => s.state.seq), [1], "the second state did not wait for the first's ack");
@@ -138,7 +138,6 @@ test("a state queued behind an unanswered one is told the turn's time left when 
   const sent = a.states("ana")[1]!.state;
   assert.equal(sent.seq, 2);
   assert.equal(sent.turnRemainingMs, 27_750);
-  assert.equal(sent.turnSecondsRemaining, 28);
   assert.equal(sent.turnDeadlineMs, turnDeadlineMs);
 });
 

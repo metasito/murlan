@@ -1,8 +1,8 @@
 import type { StateOrder } from "./protocol.ts";
 
 /** The order a state or a turn deadline takes its place in, or null for a server that sends none. */
-export function orderOf(message: object): StateOrder | null {
-  const { roomId, epoch, seq } = message as Partial<Record<keyof StateOrder, unknown>>;
+export function orderOf(message: Partial<StateOrder>): StateOrder | null {
+  const { roomId, epoch, seq } = message;
   return typeof roomId === "string" && typeof epoch === "number" && typeof seq === "number" ? { roomId, epoch, seq } : null;
 }
 
