@@ -97,7 +97,7 @@ describe('the deal flies on a pool of backs', () => {
   });
 
   it('gives the next round’s deal a clock of its own, never the landed one', async () => {
-    const hook = await renderHook(({ fresh }: { fresh: boolean }) => useDeal({ layout: LAYOUT, seating: SEATING, fresh, entryMs: 600, reduceMotion: false }), {
+    const hook = await renderHook(({ fresh }: { fresh: boolean }) => useDeal({ layout: LAYOUT, seating: SEATING, fresh, reduceMotion: false }), {
       initialProps: { fresh: true },
     });
     const first = hook.result.current.clock;

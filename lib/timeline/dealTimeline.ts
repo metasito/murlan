@@ -22,9 +22,12 @@ export function dealArrivalsMs(count: number, offsetMs: number, slot: number | n
 /** Where the server's deal gate starts the deal, after the state that deals it (`turnGates.ts`). */
 export const DEAL_GATE_OFFSET_MS = Motion.duration.reveal;
 
-/** How long a deal starting `offsetMs` in may wait for the table to go idle before its end would pass the server's deal gate. */
+/** What a deal's wait for an idle table leaves of the gate's slack: the network's share, which the client cannot see. */
+export const DEAL_HOLD_MARGIN_MS = DEAL_GATE_OFFSET_MS / 2;
+
+/** How long after it mounts a deal starting `offsetMs` in may wait for the table to go idle, ending `DEAL_HOLD_MARGIN_MS` short of the server's deal gate at the latest. */
 export function dealHoldMs(offsetMs: number): number {
-  return Math.max(0, DEAL_GATE_OFFSET_MS - offsetMs);
+  return Math.max(0, DEAL_GATE_OFFSET_MS - DEAL_HOLD_MARGIN_MS - offsetMs);
 }
 
 /** When the deal is done and play may begin, past every landing; the server's exchange floor computes it too. */
