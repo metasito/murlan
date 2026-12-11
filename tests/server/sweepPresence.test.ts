@@ -45,6 +45,18 @@ test("a sweep leaves a table between rounds to its vote deadline, though nobody 
   assert.ok(pending("voteDeadline", ROOM), "the vote deadline no longer judges the table");
 });
 
+test("a sweep disposes a table between rounds nobody is connected to once nothing is left to judge it", async () => {
+  const { rt } = recordingRuntime();
+  activeGames.set(
+    ROOM,
+    onlineTable({ roomId: ROOM, playerMap: { 0: "ana", 1: "besi" }, gameState: { ...startRound(SEATS, "free_for_all"), roundOver: true } })
+  );
+
+  await sweepFinishedTables(rt);
+
+  assert.equal(activeGames.has(ROOM), false, "a table whose vote deadline had passed without a deal outlived the sweep");
+});
+
 test("a sweep disposes a table between rounds with no human left at it", async () => {
   const { rt } = recordingRuntime();
   activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: {}, gameState: { ...startRound(SEATS, "free_for_all"), roundOver: true } }));
