@@ -32,6 +32,7 @@ import { dealLegs, dealSlots, legAt } from '@/components/table/dealSlots';
 import { dealCards, type GameState, type Player, emptyRankTally } from '@/lib/game/gameEngine';
 import { LAYOUT, SEATING, frames } from './helpers/exchangeLegs';
 import { busiest, inAir } from './helpers/dealSweep';
+import { DEAL_GATE_OFFSET_MS } from '@/lib/timeline/dealTimeline';
 import { bootFeedback } from './helpers/feedback';
 
 const backs = () => screen.queryAllByTestId('dealt-back').map((b) => getAnimatedStyle(b));
@@ -97,9 +98,10 @@ describe('the deal flies on a pool of backs', () => {
   });
 
   it('gives the next round’s deal a clock of its own, never the landed one', async () => {
-    const hook = await renderHook(({ fresh }: { fresh: boolean }) => useDeal({ layout: LAYOUT, seating: SEATING, fresh, entryMs: 600, reduceMotion: false }), {
+    const hook = await renderHook(({ fresh }: { fresh: boolean }) => useDeal({ layout: LAYOUT, seating: SEATING, fresh, reduceMotion: false }), {
       initialProps: { fresh: true },
     });
+    expect(hook.result.current.startMs).toBe(DEAL_GATE_OFFSET_MS);
     const first = hook.result.current.clock;
     first.value = hook.result.current.endMs;
     await act(() => hook.result.current.onLanded());
@@ -110,6 +112,7 @@ describe('the deal flies on a pool of backs', () => {
     expect(hook.result.current.dealing).toBe(true);
     expect(hook.result.current.clock).not.toBe(first);
     expect(hook.result.current.clock.value).toBe(-1);
+    expect(hook.result.current.startMs).toBe(0);
     await hook.unmount();
   });
 

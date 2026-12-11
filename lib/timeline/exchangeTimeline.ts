@@ -1,7 +1,7 @@
 // The server imports this: relative `.ts` imports only (tests/tooling/libGameBoundary.test.ts) —
 // docs/agents/checks.md, "Node's TypeScript loader".
 import { Hold, Motion } from "../tokens.ts";
-import { dealEndMs } from "./dealTimeline.ts";
+import { DEAL_GATE_OFFSET_MS, dealEndMs } from "./dealTimeline.ts";
 
 interface Point { x: number; y: number; rot: number }
 interface From extends Point { scale: number }
@@ -127,7 +127,7 @@ export function oneWayEndsAt(reduced: boolean): number {
 
 /** From the deal's state to the give's earliest arming, counting the table's entry beat: a standing table, dealing at once, opens up to that beat earlier. */
 export function exchangeGiveDelayMs(counts: readonly number[]): number {
-  return dealEndMs(counts, Motion.duration.reveal) + RECEIVE_MS + X.read;
+  return dealEndMs(counts, DEAL_GATE_OFFSET_MS) + RECEIVE_MS + X.read;
 }
 
 /** From the choice to the ceremony's close; for both Jokers, from the deal's end. */

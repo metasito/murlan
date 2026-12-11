@@ -1,14 +1,14 @@
 // The server imports this: relative `.ts` imports only (tests/tooling/libGameBoundary.test.ts).
 import type { Gate } from "../game/turnSchedule.ts";
-import { Hold, Motion, Reading } from "../tokens.ts";
-import { dealEndMs } from "./dealTimeline.ts";
+import { Hold, Reading } from "../tokens.ts";
+import { DEAL_GATE_OFFSET_MS, dealEndMs } from "./dealTimeline.ts";
 import { exchangeAnnounceMs, exchangeGiveDelayMs } from "./exchangeTimeline.ts";
 
 export const OPENING_NOTICE_MS = Reading.notice;
 
 /** From the moment the turn is armed until every gate has passed; each gate starts where the one before it ends. */
 export function gateMs(gates: readonly Gate[], counts: readonly number[], twoJokers: boolean): number {
-  const dealt = dealEndMs(counts, Motion.duration.reveal);
+  const dealt = dealEndMs(counts, DEAL_GATE_OFFSET_MS);
   const span: Record<Gate, number> = {
     deal: dealt,
     receive: exchangeGiveDelayMs(counts) - dealt,

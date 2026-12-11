@@ -129,7 +129,6 @@ import { useLandscapeLock, useOrientedWindow, usePortraitInterface } from "@/lib
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import {
   Colors,
-  motionMs,
   Layer,
   TOUCH_TARGET_MIN,
 } from "@/lib/theme";
@@ -529,13 +528,11 @@ export function GameTable({
         })
       : null;
 
-  const [entryMs] = useState(() => motionMs("reveal", reduceMotion));
   const dealFresh = roundUnplayed(gameState);
   const deal = useDeal({
     layout,
     seating,
     fresh: dealFresh,
-    entryMs,
     reduceMotion,
   });
   // What the table shows, and what Gioca follows; `canPass` and the clock keep the true turn.

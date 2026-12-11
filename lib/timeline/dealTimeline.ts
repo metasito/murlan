@@ -19,6 +19,9 @@ export function dealArrivalsMs(count: number, offsetMs: number, slot: number | n
   return Array.from({ length: count }, (_, round) => offsetMs + dealLeaveMs(round, slot) + DEAL_FLIGHT_MS);
 }
 
+/** Where the server's deal gate starts the deal, after the state that deals it (`turnGates.ts`). */
+export const DEAL_GATE_OFFSET_MS = Motion.duration.reveal;
+
 /** When the deal is done and play may begin, past every landing; the server's exchange floor computes it too. */
 export function dealEndMs(counts: readonly number[], offsetMs: number): number {
   if (counts.length === 0) return 0;
