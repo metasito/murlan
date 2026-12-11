@@ -21,9 +21,12 @@ const LOCALES = { it, sq };
 
 type Catalogue = typeof it;
 
-/** Each chip's label, and whether any text inside the chip is cut short of its own width. */
+/**
+ * Each chip's label, whether any text inside the chip is cut short of its own width, and whether
+ * the chip, scrolled to, lies whole inside the window and every ancestor that clips it.
+ */
 async function chipFit(page: Page, words: string[]) {
-  const found: { word: string; textWidth: number; cut: boolean }[] = [];
+  const found: { word: string; textWidth: number; cut: boolean; outside: string | null }[] = [];
   for (const word of words) {
     const chip = page.getByRole("radio", { name: chipName(word) });
     await chip.waitFor();
@@ -31,9 +34,28 @@ async function chipFit(page: Page, words: string[]) {
       word,
       ...(await chip.evaluate((el) => {
         const texts = [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent);
+        const clipping: HTMLElement[] = [];
+        for (let a = el.parentElement; a; a = a.parentElement) {
+          const { overflowX, overflowY } = getComputedStyle(a);
+          if (overflowX !== "visible" || overflowY !== "visible") clipping.push(a);
+        }
+        const window_ = () => ({ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight });
+        const boxes = () => [{ name: "the window", ...window_() }, ...clipping.map((a) => ({ name: "a clipping ancestor", ...a.getBoundingClientRect().toJSON() }))];
+        // Across before scrolling, down after: scrollIntoView also scrolls an overflow-hidden box,
+        // which would bring a chip into view that no player can reach.
+        const across = el.getBoundingClientRect();
+        const wide = boxes().find((b) => across.left < b.left - 1 || across.right > b.right + 1);
+        el.scrollIntoView({ block: "nearest", inline: "nearest" });
+        const down = el.getBoundingClientRect();
+        const tall = boxes().find((b) => down.top < b.top - 1 || down.bottom > b.bottom + 1);
+        const hiddenScrolled = clipping.find((a) => {
+          const { overflowX, overflowY } = getComputedStyle(a);
+          return (/hidden|clip/.test(overflowX) && a.scrollLeft > 0) || (/hidden|clip/.test(overflowY) && a.scrollTop > 0);
+        });
         return {
           textWidth: Math.max(0, ...texts.map((d) => d.scrollWidth)),
           cut: texts.some((d) => d.scrollWidth > d.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1),
+          outside: wide ? `across ${wide.name}` : tall ? `down ${tall.name}` : hiddenScrolled ? "a hidden box it had to scroll" : null,
         };
       })),
     });
@@ -51,6 +73,7 @@ async function expectWholeWords(page: Page, words: string[], where: string) {
     for (const chip of chips) {
       expect(chip.textWidth, `${where} ${orientation}: "${chip.word}" has a label`).toBeGreaterThan(0);
       expect(chip.cut, `${where} ${orientation}: "${chip.word}" is cut short`).toBe(false);
+      expect(chip.outside, `${where} ${orientation}: "${chip.word}" lies partly outside`).toBeNull();
     }
   }
 }
