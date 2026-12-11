@@ -183,6 +183,32 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.deepEqual(gone, [`stays:${dead.id}`]);
   });
 
+  test("an instance that starts stopping while it removes a dead one leaves that one to report for an instance that stays", async () => {
+    const c = cluster();
+    const [stays, dead] = [c.open(), c.open()];
+    const stopping = openPresenceStore({
+      ns: c.ns,
+      heartbeat: false,
+      // The removal's own guard is the one on the dead instance's liveness alone: SIGTERM lands between its read and its EXEC.
+      hooks: { beforeExec: async (keys) => void (keys.length === 1 && keys[0] === c.key(`instance:${dead.id}`) && stopping.quiesce()) },
+    });
+    opened.push(stopping);
+    await redisReady();
+    await Promise.all([stopping.beat(), stays.beat(), dead.beat()]);
+    const gone: string[] = [];
+    stopping.onGone((instance) => gone.push(`stopping:${instance}`));
+    stays.onGone((instance) => gone.push(`stays:${instance}`));
+
+    dead.close();
+    await probe.del(c.key(`instance:${dead.id}`));
+    await stopping.beat();
+    assert.deepEqual(gone, [], "an instance on its way out reported a peer gone, and its wake was lost");
+    assert.equal(await probe.sIsMember(c.key("instances"), dead.id), 1, "the dead instance was left for nobody to report");
+    await stays.beat();
+    assert.deepEqual(gone, [`stays:${dead.id}`]);
+    assert.equal(await probe.sIsMember(c.key("instances"), dead.id), 0);
+  });
+
   test("a leaving instance's departures are reported by a peer's sweep once the reconnect window has passed, and one that came back elsewhere never", async () => {
     const c = cluster();
     const [peer, leaving] = [c.open(), c.open()];
