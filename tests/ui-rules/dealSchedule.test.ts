@@ -3,22 +3,31 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs, dealLeaveMs } from "../../lib/timeline/dealTimeline.ts";
 import { gateMs } from "../../lib/timeline/turnGates.ts";
 import { Motion } from "../../lib/tokens.ts";
 import { dealSlotOf } from "../../components/table/dealSlots.ts";
-import { blankComments, sourcesUnder } from "../helpers/sourceScan.ts";
+import { sourcesUnder } from "../helpers/sourceScan.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PLACED_BY = new Set(["DEAL_GATE_OFFSET_MS", "deal.offsetMs"]);
 
-/** The offset every `dealEndMs` call outside its own module passes, as `file: argument`. */
-function dealEndOffsets(sources: [string, string][]): string[] {
-  return sources
-    .filter(([file]) => file !== "lib/timeline/dealTimeline.ts")
-    .flatMap(([file, src]) => [...blankComments(src).matchAll(/dealEndMs\(([^(),]+),\s*([^()]+?)\)/g)].map((m) => `${file}: ${m[2]!.trim()}`))
-    .sort();
+/** The offset every `dealEndMs` call outside its own module passes, as `[file, argument]`. */
+function dealEndOffsets(sources: [string, string][]): [string, string][] {
+  const found: [string, string][] = [];
+  for (const [file, src] of sources) {
+    if (file === "lib/timeline/dealTimeline.ts") continue;
+    const visit = (n: ts.Node): void => {
+      if (ts.isCallExpression(n) && n.expression.getText() === "dealEndMs") found.push([file, n.arguments[1]?.getText() ?? "(none)"]);
+      ts.forEachChild(n, visit);
+    };
+    visit(ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS));
+  }
+  return found;
 }
+
+const misplaced = (offsets: [string, string][]): string[] => offsets.filter(([, offset]) => !PLACED_BY.has(offset)).map(([file, offset]) => `${file}: ${offset}`);
 
 describe("the deal's schedule", () => {
   for (const players of [2, 3, 4]) {
@@ -54,13 +63,22 @@ describe("the deal's schedule", () => {
   test("every deal's end is placed by DEAL_GATE_OFFSET_MS or the deal's own offset, never a copy of the step", () => {
     const offsets = dealEndOffsets(sourcesUnder(ROOT, ["app", "components", "context", "lib", "server", "shared"]));
     assert.ok(offsets.length >= 3, `found only ${offsets.join(", ") || "none"}: the turn gates, the exchange's give arming and the table each place one`);
-    assert.deepEqual(offsets.filter((o) => !PLACED_BY.has(o.split(": ")[1]!)), []);
+    assert.deepEqual(misplaced(offsets), []);
   });
 
-  test("probe: a deal end placed by its own copy of the step is caught", () => {
-    const planted = dealEndOffsets([["lib/timeline/planted.ts", "const end = dealEndMs(counts, Motion.duration.reveal);"]]);
-    assert.deepEqual(planted, ["lib/timeline/planted.ts: Motion.duration.reveal"]);
+  test("probe: a deal end placed by its own copy of the step is caught, whatever its arguments call", () => {
+    const planted = `
+      const a = dealEndMs(counts, Motion.duration.reveal);
+      const b = dealEndMs(players.map(handCountOf), Motion.duration.reveal);
+      const c = dealEndMs(counts, motionMs("reveal", reduceMotion));
+      const d = dealEndMs(counts, DEAL_GATE_OFFSET_MS);`;
+    assert.deepEqual(misplaced(dealEndOffsets([["lib/timeline/planted.ts", planted]])), [
+      "lib/timeline/planted.ts: Motion.duration.reveal",
+      "lib/timeline/planted.ts: Motion.duration.reveal",
+      'lib/timeline/planted.ts: motionMs("reveal", reduceMotion)',
+    ]);
   });
+
   test("ends after every seat's last card has landed", () => {
     for (const players of [2, 3, 4]) {
       const counts = Array(players).fill(13);
