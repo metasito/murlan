@@ -43,14 +43,16 @@ async function post(maxFile: number | undefined, body: string) {
   return { status: res?.status ?? 0, file };
 }
 
-test("the collector refuses a body over 1 MiB with 413 and writes nothing", async () => {
+const RESETS_BEFORE_413 = process.platform === "win32" && "Windows resets the socket on the refusal and drops the 413 the client has not read yet";
+
+test("the collector refuses a body over 1 MiB with 413 and writes nothing", { skip: RESETS_BEFORE_413 }, async () => {
   const rows = [{ k: "x", pad: "a".repeat(1024 * 1024) }];
   const { status, file } = await post(undefined, JSON.stringify({ session: "s", seq: 0, rows }));
   assert.equal(status, 413);
   assert.equal(existsSync(file), false);
 });
 
-test("the collector counts streamed bytes too, with no Content-Length to go by", async () => {
+test("the collector counts streamed bytes too, with no Content-Length to go by", { skip: RESETS_BEFORE_413 }, async () => {
   const file = path.join(mkdtempSync(path.join(tmpdir(), "murlan-collector-")), "run.ndjson");
   const server = createCollector(file).listen(0);
   await new Promise((r) => server.once("listening", r));

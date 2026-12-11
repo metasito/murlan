@@ -22,7 +22,8 @@ const env = process.env;
 process.env = new Proxy(env, {
   get(target, key, receiver) {
     const caller = new Error().stack?.split("\n")[2] ?? "";
-    const [, file, line] = caller.match(/file:\/\/(\/[^:]+):(\d+):\d+/) ?? [];
+    const [, url, line] = caller.match(/(file:\/\/\/[^\s)]+?):(\d+):\d+/) ?? [];
+    const file = url && fileURLToPath(url);
     if (file?.startsWith(repoRoot) && !file.includes("node_modules")) {
       reads.add(`${String(key)} @ ${path.relative(repoRoot, file).split(path.sep).join("/")}:${line}`);
     }

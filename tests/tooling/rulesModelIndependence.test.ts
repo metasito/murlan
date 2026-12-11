@@ -54,7 +54,7 @@ const insideModel = (file: string, spec: string) => {
 };
 
 function offenders(file: string, imports: Import[]): string[] {
-  const at = (i: Import, why: string) => `${path.relative(root, file)} -> ${i.spec ?? `<non-literal ${i.text}>`} (${why})`;
+  const at = (i: Import, why: string) => `${path.relative(root, file).split(path.sep).join("/")} -> ${i.spec ??`<non-literal ${i.text}>`} (${why})`;
   return imports.flatMap((i) => {
     if (i.spec !== null && insideModel(file, i.spec)) return [];
     if (!i.typeOnly) return [at(i, "runtime import")];
@@ -117,7 +117,7 @@ function reachesModel(file: string, spec: string | null): boolean {
   return target !== null && (target === MODEL || target.startsWith(MODEL + path.sep));
 }
 
-const callers = (file: string, imports: Import[]) => imports.filter((i) => reachesModel(file, i.spec)).map((i) => `${path.relative(root, file)} -> ${i.spec}`);
+const callers = (file: string, imports: Import[]) => imports.filter((i) => reachesModel(file, i.spec)).map((i) => `${path.relative(root, file).split(path.sep).join("/")} -> ${i.spec}`);
 
 test("nothing outside tests/ imports the rules model", () => {
   const sources = sourcesUnder(root, CALLER_DIRS, /\.[cm]?[jt]sx?$/);
@@ -139,6 +139,6 @@ test("a planted import of the model from outside tests/ is caught", () => {
       `import { buildCombination } from "./gameEngine.ts";`,
     ].join("\n")
   );
-  const from = path.relative(root, probe);
+  const from = path.relative(root, probe).split(path.sep).join("/");
   assert.deepEqual(callers(probe, planted), [`${from} -> ../../tests/model/rules.ts`, `${from} -> @/tests/model/rules`, `${from} -> ../../tests/model/rules.ts`]);
 });
