@@ -17,9 +17,5 @@ export default defineConfig({
   ...base,
   testIgnore: undefined,
   testMatch: /webPerf\.spec\.ts$/,
-  // The suite's "retain-on-failure" records a trace and a video of every run and drops them on a pass:
-  // the trace snapshots the whole document at every action, in the page measured (docs/WEB-PERF.md
-  // § What a round's time is spent on).
-  use: { ...base.use, trace: "off", video: "off", ...(served ? { baseURL: served } : {}) },
-  ...(served ? { webServer: undefined } : {}),
+  ...(served ? { use: { ...base.use, baseURL: served }, webServer: undefined } : {}),
 });

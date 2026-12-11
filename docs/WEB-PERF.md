@@ -21,9 +21,7 @@ About seven minutes, mostly the full round. It is **not** part of `npm run test:
 suite ignores the file, and this runs from its own config (`tests/e2e/playwright.perf.config.ts`).
 `PERF_URL=http://127.0.0.1:<port>` measures a server you started by hand instead of the e2e build:
 point it at a production export (`npx expo export --platform web`, no `EXPO_PUBLIC_E2E_FAST`), so
-the bots think at the pace a player sees. The numbers below were taken that way. Its config turns off
-the suite's own trace and video, which snapshot the document at every action the driver takes, in
-the page being measured (§ What a round's time is spent on).
+the bots think at the pace a player sees. The numbers below were taken that way.
 
 Every case runs with **motion on** (`reducedMotion: "no-preference"`) at **device pixel ratio 3**
 (`test.use` in the spec), in a 874x402 landscape phone viewport. Under reduced motion the lamp does
@@ -257,8 +255,9 @@ beside the same.
 **The recorder's own trace.** The suite's `trace: "retain-on-failure"` snapshots the whole document
 at every Playwright action. It has been on since `6525330a5` (2026-08-16), so it was on for both
 builds #2200 compared. Three back-to-back rounds with and without it read 14.1 / 8.7, 8.1 / 8.5 and 4.6 / 4.0fps:
-noisy, no effect on fps distinguishable. `playwright.perf.config.ts` now turns trace and video off,
-and `webPerf.spec.ts` fails before any case runs if either is back on (red with them on).
+noisy, no effect on fps distinguishable. #2245 turns trace and video off in
+`playwright.perf.config.ts`, and fails every case if either is back on. The "trace off" rows below
+ran under that config.
 
 **By cause.** `splits a stretch of a round's main-thread time by cause at phone speed` traces 30 s of
 its own round, from 20 s in. It splits the self time on the renderer's main thread with
