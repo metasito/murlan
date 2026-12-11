@@ -241,8 +241,10 @@ can't be armed once and then silently stop covering later turns.
 `game:turn_deadline` carry `turnRemainingMs` (`turnDeadlineOf`, `server/game/gameTimers.ts`), and
 the turn chip counts it down from the message's arrival (`TurnClock`, `shared/protocol.ts`).
 A device's clock skew therefore never moves the chip, and it reaches zero no earlier than the
-server's deadline. It runs late by the time on the wire alone: the owner measures the time left as
-it builds a state, and each instance it passes through takes off what the state waited there,
+server's deadline. A state runs late by the time on the wire alone; a `game:turn_deadline` also by
+any wait behind its room's seats read or a forward to another instance, which nothing takes off.
+The owner measures a state's time left as it builds it, and each instance it passes through takes
+off what the state waited there,
 read on that instance's own monotonic clock (`leaving`, `server/socket/delivery.ts`), so a state
 queued behind an unacknowledged one is not late by the wait, and no two hosts' clocks are
 compared. `game:turn_deadline` carries the table's order as the last state built for it
