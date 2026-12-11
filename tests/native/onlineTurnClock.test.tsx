@@ -93,6 +93,38 @@ describe("a turn clock's order", () => {
     await view.unmount();
   });
 
+  it('never takes a deadline older than the state it already took', async () => {
+    const view = await mountBoth();
+    await view.socket().deliver('game:state', wire(state(), 0, { turnDeadlineMs: 3000, turnRemainingMs: 29_500, ...ORDER, seq: 6 }), () => {});
+    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 2000, turnRemainingMs: 12_000, ...ORDER, seq: 5 });
+    expect(view.result.current.clock).toEqual({ turnRemainingMs: 29_500, turnDeadlineMs: 3000 });
+    await view.unmount();
+  });
+
+  it('never takes a deadline older than the deadline it holds', async () => {
+    const view = await mountBoth();
+    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 3000, turnRemainingMs: 20_000, ...ORDER, seq: 6 });
+    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 2000, turnRemainingMs: 12_000, ...ORDER, seq: 5 });
+    expect(view.result.current.clock).toEqual({ turnRemainingMs: 20_000, turnDeadlineMs: 3000 });
+    await view.unmount();
+  });
+
+  it('takes a deadline at the order of the state it took, which a rejoin re-arm sends', async () => {
+    const view = await mountBoth();
+    await view.socket().deliver('game:state', wire(state(), 0, { turnDeadlineMs: undefined, turnRemainingMs: 0, ...ORDER, seq: 5 }), () => {});
+    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 2000, turnRemainingMs: 12_000, ...ORDER, seq: 5 });
+    expect(view.result.current.clock).toEqual({ turnRemainingMs: 12_000, turnDeadlineMs: 2000 });
+    await view.unmount();
+  });
+
+  it('never takes a deadline from a table it is not at', async () => {
+    const view = await mountBoth();
+    await view.socket().deliver('game:state', wire(state(), 0, { turnDeadlineMs: 3000, turnRemainingMs: 29_500, ...ORDER, seq: 6 }), () => {});
+    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 9000, turnRemainingMs: 5_000, roomId: 'R0', epoch: 1, seq: 40 });
+    expect(view.result.current.clock).toEqual({ turnRemainingMs: 29_500, turnDeadlineMs: 3000 });
+    await view.unmount();
+  });
+
   it('refuses a deadline that carries no order', async () => {
     const view = await mountBoth();
     await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 2000, turnRemainingMs: 12_000 } as never);

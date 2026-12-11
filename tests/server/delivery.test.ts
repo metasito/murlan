@@ -20,7 +20,7 @@ afterEach(() => activeGames.delete(ROOM));
 type Ack = (err: unknown) => void;
 
 /** Instances on one in-memory bus; presence is `where`, each inbox message is JSON as Redis carries it. */
-function cluster() {
+function cluster({ monotonic }: { monotonic?: () => number } = {}) {
   const where = new Map<string, string>();
   const handlers = new Map<string, Map<string, InstanceHandler>>();
   const inboxed: { to: string; message: InstanceMessage }[] = [];
@@ -52,6 +52,7 @@ function cluster() {
     handlers.set(name, new Map());
     const out = deliveryOutbox(io, {
       self: name,
+      monotonic,
       locate: async (userIds) => {
         located.push([...userIds]);
         return new Map(userIds.flatMap((u) => (where.has(u) ? [[u, where.get(u)!] as const] : [])));
@@ -120,10 +121,31 @@ test("50 states to one slow socket leave one outstanding and one queued, and the
   assert.equal(a.states("ana").length, 2, "a state was sent after the queue emptied");
 });
 
+test("a state forwarded to an instance whose clock runs ahead of the owner's is told the owner's time left, less only its wait there", async (t) => {
+  const clock = fakeClock();
+  t.after(installClock(clock));
+  const { instance } = cluster({ monotonic: () => clock.now() });
+  const a = instance("a");
+  const b = instance("b");
+  b.connect("ana");
+  const ownersNow = clock.now() - 600;
+  const timed = (seq: number) =>
+    ({ ...stateOf(seq), turnDeadlineMs: ownersNow + 30_000, turnRemainingMs: 30_000 }) as OrderedGameState;
+  a.out.state("ana", () => timed(1));
+  a.out.state("ana", () => timed(2));
+  await ticks();
+  assert.deepEqual(b.states("ana").map((s) => s.state.seq), [1], "the forwarded state never reached ana's instance");
+  assert.equal(b.states("ana")[0]!.state.turnRemainingMs, 30_000, "the two hosts' clocks were compared");
+
+  clock.advance(2_250);
+  b.states("ana")[0]!.ack(null);
+  assert.equal(b.states("ana")[1]!.state.turnRemainingMs, 27_750);
+});
+
 test("a state queued behind an unanswered one is told the turn's time left when it leaves, not when it was built", async (t) => {
   const clock = fakeClock();
   t.after(installClock(clock));
-  const { instance } = cluster();
+  const { instance } = cluster({ monotonic: () => clock.now() });
   const a = instance("a");
   a.connect("ana");
   const turnDeadlineMs = clock.now() + 30_000;
@@ -266,6 +288,26 @@ test("a lobby's emits read its seats and leave in the order they were made", asy
   release(["ana"]);
   await ticks();
   assert.deepEqual(a.emitted.map((e) => (e.args[0] as { first: boolean }).first), [true, false]);
+});
+
+test("a state re-derived after a missed ack waits behind the room emits still reading their seats", async () => {
+  let release: (ids: string[]) => void = () => {};
+  const slow = new Promise<string[]>((resolve) => (release = resolve));
+  const { instance } = cluster();
+  const a = instance("a", () => slow);
+  a.connect("ana");
+  let renders = 0;
+  a.out.state("ana", () => stateOf(++renders));
+  a.out.room(ROOM).emit("room:state", { status: "in_progress" } as never);
+
+  a.states("ana")[0]!.ack(new Error("operation has timed out"));
+  await ticks();
+  assert.equal(renders, 2, "the missed state was never re-derived");
+  assert.deepEqual(a.sent, ["game:state"], "the retry overtook a room emit made before it");
+  release(["ana"]);
+  await ticks();
+  await ticks();
+  assert.deepEqual(a.sent, ["game:state", "room:state", "game:state"]);
 });
 
 test("a table's first state waits behind the room emits still reading their seats", async () => {

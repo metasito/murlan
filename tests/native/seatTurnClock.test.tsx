@@ -476,6 +476,29 @@ describe('the chip and the ring on one window', () => {
     await view.unmount();
   });
 
+  it("keeps the table's seat ring sweeping when an online re-sync of the same deadline brings a new length", async () => {
+    const swept = () =>
+      (['seat-turn-clock-right', 'seat-turn-clock-left'] as const).reduce(
+        (sum, testID) => sum + parseFloat((getAnimatedStyle(screen.getByTestId(testID)) as { transform: { rotate: string }[] }).transform[0].rotate),
+        0
+      ) / 360;
+    const advance = async (ms: number) => {
+      await act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+    };
+    const ui = (seconds: number) => table(state({ lastPlayedCombination: single(KING), lastPlayedBy: 0 }), { seconds, resetKey: '1000', table: 'online' });
+    const view = await render(ui(30));
+    await advance(15_000);
+    expect(swept()).toBeCloseTo(0.5, 1);
+    await view.rerender(ui(14.95));
+    await advance(0);
+    expect(swept()).toBeGreaterThan(0.45);
+    await advance(14_950);
+    expect(swept()).toBeCloseTo(1, 2);
+    await view.unmount();
+  });
+
   it("shows the ring's own remainder as the chip's count, across a hold and a resume", async () => {
     const count = () => screen.getByTestId('turn-chip-count', { includeHiddenElements: true }).props.children;
     const ringLeftMs = () => {
