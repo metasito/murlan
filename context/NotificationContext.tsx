@@ -125,11 +125,12 @@ export function NotificationProvider({
       if (prev.some(same)) return prev;
       // A sticky one stays until pressed, so it waits behind every other rather than holding them back.
       const next = [...prev, n];
-      const [shown, ...waiting] = [...next.filter((q) => !q.sticky), ...next.filter((q) => q.sticky)];
-      // The stalest of those waiting go, never a sticky one, which nothing would show again.
+      const queued = [...next.filter((q) => !q.sticky), ...next.filter((q) => q.sticky)];
+      // The stalest of those waiting behind the shown one go, never a sticky one, which nothing would show again.
+      const waiting = queued.slice(1);
       const excess = Math.max(0, waiting.length - (NOTIFICATION_QUEUE_MAX - 1));
       const stalest = waiting.filter((q) => !q.sticky).slice(0, excess);
-      return [shown, ...waiting.filter((q) => !stalest.includes(q))];
+      return queued.filter((q) => !stalest.includes(q));
     });
   }, []);
 
