@@ -7,6 +7,6 @@ export function confirmedThere(answer: boolean | null | undefined): boolean {
 }
 
 /** A seat is released only on a definite false: on null the player may still be at the table. */
-export function knownAway(answer: boolean | null): boolean {
+export function knownAway(answer: boolean | null | undefined): boolean {
   return answer === false;
 }

@@ -129,11 +129,11 @@ describe("a table whose owner was killed", { skip: hasDatabase() ? false : skipM
     );
     const ownerId = await eventually(() => peer.rt.peers.instanceOf(host.user.id), "the host's presence entry", 10_000);
     await eventually(() => peer.rt.peers.up(ownerId), "the peer to hear the owner", 10_000);
-    assert.ok((await peer.rt.presence.onlineAmong([host.user.id]))?.has(host.user.id), "the host was never online to the peer");
+    assert.equal((await peer.rt.presence.onlineAmong([host.user.id]))?.get(host.user.id), true, "the host was never online to the peer");
 
     await stopInstance(owner.child);
     await eventually(
-      async () => (await peer.rt.presence.onlineAmong([host.user.id])) === null,
+      async () => (await peer.rt.presence.onlineAmong([host.user.id]))?.get(host.user.id) === null,
       "the host to stop counting as connected once its instance's subscription went",
       // Well inside the owner's liveness, which outlives the kill by INSTANCE_TTL_MS less one beat.
       INSTANCE_TTL_MS - 2 * HEARTBEAT_MS

@@ -85,7 +85,10 @@ export function storePresence(locate: Locate = locateInStore, shown: Shown = sho
     async onlineAmong(userIds) {
       try {
         const at = await connectedAt(userIds);
-        return [...at.values()].every((c) => c.connected) ? new Set(at.keys()) : null;
+        return new Map(userIds.map((userId) => {
+          const c = at.get(userId);
+          return [userId, c ? c.connected : false];
+        }));
       } catch (err) {
         logger.warn({ err }, "Presence unreachable");
         return null;
