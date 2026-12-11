@@ -1,5 +1,6 @@
 // tests/native/notificationQueue.test.tsx — a flaky link must not stack banners.
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
+import { Reading } from '@/lib/theme';
 import React, { useEffect } from 'react';
 import { act, render } from '@testing-library/react-native';
 
@@ -72,6 +73,34 @@ describe('the notification queue', () => {
       sent.forEach((m) => ctx().showNotification(note(m)));
     });
     expect(await drain()).toContain('sticky');
+    await view.unmount();
+  });
+
+  it('keeps a sticky one on screen for a notice of reading, then shows a later banner ahead of it, which comes back after it', async () => {
+    jest.useFakeTimers();
+    try {
+      const view = await render(<NotificationProvider><Probe /></NotificationProvider>);
+      await act(async () => ctx().showNotification({ ...note('sticky'), sticky: true }));
+      await act(async () => ctx().showNotification(note('later')));
+      await act(async () => jest.advanceTimersByTime(Reading.notice - 1));
+      expect(ctx().notification?.message).toBe('sticky');
+      await act(async () => jest.advanceTimersByTime(1));
+      expect(ctx().notification?.message).toBe('later');
+      expect(await drain()).toEqual(['later', 'sticky']);
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('shows a later banner ahead of a sticky one still waiting', async () => {
+    const view = await render(<NotificationProvider><Probe /></NotificationProvider>);
+    await act(async () => {
+      ctx().showNotification(note('shown'));
+      ctx().showNotification({ ...note('sticky'), sticky: true });
+      ctx().showNotification(note('later'));
+    });
+    expect(await drain()).toEqual(['shown', 'later', 'sticky']);
     await view.unmount();
   });
 

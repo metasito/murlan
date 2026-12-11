@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { useRejoin } from '@/context/useRejoin';
-import { REJOIN_RETRY_DELAYS_MS } from '@/shared/rejoin';
+import { rejoinRun } from '../support/rejoinRun';
 import type { Socket } from '@/lib/socket';
 import type { WireGameState, WireRoomState } from '@/shared/protocol';
 
@@ -46,6 +46,7 @@ async function mount(room: WireRoomState | null) {
 const said = (roomId: string, code: string) => ({ roomId, code, message: code });
 
 const rejoins = () => emitted.filter((e) => e.event === 'game:rejoin').length;
+const RUN = rejoinRun();
 
 describe('useRejoin', () => {
   beforeEach(async () => {
@@ -62,7 +63,7 @@ describe('useRejoin', () => {
     const nothingSent = jest.fn();
     result.current.attempt();
 
-    for (const [step, ms] of REJOIN_RETRY_DELAYS_MS.entries()) {
+    for (const [step, ms] of RUN.entries()) {
       expect(result.current.failed(said('R1', 'TABLE_UNREACHABLE'), nothingSent)).toBe('retrying');
       await act(async () => jest.advanceTimersByTime(ms - 1));
       expect(rejoins()).toBe(step + 1);
@@ -87,6 +88,16 @@ describe('useRejoin', () => {
     await unmount();
   });
 
+  it('takes a reply naming no room for stale, an ask outstanding or not', async () => {
+    const { result, unmount } = await mount(playing);
+    const nameless = { code: 'GAME_NOT_FOUND', message: 'gone' };
+
+    expect(result.current.failed(nameless, () => {})).toBe('stale');
+    result.current.attempt();
+    expect(result.current.failed(nameless, () => {})).toBe('stale');
+    await unmount();
+  });
+
   it('arms one retry however many refusals arrive before it fires', async () => {
     const { result, unmount } = await mount(playing);
     result.current.attempt();
@@ -102,7 +113,7 @@ describe('useRejoin', () => {
   it('gives the schedule back once live state answers', async () => {
     const { result, unmount } = await mount(playing);
     result.current.attempt();
-    for (const ms of REJOIN_RETRY_DELAYS_MS) {
+    for (const ms of RUN) {
       result.current.failed(said('R1', 'SERVER_ERROR'), () => {});
       await act(async () => jest.advanceTimersByTime(ms));
     }
@@ -122,7 +133,7 @@ describe('useRejoin', () => {
 
     result.current.failed(said('R1', 'SERVER_ERROR'), nothingSent);
     roomRef.current = null;
-    await act(async () => jest.advanceTimersByTime(REJOIN_RETRY_DELAYS_MS[0]));
+    await act(async () => jest.advanceTimersByTime(RUN[0]!));
 
     expect(nothingSent).toHaveBeenCalledTimes(1);
     expect(rejoins()).toBe(1);
@@ -135,7 +146,7 @@ describe('useRejoin', () => {
 
     result.current.failed(said('R1', 'SERVER_ERROR'), () => {});
     await unmount();
-    await act(async () => jest.advanceTimersByTime(REJOIN_RETRY_DELAYS_MS[0]));
+    await act(async () => jest.advanceTimersByTime(RUN[0]!));
 
     expect(rejoins()).toBe(1);
   });

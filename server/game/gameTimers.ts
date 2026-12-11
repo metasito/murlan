@@ -2,6 +2,7 @@ import type { OnlineGameState } from "./gameRoom.ts";
 import { testOnlyEnv } from "../http/testOnlyEnv.ts";
 import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
+import { DISCONNECT_GRACE_MS } from "../../shared/rejoin.ts";
 import { BOT_THINK_MS } from "../../lib/game/turnSchedule.ts";
 import { clock, now } from "../http/clock.ts";
 import type { TurnClock, VoteState } from "../../shared/protocol.ts";
@@ -35,17 +36,24 @@ export function stopArming(): void {
   stopped = true;
 }
 
-/** Replaces whatever this key had armed. The entry is gone before `onExpire` runs. */
-export function arm(kind: TimerKind, key: string, ms: number, onExpire: () => void) {
+/** Replaces whatever this key had armed. The entry is gone before `onExpire` runs. Returns the entry, none once stopped. */
+export function arm(kind: TimerKind, key: string, ms: number, onExpire: () => void): object | undefined {
   clear(kind, key);
-  if (stopped) return;
+  if (stopped) return undefined;
   const entries = timers.get(kind)!;
   const handle = clock().setTimeout(() => {
     entries.delete(key);
     onExpire();
   }, ms);
   if (UNREF.has(kind)) (handle as { unref?: () => void }).unref?.();
-  entries.set(key, { handle, deadline: now() + ms });
+  const armed = { handle, deadline: now() + ms };
+  entries.set(key, armed);
+  return armed;
+}
+
+/** Whether `entry`, as `arm` returned it, is still what this key has armed: neither cleared nor replaced. */
+export function stillArmed(kind: TimerKind, key: string, entry: object | undefined): boolean {
+  return entry !== undefined && timers.get(kind)!.get(key) === entry;
 }
 
 /** Returns whether one was armed. */
@@ -98,7 +106,7 @@ function timeoutFromEnv(name: string, defaultMs: number, ceilingMs = Infinity): 
 }
 
 export const afkTimeoutMs = () => timeoutFromEnv("MURLAN_AFK_TIMEOUT_MS", TURN_TIMEOUT_MS, CLOCK_CEILING_MS);
-export const disconnectGraceMs = () => timeoutFromEnv("MURLAN_DISCONNECT_GRACE_MS", 60_000);
+export const disconnectGraceMs = () => timeoutFromEnv("MURLAN_DISCONNECT_GRACE_MS", DISCONNECT_GRACE_MS);
 /**
  * Shorter than the in-game grace on purpose. A player who drops mid-round is
  * one everyone is already waiting for, and a minute is worth it. A seat in a

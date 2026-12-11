@@ -59,7 +59,7 @@ type Located = (userIds: readonly string[], opts?: { tables?: boolean }) => Prom
 
 /** What the presence store answers: whatever `useCluster` last set, and nobody connected otherwise. */
 let cluster: Located = async () => new Map();
-const clusterPresence: Presence = storePresence((userIds, opts) => cluster(userIds, opts), undefined, async () => true);
+const clusterPresence: Presence = storePresence((userIds, opts) => cluster(userIds, opts), undefined, async (instances) => new Set(instances));
 
 function stubIo(writers: Partial<TableWriters> = {}) {
   const { rt, sent } = recordingRuntime({ presence: clusterPresence, writers });

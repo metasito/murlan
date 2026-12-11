@@ -3,6 +3,7 @@ import { commitRoundResults } from "./roundResults.ts";
 import { sweepRetention } from "./retention.ts";
 import { activeGames, audienceOf, isShuttingDown, seatedVoters } from "./gameRoom.ts";
 import { matchStillPlayed } from "./matchLedger.ts";
+import { knownAway } from "./presenceAnswer.ts";
 import { payload } from "../shared/payload.ts";
 import { now } from "../http/clock.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
@@ -314,7 +315,7 @@ export async function sweepFinishedTables(rt: TableRuntime): Promise<void> {
   if (!connected) return;
   for (const [roomId, game] of finished) {
     safeTimer(rt, "sweepFinishedTable", roomId, () => {
-      if (!Object.values(game.playerMap).some((uid) => connected.has(uid))) {
+      if (Object.values(game.playerMap).every((uid) => knownAway(connected.get(uid)))) {
         // Queued ahead of the discard, which keeps the row while a round is still pending in it.
         if (game.pendingResults.length > 0) {
           void track(rt.writers.applyPendingResults(roomId, game).then(({ failure }) => {

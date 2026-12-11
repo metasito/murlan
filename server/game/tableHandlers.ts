@@ -16,7 +16,7 @@ import type { TableRuntime } from "./tableRuntime.ts";
 import { emitEndMatchVoteState } from "./tableBroadcasts.ts";
 import { payload } from "../shared/payload.ts";
 import { OK, type Outcome } from "../shared/refusal.ts";
-import { confirmedThere, knownAway } from "./presenceAnswer.ts";
+import { armSeatAsking, asking, confirmedThere } from "./presenceAnswer.ts";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
 import { trackEvent } from "../shared/events.ts";
@@ -25,7 +25,7 @@ import { activeGames, isShuttingDown, seatName } from "./gameRoom.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
 import { publishState, sendGameStateTo } from "./gamePersistence.ts";
 import { armTurnIfIdle, vacateSeat } from "./gameTurn.ts";
-import { disconnectGraceMs, clearDisconnectGrace, clearLobbyGrace, arm, pending } from "./gameTimers.ts";
+import { disconnectGraceMs, clearDisconnectGrace, clearLobbyGrace, pending } from "./gameTimers.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
 import { reclaim } from "./seatLedger.ts";
 import { announceRejoin, armLobbyGrace } from "../socket/socketTable.ts";
@@ -118,7 +118,7 @@ async function seatLostAction(
   if (seat === null) return { ok: false, code: "NOT_SEATED" };
 
   // A restore that found the seat empty armed it already, and the sweep's loss that woke it follows.
-  if (!game.gameState.roundOver && pending("disconnect", userId)) return OK;
+  if (!game.gameState.roundOver && pending("disconnect", userId) && !asking("disconnect", userId)) return OK;
   if (!game.gameState.roundOver) {
     // Distinct from losing: the hand was still running when they went.
     trackEvent("game.abandoned", userId, {
@@ -160,37 +160,33 @@ export function armSeatGrace(
   // full minute on this player's turn.
   armTurnIfIdle(rt, roomId);
 
-  arm("disconnect", userId, disconnectGraceMs(), () => {
-    void track((async () => {
-      try {
-        // Asked of the cluster, not of this process: the instance that owns a
-        // table need not be the one holding the player's socket. Back at this
-        // table, not merely online: a socket in the lobby cannot play the seat.
-        if (!knownAway(await rt.presence.isAtTable(userId, roomId))) {
-          // The banner this grace raised comes down only as a rejoin's does.
-          const kept = activeGames.get(roomId);
-          if (kept && seatOfUser(kept.playerMap, userId) !== null) await announceRejoin(rt, userId, roomId, kept);
-          return;
-        }
-        gracesExpired.inc({ grace: "disconnect" });
+  // Asked of the cluster, not of this process: the instance that owns a
+  // table need not be the one holding the player's socket. Back at this
+  // table, not merely online: a socket in the lobby cannot play the seat.
+  armSeatAsking("disconnect", userId, disconnectGraceMs(), () => rt.presence.isAtTable(userId, roomId), {
+    back: async () => {
+      // The banner this grace raised comes down only as a rejoin's does.
+      const kept = activeGames.get(roomId);
+      if (kept && seatOfUser(kept.playerMap, userId) !== null) await announceRejoin(rt, userId, roomId, kept);
+    },
+    away: async () => {
+      gracesExpired.inc({ grace: "disconnect" });
 
-        await rt.store.rooms
-          .releaseSeat(roomId, userId)
-          .catch((err) =>
-            logger.warn(
-              { err, roomId, userId },
-              "Failed to delete the room_players row after the disconnect grace expired — the seat stays counted as taken"
-            )
-          );
-        await vacateSeat(rt, roomId, userId);
-        // The round may well have ended inside the grace, which puts this seat
-        // in the rematch tally it is now leaving.
-        await dealIfSeatLeftGateClosed(rt, roomId);
-        logger.info({ userId, username, roomId }, "Disconnect grace expired — seat handed to a bot");
-      } catch (err) {
-        logger.error({ err, userId, roomId }, "Disconnect timeout handler failed");
-      }
-    })());
+      await rt.store.rooms
+        .releaseSeat(roomId, userId)
+        .catch((err) =>
+          logger.warn(
+            { err, roomId, userId },
+            "Failed to delete the room_players row after the disconnect grace expired — the seat stays counted as taken"
+          )
+        );
+      await vacateSeat(rt, roomId, userId);
+      // The round may well have ended inside the grace, which puts this seat
+      // in the rematch tally it is now leaving.
+      await dealIfSeatLeftGateClosed(rt, roomId);
+      logger.info({ userId, username, roomId }, "Disconnect grace expired — seat handed to a bot");
+    },
+    failed: (err) => logger.error({ err, userId, roomId }, "Disconnect timeout handler failed"),
   });
 }
 

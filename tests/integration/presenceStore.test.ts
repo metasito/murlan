@@ -21,6 +21,7 @@ import { activeGames } from "../../server/game/gameRoom.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { startRound } from "../../lib/game/gameEngine.ts";
 import { settleInFlight } from "../../server/shared/inFlight.ts";
+import { scraped } from "../helpers/scrape.ts";
 
 describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, () => {
   const redisUrl = process.env.REDIS_URL!;
@@ -80,7 +81,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
 
     const where = (await y.locate(["ana"], { tables: true })).get("ana");
     assert.deepEqual(where, { instance: y.id, socket: "sock-b", table: "room-1" });
-    assert.equal(await probe.sIsMember(c.key(`instance-users:${y.id}`), "ana"), 1);
+    assert.equal((await probe.hGet(c.key(`instance-sockets:${y.id}`), "ana"))?.split("|")[0], "sock-b");
   });
 
   test("a clear by the socket the entry names removes it, and its instance stops listing the account", async () => {
@@ -92,7 +93,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     await eventually(async () => (await x.locate(["ben"])).has("ben"), "the entry");
     x.forget("ben", "sock-1");
     await eventually(async () => (await probe.exists(c.key("online:ben"))) === 0, "the entry to clear");
-    await eventually(async () => (await probe.sIsMember(c.key(`instance-users:${x.id}`), "ben")) === 0, "the listing to clear");
+    await eventually(async () => (await probe.hExists(c.key(`instance-sockets:${x.id}`), "ben")) === 0, "the listing to clear");
   });
 
   test("an entry whose instance has no liveness reads as offline", async () => {
@@ -140,7 +141,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.equal((await a.locate(users)).size, 0);
     assert.equal(await probe.exists(users.map((u) => c.key(`online:${u}`))), 0);
     assert.equal(await probe.exists(users.map((u) => c.key(`table:s-${u}`))), 0);
-    assert.equal(await probe.exists(c.key(`instance-users:${dead.id}`)), 0);
+    assert.equal(await probe.exists(c.key(`instance-sockets:${dead.id}`)), 0);
     assert.equal(await probe.sIsMember(c.key("instances"), dead.id), 0);
     assert.equal((await a.locate(["alive"])).has("alive"), true, "a live instance's account was swept");
   });
@@ -181,6 +182,32 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.equal(await probe.sIsMember(c.key("instances"), dead.id), 1);
     await stays.beat();
     assert.deepEqual(gone, [`stays:${dead.id}`]);
+  });
+
+  test("an instance that starts stopping while it removes a dead one leaves that one to report for an instance that stays", async () => {
+    const c = cluster();
+    const [stays, dead] = [c.open(), c.open()];
+    const stopping = openPresenceStore({
+      ns: c.ns,
+      heartbeat: false,
+      // The removal's own guard is the one on the dead instance's liveness alone: SIGTERM lands between its read and its EXEC.
+      hooks: { beforeExec: async (keys) => void (keys.length === 1 && keys[0] === c.key(`instance:${dead.id}`) && stopping.quiesce()) },
+    });
+    opened.push(stopping);
+    await redisReady();
+    await Promise.all([stopping.beat(), stays.beat(), dead.beat()]);
+    const gone: string[] = [];
+    stopping.onGone((instance) => gone.push(`stopping:${instance}`));
+    stays.onGone((instance) => gone.push(`stays:${instance}`));
+
+    dead.close();
+    await probe.del(c.key(`instance:${dead.id}`));
+    await stopping.beat();
+    assert.deepEqual(gone, [], "an instance on its way out reported a peer gone, and its wake was lost");
+    assert.equal(await probe.sIsMember(c.key("instances"), dead.id), 1, "the dead instance was left for nobody to report");
+    await stays.beat();
+    assert.deepEqual(gone, [`stays:${dead.id}`]);
+    assert.equal(await probe.sIsMember(c.key("instances"), dead.id), 0);
   });
 
   test("a leaving instance's departures are reported by a peer's sweep once the reconnect window has passed, and one that came back elsewhere never", async () => {
@@ -485,6 +512,59 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.ok(connected && Math.abs(connected.getTime() - before) < 2_000, `connected at ${connected?.toISOString()}`);
   });
 
+  test("a crashed instance's seat whose account reconnected elsewhere before the sweep is reported, and the account is not", async () => {
+    const c = cluster();
+    const [peer, dead] = [c.open(), c.open()];
+    await redisReady();
+    await Promise.all([peer.beat(), dead.beat()]);
+    dead.record("hana", "s-old");
+    dead.seat("s-old", "room-h");
+    await eventually(async () => (await probe.exists(c.key("table:s-old"))) === 1, "the seat");
+    await eventually(async () => (await peer.locate(["hana"])).get("hana")?.socket === "s-old", "the first connection's entry");
+    const firstAt = BigInt((await probe.get(c.key("online:hana")))!.split("|")[2]!);
+    peer.record("hana", "s-new");
+    await eventually(async () => (await peer.locate(["hana"])).get("hana")?.socket === "s-new", "the reconnect's entry");
+    const reported: [string[], [string, string][], number | undefined][] = [];
+    peer.onLost((ids, _, connectedAt, seats) => reported.push([ids, [...seats], connectedAt.get("hana")?.getTime()]));
+
+    dead.close();
+    await probe.del(c.key(`instance:${dead.id}`));
+    await Promise.all([peer.beat(), peer.beat()]);
+
+    // Stamped with the old socket's connect, so a seat lost there is ordered behind a rejoin from the new one.
+    assert.deepEqual(
+      reported,
+      [[[], [["hana", "room-h"]], Number(firstAt / 1000n)]],
+      "the seat was held for good, reported twice or unstamped, or its account told offline"
+    );
+    assert.equal(await probe.exists(c.key("table:s-old")), 0);
+    assert.equal((await peer.locate(["hana"])).get("hana")?.socket, "s-new", "the account's new entry was swept");
+  });
+
+  test("a dead instance's list left as a set, by an earlier version or a bad write, stops no beat from sweeping the others", async () => {
+    const c = cluster();
+    const [peer, dead] = [c.open(), c.open()];
+    await redisReady();
+    await Promise.all([peer.beat(), dead.beat()]);
+    dead.record("ines", "s-ines");
+    await eventually(async () => (await peer.locate(["ines"])).has("ines"), "the entry");
+    await probe.sAdd(c.key("instances"), ["old-version", "bad"]);
+    await probe.sAdd(c.key("instance-users:old-version"), "olga");
+    await probe.sAdd(c.key("instance-sockets:bad"), "bea");
+    const reported: string[] = [];
+    peer.onLost((ids) => reported.push(...ids));
+
+    dead.close();
+    await probe.del(c.key(`instance:${dead.id}`));
+    const failed = await scraped("presence_sweeps_failed_total");
+    await peer.beat();
+
+    assert.deepEqual(reported, ["ines"], "a dead instance after the set was never swept");
+    assert.equal((await scraped("presence_sweeps_failed_total")) - failed, 1, "the sweep that failed was not counted");
+    assert.equal(await probe.sIsMember(c.key("instances"), "old-version"), 0, "an earlier version's list is read by this one");
+    assert.equal(await probe.exists(c.key("instance-users:old-version")), 0, "an earlier version's list outlived its instance");
+  });
+
   test("an instance swept while its liveness lapsed puts its accounts back on its next beat", async () => {
     const c = cluster();
     const [a, stalled] = [c.open(), c.open()];
@@ -500,7 +580,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
 
     await stalled.beat();
     await eventually(async () => (await a.locate(["dora"], { tables: true })).get("dora")?.table === "room-s", "the entry to come back");
-    assert.equal(await probe.sIsMember(c.key(`instance-users:${stalled.id}`), "dora"), 1);
+    assert.equal((await probe.hGet(c.key(`instance-sockets:${stalled.id}`), "dora"))?.split("|")[0], "s-dora");
   });
 
   test("the social version moves with each change, and with the store's lifetime", async () => {
@@ -611,6 +691,29 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     await stalled.beat();
     assert.deepEqual(back, ["ivo"], "the instance did not say its account is back");
     assert.equal((await a.locate(["ivo"])).has("ivo"), true);
+  });
+
+  test("a beat that finds this instance's list gone says back only the accounts whose connect had landed, never one still connecting", async () => {
+    const c = cluster();
+    let land!: () => void;
+    const connecting = new Promise<void>((resolve) => (land = resolve));
+    const x = openPresenceStore({ ns: c.ns, heartbeat: false, hooks: { beforeConnect: () => connecting } });
+    opened.push(x);
+    await redisReady();
+    await x.beat();
+    const back: string[] = [];
+    x.onRestored((ids) => back.push(...ids));
+
+    x.record("gil", "s-gil");
+    await x.beat();
+    assert.deepEqual(back, [], "an account still connecting was said to be back, and its friends were read again");
+
+    land();
+    await settleInFlight(5_000);
+    assert.equal((await x.locate(["gil"])).get("gil")?.socket, "s-gil", "the connect never landed");
+    await probe.del(c.key(`instance-sockets:${x.id}`));
+    await x.beat();
+    assert.deepEqual(back, ["gil"], "an account whose list a sweep took was not said to be back");
   });
 
   test("a mark that could not reach Redis is made on the next beat", async () => {
@@ -738,7 +841,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     a.onLost((ids) => reported.push(...ids));
     dead.close();
     await probe.del(c.key(`instance:${dead.id}`));
-    await assert.rejects(a.beat());
+    await a.beat();
     assert.equal(reported.length, 100, "the first batch's accounts were cleared and their friends never told");
     assert.equal(await probe.exists(reported.map((u) => c.key(`online:${u}`))), 0);
   });

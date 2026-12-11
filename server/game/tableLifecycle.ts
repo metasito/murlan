@@ -244,7 +244,7 @@ export async function startMatchAction(
  * online: the one wake for a table whose owner died on a turn no connected
  * player takes, run by the sweeper and as soon as presence finds an instance
  * gone. A table nobody is watching stays asleep. Resolves false when it may have left one
- * stranded: presence did not answer, or a resume was refused.
+ * stranded: presence did not answer, a seat's answer was null, or a resume was refused.
  */
 export async function resumeOrphanedTables(rt: TableRuntime): Promise<boolean> {
   if (isShuttingDown()) return true;
@@ -261,8 +261,11 @@ export async function resumeOrphanedTables(rt: TableRuntime): Promise<boolean> {
   let settled = true;
   for (const row of asleep) {
     if (activeGames.has(row.roomId) || isShuttingDown()) continue;
-    const userId = row.userIds.find((id) => online.has(id));
-    if (userId === undefined) continue;
+    const userId = row.userIds.find((id) => confirmedThere(online.get(id)));
+    if (userId === undefined) {
+      if (!row.userIds.every((id) => knownAway(online.get(id)))) settled = false;
+      continue;
+    }
     if (!(await rt.route({ kind: "resume", roomId: row.roomId, userId })).ok) settled = false;
   }
   return settled;

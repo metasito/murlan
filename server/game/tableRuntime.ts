@@ -52,11 +52,8 @@ export interface Presence {
     roomId: string,
     userIds: readonly string[]
   ): Promise<{ online: ReadonlyMap<string, true | null>; atTable: ReadonlyMap<string, true | null> } | null>;
-  /**
-   * Of `userIds`, who is connected. Null when the store did not answer, or any of them is null — never
-   * read as "nobody": the sweep disposes on it.
-   */
-  onlineAmong(userIds: readonly string[]): Promise<Set<string> | null>;
+  /** Each of `userIds`, connected (true), not (false) or null. Null when the store did not answer. */
+  onlineAmong(userIds: readonly string[]): Promise<ReadonlyMap<string, boolean | null> | null>;
   /**
    * Of `userIds`, those their friends are shown as online: these, and those a left instance handed to the sweep
    * and whose offline notice a sweep has yet to send. Only this instance's own when the store fails.

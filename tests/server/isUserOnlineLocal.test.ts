@@ -21,7 +21,7 @@ test("a user with no socket here is offline when the store does not answer", asy
 });
 
 test("a user with no socket here is online when the store has an entry for them on a peer that is up", async () => {
-  const presence = storePresence(async (ids) => new Map(ids.map((id) => [id, { instance: "b", socket: "s" }])), undefined, async () => true);
+  const presence = storePresence(async (ids) => new Map(ids.map((id) => [id, { instance: "b", socket: "s" }])), undefined, async (instances) => new Set(instances));
   assert.equal(await presence.isOnline("elsewhere"), true);
 });
 
@@ -38,8 +38,22 @@ test("an account connected here is online and at its table here before the store
     socketRoomMap.delete("local-socket");
   });
   const presence = storePresence(async () => new Map());
-  assert.deepEqual([...(await presence.onlineAmong([USER, "elsewhere"]))!], [USER]);
+  assert.deepEqual([...(await presence.onlineAmong([USER, "elsewhere"]))!], [[USER, true], ["elsewhere", false]]);
   assert.deepEqual(await presence.tablePresence("room-here", [USER]), { online: new Map([[USER, true]]), atTable: new Map([[USER, true]]) });
+});
+
+test("an account with a socket here sits where that socket does: a store entry seating it elsewhere is stale", async (t) => {
+  userSocketMap.set(USER, "local-socket");
+  socketRoomMap.set("local-socket", "room-here");
+  t.after(() => {
+    userSocketMap.delete(USER);
+    socketRoomMap.delete("local-socket");
+  });
+  const presence = storePresence(async (ids) => new Map(ids.map((id) => [id, { instance: "killed", socket: "s-old", table: "room-before" }])), undefined, async () => new Set());
+  assert.equal(await presence.isAtTable(USER, "room-before"), false);
+  const table = await presence.tablePresence("room-before", [USER]);
+  assert.deepEqual([...table!.online], [[USER, true]]);
+  assert.deepEqual([...table!.atTable], [], "the stale entry's table was read as a seat");
 });
 
 test("an account on a peer not both heard and subscribed leaves the answer open: killed, between subscriptions or just booted, it is read neither as connected nor as gone", async () => {
@@ -47,10 +61,27 @@ test("an account on a peer not both heard and subscribed leaves the answer open:
   const presence = storePresence(
     async (ids) => new Map(ids.flatMap((id) => (at.has(id) ? [[id, { instance: at.get(id)!, socket: `s-${id}` }]] : []))),
     undefined,
-    async (instance) => instance === "live"
+    async (instances) => new Set(instances.filter((instance) => instance === "live"))
   );
-  assert.equal(await presence.onlineAmong(["on-unconfirmed", "on-live"]), null);
-  assert.deepEqual([...(await presence.onlineAmong(["on-live", "nowhere"]))!], ["on-live"]);
+  assert.deepEqual(
+    [...(await presence.onlineAmong(["on-unconfirmed", "on-live", "nowhere"]))!],
+    [["on-unconfirmed", null], ["on-live", true], ["nowhere", false]],
+    "one account on an unconfirmed peer left every account unanswered"
+  );
+});
+
+test("a read naming accounts on three peers asks which are up once, for all three", async () => {
+  const asked: unknown[] = [];
+  const presence = storePresence(
+    async (ids) => new Map(ids.map((id) => [id, { instance: `peer-${id}`, socket: `s-${id}` }])),
+    undefined,
+    async (instances) => {
+      asked.push(instances);
+      return new Set(instances);
+    }
+  );
+  assert.equal((await presence.tablePresence("room", ["a", "b", "c", "a"]))?.online.size, 3);
+  assert.deepEqual(asked, [["peer-a", "peer-b", "peer-c"]], "the peers were asked about one at a time");
 });
 
 test("a seat on a killed peer, its entry not yet swept, is neither connected nor gone in all four answers", async () => {
@@ -59,9 +90,9 @@ test("a seat on a killed peer, its entry not yet swept, is neither connected nor
   const presence = storePresence(
     async (ids) => new Map(ids.flatMap((id) => (at.has(id) ? [[id, { instance: at.get(id)!, socket: `s-${id}`, table: ROOM }]] : []))),
     undefined,
-    async (instance) => {
-      if (instance === "unreadable") throw new Error("subscriptions unreadable");
-      return instance === "live";
+    async (instances) => {
+      if (instances.includes("unreadable")) throw new Error("subscriptions unreadable");
+      return new Set(instances.filter((instance) => instance === "live"));
     }
   );
   for (const seat of ["on-killed", "on-unreadable"]) {
@@ -71,12 +102,12 @@ test("a seat on a killed peer, its entry not yet swept, is neither connected nor
     const table = await presence.tablePresence(ROOM, [seat, "nowhere"]);
     assert.deepEqual([...table!.online], [[seat, null]], seat);
     assert.deepEqual([...table!.atTable], [[seat, null]], seat);
-    assert.equal(await presence.onlineAmong([seat]), null, seat);
+    assert.deepEqual([...(await presence.onlineAmong([seat]))!], [[seat, null]], seat);
   }
   assert.equal(await presence.isOnline("on-live"), true);
   assert.equal(await presence.isAtTable("on-live", ROOM), true);
   assert.deepEqual([...(await presence.tablePresence(ROOM, ["on-live"]))!.atTable], [["on-live", true]]);
-  assert.deepEqual([...(await presence.onlineAmong(["on-live"]))!], ["on-live"]);
+  assert.deepEqual([...(await presence.onlineAmong(["on-live"]))!], [["on-live", true]]);
 });
 
 test("with presence not open, a friend is shown online only from this instance's sockets, and the read never rejects", async (t) => {

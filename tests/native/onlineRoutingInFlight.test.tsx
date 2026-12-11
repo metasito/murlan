@@ -70,7 +70,8 @@ describe('a table lost while the room is being replaced by the game', () => {
     const failedWhenReplaced: boolean[] = [];
     const view = await startThenLose(async (v) => {
       mockReplace.mockImplementation(() => failedWhenReplaced.push(v.result.current.connection.rejoinFailed));
-      await v.socket().deliver('game:rejoin_failed', { code: 'GAME_NOT_FOUND', message: 'That room has closed.' });
+      await v.socket().deliver('connect');
+      await v.socket().deliver('game:rejoin_failed', { roomId: 'r1', code: 'GAME_NOT_FOUND', message: 'That room has closed.' });
     });
 
     expect(mockReplace).toHaveBeenLastCalledWith('/(online)');

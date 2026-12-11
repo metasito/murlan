@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
+import { presenceSweepsFailed } from "../shared/metrics.ts";
 import { currentKeyspace, instanceId, openRedis, WatchError, type RedisClient } from "./redis.ts";
 import { DRAINING_SPREAD_MS } from "../../lib/reconnectDelay.ts";
 import { now } from "../http/clock.ts";
@@ -75,7 +76,8 @@ export interface PresenceStore {
    * `leftAt` is when a left instance left, and null for a crash or one whose leave time has expired;
    * then `connectedAt` says when each entry was written, the latest the store knows them there.
    * `seats` names the room each swept socket was still seated in, unless its instance left, whose
-   * own disconnects dropped them. The sweep cannot tell a crash from a lapse: a stalled instance's,
+   * own disconnects dropped them; an account that reconnected elsewhere before the sweep is not in
+   * `userIds`, but its old socket's seat is, with that connect's stamp in `connectedAt`. The sweep cannot tell a crash from a lapse: a stalled instance's,
    * or every instance's through a Redis partition, whose sockets are still open and whose next beat
    * puts the seats back.
    */
@@ -138,8 +140,12 @@ export function openPresenceStore({
   url?: string;
   ns?: string;
   heartbeat?: boolean;
-  /** Where a test makes a race happen: between a guarded read and its EXEC, and before a refill's guarded write. */
-  hooks?: { beforeExec?: (keys: string[]) => Promise<void>; beforeRefill?: (userId: string) => Promise<void> };
+  /** Where a test makes a race happen: between a guarded read and its EXEC, before a refill's guarded write, and before a connect's first write. */
+  hooks?: {
+    beforeExec?: (keys: string[]) => Promise<void>;
+    beforeRefill?: (userId: string) => Promise<void>;
+    beforeConnect?: (userId: string) => Promise<void>;
+  };
 } = {}): PresenceStore {
   const key = {
     presence: (userId: string) => `${ns}:online:${userId}`,
@@ -150,7 +156,10 @@ export function openPresenceStore({
     left: (of: string) => `${ns}:instance-left:${of}`,
     /** Set by a left instance for each socket whose departure it handed to the sweep. */
     handed: (socketId: string) => `${ns}:handed:${socketId}`,
-    users: (of: string) => `${ns}:instance-users:${of}`,
+    /** Each account with an entry naming this instance, mapped to its socket here and that connect's stamp: what a sweep reads, after the entry moved too. */
+    users: (of: string) => `${ns}:instance-sockets:${of}`,
+    /** An earlier version's list, a set this one never reads: it goes with its instance. */
+    oldUsers: (of: string) => `${ns}:instance-users:${of}`,
     social: (userId: string) => `${ns}:social:${userId}`,
     // A counter Redis lost restarts at 1, so a value is read against the store's lifetime too.
     socialEpoch: `${ns}:social-epoch`,
@@ -218,6 +227,11 @@ export function openPresenceStore({
     return run;
   }
 
+  /** This instance's sockets whose connect has reached Redis: the only ones a sweep can have taken or a peer can be handed. */
+  function landed(): [string, { socketId: string; at?: bigint }][] {
+    return [...mine].filter(([, held]) => held.at !== undefined);
+  }
+
   async function stampNow(): Promise<bigint> {
     const [seconds = "0", micros = "0"] = await client.time();
     const at = BigInt(seconds) * 1_000_000n + BigInt(micros);
@@ -225,16 +239,17 @@ export function openPresenceStore({
     return at;
   }
 
-  function list(userIds: string[]): Promise<unknown> {
+  function list(sockets: [userId: string, socketId: string, at: bigint][]): Promise<unknown> {
     // Listed before the entry is written, and unlisted only after it is cleared, so the list
     // covers every entry naming this instance whatever fails in between.
-    return client.sAdd(key.users(id), userIds);
+    return client.hSet(key.users(id), Object.fromEntries(sockets.map(([userId, socketId, at]) => [userId, [socketId, at].join(SEPARATOR)])));
   }
 
   /** The connect's write: unconditional, the newest connection taking the entry, stamped by Redis's clock. */
   async function connect(userId: string, held: { socketId: string; at?: bigint }): Promise<void> {
-    await list([userId]);
+    await hooks.beforeConnect?.(userId);
     const at = await stampNow();
+    await list([[userId, held.socketId, at]]);
     await client.set(key.presence(userId), format(id, held.socketId, at));
     held.at = at;
   }
@@ -252,7 +267,7 @@ export function openPresenceStore({
       try {
         const ours: bigint[] = [];
         for (const [, h] of held) ours.push(h.at ?? (newestStamp > 0n ? newestStamp : await stampNow()));
-        await list(held.map(([userId]) => userId));
+        await list(held.map(([userId, h], i) => [userId, h.socketId, ours[i]!]));
         for (const [userId] of held) await hooks.beforeRefill?.(userId);
         await guard(
           held.map(([userId]) => key.presence(userId)),
@@ -288,7 +303,7 @@ export function openPresenceStore({
       return true;
     });
     // Unlisted only when no entry names this instance for it: cleared, or moved elsewhere.
-    if (!mine.has(userId)) await client.sRem(key.users(id), userId);
+    if (!mine.has(userId)) await client.hDel(key.users(id), userId);
     return cleared === true;
   }
 
@@ -433,50 +448,70 @@ export function openPresenceStore({
    * expiry, so one that came back loses nothing queued for it.
    */
   async function sweep(dead: string): Promise<void> {
-    const users = await client.sMembers(key.users(dead));
-    for (let i = 0; i < users.length; i += SWEEP_BATCH) {
-      const batch = users.slice(i, i + SWEEP_BATCH);
+    const listed = Object.entries(await client.hGetAll(key.users(dead))).map(([userId, value]) => {
+      const [socket = "", at = ""] = value.split(SEPARATOR);
+      return [userId, socket, /^\d+$/.test(at) ? new Date(Number(BigInt(at) / 1000n)) : undefined] as const;
+    });
+    for (let i = 0; i < listed.length; i += SWEEP_BATCH) {
+      if (!sweepsPeers) return;
+      const batch = listed.slice(i, i + SWEEP_BATCH);
       const took = await guard(
-        [key.instance(dead), key.left(dead), ...batch.map(key.presence)],
+        [key.instance(dead), key.left(dead), ...batch.map(([userId]) => key.presence(userId))],
         ([liveness, left, ...values], tx) => {
           if (liveness !== null) return null;
           const ids: string[] = [];
           const connectedAt = new Map<string, Date>();
+          /** Which of the transaction's replies is each socket's seat. */
+          const seatReplies: [userId: string, reply: number][] = [];
+          let replies = 0;
           values.forEach((value, j) => {
+            const [userId, socket, listedAt] = batch[j]!;
             const entry = parse(value);
-            if (entry?.instance !== dead) return;
-            tx.del([key.presence(batch[j]!), key.handed(entry.socket)]).getDel(key.table(entry.socket));
-            ids.push(batch[j]!);
-            connectedAt.set(batch[j]!, new Date(Number(entry.at / 1000n)));
+            if (entry?.instance === dead) {
+              tx.del([key.presence(userId), key.handed(entry.socket)]).getDel(key.table(entry.socket));
+              seatReplies.push([userId, replies + 1]);
+              replies += 2;
+              ids.push(userId);
+              connectedAt.set(userId, new Date(Number(entry.at / 1000n)));
+            } else {
+              // Reconnected elsewhere, or gone, before this sweep: its socket here may still hold a seat no disconnect dropped.
+              tx.getDel(key.table(socket));
+              if (listedAt) connectedAt.set(userId, listedAt);
+              seatReplies.push([userId, replies]);
+              replies += 1;
+            }
           });
           const leftAt = left && /^\d+$/.test(left) ? new Date(Number(left)) : null;
-          return ids.length > 0 ? { ids, connectedAt, leftAt, seats: new Map<string, string>() } : null;
+          return seatReplies.length > 0 ? { ids, connectedAt, leftAt, seatReplies, seats: new Map<string, string>() } : null;
         },
-        // Read from the transaction that deleted them, so only the sweep that took an entry drops its seat.
+        // Read from the transaction that took them, so only one sweep drops a seat: a GETDEL's room is its claim.
         // A left instance's own disconnects dropped its seats; a key left is an unseat that did not land.
         (replies, took) => {
           if (took.leftAt !== null) return took;
-          took.ids.forEach((userId, j) => {
-            const room = replies[2 * j + 1];
+          for (const [userId, reply] of took.seatReplies) {
+            const room = replies[reply];
             if (typeof room === "string") took.seats.set(userId, room);
-          });
+          }
           return took;
         }
       );
       // Told per batch: a later batch failing must not cost these their friends' notice.
-      if (took) lost(took.ids, took.leftAt, took.connectedAt, took.seats);
+      if (took && (took.ids.length > 0 || took.seats.size > 0)) lost(took.ids, took.leftAt, took.connectedAt, took.seats);
     }
     const removed = await guard(
       [key.instance(dead)],
       ([liveness], tx) => {
         if (liveness !== null) return null;
-        tx.sRem(key.instances, dead).del([key.users(dead), key.left(dead)]);
+        tx.sRem(key.instances, dead).del([key.users(dead), key.oldUsers(dead), key.left(dead)]);
         return true;
       },
       // Every peer that saw it lapse can run this transaction; the one whose SREM removed it reports it.
       ([took]) => Number(took) === 1
     );
-    if (removed) gone(dead);
+    if (!removed) return;
+    // The SREM is the cluster's one report: an instance stopping meanwhile cannot wake what it owned, so it hands the report back.
+    if (!sweepsPeers) await client.sAdd(key.instances, dead);
+    else gone(dead);
   }
 
   function markEpoch(): Promise<unknown> {
@@ -513,14 +548,18 @@ export function openPresenceStore({
     const [was, , listed] = await written.finally(() => {
       if (livenessWrite === settled) livenessWrite = null;
     });
+    // Read as the reply arrives, before any other await: a connect whose list write was queued behind
+    // the pipeline has not landed, and one whose entry was written ahead of it has.
+    const sweepable = landed();
     // Lapsed (a stall, a partition, a Redis restart) or swept by a peer that saw it lapse: a sweep
     // can land after the restore, and then its deleted list is what the next beat sees.
     // So a connect refused meanwhile refills with a stamp no older than this beat.
     await stampNow();
-    if (was === null || (Number(listed) === 0 && mine.size > 0)) {
+    if (was === null || (Number(listed) === 0 && sweepable.length > 0)) {
       await restore();
       // A peer that swept this instance told its friends these accounts went offline.
-      if (mine.size > 0) restored([...mine.keys()]);
+      const back = sweepable.filter(([userId, held]) => mine.get(userId) === held).map(([userId]) => userId);
+      if (back.length > 0) restored(back);
     } else {
       await heal();
     }
@@ -531,7 +570,13 @@ export function openPresenceStore({
     const live = await liveAmong(members);
     const leaving = await leavingAmong(members, live);
     for (const member of members) {
-      if (!live.has(member) && !leaving.has(member)) await sweep(member);
+      if (!sweepsPeers) return;
+      if (live.has(member) || leaving.has(member)) continue;
+      // One member's keys failing, a wrong type left by another version among them, must not stop the sweep of those after it.
+      await sweep(member).catch((err: unknown) => {
+        presenceSweepsFailed.inc();
+        logger.warn({ err, member }, "Could not sweep a dead instance");
+      });
     }
   }
 
@@ -630,7 +675,7 @@ export function openPresenceStore({
           .exec();
         marked = true;
         // After the mark, not in it: the mark's size is a shutdown budget step; a socket gone meanwhile is handed by `forget`.
-        const sockets = [...mine.values()].flatMap((held) => (held.at !== undefined ? [held.socketId] : []));
+        const sockets = landed().map(([, held]) => held.socketId);
         if (sockets.length === 0) return;
         const handing = client.multi();
         for (const socketId of sockets) handing.set(key.handed(socketId), "1", { expiration: { type: "PX", value: LEFT_KEPT_MS } });
