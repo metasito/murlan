@@ -312,8 +312,7 @@ async function sampleCensus(
 /**
  * `PERF_HIDE=<name>` takes one suspect out of the table with `display: none` in every other
  * `ABLATION_WINDOW_MS` of the round, so the windows with it and without it share the machine's load
- * (docs/WEB-PERF.md § What a round's time is spent on). Hiding removes the suspect's style, paint,
- * compositing and CSS animations, not the React work that renders it.
+ * (docs/WEB-PERF.md § What a round's time is spent on, with the design's untested biases).
  */
 const HIDEABLE = {
   fanGloss: '[data-testid="card-gloss"]:not([data-testid^="card-box"] *)',

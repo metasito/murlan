@@ -221,8 +221,16 @@ page at 4x on average.
 
 **Which suspect owns how much.** `PERF_HIDE=<suspect>` hides one suspect with `display: none` in
 every other 10 s window of the round. Both kinds of window therefore share one round and one
-machine load. The round prints `round-4x-ablation`. Hiding removes the suspect's style, paint,
-compositing and CSS animations, but not the React work that renders it.
+machine load. The round prints `round-4x-ablation`. `display: none` takes away the suspect's style,
+paint, compositing and CSS animations; what it does to the script around the suspect is untested.
+The design has biases that are not yet measured:
+- no `control` round has run;
+- the first window is always the hidden one, and it holds the deal;
+- the census samples on the same 10 s period as the windows.
+
+The suspects with one paired round carry those caveats in full. The "separate rounds" column came
+from an earlier form of `PERF_HIDE` that hid the suspect for the whole round. Each of those rounds
+ran back to back with a baseline round.
 
 | Suspect | Shown fps, long-task ms/s | Hidden fps, long-task ms/s | Separate back-to-back rounds, fps without / with |
 |---|---|---|---|
@@ -240,9 +248,11 @@ compositing and CSS animations, but not the React work that renders it.
 - **The recorder was measuring itself.** The suite's `trace: "retain-on-failure"` snapshots the
   whole document at every Playwright action. A CPU profile of 30 s of a round put 8.4 of its 34
   sampled seconds in Playwright's injected snapshot code (`visitNode`, `_getSheetText`). The
-  table's own script was 7.6 seconds of it. `playwright.perf.config.ts` now turns the trace and video off.
-  Every `round-4x` figure above that table, and #2200's 82 to 89 s, was recorded with them on. The
-  separate rounds with and without them move by less than the machine does.
+  table's own script was 7.6 seconds of it, sampled under a trace and the profiler.
+  `playwright.perf.config.ts` now turns the trace and video off. They have been on since
+  `6525330a5` (2026-08-16), so they were on for both builds #2200 compared. They inflate both, and
+  they do not explain the eightfold gap. The separate rounds with and without them show no
+  consistent effect on fps.
 
 **By cause.** `splits a stretch of a round's main-thread time by cause at phone speed` traces 30 s of
 a round, from 20 s in. It splits the self time on the renderer's main thread with
@@ -254,9 +264,13 @@ that owns the painted layer. Milliseconds a second, recorder trace on:
 | In long tasks | 378 | 94 | 6 | 29 | 60 | 6 | 105 |
 | In all tasks | 517 | 120 | 8 | 41 | 116 | 6 | 195 |
 
+Both traced runs had the recorder's own trace on, so the script column includes Playwright's
+snapshots: about half of it, going by the profile below.
+
 Paint is not where the time goes. The largest painted layer is the document's own, at 6 ms a
-second, and the fans' gloss paints 1 ms a second. The gloss's cost is style, layerization and the
-script that poses it. Split by the source maps of a `--source-maps` export, the table's own script
+second, and the fans' gloss paints 1 ms a second. What the gloss's share is spent on is not yet
+split: no trace ran under `PERF_HIDE`. Whether `display: none` also stops the script that poses
+the gloss is untested. Split by the source maps of a `--source-maps` export, the table's own script
 in that profile is:
 - Reanimated 26%;
 - `react-dom` 21%;
