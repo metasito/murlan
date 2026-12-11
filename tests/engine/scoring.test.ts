@@ -3,8 +3,6 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_MATCH_LENGTH,
   MATCH_LENGTHS,
-  MATCH_TARGETS,
-  SHORT_MATCH_TARGETS,
   firstTargetFor,
   foldRound,
   placementPoints,
@@ -100,9 +98,9 @@ describe("accumulating a round", () => {
   });
 });
 
-describe("MATCH_TARGETS / escalation", () => {
+describe("the match ladders / escalation", () => {
   test("targets escalate 21 → 31 → 41 → 51", () => {
-    assert.deepEqual([...MATCH_TARGETS], [21, 31, 41, 51]);
+    assert.equal(firstTargetFor(4, "match"), 21);
     assert.equal(standing({ a: 21, b: 21 }, 21).target, 31);
     assert.equal(standing({ a: 31, b: 31 }, 31).target, 41);
     assert.equal(standing({ a: 41, b: 41 }, 41).target, 51);
@@ -117,12 +115,7 @@ describe("MATCH_TARGETS / escalation", () => {
     assert.deepEqual(ladderOf(4), [21, 31, 41, 51]);
   });
 
-  test("the four-player ladder is byte-identical to the constant", () => {
-    assert.deepEqual(ladderOf(4), [...MATCH_TARGETS]);
-  });
-
   test("the short match races to 11, escalating 16 → 21 → 26, scaled like the full ladder", () => {
-    assert.deepEqual([...SHORT_MATCH_TARGETS], [11, 16, 21, 26]);
     assert.deepEqual(ladderOf(4, "short"), [11, 16, 21, 26]);
     assert.deepEqual(ladderOf(3, "short"), [7, 11, 14, 17]);
     assert.deepEqual(ladderOf(2, "short"), [4, 5, 7, 9]);
@@ -267,7 +260,7 @@ describe("resolving the match", () => {
   test("a full 4-player match plays out to a single winner", () => {
     const players = ["a", "b", "c", "d"];
     let cumulative: Record<string, number> = {};
-    let target = MATCH_TARGETS[0];
+    let target = firstTargetFor(players.length, "match");
     let winner: string | null = null;
 
     for (let round = 0; round < 40 && !winner; round++) {

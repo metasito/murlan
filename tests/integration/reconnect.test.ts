@@ -7,7 +7,7 @@ import {
   skipMessage,
   type TestServer,
 } from "../helpers/testServer.ts";
-import { MATCH_TARGETS, firstTargetFor } from "../../lib/game/gameEngine.ts";
+import { DEFAULT_MATCH_LENGTH, firstTargetFor } from "../../lib/game/gameEngine.ts";
 import { usersInLobbyGrace, clearRoomTimers } from "../../server/game/gameTimers.ts";
 import { Reading } from "../../lib/tokens.ts";
 import { connectAs, eventually, intent, nothingArrives, reconnectWith, waitFor, type TestSocket } from "../helpers/client.ts";
@@ -561,7 +561,7 @@ describe("reconnect", { skip: hasDatabase() ? false : skipMessage() }, () => {
       assert.equal(snapshot.matchTarget, firstTargetFor(2, "match"));
       assert.notEqual(
         snapshot.matchTarget,
-        MATCH_TARGETS[0],
+        firstTargetFor(4, DEFAULT_MATCH_LENGTH),
         "a two-seat target equal to the client's default would prove nothing"
       );
       const banked = Object.values(snapshot.cumulativeScores).reduce((a, b) => a + b, 0);

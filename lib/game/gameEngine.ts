@@ -1204,10 +1204,10 @@ export function seatsOf(state: GameState): SeatSetup[] {
  * the target escalates to the next entry. 51 is the last one — a tie there is
  * a draw.
  */
-export const MATCH_TARGETS: readonly number[] = [21, 31, 41, 51];
+const MATCH_TARGETS: readonly number[] = [21, 31, 41, 51];
 
 /** The short match's ladder at four seats, docs/GAME-RULES.md § Decisions "Short match". */
-export const SHORT_MATCH_TARGETS: readonly number[] = [11, 16, 21, 26];
+const SHORT_MATCH_TARGETS: readonly number[] = [11, 16, 21, 26];
 
 /** One turn clock online and offline, `docs/GAME-RULES.md` § Decisions. */
 export const TURN_TIMEOUT_MS = 30_000;
