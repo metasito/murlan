@@ -363,7 +363,7 @@ describe("on this platform, for real", () => {
     const left = running(pid);
     killTree(pid);
     assert.deepEqual([run.status, run.timedOut], [0, false]);
-    // Windows reaps a finished process's children itself, so there is no leftover to spare there.
+    // Measured on Windows: the grandchild is already gone when the step's result returns, so no leftover exists to spare.
     if (process.platform !== "win32") assert.ok(left, "a finished step's leftovers are not the timeout's to kill");
   });
 

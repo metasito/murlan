@@ -54,7 +54,7 @@ const insideModel = (file: string, spec: string) => {
 };
 
 function offenders(file: string, imports: Import[]): string[] {
-  const at = (i: Import, why: string) => `${path.relative(root, file).split(path.sep).join("/")} -> ${i.spec ??`<non-literal ${i.text}>`} (${why})`;
+  const at = (i: Import, why: string) => `${path.relative(root, file).split(path.sep).join("/")} -> ${i.spec ?? `<non-literal ${i.text}>`} (${why})`;
   return imports.flatMap((i) => {
     if (i.spec !== null && insideModel(file, i.spec)) return [];
     if (!i.typeOnly) return [at(i, "runtime import")];
