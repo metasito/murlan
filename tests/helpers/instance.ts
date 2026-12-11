@@ -6,6 +6,9 @@ export interface Instance {
   child: ChildProcess;
 }
 
+/** A `skip` for a test that ends a spawned server with SIGTERM and reads what its shutdown did. */
+export const NO_SIGTERM = process.platform === "win32" && "Windows has no SIGTERM: kill() ends the process outright";
+
 const READY = /express server ready on port (\d+)\D/;
 const OUTPUT_KEPT = 16 * 1024;
 

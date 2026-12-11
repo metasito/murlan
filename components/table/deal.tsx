@@ -16,7 +16,7 @@ import { useDuring } from "@/lib/motion";
 import { handCountOf } from "@/shared/protocol";
 import type { Seating, TableLayout } from "@/components/tableLayout";
 import type { HandDeal } from "@/components/table/hand";
-import { dealArrivalsMs, dealEndMs } from "@/lib/timeline/dealTimeline";
+import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs } from "@/lib/timeline/dealTimeline";
 import { armGateWatchdog, gateForced } from "@/components/table/gateForced";
 import { dealLegs, dealSlotOf, dealSlots, legAt, type DealLeg } from "@/components/table/dealSlots";
 import { dealBreath, dealFlight, dealPose } from "@/components/table/dealPose";
@@ -44,20 +44,19 @@ interface Deal {
 
 /**
  * A fresh deal is a round nobody has opened yet. The first one waits out the
- * table's own entry beat (`entryMs`); a later one, dealt onto a table already
- * standing, starts at once.
+ * table's own entry beat, where the server's deal gate places it
+ * (`DEAL_GATE_OFFSET_MS`); a later one, dealt onto a table already standing,
+ * starts at once.
  */
 export function useDeal({
   layout,
   seating,
   fresh,
-  entryMs,
   reduceMotion,
 }: {
   layout: TableLayout;
   seating: Seating;
   fresh: boolean;
-  entryMs: number;
   reduceMotion: boolean;
 }): {
   cards: DealLeg[];
@@ -77,7 +76,7 @@ export function useDeal({
     const timing = { key, offsetMs, counts: players.map(handCountOf) };
     return { ...timing, legs: dealLegs(layout, seating, timing), clock: makeMutable(-1), landed: false };
   };
-  const [last, setLast] = useState<Deal | null>(() => (fresh ? newDeal(1, entryMs) : null));
+  const [last, setLast] = useState<Deal | null>(() => (fresh ? newDeal(1, DEAL_GATE_OFFSET_MS) : null));
   const [idleClock] = useState(() => makeMutable(-1));
   const [dealtFresh, setDealtFresh] = useState(fresh);
   if (fresh !== dealtFresh) {

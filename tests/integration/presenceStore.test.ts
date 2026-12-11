@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "redis";
 import { eventually } from "../helpers/client.ts";
 import { hasDatabase, skipMessage } from "../helpers/testServer.ts";
-import { LEAVING_MS, openPresenceStore, type PresenceStore } from "../../server/store/presence.ts";
+import { HEAL_CHUNK, LEAVING_MS, openPresenceStore, type PresenceStore } from "../../server/store/presence.ts";
 import { DRAINING_SPREAD_MS } from "../../lib/reconnectDelay.ts";
 import { closeRedis, redisReady } from "../../server/store/redis.ts";
 import { startProxy, targetOf, viaProxy } from "../helpers/tcpProxy.ts";
@@ -659,6 +659,62 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     } finally {
       await link.close();
     }
+  });
+
+  /** A store counting its guarded transactions over presence entries, with `race` run before each. */
+  function refilling(c: ReturnType<typeof cluster>, race: (keys: string[]) => Promise<void> = async () => {}) {
+    const execs: string[][] = [];
+    const x = openPresenceStore({
+      ns: c.ns,
+      heartbeat: false,
+      hooks: { beforeExec: async (keys) => {
+        if (!keys.every((k) => k.startsWith(c.key("online:")))) return;
+        execs.push(keys);
+        await race(keys);
+      } },
+    });
+    opened.push(x);
+    return { x, execs };
+  }
+
+  test("a full chunk of lost entries is put back in one transaction", async () => {
+    const c = cluster();
+    const { x, execs } = refilling(c);
+    await redisReady();
+    await x.beat();
+    const users = Array.from({ length: HEAL_CHUNK }, (_, i) => `h${i}`);
+    for (const u of users) x.record(u, `s-${u}`);
+    await eventually(async () => (await probe.exists(users.map((u) => c.key(`online:${u}`)))) === users.length, "every entry written");
+    await probe.del(users.map((u) => c.key(`online:${u}`)));
+    execs.length = 0;
+
+    await x.beat();
+    assert.deepEqual(execs.map((keys) => keys.length), [HEAL_CHUNK], "the chunk was not put back as one transaction");
+    assert.equal(await probe.exists(users.map((u) => c.key(`online:${u}`))), users.length, "an entry of the chunk was not put back");
+  });
+
+  test("a chunk's refill leaves an entry written newer while it ran, and still puts back the rest", async () => {
+    const c = cluster();
+    const users = ["ova", "pia", "quin"];
+    let racing = false;
+    let newer = "";
+    const { x } = refilling(c, async (keys) => {
+      if (!racing || newer || !keys.includes(c.key("online:pia"))) return;
+      const [seconds, micros] = (await probe.sendCommand(["TIME"])) as [string, string];
+      newer = `elsewhere|s-newer|${BigInt(seconds) * 1_000_000n + BigInt(micros) + 60_000_000n}`;
+      await probe.set(c.key("online:pia"), newer);
+    });
+    await redisReady();
+    await x.beat();
+    for (const u of users) x.record(u, `s-${u}`);
+    await eventually(async () => (await probe.exists(users.map((u) => c.key(`online:${u}`)))) === users.length, "every entry written");
+    await probe.del(users.map((u) => c.key(`online:${u}`)));
+    racing = true;
+
+    await x.beat();
+    assert.notEqual(newer, "", "no refill watching the raced entry ever reached its EXEC");
+    assert.equal(await probe.get(c.key("online:pia")), newer, "the refill wrote over an entry written newer than its own");
+    for (const u of ["ova", "quin"]) assert.match((await probe.get(c.key(`online:${u}`))) ?? "", new RegExp(`^${x.id}\\|s-${u}\\|`), `${u} was not put back`);
   });
 
   test("a sweep that fails part-way still reports the accounts it already cleared", async () => {

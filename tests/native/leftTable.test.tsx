@@ -39,7 +39,7 @@ const table = (roundOver: boolean): WireGameState => ({
   lastMove: { seq: 0, kind: 'deal' },
   turn: '0',
   viewerSeatIndex: 0,
-  turnSecondsRemaining: 30,
+  turnRemainingMs: 30_000,
 });
 
 const takeover = (userId: string, username: string, seatIndex: number) => ({

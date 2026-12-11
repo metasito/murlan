@@ -163,7 +163,7 @@ const serverLoadedTimelines = (() => {
 })();
 
 test("every lib/timeline module the server imports loads under plain Node: relative `.ts` runtime imports only", () => {
-  const named = serverLoadedTimelines.map((f) => path.relative(root, f));
+  const named = serverLoadedTimelines.map((f) => path.relative(root, f).split(path.sep).join("/"));
   for (const needed of ["lib/timeline/turnGates.ts", "lib/timeline/dealTimeline.ts", "lib/timeline/exchangeTimeline.ts"]) {
     assert.ok(named.includes(needed), `the scan of server/ no longer finds its import of ${needed}; it found ${named.join(", ") || "none"}`);
   }
