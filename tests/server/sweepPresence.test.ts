@@ -1,11 +1,18 @@
 // The finished-table sweep disposes a table only on the cluster's word that
-// nobody at it is connected; a cluster that did not answer said nothing.
+// nobody at it is connected; a cluster that did not answer said nothing. A
+// table between rounds is the vote deadline's to judge, not the sweep's.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { sweepFinishedTables } from "../../server/game/gamePersistence.ts";
-import { activeGames } from "../../server/game/gameRoom.ts";
+import { armVoteDeadline } from "../../server/game/roundOver.ts";
+import { clearRoomTimers, pending } from "../../server/game/gameTimers.ts";
+import { activeGames, beginShutdown, __resetShutdown } from "../../server/game/gameRoom.ts";
+import { roomWritesLanded } from "../../server/game/roomWriteChain.ts";
+import { toEnvelope } from "../../server/game/tableState.ts";
+import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
+import { heldRoom } from "../helpers/heldRoom.ts";
 import { startRound } from "../../lib/game/gameEngine.ts";
 
 const ROOM = "sweep-presence-room";
@@ -17,12 +24,67 @@ function finishedTable() {
     onlineTable({
       roomId: ROOM,
       playerMap: { 0: "ana", 1: "besi" },
+      matchOver: true,
       gameState: { ...startRound(SEATS, "free_for_all"), roundOver: true },
     })
   );
 }
 
-afterEach(() => activeGames.delete(ROOM));
+afterEach(() => {
+  clearRoomTimers(ROOM);
+  activeGames.delete(ROOM);
+});
+
+test("a sweep leaves a table between rounds to its vote deadline, though nobody at it is connected", async () => {
+  const { rt } = recordingRuntime();
+  activeGames.set(
+    ROOM,
+    onlineTable({ roomId: ROOM, playerMap: { 0: "ana", 1: "besi" }, gameState: { ...startRound(SEATS, "free_for_all"), roundOver: true } })
+  );
+  armVoteDeadline(rt, ROOM);
+
+  await sweepFinishedTables(rt);
+
+  assert.equal(activeGames.has(ROOM), true, "the sweep disposed a table whose next-round vote was still open");
+  assert.ok(pending("voteDeadline", ROOM), "the vote deadline no longer judges the table");
+});
+
+test("a sweep disposes a table between rounds nobody is connected to once nothing is left to judge it", async () => {
+  const { rt } = recordingRuntime();
+  activeGames.set(
+    ROOM,
+    onlineTable({ roomId: ROOM, playerMap: { 0: "ana", 1: "besi" }, gameState: { ...startRound(SEATS, "free_for_all"), roundOver: true } })
+  );
+
+  await sweepFinishedTables(rt);
+
+  assert.equal(activeGames.has(ROOM), false, "a table whose vote deadline had passed without a deal outlived the sweep");
+});
+
+test("a sweep once shutdown has begun disposes nothing, so the table's row is left for a peer or the next process", async (t) => {
+  const table = onlineTable({ roomId: ROOM, playerMap: { 0: "ana", 1: "besi" }, gameState: { ...startRound(SEATS, "free_for_all"), roundOver: true } });
+  const { rows } = useMemoryTableStores(t, { rows: [[ROOM, JSON.parse(JSON.stringify(toEnvelope(table)))]] });
+  const { rt } = recordingRuntime({ persist: "real" });
+  await heldRoom(t, ROOM);
+  activeGames.set(ROOM, table);
+  beginShutdown();
+  t.after(__resetShutdown);
+
+  await sweepFinishedTables(rt);
+  await roomWritesLanded(ROOM);
+
+  assert.equal(activeGames.has(ROOM), true, "a sweep disposed a table its shutdown was keeping");
+  assert.ok(rows.has(ROOM), "a sweep deleted the row a peer or the next process restores the table from");
+});
+
+test("a sweep disposes a table between rounds with no human left at it", async () => {
+  const { rt } = recordingRuntime();
+  activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: {}, gameState: { ...startRound(SEATS, "free_for_all"), roundOver: true } }));
+
+  await sweepFinishedTables(rt);
+
+  assert.equal(activeGames.has(ROOM), false, "a table nobody can vote at outlived the sweep");
+});
 
 test("a sweep whose presence query fails disposes nothing", async () => {
   const { rt, cluster, sent } = recordingRuntime();

@@ -35,6 +35,7 @@ test("a sweep that throws leaves the next tick free to sweep, finished tables in
     onlineTable({
       roomId: room,
       playerMap: { 0: "ana" },
+      matchOver: true,
       gameState: { ...startRound(seats, "free_for_all"), roundOver: true },
     })
   );

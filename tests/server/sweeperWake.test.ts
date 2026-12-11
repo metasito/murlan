@@ -25,11 +25,14 @@ startSweeper(rt, async () => {
   return settled;
 });
 
-test("a wake leaves a table between rounds to its vote deadline, though its players read offline", async (t) => {
+test("a wake runs no finished-table sweep, though the players of a finished match read offline", async (t) => {
   t.mock.method(db(), "execute", async (_q: SQL) => ({ rows: [], rowCount: 0 }));
   const room = "sweeper-wake-between-rounds";
   const seats = ["Ana", "Besi"].map((name, i) => ({ name, type: "human" as const, id: `player_${i}` }));
-  activeGames.set(room, onlineTable({ roomId: room, playerMap: { 0: "ana", 1: "besi" }, gameState: { ...startRound(seats, "free_for_all"), roundOver: true } }));
+  activeGames.set(
+    room,
+    onlineTable({ roomId: room, playerMap: { 0: "ana", 1: "besi" }, matchOver: true, gameState: { ...startRound(seats, "free_for_all"), roundOver: true } })
+  );
   t.after(() => activeGames.delete(room));
   passes.length = 0;
 
@@ -37,7 +40,7 @@ test("a wake leaves a table between rounds to its vote deadline, though its play
   await settle();
 
   assert.equal(passes.length, 1, "the wake did not resume orphans");
-  assert.equal(activeGames.has(room), true, "the wake disposed a table between rounds whose players had just been swept offline");
+  assert.equal(activeGames.has(room), true, "the wake ran the finished-table sweep");
 });
 
 test("a wake whose pass leaves a table stranded passes again on its backoff, until one settles", async (t) => {

@@ -177,7 +177,7 @@ timers die with it, and a table whose players all sit on peers has nobody to act
 removes the dead instance from `instances` (`INSTANCE_TTL_MS` after its last beat, once
 cluster-wide; `onInstanceGone` in `server/store/presence.ts`) wakes the orphans at once
 (`wakeOrphans`): `resumeOrphanedTables` alone, never the finished-table sweep, which would dispose
-a table between rounds whose players that same sweep had just read offline. It takes each
+a finished match whose players that same sweep had just read offline. It takes each
 held-by-nobody table of a match still being played, mid-deal or between rounds, with a seat
 online through the ordinary `resume` route: the claim, then a fresh epoch. A pass that leaves a
 table stranded (presence did not answer, or a resume was refused, as while a lock an owner that
@@ -186,6 +186,21 @@ left to the periodic sweep. An instance shutting down sweeps no peer (`quiesce`)
 falls to one that stays. The same wake follows a left instance once `LEAVING_MS` has passed, for
 a table its shutdown kept.
 `tests/integration/crashedOwner.test.ts` kills an owner with every player on a peer.
+
+**The finished-table sweep leaves a table between rounds to its vote deadline:** it shares the
+wake's `matchStillPlayed` (`server/game/matchLedger.ts`) and spares such a table, its players
+offline or not, only while that deadline is still pending (`sweepFinishedTables` in
+`server/game/gamePersistence.ts`). One whose deadline passed without a deal is swept like a
+finished match.
+
+**The vote that closes the next-deal gate is not written before the deal (#2218):** a restored
+table counts the votes its row holds and deals at once on a closed gate, but the closing vote
+reaches the row only with the deal's own write, after every viewer is served
+(`tests/server/publishOrder.test.ts`); any write of the tally ahead of the deal lands before those
+serves, awaited or not. An owner dying between that vote and the deal's write — a room read and a
+row write, tens of milliseconds — leaves a row without it. Between rounds the restored deadline
+then vacates that voter unless they vote again; after a match there is no deadline, and the vote
+simply has to be cast again. That window is accepted.
 
 **Shutdown hands each table off (`server/game/tableHandOff.ts`, ADR-0014 decision 11):** before a
 socket closes, a process on its way out stops applying the room's intents, lets its last write land,

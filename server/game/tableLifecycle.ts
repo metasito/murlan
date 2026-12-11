@@ -13,7 +13,7 @@ import { dealRound } from "./dealRound.ts";
 import type { TableAction } from "./tableActions.ts";
 import type { RehydrateOutcome } from "./tableRouter.ts";
 import { dealIfSeatLeftGateClosed, nextDealTallyStands, voteForNextDeal } from "./tableVotes.ts";
-import { beginDeal, endDeal, isDealing } from "./matchLedger.ts";
+import { beginDeal, endDeal, isDealing, matchStillPlayed } from "./matchLedger.ts";
 import { armSeatGrace } from "./tableHandlers.ts";
 import { claimRoom, enterTable, ownsRoom, releaseRoom } from "./gameOwnership.ts";
 import { inFlight } from "./tableRouter.ts";
@@ -81,13 +81,14 @@ export async function rehydrateGame(
   activeGames.set(roomId, game);
   tableTakeovers.inc();
   logger.info({ roomId }, "Took over a table from active_games");
-  if (game.gameState.roundOver && !game.matchOver) {
+  if (game.gameState.roundOver) {
     // Not a grace: it vacates connected players too, so it needs no presence.
-    armVoteDeadline(rt, roomId);
+    if (!game.matchOver) armVoteDeadline(rt, roomId);
     // The row can hold a tally that had closed the gate when its owner went. A deal that throws
-    // must not fail the restore: the table is live by now, and the deadline above deals it.
+    // must not fail the restore: the table is live by now, and its votes stand for the deadline,
+    // or after a match for the next vote, to deal on.
     await dealIfSeatLeftGateClosed(rt, roomId).catch((err: unknown) =>
-      logger.error({ err, roomId }, "The restored table's voted deal failed; the vote deadline deals it")
+      logger.error({ err, roomId }, "The restored table's voted deal failed; its votes stand for the next gate check")
     );
   }
 
@@ -253,7 +254,7 @@ export async function resumeOrphanedTables(rt: TableRuntime): Promise<boolean> {
     if (isShuttingDown()) return true;
     await settleOrphanedResults(rt, row.roomId);
   }
-  const asleep = rows.filter((row) => !row.matchOver && !activeGames.has(row.roomId));
+  const asleep = rows.filter((row) => matchStillPlayed(row) && !activeGames.has(row.roomId));
   if (asleep.length === 0) return true;
   const online = await rt.presence.onlineAmong([...new Set(asleep.flatMap((row) => row.userIds))]);
   if (!online) return false;

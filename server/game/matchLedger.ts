@@ -52,6 +52,11 @@ export function isDealing(game: OnlineGameState): boolean {
   return dealing.has(game);
 }
 
+/** A match not over, with a human seated to play it. */
+export function matchStillPlayed(table: { matchOver: boolean; userIds: readonly string[] }): boolean {
+  return !table.matchOver && table.userIds.length > 0;
+}
+
 export function applyRoundFold(
   game: OnlineGameState,
   result: Pick<ResolveRoundEndResult, "cumulativeScores" | "matchTarget" | "matchOver">
