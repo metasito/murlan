@@ -195,7 +195,7 @@ export const it: Record<keyof typeof en, string> = {
   "settings.motionA11yLabel": "Quantità di animazione",
   "settings.turnClock": "Tempo per turno",
   "settings.turnClockSubtitle": "Il tuo tempo per rispondere nelle partite contro i bot",
-  "settings.turnClockStandard": "Normale",
+  "settings.turnClockStandard": "Standard",
   "settings.turnClockRelaxed": "Rilassato",
   "settings.turnClockOff": "Nessuno",
   "settings.turnClockSeconds": "{{seconds}} s",

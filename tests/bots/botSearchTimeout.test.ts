@@ -8,9 +8,12 @@
 // via `maxCombosTried` (see its own doc comment for why counted, not timed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { Page } from "@playwright/test";
 import {
   DEFAULT_MAX_COMBOS_TRIED,
+  DEFAULT_MAX_SEARCH_MS,
   driveGameToCompletion,
   SearchTimeoutError,
   StuckError,
@@ -18,6 +21,38 @@ import {
 import { GIOCA_VALID_LABEL } from "../e2e/helpers/labels.ts";
 import { TABLE, HAND_CARDS } from "../e2e/helpers/selectors.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
+import { offlineTurnSeconds } from "../../lib/game/turnSchedule.ts";
+import { blankComments } from "../helpers/sourceScan.ts";
+
+const repoRoot = path.resolve(import.meta.dirname, "..", "..");
+const testSource = (relPath: string) => blankComments(readFileSync(path.join(repoRoot, relPath), "utf8"));
+
+/** A numeric `const` read out of an e2e file, which cannot be imported here. */
+function specConstant(relPath: string, name: string): number {
+  const found = testSource(relPath).match(new RegExp(`\\b${name}\\s*=\\s*([0-9_]+)`));
+  assert.ok(found, `${relPath} no longer declares a numeric ${name}`);
+  return Number(found[1].replace(/_/g, ""));
+}
+
+test("tableFit's offline clock has not drifted from a fresh profile's", () => {
+  assert.equal(
+    specConstant("tests/e2e/tableFit.spec.ts", "OFFLINE_CLOCK_MS"),
+    offlineTurnSeconds("standard")! * 1000,
+    "tests/e2e/tableFit.spec.ts's OFFLINE_CLOCK_MS has drifted from offlineTurnSeconds(\"standard\")"
+  );
+});
+
+test("DEFAULT_MAX_SEARCH_MS stays under driveGameToCompletion's own maxTotalMs default", () => {
+  const found = testSource("tests/e2e/helpers/bot.ts").match(/maxTotalMs\s*=\s*opts\.maxTotalMs\s*\?\?\s*([0-9_]+)/);
+  assert.ok(found, "driveGameToCompletion no longer declares maxTotalMs's default this way");
+  const maxTotalMsDefault = Number(found[1].replace(/_/g, ""));
+  assert.ok(
+    DEFAULT_MAX_SEARCH_MS < maxTotalMsDefault,
+    `DEFAULT_MAX_SEARCH_MS (${DEFAULT_MAX_SEARCH_MS}ms) must stay under maxTotalMs's default ` +
+      `(${maxTotalMsDefault}ms), or a runaway search reports as "the whole game stalled" with ` +
+      `none of SearchTimeoutError's own diagnostic`
+  );
+});
 
 test("DEFAULT_MAX_COMBOS_TRIED stays ahead of the largest hand dealCards actually deals", () => {
   // Sweep every seat count the engine deals for, not just the known-largest
