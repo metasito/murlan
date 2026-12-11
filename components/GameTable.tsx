@@ -248,6 +248,8 @@ export interface GameTableProps {
 
   /** The rail's lower knob (online: the reactions trigger), given the size every knob on the rail is. */
   railExtra?: (knobSize: number) => React.ReactNode;
+  /** A row the settings sheet shows at this table only (offline: the turn clock), given the sheet's scale. */
+  sheetExtra?: (scale: number) => React.ReactNode;
   /** Transient strips under the top bar (the replay's transport). */
   banners?: React.ReactNode;
   /** A strip standing on the hand zone's top edge, clear of every seat (the replay's transport). */
@@ -314,6 +316,7 @@ export function GameTable({
   exchangeAnnouncement,
   disconnectedSeats = NO_DISCONNECTS,
   railExtra,
+  sheetExtra,
   banners,
   dock,
   error = null,
@@ -1214,6 +1217,7 @@ export function GameTable({
             topPad={frame.tableTop}
             bottomPad={frame.tableBottom}
             scale={scale}
+            extra={sheetExtra?.(scale)}
             onClose={closeSettings}
             onExit={() => {
               closeSettings();

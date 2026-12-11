@@ -15,6 +15,7 @@ import {
 import { useOfflineDriver } from "@/context/offlineDriver";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { GameTable } from "@/components/GameTable";
+import { TurnClockRow } from "@/components/TurnClockRow";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
@@ -85,6 +86,7 @@ export default function GameScreen() {
       }
       turnTimer={driver.turnTimer}
       autoPassed={driver.autoPassed}
+      sheetExtra={(scale) => <TurnClockRow scale={scale} />}
       exchangeAnnouncement={{
         visible: exchangeAnnouncing,
         data: exchangeAnnounceData,

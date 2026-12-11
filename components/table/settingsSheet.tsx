@@ -4,7 +4,7 @@
 // knob has to stay tappable to close it, and a full-screen modal would take
 // the tap away from it along with everything else.
 
-import { Fragment, useEffect, useState, type ComponentProps } from "react";
+import { Fragment, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { SlideInLeft } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -98,6 +98,8 @@ export interface GameSettingsSheetProps {
   /** The rail's menu knob closes the sheet too; this is every other way out. */
   onClose: () => void;
   onExit: () => void;
+  /** A row only this table offers, after the shared ones. */
+  extra?: ReactNode;
 }
 
 /** Above the felt, the seats and the HUD chips; below the exit confirmation, which is a real Modal. */
@@ -110,6 +112,7 @@ export function GameSettingsSheet({
   scale,
   onClose,
   onExit,
+  extra,
 }: GameSettingsSheetProps) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
@@ -165,6 +168,7 @@ export function GameSettingsSheet({
       hint: t("gameSettingsSheet.focusModeHint"),
       a11yHint: t("gameSettingsSheet.focusModeA11yHint"),
     }),
+    extra,
   ].filter(Boolean);
 
   return (
