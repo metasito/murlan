@@ -21,7 +21,9 @@ About seven minutes, mostly the full round. It is **not** part of `npm run test:
 suite ignores the file, and this runs from its own config (`tests/e2e/playwright.perf.config.ts`).
 `PERF_URL=http://127.0.0.1:<port>` measures a server you started by hand instead of the e2e build:
 point it at a production export (`npx expo export --platform web`, no `EXPO_PUBLIC_E2E_FAST`), so
-the bots think at the pace a player sees. The numbers below were taken that way.
+the bots think at the pace a player sees. The numbers below were taken that way. Its config turns off
+the suite's own trace and video, which snapshot the document at every action the driver takes, in
+the page being measured (§ What a round's time is spent on).
 
 Every case runs with **motion on** (`reducedMotion: "no-preference"`) at **device pixel ratio 3**
 (`test.use` in the spec), in a 874x402 landscape phone viewport. Under reduced motion the lamp does
@@ -39,9 +41,10 @@ It prints these lines, among the research cases' own:
 [web-perf] idle-4x {...}
 [web-perf] turn-4x {...}
 [web-perf] round-4x {...}
+[web-perf] round-4x-types {...}
+[web-perf] round-4x-causes {...}
 [web-perf] bot-move-4x {...}
 [web-perf] online-idle {...}
-[web-perf] game-state-bytes {...}
 [web-perf] throttled-load {...}
 ```
 
@@ -50,7 +53,7 @@ It prints these lines, among the research cases' own:
 shadow and wrappers count; the median over every card of the kind, with the smallest and largest.
 `bot-move-4x` times `autoMoveForSeat` (`lib/game/autoMove.ts`, the call both tables make) around
 every move of twenty seeded four-bot rounds, bundled by esbuild into a blank page at 4x CPU.
-`game-state-bytes` sizes the `game:state` frames the online viewer receives through `online-idle`.
+`round-4x-types` and `round-4x-causes` are § What a round's time is spent on.
 A production export carries no `murlanTrace`, so under `PERF_URL` the render counter's own check
 (the planted loop) skips.
 
@@ -158,7 +161,7 @@ hurts, as on 2026-11-03; first paint is now 0.5 s on a throttled load, where it 
 **Where the round's time goes.** Of `round-4x`'s 992 ms a second, script is 234 (24%: React,
 Reanimated's JavaScript, the bots), style recalculation 120 (12%), layout 7 (under 1%), and the
 remaining 632 (64%) is paint, layerization and compositing, garbage collection and the rest, which
-`Performance.getMetrics` does not split. `turn-4x` splits 406 script, 176 style, 9 layout and 402
+`Performance.getMetrics` does not split (a trace does: § What a round's time is spent on). `turn-4x` splits 406 script, 176 style, 9 layout and 402
 the rest; the settled `idle-4x` 136, 165, 2 and 517. So the round is not mostly script, and moving
 JavaScript off the interaction path would reach about a quarter of it; style and the unsplit
 paint and compositing share are the larger part. At rest the research case `bisect` says which
@@ -186,15 +189,81 @@ both builds, so the work in a round grew, not its length.
 transformed element attributed to its nearest `testID`:
 - **`card-gloss`, 162 of 328 now, none then.** These are the fans' gloss pictures from #2046 (2026-11-10,
   `rest/e-gloss-compositor`), which draws the opponents' gloss as one SVG picture per fan per end.
-  Going by the component's structure, these are mostly SVG elements inside those pictures rather
-  than compositor layers. That was not counted by element type.
+  Counted by element type in § What a round's time is spent on.
 - **`air-mote`, 33 now, none then.** These are the motes on the compositor, from #2038 (2026-11-10,
   `rest/f-motes`).
 - **The per-back gloss shrank:** `card-gloss-spot` and `card-gloss-streak` are 17 each now, 33 each
   then.
 
-The long-task time, eight times larger, is not attributed by element. The bisect case above
-points at the gloss at rest; through a round, it is not measured.
+### What a round's time is spent on
+
+Production export of `5e6d1813` (main after #2225), `round-4x` as above, 2026-12-11, on the shared
+Windows machine. Other sessions' suites ran beside it, and a baseline round read anywhere from
+4.6 to 14.1fps through the afternoon. So no figure here is compared across rounds unless the two
+rounds ran back to back.
+
+**What the table holds while it is played.** `round-4x-types` counts the document every 10 s through
+the round, by element type (the nearest `testID`; the fans' gloss is `card-gloss@fan`, a card's own
+gloss `card-gloss`), and keeps each type's highest count. It fails if a type in `ROUND_TYPES` reads
+nothing. One baseline round:
+
+| Type | Elements | Of them | Transformed | Running animations |
+|---|---|---|---|---|
+| `card-gloss@fan` (#2046) | 333 | 150 `rect`, 68 `g`, 34 `mask`, 27 `stop`, 9 `svg`, 24 `div` | 162 | 9 |
+| `card-box` (faces) | 185 | 114 `div`, 24 `img`, 22 `svg`, 23 `path` | 20 | 0 |
+| `card-box-back` | 68 | 51 `div`, 17 `img` | 0 | 0 |
+| `card-gloss-spot`, `-streak`, `card-foil-band`, `seat-back` | 51, 34, 34, 34 | `div`, `img` | 17 each | 0 |
+| `air-mote` (#2038) | 29 | 29 `div` | 29 | 29 |
+
+The fans' gloss is 309 SVG elements: one SVG per fan per end, whose rects and groups carry the
+transforms. Its 162 transformed elements are not compositor layers. Each census took 75 ms of the
+page at 4x on average.
+
+**Which suspect owns how much.** `PERF_HIDE=<suspect>` hides one suspect with `display: none` in
+every other 10 s window of the round. Both kinds of window therefore share one round and one
+machine load. The round prints `round-4x-ablation`. Hiding removes the suspect's style, paint,
+compositing and CSS animations, but not the React work that renders it.
+
+| Suspect | Shown fps, long-task ms/s | Hidden fps, long-task ms/s | Separate back-to-back rounds, fps without / with |
+|---|---|---|---|
+| Fans' gloss (`fanGloss`) | 8.2, 701 / 12.7, 556 | 12.1, 579 / 16.0, 461 | 26.3 / 14.1, 12.5 / 8.1, 8.4 / 4.6 |
+| Motes (`motes`) | 10.4, 612 | 15.3, 488 | 14.5 / 14.1, 20.9 / 8.1, 8.9 / 4.6 |
+| A card's own gloss (`cardGloss`) | 11.5, 572 | 12.5, 559 | — |
+| The recorder's own trace and video | — | — | 14.1 / 8.7, 8.1 / 8.5, 4.6 / 4.0 |
+
+- **The fans' gloss is the largest.** Hiding it cuts the long tasks by 17% in each paired round
+  (−122 and −95 ms a second) and raises the frame rate by 3.3 to 3.9fps. Without it, each of the three
+  separate rounds ran 1.5 to 1.9 times as fast as the round beside it.
+- **The motes come second.** One paired round showed −124 ms a second (−20%) and +4.9fps. The
+  separate rounds agree in direction, but not in size.
+- **A card's own gloss costs little.** One paired round: −13 ms a second, +1fps.
+- **The recorder was measuring itself.** The suite's `trace: "retain-on-failure"` snapshots the
+  whole document at every Playwright action. A CPU profile of 30 s of a round put 8.4 of its 34
+  sampled seconds in Playwright's injected snapshot code (`visitNode`, `_getSheetText`). The
+  table's own script was 7.6 seconds of it. `playwright.perf.config.ts` now turns the trace and video off.
+  Every `round-4x` figure above that table, and #2200's 82 to 89 s, was recorded with them on. The
+  separate rounds with and without them move by less than the machine does.
+
+**By cause.** `splits a stretch of a round's main-thread time by cause at phone speed` traces 30 s of
+a round, from 20 s in. It splits the self time on the renderer's main thread with
+`tests/e2e/helpers/taskCauses.ts` and prints `round-4x-causes`. A `Paint` is charged to the element
+that owns the painted layer. Milliseconds a second, recorder trace on:
+
+| | script | style | layout | paint | composite | GC | other |
+|---|---|---|---|---|---|---|---|
+| In long tasks | 378 | 94 | 6 | 29 | 60 | 6 | 105 |
+| In all tasks | 517 | 120 | 8 | 41 | 116 | 6 | 195 |
+
+Paint is not where the time goes. The largest painted layer is the document's own, at 6 ms a
+second, and the fans' gloss paints 1 ms a second. The gloss's cost is style, layerization and the
+script that poses it. Split by the source maps of a `--source-maps` export, the table's own script
+in that profile is:
+- Reanimated 26%;
+- `react-dom` 21%;
+- `react-native-web` 19%;
+- `lib/motion.ts` 9%;
+- `components/table/restEnds.ts` 3%;
+- nothing else above 2%.
 
 ### What a card costs in the document
 
@@ -219,8 +288,13 @@ settled tables above sit at 1,020 to 1,363.
   the range spans the candidates); the rest moves to shared and per-route chunks fetched on
   navigation. Five percent of the first load does not pay for every route fetching its chunk on
   navigation, so it stays off; it is the lever when the 27 KB of headroom runs out.
-- **`game:state`:** the one frame a settled two-seat online viewer received was 1,697 bytes (one
-  sample; the research's 1.1 KB average stands for a played table).
+- **`game:state`:** `tests/server/gameStateBytes.test.ts` covers twenty seeded four-seat rounds, one
+  human and three bots, 63 to 97 states a round. It projects every state the round commits for the
+  human through the server's own `sanitizeStateForPlayer` and frames each one as socket.io sends an
+  emit with an ack. Of 1,600 frames, the smallest is 975 bytes, p50 1,331, mean 1,391, p95 1,858
+  and the largest 2,404, which comes to 111 KB a round for one viewer. This is the server's
+  projection, not bytes read off a socket. The one frame #2198 saw on a settled two-seat table,
+  1,697 bytes, falls inside that range.
 
 The table before this re-recording (`12aae41c`, 2026-11-03, a Linux container at load average 8 to
 12) read: deal 53.9fps, idle 49.8, drag 60.0, online-idle 47.0, idle-4x 50.9, round-4x 27.2fps

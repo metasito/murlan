@@ -23,6 +23,15 @@ Needs `DATABASE_URL`, `REDIS_URL` and `SESSION_SECRET` in the environment — th
 without them. `server/CLAUDE.md`'s Production section has the full env contract (what's needed
 only in production, `PORT`'s default).
 
+**On the web, Metro's dev server (`:8081`) draws the fallback felt, never the Skia one.** CanvasKit's
+wasm is served by Express alone (`server/http/canvasKit.ts`, at `CANVASKIT_URL` in
+`lib/canvaskit.ts`), and Metro has no such route, so the load fails and the table quietly falls
+back. A table mounting retries a failed load once (`canvasKitLoadsAtMount`,
+`components/table/feltSkiaBoundary.tsx`); after that the page keeps the fallback until it is
+reloaded. To see the Skia felt in a browser, open the table through Express: `npm run play`
+(a production export on port 5000) or the e2e build. The server side does not stick: a failed
+compression of the wasm is dropped from its cache and tried again on the next request.
+
 The diagnostics bench posts only to a dotted IPv4 address (the PC's LAN address, or
 `EXPO_PUBLIC_DOMAIN`'s host when it is one); a tunnel hostname is refused, with a notice on screen.
 

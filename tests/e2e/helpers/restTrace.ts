@@ -17,12 +17,16 @@ const REST_CATEGORIES = [
 ].join(",");
 
 /** Runs `during` under a trace of the page and returns the events it recorded, with the CDP session still open for `DOM.describeNode`. */
-export async function traced(page: Page, during: () => Promise<void>): Promise<{ events: TraceEvent[]; cdp: CDPSession }> {
+export async function traced<E = TraceEvent>(
+  page: Page,
+  during: () => Promise<void>,
+  categories = REST_CATEGORIES
+): Promise<{ events: E[]; cdp: CDPSession }> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("DOM.enable");
-  const events: TraceEvent[] = [];
-  cdp.on("Tracing.dataCollected", (chunk) => void events.push(...(chunk.value as unknown as TraceEvent[])));
-  await cdp.send("Tracing.start", { categories: REST_CATEGORIES, transferMode: "ReportEvents" });
+  const events: E[] = [];
+  cdp.on("Tracing.dataCollected", (chunk) => void events.push(...(chunk.value as unknown as E[])));
+  await cdp.send("Tracing.start", { categories, transferMode: "ReportEvents" });
   await during();
   const done = new Promise<void>((resolve) => cdp.once("Tracing.tracingComplete", () => resolve()));
   await cdp.send("Tracing.end");
