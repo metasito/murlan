@@ -16,7 +16,7 @@ import type { TableRuntime } from "./tableRuntime.ts";
 import { emitEndMatchVoteState } from "./tableBroadcasts.ts";
 import { payload } from "../shared/payload.ts";
 import { OK, type Outcome } from "../shared/refusal.ts";
-import { confirmedThere, knownAway } from "./presenceAnswer.ts";
+import { ASK_AGAIN_MS, askAgain, confirmedThere, knownAway } from "./presenceAnswer.ts";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
 import { trackEvent } from "../shared/events.ts";
@@ -160,13 +160,15 @@ export function armSeatGrace(
   // full minute on this player's turn.
   armTurnIfIdle(rt, roomId);
 
-  arm("disconnect", userId, disconnectGraceMs(), () => {
+  const expire = () => {
     void track((async () => {
       try {
         // Asked of the cluster, not of this process: the instance that owns a
         // table need not be the one holding the player's socket. Back at this
         // table, not merely online: a socket in the lobby cannot play the seat.
-        if (!knownAway(await rt.presence.isAtTable(userId, roomId))) {
+        const answer = await rt.presence.isAtTable(userId, roomId);
+        if (askAgain(answer)) return arm("disconnect", userId, ASK_AGAIN_MS, expire);
+        if (!knownAway(answer)) {
           // The banner this grace raised comes down only as a rejoin's does.
           const kept = activeGames.get(roomId);
           if (kept && seatOfUser(kept.playerMap, userId) !== null) await announceRejoin(rt, userId, roomId, kept);
@@ -191,7 +193,8 @@ export function armSeatGrace(
         logger.error({ err, userId, roomId }, "Disconnect timeout handler failed");
       }
     })());
-  });
+  };
+  arm("disconnect", userId, disconnectGraceMs(), expire);
 }
 
 export async function applyTableAction(rt: TableRuntime, action: TableAction): Promise<Outcome> {
