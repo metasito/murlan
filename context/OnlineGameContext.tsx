@@ -681,7 +681,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       const changes = [
         cards > 0 && tn("onlineGame.awayCards", cards),
         rounds > 0 && tn("onlineGame.awayRounds", rounds),
-        points > 0 && tn("onlineGame.awayPoints", points),
+        points > 0 && t("onlineGame.awayPoints", { points }),
       ].filter((change) => change !== false);
       showNotification({
         type: "game_info",
