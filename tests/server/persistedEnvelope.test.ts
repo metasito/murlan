@@ -39,7 +39,7 @@ const match: PersistedMatch = {
 };
 
 const seats: PersistedSeats = {
-  vacatedSeats: [[1, { userId: "bob", username: "Bob" }]],
+  vacatedSeats: [[1, { userId: "bob", username: "Bob", away: { rounds: 2, moves: null } }]],
   releasedSeats: ["bob"],
   weakSeats: [1],
   abandonedSeats: [[1, "bob"]],
@@ -200,13 +200,14 @@ describe("a row an older revision wrote, through the same gate", () => {
     assert.ok(applyMove(back.gameState, seat, move!).ok, "the engine refused the move");
   });
 
-  test("a version-13 row, written before votes were stored, restores whole with none cast", () => {
+  test("a version-13 row, written before votes were stored, restores with none cast and no unmarked vacancy", () => {
     const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v13.json", import.meta.url), "utf8"));
     assert.equal(raw.schemaVersion, 13);
     assert.ok(OLDEST_GAME_SCHEMA_VERSION <= 13 && 13 < GAME_SCHEMA_VERSION);
+    assert.ok(raw.seats.vacatedSeats.length > 0, "the capture holds a vacancy written before the mark");
     const back = restore(raw);
     assert.deepEqual(back.match, { ...raw.match, rematchVotes: [] });
-    assert.deepEqual(back.seats, { ...raw.seats, endMatchVotes: [] });
+    assert.deepEqual(back.seats, { ...raw.seats, vacatedSeats: [], endMatchVotes: [] });
   });
 
   test("a version-14 row, written before the short match, restores whole", () => {
@@ -353,10 +354,13 @@ describe("rows the restore path refuses", () => {
     const restored = restore(
       pack({}, {
         vacatedSeats: [
-          [1, { userId: "bob", username: "Bob" }],
-          ["x", { userId: "eve", username: "Eve" }],
-          [2, { userId: 7, username: "Eve" }],
+          [1, { userId: "bob", username: "Bob", away: { rounds: 2, moves: null } }],
+          ["x", { userId: "eve", username: "Eve", away: { rounds: 0, moves: 0 } }],
+          [2, { userId: 7, username: "Eve", away: { rounds: 0, moves: 0 } }],
           [3],
+          [4, { userId: "fae", username: "Fae" }],
+          [5, { userId: "gus", username: "Gus", away: { rounds: -1, moves: 0 } }],
+          [6, { userId: "hal", username: "Hal", away: { rounds: 0, moves: 1.5 } }],
         ] as never,
         releasedSeats: ["bob", 42] as never,
         weakSeats: [1, "2", -1, 1.5] as never,

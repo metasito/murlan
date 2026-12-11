@@ -33,6 +33,21 @@ export function readPersistedPlayerMap(storedMap: unknown): Record<number, strin
 }
 
 /**
+ * Where the match stood when a seat was vacated: the rounds decided by then, and the length of the
+ * deal's move log, null between deals. What a reclaim reports is measured from it.
+ */
+export interface AwayMark {
+  rounds: number;
+  moves: number | null;
+}
+
+export interface VacatedSeat {
+  userId: string;
+  username: string;
+  away: AwayMark;
+}
+
+/**
  * The vacate bookkeeping, as the stored row carries it: Maps as `[key, value]`
  * pairs, Sets as plain arrays. Its fields are the live collections of the
  * same names on `OnlineGameState`, and the instance taking a table over reads
@@ -42,7 +57,7 @@ export function readPersistedPlayerMap(storedMap: unknown): Record<number, strin
  * (docs/GAME-RULES.md § Decisions).
  */
 export interface PersistedSeats {
-  vacatedSeats: [number, { userId: string; username: string }][];
+  vacatedSeats: [number, VacatedSeat][];
   releasedSeats: string[];
   weakSeats: number[];
   abandonedSeats: [number, string][];
@@ -69,6 +84,17 @@ function readPersistedPairs<V>(
   return pairs;
 }
 
+const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+
+function readVacatedSeat(value: unknown): VacatedSeat | null {
+  if (!value || typeof value !== "object") return null;
+  const { userId, username, away } = value as Partial<Record<keyof VacatedSeat, unknown>>;
+  if (typeof userId !== "string" || typeof username !== "string" || !away || typeof away !== "object") return null;
+  const { rounds, moves } = away as Partial<Record<keyof AwayMark, unknown>>;
+  if (!isCount(rounds) || (moves !== null && !isCount(moves))) return null;
+  return { userId, username, away: { rounds, moves } };
+}
+
 /**
  * The vacate bookkeeping from a stored row, filtered entry by entry the way
  * `readPersistedPlayerMap` is: an absent block reads back as empty
@@ -80,13 +106,7 @@ function readPersistedSeats(stored: unknown): PersistedSeats {
     ? (stored as Record<string, unknown>)
     : {};
   return {
-    vacatedSeats: readPersistedPairs(block.vacatedSeats, (value) =>
-      value && typeof value === "object" &&
-      typeof (value as { userId?: unknown }).userId === "string" &&
-      typeof (value as { username?: unknown }).username === "string"
-        ? (value as { userId: string; username: string })
-        : null
-    ),
+    vacatedSeats: readPersistedPairs(block.vacatedSeats, readVacatedSeat),
     releasedSeats: readStrings(block.releasedSeats),
     weakSeats: Array.isArray(block.weakSeats) ? block.weakSeats.filter(isSeat) : [],
     abandonedSeats: readPersistedPairs(block.abandonedSeats, (value) =>
@@ -104,7 +124,7 @@ function readPersistedSeats(stored: unknown): PersistedSeats {
  * `OLDEST_GAME_SCHEMA_VERSION` on are restored, each held to the current parse.
  * Held to the stored shape by tests/server/storedShapeVersions.test.ts.
  */
-export const GAME_SCHEMA_VERSION = 15;
+export const GAME_SCHEMA_VERSION = 16;
 
 /**
  * The oldest row still restored. Raise it to GAME_SCHEMA_VERSION when a bump changes what a

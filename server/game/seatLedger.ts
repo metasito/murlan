@@ -1,6 +1,8 @@
 import { seatName, type OnlineGameState } from "./gameRoom.ts";
 import { scoreKeyForSeat } from "./onlineGameLogic.ts";
 import { carrySeatScore } from "./matchLedger.ts";
+import type { AwayMark, VacatedSeat } from "../../shared/persistedEnvelope.ts";
+import type { AwaySummary } from "../../shared/protocol.ts";
 
 /**
  * The only writer of a table's seat fields — `playerMap`, `vacatedSeats`,
@@ -10,7 +12,7 @@ import { carrySeatScore } from "./matchLedger.ts";
  */
 interface SeatFields {
   playerMap: Record<number, string>;
-  vacatedSeats: Map<number, { userId: string; username: string }>;
+  vacatedSeats: Map<number, VacatedSeat>;
   releasedSeats: Set<string>;
   abandonedSeats: Map<number, string>;
   weakSeats: Set<number>;
@@ -43,7 +45,7 @@ export function vacate(
 
   // Reclaimable by this account for the life of the match (docs/GAME-RULES.md
   // § Decisions), and where `seatTotal` finds the person's frozen total.
-  ledger.vacatedSeats.set(seat, { userId, username: seatName(game, seat) });
+  ledger.vacatedSeats.set(seat, { userId, username: seatName(game, seat), away: awayMark(game) });
   // A roster change makes "is the table still the one everyone joined" new again.
   ledger.endMatchVotes.clear();
 
@@ -61,13 +63,19 @@ export function vacate(
  * the bot scored there onto their own key. Null when they vacated none.
  * `vacatedSeats` is the whole of the decision, so a match `endMatchByAgreement`
  * closed still hands the seat back while the table sits at its results screen.
+ * `away` is what the bot did with the seat meanwhile, null when it did nothing.
  */
-export function reclaim(game: OnlineGameState, userId: string): number | null {
-  const seat = [...game.vacatedSeats].find(([, vacated]) => vacated.userId === userId)?.[0];
-  if (seat === undefined) return null;
+export function reclaim(
+  game: OnlineGameState,
+  userId: string
+): { seat: number; away: AwaySummary | null } | null {
+  const found = [...game.vacatedSeats].find(([, vacated]) => vacated.userId === userId);
+  if (found === undefined) return null;
+  const [seat, vacated] = found;
 
   // Read before `playerMap` names the seat again, which changes its key.
   const botKey = scoreKeyForSeat(game.playerMap, seat);
+  const away = awaySince(game, seat, vacated.away, game.cumulativeScores[botKey] ?? 0);
   const ledger = seats(game);
   ledger.playerMap[seat] = userId;
   carrySeatScore(game, botKey, userId);
@@ -76,7 +84,30 @@ export function reclaim(game: OnlineGameState, userId: string): number | null {
   ledger.endMatchVotes.clear();
   const seatPlayer = game.gameState.players[seat];
   if (seatPlayer) seatPlayer.type = "human";
-  return seat;
+  return { seat, away };
+}
+
+function awayMark(game: OnlineGameState): AwayMark {
+  return { rounds: game.roundsPlayed, moves: game.gameState.roundOver ? null : (game.moveLog?.length ?? 0) };
+}
+
+function awaySince(game: OnlineGameState, seat: number, mark: AwayMark, points: number): AwaySummary | null {
+  const rounds = game.roundsPlayed - mark.rounds;
+  // Only a deal in play hands cards back; one the mark was taken in counts from the mark.
+  const from = rounds === 0 && mark.moves !== null ? mark.moves : 0;
+  const cards = game.gameState.roundOver
+    ? 0
+    : (game.moveLog ?? []).slice(from).reduce((n, move) => (move.seat === seat && move.combo ? n + move.combo.cards.length : n), 0);
+  return rounds === 0 && points === 0 && cards === 0 ? null : { rounds, points, cards };
+}
+
+/**
+ * A match rolled forward at the table starts counting its rounds and scores from zero, so every
+ * vacancy's mark does too.
+ */
+export function restartAway(game: OnlineGameState): void {
+  const { vacatedSeats } = seats(game);
+  for (const [seat, vacated] of vacatedSeats) vacatedSeats.set(seat, { ...vacated, away: { rounds: 0, moves: null } });
 }
 
 /**

@@ -4,7 +4,7 @@
 import type { GameState, LastMove, MatchLength } from "../../lib/game/gameEngine.ts";
 import type { ReplayMove } from "../../lib/game/replay.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
-import type { PendingResult } from "../../shared/persistedEnvelope.ts";
+import type { PendingResult, VacatedSeat } from "../../shared/persistedEnvelope.ts";
 import { deadline, voteDeadlineOf } from "./gameTimers.ts";
 
 export interface OnlineGameState {
@@ -95,7 +95,7 @@ export interface OnlineGameState {
    * It is what makes the seat reclaimable for the life of the match and what
    * lets the table vote to end it, so a restart losing it is not a courtesy.
    */
-  readonly vacatedSeats: ReadonlyMap<number, { userId: string; username: string }>;
+  readonly vacatedSeats: ReadonlyMap<number, VacatedSeat>;
   /**
    * Seats currently held to the minimum legal move because their human left
    * mid-round — the takeover plays weakly only for the round it happened on

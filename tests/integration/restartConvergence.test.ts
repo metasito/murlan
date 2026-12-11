@@ -378,8 +378,11 @@ describe(
         "the vacate was never persisted, so no restart could find it"
       );
       const leaver = (beforeKill.releasedSeats as string[])[0];
+      const [[, { away }]] = beforeKill.vacatedSeats as [number, { away: { rounds: number; moves: number | null } }][];
+      assert.equal(away.rounds, 0, "the walkout came in the first round");
+      assert.ok(Number.isInteger(away.moves), "a walkout mid-deal marks how far into the deal it came");
       assert.deepEqual(beforeKill, {
-        vacatedSeats: [[cSeat, { userId: leaver, username: c.name }]],
+        vacatedSeats: [[cSeat, { userId: leaver, username: c.name, away }]],
         releasedSeats: [leaver],
         weakSeats: [cSeat],
         abandonedSeats: [[cSeat, leaver]],

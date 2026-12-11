@@ -9,8 +9,8 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 26;
-export const MIN_PROTOCOL_VERSION = 26;
+export const PROTOCOL_VERSION = 27;
+export const MIN_PROTOCOL_VERSION = 27;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
 export const CLIENT_OUTDATED = "CLIENT_OUTDATED";
@@ -85,6 +85,13 @@ interface SeatEvent {
 /** A seat the server could not place is sent as `null`. */
 type MaybeSeated = Omit<SeatEvent, "seatIndex"> & { seatIndex: number | null };
 
+/** What changed at a reclaimed seat while a bot held it; `cards` only for a deal still in play. */
+export interface AwaySummary {
+  rounds: number;
+  points: number;
+  cards: number;
+}
+
 export interface VoteState {
   votes: string[];
   total: number;
@@ -117,6 +124,8 @@ export interface ServerToClientEvents {
   "game:seat_bot_takeover": (seat: SeatEvent & ServerPayload) => void;
   "game:player_disconnected": (seat: MaybeSeated & ServerPayload) => void;
   "game:player_reconnected": (seat: MaybeSeated & ServerPayload) => void;
+  /** To the reclaiming player alone, after the table it reclaimed, and only when something changed. */
+  "game:away_summary": (summary: AwaySummary) => void;
   "game:rejoin_failed": (refusal: ServerPayload & { roomId?: string }) => void;
   "game:reaction": (reaction: { emoji: string; fromSeat: number; username: string }) => void;
   "game:error": (error: ServerPayload) => void;
