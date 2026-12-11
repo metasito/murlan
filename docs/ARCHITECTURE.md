@@ -239,13 +239,22 @@ can't be armed once and then silently stop covering later turns.
 
 **The turn clock a table is told** is the time left, never the deadline: `game:state` and
 `game:turn_deadline` carry `turnRemainingMs` (`turnDeadlineOf`, `server/game/gameTimers.ts`), and
-the turn chip counts it down from the message's arrival (`remainingMsOf`, `shared/protocol.ts`).
+the turn chip counts it down from the message's arrival (`TurnClock`, `shared/protocol.ts`).
 A device's clock skew therefore never moves the chip, and it reaches zero no earlier than the
-server's deadline. It runs late by the delivery delay, plus any time a state waited queued
-behind one the client had not yet acknowledged (`server/socket/delivery.ts`), since the time left
-is measured when the state is built. It shows whole seconds rounded up
-(`wholeSeconds`, `components/table/countdown.ts`). `turnDeadlineMs` rides along as a reset key
-only; `turnSecondsRemaining` is still sent for bundles before protocol 23.
+server's deadline. A state runs late by the time on the wire alone; a `game:turn_deadline` also by
+any wait behind its room's seats read or a forward to another instance, which nothing takes off.
+The owner measures a state's time left as it builds it, and each instance it passes through takes
+off what the state waited there,
+read on that instance's own clock (`leaving`, `server/socket/delivery.ts`), so a state
+queued behind an unacknowledged one is not late by the wait, and no two hosts' clocks are
+compared. `game:turn_deadline` carries the table's order as the last state built for it
+(`tableOrderOf`, `server/game/gamePersistence.ts`). The client takes no clock from a state at or
+below the deadline it holds, which was built before that deadline whenever it arrives, and no
+deadline below the last state or deadline it took, nor one for a table it is not at (`reaches`,
+`shared/stateOrder.ts`). It shows
+whole seconds rounded up (`wholeSeconds`, `components/table/countdown.ts`). `turnDeadlineMs` rides
+along as a reset key only. The next-round vote is told the same way (`voteDeadlineOf`):
+`remainingMs`, with `deadlineMs` its reset key.
 
 ## 4. Persistence
 
