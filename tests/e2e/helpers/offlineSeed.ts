@@ -174,18 +174,18 @@ export function exchangeSave(
 /**
  * The viewer on move holding only `last`, which ends the match when it lands:
  * every other seat holds one card, so a two-seat round closes on it, and a
- * `match` sits one point short of its first target.
+ * `match` or `short` sits one point short of its first target.
  */
 export function oneCardFromFinishing(o: { seats: 2 | 3 | 4; length: MatchLength; last: Card; pile?: Card[] }): OfflineSave {
   const used = new Set([o.last.id, ...(o.pile ?? []).map((c) => c.id)]);
   const rest = createDeck().filter((c) => !used.has(c.id));
-  const target = firstTargetFor(o.seats);
+  const target = firstTargetFor(o.seats, o.length);
   return offlineSave({
     seats: o.seats,
     length: o.length,
     holding: [[o.last.id], ...rest.slice(0, o.seats - 1).map((c) => [c.id])],
     ...(o.pile && { pile: { cards: o.pile.map((c) => c.id), by: o.seats - 1 } }),
-    ...(o.length === "match" && {
+    ...(o.length !== "single" && {
       target,
       scores: Object.fromEntries(Array.from({ length: o.seats }, (_, i) => [`player_${i}`, i === 0 ? target - 1 : 0])),
     }),

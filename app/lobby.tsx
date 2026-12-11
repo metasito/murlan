@@ -17,7 +17,7 @@ import type { PlayerSetupConfig } from "@/context/GameContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { useLocalSession } from "@/context/gameHooks";
 import { useAuth } from "@/context/AuthContext";
-import { GameMode, MatchLength, modeFits, teamForSeat } from "@/lib/game/gameEngine";
+import { DEFAULT_MATCH_LENGTH, GameMode, MatchLength, modeFits, teamForSeat } from "@/lib/game/gameEngine";
 import { BOT_PERSONALITIES, botSeatNames, getBotPersonality } from "@/lib/game/botPersonalities";
 import { DifficultyLadder } from "@/components/DifficultyLadder";
 import { Avatar, DIAMETER } from "@/components/Avatar";
@@ -103,7 +103,7 @@ export default function LobbyScreen() {
 
   const [playerCount, setPlayerCount] = useState(2);
   const [gameMode, setGameMode] = useState<GameMode>("free_for_all");
-  const [matchLength, setMatchLength] = useState<MatchLength>("match");
+  const [matchLength, setMatchLength] = useState<MatchLength>(DEFAULT_MATCH_LENGTH);
   const [startBarH, setStartBarH] = useState(START_BAR_FALLBACK_H);
 
   /** A bot seat is called after its personality; humans keep the name they were given. */

@@ -13,7 +13,7 @@ import {
   unpackPersistedState,
   type PersistedEnvelope,
 } from "../../shared/persistedEnvelope.ts";
-import { dealFirstSeatFor, firstTargetFor, startRound } from "../../lib/game/gameEngine.ts";
+import { DEFAULT_MATCH_LENGTH, dealFirstSeatFor, firstTargetFor, startRound } from "../../lib/game/gameEngine.ts";
 import type { GameMode, MatchLength, Opening } from "../../lib/game/gameEngine.ts";
 
 /** The fields no envelope carries, each with the value a table starts it on. */
@@ -127,6 +127,7 @@ export function newTable(
   }));
   const gameState = startRound(seats, room.gameMode, { opening: carriedOpening(previous, roster) });
   const { playerMap, botSeatsAtStart } = seatAssignmentsFromRoster(roster);
+  const length = matchLength ?? previous?.matchLength ?? DEFAULT_MATCH_LENGTH;
 
   return {
     gameState,
@@ -135,8 +136,8 @@ export function newTable(
     joinCode: room.code,
     cumulativeScores: previous?.cumulativeScores ?? {},
     maxPlayers: room.maxPlayers,
-    matchTarget: previous?.matchTarget ?? firstTargetFor(roster.length),
-    matchLength: matchLength ?? previous?.matchLength ?? "match",
+    matchTarget: previous?.matchTarget ?? firstTargetFor(roster.length, length),
+    matchLength: length,
     roundsPlayed: previous?.roundsPlayed ?? 0,
     matchOver: previous?.matchOver ?? false,
     roundFlags: {},

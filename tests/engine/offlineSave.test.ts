@@ -53,6 +53,13 @@ test("a save round-trips", () => {
   assert.equal(decoded.dealFirstSeat, 1, "the deal rotation survives a restart");
 });
 
+test("a short match resumes short, at the target it had reached", () => {
+  const stored = save() as unknown as { match: MatchState };
+  const decoded = decodeOfflineSave(encodeOfflineSave({ ...stored, match: { ...stored.match, length: "short", target: 5 } } as never));
+  assert.ok(decoded);
+  assert.deepEqual([decoded.match.length, decoded.match.target], ["short", 5]);
+});
+
 test("a save dealt with a one-way exchange resumes as dealt, and the loser's bot plays", () => {
   const seats = [{ name: "Ana", type: "human" as const }, { name: "Luan", type: "bot" as const }];
   const hands = [[card("K", "clubs"), card("A", "spades")], [card("4", "hearts"), card("Q", "hearts")]];
@@ -110,6 +117,14 @@ for (const [version, openingCard] of [[5, THREE_SPADES], [6, THREE_SPADES]] as c
     assert.ok(autoMoveForSeat(gameState, actingSeat(gameState), "floor"), "the engine refused every move");
   });
 }
+
+test("a version-10 save, written before the short match, resumes exactly as stored", () => {
+  const raw = readFileSync(new URL("../fixtures/offlineSave.v10.json", import.meta.url), "utf8");
+  const stored = JSON.parse(raw);
+  assert.equal(stored.version, 10);
+  assert.ok(OLDEST_OFFLINE_SAVE_VERSION <= 10 && 10 < OFFLINE_SAVE_VERSION);
+  assert.deepStrictEqual(decodeOfflineSave(raw), stored);
+});
 
 for (const [name, kind, moveKind] of [["open", "open", "giveback"], ["twoJokers", "twoJokers", "play"]] as const) {
   test(`a version-7 save written mid-exchange (${name}) resumes as the phase union and plays the legal move`, () => {

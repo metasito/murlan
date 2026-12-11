@@ -6,7 +6,7 @@ import {
   skipMessage,
   type TestServer,
 } from "../helpers/testServer.ts";
-import { eventually, waitFor, waitForWhere } from "../helpers/client.ts";
+import { ackUnchecked, eventually, waitFor, waitForWhere } from "../helpers/client.ts";
 import {
   assertHandSecrecy,
   makeClients,
@@ -108,6 +108,39 @@ describe("rematch roster", { skip: hasDatabase() ? false : skipMessage() }, () =
       await driveRound([ivan], () => {}, { onExchange: "wait" })
     );
     await closeTable(room.roomId, ivan);
+  });
+
+  test("a short match is dealt at 11, refuses any other length, and its rematch opens at 11 again", { timeout: 150_000 }, async () => {
+    const [sara] = await makeClients(server, ["rematch_short_sara"]);
+    const room = await setUpRoom([sara], 4);
+
+    const refused = (await ackUnchecked(sara.socket, "room:start", [{ fillWithBots: true, matchLength: "eleven" }], 4_000)) as {
+      ok: boolean;
+      code?: string;
+    };
+    assert.deepEqual([refused.ok, refused.code], [false, "INVALID_PAYLOAD"]);
+    assert.equal(hasActiveGame(room.roomId), false, "a refused length deals nothing");
+
+    roundOverOf(
+      await driveRound([sara], () => {
+        sara.socket.emit("room:start", { fillWithBots: true, matchLength: "short" });
+      })
+    );
+    assert.deepEqual(
+      [matchSnapshot(room.roomId)?.matchLength, matchSnapshot(room.roomId)?.matchTarget],
+      ["short", 11],
+      "one round pays at most 3, so the short first target stands"
+    );
+
+    forceMatchNearTarget(room.roomId, 26, { [sara.user.id]: 1_000_000 });
+    roundOverOf(await driveRound([sara], () => sara.socket.emit("game:rematch_vote"), { onExchange: "wait" }));
+    assert.equal(matchSnapshot(room.roomId)?.matchOver, true, "the forced lead crosses the short final rung");
+
+    const dealt = waitForDeal(sara.socket);
+    sara.socket.emit("game:rematch_vote");
+    await dealt;
+    assert.deepEqual([matchSnapshot(room.roomId)?.matchLength, matchSnapshot(room.roomId)?.matchTarget], ["short", 11]);
+    await closeTable(room.roomId, sara);
   });
 
   test("a two-human, two-bot table keeps all four seats across a rematch", async () => {

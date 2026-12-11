@@ -7,7 +7,7 @@ import type { MatchLength, SeatSetup } from "./gameEngine.ts";
 
 export interface MatchVerdict {
   length: MatchLength;
-  /** Current point target. Escalates 21 → 31 → 41 → 51 on a tie at the target. */
+  /** Current point target. Climbs `length`'s ladder on a tie at the target (`targetsFor`). */
   target: number;
   over: boolean;
   /** Engine player ids (`player_0`). Empty until the match ends. */

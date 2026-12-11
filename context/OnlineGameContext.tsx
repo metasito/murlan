@@ -15,7 +15,7 @@ import { useNotification, type NotificationData } from "@/context/NotificationCo
 import { t, translateServerPayload, useTranslation, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
 import { send, undelivered, type IntentEvent, type IntentOutcome, type SendArgs } from "@/lib/sendIntent";
-import { MATCH_TARGETS } from "@/lib/game/gameEngine";
+import { DEFAULT_MATCH_LENGTH, firstTargetFor } from "@/lib/game/gameEngine";
 import {
   roundOverSchema,
   gameStateSchema,
@@ -67,12 +67,9 @@ export interface OnlineMatchState extends MatchVerdict {
   continues: boolean;
 }
 
-const initialTarget = MATCH_TARGETS[0];
-if (initialTarget === undefined) throw new Error("MATCH_TARGETS must not be empty");
-
 const INITIAL_MATCH: OnlineMatchState = {
-  target: initialTarget,
-  length: "match",
+  target: firstTargetFor(4, DEFAULT_MATCH_LENGTH),
+  length: DEFAULT_MATCH_LENGTH,
   roundsPlayed: 0,
   over: false,
   winners: [],

@@ -13,6 +13,7 @@ import {
   GameMode,
   type LastMove,
   MatchLength,
+  DEFAULT_MATCH_LENGTH,
   actingSeat,
   applyMove,
   type Move,
@@ -70,7 +71,7 @@ export interface LocalTable {
   startNewMatch: () => void;
 }
 
-const NO_MATCH = flow.freshMatch("match", 4);
+const NO_MATCH = flow.freshMatch(DEFAULT_MATCH_LENGTH, 4);
 
 const SessionContext = createContext<LocalSession | null>(null);
 const TableContext = createContext<LocalTable | null>(null);
@@ -132,7 +133,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   );
 
   const setupGame = useCallback(
-    (players: PlayerSetupConfig[], mode: GameMode, length: MatchLength = "match") => {
+    (players: PlayerSetupConfig[], mode: GameMode, length: MatchLength = DEFAULT_MATCH_LENGTH) => {
       const viewer = Math.max(0, players.findIndex((p) => p.type === "human"));
       const deal = opener(Platform.OS, () => Settings.get(E2E_OPENER_KEY))
         ? initializeOpeningAt(players, mode, viewer)

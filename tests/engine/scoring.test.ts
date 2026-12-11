@@ -1,7 +1,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
-  MATCH_TARGETS,
+  DEFAULT_MATCH_LENGTH,
+  MATCH_LENGTHS,
   firstTargetFor,
   foldRound,
   placementPoints,
@@ -20,25 +21,25 @@ const seatsFor = (ids: string[], teamOf: Record<string, "A" | "B"> = {}): SeatSc
 const standing = (
   cumulative: Record<string, number>,
   target: number,
-  opts: { playerCount?: number; gameMode?: GameMode; seats?: SeatScoring[] } = {}
+  opts: { playerCount?: number; gameMode?: GameMode; seats?: SeatScoring[]; length?: MatchLength } = {}
 ) =>
   foldRound(
     {
       finishingOrder: [],
       playerCount: opts.playerCount ?? 4,
       gameMode: opts.gameMode ?? "free_for_all",
-      length: "match",
+      length: opts.length ?? "match",
     },
     { cumulative, target },
     opts.seats ?? seatsFor(Object.keys(cumulative))
   );
 
 /** The targets a match of `playerCount` seats climbs through, two seats tying at each. */
-function ladderOf(playerCount: number): number[] {
-  const ladder = [firstTargetFor(playerCount)];
+function ladderOf(playerCount: number, length: MatchLength = "match"): number[] {
+  const ladder = [firstTargetFor(playerCount, length)];
   for (let rung = 0; rung < 10; rung++) {
     const target = ladder[ladder.length - 1];
-    const result = standing({ a: target, b: target }, target, { playerCount });
+    const result = standing({ a: target, b: target }, target, { playerCount, length });
     if (result.over) return ladder;
     ladder.push(result.target);
   }
@@ -97,9 +98,9 @@ describe("accumulating a round", () => {
   });
 });
 
-describe("MATCH_TARGETS / escalation", () => {
+describe("the match ladders / escalation", () => {
   test("targets escalate 21 → 31 → 41 → 51", () => {
-    assert.deepEqual([...MATCH_TARGETS], [21, 31, 41, 51]);
+    assert.equal(firstTargetFor(4, "match"), 21);
     assert.equal(standing({ a: 21, b: 21 }, 21).target, 31);
     assert.equal(standing({ a: 31, b: 31 }, 31).target, 41);
     assert.equal(standing({ a: 41, b: 41 }, 41).target, 51);
@@ -114,8 +115,46 @@ describe("MATCH_TARGETS / escalation", () => {
     assert.deepEqual(ladderOf(4), [21, 31, 41, 51]);
   });
 
-  test("the four-player ladder is byte-identical to the constant", () => {
-    assert.deepEqual(ladderOf(4), [...MATCH_TARGETS]);
+  test("the short match races to 11, escalating 16 → 21 → 26, scaled like the full ladder", () => {
+    assert.deepEqual(ladderOf(4, "short"), [11, 16, 21, 26]);
+    assert.deepEqual(ladderOf(3, "short"), [7, 11, 14, 17]);
+    assert.deepEqual(ladderOf(2, "short"), [4, 5, 7, 9]);
+  });
+
+  test("every length a table may choose has a strictly rising ladder at every seat count", () => {
+    for (const length of MATCH_LENGTHS.filter((l) => l !== "single")) {
+      for (const playerCount of [2, 3, 4]) {
+        const ladder = ladderOf(playerCount, length);
+        assert.ok(ladder.length > 1, `${length} ${playerCount}p has no escalation`);
+        ladder.slice(1).forEach((t, i) => assert.ok(t > ladder[i], `${length} ${playerCount}p: ${ladder.join(" → ")}`));
+      }
+    }
+  });
+
+  test("a tie at the short target escalates to the short next rung, not the full ladder's", () => {
+    const tied = standing({ a: 11, b: 12, c: 3, d: 0 }, 11, { length: "short" });
+    assert.deepEqual([tied.target, tied.over], [16, false]);
+  });
+
+  test("a tie at the short final rung goes to the highest score, equal tops drawing", () => {
+    const won = standing({ a: 28, b: 26 }, 26, { length: "short" });
+    assert.deepEqual([won.over, won.winners, won.isDraw], [true, ["a"], false]);
+    const drawn = standing({ a: 27, b: 27 }, 26, { length: "short" });
+    assert.deepEqual([drawn.over, drawn.winners.sort(), drawn.isDraw], [true, ["a", "b"], true]);
+  });
+
+  test("a team crosses the short target on its summed points", () => {
+    const result = standing({ a: 6, c: 5, b: 5, d: 4 }, 11, {
+      gameMode: "teams",
+      length: "short",
+      seats: seatsFor(["a", "b", "c", "d"], { a: "A", c: "A", b: "B", d: "B" }),
+    });
+    assert.deepEqual([result.over, result.winners.sort(), result.isDraw], [true, ["a", "c"], false]);
+  });
+
+  test("the default length is the full match", () => {
+    assert.equal(DEFAULT_MATCH_LENGTH, "match");
+    assert.equal(MATCH_LENGTHS[0], DEFAULT_MATCH_LENGTH);
   });
 
   test("escalation still chains for every seat count", () => {
@@ -196,7 +235,7 @@ describe("resolving the match", () => {
     for (const playerCount of [2, 3, 4]) {
       const players = ["a", "b", "c", "d"].slice(0, playerCount);
       let cumulative: Record<string, number> = {};
-      let target = firstTargetFor(playerCount);
+      let target = firstTargetFor(playerCount, "match");
       let rounds = 0;
       let finished = false;
 
@@ -221,7 +260,7 @@ describe("resolving the match", () => {
   test("a full 4-player match plays out to a single winner", () => {
     const players = ["a", "b", "c", "d"];
     let cumulative: Record<string, number> = {};
-    let target = MATCH_TARGETS[0];
+    let target = firstTargetFor(players.length, "match");
     let winner: string | null = null;
 
     for (let round = 0; round < 40 && !winner; round++) {

@@ -401,8 +401,8 @@
     }
   },
   "match": {
-    "length": "match",
-    "target": 21,
+    "length": "short",
+    "target": 11,
     "over": false,
     "winners": [],
     "isDraw": false,
@@ -410,5 +410,5 @@
     "rounds": []
   },
   "dealFirstSeat": 0,
-  "version": 10
+  "version": 11
 }

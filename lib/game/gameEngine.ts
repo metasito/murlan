@@ -1204,7 +1204,10 @@ export function seatsOf(state: GameState): SeatSetup[] {
  * the target escalates to the next entry. 51 is the last one — a tie there is
  * a draw.
  */
-export const MATCH_TARGETS: readonly number[] = [21, 31, 41, 51];
+const MATCH_TARGETS: readonly number[] = [21, 31, 41, 51];
+
+/** The short match's ladder at four seats, docs/GAME-RULES.md § Decisions "Short match". */
+const SHORT_MATCH_TARGETS: readonly number[] = [11, 16, 21, 26];
 
 /** One turn clock online and offline, `docs/GAME-RULES.md` § Decisions. */
 export const TURN_TIMEOUT_MS = 30_000;
@@ -1218,8 +1221,9 @@ export const TURN_TIMEOUT_MS = 30_000;
  * the 8-12 round band a match should land in, and leaves the four-player
  * values docs/GAME-RULES.md §12 documents untouched.
  */
-function targetsFor(playerCount: number): number[] {
-  return MATCH_TARGETS.map((t) => Math.round((t * (playerCount - 1)) / 3));
+export function targetsFor(playerCount: number, length: MatchLength): number[] {
+  const ladder = length === "short" ? SHORT_MATCH_TARGETS : MATCH_TARGETS;
+  return ladder.map((t) => Math.round((t * (playerCount - 1)) / 3));
 }
 
 interface MatchResolution {
@@ -1262,8 +1266,8 @@ function addPlacementPoints(
   return merged;
 }
 
-function nextMatchTarget(target: number, playerCount: number): number | null {
-  return targetsFor(playerCount).find((t) => t > target) ?? null;
+function nextMatchTarget(target: number, playerCount: number, length: MatchLength): number | null {
+  return targetsFor(playerCount, length).find((t) => t > target) ?? null;
 }
 
 /**
@@ -1273,7 +1277,8 @@ function nextMatchTarget(target: number, playerCount: number): number | null {
 function resolveMatch(
   cumulative: Record<string, number>,
   target: number,
-  playerCount: number
+  playerCount: number,
+  length: MatchLength
 ): MatchResolution | null {
   const reached = Object.entries(cumulative)
     .filter(([, points]) => points >= target)
@@ -1284,7 +1289,7 @@ function resolveMatch(
     return { winners: reached, newTarget: null, isDraw: false };
   }
 
-  const escalated = nextMatchTarget(target, playerCount);
+  const escalated = nextMatchTarget(target, playerCount, length);
   if (escalated !== null) {
     return { winners: [], newTarget: escalated, isDraw: false };
   }
@@ -1315,11 +1320,12 @@ function resolveTeamMatch(
   teamOfKey: Record<string, string>,
   target: number,
   playerCount: number,
+  length: MatchLength,
   nameable: (key: string) => boolean
 ): MatchResolution | null {
   // The ladder is the seated table's, not the two teams': a team races to the four-seat target on
   // the six points a four-seat round pays out.
-  const resolution = resolveMatch(aggregateTeamScores(cumulative, teamOfKey), target, playerCount);
+  const resolution = resolveMatch(aggregateTeamScores(cumulative, teamOfKey), target, playerCount, length);
   if (!resolution) return null;
 
   const winningTeams = new Set(resolution.winners);
@@ -1428,8 +1434,8 @@ export function foldRound(
     if (crownable.has(key)) crownableCumulative[key] = points;
   }
   const resolution = teams
-    ? resolveTeamMatch(cumulative, teamOfKey, target, playerCount, nameable)
-    : resolveMatch(crownableCumulative, target, playerCount);
+    ? resolveTeamMatch(cumulative, teamOfKey, target, playerCount, length, nameable)
+    : resolveMatch(crownableCumulative, target, playerCount, length);
   if (!resolution) {
     return { roundByKey, cumulative, target, over: false, winners: [], isDraw: false };
   }
@@ -1485,14 +1491,19 @@ export function concedeRound(state: GameState, winnerSeat?: number): GameState {
  * How long a match runs.
  *
  * - `match` — the canonical Murlan match (docs/GAME-RULES.md §12): first to
- *   `targetsFor(playerCount)[0]`, escalating on a tie at the target.
+ *   `targetsFor(playerCount, "match")[0]`, escalating on a tie at the target.
+ * - `short` — the same race on `SHORT_MATCH_TARGETS`.
  * - `single` — one round and done.
+ *
+ * In the order a table is offered them; the first is the default.
  */
-export type MatchLength = "match" | "single";
+export const MATCH_LENGTHS = ["match", "short", "single"] as const;
+export type MatchLength = (typeof MATCH_LENGTHS)[number];
+export const DEFAULT_MATCH_LENGTH: MatchLength = MATCH_LENGTHS[0];
 
-/** The target a match of this many seats opens on — the first rung of `targetsFor`. */
-export function firstTargetFor(playerCount: number): number {
-  const [target] = targetsFor(playerCount);
+/** The target a match of this many seats and this length opens on — the first rung of `targetsFor`. */
+export function firstTargetFor(playerCount: number, length: MatchLength): number {
+  const [target] = targetsFor(playerCount, length);
   if (target === undefined) throw new Error(`targetsFor(${playerCount}) returned no targets`);
   return target;
 }

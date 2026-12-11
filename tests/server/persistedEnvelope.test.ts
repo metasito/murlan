@@ -209,6 +209,15 @@ describe("a row an older revision wrote, through the same gate", () => {
     assert.deepEqual(back.seats, { ...raw.seats, endMatchVotes: [] });
   });
 
+  test("a version-14 row, written before the short match, restores whole", () => {
+    const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v14.json", import.meta.url), "utf8"));
+    assert.equal(raw.schemaVersion, 14);
+    assert.ok(OLDEST_GAME_SCHEMA_VERSION <= 14 && 14 < GAME_SCHEMA_VERSION);
+    const back = restore(raw);
+    assert.deepEqual(back.match, raw.match);
+    assert.deepEqual(back.seats, raw.seats);
+  });
+
   test("a row of this version in the older shape is refused, not read as one", () => {
     const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v6.json", import.meta.url), "utf8"));
     const result = unpackPersistedState({ ...raw, schemaVersion: GAME_SCHEMA_VERSION });

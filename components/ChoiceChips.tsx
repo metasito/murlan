@@ -67,7 +67,7 @@ export function ChoiceChips<T extends string | number>({
             {...a11yState({ role: "radio", selected: active, disabled: off })}
             style={({ pressed }) => [
               styles.chip,
-              fill && styles.chipFill,
+              fill ? styles.chipFill : styles.chipHug,
               compact && styles.chipCompact,
               active && styles.chipActive,
               choice.disabled && styles.chipDisabled,
@@ -125,6 +125,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bgSurface,
   },
   chipFill: { flex: 1 },
+  chipHug: { maxWidth: "100%" },
   chipCompact: { paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs },
   chipActive: Selected,
   chipPressed: { opacity: 0.8 },

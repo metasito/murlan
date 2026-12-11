@@ -29,7 +29,7 @@ export interface GameResult {
   playedBomb: boolean;
   /** Did this player play a joker (always as a single, per the rules) in this round? */
   playedJoker: boolean;
-  /** Did this player win the whole match (reached the 21/31/41/51 target), not just this round? */
+  /** Did this player win the whole match (reached its target, `targetsFor`), not just this round? */
   matchWon: boolean;
   /**
    * How many opponents actually went out (emptied their hand) in this round —

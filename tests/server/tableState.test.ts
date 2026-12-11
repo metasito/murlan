@@ -4,7 +4,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { MEMORY_ONLY, PERSISTED, fromEnvelope, newTable, toEnvelope } from "../../server/game/tableState.ts";
 import { GAME_SCHEMA_VERSION, OLDEST_GAME_SCHEMA_VERSION } from "../../shared/persistedEnvelope.ts";
-import { firstTargetFor, startRound } from "../../lib/game/gameEngine.ts";
+import { DEFAULT_MATCH_LENGTH, firstTargetFor, startRound } from "../../lib/game/gameEngine.ts";
 import type { GameMode, GameState } from "../../lib/game/gameEngine.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
@@ -108,6 +108,12 @@ describe("a table's round trip through active_games", () => {
     assert.ok(back.ok, back.ok ? "" : back.reason);
     assert.deepEqual(Object.keys(game).sort(), [...PERSISTED, ...MEMORY_ONLY].sort());
     assert.deepEqual(withoutMemoryOnly(back.game), withoutMemoryOnly(game));
+  });
+
+  test("a short match comes back short, at the target it had reached", () => {
+    const back = fromEnvelope(persisted({ ...midMatch(), matchLength: "short", matchTarget: 16, matchOver: false }));
+    assert.ok(back.ok, back.ok ? "" : back.reason);
+    assert.deepEqual([back.game.matchLength, back.game.matchTarget], ["short", 16]);
   });
 
   test("the votes cast before the restore come back, so a deadline at the next owner counts them", () => {
@@ -262,12 +268,17 @@ describe("a new table", () => {
     assert.deepEqual(game.botSeatsAtStart, new Set([2]));
     assert.equal(game.gameState.players.length, 3);
     assert.deepEqual(game.cumulativeScores, {});
-    assert.equal(game.matchTarget, firstTargetFor(3));
-    assert.equal(game.matchLength, "match");
+    assert.equal(game.matchTarget, firstTargetFor(3, "match"));
+    assert.equal(game.matchLength, DEFAULT_MATCH_LENGTH);
     assert.equal(game.roundsPlayed, 0);
     assert.equal(game.matchOver, false);
     assert.deepEqual(game.moveLog, []);
     assert.equal(game.dealFirstSeat, 0, "a fresh match deals from seat 0");
+  });
+
+  test("a short match opens at its own first target", () => {
+    const game = newTable(room, roster, undefined, "short");
+    assert.deepEqual([game.matchLength, game.matchTarget], ["short", 7]);
   });
 
   test("deals each roster entry as the player they are", () => {

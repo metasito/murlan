@@ -304,7 +304,7 @@ export async function endMatchByAgreement(rt: TableRuntime, roomId: string, game
 
 /** Between rounds: a finished match starts over, an unfinished one carries on. */
 export function rollMatchForward(game: OnlineGameState) {
-  if (game.matchOver) rollForward(game, firstTargetFor(game.gameState.players.length));
+  if (game.matchOver) rollForward(game, firstTargetFor(game.gameState.players.length, game.matchLength));
 }
 
 /**
