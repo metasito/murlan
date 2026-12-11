@@ -639,6 +639,29 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.equal((await a.locate(["ivo"])).has("ivo"), true);
   });
 
+  test("a beat that finds this instance's list gone says back only the accounts whose connect had landed, never one still connecting", async () => {
+    const c = cluster();
+    let land!: () => void;
+    const connecting = new Promise<void>((resolve) => (land = resolve));
+    const x = openPresenceStore({ ns: c.ns, heartbeat: false, hooks: { beforeConnect: () => connecting } });
+    opened.push(x);
+    await redisReady();
+    await x.beat();
+    const back: string[] = [];
+    x.onRestored((ids) => back.push(...ids));
+
+    x.record("gil", "s-gil");
+    await x.beat();
+    assert.deepEqual(back, [], "an account still connecting was said to be back, and its friends were read again");
+
+    land();
+    await settleInFlight(5_000);
+    assert.equal((await x.locate(["gil"])).get("gil")?.socket, "s-gil", "the connect never landed");
+    await probe.del(c.key(`instance-users:${x.id}`));
+    await x.beat();
+    assert.deepEqual(back, ["gil"], "an account whose list a sweep took was not said to be back");
+  });
+
   test("a mark that could not reach Redis is made on the next beat", async () => {
     const c = cluster();
     const proxy = await startProxy(targetOf(redisUrl, 6379));

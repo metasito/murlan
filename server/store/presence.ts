@@ -138,8 +138,12 @@ export function openPresenceStore({
   url?: string;
   ns?: string;
   heartbeat?: boolean;
-  /** Where a test makes a race happen: between a guarded read and its EXEC, and before a refill's guarded write. */
-  hooks?: { beforeExec?: (keys: string[]) => Promise<void>; beforeRefill?: (userId: string) => Promise<void> };
+  /** Where a test makes a race happen: between a guarded read and its EXEC, before a refill's guarded write, and before a connect's first write. */
+  hooks?: {
+    beforeExec?: (keys: string[]) => Promise<void>;
+    beforeRefill?: (userId: string) => Promise<void>;
+    beforeConnect?: (userId: string) => Promise<void>;
+  };
 } = {}): PresenceStore {
   const key = {
     presence: (userId: string) => `${ns}:online:${userId}`,
@@ -233,6 +237,7 @@ export function openPresenceStore({
 
   /** The connect's write: unconditional, the newest connection taking the entry, stamped by Redis's clock. */
   async function connect(userId: string, held: { socketId: string; at?: bigint }): Promise<void> {
+    await hooks.beforeConnect?.(userId);
     await list([userId]);
     const at = await stampNow();
     await client.set(key.presence(userId), format(id, held.socketId, at));
