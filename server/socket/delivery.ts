@@ -5,6 +5,7 @@ import type { GameSocket, SocketServer } from "./socketTypes.ts";
 import type { Emitter, TableOutbox } from "../game/tableRuntime.ts";
 import type { OrderedGameState, ServerToClientEvents } from "../../shared/protocol.ts";
 import { logger } from "../shared/logger.ts";
+import { now } from "../http/clock.ts";
 import { stateAcksMissed } from "../shared/metrics.ts";
 import { heldAudience, userRoom } from "../game/gameRoom.ts";
 import { stateAckTimeoutMs } from "../game/gameTimers.ts";
@@ -32,7 +33,7 @@ interface Pending {
   state: OrderedGameState;
   retry: boolean;
   missed: () => void;
-  /** When this instance took the state, on its own `monotonic` clock. */
+  /** When this instance took the state, on its own clock. */
   at: number;
 }
 
@@ -47,7 +48,6 @@ export interface DeliveryOptions {
   send?: (to: string, message: InstanceMessage) => Promise<void>;
   on?: (kind: string, handler: InstanceHandler) => void;
   seatsOf?: (roomId: string) => Promise<string[]>;
-  monotonic?: () => number;
 }
 
 const seatedIn = async (roomId: string) => (await roomStore.getRoomPlayers(roomId)).map((p) => p.userId);
@@ -58,7 +58,6 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
   const send = options.send ?? sendToInstance;
   const on = options.on ?? onInstanceMessage;
   const seatsOf = options.seatsOf ?? seatedIn;
-  const monotonic = options.monotonic ?? (() => performance.now());
   const rooms = io.sockets.adapter.rooms;
 
   /**
@@ -66,7 +65,7 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
    * absolute deadline: a forwarded state would then carry the two hosts' clock skew.
    */
   const leaving = (state: OrderedGameState, at: number): OrderedGameState => {
-    const waited = monotonic() - at;
+    const waited = now() - at;
     return waited > 0 ? { ...state, turnRemainingMs: Math.max(0, state.turnRemainingMs - waited) } : state;
   };
 
@@ -206,7 +205,7 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
   function dispatch(userId: string, render: (retrying: boolean) => OrderedGameState | null, retrying: boolean): void {
     const state = render(retrying);
     if (!state) return;
-    const at = monotonic();
+    const at = now();
     inRoomOrder(state.roomId, state, (s) => sendState(userId, s, retrying, render, at));
   }
 
@@ -241,7 +240,7 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
       offer(userId, {
         state,
         retry: item.r,
-        at: monotonic(),
+        at: now(),
         missed: () =>
           void track(send(from, { kind: STATE_NACK, roomId: state.roomId, userId }).catch((err: unknown) =>
             logger.warn({ err, roomId: state.roomId, userId }, "Could not tell a table's owner a state went unacknowledged")

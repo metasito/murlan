@@ -20,7 +20,7 @@ afterEach(() => activeGames.delete(ROOM));
 type Ack = (err: unknown) => void;
 
 /** Instances on one in-memory bus; presence is `where`, each inbox message is JSON as Redis carries it. */
-function cluster({ monotonic }: { monotonic?: () => number } = {}) {
+function cluster() {
   const where = new Map<string, string>();
   const handlers = new Map<string, Map<string, InstanceHandler>>();
   const inboxed: { to: string; message: InstanceMessage }[] = [];
@@ -52,7 +52,6 @@ function cluster({ monotonic }: { monotonic?: () => number } = {}) {
     handlers.set(name, new Map());
     const out = deliveryOutbox(io, {
       self: name,
-      monotonic,
       locate: async (userIds) => {
         located.push([...userIds]);
         return new Map(userIds.flatMap((u) => (where.has(u) ? [[u, where.get(u)!] as const] : [])));
@@ -124,7 +123,7 @@ test("50 states to one slow socket leave one outstanding and one queued, and the
 test("a state forwarded to an instance whose clock runs ahead of the owner's is told the owner's time left, less only its wait there", async (t) => {
   const clock = fakeClock();
   t.after(installClock(clock));
-  const { instance } = cluster({ monotonic: () => clock.now() });
+  const { instance } = cluster();
   const a = instance("a");
   const b = instance("b");
   b.connect("ana");
@@ -145,7 +144,7 @@ test("a state forwarded to an instance whose clock runs ahead of the owner's is 
 test("a state queued behind an unanswered one is told the turn's time left when it leaves, not when it was built", async (t) => {
   const clock = fakeClock();
   t.after(installClock(clock));
-  const { instance } = cluster({ monotonic: () => clock.now() });
+  const { instance } = cluster();
   const a = instance("a");
   a.connect("ana");
   const turnDeadlineMs = clock.now() + 30_000;
