@@ -126,6 +126,8 @@ export function MatchLengthPicker({
       value={value}
       onChange={onChange}
       weight="title"
+      // Sized to their words, wrapping: three equal shares cut "Partita" on the smallest phone.
+      fill={false}
     />
   );
 }

@@ -78,10 +78,18 @@ test("every lobby's mode and format chips show their whole word, in it and sq, p
     await page.goto(baseURL!);
     await page.getByRole("button", { name: L["onlineLobby.title"] }).click();
     await expectWholeWords(page, modes, `${name} /(online)`);
+  }
 
+  // One room, read in each locale: its host is sent back to it from the online lobby until they leave.
+  await page.setViewportSize(ORIENTATIONS.portrait);
+  await page.getByRole("button", { name: sq["onlineLobby.createRoom"] }).click();
+  await page.waitForURL(/\/room/);
+  const room = page.url();
+  for (const [name, L] of Object.entries(LOCALES) as [string, Catalogue][]) {
     await page.setViewportSize(ORIENTATIONS.portrait);
-    await page.getByRole("button", { name: L["onlineLobby.createRoom"] }).click();
-    await page.waitForURL(/\/room/);
-    await expectWholeWords(page, formats, `${name} /(online)/room formats`);
+    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+    await page.goto(room);
+    await page.getByRole("heading", { name: L["room.formatLabel"] }).waitFor();
+    await expectWholeWords(page, MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]), `${name} /(online)/room formats`);
   }
 });
