@@ -19,6 +19,7 @@ const READERS: Record<string, string[]> = {
   offlineTurnSeconds: [at("components", "SettingsModal.tsx"), at("context", "offlineDriver.ts")],
   OFFLINE_CLOCKS: [at("components", "SettingsModal.tsx")],
   isOfflineClock: [at("context", "SettingsContext.tsx")],
+  longestTurnSeconds: [at("components", "table", "lampRig.ts")],
 };
 
 const MODULE_PATH = MODULE.replace(/\.ts$/, "");

@@ -57,6 +57,11 @@ export function offlineTurnSeconds(clock: OfflineClock): number | null {
   return ms === null ? null : ms / 1000;
 }
 
+/** The longest any timed turn runs, at either table and on any offline clock. */
+export function longestTurnSeconds(): number {
+  return Math.max(TURN_TIMEOUT_MS, ...Object.values(OFFLINE_TURN_MS).map((ms) => ms ?? 0)) / 1000;
+}
+
 /** docs/GAME-RULES.md § Decisions, "The turn clock": whether the table's open menu holds the seat on move. */
 const MENU_HOLDS: Readonly<Record<TableKind, boolean>> = { online: false, offline: true };
 
