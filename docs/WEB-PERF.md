@@ -256,8 +256,7 @@ beside the same.
 at every Playwright action. It has been on since `6525330a5` (2026-08-16), so it was on for both
 builds #2200 compared. Three back-to-back rounds with and without it read 14.1 / 8.7, 8.1 / 8.5 and 4.6 / 4.0fps:
 noisy, no effect on fps distinguishable. #2245 turns trace and video off in
-`playwright.perf.config.ts`, and fails every case if either is back on. The "trace off" rows below
-ran under that config.
+`playwright.perf.config.ts`. The "trace off" rows below ran under that config.
 
 **By cause.** `splits a stretch of a round's main-thread time by cause at phone speed` traces 30 s of
 its own round, from 20 s in. It splits the self time on the renderer's main thread with
