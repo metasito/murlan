@@ -1,8 +1,7 @@
 // When each dealt card leaves the pile and lands, against the lantern mockup's `dealRun` (#1262).
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs, dealHoldMs, dealLeaveMs } from "../../lib/timeline/dealTimeline.ts";
-import { gateMs } from "../../lib/timeline/turnGates.ts";
+import { DEAL_GATE_OFFSET_MS, DEAL_HOLD_MARGIN_MS, dealArrivalsMs, dealEndMs, dealHoldMs, dealLeaveMs } from "../../lib/timeline/dealTimeline.ts";import { gateMs } from "../../lib/timeline/turnGates.ts";
 import { Motion } from "../../lib/tokens.ts";
 import { dealSlotOf } from "../../components/table/dealSlots.ts";
 
@@ -32,15 +31,20 @@ describe("the deal's schedule", () => {
     assert.equal(dealEndMs([], 0), 0);
   });
 
-  test("a deal may wait for an idle frame only as long as the server's deal gate leaves it: 600 ms after the deal, none with the entry beat", () => {
-    assert.equal(dealHoldMs(0), DEAL_GATE_OFFSET_MS);
-    assert.equal(dealHoldMs(Motion.duration.reveal), 0);
-    assert.equal(dealHoldMs(DEAL_GATE_OFFSET_MS + 100), 0);
-    for (const offset of [0, 200, Motion.duration.reveal]) {
-      assert.equal(dealEndMs([13, 13], offset + dealHoldMs(offset)), gateMs(["deal"], [13, 13], false), `offset ${offset}`);
+  test("a deal held its whole wait for an idle table still ends a real margin before the server's deal gate", () => {
+    assert.ok(DEAL_HOLD_MARGIN_MS >= 10 * 16, `a margin of ${DEAL_HOLD_MARGIN_MS} ms is not one a network can sit in`);
+    assert.ok(dealHoldMs(0) > 0, "a later deal gets no wait at all");
+    for (const offset of [0, 100, DEAL_GATE_OFFSET_MS - DEAL_HOLD_MARGIN_MS - 1]) {
+      assert.ok(dealHoldMs(offset) > 0, `offset ${offset} holds nothing, so says nothing here`);
+      const end = dealEndMs([13, 13], offset + dealHoldMs(offset));
+      assert.ok(end + DEAL_HOLD_MARGIN_MS <= gateMs(["deal"], [13, 13], false), `offset ${offset}: ends at ${end}, gate at ${gateMs(["deal"], [13, 13], false)}`);
     }
   });
 
+  test("the first deal, behind the entry beat the gate already waits out, holds nothing", () => {
+    assert.equal(dealHoldMs(DEAL_GATE_OFFSET_MS), 0);
+    assert.equal(DEAL_GATE_OFFSET_MS, Motion.duration.reveal);
+  });
   test("ends after every seat's last card has landed", () => {
     for (const players of [2, 3, 4]) {
       const counts = Array(players).fill(13);

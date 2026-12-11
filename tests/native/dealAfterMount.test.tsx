@@ -19,7 +19,8 @@ jest.mock('@/components/table/deal', () => {
 
 import { DealFlights } from '@/components/table/deal';
 import { emptyRankTally } from '@/lib/game/gameEngine';
-import { dealHoldMs } from '@/lib/timeline/dealTimeline';
+import { DEAL_GATE_OFFSET_MS, DEAL_HOLD_MARGIN_MS, dealEndMs, dealHoldMs } from '@/lib/timeline/dealTimeline';
+import { FRAME_MS } from './helpers/frames';
 import { Motion } from '@/lib/theme';
 import { freshDeal, table } from './helpers/dealTable';
 import { frames } from './helpers/exchangeLegs';
@@ -65,7 +66,7 @@ describe('a later deal starts after the hand is on the table', () => {
     expect(screen.queryAllByTestId('card-box').length).toBe(13);
     expect(clock.value).toBe(-1);
 
-    await frames(240);
+    await frames(160);
     expect(clock.value).toBe(-1);
     await view.rerender(table({ ...freshDeal }));
     await frames(48);
@@ -86,6 +87,20 @@ describe('a later deal starts after the hand is on the table', () => {
     expect(clock.value).toBe(-1);
     await frames(128);
     expect(clock.value).toBeGreaterThanOrEqual(0);
+    await view.unmount();
+  });
+
+  it('lands, held its whole wait, at least the hold margin before the server opens its deal gate', async () => {
+    const endMs = dealEndMs([13, 13, 13, 13], 0);
+    let landedAt = -1;
+    const mountedAt = jest.now();
+    const view = await render(
+      <DealFlights cards={[]} scale={1} clock={makeMutable(-1)} startMs={0} endMs={endMs} onStarted={() => {}} onLanded={() => (landedAt = jest.now() - mountedAt)} />
+    );
+    const gate = DEAL_GATE_OFFSET_MS + endMs;
+    await frames(gate + 160);
+    expect(landedAt).toBeGreaterThan(0);
+    expect(landedAt).toBeLessThanOrEqual(gate - DEAL_HOLD_MARGIN_MS + 2 * FRAME_MS);
     await view.unmount();
   });
 
