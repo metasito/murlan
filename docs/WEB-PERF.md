@@ -256,9 +256,7 @@ beside the same.
 
 **The recorder's own trace.** The suite's `trace: "retain-on-failure"` snapshots the whole document
 at every Playwright action. It has been on since `6525330a5` (2026-08-16), so it was on for both
-builds #2200 compared. A CPU profile of 30 s of a round put 8.4 of its 34 sampled seconds in
-Playwright's injected snapshot code (`visitNode`, `_getSheetText`) and 7.6 in the table's own
-script. Three back-to-back rounds with and without it read 14.1 / 8.7, 8.1 / 8.5 and 4.6 / 4.0fps:
+builds #2200 compared. Three back-to-back rounds with and without it read 14.1 / 8.7, 8.1 / 8.5 and 4.6 / 4.0fps:
 noisy, no effect on fps distinguishable. `playwright.perf.config.ts` now turns trace and video off,
 and `webPerf.spec.ts` fails before any case runs if either is back on (red with them on).
 
@@ -274,19 +272,19 @@ that owns the painted layer. Milliseconds a second, one run each, different roun
 | In long tasks, recorder trace on | 378 | 94 | 6 | 29 | 60 | 6 | 105 |
 | In all tasks, recorder trace on | 517 | 120 | 8 | 41 | 116 | 6 | 195 |
 
-With the trace off, script is about a third of the main thread, compositing a fifth, and
-`other` (tasks Chrome does not name as one of the six) the largest part.
+With the trace off, of 989 ms a second in all tasks, script is 289 (29%), compositing 175 (18%),
+and `other` (tasks Chrome does not name as one of the six) 345 (35%), the largest part.
 
-Paint is not where the time goes. The largest painted layer is the document's own, at 6 and 12 ms
-a second, and the fans' gloss paints 1 ms a second or less. What the gloss's share is spent on is
-not yet split: no trace ran under `PERF_HIDE`. Split by the source maps of a `--source-maps`
-export, the table's own script in the CPU profile above is:
-- Reanimated 26%;
-- `react-dom` 21%;
-- `react-native-web` 19%;
-- `lib/motion.ts` 9%;
-- `components/table/restEnds.ts` 3%;
-- nothing else above 2%.
+Paint is not where the time goes. `round-4x-causes` also prints `paintMsPerSByType`, paint in ms a
+second by the element that owns the layer, from the same two runs:
+
+| | `(document)` | `card-gloss@fan` |
+|---|---|---|
+| Recorder trace off | 11.5 | 0.7 |
+| Recorder trace on | 6.1 | 1.1 |
+
+No other owner reached 2 ms a second. What the fans' gloss's share is spent on is not yet split:
+no trace ran under `PERF_HIDE`, and the table's script is not split by module.
 
 ### What a card costs in the document
 
