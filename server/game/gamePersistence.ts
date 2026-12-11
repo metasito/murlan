@@ -1,7 +1,7 @@
 import { logger } from "../shared/logger.ts";
 import { commitRoundResults } from "./roundResults.ts";
 import { sweepRetention } from "./retention.ts";
-import { activeGames, audienceOf, seatedVoters } from "./gameRoom.ts";
+import { activeGames, audienceOf, isShuttingDown, seatedVoters } from "./gameRoom.ts";
 import { matchStillPlayed } from "./matchLedger.ts";
 import { payload } from "../shared/payload.ts";
 import { now } from "../http/clock.ts";
@@ -298,9 +298,12 @@ function awaitingItsVote(roomId: string, game: OnlineGameState): boolean {
  * "Nobody" is asked of presence, not of `userSocketMap`: the instance that
  * owns a table need not be the one holding its players' sockets, so a local
  * read sees a table full of people as empty and deletes the game out from under
- * their results screen. A store that did not answer disposes nothing.
+ * their results screen. A store that did not answer disposes nothing, and nor does a process
+ * shutting down: its hand-off cleared the vote deadlines, and the row is what a peer or the next
+ * process restores the table from.
  */
 export async function sweepFinishedTables(rt: TableRuntime): Promise<void> {
+  if (isShuttingDown()) return;
   const finished = [...activeGames.entries()].filter(([roomId, game]) => game.gameState.roundOver && !awaitingItsVote(roomId, game));
   if (finished.length === 0) return;
   const connected = await rt.presence.onlineAmong([...new Set(finished.flatMap(([, game]) => Object.values(game.playerMap)))]);
