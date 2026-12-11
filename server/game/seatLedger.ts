@@ -45,7 +45,7 @@ export function vacate(
 
   // Reclaimable by this account for the life of the match (docs/GAME-RULES.md
   // § Decisions), and where `seatTotal` finds the person's frozen total.
-  ledger.vacatedSeats.set(seat, { userId, username: seatName(game, seat), away: awayMark(game) });
+  ledger.vacatedSeats.set(seat, { userId, username: seatName(game, seat), away: awayMark(game, midHand) });
   // A roster change makes "is the table still the one everyone joined" new again.
   ledger.endMatchVotes.clear();
 
@@ -75,10 +75,10 @@ export function reclaim(
 
   // Read before `playerMap` names the seat again, which changes its key.
   const botKey = scoreKeyForSeat(game.playerMap, seat);
-  const away = vacated.away && awaySince(game, seat, vacated.away, game.cumulativeScores[botKey] ?? 0);
   const ledger = seats(game);
   ledger.playerMap[seat] = userId;
-  carrySeatScore(game, botKey, userId);
+  const carried = carrySeatScore(game, botKey, userId);
+  const away = vacated.away && awaySince(game, seat, vacated.away, carried);
   ledger.vacatedSeats.delete(seat);
   ledger.releasedSeats.delete(userId);
   ledger.endMatchVotes.clear();
@@ -87,8 +87,8 @@ export function reclaim(
   return { seat, away };
 }
 
-function awayMark(game: OnlineGameState): AwayMark {
-  return { rounds: game.roundsPlayed, moves: game.gameState.roundOver ? null : (game.moveLog?.length ?? 0) };
+function awayMark(game: OnlineGameState, midHand: boolean): AwayMark {
+  return { rounds: game.roundsPlayed, moves: midHand ? (game.moveLog?.length ?? 0) : null };
 }
 
 function awaySince(game: OnlineGameState, seat: number, mark: AwayMark, points: number): AwaySummary | null {

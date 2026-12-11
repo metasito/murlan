@@ -124,7 +124,7 @@ export interface ServerToClientEvents {
   "game:seat_bot_takeover": (seat: SeatEvent & ServerPayload) => void;
   "game:player_disconnected": (seat: MaybeSeated & ServerPayload) => void;
   "game:player_reconnected": (seat: MaybeSeated & ServerPayload) => void;
-  /** To the reclaiming player alone, after the table it reclaimed, and only when something changed. */
+  /** To the reclaiming player alone, once the reclaim is applied, and only when something changed; it may arrive before that table's `game:state`. */
   "game:away_summary": (summary: AwaySummary) => void;
   "game:rejoin_failed": (refusal: ServerPayload & { roomId?: string }) => void;
   "game:reaction": (reaction: { emoji: string; fromSeat: number; username: string }) => void;

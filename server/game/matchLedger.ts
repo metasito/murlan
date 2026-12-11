@@ -83,9 +83,10 @@ export function rollForward(game: OnlineGameState, firstTarget: number): void {
   fields.matchOver = false;
 }
 
-export function carrySeatScore(game: OnlineGameState, fromKey: string, toUserId: string): void {
+export function carrySeatScore(game: OnlineGameState, fromKey: string, toUserId: string): number {
   const scores = match(game).cumulativeScores;
   const carried = scores[fromKey] ?? 0;
   if (carried !== 0) scores[toUserId] = (scores[toUserId] ?? 0) + carried;
   delete scores[fromKey];
+  return carried;
 }
