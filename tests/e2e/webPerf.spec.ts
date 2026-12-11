@@ -26,6 +26,7 @@ import { PAST_HOLD_MS } from "./helpers/press";
 import type { timeBotMoves } from "./helpers/botMoveTiming";
 import { skiaOnSoftware, untilSkiaFelt } from "./helpers/tableTrace";
 import { compositeFailures, traced } from "./helpers/restTrace";
+import { CAUSES, taskCauses, type Cause, type RawTraceEvent } from "./helpers/taskCauses";
 import { COUNTED, countRenders, startRenderCounts, TAKE_RENDER_COUNTS, type RenderCounts } from "./helpers/renderCounters";
 import type { TraceFrame } from "../../lib/e2eTrace";
 import { actingSeat, applyMove, dealCards, type GameState } from "../../lib/game/gameEngine.ts";
@@ -223,6 +224,199 @@ async function cardNodes(page: Page) {
     };
     return { face: of("card-box"), back: of("card-box-back"), domNodes: document.querySelectorAll("*").length };
   });
+}
+
+/** An element's type: the nearest `testID` that owns it, with the fans' gloss told apart from the gloss on a card. */
+interface TypeCount {
+  nodes: number;
+  transformed: number;
+  /** Running animations (CSS and Web Animations) targeting the type's elements. */
+  animating: number;
+  tags: Record<string, number>;
+}
+
+/** Types a played four-seat table always draws: a census that finds none of one has gone blind. */
+const ROUND_TYPES = ["card-box", "card-box-back", "card-gloss", "card-gloss@fan", "air-mote"] as const;
+
+/** One count of the document by type, run in the page. */
+const CENSUS = (): { ms: number; types: Record<string, TypeCount> } => {
+  const startedAt = performance.now();
+  const typeOf = (el: Element): string => {
+    const owner = el.closest("[data-testid]");
+    if (!owner) return "(no testID)";
+    const id = owner.getAttribute("data-testid")!;
+    return id === "card-gloss" && !owner.closest('[data-testid^="card-box"]') ? "card-gloss@fan" : id;
+  };
+  const types: Record<string, TypeCount> = {};
+  const of = (el: Element) => (types[typeOf(el)] ??= { nodes: 0, transformed: 0, animating: 0, tags: {} });
+  for (const el of document.querySelectorAll("*")) {
+    const count = of(el);
+    const tag = el.tagName.toLowerCase();
+    count.nodes += 1;
+    count.tags[tag] = (count.tags[tag] ?? 0) + 1;
+    const transform = getComputedStyle(el).transform;
+    if (transform && transform !== "none") count.transformed += 1;
+  }
+  for (const animation of document.getAnimations()) {
+    const target = (animation.effect as KeyframeEffect | null)?.target;
+    if (target && animation.playState === "running") of(target).animating += 1;
+  }
+  return { ms: performance.now() - startedAt, types };
+};
+
+const CENSUS_EVERY_MS = 10_000;
+
+/**
+ * Counts the document by type every `CENSUS_EVERY_MS` while `during` runs, and keeps each type's
+ * highest reading of each count (its tags from the sample with the most of its elements). Types
+ * that never reach ten elements and never move are folded into `(rest)`.
+ */
+async function sampleCensus(
+  page: Page,
+  during: () => Promise<void>
+): Promise<{ samples: number; censusMs: number; types: Record<string, TypeCount> }> {
+  const peak: Record<string, TypeCount> = {};
+  let samples = 0;
+  let censusMs = 0;
+  let running = true;
+  const sampling = (async () => {
+    while (running) {
+      const census = await page.evaluate(CENSUS).catch(() => null);
+      if (census) {
+        samples += 1;
+        censusMs += census.ms;
+        for (const [type, count] of Object.entries(census.types)) {
+          const top = (peak[type] ??= { nodes: 0, transformed: 0, animating: 0, tags: {} });
+          if (count.nodes > top.nodes) top.tags = count.tags;
+          top.nodes = Math.max(top.nodes, count.nodes);
+          top.transformed = Math.max(top.transformed, count.transformed);
+          top.animating = Math.max(top.animating, count.animating);
+        }
+      }
+      // fixed wait on purpose: the census samples a round in progress at a steady rate
+      if (running) await page.waitForTimeout(CENSUS_EVERY_MS).catch(() => {});
+    }
+  })();
+  try {
+    await during();
+  } finally {
+    running = false;
+    await sampling;
+  }
+  const types: Record<string, TypeCount> = {};
+  const rest: TypeCount = { nodes: 0, transformed: 0, animating: 0, tags: {} };
+  for (const [type, count] of Object.entries(peak).sort((a, b) => b[1].nodes - a[1].nodes)) {
+    if (count.nodes >= 10 || count.transformed > 0 || count.animating > 0 || (ROUND_TYPES as readonly string[]).includes(type)) types[type] = count;
+    else rest.nodes += count.nodes;
+  }
+  return { samples, censusMs: Math.round(censusMs), types: { ...types, "(rest)": rest } };
+}
+
+/**
+ * `PERF_HIDE=<name>` takes one suspect out of the table with `display: none` in every other
+ * `ABLATION_WINDOW_MS` of the round, so the windows with it and without it share the machine's load
+ * (docs/WEB-PERF.md § What a round's time is spent on, with the design's untested biases).
+ */
+const HIDEABLE = {
+  fanGloss: '[data-testid="card-gloss"]:not([data-testid^="card-box"] *)',
+  cardGloss: '[data-testid^="card-box"] [data-testid="card-gloss"]',
+  motes: '[data-testid="air-mote"]',
+  /** Hides nothing: what the alternation reads with no suspect in it. */
+  control: '[data-testid="perf-hides-nothing"]',
+} as const;
+
+const ABLATION_WINDOW_MS = 10_000;
+
+interface AblationWindows {
+  seconds: number;
+  fps: number;
+  longTaskMsPerS: number;
+}
+
+/** Starts the alternation `PERF_HIDE` names, if it names one; `stop()` reads both kinds of window. */
+async function alternateHidden(page: Page): Promise<{ hidden: string; stop(): Promise<Record<"shown" | "hidden", AblationWindows> | null> }> {
+  const name = process.env.PERF_HIDE;
+  if (!name) return { hidden: "none", stop: async () => null };
+  const selector = HIDEABLE[name as keyof typeof HIDEABLE];
+  if (!selector) throw new Error(`PERF_HIDE=${name} names nothing to hide; one of ${Object.keys(HIDEABLE).join(", ")}`);
+  await page.evaluate(
+    ({ css, windowMs }) => {
+      const style = document.createElement("style");
+      style.textContent = css;
+      document.head.append(style);
+      const rec = { switches: [{ at: performance.now(), hidden: true }], frames: [] as number[], long: [] as [number, number][], running: true };
+      (window as unknown as { __ablation: typeof rec }).__ablation = rec;
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) rec.long.push([e.startTime, e.duration]);
+      }).observe({ entryTypes: ["longtask"] });
+      const tick = (now: number) => {
+        rec.frames.push(now);
+        if (rec.running) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      const flip = () => {
+        if (!rec.running) return;
+        style.disabled = !style.disabled;
+        rec.switches.push({ at: performance.now(), hidden: !style.disabled });
+        setTimeout(flip, windowMs);
+      };
+      setTimeout(flip, windowMs);
+    },
+    { css: `${selector} { display: none !important; }`, windowMs: ABLATION_WINDOW_MS }
+  );
+  return {
+    hidden: name,
+    stop: () =>
+      page.evaluate(() => {
+        const rec = (window as unknown as {
+          __ablation: { switches: { at: number; hidden: boolean }[]; frames: number[]; long: [number, number][]; running: boolean };
+        }).__ablation;
+        rec.running = false;
+        const end = performance.now();
+        const sum = { shown: { ms: 0, frames: 0, long: 0 }, hidden: { ms: 0, frames: 0, long: 0 } };
+        rec.switches.forEach((s, i) => {
+          const until = rec.switches[i + 1]?.at ?? end;
+          const into = sum[s.hidden ? "hidden" : "shown"];
+          into.ms += until - s.at;
+          into.frames += rec.frames.filter((t) => t >= s.at && t < until).length;
+          into.long += rec.long.filter(([t]) => t >= s.at && t < until).reduce((n, [, d]) => n + d, 0);
+        });
+        const read = (w: { ms: number; frames: number; long: number }) => ({
+          seconds: +(w.ms / 1000).toFixed(1),
+          fps: +((w.frames * 1000) / w.ms).toFixed(1),
+          longTaskMsPerS: +((w.long * 1000) / w.ms).toFixed(0),
+        });
+        return { shown: read(sum.shown), hidden: read(sum.hidden) };
+      }),
+  };
+}
+
+/** The round's stretch the cause split traces: from past the deal, for long enough to hold many throws. */
+const TRACE_AFTER_MS = 20_000;
+const TRACE_MS = 30_000;
+
+/** `toplevel` brings the tasks themselves, so a long task's time is found from the task, not its parts. */
+const CAUSE_CATEGORIES = ["toplevel", "devtools.timeline", "disabled-by-default-devtools.timeline"].join(",");
+
+/** A painted layer's owner, by the census's typing; `gone` once the element has left the document. */
+async function typeOfNode(cdp: CDPSession, backendNodeId: number): Promise<string> {
+  try {
+    const { object } = await cdp.send("DOM.resolveNode", { backendNodeId });
+    const { result } = await cdp.send("Runtime.callFunctionOn", {
+      objectId: object.objectId!,
+      returnByValue: true,
+      functionDeclaration: `function () {
+        const el = this.nodeType === 1 ? this : this.parentElement;
+        const owner = el && el.closest("[data-testid]");
+        if (!owner) return el ? "(no testID) " + el.tagName.toLowerCase() : "(document)";
+        const id = owner.getAttribute("data-testid");
+        return id === "card-gloss" && !owner.closest('[data-testid^="card-box"]') ? "card-gloss@fan" : id;
+      }`,
+    });
+    return String(result.value);
+  } catch {
+    return "gone";
+  }
 }
 
 async function record(page: Page, ms: number): Promise<FrameReport> {
@@ -609,15 +803,95 @@ test.describe("web frame performance", () => {
     await throttleCpu(page, PHONE_CPU_RATE);
     await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "single" });
     const recording = await startRecording(page);
+    const ablation = await alternateHidden(page);
     await driveGameToCompletion(page, {
       isFinished: (p) => p.getByTestId("btn-home").isVisible(),
       maxTotalMs: 12 * 60_000,
       stallMs: 60_000,
     });
+    const windows = await ablation.stop();
     const round = await recording.stop();
 
     perfLine("round-4x", round);
+    if (windows) {
+      perfLine("round-4x-ablation", { suspect: ablation.hidden, ...windows });
+      expect(Math.min(windows.shown.seconds, windows.hidden.seconds), "the round never ran a whole window each way").toBeGreaterThan(ABLATION_WINDOW_MS / 1000);
+    }
     expect(round.frames, "no frames were observed through the round").toBeGreaterThan(100);
+  });
+
+  // The table `round-4x` plays, counted by element type while it is played. A round of its own: a
+  // census reads every element's computed style, a long task at 4x, so it never runs inside a
+  // window that is timed.
+  test("counts a round's table by element type at phone speed", async ({ page, baseURL }) => {
+    test.setTimeout(15 * 60_000);
+
+    await page.setViewportSize(PHONE_VIEWPORT);
+    await openApp(page, baseURL!);
+    await throttleCpu(page, PHONE_CPU_RATE);
+    await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "single" });
+    const census = await sampleCensus(page, () =>
+      driveGameToCompletion(page, {
+        isFinished: (p) => p.getByTestId("btn-home").isVisible(),
+        maxTotalMs: 12 * 60_000,
+        stallMs: 60_000,
+      })
+    );
+
+    perfLine("round-4x-types", census);
+    for (const type of ROUND_TYPES) expect(census.types[type]?.nodes ?? 0, `the census counted no ${type} through the round`).toBeGreaterThan(0);
+  });
+
+  // Where a stretch of the round spends the main thread, split by cause: the part of `round-4x`'s
+  // task time `Performance.getMetrics` leaves whole. The trace costs the page it measures, so this
+  // window's own frame figures are not comparable with `round-4x`'s.
+  test("splits a stretch of a round's main-thread time by cause at phone speed", async ({ page, baseURL }) => {
+    test.setTimeout(15 * 60_000);
+
+    await page.setViewportSize(PHONE_VIEWPORT);
+    await openApp(page, baseURL!);
+    await throttleCpu(page, PHONE_CPU_RATE);
+    await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "single" });
+    let traceDone = false;
+    const driving = driveGameToCompletion(page, {
+      isFinished: async (p) => traceDone || (await p.getByTestId("btn-home").isVisible()),
+      maxTotalMs: 12 * 60_000,
+      stallMs: 60_000,
+    });
+    try {
+      // fixed wait on purpose: past the deal, into the throws and the bots' replies
+      await page.waitForTimeout(TRACE_AFTER_MS);
+      const { events, cdp } = await traced<RawTraceEvent>(
+        page,
+        // fixed wait on purpose: the window is the measurement
+        () => page.waitForTimeout(TRACE_MS),
+        CAUSE_CATEGORIES
+      );
+      const causes = taskCauses(events);
+      const paintByType: Record<string, number> = {};
+      for (const [node, ms] of causes.paintByNode) {
+        const type = await typeOfNode(cdp, node);
+        paintByType[type] = (paintByType[type] ?? 0) + ms;
+      }
+      await cdp.detach();
+      const perS = (byCause: Record<Cause, number>) => Object.fromEntries(CAUSES.map((c) => [c, +(byCause[c] / (TRACE_MS / 1000)).toFixed(1)]));
+      perfLine("round-4x-causes", {
+        seconds: TRACE_MS / 1000,
+        longTasks: causes.longTasks,
+        longMsPerS: perS(causes.long),
+        allMsPerS: perS(causes.all),
+        paintMsPerSByType: Object.fromEntries(
+          Object.entries(paintByType)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 12)
+            .map(([type, ms]) => [type, +(ms / (TRACE_MS / 1000)).toFixed(1)])
+        ),
+      });
+      for (const cause of ["script", "style", "paint"] as const) expect(causes.all[cause], `the trace saw no ${cause} on the main thread`).toBeGreaterThan(0);
+    } finally {
+      traceDone = true;
+      await driving;
+    }
   });
 
   test("times the bot's move choice at phone speed", async ({ page }) => {
