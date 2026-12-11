@@ -85,9 +85,10 @@ export async function rehydrateGame(
     // Not a grace: it vacates connected players too, so it needs no presence.
     if (!game.matchOver) armVoteDeadline(rt, roomId);
     // The row can hold a tally that had closed the gate when its owner went. A deal that throws
-    // must not fail the restore: the table is live by now, and the deadline above deals it.
+    // must not fail the restore: the table is live by now, and its votes stand for the deadline,
+    // or after a match for the next vote, to deal on.
     await dealIfSeatLeftGateClosed(rt, roomId).catch((err: unknown) =>
-      logger.error({ err, roomId }, "The restored table's voted deal failed; the vote deadline deals it")
+      logger.error({ err, roomId }, "The restored table's voted deal failed; its votes stand for the next gate check")
     );
   }
 
