@@ -1,6 +1,6 @@
 import type { ClientToServerEvents, IntentEvent, IntentPayload, IntentReply } from "../shared/protocol.ts";
 import type { Socket } from "./socket.ts";
-import { notAnAnswer } from "../shared/rejoin.ts";
+import { resendIntent } from "../shared/rejoin.ts";
 
 /**
  * How long to wait for the server to say it heard an intent, and how many times
@@ -25,15 +25,6 @@ export type SendArgs<E extends IntentEvent> = PayloadArgs<E, { retry?: boolean }
 
 /** Acked as an intent is, but not deduped by the server, so it is sent once. */
 type InvitePayload = Parameters<ClientToServerEvents["friend:invite"]>[0];
-
-/**
- * "Not yet" refusals that are still an intent's answer: a thrown attempt is forgotten by the table
- * (`applied` in server/game/tableRouter.ts), so resending one may run part of it twice, and a rate
- * limit refuses with a notice the player has already been shown.
- */
-const ANSWERS_AN_INTENT: ReadonlySet<string> = new Set(["SERVER_ERROR", "RATE_LIMITED"]);
-
-const resend = (code: string | undefined): boolean => notAnAnswer(code) && !ANSWERS_AN_INTENT.has(code ?? "");
 
 let minted = 0;
 
@@ -75,7 +66,7 @@ export type IntentOutcome = IntentReply;
  * of an intent it already applied with the first answer rather than applying it
  * again — asserted in `tests/integration/intentAcknowledged.test.ts`.
  *
- * A refusal ends it, unless `resend` says otherwise. Repeating
+ * A refusal ends it, unless `resendIntent` says otherwise. Repeating
  * something the server has already rejected only delays telling the player.
  */
 export function sendIntent<E extends IntentEvent>(
@@ -109,7 +100,7 @@ export async function sendIntent(
         );
     });
     if (!outcome) continue;
-    if (!resend(outcome.code)) return outcome;
+    if (!resendIntent(outcome.code)) return outcome;
     last = outcome;
     if (attempt < attempts - 1) await rejoined(socket, timeoutMs);
   }
@@ -137,5 +128,5 @@ export function sendInvite(socket: Socket | null, invite: InvitePayload): Promis
 
 /** Whether the player should be told the intent never landed. */
 export function undelivered(outcome: IntentOutcome): boolean {
-  return !outcome.ok && (!outcome.code || resend(outcome.code));
+  return !outcome.ok && (!outcome.code || resendIntent(outcome.code));
 }

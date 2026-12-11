@@ -804,6 +804,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
    */
   const deliver = useCallback(
     <E extends IntentEvent>(event: E, ...args: SendArgs<E>) => {
+      if (event.startsWith("room:")) rejoin.roomIntentSent();
       return send(socket, event, ...args).then((outcome) => {
         if (undelivered(outcome)) {
           notifyError(t(event.startsWith("game:") ? "game.moveNotDelivered" : "room.requestNotDelivered"), {
@@ -813,7 +814,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         return outcome;
       });
     },
-    [socket, notifyError]
+    [socket, notifyError, rejoin]
   );
 
   const createRoom = useCallback((gameMode: "free_for_all" | "teams", maxPlayers: number) => {

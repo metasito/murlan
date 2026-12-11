@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { rejoinFailure } from "../../server/socket/rejoinFailure.ts";
 import { payload } from "../../server/shared/payload.ts";
 import { disconnectGraceMs } from "../../server/game/gameTimers.ts";
-import { DISCONNECT_GRACE_MS, REJOIN_LIMIT, notAnAnswer, rejoinEnds, rejoinRetryIn } from "../../shared/rejoin.ts";
+import { DISCONNECT_GRACE_MS, REJOIN_LIMIT, notAnAnswer, rejoinEnds, rejoinRetryIn, resendIntent } from "../../shared/rejoin.ts";
 import { INTENT_ACK_TIMEOUT_MS } from "../../lib/sendIntent.ts";
 import { rejoinRun } from "../support/rejoinRun.ts";
 
@@ -52,7 +52,7 @@ test("only the table's verdicts end a rejoin", () => {
   for (const c of ["TABLE_UNREACHABLE", "RATE_LIMITED", "SERVER_ERROR", "SOMETHING_NEW", undefined]) assert.equal(rejoinEnds(c), false, String(c));
 });
 
-test("the server's grace is the one the client's run is bounded by", () => {
+test("the server's grace is the length the client's run is bounded by", () => {
   assert.equal(disconnectGraceMs(), DISCONNECT_GRACE_MS); // env unset: the shipped default
 });
 
@@ -64,7 +64,12 @@ test("a refusal nobody listed is retried by a rejoin and is the answer to any ot
   for (const c of ["NOT_AT_A_TABLE", "TABLE_UNREACHABLE", "UNKNOWN_ACTION", "RATE_LIMITED", "SERVER_ERROR"]) assert.equal(notAnAnswer(c), true, c);
 });
 
-test("a run has a floor, never speeds up, fits the limit, and its last answer lands within the grace", () => {
+test("an intent is resent only on a refusal that proves nothing was applied", () => {
+  for (const c of ["NOT_AT_A_TABLE", "TABLE_UNREACHABLE", "UNKNOWN_ACTION"]) assert.equal(resendIntent(c), true, c);
+  for (const c of ["RATE_LIMITED", "SERVER_ERROR", "SOMETHING_NEW", "ROOM_NOT_FOUND", undefined]) assert.equal(resendIntent(c), false, String(c));
+});
+
+test("a run has a floor, never speeds up, fits the limit, and its last answer lands within a grace of its start", () => {
   for (const answerMs of [0, INTENT_ACK_TIMEOUT_MS]) {
     const d = rejoinRun(answerMs);
     assert.ok(d.length > 0);
@@ -72,7 +77,7 @@ test("a run has a floor, never speeds up, fits the limit, and its last answer la
     assert.ok(d.every((ms, i) => i === 0 || ms >= d[i - 1]!));
     assert.ok(1 + d.length <= REJOIN_LIMIT.limit / 2);
     const lastAnswered = d.reduce((a, b) => a + b, 0) + (d.length + 1) * answerMs;
-    assert.ok(lastAnswered <= DISCONNECT_GRACE_MS, `${answerMs} ms answers: the run outlives the grace`);
+    assert.ok(lastAnswered <= DISCONNECT_GRACE_MS, `${answerMs} ms answers: the run lasts longer than the grace`);
   }
 });
 

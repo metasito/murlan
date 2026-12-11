@@ -3,6 +3,7 @@ import React, {
   useContext,
   useState,
   useCallback,
+  useEffect,
   useMemo,
   ReactNode,
 } from "react";
@@ -124,8 +125,10 @@ export function NotificationProvider({
         q.type === n.type && q.title === n.title && q.message === n.message;
       if (prev.some(same)) return prev;
       // A sticky one stays until pressed, so it waits behind every other rather than holding them back.
-      const next = [...prev, n];
-      const queued = [...next.filter((q) => !q.sticky), ...next.filter((q) => q.sticky)];
+      // One on screen keeps its place until read (the effect below), or a banner swaps in under the finger.
+      const onScreen = prev[0]?.sticky ? prev.slice(0, 1) : [];
+      const next = [...prev.slice(onScreen.length), n];
+      const queued = [...onScreen, ...next.filter((q) => !q.sticky), ...next.filter((q) => q.sticky)];
       // The stalest of those waiting behind the shown one go, never a sticky one, which nothing would show again.
       const waiting = queued.slice(1);
       const excess = Math.max(0, waiting.length - (NOTIFICATION_QUEUE_MAX - 1));
@@ -139,6 +142,16 @@ export function NotificationProvider({
   }, []);
 
   const notification = queue[0] ?? null;
+
+  // A sticky one on screen is read for a notice's time before a later banner takes its place, then waits behind it.
+  const overtaken = notification?.sticky === true && queue.some((q) => !q.sticky);
+  useEffect(() => {
+    if (!overtaken || !notification) return;
+    const timer = setTimeout(() => {
+      setQueue((prev) => (prev[0] === notification ? [...prev.slice(1), notification] : prev));
+    }, Reading.notice);
+    return () => clearTimeout(timer);
+  }, [overtaken, notification]);
 
   // Keyed on the notification being dismissed, so the two banners that show the
   // same one (root and inside a Modal) drop it once between them.

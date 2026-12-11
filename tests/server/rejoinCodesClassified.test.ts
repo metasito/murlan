@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { isRejoinCode, rejoinFailure } from "../../server/socket/rejoinFailure.ts";
-import { notAnAnswer, refusalKind } from "../../shared/rejoin.ts";
+import { refusalKind } from "../../shared/rejoin.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
 /** `within` scopes a file whose other functions answer other actions. */
@@ -15,14 +15,20 @@ const PRODUCERS: { file: string; within?: string }[] = [
 ];
 const OFF_THE_REJOIN_PATH = new Set(["CLIENT_OUTDATED"]);
 
-function declaredIn(scope: ts.Node, name: string): ts.VariableDeclaration | undefined {
-  let found: ts.VariableDeclaration | undefined;
+/** Stands for a shorthand `code` the scan cannot resolve: classified nowhere, so the test fails on it. */
+const UNRESOLVED = "<a shorthand code with no declaration in scope>";
+
+/** Every binding named `name` in `scope`: a `const` read for its literals; a parameter or a destructured one forwards a code from elsewhere. */
+function declaredIn(scope: ts.Node, name: string): { initializers: (ts.Expression | undefined)[]; forwarded: boolean } {
+  const initializers: (ts.Expression | undefined)[] = [];
+  let forwarded = false;
   const visit = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name) found ??= node;
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name) initializers.push(node.initializer);
+    if ((ts.isParameter(node) || ts.isBindingElement(node)) && ts.isIdentifier(node.name) && node.name.text === name) forwarded = true;
     ts.forEachChild(node, visit);
   };
   visit(scope);
-  return found;
+  return { initializers, forwarded };
 }
 
 /** The literals `expr` can be: itself, or either arm of a ternary. */
@@ -53,7 +59,9 @@ function producedCodes(source: string, fileName: string, within?: string): strin
       for (const c of literals(node.initializer)) found.add(c);
     }
     if (ts.isShorthandPropertyAssignment(node) && node.name.text === "code") {
-      for (const c of literals(declaredIn(root, "code")?.initializer)) found.add(c);
+      const { initializers, forwarded } = declaredIn(root, "code");
+      if (initializers.length === 0 && !forwarded) found.add(UNRESOLVED);
+      for (const c of initializers.flatMap(literals)) found.add(c);
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       const first = node.arguments[0];
@@ -71,7 +79,7 @@ function producedCodes(source: string, fileName: string, within?: string): strin
 function misclassified(codes: string[], map: (c: string) => string): string[] {
   return codes.filter((c) => {
     if (!isRejoinCode(c) && refusalKind(c) === undefined) return true;
-    return refusalKind(map(c)) !== (notAnAnswer(c) ? "transient" : "verdict");
+    return refusalKind(map(c)) !== (refusalKind(c) ?? "verdict");
   });
 }
 
@@ -98,6 +106,15 @@ test("a code bound in a ternary and returned by shorthand is read, and only insi
     'function f(x: boolean) { const code = x ? "A" : "B"; return { ok: false, code }; }';
   assert.deepEqual(producedCodes(source, "x.ts", "f").toSorted(), ["A", "B"]);
   assert.deepEqual(producedCodes(source, "x.ts", "gone"), []);
+});
+
+test("every `code` bound in the scope is read, and a shorthand `code` bound nowhere fails the scan", () => {
+  const two = 'function f(x: number) { if (x) { const code = "A"; return { ok: false, code }; } const code = "B"; return { ok: false, code }; }';
+  assert.deepEqual(producedCodes(two, "x.ts", "f").toSorted(), ["A", "B"]);
+  const unbound = "function f() { return { ok: false, code }; }";
+  assert.deepEqual(misclassified(producedCodes(unbound, "x.ts", "f"), (c) => c), [UNRESOLVED]);
+  const forwarded = "function f({ code }: { code: string }) { return { ok: false, code }; }";
+  assert.deepEqual(producedCodes(forwarded, "x.ts", "f"), []);
 });
 
 test("a transient code mapped to a verdict is flagged", () => {

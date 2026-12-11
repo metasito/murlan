@@ -306,7 +306,7 @@ describe('game:rejoin_failed', () => {
       await hook.unmount();
     });
 
-    it('a run never outlives the grace: unanswered, it is spent with its notice by then and asks no more', async () => {
+    it('a run lasts no longer than the grace: unanswered, it is spent with its notice by then and asks no more', async () => {
       const hook = await mountRejoining('R1');
       live.reset();
 
@@ -376,6 +376,22 @@ describe('game:rejoin_failed', () => {
       expect(live.sentAs('room:rejoin').length).toBeGreaterThan(1);
       expect(new Set(shown).size).toBe(1);
       expect(shown[0]).toBeDefined();
+      await hook.unmount();
+    });
+
+    it("a room intent's refusal sharing the told code is shown, and so is another code", async () => {
+      const hook = await mountAsking(WAITING_ROOM_KEY, 'ABCD', 'room:rejoin', { code: 'ABCD' });
+      const refused = async (code: string) => {
+        await live.deliver('room:error', { code, message: code });
+        return hook.result.current.game.error?.seq;
+      };
+      const told = await refused('RATE_LIMITED');
+      expect(await refused('RATE_LIMITED')).toBe(told);
+
+      await act(async () => hook.result.current.game.setRoomVisibility('public'));
+      const visibility = await refused('RATE_LIMITED');
+      expect(visibility).not.toBe(told);
+      expect(await refused('TABLE_UNREACHABLE')).not.toBe(visibility);
       await hook.unmount();
     });
 
