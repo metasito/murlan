@@ -241,11 +241,15 @@ can't be armed once and then silently stop covering later turns.
 `game:turn_deadline` carry `turnRemainingMs` (`turnDeadlineOf`, `server/game/gameTimers.ts`), and
 the turn chip counts it down from the message's arrival (`TurnClock`, `shared/protocol.ts`).
 A device's clock skew therefore never moves the chip, and it reaches zero no earlier than the
-server's deadline. It runs late by the delivery delay alone: a state's time left is read as it
-leaves (`server/socket/delivery.ts`), so one that waited queued behind an unacknowledged state is
-not late by the wait. `game:turn_deadline` carries the table's order as the last state built for
-it (`tableOrderOf`, `server/game/gamePersistence.ts`), and the client takes no clock from a state at
-or below the deadline it holds, which was built before that deadline whenever it arrives. It shows
+server's deadline. It runs late by the time on the wire alone: the owner measures the time left as
+it builds a state, and each instance it passes through takes off what the state waited there,
+read on that instance's own monotonic clock (`leaving`, `server/socket/delivery.ts`), so a state
+queued behind an unacknowledged one is not late by the wait, and no two hosts' clocks are
+compared. `game:turn_deadline` carries the table's order as the last state built for it
+(`tableOrderOf`, `server/game/gamePersistence.ts`). The client takes no clock from a state at or
+below the deadline it holds, which was built before that deadline whenever it arrives, and no
+deadline below the last state or deadline it took, nor one for a table it is not at (`reaches`,
+`shared/stateOrder.ts`). It shows
 whole seconds rounded up (`wholeSeconds`, `components/table/countdown.ts`). `turnDeadlineMs` rides
 along as a reset key only. The next-round vote is told the same way (`voteDeadlineOf`):
 `remainingMs`, with `deadlineMs` its reset key.

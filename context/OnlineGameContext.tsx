@@ -37,7 +37,7 @@ import { clearReactions, pushReaction } from "@/lib/reactions";
 import { joinCode } from "@/lib/deepLink";
 import { handlesFor } from "@/lib/tableHandles";
 import { useRejoin, type RejoinSpent } from "@/context/useRejoin";
-import { orderOf, supersedes } from "@/shared/stateOrder";
+import { orderOf, reaches, supersedes } from "@/shared/stateOrder";
 import type { MatchLength } from "@/lib/game/gameEngine";
 import type { MatchVerdict } from "@/lib/game/matchState";
 import {
@@ -721,10 +721,17 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
 
     const onTurnDeadline = (raw: unknown) => {
       const parsed = turnDeadlineSchema.safeParse(raw);
-      if (parsed.success) {
-        deadlineOrderRef.current = orderOf(parsed.data);
-        setTurnDeadline({ turnDeadlineMs: parsed.data.turnDeadlineMs, turnRemainingMs: parsed.data.turnRemainingMs });
-      } else reportError(new Error(`game:turn_deadline does not match this bundle's protocol: ${String(parsed.error)}`));
+      if (!parsed.success) {
+        reportError(new Error(`game:turn_deadline does not match this bundle's protocol: ${String(parsed.error)}`));
+        return;
+      }
+      const { roomId, epoch, seq, turnDeadlineMs, turnRemainingMs } = parsed.data;
+      const order = { roomId, epoch, seq };
+      const at = gameStateRef.current?.roomId;
+      if (at !== undefined && at !== roomId) return;
+      if (!reaches(order, stateOrderRef.current.get(roomId) ?? null) || !reaches(order, deadlineOrderRef.current)) return;
+      deadlineOrderRef.current = order;
+      setTurnDeadline({ turnDeadlineMs, turnRemainingMs });
     };
 
     // A replaced session asks nothing more on this socket; its notice would ask on a closed one.
