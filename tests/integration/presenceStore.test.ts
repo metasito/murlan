@@ -511,6 +511,29 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.ok(connected && Math.abs(connected.getTime() - before) < 2_000, `connected at ${connected?.toISOString()}`);
   });
 
+  test("a crashed instance's seat whose account reconnected elsewhere before the sweep is reported, and the account is not", async () => {
+    const c = cluster();
+    const [peer, dead] = [c.open(), c.open()];
+    await redisReady();
+    await Promise.all([peer.beat(), dead.beat()]);
+    dead.record("hana", "s-old");
+    dead.seat("s-old", "room-h");
+    await eventually(async () => (await probe.exists(c.key("table:s-old"))) === 1, "the seat");
+    await eventually(async () => (await peer.locate(["hana"])).get("hana")?.socket === "s-old", "the first connection's entry");
+    peer.record("hana", "s-new");
+    await eventually(async () => (await peer.locate(["hana"])).get("hana")?.socket === "s-new", "the reconnect's entry");
+    const reported: [string[], [string, string][]][] = [];
+    peer.onLost((ids, _, __, seats) => reported.push([ids, [...seats]]));
+
+    dead.close();
+    await probe.del(c.key(`instance:${dead.id}`));
+    await Promise.all([peer.beat(), peer.beat()]);
+
+    assert.deepEqual(reported, [[[], [["hana", "room-h"]]]], "the seat was held for good, reported twice, or its account told offline");
+    assert.equal(await probe.exists(c.key("table:s-old")), 0);
+    assert.equal((await peer.locate(["hana"])).get("hana")?.socket, "s-new", "the account's new entry was swept");
+  });
+
   test("an instance swept while its liveness lapsed puts its accounts back on its next beat", async () => {
     const c = cluster();
     const [a, stalled] = [c.open(), c.open()];
