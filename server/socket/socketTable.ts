@@ -29,7 +29,7 @@ import { armTurnIfIdle } from "../game/gameTurn.ts";
 import { payload } from "../shared/payload.ts";
 import { modeFits, type GameMode } from "../../lib/game/gameEngine.ts";
 import { refuse, type Refusal } from "../shared/refusal.ts";
-import { ASK_AGAIN_MS, askAgain, knownAway } from "../game/presenceAnswer.ts";
+import { armSeatAsking } from "../game/presenceAnswer.ts";
 import type { ServerToClientEvents, WireRoomState } from "../../shared/protocol.ts";
 import { bumpSocial } from "../store/presence.ts";
 import { track } from "../shared/inFlight.ts";
@@ -234,24 +234,18 @@ export function armLobbyGrace(
   if (isShuttingDown()) {
     return handleSeatRelease(rt, roomId, userId, { source: "disconnect" });
   }
-  const expire = () => {
-    void track((async () => {
-      try {
-        // Back in *this* room, not merely back online: a player who reconnects
-        // straight into a different lobby is no longer holding this seat, and
-        // asking only whether they have a socket would leave it held.
-        const answer = await rt.presence.isAtTable(userId, roomId);
-        if (askAgain(answer)) return arm("lobbyGrace", seatKey(roomId, userId), ASK_AGAIN_MS, expire);
-        if (!knownAway(answer)) return;
-        gracesExpired.inc({ grace: "lobby" });
-        await handleSeatRelease(rt, roomId, userId, { source: "disconnect" });
-        logger.info({ userId, roomId }, "Lobby grace expired — seat released");
-      } catch (err) {
-        logger.error({ err, userId, roomId }, "Lobby grace handler failed");
-      }
-    })());
-  };
-  arm("lobbyGrace", seatKey(roomId, userId), lobbyGraceMs(), expire);
+  // Back in *this* room, not merely back online: a player who reconnects
+  // straight into a different lobby is no longer holding this seat, and
+  // asking only whether they have a socket would leave it held.
+  armSeatAsking("lobbyGrace", seatKey(roomId, userId), lobbyGraceMs(), () => rt.presence.isAtTable(userId, roomId), {
+    back: async () => {},
+    away: async () => {
+      gracesExpired.inc({ grace: "lobby" });
+      await handleSeatRelease(rt, roomId, userId, { source: "disconnect" });
+      logger.info({ userId, roomId }, "Lobby grace expired — seat released");
+    },
+    failed: (err) => logger.error({ err, userId, roomId }, "Lobby grace handler failed"),
+  });
 }
 
 /**
