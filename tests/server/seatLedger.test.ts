@@ -13,6 +13,7 @@ import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import type { GameState, Player } from "../../lib/game/gameEngine.ts";
 import type { ReplayMove } from "../../lib/game/replay.ts";
+import type { VacatedSeat } from "../../shared/persistedEnvelope.ts";
 import { aThreePlayed, card } from "../support/game.ts";
 
 function player(id: string, name: string, type: Player["type"] = "human"): Player {
@@ -217,6 +218,16 @@ describe("what a reclaim tells the player about their time away", () => {
     game.moveLog!.push(pass(1));
 
     assert.equal(reclaim(game, "u-drita")?.away, null);
+  });
+
+  test("a vacancy restored without a mark is still handed back, with nothing to report", () => {
+    const game = table({ moveLog: [] });
+    vacate(game, 1, { midHand: true });
+    (game.vacatedSeats as Map<number, VacatedSeat>).set(1, { ...game.vacatedSeats.get(1)!, away: null });
+    fold(game, 5);
+
+    assert.deepEqual(reclaim(game, "u-drita"), { seat: 1, away: null });
+    assert.equal(game.cumulativeScores["u-drita"], 12, "the bot's points are still carried over");
   });
 
   test("a match rolled forward while away counts the new match's rounds", () => {

@@ -75,7 +75,7 @@ export function reclaim(
 
   // Read before `playerMap` names the seat again, which changes its key.
   const botKey = scoreKeyForSeat(game.playerMap, seat);
-  const away = awaySince(game, seat, vacated.away, game.cumulativeScores[botKey] ?? 0);
+  const away = vacated.away && awaySince(game, seat, vacated.away, game.cumulativeScores[botKey] ?? 0);
   const ledger = seats(game);
   ledger.playerMap[seat] = userId;
   carrySeatScore(game, botKey, userId);

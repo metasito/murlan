@@ -44,7 +44,8 @@ export interface AwayMark {
 export interface VacatedSeat {
   userId: string;
   username: string;
-  away: AwayMark;
+  /** Null on a vacancy a row stored before version 16, or with a mark it cannot read: still reclaimable, with nothing to report. */
+  away: AwayMark | null;
 }
 
 /**
@@ -86,13 +87,17 @@ function readPersistedPairs<V>(
 
 const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
 
+function readAwayMark(stored: unknown): AwayMark | null {
+  if (!stored || typeof stored !== "object") return null;
+  const { rounds, moves } = stored as Partial<Record<keyof AwayMark, unknown>>;
+  return isCount(rounds) && (moves === null || isCount(moves)) ? { rounds, moves } : null;
+}
+
 function readVacatedSeat(value: unknown): VacatedSeat | null {
   if (!value || typeof value !== "object") return null;
   const { userId, username, away } = value as Partial<Record<keyof VacatedSeat, unknown>>;
-  if (typeof userId !== "string" || typeof username !== "string" || !away || typeof away !== "object") return null;
-  const { rounds, moves } = away as Partial<Record<keyof AwayMark, unknown>>;
-  if (!isCount(rounds) || (moves !== null && !isCount(moves))) return null;
-  return { userId, username, away: { rounds, moves } };
+  if (typeof userId !== "string" || typeof username !== "string") return null;
+  return { userId, username, away: readAwayMark(away) };
 }
 
 /**
