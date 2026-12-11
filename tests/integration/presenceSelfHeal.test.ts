@@ -100,9 +100,8 @@ test("more entries than one piece holds all come back", { skip }, async () => {
     const back = await eventually(
       async () => ((await instancesOf(users)).size === users.length ? true : null),
       "every entry healed",
-      // A beat that began just before the delete misses it, so the heal waits a whole interval, then
-      // refills the entries one transaction each (~3ms apiece measured against the dev stack).
-      4 * PRESENCE_HEAL_MS
+      // A beat that began just before the delete misses it, so the heal waits a whole interval.
+      2 * PRESENCE_HEAL_MS
     ).catch(() => false);
     assert.equal(back, true, `only ${(await instancesOf(users)).size} of ${users.length} entries came back`);
   } finally {

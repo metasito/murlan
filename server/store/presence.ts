@@ -225,38 +225,54 @@ export function openPresenceStore({
     return at;
   }
 
-  function list(userId: string): Promise<unknown> {
+  function list(userIds: string[]): Promise<unknown> {
     // Listed before the entry is written, and unlisted only after it is cleared, so the list
     // covers every entry naming this instance whatever fails in between.
-    return client.sAdd(key.users(id), userId);
+    return client.sAdd(key.users(id), userIds);
   }
 
   /** The connect's write: unconditional, the newest connection taking the entry, stamped by Redis's clock. */
   async function connect(userId: string, held: { socketId: string; at?: bigint }): Promise<void> {
-    await list(userId);
+    await list([userId]);
     const at = await stampNow();
     await client.set(key.presence(userId), format(id, held.socketId, at));
     held.at = at;
   }
 
   /**
-   * Puts back an entry this instance holds unless Redis holds a newer one. A connect that never
-   * reached Redis follows the newest stamp this instance has been given; with none, it is stamped
-   * now. Stamps survive Redis losing its data, not a failover to a replica whose clock is behind.
+   * Puts back each entry this instance still holds unless Redis holds a newer one, a HEAL_CHUNK to
+   * a transaction; a chunk that fails is left to the next beat. A connect that never reached Redis
+   * follows the newest stamp this instance has been given; with none, it is stamped now. Stamps
+   * survive Redis losing its data, not a failover to a replica whose clock is behind.
    */
-  async function refill(userId: string, held: { socketId: string; at?: bigint }): Promise<void> {
-    if (mine.get(userId) !== held) return;
-    const ours = held.at ?? (newestStamp > 0n ? newestStamp : await stampNow());
-    await list(userId);
-    await hooks.beforeRefill?.(userId);
-    await guard([key.presence(userId)], ([current], tx) => {
-      // Again here: the socket may have gone during the awaits above, and a clear is queued behind this.
-      if (mine.get(userId) !== held) return null;
-      const entry = parse(current);
-      if (entry && entry.at >= ours) return null;
-      tx.set(key.presence(userId), format(id, held.socketId, ours));
-      return true;
-    });
+  async function refill(entries: readonly (readonly [string, { socketId: string; at?: bigint }])[]): Promise<void> {
+    for (const chunk of healChunks(entries)) {
+      const held = chunk.filter(([userId, h]) => mine.get(userId) === h);
+      if (held.length === 0) continue;
+      try {
+        const ours: bigint[] = [];
+        for (const [, h] of held) ours.push(h.at ?? (newestStamp > 0n ? newestStamp : await stampNow()));
+        await list(held.map(([userId]) => userId));
+        for (const [userId] of held) await hooks.beforeRefill?.(userId);
+        await guard(
+          held.map(([userId]) => key.presence(userId)),
+          (values, tx) => {
+            let planned = false;
+            held.forEach(([userId, h], i) => {
+              // Again here: the socket may have gone during the awaits above, and a clear is queued behind this.
+              if (mine.get(userId) !== h) return;
+              const entry = parse(values[i]);
+              if (entry && entry.at >= ours[i]!) return;
+              tx.set(key.presence(userId), format(id, h.socketId, ours[i]!));
+              planned = true;
+            });
+            return planned ? true : null;
+          }
+        );
+      } catch (err) {
+        logger.warn({ err, users: held.length }, "Could not put back where accounts are connected");
+      }
+    }
   }
 
   function writeSeat(socketId: string, roomId: string): void {
@@ -524,16 +540,12 @@ export function openPresenceStore({
     for (const chunk of healChunks([...mine])) {
       if (chunk.length === 0) continue;
       const values = await client.mGet(chunk.map(([userId]) => key.presence(userId)));
-      await Promise.all(
-        chunk.flatMap(([userId, h], i) =>
-          values[i] === null ? [refill(userId, h).catch(warn("Could not put back where an account is connected"))] : []
-        )
-      );
+      await refill(chunk.filter((_, i) => values[i] === null));
     }
   }
 
   async function restore(): Promise<void> {
-    await Promise.all([...mine].map(([userId, held]) => refill(userId, held).catch(warn("Could not put back where an account is connected"))));
+    await refill([...mine]);
     for (const [socketId, roomId] of seats) writeSeat(socketId, roomId);
   }
 
