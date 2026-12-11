@@ -44,6 +44,7 @@ It prints these lines, among the research cases' own:
 [web-perf] round-4x-types {...}
 [web-perf] round-4x-causes {...}
 [web-perf] bot-move-4x {...}
+[web-perf] game-state-bytes {...}
 [web-perf] online-idle {...}
 [web-perf] throttled-load {...}
 ```
@@ -53,7 +54,9 @@ It prints these lines, among the research cases' own:
 shadow and wrappers count; the median over every card of the kind, with the smallest and largest.
 `bot-move-4x` times `autoMoveForSeat` (`lib/game/autoMove.ts`, the call both tables make) around
 every move of twenty seeded four-bot rounds, bundled by esbuild into a blank page at 4x CPU.
-`round-4x-types` and `round-4x-causes` are § What a round's time is spent on.
+`game-state-bytes` sizes the `game:state` frames the online viewer receives through `online-idle`.
+`round-4x-types` and `round-4x-causes` are § What a round's time is spent on; each plays a round of
+its own, so neither the census nor the trace runs inside `round-4x`.
 A production export carries no `murlanTrace`, so under `PERF_URL` the render counter's own check
 (the planted loop) skips.
 
@@ -202,76 +205,82 @@ Windows machine. Other sessions' suites ran beside it, and a baseline round read
 4.6 to 14.1fps through the afternoon. So no figure here is compared across rounds unless the two
 rounds ran back to back.
 
-**What the table holds while it is played.** `round-4x-types` counts the document every 10 s through
-the round, by element type (the nearest `testID`; the fans' gloss is `card-gloss@fan`, a card's own
-gloss `card-gloss`), and keeps each type's highest count. It fails if a type in `ROUND_TYPES` reads
-nothing. One baseline round:
+**What the table holds while it is played.** `counts a round's table by element type at phone
+speed` plays its own round, so its counting never lands in `round-4x`'s windows. It counts the
+document every 10 s by element type (the nearest `testID`; the fans' gloss is `card-gloss@fan`, a
+card's own gloss `card-gloss`), keeps each type's highest count, and prints `round-4x-types`. It
+fails if a type in `ROUND_TYPES` reads nothing; with the typing planted blind it went red on that
+floor. Two rounds, where they differ:
 
 | Type | Elements | Of them | Transformed | Running animations |
 |---|---|---|---|---|
-| `card-gloss@fan` (#2046) | 333 | 150 `rect`, 68 `g`, 34 `mask`, 27 `stop`, 9 `svg`, 24 `div` | 162 | 9 |
-| `card-box` (faces) | 185 | 114 `div`, 24 `img`, 22 `svg`, 23 `path` | 20 | 0 |
+| `card-gloss@fan` (#2046) | 333, 333 | 150 `rect`, 68 `g`, 34 `mask`, 27 `stop`, 9 `svg`, 24 `div` | 162 | 9 |
+| `card-box` (faces) | 185, 221 | `div`, `img`, `svg`, `path` | 20, 22 | 0 |
 | `card-box-back` | 68 | 51 `div`, 17 `img` | 0 | 0 |
 | `card-gloss-spot`, `-streak`, `card-foil-band`, `seat-back` | 51, 34, 34, 34 | `div`, `img` | 17 each | 0 |
-| `air-mote` (#2038) | 29 | 29 `div` | 29 | 29 |
+| `air-mote` (#2038) | 29, 33 | `div` | all | all |
 
 The fans' gloss is 309 SVG elements: one SVG per fan per end, whose rects and groups carry the
-transforms. Its 162 transformed elements are not compositor layers. Each census took 75 ms of the
-page at 4x on average.
+transforms. Its 162 transformed elements are not compositor layers. A census takes 58 to 75 ms of
+the page at 4x.
 
 **Which suspect owns how much.** `PERF_HIDE=<suspect>` hides one suspect with `display: none` in
-every other 10 s window of the round. Both kinds of window therefore share one round and one
-machine load. The round prints `round-4x-ablation`. `display: none` takes away the suspect's style,
-paint, compositing and CSS animations; what it does to the script around the suspect is untested.
-The design has biases that are not yet measured:
-- no `control` round has run;
-- the first window is always the hidden one, and it holds the deal;
-- the census samples on the same 10 s period as the windows.
+every other 10 s window of `round-4x`, so both kinds of window share one round and one machine
+load, and prints `round-4x-ablation`. `PERF_HIDE=control` hides nothing and reads the design's own
+bias. The first window is always a hidden one and holds the deal. `display: none` takes away the
+suspect's style, paint, compositing and CSS animations; what it does to the script around the
+suspect is untested.
 
-The suspects with one paired round carry those caveats in full. The "separate rounds" column came
-from an earlier form of `PERF_HIDE` that hid the suspect for the whole round. Each of those rounds
-ran back to back with a baseline round.
+Long-task ms a second and fps, shown → hidden, one paired round per entry. The rounds marked *
+also counted the document every 10 s inside the windows, before the census moved to its own round:
 
-| Suspect | Shown fps, long-task ms/s | Hidden fps, long-task ms/s | Separate back-to-back rounds, fps without / with |
-|---|---|---|---|
-| Fans' gloss (`fanGloss`) | 8.2, 701 / 12.7, 556 | 12.1, 579 / 16.0, 461 | 26.3 / 14.1, 12.5 / 8.1, 8.4 / 4.6 |
-| Motes (`motes`) | 10.4, 612 | 15.3, 488 | 14.5 / 14.1, 20.9 / 8.1, 8.9 / 4.6 |
-| A card's own gloss (`cardGloss`) | 11.5, 572 | 12.5, 559 | — |
-| The recorder's own trace and video | — | — | 14.1 / 8.7, 8.1 / 8.5, 4.6 / 4.0 |
+| Suspect | Long-task ms/s, shown → hidden | fps, shown → hidden |
+|---|---|---|
+| Nothing (`control`) | 460 → 507, 369 → 427 | 14.7 → 14.1, 19.1 → 16.2 |
+| Fans' gloss (`fanGloss`) | 701 → 579*, 556 → 461* | 8.2 → 12.1*, 12.7 → 16.0* |
+| Motes (`motes`) | 612 → 488*, 587 → 478, 547 → 496 | 10.4 → 15.3*, 11.7 → 17.3, 13.2 → 16.4 |
+| A card's own gloss (`cardGloss`) | 572 → 559*, 547 → 555, 822 → 817 | 11.5 → 12.5*, 12.3 → 12.6, 4.0 → 4.6 |
 
-- **The fans' gloss is the largest.** Hiding it cuts the long tasks by 17% in each paired round
-  (−122 and −95 ms a second) and raises the frame rate by 3.3 to 3.9fps. Without it, each of the three
-  separate rounds ran 1.5 to 1.9 times as fast as the round beside it.
-- **The motes come second.** One paired round showed −124 ms a second (−20%) and +4.9fps. The
-  separate rounds agree in direction, but not in size.
-- **A card's own gloss costs little.** One paired round: −13 ms a second, +1fps.
-- **The recorder was measuring itself.** The suite's `trace: "retain-on-failure"` snapshots the
-  whole document at every Playwright action. A CPU profile of 30 s of a round put 8.4 of its 34
-  sampled seconds in Playwright's injected snapshot code (`visitNode`, `_getSheetText`). The
-  table's own script was 7.6 seconds of it, sampled under a trace and the profiler.
-  `playwright.perf.config.ts` now turns the trace and video off. They have been on since
-  `6525330a5` (2026-08-16), so they were on for both builds #2200 compared. They inflate both, and
-  they do not explain the eightfold gap. The separate rounds with and without them show no
-  consistent effect on fps.
+- **The design's bias runs against hiding.** Both `control` rounds read the hidden windows worse,
+  by 47 and 58 ms a second, so a suspect's saving is if anything understated.
+- **Motes: −51 to −124 ms a second in three rounds**, +3.2 to +5.6fps, every round the same way and
+  each beyond the `control` spread.
+- **Fans' gloss: −95 and −122 ms a second in two rounds**, +3.3 and +3.9fps, both with the census
+  inside the windows. No round without the census has run.
+- **A card's own gloss: −13, +8 and −5 ms a second.** No effect distinguishable from zero.
+
+An earlier form of `PERF_HIDE` hid the suspect for a whole round, run back to back with a baseline
+round. Baselines read 4.6 to 14.1fps through the afternoon, so those rounds said little: without the
+fans' gloss 26.3, 12.5 and 8.4fps beside 14.1, 8.1 and 4.6; without the motes 14.5, 20.9 and 8.9
+beside the same.
+
+**The recorder's own trace.** The suite's `trace: "retain-on-failure"` snapshots the whole document
+at every Playwright action. It has been on since `6525330a5` (2026-08-16), so it was on for both
+builds #2200 compared. A CPU profile of 30 s of a round put 8.4 of its 34 sampled seconds in
+Playwright's injected snapshot code (`visitNode`, `_getSheetText`) and 7.6 in the table's own
+script. Three back-to-back rounds with and without it read 14.1 / 8.7, 8.1 / 8.5 and 4.6 / 4.0fps:
+noisy, no effect on fps distinguishable. `playwright.perf.config.ts` now turns trace and video off,
+and `webPerf.spec.ts` fails before any case runs if either is back on (red with them on).
 
 **By cause.** `splits a stretch of a round's main-thread time by cause at phone speed` traces 30 s of
-a round, from 20 s in. It splits the self time on the renderer's main thread with
+its own round, from 20 s in. It splits the self time on the renderer's main thread with
 `tests/e2e/helpers/taskCauses.ts` and prints `round-4x-causes`. A `Paint` is charged to the element
-that owns the painted layer. Milliseconds a second, recorder trace on:
+that owns the painted layer. Milliseconds a second, one run each, different rounds:
 
 | | script | style | layout | paint | composite | GC | other |
 |---|---|---|---|---|---|---|---|
-| In long tasks | 378 | 94 | 6 | 29 | 60 | 6 | 105 |
-| In all tasks | 517 | 120 | 8 | 41 | 116 | 6 | 195 |
+| In long tasks, recorder trace off | 213 | 91 | 11 | 41 | 133 | 6 | 239 |
+| In all tasks, recorder trace off | 289 | 110 | 12 | 50 | 175 | 8 | 345 |
+| In long tasks, recorder trace on | 378 | 94 | 6 | 29 | 60 | 6 | 105 |
+| In all tasks, recorder trace on | 517 | 120 | 8 | 41 | 116 | 6 | 195 |
 
-Both traced runs had the recorder's own trace on, so the script column includes Playwright's
-snapshots: about half of it, going by the profile below.
+With the trace off, script is about a third of the main thread, compositing a fifth, and
+`other` (tasks Chrome does not name as one of the six) the largest part.
 
-Paint is not where the time goes. The largest painted layer is the document's own, at 6 ms a
-second, and the fans' gloss paints 1 ms a second. What the gloss's share is spent on is not yet
-split: no trace ran under `PERF_HIDE`. Whether `display: none` also stops the script that poses
-the gloss is untested. Split by the source maps of a `--source-maps` export, the table's own script
-in that profile is:
+Paint is not where the time goes. The largest painted layer is the document's own, at 6 and 12 ms
+a second, and the fans' gloss paints 1 ms a second or less. What the gloss's share is spent on is
+not yet split: no trace ran under `PERF_HIDE`. Split by the source maps of a `--source-maps`
+export, the table's own script in the CPU profile above is:
 - Reanimated 26%;
 - `react-dom` 21%;
 - `react-native-web` 19%;
@@ -305,9 +314,10 @@ settled tables above sit at 1,020 to 1,363.
 - **`game:state`:** `tests/server/gameStateBytes.test.ts` covers twenty seeded four-seat rounds, one
   human and three bots, 63 to 97 states a round. It projects every state the round commits for the
   human through the server's own `sanitizeStateForPlayer` and frames each one as socket.io sends an
-  emit with an ack. Of 1,600 frames, the smallest is 975 bytes, p50 1,331, mean 1,391, p95 1,858
-  and the largest 2,404, which comes to 111 KB a round for one viewer. This is the server's
-  projection, not bytes read off a socket. The one frame #2198 saw on a settled two-seat table,
+  emit with an ack. Of 1,600 frames, the smallest is 949 bytes, p50 1,305, mean 1,365, p95 1,832
+  and the largest 2,378, which comes to 109 KB a round for one viewer (at `2db546e4`). This is the
+  server's projection, not bytes read off a socket; `game-state-bytes` reads the socket only on the
+  settled online table. The one frame #2198 saw on a settled two-seat table,
   1,697 bytes, falls inside that range.
 
 The table before this re-recording (`12aae41c`, 2026-11-03, a Linux container at load average 8 to

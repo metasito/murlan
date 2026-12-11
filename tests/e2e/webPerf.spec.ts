@@ -83,11 +83,22 @@ interface FrameReport extends Partial<RenderReport> {
 // 3x draws about four frames a second, under every window's floor, so PERF_SKIA records at 1x.
 test.use({ reducedMotion: "no-preference", deviceScaleFactor: SKIA ? 1 : 3 });
 
+// A Playwright trace snapshots the whole document at every action, in the page being measured.
+test.beforeEach(() => {
+  const { trace, video } = test.info().project.use;
+  const mode = (setting: unknown) => (typeof setting === "object" && setting !== null ? (setting as { mode?: string }).mode : setting);
+  expect(mode(trace) ?? "off", "the recorder runs with Playwright's trace on, which costs the page it measures").toBe("off");
+  expect(mode(video) ?? "off", "the recorder runs with Playwright's video on").toBe("off");
+});
+
 const PHONE_VIEWPORT = { width: 874, height: 402 };
 /** Lighthouse's mobile CPU preset. */
 const PHONE_CPU_RATE = 4;
 
 const throttles = new WeakMap<Page, CDPSession>();
+
+/** A `game:state` emit as socket.io frames it, with or without an ack id. */
+const GAME_STATE_FRAME = /^42\d*\["game:state"/;
 
 /** Whole four-bot rounds whose every move `bot-move-4x` times. */
 const BOT_TIMING_ROUNDS = 20;
@@ -791,8 +802,7 @@ test.describe("web frame performance", () => {
 
   // One round from the click to the result, the recorder running throughout: the deal, every
   // throw, the bots' replies and the settle between them, which no fixed window covers.
-  // `transformed` and `domNodes` are sampled at its end, on the result screen; `round-4x-types`
-  // counts the table while it is played.
+  // `transformed` and `domNodes` are sampled at its end, on the result screen.
   test("records a full round at phone speed", async ({ page, baseURL }) => {
     test.setTimeout(15 * 60_000);
 
@@ -802,6 +812,32 @@ test.describe("web frame performance", () => {
     await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "single" });
     const recording = await startRecording(page);
     const ablation = await alternateHidden(page);
+    await driveGameToCompletion(page, {
+      isFinished: (p) => p.getByTestId("btn-home").isVisible(),
+      maxTotalMs: 12 * 60_000,
+      stallMs: 60_000,
+    });
+    const windows = await ablation.stop();
+    const round = await recording.stop();
+
+    perfLine("round-4x", round);
+    if (windows) {
+      perfLine("round-4x-ablation", { suspect: ablation.hidden, ...windows });
+      expect(Math.min(windows.shown.seconds, windows.hidden.seconds), "the round never ran a whole window each way").toBeGreaterThan(ABLATION_WINDOW_MS / 1000);
+    }
+    expect(round.frames, "no frames were observed through the round").toBeGreaterThan(100);
+  });
+
+  // The table `round-4x` plays, counted by element type while it is played. A round of its own: a
+  // census reads every element's computed style, a long task at 4x, so it never runs inside a
+  // window that is timed.
+  test("counts a round's table by element type at phone speed", async ({ page, baseURL }) => {
+    test.setTimeout(15 * 60_000);
+
+    await page.setViewportSize(PHONE_VIEWPORT);
+    await openApp(page, baseURL!);
+    await throttleCpu(page, PHONE_CPU_RATE);
+    await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "single" });
     const census = await sampleCensus(page, () =>
       driveGameToCompletion(page, {
         isFinished: (p) => p.getByTestId("btn-home").isVisible(),
@@ -809,16 +845,8 @@ test.describe("web frame performance", () => {
         stallMs: 60_000,
       })
     );
-    const windows = await ablation.stop();
-    const round = await recording.stop();
 
-    perfLine("round-4x", round);
     perfLine("round-4x-types", census);
-    if (windows) {
-      perfLine("round-4x-ablation", { suspect: ablation.hidden, ...windows });
-      expect(Math.min(windows.shown.seconds, windows.hidden.seconds), "the round never ran a whole window each way").toBeGreaterThan(ABLATION_WINDOW_MS / 1000);
-    }
-    expect(round.frames, "no frames were observed through the round").toBeGreaterThan(100);
     for (const type of ROUND_TYPES) expect(census.types[type]?.nodes ?? 0, `the census counted no ${type} through the round`).toBeGreaterThan(0);
   });
 
@@ -899,6 +927,7 @@ test.describe("web frame performance", () => {
 
   test("records a settled online table", async ({ browser, baseURL }) => {
     test.setTimeout(3 * 60_000);
+    const stateFrames = new Map<Page, number[]>();
     const table = await openOnlineTable(browser, baseURL!, {
       playerCount: 2,
       gameMode: "free_for_all",
@@ -906,6 +935,11 @@ test.describe("web frame performance", () => {
       deviceScaleFactor: SKIA ? 1 : 3,
       motion: true,
       prepare: async (seat) => {
+        const sizes: number[] = [];
+        stateFrames.set(seat, sizes);
+        seat.on("websocket", (ws) =>
+          ws.on("framereceived", ({ payload }) => void (GAME_STATE_FRAME.test(String(payload)) && sizes.push(Buffer.byteLength(payload))))
+        );
         if (!SKIA) return;
         await countRenders(seat);
         await skiaOnSoftware(seat);
@@ -916,6 +950,14 @@ test.describe("web frame performance", () => {
       await skiaFelt(table.page);
       const onlineIdle = await record(table.page, 2_000);
       perfLine("online-idle", onlineIdle);
+      const sizes = stateFrames.get(table.page) ?? [];
+      expect(sizes.length, "the viewer received no game:state frame").toBeGreaterThan(0);
+      perfLine("game-state-bytes", {
+        events: sizes.length,
+        mean: Math.round(sizes.reduce((a, b) => a + b, 0) / sizes.length),
+        smallest: Math.min(...sizes),
+        largest: Math.max(...sizes),
+      });
       expectSkia(onlineIdle, "the settled online table");
       expect(onlineIdle.frames, "no frames were observed on the online table").toBeGreaterThan(20);
       expect(onlineIdle.domNodes, "the table never rendered").toBeGreaterThan(100);
