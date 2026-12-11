@@ -127,6 +127,16 @@ test("the offline clock runs the online deadline, twice it, or not at all", () =
   );
 });
 
+test("with the offline clock off no offline turn is timed, and online keeps its deadline", () => {
+  const follow = played();
+  const human = () => false;
+  assert.deepEqual(
+    OFFLINE_CLOCKS.map((clock) => [clock, turnSchedule(follow, "offline", human, clock)?.timed]),
+    [["standard", true], ["relaxed", true], ["off", false]]
+  );
+  assert.equal(turnSchedule(follow, "online", human, "off")?.timed, true);
+});
+
 test("a stored offline clock is one of the three, or it is ignored", () => {
   for (const clock of OFFLINE_CLOCKS) assert.equal(isOfflineClock(clock), true);
   for (const junk of ["Relaxed", "", 2, null, undefined, {}]) assert.equal(isOfflineClock(junk), false, String(junk));
