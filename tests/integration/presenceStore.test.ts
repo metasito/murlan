@@ -540,6 +540,27 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.equal((await peer.locate(["hana"])).get("hana")?.socket, "s-new", "the account's new entry was swept");
   });
 
+  test("a dead instance's list left as a set, by an earlier version or a bad write, stops no beat from sweeping the others", async () => {
+    const c = cluster();
+    const [peer, dead] = [c.open(), c.open()];
+    await redisReady();
+    await Promise.all([peer.beat(), dead.beat()]);
+    dead.record("ines", "s-ines");
+    await eventually(async () => (await peer.locate(["ines"])).has("ines"), "the entry");
+    await probe.sAdd(c.key("instances"), ["old-version", "bad"]);
+    await probe.sAdd(c.key("instance-users:old-version"), "olga");
+    await probe.sAdd(c.key("instance-sockets:bad"), "bea");
+    const reported: string[] = [];
+    peer.onLost((ids) => reported.push(...ids));
+
+    dead.close();
+    await probe.del(c.key(`instance:${dead.id}`));
+    await peer.beat();
+
+    assert.deepEqual(reported, ["ines"], "a dead instance after the set was never swept");
+    assert.equal(await probe.sIsMember(c.key("instances"), "old-version"), 0, "an earlier version's list is read by this one");
+  });
+
   test("an instance swept while its liveness lapsed puts its accounts back on its next beat", async () => {
     const c = cluster();
     const [a, stalled] = [c.open(), c.open()];

@@ -464,6 +464,25 @@ describe("a seat lost", () => {
       assert.equal(pending("disconnect", "besi"), false);
     });
 
+    test("a rejoin that lands while the expiry is asking ends the grace, and an answer that cannot say does not arm it again", async (t) => {
+      const grace = useGrace(t, { where: "unconfirmed" });
+      const { rt } = grace.harness;
+      await applyTableAction(rt, gone("besi"));
+      let answer: ((at: boolean | null) => void) | undefined;
+      const atTable = rt.presence.isAtTable;
+      rt.presence.isAtTable = (userId, roomId) =>
+        answer ? atTable(userId, roomId) : new Promise((resolve) => (answer = resolve));
+      grace.clock.advance(60_000);
+      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      assert.ok(answer, "the expiry never asked");
+
+      grace.harness.cluster.atTable.set("besi", new Set([ROOM]));
+      await applyTableAction(rt, act({ kind: "rejoin", userId: "besi" }));
+      answer(null);
+      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      assert.equal(pending("disconnect", "besi"), false, "a grace the rejoin cleared was armed again on the player now seated");
+    });
+
     test("a player at this table only through a peer not confirmed up, and gone once its entries lapsed, loses the seat to a bot", async (t) => {
       const grace = useGrace(t, { where: "unconfirmed" });
       const { game, release, cluster } = await expire(grace);
