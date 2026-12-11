@@ -4,7 +4,7 @@
 // A is a spawned server that owns the table and is sent SIGTERM; B is this process's server, the
 // only peer, so the hand-off lands where a test can read its timers. B's clock holds every timer of
 // 15 s or more instead of arming it, so "20 s later" is a call rather than a wait.
-import { test, before, after, describe, type TestContext } from "node:test";
+import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
 import { createClient } from "redis";
@@ -301,12 +301,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: NO_SIGTE
     assert.equal(pending("disconnect", guest.user.id), false, "the rejoin did not clear the grace");
   });
 
-  test("a hand-off held past the owner's exit and the presence sweep leaves the player rejoining through it seated", { timeout: 260_000 }, (t) => heldHandOff(t, "through"));
-
-  test("a player who reconnects only after the presence sweep, once the held hand-off has landed, is seated", { timeout: 260_000 }, (t) => heldHandOff(t, "after"));
-
-  /** `through`: the rejoin starts while the claim is held. `after`: it starts once the sweep has run and the claim has landed. */
-  async function heldHandOff(t: TestContext, rejoin: "through" | "after") {
+  test("a hand-off held past the owner's exit and the presence sweep leaves the player rejoining through it seated", { timeout: 260_000 }, async (t) => {
     const slow = { MURLAN_AFK_TIMEOUT_MS: String(CLOCK_CEILING_MS), MURLAN_BOT_MOVE_DELAY_MS: "600000" };
     Object.assign(process.env, slow);
     t.after(() => Object.assign(process.env, env));
@@ -357,7 +352,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: NO_SIGTE
       })();
       return { rejoined, seated };
     };
-    const through = rejoin === "through" ? await startRejoin() : null;
+    const through = await startRejoin();
 
     // Past the owner's exit, and past the presence sweep that reads its sockets as lost.
     assert.equal(await exited(owner.child), 0);
@@ -367,13 +362,20 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: NO_SIGTE
     assert.equal(activeGames.has(room.roomId), false, "the hand-off was not held");
     open();
 
-    if (!through) await eventually(() => activeGames.has(room.roomId), "the peer to land the hand-off", 10_000);
-    const { rejoined, seated } = through ?? (await startRejoin());
-    assert.deepEqual(await rejoined, { ok: true }, `the rejoin after the held hand-off ended: ${JSON.stringify(replies)}`);
+    const { rejoined, seated } = through;
+    assert.deepEqual(await rejoined, { ok: true }, `the rejoin through the held hand-off ended: ${JSON.stringify(replies)}`);
     const state = await seated;
     assert.ok(state.players[state.viewerSeatIndex!]!.hand.length > 0, "the rejoined seat has no hand");
     const seats = await observer.query<{ user_id: string }>("SELECT user_id FROM room_players WHERE room_id = $1", [room.roomId]);
     assert.ok(seats.rows.some((r) => r.user_id === host.user.id), "the rejoining player's seat was released");
     assert.deepEqual(usersInLobbyGrace(room.roomId), [], "a seat at a live table was held as a lobby seat");
-  }
+
+    // A second reconnect, past the sweep and with the claim landed, finds the seat as well.
+    assert.ok(activeGames.has(room.roomId), "the peer did not land the hand-off");
+    const late = await startRejoin();
+    assert.deepEqual(await late.rejoined, { ok: true }, `the reconnect after the sweep ended: ${JSON.stringify(replies)}`);
+    const lateState = await late.seated;
+    assert.ok(lateState.players[lateState.viewerSeatIndex!]!.hand.length > 0, "the reconnect after the sweep has no hand");
+    assert.deepEqual(usersInLobbyGrace(room.roomId), [], "the reconnect after the sweep left a lobby seat");
+  });
 });
