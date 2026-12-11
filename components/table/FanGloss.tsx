@@ -1,7 +1,6 @@
 import React, { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
-import { SvgXml } from "react-native-svg";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { e2eMeasure } from "@/lib/e2eConfig";
 import { CardGloss } from "@/lib/theme";
@@ -56,7 +55,7 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
   const { track } = baked;
   const shapes = useMemo(() => silhouettes(cards, boxW, w, h), [cards, boxW, w, h]);
   const streaks = useMemo(() => placed.map((p) => streakPose(baked.ends, p, { w: w / s, h: h / s })), [baked, placed, w, h, s]);
-  const pictures = useMemo(() => [0, 1].map((end) => streakXml(end, shapes, cards, streaks, s, w, h, boxW, boxH)), [shapes, cards, streaks, s, w, h, boxW, boxH]);
+  const pictures = useMemo(() => [0, 1].map((end) => pictureOf(streakXml(end, shapes, cards, streaks, s, w, h, boxW, boxH))), [shapes, cards, streaks, s, w, h, boxW, boxH]);
   const spot = useMemo(() => spotOf(baked, placed, cards, shapes, s, w, h), [baked, placed, cards, shapes, s, w, h]);
   const motion = useMemo(
     () => (reduceMotion ? [] : [fadeA(track.sway, ambientHold?.(1)), track.keyframes, spotSlide(track.sway, spot.slide, s, spot.rot, ambientHold?.(1))].map((keyframes) => ambient({ keyframes, duration: track.duration }))),
@@ -119,18 +118,16 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
   const radius = CardGloss.spot.radius * s;
   return (
     <View testID="card-gloss" pointerEvents="none" style={[StyleSheet.absoluteFill, (live || gaveUp) && styles.live]} {...a11yHidden()}>
-      {pictures.map((xml, end) => (
+      {pictures.map((picture, end) => (
         <Animated.View key={end} ref={end ? fadeBNode : fadeANode} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: end ? lean : 1 - lean }, motion[end]]}>
           <View pointerEvents="none" style={tilt}>
-            <SvgXml xml={xml} width={boxW + 2 * w} height={boxH + 2 * w} style={{ position: "absolute", left: -w, top: -w }} />
+            <View pointerEvents="none" style={[{ position: "absolute", left: -w, top: -w, width: boxW + 2 * w, height: boxH + 2 * w }, picture]} />
           </View>
         </Animated.View>
       ))}
       <View pointerEvents="none" style={tilt}>
         <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: boxW, height: boxH, ...maskOf(shapes, boxW, boxH) }}>
-          <Animated.View ref={spotNode} pointerEvents="none" style={[{ position: "absolute", left: spot.x - radius, top: spot.y - radius, width: 2 * radius, height: 2 * radius, opacity: spot.alpha }, motion[2]]}>
-            <SvgXml xml={blobXml()} width={2 * radius} height={2 * radius} />
-          </Animated.View>
+          <Animated.View ref={spotNode} pointerEvents="none" style={[{ position: "absolute", left: spot.x - radius, top: spot.y - radius, width: 2 * radius, height: 2 * radius, opacity: spot.alpha }, BLOB, motion[2]]} />
         </View>
       </View>
     </View>
@@ -191,12 +188,17 @@ function spotOf({ ends, centre }: { ends: readonly [Shown, Shown]; centre: Shown
   };
 }
 
-const blobXml = () => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 2 2'><defs><radialGradient id='s' cx='0' cy='0' r='1' gradientUnits='userSpaceOnUse'>${stops(SPOT_STOPS)}</radialGradient></defs><circle r='1' fill='url(#s)'/></svg>`;
+const svgUrl = (svg: string) => `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+
+/** An SVG drawn as its box's background: one element the browser rasterises once, where the same SVG inline is an element per shape for style to walk. */
+const pictureOf = (svg: string): ViewStyle => ({ backgroundImage: svgUrl(svg), backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" }) as ViewStyle;
+
+const BLOB = pictureOf(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 2 2'><defs><radialGradient id='s' cx='0' cy='0' r='1' gradientUnits='userSpaceOnUse'>${stops(SPOT_STOPS)}</radialGradient></defs><circle r='1' fill='url(#s)'/></svg>`);
 
 /** The backs' silhouettes as a static CSS mask: the one clip that follows them, and that leaves the spot free to slide beneath it. */
 function maskOf(shapes: Shape[], boxW: number, boxH: number): ViewStyle {
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${boxW}' height='${boxH}'>${shapes.map((shape) => rect(shape.rect, "#000")).join("")}</svg>`;
-  return { maskImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, maskSize: "100% 100%", maskRepeat: "no-repeat" } as ViewStyle;
+  return { maskImage: svgUrl(svg), maskSize: "100% 100%", maskRepeat: "no-repeat" } as ViewStyle;
 }
 
 /** One end's streaks as a single picture: each back's band, in the back's own frame, masked by the backs painted over it. As XML, so that a rebake redraws one picture per end and no per-back element. */
