@@ -435,6 +435,7 @@ export function openPresenceStore({
   async function sweep(dead: string): Promise<void> {
     const users = await client.sMembers(key.users(dead));
     for (let i = 0; i < users.length; i += SWEEP_BATCH) {
+      if (!sweepsPeers) return;
       const batch = users.slice(i, i + SWEEP_BATCH);
       const took = await guard(
         [key.instance(dead), key.left(dead), ...batch.map(key.presence)],
@@ -476,7 +477,10 @@ export function openPresenceStore({
       // Every peer that saw it lapse can run this transaction; the one whose SREM removed it reports it.
       ([took]) => Number(took) === 1
     );
-    if (removed) gone(dead);
+    if (!removed) return;
+    // The SREM is the cluster's one report: an instance stopping meanwhile cannot wake what it owned, so it hands the report back.
+    if (!sweepsPeers) await client.sAdd(key.instances, dead);
+    else gone(dead);
   }
 
   function markEpoch(): Promise<unknown> {
@@ -531,6 +535,7 @@ export function openPresenceStore({
     const live = await liveAmong(members);
     const leaving = await leavingAmong(members, live);
     for (const member of members) {
+      if (!sweepsPeers) return;
       if (!live.has(member) && !leaving.has(member)) await sweep(member);
     }
   }
