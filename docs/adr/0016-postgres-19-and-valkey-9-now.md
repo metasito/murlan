@@ -66,7 +66,9 @@ The facts this record acts on, from `docs/research/2026-11-02-latest-stable/post
    - **Presence (#1893, #1894):** `presence:<userId>` is the string `<instance>|<socket>`. It is
      written with `SET` and removed with `DELIFEQ`. The table a socket sits at is that socket's
      own key, `table:<socketId>`. `instance-users:<instance>` is added to before the presence write
-     and removed from only after a `DELIFEQ` that returned 1, so it is always a superset. The
+     and removed from only after a `DELIFEQ` that returned 1, so it is always a superset. It maps
+     each account to its socket on that instance (#2217), so a sweep also finds the seat of an
+     account that reconnected elsewhere before it ran. The
      dead-instance sweep uses `DELIFEQ`'s reply as its claim, so each friend notice is sent once
      with no lock. Delivery reads every recipient with one `MGET`. No presence script exists.
    - **Rate limits:** `rate-limit-redis` stays. The live-count decrement stays a script, sent by

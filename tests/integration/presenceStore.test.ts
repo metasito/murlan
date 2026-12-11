@@ -80,7 +80,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
 
     const where = (await y.locate(["ana"], { tables: true })).get("ana");
     assert.deepEqual(where, { instance: y.id, socket: "sock-b", table: "room-1" });
-    assert.equal(await probe.sIsMember(c.key(`instance-users:${y.id}`), "ana"), 1);
+    assert.equal(await probe.hGet(c.key(`instance-users:${y.id}`), "ana"), "sock-b");
   });
 
   test("a clear by the socket the entry names removes it, and its instance stops listing the account", async () => {
@@ -92,7 +92,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     await eventually(async () => (await x.locate(["ben"])).has("ben"), "the entry");
     x.forget("ben", "sock-1");
     await eventually(async () => (await probe.exists(c.key("online:ben"))) === 0, "the entry to clear");
-    await eventually(async () => (await probe.sIsMember(c.key(`instance-users:${x.id}`), "ben")) === 0, "the listing to clear");
+    await eventually(async () => (await probe.hExists(c.key(`instance-users:${x.id}`), "ben")) === 0, "the listing to clear");
   });
 
   test("an entry whose instance has no liveness reads as offline", async () => {
@@ -549,7 +549,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
 
     await stalled.beat();
     await eventually(async () => (await a.locate(["dora"], { tables: true })).get("dora")?.table === "room-s", "the entry to come back");
-    assert.equal(await probe.sIsMember(c.key(`instance-users:${stalled.id}`), "dora"), 1);
+    assert.equal(await probe.hGet(c.key(`instance-users:${stalled.id}`), "dora"), "s-dora");
   });
 
   test("the social version moves with each change, and with the store's lifetime", async () => {
