@@ -230,12 +230,12 @@ export default function LobbyScreen() {
       {isLandscape ? (
         <View style={styles.landscapeBody}>
           <View style={styles.landscapeLeftCol}>
-            <ScrollView contentContainerStyle={styles.landscapeLeftScroll} showsVerticalScrollIndicator={false}>
+            <ScrollView contentContainerStyle={styles.landscapeLeftScroll}>
               {configSection}
             </ScrollView>
           </View>
           <View style={styles.landscapeRightCol} testID="lobby-right-col">
-            <ScrollView contentContainerStyle={styles.landscapeRightScroll} showsVerticalScrollIndicator={false}>
+            <ScrollView contentContainerStyle={styles.landscapeRightScroll}>
               {playerListSection}
             </ScrollView>
             <View style={[styles.landscapeStartWrap, { paddingBottom: bottomInset + Spacing.sm }]}>
