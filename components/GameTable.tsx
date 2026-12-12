@@ -490,7 +490,7 @@ export function GameTable({
     gameState.lastPlayedCombination,
     players
   );
-  const { float, raise: raiseFloat } = useTableFloat({
+  const { float, raise: raiseFloat, noteGone } = useTableFloat({
     gameState,
     error,
     autoPassed,
@@ -1151,6 +1151,7 @@ export function GameTable({
           at={{ x: anchors.pile.x, y: layout.floatTop }}
           beside={layout.floatBeside}
           between={{ ...layout.result, h: layout.handZone.y - layout.result.y }}
+          onNoteGone={noteGone}
           scale={scale}
           veiled={tableWithdrawn}
         />

@@ -62,16 +62,21 @@ describe('the float slot', () => {
     await r.unmount();
   });
 
-  it('holds a note for as long as it says, and speaks its title before its words', async () => {
+  it('holds a note for as long as it says, speaks its title before its words, and says when it has gone', async () => {
     const note = { type: 'game_info' as const, title: 'While you were away', hold: 4000 };
-    const r = await render(slot({ id: 1, kind: 'note', text: '+3 pts', live: true, note }));
+    const gone = jest.fn();
+    const r = await render(
+      <FloatSlot float={{ id: 1, kind: 'note', text: '+3 pts', live: true, note }} at={AT} beside={BESIDE} between={BETWEEN} onNoteGone={gone} scale={1} veiled={false} />
+    );
     // `getAnimatedStyle` walks every style value and trips on the undefined `height` of a plate sized by `minHeight`.
     const opacity = () => (screen.getByTestId('notice-tableNote', hidden).props.jestAnimatedStyle as { value: { opacity?: number } }).value.opacity;
     expect(liveRegion().props.accessibilityLabel).toBe('While you were away. +3 pts');
     await advance(enter + note.hold - 16);
     expect(opacity()).toBe(1);
+    expect(gone).not.toHaveBeenCalled();
     await advance(exit + 48);
     expect(opacity()).toBe(0);
+    expect(gone).toHaveBeenCalledTimes(1);
     await r.unmount();
   });
 
@@ -251,9 +256,18 @@ describe("a notification's note", () => {
     const take = jest.fn();
     const r = await hook(false, take);
     expect(r.result.current.float).toMatchObject({ kind: 'note', live: true, note: { title: AWAY.title } });
-    await advance(life(AWAY) - 1);
+    await advance(2 * life(AWAY));
     expect(take).not.toHaveBeenCalled();
-    await advance(1);
+    await act(async () => r.result.current.noteGone());
+    expect(take).toHaveBeenCalledWith(AWAY);
+    await r.unmount();
+  });
+
+  it('is done with once a later float replaces its note', async () => {
+    const take = jest.fn();
+    const r = await hook(false, take);
+    await act(async () => r.result.current.raise('reject', 'Not that'));
+    expect(r.result.current.float).toMatchObject({ kind: 'reject' });
     expect(take).toHaveBeenCalledWith(AWAY);
     await r.unmount();
   });

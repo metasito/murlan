@@ -11,6 +11,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg from "react-native-svg";
 import { a11yHidden } from "@/lib/a11y";
@@ -106,6 +107,7 @@ export function TableNotice<K extends NoticeKind>({
   shown = true,
   still = false,
   hold: readFor,
+  onGone,
   children,
 }: {
   kind: K;
@@ -118,6 +120,8 @@ export function TableNotice<K extends NoticeKind>({
   still?: boolean;
   /** A float held as long as its words take to read, in place of a mark's glance. */
   hold?: number;
+  /** Told on the JS thread once a held float has faded out, never if it is cut short. */
+  onGone?: () => void;
   children: ReactNode;
 }) {
   const shape: NoticeShape = NOTICES[kind].shape;
@@ -154,8 +158,11 @@ export function TableNotice<K extends NoticeKind>({
     const fadeIn = withTiming(1, { duration: enter, reduceMotion: ANSWERED });
     const entrance = arriving ? probed(fadeIn, probe, "enter") : fadeIn;
     const out = withTiming(0, { duration: exit, reduceMotion: ANSWERED });
+    const outThenGone = withTiming(0, { duration: exit, reduceMotion: ANSWERED }, (finished) => {
+      if (finished && onGone) scheduleOnRN(onGone);
+    });
     life.value = held !== null && shown
-      ? withSequence(ANSWERED, entrance, withTiming(1, { duration: held, reduceMotion: ANSWERED }), probed(out, probe, "exit", exited, mounted))
+      ? withSequence(ANSWERED, entrance, withTiming(1, { duration: held, reduceMotion: ANSWERED }), probed(outThenGone, probe, "exit", exited, mounted))
       : shown ? entrance : leaving ? probed(out, probe, "exit", exited, mounted) : out;
     if (shown) {
       risen.value = 0;
@@ -165,7 +172,7 @@ export function TableNotice<K extends NoticeKind>({
       cancelAnimation(life);
       cancelAnimation(risen);
     };
-  }, [shown, still, held, enter, exit, life, risen, kind, shape, src]);
+  }, [shown, still, held, enter, exit, life, risen, kind, shape, src, onGone]);
   useEffect(() => {
     mounted.current = true;
     return () => {

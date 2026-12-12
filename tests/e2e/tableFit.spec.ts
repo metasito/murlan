@@ -325,7 +325,8 @@ const OTHER_SEAT_AFK = "non risponde";
 /** playwright.config.ts `MURLAN_AFK_TIMEOUT_MS`. */
 const SERVER_AFK_MS = 30_000;
 const BANNER = '[data-testid="notification-banner"]';
-const NOTE = '[data-testid="notice-tableNote"]';
+/** Either shape of the table note: title over words, or one row. */
+const NOTE = '[data-testid^="notice-tableNote"]';
 
 interface Box {
   x: number;

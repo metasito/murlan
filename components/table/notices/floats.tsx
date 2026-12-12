@@ -84,12 +84,24 @@ export function ErrorToast({ text, scale }: { text: string; scale: number }) {
  * A notification the table says itself, between its pile and the hand where no seat is: its type's glyph, its
  * title, its words. `strip` is the room between the two, which picks title over words or one row.
  */
-export function TableNoteFloat({ note, text, scale, strip }: { note: FloatNote; text: string; scale: number; strip: { w: number; h: number } }) {
+export function TableNoteFloat({
+  note,
+  text,
+  scale,
+  strip,
+  onGone,
+}: {
+  note: FloatNote;
+  text: string;
+  scale: number;
+  strip: { w: number; h: number };
+  onGone?: () => void;
+}) {
   const tone = note.type === "game_error" ? "bad" : "neutral";
   const glyph = <NoticeIcon name={notificationGlyph(note.type)} />;
   if (tableNoteKind(strip.h, scale) === "tableNoteRow")
     return (
-      <TableNotice kind="tableNoteRow" tone={tone} scale={scale} hold={note.hold} room={strip.w}>
+      <TableNotice kind="tableNoteRow" tone={tone} scale={scale} hold={note.hold} room={strip.w} onGone={onGone}>
         {glyph}
         <NoticeText runtime>
           <NoticeText strong runtime>{note.title}</NoticeText>
@@ -98,7 +110,7 @@ export function TableNoteFloat({ note, text, scale, strip }: { note: FloatNote; 
       </TableNotice>
     );
   return (
-    <TableNotice kind="tableNote" tone={tone} scale={scale} hold={note.hold}>
+    <TableNotice kind="tableNote" tone={tone} scale={scale} hold={note.hold} onGone={onGone}>
       {glyph}
       <View style={styles.lines}>
         <NoticeText strong runtime>{note.title}</NoticeText>
@@ -118,6 +130,7 @@ export function FloatSlot({
   at,
   beside,
   between,
+  onNoteGone,
   scale,
   veiled,
 }: {
@@ -126,6 +139,8 @@ export function FloatSlot({
   beside: BesideGioca;
   /** The room between the pile's foot and the hand's top edge, which a note centres in. */
   between: { x: number; y: number; w: number; h: number };
+  /** The note has faded out, so the notification it says is done with. */
+  onNoteGone?: () => void;
   scale: number;
   veiled: boolean;
 }) {
@@ -147,7 +162,7 @@ export function FloatSlot({
           ) : float.kind === "toast" ? (
             <ErrorToast key={float.id} text={float.text} scale={scale} />
           ) : float.note ? (
-            <TableNoteFloat key={float.id} note={float.note} text={float.text} scale={scale} strip={between} />
+            <TableNoteFloat key={float.id} note={float.note} text={float.text} scale={scale} strip={between} onGone={onNoteGone} />
           ) : (
             <PassFloat key={float.id} text={float.text} scale={scale} />
           )}

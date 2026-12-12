@@ -7,7 +7,7 @@ import { viewerOwnsSeat } from "@/components/seatLayout";
 import { uiFeedback } from "@/lib/device/feedback";
 import { noticeDuration, type NotificationData } from "@/context/NotificationContext";
 import { floatLabels, nextFloat, raised, type Float } from "./floatModel";
-import { noticeTiming } from "./noticeModel";
+
 
 /**
  * The float over the pile: what each new state, refusal, auto-pass and notification for the table raises, and a
@@ -23,7 +23,7 @@ export function useTableFloat(i: {
   spectating: boolean;
   notice: NotificationData | null;
   takeNotice: (n: NotificationData) => void;
-}): { float: Float | null; raise: (kind: "reject", text: string) => void } {
+}): { float: Float | null; raise: (kind: "reject", text: string) => void; noteGone: () => void } {
   const { gameState, error, autoPassed, withdrawn, viewerSeat, spectating, notice, takeNotice } = i;
   const { t } = useTranslation();
   const shownNotice = withdrawn ? null : notice;
@@ -55,17 +55,18 @@ export function useTableFloat(i: {
     );
     if (shown !== float) setFloat(shown);
   }
-  useEffect(() => {
-    if (!shownNotice) return;
-    const { enter, exit } = noticeTiming("float", false);
-    const gone = setTimeout(() => takeNotice(shownNotice), enter + noticeDuration(shownNotice) + exit);
-    return () => clearTimeout(gone);
+  const noteGone = useCallback(() => {
+    if (shownNotice) takeNotice(shownNotice);
   }, [shownNotice, takeNotice]);
+  // A later float that replaces the note ends it as surely as its fade does.
+  useEffect(() => {
+    if (float?.kind !== "note") noteGone();
+  }, [float, noteGone]);
   const counted = useRef(autoPassed);
   useEffect(() => {
     if (autoPassed > counted.current) uiFeedback("warn");
     counted.current = autoPassed;
   }, [autoPassed]);
   const raise = useCallback((kind: "reject", text: string) => setFloat((standing) => raised(standing, kind, text)), []);
-  return { float, raise };
+  return { float, raise, noteGone };
 }
