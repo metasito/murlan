@@ -21,7 +21,7 @@ import { useOnlineConnection, useServerError } from "@/context/onlineGameHooks";
 import { ApiError, serverErrorMessage } from "@/lib/apiError";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, Font, IconSize, Spacing, FontSize, Opacity, pressDim, Radius, Reading, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { Colors, Font, IconSize, Spacing, FontSize, pressDim, Radius, Reading, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { MenuLayout, takesSlack } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { FormField, fieldStyles } from "@/components/FormField";
@@ -321,11 +321,7 @@ export default function FriendsScreen() {
               <Pressable
                 onPress={handleSearchUsername}
                 disabled={searchLoading || searchEmpty}
-                style={({ pressed }) => [
-                  styles.searchBtn,
-                  searchEmpty && styles.searchBtnIdle,
-                  pressed && { opacity: Opacity.pressed },
-                ]}
+                style={pressDim(styles.searchBtn, searchEmpty && styles.searchBtnIdle)}
                 accessibilityLabel={t("friends.searchButtonA11yLabel")}
                 {...a11yState({ role: "button", disabled: searchLoading || searchEmpty })}
               >

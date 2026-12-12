@@ -25,7 +25,7 @@ import { api } from "@/lib/query-client";
 import { reportablePlatform } from "@/lib/errorReporting";
 import { hapticsAvailable } from "@/lib/platform";
 import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, IconSize, Spacing, Radius, FontSize, Opacity, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, IconSize, Spacing, Radius, FontSize, Opacity, pressDim, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { SettingsRow, SettingsHairline } from "@/components/SettingsRow";
 import { MenuButton } from "@/components/MenuButton";
 import { keyboardBehavior } from "@/lib/device/keyboard";
@@ -284,7 +284,7 @@ export function SettingsModal({ visible, onClose }: Props) {
               accessibilityRole="button"
               accessibilityLabel={t("settings.closeA11yLabel")}
               hitSlop={Spacing.xs}
-              style={({ pressed }) => [styles.closeBtn, pressed && { opacity: Opacity.pressed }]}
+              style={pressDim(styles.closeBtn)}
             >
               <Ionicons name="close-outline" size={IconSize.l} color={Colors.text} {...a11yHidden()} />
             </Pressable>

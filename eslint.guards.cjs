@@ -97,16 +97,23 @@ function namesAttribute(element, attr) {
 
 /**
  * Whether a Pressable answers the finger: it starts its own press (`onPressIn`, as the table's keys do through
- * `usePressScale`), or its `style` is a function that reads `pressed`. A veil hidden from the a11y tree by
- * `{...a11yHidden()}` is not a control, so it owes none.
+ * `usePressScale`), or its `style` is a function whose body reads `pressed`, or `pressDim(...)`. A veil hidden from
+ * the a11y tree by a bare `{...a11yHidden()}` is not a control, so it owes none; `a11yHidden(flag)` hides only
+ * sometimes, so it does not count. The one other exemption is pinned to its site below.
  */
+const NO_HANDLER = /^(noop|nop|empty)$/i;
+const isFunction = (n) => n?.type === "ArrowFunctionExpression" || n?.type === "FunctionExpression";
 function answersPress(element, context) {
-  if (element.attributes.some((a) => a.type === "JSXSpreadAttribute" && a.argument.type === "CallExpression" && a.argument.callee.name === "a11yHidden")) return true;
-  if (element.attributes.some((a) => a.type === "JSXAttribute" && a.name.name === "onPressIn")) return true;
-  const style = element.attributes.find((a) => a.type === "JSXAttribute" && a.name.name === "style")?.value;
-  const fn = style?.type === "JSXExpressionContainer" ? style.expression : undefined;
+  const attr = (name) => element.attributes.find((a) => a.type === "JSXAttribute" && a.name.name === name)?.value;
+  if (element.attributes.some((a) => a.type === "JSXSpreadAttribute" && a.argument.type === "CallExpression" && a.argument.callee.name === "a11yHidden" && a.argument.arguments.length === 0)) return true;
+  // CardView answers a press by selecting: the card lifts in components/table/hand.tsx, and a fan of overlapped cards must not dim into its neighbours.
+  const file = context.filename.replace(/\\/g, "/");
+  if (file.endsWith("components/CardView.tsx") && element.attributes.some((a) => a.type === "JSXSpreadAttribute" && a.argument.type === "CallExpression" && a.argument.callee.name === "a11yHidden" && a.argument.arguments[0]?.name === "decorative")) return true;
+  const down = attr("onPressIn")?.expression;
+  if (down && (isFunction(down) ? !(down.body.type === "BlockStatement" && down.body.body.length === 0) : !(down.type === "Identifier" && NO_HANDLER.test(down.name)))) return true;
+  const fn = attr("style")?.expression;
   if (fn?.type === "CallExpression" && fn.callee.name === "pressDim") return true;
-  return (fn?.type === "ArrowFunctionExpression" || fn?.type === "FunctionExpression") && /\bpressed\b/.test(context.sourceCode.getText(fn.body));
+  return isFunction(fn) && context.sourceCode.getTokens(fn.body).some((t) => t.type === "Identifier" && t.value === "pressed");
 }
 
 const SCALERS = /^(tableFontSize|mockupPx)$/;
@@ -1523,24 +1530,31 @@ const GUARDS = [
   },
   {
     id: "press-feedback",
-    why: "A control that does not move under the finger reads as dead. Give the Pressable a `style` function that reads `pressed` (`pressDim(styles.row)` from lib/tokens.ts, or PressedFace for a button face), start its own press with `onPressIn` as the table's keys do (usePressScale in components/table/actions.tsx), or use MenuButton / IconButton. A full-screen veil is hidden from the a11y tree with `{...a11yHidden()}`.",
-    selector: "JSXOpeningElement[name.name=/^(Pressable|TouchableOpacity)$/]",
+    why: "A control that does not move under the finger reads as dead. Give the Pressable a `style` function that reads `pressed` (`pressDim(styles.row)` from lib/tokens.ts owns the dim, or PressedFace for a button face), start its own press with a real `onPressIn` as the table's keys do (usePressScale in components/table/actions.tsx), or use MenuButton / IconButton. A full-screen veil is hidden from the a11y tree with a bare `{...a11yHidden()}`.",
+    selector: "JSXOpeningElement[name.name=\"Pressable\"]",
     refine: (node, context) => !answersPress(node, context),
     files: DRAWN,
     plant: { file: "components/Plant.tsx", code: [
       "const a = <Pressable onPress={go} style={styles.row} />;",
       "const b = <Pressable onPress={go} style={({ pressed }) => [styles.row]} />;",
       "const c = <Pressable onPress={go} />;",
-      "const d = <TouchableOpacity onPress={go} style={styles.row} />;",
       "const e = <Pressable onPress={go} style={styles.row} {...rest} />;",
-    ].join("\n"), hits: 5 },
+      "const f = <Pressable onPress={go} style={styles.row} {...a11yHidden(flag)} />;",
+      "const g = <Pressable onPress={go} onPressIn={noop} style={styles.row} />;",
+      "const h = <Pressable onPress={go} onPressIn={() => {}} style={styles.row} />;",
+      "const i = <Pressable onPress={go} style={({ pressed: down }) => [styles.row /* pressed */]} />;",
+      "const j = <Pressable onPress={go} style={styles.row} {...a11yHidden(decorative)} />;",
+    ].join("\n"), hits: 9 },
     spare: [
+      { file: "components/CardView.tsx", code: "const a = <Pressable onPress={go} style={styles.row} {...a11yHidden(decorative)} />;" },
+    ].concat([
       "const a = <Pressable onPress={go} style={({ pressed }) => [styles.row, pressed && { opacity: Opacity.pressed }]} />;",
       "const b = <Pressable onPress={go} onPressIn={down} style={styles.row} />;",
       "const c = <Pressable onPress={close} style={StyleSheet.absoluteFill} {...a11yHidden()} />;",
       "const e = <Pressable onPress={go} style={pressDim(styles.row)} />;",
       "const d = <View style={styles.row} />;",
-    ].map((code) => ({ file: "components/Plant.tsx", code })),
+      "const f = <Pressable onPress={go} onPressIn={() => setDown(true)} style={styles.row} />;",
+    ].map((code) => ({ file: "components/Plant.tsx", code }))),
   },
   {
     id: "one-bake-context",
