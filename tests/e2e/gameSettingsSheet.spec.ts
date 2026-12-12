@@ -465,11 +465,11 @@ test("scrolled to its end, the settings list shows its last row whole under no f
     // Without this, the fade check below could pass on a list that never needed to scroll.
     const overflow = await rows.evaluate((el) => el.scrollHeight - el.clientHeight);
     if (overflow <= 1) failures.push(`${name}: the list does not overflow, so it cannot scroll (${await metrics()})`);
-    // The list can still grow as fonts and the slide-in settle, so each try wheels again.
-    const box = (await rows.boundingBox())!;
-    // Over the icon gutter, never a slider: at the centre a slider row can sit under the pointer and take the wheel.
-    await page.mouse.move(box.x + 12, box.y + box.height / 2);
+    // The sheet slides in and the list can still grow, so each try aims at where the list is now: a
+    // box read mid-slide is left of the sheet, and a wheel there lands on the table.
     await expect(async () => {
+      const box = (await rows.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.wheel(0, 2000);
       await expect(page.getByTestId("settings-rows-fade")).toHaveCount(0, { timeout: 1000 });
     })
