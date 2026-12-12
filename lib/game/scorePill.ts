@@ -114,14 +114,13 @@ export type MatchRating = { delta: number; rating?: number; provisionalLeft?: nu
 export interface MatchBoard<Actions, Rating> {
   winnerKeys: string[];
   actions: Actions;
-  winner: { name: string; mine: boolean; draw: boolean; race: string; total?: number; rating?: Rating; finish?: { place: number; of: number } };
+  winner: { name: string; mine: boolean; draw: boolean; total?: number; rating?: Rating; finish?: { place: number; of: number } };
 }
 
 export function matchBoardFor<Actions, Rating>(i: {
   standings: PillStandings;
   players: readonly { id: string; team?: string }[];
   winners: readonly string[];
-  score: { target: number; single?: boolean };
   actions: Actions;
   rating?: Rating;
   t: T;
@@ -131,7 +130,6 @@ export function matchBoardFor<Actions, Rating>(i: {
   const winnerKeys = i.winners.map((id) => (pill.teams ? (teamOf[id] ?? id) : id));
   const won = pill.rows.filter((row) => winnerKeys.includes(row.key));
   const lostAt = won.length > 0 && !won.some((row) => row.mine) ? pill.mine?.place : undefined;
-  const race = pillRace(i.score, t);
   return {
     winnerKeys,
     actions: i.actions,
@@ -139,7 +137,6 @@ export function matchBoardFor<Actions, Rating>(i: {
       name: won.map((row) => pillRowName(row, pill.teams, t)).join(" · "),
       mine: won.length === 1 && won[0].mine,
       draw: won.length > 1,
-      race,
       total: won.length === 1 ? won[0].total : undefined,
       rating: i.rating,
       finish: lostAt === undefined ? undefined : { place: lostAt, of: pill.rows.length },

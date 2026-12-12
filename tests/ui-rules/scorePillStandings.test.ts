@@ -175,18 +175,18 @@ describe("matchBoardFor", () => {
     viewerId: "player_0",
   });
 
-  test("a single winner is named, with the race and their total", () => {
-    const board = matchBoardFor({ standings: solo, players: four, winners: ["player_0"], score: { target: 21 }, actions, rating: 7, t });
+  test("a single winner is named, with their total", () => {
+    const board = matchBoardFor({ standings: solo, players: four, winners: ["player_0"], actions, rating: 7, t });
     assert.deepEqual(board, {
       winnerKeys: ["player_0"],
       actions,
-      winner: { name: playerLabel(true, "Arta", t), mine: true, draw: false, race: "scorePill.race(21)", total: 21, rating: 7, finish: undefined },
+      winner: { name: playerLabel(true, "Arta", t), mine: true, draw: false, total: 21, rating: 7, finish: undefined },
     });
   });
 
-  test("a draw names every winner and gives the race alone", () => {
-    const board = matchBoardFor({ standings: solo, players: four, winners: ["player_0", "player_2"], score: { target: 21 }, actions, t });
-    assert.deepEqual(board.winner, { name: `${playerLabel(true, "Arta", t)} · Besnik`, mine: false, draw: true, race: "scorePill.race(21)", total: undefined, rating: undefined, finish: undefined });
+  test("a draw names every winner and gives no total", () => {
+    const board = matchBoardFor({ standings: solo, players: four, winners: ["player_0", "player_2"], actions, t });
+    assert.deepEqual(board.winner, { name: `${playerLabel(true, "Arta", t)} · Besnik`, mine: false, draw: true, total: undefined, rating: undefined, finish: undefined });
   });
 
   test("a loss says where the viewer finished, and of how many", () => {
@@ -198,14 +198,14 @@ describe("matchBoardFor", () => {
       finishingOrder: [],
       viewerId: "player_0",
     });
-    const board = matchBoardFor({ standings, players: four, winners: ["player_1"], score: { target: 21 }, actions, t });
+    const board = matchBoardFor({ standings, players: four, winners: ["player_1"], actions, t });
     assert.deepEqual(board.winner.finish, { place: 3, of: 4 });
   });
 
   test("a draw the viewer is not in is a loss, and one with no winner says nothing of a finish", () => {
-    const lost = matchBoardFor({ standings: solo, players: four, winners: ["player_2", "player_1"], score: { target: 21 }, actions, t });
+    const lost = matchBoardFor({ standings: solo, players: four, winners: ["player_2", "player_1"], actions, t });
     assert.deepEqual(lost.winner.finish, { place: 1, of: 4 });
-    const none = matchBoardFor({ standings: solo, players: four, winners: [], score: { target: 21 }, actions, t });
+    const none = matchBoardFor({ standings: solo, players: four, winners: [], actions, t });
     assert.equal(none.winner.finish, undefined);
   });
 
@@ -224,23 +224,16 @@ describe("matchBoardFor", () => {
       finishingOrder: [],
       viewerId: "player_1",
     });
-    const board = matchBoardFor({ standings, players, winners: ["player_0", "player_2"], score: { target: 21 }, actions, t });
+    const board = matchBoardFor({ standings, players, winners: ["player_0", "player_2"], actions, t });
     assert.deepEqual(board.winnerKeys, ["A", "A"]);
     assert.deepEqual(board.winner, {
       name: "lobby.team(A)",
       mine: false,
       draw: false,
-      race: "scorePill.race(21)",
       total: 21,
       rating: undefined,
       finish: { place: 2, of: 2 },
     });
-  });
-
-  test("a single round names the format instead of a race", () => {
-    const board = matchBoardFor({ standings: solo, players: four, winners: ["player_1"], score: { target: 21, single: true }, actions, t });
-    assert.deepEqual([board.winner.race, board.winner.total], ["result.singleRoundFormat", 12]);
-    assert.equal(board.winner.mine, false);
   });
 
   test("the board's header and its winner come from the calls the rows use: one name per row, the viewer's too", () => {
@@ -249,7 +242,7 @@ describe("matchBoardFor", () => {
     const mine = solo.rows.find((r) => r.mine)!;
     assert.equal(pillRowName(mine, false, t), playerLabel(true, "Arta", t));
     assert.equal(mine.initial, "A");
-    const board = matchBoardFor({ standings: solo, players: four, winners: ["player_0"], score: { target: 21 }, actions, t });
+    const board = matchBoardFor({ standings: solo, players: four, winners: ["player_0"], actions, t });
     assert.equal(board.winner.name, pillRowName(mine, false, t));
     assert.equal(pillRowName({ ...mine, name: "B" }, true, t), "lobby.team(B)");
   });

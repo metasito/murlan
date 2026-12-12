@@ -526,7 +526,6 @@ export function GameTable({
           standings: pillStandings,
           players,
           winners: matchWinners ?? [],
-          score: matchScore,
           actions: matchActions,
           rating: matchRating,
           t,
