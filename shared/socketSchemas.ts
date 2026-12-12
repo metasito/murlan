@@ -72,7 +72,7 @@ export const RoomStartSchema = z
     z.object({
       fillWithBots: z.boolean().optional(),
       botPersonality: BotPersonalitySchema.optional(),
-      matchLength: matchLengthSchema.optional(),
+      matchLength: z.optional(matchLengthSchema),
     }),
   ])
   .transform((v) => v ?? {});
