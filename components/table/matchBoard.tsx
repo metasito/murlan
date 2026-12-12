@@ -4,6 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { TableText } from "./TableText";
 import { Colors, Font, FontSize, Gradient, IconSize, PressedFace, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, Type, withAlpha } from "@/lib/theme";
+import type { MatchRating } from "@/lib/game/scorePill";
 import { tn, useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { positionLabel } from "@/lib/placement";
@@ -28,7 +29,7 @@ export interface MatchWinner {
   finish?: { place: number; of: number };
 }
 
-export type MatchRating = { delta: number; rating?: number; provisionalLeft?: number } | { notRecorded: true };
+export type { MatchRating };
 
 export interface MatchBoardActions {
   onHome: () => void;

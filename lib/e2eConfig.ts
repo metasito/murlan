@@ -4,7 +4,7 @@
 // Relative imports and no `react-native`: `node --test` loads it (tests/tooling/e2eConfig.test.ts), so a
 // platform is handed in by the caller rather than read here.
 import type { ExchangeHold } from "./game/sharedGameFlow.ts";
-import type { MatchRating } from "../components/table/matchBoard.tsx";
+import type { MatchRating } from "./game/scorePill.ts";
 import { E2E_MATCH_RATING_KEY, E2E_REAL_EXCHANGE_KEY, E2E_SUSPEND_BOT_KEY } from "./storageKeys.ts";
 
 export const E2E_FAST = process.env.EXPO_PUBLIC_E2E_FAST === "1";

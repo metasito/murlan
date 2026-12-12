@@ -108,6 +108,8 @@ export function scorePillStandings({
   return { teams, rows, mine: mine ? { total: mine.total, place: mine.place } : null };
 }
 
+export type MatchRating = { delta: number; rating?: number; provisionalLeft?: number } | { notRecorded: true };
+
 /** What the pill shows once it becomes the match's board; the actions and the rating pass through untouched. */
 export interface MatchBoard<Actions, Rating> {
   winnerKeys: string[];
