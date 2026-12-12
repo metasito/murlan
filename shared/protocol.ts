@@ -9,7 +9,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 27;
+export const PROTOCOL_VERSION = 28;
 export const MIN_PROTOCOL_VERSION = 27;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -76,6 +76,9 @@ export interface ServerPayload {
   params?: TranslationParams;
 }
 
+/** `graceMs` is how long the answering server holds a seat dropped mid-round; an older server omits it. */
+export type RejoinRefusal = ServerPayload & { roomId?: string; graceMs?: number };
+
 interface SeatEvent {
   userId: string;
   username: string;
@@ -126,7 +129,7 @@ export interface ServerToClientEvents {
   "game:player_reconnected": (seat: MaybeSeated & ServerPayload) => void;
   /** To the reclaiming player alone, once the reclaim is applied, and only when something changed; it may arrive before that table's `game:state`. */
   "game:away_summary": (summary: AwaySummary) => void;
-  "game:rejoin_failed": (refusal: ServerPayload & { roomId?: string }) => void;
+  "game:rejoin_failed": (refusal: RejoinRefusal) => void;
   "game:reaction": (reaction: { emoji: string; fromSeat: number; username: string }) => void;
   "game:error": (error: ServerPayload) => void;
   "room:error": (error: ServerPayload) => void;

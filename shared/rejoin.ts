@@ -54,10 +54,10 @@ const RETRY_SPACING_MS = [2_000, 4_000, 8_000, 15_000] as const;
 
 /**
  * The wait before a rejoin run's `step`th re-ask, `elapsedMs` after the run began, or undefined once
- * that ask's answer, due within `answerMs`, could land more than a grace after the run began. The
+ * that ask's answer, due within `answerMs`, could land more than `graceMs` after the run began. The
  * client never learns when the server's grace started, so this bounds the run, not the grace.
  */
-export function rejoinRetryIn(step: number, elapsedMs: number, answerMs: number): number | undefined {
+export function rejoinRetryIn(step: number, elapsedMs: number, answerMs: number, graceMs: number): number | undefined {
   const wait = RETRY_SPACING_MS[Math.min(step, RETRY_SPACING_MS.length - 1)]!;
-  return elapsedMs + wait + answerMs <= DISCONNECT_GRACE_MS ? wait : undefined;
+  return elapsedMs + wait + answerMs <= graceMs ? wait : undefined;
 }
