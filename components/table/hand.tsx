@@ -809,6 +809,7 @@ export const StraightHand = React.memo(function StraightHand({
   const sliding = useSharedValue(false);
   const slideOn = useSharedValue(true);
   const slid = useSharedValue<string[]>([]);
+  const slideAt = useSharedValue<number | null>(null);
   // 0 under the finger, 1 arrived in its slot. The flight it drives is the
   // *only* thing waiting on it: the reorder itself lands on a timer of the same
   // length, so a spring that never reaches rest — which `Motion.spring.pickup`
@@ -1037,6 +1038,15 @@ export const StraightHand = React.memo(function StraightHand({
     slid.value = [...slid.value, id];
     if (shownIds.value.includes(id) !== slideOn.value) tapSelection(id);
   };
+  // A move sample can land strips past the last one on a fast flick; every card between was crossed.
+  const slideTo = (i: number | null) => {
+    'worklet';
+    if (i === null) return;
+    const from = slideAt.value ?? i;
+    const dir = i >= from ? 1 : -1;
+    for (let k = from; k !== i + dir; k += dir) slideOver(k);
+    slideAt.value = i;
+  };
 
   const drag = usePanGesture({
     // One finger owns the drag. A second one anywhere would otherwise rewrite
@@ -1060,6 +1070,7 @@ export const StraightHand = React.memo(function StraightHand({
       panFrom.value = pan.value;
       sliding.value = false;
       slid.value = [];
+      slideAt.value = null;
       if (!canReorder) return;
       armed.value = true;
       scheduleOnRN(armHold);
@@ -1072,7 +1083,7 @@ export const StraightHand = React.memo(function StraightHand({
       const dx = touch.x - grabX.value;
       const dy = touch.y - grabY.value;
       if (sliding.value) {
-        slideOver(fingerOn(touch.x, touch.y));
+        slideTo(fingerOn(touch.x, touch.y));
         return;
       }
       if (holding.value) {
@@ -1102,8 +1113,8 @@ export const StraightHand = React.memo(function StraightHand({
           sliding.value = true;
           const first = fingerOn(grabX.value, grabY.value) ?? fingerOn(touch.x, touch.y);
           slideOn.value = first === null || !shownIds.value.includes(strips.ids[first]);
-          slideOver(first);
-          slideOver(fingerOn(touch.x, touch.y));
+          slideTo(first);
+          slideTo(fingerOn(touch.x, touch.y));
         }
       }
     },

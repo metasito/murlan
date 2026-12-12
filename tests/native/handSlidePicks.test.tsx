@@ -74,6 +74,11 @@ describe('a finger sliding along a hand that does not scroll', () => {
     expect(await slide(600, [ids[0], ids[2]], mid.slice(0, 4))).toEqual([ids[0], ids[2]]);
   });
 
+  it('picks the cards a fast move jumps over between two samples', async () => {
+    const mid = middles(600);
+    expect(await slide(600, [], [mid[0], mid[1], mid[4], mid[7]])).toEqual(ids.slice(0, 8));
+  });
+
   it('is still a press below the drag slop', async () => {
     const mid = middles(600);
     expect(await slide(600, [], [mid[0], mid[0] + 4])).toEqual([]);
