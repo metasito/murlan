@@ -582,9 +582,38 @@ export function applyMove(state: GameState, seat: number, move: Move): MoveResul
 // Handles any hand size by enumerating by combination structure,
 // not bitmask, so no hand size is a special case.
 
+/** One play per type, length and strength; which cards of the hand can be played is `cardIdsInLegalPlays`. */
 export function getAllValidPlays(hand: Card[], demand: TableDemand): Combination[] {
-  const lastPlayed = demand.toBeat;
-  const requireCard = demand.mustInclude ?? undefined;
+  return validPlays(hand, demand.toBeat, demand.mustInclude ? [demand.mustInclude] : []);
+}
+
+/** Turn-blind, as `getAllValidPlays` is: whether the seat is on move stays the caller's to ask. */
+export function cardIdsInLegalPlays(hand: Card[], demand: TableDemand): Set<string> {
+  const required = demand.mustInclude ? [demand.mustInclude] : [];
+  const held = new Set(validPlays(hand, demand.toBeat, required).flatMap((play) => play.cards.map((card) => card.id)));
+  for (const card of hand) {
+    if (!held.has(card.id) && validPlays(hand, demand.toBeat, [...required, card]).length > 0) held.add(card.id);
+  }
+  return held;
+}
+
+/**
+ * The legal plays that hold the touched card, for a second tap to walk through: fewer cards first,
+ * then lower strength, bombs last, so the touched card's single leads when it is legal. Empty when
+ * the card is not in the hand or nothing legal holds it; a pass is never an option. Turn-blind, as
+ * `getAllValidPlays` is.
+ */
+export function completionsAround(hand: Card[], demand: TableDemand, touchedId: string): Combination[] {
+  const touched = hand.find((card) => card.id === touchedId);
+  if (!touched) return [];
+  const required = demand.mustInclude ? [demand.mustInclude, touched] : [touched];
+  const bombLast = (play: Combination) => (play.type === "bomb" ? 1 : 0);
+  return validPlays(hand, demand.toBeat, required).sort(
+    (a, b) => bombLast(a) - bombLast(b) || a.cards.length - b.cards.length || a.strength - b.strength
+  );
+}
+
+function validPlays(hand: Card[], lastPlayed: Combination | null, required: Card[]): Combination[] {
   const plays: Combination[] = [];
   const seen = new Set<string>();
 
@@ -594,7 +623,7 @@ export function getAllValidPlays(hand: Card[], demand: TableDemand): Combination
   // makes that hold for the arms not yet written.
   function tryAdd(selected: Card[]): void {
     if (!selected.length) return;
-    if (requireCard && !selected.some((c) => c.id === requireCard.id)) return;
+    if (!required.every((r) => selected.some((c) => c.id === r.id))) return;
     const combo = buildCombination(selected);
     if (!combo || !canPlay(combo, lastPlayed)) return;
     const key = `${combo.type}:${combo.cards.length}:${combo.strength}`;
@@ -641,13 +670,13 @@ export function getAllValidPlays(hand: Card[], demand: TableDemand): Combination
   // plain straight — but an all-one-suit pick would classify as ROYAL, so a
   // mixed-suit card is preferred. Royal straights are enumerated per suit.
   for (const groups of enumerateStraightWindows(nj)) {
-    tryAdd(selectStraightCards(groups, requireCard));
+    tryAdd(selectStraightCards(groups, required));
   }
   for (const suit of SUITS) {
     const suited = nj.filter((c) => c.suit === suit);
     if (suited.length < STRAIGHT_MIN_LEN) continue;
     for (const groups of enumerateStraightWindows(suited)) {
-      tryAdd(selectStraightCards(groups, requireCard));
+      tryAdd(selectStraightCards(groups, required));
     }
   }
 
@@ -700,24 +729,20 @@ function* enumerateStraightWindows(cards: Card[]): Generator<Card[][]> {
 }
 
 /**
- * Picks one card per straight position. `requireCard` (the forced 3♠ opening)
- * wins its position outright. Otherwise a mixed-suit selection is preferred so
- * the play is a plain straight; the all-one-suit variants are produced by the
- * per-suit royal pass instead.
+ * Picks one card per straight position. A `required` card (the 3♠ opening, or
+ * the card a query asks about) wins its position outright.
+ * Otherwise a mixed-suit selection is preferred so the play is a plain
+ * straight; the all-one-suit variants are produced by the per-suit royal pass
+ * instead.
  */
-function selectStraightCards(groups: Card[][], requireCard?: Card): Card[] {
-  const picked = groups.map((group) => {
-    if (requireCard) {
-      const forced = group.find((c) => c.id === requireCard.id);
-      if (forced) return forced;
-    }
-    return group[0];
-  });
+function selectStraightCards(groups: Card[][], required: Card[]): Card[] {
+  const isRequired = (card: Card) => required.some((r) => r.id === card.id);
+  const picked = groups.map((group) => group.find(isRequired) ?? group[0]);
 
   const suit = picked[0].suit;
   if (picked.every((c) => c.suit === suit)) {
     for (let i = 0; i < groups.length; i++) {
-      if (requireCard && picked[i].id === requireCard.id) continue;
+      if (isRequired(picked[i])) continue;
       const alt = groups[i].find((c) => c.suit !== suit);
       if (alt) {
         picked[i] = alt;
