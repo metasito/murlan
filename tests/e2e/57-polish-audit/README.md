@@ -98,9 +98,9 @@ beside it leaves uncovered. It is not `table.txt`'s `card`, which is a card on t
 
 | Viewport | Table | `handSlot` | `emptyBand` at the audit | after #586 |
 | --- | --- | --- | --- | --- |
-| 568×320 | 452×309 | 30×90 | 94 | 94.5 |
-| 844×390 | 728×377 | 44×111 | 114 | 112.4 |
-| 956×440 | 839×425 | 49×125 | 130 | 126.7 |
+| 568×320 | 452×309 | 25×90 | 94 | 94.5 |
+| 844×390 | 728×377 | 49×111 | 114 | 112.4 |
+| 956×440 | 839×425 | 55×125 | 130 | 126.7 |
 | 1112×834 | 890×806 | 33×232 | 270 | 254.8 |
 
 - **Finding 3 applies to the online table.** 270px of the tablet's 806px table is the band
