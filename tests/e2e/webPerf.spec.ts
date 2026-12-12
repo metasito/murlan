@@ -83,6 +83,14 @@ interface FrameReport extends Partial<RenderReport> {
 // 3x draws about four frames a second, under every window's floor, so PERF_SKIA records at 1x.
 test.use({ reducedMotion: "no-preference", deviceScaleFactor: SKIA ? 1 : 3 });
 
+// A Playwright trace snapshots the whole document at every action, in the page being measured.
+test.beforeEach(() => {
+  const { trace, video } = test.info().project.use;
+  const mode = (setting: unknown) => (typeof setting === "object" && setting !== null ? (setting as { mode?: string }).mode : setting);
+  expect(mode(trace) ?? "off", "the recorder runs with Playwright's trace on, which costs the page it measures").toBe("off");
+  expect(mode(video) ?? "off", "the recorder runs with Playwright's video on").toBe("off");
+});
+
 const PHONE_VIEWPORT = { width: 874, height: 402 };
 /** Lighthouse's mobile CPU preset. */
 const PHONE_CPU_RATE = 4;
