@@ -597,6 +597,21 @@ export function cardIdsInLegalPlays(hand: Card[], demand: TableDemand): Set<stri
   return held;
 }
 
+/**
+ * The legal plays that hold the touched card, for a second tap to walk through: straights first
+ * (plain before royal), then fewer cards, then lower strength. Empty when the card is not in the
+ * hand or nothing legal holds it; a pass is never an option. Turn-blind, as `getAllValidPlays` is.
+ */
+export function completionsAround(hand: Card[], demand: TableDemand, touchedId: string): Combination[] {
+  const touched = hand.find((card) => card.id === touchedId);
+  if (!touched) return [];
+  const required = demand.mustInclude ? [demand.mustInclude, touched] : [touched];
+  const rank = (play: Combination) => (play.type === "straight" ? 0 : play.type === "royal_straight" ? 1 : 2);
+  return validPlays(hand, demand.toBeat, required).sort(
+    (a, b) => rank(a) - rank(b) || a.cards.length - b.cards.length || a.strength - b.strength
+  );
+}
+
 function validPlays(hand: Card[], lastPlayed: Combination | null, required: Card[]): Combination[] {
   const plays: Combination[] = [];
   const seen = new Set<string>();
