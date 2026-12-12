@@ -85,6 +85,9 @@ function keepingRoyals(plays: Combination[], hand: Card[], legalLead: Combinatio
   return [...free, ...plays.filter((p) => p.type === "royal_straight")];
 }
 
+/** While every opponent holds at least this many cards the round is young: a royal is kept, not spent on a lone answer. */
+const EARLY_ROUND_OPPONENT_CARDS = 14;
+
 function scorePlayForDump(play: Combination): number {
   const cardCount = play.cards.length;
   const hasHighCards = play.cards.some((c) => c.rank === "2" || c.isJoker);
@@ -300,6 +303,10 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
   const diff = personality.difficulty;
   const myCards = hand.length;
   const minOpponent = Math.min(...view.opponentHandCounts);
+
+  if (!isNewTrick && minOpponent >= EARLY_ROUND_OPPONENT_CARDS && plays.every((p) => p.type === "royal_straight")) {
+    return null;
+  }
 
   const knownCard =
     knownOpponentCard && isExchangeCardStillOut(knownOpponentCard, playedRanks, hand)

@@ -65,6 +65,34 @@ test("an opening 3 of spades inside the royal leads without spending the royal",
   }
 });
 
+const onlyAnswerIsRoyal = () => {
+  const top = buildCombination([c("4", "hearts"), c("5", "hearts"), c("6", "hearts"), c("7", "hearts"), c("8", "clubs")])!;
+  const hand = [...royalSpades, c("9", "hearts"), c("J", "diamonds")];
+  return { top, hand };
+};
+
+test("with every opponent holding 14+ cards a royal that is the only answer is kept", () => {
+  const { top, hand } = onlyAnswerIsRoyal();
+  for (const personality of BOT_PERSONALITIES) {
+    for (const rngValue of [0, 0.5, 0.99]) {
+      const choice = choose(hand, personality.id, rngValue, { toBeat: top, opponentHandCounts: [14, 15, 16] });
+      assert.equal(choice, null, `${personality.id} at ${rngValue}`);
+    }
+  }
+});
+
+test("a royal that is the only answer is played once an opponent is under 14 cards", () => {
+  const { top, hand } = onlyAnswerIsRoyal();
+  const choice = choose(hand, "besnik", 0.5, { toBeat: top, opponentHandCounts: [13, 15, 16] });
+  assert.equal(choice?.type, "royal_straight");
+});
+
+test("a royal that empties the hand is played however many cards the opponents hold", () => {
+  const { top } = onlyAnswerIsRoyal();
+  const choice = choose(royalSpades, "besnik", 0.5, { toBeat: top, opponentHandCounts: [14, 15, 16] });
+  assert.equal(choice?.type, "royal_straight");
+});
+
 test("a forced split spends a card of the royal, not the whole royal", () => {
   const hand = [...royalSpades, c("4", "diamonds")];
   const top = buildCombination([c("4", "hearts")])!;
