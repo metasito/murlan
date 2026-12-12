@@ -4,7 +4,7 @@ import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { E2E_REAL_EXCHANGE_KEY, E2E_SUSPEND_BOT_KEY } from "../../lib/storageKeys.ts";
+import { E2E_MATCH_RATING_KEY, E2E_REAL_EXCHANGE_KEY, E2E_SUSPEND_BOT_KEY } from "../../lib/storageKeys.ts";
 import { trackedFiles } from "../helpers/trackedFiles.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -48,7 +48,7 @@ describe("storedFlag", () => {
     const config = await built(false);
     assert.equal(config.storedFlag(E2E_SUSPEND_BOT_KEY), false);
     assert.equal(config.storedFlag(E2E_REAL_EXCHANGE_KEY), false);
-    assert.deepEqual(config.e2e, { suspendBot: false, realExchange: false });
+    assert.deepEqual(config.e2e, { suspendBot: false, realExchange: false, matchRating: undefined });
     assert.equal(reads, 0, "the build gate must short-circuit before the store is read");
   });
 
@@ -73,9 +73,9 @@ describe("storedFlag", () => {
 });
 
 test("the knobs read the keys the harness writes, once, as the bundle evaluates", async () => {
-  stubStorage((key) => (key === E2E_REAL_EXCHANGE_KEY ? "1" : null));
+  stubStorage((key) => (key === E2E_REAL_EXCHANGE_KEY ? "1" : key === E2E_MATCH_RATING_KEY ? '{"delta":-9}' : null));
   const { e2e } = await built(true);
-  assert.deepEqual(e2e, { suspendBot: false, realExchange: true });
+  assert.deepEqual(e2e, { suspendBot: false, realExchange: true, matchRating: { delta: -9 } });
 });
 
 describe("the platform-shaped knobs", () => {

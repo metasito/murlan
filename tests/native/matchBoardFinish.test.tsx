@@ -5,10 +5,11 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { MatchBoardButtons, MatchWinnerBox, matchWinnerSpoken, type MatchWinner } from '@/components/table/matchBoard';
+import { PressedFace } from '@/lib/theme';
 import { t } from '@/lib/i18n';
 
 const HIDDEN = { includeHiddenElements: true };
-const lost = (place: number, of: number): MatchWinner => ({ name: 'Luan', mine: false, draw: false, line: 'Race to 21 · 21', finish: { place, of } });
+const lost = (place: number, of: number): MatchWinner => ({ name: 'Luan', mine: false, draw: false, race: 'Race to 21', total: 21, finish: { place, of } });
 
 describe('the match board, lost', () => {
   it.each([
@@ -23,7 +24,7 @@ describe('the match board, lost', () => {
   });
 
   it('says nothing of a finish on a win', async () => {
-    await render(<MatchWinnerBox winner={{ name: 'Ana', mine: true, draw: false, line: 'Race to 21 · 21' }} unit={1} height={252} />);
+    await render(<MatchWinnerBox winner={{ name: 'Ana', mine: true, draw: false, race: 'Race to 21', total: 21 }} unit={1} height={252} />);
     expect(screen.queryByTestId('match-finish', HIDDEN)).toBeNull();
   });
 });
@@ -43,6 +44,31 @@ describe('the match board keys', () => {
     expect(labels.every((s) => s.textTransform === 'uppercase' && Number(s.letterSpacing) > 0)).toBe(true);
     const order = screen.getAllByRole('button', HIDDEN).map((b) => b.props.testID);
     expect(order).toEqual(['btn-home', 'btn-new-match']);
+  });
+});
+
+describe('the match board keys under a finger', () => {
+  const faceStyle = (i: number) => StyleSheet.flatten(screen.getAllByTestId('board-key-face', HIDDEN)[i].props.style);
+
+  it('take the menu buttons\' pressed face while down, and give it back on release', async () => {
+    await render(<MatchBoardButtons actions={{ onHome: () => {}, again: { onPress: () => {}, testID: 'btn-new-match' } }} unit={1} live />);
+    const rest = [faceStyle(0).backgroundColor, faceStyle(1).backgroundColor];
+    await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressIn');
+    expect(faceStyle(0).backgroundColor).toBe(PressedFace.secondary.backgroundColor);
+    expect(faceStyle(0).borderColor).toBe(PressedFace.secondary.borderColor);
+    await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressOut');
+    expect(faceStyle(0).backgroundColor).toBe(rest[0]);
+    await fireEvent(screen.getByTestId('btn-new-match', HIDDEN), 'pressIn');
+    expect(faceStyle(1).backgroundColor).toBe(PressedFace.primary.backgroundColor);
+    await fireEvent(screen.getByTestId('btn-new-match', HIDDEN), 'pressOut');
+    expect(faceStyle(1).backgroundColor).toBe(rest[1]);
+  });
+
+  it('show nothing while the board is not live', async () => {
+    await render(<MatchBoardButtons actions={{ onHome: () => {}, again: null }} unit={1} live={false} />);
+    const rest = faceStyle(0).backgroundColor;
+    await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressIn');
+    expect(faceStyle(0).backgroundColor).toBe(rest);
   });
 });
 
