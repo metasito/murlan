@@ -7,7 +7,7 @@ import { NOTICE_GALLERY, type NoticeFixture } from "@/components/table/notices/g
 import type { NoticeKind } from "@/components/table/noticeModel";
 import { NoticeSource } from "@/components/table/TableNotice";
 import type { GameState } from "@/lib/game/gameEngine";
-import { Colors, FontSize, Layer, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, FontSize, Layer, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { feltOnly, legibilityRing, pixelsPerPt } from "@/components/table/legibilityRing";
 import { benchHandles, diag } from "@/lib/diagnostics";
 import { LAMP_SIDES, annulusLuminance, type LampSide } from "@/lib/diagnostics/lampLegibility";
@@ -273,7 +273,7 @@ export function BenchScreen() {
         />
       ) : (
         <ScrollView contentContainerStyle={styles.page}>
-          <Pressable accessibilityRole="button" onPress={() => void run(undefined, true)} style={styles.button}>
+          <Pressable accessibilityRole="button" onPress={() => void run(undefined, true)} style={pressDim(styles.button)}>
             <Text style={styles.text}>{COPY.runAll}</Text>
           </Pressable>
           {refused !== null ? (

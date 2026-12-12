@@ -41,6 +41,7 @@ import {
   Gradient,
   Layer,
   motionMs,
+  Opacity,
   TeamColor,
   TEAM_RING,
   type Team,
@@ -167,6 +168,7 @@ export function ScorePill({
     }
   );
   const held = useDerivedValue(() => ({ ...anchor, fit: fit.value }));
+  const [down, setDown] = useState(false);
   const [boardFilled, setBoardFilled] = useState(false);
   const [actionsLive, setActionsLive] = useState(false);
   useAnimatedReaction(
@@ -272,6 +274,8 @@ export function ScorePill({
         <Pressable
           testID="score-pill"
           onPress={onPress}
+          onPressIn={() => setDown(true)}
+          onPressOut={() => setDown(false)}
           accessibilityLabel={label}
           {...a11yState({ role: "button", expanded: open })}
           style={StyleSheet.absoluteFill}
@@ -279,7 +283,7 @@ export function ScorePill({
       )}
       <Animated.View pointerEvents="none" style={[styles.shadow, shadowOf(PILL_SHADOW.rest), pillStyle]} />
       <Animated.View pointerEvents="none" style={[styles.shadow, shadowOf(PILL_SHADOW.lifted), pillStyle, liftStyle]} />
-      <Animated.View testID="score-pill-plate" pointerEvents="none" style={[styles.pill, pillStyle]}>
+      <Animated.View testID="score-pill-plate" pointerEvents="none" style={[styles.pill, pillStyle, down && !boarding && { opacity: Opacity.pressed }]}>
         <Animated.View testID="score-pill-board-floor" style={[StyleSheet.absoluteFill, styles.boardFloor, boardFloorStyle]} />
         <LinearGradient
           colors={[Colors.scorePillTop, Colors.scorePillFoot, Colors.scorePillFoot]}

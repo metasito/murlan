@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ComponentProps, type RefObj
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { Layer, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Layer, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { OPENING_NOTICE_MS } from "@/lib/timeline/turnGates";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState, A11yStatus } from "@/lib/a11y";
@@ -230,7 +230,7 @@ export function RoundResultNote({
       {onContinue ? (
         <Pressable
           testID="round-result-continue"
-          style={styles.reach}
+          style={pressDim(styles.reach)}
           // Only a touch passes here, after the table's own capture: a key or a screen reader presses without one.
           onStartShouldSetResponderCapture={() => {
             spent.current = touchSpent?.current ?? false;

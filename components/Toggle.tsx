@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet } from "react-native";
-import { Opacity, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Opacity, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { a11yState, useA11yHint } from "@/lib/a11y";
 
@@ -35,11 +35,7 @@ export function Toggle({
         accessibilityLabel={a11yLabel}
         {...a11yState({ role: "switch", checked: value, disabled })}
         {...hint.props}
-        style={({ pressed }) => [
-          styles.control,
-          disabled && styles.disabled,
-          pressed && styles.pressed,
-        ]}
+        style={pressDim(styles.control, disabled && styles.disabled)}
       >
         <SwitchVisual on={value} />
       </Pressable>
@@ -58,5 +54,4 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   disabled: { opacity: Opacity.disabled },
-  pressed: { opacity: Opacity.pressed },
 });
