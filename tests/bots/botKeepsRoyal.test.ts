@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { botChoosePlay } from "../../lib/game/bot.ts";
+import { botChoosePlay, EARLY_ROUND_HAND_SHARE } from "../../lib/game/bot.ts";
 import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
-import { buildCombination } from "../../lib/game/gameEngine.ts";
+import { buildCombination, dealtHandSize } from "../../lib/game/gameEngine.ts";
 import type { Card, Combination } from "../../lib/game/gameEngine.ts";
 import { card as c, seat, viewOf } from "../support/game.ts";
 
@@ -71,27 +71,33 @@ const onlyAnswerIsRoyal = () => {
   return { top, hand };
 };
 
-test("with every opponent holding 14+ cards a royal that is the only answer is kept", () => {
-  const { top, hand } = onlyAnswerIsRoyal();
-  for (const personality of BOT_PERSONALITIES) {
-    for (const rngValue of [0, 0.5, 0.99]) {
-      const choice = choose(hand, personality.id, rngValue, { toBeat: top, opponentHandCounts: [14, 15, 16] });
-      assert.equal(choice, null, `${personality.id} at ${rngValue}`);
+for (const seats of [2, 3, 4]) {
+  const dealt = dealtHandSize(seats);
+  const early = Math.ceil(EARLY_ROUND_HAND_SHARE * dealt);
+  const over = (opponentHandCounts: number[]) => ({ dealtHandSize: dealt, opponentHandCounts });
+
+  test(`${seats} seats: a royal that is the only answer is kept while every opponent holds ${early}+ cards`, () => {
+    const { top, hand } = onlyAnswerIsRoyal();
+    for (const personality of BOT_PERSONALITIES) {
+      for (const rngValue of [0, 0.5, 0.99]) {
+        const choice = choose(hand, personality.id, rngValue, { toBeat: top, ...over([early, dealt, dealt]) });
+        assert.equal(choice, null, `${personality.id} at ${rngValue}`);
+      }
     }
-  }
-});
+  });
 
-test("a royal that is the only answer is played once an opponent is under 14 cards", () => {
-  const { top, hand } = onlyAnswerIsRoyal();
-  const choice = choose(hand, "besnik", 0.5, { toBeat: top, opponentHandCounts: [13, 15, 16] });
-  assert.equal(choice?.type, "royal_straight");
-});
+  test(`${seats} seats: that royal is played once an opponent is under ${early} cards`, () => {
+    const { top, hand } = onlyAnswerIsRoyal();
+    const choice = choose(hand, "besnik", 0.5, { toBeat: top, ...over([early - 1, dealt, dealt]) });
+    assert.equal(choice?.type, "royal_straight");
+  });
 
-test("a royal that empties the hand is played however many cards the opponents hold", () => {
-  const { top } = onlyAnswerIsRoyal();
-  const choice = choose(royalSpades, "besnik", 0.5, { toBeat: top, opponentHandCounts: [14, 15, 16] });
-  assert.equal(choice?.type, "royal_straight");
-});
+  test(`${seats} seats: a royal that empties the hand is played whatever the opponents hold`, () => {
+    const { top } = onlyAnswerIsRoyal();
+    const choice = choose(royalSpades, "besnik", 0.5, { toBeat: top, ...over([dealt, dealt, dealt]) });
+    assert.equal(choice?.type, "royal_straight");
+  });
+}
 
 test("a forced split spends a card of the royal, not the whole royal", () => {
   const hand = [...royalSpades, c("4", "diamonds")];

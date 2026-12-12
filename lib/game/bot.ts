@@ -5,6 +5,7 @@ import type { BotPersonalityId } from "./botPersonalities.ts";
 import {
   cardStrength,
   DECK_BY_STRENGTH,
+  dealtHandSize,
   emptyRankTally,
   getAllValidPlays,
   getRankStrength,
@@ -85,8 +86,8 @@ function keepingRoyals(plays: Combination[], hand: Card[], legalLead: Combinatio
   return [...free, ...plays.filter((p) => p.type === "royal_straight")];
 }
 
-/** While every opponent holds at least this many cards the round is young: a royal is kept, not spent on a lone answer. */
-const EARLY_ROUND_OPPONENT_CARDS = 14;
+/** The round is young while every opponent still holds this share of the dealt hand: a royal is kept, not spent on a lone answer. */
+export const EARLY_ROUND_HAND_SHARE = 0.75;
 
 function scorePlayForDump(play: Combination): number {
   const cardCount = play.cards.length;
@@ -252,6 +253,8 @@ export interface BotView {
   /** The opening card, only for the seat holding it. */
   mustInclude?: Card;
   opponentHandCounts: number[];
+  /** What a seat held at the deal (`dealtHandSize`), the scale for "early in the round". */
+  dealtHandSize: number;
   partnerHoldsTop: boolean;
   playedRanks: number[];
   knownOpponentCard?: Card;
@@ -268,6 +271,7 @@ export function botView(state: GameState, seat: number): BotView {
     toBeat,
     mustInclude: opening ? hand.find((c) => c.id === opening.id) : undefined,
     opponentHandCounts: opponents.handCounts,
+    dealtHandSize: dealtHandSize(state.players.length),
     partnerHoldsTop: opponents.partnerHoldsTop,
     playedRanks: state.playedRanks,
     knownOpponentCard: knownOpponentExchangeCard(state.exchangePhase, seat),
@@ -304,7 +308,7 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
   const myCards = hand.length;
   const minOpponent = Math.min(...view.opponentHandCounts);
 
-  if (!isNewTrick && minOpponent >= EARLY_ROUND_OPPONENT_CARDS && plays.every((p) => p.type === "royal_straight")) {
+  if (!isNewTrick && minOpponent >= EARLY_ROUND_HAND_SHARE * view.dealtHandSize && plays.every((p) => p.type === "royal_straight")) {
     return null;
   }
 
