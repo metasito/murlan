@@ -12,7 +12,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
-import { Colors, Font, IconSize, Spacing, Radius, FontSize, Type, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, IconSize, Spacing, Radius, FontSize, Type, Motion, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
 import { Avatar } from "@/components/Avatar";
@@ -703,7 +703,7 @@ export default function ProfileScreen() {
                   ))}
                   {history.length > HISTORY_ROWS_SHOWN && (
                     <Pressable
-                      style={styles.doorRow}
+                      style={pressDim(styles.doorRow)}
                       onPress={() => router.push("/(online)/history")}
                       accessibilityRole="button"
                       accessibilityLabel={t("history.doorA11yLabel", {

@@ -21,7 +21,7 @@ import { useOnlineConnection, useServerError } from "@/context/onlineGameHooks";
 import { ApiError, serverErrorMessage } from "@/lib/apiError";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, Font, IconSize, Spacing, FontSize, Opacity, Radius, Reading, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { Colors, Font, IconSize, Spacing, FontSize, Opacity, pressDim, Radius, Reading, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { MenuLayout, takesSlack } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { FormField, fieldStyles } from "@/components/FormField";
@@ -357,7 +357,7 @@ export default function FriendsScreen() {
                 <Pressable
                   onPress={handleSendRequestToFound}
                   disabled={addLoading}
-                  style={styles.iconBtn}
+                  style={pressDim(styles.iconBtn)}
                   accessibilityRole="button"
                   accessibilityLabel={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
                 >
@@ -442,7 +442,7 @@ export default function FriendsScreen() {
                       </View>
                       <Pressable
                         onPress={() => dismissGameInvite(invite.roomCode)}
-                        style={styles.iconBtn}
+                        style={pressDim(styles.iconBtn)}
                         accessibilityRole="button"
                         accessibilityLabel={t("friends.dismissInviteA11yLabel", { username: invite.from })}
                       >
@@ -551,7 +551,7 @@ export default function FriendsScreen() {
                       </View>
                       <Pressable
                         onPress={() => cancelMutation.mutate(r.id)}
-                        style={styles.iconBtn}
+                        style={pressDim(styles.iconBtn)}
                         accessibilityRole="button"
                         accessibilityLabel={t("friends.cancelRequestA11yLabel", { username: r.username })}
                       >

@@ -95,6 +95,20 @@ function namesAttribute(element, attr) {
   return Boolean(named) && (named.value?.type !== "JSXExpressionContainer" || !maybeUndefined(named.value.expression));
 }
 
+/**
+ * Whether a Pressable answers the finger: it starts its own press (`onPressIn`, as the table's keys do through
+ * `usePressScale`), or its `style` is a function that reads `pressed`. A veil hidden from the a11y tree by
+ * `{...a11yHidden()}` is not a control, so it owes none.
+ */
+function answersPress(element, context) {
+  if (element.attributes.some((a) => a.type === "JSXSpreadAttribute" && a.argument.type === "CallExpression" && a.argument.callee.name === "a11yHidden")) return true;
+  if (element.attributes.some((a) => a.type === "JSXAttribute" && a.name.name === "onPressIn")) return true;
+  const style = element.attributes.find((a) => a.type === "JSXAttribute" && a.name.name === "style")?.value;
+  const fn = style?.type === "JSXExpressionContainer" ? style.expression : undefined;
+  if (fn?.type === "CallExpression" && fn.callee.name === "pressDim") return true;
+  return (fn?.type === "ArrowFunctionExpression" || fn?.type === "FunctionExpression") && /\bpressed\b/.test(context.sourceCode.getText(fn.body));
+}
+
 const SCALERS = /^(tableFontSize|mockupPx)$/;
 // The owner kept these four illustrations off the scale (#2243), each at its own site.
 const OVERSIZED_AT = {
@@ -1506,6 +1520,27 @@ const GUARDS = [
       { file: "lib/errorReporting.ts", code: "const raf = requestAnimationFrame;", hits: 1 },
     ],
     spare: ["const wake = useDuring(step);", "cancelAnimationFrame(id);", "useLoop(glow, () => ({ cycle: 1 }));", "// useFrameCallback(step)\nconst s = 'requestAnimationFrame';"].map((code) => ({ file: "components/Plant.tsx", code })),
+  },
+  {
+    id: "press-feedback",
+    why: "A control that does not move under the finger reads as dead. Give the Pressable a `style` function that reads `pressed` (`pressDim(styles.row)` from lib/tokens.ts, or PressedFace for a button face), start its own press with `onPressIn` as the table's keys do (usePressScale in components/table/actions.tsx), or use MenuButton / IconButton. A full-screen veil is hidden from the a11y tree with `{...a11yHidden()}`.",
+    selector: "JSXOpeningElement[name.name=/^(Pressable|TouchableOpacity)$/]",
+    refine: (node, context) => !answersPress(node, context),
+    files: DRAWN,
+    plant: { file: "components/Plant.tsx", code: [
+      "const a = <Pressable onPress={go} style={styles.row} />;",
+      "const b = <Pressable onPress={go} style={({ pressed }) => [styles.row]} />;",
+      "const c = <Pressable onPress={go} />;",
+      "const d = <TouchableOpacity onPress={go} style={styles.row} />;",
+      "const e = <Pressable onPress={go} style={styles.row} {...rest} />;",
+    ].join("\n"), hits: 5 },
+    spare: [
+      "const a = <Pressable onPress={go} style={({ pressed }) => [styles.row, pressed && { opacity: Opacity.pressed }]} />;",
+      "const b = <Pressable onPress={go} onPressIn={down} style={styles.row} />;",
+      "const c = <Pressable onPress={close} style={StyleSheet.absoluteFill} {...a11yHidden()} />;",
+      "const e = <Pressable onPress={go} style={pressDim(styles.row)} />;",
+      "const d = <View style={styles.row} />;",
+    ].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {
     id: "one-bake-context",
