@@ -3,7 +3,8 @@
 // Rule: docs/GAME-RULES.md § Decisions, "Short match".
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import { FontSize } from '@/lib/theme';
 import { fireEvent, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setWindow } from './harness/env';
@@ -69,6 +70,13 @@ describe('the offline lobby', () => {
     await fireEvent.press(screen.getAllByLabelText(locale['lobby.start'])[0]);
 
     expect(screen.getByTestId('match').props.children).toBe(`short:${firstTargetFor(2, 'short')}`);
+    await view.unmount();
+  });
+
+  it('writes the locked-mode note at FontSize.sm or larger', async () => {
+    const view = await renderApp(<LobbyScreen />);
+    const note = screen.getByText(locale['room.teamsNeedFour']);
+    expect(StyleSheet.flatten(note.props.style).fontSize).toBeGreaterThanOrEqual(FontSize.sm);
     await view.unmount();
   });
 });

@@ -6,7 +6,7 @@ import {
   ScrollView,
 } from "react-native";
 import { SectionLabel } from "@/components/SectionLabel";
-import { useIsLandscape } from "@/lib/device/orientation";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -33,6 +33,8 @@ type LobbyMode = "bot" | "local";
 /** Below these the difficulty chips drop under the name rather than squeeze it. */
 const NAME_MIN = 96;
 const LADDER_MIN = 220;
+/** From this landscape width the config column holds the three format chips as equal shares of one row. */
+const FORMAT_ONE_ROW_MIN_W = 800;
 
 interface PlayerRowProps {
   config: PlayerSetupConfig;
@@ -91,7 +93,9 @@ export default function LobbyScreen() {
   // browsers) env(safe-area-inset-*) is genuinely 0, and content flush
   // against the browser's raw edge is not a safe area, it's a missing margin.
   const bottomInset = Math.max(insets.bottom, Spacing.roomy);
-  const isLandscape = useIsLandscape();
+  const { width: windowWidth, height: windowHeight } = useOrientedWindow();
+  const isLandscape = windowWidth > windowHeight;
+  const formatOnOneRow = isLandscape && windowWidth >= FORMAT_ONE_ROW_MIN_W;
   const { mode } = useLocalSearchParams<{ mode: LobbyMode }>();
   const { setupGame, hasSavedGame, bootSettled } = useLocalSession();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
@@ -200,7 +204,7 @@ export default function LobbyScreen() {
 
       <View style={styles.section}>
         <SectionLabel>{t("lobby.formatLabel")}</SectionLabel>
-        <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} />
+        <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} twoColumns={!isLandscape} oneRow={formatOnOneRow} />
       </View>
     </>
   );
@@ -230,12 +234,12 @@ export default function LobbyScreen() {
       {isLandscape ? (
         <View style={styles.landscapeBody}>
           <View style={styles.landscapeLeftCol}>
-            <ScrollView contentContainerStyle={styles.landscapeLeftScroll} showsVerticalScrollIndicator={false}>
+            <ScrollView contentContainerStyle={styles.landscapeLeftScroll}>
               {configSection}
             </ScrollView>
           </View>
-          <View style={styles.landscapeRightCol}>
-            <ScrollView contentContainerStyle={styles.landscapeRightScroll} showsVerticalScrollIndicator={false}>
+          <View style={styles.landscapeRightCol} testID="lobby-right-col">
+            <ScrollView contentContainerStyle={styles.landscapeRightScroll}>
               {playerListSection}
             </ScrollView>
             <View style={[styles.landscapeStartWrap, { paddingBottom: bottomInset + Spacing.sm }]}>
@@ -268,11 +272,11 @@ export default function LobbyScreen() {
 const styles = StyleSheet.create({
   landscapeBody: { flex: 1, flexDirection: "row" },
   landscapeLeftCol: {
-    width: "42%",
+    width: "58%",
     borderRightWidth: 1,
     borderRightColor: Colors.border,
   },
-  landscapeLeftScroll: { padding: Spacing.md, gap: Spacing.roomy },
+  landscapeLeftScroll: { padding: Spacing.sm, gap: Spacing.sm },
   landscapeRightCol: { flex: 1, flexDirection: "column" },
   landscapeRightScroll: { padding: Spacing.md, gap: Spacing.md },
   landscapeStartWrap: {
@@ -288,7 +292,7 @@ const styles = StyleSheet.create({
   },
   section: { gap: Spacing.sm },
   note: { flexDirection: "row", alignItems: "center", gap: Spacing.slim },
-  noteText: { ...Type.caption, flexShrink: 1 },
+  noteText: { ...Type.caption, fontSize: FontSize.sm, flexShrink: 1 },
   playerRow: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -316,7 +320,9 @@ const styles = StyleSheet.create({
   },
   playerLadder: {
     flexGrow: 1,
+    flexShrink: 1,
     flexBasis: LADDER_MIN,
+    maxWidth: "100%",
   },
   playerName: {
     fontFamily: Font.rajdhaniBold,

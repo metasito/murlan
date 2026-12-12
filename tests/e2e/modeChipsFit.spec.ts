@@ -4,7 +4,7 @@
 // orientations of the smallest handset.
 
 import { test, expect } from "./fixtures";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { chipName, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { PHONES } from "./helpers/phones";
 import { offlineSave, seedSave } from "./helpers/offlineSeed";
@@ -72,6 +72,28 @@ async function chipFit(page: Page, words: string[]) {
     });
   }
   return found;
+}
+
+/** Whether any text inside the control is cut short of its own width or height. */
+function labelCut(target: Locator) {
+  return target.evaluate((el) =>
+    [...el.querySelectorAll("div")]
+      .filter((d) => d.childElementCount === 0 && d.textContent)
+      .some((d) => d.scrollWidth > d.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1)
+  );
+}
+
+/** Whether the element, scrolled to nowhere, lies partly outside the window or a box that clips it. */
+function outsideFirstView(target: Locator, across = false) {
+  return target.evaluate((el, across) => {
+    const r = el.getBoundingClientRect();
+    const boxes = [{ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }];
+    for (let a = el.parentElement; a; a = a.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(a);
+      if (overflowX !== "visible" || overflowY !== "visible") boxes.push(a.getBoundingClientRect().toJSON());
+    }
+    return boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1 || (!across && (r.top < b.top - 1 || r.bottom > b.bottom + 1)));
+  }, across);
 }
 
 async function expectWholeWords(page: Page, words: string[], where: string, orientations = Object.keys(ORIENTATIONS) as (keyof typeof ORIENTATIONS)[]) {
@@ -165,4 +187,65 @@ test("the turn clock chips show their whole word inside the offline table's sett
       ).toBe(true);
     }
   }
+});
+
+test("the vs-bot lobby's mode and format chips all lie in the first view, with no scroll, in en, it and sq", async ({ page, baseURL }) => {
+  test.setTimeout(4 * 60_000);
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("firstview"));
+  const clips: string[] = [];
+
+  for (const [name, L] of Object.entries({ en, ...LOCALES }) as [string, Catalogue][]) {
+    const words = [
+      L["term.mode.freeForAll"],
+      L["term.mode.teams"],
+      ...MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]),
+    ];
+    for (const [orientation, size] of PHONES.flatMap((p) => [
+      ["landscape", { width: p.width, height: p.height }] as const,
+      ["portrait", { width: p.height, height: p.width }] as const,
+    ])) {
+      await page.setViewportSize(size);
+      await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+      await page.goto(baseURL!);
+      await page.getByRole("button", { name: L["lobby.titleVsBot"], exact: true }).click();
+      for (const word of words) await page.getByRole("radio", { name: chipName(word) }).waitFor();
+      // Nothing is scrolled to. A 320 pt-high landscape window cannot hold the config, the player list and the start bar at
+      // once (the lists scroll by design, with a visible bar), so there only the width is held.
+      const short = orientation === "landscape" && size.height < 390;
+      const where = `${name} ${size.width}x${size.height}`;
+      const measure = async () => {
+        const found: string[] = [];
+        const check = async (target: Locator, label: string, across: boolean) => {
+          if (await outsideFirstView(target, across)) found.push(`${where}: "${label}" is not whole in the first view`);
+          if (await labelCut(target)) found.push(`${where}: "${label}" has a truncated label`);
+        };
+        for (const word of words) await check(page.getByRole("radio", { name: chipName(word) }), word, short);
+        if (orientation === "landscape") {
+          // The right column was narrowed to make room: its player rows' controls and the start button must still fit.
+          const controls = page.locator('[data-testid="lobby-right-col"]').locator('[role="radio"], [role="button"], button, input');
+          await controls.first().waitFor();
+          for (let i = 0; i < (await controls.count()); i++) {
+            const label = (await controls.nth(i).getAttribute("aria-label")) ?? `control ${i}`;
+            await check(controls.nth(i), `right column ${label}`, short && label !== L["lobby.start"]);
+          }
+        }
+        if (orientation === "portrait") {
+          const lefts = await Promise.all(
+            MATCH_LENGTHS.map(async (length) => (await page.getByRole("radio", { name: chipName(L[MATCH_LENGTH_TITLE[length]]) }).boundingBox())!.x)
+          );
+          if (Math.abs(lefts[2] - lefts[0]) >= 2) found.push(`${where}: the third format chip is not under the first`);
+        }
+        return found;
+      };
+      let found: string[] = [];
+      await expect(async () => {
+        found = await measure();
+        expect(found).toEqual([]);
+      })
+        .toPass({ timeout: 10_000 })
+        .catch(() => clips.push(...found));
+    }
+  }
+  expect(clips, "every clip across the phones and locales").toEqual([]);
 });
