@@ -324,7 +324,7 @@ const sheetStyles = StyleSheet.create({
     overflow: "hidden",
   },
   rows: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
-  rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0, pointerEvents: "none" },
   exit: {
     flexShrink: 0,
     marginTop: "auto",

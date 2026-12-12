@@ -452,7 +452,16 @@ test("scrolled to its end, the settings list shows its last row whole under no f
     await openSheet(page, baseURL!, name, L, { width: 874, height: 402 });
     const rows = page.locator(ROWS);
     await rows.waitFor();
-    const metrics = () => rows.evaluate((el) => `scrollHeight ${el.scrollHeight}, clientHeight ${el.clientHeight}, scrollTop ${Math.round(el.scrollTop)}`);
+    const metrics = () =>
+      rows.evaluate(async (el) => {
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        const before = Math.round(el.scrollTop);
+        el.scrollTop = el.scrollHeight;
+        const set = Math.round(el.scrollTop);
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        return `scrollHeight ${el.scrollHeight}, clientHeight ${el.clientHeight}, overflowY ${getComputedStyle(el).overflowY}, scrollTop ${before} -> set ${set} -> two frames later ${Math.round(el.scrollTop)}, topmost at centre ${top?.closest("[data-testid]")?.getAttribute("data-testid")}`;
+      });
     // Without this, the fade check below could pass on a list that never needed to scroll.
     const overflow = await rows.evaluate((el) => el.scrollHeight - el.clientHeight);
     if (overflow <= 1) failures.push(`${name}: the list does not overflow, so it cannot scroll (${await metrics()})`);
