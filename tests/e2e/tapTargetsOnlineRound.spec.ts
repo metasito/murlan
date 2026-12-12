@@ -6,7 +6,7 @@ import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigatio
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
 import { settled } from "./helpers/settle";
-import { sweepSizes, UNDERSIZED_BY_DESIGN } from "./helpers/tapTargets";
+import { sweepSizes } from "./helpers/tapTargets";
 
 // One size: an online match played out is minutes of bot play, and the board on
 // the felt and the replay only exist after one.
@@ -24,7 +24,7 @@ test("no control is undersized after an online hand — phone landscape", async 
     isFinished: (p) => p.getByTestId("btn-home").isVisible(),
   });
   await settled(page, 2500);
-  await sweepSizes(page, "match over", UNDERSIZED_BY_DESIGN);
+  await sweepSizes(page, "match over");
 
   await page.goto(`${baseURL!}/profile`);
   const replayRow = page.getByRole("button", { name: /^Guarda:/ }).first();
@@ -48,7 +48,7 @@ test("no control is undersized after an online hand — phone landscape", async 
   expect(scrub!.width, "the scrub bar at 667x375").toBeGreaterThanOrEqual(120);
   await page.setViewportSize({ width: 844, height: 390 });
   await settled(page, 1500);
-  await sweepSizes(page, "replay", UNDERSIZED_BY_DESIGN);
+  await sweepSizes(page, "replay");
 });
 
 async function expectTransportClear(page: Page) {

@@ -27,7 +27,7 @@ import { driveGameToCompletion } from "./helpers/bot";
 import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { settled } from "./helpers/settle";
 import { TABLE, TABLE_DEALING } from "./helpers/selectors";
-import { sweepSizes, UNDERSIZED_BY_DESIGN } from "./helpers/tapTargets";
+import { sweepSizes } from "./helpers/tapTargets";
 import { Reading } from "../../lib/tokens";
 import { it as copy } from "../../locales/it";
 import { USERNAME_MAX } from "../../shared/username";
@@ -173,7 +173,7 @@ for (const size of SIZES) {
     await openApp(page, baseURL!);
     await settled(page, 2500);
     await expectNoBuriedControls(page, "home", 6);
-    await sweepSizes(page, "home", UNDERSIZED_BY_DESIGN);
+    await sweepSizes(page, "home");
 
     await page.getByRole("button", { name: "Impostazioni" }).first().click();
     await expect(page.getByRole("button", { name: "Chiudi impostazioni" })).toBeVisible();
@@ -190,10 +190,10 @@ for (const size of SIZES) {
     await settled(page, 1200);
     await expectNoBuriedControls(page, "offline lobby, 4 players", 10);
 
-    await sweepSizes(page, "offline lobby", UNDERSIZED_BY_DESIGN);
+    await sweepSizes(page, "offline lobby");
     await page.getByRole("button", { name: copy["lobby.start"], exact: true }).scrollIntoViewIfNeeded();
     await settled(page, 1200);
-    await sweepSizes(page, "offline lobby, start", UNDERSIZED_BY_DESIGN, [copy["lobby.start"]]);
+    await sweepSizes(page, "offline lobby, start", [], [copy["lobby.start"]]);
 
     await page.goto(`${baseURL!}/rules`);
     await settled(page, 2500);
@@ -224,13 +224,13 @@ for (const size of SIZES) {
     const pill = page.getByTestId("score-pill");
     await expect(pill).toHaveAttribute("aria-expanded", "false");
     await expectNoBuriedControls(page, "game table, 4 players", 10);
-    await sweepSizes(page, "game table", UNDERSIZED_BY_DESIGN);
+    await sweepSizes(page, "game table");
 
     await pill.click();
     await expect(pill).toHaveAttribute("aria-expanded", "true");
     await settled(page, 500);
     await expectNoBuriedControls(page, "game table, the score pill open", 10);
-    await sweepSizes(page, "game table, the score pill open", UNDERSIZED_BY_DESIGN);
+    await sweepSizes(page, "game table, the score pill open");
   });
 }
 
@@ -377,7 +377,7 @@ for (const size of SIZES.filter((s) => s.width > s.height)) {
     await page.getByRole("button", { name: "Impostazioni" }).click();
     await expect(page.locator('[data-testid="settings-sheet"]')).toBeVisible();
     await settled(page, 1500);
-    await sweepSizes(page, "table settings sheet", UNDERSIZED_BY_DESIGN);
+    await sweepSizes(page, "table settings sheet");
   });
 
   test(`no control is undersized on the result board — ${size.name}`, async ({ page, baseURL }) => {

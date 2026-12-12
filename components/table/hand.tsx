@@ -771,6 +771,8 @@ export const StraightHand = React.memo(function StraightHand({
 
   // ─── Reordering ────────────────────────────────────────────────────────────
   const canReorder = onReorder !== undefined && !disabled && !faceDown;
+  // An exchange picks one card, which a slide across several would only keep moving.
+  const canSlide = !disabled && !faceDown && giveableIds === undefined;
   const [gapAt, setGapAt] = useState<number | null>(null);
   // What the gesture is holding, beside the state the render draws from: the
   // last `onUpdate` and the `onEnd` that follows it can land in the same frame,
@@ -801,6 +803,13 @@ export const StraightHand = React.memo(function StraightHand({
   const grabY = useSharedValue(0);
   /** Where inside the card the finger landed, so it comes up under that point. */
   const grabOffset = useSharedValue(0);
+  // Slide to pick: an unheld drag along a row that does not scroll sets every card it crosses to
+  // the opposite of what the first one was, each card once, so a strip too narrow to aim at is
+  // still picked by passing over it.
+  const sliding = useSharedValue(false);
+  const slideOn = useSharedValue(true);
+  const slid = useSharedValue<string[]>([]);
+  const slideAt = useSharedValue<number | null>(null);
   // 0 under the finger, 1 arrived in its slot. The flight it drives is the
   // *only* thing waiting on it: the reorder itself lands on a timer of the same
   // length, so a spring that never reaches rest — which `Motion.spring.pickup`
@@ -1020,12 +1029,31 @@ export const StraightHand = React.memo(function StraightHand({
     );
   };
 
+  const tapSelection = selection.tap;
+  const slideOver = (i: number | null) => {
+    'worklet';
+    if (i === null || refused[i]) return;
+    const id = strips.ids[i];
+    if (slid.value.includes(id)) return;
+    slid.value = [...slid.value, id];
+    if (shownIds.value.includes(id) !== slideOn.value) tapSelection(id);
+  };
+  // A move sample can land strips past the last one on a fast flick; every card between was crossed.
+  const slideTo = (i: number | null) => {
+    'worklet';
+    if (i === null) return;
+    const from = slideAt.value ?? i;
+    const dir = i >= from ? 1 : -1;
+    for (let k = from; k !== i + dir; k += dir) slideOver(k);
+    slideAt.value = i;
+  };
+
   const drag = usePanGesture({
     // One finger owns the drag. A second one anywhere would otherwise rewrite
     // where the held card is going, and the first is left holding a card the
     // pointer that picked it up can no longer put down.
     maxPointers: 1,
-    enabled: canReorder,
+    enabled: canReorder || canSlide,
     // Activated by hand rather than by `activateAfterLongPress`, which is a hard
     // gate this needs to be a soft one: it fails the whole gesture the moment
     // the finger travels 15px before the hold lands, so a thumb that rolls gets
@@ -1040,6 +1068,10 @@ export const StraightHand = React.memo(function StraightHand({
       grabX.value = touch.x;
       grabY.value = touch.y;
       panFrom.value = pan.value;
+      sliding.value = false;
+      slid.value = [];
+      slideAt.value = null;
+      if (!canReorder) return;
       armed.value = true;
       scheduleOnRN(armHold);
     },
@@ -1050,6 +1082,10 @@ export const StraightHand = React.memo(function StraightHand({
       fingerY.value = touch.y;
       const dx = touch.x - grabX.value;
       const dy = touch.y - grabY.value;
+      if (sliding.value) {
+        slideTo(fingerOn(touch.x, touch.y));
+        return;
+      }
       if (holding.value) {
         // The hold arms the drag; travel is what spends it. Picking a card to
         // play is the whole game, and a thumb rests on one for longer than a
@@ -1073,6 +1109,13 @@ export const StraightHand = React.memo(function StraightHand({
           scheduleOnRN(disarmHold);
         }
         if (panLimit > 0) pan.set(panFrom.value - dx);
+        else if (canSlide && Math.abs(dx) > DRAG_SLOP) {
+          sliding.value = true;
+          const first = fingerOn(grabX.value, grabY.value) ?? fingerOn(touch.x, touch.y);
+          slideOn.value = first === null || !shownIds.value.includes(strips.ids[first]);
+          slideTo(first);
+          slideTo(fingerOn(touch.x, touch.y));
+        }
       }
     },
     onUpdate: (e) => {
@@ -1110,7 +1153,6 @@ export const StraightHand = React.memo(function StraightHand({
   });
 
   const pressed = useSharedValue<string | null>(null);
-  const tapSelection = selection.tap;
   const refusedPress = useSharedValue<string | null>(null);
   const tap = useTapGesture({
     enabled: !disabled && !faceDown,
@@ -1236,11 +1278,11 @@ export const StraightHand = React.memo(function StraightHand({
   return (
     <View style={[handStyles.handFrame, { height: visibleH + arcRise }]}>
       {/*
-        The hand compresses inside its share, so the window clips only when
-        even the finger floor cannot fit the row in availW — a full hand on
-        a small phone. The row overflows and is moved under a window that
-        clips it, rather than clipping the hand or stepping below what a
-        thumb can separate. Mounted either way: a change of parent would
+        The hand compresses inside its room, so the window clips only when
+        even the index floor cannot fit the row in availW — eighteen cards on
+        the smallest phone. The row overflows and is moved under a window that
+        clips it, rather than clipping the hand or stepping below the strip
+        that shows a card's index. Mounted either way: a change of parent would
         remount every card, and a card mid-resize would snap.
 
         The window clears everything the row *draws*, which is more than the

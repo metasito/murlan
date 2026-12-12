@@ -17,12 +17,14 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { DEAL_SIZE, openSeededGame } from "./helpers/offlineSeed";
 import { PAST_HOLD_MS } from "./helpers/press";
-import { HAND_CARDS, TABLE } from "./helpers/selectors";
+import { HAND_CARDS, HAND_SELECTED, TABLE } from "./helpers/selectors";
 
 /** iPhone SE landscape — the smallest real phone, and the worst case. */
 const VIEWPORT = { width: 568, height: 320 };
 /** The widest hand the game deals anyone, whatever §3 says today. */
 const MAX_HAND = DEAL_SIZE[3];
+/** Hidden past this, `reach` stays a few points above zero, so a row that never moved cannot pass. */
+const MIN_HIDDEN = 10;
 
 interface HandCard {
   label: string;
@@ -97,9 +99,9 @@ async function finger(
   await page.waitForTimeout(400);
 }
 
-async function openBigHand(page: Page, baseURL: string): Promise<HandCard[]> {
+async function openBigHand(page: Page, baseURL: string, seats: 2 | 3 | 4 = 3, cards = MAX_HAND): Promise<HandCard[]> {
   await page.setViewportSize(VIEWPORT);
-  await openSeededGame(page, baseURL, 3, MAX_HAND);
+  await openSeededGame(page, baseURL, seats, cards);
   await page.locator(TABLE).waitFor({ timeout: 30_000 });
   await page.waitForTimeout(1_500);
   const row = await handRow(page);
@@ -117,7 +119,11 @@ test.describe("a hand wider than the phone", () => {
 
     // No hold in front of it: a player reaching for the far end of their own
     // hand, which has to move the row rather than a card.
-    const travel = Math.min(win.hidden / 2, (win.right - win.left) / 3);
+    // Further than the row can go: the pan stops at the hand's own end, and a
+    // finger short of it would measure the harness's dropped moves instead.
+    const travel = (win.right - win.left) / 3;
+    expect(win.hidden, "the row hides too little to tell a pan from a jitter").toBeGreaterThan(MIN_HIDDEN);
+    const reach = Math.min(20, win.hidden / 2 - 1);
     await finger(page, {
       from: win.right - 20,
       to: win.right - 20 - travel,
@@ -137,7 +143,7 @@ test.describe("a hand wider than the phone", () => {
       before[0].x - after[0].x,
       `the row did not move under the finger (first card ${before[0].x} → ${after[0].x}), so the ` +
         `${Math.round(win.hidden)}px of hand outside the window cannot be reached`
-    ).toBeGreaterThan(20);
+    ).toBeGreaterThan(reach);
   });
 
   test("still reorders under a finger that held first", async ({ page, baseURL }) => {
@@ -163,5 +169,34 @@ test.describe("a hand wider than the phone", () => {
       labels.indexOf(held!.label),
       `a finger held ${held!.label} and dragged it right, and the hand reads ${labels.join(", ")}`
     ).toBeGreaterThan(before.map((c) => c.label).indexOf(held!.label));
+  });
+});
+
+// Where the whole hand fits, nothing needs reaching for, so the same unheld drag picks: every card
+// it crosses goes up, which is how a strip narrower than a fingertip is chosen without aiming.
+test.describe("a hand the phone holds whole", () => {
+  const FULL_HAND = 13;
+  const PICKED = 5;
+
+  test("picks the cards an unheld finger slides across, and moves none", async ({ page, baseURL }) => {
+    test.setTimeout(120_000);
+    const before = await openBigHand(page, baseURL!, 4, FULL_HAND);
+    expect(before.length, "the seeded hand is a full one").toBe(FULL_HAND);
+    expect(
+      await page.getByTestId("hand-window").evaluate((el) => getComputedStyle(el).overflow),
+      "the hand scrolls here, so an unheld drag pans it instead"
+    ).toBe("visible");
+
+    const first = before[0];
+    const last = before[PICKED - 1];
+    const stripMid = (i: number) => (before[i].x + before[i + 1].x) / 2;
+    await finger(page, { from: stripMid(0), to: stripMid(PICKED - 1), y: first.y, holdMs: 0 });
+
+    const picked = await page.locator(HAND_SELECTED).evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+    expect(
+      new Set(picked),
+      `sliding from ${first.label} to ${last.label} picked ${picked.join(", ") || "nothing"}`
+    ).toEqual(new Set(before.slice(0, PICKED).map((c) => c.label)));
+    expect((await handRow(page)).map((c) => c.label), "a slide rearranged the hand").toEqual(before.map((c) => c.label));
   });
 });

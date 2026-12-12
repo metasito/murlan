@@ -146,9 +146,9 @@ export function exchangeArrivalRise(
 
 /**
  * The hand's share. The span the hand fills and then compresses inside, so it
- * is the same width whether the player holds five cards or eighteen. Only
- * the finger floor (`MIN_READABLE_STEP`, components/handLayout.ts) can push a
- * hand past it, and past `handAvailW` the row scrolls.
+ * is the same width whether the player holds five cards or eighteen. A hand
+ * whose step would fall under a finger's width reaches past it, up to
+ * `handAvailW` (`computeHandLayout`, components/handLayout.ts).
  */
 export const HAND_WIDTH_SHARE = 0.56;
 /**

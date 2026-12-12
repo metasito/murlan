@@ -26,7 +26,7 @@ describe('the landed cards grow into the turn size', () => {
 
   it.each([
     ['a phone', 844, 390, false],
-    ['the smallest phone, whose full deal scrolls', 568, 320, true],
+    ['the smallest phone, which holds a full deal whole', 568, 320, false],
   ])('on %s the landed cards grow from where they were drawn', async (_, width, height, scrolls) => {
     process.env.EXPO_PUBLIC_E2E_FAST = '1';
     await setWindow({ width, height, scale: 2, fontScale: 1 });
