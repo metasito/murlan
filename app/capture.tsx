@@ -32,7 +32,7 @@ import {
   rethrow,
 } from "@/lib/captureStates";
 import { captureEnabled } from "@/lib/captureRoute";
-import { Colors, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, FontSize, IconSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import type { GameState } from "@/lib/game/gameEngine";
 import { a11yHidden } from "@/lib/a11y";
 
@@ -104,7 +104,7 @@ function CaptureHarness() {
             onPress={() => move(swing)}
             style={styles.swing}
           >
-            <Ionicons name="arrow-forward-outline" size={SWING_GLYPH} color={Colors.textMuted} {...a11yHidden()} />
+            <Ionicons name="arrow-forward-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
           </Pressable>
           {gameState.lastPlayedCombination && (
             <Pressable
@@ -113,7 +113,7 @@ function CaptureHarness() {
               onPress={() => move(rethrow)}
               style={styles.swing}
             >
-              <Ionicons name="refresh-outline" size={SWING_GLYPH} color={Colors.textMuted} {...a11yHidden()} />
+              <Ionicons name="refresh-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
             </Pressable>
           )}
         </View>
@@ -144,8 +144,6 @@ function CaptureList() {
     </MenuLayout>
   );
 }
-
-const SWING_GLYPH = 20;
 
 const styles = StyleSheet.create({
   title: { ...Type.title, fontSize: FontSize.xl, color: Colors.text, marginBottom: Spacing.sm },

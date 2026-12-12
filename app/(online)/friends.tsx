@@ -21,7 +21,7 @@ import { useOnlineConnection, useServerError } from "@/context/onlineGameHooks";
 import { ApiError, serverErrorMessage } from "@/lib/apiError";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, Font, Spacing, FontSize, Opacity, Radius, Reading, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { Colors, Font, IconSize, Spacing, FontSize, Opacity, Radius, Reading, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { MenuLayout, takesSlack } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { FormField, fieldStyles } from "@/components/FormField";
@@ -331,7 +331,7 @@ export default function FriendsScreen() {
                 {searchLoading ? (
                   <ActivityIndicator color={Colors.bg} size="small" />
                 ) : (
-                  <Ionicons name="search" size={ACTION_ICON} color={searchEmpty ? Colors.textMuted : Colors.bg} {...a11yHidden()} />
+                  <Ionicons name="search" size={IconSize.m} color={searchEmpty ? Colors.textMuted : Colors.bg} {...a11yHidden()} />
                 )}
               </Pressable>
             </View>
@@ -364,7 +364,7 @@ export default function FriendsScreen() {
                     {addLoading ? (
                       <ActivityIndicator color={Colors.bg} size="small" />
                     ) : (
-                      <Ionicons name="person-add" size={ACTION_ICON} color={Colors.bg} {...a11yHidden()} />
+                      <Ionicons name="person-add" size={IconSize.m} color={Colors.bg} {...a11yHidden()} />
                     )}
                   </View>
                 </Pressable>
@@ -373,7 +373,7 @@ export default function FriendsScreen() {
 
             {searchDone && searchError && (
               <View style={styles.searchErrorRow} {...a11yHidden()}>
-                <Ionicons name="alert-circle-outline" size={ACTION_ICON} color={Colors.dangerDim} {...a11yHidden()} />
+                <Ionicons name="alert-circle-outline" size={IconSize.m} color={Colors.dangerDim} {...a11yHidden()} />
                 <Text style={styles.searchErrorText}>{searchError}</Text>
               </View>
             )}
@@ -411,7 +411,7 @@ export default function FriendsScreen() {
                     <View style={styles.rowInfo}>
                       <Text style={styles.rowName} numberOfLines={1}>{item.username}</Text>
                       <View style={styles.rowStatus}>
-                        {isOnline && <Ionicons name="ellipse" testID="friend-online-mark" size={STATUS_DOT} color={Colors.success} {...a11yHidden()} />}
+                        {isOnline && <Ionicons name="ellipse" testID="friend-online-mark" size={IconSize.s} color={Colors.success} {...a11yHidden()} />}
                         <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={1}>
                           {statusText}
                         </Text>
@@ -446,7 +446,7 @@ export default function FriendsScreen() {
                         accessibilityLabel={t("friends.dismissInviteA11yLabel", { username: invite.from })}
                       >
                         <View style={styles.disc}>
-                          <Ionicons name="close-outline" size={ACTION_ICON} color={Colors.textSecondary} {...a11yHidden()} />
+                          <Ionicons name="close-outline" size={IconSize.m} color={Colors.textSecondary} {...a11yHidden()} />
                         </View>
                       </Pressable>
                       <MenuButton
@@ -555,7 +555,7 @@ export default function FriendsScreen() {
                         accessibilityLabel={t("friends.cancelRequestA11yLabel", { username: r.username })}
                       >
                         <View style={styles.disc}>
-                          <Ionicons name="close-outline" size={ACTION_ICON} color={Colors.textSecondary} {...a11yHidden()} />
+                          <Ionicons name="close-outline" size={IconSize.m} color={Colors.textSecondary} {...a11yHidden()} />
                         </View>
                       </Pressable>
                     </View>
@@ -601,8 +601,6 @@ export default function FriendsScreen() {
   );
 }
 
-const ACTION_ICON = 18;
-const STATUS_DOT = 8;
 /** An action's visible disc, seated inside its 44pt target. */
 const ACTION_DISC = 36;
 const COUNT_MIN_W = 22;

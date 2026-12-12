@@ -166,7 +166,6 @@ export function noticeBox(kind: NoticeKind, scale: number, room?: number): Notic
 
 /** A count on gold at a plate's end, the vote's glyph and the result's medal, in the mockup's px. */
 export const BADGE = { padX: 7, padY: 3, radius: 8, tracking: 1 } as const;
-export const VOTE_GLYPH = 12;
 export const RESULT_MEDAL = 30;
 
 const STRIP = { padX: 14, padY: 4, gapX: 12 } as const;

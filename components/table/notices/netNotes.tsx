@@ -5,7 +5,7 @@ import { TOUCH_TARGET_MIN } from "@/lib/theme";
 import { BoardButton } from "../matchBoard";
 import { useVoteTallyCues } from "../useVoteTallyCues";
 import { NoticeBadge, NoticeGlyph, NoticeLine, NoticeText, TableNotice } from "../TableNotice";
-import { mockupPx, noticeBox, panelParts, VOTE_GLYPH, type NoticeKind } from "../noticeModel";
+import { mockupPx, noticeBox, panelParts, type NoticeKind } from "../noticeModel";
 
 export type EndMatchVoteNote = { voted: boolean; votes: number; total: number; onPress: () => void };
 export type RoundVoteNote = EndMatchVoteNote & { deadline?: { seconds: number; resetKey: string } };
@@ -83,7 +83,7 @@ export function RoundVote({ scale, voted, votes, total, onPress }: RoundVoteNote
       >
         <View {...a11yHidden()}>
           <TableNotice kind="roundVote" tone={voted ? "lit" : "neutral"} scale={scale}>
-            <NoticeGlyph name={voted ? "checkmark-circle" : "play-forward-outline"} px={VOTE_GLYPH} />
+            <NoticeGlyph name={voted ? "checkmark-circle" : "play-forward-outline"} step="s" />
             <NoticeText>{voted ? t("roundOverOverlay.nextRoundWaiting", { count: votes, total }) : t("result.nextRound")}</NoticeText>
             {!voted && <NoticeBadge>{`${votes}/${total}`}</NoticeBadge>}
           </TableNotice>
@@ -110,7 +110,7 @@ export function EndMatchVote({ scale, voted, votes, total, onPress }: EndMatchVo
       >
         <View {...a11yHidden()}>
           <TableNotice kind="endMatchVote" tone={voted ? "lit" : "neutral"} scale={scale}>
-            <NoticeGlyph name={voted ? "flag" : "flag-outline"} px={12} />
+            <NoticeGlyph name={voted ? "flag" : "flag-outline"} step="s" />
             <NoticeText>{t("game.endMatchVoteButton")}</NoticeText>
             {votes > 0 && <NoticeBadge>{`${votes}/${total}`}</NoticeBadge>}
           </TableNotice>

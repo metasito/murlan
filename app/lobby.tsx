@@ -21,7 +21,7 @@ import { DEFAULT_MATCH_LENGTH, GameMode, MatchLength, modeFits, teamForSeat } fr
 import { BOT_PERSONALITIES, botSeatNames, getBotPersonality } from "@/lib/game/botPersonalities";
 import { DifficultyLadder } from "@/components/DifficultyLadder";
 import { Avatar, DIAMETER } from "@/components/Avatar";
-import { Colors, Font, Spacing, FontSize, TeamColor, Tracking, Type } from '@/lib/theme';
+import { Colors, Font, IconSize, Spacing, FontSize, TeamColor, Tracking, Type } from '@/lib/theme';
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuButton } from "@/components/MenuButton";
 import { MatchLengthPicker, ModePicker, SeatCountPicker } from "@/components/lobbyPickers";
@@ -30,7 +30,6 @@ import { a11yHidden } from "@/lib/a11y";
 
 type LobbyMode = "bot" | "local";
 
-const NOTE_ICON = 12;
 /** Below these the difficulty chips drop under the name rather than squeeze it. */
 const NAME_MIN = 96;
 const LADDER_MIN = 220;
@@ -76,7 +75,7 @@ function PlayerRow({ config, team, onChange, isYou, isLast }: PlayerRowProps) {
 function LockedNote({ text }: { text: string }) {
   return (
     <View style={styles.note}>
-      <Ionicons name="lock-closed" size={NOTE_ICON} color={Colors.textMuted} {...a11yHidden()} />
+      <Ionicons name="lock-closed" size={IconSize.s} color={Colors.textMuted} {...a11yHidden()} />
       <Text style={styles.noteText}>{text}</Text>
     </View>
   );
@@ -178,7 +177,7 @@ export default function LobbyScreen() {
       disabled={!bootSettled}
       variant="primary"
       size={isLandscape ? "md" : "lg"}
-      icon={<Ionicons name="play" size={20} color={Colors.bg} />}
+      icon={<Ionicons name="play" size={IconSize.m} color={Colors.bg} />}
       accessibilityLabel={t("lobby.start")}
     />
   );

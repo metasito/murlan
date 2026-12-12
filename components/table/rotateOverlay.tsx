@@ -11,9 +11,8 @@ import { ROTATE_SETTLED, ROTATE_UPRIGHT, rotateGlyphAngle } from "./rotateGlyph"
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { SINE_EASE, useAmbient } from "@/lib/motion";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Motion } from "@/lib/theme";
+import { Colors, IconOversized, Motion } from "@/lib/theme";
 
-const GLYPH_SIZE = 56;
 const TURN_MS = Motion.duration.reveal;
 /** Long enough to read as an instruction rather than as a spinner. */
 const HOLD_SETTLED = Motion.duration.dwell;
@@ -38,7 +37,7 @@ export function RotateOverlay() {
     <View testID="rotate-overlay" style={portraitOverlayStyles.overlay} accessibilityViewIsModal>
       <View style={portraitOverlayStyles.card} {...a11yGroup(t("gameTable.rotateA11yLabel"))}>
         <Animated.View style={[RESTING, glyphStyle]} {...a11yHidden()}>
-          <Ionicons name="phone-landscape-outline" size={GLYPH_SIZE} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name="phone-landscape-outline" size={IconOversized.rotate} color={Colors.gold} {...a11yHidden()} />
         </Animated.View>
         <TableText style={portraitOverlayStyles.title} {...a11yHidden()}>
           {t("gameTable.rotateTitle")}

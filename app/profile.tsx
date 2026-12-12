@@ -12,7 +12,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
-import { Colors, Font, Spacing, Radius, FontSize, Type, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, IconSize, Spacing, Radius, FontSize, Type, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
 import { Avatar } from "@/components/Avatar";
@@ -50,8 +50,6 @@ type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
 /** How many hands the card lists before the door out to the rest. */
 const HISTORY_ROWS_SHOWN = 5;
-/** Every glyph on this screen is one size; only the avatar is not. */
-const GLYPH = 18;
 
 
 /** The floor a stat tile and an achievement row read at. Neither takes a press. */
@@ -65,7 +63,7 @@ const MODAL_INPUT_H = 52;
 function StatTile({ icon, value, label }: { icon: IconName; value: string; label: string }) {
   return (
     <View style={styles.statTile} {...a11yGroup(`${label}: ${value}`)}>
-      <Ionicons name={icon} size={GLYPH} color={Colors.gold} {...a11yHidden()} />
+      <Ionicons name={icon} size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
       <Text style={styles.statValue} {...a11yHidden()}>{value}</Text>
       <Text style={styles.statLabel} {...a11yHidden()}>{label}</Text>
     </View>
@@ -137,7 +135,7 @@ function UserCard({ user }: { user: { username: string } }) {
           name="pencil-outline"
           label={t("profile.renameA11yLabel")}
           onPress={open}
-          size={GLYPH}
+          size="m"
           testID="btn-rename"
         />
       </View>
@@ -558,7 +556,7 @@ export default function ProfileScreen() {
                 variant="secondary"
                 size="sm"
                 accessibilityLabel={t("ladder.open")}
-                icon={<Ionicons name="trophy-outline" size={16} color={Colors.gold} />}
+                icon={<Ionicons name="trophy-outline" size={IconSize.m} color={Colors.gold} />}
               />
             </MenuCard>
           </Animated.View>
@@ -717,7 +715,7 @@ export default function ProfileScreen() {
                       </Text>
                       <Ionicons
                         name="chevron-forward-outline"
-                        size={GLYPH}
+                        size={IconSize.m}
                         color={Colors.gold}
                         {...a11yHidden()}
                       />
@@ -760,7 +758,7 @@ export default function ProfileScreen() {
                         >
                           <Ionicons
                             name={a.unlocked ? "trophy-outline" : "lock-closed-outline"}
-                            size={GLYPH}
+                            size={IconSize.m}
                             color={a.unlocked ? Colors.bgCard : Colors.textMuted}
                             {...a11yHidden()}
                           />

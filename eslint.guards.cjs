@@ -95,6 +95,19 @@ function namesAttribute(element, attr) {
   return Boolean(named) && (named.value?.type !== "JSXExpressionContainer" || !maybeUndefined(named.value.expression));
 }
 
+const SCALES = /^(IconSize|IconOversized)$/;
+const SCALERS = /^(tableFontSize|mockupPx)$/;
+// A size the icon scale owns: a step, a ternary of steps, a step scaled by the table's own scale.
+function onIconScale(node) {
+  switch (node.type) {
+    case "MemberExpression": return node.object.type === "Identifier" && SCALES.test(node.object.name);
+    case "ConditionalExpression": return onIconScale(node.consequent) && onIconScale(node.alternate);
+    case "CallExpression": return node.callee.type === "Identifier" && SCALERS.test(node.callee.name) && node.arguments.length === 2 && onIconScale(node.arguments[0]);
+    case "BinaryExpression": return node.operator === "*" && onIconScale(node.left) && (node.right.type === "Identifier" || node.right.type === "MemberExpression");
+    default: return false;
+  }
+}
+
 const memberName = (node) => (node.computed ? node.property.value : node.property.name);
 
 const references = new WeakMap();
@@ -241,6 +254,57 @@ const GUARDS = [
       "const c = <Atlas image={sheet} sprites={s} transforms={t} />;",
       'const d = <ImageShader image={weave} fit="fill" rect={r} />;',
       "const e = <Image image={cloth} fit={fit} width={w} height={h} />;",
+    ].map((code) => ({ file: "components/Plant.tsx", code })),
+  },
+  {
+    id: "icon-size-scale",
+    why: "An <Ionicons> outline stroke is 1/16 of its size, so a size picked at the site is a new stroke weight (#2243). Read the size from `IconSize` in lib/tokens.ts (`IconSize.m`, or `tableFontSize(IconSize.m, scale)` on the table); the four illustrations kept off the scale are `IconOversized`. Import the glyph as `Ionicons`.",
+    selector: [
+      "JSXOpeningElement[name.name=\"Ionicons\"]",
+      "ImportDeclaration[source.value=/^@expo\\x2Fvector-icons(\\x2FIonicons)?$/] > :matches(ImportDefaultSpecifier, ImportSpecifier[imported.name=\"Ionicons\"]):not([local.name=\"Ionicons\"])",
+    ].join(", "),
+    refine: (node) => {
+      if (node.type !== "JSXOpeningElement") return true;
+      const a11yOnly = (a) => a.argument.type === "CallExpression" && a.argument.callee.name === "a11yHidden";
+      if (node.attributes.some((a) => a.type === "JSXSpreadAttribute" && !a11yOnly(a))) return true;
+      const size = node.attributes.find((a) => a.type === "JSXAttribute" && a.name.name === "size");
+      return !size || size.value?.type !== "JSXExpressionContainer" || !onIconScale(size.value.expression);
+    },
+    files: DRAWN,
+    ignores: [
+      { glob: "components/Avatar.tsx", reason: "The glyphs sit inside a circle and take a ratio of its diameter." },
+      { glob: "components/GameTable.tsx", reason: "The menu glyph takes a ratio of the rail knob, which the table's scale sizes." },
+      { glob: "components/ReactionLayer.tsx", reason: "The trigger glyph takes a ratio of the rail knob." },
+      { glob: "components/table/medal.tsx", reason: "The trophy takes a ratio of the medal's disc." },
+      { glob: "components/table/TableNotice.tsx", reason: "NoticeIcon is a letter of its plate's run and takes the run's font size." },
+    ],
+    plant: { file: "components/Plant.tsx", code: [
+      'const a = <Ionicons name="play" size={20} />;',
+      'const b = <Ionicons name="play" size={ICON} />;',
+      'const c = <Ionicons name="play" />;',
+      'const d = <Ionicons name="play" {...rest} />;',
+      'const e = <Ionicons name="play" size={IconSize.s + 3} />;',
+      'const f = <Ionicons name="play" size={IconSize.m * 1.5} />;',
+      'const g = <Ionicons name="play" size={tableFontSize(16, s)} />;',
+      'const h = <Ionicons name="play" size={wide ? IconSize.s : 16} />;',
+      'const i = <Ionicons name="play" size={IconSize.s * scale + 2} />;',
+      'import Icon from "@expo/vector-icons/Ionicons";',
+      'const k = <Ionicons name="play" size={IconSize} />;',
+      'const l = <Ionicons\n  name="play"\n  size={FontSize.xs}\n/>;',
+      'const m = <Ionicons name="play" size={IconSize.s} {...rest} />;',
+    ].join("\n"), hits: 13 },
+    spare: [
+      'const a = <Ionicons name="play" size={IconSize.s} />;',
+      'const b = <Ionicons name="play" size={IconSize[step]} />;',
+      'const c = <Ionicons name="play" size={wide ? IconSize.m : IconSize.l} />;',
+      'const d = <Ionicons name="play" size={tableFontSize(IconSize.m, scale)} />;',
+      'const e = <Ionicons name="play" size={mockupPx(IconSize[step], scale)} />;',
+      'const f = <Ionicons name="play" size={IconSize.l * u} />;',
+      'const g = <Ionicons name="play" size={wide ? IconOversized.globeSmall : IconOversized.globe} />;',
+      'const h = <Glyph size={20} />;',
+      'import Ionicons from "@expo/vector-icons/Ionicons";',
+      'import { Ionicons } from "@expo/vector-icons";',
+      'const i = <Ionicons name="play" size={IconSize.m} {...a11yHidden()} />;',
     ].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {

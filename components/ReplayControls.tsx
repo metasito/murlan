@@ -20,7 +20,7 @@ import {
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { cardRankText } from "@/lib/cardNames";
 import type { ReplayDto, ReplayMoment } from "@/lib/game/replay";
-import { Colors, Font, FontSize, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import type { TFn } from "@/lib/i18n";
@@ -108,7 +108,7 @@ function ScrubBar({
             {...a11yHidden()}
           >
             {moment.kind !== "end" && (
-              <Ionicons name="flame" size={FontSize.xs} color={Colors.gold} style={styles.markerFlame} {...a11yHidden()} />
+              <Ionicons name="flame" size={IconSize.s} color={Colors.gold} style={styles.markerFlame} {...a11yHidden()} />
             )}
           </View>
         ))}
@@ -156,7 +156,7 @@ function TransportKey({
       name={name}
       label={label}
       onPress={onPress}
-      size={FontSize.lg}
+      size="m"
       color={primary ? Colors.bg : Colors.gold}
       style={[styles.button, primary && styles.buttonPrimary]}
     />
@@ -302,7 +302,7 @@ export function ReplayMoveList({
               {row.mark && (
                 <Ionicons
                   name={row.mark === "bomb" ? "flame" : "star"}
-                  size={FontSize.xs}
+                  size={IconSize.s}
                   color={Colors.gold}
                   {...a11yHidden()}
                 />

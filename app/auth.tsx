@@ -12,7 +12,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
-import { Colors, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, IconSize, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { MenuLayout } from "@/components/MenuLayout";
@@ -225,7 +225,7 @@ export default function AuthScreen() {
                 >
                   <Ionicons
                     name={showPwd ? "eye-off-outline" : "eye-outline"}
-                    size={EYE_ICON}
+                    size={IconSize.m}
                     color={Colors.textMuted}
                     {...a11yHidden()}
                   />
@@ -271,7 +271,6 @@ export default function AuthScreen() {
 const WORDMARK_W = 200;
 const CONTENT_MAX_W = 440;
 const WIDE_MAX_W = 860;
-const EYE_ICON = 20;
 const CAPTION_LINE_H = 17;
 
 const styles = StyleSheet.create({

@@ -1,11 +1,9 @@
 import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { Colors, Font, Spacing, Radius, FontSize, Selected, Tracking, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, IconSize, Spacing, Radius, FontSize, Selected, Tracking, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import Ionicons from "@expo/vector-icons/Ionicons";
-
-const LOCK_ICON = 14;
 
 export interface Choice<T> {
   value: T;
@@ -75,7 +73,7 @@ export function ChoiceChips<T extends string | number>({
             ]}
           >
             {choice.disabled ? (
-              <Ionicons name="lock-closed" size={LOCK_ICON} color={Colors.textMuted} {...a11yHidden()} />
+              <Ionicons name="lock-closed" size={IconSize.s} color={Colors.textMuted} {...a11yHidden()} />
             ) : (
               choice.icon?.(active)
             )}

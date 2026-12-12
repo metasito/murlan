@@ -14,7 +14,7 @@ import Animated, {
   ReduceMotion,
 } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, Font, FontSize, motionMs, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, motionMs, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
@@ -47,8 +47,6 @@ const LADDERS = Object.fromEntries(
   )
 );
 
-const CTA_ICON = 18;
-const FAQ_ICON = 16;
 const WORDMARK_W = 220;
 const WORDMARK_W_LANDSCAPE = 170;
 const CTA_MAX_W = 360;
@@ -112,7 +110,7 @@ function FAQItem({ item, isLast, index }: { item: FAQ; isLast: boolean; index: n
         <Text style={styles.faqQuestionText} {...a11yHidden()}>{item.question}</Text>
         <Ionicons
           name={open ? "chevron-up-outline" : "chevron-down-outline"}
-          size={FAQ_ICON}
+          size={IconSize.m}
           color={Colors.gold}
           {...a11yHidden()}
         />
@@ -170,7 +168,7 @@ export default function RulesScreen() {
               label={t("rules.startTutorial")}
               onPress={() => router.push("/tutorial")}
               accessibilityLabel={t("rules.startTutorialA11yLabel")}
-              icon={<Ionicons name="school" size={CTA_ICON} color={Colors.bg} />}
+              icon={<Ionicons name="school" size={IconSize.m} color={Colors.bg} />}
             />
             <Text style={styles.heroCtaNote}>{t("rules.startTutorialSubtitle")}</Text>
           </View>
@@ -182,7 +180,7 @@ export default function RulesScreen() {
               <StrengthCard key={item.card.id} {...item} />
             ))}
             <View style={styles.strengthGap} {...a11yHidden()}>
-              <Ionicons name="ellipsis-horizontal-outline" size={CTA_ICON} color={Colors.textMuted} {...a11yHidden()} />
+              <Ionicons name="ellipsis-horizontal-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
             </View>
             <StrengthCard {...weakest} />
           </View>

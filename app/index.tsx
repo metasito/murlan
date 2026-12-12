@@ -22,7 +22,7 @@ import Svg, { Path } from "react-native-svg";
 import { getLattice } from "@/components/cardFaceModel";
 import { Avatar } from "@/components/Avatar";
 import { DEFAULT_CARD_BACK } from "@/lib/cosmetics";
-import { CardBacks } from "@/lib/tokens";
+import { CardBacks, IconSize } from "@/lib/tokens";
 import {
   DEPTH_BANDS,
   LANDSCAPE_CARDS,
@@ -235,7 +235,7 @@ function HomeHero({
           onPress();
         }}
         accessibilityLabel={sublabel ? `${label}. ${sublabel}` : label}
-        icon={<Ionicons name={icon} size={HERO_ICON} color={Colors.bg} />}
+        icon={<Ionicons name={icon} size={IconSize.l} color={Colors.bg} />}
       />
       {sublabel ? (
         <Text style={styles.heroSublabel} numberOfLines={1} {...a11yHidden()}>
@@ -246,11 +246,8 @@ function HomeHero({
   );
 }
 
-const HERO_ICON = 22;
-const TILE_ICON = 24;
 const TILE_DISC = 48;
 const TILE_MIN_H = 104;
-const LOCK_ICON = 12;
 
 const ACCOUNT_DESTINATION = { friends: "/(online)", online: "/(online)/quickmatch" } as const;
 
@@ -297,7 +294,7 @@ function HomeModeTile({
             <View style={styles.tileLock} {...a11yHidden()}>
               <Ionicons
                 name={unreachable ? "warning" : "lock-closed"}
-                size={LOCK_ICON}
+                size={IconSize.s}
                 color={Colors.textSecondary}
                 {...a11yHidden()}
               />
@@ -306,7 +303,7 @@ function HomeModeTile({
           <View style={[styles.tileDisc, locked && styles.tileDiscLocked]} {...a11yHidden()}>
             <Ionicons
               name={icon}
-              size={TILE_ICON}
+              size={IconSize.l}
               color={locked ? Colors.textMuted : Colors.gold}
               {...a11yHidden()}
             />
@@ -329,8 +326,6 @@ function HomeModeTile({
   );
 }
 
-const OFFLINE_ICON = 18;
-
 /** No connection, said where the ways to play are, with the one that still works named. */
 function HomeOfflineBanner() {
   const { t } = useTranslation();
@@ -339,7 +334,7 @@ function HomeOfflineBanner() {
   return (
     <View testID="home-offline-banner" style={styles.offlineBanner}>
       <A11yStatus label={`${title}. ${body}`} role="alert" />
-      <Ionicons name="cloud-offline-outline" size={OFFLINE_ICON} color={Colors.dangerDim} {...a11yHidden()} />
+      <Ionicons name="cloud-offline-outline" size={IconSize.m} color={Colors.dangerDim} {...a11yHidden()} />
       <Text style={styles.offlineText} {...a11yHidden()}>
         <Text style={styles.offlineTitle}>{title}</Text>
         {" "}
@@ -349,8 +344,6 @@ function HomeOfflineBanner() {
   );
 }
 
-const NAV_ICON = 20;
-const PILL_ICON = 16;
 
 /** One of the quiet destinations along the bottom: icon over word, no fill. */
 function HomeNavItem({
@@ -398,21 +391,21 @@ function HomeNav({ onSettings, step }: { onSettings: () => void; step: number })
       <HomeNavItem
         label={t("home.howToPlay")}
         testID="home-how-to-play"
-        icon={<Ionicons name="book-outline" size={NAV_ICON} color={Colors.textSecondary} />}
+        icon={<Ionicons name="book-outline" size={IconSize.m} color={Colors.textSecondary} />}
         onPress={() => router.push("/rules")}
       />
       {user ? null : (
         <HomeNavItem
           label={t("home.customize")}
           testID="home-account-profile"
-          icon={<Ionicons name="color-palette-outline" size={NAV_ICON} color={Colors.textSecondary} />}
+          icon={<Ionicons name="color-palette-outline" size={IconSize.m} color={Colors.textSecondary} />}
           onPress={goProfile}
         />
       )}
       <HomeNavItem
         label={t("home.settingsA11yLabel")}
         testID="home-account-settings"
-        icon={<Ionicons name="settings-outline" size={NAV_ICON} color={Colors.textSecondary} />}
+        icon={<Ionicons name="settings-outline" size={IconSize.m} color={Colors.textSecondary} />}
         onPress={onSettings}
       />
     </Animated.View>
@@ -452,7 +445,7 @@ function HomeSignIn() {
         uiFeedback("light");
         goSignIn();
       }}
-      icon={<Ionicons name="log-in-outline" size={PILL_ICON} color={Colors.gold} />}
+      icon={<Ionicons name="log-in-outline" size={IconSize.m} color={Colors.gold} />}
     />
   );
 }
@@ -502,7 +495,7 @@ function HomePeople({ testID }: { testID: string }) {
       <HomePill
         label={requests > 0 ? tn("home.friendsA11yLabel", requests) : t("home.friendsLabel")}
         text={t("home.friendsLabel")}
-        icon={<Ionicons name="people-outline" size={PILL_ICON} color={Colors.gold} />}
+        icon={<Ionicons name="people-outline" size={IconSize.m} color={Colors.gold} />}
         badge={requests}
         offlineReason={offlineReason}
         onPress={goFriends}
@@ -510,7 +503,7 @@ function HomePeople({ testID }: { testID: string }) {
       <HomePill
         label={t("ladder.title")}
         text={t("ladder.title")}
-        icon={<Ionicons name="podium-outline" size={PILL_ICON} color={Colors.gold} />}
+        icon={<Ionicons name="podium-outline" size={IconSize.m} color={Colors.gold} />}
         offlineReason={offlineReason}
         onPress={goRanking}
       />
@@ -624,7 +617,7 @@ function HomeInviteCard({
 
   return (
     <Animated.View style={[styles.inviteCard, entrance]}>
-      <Ionicons name="mail-unread-outline" size={INVITE_ICON} color={Colors.gold} {...a11yHidden()} />
+      <Ionicons name="mail-unread-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
       <Text style={styles.inviteText} numberOfLines={1}>
         {t("home.inviteWaiting", { name: from })}
       </Text>
@@ -643,8 +636,6 @@ function HomeInviteCard({
     </Animated.View>
   );
 }
-
-const INVITE_ICON = 18;
 
 const TILE_ICONS: Record<HomeAction, IconName> = {
   returnToTable: "arrow-undo-outline",

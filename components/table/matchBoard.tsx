@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { TableText } from "./TableText";
-import { Colors, Font, FontSize, Gradient, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, Type, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, Gradient, IconSize, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, Type, withAlpha } from "@/lib/theme";
 import { tn, useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { positionLabel } from "@/lib/placement";
@@ -35,7 +35,6 @@ export interface MatchBoardActions {
 const PX = {
   box: 150,
   ring: 48,
-  trophy: 24,
   ringBorder: 1.5,
   between: 6,
   ringBelow: 4,
@@ -131,7 +130,7 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
           },
         ]}
       >
-        <Ionicons name="trophy-outline" size={PX.trophy * u} color={Colors.gold} {...a11yHidden()} />
+        <Ionicons name="trophy-outline" size={IconSize.l * u} color={Colors.gold} {...a11yHidden()} />
       </View>
       <TableText style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>
         {winnerLabel(winner, t)}
@@ -240,7 +239,7 @@ export function BoardButton({
           )}
           <View pointerEvents="none" style={TopEdgeLight} />
           {voted && (
-            <VoteCheck testID="board-vote-check" size={FontSize.sm * u} {...a11yHidden()} />
+            <VoteCheck testID="board-vote-check" scale={u} {...a11yHidden()} />
           )}
           <TableText
             {...a11yHidden()}
