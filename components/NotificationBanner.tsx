@@ -179,7 +179,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
       // answers for the pointer alone.
       {...a11yVeiled(!notification)}
     >
-      <View style={[styles.banner, { borderLeftColor: color }, pressed && styles.bannerPressed]}>
+      <View style={[styles.banner, pressed && styles.bannerPressed]}>
         {/* The body's copy is a button's face and is hidden as one, so the
             region would have nothing left to announce. */}
         <A11yStatus label={a11yLabel ?? ""} veiled={!notification} role="alert" />
@@ -228,7 +228,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderLeftWidth: 4,
     paddingVertical: Spacing.cosy,
     paddingHorizontal: Spacing.wide,
     gap: Spacing.cosy,
