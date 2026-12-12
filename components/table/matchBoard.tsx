@@ -21,8 +21,7 @@ export interface MatchWinner {
   name: string;
   mine: boolean;
   draw: boolean;
-  race: string;
-  /** The sole winner's total, on its own line: race and total together do not fit the box in every locale. */
+  /** The sole winner's total, the only score the box carries; the race is the header's. */
   total?: number;
   /** Online only: what the match did to the viewer's rating, or that the round went unrecorded. */
   rating?: MatchRating;
@@ -57,8 +56,7 @@ const PX = {
 };
 
 export function matchWinnerSpoken(winner: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
-  const race = winner.total === undefined ? winner.race : `${winner.race} · ${winner.total}`;
-  return [winnerLabel(winner, t), foldsName(winner) ? "" : winner.name, race, finishLine(winner, t), ...ratingSpoken(winner.rating, t)].filter(Boolean).join(". ");
+  return [winnerLabel(winner, t), foldsName(winner) ? "" : winner.name, winner.total ?? "", finishLine(winner, t), ...ratingSpoken(winner.rating, t)].filter(Boolean).join(". ");
 }
 
 function finishLine({ finish }: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
@@ -174,7 +172,6 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
           {winner.name}
         </TableText>
       ) : null}
-      <TableText style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>{winner.race}</TableText>
       {winner.total === undefined ? null : (
         <TableText testID="match-total" style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>
           {winner.total}
