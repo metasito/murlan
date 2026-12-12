@@ -1,6 +1,8 @@
 // The pickers own the teams rule: what modeFits rules out is offered, disabled, in every lobby.
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
+import { StyleSheet } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { render, fireEvent } from '@testing-library/react-native';
 
 import { MatchLengthPicker, ModePicker, SeatCountPicker } from '@/components/lobbyPickers';
@@ -71,6 +73,16 @@ describe('a choice the rule rules out', () => {
       expect.objectContaining({ disabled: true, selected: false })
     );
     await seats.unmount();
+  });
+
+  it("shows its lock at the step of its neighbour's mode glyph", async () => {
+    const view = await render(<ModePicker value="free_for_all" onChange={() => {}} seats={2} />);
+    const sizeOf = (name: 'lock-closed' | 'person-outline') =>
+      StyleSheet.flatten(
+        view.getByText(String.fromCodePoint(Number(Ionicons.glyphMap[name])), { includeHiddenElements: true }).props.style
+      ).fontSize;
+    expect(sizeOf('lock-closed')).toBe(sizeOf('person-outline'));
+    await view.unmount();
   });
 });
 

@@ -68,6 +68,7 @@ export function ModePicker({
   compact?: boolean;
 }) {
   const { t } = useTranslation();
+  const step: IconStep = compact ? "s" : "m";
   return (
     <ChoiceChips
       choices={MODES.map((mode) => {
@@ -81,7 +82,7 @@ export function ModePicker({
           icon: (active: boolean) => (
             <ModeIcon
               mode={mode}
-              size={compact ? "s" : "m"}
+              size={step}
               color={active ? Colors.gold : Colors.textSecondary}
             />
           ),
@@ -89,6 +90,7 @@ export function ModePicker({
       })}
       value={value}
       onChange={onChange}
+      iconStep={step}
       weight={compact ? "caption" : "label"}
       compact={compact}
       lines={3}
@@ -100,10 +102,15 @@ export function MatchLengthPicker({
   value,
   onChange,
   seats,
+  twoColumns = false,
+  oneRow = false,
 }: {
   value: MatchLength;
   onChange: (length: MatchLength) => void;
   seats: number;
+  twoColumns?: boolean;
+  /** Equal shares of one row, where the row is wide enough for the longest title. */
+  oneRow?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -124,9 +131,10 @@ export function MatchLengthPicker({
       value={value}
       onChange={onChange}
       weight="title"
+      twoColumns={twoColumns}
       // Sized to their words, wrapping: three equal shares cut "Partita" on the smallest phone,
       // and "Smazzata singola" is wider than the landscape column on one line.
-      fill={false}
+      fill={oneRow}
       lines={2}
     />
   );

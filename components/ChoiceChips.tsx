@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { Colors, Font, IconSize, Spacing, Radius, FontSize, Selected, Tracking, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, IconSize, type IconStep, Spacing, Radius, FontSize, Selected, Tracking, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -30,6 +30,8 @@ export function ChoiceChips<T extends string | number>({
   compact = false,
   disabled = false,
   lines = 1,
+  iconStep = "s",
+  twoColumns = false,
   a11yLabel,
 }: {
   choices: Choice<T>[];
@@ -42,6 +44,10 @@ export function ChoiceChips<T extends string | number>({
   disabled?: boolean;
   /** How many lines a label may wrap to before it is cut. */
   lines?: number;
+  /** The lock's size, so it sits level with a neighbouring chip's own icon. */
+  iconStep?: IconStep;
+  /** Chips sized to their words share the row two to a line, a third aligned under the first. */
+  twoColumns?: boolean;
   /** Names the set where no visible label does. The row carries the role that makes it reachable. */
   a11yLabel?: string;
 }) {
@@ -65,7 +71,7 @@ export function ChoiceChips<T extends string | number>({
             {...a11yState({ role: "radio", selected: active, disabled: off })}
             style={({ pressed }) => [
               styles.chip,
-              fill ? styles.chipFill : styles.chipHug,
+              fill ? styles.chipFill : twoColumns ? styles.chipHalf : styles.chipHug,
               compact && styles.chipCompact,
               active && styles.chipActive,
               choice.disabled && styles.chipDisabled,
@@ -73,7 +79,7 @@ export function ChoiceChips<T extends string | number>({
             ]}
           >
             {choice.disabled ? (
-              <Ionicons name="lock-closed" size={IconSize.s} color={Colors.textMuted} {...a11yHidden()} />
+              <Ionicons name="lock-closed" size={IconSize[iconStep]} color={Colors.textMuted} {...a11yHidden()} />
             ) : (
               choice.icon?.(active)
             )}
@@ -124,6 +130,7 @@ const styles = StyleSheet.create({
   },
   chipFill: { flex: 1 },
   chipHug: { maxWidth: "100%" },
+  chipHalf: { flexGrow: 1, flexBasis: "48%", maxWidth: "100%" },
   chipCompact: { paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs },
   chipActive: Selected,
   chipPressed: { opacity: 0.8 },
