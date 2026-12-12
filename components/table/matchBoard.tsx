@@ -56,11 +56,9 @@ const PX = {
   ratingGap: BOARD_PX.ratingGap,
 };
 
-export const BOARD_ACTIONS_AT = { x: 162, y: 200 };
-
 export function matchWinnerSpoken(winner: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
   const race = winner.total === undefined ? winner.race : `${winner.race} · ${winner.total}`;
-  return [winnerLabel(winner, t), winner.name, race, finishLine(winner, t), ...ratingSpoken(winner.rating, t)].filter(Boolean).join(". ");
+  return [winnerLabel(winner, t), foldsName(winner) ? "" : winner.name, race, finishLine(winner, t), ...ratingSpoken(winner.rating, t)].filter(Boolean).join(". ");
 }
 
 function finishLine({ finish }: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
@@ -116,8 +114,11 @@ function MatchRatingSlot({ rating, unit: u }: { rating: MatchRating; unit: numbe
 function winnerLabel(winner: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
   if (!winner.name) return t("result.matchOverTitle");
   if (winner.draw) return t("result.matchDrawTitle");
-  return winner.mine ? t("matchBoard.youWon") : t("matchBoard.wins");
+  return winner.mine ? t("matchBoard.youWon") : t("matchBoard.winsName", { name: winner.name });
 }
+
+/** Whether the kicker already carries the winner's name, so the name line is not drawn again. */
+const foldsName = (winner: MatchWinner) => !!winner.name && !winner.draw && !winner.mine;
 
 export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinner; unit: number; height: number }) {
   const { t } = useTranslation();
@@ -137,10 +138,14 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
       >
         <Ionicons name="trophy-outline" size={IconSize.m * u} color={Colors.gold} {...a11yHidden()} />
       </View>
-      <TableText style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>
+      <TableText
+        testID={foldsName(winner) ? "match-winner-name" : undefined}
+        numberOfLines={1}
+        style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}
+      >
         {winnerLabel(winner, t)}
       </TableText>
-      {winner.name ? (
+      {winner.name && !foldsName(winner) ? (
         <TableText
           testID="match-winner-name"
           numberOfLines={1}

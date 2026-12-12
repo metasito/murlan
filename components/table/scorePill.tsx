@@ -24,7 +24,6 @@ import {
 } from "@/lib/timeline/roundEnding";
 import { MATCH_STEPS, matchActions, matchBoard, matchWinnerBox } from "@/lib/timeline/matchEnding";
 import {
-  BOARD_ACTIONS_AT,
   MatchBoardButtons,
   MatchWinnerBox,
   matchWinnerSpoken,
@@ -57,6 +56,7 @@ import { positionLabel } from "@/lib/placement";
 import { pillRace, pillRowName, type PillRow, type PillStandings } from "@/lib/game/scorePill";
 import { tableFontSize } from "@/components/cardFaceModel";
 import {
+  BOARD_ACTIONS_AT,
   BOARD_H,
   HEADER_PX,
   PILL_PLATE_STOPS,
@@ -64,6 +64,7 @@ import {
   PILL_SHADOW,
   scorePillBox,
   scorePillFades,
+  scorePillFloor,
   scorePillHeader,
   scorePillHitBox,
   scorePillLift,
@@ -225,7 +226,7 @@ export function ScorePill({
     const hit = scorePillHitBox(shownOpen.value, boardProgress.value, held.value, TOUCH_TARGET_MIN);
     return { top: box.y - hit.y, width: box.w, height: box.h, borderRadius: box.radius };
   });
-  const boardFloorStyle = useAnimatedStyle(() => ({ opacity: boardProgress.value }));
+  const boardFloorStyle = useAnimatedStyle(() => ({ opacity: scorePillFloor(shownOpen.value, boardProgress.value) }));
   const liftStyle = useAnimatedStyle(() => ({ opacity: scorePillLift(shownOpen.value, boardProgress.value) }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: roundGlow(clock.value, glows, steps) }));
   const winnerBoxStyle = useAnimatedStyle(() => ({ opacity: matchWinnerBox(clock.value) }));
@@ -474,7 +475,7 @@ function StandingRowView({
           styles.disc,
           { width: PX.disc * u, height: PX.disc * u, borderRadius: (PX.disc * u) / 2 },
           team && { borderColor: TeamColor[team], borderWidth: TEAM_RING * u },
-          won && [styles.discWon, { boxShadow: `0px 0px ${PX.discGlow * u}px ${DISC_GLOW}` }],
+          won && [styles.discWon, { boxShadow: `0px ${PILL_SHADOW.rest.offsetY * u}px ${PX.discGlow * u}px ${DISC_GLOW}` }],
         ]}
       >
         <TableText numberOfLines={1} style={[styles.discText, { fontSize: tableFontSize(FontSize.xs, u) }]}>

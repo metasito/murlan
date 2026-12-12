@@ -25,6 +25,8 @@ const BOARD_ROW_SCALE = 1.2;
 
 export const PILL_ROW = { x: 8, y: 26, step: 24, w: 220, h: 22 };
 const BOARD_ROW = { x: 162, y: 46, step: 38 };
+/** The board's buttons: under the winner box, from the rows' left edge. */
+export const BOARD_ACTIONS_AT = { x: BOARD_ROW.x, y: 200 };
 /** The widths the board's and the header's words must fit (`tests/tooling/matchBoardFit.test.ts`), in mockup px. */
 export const BOARD_PX = {
   box: 150, ring: 40, between: 5, ratingSlot: 140, ratingAround: 7, ratingGap: 5,
@@ -140,6 +142,12 @@ export function scorePillFades(open: number, board: number): { chip: number; pan
   "worklet";
   if (board > 0) return { chip: 0, panel: 1 };
   return { chip: 1 - clamp01(open * 3), panel: clamp01((open - 0.3) / 0.5) };
+}
+
+/** The opaque floor under the plate's contents: in step with the panel, so the winner box never shows through it, and whole once the board stands. */
+export function scorePillFloor(open: number, board: number): number {
+  "worklet";
+  return Math.max(scorePillFades(open, board).panel, board);
 }
 
 /** The top-left corner and scale of the row at `pos`, best first, inside the box. */
