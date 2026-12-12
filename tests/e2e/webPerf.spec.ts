@@ -854,9 +854,9 @@ test.describe("web frame performance", () => {
       const insert = CSSStyleSheet.prototype.insertRule;
       CSSStyleSheet.prototype.insertRule = function (this: CSSStyleSheet, rule: string, index?: number) {
         if (!reanimated(this)) return insert.call(this, rule, index);
-        const t = performance.now();
+        const insertBegan = performance.now();
         const at = insert.call(this, rule, index);
-        probe.ms += performance.now() - t;
+        probe.ms += performance.now() - insertBegan;
         probe.inserts++;
         const name = /^@keyframes\s+("[^"]*"|[^\s{]+)/.exec(rule)?.[1];
         if (name !== undefined) {
@@ -880,22 +880,22 @@ test.describe("web frame performance", () => {
     await openApp(page, baseURL!);
     await throttleCpu(page, PHONE_CPU_RATE);
     await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "single" });
-    const started = Date.now();
+    const roundBegan = Date.now();
     await driveGameToCompletion(page, {
       isFinished: (p) => p.getByTestId("btn-home").isVisible(),
       maxTotalMs: 12 * 60_000,
       stallMs: 60_000,
     });
-    const seconds = (Date.now() - started) / 1000;
+    const roundSecs = (Date.now() - roundBegan) / 1000;
     const probe = await page.evaluate(() => {
       const p = (window as unknown as { __insertRule: { inserts: number; deletes: number; ms: number; keyframes: number; names: Set<string>; styleElements: number } }).__insertRule;
       return { inserts: p.inserts, deletes: p.deletes, ms: p.ms, keyframes: p.keyframes, distinctKeyframes: p.names.size, styleElements: p.styleElements };
     });
     perfLine("round-4x-insertRule", {
-      seconds: +seconds.toFixed(1),
+      seconds: +roundSecs.toFixed(1),
       ...probe,
       ms: +probe.ms.toFixed(1),
-      insertMsPerS: +(probe.ms / seconds).toFixed(2),
+      insertMsPerS: +(probe.ms / roundSecs).toFixed(2),
       repeatedKeyframes: probe.keyframes - probe.distinctKeyframes,
     });
     expect(probe.keyframes, "no @keyframes reached Reanimated's own stylesheet (domUtils.ts), so the probe is not on its path").toBeGreaterThan(0);
