@@ -6,6 +6,7 @@ import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { drawsOnGpu } from "./drawsOnGpu";
 import { FeltFallback } from "./feltFallback";
+import { isFeltWarm } from "./feltWarm";
 import type { FeltProps } from "./feltReady";
 import { levelShade } from "./rail";
 
@@ -33,18 +34,21 @@ export class SkiaLoadFailed extends Component<{ children: ReactNode }, { failed:
 }
 
 export function Felt({ rig, stops, pool, ready, onReady, cards }: FeltProps) {
-  const [skia, setSkia] = useState(false);
+  // The warm-up has already paid for CanvasKit: Skia mounts at once and no fallback context is made.
+  const [warm] = useState(() => isFeltWarm() && drawsOnGpu());
+  const [skia, setSkia] = useState(warm);
   const shadeStyle = useAnimatedStyle(() => ({ opacity: levelShade(rig.lamp.value.level) }));
 
   useEffect(() => {
+    if (warm) return;
     const id = requestAnimationFrame(() => setSkia(drawsOnGpu()));
     return () => cancelAnimationFrame(id);
-  }, []);
+  }, [warm]);
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {!ready && <FeltFallback stops={stops} pool={pool} sx={rig.sx} sy={rig.sy} />}
-      {!ready && <Animated.View testID="felt-level-shade" style={[StyleSheet.absoluteFill, styles.shade, shadeStyle]} />}
+      {!ready && !warm && <FeltFallback stops={stops} pool={pool} sx={rig.sx} sy={rig.sy} />}
+      {!ready && !warm && <Animated.View testID="felt-level-shade" style={[StyleSheet.absoluteFill, styles.shade, shadeStyle]} />}
       {skia && (
         <SkiaLoadFailed>
           <Suspense fallback={null}>

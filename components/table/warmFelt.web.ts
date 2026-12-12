@@ -1,5 +1,6 @@
 import { afterFrames } from "@/lib/motion";
 import { drawsOnGpu } from "./drawsOnGpu";
+import { markFeltWarm } from "./feltWarm";
 
 let warmed = false;
 
@@ -11,7 +12,7 @@ export function warmFelt(): void {
     if (!drawsOnGpu()) return;
     import("./feltSkiaBoundary")
       .then((m) => m.canvasKitLoads())
-      .then((loaded) => loaded ? import("./skiaCanvases") : undefined)
+      .then((loaded) => loaded ? import("./skiaCanvases").then(markFeltWarm) : undefined)
       .catch(() => {});
   };
   if (typeof requestIdleCallback === "function") requestIdleCallback(load);
