@@ -20,6 +20,7 @@ import {
 } from "../../server/game/roundOver.ts";
 import { arm, pending, clearRoomTimers } from "../../server/game/gameTimers.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
+import { reclaim } from "../../server/game/seatLedger.ts";
 import { firstTargetFor } from "../../lib/game/gameEngine.ts";
 import { logger } from "../../server/shared/logger.ts";
 import { now } from "../../server/http/clock.ts";
@@ -576,6 +577,20 @@ describe("rollMatchForward", () => {
     rollMatchForward(game);
 
     assert.deepEqual([game.matchLength, game.matchTarget], ["short", 4]);
+  });
+
+  test("a seat reclaimed after the match rolled over counts from the new match, never below it", () => {
+    const game = makeGame({
+      matchOver: true,
+      roundsPlayed: 6,
+      playerMap: { 0: "u_alice" },
+      vacatedSeats: new Map([[1, { userId: "u_bob", username: "Bob", away: { rounds: 4, moves: null } }]]),
+      cumulativeScores: { u_alice: 22, "bot:1": 5 },
+    });
+
+    rollMatchForward(game);
+
+    assert.deepEqual(reclaim(game, "u_bob"), { seat: 1, away: null });
   });
 
   test("an unfinished match carries on untouched", () => {

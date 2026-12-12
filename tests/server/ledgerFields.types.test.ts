@@ -27,7 +27,7 @@ export function seatFieldWrites(game: OnlineGameState) {
   // @ts-expect-error direct
   game.vacatedSeats = new Map();
   // @ts-expect-error collection method
-  game.vacatedSeats.set(0, { userId: "u", username: "U" });
+  game.vacatedSeats.set(0, { userId: "u", username: "U", away: null });
   {
     const { vacatedSeats } = game;
     // @ts-expect-error destructured

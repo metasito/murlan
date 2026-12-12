@@ -103,7 +103,7 @@ describe("the end-match vote, offered only after a vacancy, decided by unanimity
     const game = baseGame({
       gameState: midRoundOneVacated(),
       playerMap: { 0: "alice", 2: "carl", 3: "dee" },
-      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita" }]]),
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
     });
     activeGames.set(ROOM, game);
 
@@ -120,7 +120,7 @@ describe("the end-match vote, offered only after a vacancy, decided by unanimity
     const game = baseGame({
       gameState: midRoundOneVacated(),
       playerMap: { 0: "alice", 2: "carl", 3: "dee" },
-      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita" }]]),
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
     });
     activeGames.set(ROOM, game);
 
@@ -163,7 +163,7 @@ describe("the end-match vote, offered only after a vacancy, decided by unanimity
     const game = baseGame({
       gameState: midRoundOneVacated(),
       playerMap: { 0: "alice", 2: "carl", 3: "dee" },
-      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita" }]]),
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
     });
     activeGames.set(ROOM, game);
 
@@ -190,7 +190,7 @@ describe("the end-match vote, offered only after a vacancy, decided by unanimity
     const game = baseGame({
       gameState: midRoundOneVacated(),
       playerMap: { 0: "alice", 2: "carl" },
-      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita" }]]),
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
     });
     activeGames.set(ROOM, game);
 
@@ -213,7 +213,7 @@ describe("the end-match vote, offered only after a vacancy, decided by unanimity
     const game = baseGame({
       gameState: midRoundOneVacated(),
       playerMap: { 0: "alice", 2: "carl", 3: "dee" },
-      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita" }]]),
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
     });
     activeGames.set(ROOM, game);
 
@@ -233,7 +233,7 @@ describe("the end-match vote, offered only after a vacancy, decided by unanimity
     const game = baseGame({
       gameState: midRoundOneVacated(),
       playerMap: { 0: "alice", 2: "carl", 3: "dee" },
-      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita" }]]),
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
     });
     activeGames.set(ROOM, game);
 
@@ -253,7 +253,7 @@ describe("the end-match vote, offered only after a vacancy, decided by unanimity
     const game = baseGame({
       gameState: midRoundOneVacated(),
       playerMap: { 0: "alice", 2: "carl", 3: "dee" },
-      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita" }]]),
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
     });
     activeGames.set(ROOM, game);
 
@@ -281,7 +281,7 @@ describe("a match ended by the vote is never rematched (docs/GAME-RULES.md § De
     await vote(rt, "dee");
   }
 
-  const vacated = new Map([[1, { userId: "drita", username: "Drita" }]]);
+  const vacated = new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]);
 
   test("the rematch vote is refused, so no deal reads the partial finishingOrder", async () => {
     const { rt } = stubIo();

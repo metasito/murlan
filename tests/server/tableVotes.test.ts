@@ -38,7 +38,7 @@ test("everySeatedVoted agrees with both counts it replaced, on every table and e
         if (seat === "human") playerMap[i] = `u${i}`;
       });
       const vacatedSeats = new Map(
-        roster.flatMap((seat, i) => (seat === "vacated" ? [[i, { userId: `gone${i}`, username: "" }] as const] : []))
+        roster.flatMap((seat, i) => (seat === "vacated" ? [[i, { userId: `gone${i}`, username: "", away: { rounds: 0, moves: null } }] as const] : []))
       );
       const game = onlineTable({ roomId: "votes", playerMap, vacatedSeats });
       for (const voters of subsets(Object.values(playerMap))) {
@@ -94,7 +94,7 @@ test("every vote payload's total is the seated-voter set the gate counts", () =>
   const game = onlineTable({
     roomId: "totals",
     playerMap: { 0: "u0", 2: "u2" },
-    vacatedSeats: new Map([[1, { userId: "gone", username: "" }]]),
+    vacatedSeats: new Map([[1, { userId: "gone", username: "", away: { rounds: 0, moves: null } }]]),
   });
   assert.deepEqual([...seatedVoters(game)].sort(), ["u0", "u2"]);
   assert.equal(everySeatedVoted(new Set(seatedVoters(game)), game), true);
@@ -261,7 +261,7 @@ describe("the next-round vote at a table between rounds", () => {
     const { rt, sent } = recordingRuntime();
     overTable({
       playerMap: { 0: "ana", 1: "besi" },
-      vacatedSeats: new Map([[2, { userId: "carl", username: "carl" }]]),
+      vacatedSeats: new Map([[2, { userId: "carl", username: "carl", away: { rounds: 0, moves: null } }]]),
       rematchVotes: new Set(["ana", "besi"]),
     });
     assert.deepEqual(await dealIfSeatLeftGateClosed(rt, ROOM), { ok: false, code: "ROOM_NOT_FOUND" });
@@ -273,7 +273,7 @@ describe("the next-round vote at a table between rounds", () => {
     const { rt, sent } = recordingRuntime();
     const game = overTable({
       playerMap: { 0: "ana", 1: "besi" },
-      vacatedSeats: new Map([[2, { userId: "carl", username: "carl" }]]),
+      vacatedSeats: new Map([[2, { userId: "carl", username: "carl", away: { rounds: 0, moves: null } }]]),
       rematchVotes: new Set(["ana", "besi"]),
     });
     assert.deepEqual(await dealIfSeatLeftGateClosed(rt, ROOM), { ok: true });

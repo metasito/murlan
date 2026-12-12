@@ -75,7 +75,7 @@ function midMatch(): OnlineGameState {
     abandonedSeats: new Map([[1, "bob"]]),
     botSeatsAtStart: new Set([3]),
     releasedSeats: new Set(["bob"]),
-    vacatedSeats: new Map([[1, { userId: "bob", username: "Bob" }]]),
+    vacatedSeats: new Map([[1, { userId: "bob", username: "Bob", away: { rounds: 1, moves: 1 } }]]),
     weakSeats: new Set([1]),
     dealFirstSeat: 2,
     rematchVotes: new Set(["alice"]),
@@ -194,7 +194,7 @@ describe("a table's round trip through active_games", () => {
         rematchVotes: ["alice"],
       },
       seats: {
-        vacatedSeats: [[1, { userId: "bob", username: "Bob" }]],
+        vacatedSeats: [[1, { userId: "bob", username: "Bob", away: { rounds: 1, moves: 1 } }]],
         releasedSeats: ["bob"],
         weakSeats: [1],
         abandonedSeats: [[1, "bob"]],
