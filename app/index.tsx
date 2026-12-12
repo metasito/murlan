@@ -249,9 +249,11 @@ function HomeHero({
 
 const TILE_DISC = 48;
 const TILE_MIN_H = 104;
-// Landscape home has the height of a phone on its side, less a raised banner: the tiles are what gives.
-const TILE_DISC_COMPACT = 36;
-const TILE_MIN_H_COMPACT = 80;
+// A window this short has no room for full tiles beside a raised banner: the tiles are what gives.
+const COMPACT_BELOW_H = 480;
+const COMPACT_RATIO = 0.75;
+const TILE_DISC_COMPACT = TILE_DISC * COMPACT_RATIO;
+const TILE_MIN_H_COMPACT = TILE_MIN_H * COMPACT_RATIO;
 
 const ACCOUNT_DESTINATION = { friends: "/(online)", online: "/(online)/quickmatch" } as const;
 
@@ -278,7 +280,8 @@ function HomeModeTile({
   const { style: pressed, press } = usePressScale();
   const unreachable = offlineReason !== undefined;
   const locked = reason !== undefined || unreachable;
-  const compact = useIsLandscape();
+  const { width, height } = useOrientedWindow();
+  const compact = width > height && height < COMPACT_BELOW_H;
 
   return (
     <Animated.View style={[styles.tileSlot, entrance, pressed]}>
