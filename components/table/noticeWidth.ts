@@ -3,7 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, panelLine, panelParts, RESULT_MEDAL, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
+import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, panelLine, panelParts, RESULT_MEDAL, VOTE_GLYPH, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
 import { IconSize } from "../../lib/tokens.ts";
 import { TEXT_METRICS } from "./textMetrics.generated.ts";
 import { tableFontSize } from "../cardFaceModel.ts";
@@ -173,7 +173,7 @@ function voteWidth(locale: NoticeLocale, scale: number, pricing: Pricing): numbe
   const badge = runtimeWidth("roundVote", locale, box, "badge", scale, undefined, pricing) + 2 * mockupPx(BADGE.padX, scale);
   const cast = run("text:roundOverOverlay.nextRoundWaiting", [`${SEATS_MAX}`, `${SEATS_MAX}`]);
   const open = run("text:result.nextRound", []) + box.gap + badge;
-  return 2 * (box.padX + PLATE_BORDER) + mockupPx(IconSize.s, scale) + box.gap + Math.max(cast, open);
+  return 2 * (box.padX + PLATE_BORDER) + mockupPx(IconSize[VOTE_GLYPH], scale) + box.gap + Math.max(cast, open);
 }
 
 /** What a round's ending lays out between the pile and the hand: the result, then online the vote beside it. */

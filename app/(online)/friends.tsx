@@ -27,6 +27,7 @@ import { MenuCard } from "@/components/MenuCard";
 import { FormField, fieldStyles } from "@/components/FormField";
 import { MenuButton } from "@/components/MenuButton";
 import { Avatar } from "@/components/Avatar";
+import { PresenceDot } from "@/components/PresenceDot";
 import { ErrorBlock, EmptyBlock, LoadingBlock } from "@/components/StateBlock";
 import { ListDivider, LIST_ROW_MIN_H } from "@/components/HistoryRow";
 import { PlayerMenu } from "@/components/PlayerMenu";
@@ -411,7 +412,7 @@ export default function FriendsScreen() {
                     <View style={styles.rowInfo}>
                       <Text style={styles.rowName} numberOfLines={1}>{item.username}</Text>
                       <View style={styles.rowStatus}>
-                        {isOnline && <Ionicons name="ellipse" testID="friend-online-mark" size={IconSize.s} color={Colors.success} {...a11yHidden()} />}
+                        {isOnline && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
                         <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={1}>
                           {statusText}
                         </Text>
@@ -601,6 +602,7 @@ export default function FriendsScreen() {
   );
 }
 
+const ONLINE_DOT = 6;
 /** An action's visible disc, seated inside its 44pt target. */
 const ACTION_DISC = 36;
 const COUNT_MIN_W = 22;

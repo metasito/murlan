@@ -6,6 +6,7 @@ import type { StyleProp, ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, Font, FontSize, Radius } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
+import { PresenceDot } from "@/components/PresenceDot";
 import { nameInitial } from "@/lib/game/initials";
 
 export type AvatarSize = "sm" | "md" | "lg" | "xl";
@@ -77,13 +78,7 @@ export function Avatar({
           <Ionicons name="sparkles-outline" size={Math.round(badge * BADGE_GLYPH_RATIO)} color={Colors.gold} {...a11yHidden()} />
         </View>
       ) : online !== undefined && (
-        <View
-          style={[
-            styles.dot,
-            { width: dot, height: dot },
-            { backgroundColor: online ? Colors.success : Colors.textMuted },
-          ]}
-        />
+        <PresenceDot size={dot} online={online} style={styles.dot} />
       )}
     </View>
   );
@@ -117,7 +112,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: 0,
     right: 0,
-    borderRadius: Radius.full,
     borderWidth: DOT_BORDER,
     borderColor: Colors.bgSurface,
   },

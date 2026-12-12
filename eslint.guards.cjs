@@ -95,17 +95,32 @@ function namesAttribute(element, attr) {
   return Boolean(named) && (named.value?.type !== "JSXExpressionContainer" || !maybeUndefined(named.value.expression));
 }
 
-const SCALES = /^(IconSize|IconOversized)$/;
 const SCALERS = /^(tableFontSize|mockupPx)$/;
-// A size the icon scale owns: a step, a ternary of steps, a step scaled by the table's own scale.
-function onIconScale(node) {
+// The owner kept these four illustrations off the scale (#2243), each at its own site.
+const OVERSIZED_AT = {
+  replay: "components/HistoryRow.tsx",
+  globe: "app/(online)/quickmatch.tsx",
+  globeSmall: "app/(online)/quickmatch.tsx",
+  rotate: "components/table/rotateOverlay.tsx",
+};
+// A size the icon scale owns: a step, a ternary of steps, a step scaled by a bare identifier (the table's scale).
+function onIconScale(node, file) {
   switch (node.type) {
-    case "MemberExpression": return node.object.type === "Identifier" && SCALES.test(node.object.name);
-    case "ConditionalExpression": return onIconScale(node.consequent) && onIconScale(node.alternate);
-    case "CallExpression": return node.callee.type === "Identifier" && SCALERS.test(node.callee.name) && node.arguments.length === 2 && onIconScale(node.arguments[0]);
-    case "BinaryExpression": return node.operator === "*" && onIconScale(node.left) && (node.right.type === "Identifier" || node.right.type === "MemberExpression");
+    case "MemberExpression": {
+      if (node.object.type !== "Identifier") return false;
+      if (node.object.name === "IconSize") return true;
+      return node.object.name === "IconOversized" && !node.computed && file.endsWith(OVERSIZED_AT[node.property.name] ?? "\0");
+    }
+    case "ConditionalExpression": return onIconScale(node.consequent, file) && onIconScale(node.alternate, file);
+    case "CallExpression": return node.callee.type === "Identifier" && SCALERS.test(node.callee.name) && node.arguments.length === 2 && node.arguments[1].type === "Identifier" && onIconScale(node.arguments[0], file);
+    case "BinaryExpression": return node.operator === "*" && node.right.type === "Identifier" && onIconScale(node.left, file);
     default: return false;
   }
+}
+// A `fontSize` in an icon's `style` wins over its `size`.
+function styleSetsFontSize(node) {
+  if (node.type === "ArrayExpression") return node.elements.some((e) => e && styleSetsFontSize(e));
+  return node.type === "ObjectExpression" && node.properties.some((p) => p.type === "Property" && (p.key.name === "fontSize" || p.key.value === "fontSize"));
 }
 
 const memberName = (node) => (node.computed ? node.property.value : node.property.name);
@@ -262,21 +277,26 @@ const GUARDS = [
     selector: [
       "JSXOpeningElement[name.name=\"Ionicons\"]",
       "ImportDeclaration[source.value=/^@expo\\x2Fvector-icons(\\x2FIonicons)?$/] > :matches(ImportDefaultSpecifier, ImportSpecifier[imported.name=\"Ionicons\"]):not([local.name=\"Ionicons\"])",
+      "ImportDeclaration[source.value=/^@expo\\x2Fvector-icons\\x2F(?!Ionicons$)/]",
+      "ImportDeclaration[source.value=\"@expo/vector-icons\"] > ImportSpecifier[imported.name!=\"Ionicons\"]",
     ].join(", "),
-    refine: (node) => {
+    refine: (node, context) => {
       if (node.type !== "JSXOpeningElement") return true;
+      const file = context.filename.replace(/\\/g, "/");
       const a11yOnly = (a) => a.argument.type === "CallExpression" && a.argument.callee.name === "a11yHidden";
       if (node.attributes.some((a) => a.type === "JSXSpreadAttribute" && !a11yOnly(a))) return true;
-      const size = node.attributes.find((a) => a.type === "JSXAttribute" && a.name.name === "size");
-      return !size || size.value?.type !== "JSXExpressionContainer" || !onIconScale(size.value.expression);
+      const attr = (name) => node.attributes.find((a) => a.type === "JSXAttribute" && a.name.name === name);
+      const style = attr("style");
+      if (style?.value?.type === "JSXExpressionContainer" && styleSetsFontSize(style.value.expression)) return true;
+      const size = attr("size");
+      return !size || size.value?.type !== "JSXExpressionContainer" || !onIconScale(size.value.expression, file);
     },
     files: DRAWN,
     ignores: [
       { glob: "components/Avatar.tsx", reason: "The glyphs sit inside a circle and take a ratio of its diameter." },
-      { glob: "components/GameTable.tsx", reason: "The menu glyph takes a ratio of the rail knob, which the table's scale sizes." },
-      { glob: "components/ReactionLayer.tsx", reason: "The trigger glyph takes a ratio of the rail knob." },
+      { glob: "components/table/knobGlyph.tsx", reason: "A rail knob's glyph is a ratio of its touch target, which the table's scale sizes." },
       { glob: "components/table/medal.tsx", reason: "The trophy takes a ratio of the medal's disc." },
-      { glob: "components/table/TableNotice.tsx", reason: "NoticeIcon is a letter of its plate's run and takes the run's font size." },
+      { glob: "components/table/noticeIcon.tsx", reason: "NoticeIcon is a letter of its plate's run and takes the run's font size." },
     ],
     plant: { file: "components/Plant.tsx", code: [
       'const a = <Ionicons name="play" size={20} />;',
@@ -292,7 +312,14 @@ const GUARDS = [
       'const k = <Ionicons name="play" size={IconSize} />;',
       'const l = <Ionicons\n  name="play"\n  size={FontSize.xs}\n/>;',
       'const m = <Ionicons name="play" size={IconSize.s} {...rest} />;',
-    ].join("\n"), hits: 13 },
+      'const n = <Ionicons name="play" size={IconOversized.rotate} />;',
+      'const o = <Ionicons name="play" size={IconSize.s * Spacing.md} />;',
+      'const p = <Ionicons name="play" size={tableFontSize(IconSize.s, 3)} />;',
+      'const q = <Ionicons name="play" size={IconSize.s} style={{ fontSize: 20 }} />;',
+      'const r = <Ionicons name="play" size={IconSize.s} style={[styles.icon, { fontSize: 20 }]} />;',
+      'import Feather from "@expo/vector-icons/Feather";',
+      'import { Feather as Pen } from "@expo/vector-icons";',
+    ].join("\n"), hits: 20 },
     spare: [
       'const a = <Ionicons name="play" size={IconSize.s} />;',
       'const b = <Ionicons name="play" size={IconSize[step]} />;',
@@ -300,12 +327,16 @@ const GUARDS = [
       'const d = <Ionicons name="play" size={tableFontSize(IconSize.m, scale)} />;',
       'const e = <Ionicons name="play" size={mockupPx(IconSize[step], scale)} />;',
       'const f = <Ionicons name="play" size={IconSize.l * u} />;',
-      'const g = <Ionicons name="play" size={wide ? IconOversized.globeSmall : IconOversized.globe} />;',
       'const h = <Glyph size={20} />;',
       'import Ionicons from "@expo/vector-icons/Ionicons";',
       'import { Ionicons } from "@expo/vector-icons";',
       'const i = <Ionicons name="play" size={IconSize.m} {...a11yHidden()} />;',
-    ].map((code) => ({ file: "components/Plant.tsx", code })),
+      'const j = <Ionicons name="play" size={IconSize.m} style={styles.icon} />;',
+      'const k = <Ionicons name="play" size={IconSize.m} style={{ marginRight: 2 }} />;',
+    ].map((code) => ({ file: "components/Plant.tsx", code })).concat([
+      { file: "components/table/rotateOverlay.tsx", code: 'const a = <Ionicons name="phone-landscape-outline" size={IconOversized.rotate} />;' },
+      { file: "app/(online)/quickmatch.tsx", code: 'const a = <Ionicons name="earth-outline" size={wide ? IconOversized.globeSmall : IconOversized.globe} />;' },
+    ]),
   },
   {
     id: "image-resize-mode",

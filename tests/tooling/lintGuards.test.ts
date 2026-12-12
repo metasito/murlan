@@ -123,7 +123,17 @@ describe("the guard registry's floor", () => {
   // The directories each broad-glob guard is meant to read, committed here so narrowing a guard's
   // `files` is a change to this table, not a silent loss. `tests` stands for each tracked directory
   // directly under it. The plant is the guard's own first one, moved into each directory.
-  const SCREEN_ROOTS = ["app", "components", "context", "lib"];
+  test("icon-size-scale reads the table's root and its notices, and exempts only the files whose glyph is a ratio of its box", async () => {
+    const guard = GUARDS.find((g) => g.id === "icon-size-scale")!;
+    const off = 'const a = <Ionicons name="play" size={20} />;';
+    for (const file of ["components/GameTable.tsx", "components/table/TableNotice.tsx", "components/table/chrome.tsx", "components/ReactionLayer.tsx"]) {
+      assert.ok(tracked.includes(file), `${file} is gone: the test reads nothing`);
+      assert.equal(await reports(guarded, off, file, ruleOf(guard)), 1, `${file} is not guarded`);
+    }
+    assert.deepEqual(globsOf(guard).sort(), ["components/Avatar.tsx", "components/table/knobGlyph.tsx", "components/table/medal.tsx", "components/table/noticeIcon.tsx"]);
+  });
+
+  const SCREEN_ROOTS =["app", "components", "context", "lib"];
   const CLIENT_ROOTS = [...SCREEN_ROOTS, "locales", "modules", "shared"];
   const ENGINE_ROOTS = [...SCREEN_ROOTS, "modules"];
   const NATIVE = ["tests/native"];

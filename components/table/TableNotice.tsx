@@ -223,7 +223,7 @@ export function NoticeDim() {
   return <View pointerEvents="none" style={styles.dim} />;
 }
 
-function useInk(what: string) {
+export function useInk(what: string) {
   const ink = useContext(Ink);
   if (!ink) throw new Error(`${what} is drawn inside a TableNotice`);
   return ink;
@@ -434,12 +434,6 @@ export function NoticeKey({ testID, children }: { testID?: string; children: Rea
       {children}
     </TableText>
   );
-}
-
-/** A glyph set as a letter of the plate's run: its size and ink, then the run's tracking. */
-export function NoticeIcon({ name, testID }: { name: ComponentProps<typeof Ionicons>["name"]; testID?: string }) {
-  const { paint, box } = useInk("NoticeIcon");
-  return <Ionicons name={name} testID={testID} size={box.fontSize} color={paint.ink} style={{ marginRight: box.tracking }} {...a11yHidden()} />;
 }
 
 /** A glyph beside the plate's words, one icon step in mockup px. */

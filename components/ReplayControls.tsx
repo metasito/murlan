@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
   },
   markerBomb: { backgroundColor: Colors.gold },
-  markerFlame: { position: "absolute", top: -FontSize.xs, left: -(FontSize.xs - MARKER_W) / 2 },
+  markerFlame: { position: "absolute", top: -IconSize.s, left: -(IconSize.s - MARKER_W) / 2 },
   markerEnd: { backgroundColor: Colors.textMuted },
   thumb: {
     position: "absolute",
