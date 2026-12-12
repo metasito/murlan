@@ -54,7 +54,7 @@ re-records them in its own pull request, and the owner approves the new pictures
 
 ```sh
 gh workflow run parity-nightly.yml --ref <branch> -f record=true
-gh run download <run> -n look-pictures -D tests/e2e/look.spec.ts-snapshots
+gh run download <run> -n look-pictures -D tests/e2e
 ```
 
 The record run draws each picture, then draws it ten times more and fails if one differs. Every
