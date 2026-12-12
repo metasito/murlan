@@ -53,6 +53,7 @@ import {
   Motion,
   motionMs,
   Opacity,
+  pressDim,
   Radius,
   Spacing,
   TOUCH_TARGET_MIN,
@@ -287,7 +288,7 @@ function HomeModeTile({
         disabled={unreachable}
         accessibilityLabel={locked ? `${label}. ${offlineReason ?? reason}` : label}
         {...a11yState({ role: "button", disabled: unreachable })}
-        style={({ pressed: down }) => [styles.tile, down && styles.pressed]}
+        style={pressDim(styles.tile)}
       >
         <MenuCard muted={locked} style={styles.tileCard} contentStyle={styles.tileContent}>
           {locked ? (
@@ -366,7 +367,7 @@ function HomeNavItem({
       }}
       accessibilityLabel={label}
       {...a11yState({ role: "button" })}
-      style={({ pressed }) => [styles.navItem, pressed && styles.pressed]}
+      style={pressDim(styles.navItem)}
     >
       <View {...a11yHidden()}>{icon}</View>
       <Text {...a11yHidden()} style={styles.navLabel} numberOfLines={1}>
@@ -474,7 +475,7 @@ function HomeTopBar() {
         }}
         accessibilityLabel={`${user.username}, ${t("profile.title")}`}
         {...a11yState({ role: "button" })}
-        style={({ pressed }) => [styles.profileChip, pressed && styles.pressed]}
+        style={pressDim(styles.profileChip)}
       >
         <Avatar name={user.username} size="sm" ring />
         <Text {...a11yHidden()} style={styles.profileName} numberOfLines={1}>
@@ -538,7 +539,7 @@ function HomePlayerUnit() {
         }}
         accessibilityLabel={`${user.username}, ${t("profile.title")}`}
         {...a11yState({ role: "button" })}
-        style={({ pressed }) => [styles.avatarBtn, pressed && styles.pressed]}
+        style={pressDim(styles.avatarBtn)}
         testID="home-account-avatar"
       >
         <Avatar name={user.username} size="lg" ring />
@@ -577,7 +578,7 @@ function HomePill({
       disabled={offlineReason !== undefined}
       accessibilityLabel={offlineReason ? `${label}. ${offlineReason}` : label}
       {...a11yState({ role: "button", disabled: offlineReason !== undefined })}
-      style={({ pressed }) => [styles.pill, pressed && styles.pressed, offlineReason !== undefined && styles.pillDead]}
+      style={pressDim(styles.pill, offlineReason !== undefined && styles.pillDead)}
     >
       <View {...a11yHidden()}>{icon}</View>
       <Text {...a11yHidden()} style={styles.pillText}>
@@ -935,7 +936,6 @@ const PROFILE_NAME_MAX = 160;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bg },
-  pressed: { opacity: Opacity.pressed },
 
   topBar: {
     flexDirection: "row",

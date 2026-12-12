@@ -10,7 +10,7 @@ import { GameTable } from '@/components/GameTable';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t, tn } from '@/lib/i18n';
 import { positionLabel } from '@/lib/placement';
-import { motionMs } from '@/lib/tokens';
+import { motionMs, Opacity } from '@/lib/tokens';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { playerLabel } from '@/lib/game/playerLabel';
 import { activate } from './tapHelpers';
@@ -96,6 +96,17 @@ describe('the score pill', () => {
     expect(pill().props.accessibilityRole).toBe('button');
     expect(pill().props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
     expect(screen.queryByLabelText(new RegExp(`^${t('scorePill.standings')} `))).toBeNull();
+    await r.unmount();
+  });
+
+  it('dims its plate while a finger is down and gives it back on release', async () => {
+    const r = await render(table());
+    const plateOpacity = () => getAnimatedStyle(screen.getByTestId('score-pill-plate')).opacity;
+    expect(plateOpacity()).toBeUndefined();
+    await fireEvent(pill(), 'pressIn');
+    expect(plateOpacity()).toBe(Opacity.pressed);
+    await fireEvent(pill(), 'pressOut');
+    expect(plateOpacity()).toBeUndefined();
     await r.unmount();
   });
 

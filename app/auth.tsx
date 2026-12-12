@@ -12,7 +12,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
-import { Colors, IconSize, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { MenuLayout } from "@/components/MenuLayout";
@@ -219,7 +219,7 @@ export default function AuthScreen() {
                 {passwordHint.node}
                 <Pressable
                   onPress={() => setShowPwd((v) => !v)}
-                  style={styles.eyeBtn}
+                  style={pressDim(styles.eyeBtn)}
                   accessibilityRole="button"
                   accessibilityLabel={showPwd ? t("auth.hidePasswordA11yLabel") : t("auth.showPasswordA11yLabel")}
                 >

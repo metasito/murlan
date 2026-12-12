@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { A11yStatus, a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { TOUCH_TARGET_MIN } from "@/lib/theme";
+import { pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { BoardButton } from "../matchBoard";
 import { useVoteTallyCues } from "../useVoteTallyCues";
 import { NoticeBadge, NoticeGlyph, NoticeLine, NoticeText, TableNotice } from "../TableNotice";
@@ -75,7 +75,7 @@ export function RoundVote({ scale, voted, votes, total, onPress }: RoundVoteNote
     <>
       <A11yStatus label={voted ? waiting : ""} />
       <Pressable
-        style={reach("roundVote", scale)}
+        style={pressDim(reach("roundVote", scale))}
         {...a11yState({ role: "button", disabled: voted })}
         accessibilityLabel={voted ? waiting : t("roundOverOverlay.nextRoundA11yLabel")}
         disabled={voted}
@@ -102,7 +102,7 @@ export function EndMatchVote({ scale, voted, votes, total, onPress }: EndMatchVo
     <>
       <A11yStatus label={tally} />
       <Pressable
-        style={reach("endMatchVote", scale)}
+        style={pressDim(reach("endMatchVote", scale))}
         {...a11yState({ role: "button", selected: voted })}
         accessibilityLabel={voted ? t("game.endMatchWithdrawButton") : t("game.endMatchVoteButton")}
         {...hint.props}

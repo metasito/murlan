@@ -3,7 +3,7 @@ import { View, Text, Pressable, StyleSheet } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Font, FontSize, IconSize, Radius, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, pressDim, Radius, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /**
  * The one error banner: white on the danger scrim. A body with nowhere to scroll passes `lines`. `onDismiss` adds a close box laid out at the icon's size, so a
@@ -32,7 +32,7 @@ export function InlineError({
       {onDismiss && (
         <Pressable
           onPress={onDismiss}
-          style={styles.close}
+          style={pressDim(styles.close)}
           accessibilityRole="button"
           accessibilityLabel={t("common.close")}
         >
