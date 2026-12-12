@@ -30,7 +30,7 @@ describe('a banner always dismisses itself', () => {
     const r = await render(
       withSafeArea(
         <NotificationBanner
-          notification={{ id: 'n1', message: 'ciao', type: 'info' } as any}
+          notification={{ id: 'n1', message: 'ciao', type: 'game_info' } as any}
           onDismiss={onDismiss}
         />
       )
