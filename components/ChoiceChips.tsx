@@ -55,7 +55,7 @@ export function ChoiceChips<T extends string | number>({
     ? { accessibilityRole: "radiogroup" as const, accessibilityLabel: a11yLabel }
     : {};
   return (
-    <View style={[styles.row, compact && styles.rowCompact, disabled && styles.rowDisabled]} {...named}>
+    <View style={[styles.row, compact && styles.rowCompact, compact && !fill && styles.rowOneLine, disabled && styles.rowDisabled]} {...named}>
       {choices.map((choice) => {
         const active = choice.value === value && !choice.disabled;
         const off = disabled || !!choice.disabled;
@@ -73,6 +73,7 @@ export function ChoiceChips<T extends string | number>({
               styles.chip,
               fill ? styles.chipFill : twoColumns ? styles.chipHalf : styles.chipHug,
               compact && styles.chipCompact,
+              compact && !fill && styles.chipOneLine,
               active && styles.chipActive,
               choice.disabled && styles.chipDisabled,
               pressed && styles.chipPressed,
@@ -110,7 +111,8 @@ export function ChoiceChips<T extends string | number>({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: Spacing.snug, flexWrap: "wrap" },
-  rowCompact: { gap: Spacing.xs, flexWrap: "nowrap" },
+  rowCompact: { gap: Spacing.xs },
+  rowOneLine: { flexWrap: "nowrap" },
   rowDisabled: { opacity: 0.4 },
   chip: {
     minWidth: TOUCH_TARGET_MIN,
@@ -131,7 +133,8 @@ const styles = StyleSheet.create({
   chipFill: { flex: 1 },
   chipHug: { maxWidth: "100%" },
   chipHalf: { flexGrow: 1, flexBasis: "48%", maxWidth: "100%" },
-  chipCompact: { paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xxs },
+  chipCompact: { paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs },
+  chipOneLine: { paddingHorizontal: Spacing.xxs },
   chipActive: Selected,
   chipPressed: { opacity: 0.8 },
   chipDisabled: { backgroundColor: Colors.bgClear },
