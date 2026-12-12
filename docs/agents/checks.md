@@ -25,7 +25,7 @@ Node major or a missing Playwright build, and names a build that is an alias or 
 | A component's props or tree | `jest`, once per `Platform.OS` | render, memo, hook order, native-only branches | nothing | ~8s |
 | Anything with **layout** (flex, absolute, transform) | Playwright | which side of the screen it is on | Docker + a built web bundle | ~35s |
 | Anything **visual** (colour, gradient, shadow, size) | pixel-sample two PNGs on the same grid | pixels vs the prototype | Docker + a built web bundle | ~40s |
-| The table's look | `tests/e2e/look.spec.ts`, re-recorded if it moved (`docs/agents/suites.md` § The approved look) | a changed picture | the CI runner | ~3 min |
+| The table's look (and `lookScreens.spec.ts`'s eight, +~21 s) | `tests/e2e/look.spec.ts`, re-recorded if it moved (`docs/agents/suites.md` § The approved look) | a changed picture | the CI runner | ~3 min |
 | The viewer's own connection: the drop, the hold, give-up, the way back | the files in `docs/agents/suites.md` § The viewer's own connection | the pill's states and paint, the recovery | Docker + a built web bundle for the specs | ~1s / ~3s / ~1 min, ~1.5 min |
 | A table card's shadow | the files in `docs/agents/suites.md` § A table card's shadow | paint order, a card view's own shadow | Docker + a built web bundle for the spec | ~1s / ~70s / ~1 min |
 | Tokens, contrast, roles | `node --test tests/ui-rules/{contrast,tokenRoles,cosmetics}.test.ts` | AA floors | nothing | ~1s |
