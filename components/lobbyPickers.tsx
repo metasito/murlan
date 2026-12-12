@@ -1,7 +1,7 @@
 import React from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ChoiceChips } from "@/components/ChoiceChips";
-import { Colors } from "@/lib/theme";
+import { Colors, IconSize, type IconStep } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
 import { modeLabel } from "@/lib/modeLabel";
@@ -17,11 +17,9 @@ import {
 
 const SEAT_COUNTS = [2, 3, 4] as const;
 const MODES: readonly GameMode[] = ["free_for_all", "teams"];
-const MODE_ICON = 16;
-const MODE_ICON_COMPACT = 14;
 
-export function ModeIcon({ mode, size, color }: { mode: GameMode; size: number; color: string }) {
-  return <Ionicons name={mode === "teams" ? "people-outline" : "person-outline"} size={size} color={color} {...a11yHidden()} />;
+export function ModeIcon({ mode, size, color }: { mode: GameMode; size: IconStep; color: string }) {
+  return <Ionicons name={mode === "teams" ? "people-outline" : "person-outline"} size={IconSize[size]} color={color} {...a11yHidden()} />;
 }
 
 export function SeatCountPicker({
@@ -83,7 +81,7 @@ export function ModePicker({
           icon: (active: boolean) => (
             <ModeIcon
               mode={mode}
-              size={compact ? MODE_ICON_COMPACT : MODE_ICON}
+              size={compact ? "s" : "m"}
               color={active ? Colors.gold : Colors.textSecondary}
             />
           ),

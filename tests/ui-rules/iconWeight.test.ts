@@ -29,7 +29,6 @@ const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
   "components/ErrorFallback.tsx refresh": [1, GOLD_CTA],
   "components/ReplayControls.tsx pause": [1, GOLD_CTA],
   "components/ReplayControls.tsx play": [1, GOLD_CTA],
-  "app/(online)/friends.tsx ellipse": [1, SMALL_MARK],
   "app/index.tsx lock-closed": [1, SMALL_MARK],
   "app/index.tsx warning": [1, SMALL_MARK],
   "app/lobby.tsx lock-closed": [1, SMALL_MARK],

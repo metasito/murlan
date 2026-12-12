@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, Radius, Shadow, Spacing, Type } from "@/lib/theme";
+import { Colors, IconSize, Radius, Shadow, Spacing, Type } from "@/lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -17,7 +17,6 @@ type NoticeAction = {
 };
 
 const DISC = 84;
-const GLYPH = 40;
 const CONTENT_MAX_W = 420;
 
 /**
@@ -47,7 +46,7 @@ export function TerminalNotice({
     >
       <View style={styles.content}>
         <View style={styles.disc}>
-          <Ionicons name={icon} size={GLYPH} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name={icon} size={IconSize.xl} color={Colors.gold} {...a11yHidden()} />
         </View>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.body}>{body}</Text>

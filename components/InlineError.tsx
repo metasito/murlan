@@ -3,10 +3,7 @@ import { View, Text, Pressable, StyleSheet } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Font, FontSize, Radius, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
-
-const ICON = 16;
-const CLOSE_ICON = 16;
+import { Colors, Font, FontSize, IconSize, Radius, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /**
  * The one error banner: white on the danger scrim. A body with nowhere to scroll passes `lines`. `onDismiss` adds a close box laid out at the icon's size, so a
@@ -28,7 +25,7 @@ export function InlineError({
   const { t } = useTranslation();
   return (
     <View style={styles.banner} accessibilityRole="alert" accessibilityLiveRegion="polite" testID={testID}>
-      <Ionicons name="alert-circle-outline" size={ICON} color={Colors.white} {...a11yHidden()} />
+      <Ionicons name="alert-circle-outline" size={IconSize.m} color={Colors.white} {...a11yHidden()} />
       <Text style={styles.text} numberOfLines={lines}>
         {message ?? t("common.inlineError")}
       </Text>
@@ -39,7 +36,7 @@ export function InlineError({
           accessibilityRole="button"
           accessibilityLabel={t("common.close")}
         >
-          <Ionicons name="close-outline" size={CLOSE_ICON} color={Colors.white} {...a11yHidden()} />
+          <Ionicons name="close-outline" size={IconSize.m} color={Colors.white} {...a11yHidden()} />
         </Pressable>
       )}
     </View>
@@ -60,7 +57,7 @@ const styles = StyleSheet.create({
   close: {
     width: TOUCH_TARGET_MIN,
     height: TOUCH_TARGET_MIN,
-    margin: -(TOUCH_TARGET_MIN - CLOSE_ICON) / 2,
+    margin: -(TOUCH_TARGET_MIN - IconSize.m) / 2,
     alignItems: "center",
     justifyContent: "center",
   },

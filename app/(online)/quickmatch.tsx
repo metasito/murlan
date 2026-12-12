@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, FontSize, Gradient, Motion, Radius, Shadow, Spacing, TopEdgeLight, Type } from '@/lib/theme';
+import { Colors, Font, FontSize, Gradient, IconOversized, IconSize, Motion, Radius, Shadow, Spacing, TopEdgeLight, Type } from '@/lib/theme';
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout, CONTENT_H_PAD } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
@@ -190,7 +190,7 @@ export default function QuickmatchScreen() {
                 <View pointerEvents="none" style={styles.modeCardLight} />
                 <View style={styles.modeIconRow} {...a11yHidden()}>
                   <View style={[styles.modeIconBg, isLandscape && styles.modeIconBgSmall]}>
-                    <Ionicons name={mode.icon} size={isLandscape ? MODE_ICON_SMALL : MODE_ICON} color={Colors.gold} {...a11yHidden()} />
+                    <Ionicons name={mode.icon} size={isLandscape ? IconSize.m : IconSize.l} color={Colors.gold} {...a11yHidden()} />
                   </View>
                   <View style={styles.playerBadge}>
                     <Text style={styles.playerBadgeText}>{mode.playerLabel}</Text>
@@ -212,7 +212,7 @@ export default function QuickmatchScreen() {
         <Animated.View style={[styles.globeWrapper, pulseAnim]}>
           <View style={[styles.globeHalo, isLandscape && styles.globeHaloSmall]}>
             <View style={[styles.globeCircle, isLandscape && styles.globeCircleSmall]}>
-              <Ionicons name="earth-outline" size={isLandscape ? GLOBE_ICON_SMALL : GLOBE_ICON} color={Colors.gold} {...a11yHidden()} />
+              <Ionicons name="earth-outline" size={isLandscape ? IconOversized.globeSmall : IconOversized.globe} color={Colors.gold} {...a11yHidden()} />
             </View>
           </View>
         </Animated.View>
@@ -221,7 +221,7 @@ export default function QuickmatchScreen() {
           <View style={styles.searchCardBody}>
             {selectedMode && (
               <View style={styles.selectedModeTag}>
-                <Ionicons name={selectedMode.icon} size={TAG_ICON} color={Colors.gold} {...a11yHidden()} />
+                <Ionicons name={selectedMode.icon} size={IconSize.s} color={Colors.gold} {...a11yHidden()} />
                 <Text style={styles.selectedModeText}>{selectedMode.label}</Text>
               </View>
             )}
@@ -258,18 +258,13 @@ export default function QuickmatchScreen() {
 
 /** Two columns read as a grid up to here; wider, the cards would stretch into banners. */
 const GRID_MAX_W = 460;
-const MODE_ICON = 26;
-const MODE_ICON_SMALL = 20;
 const MODE_DISC = 52;
 const MODE_DISC_SMALL = 38;
 const BADGE_SIZE = 22;
 const BADGE_OFFSET = -Spacing.xs;
-const GLOBE_ICON = 56;
-const GLOBE_ICON_SMALL = 34;
 const GLOBE = 112;
 const GLOBE_SMALL = 72;
 const GLOBE_HALO = 18;
-const TAG_ICON = 14;
 const SEARCH_CARD_MAX_W = 340;
 const LANDSCAPE_GAP = 28;
 const DESC_LINE_H = 16;

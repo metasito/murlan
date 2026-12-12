@@ -4,7 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { InlineError } from "@/components/InlineError";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, Font, FontSize, Radius, Spacing, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Radius, Spacing, Type } from "@/lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -36,7 +36,7 @@ export function FormField({
       <View style={[styles.row, focused && styles.rowFocused]} {...focusWithin(setFocused)}>
         {children}
         <View style={styles.glyph} pointerEvents="none">
-          <Ionicons name={icon} size={ICON} color={Colors.textMuted} {...a11yHidden()} />
+          <Ionicons name={icon} size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
         </View>
       </View>
     </View>
@@ -59,7 +59,7 @@ export function FormNotice({ tone, text }: { tone: "error" | "success"; text: st
   if (tone === "error") return <InlineError message={text} testID="form-error" />;
   return (
     <View style={styles.notice} accessibilityLiveRegion="polite">
-      <Ionicons name="checkmark-circle-outline" size={NOTICE_ICON} color={Colors.success} {...a11yHidden()} />
+      <Ionicons name="checkmark-circle-outline" size={IconSize.s} color={Colors.success} {...a11yHidden()} />
       <Text style={styles.noticeText}>{text}</Text>
     </View>
   );
@@ -97,11 +97,9 @@ export function FormLink({
   );
 }
 
-const ICON = 18;
-const NOTICE_ICON = 14;
 /** One step above the touch floor: a form row is typed into, not just tapped. */
 const FIELD_H = 52;
-const TEXT_INSET = Spacing.wide + ICON + Spacing.snug;
+const TEXT_INSET = Spacing.wide + IconSize.m + Spacing.snug;
 
 export const fieldStyles = StyleSheet.create({
   input: {

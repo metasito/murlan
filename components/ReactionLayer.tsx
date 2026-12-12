@@ -7,7 +7,6 @@
 
 import React, { useEffect } from "react";
 import { Text, StyleSheet, Pressable, type DimensionValue } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -25,6 +24,7 @@ import { useTableReactions, type TableReaction } from "@/lib/reactions";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
 import { RailKnob } from "@/components/table/chrome";
+import { KnobGlyph } from "@/components/table/knobGlyph";
 
 // The spoken word travels with the glyph: a label built from the glyph alone leaves
 // the announcement to the OS's emoji pronunciation.
@@ -45,7 +45,6 @@ const EMOJI_Z = Layer.held + 1;
 /** How long a reaction stays on screen as it rises. */
 const RISE_MS = 1800;
 const RISE_PX = -80;
-const TRIGGER_GLYPH = 0.45;
 const PANEL_RADIUS = Radius.md + 4;
 
 /** Just inside the sender's own edge of the felt, as this viewer sees the table. */
@@ -108,7 +107,7 @@ export function ReactionTrigger({ onPress, size }: { onPress: () => void; size: 
   const { t } = useTranslation();
   return (
     <RailKnob onPress={onPress} a11yLabel={t("reactionLayer.triggerA11yLabel")} size={size}>
-      <Ionicons name="chatbubble-ellipses-outline" size={size * TRIGGER_GLYPH} color={Colors.gold} {...a11yHidden()} />
+      <KnobGlyph name="chatbubble-ellipses-outline" knob={size} color={Colors.gold} />
     </RailKnob>
   );
 }

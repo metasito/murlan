@@ -12,7 +12,7 @@ import { RAIL_TESTID } from "./chrome";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, FontSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, Tracking, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, Tracking, withAlpha } from "@/lib/theme";
 import { SettingsHairline, SettingsRow } from "@/components/SettingsRow";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { Slider } from "@/components/Slider";
@@ -71,7 +71,6 @@ const SHEET_SHADOW_Y = 12;
 const TITLE_LEADING = 1.25;
 const FOOT_LEADING = 1.35;
 const EXIT_EDGE = 1.5;
-const EXIT_ICON = 16;
 /** How much of the row list's own foot fades to nothing, the scroll affordance
  * that stands in for a scrollbar the sheet never shows. */
 const ROWS_FADE_H = 32;
@@ -273,7 +272,7 @@ export function GameSettingsSheet({
                 pressed && sheetStyles.exitPressed,
               ]}
             >
-              <Ionicons name="log-out-outline" size={tableFontSize(EXIT_ICON, scale)} color={Colors.dangerDim} {...a11yHidden()} />
+              <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Colors.dangerDim} {...a11yHidden()} />
               <TableText
                 {...a11yHidden()}
                 numberOfLines={2}
