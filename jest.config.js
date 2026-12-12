@@ -49,7 +49,11 @@ const project = (platform) => ({
   testEnvironment: `${rootDir}/tests/native/harness/timeoutHeadroomEnvironment.mjs`,
   // jest-expo stubs `react-native/asset-registry`, but react-native's index and its Image resolvers
   // require the private module behind that entry point directly, and so meet the real, empty registry.
-  moduleNameMapper: { '(^|/)private/assets/AssetRegistry$': `${rootDir}/tests/native/harness/assetRegistry.ts` },
+  // shared/zod.ts names zod's English locale by its ESM file, which Jest cannot require.
+  moduleNameMapper: {
+    '(^|/)private/assets/AssetRegistry$': `${rootDir}/tests/native/harness/assetRegistry.ts`,
+    '^zod/v4/locales/en\\.js$': 'zod/v4/locales/en.cjs',
+  },
   // jest-expo transforms Metro's default asset extensions; FLAC is one metro.config.js adds.
   transform: { '^.+\\.flac$': require.resolve('jest-expo/src/preset/assetFileTransformer.js') },
 });

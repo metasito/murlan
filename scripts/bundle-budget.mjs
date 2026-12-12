@@ -27,7 +27,7 @@ const ROOT = path.resolve(__dirname, "..");
  * One committed number on purpose — raising it is a reviewable diff that shows
  * up in `git log`, not an environment variable someone can set in passing.
  */
-export const BUDGET_BYTES = 995 * 1024;
+export const BUDGET_BYTES = 960 * 1024;
 
 /** What loads after the first paint measured 158 KB with Skia's felt in it (#1257). */
 export const DEFERRED_BUDGET_BYTES = 250_000;

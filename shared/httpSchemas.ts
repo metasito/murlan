@@ -2,6 +2,7 @@ import { z } from "zod";
 import { SUPPORTED_LOCALES, type Locale } from "./i18n.ts";
 import { USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN, isOffensiveUsername } from "./username.ts";
 import { PASSWORD_MIN, passwordProblem } from "./password.ts";
+import { PLAYER_REPORT_DETAILS_MAX, PLAYER_REPORT_REASONS } from "./playerReport.ts";
 
 /**
  * Caps, in characters, on a bug report — enforced by `BugReportSchema` below rather than by the
@@ -99,10 +100,7 @@ export const AddFriendSchema = z.object({
   username: z.string().min(1, "Username is required"),
 });
 
-export const PLAYER_REPORT_REASONS = ["offensive_username", "cheating", "harassment", "other"] as const;
-export type PlayerReportReason = (typeof PLAYER_REPORT_REASONS)[number];
-
-export const PLAYER_REPORT_DETAILS_MAX = 500;
+export { PLAYER_REPORT_DETAILS_MAX, PLAYER_REPORT_REASONS, type PlayerReportReason } from "./playerReport.ts";
 
 /** One player reporting another: a fixed reason, and in their own words only if they choose. */
 export const PlayerReportSchema = z.object({

@@ -18,7 +18,7 @@ import {
   PLAYER_REPORT_DETAILS_MAX,
   PLAYER_REPORT_REASONS,
   type PlayerReportReason,
-} from "@/shared/httpSchemas";
+} from "@/shared/playerReport";
 
 type Step = "menu" | "report" | "block" | "remove";
 
