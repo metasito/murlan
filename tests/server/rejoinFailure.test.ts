@@ -15,12 +15,27 @@ import { rejoinRun } from "../support/rejoinRun.ts";
 const SOCKET_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "server", "socket");
 
 test("a refusal the table gave is sent as its rendered payload, with the roomId", () => {
-  assert.deepEqual(rejoinFailure("SEAT_RELEASED", "R1"), { ...payload("SEAT_RELEASED"), roomId: "R1" });
-  assert.deepEqual(rejoinFailure("NO_LIVE_GAME", "R1"), { ...payload("GAME_NOT_FOUND"), roomId: "R1" });
+  const graceMs = disconnectGraceMs();
+  assert.deepEqual(rejoinFailure("SEAT_RELEASED", "R1"), { ...payload("SEAT_RELEASED"), roomId: "R1", graceMs });
+  assert.deepEqual(rejoinFailure("NO_LIVE_GAME", "R1"), { ...payload("GAME_NOT_FOUND"), roomId: "R1", graceMs });
 });
 
 test("a code the table has no reason for is a server error, and a roomId that is not a string is dropped", () => {
-  assert.deepEqual(rejoinFailure("constructor", 42), { ...payload("SERVER_ERROR"), roomId: undefined });
+  assert.deepEqual(rejoinFailure("constructor", 42), { ...payload("SERVER_ERROR"), roomId: undefined, graceMs: disconnectGraceMs() });
+});
+
+test("every refusal carries the grace this process holds a seat for after its player drops", () => {
+  const codes = ["TABLE_UNREACHABLE", "UNKNOWN_ACTION", "RATE_LIMITED", "UNAUTHORIZED", "SEAT_RELEASED", "NO_LIVE_GAME", "GAME_NO_LONGER_VALID", "INVALID_PAYLOAD", "SERVER_ERROR", "constructor"];
+  const prior = process.env.MURLAN_DISCONNECT_GRACE_MS;
+  try {
+    process.env.MURLAN_DISCONNECT_GRACE_MS = "1234";
+    for (const c of codes) assert.equal(rejoinFailure(c, "R1").graceMs, 1234, c);
+    delete process.env.MURLAN_DISCONNECT_GRACE_MS;
+    for (const c of codes) assert.equal(rejoinFailure(c, "R1").graceMs, DISCONNECT_GRACE_MS, c);
+  } finally {
+    if (prior === undefined) delete process.env.MURLAN_DISCONNECT_GRACE_MS;
+    else process.env.MURLAN_DISCONNECT_GRACE_MS = prior;
+  }
 });
 
 test("the rejoin failure is emitted from one place, through rejoinFailure()", () => {
@@ -42,9 +57,10 @@ test("both rejoin registrations take their limit from REJOIN_LIMIT", () => {
 });
 
 test("a table that could not be asked is sent as itself, never as a verdict", () => {
-  assert.deepEqual(rejoinFailure("TABLE_UNREACHABLE", "R1"), { ...payload("TABLE_UNREACHABLE"), roomId: "R1" });
-  assert.deepEqual(rejoinFailure("UNKNOWN_ACTION", "R1"), { ...payload("TABLE_UNREACHABLE"), roomId: "R1" });
-  assert.deepEqual(rejoinFailure("RATE_LIMITED", "R1"), { ...payload("RATE_LIMITED"), roomId: "R1" });
+  const graceMs = disconnectGraceMs();
+  assert.deepEqual(rejoinFailure("TABLE_UNREACHABLE", "R1"), { ...payload("TABLE_UNREACHABLE"), roomId: "R1", graceMs });
+  assert.deepEqual(rejoinFailure("UNKNOWN_ACTION", "R1"), { ...payload("TABLE_UNREACHABLE"), roomId: "R1", graceMs });
+  assert.deepEqual(rejoinFailure("RATE_LIMITED", "R1"), { ...payload("RATE_LIMITED"), roomId: "R1", graceMs });
 });
 
 test("only the table's verdicts end a rejoin", () => {
@@ -82,7 +98,9 @@ test("a run has a floor, never speeds up, fits the limit, and its last answer la
 });
 
 test("a run asks no later than the grace allows for the answer", () => {
-  assert.equal(rejoinRetryIn(0, DISCONNECT_GRACE_MS - 2_000 - INTENT_ACK_TIMEOUT_MS, INTENT_ACK_TIMEOUT_MS), 2_000);
-  assert.equal(rejoinRetryIn(0, DISCONNECT_GRACE_MS - 2_000 - INTENT_ACK_TIMEOUT_MS + 1, INTENT_ACK_TIMEOUT_MS), undefined);
-  assert.equal(rejoinRetryIn(99, 0, 0), rejoinRetryIn(3, 0, 0));
+  const grace = DISCONNECT_GRACE_MS;
+  assert.equal(rejoinRetryIn(0, grace - 2_000 - INTENT_ACK_TIMEOUT_MS, INTENT_ACK_TIMEOUT_MS, grace), 2_000);
+  assert.equal(rejoinRetryIn(0, grace - 2_000 - INTENT_ACK_TIMEOUT_MS + 1, INTENT_ACK_TIMEOUT_MS, grace), undefined);
+  assert.equal(rejoinRetryIn(99, 0, 0, grace), rejoinRetryIn(3, 0, 0, grace));
+  assert.equal(rejoinRetryIn(0, 0, 0, 1_999), undefined);
 });

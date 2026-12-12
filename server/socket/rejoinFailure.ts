@@ -1,4 +1,6 @@
 import { payload } from "../shared/payload.ts";
+import type { RejoinRefusal } from "../../shared/protocol.ts";
+import { disconnectGraceMs } from "../game/gameTimers.ts";
 
 type RejoinCode =
   | "TABLE_UNREACHABLE"
@@ -34,6 +36,10 @@ export const isRejoinCode = (code: string): code is RejoinCode => Object.hasOwn(
 
 export const rejoinCode = (code: string): RejoinCode => (isRejoinCode(code) ? code : "SERVER_ERROR");
 
-export function rejoinFailure(code: string, roomId: unknown): ReturnType<typeof payload> & { roomId?: string } {
-  return { ...REJOIN_FAILURE[rejoinCode(code)], roomId: typeof roomId === "string" ? roomId : undefined };
+export function rejoinFailure(code: string, roomId: unknown): ReturnType<typeof payload> & RejoinRefusal {
+  return {
+    ...REJOIN_FAILURE[rejoinCode(code)],
+    roomId: typeof roomId === "string" ? roomId : undefined,
+    graceMs: disconnectGraceMs(),
+  };
 }

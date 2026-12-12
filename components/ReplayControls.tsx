@@ -20,7 +20,7 @@ import {
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { cardRankText } from "@/lib/cardNames";
 import type { ReplayDto, ReplayMoment } from "@/lib/game/replay";
-import { Colors, Font, FontSize, IconSize, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Radius, pressDim, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import type { TFn } from "@/lib/i18n";
@@ -123,7 +123,7 @@ function TextButton({ text, label, onPress }: { text: string; label: string; onP
   return (
     <Pressable
       onPress={onPress}
-      style={styles.button}
+      style={pressDim(styles.button)}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
@@ -285,7 +285,7 @@ export function ReplayMoveList({
             <Pressable
               key={row.i}
               onPress={() => onJumpTo(row.i)}
-              style={[styles.moveRow, row.i === index && styles.moveRowCurrent]}
+              style={pressDim(styles.moveRow, row.i === index && styles.moveRowCurrent)}
               accessibilityRole="button"
               accessibilityLabel={t(row.i === index ? "replay.moveRowCurrentA11yLabel" : "replay.moveRowA11yLabel", {
                 n: row.i + 1,

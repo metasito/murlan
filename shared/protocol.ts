@@ -2,14 +2,14 @@
 // Bump PROTOCOL_VERSION with any change to this file or to a type it sends:
 // tests/server/protocolVersion.test.ts holds the file, tests/server/storedShapeVersions.test.ts
 // the types. Raise MIN_PROTOCOL_VERSION to turn away the bundles a change breaks.
-import { z } from "zod";
+import { z } from "./zod.ts";
 import { matchLengthSchema } from "./gameStateSchema.ts";
 import type { Card, GameState, MatchLength, Player } from "../lib/game/gameEngine.ts";
 import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 27;
+export const PROTOCOL_VERSION = 29;
 export const MIN_PROTOCOL_VERSION = 27;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -76,6 +76,9 @@ export interface ServerPayload {
   params?: TranslationParams;
 }
 
+/** `graceMs` is how long the answering server holds a seat dropped mid-round; an older server omits it. */
+export type RejoinRefusal = ServerPayload & { roomId?: string; graceMs?: number };
+
 interface SeatEvent {
   userId: string;
   username: string;
@@ -126,7 +129,7 @@ export interface ServerToClientEvents {
   "game:player_reconnected": (seat: MaybeSeated & ServerPayload) => void;
   /** To the reclaiming player alone, once the reclaim is applied, and only when something changed; it may arrive before that table's `game:state`. */
   "game:away_summary": (summary: AwaySummary) => void;
-  "game:rejoin_failed": (refusal: ServerPayload & { roomId?: string }) => void;
+  "game:rejoin_failed": (refusal: RejoinRefusal) => void;
   "game:reaction": (reaction: { emoji: string; fromSeat: number; username: string }) => void;
   "game:error": (error: ServerPayload) => void;
   "room:error": (error: ServerPayload) => void;
@@ -202,14 +205,14 @@ const card = z.looseObject({ id: z.string() });
 const wirePlayer = z.looseObject({ id: z.string(), name: z.string(), hand: z.array(card), handCount: z.number() });
 
 export const gameStateSchema = z.looseObject({
-  players: z.array(wirePlayer).min(1),
+  players: z.array(wirePlayer).check(z.minLength(1)),
   currentTurnIndex: z.number(),
   roundOver: z.boolean(),
-  finishingOrder: z.array(z.string()).default([]),
+  finishingOrder: z._default(z.array(z.string()), []),
   // Looser than parseGameState's tally on purpose: the server already held its state to that,
   // and a stricter wire would refuse a state over a tally a newer server reshaped.
   playedRanks: z.array(z.number()),
-  openingCard: card.nullable(),
+  openingCard: z.nullable(card),
   turn: z.string(),
   turnRemainingMs: z.number(),
 });
@@ -219,7 +222,7 @@ const scoreLine = z.object({
   seatIndex: z.number(),
   /** The engine player id the finishingOrder and the match winners are stated in. */
   engineId: z.string(),
-  userId: z.string().nullable(),
+  userId: z.nullable(z.string()),
   username: z.string(),
   points: z.number(),
   total: z.number(),
@@ -287,7 +290,7 @@ export const roomStateSchema = z.looseObject({
 });
 
 export const turnDeadlineSchema = z.looseObject({
-  turnDeadlineMs: z.number().optional(),
+  turnDeadlineMs: z.optional(z.number()),
   turnRemainingMs: z.number(),
   roomId: z.string(),
   epoch: z.number(),

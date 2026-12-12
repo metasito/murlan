@@ -272,7 +272,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const replayMove = z.object({ seat, combo: combination.nullable(), handCounts: z.array(z.number().int().nonnegative()) });
+const replayMove = z.object({ seat, combo: z.nullable(combination), handCounts: z.array(z.number().int().nonnegative()) });
 
 const pendingResult = z.object({
   round: z.number().int().positive(),
@@ -288,7 +288,7 @@ const pendingResult = z.object({
       name: z.string(),
     })
   ),
-  opening: lastMove.nullable(),
+  opening: z.nullable(lastMove),
   moveLog: z.array(replayMove).nullable(),
 }) satisfies z.ZodType<PendingResult>;
 
@@ -323,7 +323,7 @@ export const persistedEnvelopeSchema = z.object({
   seats: z.unknown().optional().transform(readPersistedSeats),
   // A log that does not parse costs the round its replay, never the table.
   moveLog: z.array(replayMove).max(MAX_REPLAY_MOVES).nullable().catch(null),
-  replayOpening: lastMove.nullable().catch(null),
+  replayOpening: z.nullable(lastMove).catch(null),
   pendingResults: z.unknown().optional().transform(readPendingResults),
   // A row from before the counter restores at 0: its restore moves the epoch, which outranks any seq.
   seq: z.number().int().nonnegative().catch(0).default(0),
