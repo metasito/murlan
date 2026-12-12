@@ -103,11 +103,14 @@ export function MatchLengthPicker({
   onChange,
   seats,
   twoColumns = false,
+  oneRow = false,
 }: {
   value: MatchLength;
   onChange: (length: MatchLength) => void;
   seats: number;
   twoColumns?: boolean;
+  /** Equal shares of one row, where the row is wide enough for the longest title. */
+  oneRow?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -131,7 +134,7 @@ export function MatchLengthPicker({
       twoColumns={twoColumns}
       // Sized to their words, wrapping: three equal shares cut "Partita" on the smallest phone,
       // and "Smazzata singola" is wider than the landscape column on one line.
-      fill={false}
+      fill={oneRow}
       lines={2}
     />
   );

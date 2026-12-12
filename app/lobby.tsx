@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  useWindowDimensions,
 } from "react-native";
 import { SectionLabel } from "@/components/SectionLabel";
 import { useIsLandscape } from "@/lib/device/orientation";
@@ -33,6 +34,8 @@ type LobbyMode = "bot" | "local";
 /** Below these the difficulty chips drop under the name rather than squeeze it. */
 const NAME_MIN = 96;
 const LADDER_MIN = 220;
+/** From this landscape width the config column holds the three format chips as equal shares of one row. */
+const FORMAT_ONE_ROW_MIN_W = 800;
 
 interface PlayerRowProps {
   config: PlayerSetupConfig;
@@ -92,6 +95,8 @@ export default function LobbyScreen() {
   // against the browser's raw edge is not a safe area, it's a missing margin.
   const bottomInset = Math.max(insets.bottom, Spacing.roomy);
   const isLandscape = useIsLandscape();
+  const { width: windowWidth } = useWindowDimensions();
+  const formatOnOneRow = isLandscape && windowWidth >= FORMAT_ONE_ROW_MIN_W;
   const { mode } = useLocalSearchParams<{ mode: LobbyMode }>();
   const { setupGame, hasSavedGame, bootSettled } = useLocalSession();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
@@ -200,7 +205,7 @@ export default function LobbyScreen() {
 
       <View style={styles.section}>
         <SectionLabel>{t("lobby.formatLabel")}</SectionLabel>
-        <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} twoColumns={!isLandscape} />
+        <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} twoColumns={!isLandscape} oneRow={formatOnOneRow} />
       </View>
     </>
   );
