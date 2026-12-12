@@ -29,6 +29,7 @@ import {
   type WireRoomState,
   type RatingAfter,
   type ServerToClientEvents,
+  type RejoinRefusal,
   type AwaySummary,
 } from "@/shared/protocol";
 import { requireUpdate } from "@/lib/updateRequired";
@@ -729,7 +730,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       clearDisconnectedSeat(payload.seatIndex);
     };
 
-    const onRejoinFailed = (data: ServerPayload & { roomId?: string }) => {
+    const onRejoinFailed = (data: RejoinRefusal) => {
       if (rejoin.failed(data, () => abandonRejoin(data)) === "ended") abandonRejoin(data);
     };
 

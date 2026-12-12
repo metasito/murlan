@@ -211,6 +211,20 @@ describe('game:rejoin_failed', () => {
       await hook.unmount();
     });
 
+    it('a grace far above any the server holds is not trusted: the run keeps the default bound', async () => {
+      const hook = await mountRefused('TABLE_UNREACHABLE');
+
+      for (const ms of RUN) {
+        await live.deliver('game:rejoin_failed', { ...refusal('TABLE_UNREACHABLE'), graceMs: 10 * DISCONNECT_GRACE_MS + 1 });
+        await advance(ms);
+      }
+      await live.deliver('game:rejoin_failed', { ...refusal('TABLE_UNREACHABLE'), graceMs: 10 * DISCONNECT_GRACE_MS + 1 });
+
+      expect(hook.result.current.notification?.sticky).toBe(true);
+      expect(rejoins()).toHaveLength(RUN.length);
+      await hook.unmount();
+    });
+
     it('a replaced session takes the notice down', async () => {
       const hook = await mountRefused('TABLE_UNREACHABLE');
       await exhaust(hook, refusal('TABLE_UNREACHABLE'));

@@ -5,7 +5,9 @@ import { readTableHandles, storeTableHandles, type TableHandles } from "@/lib/ta
 import type { RejoinRefusal, ServerPayload, WireGameState, WireRoomState } from "@/shared/protocol";
 import { DISCONNECT_GRACE_MS, notAnAnswer, rejoinEnds, rejoinRetryIn } from "@/shared/rejoin";
 
-const ANY_CODE_ANSWERS = (): boolean => false;
+const MAX_TOLD_GRACE_MS = 10 * DISCONNECT_GRACE_MS;
+
+const ANY_CODE_ANSWERS =(): boolean => false;
 
 export type RejoinVerdict = "stale" | "retrying" | "ended" | "exhausted";
 
@@ -201,7 +203,9 @@ export function useRejoin(
       if (!refusal.roomId || refusal.roomId !== requestedRoomIdRef.current) return "stale";
       if (rejoinEnds(refusal.code)) return "ended";
       const { graceMs } = refusal;
-      if (typeof graceMs === "number" && Number.isFinite(graceMs) && graceMs > 0) graceRef.current = graceMs;
+      if (typeof graceMs === "number" && Number.isFinite(graceMs) && graceMs > 0) {
+        graceRef.current = graceMs <= MAX_TOLD_GRACE_MS ? graceMs : DISCONNECT_GRACE_MS;
+      }
       return schedule(onNothingSent, refusal) ? "retrying" : "exhausted";
     },
     [schedule]
