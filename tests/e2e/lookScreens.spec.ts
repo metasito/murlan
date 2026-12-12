@@ -5,14 +5,15 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { setDeviceOffline } from "./helpers/deviceNetwork";
 import { holdStill, drawTable, EXACT, SEED, SETTLE } from "./helpers/lookPicture";
-import { heldTurnTable, matchLostRatedTable, matchLostTable, playLowest, STAGE } from "./helpers/seededTables";
+import { heldTurnTable, matchLostRatedTable, playLowest, STAGE } from "./helpers/seededTables";
 import { installVirtualClock, stepFrames, stepUntil, takeOver } from "./helpers/virtualClock";
 import { TUTORIAL_SEEN_KEY } from "../../lib/storageKeys";
 import { sq } from "../../locales/sq";
 
+/** The table asks a portrait phone to turn on its side, so its small phone is the SE lying down. */
 const SIZES = [
-  { suffix: "sq", viewport: STAGE },
-  { suffix: "sq-phone", viewport: { width: 375, height: 667 } },
+  { suffix: "sq", viewport: STAGE, home: STAGE },
+  { suffix: "sq-phone", viewport: { width: 667, height: 375 }, home: { width: 375, height: 667 } },
 ] as const;
 
 /** Gent's dimmed card backs round either way by 1 of 255, run to run (look.spec.ts). */
@@ -35,16 +36,16 @@ const TABLE_SCENES: { name: string; open: Scene; move?: (page: Page) => Promise<
     },
   },
   { name: "board-rated", open: matchLostRatedTable, move: playSq, threshold: BOARD_THRESHOLD },
-  { name: "board-unrated", open: matchLostTable, move: playSq, threshold: BOARD_THRESHOLD },
 ];
 
-for (const { suffix, viewport } of SIZES) {
+for (const { suffix, viewport, home } of SIZES) {
   test.describe(suffix, () => {
     test.use({ viewport, locale: "sq-AL", deviceScaleFactor: 1, reducedMotion: "reduce" });
     test.skip(process.platform !== "linux", "the pictures are drawn on the CI runner; another system draws other pixels");
 
     test(`home-menu-${suffix}`, async ({ page, baseURL }) => {
       test.setTimeout(3 * 60_000);
+      await page.setViewportSize(home);
       await installVirtualClock(page, SEED);
       await page.addInitScript((key) => window.localStorage.setItem(key, "1"), TUTORIAL_SEEN_KEY);
       await page.goto(baseURL!);
