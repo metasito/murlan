@@ -356,7 +356,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                 <Toggle
                   value={fourColourSuits}
                   onValueChange={setFourColourSuits}
-                  a11yLabel={t("settings.fourColourSuitsA11yLabel")}
+                  a11yLabel={t("settings.fourColourSuits")}
                   a11yHint={t("settings.fourColourSuitsA11yHint")}
                 />
               </SettingsRow>

@@ -209,7 +209,6 @@ export const en = {
   "settings.turnClockA11yLabel": "Time to answer in games against bots",
   "settings.fourColourSuits": "Four-colour suits",
   "settings.fourColourSuitsSubtitle": "Diamonds blue and clubs green, to tell the suits apart faster",
-  "settings.fourColourSuitsA11yLabel": "Four-colour suits",
   "settings.fourColourSuitsA11yHint": "Turn four-colour suits on or off",
   "settings.hapticsA11yLabel": "Vibration",
   "settings.hapticsA11yHint": "Turn haptic feedback on or off",

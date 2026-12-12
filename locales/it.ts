@@ -202,7 +202,6 @@ export const it: Record<keyof typeof en, string> = {
   "settings.turnClockA11yLabel": "Tempo per rispondere nelle partite contro i bot",
   "settings.fourColourSuits": "Semi a quattro colori",
   "settings.fourColourSuitsSubtitle": "Quadri blu e fiori verdi, per distinguere i semi più in fretta",
-  "settings.fourColourSuitsA11yLabel": "Semi a quattro colori",
   "settings.fourColourSuitsA11yHint": "Attiva o disattiva i semi a quattro colori",
   "settings.hapticsA11yLabel": "Vibrazione",
   "settings.hapticsA11yHint": "Attiva o disattiva il feedback aptico",

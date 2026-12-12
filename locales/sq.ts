@@ -218,7 +218,6 @@ export const sq: Record<keyof typeof en, string> = {
   "settings.turnClockA11yLabel": "Koha për t'u përgjigjur në lojërat kundër bot-ëve",
   "settings.fourColourSuits": "Simbolet me katër ngjyra",
   "settings.fourColourSuitsSubtitle": "Karot blu dhe spathi jeshile, për t'i dalluar më shpejt simbolet",
-  "settings.fourColourSuitsA11yLabel": "Simbolet me katër ngjyra",
   "settings.fourColourSuitsA11yHint": "Aktivizo ose çaktivizo simbolet me katër ngjyra",
   "settings.hapticsA11yLabel": "Vibrimi",
   "settings.hapticsA11yHint": "Aktivizo ose çaktivizo reagimin haptik",

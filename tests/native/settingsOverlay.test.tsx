@@ -69,7 +69,7 @@ describe('settings modal', () => {
   it('its four-colour suits switch is off by default and turns the clubs green', async () => {
     const view = await mount();
     expect(screen.getByText(`clubs:${Colors.club}`)).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText(locale['settings.fourColourSuitsA11yLabel']));
+    await fireEvent.press(screen.getByLabelText(locale['settings.fourColourSuits']));
     expect(screen.getByText(`clubs:${Colors.clubGreen}`)).toBeTruthy();
     await view.unmount();
   });
