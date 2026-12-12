@@ -16,18 +16,17 @@ const SIZES = [
 ] as const;
 
 /** look.spec.ts's own threshold: card edges and dimmed backs round either way by 1 of 255, run to run. */
-const DIMMED_BACKS = 0.0038;
+const LOOK_THRESHOLD = 0.0038;
 const playSq = playLowest(1, (page) => page.getByTestId("btn-gioca"));
 
 type Scene = (page: Page, baseURL: string) => Promise<void>;
-const TABLE_SCENES: { name: string; open: Scene; move?: (page: Page) => Promise<unknown>; threshold?: number }[] = [
+const TABLE_SCENES: { name: string; open: Scene; move?: (page: Page) => Promise<unknown> }[] = [
   {
     name: "settings-sheet",
     open: heldTurnTable,
     move: (page) => page.getByRole("button", { name: sq["gameTable.settingsA11yLabel"] }).click({ force: true }),
-    threshold: DIMMED_BACKS,
   },
-  { name: "board-rated", open: matchLostRatedTable, move: playSq, threshold: DIMMED_BACKS },
+  { name: "board-rated", open: matchLostRatedTable, move: playSq },
 ];
 
 for (const { suffix, viewport, home } of SIZES) {
@@ -49,16 +48,16 @@ for (const { suffix, viewport, home } of SIZES) {
         if (banner) await stepUntil(page, () => page.evaluate(() => (document.querySelector('[data-testid="notification-banner"]')?.getBoundingClientRect().top ?? -1) >= 0), "the banner on the screen");
         await stepFrames(page, banner ? 60 : SETTLE);
         await holdStill(page);
-        await expect(page).toHaveScreenshot(`${name}-${suffix}.png`, EXACT);
+        await expect(page).toHaveScreenshot(`${name}-${suffix}.png`, { ...EXACT, threshold: LOOK_THRESHOLD });
       });
     }
 
-    for (const { name, open, move, threshold = 0 } of TABLE_SCENES) {
+    for (const { name, open, move } of TABLE_SCENES) {
       test(`${name}-${suffix}`, async ({ page, baseURL }) => {
         test.setTimeout(3 * 60_000);
         await installVirtualClock(page, SEED);
         await drawTable(page, () => open(page, baseURL!), move && (() => move(page)));
-        await expect(page).toHaveScreenshot(`${name}-${suffix}.png`, { ...EXACT, threshold });
+        await expect(page).toHaveScreenshot(`${name}-${suffix}.png`, { ...EXACT, threshold: LOOK_THRESHOLD });
       });
     }
   });

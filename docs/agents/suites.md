@@ -45,16 +45,16 @@ files the survivors under `mutation`.
 
 `tests/e2e/look.spec.ts` compares the table at rest, the open standings, and a round and a match won
 and lost with the PNGs in `tests/e2e/look.spec.ts-snapshots/` (ADR-0022). It runs on every pull
-request, on Linux only: the pictures are drawn on CI's runner. `tests/e2e/lookScreens.spec.ts` adds eight more, in Albanian: `home-menu`, `settings-sheet`,
-`notice-banner` (home's banner, the away summary's own component) and `board-rated` (the match-lost board), each
-`<scene>-sq` on the 874x402 stage and `<scene>-sq-phone` on a phone (home at 375x667; the table
-asks a portrait phone to turn on its side, so its phone is 667x375), in
-`tests/e2e/lookScreens.spec.ts-snapshots/`, recorded by the same run. A change that moves the look
+request, on Linux only: the pictures are drawn on CI's runner. `tests/e2e/lookScreens.spec.ts` adds
+eight more, in Albanian: `home-menu`, `notice-banner` (home's banner, the away summary's own
+component), `settings-sheet` and `board-rated` (the match-lost board), each `<scene>-sq` on the
+874x402 stage and `<scene>-sq-phone` on a phone (home at 375x667; the table asks a portrait phone to
+turn on its side, so its phone is 667x375), in `tests/e2e/lookScreens.spec.ts-snapshots/`. A change that moves the look
 re-records them in its own pull request, and the owner approves the new pictures:
 
 ```sh
 gh workflow run parity-nightly.yml --ref <branch> -f record=true
-gh run download <run> -n look-pictures -D tests/e2e
+gh run download <run> -n look-pictures -D tests/e2e/look.spec.ts-snapshots
 ```
 
 The record run draws each picture, then draws it ten times more and fails if one differs. Every

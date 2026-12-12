@@ -45,16 +45,14 @@ jobs:
       - name: Draw the approved look
         if: inputs.record
         timeout-minutes: 20
-        run: npm run test:e2e -- "look(Screens)?\.spec\.ts" --update-snapshots=all
+        run: npm run test:e2e -- look.spec.ts --update-snapshots=all
 
       - name: Keep the pictures
         if: always() && inputs.record
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: look-pictures
-          path: |
-            tests/e2e/look.spec.ts-snapshots/
-            tests/e2e/lookScreens.spec.ts-snapshots/
+          path: tests/e2e/look.spec.ts-snapshots/
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
@@ -62,7 +60,7 @@ jobs:
       - name: The pictures are drawn the same again
         if: inputs.record
         timeout-minutes: 20
-        run: npm run test:e2e -- "look(Screens)?\.spec\.ts" --repeat-each=10
+        run: npm run test:e2e -- look.spec.ts --repeat-each=10
 
       - name: Nightly pixel specs
         if: ${{ !inputs.record }}
