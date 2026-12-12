@@ -3,7 +3,7 @@
 // on a small phone. Re-recorded with look.spec.ts's pictures (docs/agents/suites.md § The approved look).
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { holdStill, drawTable, EXACT, SEED, SETTLE } from "./helpers/lookPicture";
+import { drawTable, EXACT, holdStill, LOOK_THRESHOLD, SEED, SETTLE } from "./helpers/lookPicture";
 import { matchLostRatedTable, heldTurnTable, playLowest, STAGE } from "./helpers/seededTables";
 import { installVirtualClock, stepFrames, stepUntil, takeOver } from "./helpers/virtualClock";
 import { OFFLINE_SAVE_KEY, TUTORIAL_SEEN_KEY } from "../../lib/storageKeys";
@@ -15,8 +15,6 @@ const SIZES = [
   { suffix: "sq-phone", viewport: { width: 667, height: 375 }, home: { width: 375, height: 667 } },
 ] as const;
 
-/** look.spec.ts's own threshold: card edges and dimmed backs round either way by 1 of 255, run to run. */
-const LOOK_THRESHOLD = 0.0038;
 const playSq = playLowest(1, (page) => page.getByTestId("btn-gioca"));
 
 type Scene = (page: Page, baseURL: string) => Promise<void>;

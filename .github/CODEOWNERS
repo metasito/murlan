@@ -4,6 +4,7 @@
 /tests/e2e/handParity*.spec.ts                       @rotonmeta
 /tests/e2e/lampSeats.spec.ts                         @rotonmeta
 /tests/e2e/look.spec.ts                              @rotonmeta
+/tests/e2e/helpers/lookPicture.ts                    @rotonmeta
 /tests/e2e/helpers/seededTables.ts                   @rotonmeta
 /tests/e2e/helpers/tableStage.ts                     @rotonmeta
 /tests/e2e/helpers/feltParityGrid.ts                 @rotonmeta

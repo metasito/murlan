@@ -1,4 +1,4 @@
-// The one way the approved look draws a table scene (docs/adr/0022): look.spec.ts and lookScreens.spec.ts both end here.
+// The one way the approved look draws a table scene (docs/adr/0022): look.spec.ts and lookScreens.spec.ts both import it.
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { UNLIT_AIR } from "./tableTrace";
@@ -10,6 +10,8 @@ export const SETTLE = Math.ceil(6000 / STEP_MS);
 
 /** Playwright's own threshold lets a colour drift by a fifth. */
 export const EXACT = { animations: "allow", threshold: 0, maxDiffPixels: 0 } as const;
+/** Card edges and dimmed card backs round either way by 1 of 255, run to run: 0.0038 is the smallest threshold that allows it. */
+export const LOOK_THRESHOLD = 0.0038;
 
 /** The scene `open` builds, once the Skia felt is drawn and `move` has run for `frames`. */
 export async function drawTable(
@@ -32,5 +34,6 @@ export async function drawTable(
 /** Laid at random on every load, so no picture holds them. */
 export async function holdStill(page: Page): Promise<void> {
   await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
   await page.addStyleTag({ content: UNLIT_AIR });
 }
