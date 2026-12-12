@@ -45,6 +45,7 @@ import { useTableFloat } from "@/components/table/useTableFloat";
 import { turnOf } from "@/lib/game/moves";
 import { tableVeils } from "@/components/table/tableVeils";
 import type { ServerError } from "@/context/OnlineGameContext";
+import { useTableNotice } from "@/context/NotificationContext";
 import {
   EndMatchVote,
   LeftTable,
@@ -382,7 +383,8 @@ export function GameTable({
   }
   const holdingForStart = openingPending && !openingSpent;
 
-  const { withdrawn: tableWithdrawn, veil } = tableVeils({ settingsOpen, tableCovered, portrait, holdingForStart });
+  const { withdrawn: tableWithdrawn, inView: tableInView, veil } = tableVeils({ settingsOpen, tableCovered, portrait, holdingForStart });
+  const tableNotice = useTableNotice(tableInView);
   const behindVeil = a11yVeiled(veil.table);
   const behindSheetOnly = a11yVeiled(veil.sheetOnly);
   const behindCoverOnly = a11yVeiled(veil.coverOnly);
@@ -488,13 +490,15 @@ export function GameTable({
     gameState.lastPlayedCombination,
     players
   );
-  const { float, raise: raiseFloat } = useTableFloat({
+  const { float, raise: raiseFloat, noteGone } = useTableFloat({
     gameState,
     error,
     autoPassed,
     withdrawn: tableWithdrawn,
     viewerSeat,
     spectating,
+    notice: tableNotice.notice,
+    takeNotice: tableNotice.take,
   });
 
   const opponents = React.useMemo(
@@ -1146,6 +1150,8 @@ export function GameTable({
           float={float}
           at={{ x: anchors.pile.x, y: layout.floatTop }}
           beside={layout.floatBeside}
+          between={{ ...layout.result, h: layout.handZone.y - layout.result.y }}
+          onNoteGone={noteGone}
           scale={scale}
           veiled={tableWithdrawn}
         />

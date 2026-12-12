@@ -16,6 +16,8 @@ type ToneOf<S extends NoticeShape> = keyof (typeof NoticePalette)[S] & NoticeTon
 const FULL = "full";
 const CHIP = { height: FULL, padX: 12, gapX: 6, radius: FULL, font: 10, weight: 600, tracking: 1.55 } as const;
 const EXTRA_PILL = { ...CHIP, gapX: 7 } as const;
+const REJECT = { minHeight: FULL, padX: 12, padY: 5, gapX: 7, radius: 12, font: 11, weight: 600, tracking: 0.5, leading: 1.25, maxWidth: 260, lines: 2 } as const;
+const TOAST = { ...EXTRA_PILL, maxWidth: 420 } as const;
 
 const MOCKUP = {
   ".chip": CHIP,
@@ -27,8 +29,11 @@ const MOCKUP = {
   "#score": { padX: 10, gapX: 6, radius: 12, font: 9.5, weight: 700, tracking: 2 },
   "#panel": { padX: 10, padY: 10, gapX: 6, radius: 12, font: 15, weight: 700, tracking: 0.3, width: 280 },
   "#n-offline": EXTRA_PILL,
-  "#n-reject": { minHeight: FULL, padX: 12, padY: 5, gapX: 7, radius: 12, font: 11, weight: 600, tracking: 0.5, leading: 1.25, maxWidth: 260, lines: 2 },
-  "#n-toast": { ...EXTRA_PILL, maxWidth: 420 },
+  "#n-reject": REJECT,
+  "#n-toast": TOAST,
+  // The mockup draws no table note: the refusal's two-line plate at the toast's width, or one row as wide as the strip lets it.
+  "#n-note": { ...REJECT, maxWidth: TOAST.maxWidth },
+  "#n-note-row": { ...REJECT, maxWidth: 2 * TOAST.maxWidth, lines: 1 },
   "#n-waiting": EXTRA_PILL,
   "#n-empty": EXTRA_PILL,
   "#n-vote": EXTRA_PILL,
@@ -71,6 +76,8 @@ export const NOTICES = {
   passFloat: { shape: "float", selector: ".floatchip", tones: ["neutral"] },
   rejectFloat: { shape: "float", selector: "#n-reject", tones: ["bad"] },
   errorToast: { shape: "float", selector: "#n-toast", tones: ["bad"] },
+  tableNote: { shape: "float", selector: "#n-note", tones: ["neutral", "bad"] },
+  tableNoteRow: { shape: "float", selector: "#n-note-row", tones: ["neutral", "bad"] },
   waitingOthers: { shape: "pill", selector: "#n-waiting", tones: ["gold"] },
   emptyHand: { shape: "pill", selector: "#n-empty", tones: ["gold"] },
   endMatchVote: { shape: "pill", selector: "#n-vote", tones: ["neutral", "lit"] },
@@ -121,6 +128,8 @@ const RUNTIME: { [K in NoticeKind]?: Partial<Record<NoticeRole, RuntimePx>> } = 
   trickWinner: { text: { chars: USERNAME_MAX } },
   rejectFloat: { text: "plate" },
   errorToast: { text: "plate" },
+  tableNote: { text: "plate", strong: "plate" },
+  tableNoteRow: { text: "plate", strong: "plate" },
   roundVote: { badge: { chars: TALLY_CHARS } },
   roundResult: { strong: { chars: POINTS_CHARS } },
   endMatchVote: { badge: { chars: TALLY_CHARS } },
@@ -162,6 +171,13 @@ export function noticeBox(kind: NoticeKind, scale: number, room?: number): Notic
     else runtime[role] = { maxWidth: box.maxWidth, lines: box.lines, on: "plate" };
   }
   return { ...box, runtime };
+}
+
+/** The table note's shape for a strip `stripH` tall: its title over words of up to two lines, or one row where those would not fit. */
+export function tableNoteKind(stripH: number, scale: number): "tableNote" | "tableNoteRow" {
+  const box = noticeBox("tableNote", scale);
+  const stacked = 2 * box.padY + (1 + box.lines) * (box.lineHeight ?? box.fontSize);
+  return stacked <= stripH ? "tableNote" : "tableNoteRow";
 }
 
 /** A count on gold at a plate's end and the result's medal, in the mockup's px; the vote's glyph is one icon step. */

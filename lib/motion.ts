@@ -235,11 +235,11 @@ export function ambientPlace(element: Element): number | null {
   return timing?.progress == null || typeof timing.duration !== "number" ? null : (timing.progress * timing.duration) / 1000;
 }
 
-/** Moves the CSS animation on `element` to `seconds` into its pass without restarting it, or holds or releases it. Web only. */
+/** Moves the CSS animation on `element` to `place` seconds into its pass (its delay counted in) without restarting it, or holds or releases it. Web only. */
 export function steerAmbient(element: Element, steer: { place: number } | { paused: boolean }): void {
   const animation = animationOf(element);
   if (!animation) return;
-  if ("place" in steer) animation.currentTime = steer.place * 1000;
+  if ("place" in steer) animation.currentTime = steer.place * 1000 + Number(animation.effect?.getTiming().delay ?? 0);
   else if (steer.paused) animation.pause();
   else animation.play();
 }

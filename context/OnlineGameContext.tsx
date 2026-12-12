@@ -12,7 +12,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { SESSION_REPLACED, useSocketConnection } from "@/context/SocketContext";
 import { reconnectSocket } from "@/lib/socket";
 import { useNotification, type NotificationData } from "@/context/NotificationContext";
-import { t, tn, translateServerPayload, useTranslation, type ServerPayload } from "@/lib/i18n";
+import { awaySummaryNotice } from "@/context/awaySummary";
+import { t, translateServerPayload, useTranslation, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
 import { send, undelivered, type IntentEvent, type IntentOutcome, type SendArgs } from "@/lib/sendIntent";
 import { DEFAULT_MATCH_LENGTH, firstTargetFor } from "@/lib/game/gameEngine";
@@ -678,19 +679,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       clearDisconnectedSeat(payload.seatIndex);
     };
 
-    const onAwaySummary = ({ cards, rounds, points }: AwaySummary) => {
-      const changes = [
-        points > 0 && t("onlineGame.awayPoints", { points }),
-        cards > 0 && tn("onlineGame.awayCards", cards),
-        rounds > 0 && tn("onlineGame.awayRounds", rounds),
-      ].filter((change) => change !== false);
-      showNotification({
-        type: "game_info",
-        title: t("onlineGame.awayTitle"),
-        message: changes.join(" · "),
-        duration: Reading.notice,
-      });
-    };
+    const onAwaySummary = (summary: AwaySummary) => showNotification(awaySummaryNotice(summary));
 
     const onPlayerDisconnected = (
       payload: ServerPayload & { userId: string; seatIndex?: number | null }

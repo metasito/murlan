@@ -9,6 +9,7 @@ import {
   NotificationProvider,
   useBanner,
   useNotification,
+  useTableNotice,
   type NotificationData,
 } from '@/context/NotificationContext';
 
@@ -128,6 +129,45 @@ describe('the notification queue', () => {
 
     expect(ctx().notification).toBeNull();
     expect(await drain()).toEqual([]);
+    await view.unmount();
+  });
+});
+
+describe('a notification for the table', () => {
+  const table: { notice?: NotificationData | null } = {};
+  function Table({ inView }: { inView: boolean }) {
+    const { notice } = useTableNotice(inView);
+    useEffect(() => {
+      table.notice = notice;
+    });
+    return null;
+  }
+
+  it('goes to the banner when the table goes before it took it', async () => {
+    const at = (inView: boolean) => <NotificationProvider><Probe /><Table inView={inView} /></NotificationProvider>;
+    const view = await render(at(true));
+    await act(async () => ctx().showNotification(note('rejoin refused')));
+    expect(table.notice?.message).toBe('rejoin refused');
+    expect(ctx().notification).toBeNull();
+
+    await view.rerender(at(false));
+    expect(table.notice).toBeNull();
+    expect(await drain()).toEqual(['rejoin refused']);
+    await view.unmount();
+  });
+
+  it('leaves the banner once the table takes it', async () => {
+    function Taking() {
+      const { notice, take } = useTableNotice(true);
+      useEffect(() => {
+        if (notice) take(notice);
+      }, [notice, take]);
+      return null;
+    }
+    const view = await render(<NotificationProvider><Probe /><Taking /></NotificationProvider>);
+    await act(async () => ctx().showNotification(note('auto-passed')));
+    await view.rerender(<NotificationProvider><Probe /></NotificationProvider>);
+    expect(ctx().notification).toBeNull();
     await view.unmount();
   });
 });

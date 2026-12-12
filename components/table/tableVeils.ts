@@ -25,11 +25,13 @@ export function tableVeils(i: {
   tableCovered: boolean;
   portrait: boolean;
   holdingForStart: boolean;
-}): { withdrawn: boolean; veil: Record<VeilRole, boolean> } {
+}): { withdrawn: boolean; inView: boolean; veil: Record<VeilRole, boolean> } {
   const covered = i.tableCovered || i.portrait;
   const withdrawn = i.settingsOpen || covered || i.holdingForStart;
   return {
     withdrawn,
+    /** Seen by the player: nothing over it, the opening gate aside, which leaves the felt under the pile in view. */
+    inView: !i.settingsOpen && !covered,
     veil: {
       table: withdrawn,
       sheetOnly: i.settingsOpen || i.portrait,

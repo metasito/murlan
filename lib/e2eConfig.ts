@@ -5,7 +5,8 @@
 // platform is handed in by the caller rather than read here.
 import type { ExchangeHold } from "./game/sharedGameFlow.ts";
 import type { MatchRating } from "./game/scorePill.ts";
-import { E2E_MATCH_RATING_KEY, E2E_REAL_EXCHANGE_KEY, E2E_SUSPEND_BOT_KEY } from "./storageKeys.ts";
+import type { AwaySummary } from "../shared/protocol.ts";
+import { E2E_AWAY_SUMMARY_KEY, E2E_MATCH_RATING_KEY, E2E_REAL_EXCHANGE_KEY, E2E_SUSPEND_BOT_KEY } from "./storageKeys.ts";
 
 export const E2E_FAST = process.env.EXPO_PUBLIC_E2E_FAST === "1";
 
@@ -35,9 +36,9 @@ export function storedValue(key: string): string | null {
 
 export const storedFlag = (key: string): boolean => storedValue(key) === "1";
 
-function storedRating(): MatchRating | undefined {
-  const raw = storedValue(E2E_MATCH_RATING_KEY);
-  return raw === null ? undefined : (JSON.parse(raw) as MatchRating);
+function storedJson<T>(key: string): T | undefined {
+  const raw = storedValue(key);
+  return raw === null ? undefined : (JSON.parse(raw) as T);
 }
 
 /** The harness's knobs, read once as the bundle evaluates. */
@@ -47,7 +48,9 @@ export const e2e = {
   /** A spec playing the shipped motion path gets the real exchange close, not the held overlay. */
   realExchange: storedFlag(E2E_REAL_EXCHANGE_KEY),
   /** The rating the offline table's match board shows, which an offline match never earns: the rated board's picture needs one. */
-  matchRating: storedRating(),
+  matchRating: storedJson<MatchRating>(E2E_MATCH_RATING_KEY),
+  /** What the offline table raises as it opens, as a seat reclaimed from a bot online hears it: no offline seat is reclaimed. */
+  awaySummary: storedJson<AwaySummary>(E2E_AWAY_SUMMARY_KEY),
 };
 
 /**

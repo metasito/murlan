@@ -1,9 +1,13 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { TFn } from "@/lib/i18n";
+import type { NotificationType } from "@/context/NotificationContext";
+
+/** A notification the table says itself: its type's glyph and tone, its title before its words, and how long it is read. */
+export type FloatNote = { type: NotificationType; title: string; hold: number };
 
 /** `live` while the state that raised it stands: the region's text goes with it, so the next float is a change. */
-export type Float = { id: number; kind: "pass" | "autoPass" | "reject" | "toast"; text: string; live: boolean };
+export type Float = { id: number; kind: "pass" | "autoPass" | "reject" | "toast" | "note"; text: string; live: boolean; note?: FloatNote };
 
 /** What changed under the float in one commit; a field is absent when its input did not change. */
 export type FloatInput = {
@@ -11,6 +15,8 @@ export type FloatInput = {
   viewerPassed?: boolean;
   /** The error changed, to this; `null` when it cleared. */
   error?: { text: string } | null;
+  /** A notification came for the table. */
+  note?: FloatNote & { text: string };
   autoPassed?: boolean;
   withdrawn: boolean;
   /** `withdrawn` just turned on. */
@@ -37,6 +43,10 @@ export function nextFloat(
   else if (input.viewerPassed === false && float?.live) float = { ...float, live: false };
   if (input.error) float = raised(float, "toast", input.error.text, !input.withdrawn);
   else if (input.error === null && float?.kind === "toast" && float.live) float = { ...float, live: false };
+  if (input.note) {
+    const { text, ...note } = input.note;
+    float = { ...raised(float, "note", text, !input.withdrawn), note };
+  }
   // The state lands no later than the notice (offline one batch, online the server's order). Only a pass is
   // re-titled, in its own life: a timed-out lead is a card the server played, and raises nothing.
   if (input.autoPassed && float?.kind === "pass" && float.live) float = { ...float, kind: "autoPass", text: labels.autoPass };
