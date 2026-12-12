@@ -114,6 +114,31 @@ function wrapped(text: string, slot: number, u: number): number {
   return lines;
 }
 
+/** The unit of the table lying down on an iPhone SE, where the longest status line (sq) wraps. */
+const SMALL_PHONE_UNIT = pillUnit(tableScale({ width: 667, height: 375 }));
+/** The air kept above and below the stack, in mockup px. */
+const AIR_FLOOR = 10;
+
+/** The winner box's stack, lost with a rating: the longest of the two notes a rated board can end on. */
+function ratedStack(locale: Locale, u: number): number {
+  const t = says(locale);
+  const slot = BOARD_PX.ratingSlot * u;
+  const notes = [t("room.botsUnrecordedNote"), translate(locale, "matchBoard.provisional_other", { count: 12 })];
+  const rating = Math.max(
+    ...notes.map((note, i) => {
+      const lines = i === 0 ? [wrapped(note, slot, u) * lineHeight("semi", FontSize.xs, u)] : [
+        lineHeight("semi", FontSize.xs, u),
+        lineHeight("bold", FontSize.md, u),
+        wrapped(note, slot, u) * lineHeight("semi", FontSize.xs, u),
+      ];
+      return (BOARD_PX.ratingAround - BOARD_PX.between + BOARD_PX.ratingAround) * u + lines.reduce((a, b) => a + b, 0) + (lines.length - 1) * BOARD_PX.ratingGap * u;
+    })
+  );
+  const small1 = lineHeight("semi", FontSize.xs, u);
+  const children = [BOARD_PX.ring * u, small1, lineHeight("bold", FontSize.xl, u), small1, small1, small1, rating];
+  return children.reduce((a, b) => a + b, 0) + (children.length - 1) * BOARD_PX.between * u;
+}
+
 for (const locale of SUPPORTED_LOCALES) {
   test(`${locale}: the winner box's lines fit its width at every table scale`, () => {
     assert.deepEqual(UNITS.flatMap((u) => winnerLineOverflows(locale, u, false)), []);
@@ -149,27 +174,18 @@ for (const locale of SUPPORTED_LOCALES) {
   });
 
   test(`${locale}: the winner box's stack, lost with a rating, fits its height at every table scale`, () => {
-    const t = says(locale);
     const tall: string[] = [];
     for (const u of UNITS) {
-      const slot = BOARD_PX.ratingSlot * u;
-      const notes = [t("room.botsUnrecordedNote"), translate(locale, "matchBoard.provisional_other", { count: 12 })];
-      const rating = Math.max(
-        ...notes.map((note, i) => {
-          const lines = i === 0 ? [wrapped(note, slot, u) * lineHeight("semi", FontSize.xs, u)] : [
-            lineHeight("semi", FontSize.xs, u),
-            lineHeight("bold", FontSize.md, u),
-            wrapped(note, slot, u) * lineHeight("semi", FontSize.xs, u),
-          ];
-          return (BOARD_PX.ratingAround - BOARD_PX.between + BOARD_PX.ratingAround) * u + lines.reduce((a, b) => a + b, 0) + (lines.length - 1) * BOARD_PX.ratingGap * u;
-        })
-      );
-      const small1 = lineHeight("semi", FontSize.xs, u);
-      const children = [BOARD_PX.ring * u, small1, lineHeight("bold", FontSize.xl, u), small1, small1, small1, rating];
-      const stack = children.reduce((a, b) => a + b, 0) + (children.length - 1) * BOARD_PX.between * u;
+      const stack = ratedStack(locale, u);
       if (stack > BOARD_H * u) tall.push(`${locale} u=${u.toFixed(2)}: ${stack.toFixed(1)} of ${(BOARD_H * u).toFixed(1)}`);
     }
     assert.deepEqual(tall, []);
+  });
+
+  test(`${locale}: the rated stack keeps air under its status line at the small phone`, () => {
+    const u = SMALL_PHONE_UNIT;
+    const air = (BOARD_H * u - ratedStack(locale, u)) / 2;
+    assert.ok(air >= AIR_FLOOR * u, `${locale}: ${air.toFixed(1)}pt under the stack, floor ${(AIR_FLOOR * u).toFixed(1)}`);
   });
 
   test(`${locale}: the resting pill's "you" is the three letters its chip is sized for`, () => {

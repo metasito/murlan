@@ -32,6 +32,8 @@ interface Props {
    * number.
    */
   onMeasure?: (bottom: number) => void;
+  /** Whether the game table is under this banner, and so its chips to step below in landscape. */
+  onTable?: boolean;
 }
 
 const ICON_MAP: Record<NotificationType, React.ComponentProps<typeof Ionicons>["name"]> = {
@@ -75,8 +77,10 @@ const FLOOR_GRACE_MS = 1000;
 // Clearance between whatever the banner sits under and the banner itself, and
 // again between the banner and whatever the screen puts below it.
 export const TOP_GAP = 8;
+/** Long enough that the longest notice (sq's away-summary body, on a 375 pt phone) wraps whole. */
+const MESSAGE_LINES_MAX = 4;
 
-export default function NotificationBanner({ notification, onDismiss, onMeasure }: Props) {
+export default function NotificationBanner({ notification, onDismiss, onMeasure, onTable = true }: Props) {
   const { t } = useTranslation();
   // Pressing the body runs the notification's own action before it dismisses,
   // and every caller that supplies one navigates away.
@@ -92,7 +96,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
   const opacity = useSharedValue(0);
   const reduceMotion = usePrefersReducedMotion();
 
-  const topOffset = bannerTop(isLandscape ? tableLayout({ width, height, insets }) : null, insets.top);
+  const topOffset = bannerTop(isLandscape && onTable ? tableLayout({ width, height, insets }) : null, insets.top);
   // Reduced motion: keep the exact same callback chain (still a single,
   // sequential path to onDismiss) but collapse every leg to ~0ms so nothing
   // visibly slides.
@@ -198,7 +202,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
           </View>
           <View style={styles.textGroup} {...a11yHidden()}>
             <Text style={styles.title} numberOfLines={1}>{notification?.title ?? ""}</Text>
-            <Text style={styles.message} numberOfLines={2}>{notification?.message ?? ""}</Text>
+            <Text style={styles.message} numberOfLines={MESSAGE_LINES_MAX}>{notification?.message ?? ""}</Text>
           </View>
         </Pressable>
         <IconButton

@@ -7,6 +7,7 @@ import { useBanner } from "@/context/NotificationContext";
 import { AppProviders } from "@/context/AppProviders";
 import NotificationBanner from "@/components/NotificationBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { isTableRoute } from "@/components/tableFrame";
 import { followInviteTaps } from "@/lib/device/inviteTaps";
 import { initLocale } from "@/lib/i18n";
 import { useFonts } from "expo-font";
@@ -33,7 +34,7 @@ SplashScreen.preventAutoHideAsync();
  * of the path, and an online hand should sound like an offline one anyway.
  */
 function trackForRoute(pathname: string): TrackId {
-  if (pathname.startsWith("/game")) return "hand";
+  if (isTableRoute(pathname)) return "hand";
   return "menu";
 }
 
@@ -95,6 +96,7 @@ export function RootLayoutNav() {
         notification={notification}
         onDismiss={dismissNotification}
         onMeasure={reportBannerBottom}
+        onTable={isTableRoute(pathname)}
       />
       <OfflineBanner />
       <UpdateRequired />
