@@ -92,7 +92,8 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
   const opacity = useSharedValue(0);
   const reduceMotion = usePrefersReducedMotion();
 
-  const topOffset = bannerTop(isLandscape ? tableLayout({ width, height, insets }) : null, insets.top);
+  const layout = isLandscape ? tableLayout({ width, height, insets }) : null;
+  const topOffset = bannerTop(layout, insets.top);
   // Reduced motion: keep the exact same callback chain (still a single,
   // sequential path to onDismiss) but collapse every leg to ~0ms so nothing
   // visibly slides.
@@ -168,7 +169,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
   return (
     <Animated.View
       testID="notification-banner"
-      style={[styles.container, { top: topOffset + TOP_GAP, pointerEvents: notification ? "box-none" as const : "none" as const }, animStyle]}
+      style={[styles.container, { top: topOffset + TOP_GAP, ...layout?.bannerBeside, pointerEvents: notification ? "box-none" as const : "none" as const }, animStyle]}
       // Height only. `onLayout` is a ResizeObserver on web, which reports a
       // change of size and not one of position, so the `y` it carries is
       // whatever `topOffset` was when the box was last resized — stale from
@@ -179,7 +180,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
       // answers for the pointer alone.
       {...a11yVeiled(!notification)}
     >
-      <View style={[styles.banner, { borderLeftColor: color }, pressed && styles.bannerPressed]}>
+      <View style={[styles.banner, pressed && styles.bannerPressed]}>
         {/* The body's copy is a button's face and is hidden as one, so the
             region would have nothing left to announce. */}
         <A11yStatus label={a11yLabel ?? ""} veiled={!notification} role="alert" />
@@ -228,7 +229,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderLeftWidth: 4,
     paddingVertical: Spacing.cosy,
     paddingHorizontal: Spacing.wide,
     gap: Spacing.cosy,
