@@ -89,6 +89,7 @@ export function ModePicker({
       })}
       value={value}
       onChange={onChange}
+      iconStep={compact ? "s" : "m"}
       weight={compact ? "caption" : "label"}
       compact={compact}
       lines={3}
@@ -100,10 +101,12 @@ export function MatchLengthPicker({
   value,
   onChange,
   seats,
+  twoColumns = false,
 }: {
   value: MatchLength;
   onChange: (length: MatchLength) => void;
   seats: number;
+  twoColumns?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -124,6 +127,7 @@ export function MatchLengthPicker({
       value={value}
       onChange={onChange}
       weight="title"
+      twoColumns={twoColumns}
       // Sized to their words, wrapping: three equal shares cut "Partita" on the smallest phone,
       // and "Smazzata singola" is wider than the landscape column on one line.
       fill={false}

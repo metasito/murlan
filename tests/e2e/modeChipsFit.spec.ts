@@ -202,6 +202,13 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
           expect(outside, `${name} ${orientation}: "${word}" is not whole in the first view`).toBe(false);
         }
       }).toPass({ timeout: 10_000 });
+
+      if (orientation === "portrait") {
+        const lefts = await Promise.all(
+          MATCH_LENGTHS.map(async (length) => (await page.getByRole("radio", { name: chipName(L[MATCH_LENGTH_TITLE[length]]) }).boundingBox())!.x)
+        );
+        expect(Math.abs(lefts[2] - lefts[0]), `${name} portrait: the third format chip sits under the first`).toBeLessThan(2);
+      }
     }
   }
 });

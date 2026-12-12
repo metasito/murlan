@@ -200,7 +200,7 @@ export default function LobbyScreen() {
 
       <View style={styles.section}>
         <SectionLabel>{t("lobby.formatLabel")}</SectionLabel>
-        <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} />
+        <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} twoColumns={!isLandscape} />
       </View>
     </>
   );
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   },
   section: { gap: Spacing.sm },
   note: { flexDirection: "row", alignItems: "center", gap: Spacing.slim },
-  noteText: { ...Type.caption, flexShrink: 1 },
+  noteText: { ...Type.caption, fontSize: FontSize.sm, flexShrink: 1 },
   playerRow: {
     flexDirection: "row",
     alignItems: "flex-start",
