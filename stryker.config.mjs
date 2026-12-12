@@ -12,7 +12,6 @@ export const TEST_DIRS = ["tests/engine", "tests/bots", "tests/server"];
 export const SCANS = [
   "tests/bots/botFillScan.test.ts",
   "tests/bots/botPersonalitiesScan.test.ts",
-  "tests/bots/botSearchTimeoutScan.test.ts",
   "tests/engine/dealScan.test.ts",
   "tests/engine/matchStateScan.test.ts",
   "tests/engine/sharedGameFlowScan.test.ts",

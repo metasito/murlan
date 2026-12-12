@@ -35,6 +35,7 @@ import { useOpenLegalPage } from "./useOpenLegalPage";
 import { saveAccountExport } from "@/lib/saveAccountExport";
 import type { LegalPage } from "@/shared/legalPages";
 import type { MotionPreference } from "@/lib/accessibility";
+import { TurnClockRow } from "./TurnClockRow";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import Constants from "expo-constants";
 import { AppModal } from "./AppModal";
@@ -350,6 +351,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                   a11yLabel={t("settings.motionA11yLabel")}
                 />
               </SettingsRow>
+              <TurnClockRow />
               <SettingsRow icon="globe-outline" label={t("settings.language")} hint={t("settings.languageSubtitle")} stacked>
                 <ChoiceChips
                   choices={locales.map((code) => ({ value: code, label: localeLabels[code] }))}

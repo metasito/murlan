@@ -18,6 +18,8 @@ jest.mock('expo-router', () => ({
 import { SettingsModal } from '@/components/SettingsModal';
 import { useBanner, useNotification } from '@/context/NotificationContext';
 import { useScreenShakeEnabled } from '@/lib/screenShake';
+import { useTableChoices } from '@/context/SettingsContext';
+import { offlineTurnSeconds } from '@/lib/game/turnSchedule';
 import { en as locale } from '@/locales/en';
 import { Colors } from '@/lib/theme';
 import { setWindow } from './harness/env';
@@ -33,7 +35,12 @@ let notify: ReturnType<typeof useNotification> & ReturnType<typeof useBanner>;
 
 function Probe() {
   notify = { ...useNotification(), ...useBanner() };
-  return <Text>{`shake:${useScreenShakeEnabled()}`}</Text>;
+  return (
+    <>
+      <Text>{`shake:${useScreenShakeEnabled()}`}</Text>
+      <Text>{`clock:${useTableChoices().offlineClock}`}</Text>
+    </>
+  );
 }
 
 async function mount() {
@@ -55,6 +62,24 @@ describe('settings modal', () => {
     expect(screen.getByText('shake:false')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(locale['settings.screenShakeA11yLabel']));
     await view.unmount();
+  });
+
+  it('its turn clock chips set the offline table clock, the timed ones naming their seconds', async () => {
+    const view = await mount();
+    expect(screen.getByText('clock:standard')).toBeTruthy();
+    const timed = (label: string, clock: 'standard' | 'relaxed') =>
+      `${label}, ${locale['settings.turnClockSeconds'].replace('{{seconds}}', String(offlineTurnSeconds(clock)))}`;
+    await fireEvent.press(screen.getByLabelText(timed(locale['settings.turnClockRelaxed'], 'relaxed')));
+    expect(screen.getByText('clock:relaxed')).toBeTruthy();
+    await fireEvent.press(within(screen.getByLabelText(locale['settings.turnClockA11yLabel'])).getByLabelText(locale['settings.turnClockOff']));
+    expect(screen.getByText('clock:off')).toBeTruthy();
+    await view.unmount();
+
+    const next = await mount();
+    expect(await screen.findByText('clock:off')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(timed(locale['settings.turnClockStandard'], 'standard')));
+    expect(screen.getByText('clock:standard')).toBeTruthy();
+    await next.unmount();
   });
 
   it('puts the delete-account control inside a scroll view', async () => {
