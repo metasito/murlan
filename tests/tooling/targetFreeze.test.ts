@@ -70,6 +70,7 @@ const PLUMBING: Record<string, string> = {
   "tests/e2e/helpers/press.ts": "a press that takes time; it drives the app and reads nothing",
   "tests/e2e/helpers/navigation.ts": "menu clicks that cross the chrome before a table exists",
   "tests/e2e/helpers/bot.ts": "plays a game through the UI; it asserts progress, not geometry or cost",
+  "tests/e2e/helpers/deviceNetwork.ts": "takes the device offline so a banner shows; it reads nothing",
   "tests/e2e/helpers/labels.ts": "the Italian copy a spec looks a control up by; a changed label fails the lookup",
   "tests/support/game.ts": "builds game states for the engine; no time, size or count is read through it",
 };

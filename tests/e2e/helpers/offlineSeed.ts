@@ -27,6 +27,9 @@ import {
 import type { BotPersonalityId } from "../../../lib/game/botPersonalities.ts";
 import { captureGameState, type CaptureState } from "../../../lib/captureStates.ts";
 import { encodeOfflineSave, OFFLINE_SAVE_VERSION, type OfflineSave } from "../../../lib/offlineSave.ts";
+import { en } from "../../../locales/en.ts";
+import { it } from "../../../locales/it.ts";
+import { sq } from "../../../locales/sq.ts";
 import { E2E_SUSPEND_BOT_KEY, OFFLINE_SAVE_KEY, TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
 import { aThreePlayed, state } from "../../support/game.ts";
 
@@ -285,7 +288,7 @@ export async function resumeOnVirtualClock(
   save: OfflineSave,
   beforeResume?: () => Promise<void>,
   o: SeedOptions = { holdTurn: true },
-  resumeLabel = "Riprendi partita"
+  resumeLabel: string | RegExp = new RegExp(`(${[en, it, sq].map((l) => l["home.resumeGame"]).join("|")})`)
 ): Promise<void> {
   await seedSave(page, save, o);
   await page.addInitScript((key) => window.localStorage.setItem(key, "1"), TUTORIAL_SEEN_KEY);
