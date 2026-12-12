@@ -98,6 +98,12 @@ The owner can overrule it in a pull request that touches only the targets.
    in a pull request of their own before the change (rule 52): rest 698 and 117, turn 896 and 175.
    The budgets stay where they were until the change has landed, then come down to the new counts.
 
+   **Budgets lowered (2026-12-12, #2193).** The change landed in #2244. Its CI run (48952864542, and
+   two earlier runs, 48848228290 and 48844163103) read the same counts every time: rest 776 and 130,
+   turn 996 and 194. The budgets went to the measured count plus the headroom above: ten `domNodes`
+   (786 and 1006), about 3% `transformed` (134 and 200). The floors, set at about 90% of those
+   counts, stay.
+
    - **The `domNodes` headroom is under one card.** A face card is 15 elements and a back is 17
      (`docs/WEB-PERF.md` § What a card costs in the document). Ten over the measured count fails
      any added card, or a wrapper on every card.
