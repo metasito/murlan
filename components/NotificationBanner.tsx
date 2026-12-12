@@ -14,7 +14,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { bannerTop } from "@/components/tableFrame";
 import { tableLayout } from "@/components/tableLayout";
-import { Colors, IconSize, Reading, Spacing, Radius, Type, Shadow, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
+import { Colors, IconSize, Reading, Spacing, Radius, Type, Shadow, TOUCH_TARGET_MIN, Layer, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import type { NotificationType, NotificationData } from "@/context/NotificationContext";
@@ -193,7 +193,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
           {...dismissHint.props}
         >
           {dismissHint.node}
-          <View style={[styles.iconCircle, { backgroundColor: color + "22" }]} {...a11yHidden()}>
+          <View style={[styles.iconCircle, { backgroundColor: withAlpha(color, 0.13) }]} {...a11yHidden()}>
             <Ionicons name={icon} size={IconSize.m} color={color} {...a11yHidden()} />
           </View>
           <View style={styles.textGroup} {...a11yHidden()}>

@@ -4,6 +4,8 @@
 import type { TextStyle, ViewStyle } from "react-native";
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  const channels = hex.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (channels) return { r: +channels[1], g: +channels[2], b: +channels[3] };
   const h = hex.replace("#", "");
   return {
     r: parseInt(h.substring(0, 2), 16),
@@ -13,7 +15,7 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
 }
 
 /**
- * A hex colour at reduced opacity, as the `rgba()` string a View style prop
+ * A hex or `rgb()`/`rgba()` colour at the given opacity (replacing any it carries), as the `rgba()` string a View style prop
  * takes. SVG strokes/fills carry their own separate opacity attribute and
  * never need this — it exists for the props that don't.
  */
