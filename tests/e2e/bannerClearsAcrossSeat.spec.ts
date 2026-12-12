@@ -5,6 +5,7 @@
 // resting box is read with the slide's transform taken off.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { BANNER_MIN_W } from "../../components/bannerFit";
 import { PHONES } from "./helpers/phones";
 import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { atRest } from "./helpers/settle";
@@ -34,6 +35,7 @@ test("the banner does not cover the across seat's avatar, name or fan, on every 
     await atRest(page, '[data-testid="game-table"]');
     const [banner] = await boxes(page, BANNER);
     expect(banner, `${phone.name}: the banner is not laid out`).toBeTruthy();
+    expect(banner.width, `${phone.name}: the banner is too narrow for its text`).toBeGreaterThanOrEqual(BANNER_MIN_W);
     for (const selector of ACROSS) {
       const seen = await boxes(page, selector);
       expect(seen.length, `${phone.name}: ${selector} not measured`).toBeGreaterThan(0);

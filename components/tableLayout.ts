@@ -180,6 +180,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const knob = physicalTouchTarget(scale);
   const chips = chipScale(scale, width);
   const chipsBottom = frame.tableTop + CHIP_H(scale) + frame.pad;
+  const bannerBand = { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad };
   const leftBtn = { x: frame.tableLeft, y: btnY, w: btn, h: btn };
   const rightBtn = { x: width - frame.tableRight - btn, y: btnY, w: btn, h: btn };
   const [passa, gioca] = playOnLeft ? [rightBtn, leftBtn] : [leftBtn, rightBtn];
@@ -224,8 +225,8 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     givePromptBottom: height - (Math.min(pileFoot, note.top) - handGap),
     floatBeside: { giocaTopFromBottom: height - gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: playOnLeft },
     chipsBottom,
-    bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
-    bannerBeside: { left: frame.tableLeft + frame.pad, right: width - (anchors.top.x - Math.max(topW, seatLabelW("centre", scale)) / 2 - frame.pad) },
+    bannerBand,
+    bannerBeside: { left: bannerBand.left, right: width - (anchors.top.x - Math.max(topW, seatLabelW("centre", scale)) / 2 - frame.pad) },
     votes: { right: width - pill.right, top: voteTop(pill, scale) },
     result,
     seatLost,

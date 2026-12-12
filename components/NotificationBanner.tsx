@@ -12,8 +12,9 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { bannerTop } from "@/components/tableFrame";
+import { bannerPlace } from "@/components/tableFrame";
 import { tableLayout } from "@/components/tableLayout";
+import { BANNER_MIN_W, ICON_DISC } from "@/components/bannerFit";
 import { Colors, IconSize, Reading, Spacing, Radius, Type, Shadow, TOUCH_TARGET_MIN, Layer, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
@@ -76,6 +77,8 @@ const FLOOR_GRACE_MS = 1000;
 // again between the banner and whatever the screen puts below it.
 export const TOP_GAP = 8;
 
+const SIDE = Spacing.sm + 4;
+
 export default function NotificationBanner({ notification, onDismiss, onMeasure }: Props) {
   const { t } = useTranslation();
   // Pressing the body runs the notification's own action before it dismisses,
@@ -93,7 +96,8 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
   const reduceMotion = usePrefersReducedMotion();
 
   const layout = isLandscape ? tableLayout({ width, height, insets }) : null;
-  const topOffset = bannerTop(layout, insets.top);
+  const place = bannerPlace(layout, insets.top, BANNER_MIN_W);
+  const topOffset = place.top;
   // Reduced motion: keep the exact same callback chain (still a single,
   // sequential path to onDismiss) but collapse every leg to ~0ms so nothing
   // visibly slides.
@@ -169,7 +173,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
   return (
     <Animated.View
       testID="notification-banner"
-      style={[styles.container, { top: topOffset + TOP_GAP, ...layout?.bannerBeside, pointerEvents: notification ? "box-none" as const : "none" as const }, animStyle]}
+      style={[styles.container, { top: topOffset + TOP_GAP, left: place.left ?? SIDE, right: place.right ?? SIDE, pointerEvents: notification ? "box-none" as const : "none" as const }, animStyle]}
       // Height only. `onLayout` is a ResizeObserver on web, which reports a
       // change of size and not one of position, so the `y` it carries is
       // whatever `topOffset` was when the box was last resized — stale from
@@ -218,8 +222,8 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
 const styles = StyleSheet.create({
   container: {
     position: "absolute",
-    left: Spacing.sm + 4,
-    right: Spacing.sm + 4,
+    left: SIDE,
+    right: SIDE,
     zIndex: Layer.banner,
   },
   banner: {
@@ -243,8 +247,8 @@ const styles = StyleSheet.create({
   },
   bannerPressed: { backgroundColor: Colors.bgElevated },
   iconCircle: {
-    width: 38,
-    height: 38,
+    width: ICON_DISC,
+    height: ICON_DISC,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
