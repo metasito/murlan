@@ -413,6 +413,7 @@ test("the turn clock's chips sit whole on one line inside the sheet at every pho
   baseURL,
 }) => {
   test.setTimeout(4 * 60_000);
+  const failures: string[] = [];
   await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
   for (const [name, L] of Object.entries({ en, it, sq }) as [string, typeof it][]) {
     const clocks = [L["settings.turnClockStandard"], L["settings.turnClockRelaxed"], L["settings.turnClockOff"]];
@@ -422,6 +423,7 @@ test("the turn clock's chips sit whole on one line inside the sheet at every pho
       const where = `${name} ${phone.name}`;
       // Read until the sheet's slide-in has settled against the rail.
       await expect(async () => {
+        const problems: string[] = [];
         const rail = (await page.locator(RAIL).boundingBox())!;
         const sheet = (await page.locator(SHEET).boundingBox())!;
         expect(sheet.x, `${where}: the sheet is still sliding`).toBeGreaterThanOrEqual(rail.x + rail.width - 1);
@@ -429,17 +431,22 @@ test("the turn clock's chips sit whole on one line inside the sheet at every pho
         const boxes = await clockChipBoxes(page, clocks);
         const list = (await page.locator(ROWS).boundingBox())!;
         for (const b of boxes) {
-          expect(b.x >= sheet.x - 1 && b.x + b.width <= sheet.x + sheet.width + 1, `${where}: a chip is cut across the sheet`).toBe(true);
-          expect(b.y >= list.y - 1 && b.y + b.height <= list.y + list.height + 1, `${where}: a chip is cut by the list`).toBe(true);
-          expect(Math.abs(b.y - boxes[0].y), `${where}: the chips wrap onto a second line`).toBeLessThanOrEqual(1);
+          if (b.x < sheet.x - 1 || b.x + b.width > sheet.x + sheet.width + 1) problems.push(`${where}: a chip is cut across the sheet`);
+          if (b.y < list.y - 1 || b.y + b.height > list.y + list.height + 1) problems.push(`${where}: a chip is cut by the list`);
+          if (Math.abs(b.y - boxes[0].y) > 1) problems.push(`${where}: the chips wrap onto a second line`);
         }
-      }).toPass({ timeout: 10_000 });
+        expect(problems).toEqual([]);
+      })
+        .toPass({ timeout: 10_000 })
+        .catch((e: Error) => failures.push(e.message));
     }
   }
+  expect(failures, "every phone and locale that failed").toEqual([]);
 });
 
 test("scrolled to its end, the settings list shows its last row whole under no fade, in it and sq", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
+  const failures: string[] = [];
   await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
   for (const [name, L] of Object.entries({ it, sq }) as [string, typeof it][]) {
     await openSheet(page, baseURL!, name, L, { width: 874, height: 402 });
@@ -448,12 +455,15 @@ test("scrolled to its end, the settings list shows its last row whole under no f
     // The list can still grow as fonts and the slide-in settle, so each try scrolls to the end it has now.
     await expect(async () => {
       await rows.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-      await expect(page.getByTestId("settings-rows-fade"), `${name}: the fade is still drawn at the list's end`).toHaveCount(0, { timeout: 1000 });
-    }).toPass({ timeout: 10_000 });
+      await expect(page.getByTestId("settings-rows-fade")).toHaveCount(0, { timeout: 1000 });
+    })
+      .toPass({ timeout: 10_000 })
+      .catch(() => failures.push(`${name}: the fade is still drawn at the list's end`));
     const last = (await page.getByTestId(`settings-row-${L["gameSettingsSheet.focusMode"]}`).boundingBox())!;
     const list = (await rows.boundingBox())!;
-    expect(last.y + last.height, `${name}: the last row is cut by the list`).toBeLessThanOrEqual(list.y + list.height + 1);
+    if (last.y + last.height > list.y + list.height + 1) failures.push(`${name}: the last row is cut by the list`);
   }
+  expect(failures, "every locale that failed").toEqual([]);
 });
 
 /** The seeded table's settings sheet open at `size`, in locale `name`: the home screen first, as modeChipsFit reaches a table. */

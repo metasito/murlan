@@ -137,7 +137,7 @@ export function GameSettingsSheet({
   useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
   const [rowsH, setRowsH] = useState(0);
   const [contentH, setContentH] = useState(0);
-  const [scrollY, setScrollY] = useState(0);
+  const [atEnd, setAtEnd] = useState(false);
   const titleSize = tableFontSize(FontSize.lg, scale);
   const footSize = tableFontSize(FontSize.xs, scale);
 
@@ -237,7 +237,9 @@ export function GameSettingsSheet({
                 showsVerticalScrollIndicator={false}
                 onLayout={(e) => setRowsH(e.nativeEvent.layout.height)}
                 onContentSizeChange={(_, h) => setContentH(h)}
-                onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
+                onScroll={({ nativeEvent: { contentOffset, layoutMeasurement, contentSize } }) =>
+                  setAtEnd(contentOffset.y + layoutMeasurement.height >= contentSize.height - 1)
+                }
                 scrollEventThrottle={16}
               >
                 {rows.map((row, i) => (
@@ -247,7 +249,7 @@ export function GameSettingsSheet({
                   </Fragment>
                 ))}
               </ScrollView>
-              {contentH > rowsH + 1 && scrollY + rowsH < contentH - 1 && (
+              {contentH > rowsH + 1 && !atEnd && (
                 <LinearGradient
                   testID="settings-rows-fade"
                   pointerEvents="none"
