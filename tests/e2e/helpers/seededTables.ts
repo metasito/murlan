@@ -1,5 +1,5 @@
 // Deterministic tables on the virtual clock, each put at one known moment, and the moves that drive them.
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 import { legalGioca } from "./bot.ts";
 import { cards, offlineSave, resumeOnVirtualClock } from "./offlineSeed";
 import { buildCombination, createDeck } from "../../../lib/game/gameEngine";
@@ -124,10 +124,10 @@ export const pass = (page: Page) => page.evaluate(() => (globalThis as unknown a
 
 export const botMove = (page: Page) => page.evaluate(() => (globalThis as unknown as { murlanBotMove: () => void }).murlanBotMove());
 
-export const playLowest = (cards: number) => async (page: Page) => {
+export const playLowest = (cards: number, play: (page: Page) => Locator = legalGioca) => async (page: Page) => {
   const hand = page.locator(HAND_CARD_BOXES);
   for (let i = 0; i < cards; i++) await hand.nth(i).click({ force: true, position: { x: 16, y: 30 } });
-  await legalGioca(page).click({ force: true, timeout: 10_000 });
+  await play(page).click({ force: true, timeout: 10_000 });
 };
 
 export const sideContext = (browser: Browser, baseURL?: string) =>

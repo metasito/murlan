@@ -4,6 +4,8 @@
 /tests/e2e/handParity*.spec.ts                       @rotonmeta
 /tests/e2e/lampSeats.spec.ts                         @rotonmeta
 /tests/e2e/look.spec.ts                              @rotonmeta
+/tests/e2e/lookScreens.spec.ts                       @rotonmeta
+/tests/e2e/helpers/lookPicture.ts                    @rotonmeta
 /tests/e2e/helpers/seededTables.ts                   @rotonmeta
 /tests/e2e/helpers/tableStage.ts                     @rotonmeta
 /tests/e2e/helpers/feltParityGrid.ts                 @rotonmeta
@@ -68,6 +70,7 @@ jest.config.js                                       @rotonmeta
 /tests/tooling/proc.test.ts                          @rotonmeta
 /tests/tooling/testHangs.test.ts                     @rotonmeta
 /tests/e2e/look.spec.ts-snapshots/                   @rotonmeta
+/tests/e2e/lookScreens.spec.ts-snapshots/            @rotonmeta
 /tests/e2e/fixtures/                                 @rotonmeta
 /tests/helpers/lanternFixture.ts                     @rotonmeta
 /tests/helpers/clothDepartures.ts                    @rotonmeta
