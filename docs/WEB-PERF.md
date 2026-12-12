@@ -41,6 +41,7 @@ It prints these lines, among the research cases' own:
 [web-perf] round-4x {...}
 [web-perf] round-4x-types {...}
 [web-perf] round-4x-causes {...}
+[web-perf] round-4x-insertRule {...}
 [web-perf] bot-move-4x {...}
 [web-perf] game-state-bytes {...}
 [web-perf] online-idle {...}
@@ -53,6 +54,7 @@ shadow and wrappers count; the median over every card of the kind, with the smal
 `bot-move-4x` times `autoMoveForSeat` (`lib/game/autoMove.ts`, the call both tables make) around
 every move of twenty seeded four-bot rounds, bundled by esbuild into a blank page at 4x CPU.
 `game-state-bytes` sizes the `game:state` frames the online viewer receives through `online-idle`.
+`round-4x-insertRule` plays a round of its own and counts the inserts into Reanimated's own stylesheet (`ReanimatedCSSStyleTag`, `domUtils.ts`) and the time they take; § Candidates measured first.
 `round-4x-types` and `round-4x-causes` are § What a round's time is spent on; each plays a round of
 its own, so neither the census nor the trace runs inside `round-4x`.
 A production export carries no `murlanTrace`, so under `PERF_URL` the render counter's own check
@@ -418,6 +420,19 @@ session, alternating, with the load average beside the figures.
 
 Re-record and update this table whenever the baseline legitimately moves, in the
 same commit that moves it, so the number and its cause travel together.
+
+## Candidates measured first (#2239)
+
+Each was a suspected cost with no number. Production export of `867c7e84`, 4x CPU, DPR 3, motion on.
+
+| Candidate | Probe | Measured | Verdict |
+|---|---|---|---|
+| Reanimated `insertRule` | `PERF_URL=http://127.0.0.1:<port> npx playwright test --config tests/e2e/playwright.perf.config.ts -g insertRule --workers=1` against a production export (`node scripts/e2e-server.mjs --play`); counts only inserts into the `ReanimatedCSSStyleTag` sheet, and fails if no `@keyframes` reached it | 485 inserts, all `@keyframes`, each name once, 455 deletes, 14.7 ms/s of insertRule's own time (~9 ms each at 4x), 1.5% of the round's ~990 ms/s; an earlier run counting every sheet read 14.2 and 15.7 ms/s, so the time sits in Reanimated's sheet. A `replaceSync` or `textContent` write would not be seen | no change |
+| Audio decode | `ffprobe -v error -show_entries stream=channels,sample_rate:format=duration -of csv=p=0 <file>` over `assets/sounds/*.mp3` and `assets/music/native/*.flac`, then seconds x 48,000 x channels x 4 bytes (float32): an arithmetic bound, not a device reading | effects 18.6 s mono, 3.6 MB; each music loop 27.4 s stereo, 10.5 MB; `RESIDENT_TRACKS` = 2 (`lib/device/audioEngine.ts:21`) keeps two, 21.0 MB; 24.6 MB in all | follow-up #2253: over the 20 MB line on paper, unmeasured on a device |
+| Particle buffers | none yet: native only; the device probe is #2255 | `PARTICLE_BUDGET` = 200 (`components/table/particles.ts:34`) slots in each of the three buffers (`components/table/particleLayer.tsx:204`, `:211`, `:217`): 3 x 200 = 600 callbacks each time the buffers are filled; how often that is on a device is what #2255 measures | undecided: #2255 |
+| Online `safeParse` | `node --test tests/server/gameStateParseCost.test.ts` | p50 7 to 9 us, p95 12 to 18 us a `game:state` frame at full speed | no change |
+| Persisted envelope | `node --test tests/server/envelopeBytes.test.ts`, the envelope as `JSON.stringify`, not the stored jsonb row | p50 7.3 KB, p95 9.7 KB, largest 11.0 KB over 2,667 moves of three matches; the move log (at most 9.5 KB, 99 moves) restarts each deal, so the row does not grow with the match | no change |
+| Orientation relock | `npx jest tests/native/orientationFirstRender.test.tsx` | no relock in landscape: 3 s of fake time, one lock | no change |
 
 ## The gate: `skiaPerf.spec.ts`
 

@@ -64,7 +64,7 @@ const ONE_SEAT_REFERENCES: Record<string, number> = {
   "tapTargets.spec.ts": 2,
   "tapTargetsOnlineRound.spec.ts": 2,
   "tapTargetsVotes.spec.ts": 2,
-  "webPerf.spec.ts": 4,
+  "webPerf.spec.ts": 5,
 };
 
 function oneSeatReferences(dir: string): Record<string, number> {
