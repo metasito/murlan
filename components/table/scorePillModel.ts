@@ -27,7 +27,7 @@ export const PILL_ROW = { x: 8, y: 26, step: 24, w: 220, h: 22 };
 const BOARD_ROW = { x: 162, y: 46, step: 38 };
 /** The widths the board's and the header's words must fit (`tests/tooling/matchBoardFit.test.ts`), in mockup px. */
 export const BOARD_PX = {
-  box: 150, ring: 40, between: 5, ratingSlot: 140, ratingAround: 7, ratingGap: 5,
+  box: 150, ring: 40, between: 5, ratingSlot: 140, ratingAround: 5, ratingGap: 5,
   btnH: 40, actionsW: 264, btnPadH: 18, btnGap: 10, voteMarkGap: 6, btnBorder: 1,
 };
 

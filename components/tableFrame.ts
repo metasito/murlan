@@ -176,9 +176,11 @@ export function computeTableFrame(opts: {
  * Top edge the notification banner may start at without covering the table's own chips — which
  * carry the combination on the felt and whose turn it is, exactly the things an AFK or takeover
  * notice is explaining. `layout` is null when not landscape: the only orientation the table runs
- * in, and on a menu screen in landscape the band the banner steps over is empty, so it costs
- * nothing there.
+ * in; a menu screen in landscape has no such band, and stepping over it there costs the screen
+ * the band's height, so its caller passes null there.
  */
+export const isTableRoute = (pathname: string) => pathname.startsWith("/game");
+
 export function bannerTop(layout: Pick<TableLayout, "chipsBottom"> | null, topPad: number): number {
   return layout ? layout.chipsBottom : topPad;
 }
