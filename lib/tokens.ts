@@ -552,6 +552,12 @@ export const FontSize = {
   xxs: 9, xs: 11, sm: 13, md: 15, lg: 18, xl: 22, xxl: 28, hero: 36,
 };
 
+// Ionicons strokes are 1/16 of the glyph, so the four sizes are the four stroke weights (#2243 option A).
+export const IconSize = { s: 14, m: 18, l: 24, xl: 40 } as const;
+export type IconStep = keyof typeof IconSize;
+// Illustrations the owner kept off the scale (#2243); the guard `icon-size-scale` accepts only these and IconSize.
+export const IconOversized = { replay: 28, globe: 56, globeSmall: 34, rotate: 56 } as const;
+
 // Weight comes from fontFamily, never fontWeight: the app bundles static font files,
 // so iOS would otherwise synthesise the weight. Loaded faces are in app/_layout.tsx.
 export const Font = {

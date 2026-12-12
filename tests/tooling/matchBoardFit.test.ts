@@ -11,7 +11,7 @@ import { loadFont, shapeRun } from "../../scripts/build-text-metrics.mjs";
 import { SUPPORTED_LOCALES, catalogs, translate, type Locale, type TranslationKey } from "../../shared/i18n.ts";
 import { FontSize, Tracking } from "../../lib/tokens.ts";
 import { tableFontSize, tableScale } from "../../components/cardFaceModel.ts";
-import { BOARD_H, BOARD_PX, boardRingShown, HEADER_PX, pillUnit, scorePillHeader } from "../../components/table/scorePillModel.ts";
+import { BOARD_H, BOARD_PX, HEADER_PX, pillUnit, scorePillHeader } from "../../components/table/scorePillModel.ts";
 import { matchBoardFor, pillRace, scorePillStandings } from "../../lib/game/scorePill.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -47,8 +47,10 @@ const MEASURED = [
   "scorePill.standings", "scorePill.race", "result.singleRoundFormat", "matchBoard.youWon", "matchBoard.wins",
   "result.matchOverTitle", "result.matchDrawTitle", "matchBoard.finished", "result.position1", "result.position2", "result.position3", "result.position4",
   "result.home", "result.newMatch", "result.tableStops", "roundOverOverlay.nextRoundWaiting",
-  "room.botsUnrecordedNote", "matchBoard.ratingLabel", "matchBoard.provisional", "scorePill.you",
+  "room.botsUnrecordedNote", "matchBoard.ratingLabel", "matchBoard.provisional",
 ];
+/** Drawn, and held by a length check rather than a width one: the resting pill's chip. */
+const LENGTH_CHECKED = ["scorePill.you"];
 const SPOKEN_ONLY = [
   "scorePill.a11yLabel", "scorePill.a11yRow", "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel",
   "matchBoard.ratingSpoken", "matchBoard.withdrawVoteA11yHint", "lobby.team",
@@ -104,6 +106,7 @@ for (const locale of SUPPORTED_LOCALES) {
     assert.deepEqual(UNITS.flatMap((u) => winnerLineOverflows(locale, u, false)), []);
   });
 
+  // The open panel (board 0, fit 1) is the narrowest the header gets; a fit below 1 scales it and the box together.
   test(`${locale}: the header's title, race label and chevron fit the open panel at every table scale`, () => {
     const t = says(locale);
     for (const u of UNITS) {
@@ -149,8 +152,7 @@ for (const locale of SUPPORTED_LOCALES) {
         })
       );
       const small1 = lineHeight("semi", FontSize.xs, u);
-      const ring = boardRingShown(true) ? [(BOARD_PX.ring + BOARD_PX.ringBelow) * u] : [];
-      const children = [...ring, small1, lineHeight("bold", FontSize.xl, u), small1, small1, small1, rating];
+      const children = [BOARD_PX.ring * u, small1, lineHeight("bold", FontSize.xl, u), small1, small1, small1, rating];
       const stack = children.reduce((a, b) => a + b, 0) + (children.length - 1) * BOARD_PX.between * u;
       if (stack > BOARD_H * u) tall.push(`${locale} u=${u.toFixed(2)}: ${stack.toFixed(1)} of ${(BOARD_H * u).toFixed(1)}`);
     }
@@ -180,7 +182,7 @@ test("every word the board and the pill draw is named by a fit check, or only sp
   );
   assert.ok(named.size >= 15, `the scan found ${named.size} keys: it no longer reads the board's and the pill's words`);
   for (const k of ["matchBoard.youWon", "scorePill.standings", "result.newMatch", "matchBoard.finished"]) assert.ok(named.has(k), `the scan misses ${k}`);
-  const known = new Set([...MEASURED, ...SPOKEN_ONLY]);
+  const known = new Set([...MEASURED, ...LENGTH_CHECKED, ...SPOKEN_ONLY]);
   assert.deepEqual([...named].filter((k) => !known.has(k)).sort(), [], "a word the board or pill draws that no fit check names: measure it, or list it as spoken only");
   for (const k of known) assert.ok(k in catalogs.en || `${k}_other` in catalogs.en, `${k} is not a catalogue key`);
 });

@@ -3,14 +3,14 @@ import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { TableText } from "./TableText";
-import { Colors, Font, FontSize, Gradient, PressedFace, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, Type, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, Gradient, IconSize, PressedFace, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, Type, withAlpha } from "@/lib/theme";
 import { tn, useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { useVoteTallyCues } from "./useVoteTallyCues";
 import { VOTED_INK, VoteCheck } from "./voteLook";
-import { BOARD_PX, boardRingShown } from "./scorePillModel";
+import { BOARD_PX } from "./scorePillModel";
 
 // The end-of-match board's own content, inside the score pill's board state: the mockup's
 // `.bx` winner box and `.bt` actions (#1267).
@@ -39,10 +39,8 @@ export interface MatchBoardActions {
 const PX = {
   box: BOARD_PX.box,
   ring: BOARD_PX.ring,
-  trophy: 24,
   ringBorder: 1.5,
   between: BOARD_PX.between,
-  ringBelow: BOARD_PX.ringBelow,
   labelTracking: FontSize.xs * Tracking.caps,
   nameTracking: Tracking.title,
   nameGlow: 14,
@@ -125,7 +123,6 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
   const label = tableFontSize(FontSize.xs, u);
   return (
     <View {...a11yHidden()} testID="match-winner" style={[styles.box, { width: PX.box * u, height, gap: PX.between * u }]}>
-      {boardRingShown(!!winner.rating) && (
       <View
         style={[
           styles.ring,
@@ -134,13 +131,11 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
             height: PX.ring * u,
             borderRadius: (PX.ring * u) / 2,
             borderWidth: PX.ringBorder * u,
-            marginBottom: PX.ringBelow * u,
           },
         ]}
       >
-        <Ionicons name="trophy-outline" size={PX.trophy * u} color={Colors.gold} {...a11yHidden()} />
+        <Ionicons name="trophy-outline" size={IconSize.m * u} color={Colors.gold} {...a11yHidden()} />
       </View>
-      )}
       <TableText style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>
         {winnerLabel(winner, t)}
       </TableText>
@@ -258,7 +253,7 @@ export function BoardButton({
           )}
           <View pointerEvents="none" style={TopEdgeLight} />
           {voted && (
-            <VoteCheck testID="board-vote-check" size={FontSize.sm * u} {...a11yHidden()} />
+            <VoteCheck testID="board-vote-check" scale={u} {...a11yHidden()} />
           )}
           <TableText
             {...a11yHidden()}

@@ -9,7 +9,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { screen } from '@testing-library/react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { setWindow } from './harness/env';
 import { queriesSettled, renderApp } from './harness/renderApp';
@@ -64,7 +63,7 @@ describe('a friend row carries presence by text, not only by the avatar dot', ()
 
   it('draws the online dot beside the online friend alone', async () => {
     const r = await mount();
-    expect(screen.getAllByText(String.fromCodePoint(Number(Ionicons.glyphMap.ellipse)), { includeHiddenElements: true })).toHaveLength(1);
+    expect(screen.getAllByTestId('friend-online-mark', { includeHiddenElements: true })).toHaveLength(1);
     await r.unmount();
   });
 });

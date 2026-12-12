@@ -5,10 +5,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { TableText } from "@/components/table/TableText";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
-import { Colors, Font, FontSize, Spacing } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Spacing } from "@/lib/theme";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 
-const ICON = 18;
 const ICON_GUTTER = 22;
 const HAIRLINE_INSET = ICON_GUTTER + Spacing.cosy;
 
@@ -44,7 +43,7 @@ export function SettingsRow({
   const s = scale ?? 1;
   const left = (
     <View style={[styles.left, { gap: Spacing.cosy * s }]} {...a11yHidden()}>
-      <Ionicons name={icon} size={tableFontSize(ICON, s)} color={Colors.textSecondary} style={{ width: ICON_GUTTER * s, textAlign: "center" }} {...a11yHidden()} />
+      <Ionicons name={icon} size={tableFontSize(IconSize.m, s)} color={Colors.textSecondary} style={{ width: ICON_GUTTER * s, textAlign: "center" }} {...a11yHidden()} />
       <View style={styles.labels}>
         {scale === undefined ? (
           <Text numberOfLines={1} style={[styles.label, { fontSize: tableFontSize(FontSize.md, s) }]}>

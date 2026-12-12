@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, Font, Spacing, Radius, FontSize, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
+import { Colors, Font, IconSize, Spacing, Radius, FontSize, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
 import { TerminalNotice } from "@/components/TerminalNotice";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
@@ -77,7 +77,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
             { top: insets.top + Spacing.md, opacity: pressed ? 0.7 : 1 },
           ]}
         >
-          <Ionicons name="alert-circle-outline" size={20} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name="alert-circle-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
         </Pressable>
       ) : null}
 
@@ -89,7 +89,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
           label: restarting ? t("errorFallback.restarting") : t("errorFallback.restart"),
           onPress: handleRestart,
           loading: restarting,
-          icon: <Ionicons name="refresh" size={18} color={Colors.bg} {...a11yHidden()} />,
+          icon: <Ionicons name="refresh" size={IconSize.m} color={Colors.bg} {...a11yHidden()} />,
           hint: t("errorFallback.restartA11yHint"),
         }}
         secondary={{
@@ -120,7 +120,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
                   hitSlop={Spacing.xs}
                   style={({ pressed }) => [styles.closeButton, { opacity: pressed ? 0.6 : 1 }]}
                 >
-                  <Ionicons name="close-outline" size={24} color={Colors.text} {...a11yHidden()} />
+                  <Ionicons name="close-outline" size={IconSize.l} color={Colors.text} {...a11yHidden()} />
                 </Pressable>
               </View>
 

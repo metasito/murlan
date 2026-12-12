@@ -5,7 +5,7 @@ export function WaitingLine({ scale }: { scale: number }) {
   const { t } = useTranslation();
   return (
     <TableNotice kind="waitingOthers" tone="gold" scale={scale}>
-      <NoticeGlyph name="trophy" px={12} />
+      <NoticeGlyph name="trophy" step="s" />
       <NoticeText>{t("gameTable.waitingOthers")}</NoticeText>
     </TableNotice>
   );
@@ -15,7 +15,7 @@ export function EmptyHandLine({ scale }: { scale: number }) {
   const { t } = useTranslation();
   return (
     <TableNotice kind="emptyHand" tone="gold" scale={scale}>
-      <NoticeGlyph name="checkmark-circle" px={13} />
+      <NoticeGlyph name="checkmark-circle" step="s" />
       <NoticeText>{t("gameShared.emptyHand")}</NoticeText>
     </TableNotice>
   );

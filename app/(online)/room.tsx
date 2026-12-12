@@ -32,7 +32,7 @@ import { useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
 import { useInvites, usePresence } from "@/context/SocketContext";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, Spacing, Radius, FontSize, Gradient, Highlight, Motion, TOUCH_TARGET_MIN, TopEdgeLight, Tracking, Type } from '@/lib/theme';
+import { Colors, Font, IconSize, Spacing, Radius, FontSize, Gradient, Highlight, Motion, TOUCH_TARGET_MIN, TopEdgeLight, Tracking, Type } from '@/lib/theme';
 import { MenuCard } from "@/components/MenuCard";
 import { ListDivider } from "@/components/HistoryRow";
 import { DEFAULT_MATCH_LENGTH, modeFits } from "@/lib/game/gameEngine";
@@ -54,10 +54,6 @@ import type { FriendInfo } from "@/shared/http";
 import { LoadingBlock, ErrorBlock } from "@/components/StateBlock";
 import { getApiUrl } from "@/lib/query-client";
 import { joinUrl } from "@/lib/deepLink";
-
-const CODE_ICON = 15;
-const MODE_ICON = 13;
-const INVITE_ICON = 16;
 
 /** Long enough to read as a confirmation rather than as a flicker. */
 const COPIED_FOR_MS = 1200;
@@ -278,7 +274,7 @@ function InviteFriendsPanel({
         <LoadingBlock label={t("common.loading")} />
       ) : isError && friendsData === undefined ? null : onlineFriendsNotInRoom.length === 0 ? (
         <View style={inviteStyles.emptyContainer}>
-          <Ionicons name="people-outline" size={INVITE_ICON} color={Colors.textMuted} {...a11yHidden()} />
+          <Ionicons name="people-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
           <Text style={inviteStyles.emptyText}>{t("room.noFriendsOnline")}</Text>
         </View>
       ) : (
@@ -311,7 +307,7 @@ function InviteFriendsPanel({
                   {friend.username}
                 </Text>
                 {sent ? (
-                  <Ionicons name="checkmark-circle-outline" size={INVITE_ICON} color={Colors.success} {...a11yHidden()} />
+                  <Ionicons name="checkmark-circle-outline" size={IconSize.m} color={Colors.success} {...a11yHidden()} />
                 ) : (
                   <View style={inviteStyles.inviteBtn} {...a11yHidden()}>
                     <Text style={inviteStyles.inviteBtnText}>{t("room.invite")}</Text>
@@ -485,11 +481,11 @@ export default function RoomScreen() {
       disabled={!canStart}
       reason={isLandscape ? undefined : notEnoughPlayers ? t("room.startNeedsPlayers") : !connected ? t("onlineLobby.connecting") : undefined}
       size={isLandscape ? "sm" : "md"}
-      icon={<Ionicons name="play-circle" size={22} color={canStart ? Colors.bgCard : Colors.textMuted} />}
+      icon={<Ionicons name="play-circle" size={IconSize.l} color={canStart ? Colors.bgCard : Colors.textMuted} />}
     />
   ) : (
     <View style={styles.waitingHost}>
-      <Ionicons name="time-outline" size={18} color={Colors.textMuted} {...a11yHidden()} />
+      <Ionicons name="time-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
       <Text style={styles.waitingText}>{t("room.waitingForHost")}</Text>
     </View>
   );
@@ -519,7 +515,7 @@ export default function RoomScreen() {
           accessibilityLabel={t("common.copy")}
           hitSlop={Spacing.sm}
         >
-          <Ionicons name="copy-outline" size={CODE_ICON} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name="copy-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
           <Text style={styles.codeBtnText} {...a11yHidden()}>{copyFace}</Text>
         </Pressable>
         <A11yStatus label={copied ? t("common.copied") : ""} />
@@ -530,7 +526,7 @@ export default function RoomScreen() {
           accessibilityLabel={t("room.share")}
           hitSlop={Spacing.sm}
         >
-          <Ionicons name="share-outline" size={CODE_ICON} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name="share-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
           <Text style={styles.codeBtnText} {...a11yHidden()}>{t("room.share")}</Text>
         </Pressable>
       </View>
@@ -542,7 +538,7 @@ export default function RoomScreen() {
 
   const modePill = (
     <View style={styles.modePill}>
-      <ModeIcon mode={room.gameMode} size={MODE_ICON} color={Colors.textMuted} />
+      <ModeIcon mode={room.gameMode} size="s" color={Colors.textMuted} />
       <Text style={styles.modePillText}>
         {t("room.modeAndPlayers", { mode: modeLabel(room.gameMode, t), n: room.maxPlayers })}
       </Text>

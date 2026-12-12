@@ -16,7 +16,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   roundUnplayed,
   openingIsPending,
@@ -77,6 +76,7 @@ import {
   sharedTableStyles,
   harnessState,
 } from "@/components/table/chrome";
+import { KnobGlyph } from "@/components/table/knobGlyph";
 import { RoundResultNote, WhoStartsPanel } from "@/components/table/notices/panels";
 import { lastPlayLabel, tableStrings, topBarLabel } from "@/components/table/spokenLabels";
 import { comboLabel as comboText, panelParts, playerLabel } from "@/components/table/noticeModel";
@@ -161,8 +161,6 @@ const RAIL_Z = { zIndex: Layer.rail } as const;
 const HELD_CLOCK_Z = { zIndex: Layer.clock } as const;
 
 const NO_DISMISS = () => {};
-/** The menu glyph against its knob: the only way off the table, so it reads at a glance. */
-const MENU_GLYPH = 0.45;
 /** How far below its place the round's result rises from, at scale 1. */
 const NOTE_RISE = 8;
 const NO_POINTS: Record<string, number> = {};
@@ -1198,7 +1196,7 @@ export function GameTable({
                 size={knobSize}
                 expanded={settingsOpen}
               >
-                <Ionicons name={settingsOpen ? "close-outline" : "menu-outline"} size={knobSize * MENU_GLYPH} color={Colors.textMuted} {...a11yHidden()} />
+                <KnobGlyph name={settingsOpen ? "close-outline" : "menu-outline"} knob={knobSize} color={Colors.textMuted} />
               </RailKnob>
             }
             bottom={

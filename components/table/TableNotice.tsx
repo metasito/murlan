@@ -14,7 +14,7 @@ import Animated, {
 import { LinearGradient } from "expo-linear-gradient";
 import Svg from "react-native-svg";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, Layer, makeShadow, NoticePalette, Scrim, Type, withAlpha } from "@/lib/theme";
+import { Colors, IconSize, type IconStep, Layer, makeShadow, NoticePalette, Scrim, Type, withAlpha } from "@/lib/theme";
 import { nameInitial } from "@/lib/game/initials";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useLoop, useOwnedValue } from "@/lib/motion";
@@ -223,7 +223,7 @@ export function NoticeDim() {
   return <View pointerEvents="none" style={styles.dim} />;
 }
 
-function useInk(what: string) {
+export function useInk(what: string) {
   const ink = useContext(Ink);
   if (!ink) throw new Error(`${what} is drawn inside a TableNotice`);
   return ink;
@@ -436,16 +436,10 @@ export function NoticeKey({ testID, children }: { testID?: string; children: Rea
   );
 }
 
-/** A glyph set as a letter of the plate's run: its size and ink, then the run's tracking. */
-export function NoticeIcon({ name, testID }: { name: ComponentProps<typeof Ionicons>["name"]; testID?: string }) {
-  const { paint, box } = useInk("NoticeIcon");
-  return <Ionicons name={name} testID={testID} size={box.fontSize} color={paint.ink} style={{ marginRight: box.tracking }} {...a11yHidden()} />;
-}
-
-/** A glyph beside the plate's words, `px` mockup px square. */
-export function NoticeGlyph({ name, px }: { name: ComponentProps<typeof Ionicons>["name"]; px: number }) {
+/** A glyph beside the plate's words, one icon step in mockup px. */
+export function NoticeGlyph({ name, step }: { name: ComponentProps<typeof Ionicons>["name"]; step: IconStep }) {
   const { paint, scale } = useInk("NoticeGlyph");
-  return <Ionicons name={name} size={mockupPx(px, scale)} color={paint.strong} {...a11yHidden()} />;
+  return <Ionicons name={name} size={mockupPx(IconSize[step], scale)} color={paint.strong} {...a11yHidden()} />;
 }
 
 /** A count on gold at the plate's end, as `#turn u`. */

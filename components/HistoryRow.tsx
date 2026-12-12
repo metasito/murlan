@@ -4,7 +4,7 @@ import React from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, Font, FontSize, Highlight, Radius, Spacing, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Highlight, IconOversized, Radius, Spacing, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
@@ -25,8 +25,6 @@ export const LIST_ROW_LEAD = 36;
 export function ListDivider() {
   return <View style={styles.divider} {...a11yHidden()} />;
 }
-
-const PLAY_ICON = 28;
 
 export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   const { t, tn } = useTranslation();
@@ -72,7 +70,7 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
       </View>
       {/* Held open on a row with no replay too, so every row's points share one right edge. */}
       <View style={styles.trail} {...a11yHidden()}>
-        {hand.replayId !== null && <Ionicons name="play-circle-outline" size={PLAY_ICON} color={Colors.gold} {...a11yHidden()} />}
+        {hand.replayId !== null && <Ionicons name="play-circle-outline" size={IconOversized.replay} color={Colors.gold} {...a11yHidden()} />}
       </View>
     </>
   );
@@ -136,5 +134,5 @@ const styles = StyleSheet.create({
   },
   pointsUp: { color: Colors.gold },
   pointsDown: { color: Colors.copper },
-  trail: { width: PLAY_ICON, alignItems: "center" },
+  trail: { width: IconOversized.replay, alignItems: "center" },
 });

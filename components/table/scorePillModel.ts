@@ -27,11 +27,9 @@ export const PILL_ROW = { x: 8, y: 26, step: 24, w: 220, h: 22 };
 const BOARD_ROW = { x: 162, y: 46, step: 38 };
 /** The widths the board's and the header's words must fit (`tests/tooling/matchBoardFit.test.ts`), in mockup px. */
 export const BOARD_PX = {
-  box: 150, ring: 48, ringBelow: 4, between: 6, ratingSlot: 118, ratingAround: 9, ratingGap: 5,
+  box: 150, ring: 40, between: 5, ratingSlot: 140, ratingAround: 7, ratingGap: 5,
   actionsW: 264, btnPadH: 18, btnGap: 10, voteMarkGap: 6, btnBorder: 1,
 };
-/** A rated match's board has its rating slot in the trophy ring's place: both do not fit the box with the total's own line. */
-export const boardRingShown = (rated: boolean) => !rated;
 
 export const HEADER_PX = { between: 6, chevW: 7 };
 

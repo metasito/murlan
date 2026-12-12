@@ -4,7 +4,8 @@
 // Relative imports and no `react-native`: `node --test` loads it (tests/tooling/e2eConfig.test.ts), so a
 // platform is handed in by the caller rather than read here.
 import type { ExchangeHold } from "./game/sharedGameFlow.ts";
-import { E2E_REAL_EXCHANGE_KEY, E2E_SUSPEND_BOT_KEY } from "./storageKeys.ts";
+import type { MatchRating } from "../components/table/matchBoard.tsx";
+import { E2E_MATCH_RATING_KEY, E2E_REAL_EXCHANGE_KEY, E2E_SUSPEND_BOT_KEY } from "./storageKeys.ts";
 
 export const E2E_FAST = process.env.EXPO_PUBLIC_E2E_FAST === "1";
 
@@ -21,15 +22,22 @@ export function e2eMeasure<T>(name: string, run: () => T): T {
  * A key the e2e harness wrote before the bundle evaluated. The build gate short-circuits: no build
  * outside the harness reads the store at all.
  */
-export function storedFlag(key: string): boolean {
-  if (!E2E_FAST) return false;
+export function storedValue(key: string): string | null {
+  if (!E2E_FAST) return null;
   try {
     const store = (globalThis as { localStorage?: { getItem(key: string): string | null } }).localStorage;
-    return store?.getItem(key) === "1";
+    return store?.getItem(key) ?? null;
   } catch {
     // Where a browser blocks site data, reading the property itself throws.
-    return false;
+    return null;
   }
+}
+
+export const storedFlag = (key: string): boolean => storedValue(key) === "1";
+
+function storedRating(): MatchRating | undefined {
+  const raw = storedValue(E2E_MATCH_RATING_KEY);
+  return raw === null ? undefined : (JSON.parse(raw) as MatchRating);
 }
 
 /** The harness's knobs, read once as the bundle evaluates. */
@@ -38,6 +46,8 @@ export const e2e = {
   suspendBot: storedFlag(E2E_SUSPEND_BOT_KEY),
   /** A spec playing the shipped motion path gets the real exchange close, not the held overlay. */
   realExchange: storedFlag(E2E_REAL_EXCHANGE_KEY),
+  /** The rating the offline table's match board shows, which an offline match never earns: the rated board's picture needs one. */
+  matchRating: storedRating(),
 };
 
 /**
