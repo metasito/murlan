@@ -445,8 +445,11 @@ test("scrolled to its end, the settings list shows its last row whole under no f
     await openSheet(page, baseURL!, name, L, { width: 874, height: 402 });
     const rows = page.locator(ROWS);
     await rows.waitFor();
-    await rows.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-    await expect(page.getByTestId("settings-rows-fade"), `${name}: the fade is still drawn at the list's end`).toHaveCount(0);
+    // The list can still grow as fonts and the slide-in settle, so each try scrolls to the end it has now.
+    await expect(async () => {
+      await rows.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+      await expect(page.getByTestId("settings-rows-fade"), `${name}: the fade is still drawn at the list's end`).toHaveCount(0, { timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
     const last = (await page.getByTestId(`settings-row-${L["gameSettingsSheet.focusMode"]}`).boundingBox())!;
     const list = (await rows.boundingBox())!;
     expect(last.y + last.height, `${name}: the last row is cut by the list`).toBeLessThanOrEqual(list.y + list.height + 1);

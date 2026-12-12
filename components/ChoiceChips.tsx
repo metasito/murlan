@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   },
   chipFill: { flex: 1 },
   chipHug: { maxWidth: "100%" },
-  chipCompact: { paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs },
+  chipCompact: { paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xxs },
   chipActive: Selected,
   chipPressed: { opacity: 0.8 },
   chipDisabled: { backgroundColor: Colors.bgClear },

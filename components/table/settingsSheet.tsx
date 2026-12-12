@@ -230,7 +230,7 @@ export function GameSettingsSheet({
             {/* Sized to its rows and free to shrink: the sheet's own height is
                 fixed by `top`/`bottom`, so the list is the one part that gives,
                 and scrolls once it has to. */}
-            <View style={[sheetStyles.group, { borderRadius: Radius.md * scale, paddingHorizontal: Spacing.cosy * scale }]}>
+            <View style={[sheetStyles.group, { borderRadius: Radius.md * scale, paddingHorizontal: Spacing.sm * scale }]}>
               <ScrollView
                 testID="settings-rows"
                 style={sheetStyles.rows}
