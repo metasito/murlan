@@ -24,7 +24,7 @@ test("a code the table has no reason for is a server error, and a roomId that is
   assert.deepEqual(rejoinFailure("constructor", 42), { ...payload("SERVER_ERROR"), roomId: undefined, graceMs: disconnectGraceMs() });
 });
 
-test("every refusal carries the grace this process holds a dropped seat for", () => {
+test("every refusal carries the grace this process holds a seat for after its player drops", () => {
   const codes = ["TABLE_UNREACHABLE", "UNKNOWN_ACTION", "RATE_LIMITED", "UNAUTHORIZED", "SEAT_RELEASED", "NO_LIVE_GAME", "GAME_NO_LONGER_VALID", "INVALID_PAYLOAD", "SERVER_ERROR", "constructor"];
   const prior = process.env.MURLAN_DISCONNECT_GRACE_MS;
   try {
