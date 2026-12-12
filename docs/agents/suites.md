@@ -46,7 +46,7 @@ files the survivors under `mutation`.
 `tests/e2e/look.spec.ts` compares the table at rest, the open standings, and a round and a match won
 and lost with the PNGs in `tests/e2e/look.spec.ts-snapshots/` (ADR-0022). It runs on every pull
 request, on Linux only: the pictures are drawn on CI's runner. `tests/e2e/lookScreens.spec.ts` adds eight more, in Albanian: `home-menu`, `settings-sheet`,
-`away-banner` (the offline banner over a held turn) and `board-rated` (the match-lost board), each
+`notice-banner` (home's banner, the away summary's own component) and `board-rated` (the match-lost board), each
 `<scene>-sq` on the 874x402 stage and `<scene>-sq-phone` on a phone (home at 375x667; the table
 asks a portrait phone to turn on its side, so its phone is 667x375), in
 `tests/e2e/lookScreens.spec.ts-snapshots/`, recorded by the same run. A change that moves the look
