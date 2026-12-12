@@ -40,4 +40,10 @@ describe("tableVeils", () => {
       assert.equal(veil.table, withdrawn);
     }
   });
+
+  test("the table is in view unless the sheet, a cover or an upright window is over it; the opening gate leaves it seen", () => {
+    assert.equal(tableVeils(NONE).inView, true);
+    assert.equal(tableVeils({ ...NONE, holdingForStart: true }).inView, true);
+    for (const reason of ["settingsOpen", "tableCovered", "portrait"] as const) assert.equal(tableVeils({ ...NONE, [reason]: true }).inView, false, reason);
+  });
 });

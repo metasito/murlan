@@ -5,9 +5,15 @@ import { useTranslation } from "@/lib/i18n";
 import { moveSince } from "@/lib/game/moves";
 import { viewerOwnsSeat } from "@/components/seatLayout";
 import { uiFeedback } from "@/lib/device/feedback";
+import { noticeDuration, type NotificationData } from "@/context/NotificationContext";
 import { floatLabels, nextFloat, raised, type Float } from "./floatModel";
 
-/** The float over the pile: what each new state, refusal and auto-pass raises, and a refusal raised by hand. Each auto-pass also warns the hand. */
+
+/**
+ * The float over the pile: what each new state, refusal, auto-pass and notification for the table raises, and a
+ * refusal raised by hand. Each auto-pass also warns the hand; a notification waits out the opening gate, and
+ * stays the queue's until its note has gone, so the next one waits behind it.
+ */
 export function useTableFloat(i: {
   gameState: ViewedGameState;
   error: ServerError | null;
@@ -15,16 +21,20 @@ export function useTableFloat(i: {
   withdrawn: boolean;
   viewerSeat: number;
   spectating: boolean;
-}): { float: Float | null; raise: (kind: "reject", text: string) => void } {
-  const { gameState, error, autoPassed, withdrawn, viewerSeat, spectating } = i;
+  notice: NotificationData | null;
+  takeNotice: (n: NotificationData) => void;
+}): { float: Float | null; raise: (kind: "reject", text: string) => void; noteGone: () => void } {
+  const { gameState, error, autoPassed, withdrawn, viewerSeat, spectating, notice, takeNotice } = i;
   const { t } = useTranslation();
-  const inputs = { gameState, error, autoPassed, withdrawn };
-  const [seen, setSeen] = useState<typeof inputs>({ ...inputs, error: null });
+  const shownNotice = withdrawn ? null : notice;
+  const inputs = { gameState, error, autoPassed, withdrawn, notice: shownNotice };
+  const [seen, setSeen] = useState<typeof inputs>({ ...inputs, error: null, notice: null });
   const [float, setFloat] = useState<Float | null>(null);
   const moved = seen.gameState !== gameState;
   const move = moved ? moveSince(seen.gameState.lastMove, gameState.lastMove) : null;
   const erred = seen.error?.seq !== error?.seq;
-  if (moved || erred || seen.autoPassed !== autoPassed || seen.withdrawn !== withdrawn) {
+  const noticed = seen.notice !== shownNotice;
+  if (moved || erred || noticed || seen.autoPassed !== autoPassed || seen.withdrawn !== withdrawn) {
     setSeen(inputs);
     const shown = nextFloat(
       float,
@@ -33,6 +43,10 @@ export function useTableFloat(i: {
           ? move?.kind === "pass" && viewerOwnsSeat(move.seat, viewerSeat, spectating)
           : undefined,
         error: erred ? error : undefined,
+        note:
+          noticed && shownNotice
+            ? { type: shownNotice.type, title: shownNotice.title, text: shownNotice.message, hold: noticeDuration(shownNotice) }
+            : undefined,
         autoPassed: seen.autoPassed !== autoPassed,
         withdrawn,
         withdrew: withdrawn && !seen.withdrawn,
@@ -41,11 +55,18 @@ export function useTableFloat(i: {
     );
     if (shown !== float) setFloat(shown);
   }
+  const noteGone = useCallback(() => {
+    if (shownNotice) takeNotice(shownNotice);
+  }, [shownNotice, takeNotice]);
+  // A later float that replaces the note ends it as surely as its fade does.
+  useEffect(() => {
+    if (float?.kind !== "note") noteGone();
+  }, [float, noteGone]);
   const counted = useRef(autoPassed);
   useEffect(() => {
     if (autoPassed > counted.current) uiFeedback("warn");
     counted.current = autoPassed;
   }, [autoPassed]);
   const raise = useCallback((kind: "reject", text: string) => setFloat((standing) => raised(standing, kind, text)), []);
-  return { float, raise };
+  return { float, raise, noteGone };
 }

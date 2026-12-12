@@ -20,6 +20,8 @@ import { e2e } from "@/lib/e2eConfig";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
+import { useNotification } from "@/context/NotificationContext";
+import { awaySummaryNotice } from "@/context/awaySummary";
 
 export const ErrorBoundary = routeErrorBoundary("offline");
 
@@ -35,6 +37,11 @@ export default function GameScreen() {
   useEffect(() => {
     if (!gameState) router.replace("/");
   }, [gameState]);
+
+  const { showNotification } = useNotification();
+  useEffect(() => {
+    if (e2e.awaySummary) showNotification(awaySummaryNotice(e2e.awaySummary));
+  }, [showNotification]);
 
   if (!gameState) return null;
 

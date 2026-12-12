@@ -58,4 +58,16 @@ describe("nextFloat", () => {
     const both = nextFloat(null, { ...quiet, viewerPassed: true, error: { text: "Nope" } }, LABELS);
     assert.deepEqual(both, { id: 2, kind: "toast", text: "Nope", live: true });
   });
+
+  test("a notification for the table is a note of its own, replacing the float standing, held as long as it says", () => {
+    const pass = raised(null, "pass", "PASSED");
+    const note = { type: "game_info", title: "While you were away", hold: 4000 } as const;
+    assert.deepEqual(nextFloat(pass, { ...quiet, note: { ...note, text: "+3 match points" } }, LABELS), {
+      id: 2,
+      kind: "note",
+      text: "+3 match points",
+      live: true,
+      note,
+    });
+  });
 });
