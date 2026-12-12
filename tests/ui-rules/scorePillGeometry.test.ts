@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pillFit, scorePillBox, scorePillFades, scorePillHeader, scorePillHitBox, scorePillLift, scorePillRow } from "../../components/table/scorePillModel.ts";
+import { PILL_ROW, pillFit, scorePillBox, scorePillFades, scorePillHeader, scorePillHitBox, scorePillLift, scorePillRow } from "../../components/table/scorePillModel.ts";
 
 // The Lantern Table's own frame: `RIGHT = 846.2`, `y = 13.4`, `BOARD = {x:237, y:72}` at 874 × 402.
 const MOCKUP = { right: 846.2, top: 13.4, restH: 23.7, centreX: 457, unit: 1, rows: 4, fit: 1 };
@@ -69,4 +69,18 @@ test("beside a turn chip with room to spare the panel is full size, and past it 
   close(scorePillRow(3, 0, 1, fit), { x: 8 * fit, y: 98 * fit, scale: fit });
   close(scorePillRow(3, 1, 1, fit), { x: 162, y: 160, scale: 1.2 });
   close(scorePillHeader(0, 1, fit), { x: 12 * fit, y: 8 * fit, scale: fit });
+});
+
+test("the header's rule ends as far inside the rows' right edge as it starts inside their left, at every stage, fit and unit", () => {
+  for (const unit of [1, 2]) {
+    for (const fit of [1, 0.7]) {
+      for (const board of [0, 0.5, 1]) {
+        const row = scorePillRow(0, board, unit, fit);
+        const head = scorePillHeader(board, unit, fit);
+        const rowRight = row.x + PILL_ROW.w * unit * row.scale;
+        const headRight = head.x + head.w * head.scale;
+        close({ gap: rowRight - headRight }, { gap: head.x - row.x });
+      }
+    }
+  }
 });

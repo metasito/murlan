@@ -456,7 +456,7 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.a11yHandSelected_other": "{{count}} të zgjedhura.",
   "scorePill.you": "Ti",
   "scorePill.standings": "Renditja",
-  "scorePill.race": "Ndeshje deri në {{target}} pikë",
+  "scorePill.race": "Deri në {{target}} pikë",
   "scorePill.a11yLabel_one": "Ke {{count}} pikë nga {{target}}, vendi {{position}}.",
   "seat.finishedA11yLabel": "Përfundoi në vendin {{position}}",
   "scorePill.a11yLabel_other": "Ke {{count}} pikë nga {{target}}, vendi {{position}}.",
