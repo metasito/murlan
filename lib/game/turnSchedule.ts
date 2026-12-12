@@ -1,4 +1,4 @@
-import { actingSeat, openingIsPending, type GameState } from "./gameEngine.ts";
+import { actingSeat, openingIsPending, TURN_TIMEOUT_MS, type GameState } from "./gameEngine.ts";
 import { isOneWay } from "./sharedGameFlow.ts";
 
 export type TableKind = "online" | "offline";
@@ -36,6 +36,31 @@ export function underDeadline(table: TableKind, action: TurnAction, bot: boolean
 }
 
 export const BOT_THINK_MS = 1200;
+
+/** docs/GAME-RULES.md § Decisions, "The turn clock": the offline player's own choice of how long the turns `TURN_POLICY` times there run. */
+export const OFFLINE_CLOCKS = ["standard", "relaxed", "off"] as const;
+export type OfflineClock = (typeof OFFLINE_CLOCKS)[number];
+
+const OFFLINE_TURN_MS: Readonly<Record<OfflineClock, number | null>> = {
+  standard: TURN_TIMEOUT_MS,
+  relaxed: 2 * TURN_TIMEOUT_MS,
+  off: null,
+};
+
+export function isOfflineClock(v: unknown): v is OfflineClock {
+  return OFFLINE_CLOCKS.some((clock) => clock === v);
+}
+
+/** How long an offline human's timed turn runs; null when the player has turned the clock off, and no offline turn is timed. */
+export function offlineTurnSeconds(clock: OfflineClock): number | null {
+  const ms = OFFLINE_TURN_MS[clock];
+  return ms === null ? null : ms / 1000;
+}
+
+/** The longest any timed turn runs, at either table and on any offline clock. */
+export function longestTurnSeconds(): number {
+  return Math.max(TURN_TIMEOUT_MS, ...Object.values(OFFLINE_TURN_MS).map((ms) => ms ?? 0)) / 1000;
+}
 
 /** docs/GAME-RULES.md § Decisions, "The turn clock": whether the table's open menu holds the seat on move. */
 const MENU_HOLDS: Readonly<Record<TableKind, boolean>> = { online: false, offline: true };
@@ -83,9 +108,12 @@ export function turnAction(facts: { exchangeOpen: boolean; leading: boolean }): 
 /**
  * Who acts next, after which gates, and whether against a deadline; null once the round is over.
  * A human's gates are only the opening notice: its own client holds it there, out of the server's
- * sight, while every other gate runs inside the human's own window.
+ * sight, while every other gate runs inside the human's own window. `offlineClock` is the offline
+ * player's setting, which an offline caller must name.
  */
-export function turnSchedule(state: GameState, table: TableKind, isBot: (seat: number) => boolean): TurnSlot | null {
+export function turnSchedule(state: GameState, table: "online", isBot: (seat: number) => boolean): TurnSlot | null;
+export function turnSchedule(state: GameState, table: "offline", isBot: (seat: number) => boolean, offlineClock: OfflineClock): TurnSlot | null;
+export function turnSchedule(state: GameState, table: TableKind, isBot: (seat: number) => boolean, offlineClock?: OfflineClock): TurnSlot | null {
   if (state.roundOver) return null;
   const seat = actingSeat(state);
   const bot = isBot(seat);
@@ -96,7 +124,7 @@ export function turnSchedule(state: GameState, table: TableKind, isBot: (seat: n
     bot,
     action,
     gates: bot ? tableGates(state) : openingIsPending(state) ? ["opening"] : NO_GATES,
-    timed: underDeadline(table, action, bot),
+    timed: underDeadline(table, action, bot) && (table === "online" || (offlineClock !== undefined && offlineTurnSeconds(offlineClock) !== null)),
     thinkMs: bot && policy.thinks ? BOT_THINK_MS : 0,
     menuHolds: MENU_HOLDS[table],
   };

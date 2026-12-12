@@ -4,7 +4,7 @@ import React from "react";
 import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MenuButton } from "@/components/MenuButton";
-import { Colors, FontSize, Radius, Spacing, Type } from "@/lib/theme";
+import { Colors, FontSize, IconSize, Radius, Spacing, Type } from "@/lib/theme";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 
@@ -14,9 +14,7 @@ const BODY_LINE_H = 19;
 /** Holds the sentence to roughly two lines on a phone, so it reads as one thought. */
 const BODY_MAX_W = 280;
 
-const STATE_ICON = 24;
 const STATE_DISC = 52;
-const RETRY_ICON = 16;
 const LOADING_MIN_H = 96;
 
 /** The one mark every state block opens with: a glyph seated in a rimmed disc. */
@@ -73,7 +71,7 @@ export function ErrorBlock({
   return (
     <View style={styles.block}>
       <StateDisc alert>
-        <Ionicons name="alert-circle-outline" size={STATE_ICON} color={Colors.dangerDim} {...a11yHidden()} />
+        <Ionicons name="alert-circle-outline" size={IconSize.l} color={Colors.dangerDim} {...a11yHidden()} />
       </StateDisc>
       <Text style={styles.title}>{title}</Text>
       {body !== undefined && <Text style={styles.body}>{body}</Text>}
@@ -84,7 +82,7 @@ export function ErrorBlock({
         size="sm"
         fullWidth={false}
         accessibilityLabel={retry.a11yLabel}
-        icon={<Ionicons name="refresh-outline" size={RETRY_ICON} color={Colors.gold} />}
+        icon={<Ionicons name="refresh-outline" size={IconSize.m} color={Colors.gold} />}
       />
     </View>
   );
@@ -95,7 +93,7 @@ export function TerminalErrorBlock({ title, body }: { title: string; body: strin
   return (
     <View style={styles.block} {...a11yGroup(`${title}. ${body}`)}>
       <StateDisc alert>
-        <Ionicons name="alert-circle-outline" size={STATE_ICON} color={Colors.dangerDim} {...a11yHidden()} />
+        <Ionicons name="alert-circle-outline" size={IconSize.l} color={Colors.dangerDim} {...a11yHidden()} />
       </StateDisc>
       <Text style={styles.title} {...a11yHidden()}>
         {title}
@@ -119,7 +117,7 @@ export function EmptyBlock({
   return (
     <View style={styles.block} {...a11yGroup(body ? `${title}. ${body}` : title)}>
       <StateDisc>
-        <Ionicons name={icon} size={STATE_ICON} color={Colors.gold} {...a11yHidden()} />
+        <Ionicons name={icon} size={IconSize.l} color={Colors.gold} {...a11yHidden()} />
       </StateDisc>
       <Text style={styles.title} {...a11yHidden()}>
         {title}

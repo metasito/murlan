@@ -10,7 +10,7 @@
     "expo:dev": "npx expo start --tunnel",
     "expo:dev:clean": "npx expo start --tunnel --clear",
     "server:dev": "node --watch server/index.ts",
-    "expo:web:build": "node scripts/assertNotE2EFast.js && npx expo export --platform web --source-maps && node scripts/moveSourceMaps.mjs",
+    "expo:web:build": "node scripts/assertNotE2EFast.js && npx expo export --platform web --source-maps && node scripts/moveSourceMaps.mjs && node scripts/precompressDist.mjs",
     "bundle:budget": "node scripts/bundle-budget.mjs",
     "server:build": "esbuild server/index.ts --platform=node --target=node26 --packages=external --bundle --format=esm --outdir=server_dist --out-extension:.js=.mjs",
     "server:prod": "node scripts/server-prod.mjs",

@@ -6,6 +6,7 @@ import { isMotionPreference, setMotionPreference, type MotionPreference } from "
 import { readStoredSettings } from "@/lib/storedSettings";
 import { setScreenShakeEnabled } from "@/lib/screenShake";
 import { migrateAudio, withVolume, type AudioLevel } from "@/lib/audioLevel";
+import { isOfflineClock, type OfflineClock } from "@/lib/game/turnSchedule";
 import {
   DEFAULT_CARD_BACK,
   DEFAULT_TABLE_FELT,
@@ -33,14 +34,16 @@ interface Settings {
   /** PASSA and GIOCA swap sides, for a left thumb. */
   playOnLeft: boolean;
   focusMode: boolean;
+  offlineClock: OfflineClock;
 }
 
-/** What the game table lays itself out by. */
-export type TableChoices = Pick<Settings, "playOnLeft" | "focusMode">;
+/** What the game table lays itself out by, and the clock an offline table keeps. */
+export type TableChoices = Pick<Settings, "playOnLeft" | "focusMode" | "offlineClock">;
 
 interface SettingsContextValue extends Settings {
   setPlayOnLeft: (v: boolean) => void;
   setFocusMode: (v: boolean) => void;
+  setOfflineClock: (v: OfflineClock) => void;
   setSoundVolume: (v: number) => void;
   setMusicVolume: (v: number) => void;
   setHapticsEnabled: (v: boolean) => void;
@@ -65,6 +68,7 @@ const defaults: Settings = {
   tableFelt: DEFAULT_TABLE_FELT,
   playOnLeft: false,
   focusMode: false,
+  offlineClock: "standard",
 };
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -102,6 +106,7 @@ function parseStored(v: Record<string, unknown>): Partial<Settings> {
   if (isTableFeltId(v.tableFelt)) out.tableFelt = v.tableFelt;
   if (typeof v.playOnLeft === "boolean") out.playOnLeft = v.playOnLeft;
   if (typeof v.focusMode === "boolean") out.focusMode = v.focusMode;
+  if (isOfflineClock(v.offlineClock)) out.offlineClock = v.offlineClock;
   return out;
 }
 
@@ -151,10 +156,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   }, [settings.cardBack, settings.tableFelt]);
 
   useEffect(() => {
-    setTableChoices(settings.playOnLeft, settings.focusMode);
-  }, [settings.playOnLeft, settings.focusMode]);
+    setTableChoices({ playOnLeft: settings.playOnLeft, focusMode: settings.focusMode, offlineClock: settings.offlineClock });
+  }, [settings.playOnLeft, settings.focusMode, settings.offlineClock]);
 
-  useEffect(() => () => setTableChoices(defaults.playOnLeft, defaults.focusMode), []);
+  useEffect(() => () => setTableChoices(DEFAULT_TABLE_CHOICES), []);
 
   const setSoundVolume = useCallback((v: number) =>
     setSettings((s) => withSound(s, withVolume(soundLevel(s), v))), []);
@@ -174,12 +179,15 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setSettings((s) => ({ ...s, playOnLeft: v })), []);
   const setFocusMode = useCallback((v: boolean) =>
     setSettings((s) => ({ ...s, focusMode: v })), []);
+  const setOfflineClock = useCallback((v: OfflineClock) =>
+    setSettings((s) => ({ ...s, offlineClock: v })), []);
 
   const contextValue = useMemo(
     () => ({
       ...settings,
       setPlayOnLeft,
       setFocusMode,
+      setOfflineClock,
       setSoundVolume,
       setMusicVolume,
       setHapticsEnabled,
@@ -192,6 +200,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       settings,
       setPlayOnLeft,
       setFocusMode,
+      setOfflineClock,
       setSoundVolume,
       setMusicVolume,
       setHapticsEnabled,
@@ -215,12 +224,13 @@ export function useSettings() {
   return ctx;
 }
 
-let tableChoices: TableChoices = { playOnLeft: defaults.playOnLeft, focusMode: defaults.focusMode };
+const DEFAULT_TABLE_CHOICES: TableChoices = { playOnLeft: defaults.playOnLeft, focusMode: defaults.focusMode, offlineClock: defaults.offlineClock };
+let tableChoices = DEFAULT_TABLE_CHOICES;
 const tableListeners = new Set<() => void>();
 
-function setTableChoices(playOnLeft: boolean, focusMode: boolean): void {
-  if (playOnLeft === tableChoices.playOnLeft && focusMode === tableChoices.focusMode) return;
-  tableChoices = { playOnLeft, focusMode };
+function setTableChoices(next: TableChoices): void {
+  if (next.playOnLeft === tableChoices.playOnLeft && next.focusMode === tableChoices.focusMode && next.offlineClock === tableChoices.offlineClock) return;
+  tableChoices = next;
   tableListeners.forEach((fn) => fn());
 }
 

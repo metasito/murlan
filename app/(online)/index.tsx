@@ -21,7 +21,7 @@ import {
 } from "@/context/onlineGameHooks";
 import { useAuth } from "@/context/AuthContext";
 import { useInvites } from "@/context/SocketContext";
-import { Colors, Font, Spacing, FontSize, Radius, Shadow, TOUCH_TARGET_MIN, Tracking, Type } from '@/lib/theme';
+import { Colors, Font, IconSize, Spacing, FontSize, Radius, Shadow, TOUCH_TARGET_MIN, Tracking, Type } from '@/lib/theme';
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
@@ -145,7 +145,7 @@ export default function OnlineLobbyScreen() {
             variant="primary"
             fullWidth={true}
             style={isLandscape ? { minHeight: TOUCH_TARGET_MIN } : undefined}
-            icon={<Ionicons name="add-circle-outline" size={20} color={Colors.bg} />}
+            icon={<Ionicons name="add-circle-outline" size={IconSize.m} color={Colors.bg} />}
           />
         </View>
       </MenuCard>
@@ -162,7 +162,7 @@ export default function OnlineLobbyScreen() {
             variant="secondary"
             fullWidth={true}
             style={isLandscape ? { minHeight: TOUCH_TARGET_MIN } : undefined}
-            icon={<Ionicons name="enter-outline" size={20} color={Colors.gold} />}
+            icon={<Ionicons name="enter-outline" size={IconSize.m} color={Colors.gold} />}
           />
         </View>
       </MenuCard>

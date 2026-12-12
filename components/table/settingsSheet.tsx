@@ -4,7 +4,7 @@
 // knob has to stay tappable to close it, and a full-screen modal would take
 // the tap away from it along with everything else.
 
-import { Fragment, useEffect, useState, type ComponentProps } from "react";
+import { Fragment, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { SlideInLeft } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -12,7 +12,7 @@ import { RAIL_TESTID } from "./chrome";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, FontSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, Tracking, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, Tracking, withAlpha } from "@/lib/theme";
 import { SettingsHairline, SettingsRow } from "@/components/SettingsRow";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { Slider } from "@/components/Slider";
@@ -71,7 +71,6 @@ const SHEET_SHADOW_Y = 12;
 const TITLE_LEADING = 1.25;
 const FOOT_LEADING = 1.35;
 const EXIT_EDGE = 1.5;
-const EXIT_ICON = 16;
 /** How much of the row list's own foot fades to nothing, the scroll affordance
  * that stands in for a scrollbar the sheet never shows. */
 const ROWS_FADE_H = 32;
@@ -98,6 +97,8 @@ export interface GameSettingsSheetProps {
   /** The rail's menu knob closes the sheet too; this is every other way out. */
   onClose: () => void;
   onExit: () => void;
+  /** A row only this table offers, after the shared ones. */
+  extra?: ReactNode;
 }
 
 /** Above the felt, the seats and the HUD chips; below the exit confirmation, which is a real Modal. */
@@ -110,6 +111,7 @@ export function GameSettingsSheet({
   scale,
   onClose,
   onExit,
+  extra,
 }: GameSettingsSheetProps) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
@@ -165,6 +167,7 @@ export function GameSettingsSheet({
       hint: t("gameSettingsSheet.focusModeHint"),
       a11yHint: t("gameSettingsSheet.focusModeA11yHint"),
     }),
+    extra,
   ].filter(Boolean);
 
   return (
@@ -269,7 +272,7 @@ export function GameSettingsSheet({
                 pressed && sheetStyles.exitPressed,
               ]}
             >
-              <Ionicons name="log-out-outline" size={tableFontSize(EXIT_ICON, scale)} color={Colors.dangerDim} {...a11yHidden()} />
+              <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Colors.dangerDim} {...a11yHidden()} />
               <TableText
                 {...a11yHidden()}
                 numberOfLines={2}

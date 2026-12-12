@@ -25,7 +25,7 @@ import { api } from "@/lib/query-client";
 import { reportablePlatform } from "@/lib/errorReporting";
 import { hapticsAvailable } from "@/lib/platform";
 import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, Spacing, Radius, FontSize, Opacity, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, IconSize, Spacing, Radius, FontSize, Opacity, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { SettingsRow, SettingsHairline } from "@/components/SettingsRow";
 import { MenuButton } from "@/components/MenuButton";
 import { keyboardBehavior } from "@/lib/device/keyboard";
@@ -35,6 +35,7 @@ import { useOpenLegalPage } from "./useOpenLegalPage";
 import { saveAccountExport } from "@/lib/saveAccountExport";
 import type { LegalPage } from "@/shared/legalPages";
 import type { MotionPreference } from "@/lib/accessibility";
+import { TurnClockRow } from "./TurnClockRow";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import Constants from "expo-constants";
 import { AppModal } from "./AppModal";
@@ -50,9 +51,7 @@ const BUG_INPUT_MIN_H = 96;
 const CARD_MAX_W = 400;
 const ROW_H = 52;
 const HEADER_H = 56;
-const ICON = 18;
 const ICON_W = 22;
-const TRAILING_ICON = 16;
 
 /** Rows that belong together, on one inset surface with a hairline between each. */
 function Group({ children }: { children: React.ReactNode }) {
@@ -99,11 +98,11 @@ function ActionRow({
       style={({ pressed }) => [styles.actionRow, pressed && !busy && styles.rowPressed, busy && styles.rowBusy]}
     >
       {a11yHint.node}
-      <Ionicons name={icon} size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
+      <Ionicons name={icon} size={IconSize.m} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
       <Text style={styles.actionLabel} {...a11yHidden()}>{busy && busyLabel ? busyLabel : label}</Text>
       <Ionicons
         name={leaves ? "open-outline" : "chevron-forward-outline"}
-        size={TRAILING_ICON}
+        size={IconSize.m}
         color={Colors.textMuted}
         {...a11yHidden()}
       />
@@ -287,7 +286,7 @@ export function SettingsModal({ visible, onClose }: Props) {
               hitSlop={Spacing.xs}
               style={({ pressed }) => [styles.closeBtn, pressed && { opacity: Opacity.pressed }]}
             >
-              <Ionicons name="close-outline" size={FontSize.xl} color={Colors.text} {...a11yHidden()} />
+              <Ionicons name="close-outline" size={IconSize.l} color={Colors.text} {...a11yHidden()} />
             </Pressable>
           </View>
 
@@ -350,6 +349,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                   a11yLabel={t("settings.motionA11yLabel")}
                 />
               </SettingsRow>
+              <TurnClockRow />
               <SettingsRow icon="globe-outline" label={t("settings.language")} hint={t("settings.languageSubtitle")} stacked>
                 <ChoiceChips
                   choices={locales.map((code) => ({ value: code, label: localeLabels[code] }))}
@@ -376,11 +376,11 @@ export function SettingsModal({ visible, onClose }: Props) {
                   style={({ pressed }) => [styles.actionRow, pressed && styles.rowPressed]}
                 >
                   {bugHint.node}
-                  <Ionicons name="alert-circle-outline" size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
+                  <Ionicons name="alert-circle-outline" size={IconSize.m} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
                   <Text style={styles.actionLabel} {...a11yHidden()}>{t("settings.reportBug")}</Text>
                   <Ionicons
                     name={bugOpen ? "chevron-up-outline" : "chevron-down-outline"}
-                    size={TRAILING_ICON}
+                    size={IconSize.m}
                     color={Colors.textMuted}
                     {...a11yHidden()}
                   />
@@ -451,7 +451,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                     loggingOut && styles.rowBusy,
                   ]}
                 >
-                  <Ionicons name="log-out-outline" size={ICON} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
+                  <Ionicons name="log-out-outline" size={IconSize.m} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
                   <Text style={styles.logoutLabel} {...a11yHidden()}>
                     {t("settings.logout")}
                   </Text>
@@ -470,7 +470,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                   ]}
                 >
                   {deleteHint.node}
-                  <Ionicons name="trash-outline" size={ICON} color={Colors.dangerDim} style={styles.icon} {...a11yHidden()} />
+                  <Ionicons name="trash-outline" size={IconSize.m} color={Colors.dangerDim} style={styles.icon} {...a11yHidden()} />
                   <Text style={styles.deleteLabel} {...a11yHidden()}>
                     {deleting ? t("settings.deleting") : t("settings.deleteAccount")}
                   </Text>

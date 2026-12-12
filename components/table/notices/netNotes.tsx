@@ -83,7 +83,7 @@ export function RoundVote({ scale, voted, votes, total, onPress }: RoundVoteNote
       >
         <View {...a11yHidden()}>
           <TableNotice kind="roundVote" tone={voted ? "lit" : "neutral"} scale={scale}>
-            <NoticeGlyph name={voted ? "checkmark-circle" : "play-forward-outline"} px={VOTE_GLYPH} />
+            <NoticeGlyph name={voted ? "checkmark-circle" : "play-forward-outline"} step={VOTE_GLYPH} />
             <NoticeText>{voted ? t("roundOverOverlay.nextRoundWaiting", { count: votes, total }) : t("result.nextRound")}</NoticeText>
             {!voted && <NoticeBadge>{`${votes}/${total}`}</NoticeBadge>}
           </TableNotice>
@@ -110,7 +110,7 @@ export function EndMatchVote({ scale, voted, votes, total, onPress }: EndMatchVo
       >
         <View {...a11yHidden()}>
           <TableNotice kind="endMatchVote" tone={voted ? "lit" : "neutral"} scale={scale}>
-            <NoticeGlyph name={voted ? "flag" : "flag-outline"} px={12} />
+            <NoticeGlyph name={voted ? "flag" : "flag-outline"} step="s" />
             <NoticeText>{t("game.endMatchVoteButton")}</NoticeText>
             {votes > 0 && <NoticeBadge>{`${votes}/${total}`}</NoticeBadge>}
           </TableNotice>

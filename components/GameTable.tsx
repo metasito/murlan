@@ -16,7 +16,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   roundUnplayed,
   openingIsPending,
@@ -77,6 +76,7 @@ import {
   sharedTableStyles,
   harnessState,
 } from "@/components/table/chrome";
+import { KnobGlyph } from "@/components/table/knobGlyph";
 import { RoundResultNote, WhoStartsPanel } from "@/components/table/notices/panels";
 import { lastPlayLabel, tableStrings, topBarLabel } from "@/components/table/spokenLabels";
 import { comboLabel as comboText, panelParts, playerLabel } from "@/components/table/noticeModel";
@@ -161,8 +161,6 @@ const RAIL_Z = { zIndex: Layer.rail } as const;
 const HELD_CLOCK_Z = { zIndex: Layer.clock } as const;
 
 const NO_DISMISS = () => {};
-/** The menu glyph against its knob: the only way off the table, so it reads at a glance. */
-const MENU_GLYPH = 0.45;
 /** How far below its place the round's result rises from, at scale 1. */
 const NOTE_RISE = 8;
 const NO_POINTS: Record<string, number> = {};
@@ -248,6 +246,8 @@ export interface GameTableProps {
 
   /** The rail's lower knob (online: the reactions trigger), given the size every knob on the rail is. */
   railExtra?: (knobSize: number) => React.ReactNode;
+  /** A row the settings sheet shows at this table only (offline: the turn clock), given the sheet's scale. */
+  sheetExtra?: (scale: number) => React.ReactNode;
   /** Transient strips under the top bar (the replay's transport). */
   banners?: React.ReactNode;
   /** A strip standing on the hand zone's top edge, clear of every seat (the replay's transport). */
@@ -314,6 +314,7 @@ export function GameTable({
   exchangeAnnouncement,
   disconnectedSeats = NO_DISCONNECTS,
   railExtra,
+  sheetExtra,
   banners,
   dock,
   error = null,
@@ -1195,7 +1196,7 @@ export function GameTable({
                 size={knobSize}
                 expanded={settingsOpen}
               >
-                <Ionicons name={settingsOpen ? "close-outline" : "menu-outline"} size={knobSize * MENU_GLYPH} color={Colors.textMuted} {...a11yHidden()} />
+                <KnobGlyph name={settingsOpen ? "close-outline" : "menu-outline"} knob={knobSize} color={Colors.textMuted} />
               </RailKnob>
             }
             bottom={
@@ -1214,6 +1215,7 @@ export function GameTable({
             topPad={frame.tableTop}
             bottomPad={frame.tableBottom}
             scale={scale}
+            extra={sheetExtra?.(scale)}
             onClose={closeSettings}
             onExit={() => {
               closeSettings();

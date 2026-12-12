@@ -76,7 +76,6 @@ jest.mock('@/components/table/TableNotice', () => {
   return {
     ...actual,
     TableNotice: mark('TableNotice', (p) => ({ notice: p.kind })),
-    NoticeIcon: mark('NoticeIcon', () => ({ icon: true })),
     NoticeGlyph: mark('NoticeGlyph', () => ({ icon: true })),
     NoticeMedal: mark('NoticeMedal', () => ({ icon: true })),
     NoticeText: mark('NoticeText', (p) => ({ noticeRole: p.strong ? 'strong' : 'text' })),
@@ -87,6 +86,12 @@ jest.mock('@/components/table/TableNotice', () => {
     NoticeBadge: mark('NoticeBadge', () => ({ noticeRole: 'badge' })),
     NoticeLine: mark('NoticeLine', (p) => ({ noticeRole: p.line })),
   };
+});
+
+jest.mock('@/components/table/noticeIcon', () => {
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  const actual = jest.requireActual<typeof import('@/components/table/noticeIcon')>('@/components/table/noticeIcon');
+  return { NoticeIcon: (props: never) => createElement('mock-mark', { icon: true }, createElement(actual.NoticeIcon, props)) };
 });
 
 // A live region is spoken, never drawn.

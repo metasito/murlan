@@ -1,5 +1,5 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { Font, Hold, Motion, motionMs, Radius, type NoticePalette } from "../../lib/tokens.ts";
+import { Font, Hold, type IconStep, Motion, motionMs, Radius, type NoticePalette } from "../../lib/tokens.ts";
 import { cardScale, tableFontSize } from "../cardFaceModel.ts";
 import { CHIP_H } from "../seatLayout.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
@@ -164,9 +164,9 @@ export function noticeBox(kind: NoticeKind, scale: number, room?: number): Notic
   return { ...box, runtime };
 }
 
-/** A count on gold at a plate's end, the vote's glyph and the result's medal, in the mockup's px. */
+/** A count on gold at a plate's end and the result's medal, in the mockup's px; the vote's glyph is one icon step. */
 export const BADGE = { padX: 7, padY: 3, radius: 8, tracking: 1 } as const;
-export const VOTE_GLYPH = 12;
+export const VOTE_GLYPH: IconStep = "s";
 export const RESULT_MEDAL = 30;
 
 const STRIP = { padX: 14, padY: 4, gapX: 12 } as const;

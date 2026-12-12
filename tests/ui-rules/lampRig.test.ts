@@ -19,10 +19,13 @@ import {
   restingLamp,
   resumeLamp,
   stepLamp,
+  untilRestPause,
   type Lamp,
   type LevelOwner,
   type Pool,
 } from "../../components/table/lampRig.ts";
+import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
+import { OFFLINE_CLOCKS, offlineTurnSeconds } from "../../lib/game/turnSchedule.ts";
 import { endsCarry, isRested } from "../../components/table/restEnds.ts";
 import { seatDirection, type FlyDirection } from "../../components/seatLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
@@ -477,4 +480,11 @@ describe("a lamp that waits at a turn and goes round", () => {
     resumeLamp(carried, 10, false);
     assert.ok(Math.hypot(carried.x - framed.x, carried.y - framed.y) < 0.25, `carried ${carried.x}, ${carried.y}; framed ${framed.x}, ${framed.y}`);
   });
+});
+
+test("a resting table pauses only once every timed turn, at either table, has run out", () => {
+  const timed = [TURN_TIMEOUT_MS / 1000, ...OFFLINE_CLOCKS.map(offlineTurnSeconds).filter((s) => s !== null)];
+  assert.ok(timed.length >= 3, `only ${timed.length} timed turn lengths`);
+  for (const seconds of timed) assert.ok(untilRestPause(seconds - 0.1, 0) > 0, `a ${seconds} s turn is paused before its deadline`);
+  assert.equal(untilRestPause(Math.max(...timed), 0), 0);
 });

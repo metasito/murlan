@@ -16,6 +16,10 @@ const READERS: Record<string, string[]> = {
   ROUND_RESULT_HOLD_MS: [at("lib", "timeline", "roundEnding.ts")],
   TURN_POLICY: [at("components", "turnTimerUi.ts")],
   BOT_THINK_MS: [at("server", "game", "gameTimers.ts")],
+  offlineTurnSeconds: [at("components", "TurnClockRow.tsx"), at("context", "offlineDriver.ts")],
+  OFFLINE_CLOCKS: [at("components", "TurnClockRow.tsx")],
+  isOfflineClock: [at("context", "SettingsContext.tsx")],
+  longestTurnSeconds: [at("components", "table", "lampRig.ts")],
 };
 
 const MODULE_PATH = MODULE.replace(/\.ts$/, "");

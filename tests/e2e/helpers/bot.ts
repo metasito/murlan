@@ -368,7 +368,7 @@ async function playOrPass(
   // Read fresh from the table at the top of every call, rather than carried
   // in a variable across the whole search: a selection can survive an
   // opponent's turn, but it can just as well be cleared out from under this
-  // driver by something that is not a click — offline, `HUMAN_TURN_SECONDS`
+  // driver by something that is not a click — offline, `offlineTurnSeconds`
   // auto-passes the turn on a timer that a slow card search (many
   // setSelection calls, one search) can run into mid-search, and a pass
   // clears the selection (`GameContext.tsx` `passTurn`). A belief carried in
@@ -658,7 +658,7 @@ export async function driveGameToCompletion(page: Page, opts: DriveOptions): Pro
   let progress = NO_PROGRESS_YET;
   const startedAt = Date.now();
   // `progress` sums cards across every hand, so a viewer stuck auto-passing
-  // every turn (HUMAN_TURN_SECONDS beating a slow search — see `playOrPass`'s
+  // every turn (the offline turn clock beating a slow search — see `playOrPass`'s
   // null return) is invisible to it as long as opponents keep playing: the
   // total still falls, `stale` keeps resetting, and the match finishes with a
   // winner even though this seat never once played. This counts turns

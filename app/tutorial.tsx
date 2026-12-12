@@ -5,7 +5,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { uiFeedback } from "@/lib/device/feedback";
 import { leaveScreen, ScreenHeader } from "@/components/ScreenHeader";
-import { Colors, Spacing, Radius, FontSize, Type, Motion } from "@/lib/theme";
+import { Colors, IconSize, Spacing, Radius, FontSize, Type, Motion } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { markTutorialSeen } from "@/lib/tutorialSeen";
 import { useAuth } from "@/context/AuthContext";
@@ -42,7 +42,7 @@ function FeedbackBox({ feedback }: { feedback: { ok: boolean; text: string } | n
         >
           <Ionicons
             name={feedback.ok ? "checkmark-circle-outline" : "close-circle-outline"}
-            size={18}
+            size={IconSize.m}
             color={feedback.ok ? Colors.success : Colors.dangerDim}
             {...a11yHidden()}
           />
@@ -230,7 +230,7 @@ export default function TutorialScreen() {
             <Text style={styles.instruction}>{beat.instruction}</Text>
             {beat.tip && (
               <View style={styles.tipBox}>
-                <Ionicons name="information-circle-outline" size={16} color={Colors.gold} {...a11yHidden()} />
+                <Ionicons name="information-circle-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
                 <Text style={styles.tipText}>{beat.tip}</Text>
               </View>
             )}
@@ -279,7 +279,7 @@ export default function TutorialScreen() {
               label={t("tutorial.pass")}
               variant="secondary"
               onPress={() => submitPass(beat)}
-              icon={<Ionicons name="hand-left-outline" size={18} color={Colors.gold} />}
+              icon={<Ionicons name="hand-left-outline" size={IconSize.m} color={Colors.gold} />}
             />
           )}
           {!beatDone ? (
@@ -287,13 +287,13 @@ export default function TutorialScreen() {
               label={t("tutorial.playCombination")}
               onPress={() => submitPlay(beat)}
               disabled={!canPlay}
-              icon={<Ionicons name="play" size={18} color={Colors.bg} />}
+              icon={<Ionicons name="play" size={IconSize.m} color={Colors.bg} />}
             />
           ) : (
             <MenuButton
               label={t("tutorial.continue")}
               onPress={goNext}
-              icon={<Ionicons name="arrow-forward" size={18} color={Colors.bg} />}
+              icon={<Ionicons name="arrow-forward" size={IconSize.m} color={Colors.bg} />}
             />
           )}
         </>
@@ -308,7 +308,7 @@ export default function TutorialScreen() {
           <Text style={styles.beatTitle} accessibilityRole="header">{beat.title}</Text>
           <Text style={styles.instruction}>{beat.instruction}</Text>
           <View style={styles.tipBox}>
-            <Ionicons name="information-circle-outline" size={16} color={Colors.gold} {...a11yHidden()} />
+            <Ionicons name="information-circle-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
             <Text style={styles.tipText}>{beat.tip}</Text>
           </View>
         </MenuCard>
@@ -339,10 +339,10 @@ export default function TutorialScreen() {
             label={t("tutorial.giveback")}
             onPress={() => submitExchange(beat)}
             disabled={selectedIds.size === 0}
-            icon={<Ionicons name="swap-horizontal" size={18} color={Colors.bg} />}
+            icon={<Ionicons name="swap-horizontal" size={IconSize.m} color={Colors.bg} />}
           />
         ) : (
-          <MenuButton label={t("tutorial.continue")} onPress={goNext} icon={<Ionicons name="arrow-forward" size={18} color={Colors.bg} />} />
+          <MenuButton label={t("tutorial.continue")} onPress={goNext} icon={<Ionicons name="arrow-forward" size={IconSize.m} color={Colors.bg} />} />
         )}
       </>
     );
@@ -362,7 +362,7 @@ export default function TutorialScreen() {
           <MenuButton
             label={beat.cta}
             onPress={goNext}
-            icon={<Ionicons name={beat.kind === "complete" ? "game-controller" : "arrow-forward"} size={18} color={Colors.bg} />}
+            icon={<Ionicons name={beat.kind === "complete" ? "game-controller" : "arrow-forward"} size={IconSize.m} color={Colors.bg} />}
           />
         )}
 

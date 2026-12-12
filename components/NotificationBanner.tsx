@@ -14,7 +14,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { bannerTop } from "@/components/tableFrame";
 import { tableLayout } from "@/components/tableLayout";
-import { Colors, Reading, Spacing, Radius, Type, Shadow, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
+import { Colors, IconSize, Reading, Spacing, Radius, Type, Shadow, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import type { NotificationType, NotificationData } from "@/context/NotificationContext";
@@ -64,7 +64,6 @@ const COLOR_MAP: Record<NotificationType, string> = {
 // same span: two numbers here would be a way for the two halves of one movement
 // to drift apart.
 export const SLIDE_DURATION = 320;
-const GLYPH = 20;
 const DEFAULT_VISIBLE_DURATION = Reading.notice;
 /**
  * Slack on the floor that ends a banner whose animation chain never reported
@@ -195,7 +194,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
         >
           {dismissHint.node}
           <View style={[styles.iconCircle, { backgroundColor: color + "22" }]} {...a11yHidden()}>
-            <Ionicons name={icon} size={GLYPH} color={color} {...a11yHidden()} />
+            <Ionicons name={icon} size={IconSize.m} color={color} {...a11yHidden()} />
           </View>
           <View style={styles.textGroup} {...a11yHidden()}>
             <Text style={styles.title} numberOfLines={1}>{notification?.title ?? ""}</Text>
@@ -206,7 +205,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure 
           name="close-outline"
           label={t("notificationBanner.closeA11yLabel")}
           onPress={handlePress}
-          size={GLYPH}
+          size="m"
           color={Colors.textMuted}
           style={styles.closeBtn}
         />
