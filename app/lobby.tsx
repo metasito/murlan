@@ -4,10 +4,9 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  useWindowDimensions,
 } from "react-native";
 import { SectionLabel } from "@/components/SectionLabel";
-import { useIsLandscape } from "@/lib/device/orientation";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -94,8 +93,8 @@ export default function LobbyScreen() {
   // browsers) env(safe-area-inset-*) is genuinely 0, and content flush
   // against the browser's raw edge is not a safe area, it's a missing margin.
   const bottomInset = Math.max(insets.bottom, Spacing.roomy);
-  const isLandscape = useIsLandscape();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useOrientedWindow();
+  const isLandscape = windowWidth > windowHeight;
   const formatOnOneRow = isLandscape && windowWidth >= FORMAT_ONE_ROW_MIN_W;
   const { mode } = useLocalSearchParams<{ mode: LobbyMode }>();
   const { setupGame, hasSavedGame, bootSettled } = useLocalSession();
