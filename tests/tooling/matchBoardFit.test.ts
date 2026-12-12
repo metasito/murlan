@@ -9,9 +9,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadFont, shapeRun } from "../../scripts/build-text-metrics.mjs";
 import { SUPPORTED_LOCALES, catalogs, translate, type Locale, type TranslationKey } from "../../shared/i18n.ts";
+import { USERNAME_MAX } from "../../shared/username.ts";
 import { FontSize, Tracking } from "../../lib/tokens.ts";
 import { tableFontSize, tableScale } from "../../components/cardFaceModel.ts";
 import { BOARD_H, BOARD_PX, HEADER_PX, pillUnit, scorePillHeader } from "../../components/table/scorePillModel.ts";
+import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
 import { matchBoardFor, pillRace, scorePillStandings } from "../../lib/game/scorePill.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -25,11 +27,11 @@ const TARGETS = [11, 16, 21, 26, 31, 41, 51];
 const UNITS = [320, 360, 390, 412, 600, 900].map((edge) => pillUnit(tableScale({ width: edge * 2, height: edge })));
 
 /** A run's width at unit `u`: its glyphs at the table's floored size, and the tracking each character carries. */
-function width(face: Face, text: string, size: number, u: number, upper = false): number {
+function width(face: Face, text: string, size: number, u: number, upper = false, trackingPx = size * Tracking.caps): number {
   const { face: f, font } = fonts[face];
   const shown = upper ? text.toLocaleUpperCase() : text;
   const units = shapeRun(font, shown, false).reduce((sum, g) => sum + (g.advance ?? 0), 0);
-  const w = (units / f.upem) * tableFontSize(size, u) + [...shown].length * size * Tracking.caps * u;
+  const w = (units / f.upem) * tableFontSize(size, u) + [...shown].length * trackingPx * u;
   assert.ok(shown === "" || w > 0, `"${shown}" shaped to no width: the font or its glyphs are missing`);
   return w;
 }
@@ -44,7 +46,7 @@ const lineHeight = (face: Face, size: number, u: number) => {
 const says = (locale: Locale) => (k: TranslationKey, params?: Record<string, string | number>) => translate(locale, k, params);
 
 const MEASURED = [
-  "scorePill.standings", "scorePill.race", "result.singleRoundFormat", "matchBoard.youWon", "matchBoard.wins",
+  "scorePill.standings", "scorePill.race", "result.singleRoundFormat", "matchBoard.youWon", "matchBoard.winsName",
   "result.matchOverTitle", "result.matchDrawTitle", "matchBoard.finished", "result.position1", "result.position2", "result.position3", "result.position4",
   "result.home", "result.newMatch", "result.tableStops", "roundOverOverlay.nextRoundWaiting",
   "room.botsUnrecordedNote", "matchBoard.ratingLabel", "matchBoard.provisional",
@@ -67,12 +69,23 @@ const solo = scorePillStandings({
 const boardIn = (locale: Locale, target: number, single: boolean) =>
   matchBoardFor({ standings: solo, players: [{ id: "player_0" }, { id: "player_1" }], winners: ["player_0"], score: { target, single }, actions: null, t: says(locale) }).winner;
 
+/** The names a match can be won under: every bot and alias, and a team's label. */
+const winnerNames = (t: ReturnType<typeof says>) => [
+  ...BOT_PERSONALITIES.flatMap((p) => [p.name, ...p.aliases]),
+  ...["A", "B", "C", "D"].map((team) => t("lobby.team", { team })),
+];
+
 /** What the winner box draws, each against its width; `joined` is the form that put race and total on one line. */
 function winnerLineOverflows(locale: Locale, u: number, joined: boolean): string[] {
   const t = says(locale);
   const over: string[] = [];
   const fits = (what: string, w: number) => { if (w > BOARD_PX.box * u) over.push(`${locale} u=${u.toFixed(2)} ${what}: ${w.toFixed(1)} of ${(BOARD_PX.box * u).toFixed(1)}`); };
-  for (const k of ["matchBoard.youWon", "matchBoard.wins", "result.matchOverTitle", "result.matchDrawTitle"] as const) fits(k, small("semi", t(k), u));
+  for (const k of ["matchBoard.youWon", "result.matchOverTitle", "result.matchDrawTitle"] as const) fits(k, small("semi", t(k), u));
+  const line = (text: string) => width("bold", text, FontSize.lg, u, false, Tracking.title);
+  for (const name of winnerNames(t)) fits(`winsName ${name}`, line(t("matchBoard.winsName", { name })));
+  // The verb is never cut: a name of the longest length shrinks to an ellipsis, and the line around it still fits.
+  fits(`winsName ellipsed, for a name of ${USERNAME_MAX} characters`, line(t("matchBoard.winsName", { name: "…" })));
+  assert.ok(t("matchBoard.winsName", { name: "x" }) !== t("matchBoard.winsName", { name: "" }), "the kicker has no name slot");
   for (const place of [1, 2, 3, 4] as const) {
     fits(`finished ${place}`, small("semi", t("matchBoard.finished", { position: t(`result.position${place}`), total: 4 }), u));
   }

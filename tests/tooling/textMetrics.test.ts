@@ -123,7 +123,7 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
   "components/table/matchBoard.tsx": {
     why: "the match board's own words; its BoardButton is imported by the vote notices",
     keys: [
-      "room.botsUnrecordedNote", "matchBoard.provisional", "matchBoard.ratingLabel", "matchBoard.wins", "matchBoard.youWon",
+      "room.botsUnrecordedNote", "matchBoard.provisional", "matchBoard.ratingLabel", "matchBoard.winsName", "matchBoard.youWon",
       "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel", "result.home", "result.matchDrawTitle", "result.matchOverTitle", "result.newMatch", "result.tableStops", "matchBoard.ratingSpoken", "matchBoard.finished", "matchBoard.withdrawVoteA11yHint",
     ],
     opaque: [],
@@ -396,9 +396,9 @@ test("an excused file is excused for its listed keys only", () => {
   const planted = noticeSources({ [board]: `${read(board)}\nexport const voteLine = (t: (k: string) => string) => t("matchBoard.voteLine");\n` });
   assert.equal(unmeasured(planted).length, 1);
   assert.match(unmeasured(planted)[0]!, /t\("matchBoard.voteLine"\) is not measured, and components\/table\/matchBoard.tsx is excused only for/);
-  const gone = noticeSources({ [board]: read(board).replace('t("matchBoard.wins"', 't("matchBoard.winsNow"') });
+  const gone = noticeSources({ [board]: read(board).replace('t("matchBoard.winsName"', 't("matchBoard.winsNow"') });
   assert.deepEqual(unmeasured(gone).sort(), [
-    `${board} is excused for matchBoard.wins and no longer translates it`,
+    `${board} is excused for matchBoard.winsName and no longer translates it`,
     `${board}: t("matchBoard.winsNow") is not measured, and ${board} is excused only for the match board's own words; its BoardButton is imported by the vote notices`,
   ].sort());
 });

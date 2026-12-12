@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Colors, Radius, Selected, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, pressDim, Radius, Selected, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 
 interface Segment<K extends string> {
@@ -28,7 +28,7 @@ export function SegmentedControl<K extends string>({ segments, selected, onSelec
             onPress={() => onSelect(s.key)}
             accessibilityLabel={s.label}
             {...a11yState({ role: "tab", selected: active })}
-            style={[styles.segment, active && styles.segmentActive]}
+            style={pressDim(styles.segment, active && styles.segmentActive)}
           >
             <Text style={[styles.label, active && styles.labelActive]} {...a11yHidden()}>
               {s.label}

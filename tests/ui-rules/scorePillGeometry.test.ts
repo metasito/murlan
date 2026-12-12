@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PILL_ROW, pillFit, scorePillBox, scorePillFades, scorePillHeader, scorePillHitBox, scorePillLift, scorePillRow } from "../../components/table/scorePillModel.ts";
+import { BOARD_ACTIONS_AT, PILL_ROW, pillFit, scorePillBox, scorePillFades, scorePillFloor, scorePillHeader, scorePillHitBox, scorePillLift, scorePillRow } from "../../components/table/scorePillModel.ts";
 
 // The Lantern Table's own frame: `RIGHT = 846.2`, `y = 13.4`, `BOARD = {x:237, y:72}` at 874 × 402.
 const MOCKUP = { right: 846.2, top: 13.4, restH: 23.7, centreX: 457, unit: 1, rows: 4, fit: 1 };
@@ -30,6 +30,18 @@ test("the chip fades out in the first third of the open, the panel in from .3 to
   close(scorePillFades(0.2, 0), { chip: 0.4, panel: 0 });
   close(scorePillFades(0.55, 0), { chip: 0, panel: 0.5 });
   close(scorePillFades(0, 0.1), { chip: 0, panel: 1 });
+});
+
+test("the board floor covers the plate wherever the panel or the board is drawn", () => {
+  assert.equal(scorePillFloor(0, 0), 0);
+  assert.equal(scorePillFloor(0.2, 0), 0);
+  close({ v: scorePillFloor(0.55, 0) }, { v: 0.5 });
+  assert.equal(scorePillFloor(1, 0), 1);
+  assert.equal(scorePillFloor(0, 0.3), 1);
+});
+
+test("the board's buttons start at the board rows' left edge", () => {
+  assert.equal(BOARD_ACTIONS_AT.x, scorePillRow(0, 1, 1, 1).x);
 });
 
 test("a row stands at its place, and moves and grows toward the board", () => {

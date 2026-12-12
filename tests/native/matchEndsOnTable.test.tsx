@@ -148,8 +148,7 @@ describe.each<[Screen, string]>([
 
     await advance(settled);
     expect(router.replace).not.toHaveBeenCalled();
-    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent('Luan');
-    expect(screen.getAllByText(t('matchBoard.wins'), HIDDEN).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
     expect(screen.getByTestId('score-pill-winner-row', HIDDEN)).toHaveTextContent('1');
     expect(dim()).toBeCloseTo(0.6);
     expect(pressable('btn-home')).toBe(true);
@@ -173,7 +172,7 @@ describe.each<[Screen, string]>([
     const view = await mount(where);
     await advance(16);
     expect(pressable(againID)).toBe(true);
-    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent('Luan');
+    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
     await view.unmount();
   });
 });
@@ -243,7 +242,7 @@ describe('the viewer rating under the winner', () => {
   const settle = async (where: Screen, round?: ReturnType<typeof lastRound>, served?: boolean) => {
     const view = await mount(where, { round, served });
     await advance(board + settled);
-    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent('Luan');
+    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
     return view;
   };
   const spoken = () => screen.getByTestId('score-pill-panel', HIDDEN).props.accessibilityLabel as string;

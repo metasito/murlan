@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
-import { TOUCH_TARGET_MIN } from "@/lib/theme";
+import { pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { event, silence } from "@/lib/device/feedback";
 import type { PillNote } from "../exchangeModel";
@@ -200,7 +200,7 @@ export function WindowTurnChip({
           onPress={action.onPress}
           accessibilityRole="button"
           accessibilityLabel={`${connection.text}, ${action.label}`}
-          style={[styles.target, { paddingVertical: slop, marginVertical: -slop }]}
+          style={pressDim(styles.target, { paddingVertical: slop, marginVertical: -slop })}
         >
           {plate}
         </Pressable>

@@ -244,8 +244,8 @@ single round.
 - `game:rejoin` failures reply `game:rejoin_failed`. The client leaves the room and returns
   to the lobby only on a verdict code (`rejoinEnds`, `shared/rejoin.ts`); any other code, and
   an ask left unanswered, is asked again on `rejoinRetryIn`, whose run lasts no longer than the
-  disconnect grace (`DISCONNECT_GRACE_MS`), counted from its first ask: the client never learns
-  when the server's grace began. A spent run, refused or unanswered, keeps the seat's
+  grace the refusal names (`graceMs`, else `DISCONNECT_GRACE_MS`; ADR-0023), counted from its first
+  ask: the client never learns when the server's grace began. A spent run, refused or unanswered, keeps the seat's
   handles and shows a notice that stays until it is pressed, and the press asks again. A seat
   reclaim in flight goes back to its reclaim button, and the press reclaims it.
 
