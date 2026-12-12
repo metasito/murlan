@@ -31,7 +31,7 @@ import { HAND_ZONE_GAP, handRowHeadroom } from "../../components/seatLayout.ts";
 import { PILE_HAND_GAP } from "../../components/tableLayout.ts";
 import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
-import { chosenLift, handStepFloor, LIFT_SHARE, layoutHandRow, minReadableStep } from "../../components/handLayout.ts";
+import { chosenLift, handStepFloor, LIFT_SHARE, layoutHandRow, MIN_STRIP_PT, minReadableStep } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
 
@@ -47,6 +47,9 @@ const DEALS = ([2, 3, 4] as const).map((seats) => ({
  * touching both buttons.
  */
 const GAP_HEADROOM = 0.5;
+
+/** A strip is the step projected onto the arc, so it runs a fraction of a point under the step. */
+const STRIP_ARC_SLACK = 0.2;
 
 /** A landscape size between the smallest of `PHONES` and the next, which `PHONES` itself does not sample. */
 const SE_SECOND_GEN = { name: "iPhone SE 2nd gen", width: 667, height: 375 } as const;
@@ -89,12 +92,17 @@ describe("the hand's two sizes", () => {
           ceiling: Infinity,
         })
       );
-      for (const [onTurn, { step, totalW }] of [[false, off], [true, on]] as const) {
+      for (const [onTurn, { step, totalW, cards }] of [[false, off], [true, on]] as const) {
         const where = `${phone.name}, ${seats} seats, ${onTurn ? "on" : "off"} turn`;
 
         test(`${where}: the exposed strip still shows the card's index`, () => {
           const floor = minReadableStep(handCardSize(scale, onTurn, false).w);
           assert.ok(step >= floor - 1e-9, `step ${step.toFixed(1)} is under the ${floor.toFixed(1)}px index`);
+        });
+
+        test(`${where}: no strip a finger gets is under ${MIN_STRIP_PT}pt`, () => {
+          const narrowest = Math.min(...cards.map((c) => c.hitW));
+          assert.ok(narrowest >= MIN_STRIP_PT - STRIP_ARC_SLACK, `a strip is ${narrowest.toFixed(2)}pt`);
         });
 
         test(`${where}: the row keeps clear of the action buttons`, () => {

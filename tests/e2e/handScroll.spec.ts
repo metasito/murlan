@@ -23,6 +23,8 @@ import { HAND_CARDS, HAND_SELECTED, TABLE } from "./helpers/selectors";
 const VIEWPORT = { width: 568, height: 320 };
 /** The widest hand the game deals anyone, whatever §3 says today. */
 const MAX_HAND = DEAL_SIZE[3];
+/** Hidden past this, `reach` stays a few points above zero, so a row that never moved cannot pass. */
+const MIN_HIDDEN = 10;
 
 interface HandCard {
   label: string;
@@ -120,6 +122,7 @@ test.describe("a hand wider than the phone", () => {
     // Further than the row can go: the pan stops at the hand's own end, and a
     // finger short of it would measure the harness's dropped moves instead.
     const travel = (win.right - win.left) / 3;
+    expect(win.hidden, "the row hides too little to tell a pan from a jitter").toBeGreaterThan(MIN_HIDDEN);
     const reach = Math.min(20, win.hidden / 2 - 1);
     await finger(page, {
       from: win.right - 20,

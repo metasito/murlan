@@ -8,13 +8,19 @@ import { HAND_ARC, solveArc } from "./tableArc.ts";
 import { TOUCH_TARGET_MIN } from "../lib/tokens.ts";
 
 /**
- * The narrowest strip a card may show: its index column, rank over suit. Below it the card can no
- * longer say what it is, and the row scrolls instead. On the smallest phone a full hand steps
- * under WCAG 2.5.8's 24px: a card hidden behind a scroll costs more than a narrow strip, and a drag
- * along the row picks cards without aiming at one (`StraightHand`'s slide).
+ * The narrowest a card's strip may get, in points, whatever the card's size: the index floor below
+ * scales with the card, so without this a smaller card would narrow the target with it unseen.
+ * Under WCAG 2.5.8's 24 as an interim until the two-row hand (#2300).
+ */
+export const MIN_STRIP_PT = 16;
+
+/**
+ * The narrowest strip a card may show: its index column, rank over suit, and never under
+ * `MIN_STRIP_PT`. Below it the row scrolls instead: a card hidden behind a scroll costs more than a
+ * narrow strip, and a drag along the row picks cards without aiming at one (`StraightHand`'s slide).
  */
 export function minReadableStep(cardW: number): number {
-  return cardW * INDEX_TEXT_W;
+  return Math.max(cardW * INDEX_TEXT_W, MIN_STRIP_PT);
 }
 
 /** The width of this hand's card on the viewer's own turn, whichever size `size` is. */

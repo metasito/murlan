@@ -10,6 +10,7 @@ import { dealCards } from "../../lib/game/gameEngine.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import {
   MAX_STEP_RATIO,
+  MIN_STRIP_PT,
   minReadableStep,
   SELECT_TILT,
   selectTilt,
@@ -58,8 +59,12 @@ const HAND_SIZES = Array.from({ length: 21 }, (_, i) => i + 1);
 
 describe("computeHandLayout", () => {
   // The index column is what a strip has to show for the card to say what it is.
-  test("the step floor is the card's own index column", () => {
-    for (const w of [CARD_W(0.82), CW, CARD_W(1.85)]) assert.equal(minReadableStep(w), w * INDEX_TEXT_W);
+  test("the step floor is the card's own index column, and never under 16pt", () => {
+    assert.equal(MIN_STRIP_PT, 16);
+    for (const w of [CARD_W(0.5), CARD_W(0.82), CW, CARD_W(1.85)]) {
+      assert.equal(minReadableStep(w), Math.max(w * INDEX_TEXT_W, MIN_STRIP_PT));
+    }
+    assert.equal(minReadableStep(CARD_W(0.5)), MIN_STRIP_PT, "a small card does not take its strip under 16pt");
     assert.ok(FLOOR < CW);
   });
 
@@ -444,10 +449,10 @@ describe("a tap strip left at the previous hand's width", () => {
     // it does not hold. Here the hand is on the floor and the hand it becomes
     // is just off it, and the difference accumulates along the row like any
     // other pair's.
-    assert.equal(computeHandLayout(18, 320, CW).step, FLOOR);
-    assert.ok(computeHandLayout(17, 320, CW).step > FLOOR);
+    assert.equal(computeHandLayout(18, 330, CW).step, FLOOR);
+    assert.ok(computeHandLayout(17, 330, CW).step > FLOOR);
     assert.notEqual(
-      firstMisrouted(18, 320),
+      firstMisrouted(18, 330),
       -1,
       "a step leaving a stop moves like any other, and the strips must move with it"
     );
