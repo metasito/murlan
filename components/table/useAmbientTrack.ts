@@ -45,7 +45,9 @@ export function useAmbientTrack(elements: () => Element[], track: EndTrack | nul
       const first = elementsNow()[0];
       if (first && ambientPlace(first) !== null) {
         started = true;
-        standOrPlay();
+        // Not `standOrPlay`: a fresh animation already runs, and `play()` would release one a test harness holds.
+        if (tracks.halted()) steer({ paused: true });
+        else steer({ place: placeOf(track, tracks.rig.clock()) });
         return latest.current.calls.onStart?.();
       }
       if (left > 1) cancel = afterFrames(1, () => start(left - 1));
