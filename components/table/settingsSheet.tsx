@@ -249,14 +249,13 @@ export function GameSettingsSheet({
               </ScrollView>
               {contentH > rowsH + 1 && scrollY + rowsH < contentH - 1 && (
                 <LinearGradient
+                  testID="settings-rows-fade"
                   pointerEvents="none"
                   colors={ROWS_FADE_GRADIENT}
                   style={[sheetStyles.rowsFade, { height: ROWS_FADE_H * scale }]}
                 />
               )}
             </View>
-
-            <View style={sheetStyles.spring} />
 
             <Pressable
               testID="settings-exit"
@@ -324,9 +323,9 @@ const sheetStyles = StyleSheet.create({
   },
   rows: { flexGrow: 0, flexShrink: 1 },
   rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  spring: { flexGrow: 1 },
   exit: {
     flexShrink: 0,
+    marginTop: "auto",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

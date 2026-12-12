@@ -344,7 +344,6 @@ export function SettingsModal({ visible, onClose }: Props) {
               <SettingsRow icon="film-outline" label={t("settings.motion")} hint={t("settings.motionSubtitle")} stacked>
                 <ChoiceChips
                   choices={MOTION_CHOICES.map((v) => ({ value: v, label: t(MOTION_LABELS[v]) }))}
-                  fill={false}
                   value={motion}
                   onChange={setMotion}
                   weight="caption"

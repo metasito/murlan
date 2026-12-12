@@ -73,7 +73,7 @@ export function SettingsRow({
   const box = { paddingVertical: Spacing.sm * s, gap: Spacing.sm * s, minHeight: physicalTouchTarget(s) };
   if (stacked) {
     return (
-      <View testID={testID} style={{ paddingTop: Spacing.sm * s }}>
+      <View testID={testID} style={{ paddingVertical: Spacing.sm * s }}>
         {left}
         <View style={flush ? undefined : { marginLeft: (ICON_GUTTER + Spacing.cosy) * s }}>{children}</View>
       </View>

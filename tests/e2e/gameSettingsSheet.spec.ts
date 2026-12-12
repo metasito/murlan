@@ -22,6 +22,7 @@ const VIEWPORT = { width: 844, height: 390 };
 const RAIL = '[data-testid="control-rail"]';
 const VEIL = '[data-testid="settings-veil"]';
 const SHEET = '[data-testid="settings-sheet"]';
+const ROWS = '[data-testid="settings-rows"]';
 
 /**
  * Everything still in the accessibility tree that is not the sheet or its rail:
@@ -420,21 +421,48 @@ test("the turn clock's chips sit whole on one line inside the sheet at every pho
       await page.getByRole("button", { name: L["home.resumeGame"] }).click();
       await page.locator('[data-testid="game-table"]').waitFor();
       await page.getByRole("button", { name: L["gameTable.settingsA11yLabel"] }).click();
-      const sheet = (await page.locator(SHEET).boundingBox())!;
-      const rows = page.locator('[data-testid="settings-rows"]');
       const where = `${name} ${phone.name}`;
-      const boxes = [];
-      for (const word of clocks) {
-        const chip = page.getByRole("radio", { name: chipName(word) });
-        await chip.waitFor();
-        boxes.push((await chip.boundingBox())!);
-      }
-      const list = (await rows.boundingBox())!;
-      for (const b of boxes) {
-        expect(b.x >= sheet.x - 1 && b.x + b.width <= sheet.x + sheet.width + 1, `${where}: a chip is cut across the sheet`).toBe(true);
-        expect(b.y >= list.y - 1 && b.y + b.height <= list.y + list.height + 1, `${where}: a chip is cut by the list unscrolled`).toBe(true);
-        expect(Math.abs(b.y - boxes[0].y), `${where}: the chips wrap onto a second line`).toBeLessThanOrEqual(1);
-      }
+      // Read until the sheet's slide-in has settled against the rail.
+      await expect(async () => {
+        const first = (await page.locator(SHEET).boundingBox())!;
+        await page.waitForTimeout(100);
+        const sheet = (await page.locator(SHEET).boundingBox())!;
+        expect(sheet.x, `${where}: the sheet is still sliding`).toBe(first.x);
+        const boxes = await clockChipBoxes(page, clocks);
+        const list = (await page.locator(ROWS).boundingBox())!;
+        for (const b of boxes) {
+          expect(b.x >= sheet.x - 1 && b.x + b.width <= sheet.x + sheet.width + 1, `${where}: a chip is cut across the sheet`).toBe(true);
+          expect(b.y >= list.y - 1 && b.y + b.height <= list.y + list.height + 1, `${where}: a chip is cut by the list`).toBe(true);
+          expect(Math.abs(b.y - boxes[0].y), `${where}: the chips wrap onto a second line`).toBeLessThanOrEqual(1);
+        }
+      }).toPass({ timeout: 10_000 });
     }
   }
 });
+
+test("scrolled to its end, the settings list shows its last row whole under no fade, in it and sq", async ({ page, baseURL }) => {
+  test.setTimeout(2 * 60_000);
+  await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
+  for (const [name, L] of Object.entries({ it, sq }) as [string, typeof it][]) {
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+    await page.setViewportSize({ width: 874, height: 402 });
+    await page.goto(baseURL!);
+    await page.getByRole("button", { name: L["home.resumeGame"] }).click();
+    await page.locator('[data-testid="game-table"]').waitFor();
+    await page.getByRole("button", { name: L["gameTable.settingsA11yLabel"] }).click();
+    const rows = page.locator(ROWS);
+    await rows.waitFor();
+    await rows.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect(page.getByTestId("settings-rows-fade"), `${name}: the fade is still drawn at the list's end`).toHaveCount(0);
+    const last = (await page.getByTestId(`settings-row-${L["gameSettingsSheet.focusMode"]}`).boundingBox())!;
+    const list = (await rows.boundingBox())!;
+    expect(last.y + last.height, `${name}: the last row is cut by the list`).toBeLessThanOrEqual(list.y + list.height + 1);
+  }
+});
+
+async function clockChipBoxes(page: Page, clocks: string[]) {
+  await page.getByRole("radiogroup").filter({ has: page.getByRole("radio", { name: chipName(clocks[0]) }) }).scrollIntoViewIfNeeded();
+  const boxes = [];
+  for (const word of clocks) boxes.push((await page.getByRole("radio", { name: chipName(word) }).boundingBox())!);
+  return boxes;
+}
