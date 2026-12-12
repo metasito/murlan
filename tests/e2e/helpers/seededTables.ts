@@ -6,6 +6,7 @@ import { buildCombination, createDeck } from "../../../lib/game/gameEngine";
 import type { TraceFrame } from "../../../lib/e2eTrace";
 import type { OfflineSave } from "../../../lib/offlineSave";
 import { HAND_CARD_BOXES } from "./selectors.ts";
+import { E2E_MATCH_RATING_KEY } from "../../../lib/storageKeys.ts";
 import { skiaOnSoftware } from "./tableTrace";
 import { installVirtualClock, STEP_MS, stepUntil } from "./virtualClock";
 
@@ -67,6 +68,15 @@ export const matchLostTable = (page: Page, baseURL: string) => {
   ] });
   outInOrder(save, SEAT.besnik, SEAT.luan);
   return pileTable(page, baseURL, save, ["J_hearts"], SEAT.gent);
+};
+
+/** `matchLostTable` where the match is rated: the board's tallest stack, with the provisional line. */
+export const matchLostRatedTable = async (page: Page, baseURL: string) => {
+  await page.addInitScript(
+    ([key, rating]) => window.localStorage.setItem(key, rating),
+    [E2E_MATCH_RATING_KEY, JSON.stringify({ delta: -14, rating: 1186, provisionalLeft: 12 })] as const
+  );
+  await matchLostTable(page, baseURL);
 };
 
 /** One move from a round you win: you and gent out, besnik on move with his last card, the Kd, over luan's 8c. */

@@ -108,11 +108,13 @@ export function scorePillStandings({
   return { teams, rows, mine: mine ? { total: mine.total, place: mine.place } : null };
 }
 
+export type MatchRating = { delta: number; rating?: number; provisionalLeft?: number } | { notRecorded: true };
+
 /** What the pill shows once it becomes the match's board; the actions and the rating pass through untouched. */
 export interface MatchBoard<Actions, Rating> {
   winnerKeys: string[];
   actions: Actions;
-  winner: { name: string; mine: boolean; draw: boolean; line: string; rating?: Rating; finish?: { place: number; of: number } };
+  winner: { name: string; mine: boolean; draw: boolean; race: string; total?: number; rating?: Rating; finish?: { place: number; of: number } };
 }
 
 export function matchBoardFor<Actions, Rating>(i: {
@@ -137,7 +139,8 @@ export function matchBoardFor<Actions, Rating>(i: {
       name: won.map((row) => pillRowName(row, pill.teams, t)).join(" · "),
       mine: won.length === 1 && won[0].mine,
       draw: won.length > 1,
-      line: won.length === 1 ? `${race} · ${won[0].total}` : race,
+      race,
+      total: won.length === 1 ? won[0].total : undefined,
       rating: i.rating,
       finish: lostAt === undefined ? undefined : { place: lostAt, of: pill.rows.length },
     },

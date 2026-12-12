@@ -61,6 +61,7 @@ export function viewOf(player: Player, over: Partial<BotView> = {}): BotView {
     personality: player.personality,
     toBeat: null,
     opponentHandCounts: [13],
+    dealtHandSize: 14,
     partnerHoldsTop: false,
     playedRanks: emptyRankTally(),
     ...over,

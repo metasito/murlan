@@ -18,6 +18,7 @@ jest.mock('expo-router', () => ({
 import { SettingsModal } from '@/components/SettingsModal';
 import { useBanner, useNotification } from '@/context/NotificationContext';
 import { useScreenShakeEnabled } from '@/lib/screenShake';
+import { useSuitColors } from '@/components/CardView';
 import { useTableChoices } from '@/context/SettingsContext';
 import { offlineTurnSeconds } from '@/lib/game/turnSchedule';
 import { en as locale } from '@/locales/en';
@@ -39,6 +40,7 @@ function Probe() {
     <>
       <Text>{`shake:${useScreenShakeEnabled()}`}</Text>
       <Text>{`clock:${useTableChoices().offlineClock}`}</Text>
+      <Text>{`clubs:${useSuitColors().clubs}`}</Text>
     </>
   );
 }
@@ -61,6 +63,14 @@ describe('settings modal', () => {
     await fireEvent.press(screen.getByLabelText(locale['settings.screenShakeA11yLabel']));
     expect(screen.getByText('shake:false')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(locale['settings.screenShakeA11yLabel']));
+    await view.unmount();
+  });
+
+  it('its four-colour suits switch is off by default and turns the clubs green', async () => {
+    const view = await mount();
+    expect(screen.getByText(`clubs:${Colors.club}`)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(locale['settings.fourColourSuits']));
+    expect(screen.getByText(`clubs:${Colors.clubGreen}`)).toBeTruthy();
     await view.unmount();
   });
 
