@@ -74,6 +74,15 @@ async function chipFit(page: Page, words: string[]) {
   return found;
 }
 
+/** Whether any text inside the control is cut short of its own width or height. */
+function labelCut(target: Locator) {
+  return target.evaluate((el) =>
+    [...el.querySelectorAll("div")]
+      .filter((d) => d.childElementCount === 0 && d.textContent)
+      .some((d) => d.scrollWidth > d.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1)
+  );
+}
+
 /** Whether the element, scrolled to nowhere, lies partly outside the window or a box that clips it. */
 function outsideFirstView(target: Locator, across = false) {
   return target.evaluate((el, across) => {
@@ -184,6 +193,7 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
   test.setTimeout(4 * 60_000);
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("firstview"));
+  const clips: string[] = [];
 
   for (const [name, L] of Object.entries({ en, ...LOCALES }) as [string, Catalogue][]) {
     const words = [
@@ -203,29 +213,39 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
       // Nothing is scrolled to. A 320 pt-high landscape window cannot hold the config, the player list and the start bar at
       // once (the lists scroll by design, with a visible bar), so there only the width is held.
       const short = orientation === "landscape" && size.height < 390;
-      await expect(async () => {
-        for (const word of words) {
-          const outside = await outsideFirstView(page.getByRole("radio", { name: chipName(word) }), short);
-          expect(outside, `${name} ${orientation}: "${word}" is not whole in the first view`).toBe(false);
-        }
+      const where = `${name} ${size.width}x${size.height}`;
+      const measure = async () => {
+        const found: string[] = [];
+        const check = async (target: Locator, label: string, across: boolean) => {
+          if (await outsideFirstView(target, across)) found.push(`${where}: "${label}" is not whole in the first view`);
+          if (await labelCut(target)) found.push(`${where}: "${label}" has a truncated label`);
+        };
+        for (const word of words) await check(page.getByRole("radio", { name: chipName(word) }), word, short);
         if (orientation === "landscape") {
           // The right column was narrowed to make room: its player rows' controls and the start button must still fit.
           const controls = page.locator('[data-testid="lobby-right-col"]').locator('[role="radio"], [role="button"], button, input');
           await controls.first().waitFor();
           for (let i = 0; i < (await controls.count()); i++) {
             const label = (await controls.nth(i).getAttribute("aria-label")) ?? `control ${i}`;
-            const isStart = label === L["lobby.start"];
-            expect(await outsideFirstView(controls.nth(i), short && !isStart), `${name} ${orientation}: right column "${label}" is not whole in the first view`).toBe(false);
+            await check(controls.nth(i), `right column ${label}`, short && label !== L["lobby.start"]);
           }
         }
-      }).toPass({ timeout: 10_000 });
-
-      if (orientation === "portrait") {
-        const lefts = await Promise.all(
-          MATCH_LENGTHS.map(async (length) => (await page.getByRole("radio", { name: chipName(L[MATCH_LENGTH_TITLE[length]]) }).boundingBox())!.x)
-        );
-        expect(Math.abs(lefts[2] - lefts[0]), `${name} portrait: the third format chip sits under the first`).toBeLessThan(2);
-      }
+        if (orientation === "portrait") {
+          const lefts = await Promise.all(
+            MATCH_LENGTHS.map(async (length) => (await page.getByRole("radio", { name: chipName(L[MATCH_LENGTH_TITLE[length]]) }).boundingBox())!.x)
+          );
+          if (Math.abs(lefts[2] - lefts[0]) >= 2) found.push(`${where}: the third format chip is not under the first`);
+        }
+        return found;
+      };
+      let found: string[] = [];
+      await expect(async () => {
+        found = await measure();
+        expect(found).toEqual([]);
+      })
+        .toPass({ timeout: 10_000 })
+        .catch(() => clips.push(...found));
     }
   }
+  expect(clips, "every clip across the phones and locales").toEqual([]);
 });
