@@ -188,24 +188,40 @@ export default function LobbyScreen() {
 
   const teamsLocked = !modeFits("teams", playerCount);
 
-  const configSection = (
+  const seatCountSection = (
+    <View style={styles.section}>
+      <SectionLabel>{t("lobby.playerCountLabel")}</SectionLabel>
+      <SeatCountPicker value={playerCount} onChange={handleCountChange} mode={gameMode} />
+      {gameMode === "teams" && <LockedNote text={t("room.teamsNeedFour")} />}
+    </View>
+  );
+
+  const modeSection = (
+    <View style={styles.section}>
+      <SectionLabel>{t("lobby.modeLabel")}</SectionLabel>
+      <ModePicker value={gameMode} onChange={setGameMode} seats={playerCount} />
+      {teamsLocked && <LockedNote text={t("room.teamsNeedFour")} />}
+    </View>
+  );
+
+  const formatSection = (
+    <View style={styles.section}>
+      <SectionLabel>{t("lobby.formatLabel")}</SectionLabel>
+      <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} twoColumns={!isLandscape} oneRow={formatOnOneRow} />
+    </View>
+  );
+
+  const configSection = isLandscape ? (
     <>
-      <View style={styles.section}>
-        <SectionLabel>{t("lobby.playerCountLabel")}</SectionLabel>
-        <SeatCountPicker value={playerCount} onChange={handleCountChange} mode={gameMode} />
-        {gameMode === "teams" && <LockedNote text={t("room.teamsNeedFour")} />}
-      </View>
-
-      <View style={styles.section}>
-        <SectionLabel>{t("lobby.modeLabel")}</SectionLabel>
-        <ModePicker value={gameMode} onChange={setGameMode} seats={playerCount} />
-        {teamsLocked && <LockedNote text={t("room.teamsNeedFour")} />}
-      </View>
-
-      <View style={styles.section}>
-        <SectionLabel>{t("lobby.formatLabel")}</SectionLabel>
-        <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} twoColumns={!isLandscape} oneRow={formatOnOneRow} />
-      </View>
+      {formatSection}
+      {modeSection}
+      {seatCountSection}
+    </>
+  ) : (
+    <>
+      {seatCountSection}
+      {modeSection}
+      {formatSection}
     </>
   );
 
