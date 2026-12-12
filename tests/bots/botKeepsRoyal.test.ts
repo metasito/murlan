@@ -1,0 +1,75 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { botChoosePlay } from "../../lib/game/bot.ts";
+import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
+import { buildCombination, getAllValidPlays } from "../../lib/game/gameEngine.ts";
+import type { Card, Combination } from "../../lib/game/gameEngine.ts";
+import { card as c, seat, viewOf } from "../support/game.ts";
+
+const royalSpades = [c("3", "spades"), c("4", "spades"), c("5", "spades"), c("6", "spades"), c("7", "spades")];
+
+const handA = [...royalSpades, c("9", "hearts"), c("9", "clubs"), c("J", "diamonds"), c("K", "hearts"), c("A", "clubs")];
+const handB = [
+  ...royalSpades,
+  c("3", "hearts"), c("3", "clubs"), c("J", "diamonds"), c("K", "hearts"), c("A", "clubs"),
+  c("Q", "hearts"), c("8", "clubs"), c("10", "clubs"), c("2", "hearts"),
+];
+
+const royalIds = new Set(royalSpades.map((x) => x.id));
+const splitsRoyal = (play: Combination | null) =>
+  play !== null && play.type !== "royal_straight" && play.cards.some((x) => royalIds.has(x.id));
+
+const choose = (hand: Card[], personality: string, rngValue: number, over = {}) =>
+  botChoosePlay(
+    viewOf(seat(0, hand, { type: "bot", personality: personality as never }), {
+      opponentHandCounts: [6, 6, 6],
+      ...over,
+    }),
+    () => rngValue
+  );
+
+for (const [name, hand] of [["A", handA], ["B", handB]] as const) {
+  for (const personality of BOT_PERSONALITIES) {
+    for (const rngValue of [0, 0.5, 0.99]) {
+      test(`hand ${name}: ${personality.id} leads without splitting the royal (rng ${rngValue})`, () => {
+        assert.equal(splitsRoyal(choose(hand, personality.id, rngValue)), false);
+      });
+    }
+  }
+}
+
+test("a response never splits a held royal either", () => {
+  const top = buildCombination([c("4", "hearts")])!;
+  for (const personality of BOT_PERSONALITIES) {
+    for (const rngValue of [0, 0.5, 0.99]) {
+      assert.equal(splitsRoyal(choose(handA, personality.id, rngValue, { toBeat: top })), false);
+    }
+  }
+});
+
+test("a hand-emptying play that uses royal cards is still chosen", () => {
+  const hand = [...royalSpades, c("8", "spades")];
+  for (const personality of BOT_PERSONALITIES) {
+    const choice = choose(hand, personality.id, 0.5);
+    assert.equal(choice?.cards.length, hand.length);
+  }
+});
+
+test("an opening 3 of spades inside the royal may lead", () => {
+  const start = royalSpades[0];
+  for (const personality of BOT_PERSONALITIES) {
+    const choice = choose(handA, personality.id, 0, { mustInclude: start });
+    assert.ok(choice?.cards.some((x) => x.id === start.id));
+  }
+});
+
+test("a hand whose only legal plays split the royal still plays one of them", () => {
+  const top = buildCombination([c("3", "hearts"), c("3", "diamonds")])!;
+  const hand = [...royalSpades, c("9", "hearts")];
+  const legal = getAllValidPlays(hand, { toBeat: top, mustInclude: null });
+  assert.ok(legal.length > 0);
+  for (const personality of BOT_PERSONALITIES) {
+    const choice = choose(hand, personality.id, 0.99, { toBeat: top, opponentHandCounts: [1, 6, 6] });
+    assert.ok(choice === null || legal.some((p) => p.cards.length === choice.cards.length));
+  }
+});

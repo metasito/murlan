@@ -64,6 +64,23 @@ export function bombPossible(played: number[], myHand: Card[]): boolean {
   return out.some((n, i) => DECK_BY_STRENGTH[i] === 4 && n === 4);
 }
 
+/**
+ * Drops every play that spends a card of a held royal straight without being one
+ * (`docs/GAME-RULES.md` §7.3). The royals come from the engine, so the suit and
+ * sequence test lives in one place. Keeps `plays` whole when nothing else would be
+ * left, and when the opening card is inside a royal: that play cannot avoid it.
+ */
+function keepingRoyals(plays: Combination[], hand: Card[], mustInclude: Card | undefined): Combination[] {
+  const royals = getAllValidPlays(hand, { toBeat: null, mustInclude: null }).filter(
+    (p) => p.type === "royal_straight"
+  );
+  if (royals.length === 0) return plays;
+  const held = new Set(royals.flatMap((r) => r.cards.map((c) => c.id)));
+  if (mustInclude && held.has(mustInclude.id)) return plays;
+  const kept = plays.filter((p) => p.type === "royal_straight" || !p.cards.some((c) => held.has(c.id)));
+  return kept.length > 0 ? kept : plays;
+}
+
 function scorePlayForDump(play: Combination): number {
   const cardCount = play.cards.length;
   const hasHighCards = play.cards.some((c) => c.rank === "2" || c.isJoker);
@@ -263,8 +280,17 @@ export function pickGivebackCard(hand: Card[], excludeCardId?: string): Card | u
 export function botChoosePlay(view: BotView, rng: () => number = Math.random): Combination | null {
   const { hand, toBeat: lastPlayed, mustInclude: requireCard, partnerHoldsTop, playedRanks, knownOpponentCard } = view;
   const isNewTrick = lastPlayed === null;
-  const plays = getAllValidPlays(hand, { toBeat: lastPlayed, mustInclude: requireCard ?? null });
-  if (plays.length === 0) return null;
+  const legalPlays = getAllValidPlays(hand, { toBeat: lastPlayed, mustInclude: requireCard ?? null });
+  if (legalPlays.length === 0) return null;
+
+  // Universal: if this play empties the hand, always do it. No personality
+  // declines to win, so this returns before the knobs are applied.
+  const finishingPlays = legalPlays.filter((p) => p.cards.length === hand.length);
+  if (finishingPlays.length > 0) {
+    return finishingPlays[0];
+  }
+
+  const plays = keepingRoyals(legalPlays, hand, requireCard);
 
   const personality = getBotPersonality(view.personality);
   const diff = personality.difficulty;
@@ -301,13 +327,6 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
     play.cards.length === 1 &&
     outstandingAbove(cardStrength(play.cards[0]), playedRanks, hand) === 0 &&
     !bombPossible(playedRanks, hand);
-
-  // Universal: if this play empties the hand, always do it. No personality
-  // declines to win, so this returns before the knobs are applied.
-  const finishingPlays = plays.filter((p) => p.cards.length === myCards);
-  if (finishingPlays.length > 0) {
-    return finishingPlays[0];
-  }
 
   // Beating the partner takes the trick off the team that already had it, so
   // no tier answers and no knob contests. Below the finishing branch on
