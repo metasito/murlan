@@ -5,7 +5,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { e2eMeasure } from "@/lib/e2eConfig";
 import { CardGloss } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
-import { afterFrames, ambient, ambientHold, ambientPlace, steerAmbient } from "@/lib/motion";
+import { ambient, ambientHold } from "@/lib/motion";
 import { CARD_BACK_H, CARD_BACK_W, cardRadius } from "@/components/cardFaceModel";
 import type { ArcCard } from "@/components/tableArc";
 import { bandBox } from "./cardGloss";
@@ -14,7 +14,9 @@ import { fadeA, spotPose, spotSlide, streakPose, type Placed, type StreakEnd } f
 import { SPOT_STOPS, STREAK_STOPS } from "./glossStops";
 import type { GlossTracks } from "./glossTrackStore";
 import { SWAY } from "./lampRig";
-import { DRIFT_CHECK_MS, endLamp, endTrack, endWeight, placeOf, steering, type Shown } from "./restEnds";
+import { endLamp, endTrack, endWeight, type Shown } from "./restEnds";
+import { sameGloss } from "./sameGloss";
+import { useAmbientTrack } from "./useAmbientTrack";
 
 interface Props {
   tracks: GlossTracks;
@@ -73,48 +75,14 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
     return () => onCover(false);
   }, [live, gaveUp, onCover]);
 
-  useLayoutEffect(() => {
-    if (reduceMotion || gaveUp) return;
-    const elements = () => [fadeANode, fadeBNode, spotNode].map((n) => n.current as unknown as Element | null).filter((e): e is Element => !!e);
-    const steer = (to: { place: number } | { paused: boolean }) => elements().forEach((e) => steerAmbient(e, to));
-    const place = () => ({ place: placeOf(track, tracks.rig.clock()) });
-    // A hidden page or a paused table steps no rig while its animation keeps the clock: hold it, and put it where the rig is on return.
-    const standOrPlay = () => {
-      if (tracks.halted()) steer({ paused: true });
-      else {
-        steer(place());
-        steer({ paused: false });
-      }
-    };
-    // The animation starts when the commit does, not when the track was baked: it is moved to where the rig is the frame it exists.
-    let started = false;
-    let cancel = () => {};
-    const start = (left: number) => {
-      const first = elements()[0];
-      if (first && ambientPlace(first) !== null) {
-        started = true;
-        return standOrPlay();
-      }
-      // A track that never starts is given up, as the felt's end B is: the backs draw their own, rather than rebaking every check for ever.
-      if (left > 1) cancel = afterFrames(1, () => start(left - 1));
-      else setGaveUp(true);
-    };
-    cancel = afterFrames(2, () => start(START_WAIT_FRAMES));
-    // The rig steps at most `MAX_DT` a frame, so a page that stalls runs it behind the clock the animation keeps: hold them together.
-    const check = setInterval(() => {
-      const first = elements()[0];
-      if (!started || !first || tracks.live() || tracks.halted()) return;
-      const next = steering(track, ambientPlace(first), tracks.rig.clock());
-      if (next.kind === "rebake") tracks.rebake();
-      else if (next.kind === "steer") steer({ place: next.place });
-    }, DRIFT_CHECK_MS);
-    const unhalt = tracks.onHalt(standOrPlay);
-    return () => {
-      cancel();
-      clearInterval(check);
-      unhalt();
-    };
-  }, [reduceMotion, gaveUp, track, tracks, fadeANode, fadeBNode, spotNode]);
+  const nodes = [fadeANode, fadeBNode, spotNode];
+  useAmbientTrack(
+    () => nodes.map((n) => n.current as unknown as Element | null).filter((e): e is Element => !!e),
+    reduceMotion || gaveUp ? null : track,
+    tracks,
+    // A track that never starts is given up, as the felt's end B is: the backs draw their own, rather than rebaking every check for ever.
+    { onRebake: tracks.rebake, onGiveUp: () => setGaveUp(true) }
+  );
 
   const radius = CardGloss.spot.radius * s;
   const side = Math.ceil(2 * radius);
@@ -137,15 +105,7 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
   );
 }, sameGloss);
 
-/** The fan lays its places out afresh on every render, so equal places are told by value: a bot's move that leaves this fan alone then redraws none of its gloss. */
-function sameGloss(a: Props, b: Props): boolean {
-  return (Object.keys(a) as (keyof Props)[]).every((k) => a[k] === b[k] || (typeof a[k] === "object" && JSON.stringify(a[k]) === JSON.stringify(b[k])));
-}
-
 type NodeRef = React.ComponentRef<typeof Animated.View>;
-
-/** Frames a mounted track may take to start before it is left where the rig put it. */
-const START_WAIT_FRAMES = 30;
 
 interface Shape {
   cx: number;
