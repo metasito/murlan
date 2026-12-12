@@ -598,17 +598,18 @@ export function cardIdsInLegalPlays(hand: Card[], demand: TableDemand): Set<stri
 }
 
 /**
- * The legal plays that hold the touched card, for a second tap to walk through: straights first
- * (plain before royal), then fewer cards, then lower strength. Empty when the card is not in the
- * hand or nothing legal holds it; a pass is never an option. Turn-blind, as `getAllValidPlays` is.
+ * The legal plays that hold the touched card, for a second tap to walk through: fewer cards first,
+ * then lower strength, bombs last, so the touched card's single leads when it is legal. Empty when
+ * the card is not in the hand or nothing legal holds it; a pass is never an option. Turn-blind, as
+ * `getAllValidPlays` is.
  */
 export function completionsAround(hand: Card[], demand: TableDemand, touchedId: string): Combination[] {
   const touched = hand.find((card) => card.id === touchedId);
   if (!touched) return [];
   const required = demand.mustInclude ? [demand.mustInclude, touched] : [touched];
-  const rank = (play: Combination) => (play.type === "straight" ? 0 : play.type === "royal_straight" ? 1 : 2);
+  const bombLast = (play: Combination) => (play.type === "bomb" ? 1 : 0);
   return validPlays(hand, demand.toBeat, required).sort(
-    (a, b) => rank(a) - rank(b) || a.cards.length - b.cards.length || a.strength - b.strength
+    (a, b) => bombLast(a) - bombLast(b) || a.cards.length - b.cards.length || a.strength - b.strength
   );
 }
 
@@ -729,7 +730,7 @@ function* enumerateStraightWindows(cards: Card[]): Generator<Card[][]> {
 
 /**
  * Picks one card per straight position. A `required` card (the 3♠ opening, or
- * the card `cardIdsInLegalPlays` asks about) wins its position outright.
+ * the card a query asks about) wins its position outright.
  * Otherwise a mixed-suit selection is preferred so the play is a plain
  * straight; the all-one-suit variants are produced by the per-suit royal pass
  * instead.

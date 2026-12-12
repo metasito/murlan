@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { card as c } from "../support/game.ts";
+import { card as c, joker } from "../support/game.ts";
 import {
   buildCombination,
   cardIdsInLegalPlays,
@@ -33,7 +33,7 @@ test("over a pair, the touched card completes only pairs holding it", () => {
 test("a straight is offered before a pair on a lead, and the touched card is in every option", () => {
   const hand = [...run(["4", "5", "6", "7", "8"]), c("6", "spades")];
   const options = completionsAround(hand, demand(null), hand[2].id);
-  assert.deepEqual(shape(options), ["straight:5", "single:1", "pair:2"]);
+  assert.deepEqual(shape(options), ["single:1", "pair:2", "straight:5"]);
   for (const play of options) assert.ok(play.cards.some((card) => card.id === hand[2].id));
 });
 
@@ -109,4 +109,20 @@ test("a card has an option exactly when cardIdsInLegalPlays names it", () => {
     const named = cardIdsInLegalPlays(hand, table);
     for (const card of hand) assert.equal(completionsAround(hand, table, card.id).length > 0, named.has(card.id), card.id);
   }
+});
+
+test("the cycle runs by card count, then strength, with a bomb last and the touched single first", () => {
+  const hearts = (["4", "5", "6", "7", "8"] as const).map((rank) => c(rank, "hearts"));
+  const hand = [...hearts, c("9", "clubs"), c("6", "spades"), c("6", "clubs"), c("6", "diamonds")];
+  const options = completionsAround(hand, demand(null), "6_hearts");
+  assert.deepEqual(shape(options), [
+    "single:1", "pair:2", "triple:3", "royal_straight:5", "straight:5", "straight:6", "bomb:4",
+  ]);
+  assert.ok(options[3].strength < options[4].strength);
+  assert.ok(options.every((play) => play.cards.some((card) => card.id === "6_hearts")));
+});
+
+test("a joker's only option is its single", () => {
+  const hand = [joker("bw"), c("3", "clubs"), c("3", "hearts")];
+  assert.deepEqual(shape(completionsAround(hand, demand(null), "joker_bw")), ["single:1"]);
 });

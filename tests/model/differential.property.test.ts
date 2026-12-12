@@ -174,10 +174,11 @@ function legalPlaysAgree(engine: Engine) {
       assert.deepEqual(refused, [], "the engine refuses plays the model offers");
       const legalCards = new Set(plays.flat());
       const silentOnly = new Set(silent.flat().filter((id) => !legalCards.has(id)));
-      const engineCards = [...engine.cardIdsInLegalPlays(toEngine(hand), demand)].filter((id) => !silentOnly.has(id));
-      assert.deepEqual(engineCards.sort(), [...legalCards].sort(), "the cards some legal play holds");
+      const engineCards = [...engine.cardIdsInLegalPlays(toEngine(hand), demand)];
+      assert.deepEqual([...legalCards].filter((id) => !engineCards.includes(id)).sort(), [], "the cards some legal play holds: missing");
+      assert.deepEqual(engineCards.filter((id) => !legalCards.has(id) && !silentOnly.has(id)).sort(), [], "the cards some legal play holds: extra");
       const offeredCards = new Set(offered.flat());
-      if (engineCards.some((id) => !offeredCards.has(id))) seen.add("a legal card no offered play holds");
+      if (engineCards.some((id) => !offeredCards.has(id) && legalCards.has(id))) seen.add("a legal card no offered play holds");
     },
     NUM_RUNS * 5
   );
@@ -416,7 +417,7 @@ const PLANTED: [string, Engine, (engine: Engine) => void, RegExp][] = [
   ["a 2 above the Ace in a straight", twoAboveAce, classificationAgrees, /^(?=.*\b2_)(?=.*\bA_).*: the combination it is/],
   ["a bomb beating a royal straight", bombOnRoyal, beatsAgrees, /^whether (\w+_\w+,?){4} beats/],
   ["a bomb beating a royal straight", bombOnRoyal, legalPlaysAgree, /the engine offers plays the model refuses/],
-  ["one card per rank", oneCardPerRank, legalPlaysAgree, /the cards some legal play holds/],
+  ["one card per rank", oneCardPerRank, legalPlaysAgree, /the cards some legal play holds: missing/],
   ["a trick closing one pass early", closesOnePassEarly, roundPlayAgrees, /whether pass closed the trick/],
   ["a giveback offering the card just received", givebackKeepsReceived, givebackAgrees, /receiving \w+: the cards offered back/],
   ["a giveback falling back to the lowest card", givebackFallsBackToLowest, givebackAgrees, /receiving \w+: the cards offered back/],
