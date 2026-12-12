@@ -13,13 +13,15 @@ export interface AmbientTrackCalls {
   onGiveUp(): void;
   /** The animation exists and stands where the rig is; called each time a track starts. */
   onStart?(): void;
+  /** True while the drift check should leave the animation alone: the gloss is drawn by the backs while the lamp is live. */
+  holdsOff?(): boolean;
 }
 
 /**
  * Holds the CSS animations of `elements` to the rig while `track` plays: moves them to the rig's place the frame they exist, steers them
  * back when the light is off, holds them while the table is halted, and gives up a track that never starts. A null `track` is none.
  */
-export function useAmbientTrack(elements: () => Element[], track: EndTrack | null, tracks: Pick<GlossTracks, "rig" | "live" | "halted" | "onHalt">, calls: AmbientTrackCalls): void {
+export function useAmbientTrack(elements: () => Element[], track: EndTrack | null, tracks: Pick<GlossTracks, "rig" | "halted" | "onHalt">, calls: AmbientTrackCalls): void {
   const latest = useRef({ elements, calls });
   useLayoutEffect(() => {
     latest.current = { elements, calls };
@@ -53,7 +55,7 @@ export function useAmbientTrack(elements: () => Element[], track: EndTrack | nul
     // The rig steps at most `MAX_DT` a frame, so a page that stalls runs it behind the clock the animation keeps: hold them together.
     const check = setInterval(() => {
       const first = elementsNow()[0];
-      if (!started || !first || tracks.live() || tracks.halted()) return;
+      if (!started || !first || latest.current.calls.holdsOff?.() || tracks.halted()) return;
       const next = steering(track, ambientPlace(first), tracks.rig.clock());
       if (next.kind === "rebake") latest.current.calls.onRebake();
       else if (next.kind === "steer") steer({ place: next.place });

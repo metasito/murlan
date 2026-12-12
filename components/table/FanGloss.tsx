@@ -81,7 +81,7 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
     reduceMotion || gaveUp ? null : track,
     tracks,
     // A track that never starts is given up, as the felt's end B is: the backs draw their own, rather than rebaking every check for ever.
-    { onRebake: tracks.rebake, onGiveUp: () => setGaveUp(true) }
+    { onRebake: tracks.rebake, holdsOff: tracks.live, onGiveUp: () => setGaveUp(true) }
   );
 
   const radius = CardGloss.spot.radius * s;
