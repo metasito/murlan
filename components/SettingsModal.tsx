@@ -16,6 +16,7 @@ import { useBanner, useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
 import NotificationBanner from "@/components/NotificationBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { isTableRoute } from "@/components/tableFrame";
 import { Slider } from "@/components/Slider";
 import { volumeText } from "@/lib/audioLevel";
 import { Toggle } from "@/components/Toggle";
@@ -493,7 +494,7 @@ export function SettingsModal({ visible, onClose }: Props) {
         </View>
         {/* A Modal is its own stacking context, so the root banners cannot
             paint over it. */}
-        <NotificationBanner notification={notification} onDismiss={dismissNotification} />
+        <NotificationBanner notification={notification} onDismiss={dismissNotification} onTable={isTableRoute(pathname)} />
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
         <OfflineBanner overTable />
       </GestureHandlerRootView>

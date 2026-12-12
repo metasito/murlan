@@ -67,7 +67,7 @@ import { useEasedPadTop } from "@/components/MenuLayout";
 import { SLIDE_DURATION, TOP_GAP } from "@/components/NotificationBanner";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { SettingsModal } from "@/components/SettingsModal";
-import { Wordmark } from "@/components/Wordmark";
+import { LOGO_ASPECT, Wordmark } from "@/components/Wordmark";
 import { A11yStatus, a11yHidden, a11yState } from "@/lib/a11y";
 import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
 
@@ -249,6 +249,11 @@ function HomeHero({
 
 const TILE_DISC = 48;
 const TILE_MIN_H = 104;
+// A window this short has no room for full tiles beside a raised banner: the tiles are what gives.
+const COMPACT_BELOW_H = 480;
+const COMPACT_RATIO = 0.75;
+const TILE_DISC_COMPACT = TILE_DISC * COMPACT_RATIO;
+const TILE_MIN_H_COMPACT = TILE_MIN_H * COMPACT_RATIO;
 
 const ACCOUNT_DESTINATION = { friends: "/(online)", online: "/(online)/quickmatch" } as const;
 
@@ -275,6 +280,8 @@ function HomeModeTile({
   const { style: pressed, press } = usePressScale();
   const unreachable = offlineReason !== undefined;
   const locked = reason !== undefined || unreachable;
+  const { width, height } = useOrientedWindow();
+  const compact = width > height && height < COMPACT_BELOW_H;
 
   return (
     <Animated.View style={[styles.tileSlot, entrance, pressed]}>
@@ -290,7 +297,7 @@ function HomeModeTile({
         {...a11yState({ role: "button", disabled: unreachable })}
         style={pressDim(styles.tile)}
       >
-        <MenuCard muted={locked} style={styles.tileCard} contentStyle={styles.tileContent}>
+        <MenuCard muted={locked} style={styles.tileCard} contentStyle={compact ? { ...styles.tileContent, ...styles.tileContentCompact } : styles.tileContent}>
           {locked ? (
             <View style={styles.tileLock} {...a11yHidden()}>
               <Ionicons
@@ -301,7 +308,7 @@ function HomeModeTile({
               />
             </View>
           ) : null}
-          <View style={[styles.tileDisc, locked && styles.tileDiscLocked]} {...a11yHidden()}>
+          <View style={[styles.tileDisc, compact && styles.tileDiscCompact, locked && styles.tileDiscLocked]} {...a11yHidden()}>
             <Ionicons
               name={icon}
               size={IconSize.l}
@@ -675,6 +682,9 @@ export default function HomeScreen() {
   const bannerBottom = useBannerBottom();
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [activeRoom, setActiveRoom] = useState(false);
+  // Sizes only: the logo is the one piece of portrait home that can give up height, so it takes what the play block leaves.
+  const [bodyH, setBodyH] = useState(0);
+  const [blockH, setBlockH] = useState(0);
   // Re-read on focus rather than from a context: `OnlineGameContext` holds the
   // table and unmounts with the `(online)` route, so the only moment home can
   // trust is the one it is looked at.
@@ -834,9 +844,12 @@ export default function HomeScreen() {
 
   const nav = <HomeNav onSettings={openSettings} step={STEP_TILES + menu.tiles.length} />;
 
+  const portraitRoom = bodyH > 0 && blockH > 0 ? (bodyH - blockH - Spacing.lg) * LOGO_ASPECT : Infinity;
+  const portraitWordmarkW = Math.max(WORDMARK_W_MIN, Math.min(WORDMARK_W, windowWidth - 2 * Spacing.xl, portraitRoom));
+
   const wordmark = (
     <Animated.View style={[titleStyle, styles.wordmarkRow]}>
-      <Wordmark width={isLandscape ? WORDMARK_W_LANDSCAPE : Math.min(WORDMARK_W, windowWidth - 2 * Spacing.xl)} />
+      <Wordmark width={isLandscape ? WORDMARK_W_LANDSCAPE : portraitWordmarkW} />
       {__DEV__ && (
         <View style={styles.devBadge}>
           <Text style={styles.devBadgeText}>DEV</Text>
@@ -902,9 +915,10 @@ export default function HomeScreen() {
         style={styles.portraitBody}
         contentContainerStyle={styles.portraitBodyContent}
         showsVerticalScrollIndicator={false}
+        onLayout={(e) => setBodyH(e.nativeEvent.layout.height)}
       >
         {wordmark}
-        <View style={styles.playBlock}>
+        <View style={styles.playBlock} onLayout={(e) => setBlockH(e.nativeEvent.layout.height)}>
           {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
           {hero}
           {offline && <HomeOfflineBanner />}
@@ -929,6 +943,7 @@ const STEP_TILES = 3;
 // The logo's width: the one thing on the screen that is not text to read.
 const WORDMARK_W = 330;
 const WORDMARK_W_LANDSCAPE = 200;
+const WORDMARK_W_MIN = 140;
 const HAIRLINE = 1;
 const BADGE_SIZE = 18;
 const CARD_EDGE = 1.5;
@@ -1010,6 +1025,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.sm,
   },
+  tileContentCompact: { minHeight: TILE_MIN_H_COMPACT, gap: Spacing.xs, paddingVertical: Spacing.sm },
+  tileDiscCompact: { width: TILE_DISC_COMPACT, height: TILE_DISC_COMPACT },
   tileLock: { position: "absolute", top: Spacing.cosy, right: Spacing.cosy },
   tileDisc: {
     width: TILE_DISC,
@@ -1074,8 +1091,7 @@ const styles = StyleSheet.create({
   playColumnContent: {
     flexGrow: 1,
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   playGroup: { flexGrow: 1, justifyContent: "center", gap: Spacing.cosy },
 
