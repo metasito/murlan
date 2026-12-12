@@ -18,7 +18,7 @@ import {
   type CardBackId,
   type TableFeltId,
 } from "@/lib/cosmetics";
-import { Colors, Font, FontSize, IconSize, Opacity, Radius, Selected, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, pressDim, Radius, Selected, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 /**
  * The card back is drawn by `CardView` itself rather than by a swatch that
@@ -53,7 +53,7 @@ function Option({
         uiFeedback("selection");
         onPress();
       }}
-      style={({ pressed }) => [styles.option, pressed && styles.pressed]}
+      style={pressDim(styles.option)}
       {...a11yState({ role: "radio", selected })}
       accessibilityLabel={label}
     >
@@ -165,7 +165,6 @@ const styles = StyleSheet.create({
     alignItems: "stretch",
     gap: Spacing.slim,
   },
-  pressed: { opacity: Opacity.pressed },
   frame: {
     borderRadius: Radius.md,
     borderWidth: Selected.borderWidth,

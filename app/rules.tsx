@@ -14,7 +14,7 @@ import Animated, {
   ReduceMotion,
 } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, Font, FontSize, IconSize, motionMs, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, motionMs, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
@@ -102,7 +102,7 @@ function FAQItem({ item, isLast, index }: { item: FAQ; isLast: boolean; index: n
     <View style={[styles.faqItem, isLast && styles.faqItemLast]}>
       <Pressable
         onPress={toggleOpen}
-        style={styles.faqQuestion}
+        style={pressDim(styles.faqQuestion)}
         accessibilityLabel={item.question}
         {...a11yState({ role: "button", expanded: open })}
         hitSlop={Spacing.xs}

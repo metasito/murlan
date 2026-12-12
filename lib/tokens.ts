@@ -1,7 +1,7 @@
 // Design tokens. No runtime react-native import, so this is loadable outside a
 // bundler (tests import it directly). `theme.ts` re-exports everything here and
 // adds the platform-aware Shadow.
-import type { TextStyle, ViewStyle } from "react-native";
+import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const channels = hex.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
@@ -498,6 +498,11 @@ export const Opacity = {
   pressed: 0.8,
   disabled: 0.4,
 };
+
+/** A Pressable's `style` that dims it to `Opacity.pressed` while held; the press feedback of a control with no face of its own. */
+export const pressDim =
+  (...base: StyleProp<ViewStyle>[]) =>
+  ({ pressed }: { pressed: boolean }): StyleProp<ViewStyle> => [...base, pressed && { opacity: Opacity.pressed }];
 
 /**
  * Which band a view paints in.

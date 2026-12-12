@@ -7,7 +7,7 @@ import React from "react";
 import { Pressable, StyleSheet } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, IconSize, type IconStep, Opacity, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, IconSize, type IconStep, Opacity, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 
 /**
@@ -40,12 +40,7 @@ export function IconButton({
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [
-        styles.box,
-        style,
-        disabled && { opacity: Opacity.disabled },
-        pressed && !disabled && { opacity: Opacity.pressed },
-      ]}
+      style={pressDim(styles.box, style, disabled && { opacity: Opacity.disabled })}
       accessibilityLabel={label}
       testID={testID}
       {...a11yState({ role: "button", disabled })}
