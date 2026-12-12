@@ -101,40 +101,59 @@ const rectsOf = (page: Page, selector: string) =>
 type Box = { l: number; t: number; r: number; b: number };
 const overlap = (a: Box, b: Box) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > SLACK && Math.min(a.b, b.b) - Math.max(a.t, b.t) > SLACK;
 
+async function expectReadable(page: Page): Promise<void> {
+  const cards = await measure(page);
+  expect(cards.length, "the seeded hand is a full one").toBe(FULL_HAND);
+  for (const c of cards) {
+    expect(c.lostIndex, `${c.label}: its index is covered or taken by another card at`).toEqual([]);
+    expect(c.stripW, `${c.label}: its strip is ${c.stripW}px, narrower than its ${c.indexW.toFixed(1)}px index`).toBeGreaterThanOrEqual(c.indexW - SLACK);
+    expect(c.stripH, `${c.label}: its strip is ${c.stripH}px tall`).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN - SLACK);
+  }
+  expect(
+    await page.getByTestId("hand-window").evaluate((el) => getComputedStyle(el).overflow),
+    "the row scrolls, so part of the hand is out of sight"
+  ).toBe("visible");
+}
+
+/** The hand's share of the screen, and nothing of the table under it. */
+async function expectTableSeen(page: Page, phone: { height: number }, minBoxes: number): Promise<void> {
+  const hand = await rectsOf(page, `${HAND_ZONE} [data-testid="card-box"]`);
+  const top = Math.min(...hand.map((r) => r.t));
+  expect((phone.height - top) / phone.height, `the hand reaches up to ${top.toFixed(0)}px`).toBeLessThan(HAND_HEIGHT_SHARE);
+  const table = [
+    ...(await rectsOf(page, `${TABLE} [data-testid="pile-card"]`)),
+    ...(await rectsOf(page, `${TABLE} [data-testid="seat-ring"]`)),
+    ...(await rectsOf(page, `${TABLE} [data-testid="seat-name"]`)),
+    ...(await rectsOf(page, `${TABLE} [data-testid="seat-back"]`)),
+  ];
+  expect(table.length, "neither the pile nor the seats were found").toBeGreaterThanOrEqual(minBoxes);
+  const covered = table.filter((t) => hand.some((c) => overlap(c, t)));
+  expect(covered, "the hand covers part of the pile or a seat").toEqual([]);
+}
+
 for (const phone of LANDSCAPE) {
-  test(`every card of a full hand is readable, reachable and leaves the table seen — ${phone.name}`, async ({ page, baseURL }) => {
+  test(`every card of a full hand is readable, reachable and leaves the table seen, on turn — ${phone.name}`, async ({ page, baseURL }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: phone.width, height: phone.height });
     await openSeededGame(page, baseURL!, 4, FULL_HAND, 0, true);
     await atRest(page, HAND_ZONE);
-
-    const cards = await measure(page);
-    expect(cards.length, "the seeded hand is a full one").toBe(FULL_HAND);
-    for (const c of cards) {
-      expect(c.lostIndex, `${c.label}: its index is covered or taken by another card at`).toEqual([]);
-      expect(c.stripW, `${c.label}: its strip is ${c.stripW}px, narrower than its ${c.indexW.toFixed(1)}px index`).toBeGreaterThanOrEqual(c.indexW - SLACK);
-      expect(c.stripH, `${c.label}: its strip is ${c.stripH}px tall`).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN - SLACK);
-    }
-    expect(
-      await page.getByTestId("hand-window").evaluate((el) => getComputedStyle(el).overflow),
-      "the row scrolls, so part of the hand is out of sight"
-    ).toBe("visible");
+    await expectReadable(page);
 
     expect(await playAnyLegal(page), "no legal opening play was found").not.toBeNull();
     await expect(page.locator(HAND_CARDS)).toHaveCount(FULL_HAND - 1);
     await atRest(page, TABLE);
-    const hand = await rectsOf(page, `${HAND_ZONE} [data-testid="card-box"]`);
-    const top = Math.min(...hand.map((r) => r.t));
-    expect((phone.height - top) / phone.height, `the hand reaches up to ${top.toFixed(0)}px`).toBeLessThan(HAND_HEIGHT_SHARE);
-    const table = [
-      ...(await rectsOf(page, `${TABLE} [data-testid="pile-card"]`)),
-      ...(await rectsOf(page, `${TABLE} [data-testid="seat-ring"]`)),
-      ...(await rectsOf(page, `${TABLE} [data-testid="seat-name"]`)),
-      ...(await rectsOf(page, `${TABLE} [data-testid="seat-back"]`)),
-    ];
-    expect(table.length, "neither the pile nor the seats were found").toBeGreaterThan(3);
-    const covered = table.filter((t) => hand.some((c) => overlap(c, t)));
-    expect(covered, "the hand covers part of the pile or a seat").toEqual([]);
+    // Three seats' rings, names and fans, and the card just played.
+    await expectTableSeen(page, phone, 10);
+  });
+
+  // The far hand is the smaller one, and the turn is somebody else's three times in four.
+  test(`every card of a full hand is readable and leaves the table seen, off turn — ${phone.name}`, async ({ page, baseURL }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: phone.width, height: phone.height });
+    await openSeededGame(page, baseURL!, 4, FULL_HAND, 1, true);
+    await atRest(page, HAND_ZONE);
+    await expectReadable(page);
+    await expectTableSeen(page, phone, 9);
   });
 }
 
