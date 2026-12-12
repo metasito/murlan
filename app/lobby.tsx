@@ -234,7 +234,7 @@ export default function LobbyScreen() {
               {configSection}
             </ScrollView>
           </View>
-          <View style={styles.landscapeRightCol}>
+          <View style={styles.landscapeRightCol} testID="lobby-right-col">
             <ScrollView contentContainerStyle={styles.landscapeRightScroll} showsVerticalScrollIndicator={false}>
               {playerListSection}
             </ScrollView>

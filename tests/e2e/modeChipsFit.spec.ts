@@ -4,7 +4,7 @@
 // orientations of the smallest handset.
 
 import { test, expect } from "./fixtures";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { chipName, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { PHONES } from "./helpers/phones";
 import { offlineSave, seedSave } from "./helpers/offlineSeed";
@@ -72,6 +72,19 @@ async function chipFit(page: Page, words: string[]) {
     });
   }
   return found;
+}
+
+/** Whether the element, scrolled to nowhere, lies partly outside the window or a box that clips it. */
+function outsideFirstView(target: Locator) {
+  return target.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const boxes = [{ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }];
+    for (let a = el.parentElement; a; a = a.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(a);
+      if (overflowX !== "visible" || overflowY !== "visible") boxes.push(a.getBoundingClientRect().toJSON());
+    }
+    return boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1);
+  });
 }
 
 async function expectWholeWords(page: Page, words: string[], where: string, orientations = Object.keys(ORIENTATIONS) as (keyof typeof ORIENTATIONS)[]) {
@@ -190,16 +203,17 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
       // Nothing is scrolled to: a chip a player must scroll to, with no cue that it scrolls, is not shown.
       await expect(async () => {
         for (const word of words) {
-          const outside = await page.getByRole("radio", { name: chipName(word) }).evaluate((el) => {
-            const r = el.getBoundingClientRect();
-            const boxes = [{ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }];
-            for (let a = el.parentElement; a; a = a.parentElement) {
-              const { overflowX, overflowY } = getComputedStyle(a);
-              if (overflowX !== "visible" || overflowY !== "visible") boxes.push(a.getBoundingClientRect().toJSON());
-            }
-            return boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1);
-          });
+          const outside = await outsideFirstView(page.getByRole("radio", { name: chipName(word) }));
           expect(outside, `${name} ${orientation}: "${word}" is not whole in the first view`).toBe(false);
+        }
+        if (orientation === "landscape") {
+          // The right column was narrowed to make room: its player rows' controls and the start button must still fit.
+          const controls = page.locator('[data-testid="lobby-right-col"]').locator('[role="radio"], [role="button"], button, input');
+          await controls.first().waitFor();
+          for (let i = 0; i < (await controls.count()); i++) {
+            const label = (await controls.nth(i).getAttribute("aria-label")) ?? `control ${i}`;
+            expect(await outsideFirstView(controls.nth(i)), `${name} ${orientation}: right column "${label}" is not whole in the first view`).toBe(false);
+          }
         }
       }).toPass({ timeout: 10_000 });
 
