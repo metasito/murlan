@@ -268,11 +268,11 @@ export default function LobbyScreen() {
 const styles = StyleSheet.create({
   landscapeBody: { flex: 1, flexDirection: "row" },
   landscapeLeftCol: {
-    width: "42%",
+    width: "50%",
     borderRightWidth: 1,
     borderRightColor: Colors.border,
   },
-  landscapeLeftScroll: { padding: Spacing.md, gap: Spacing.roomy },
+  landscapeLeftScroll: { padding: Spacing.sm, gap: Spacing.md },
   landscapeRightCol: { flex: 1, flexDirection: "column" },
   landscapeRightScroll: { padding: Spacing.md, gap: Spacing.md },
   landscapeStartWrap: {
