@@ -16,6 +16,7 @@ import { useOfflineDriver } from "@/context/offlineDriver";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { GameTable } from "@/components/GameTable";
 import { TurnClockRow } from "@/components/TurnClockRow";
+import { e2e } from "@/lib/e2eConfig";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
@@ -48,6 +49,7 @@ export default function GameScreen() {
       matchWinners={match.winners}
       placementPoints={lastPlacementPoints}
       matchScore={{ scores: match.scores, target: match.target, single: match.length === "single" }}
+      matchRating={e2e.matchRating}
       matchActions={{
         onHome: () => {
           uiFeedback("light");

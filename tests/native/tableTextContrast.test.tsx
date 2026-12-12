@@ -14,7 +14,7 @@ import { describe, jest, test } from "@jest/globals";
 import { minimatch } from "minimatch";
 import { Platform, StyleSheet } from "react-native";
 import { CardFaceGradient, Colors, FeltGradients, Gradient } from "../../lib/tokens.ts";
-import { SUIT_COLORS } from "../../components/CardView";
+import { FOUR_COLOUR_SUIT_COLORS, SUIT_COLORS } from "../../components/CardView";
 import { contrastRatio } from "../../lib/contrast.ts";
 import { NOTICE_FACES } from "../../components/table/noticeModel.ts";
 import { loadedAs, OSES, platformVariant, restoreVariants, variantsOf, variantTargets, type OS, type Variants } from "./harness/platformVariants";
@@ -588,7 +588,7 @@ function cardInks(source: ts.SourceFile): Set<string> {
   const leaf = (e: ts.Expression): void => {
     if (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isNonNullExpression(e)) return leaf(e.expression);
     if (ts.isConditionalExpression(e)) return [e.whenTrue, e.whenFalse].forEach(leaf);
-    if (ts.isElementAccessExpression(e) && e.expression.getText() === "SUIT_COLORS") return void Object.values(SUIT_COLORS).forEach((c) => inks.add(c));
+    if (ts.isElementAccessExpression(e) && e.expression.getText() === "suitColors") return void [...Object.values(SUIT_COLORS), ...Object.values(FOUR_COLOUR_SUIT_COLORS)].forEach((c) => inks.add(c));
     if (ts.isPropertyAccessExpression(e) && e.expression.getText() === "Colors" && typeof (Colors as Record<string, unknown>)[e.name.text] === "string") {
       return void inks.add((Colors as Record<string, string>)[e.name.text]!);
     }

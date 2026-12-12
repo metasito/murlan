@@ -2,7 +2,7 @@
 // moves one re-records it (docs/agents/suites.md § The approved look) and the owner approves the new picture.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { botMove, heldTurnTable, matchLostTable, matchWonTable, playLowest, roundLostTable, roundWonTable, STAGE } from "./helpers/seededTables";
+import { botMove, heldTurnTable, matchLostRatedTable, matchLostTable, matchWonTable, playLowest, roundLostTable, roundWonTable, STAGE } from "./helpers/seededTables";
 import { UNLIT_AIR } from "./helpers/tableTrace";
 import { installVirtualClock, stepFrames, STEP_MS, stepUntil } from "./helpers/virtualClock";
 
@@ -28,6 +28,7 @@ const PICTURES: { name: string; open: (page: Page, baseURL: string) => Promise<v
   { name: "match-won", open: matchWonTable, move: botMove },
   // Gent's dimmed card backs round either way by 1 of 255, run to run: 0.0038 is the smallest threshold that allows it.
   { name: "match-lost", open: matchLostTable, move: playLowest(1), threshold: 0.0038 },
+  { name: "match-lost-rated", open: matchLostRatedTable, move: playLowest(1), threshold: 0.0038 },
 ];
 
 for (const { name, open, move, frames = SETTLE, threshold = 0 } of PICTURES) {

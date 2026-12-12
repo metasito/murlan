@@ -125,6 +125,9 @@ export const Colors = {
   heart:        '#C8102E',
   diamond:      '#C8102E',
   club:         '#1A1A1A',
+  // The optional four-colour deck's two extra inks (settings.fourColourSuits).
+  diamondBlue:  '#0D47A1',
+  clubGreen:    '#256B28',
 
   // What a shadow is cast in. `Shadow.*` (lib/theme.ts) is the same colour
   // pre-applied; this is for the shadows whose radius scales with the card.
@@ -405,9 +408,18 @@ export const Garnet = {
  */
 export const Gradient = {
   menuButton: [Colors.goldLight, Colors.gold, Colors.goldDark],
+  menuButtonPressed: [Colors.gold, Colors.goldDark, Colors.goldDim],
   playButton: [Colors.goldLit, Colors.gold, Colors.goldDark],
   menuCard: [Colors.feltLight, Colors.felt, Colors.feltDark],
   garnet: [Garnet.lip, Garnet.face, Garnet.deep, Garnet.base],
+} as const;
+
+/** A button face while a finger is down, by variant: the menu's buttons and the match board's keys. */
+export const PressedFace = {
+  primary: { backgroundColor: Colors.goldDark },
+  secondary: { backgroundColor: Colors.goldMuted, borderColor: Colors.goldLight },
+  danger: { backgroundColor: Colors.dangerDim },
+  ghost: { backgroundColor: Colors.goldGhost },
 } as const;
 
 
