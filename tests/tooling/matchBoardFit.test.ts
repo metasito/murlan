@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadFont, shapeRun } from "../../scripts/build-text-metrics.mjs";
 import { SUPPORTED_LOCALES, catalogs, translate, type Locale, type TranslationKey } from "../../shared/i18n.ts";
+import { USERNAME_MAX } from "../../shared/username.ts";
 import { FontSize, Tracking } from "../../lib/tokens.ts";
 import { tableFontSize, tableScale } from "../../components/cardFaceModel.ts";
 import { BOARD_H, BOARD_PX, HEADER_PX, pillUnit, scorePillHeader } from "../../components/table/scorePillModel.ts";
@@ -26,11 +27,11 @@ const TARGETS = [11, 16, 21, 26, 31, 41, 51];
 const UNITS = [320, 360, 390, 412, 600, 900].map((edge) => pillUnit(tableScale({ width: edge * 2, height: edge })));
 
 /** A run's width at unit `u`: its glyphs at the table's floored size, and the tracking each character carries. */
-function width(face: Face, text: string, size: number, u: number, upper = false): number {
+function width(face: Face, text: string, size: number, u: number, upper = false, trackingPx = size * Tracking.caps): number {
   const { face: f, font } = fonts[face];
   const shown = upper ? text.toLocaleUpperCase() : text;
   const units = shapeRun(font, shown, false).reduce((sum, g) => sum + (g.advance ?? 0), 0);
-  const w = (units / f.upem) * tableFontSize(size, u) + [...shown].length * size * Tracking.caps * u;
+  const w = (units / f.upem) * tableFontSize(size, u) + [...shown].length * trackingPx * u;
   assert.ok(shown === "" || w > 0, `"${shown}" shaped to no width: the font or its glyphs are missing`);
   return w;
 }
@@ -80,7 +81,11 @@ function winnerLineOverflows(locale: Locale, u: number, joined: boolean): string
   const over: string[] = [];
   const fits = (what: string, w: number) => { if (w > BOARD_PX.box * u) over.push(`${locale} u=${u.toFixed(2)} ${what}: ${w.toFixed(1)} of ${(BOARD_PX.box * u).toFixed(1)}`); };
   for (const k of ["matchBoard.youWon", "result.matchOverTitle", "result.matchDrawTitle"] as const) fits(k, small("semi", t(k), u));
-  for (const name of winnerNames(t)) fits(`winsName ${name}`, small("semi", t("matchBoard.winsName", { name }), u));
+  const line = (text: string) => width("bold", text, FontSize.lg, u, false, Tracking.title);
+  for (const name of winnerNames(t)) fits(`winsName ${name}`, line(t("matchBoard.winsName", { name })));
+  // The verb is never cut: a name of the longest length shrinks to an ellipsis, and the line around it still fits.
+  fits(`winsName ellipsed, for a name of ${USERNAME_MAX} characters`, line(t("matchBoard.winsName", { name: "…" })));
+  assert.ok(t("matchBoard.winsName", { name: "x" }) !== t("matchBoard.winsName", { name: "" }), "the kicker has no name slot");
   for (const place of [1, 2, 3, 4] as const) {
     fits(`finished ${place}`, small("semi", t("matchBoard.finished", { position: t(`result.position${place}`), total: 4 }), u));
   }

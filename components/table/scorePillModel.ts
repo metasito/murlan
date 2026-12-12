@@ -25,13 +25,14 @@ const BOARD_ROW_SCALE = 1.2;
 
 export const PILL_ROW = { x: 8, y: 26, step: 24, w: 220, h: 22 };
 const BOARD_ROW = { x: 162, y: 46, step: 38 };
-/** The board's buttons: under the winner box, from the rows' left edge. */
-export const BOARD_ACTIONS_AT = { x: BOARD_ROW.x, y: 200 };
 /** The widths the board's and the header's words must fit (`tests/tooling/matchBoardFit.test.ts`), in mockup px. */
 export const BOARD_PX = {
   box: 150, ring: 40, between: 5, ratingSlot: 140, ratingAround: 7, ratingGap: 5,
-  actionsW: 264, btnPadH: 18, btnGap: 10, voteMarkGap: 6, btnBorder: 1,
+  btnH: 40, actionsW: 264, btnPadH: 18, btnGap: 10, voteMarkGap: 6, btnBorder: 1,
 };
+
+/** The board's buttons: from the rows' left edge, the air under them the board's own bottom margin. */
+export const BOARD_ACTIONS_AT = { x: BOARD_ROW.x, y: BOARD_H - BOARD_PX.btnH - 12 };
 
 export const HEADER_PX = { between: 6, chevW: 7 };
 
