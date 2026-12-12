@@ -22,6 +22,7 @@ import { FoilGlint } from "@/components/table/FoilGlint";
 import type { OwnedRects } from "@/components/table/useCardRects";
 import { cardBackId, getCardBack, useCardBackId, type CardBackId } from "@/lib/cosmetics";
 import { useTranslation } from "@/lib/i18n";
+import { useTableChoices } from "@/context/SettingsContext";
 import { cardSpokenName } from "@/lib/cardNames";
 import {
   CARD_BACK_H,
@@ -57,6 +58,16 @@ export const SUIT_COLORS: Record<Suit, string> = {
   diamonds: Colors.diamond,
   clubs: Colors.club,
 };
+
+export const FOUR_COLOUR_SUIT_COLORS: Record<Suit, string> = {
+  ...SUIT_COLORS,
+  diamonds: Colors.diamondBlue,
+  clubs: Colors.clubGreen,
+};
+
+export function useSuitColors(): Record<Suit, string> {
+  return useTableChoices().fourColourSuits ? FOUR_COLOUR_SUIT_COLORS : SUIT_COLORS;
+}
 
 
 // ─── Suit marks ───────────────────────────────────────────────────────────────
@@ -334,6 +345,7 @@ function CardViewBase({
   a11yActionKeys,
 }: CardViewProps) {
   const { t } = useTranslation();
+  const suitColors = useSuitColors();
   const selectedHint = useA11yHint(
     decorative ? undefined : (hint ?? (selected ? t("cardView.selectedA11yHint") : undefined))
   );
@@ -389,7 +401,7 @@ function CardViewBase({
     : { fontSize: rankFont, lineHeight: rankFont, width: w * INDEX_TEXT_W, top: inset };
   const color = card.isJoker
     ? card.rank === "joker_colored" ? Colors.heart : Colors.cardInk
-    : card.suit ? SUIT_COLORS[card.suit] : Colors.spade;
+    : card.suit ? suitColors[card.suit] : Colors.spade;
 
   // react-native-web forwards `onKeyDown` straight to the DOM, and forwards
   // `accessibilityActions` nowhere at all — so on web this is the only

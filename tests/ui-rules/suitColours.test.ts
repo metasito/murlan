@@ -90,15 +90,15 @@ describe("suit ink is distinguishable, including under colour-vision deficiency"
     });
   }
 
-  test("a four-colour deck with a green club would be a regression, not a fix", () => {
+  test("the optional four-colour deck is not the default: red against green is the pair a deuteranope cannot separate", () => {
     // Recorded rather than argued: the standard four-colour deck (red hearts,
     // blue diamonds, green clubs, black spades) puts red against green, which
     // is precisely the pair a deuteranope cannot separate.
     const fourColour = {
-      spade: "#1A1A1A",
-      heart: "#C8102E",
-      diamond: "#1565C0",
-      club: "#2E7D32",
+      spade: Colors.spade,
+      heart: Colors.heart,
+      diamond: Colors.diamondBlue,
+      club: Colors.clubGreen,
     };
     const names = Object.keys(fourColour) as (keyof typeof fourColour)[];
     let worst = Infinity;
