@@ -316,7 +316,9 @@ const styles = StyleSheet.create({
   },
   playerLadder: {
     flexGrow: 1,
+    flexShrink: 1,
     flexBasis: LADDER_MIN,
+    maxWidth: "100%",
   },
   playerName: {
     fontFamily: Font.rajdhaniBold,
