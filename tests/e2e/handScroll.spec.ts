@@ -97,7 +97,7 @@ async function finger(
   await page.waitForTimeout(400);
 }
 
-async function openBigHand(page: Page, baseURL: string, seats = 3, cards = MAX_HAND): Promise<HandCard[]> {
+async function openBigHand(page: Page, baseURL: string, seats: 2 | 3 | 4 = 3, cards = MAX_HAND): Promise<HandCard[]> {
   await page.setViewportSize(VIEWPORT);
   await openSeededGame(page, baseURL, seats, cards);
   await page.locator(TABLE).waitFor({ timeout: 30_000 });
