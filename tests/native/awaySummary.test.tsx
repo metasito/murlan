@@ -1,4 +1,5 @@
-// A reclaimed seat is told what the bot did with it while the player was away (#2190).
+// A reclaimed seat is told what the bot did with it while the player was away (#2190), under the
+// table's pile while the table is in view, never over the seat across (#2283).
 import { describe, it, expect } from '@jest/globals';
 import { renderAppHook } from './harness/renderApp';
 import { room } from './harness/wire';
@@ -6,7 +7,7 @@ import type { FakeSocket } from './mocks/socketIo';
 
 import type { AwaySummary, WireGameState } from '@/shared/protocol';
 import { useOnlineGame } from './onlineSurface';
-import { useBanner } from '@/context/NotificationContext';
+import { noticeSurface, useBanner, useTableNotice, type NotificationData } from '@/context/NotificationContext';
 import { aThreePlayed } from '../support/game';
 
 const ROOM = room({
@@ -40,34 +41,59 @@ const TABLE: WireGameState = {
   turnRemainingMs: 30_000,
 };
 
-const bannerAfter = async (summary: AwaySummary) => {
-  const view = await renderAppHook(() => ({ game: useOnlineGame(), banner: useBanner().notification }), {
-    user: { id: 'u1', username: 'Ana' },
-    online: true,
-    connected: true,
-  });
+/** Where the summary lands, with a table in view or none. */
+const summaryAfter = async (summary: AwaySummary, tableInView = false) => {
+  const view = await renderAppHook(
+    () => ({ game: useOnlineGame(), banner: useBanner().notification, table: useTableNotice(tableInView).notice }),
+    { user: { id: 'u1', username: 'Ana' }, online: true, connected: true }
+  );
   const live: FakeSocket = view.socket();
   await live.deliver('room:state', ROOM);
   await live.deliver('game:state', TABLE, () => {});
   await live.deliver('game:away_summary', summary);
-  const banner = view.result.current.banner;
+  const { banner, table } = view.result.current;
   await view.unmount();
-  return banner;
+  return { banner, table };
 };
 
 describe('the summary of a seat reclaimed from a bot', () => {
   it('names the rounds decided and the points scored, and nothing that did not change', async () => {
-    const banner = await bannerAfter({ rounds: 1, points: 3, cards: 0 });
-    expect(banner).toMatchObject({ title: 'While you were away', message: 'Match points: +3 · 1 round played this match' });
+    const { banner } = await summaryAfter({ rounds: 1, points: 3, cards: 0 });
+    expect(banner).toMatchObject({ title: 'While you were away', message: '+3 pts · 1 round played' });
   });
 
   it('names the cards the bot played from the hand handed back', async () => {
-    const banner = await bannerAfter({ rounds: 0, points: 0, cards: 1 });
-    expect(banner?.message).toBe('The bot played 1 card this round');
+    const { banner } = await summaryAfter({ rounds: 0, points: 0, cards: 1 });
+    expect(banner?.message).toBe('Bot played 1 card');
   });
 
   it('puts every change in one line, in plural where it counts more than one', async () => {
-    const banner = await bannerAfter({ rounds: 2, points: 1, cards: 5 });
-    expect(banner?.message).toBe('Match points: +1 · The bot played 5 cards this round · 2 rounds played this match');
+    const { banner } = await summaryAfter({ rounds: 2, points: 1, cards: 5 });
+    expect(banner?.message).toBe('+1 pt · Bot played 5 cards · 2 rounds played');
+  });
+
+  it('is the table’s to say while the table is in view, and raises no banner over it', async () => {
+    const { banner, table } = await summaryAfter({ rounds: 2, points: 1, cards: 5 }, true);
+    expect(banner).toBeNull();
+    expect(table).toMatchObject({ title: 'While you were away', message: '+1 pt · Bot played 5 cards · 2 rounds played' });
+  });
+});
+
+describe('which surface says a notification', () => {
+  const notice = (n: Partial<NotificationData>): NotificationData => ({ type: 'game_info', title: 't', message: 'm', ...n });
+
+  it('gives the table its own news while it is in view, and the banner otherwise', () => {
+    for (const type of ['game_info', 'game_error', 'afk', 'connection'] as const) {
+      expect(noticeSurface(notice({ type }), true)).toBe('table');
+      expect(noticeSurface(notice({ type }), false)).toBe('banner');
+    }
+  });
+
+  it('keeps on the banner what is social, sticky or carries an action, which only the banner can take a tap for', () => {
+    for (const type of ['friend_request', 'friend_accepted', 'game_invite'] as const) {
+      expect(noticeSurface(notice({ type }), true)).toBe('banner');
+    }
+    expect(noticeSurface(notice({ type: 'game_error', sticky: true }), true)).toBe('banner');
+    expect(noticeSurface(notice({ type: 'game_info', onPress: () => {} }), true)).toBe('banner');
   });
 });

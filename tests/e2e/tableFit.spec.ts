@@ -314,18 +314,18 @@ test.describe("the offline clock running out", () => {
   });
 });
 
-// ─── The banner over the table ────────────────────────────────────────────────
+// ─── The table's own news ─────────────────────────────────────────────────────
 //
-// The notification banner is a sibling of the whole navigator, above the table's
-// top bar, so it can cover the turn pill and the countdown at the moment it is
-// explaining them. Online another seat's AFK pass still raises it over the table.
-// A property of two laid-out boxes, which only a browser can measure.
+// Online another seat's AFK pass is the table's to say, under its pile: a banner
+// over the table covered the turn pill, the countdown and the seat across.
+// A property of laid-out boxes, which only a browser can measure.
 
 /** locales/it.ts `server.PLAYER_AFK_AUTO_PASS`, another seat's. */
 const OTHER_SEAT_AFK = "non risponde";
 /** playwright.config.ts `MURLAN_AFK_TIMEOUT_MS`. */
 const SERVER_AFK_MS = 30_000;
 const BANNER = '[data-testid="notification-banner"]';
+const NOTE = '[data-testid="notice-tableNote"]';
 
 interface Box {
   x: number;
@@ -334,7 +334,7 @@ interface Box {
   height: number;
 }
 
-/** The element's box once two samples agree: the banner slides in from off the top. */
+/** The element's box once two samples agree: the note rises into place. */
 async function settledBox(page: Page, selector: string): Promise<Box> {
   const locator = page.locator(selector);
   let previous = null as Box | null;
@@ -351,8 +351,8 @@ async function settledBox(page: Page, selector: string): Promise<Box> {
   return box!;
 }
 
-test.describe("the notification banner over a live table", () => {
-  test("sits below the top bar it is explaining", async ({ browser, baseURL }) => {
+test.describe("another seat's AFK pass over a live table", () => {
+  test("is said under the pile, clear of the top bar and the seat across, with no banner", async ({ browser, baseURL }) => {
     test.setTimeout(240_000);
     const table = await openOnlineTable(browser, baseURL!, {
       playerCount: 2,
@@ -362,21 +362,23 @@ test.describe("the notification banner over a live table", () => {
     try {
       const { page } = table;
       // The viewer leads once the opening gate lets a card through, so only the other seat, which nobody
-      // drives, idles a window into the server's AFK move and raises the banner.
+      // drives, idles a window into the server's AFK move.
       const tableState = page.locator('[data-testid="game-table"]');
       await expect(async () => {
-        if ((await page.locator(BANNER).textContent())?.includes(OTHER_SEAT_AFK)) return;
+        if ((await page.locator(NOTE).first().textContent().catch(() => null))?.includes(OTHER_SEAT_AFK)) return;
         if (((await tableState.getAttribute(TABLE_STATE)) ?? "").startsWith(YOUR_TURN_PREFIX)) await playAnyLegal(page);
-        throw new Error(`no "${OTHER_SEAT_AFK}" banner over the table yet`);
+        throw new Error(`no "${OTHER_SEAT_AFK}" note on the table yet`);
       }).toPass({ timeout: 2 * SERVER_AFK_MS + 30_000, intervals: [500] });
 
-      const bannerBox = await settledBox(page, BANNER);
-      const topBarBox = await settledBox(page, '[data-testid="game-top-bar"]');
-      expect(
-        bannerBox.y,
-        `the banner (${bannerBox.y}…${bannerBox.y + bannerBox.height}) overlaps the table's top bar ` +
-          `(${topBarBox.y}…${topBarBox.y + topBarBox.height}), which carries the turn pill and the countdown`
-      ).toBeGreaterThanOrEqual(topBarBox.y + topBarBox.height);
+      const noteBox = await settledBox(page, NOTE);
+      await expect(page.locator(BANNER), "no banner over the table").not.toContainText(OTHER_SEAT_AFK);
+      for (const testID of ["game-top-bar", "top-seat"]) {
+        const box = await settledBox(page, `[data-testid="${testID}"]`);
+        expect(
+          noteBox.y,
+          `the note (${noteBox.y}…${noteBox.y + noteBox.height}) is not below ${testID} (${box.y}…${box.y + box.height})`
+        ).toBeGreaterThanOrEqual(box.y + box.height);
+      }
     } finally {
       await table.close();
     }

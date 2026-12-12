@@ -5,7 +5,7 @@ import { drawnDisc } from "@/components/seatLayout";
 import { roundEndingOnsets } from "@/lib/timeline/roundEnding";
 import { START_CARD } from "@/lib/game/gameEngine";
 import type { KindTone, NoticeKind } from "../noticeModel";
-import { ErrorToast, PassFloat, RejectFloat } from "./floats";
+import { ErrorToast, PassFloat, RejectFloat, TableNoteFloat } from "./floats";
 import { EmptyHandLine, WaitingLine } from "./tableLines";
 import { HudComboPill, OfflinePill, PileNote, TurnChip } from "./hud";
 import { EndMatchVote, LeftTable, RoundVote } from "./netNotes";
@@ -149,6 +149,20 @@ export const NOTICE_GALLERY = {
     },
   ],
   errorToast: [{ name: "the server refuses a pass", tone: "bad", render: (scale) => <ErrorToast text="Non puoi passare" scale={scale} /> }],
+  tableNote: [
+    {
+      name: "back from away",
+      tone: "neutral",
+      render: (scale) => (
+        <TableNoteFloat note={{ type: "game_info", title: "Ndërsa ishe larg", hold: 4000 }} text="+3 pikë · Boti luajti 4 letra · U luajtën 2 raunde" scale={scale} />
+      ),
+    },
+    {
+      name: "a move that never arrived",
+      tone: "bad",
+      render: (scale) => <TableNoteFloat note={{ type: "game_error", title: "Errore", hold: 4000 }} text="La mossa non è arrivata" scale={scale} />,
+    },
+  ],
   waitingOthers: [{ name: "you went out", tone: "gold", render: (scale) => <WaitingLine scale={scale} /> }],
   emptyHand: [{ name: "your hand played out", tone: "gold", render: (scale) => <EmptyHandLine scale={scale} /> }],
   endMatchVote: [

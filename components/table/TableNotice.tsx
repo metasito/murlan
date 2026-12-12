@@ -105,6 +105,7 @@ export function TableNotice<K extends NoticeKind>({
   room,
   shown = true,
   still = false,
+  hold: readFor,
   children,
 }: {
   kind: K;
@@ -115,6 +116,8 @@ export function TableNotice<K extends NoticeKind>({
   shown?: boolean;
   /** Shown on the frame it mounts and gone on the frame it hides: for a notice another clock times. */
   still?: boolean;
+  /** A float held as long as its words take to read, in place of a mark's glance. */
+  hold?: number;
   children: ReactNode;
 }) {
   const shape: NoticeShape = NOTICES[kind].shape;
@@ -124,7 +127,7 @@ export function TableNotice<K extends NoticeKind>({
   const reduceMotion = usePrefersReducedMotion();
   const { enter, hold, exit } = noticeTiming(shape, reduceMotion);
   const rise = noticeRise(scale, reduceMotion);
-  const held = shape === "float" ? hold : null;
+  const held = shape === "float" ? (readFor ?? hold) : null;
   const src = useContext(NoticeSource);
 
   const life = useSharedValue(still && shown ? 1 : 0);

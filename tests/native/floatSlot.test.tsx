@@ -20,7 +20,8 @@ const { enter, exit } = Motion.mark;
 const hold = Hold.mark;
 
 const BESIDE = { giocaTopFromBottom: 60, left: 0, right: 0, mirrored: false };
-const slot = (float: Float | null) => <FloatSlot float={float} at={AT} beside={BESIDE} scale={1} veiled={false} />;
+const BETWEEN = { x: 60, y: 240, w: 700, h: 50 };
+const slot = (float: Float | null) => <FloatSlot float={float} at={AT} beside={BESIDE} between={BETWEEN} scale={1} veiled={false} />;
 const drawn = () => {
   const style = getAnimatedStyle(screen.getByTestId(PLATE, hidden)) as { opacity?: number; transform?: Record<string, number>[] };
   return { opacity: style.opacity, rise: style.transform?.find((t) => 'translateY' in t)?.translateY };
@@ -56,6 +57,19 @@ describe('the float slot', () => {
     expect(drawn().opacity).toBe(0);
     await advance(5000);
     expect(drawn().opacity).toBe(0);
+    await r.unmount();
+  });
+
+  it('holds a note for as long as it says, and speaks its title before its words', async () => {
+    const note = { type: 'game_info' as const, title: 'While you were away', hold: 4000 };
+    const r = await render(slot({ id: 1, kind: 'note', text: '+3 pts', live: true, note }));
+    // `getAnimatedStyle` walks every style value and trips on the undefined `height` of a plate sized by `minHeight`.
+    const opacity = () => (screen.getByTestId('notice-tableNote', hidden).props.jestAnimatedStyle as { value: { opacity?: number } }).value.opacity;
+    expect(liveRegion().props.accessibilityLabel).toBe('While you were away. +3 pts');
+    await advance(enter + note.hold - 16);
+    expect(opacity()).toBe(1);
+    await advance(exit + 48);
+    expect(opacity()).toBe(0);
     await r.unmount();
   });
 
@@ -95,7 +109,7 @@ describe('the float slot', () => {
     expect(drawn().opacity).toBe(1);
     expect(liveRegion().props.accessibilityLabel).toBe('');
 
-    await r.rerender(<FloatSlot float={quiet} at={AT} beside={BESIDE} scale={1} veiled />);
+    await r.rerender(<FloatSlot float={quiet} at={AT} beside={BESIDE} between={BETWEEN} scale={1} veiled />);
     await r.rerender(slot(quiet));
     await advance(16);
     expect(liveRegion().props.accessibilityLabel).toBe('');

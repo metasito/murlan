@@ -134,6 +134,12 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
   "lib/game/scorePill.ts": { why: "the score pill's rows, which are no notice kind", keys: ["lobby.team", "result.singleRoundFormat", "scorePill.race"], opaque: [] },
   "lib/table/playRefusal.ts": { why: "RejectFloat's words, a runtime run bounded by noticeBox", keys: ["gameTable.passLeadHint"], opaque: ['playRefusalLabel: t(key, { rank: card ? getCardDisplayRank(card.rank) : "", suit: card ? getSuitSymbol(card.suit) : "", card: card ? cardSpokenName(card, t) : "", })'] },
   "components/table/hand.tsx": { why: "the hand's spoken move actions", keys: ["gameTable.moveCardLeft", "gameTable.moveCardRight"], opaque: [] },
+  "context/NotificationContext.tsx": { why: "a notification's words, which the table note draws as a runtime run bounded by noticeBox", keys: ["common.error"], opaque: [] },
+  "context/awaySummary.ts": {
+    why: "a notification's words, which the table note draws as a runtime run bounded by noticeBox",
+    keys: ["onlineGame.awayPoints", "onlineGame.awayCards", "onlineGame.awayRounds", "onlineGame.awayTitle"],
+    opaque: [],
+  },
   "app/tutorial.tsx": {
     why: "the tutorial's own card words; its chip text is CHIP_KEYS, measured through its owner",
     keys: [

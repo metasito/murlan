@@ -10,14 +10,14 @@ import Animated, {
   ReduceMotion,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { bannerTop } from "@/components/tableFrame";
 import { tableLayout } from "@/components/tableLayout";
-import { Colors, IconSize, Reading, Spacing, Radius, Type, Shadow, TOUCH_TARGET_MIN, Layer, withAlpha } from "@/lib/theme";
+import { Colors, IconSize, Spacing, Radius, Type, Shadow, TOUCH_TARGET_MIN, Layer, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
-import type { NotificationType, NotificationData } from "@/context/NotificationContext";
+import { noticeDuration, type NotificationType, type NotificationData } from "@/context/NotificationContext";
+import { NotificationGlyph } from "@/components/NotificationGlyph";
 import { A11yStatus, a11yHidden, a11yVeiled, useA11yHint } from "@/lib/a11y";
 
 export type { NotificationType, NotificationData };
@@ -36,15 +36,6 @@ interface Props {
   onTable?: boolean;
 }
 
-const ICON_MAP: Record<NotificationType, React.ComponentProps<typeof Ionicons>["name"]> = {
-  friend_request: "person-add-outline",
-  friend_accepted: "people-outline",
-  game_invite: "game-controller-outline",
-  game_info: "information-circle-outline",
-  game_error: "alert-circle-outline",
-  afk: "timer-outline",
-  connection: "wifi-outline",
-};
 
 const COLOR_MAP: Record<NotificationType, string> = {
   friend_request: Colors.gold,
@@ -66,7 +57,7 @@ const COLOR_MAP: Record<NotificationType, string> = {
 // same span: two numbers here would be a way for the two halves of one movement
 // to drift apart.
 export const SLIDE_DURATION = 320;
-const DEFAULT_VISIBLE_DURATION = Reading.notice;
+
 /**
  * Slack on the floor that ends a banner whose animation chain never reported
  * back. Under reduced motion every slide collapses to 0ms but the hold does
@@ -113,7 +104,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
 
   useEffect(() => {
     if (notification) {
-      const visibleDuration = notification.duration ?? DEFAULT_VISIBLE_DURATION;
+      const visibleDuration = noticeDuration(notification);
       const sticky = notification.sticky === true;
       // The hold is reading time, not motion: under the system's reduced motion
       // Reanimated skips a delay not marked `Never`, and the banner flashes.
@@ -164,7 +155,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
 
   // Always render — animation controls visibility, never unmount
   const color = notification ? COLOR_MAP[notification.type] : Colors.gold;
-  const icon = notification ? ICON_MAP[notification.type] : "notifications-outline";
+
   const a11yLabel = notification
     ? `${notification.title}. ${notification.message}`
     : undefined;
@@ -198,7 +189,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
         >
           {dismissHint.node}
           <View style={[styles.iconCircle, { backgroundColor: withAlpha(color, 0.13) }]} {...a11yHidden()}>
-            <Ionicons name={icon} size={IconSize.m} color={color} {...a11yHidden()} />
+            <NotificationGlyph type={notification?.type} size={IconSize.m} color={color} />
           </View>
           <View style={styles.textGroup} {...a11yHidden()}>
             <Text style={styles.title} numberOfLines={1}>{notification?.title ?? ""}</Text>

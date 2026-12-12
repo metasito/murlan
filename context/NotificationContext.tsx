@@ -55,6 +55,19 @@ interface BannerValue {
 
 export const NOTIFICATION_QUEUE_MAX = 3;
 
+/** How long a notification stays readable, on whichever surface shows it. */
+export const noticeDuration = (n: NotificationData): number => n.duration ?? Reading.notice;
+
+const TABLE_TYPES: readonly NotificationType[] = ["game_info", "game_error", "afk", "connection"];
+
+/**
+ * Where a notification is shown. A table in view says the game's own news under its pile, clear of every
+ * seat; anything social, sticky or carrying an action keeps the banner, the only surface that takes a tap.
+ */
+export function noticeSurface(n: NotificationData, tableInView: boolean): "table" | "banner" {
+  return tableInView && TABLE_TYPES.includes(n.type) && !n.sticky && !n.onPress ? "table" : "banner";
+}
+
 export function createNotifyCommands(
   showNotification: (n: NotificationData) => void,
   withdrawNotification: (n: NotificationData) => void
@@ -103,6 +116,29 @@ export function useBannerBottom(): number {
   return useContext(BannerContext)?.bannerBottom ?? 0;
 }
 
+type TableValue = {
+  notice: NotificationData | null;
+  take: (n: NotificationData) => void;
+  claimTable: (by: 1 | -1) => void;
+};
+const TableContext = createContext<TableValue | null>(null);
+const noop = () => {};
+
+/**
+ * The next notification for a table in view, which the table takes once it shows it; nothing while
+ * `inView` is false, so it waits for the banner instead. No provider, no notice: a table rendered on its own.
+ */
+export function useTableNotice(inView: boolean): { notice: NotificationData | null; take: (n: NotificationData) => void } {
+  const ctx = useContext(TableContext);
+  const claimTable = ctx?.claimTable;
+  useEffect(() => {
+    if (!inView || !claimTable) return;
+    claimTable(1);
+    return () => claimTable(-1);
+  }, [inView, claimTable]);
+  return { notice: inView ? (ctx?.notice ?? null) : null, take: ctx?.take ?? noop };
+}
+
 export function NotificationProvider({
   accountId,
   children,
@@ -141,14 +177,21 @@ export function NotificationProvider({
     setQueue((prev) => (prev.includes(n) ? prev.filter((q) => q !== n) : prev));
   }, []);
 
-  const notification = queue[0] ?? null;
+  // Counted, not a flag: one table's cleanup can run after the next one's claim.
+  const [tableClaims, setTableClaims] = useState(0);
+  const claimTable = useCallback((by: 1 | -1) => setTableClaims((n) => n + by), []);
+  // Derived on every render rather than fixed when queued: one the table had no time to take is the banner's
+  // once the table goes, as when a refused rejoin tears the table down in the breath that says why.
+  const onSurface = (surface: "table" | "banner") => (q: NotificationData) => noticeSurface(q, tableClaims > 0) === surface;
+  const notification = queue.find(onSurface("banner")) ?? null;
+  const tableNotice = queue.find(onSurface("table")) ?? null;
 
   // A sticky one on screen is read for a notice's time before a later banner takes its place, then waits behind it.
-  const overtaken = notification?.sticky === true && queue.some((q) => !q.sticky);
+  const overtaken = notification?.sticky === true && queue.some((q) => !q.sticky && onSurface("banner")(q));
   useEffect(() => {
     if (!overtaken || !notification) return;
     const timer = setTimeout(() => {
-      setQueue((prev) => (prev[0] === notification ? [...prev.slice(1), notification] : prev));
+      setQueue((prev) => (prev.includes(notification) ? [...prev.filter((q) => q !== notification), notification] : prev));
     }, Reading.notice);
     return () => clearTimeout(timer);
   }, [overtaken, notification]);
@@ -156,8 +199,8 @@ export function NotificationProvider({
   // Keyed on the notification being dismissed, so the two banners that show the
   // same one (root and inside a Modal) drop it once between them.
   const dismissNotification = useCallback(() => {
-    setQueue((prev) => (prev[0] === notification ? prev.slice(1) : prev));
-  }, [notification]);
+    if (notification) withdrawNotification(notification);
+  }, [notification, withdrawNotification]);
 
   const [bannerBottom, setBannerBottom] = useState(0);
   // Ignores a repeat of the same value: the banner measures on every layout
@@ -182,9 +225,16 @@ export function NotificationProvider({
     [notification, dismissNotification, bannerBottom, reportBannerBottom]
   );
 
+  const table = useMemo(
+    () => ({ notice: tableNotice, take: withdrawNotification, claimTable }),
+    [tableNotice, withdrawNotification, claimTable]
+  );
+
   return (
     <CommandsContext.Provider value={commands}>
-      <BannerContext.Provider value={banner}>{children}</BannerContext.Provider>
+      <BannerContext.Provider value={banner}>
+        <TableContext.Provider value={table}>{children}</TableContext.Provider>
+      </BannerContext.Provider>
     </CommandsContext.Provider>
   );
 }

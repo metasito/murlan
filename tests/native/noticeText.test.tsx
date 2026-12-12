@@ -91,7 +91,10 @@ jest.mock('@/components/table/TableNotice', () => {
 jest.mock('@/components/table/noticeIcon', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const actual = jest.requireActual<typeof import('@/components/table/noticeIcon')>('@/components/table/noticeIcon');
-  return { NoticeIcon: (props: never) => createElement('mock-mark', { icon: true }, createElement(actual.NoticeIcon, props)) };
+  return {
+    NoticeIcon: (props: never) => createElement('mock-mark', { icon: true }, createElement(actual.NoticeIcon, props)),
+    NoticeTypeIcon: (props: never) => createElement('mock-mark', { icon: true }, createElement(actual.NoticeTypeIcon, props)),
+  };
 });
 
 // A live region is spoken, never drawn.
