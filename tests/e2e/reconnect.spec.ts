@@ -16,7 +16,7 @@ import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigatio
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby } from "./helpers/online";
 import { setDeviceOffline } from "./helpers/deviceNetwork";
 import { stage, type Stage } from "./helpers/tableStage";
-import { sweepSizes, UNDERSIZED_BY_DESIGN } from "./helpers/tapTargets";
+import { sweepSizes } from "./helpers/tapTargets";
 import { Reconnect } from "../../lib/tokens";
 
 const RECONNECTING = "Riconnessione…";
@@ -126,7 +126,7 @@ test("online — a dropped connection says so, and the table comes back", async 
     const retry = page.getByRole("button", { name: `${LOST}, ${RETRY}` });
     await expect(retry, "still down past the give-up, the pill offers Riprova").toBeVisible({ timeout: 30_000 });
     expect(await greyOf(), "the table stays grey once it gives up").toBe(GREY);
-    await sweepSizes(page, "turn pill, connection lost", UNDERSIZED_BY_DESIGN);
+    await sweepSizes(page, "turn pill, connection lost");
     const key = page.getByTestId("btn-retry");
     await expect(key, "the key rail offers Riprova beside the pill").toBeVisible();
     await expect(page.getByTestId("btn-gioca"), "Riprova takes GIOCA's place").toHaveCount(0);

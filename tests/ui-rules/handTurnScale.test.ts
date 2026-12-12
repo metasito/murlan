@@ -31,7 +31,7 @@ import { HAND_ZONE_GAP, handRowHeadroom } from "../../components/seatLayout.ts";
 import { PILE_HAND_GAP } from "../../components/tableLayout.ts";
 import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
-import { chosenLift, LIFT_SHARE, layoutHandRow, MIN_READABLE_STEP } from "../../components/handLayout.ts";
+import { chosenLift, handStepFloor, LIFT_SHARE, layoutHandRow, minReadableStep } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
 
@@ -92,11 +92,9 @@ describe("the hand's two sizes", () => {
       for (const [onTurn, { step, totalW }] of [[false, off], [true, on]] as const) {
         const where = `${phone.name}, ${seats} seats, ${onTurn ? "on" : "off"} turn`;
 
-        test(`${where}: the exposed strip is still a finger wide`, () => {
-          assert.ok(
-            step >= MIN_READABLE_STEP,
-            `step ${step.toFixed(1)} is under the ${MIN_READABLE_STEP}px floor`
-          );
+        test(`${where}: the exposed strip still shows the card's index`, () => {
+          const floor = minReadableStep(handCardSize(scale, onTurn, false).w);
+          assert.ok(step >= floor - 1e-9, `step ${step.toFixed(1)} is under the ${floor.toFixed(1)}px index`);
         });
 
         test(`${where}: the row keeps clear of the action buttons`, () => {
@@ -119,10 +117,10 @@ describe("the hand's two sizes", () => {
       });
 
       // The point of the larger size: not just bigger cards, but the fan
-      // opening with them. Where the row is not already compressed onto the
-      // finger floor, the gap between two cards has to grow.
+      // opening with them. Where the row is not already pressed against the
+      // window or the index floor, the gap between two cards has to grow.
       test(`${phone.name}, ${seats} seats: the fan opens, it does not just overlap harder`, () => {
-        if (off.step > MIN_READABLE_STEP) {
+        if (off.totalW < frame.handAvailW - 1e-6 && !off.scrollable) {
           assert.ok(
             on.step > off.step,
             `step went ${off.step.toFixed(1)} -> ${on.step.toFixed(1)} as the hand came closer`
@@ -133,10 +131,10 @@ describe("the hand's two sizes", () => {
   }
 });
 
-// A row scrolls, and so loses its end cards past the window's edges, only when the finger floor
+// A row scrolls, and so loses its end cards past the window's edges, only when the index floor
 // leaves it no other choice. The 667x375 phone is not in PHONES; there the near hand once reached
 // past a window the far one fitted.
-describe("a hand the window can hold at a finger's step is never cut by it", () => {
+describe("a hand the window can hold at its index floor is never cut by it", () => {
   const VIEWPORTS = [...PHONES, SE_SECOND_GEN];
   const MOST = Math.max(...([2, 3, 4] as const).flatMap((seats) => dealCards(seats).hands.map((h) => h.length)));
   for (const phone of VIEWPORTS) {
@@ -147,7 +145,7 @@ describe("a hand the window can hold at a finger's step is never cut by it", () 
       test(`${phone.name} ${phone.width}x${phone.height}, ${onTurn ? "on" : "off"} turn`, () => {
         const cut: number[] = [];
         for (let n = 2; n <= MOST; n++) {
-          const fits = (frame.handAvailW - size.w) / (n - 1) >= MIN_READABLE_STEP;
+          const fits = (frame.handAvailW - size.w) / (n - 1) >= handStepFloor(size);
           const row = layoutHandRow({
             ids: Array.from({ length: n }, (_, i) => `c${i}`),
             size,
@@ -158,7 +156,7 @@ describe("a hand the window can hold at a finger's step is never cut by it", () 
           });
           if (fits && row.scrollable) cut.push(n);
         }
-        assert.deepEqual(cut, [], "hands that fit at a finger's step but scroll past the window");
+        assert.deepEqual(cut, [], "hands that fit at the index floor but scroll past the window");
       });
     }
   }

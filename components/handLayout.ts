@@ -1,21 +1,48 @@
 // Pure layout math for StraightHand's card row (components/table/hand.tsx).
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import type { HandCardSize } from "./cardFaceModel.ts";
+import { HAND_NEAR_RATIO, INDEX_TEXT_W, type HandCardSize } from "./cardFaceModel.ts";
 import { stripAt } from "./handOrder.ts";
 import { HAND_CROP, HAND_ZONE_H, exchangeArrivalRise } from "./seatLayout.ts";
 import { HAND_ARC, solveArc } from "./tableArc.ts";
+import { TOUCH_TARGET_MIN } from "../lib/tokens.ts";
 
-// WCAG 2.2 SC 2.5.8 Level AA: 24x24 CSS px, or the undersized-target
-// exception, which needs 24px circles on adjacent targets not to intersect.
-// Adjacent card centres are exactly `step` apart, so below 24 fails both.
-// 44pt needs ~630px of hand width at 14 cards — tests/e2e/tapTargets.spec.ts
-// names the hand as its one deliberate exception. #193 asks for 34, which is
-// the prototype's own step: 24 is the correction to it, not a shortfall to
-// raise back.
+/**
+ * The narrowest strip a card may show: its index column, rank over suit. Below it the card can no
+ * longer say what it is, and the row scrolls instead. On the smallest phone a full hand steps
+ * under WCAG 2.5.8's 24px: a card hidden behind a scroll costs more than a narrow strip, and a drag
+ * along the row picks cards without aiming at one (`StraightHand`'s slide).
+ */
+export function minReadableStep(cardW: number): number {
+  return cardW * INDEX_TEXT_W;
+}
 
-/** Smallest overlap step (px) that keeps a card its own tappable target. */
-export const MIN_READABLE_STEP = 24;
+/** The width of this hand's card on the viewer's own turn, whichever size `size` is. */
+function nearCardW(size: HandCardSize): number {
+  return (size.w * HAND_NEAR_RATIO) / size.reach;
+}
+
+/**
+ * The floor a hand row steps at, in both of its sizes: the near card's. Held at the far card's,
+ * a hand that fitted off turn would start scrolling the moment the turn came round.
+ */
+export function handStepFloor(size: HandCardSize): number {
+  return minReadableStep(nearCardW(size));
+}
+
+/**
+ * The room a hand of `n` fills. The near hand takes its share of `roomW`, and where that steps it
+ * under a finger (`TOUCH_TARGET_MIN`) it reaches past the share for one, as far as `availW`, the
+ * hard edge between the keys. The far hand is the same hand further away, so its room is the near
+ * room scaled by the card: a fan that only grew its cards on the turn, and not its span, would
+ * overlap harder as it came closer. The room shrinks with the count, so a card played never
+ * stretches the hand wider.
+ */
+export function handRoom(n: number, roomW: number, size: HandCardSize, availW: number): number {
+  const finger = TOUCH_TARGET_MIN * Math.max(0, n - 1) + nearCardW(size);
+  const near = Math.min(Math.max(roomW * HAND_NEAR_RATIO, finger), availW);
+  return (near * size.reach) / HAND_NEAR_RATIO;
+}
 
 /**
  * The widest a hand ever steps, as a share of a card: past it the cards stop
@@ -45,30 +72,32 @@ export interface HandLayout {
  *
  * Two bounds, both on the step rather than on the span. `MAX_STEP_RATIO` stops
  * a short hand from fanning out into a row of separate cards, and
- * `MIN_READABLE_STEP` is the finger: below it two adjacent cards cannot be
- * told apart by touch, whatever the arc would prefer. `cardW` is the caller's
- * own already-scaled hand card width; `availW` is the hard edge past which the
- * caller must scroll rather than clip.
+ * `floor` keeps every card's index in sight. `cardW` is the caller's own
+ * already-scaled hand card width; past `availW` the caller must scroll rather
+ * than clip.
  */
 export function computeHandLayout(
   n: number,
   room: number,
   cardW: number,
-  availW: number = room
+  availW: number = room,
+  floor: number = minReadableStep(cardW)
 ): HandLayout {
   if (n <= 1) {
     return { step: 0, totalW: cardW, scrollable: false };
   }
   const ideal = (Math.min(room, availW) - cardW) / (n - 1);
-  const step = Math.min(Math.max(ideal, MIN_READABLE_STEP), cardW * MAX_STEP_RATIO);
+  const step = Math.min(Math.max(ideal, floor), cardW * MAX_STEP_RATIO);
   const totalW = step * (n - 1) + cardW;
   return { step, totalW, scrollable: totalW > availW };
 }
 
 /**
  * The strip of card `i` that a tap belongs to, as a width from its own left
- * edge. Every card but the last is covered from `step` on by the one drawn over
- * it, so that strip is all of it a finger can reach.
+ * edge, `lefts` being the row's card lefts. Every card but the last is covered
+ * from the next card's left on, so that strip is all of it a finger can reach;
+ * taken from the lefts rather than the step, because the arc's projection moves
+ * each left a fraction off the step and strips cut at the step would overlap.
  *
  * This is the hand's whole hit-testing rule, and it is here rather than in the
  * component because the platforms do not agree on what happens when a card's
@@ -76,8 +105,8 @@ export function computeHandLayout(
  * settle it, and UIKit does not hit-test outside a view's bounds at all. So the
  * card is drawn inside a box that takes no hits, and this decides the rest.
  */
-export function hitWidth(i: number, n: number, step: number, cardW: number): number {
-  return i === n - 1 ? cardW : step;
+export function hitWidth(i: number, lefts: readonly number[], cardW: number): number {
+  return i === lefts.length - 1 ? cardW : lefts[i + 1] - lefts[i];
 }
 
 /**
@@ -187,7 +216,7 @@ export function layoutHandRow(input: {
   const heldAt = input.held == null ? -1 : ids.indexOf(input.held);
   const parting = input.held == null ? input.arriving : undefined;
   const slotCount = parting === undefined ? n : n + 1;
-  const { step, totalW, scrollable } = computeHandLayout(slotCount, Math.min(input.roomW * size.reach, availW), w, availW);
+  const { step, totalW, scrollable } = computeHandLayout(slotCount, handRoom(slotCount, input.roomW, size, availW), w, availW, handStepFloor(size));
   const solve = (count: number) =>
     solveArc(count, { budget: HAND_ARC, cardW: w, cardH: h, scale: size.scale, room: totalW, step });
   const full = solve(slotCount);
@@ -210,12 +239,13 @@ export function layoutHandRow(input: {
   const rest = heldAt === -1 ? [...ids] : ids.filter((_, j) => j !== heldAt);
   const arc = heldAt === -1 ? full.cards : solve(rest.length).cards;
   const closed = parting === undefined ? full : solve(n);
+  const arcLefts = arc.map((at) => at.x);
   const strips: HandStrips = { ids: rest, lefts: [], widths: [], tops: [], rots: [] };
   const cards = rest.map((_, i): CardPlace => {
     const slot = slotForCard(i, parting);
     const at = arc[slot] ?? arc[arc.length - 1];
     const home = closed.cards[heldAt !== -1 && i >= heldAt ? i + 1 : i] ?? at;
-    const hitW = hitWidth(slot, arc.length, step, w);
+    const hitW = hitWidth(slot, arcLefts, w);
     strips.lefts.push(mid + at.x);
     strips.widths.push(hitW);
     strips.tops.push(home.y);

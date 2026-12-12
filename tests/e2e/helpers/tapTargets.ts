@@ -29,6 +29,9 @@ export async function sweepSizes(page: Page, where: string, allow: string[] = []
       if (el.getAttribute("aria-disabled") === "true") continue;
       // A control nested inside another is part of that control's target.
       if (el.parentElement?.closest('button, [role="button"]')) continue;
+      // A hand card's target is the strip it wins along the row, which tests/e2e/handFit.spec.ts
+      // measures with elementFromPoint: its pressable's own box overlaps its neighbours'.
+      if (el.closest('[data-testid^="hand-card-"]')) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) continue;
       if (r.bottom < 0 || r.top > window.innerHeight) continue;
@@ -50,12 +53,3 @@ export async function sweepSizes(page: Page, where: string, allow: string[] = []
   expect(undersized, where).toEqual([]);
 }
 
-/**
- * The hand's cards: the fan exposes `step` pixels of each card, and 44pt at 14
- * cards needs ~630px of hand width the table does not have. components/
- * handLayout.ts holds them at WCAG 2.2 SC 2.5.8's 24px instead.
- *
- * Matched against the Italian labels the whole suite is written against and
- * playwright.config.ts pins.
- */
-export const UNDERSIZED_BY_DESIGN = ["di Fiori", "di Cuori", "di Quadri", "di Picche", "Jolly"];

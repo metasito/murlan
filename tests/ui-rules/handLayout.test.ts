@@ -3,18 +3,20 @@
 // here — docs/agents/checks.md.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_H, CARD_W, handCardSize, tableScale } from "../../components/cardFaceModel.ts";
+import { CARD_H, CARD_W, handCardSize, INDEX_TEXT_W, tableScale } from "../../components/cardFaceModel.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
+import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import {
   MAX_STEP_RATIO,
-  MIN_READABLE_STEP,
+  minReadableStep,
   SELECT_TILT,
   selectTilt,
   cardUnder,
   restingOrigin,
   computeHandLayout,
+  handRoom,
   slotForCard,
   hitWidth,
   layoutHandRow,
@@ -28,14 +30,14 @@ import { HAND_ARC } from "../../components/tableArc.ts";
 const CW = CARD_W(1);
 const CH = CARD_H(1);
 const CARD = { w: CW, h: CH };
+const FLOOR = minReadableStep(CW);
 const AT_REST = { raised: [], gone: [], lift: 16, tilt: 0 };
 
 /** A level row of `n` cards stepping `step`, every card at rest. */
 function flatRow(n: number, step: number): HandStrips {
   const ids = Array.from({ length: n }, (_, i) => `c${i}`);
-  const widths = ids.map((_, i) => hitWidth(i, n, step, CW));
-  const lefts: number[] = [];
-  for (let i = 0, x = 0; i < n; x += widths[i++]) lefts.push(x);
+  const lefts = ids.map((_, i) => i * step);
+  const widths = ids.map((_, i) => hitWidth(i, lefts, CW));
   return {
     ids,
     lefts,
@@ -55,32 +57,68 @@ const WIDTHS = [320, 375, 428, 500, 600, 700, 768, 900, 1024];
 const HAND_SIZES = Array.from({ length: 21 }, (_, i) => i + 1);
 
 describe("computeHandLayout", () => {
-  // WCAG 2.2 SC 2.5.8 Target Size (Minimum), Level AA. Adjacent card centres
-  // are exactly `step` apart, so a step under 24 fails both the 24x24 size
-  // test and the undersized-target spacing exception.
-  test("MIN_READABLE_STEP is the WCAG 2.2 AA floor", () => {
-    assert.ok(MIN_READABLE_STEP >= 24, `step floor is ${MIN_READABLE_STEP}, SC 2.5.8 needs 24`);
-    assert.ok(MIN_READABLE_STEP < CW);
+  // The index column is what a strip has to show for the card to say what it is.
+  test("the step floor is the card's own index column", () => {
+    for (const w of [CARD_W(0.82), CW, CARD_W(1.85)]) assert.equal(minReadableStep(w), w * INDEX_TEXT_W);
+    assert.ok(FLOOR < CW);
   });
 
   // The step and the curve the cards are laid on have to agree about how wide
   // the hand is, so the cap is the arc's own ratio rather than a second number.
   test("MAX_STEP_RATIO is the hand arc's own step ratio", () => {
     assert.equal(MAX_STEP_RATIO, HAND_ARC.stepRatio);
-    assert.ok(MAX_STEP_RATIO * CW > MIN_READABLE_STEP);
+    assert.ok(MAX_STEP_RATIO * CW > FLOOR);
   });
 
-  // The viewports a landscape phone actually produces, against the deal sizes
-  // that reach them: 511 is a 667x375 web viewport, 600 a 844-wide native one
-  // with notch insets, 688 a 844x390 web one. 14 is the 4-player deal, 21 the
-  // 2-player one.
-  for (const availW of [511, 600, 688]) {
-    for (const n of [13, 14, 18, 21]) {
-      test(`n=${n} availW=${availW} keeps every card its own 24px target`, () => {
-        assert.ok(computeHandLayout(n, availW, CW).step >= 24);
+});
+
+describe("handRoom", () => {
+  const near = handCardSize(1, true, false);
+  const far = handCardSize(1, false, false);
+  const row = (n: number, size: typeof near, roomW: number, availW: number) =>
+    layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW, availW, bottomPad: 0, ceiling: Infinity });
+
+  // A share keeps a hand that already steps a finger's width from spreading; one that does not
+  // takes the whole window for it, never more than the finger asks.
+  for (const availW of [304, 378, 548, 572, 636, 838]) {
+    for (const n of [9, 13, 14, 18]) {
+      test(`n=${n} availW=${availW}: under a finger's step, the near hand takes the window`, () => {
+        const roomW = availW * 0.7;
+        const { step, totalW, scrollable } = row(n, near, roomW, availW);
+        if (scrollable) return;
+        if (step < Math.min(TOUCH_TARGET_MIN, near.w * MAX_STEP_RATIO) - 1e-9) {
+          assert.ok(Math.abs(totalW - availW) < 1e-6, `spans ${totalW} of ${availW} at step ${step}`);
+        } else {
+          const need = Math.max(roomW * near.reach, TOUCH_TARGET_MIN * (n - 1) + near.w);
+          assert.ok(totalW <= need + 1e-6, `spans ${totalW} past the ${need} the finger needs`);
+        }
       });
     }
   }
+
+  test("the far hand is the near one further away, its room scaled by the card", () => {
+    for (const availW of [304, 548, 636]) {
+      for (const n of [9, 13, 18]) {
+        assert.ok(Math.abs(handRoom(n, availW * 0.7, far, availW) * (near.w / far.w) - handRoom(n, availW * 0.7, near, availW)) < 1e-6);
+      }
+    }
+  });
+
+  test("a card played never stretches a hand wider", () => {
+    for (const availW of [304, 548, 636]) {
+      for (const size of [near, far]) {
+        let prev = Infinity;
+        for (let n = 18; n >= 1; n--) {
+          const room = handRoom(n, availW * 0.6, size, availW);
+          assert.ok(room <= prev + 1e-9, `n=${n} gets ${room}, more than ${prev} with one card more`);
+          prev = room;
+        }
+      }
+    }
+  });
+});
+
+describe("computeHandLayout, bounds", () => {
 
   test("n=0 and n=1 need no overlap math", () => {
     for (const availW of WIDTHS) {
@@ -103,8 +141,8 @@ describe("computeHandLayout", () => {
         // minimum once there is more than one card to overlap.
         if (n > 1) {
           assert.ok(
-            step >= MIN_READABLE_STEP,
-            `step ${step} below MIN_READABLE_STEP ${MIN_READABLE_STEP} at n=${n} availW=${availW}`
+            step >= FLOOR,
+            `step ${step} below FLOOR ${FLOOR} at n=${n} availW=${availW}`
           );
         }
 
@@ -120,12 +158,11 @@ describe("computeHandLayout", () => {
 
         if (scrollable) {
           // Only the fallback for a hand that genuinely cannot fit at the
-          // finger floor is allowed to exceed availW — and when it does,
-          // the row must scroll (the caller wraps it in a ScrollView), never
-          // clip: nothing here silently drops below MIN_READABLE_STEP to
-          // force a fit.
+          // index floor is allowed to exceed availW — and when it does,
+          // the row must scroll, never clip: nothing here silently drops
+          // below FLOOR to force a fit.
           assert.ok(totalW > availW, "scrollable must only trigger when the row truly cannot fit");
-          assert.equal(step, MIN_READABLE_STEP, "scrollable rows hold the step at the finger floor");
+          assert.equal(step, FLOOR, "scrollable rows hold the step at the index floor");
         } else {
           // The common case: the whole hand fits, unclipped, inside availW.
           // Tolerate floating-point noise from the division in computeHandLayout
@@ -167,7 +204,7 @@ describe("computeHandLayout", () => {
   test("a row past any real deal on a small device scrolls instead of clipping", () => {
     const { step, totalW, scrollable } = computeHandLayout(21, 320, CW);
     assert.equal(scrollable, true);
-    assert.ok(step >= MIN_READABLE_STEP);
+    assert.ok(step >= FLOOR);
     assert.ok(totalW > 320);
   });
 
@@ -182,15 +219,15 @@ describe("computeHandLayout", () => {
   // silently froze two offline e2e games once hand cards started scaling with
   // the table. The fix is the tap strip (`hitWidth`, components/CardView.tsx),
   // not a wider step: what this file has to guarantee is that the strip a card
-  // exposes is a target in the first place.
-  test("the strip a card exposes is never smaller than a finger", () => {
+  // exposes shows the card's index in the first place.
+  test("the strip a card exposes is never narrower than its index", () => {
     for (const cardW of [CARD_W(0.82), CARD_W(1), CARD_W(1.85)]) {
       for (const availW of [320, 511, 900, 1280]) {
         for (const n of [13, 14, 18, 21]) {
           const { step } = computeHandLayout(n, availW, cardW);
           assert.ok(
-            step >= MIN_READABLE_STEP,
-            `exposed strip ${step} under ${MIN_READABLE_STEP} at n=${n} cardW=${cardW} availW=${availW}`
+            step >= minReadableStep(cardW) - 1e-9,
+            `exposed strip ${step} under ${minReadableStep(cardW)} at n=${n} cardW=${cardW} availW=${availW}`
           );
         }
       }
@@ -199,12 +236,12 @@ describe("computeHandLayout", () => {
 
   // The hand is the same width whether it holds five cards or eighteen —
   // it compresses inside its share rather than reaching further for each card
-  // added. Only the finger floor may push it past that share.
+  // added. Only the index floor may push it past that share.
   test("a full hand takes no more room than the share it is given", () => {
     const room = 500;
     for (let n = 2; n <= 21; n++) {
       const { step, totalW } = computeHandLayout(n, room, CW);
-      if (step > MIN_READABLE_STEP) {
+      if (step > FLOOR) {
         assert.ok(totalW <= room + 1e-9, `n=${n} spans ${totalW} of a ${room} share`);
       }
     }
@@ -256,15 +293,16 @@ describe("which card a tap belongs to", () => {
     let x = 0;
     for (let i = 0; i < N; i++) {
       assert.equal(cardAtX(x, N, step), i, `the left edge of card ${i} belongs to it`);
-      const w = hitWidth(i, N, step, CW);
+      const w = flatRow(N, step).widths[i];
       assert.equal(cardAtX(x + w - 1e-6, N, step), i, `the right edge of card ${i}'s strip belongs to it`);
       x += w;
     }
   });
 
   test("only the last card is as wide as it is drawn", () => {
-    for (let i = 0; i < N - 1; i++) assert.equal(hitWidth(i, N, step, CW), step);
-    assert.equal(hitWidth(N - 1, N, step, CW), CW);
+    const lefts = Array.from({ length: N }, (_, i) => i * step);
+    for (let i = 0; i < N - 1; i++) assert.ok(Math.abs(hitWidth(i, lefts, CW) - step) < 1e-9);
+    assert.equal(hitWidth(N - 1, lefts, CW), CW);
   });
 
   test("a tap off either end belongs to no card", () => {
@@ -274,7 +312,7 @@ describe("which card a tap belongs to", () => {
 
   test("a hand of one is the whole card", () => {
     const one = computeHandLayout(1, 600, CW);
-    assert.equal(hitWidth(0, 1, one.step, CW), CW);
+    assert.equal(hitWidth(0, [0], CW), CW);
     assert.equal(cardAtX(0, 1, one.step), 0);
     assert.equal(cardAtX(CW - 1e-6, 1, one.step), 0);
     assert.equal(cardAtX(CW, 1, one.step), null);
@@ -393,23 +431,23 @@ describe("a tap strip left at the previous hand's width", () => {
   });
 
   test("cannot, only where both hands land on the same stop", () => {
-    // `MIN_READABLE_STEP` holds both of these, and `cardW * MAX_STEP_RATIO`
+    // `FLOOR` holds both of these, and `cardW * MAX_STEP_RATIO`
     // both of those: the step the play would have moved is the step it already
     // had, so the stale strip is the fresh one and there is nothing to drift.
-    assert.equal(firstMisrouted(18, 320), -1, "both against the finger floor");
+    assert.equal(firstMisrouted(19, 320), -1, "both against the index floor");
     assert.equal(firstMisrouted(13, 900), -1, "both against the widest step a card takes");
   });
 
   test("still does, where the stop holds only one of them", () => {
     // Being against a stop is not itself safety, and a fixture picked for
     // "clamped" rather than for "clamped on both sides" is green for a reason
-    // it does not hold. Here the hand is on the floor at 24.00 and the hand it
-    // becomes is off it at 25.60, which is the same 1.6px per slot as any
-    // other pair — accumulated, it reaches card 7 of 11.
-    assert.equal(computeHandLayout(12, 320, CW).step, MIN_READABLE_STEP);
-    assert.ok(computeHandLayout(11, 320, CW).step > MIN_READABLE_STEP);
+    // it does not hold. Here the hand is on the floor and the hand it becomes
+    // is just off it, and the difference accumulates along the row like any
+    // other pair's.
+    assert.equal(computeHandLayout(18, 320, CW).step, FLOOR);
+    assert.ok(computeHandLayout(17, 320, CW).step > FLOOR);
     assert.notEqual(
-      firstMisrouted(12, 320),
+      firstMisrouted(18, 320),
       -1,
       "a step leaving a stop moves like any other, and the strips must move with it"
     );
