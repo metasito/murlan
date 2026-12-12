@@ -21,10 +21,13 @@ test("withAlpha tints an rgba token as well as a hex one", () => {
 
 test("no source appends hex alpha to a colour: use withAlpha", () => {
   const hits: string[] = [];
+  let scanned = 0;
   for (const [file, text] of clientSources(repoRoot)) {
+    scanned += 1;
     text.split("\n").forEach((line, i) => {
       if (CONCAT.test(line)) hits.push(`${file}:${i + 1}`);
     });
   }
+  assert.ok(scanned > 50, `scan read ${scanned} client source files; expected more than 50`);
   assert.deepEqual(hits, []);
 });
