@@ -51,7 +51,7 @@ describe('the web felt on a GPU device', () => {
     const view = await mount();
     expect(screen.queryByTestId('felt-fallback')).toBeNull();
     expect(screen.queryByTestId('felt-level-shade')).toBeNull();
-    expect(screen.getByTestId('felt-flat').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ backgroundColor: FeltGradients.verde[0] })]));
+    expect(screen.getByTestId('felt-flat').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ backgroundColor: FeltGradients.verde[2] })]));
     await view.unmount();
   });
 

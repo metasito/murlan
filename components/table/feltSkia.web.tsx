@@ -37,7 +37,7 @@ export class SkiaLoadFailed extends Component<{ children: ReactNode; onFail?: ()
 }
 
 export function Felt({ rig, stops, pool, ready, onReady, cards }: FeltProps) {
-  // CanvasKit already loaded at mount: Skia mounts at once over a flat cloth, and no fallback context is made unless a load later fails.
+  // CanvasKit already loaded at mount: Skia mounts at once over a flat cloth in the felt's middle stop (the pool's centre is its brightest), and no fallback context is made unless a load later fails.
   const status = useSyncExternalStore(onCanvasKitStatus, canvasKitStatus);
   const [warm] = useState(() => status === "loaded" && drawsOnGpu());
   const bare = warm && status !== "failed";
@@ -52,7 +52,7 @@ export function Felt({ rig, stops, pool, ready, onReady, cards }: FeltProps) {
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {!ready && bare && <View testID="felt-flat" style={[StyleSheet.absoluteFill, { backgroundColor: stops[0] }]} />}
+      {!ready && bare && <View testID="felt-flat" style={[StyleSheet.absoluteFill, { backgroundColor: stops[2] }]} />}
       {!ready && !bare && <FeltFallback stops={stops} pool={pool} sx={rig.sx} sy={rig.sy} />}
       {!ready && !bare && <Animated.View testID="felt-level-shade" style={[StyleSheet.absoluteFill, styles.shade, shadeStyle]} />}
       {skia && (
