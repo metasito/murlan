@@ -77,15 +77,17 @@ async function chipFit(page: Page, words: string[]) {
 async function expectWholeWords(page: Page, words: string[], where: string, orientations = Object.keys(ORIENTATIONS) as (keyof typeof ORIENTATIONS)[]) {
   for (const orientation of orientations) {
     await page.setViewportSize(ORIENTATIONS[orientation]);
-    // Turning the window rebuilds the lobby, so a chip read mid-turn is a detached one with no size.
-    await expect.poll(async () => (await chipFit(page, words)).every((c) => c.textWidth > 0)).toBe(true);
-    const chips = await chipFit(page, words);
-    expect(chips, `${where} ${orientation}: every chip measured`).toHaveLength(words.length);
-    for (const chip of chips) {
-      expect(chip.textWidth, `${where} ${orientation}: "${chip.word}" has a label`).toBeGreaterThan(0);
-      expect(chip.cut, `${where} ${orientation}: "${chip.word}" is cut short`).toBe(false);
-      expect(chip.outside, `${where} ${orientation}: "${chip.word}" lies partly outside`).toBeNull();
-    }
+    // Read until it settles: turning the window rebuilds the lobby, leaving a detached chip with no
+    // size, and a slow runner has read a just-opened table's sheet chip past the window's edge.
+    await expect(async () => {
+      const chips = await chipFit(page, words);
+      expect(chips, `${where} ${orientation}: every chip measured`).toHaveLength(words.length);
+      for (const chip of chips) {
+        expect(chip.textWidth, `${where} ${orientation}: "${chip.word}" has a label`).toBeGreaterThan(0);
+        expect(chip.cut, `${where} ${orientation}: "${chip.word}" is cut short`).toBe(false);
+        expect(chip.outside, `${where} ${orientation}: "${chip.word}" lies partly outside`).toBeNull();
+      }
+    }).toPass({ timeout: 10_000 });
   }
 }
 
