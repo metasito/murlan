@@ -7,15 +7,22 @@
 // answers (docs/agents/checks.md).
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openSeededGame } from "./helpers/offlineSeed";
+import { offlineSave, openSeededGame, seedSave } from "./helpers/offlineSeed";
+import { chipName, openApp } from "./helpers/navigation";
+import { PHONES } from "./helpers/phones";
+import { en } from "../../locales/en.ts";
+import { it } from "../../locales/it.ts";
+import { sq } from "../../locales/sq.ts";
+import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { tapPoint } from "./helpers/press";
 import { paintedFrames, type EachPaint } from "./helpers/virtualClock";
-import { TOUCH_TARGET_MIN } from "../../lib/tokens";
+import { Spacing, TOUCH_TARGET_MIN } from "../../lib/tokens";
 
 const VIEWPORT = { width: 844, height: 390 };
 const RAIL = '[data-testid="control-rail"]';
 const VEIL = '[data-testid="settings-veil"]';
 const SHEET = '[data-testid="settings-sheet"]';
+const ROWS = '[data-testid="settings-rows"]';
 
 /**
  * Everything still in the accessibility tree that is not the sheet or its rail:
@@ -223,16 +230,18 @@ test.describe("the rail's settings sheet", () => {
       rows.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
 
     // The window's surplus height becomes pad, so the list's room is the same in design units at
-    // every size, and it holds exactly the shared rows: an offline table's turn clock sits below it.
+    // every size, and it holds all but the last row.
     const roomy = await overflowOf();
     const listBox = (await rows.boundingBox())!;
-    const focusBox = (await page.getByTestId("settings-row-Modalità focus").boundingBox())!;
-    expect(focusBox.y + focusBox.height, "a shared row is cut by the list unscrolled").toBeLessThanOrEqual(
+    const musicBox = (await page.getByTestId("settings-row-Musica").boundingBox())!;
+    expect(musicBox.y + musicBox.height, "a shared row is cut by the list unscrolled").toBeLessThanOrEqual(
       listBox.y + listBox.height + 1
     );
     const clockBox = (await page.getByTestId("settings-row-Tempo per turno").boundingBox())!;
-    expect(roomy.scroll - roomy.client, "more than the table's own row is past the fold").toBeLessThanOrEqual(
-      clockBox.height + 2
+    // The slack is the bottom padding each stacked row above the fold gained: the room is fixed, so
+    // it joins what is past the fold.
+    expect(roomy.scroll - roomy.client, "more than one row is past the fold").toBeLessThanOrEqual(
+      clockBox.height + 2 + 3 * Spacing.sm
     );
 
     // Exit shrinks the window under it — the row list is the only flexible
@@ -398,3 +407,96 @@ test("the open sheet takes the table out of the accessibility tree", async ({ pa
   // Closing gives it all back.
   await expect(passByRole, "the table never came back").toHaveCount(1);
 });
+
+test("the turn clock's chips sit whole on one line inside the sheet at every phone size, in en, it and sq", async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(4 * 60_000);
+  const failures: string[] = [];
+  await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
+  for (const [name, L] of Object.entries({ en, it, sq }) as [string, typeof it][]) {
+    const clocks = [L["settings.turnClockStandard"], L["settings.turnClockRelaxed"], L["settings.turnClockOff"]];
+    await openSheet(page, baseURL!, name, L, PHONES[0]);
+    for (const phone of PHONES) {
+      await page.setViewportSize({ width: phone.width, height: phone.height });
+      const where = `${name} ${phone.name}`;
+      // Read until the sheet's slide-in has settled against the rail.
+      await expect(async () => {
+        const problems: string[] = [];
+        const rail = (await page.locator(RAIL).boundingBox())!;
+        const sheet = (await page.locator(SHEET).boundingBox())!;
+        expect(sheet.x, `${where}: the sheet is still sliding`).toBeGreaterThanOrEqual(rail.x + rail.width - 1);
+        expect(sheet.x, `${where}: the sheet is still sliding`).toBeLessThanOrEqual(rail.x + rail.width + 1);
+        const boxes = await clockChipBoxes(page, clocks);
+        const list = (await page.locator(ROWS).boundingBox())!;
+        for (const b of boxes) {
+          if (b.x < sheet.x - 1 || b.x + b.width > sheet.x + sheet.width + 1) problems.push(`${where}: a chip is cut across the sheet`);
+          if (b.y < list.y - 1 || b.y + b.height > list.y + list.height + 1) problems.push(`${where}: a chip is cut by the list`);
+          if (Math.abs(b.y - boxes[0].y) > 1) problems.push(`${where}: the chips wrap onto a second line`);
+        }
+        expect(problems).toEqual([]);
+      })
+        .toPass({ timeout: 10_000 })
+        .catch((e: Error) => failures.push(e.message));
+    }
+  }
+  expect(failures, "every phone and locale that failed").toEqual([]);
+});
+
+test("scrolled to its end, the settings list shows its last row whole under no fade, in it and sq", async ({ page, baseURL }) => {
+  test.setTimeout(2 * 60_000);
+  const failures: string[] = [];
+  await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
+  for (const [name, L] of Object.entries({ it, sq }) as [string, typeof it][]) {
+    await openSheet(page, baseURL!, name, L, { width: 874, height: 402 });
+    const rows = page.locator(ROWS);
+    await rows.waitFor();
+    const metrics = () =>
+      rows.evaluate(async (el) => {
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        const before = Math.round(el.scrollTop);
+        el.scrollTop = el.scrollHeight;
+        const set = Math.round(el.scrollTop);
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        return `scrollHeight ${el.scrollHeight}, clientHeight ${el.clientHeight}, overflowY ${getComputedStyle(el).overflowY}, scrollTop ${before} -> set ${set} -> two frames later ${Math.round(el.scrollTop)}, topmost at centre ${top?.closest("[data-testid]")?.getAttribute("data-testid")}`;
+      });
+    // Without this, the fade check below could pass on a list that never needed to scroll.
+    const overflow = await rows.evaluate((el) => el.scrollHeight - el.clientHeight);
+    if (overflow <= 1) failures.push(`${name}: the list does not overflow, so it cannot scroll (${await metrics()})`);
+    // The sheet slides in and the list can still grow, so each try aims at where the list is now: a
+    // box read mid-slide is left of the sheet, and a wheel there lands on the table.
+    await expect(async () => {
+      const box = (await rows.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, 2000);
+      await expect(page.getByTestId("settings-rows-fade")).toHaveCount(0, { timeout: 1000 });
+    })
+      .toPass({ timeout: 10_000 })
+      .catch(async () => failures.push(`${name}: the fade is still drawn at the list's end (${await metrics()})`));
+    const last = (await page.getByTestId(`settings-row-${L["gameSettingsSheet.focusMode"]}`).boundingBox())!;
+    const list = (await rows.boundingBox())!;
+    if (last.y + last.height > list.y + list.height + 1) failures.push(`${name}: the last row is cut by the list (${await metrics()})`);
+  }
+  expect(failures, "every locale that failed").toEqual([]);
+});
+
+/** The seeded table's settings sheet open at `size`, in locale `name`: the home screen first, as modeChipsFit reaches a table. */
+async function openSheet(page: Page, baseURL: string, name: string, L: typeof it, size: { width: number; height: number }) {
+  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+  await openApp(page, baseURL);
+  await page.setViewportSize({ width: size.width, height: size.height });
+  await page.goto(baseURL);
+  await page.getByRole("button", { name: L["home.resumeGame"] }).click();
+  await page.locator('[data-testid="game-table"]').waitFor();
+  await page.getByRole("button", { name: L["gameTable.settingsA11yLabel"] }).click();
+  await page.locator(SHEET).waitFor();
+}
+
+async function clockChipBoxes(page: Page, clocks: string[]) {
+  await page.getByRole("radiogroup").filter({ has: page.getByRole("radio", { name: chipName(clocks[0]) }) }).scrollIntoViewIfNeeded();
+  const boxes = [];
+  for (const word of clocks) boxes.push((await page.getByRole("radio", { name: chipName(word) }).boundingBox())!);
+  return boxes;
+}

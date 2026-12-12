@@ -17,6 +17,7 @@ export function SettingsRow({
   hint,
   scale,
   stacked = false,
+  flush = false,
   testID,
   onPress,
   checked,
@@ -30,6 +31,8 @@ export function SettingsRow({
   hint?: string;
   scale?: number;
   stacked?: boolean;
+  /** A stacked row's children start at the row's own edge instead of under its label. */
+  flush?: boolean;
   testID?: string;
   /** Makes the whole row one switch: pressing it toggles, and `checked` is what it reads. */
   onPress?: () => void;
@@ -70,9 +73,9 @@ export function SettingsRow({
   const box = { paddingVertical: Spacing.sm * s, gap: Spacing.sm * s, minHeight: physicalTouchTarget(s) };
   if (stacked) {
     return (
-      <View testID={testID} style={{ paddingTop: Spacing.sm * s }}>
+      <View testID={testID} style={{ paddingVertical: Spacing.sm * s }}>
         {left}
-        <View style={{ marginLeft: (ICON_GUTTER + Spacing.cosy) * s }}>{children}</View>
+        <View style={flush ? undefined : { marginLeft: (ICON_GUTTER + Spacing.cosy) * s }}>{children}</View>
       </View>
     );
   }

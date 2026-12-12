@@ -137,6 +137,7 @@ export function GameSettingsSheet({
   useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
   const [rowsH, setRowsH] = useState(0);
   const [contentH, setContentH] = useState(0);
+  const [scrollY, setScrollY] = useState(0);
   const titleSize = tableFontSize(FontSize.lg, scale);
   const footSize = tableFontSize(FontSize.xs, scale);
 
@@ -163,11 +164,11 @@ export function GameSettingsSheet({
         a11yLabel: t("settings.hapticsA11yLabel"),
         a11yHint: t("settings.hapticsA11yHint"),
       }),
+    extra,
     toggle("focus", "eye-outline", t("gameSettingsSheet.focusMode"), focusMode, setFocusMode, {
       hint: t("gameSettingsSheet.focusModeHint"),
       a11yHint: t("gameSettingsSheet.focusModeA11yHint"),
     }),
-    extra,
   ].filter(Boolean);
 
   return (
@@ -229,13 +230,15 @@ export function GameSettingsSheet({
             {/* Sized to its rows and free to shrink: the sheet's own height is
                 fixed by `top`/`bottom`, so the list is the one part that gives,
                 and scrolls once it has to. */}
-            <View style={[sheetStyles.group, { borderRadius: Radius.md * scale, paddingHorizontal: Spacing.cosy * scale }]}>
+            <View style={[sheetStyles.group, { borderRadius: Radius.md * scale, paddingHorizontal: Spacing.sm * scale }]}>
               <ScrollView
                 testID="settings-rows"
                 style={sheetStyles.rows}
                 showsVerticalScrollIndicator={false}
                 onLayout={(e) => setRowsH(e.nativeEvent.layout.height)}
                 onContentSizeChange={(_, h) => setContentH(h)}
+                onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
+                scrollEventThrottle={16}
               >
                 {rows.map((row, i) => (
                   <Fragment key={i}>
@@ -244,16 +247,15 @@ export function GameSettingsSheet({
                   </Fragment>
                 ))}
               </ScrollView>
-              {contentH > rowsH + 1 && (
+              {contentH > rowsH + 1 && scrollY + rowsH < contentH - 1 && (
                 <LinearGradient
+                  testID="settings-rows-fade"
                   pointerEvents="none"
                   colors={ROWS_FADE_GRADIENT}
                   style={[sheetStyles.rowsFade, { height: ROWS_FADE_H * scale }]}
                 />
               )}
             </View>
-
-            <View style={sheetStyles.spring} />
 
             <Pressable
               testID="settings-exit"
@@ -319,11 +321,11 @@ const sheetStyles = StyleSheet.create({
     borderColor: Colors.border,
     overflow: "hidden",
   },
-  rows: { flexGrow: 0, flexShrink: 1 },
-  rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  spring: { flexGrow: 1 },
+  rows: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0, pointerEvents: "none" },
   exit: {
     flexShrink: 0,
+    marginTop: "auto",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

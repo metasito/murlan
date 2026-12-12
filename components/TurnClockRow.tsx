@@ -21,7 +21,7 @@ export function TurnClockRow({ scale }: { scale?: number }) {
   const label = t("settings.turnClock");
   const inSheet = scale !== undefined;
   return (
-    <SettingsRow testID={`settings-row-${label}`} icon="timer-outline" label={label} hint={inSheet ? undefined : t("settings.turnClockSubtitle")} scale={scale} stacked>
+    <SettingsRow testID={`settings-row-${label}`} icon="timer-outline" label={label} hint={inSheet ? undefined : t("settings.turnClockSubtitle")} scale={scale} stacked flush={inSheet}>
       <ChoiceChips
         choices={OFFLINE_CLOCKS.map((v) => {
           const seconds = offlineTurnSeconds(v);
