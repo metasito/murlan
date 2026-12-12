@@ -4,9 +4,9 @@ import { describe, it, expect, jest } from '@jest/globals';
 
 import { ambientPlace, steerAmbient } from '@/lib/motion';
 
-const animation = (progress: number, duration: number, currentTime: number | null = 500) => ({
+const animation = (progress: number, duration: number, currentTime: number | null = 500, delay = 0) => ({
   currentTime,
-  effect: { getComputedTiming: () => ({ progress, duration }) },
+  effect: { getComputedTiming: () => ({ progress, duration }), getTiming: () => ({ delay }) },
   pause: jest.fn(),
   play: jest.fn(),
 });
@@ -37,6 +37,13 @@ describe('an ambient animation handle', () => {
     expect(held.pause).toHaveBeenCalledTimes(1);
     expect(held.play).toHaveBeenCalledTimes(1);
     expect(getAnimations).toHaveBeenCalledTimes(1);
+  });
+
+  it('steers a delayed animation to its place counting the delay in', () => {
+    const delayed = animation(0.25, 4000, 500, -500);
+    const { element } = elementOf([delayed]);
+    steerAmbient(element, { place: 2 });
+    expect(delayed.currentTime).toBe(1500);
   });
 
   it('asks again once the held animation is cancelled', () => {
