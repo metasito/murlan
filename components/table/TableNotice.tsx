@@ -21,7 +21,7 @@ import { useLoop, useOwnedValue } from "@/lib/motion";
 import { DIAGNOSTICS, diag, type DiagRows } from "@/lib/diagnostics";
 import type { Suit } from "@/lib/game/gameEngine";
 import { clocked } from "./noticeClock";
-import { SUIT_COLORS, SuitShape } from "@/components/CardView";
+import { SuitShape, useSuitColors } from "@/components/CardView";
 import { TableText } from "./TableText";
 import {
   NOTICES,
@@ -317,7 +317,7 @@ export function NoticeTile({ rank, suit }: { rank: string; suit: Suit }) {
   const run = noticeRun(box, "tile");
   const part = panelParts(scale);
   const unit = mockupPx(1, scale);
-  const ink = SUIT_COLORS[suit];
+  const ink = useSuitColors()[suit];
   return (
     <LinearGradient
       testID="notice-tile"
