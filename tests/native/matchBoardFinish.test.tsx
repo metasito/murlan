@@ -5,7 +5,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { MatchBoardButtons, MatchWinnerBox, matchWinnerSpoken, type MatchWinner } from '@/components/table/matchBoard';
-import { pressedStyles } from '@/components/MenuButton';
+import { PressedFace } from '@/lib/theme';
 import { t } from '@/lib/i18n';
 
 const HIDDEN = { includeHiddenElements: true };
@@ -54,12 +54,12 @@ describe('the match board keys under a finger', () => {
     await render(<MatchBoardButtons actions={{ onHome: () => {}, again: { onPress: () => {}, testID: 'btn-new-match' } }} unit={1} live />);
     const rest = [faceStyle(0).backgroundColor, faceStyle(1).backgroundColor];
     await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressIn');
-    expect(faceStyle(0).backgroundColor).toBe(pressedStyles.secondary.backgroundColor);
-    expect(faceStyle(0).borderColor).toBe(pressedStyles.secondary.borderColor);
+    expect(faceStyle(0).backgroundColor).toBe(PressedFace.secondary.backgroundColor);
+    expect(faceStyle(0).borderColor).toBe(PressedFace.secondary.borderColor);
     await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressOut');
     expect(faceStyle(0).backgroundColor).toBe(rest[0]);
     await fireEvent(screen.getByTestId('btn-new-match', HIDDEN), 'pressIn');
-    expect(faceStyle(1).backgroundColor).toBe(pressedStyles.primary.backgroundColor);
+    expect(faceStyle(1).backgroundColor).toBe(PressedFace.primary.backgroundColor);
     await fireEvent(screen.getByTestId('btn-new-match', HIDDEN), 'pressOut');
     expect(faceStyle(1).backgroundColor).toBe(rest[1]);
   });

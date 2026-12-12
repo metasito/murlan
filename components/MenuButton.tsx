@@ -8,7 +8,7 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
 } from 'react-native-reanimated';
-import { Colors, Font, Spacing, Radius, FontSize, Gradient, Motion, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Opacity, Type } from '@/lib/theme';
+import { Colors, Font, Spacing, Radius, FontSize, Gradient, Motion, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Opacity, Type, PressedFace } from '@/lib/theme';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { useOwnedValue } from '@/lib/motion';
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
@@ -83,14 +83,14 @@ export function MenuButton({
           dead && variant !== 'ghost' && styles.dead,
           variant === 'ghost' ? styles.ghostSize : sizeStyles[size],
           fullWidth && styles.fullWidth,
-          pressed && !isDisabled && pressedStyles[variant],
+          pressed && !isDisabled && PressedFace[variant],
           style,
         ]}
       >
         {hintProps.node}
         {variant === 'primary' && !dead && (
           <LinearGradient
-            colors={pressed ? PRIMARY_GRADIENT_PRESSED : PRIMARY_GRADIENT}
+            colors={pressed ? Gradient.menuButtonPressed : PRIMARY_GRADIENT}
             start={{ x: 0, y: 0 }}
             end={{ x: 0.35, y: 1 }}
             style={StyleSheet.absoluteFill}
@@ -129,7 +129,6 @@ export function MenuButton({
 // at the top-left corner, dropping to goldDark at the bottom-right — is what
 // makes it read as a struck metal surface instead.
 const PRIMARY_GRADIENT = Gradient.menuButton;
-export const PRIMARY_GRADIENT_PRESSED = [Colors.gold, Colors.goldDark, Colors.goldDim] as const;
 
 const styles = StyleSheet.create({
   base: {
@@ -188,11 +187,3 @@ const labelStyles = StyleSheet.create({
   ghost: { color: Colors.gold, fontFamily: Font.interSemiBold, fontSize: FontSize.md },
 });
 
-// Real pressed states — distinct from `disabled`, applied only while the
-// finger is down and the button is interactive.
-export const pressedStyles = StyleSheet.create({
-  primary: { backgroundColor: Colors.goldDark },
-  secondary: { backgroundColor: Colors.goldMuted, borderColor: Colors.goldLight },
-  danger: { backgroundColor: Colors.dangerDim },
-  ghost: { backgroundColor: Colors.goldGhost },
-});

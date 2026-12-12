@@ -112,7 +112,7 @@ export function scorePillStandings({
 export interface MatchBoard<Actions, Rating> {
   winnerKeys: string[];
   actions: Actions;
-  winner: { name: string; mine: boolean; draw: boolean; race: string; /** The sole winner's total; none on a draw. */ total?: number; rating?: Rating; finish?: { place: number; of: number } };
+  winner: { name: string; mine: boolean; draw: boolean; race: string; total?: number; rating?: Rating; finish?: { place: number; of: number } };
 }
 
 export function matchBoardFor<Actions, Rating>(i: {

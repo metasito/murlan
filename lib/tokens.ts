@@ -403,9 +403,18 @@ export const Garnet = {
  */
 export const Gradient = {
   menuButton: [Colors.goldLight, Colors.gold, Colors.goldDark],
+  menuButtonPressed: [Colors.gold, Colors.goldDark, Colors.goldDim],
   playButton: [Colors.goldLit, Colors.gold, Colors.goldDark],
   menuCard: [Colors.feltLight, Colors.felt, Colors.feltDark],
   garnet: [Garnet.lip, Garnet.face, Garnet.deep, Garnet.base],
+} as const;
+
+/** A button face while a finger is down, by variant: the menu's buttons and the match board's keys. */
+export const PressedFace = {
+  primary: { backgroundColor: Colors.goldDark },
+  secondary: { backgroundColor: Colors.goldMuted, borderColor: Colors.goldLight },
+  danger: { backgroundColor: Colors.dangerDim },
+  ghost: { backgroundColor: Colors.goldGhost },
 } as const;
 
 

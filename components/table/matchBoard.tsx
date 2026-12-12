@@ -3,15 +3,14 @@ import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { TableText } from "./TableText";
-import { Colors, Font, FontSize, Gradient, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, Type, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, Gradient, PressedFace, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, Type, withAlpha } from "@/lib/theme";
 import { tn, useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { useVoteTallyCues } from "./useVoteTallyCues";
 import { VOTED_INK, VoteCheck } from "./voteLook";
-import { BOARD_PX } from "./scorePillModel";
-import { PRIMARY_GRADIENT_PRESSED, pressedStyles } from "@/components/MenuButton";
+import { BOARD_PX, boardRingShown } from "./scorePillModel";
 
 // The end-of-match board's own content, inside the score pill's board state: the mockup's
 // `.bx` winner box and `.bt` actions (#1267).
@@ -22,7 +21,7 @@ export interface MatchWinner {
   mine: boolean;
   draw: boolean;
   race: string;
-  /** The sole winner's total, on a line of its own: race and total on one line overflowed the box in sq. */
+  /** The sole winner's total, on its own line: race and total together do not fit the box in every locale. */
   total?: number;
   /** Online only: what the match did to the viewer's rating, or that the round went unrecorded. */
   rating?: MatchRating;
@@ -39,28 +38,30 @@ export interface MatchBoardActions {
 
 const PX = {
   box: BOARD_PX.box,
-  ring: 48,
+  ring: BOARD_PX.ring,
   trophy: 24,
   ringBorder: 1.5,
-  between: 6,
-  ringBelow: 4,
+  between: BOARD_PX.between,
+  ringBelow: BOARD_PX.ringBelow,
   labelTracking: FontSize.xs * Tracking.caps,
   nameTracking: Tracking.title,
   nameGlow: 14,
   btnH: 40,
   btnPadH: BOARD_PX.btnPadH,
+  btnBorder: BOARD_PX.btnBorder,
   btnGap: BOARD_PX.btnGap,
   voteMarkGap: BOARD_PX.voteMarkGap,
   actionsW: BOARD_PX.actionsW,
   rating: BOARD_PX.ratingSlot,
-  ratingAround: 9,
-  ratingGap: 5,
+  ratingAround: BOARD_PX.ratingAround,
+  ratingGap: BOARD_PX.ratingGap,
 };
 
 export const BOARD_ACTIONS_AT = { x: 162, y: 200 };
 
 export function matchWinnerSpoken(winner: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
-  return [winnerLabel(winner, t), winner.name, winner.race, winner.total, finishLine(winner, t), ...ratingSpoken(winner.rating, t)].filter(Boolean).join(". ");
+  const race = winner.total === undefined ? winner.race : `${winner.race} · ${winner.total}`;
+  return [winnerLabel(winner, t), winner.name, race, finishLine(winner, t), ...ratingSpoken(winner.rating, t)].filter(Boolean).join(". ");
 }
 
 function finishLine({ finish }: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
@@ -124,6 +125,7 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
   const label = tableFontSize(FontSize.xs, u);
   return (
     <View {...a11yHidden()} testID="match-winner" style={[styles.box, { width: PX.box * u, height, gap: PX.between * u }]}>
+      {boardRingShown(!!winner.rating) && (
       <View
         style={[
           styles.ring,
@@ -138,6 +140,7 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
       >
         <Ionicons name="trophy-outline" size={PX.trophy * u} color={Colors.gold} {...a11yHidden()} />
       </View>
+      )}
       <TableText style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>
         {winnerLabel(winner, t)}
       </TableText>
@@ -248,10 +251,10 @@ export function BoardButton({
       <View style={[styles.btnSeat, { borderRadius: Radius.key * u }]}>
         <View
           testID="board-key-face"
-          style={[styles.btn, primary && styles.btnPrimary, voted && styles.btnVoted, pressed && (lit ? pressedStyles.primary : pressedStyles.secondary), { height: h, borderRadius: Radius.key * u, paddingHorizontal: PX.btnPadH * u, gap: voted ? PX.voteMarkGap * u : 0 }]}
+          style={[styles.btn, primary && styles.btnPrimary, voted && styles.btnVoted, pressed && (lit ? PressedFace.primary : PressedFace.secondary), { borderWidth: PX.btnBorder, height: h, borderRadius: Radius.key * u, paddingHorizontal: PX.btnPadH * u, gap: voted ? PX.voteMarkGap * u : 0 }]}
         >
           {primary && !voted && (
-            <LinearGradient testID="board-key-fill" colors={pressed ? PRIMARY_GRADIENT_PRESSED : Gradient.playButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+            <LinearGradient testID="board-key-fill" colors={pressed ? Gradient.menuButtonPressed : Gradient.playButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           )}
           <View pointerEvents="none" style={TopEdgeLight} />
           {voted && (
@@ -302,7 +305,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
     borderColor: Colors.goldBorder,
     backgroundColor: Colors.bgSurface,
   },

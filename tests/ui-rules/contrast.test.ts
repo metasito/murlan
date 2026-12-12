@@ -184,7 +184,7 @@ for (const stop of PASSA_GRADIENT_STOPS) {
 // are held to. Confirms the home screen's gold buttons are not the same
 // regression in disguise.
 const MENU_BUTTON_GRADIENT_STOPS = [
-  ...new Set([...Gradient.menuButton, ...sourceArray("PRIMARY_GRADIENT_PRESSED")]),
+  ...new Set([...Gradient.menuButton, ...Gradient.menuButtonPressed]),
 ];
 
 for (const stop of MENU_BUTTON_GRADIENT_STOPS) {

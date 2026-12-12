@@ -26,7 +26,13 @@ const BOARD_ROW_SCALE = 1.2;
 export const PILL_ROW = { x: 8, y: 26, step: 24, w: 220, h: 22 };
 const BOARD_ROW = { x: 162, y: 46, step: 38 };
 /** The widths the board's and the header's words must fit (`tests/tooling/matchBoardFit.test.ts`), in mockup px. */
-export const BOARD_PX = { box: 150, ratingSlot: 118, actionsW: 264, btnPadH: 18, btnGap: 10, voteMarkGap: 6, btnBorder: 1 };
+export const BOARD_PX = {
+  box: 150, ring: 48, ringBelow: 4, between: 6, ratingSlot: 118, ratingAround: 9, ratingGap: 5,
+  actionsW: 264, btnPadH: 18, btnGap: 10, voteMarkGap: 6, btnBorder: 1,
+};
+/** A rated match's board has its rating slot in the trophy ring's place: both do not fit the box with the total's own line. */
+export const boardRingShown = (rated: boolean) => !rated;
+
 export const HEADER_PX = { between: 6, chevW: 7 };
 
 export const PILL_HEADER = { x: 12, y: 8, boardX: 164, boardY: 18 };
@@ -45,6 +51,9 @@ export interface PillAnchor {
   fit: number;
 }
 
+/** How many points one of the mockup's px is, at the table's `scale`. */
+export const pillUnit = (scale: number) => drawnShortEdge(scale) / MOCKUP_STAGE_H;
+
 /** The pill at rest in the chip row's right end, on the felt's centre line, sized for a full table's rows. */
 export function pillAnchorFor(frame: TableFrame, windowWidth: number, scale: number): PillAnchor {
   return {
@@ -52,7 +61,7 @@ export function pillAnchorFor(frame: TableFrame, windowWidth: number, scale: num
     top: frame.tableTop,
     restH: CHIP_H(scale),
     centreX: (frame.tableLeft + windowWidth - frame.tableRight) / 2,
-    unit: drawnShortEdge(scale) / MOCKUP_STAGE_H,
+    unit: pillUnit(scale),
     rows: SEATS_MAX,
     fit: 1,
   };
