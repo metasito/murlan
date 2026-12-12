@@ -178,10 +178,10 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
       L["term.mode.teams"],
       ...MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]),
     ];
-    for (const [orientation, size] of [
-      ["landscape", { width: 874, height: 402 }],
-      ["portrait", { width: 390, height: 844 }],
-    ] as const) {
+    for (const [orientation, size] of PHONES.flatMap((p) => [
+      ["landscape", { width: p.width, height: p.height }] as const,
+      ["portrait", { width: p.height, height: p.width }] as const,
+    ])) {
       await page.setViewportSize(size);
       await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
       await page.goto(baseURL!);

@@ -68,6 +68,7 @@ export function ModePicker({
   compact?: boolean;
 }) {
   const { t } = useTranslation();
+  const step: IconStep = compact ? "s" : "m";
   return (
     <ChoiceChips
       choices={MODES.map((mode) => {
@@ -81,7 +82,7 @@ export function ModePicker({
           icon: (active: boolean) => (
             <ModeIcon
               mode={mode}
-              size={compact ? "s" : "m"}
+              size={step}
               color={active ? Colors.gold : Colors.textSecondary}
             />
           ),
@@ -89,7 +90,7 @@ export function ModePicker({
       })}
       value={value}
       onChange={onChange}
-      iconStep={compact ? "s" : "m"}
+      iconStep={step}
       weight={compact ? "caption" : "label"}
       compact={compact}
       lines={3}
