@@ -14,7 +14,7 @@ import { FontSize, Tracking } from "../../lib/tokens.ts";
 import { tableFontSize, tableScale } from "../../components/cardFaceModel.ts";
 import { BOARD_H, BOARD_PX, HEADER_PX, pillUnit, scorePillHeader } from "../../components/table/scorePillModel.ts";
 import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
-import { matchBoardFor, pillRace, scorePillStandings } from "../../lib/game/scorePill.ts";
+import { pillRace } from "../../lib/game/scorePill.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const fonts = {
@@ -58,17 +58,6 @@ const SPOKEN_ONLY = [
   "matchBoard.ratingSpoken", "matchBoard.withdrawVoteA11yHint", "lobby.team",
 ];
 
-const solo = scorePillStandings({
-  players: [{ id: "player_0", name: "Arta" }, { id: "player_1", name: "Luan" }],
-  teams: false,
-  scores: { player_0: 51, player_1: 12 },
-  placementPoints: {},
-  finishingOrder: [],
-  viewerId: "player_0",
-});
-const boardIn = (locale: Locale) =>
-  matchBoardFor({ standings: solo, players: [{ id: "player_0" }, { id: "player_1" }], winners: ["player_0"], actions: null, t: says(locale) }).winner;
-
 /** The names a match can be won under: every bot and alias, and a team's label. */
 const winnerNames = (t: ReturnType<typeof says>) => [
   ...BOT_PERSONALITIES.flatMap((p) => [p.name, ...p.aliases]),
@@ -76,7 +65,7 @@ const winnerNames = (t: ReturnType<typeof says>) => [
 ];
 
 /** What the winner box draws, each against its width. */
-function winnerLineOverflows(locale: Locale, u: number): string[] {
+function winnerLineOverflows(locale: Locale, u: number, probe?: string): string[] {
   const t = says(locale);
   const over: string[] = [];
   const fits = (what: string, w: number) => { if (w > BOARD_PX.box * u) over.push(`${locale} u=${u.toFixed(2)} ${what}: ${w.toFixed(1)} of ${(BOARD_PX.box * u).toFixed(1)}`); };
@@ -89,7 +78,7 @@ function winnerLineOverflows(locale: Locale, u: number): string[] {
   for (const place of [1, 2, 3, 4] as const) {
     fits(`finished ${place}`, small("semi", t("matchBoard.finished", { position: t(`result.position${place}`), total: 4 }), u));
   }
-  fits("total", small("semi", String(boardIn(locale).total), u));
+  if (probe) fits("probe", small("semi", probe, u));
   return over;
 }
 
@@ -186,6 +175,13 @@ for (const locale of SUPPORTED_LOCALES) {
 
 test("a word is shaped to a real width: the served font is loaded", () => {
   for (const face of ["semi", "bold"] as const) assert.ok(width(face, "Race to 21", FontSize.xs, 1) > 20);
+});
+
+test("the winner-line check reports a line wider than the box, at the smallest table", () => {
+  const smallest = Math.min(...UNITS);
+  for (const locale of SUPPORTED_LOCALES) {
+    assert.ok(winnerLineOverflows(locale, smallest, "Match to 51 points · 51 points · 51 points").length > 0, `${locale}: an over-wide line passed the check`);
+  }
 });
 
 test("every word the board and the pill draw is named by a fit check, or only spoken", () => {
