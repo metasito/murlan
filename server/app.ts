@@ -20,6 +20,7 @@ import { ensureSchema } from "./store/schemaDdl.ts";
 import { ALLOWED_METHODS, allowedOrigins, isAllowedOrigin, trustProxySetting } from "./http/cors.ts";
 import { checkMailConfigOnBoot } from "./http/mail.ts";
 import { ANSWERED_BY_SHELL, CONTENT_HASHED } from "./http/staticPaths.ts";
+import { servePrecompressed } from "./http/precompressed.ts";
 import { testOnlyEnv } from "./http/testOnlyEnv.ts";
 import { registerAppLinks } from "./http/appLinks.ts";
 import { registerLegalPages } from "./http/legalPages.ts";
@@ -153,6 +154,7 @@ function configureWebBuild(app: express.Application) {
   mountCanvasKit(app);
 
   if (hasWebBuild) {
+    app.use(servePrecompressed(distPath));
     // dist/ is a mix, so the header is decided per file rather than per mount:
     // most of it is content-hashed, three files (index.html, favicon.ico,
     // metadata.json) are not.
