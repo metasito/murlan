@@ -97,9 +97,9 @@ async function finger(
   await page.waitForTimeout(400);
 }
 
-async function openBigHand(page: Page, baseURL: string): Promise<HandCard[]> {
+async function openBigHand(page: Page, baseURL: string, seats = 3, cards = MAX_HAND): Promise<HandCard[]> {
   await page.setViewportSize(VIEWPORT);
-  await openSeededGame(page, baseURL, 3, MAX_HAND);
+  await openSeededGame(page, baseURL, seats, cards);
   await page.locator(TABLE).waitFor({ timeout: 30_000 });
   await page.waitForTimeout(1_500);
   const row = await handRow(page);
@@ -177,11 +177,7 @@ test.describe("a hand the phone holds whole", () => {
 
   test("picks the cards an unheld finger slides across, and moves none", async ({ page, baseURL }) => {
     test.setTimeout(120_000);
-    await page.setViewportSize(VIEWPORT);
-    await openSeededGame(page, baseURL!, 4, FULL_HAND);
-    await page.locator(TABLE).waitFor({ timeout: 30_000 });
-    await page.waitForTimeout(1_500);
-    const before = await handRow(page);
+    const before = await openBigHand(page, baseURL!, 4, FULL_HAND);
     expect(before.length, "the seeded hand is a full one").toBe(FULL_HAND);
     expect(
       await page.getByTestId("hand-window").evaluate((el) => getComputedStyle(el).overflow),
