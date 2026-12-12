@@ -28,8 +28,11 @@ const BOARD_ROW = { x: 162, y: 46, step: 38 };
 /** The widths the board's and the header's words must fit (`tests/tooling/matchBoardFit.test.ts`), in mockup px. */
 export const BOARD_PX = {
   box: 150, ring: 40, between: 5, ratingSlot: 140, ratingAround: 7, ratingGap: 5,
-  actionsW: 264, btnPadH: 18, btnGap: 10, voteMarkGap: 6, btnBorder: 1,
+  btnH: 40, actionsW: 264, btnPadH: 18, btnGap: 10, voteMarkGap: 6, btnBorder: 1,
 };
+
+/** The board's buttons: from the rows' left edge, the air under them the board's own bottom margin. */
+export const BOARD_ACTIONS_AT = { x: BOARD_ROW.x, y: BOARD_H - BOARD_PX.btnH - 12 };
 
 export const HEADER_PX = { between: 6, chevW: 7 };
 
@@ -140,6 +143,12 @@ export function scorePillFades(open: number, board: number): { chip: number; pan
   "worklet";
   if (board > 0) return { chip: 0, panel: 1 };
   return { chip: 1 - clamp01(open * 3), panel: clamp01((open - 0.3) / 0.5) };
+}
+
+/** The opaque floor under the plate's contents: in step with the panel, so the winner box never shows through it, and whole once the board stands. */
+export function scorePillFloor(open: number, board: number): number {
+  "worklet";
+  return Math.max(scorePillFades(open, board).panel, board);
 }
 
 /** The top-left corner and scale of the row at `pos`, best first, inside the box. */

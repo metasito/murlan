@@ -554,7 +554,7 @@ describe("gameplay integrity", { skip: hasDatabase() ? false : skipMessage() }, 
     quinn.socket.emit("game:rejoin", { roomId: room.roomId });
     assert.deepEqual(
       await stranger,
-      { ...payload("UNAUTHORIZED"), roomId: room.roomId },
+      { ...payload("UNAUTHORIZED"), roomId: room.roomId, graceMs: 500 },
       "an account that never sat here is still refused, not explained to, in the { code, message } a client renders and with the roomId its stale-reply guard matches"
     );
 

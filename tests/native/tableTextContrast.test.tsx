@@ -45,8 +45,8 @@ function sheetsMadeAs(os: OS, files: string[], watch: ReadonlySet<string>, varia
     jest.spyOn(rn.StyleSheet, "create").mockImplementation(((styles: Sheet) => {
       const sheet = realCreate(styles);
       const frame = (new Error().stack ?? "").split("\n").flatMap((text) => {
-        const m = /\(?(\/[^():]+\.tsx?):(\d+):\d+\)?$/.exec(text);
-        return m ? [{ file: path.relative(repoRoot, m[1]!), line: Number(m[2]) }] : [];
+        const m = /\(?((?:[A-Za-z]:[\\/]|\/)[^():]+\.tsx?):(\d+):\d+\)?$/.exec(text);
+        return m ? [{ file: path.relative(repoRoot, m[1]!).split(path.sep).join("/"), line: Number(m[2]) }] : [];
       }).find((f) => watch.has(f.file));
       if (frame) {
         madeAtLine.set(sheet, frame.line);

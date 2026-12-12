@@ -32,7 +32,7 @@ import {
   rethrow,
 } from "@/lib/captureStates";
 import { captureEnabled } from "@/lib/captureRoute";
-import { Colors, FontSize, IconSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, FontSize, IconSize, pressDim, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import type { GameState } from "@/lib/game/gameEngine";
 import { a11yHidden } from "@/lib/a11y";
 
@@ -102,7 +102,7 @@ function CaptureHarness() {
             accessibilityLabel={COPY.swing}
             testID={`capture-${picked.id}`}
             onPress={() => move(swing)}
-            style={styles.swing}
+            style={pressDim(styles.swing)}
           >
             <Ionicons name="arrow-forward-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
           </Pressable>
@@ -111,7 +111,7 @@ function CaptureHarness() {
               accessibilityRole="button"
               accessibilityLabel={COPY.rethrow}
               onPress={() => move(rethrow)}
-              style={styles.swing}
+              style={pressDim(styles.swing)}
             >
               <Ionicons name="refresh-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
             </Pressable>
@@ -134,7 +134,7 @@ function CaptureList() {
             accessibilityRole="button"
             accessibilityLabel={state.label}
             onPress={() => router.push({ pathname: "/capture", params: { state: state.id } })}
-            style={styles.row}
+            style={pressDim(styles.row)}
           >
             <Text style={styles.rowId} {...a11yHidden()}>{state.id}</Text>
             <Text style={styles.rowLabel} {...a11yHidden()}>{state.label}</Text>

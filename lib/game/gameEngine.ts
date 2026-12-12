@@ -250,6 +250,11 @@ function shuffleDeck(deck: Card[], random: RandomSource = cryptoRandom): Card[] 
 
 const HEADS_UP_HAND = 14;
 
+/** The most cards `dealCards` gives any seat at this seat count. */
+export function dealtHandSize(playerCount: number): number {
+  return playerCount === 2 ? HEADS_UP_HAND : Math.ceil(createDeck().length / playerCount);
+}
+
 /**
  * Deals cards one at a time, round-robin from `firstSeat`. 4 players =
  * 14/14/13/13, 3 players = 18 each — the whole deck, so the 3♠ and both
@@ -275,7 +280,7 @@ export function dealCards(
   const hands: Card[][] = Array.from({ length: playerCount }, () => []);
   const start = ((firstSeat % playerCount) + playerCount) % playerCount;
 
-  const handSize = playerCount === 2 ? HEADS_UP_HAND : Math.ceil(deck.length / playerCount);
+  const handSize = dealtHandSize(playerCount);
   const dealt = Math.min(deck.length, handSize * playerCount);
   for (let i = 0; i < dealt; i++) {
     hands[(start + i) % playerCount].push(deck[i]);
