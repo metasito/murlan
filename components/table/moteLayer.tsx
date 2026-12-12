@@ -2,14 +2,14 @@
 // Each mote is a loop (moteTracks.ts) simulated once; the lamp settling on a seat swaps its keyframes for the ones that seat's
 // light gives, from a cache, and a flight is a one-shot built as the moth sets off. Nothing here runs per frame; the burst
 // canvas (particleLayer) is a separate layer, mounted and idle until something bursts.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedReaction } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { E2E_FAST, e2eMeasure } from "@/lib/e2eConfig";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { AMBIENT_HZ, ambient, ambientHold, useFrameIntervalMs } from "@/lib/motion";
+import { AMBIENT_HZ, ambient, ambientHold, steerAmbient, useFrameIntervalMs } from "@/lib/motion";
 import { RestAir } from "@/lib/tokens";
 import { createAir, isDrawn, M, MOTE_STRIDE, type Air } from "./air";
 import { DESIGN, LAMP_TARGETS, LIGHT_ABOVE } from "./lampRig";
@@ -74,17 +74,21 @@ function useAirClock(frozen: boolean) {
   return elapsed;
 }
 
-/** What the motes play: each one's keyframes under the lamp's light, null where it never lights the mote, and where in its loop each stands. */
+/** What the motes play: each one's keyframes under the lamp's light, null where it never lights the mote, where in its loop each stands, and whether they stood when it was built. */
 interface Playing {
   light: RestLight;
   sets: (CSSAnimationKeyframes | null)[];
   places: number[];
+  paused: boolean;
 }
 
-const Mote = memo(function Mote({ loop, keyframes, place, alpha, paused, frameMs }: { loop: MoteLoop; keyframes: CSSAnimationKeyframes; place: number; alpha: number; paused: boolean; frameMs: number }) {
+type OnNode = (i: number, node: Element | null) => void;
+
+const Mote = memo(function Mote({ loop, keyframes, place, alpha, paused, frameMs, onNode }: { loop: MoteLoop; keyframes: CSSAnimationKeyframes; place: number; alpha: number; paused: boolean; frameMs: number; onNode: OnNode }) {
   const motion = useMemo(() => ambient({ keyframes, duration: loop.L * MS, delay: moteDelayMs(place, frameMs), paused }), [keyframes, loop.L, place, paused, frameMs]);
   const box = useMemo(() => boxOf(loop.r), [loop.r]);
-  return <Animated.View testID="air-mote" style={[box, { opacity: alpha }, motion]} />;
+  const ref = useCallback((node: unknown) => onNode(loop.i, node as Element | null), [onNode, loop.i]);
+  return <Animated.View ref={ref} testID="air-mote" style={[box, { opacity: alpha }, motion]} />;
 });
 
 const Still = memo(function Still({ x, y, r, alpha }: { x: number; y: number; r: number; alpha: number }) {
@@ -134,6 +138,19 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
   const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hold = useMemo(() => (ambientHold ? { hz: AMBIENT_HZ, fn: ambientHold } : undefined), []);
   const cache = useMemo(() => (loops ? createLoopCache(loops, LAMP_TARGETS.length, undefined) : null), [loops]);
+  const shown = useRef<Playing | null>(null);
+  const nodes = useRef(new Map<number, Element>());
+  const onNode = useCallback<OnNode>((i, node) => {
+    if (node) nodes.current.set(i, node);
+    else nodes.current.delete(i);
+  }, []);
+  // Standing holds the motes where they are instead of re-rendering them with a paused play state.
+  const standingNow = useRef(standing);
+  useLayoutEffect(() => {
+    if (standingNow.current === standing) return;
+    standingNow.current = standing;
+    nodes.current.forEach((node) => steerAmbient(node, { paused: standing }));
+  }, [standing]);
 
   const lightNow = useCallback((): RestLight => {
     const s = now();
@@ -143,6 +160,7 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
   const rebuild = useCallback(() => {
     const light = lightNow();
     if (reduced) {
+      shown.current = null;
       setPlaying(null);
       setFlight(null);
       setStill(stillAlphas(air, light));
@@ -151,9 +169,19 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
     if (!loops || !cache) return;
     const { sets } = e2eMeasure("mote-build", () => cache(light, hold));
     const clock = elapsed();
+    const places = loops.map((l) => loopPlace(l, clock, AMBIENT_HZ));
+    // Unchanged keyframes are moved, not re-rendered: a re-render has Reanimated re-serialise every mote's keyframes on the main thread.
+    if (shown.current?.sets === sets) {
+      loops.forEach((l, k) => {
+        const node = sets[k] ? nodes.current.get(l.i) : undefined;
+        if (node) steerAmbient(node, { place: -moteDelayMs(places[k]!, frameMs) / MS });
+      });
+      return;
+    }
+    shown.current = { light, sets, places, paused: standingNow.current };
     setStill(null);
-    setPlaying({ light, sets, places: loops.map((l) => loopPlace(l, clock, AMBIENT_HZ)) });
-  }, [air, cache, elapsed, hold, lightNow, loops, reduced]);
+    setPlaying(shown.current);
+  }, [air, cache, elapsed, frameMs, hold, lightNow, loops, reduced]);
 
   useEffect(() => {
     const first = setTimeout(() => setLoops((have) => have ?? buildMoteLoops(air, AMBIENT_HZ)), 0);
@@ -243,7 +271,7 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
         {playing &&
           loops?.map((l, k) => {
             const keyframes = playing.sets[k];
-            return keyframes ? <Mote key={l.i} loop={l} keyframes={keyframes} place={playing.places[k]!} alpha={loopAlpha(l, playing.light, playing.places[k]!)} paused={standing} frameMs={frameMs} /> : null;
+            return keyframes ? <Mote key={l.i} loop={l} keyframes={keyframes} place={playing.places[k]!} alpha={loopAlpha(l, playing.light, playing.places[k]!)} paused={playing.paused} frameMs={frameMs} onNode={onNode} /> : null;
           })}
         {still?.map((a, i) => (isDrawn(a) ? <Still key={i} x={air.m[i * MOTE_STRIDE + M.x]} y={air.m[i * MOTE_STRIDE + M.y]} r={air.m[i * MOTE_STRIDE + M.r]} alpha={a} /> : null))}
         {flight && <Moth key={flight.id} stops={flight.stops} paused={standing} />}

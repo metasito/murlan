@@ -46,7 +46,20 @@ function playStates(n: Node | Node[] | string | null, into: string[] = []): stri
   (n.children ?? []).forEach((c) => playStates(c as Node, into));
   return into;
 }
-const motes = (view: Awaited<ReturnType<typeof render>>) => playStates(view.toJSON() as Node | Node[] | null);
+// The motes stand and play by steering their animations, as the page's CSS animations are mockSteered; a steer outranks the style they were built with.
+const mockSteered = new Map<unknown, boolean>();
+jest.mock('@/lib/motion', () => ({
+  ...jest.requireActual<object>('@/lib/motion'),
+  steerAmbient: (node: unknown, to: { paused?: boolean }) => {
+    if (to.paused !== undefined) mockSteered.set(node, to.paused);
+  },
+}));
+const motes = (view: Awaited<ReturnType<typeof render>>) => {
+  const built = playStates(view.toJSON() as Node | Node[] | null);
+  if (mockSteered.size === 0) return built;
+  expect(mockSteered.size).toBe(built.length);
+  return [...mockSteered.values()].map((paused) => (paused ? 'paused' : 'running'));
+};
 
 /** Renders and lets the motes build (a timer, a commit, a timer): one `advanceTimersByTime` call commits nothing between its timers. */
 const mount = async (ui: React.ReactElement) => {
@@ -62,6 +75,7 @@ const restUntouched = async (ui: React.ReactElement) => {
 };
 
 beforeEach(() => {
+  mockSteered.clear();
   jest.replaceProperty(Platform, 'OS', 'web');
   g.document = { hidden: false, addEventListener: () => {}, removeEventListener: () => {} };
   jest.useFakeTimers();
@@ -93,7 +107,7 @@ describe('the web table at rest', () => {
     await view.unmount();
   });
 
-  it('stops the held clock the tracks are steered by while paused, so they resume where they stood', async () => {
+  it('stops the held clock the tracks are mockSteered by while paused, so they resume where they stood', async () => {
     await setMotion('off');
     const view = await restUntouched(<Table />);
     const at = rig().clock();
