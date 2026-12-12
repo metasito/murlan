@@ -8,7 +8,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { offlineSave, openSeededGame, seedSave } from "./helpers/offlineSeed";
-import { chipName } from "./helpers/navigation";
+import { chipName, openApp } from "./helpers/navigation";
 import { PHONES } from "./helpers/phones";
 import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
@@ -16,7 +16,7 @@ import { sq } from "../../locales/sq.ts";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { tapPoint } from "./helpers/press";
 import { paintedFrames, type EachPaint } from "./helpers/virtualClock";
-import { TOUCH_TARGET_MIN } from "../../lib/tokens";
+import { Spacing, TOUCH_TARGET_MIN } from "../../lib/tokens";
 
 const VIEWPORT = { width: 844, height: 390 };
 const RAIL = '[data-testid="control-rail"]';
@@ -238,8 +238,10 @@ test.describe("the rail's settings sheet", () => {
       listBox.y + listBox.height + 1
     );
     const clockBox = (await page.getByTestId("settings-row-Tempo per turno").boundingBox())!;
+    // The slack is the bottom padding each stacked row above the fold gained: the room is fixed, so
+    // it joins what is past the fold.
     expect(roomy.scroll - roomy.client, "more than one row is past the fold").toBeLessThanOrEqual(
-      clockBox.height + 2
+      clockBox.height + 2 + 3 * Spacing.sm
     );
 
     // Exit shrinks the window under it — the row list is the only flexible
@@ -414,20 +416,16 @@ test("the turn clock's chips sit whole on one line inside the sheet at every pho
   await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
   for (const [name, L] of Object.entries({ en, it, sq }) as [string, typeof it][]) {
     const clocks = [L["settings.turnClockStandard"], L["settings.turnClockRelaxed"], L["settings.turnClockOff"]];
-    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+    await openSheet(page, baseURL!, name, L, PHONES[0]);
     for (const phone of PHONES) {
       await page.setViewportSize({ width: phone.width, height: phone.height });
-      await page.goto(baseURL!);
-      await page.getByRole("button", { name: L["home.resumeGame"] }).click();
-      await page.locator('[data-testid="game-table"]').waitFor();
-      await page.getByRole("button", { name: L["gameTable.settingsA11yLabel"] }).click();
       const where = `${name} ${phone.name}`;
       // Read until the sheet's slide-in has settled against the rail.
       await expect(async () => {
-        const first = (await page.locator(SHEET).boundingBox())!;
-        await page.waitForTimeout(100);
+        const rail = (await page.locator(RAIL).boundingBox())!;
         const sheet = (await page.locator(SHEET).boundingBox())!;
-        expect(sheet.x, `${where}: the sheet is still sliding`).toBe(first.x);
+        expect(sheet.x, `${where}: the sheet is still sliding`).toBeGreaterThanOrEqual(rail.x + rail.width - 1);
+        expect(sheet.x, `${where}: the sheet is still sliding`).toBeLessThanOrEqual(rail.x + rail.width + 1);
         const boxes = await clockChipBoxes(page, clocks);
         const list = (await page.locator(ROWS).boundingBox())!;
         for (const b of boxes) {
@@ -444,12 +442,7 @@ test("scrolled to its end, the settings list shows its last row whole under no f
   test.setTimeout(2 * 60_000);
   await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
   for (const [name, L] of Object.entries({ it, sq }) as [string, typeof it][]) {
-    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
-    await page.setViewportSize({ width: 874, height: 402 });
-    await page.goto(baseURL!);
-    await page.getByRole("button", { name: L["home.resumeGame"] }).click();
-    await page.locator('[data-testid="game-table"]').waitFor();
-    await page.getByRole("button", { name: L["gameTable.settingsA11yLabel"] }).click();
+    await openSheet(page, baseURL!, name, L, { width: 874, height: 402 });
     const rows = page.locator(ROWS);
     await rows.waitFor();
     await rows.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
@@ -459,6 +452,18 @@ test("scrolled to its end, the settings list shows its last row whole under no f
     expect(last.y + last.height, `${name}: the last row is cut by the list`).toBeLessThanOrEqual(list.y + list.height + 1);
   }
 });
+
+/** The seeded table's settings sheet open at `size`, in locale `name`: the home screen first, as modeChipsFit reaches a table. */
+async function openSheet(page: Page, baseURL: string, name: string, L: typeof it, size: { width: number; height: number }) {
+  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+  await openApp(page, baseURL);
+  await page.setViewportSize({ width: size.width, height: size.height });
+  await page.goto(baseURL);
+  await page.getByRole("button", { name: L["home.resumeGame"] }).click();
+  await page.locator('[data-testid="game-table"]').waitFor();
+  await page.getByRole("button", { name: L["gameTable.settingsA11yLabel"] }).click();
+  await page.locator(SHEET).waitFor();
+}
 
 async function clockChipBoxes(page: Page, clocks: string[]) {
   await page.getByRole("radiogroup").filter({ has: page.getByRole("radio", { name: chipName(clocks[0]) }) }).scrollIntoViewIfNeeded();

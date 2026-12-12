@@ -31,7 +31,7 @@ export function TurnClockRow({ scale }: { scale?: number }) {
           const a11yLabel = `${name}, ${time}`;
           return inSheet ? { value: v, label: time, a11yLabel } : { value: v, label: name, detail: time, a11yLabel };
         })}
-        fill={!inSheet}
+        fill={false}
         compact={inSheet}
         value={offlineClock}
         onChange={setOfflineClock}
