@@ -20,7 +20,14 @@ config.resolver.assetExts.push("flac");
 // zod re-exports every locale it has as `z.locales`, and Metro does not tree-shake, so all of them
 // shipped (about 38 KB gzipped) for the English one zod registers by itself. Nothing reads
 // `z.locales` (tests/tooling/zodLocales.test.ts).
-const ZOD_LOCALES = path.join(path.dirname(require.resolve("zod/package.json")), "v4", "locales", "index.");
+const ZOD_ROOT = path.dirname(require.resolve("zod/package.json"));
+const ZOD_LOCALES = path.join(ZOD_ROOT, "v4", "locales", "index.");
+// `zod/v4/core`'s index re-exports a JSON-schema generator, a schema compiler and their helpers,
+// about 180 KB of source that nothing here calls and Metro cannot shake out
+// (tests/tooling/zodLocales.test.ts runs the client's schemas without them).
+const ZOD_UNUSED = ["compile", "json-schema-processors", "to-json-schema", "json-schema-generator", "memoizer", "visit"].map(
+  (name) => path.join(ZOD_ROOT, "v4", "core", `${name}.`)
+);
 
 // Reanimated runs its worklets-version check only under `__DEV__`, but imports it unconditionally, and
 // its semver code cost a production first load about 9 KB gzipped. A release build gets a check that
@@ -35,7 +42,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (family) return { type: "sourceFile", filePath: ICON_SUBSETS[family] };
   const resolved = (defaultResolve ?? context.resolveRequest)(context, moduleName, platform);
   if (resolved.type !== "sourceFile") return resolved;
-  if (resolved.filePath.startsWith(ZOD_LOCALES)) return { type: "empty" };
+  if (resolved.filePath.startsWith(ZOD_LOCALES) || ZOD_UNUSED.some((f) => resolved.filePath.startsWith(f))) return { type: "empty" };
   if (!context.dev && resolved.filePath.endsWith(path.sep + WORKLETS_CHECK)) return { type: "sourceFile", filePath: WORKLETS_CHECK_PASSES };
   return resolved;
 };

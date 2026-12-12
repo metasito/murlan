@@ -8,7 +8,7 @@
 // Pure: encoding, decoding and the decision to trust a stored blob live here so
 // they can be tested without AsyncStorage or a renderer. The context does the
 // I/O and nothing else.
-import { z } from "zod";
+import { z } from "../shared/zod.ts";
 import type { GameState } from "./game/gameEngine.ts";
 import type { MatchState } from "./game/matchState.ts";
 import { matchLengthSchema, parseGameState, storedShapeAt, type Same, type ShapesSince } from "../shared/gameStateSchema.ts";
@@ -44,7 +44,7 @@ const points = z.record(z.string(), z.number());
 
 const matchSchema = z.object({
   length: matchLengthSchema,
-  target: z.number().int().min(1),
+  target: z.int().check(z.minimum(1)),
   over: z.boolean(),
   winners: z.array(z.string()),
   isDraw: z.boolean(),
