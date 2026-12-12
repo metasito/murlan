@@ -66,8 +66,8 @@ const solo = scorePillStandings({
   finishingOrder: [],
   viewerId: "player_0",
 });
-const boardIn = (locale: Locale, target: number, single: boolean) =>
-  matchBoardFor({ standings: solo, players: [{ id: "player_0" }, { id: "player_1" }], winners: ["player_0"], score: { target, single }, actions: null, t: says(locale) }).winner;
+const boardIn = (locale: Locale) =>
+  matchBoardFor({ standings: solo, players: [{ id: "player_0" }, { id: "player_1" }], winners: ["player_0"], actions: null, t: says(locale) }).winner;
 
 /** The names a match can be won under: every bot and alias, and a team's label. */
 const winnerNames = (t: ReturnType<typeof says>) => [
@@ -75,8 +75,8 @@ const winnerNames = (t: ReturnType<typeof says>) => [
   ...["A", "B", "C", "D"].map((team) => t("lobby.team", { team })),
 ];
 
-/** What the winner box draws, each against its width; `joined` is the form that put race and total on one line. */
-function winnerLineOverflows(locale: Locale, u: number, joined: boolean): string[] {
+/** What the winner box draws, each against its width. */
+function winnerLineOverflows(locale: Locale, u: number): string[] {
   const t = says(locale);
   const over: string[] = [];
   const fits = (what: string, w: number) => { if (w > BOARD_PX.box * u) over.push(`${locale} u=${u.toFixed(2)} ${what}: ${w.toFixed(1)} of ${(BOARD_PX.box * u).toFixed(1)}`); };
@@ -89,16 +89,7 @@ function winnerLineOverflows(locale: Locale, u: number, joined: boolean): string
   for (const place of [1, 2, 3, 4] as const) {
     fits(`finished ${place}`, small("semi", t("matchBoard.finished", { position: t(`result.position${place}`), total: 4 }), u));
   }
-  for (const single of [false, true]) {
-    for (const target of TARGETS) {
-      const { race, total } = boardIn(locale, target, single);
-      if (joined) fits(`race and total ${target}`, small("semi", `${race} · ${total}`, u));
-      else {
-        fits(`race ${target}${single ? " single" : ""}`, small("semi", race, u));
-        fits(`total ${total}`, small("semi", String(total), u));
-      }
-    }
-  }
+  fits("total", small("semi", String(boardIn(locale).total), u));
   return over;
 }
 
@@ -135,13 +126,13 @@ function ratedStack(locale: Locale, u: number): number {
     })
   );
   const small1 = lineHeight("semi", FontSize.xs, u);
-  const children = [BOARD_PX.ring * u, small1, lineHeight("bold", FontSize.xl, u), small1, small1, small1, rating];
+  const children = [BOARD_PX.ring * u, small1, lineHeight("bold", FontSize.xl, u), small1, small1, rating];
   return children.reduce((a, b) => a + b, 0) + (children.length - 1) * BOARD_PX.between * u;
 }
 
 for (const locale of SUPPORTED_LOCALES) {
   test(`${locale}: the winner box's lines fit its width at every table scale`, () => {
-    assert.deepEqual(UNITS.flatMap((u) => winnerLineOverflows(locale, u, false)), []);
+    assert.deepEqual(UNITS.flatMap((u) => winnerLineOverflows(locale, u)), []);
   });
 
   // The open panel (board 0, fit 1) is the narrowest the header gets; a fit below 1 scales it and the box together.
@@ -195,13 +186,6 @@ for (const locale of SUPPORTED_LOCALES) {
 
 test("a word is shaped to a real width: the served font is loaded", () => {
   for (const face of ["semi", "bold"] as const) assert.ok(width(face, "Race to 21", FontSize.xs, 1) > 20);
-});
-
-test("the winner-line check sees race and total joined on one line overflow, at the smallest table", () => {
-  const smallest = Math.min(...UNITS);
-  const found = SUPPORTED_LOCALES.flatMap((locale) => winnerLineOverflows(locale, smallest, true));
-  assert.ok(found.length > 0, "the joined `race · total` form fits the box everywhere: the check no longer sees an overflow");
-  assert.deepEqual(SUPPORTED_LOCALES.flatMap((locale) => winnerLineOverflows(locale, smallest, false)), []);
 });
 
 test("every word the board and the pill draw is named by a fit check, or only spoken", () => {

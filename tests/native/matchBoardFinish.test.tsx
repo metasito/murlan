@@ -9,7 +9,7 @@ import { PressedFace } from '@/lib/theme';
 import { t } from '@/lib/i18n';
 
 const HIDDEN = { includeHiddenElements: true };
-const lost = (place: number, of: number): MatchWinner => ({ name: 'Luan', mine: false, draw: false, race: 'Race to 21', total: 21, finish: { place, of } });
+const lost = (place: number, of: number): MatchWinner => ({ name: 'Luan', mine: false, draw: false, total: 21, finish: { place, of } });
 
 describe('the match board, lost', () => {
   it.each([
@@ -24,7 +24,7 @@ describe('the match board, lost', () => {
   });
 
   it('says nothing of a finish on a win', async () => {
-    await render(<MatchWinnerBox winner={{ name: 'Ana', mine: true, draw: false, race: 'Race to 21', total: 21 }} unit={1} height={252} />);
+    await render(<MatchWinnerBox winner={{ name: 'Ana', mine: true, draw: false, total: 21 }} unit={1} height={252} />);
     expect(screen.queryByTestId('match-finish', HIDDEN)).toBeNull();
   });
 });
