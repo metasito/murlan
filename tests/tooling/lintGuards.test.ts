@@ -120,9 +120,6 @@ describe("the guard registry's floor", () => {
     assert.deepEqual([...new Set(code.map(groups))].filter((r) => !planted.has(r)), [], "a directory the short-edge guard must read has no plant");
   });
 
-  // The directories each broad-glob guard is meant to read, committed here so narrowing a guard's
-  // `files` is a change to this table, not a silent loss. `tests` stands for each tracked directory
-  // directly under it. The plant is the guard's own first one, moved into each directory.
   test("icon-size-scale reads the table's root and its notices, and exempts only the files whose glyph is a ratio of its box", async () => {
     const guard = GUARDS.find((g) => g.id === "icon-size-scale")!;
     const off = 'const a = <Ionicons name="play" size={20} />;';
@@ -133,7 +130,10 @@ describe("the guard registry's floor", () => {
     assert.deepEqual(globsOf(guard).sort(), ["components/Avatar.tsx", "components/table/knobGlyph.tsx", "components/table/medal.tsx", "components/table/noticeIcon.tsx"]);
   });
 
-  const SCREEN_ROOTS =["app", "components", "context", "lib"];
+  // The directories each broad-glob guard is meant to read, committed here so narrowing a guard's
+  // `files` is a change to this table, not a silent loss. `tests` stands for each tracked directory
+  // directly under it. The plant is the guard's own first one, moved into each directory.
+  const SCREEN_ROOTS = ["app", "components", "context", "lib"];
   const CLIENT_ROOTS = [...SCREEN_ROOTS, "locales", "modules", "shared"];
   const ENGINE_ROOTS = [...SCREEN_ROOTS, "modules"];
   const NATIVE = ["tests/native"];
