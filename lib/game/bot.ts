@@ -66,19 +66,23 @@ export function bombPossible(played: number[], myHand: Card[]): boolean {
 
 /**
  * Drops every play that spends a card of a held royal straight without being one
- * (`docs/GAME-RULES.md` §7.3). The royals come from the engine, so the suit and
- * sequence test lives in one place. Keeps `plays` whole when nothing else would be
- * left, and when the opening card is inside a royal: that play cannot avoid it.
+ * (`docs/GAME-RULES.md` §7.3); the royals themselves stay candidates. The royals come
+ * from the engine, so the suit and sequence test lives in one place.
+ *
+ * Whether to filter is decided on the royal-free plays alone. The royal is nearly always
+ * legal, so counting it would make "nothing else left" never true and turn every forced
+ * split into spending the whole royal. When no royal-free play exists (including an
+ * opening whose mandatory 3♠ is in the royal) every play stays.
  */
-function keepingRoyals(plays: Combination[], hand: Card[], mustInclude: Card | undefined): Combination[] {
-  const royals = getAllValidPlays(hand, { toBeat: null, mustInclude: null }).filter(
+function keepingRoyals(plays: Combination[], hand: Card[], legalLead: Combination[] | null): Combination[] {
+  const royals = (legalLead ?? getAllValidPlays(hand, { toBeat: null, mustInclude: null })).filter(
     (p) => p.type === "royal_straight"
   );
   if (royals.length === 0) return plays;
   const held = new Set(royals.flatMap((r) => r.cards.map((c) => c.id)));
-  if (mustInclude && held.has(mustInclude.id)) return plays;
-  const kept = plays.filter((p) => p.type === "royal_straight" || !p.cards.some((c) => held.has(c.id)));
-  return kept.length > 0 ? kept : plays;
+  const free = plays.filter((p) => !p.cards.some((c) => held.has(c.id)));
+  if (free.length === 0) return plays;
+  return [...free, ...plays.filter((p) => p.type === "royal_straight")];
 }
 
 function scorePlayForDump(play: Combination): number {
@@ -290,7 +294,7 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
     return finishingPlays[0];
   }
 
-  const plays = keepingRoyals(legalPlays, hand, requireCard);
+  const plays = keepingRoyals(legalPlays, hand, lastPlayed === null && !requireCard ? legalPlays : null);
 
   const personality = getBotPersonality(view.personality);
   const diff = personality.difficulty;

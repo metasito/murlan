@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { botChoosePlay } from "../../lib/game/bot.ts";
 import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
-import { buildCombination, getAllValidPlays } from "../../lib/game/gameEngine.ts";
+import { buildCombination } from "../../lib/game/gameEngine.ts";
 import type { Card, Combination } from "../../lib/game/gameEngine.ts";
 import { card as c, seat, viewOf } from "../support/game.ts";
 
@@ -48,28 +48,32 @@ test("a response never splits a held royal either", () => {
 });
 
 test("a hand-emptying play that uses royal cards is still chosen", () => {
-  const hand = [...royalSpades, c("8", "spades")];
+  const hand = [...royalSpades, c("8", "hearts")];
   for (const personality of BOT_PERSONALITIES) {
     const choice = choose(hand, personality.id, 0.5);
+    assert.equal(choice?.type, "straight");
     assert.equal(choice?.cards.length, hand.length);
   }
 });
 
-test("an opening 3 of spades inside the royal may lead", () => {
+test("an opening 3 of spades inside the royal leads without spending the royal", () => {
   const start = royalSpades[0];
   for (const personality of BOT_PERSONALITIES) {
     const choice = choose(handA, personality.id, 0, { mustInclude: start });
     assert.ok(choice?.cards.some((x) => x.id === start.id));
+    assert.notEqual(choice?.type, "royal_straight");
   }
 });
 
-test("a hand whose only legal plays split the royal still plays one of them", () => {
-  const top = buildCombination([c("3", "hearts"), c("3", "diamonds")])!;
-  const hand = [...royalSpades, c("9", "hearts")];
-  const legal = getAllValidPlays(hand, { toBeat: top, mustInclude: null });
-  assert.ok(legal.length > 0);
+test("a forced split spends a card of the royal, not the whole royal", () => {
+  const hand = [...royalSpades, c("4", "diamonds")];
+  const top = buildCombination([c("4", "hearts")])!;
   for (const personality of BOT_PERSONALITIES) {
-    const choice = choose(hand, personality.id, 0.99, { toBeat: top, opponentHandCounts: [1, 6, 6] });
-    assert.ok(choice === null || legal.some((p) => p.cards.length === choice.cards.length));
+    for (const rngValue of [0, 0.5, 0.99]) {
+      const choice = choose(hand, personality.id, rngValue, { toBeat: top });
+      assert.ok(choice, `${personality.id} at ${rngValue} passed`);
+      assert.equal(choice.cards.length, 1);
+      assert.ok(royalIds.has(choice.cards[0].id));
+    }
   }
 });
