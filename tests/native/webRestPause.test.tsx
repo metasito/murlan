@@ -2,13 +2,15 @@
 // the felt's end B) stops after REST_PAUSE_S untouched, as native's lamp and motes do, and the same events start it again.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React, { useEffect } from 'react';
-import { StyleSheet, AppState, Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { act, render } from '@testing-library/react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { REST_PAUSE_S, TABLE_CENTRE, type Pool } from '@/components/table/lampRig';
 import { MoteLayer } from '@/components/table/moteLayer';
 import { NO_LANDING } from '@/components/table/useFlightClock';
-import { useLampRig, type LampRig } from '@/components/table/useLampRig';
+import { offTickMs } from '@/components/table/moteTracks';
+import { AMBIENT_HZ, frameIntervalMs } from '@/lib/motion';
+import { LAMP_SETTLE_MS, useLampRig, type LampRig } from '@/components/table/useLampRig';
 import { mulberry32 } from '@/lib/game/simulate';
 import { FRAME_MS } from './helpers/frames';
 import { setMotion } from './harness/env';
@@ -32,21 +34,39 @@ function Table({ pool = TABLE_CENTRE, endB = true }: { pool?: Pool; endB?: boole
 const rig = () => held.rig!;
 
 type Node = { props?: Record<string, unknown>; children?: (Node | string)[] | null };
-function playStates(n: Node | Node[] | string | null, into: string[] = []): string[] {
+function moteNodes(n: Node | Node[] | string | null, into: Node[] = []): Node[] {
   if (!n || typeof n === 'string') return into;
   if (Array.isArray(n)) {
-    n.forEach((c) => playStates(c, into));
+    n.forEach((c) => moteNodes(c, into));
     return into;
   }
-  if (n.props?.testID === 'air-mote') {
-    // Reanimated's jest renderer keeps the CSS animation props out of `style`.
-    const state = (StyleSheet.flatten(n.props.jestInlineStyle as never) as { animationPlayState?: string } | undefined)?.animationPlayState;
-    if (state) into.push(state);
-  }
-  (n.children ?? []).forEach((c) => playStates(c as Node, into));
+  if (n.props?.testID === 'air-mote') into.push(n);
+  (n.children ?? []).forEach((c) => moteNodes(c as Node, into));
   return into;
 }
-const motes = (view: Awaited<ReturnType<typeof render>>) => playStates(view.toJSON() as Node | Node[] | null);
+// The motes stand, play and move by steering their animations, as the page's CSS animations are steered. A mote never steered runs, and so
+// does one rendered since its steer: new keyframes start a new animation, which the steer never reached.
+const mockPaused = new Map<unknown, { paused: boolean; style: unknown }>();
+const mockStyleOf = (node: unknown) => (node as { props?: { style?: unknown } }).props?.style;
+const mockPlaces = new Map<unknown, number>();
+// React drops a deleted instance from its fiber, so a mote unmounted since its steer no longer counts.
+const mockMounted = (node: unknown) => (node as { _reactInternals?: { stateNode?: unknown } | null })._reactInternals?.stateNode === node;
+jest.mock('@/lib/motion', () => ({
+  ...jest.requireActual<object>('@/lib/motion'),
+  steerAmbient: (node: unknown, to: { paused?: boolean; place?: number }) => {
+    if (to.paused !== undefined) mockPaused.set(node, { paused: to.paused, style: mockStyleOf(node) });
+    if (to.place !== undefined) mockPlaces.set(node, to.place);
+  },
+}));
+const built = (view: Awaited<ReturnType<typeof render>>) => moteNodes(view.toJSON() as Node | Node[] | null);
+const motes = (view: Awaited<ReturnType<typeof render>>) => {
+  const count = built(view).length;
+  const steered = [...mockPaused].filter(([node]) => mockMounted(node)).map(([node, at]) => (at.paused && at.style === mockStyleOf(node) ? 'paused' : 'running'));
+  expect(steered.length).toBeLessThanOrEqual(count);
+  return [...steered, ...Array<string>(count - steered.length).fill('running')];
+};
+/** What each mote was rendered with: Reanimated's jest renderer keeps the CSS animation props in `jestInlineStyle`, a new object on every render of the mote. */
+const renderedStyles = (view: Awaited<ReturnType<typeof render>>) => built(view).map((n) => n.props!.jestInlineStyle);
 
 /** Renders and lets the motes build (a timer, a commit, a timer): one `advanceTimersByTime` call commits nothing between its timers. */
 const mount = async (ui: React.ReactElement) => {
@@ -62,12 +82,16 @@ const restUntouched = async (ui: React.ReactElement) => {
 };
 
 beforeEach(() => {
+  mockPaused.clear();
+  mockPlaces.clear();
   jest.replaceProperty(Platform, 'OS', 'web');
   g.document = { hidden: false, addEventListener: () => {}, removeEventListener: () => {} };
   jest.useFakeTimers();
   jest.spyOn(Math, 'random').mockImplementation(mulberry32(7));
 });
 afterEach(() => {
+  mockPaused.clear();
+  mockPlaces.clear();
   g.document = savedDocument;
   jest.restoreAllMocks();
   jest.useRealTimers();
@@ -180,6 +204,39 @@ describe('the web table at rest', () => {
     await view.unmount();
   });
 
+  describe('a frozen lamp', () => {
+    const freeze = async (amount: number) => {
+      await act(async () => rig().freeze(amount));
+      await frames(SECOND);
+      await frames(3);
+    };
+
+    it('stands the motes, and a thaw under the same light moves them where the air is without rendering them again', async () => {
+      await setMotion('off');
+      const view = await mount(<Table />);
+      await frames(2 * SECOND);
+      const before = renderedStyles(view);
+      expect(before.length).toBeGreaterThan(0);
+      await freeze(1);
+      expect(motes(view).every((s) => s === 'paused')).toBe(true);
+      mockPlaces.clear();
+      await freeze(0);
+      expect(motes(view).every((s) => s === 'running')).toBe(true);
+      const after = renderedStyles(view);
+      expect(after.length).toBe(before.length);
+      after.forEach((style, k) => expect(style).toBe(before[k]));
+      expect(mockPlaces.size).toBe(before.length);
+      // Steered to the active time of a loop place: on the air's 1/AMBIENT_HZ grid once the steps' half-frame lead is taken off.
+      const lead = offTickMs(frameIntervalMs()) / 1000;
+      for (const place of mockPlaces.values()) {
+        const steps = (place - lead) * AMBIENT_HZ;
+        expect(steps).toBeGreaterThanOrEqual(0);
+        expect(Math.abs(steps - Math.round(steps))).toBeLessThan(1e-6);
+      }
+      await view.unmount();
+    });
+  });
+
   describe('the page', () => {
     const listeners = new Set<() => void>();
     const page = async (hidden: boolean) => {
@@ -204,6 +261,23 @@ describe('the web table at rest', () => {
       expect(rig().paused.value).toBe(false);
       await page(false);
       expect(rig().tracks!.halted()).toBe(false);
+      await view.unmount();
+    });
+
+    it('keeps standing the motes a new light builds while it is hidden', async () => {
+      await setMotion('off');
+      const view = await mount(<Table />);
+      await frames(2 * SECOND);
+      const before = renderedStyles(view);
+      await page(true);
+      await frames(3);
+      await view.rerender(<Table pool={[300, 200, 400]} />);
+      await frames(Math.ceil(LAMP_SETTLE_MS / FRAME_MS) + 8 * SECOND);
+      await frames(3);
+      expect(rig().tracks!.halted()).toBe(true);
+      // The new light rendered the motes.
+      expect(renderedStyles(view).some((style, k) => style !== before[k])).toBe(true);
+      expect(motes(view).every((s) => s === 'paused')).toBe(true);
       await view.unmount();
     });
 
