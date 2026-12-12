@@ -688,7 +688,7 @@ describe("no key outlives its last reader", () => {
       // caller is gone is reported as both halves.
       covers: (key, named) =>
         /_(one|other)$/.test(key) && named.has(key.replace(/_(one|other)$/, "")),
-      where: "lib/i18n.ts",
+      where: "shared/i18n.ts",
       needle: '`${base}${Math.abs(count) === 1 ? "_one" : "_other"}`',
     },
     {

@@ -42,3 +42,8 @@ export function translate(locale: Locale, key: TranslationKey, params?: Translat
   const template = catalogs[locale][key] ?? catalogs[DEFAULT_LOCALE][key] ?? key;
   return interpolate(template, params);
 }
+
+/** `${base}_one` when `count` is 1, otherwise `${base}_other`. */
+export function pluralKey(base: string, count: number): TranslationKey {
+  return `${base}${Math.abs(count) === 1 ? "_one" : "_other"}` as TranslationKey;
+}

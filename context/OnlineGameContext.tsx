@@ -14,6 +14,7 @@ import { reconnectSocket } from "@/lib/socket";
 import { useNotification, type NotificationData } from "@/context/NotificationContext";
 import { t, tn, translateServerPayload, useTranslation, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
+import { awayMessage } from "@/lib/awaySummary";
 import { send, undelivered, type IntentEvent, type IntentOutcome, type SendArgs } from "@/lib/sendIntent";
 import { DEFAULT_MATCH_LENGTH, firstTargetFor } from "@/lib/game/gameEngine";
 import {
@@ -677,16 +678,11 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       clearDisconnectedSeat(payload.seatIndex);
     };
 
-    const onAwaySummary = ({ cards, rounds, points }: AwaySummary) => {
-      const changes = [
-        points > 0 && t("onlineGame.awayPoints", { points }),
-        cards > 0 && tn("onlineGame.awayCards", cards),
-        rounds > 0 && tn("onlineGame.awayRounds", rounds),
-      ].filter((change) => change !== false);
+    const onAwaySummary = (summary: AwaySummary) => {
       showNotification({
         type: "game_info",
         title: t("onlineGame.awayTitle"),
-        message: changes.join(" · "),
+        message: awayMessage(summary, t, tn),
         duration: Reading.notice,
       });
     };

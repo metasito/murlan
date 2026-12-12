@@ -24,6 +24,7 @@ import {
   catalogs,
   interpolate,
   isLocale,
+  pluralKey,
   translate,
   type Locale,
   type TranslationKey,
@@ -133,14 +134,7 @@ export type PluralBase = {
   [K in TranslationKey]: K extends `${infer B}_one` ? B : never;
 }[TranslationKey];
 
-/**
- * Picks `${base}_one` when `count` is 1, otherwise `${base}_other`, and
- * `count` is always available to the template as `{{count}}`.
- */
-function pluralKey(base: PluralBase, count: number): TranslationKey {
-  return `${base}${Math.abs(count) === 1 ? "_one" : "_other"}` as TranslationKey;
-}
-
+/** Picks the plural form by `pluralKey`; `count` is always available to the template as `{{count}}`. */
 export function tn(base: PluralBase, count: number, params?: TranslationParams): string {
   return t(pluralKey(base, count), { count, ...params });
 }

@@ -14,7 +14,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { bannerPlace } from "@/components/tableFrame";
 import { tableLayout } from "@/components/tableLayout";
-import { BANNER_MIN_W, ICON_DISC } from "@/components/bannerFit";
+import { BANNER_BOX, BANNER_SIDE, BANNER_MIN_W, CLOSE_MARGIN_RIGHT, ICON_DISC } from "@/components/bannerFit";
 import { Colors, IconSize, Reading, Spacing, Radius, Type, Shadow, TOUCH_TARGET_MIN, Layer, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
@@ -77,7 +77,7 @@ const FLOOR_GRACE_MS = 1000;
 // again between the banner and whatever the screen puts below it.
 export const TOP_GAP = 8;
 
-const SIDE = Spacing.sm + 4;
+const SIDE = BANNER_SIDE;
 
 export default function NotificationBanner({ notification, onDismiss, onMeasure }: Props) {
   const { t } = useTranslation();
@@ -231,18 +231,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: Colors.bgSurface,
     borderRadius: Radius.md,
-    borderWidth: 1,
+    ...BANNER_BOX,
     borderColor: Colors.border,
     paddingVertical: Spacing.cosy,
-    paddingHorizontal: Spacing.wide,
-    gap: Spacing.cosy,
     ...Shadow.overlay,
   },
   body: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.cosy,
+    gap: BANNER_BOX.gap,
     minHeight: TOUCH_TARGET_MIN,
   },
   bannerPressed: { backgroundColor: Colors.bgElevated },
@@ -267,7 +265,7 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     marginVertical: -Spacing.cosy,
-    marginRight: -Spacing.sm,
+    marginRight: CLOSE_MARGIN_RIGHT,
     alignItems: "center",
     justifyContent: "center",
   },

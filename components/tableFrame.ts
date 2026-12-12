@@ -185,18 +185,17 @@ export function bannerTop(layout: Pick<TableLayout, "chipsBottom"> | null, topPa
 
 /**
  * Where the notification banner stands in landscape: beside the across seat's column when that
- * span holds `minWidth`, otherwise under the top band, across the banner band, so it
- * never covers the across seat. Portrait has no table under it.
+ * span holds `minWidth`, otherwise exactly where it always stood, full width under the chips. Portrait has no table under it.
  */
 export function bannerPlace(
-  layout: Pick<TableLayout, "chipsBottom" | "bannerBand" | "bannerBeside" | "topBand" | "window"> | null,
+  layout: Pick<TableLayout, "chipsBottom" | "bannerBeside" | "window"> | null,
   topPad: number,
   minWidth: number
 ): { top: number; left?: number; right?: number } {
   if (!layout) return { top: topPad };
   const { left, right } = layout.bannerBeside;
   if (layout.window.width - left - right >= minWidth) return { top: layout.chipsBottom, left, right };
-  return { top: layout.topBand.y + layout.topBand.h, ...layout.bannerBand };
+  return { top: layout.chipsBottom };
 }
 
 // ─── Seat bands ───────────────────────────────────────────────────────────────
