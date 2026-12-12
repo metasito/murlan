@@ -35,15 +35,17 @@ interface Settings {
   playOnLeft: boolean;
   focusMode: boolean;
   offlineClock: OfflineClock;
+  fourColourSuits: boolean;
 }
 
 /** What the game table lays itself out by, and the clock an offline table keeps. */
-export type TableChoices = Pick<Settings, "playOnLeft" | "focusMode" | "offlineClock">;
+export type TableChoices = Pick<Settings, "playOnLeft" | "focusMode" | "offlineClock" | "fourColourSuits">;
 
 interface SettingsContextValue extends Settings {
   setPlayOnLeft: (v: boolean) => void;
   setFocusMode: (v: boolean) => void;
   setOfflineClock: (v: OfflineClock) => void;
+  setFourColourSuits: (v: boolean) => void;
   setSoundVolume: (v: number) => void;
   setMusicVolume: (v: number) => void;
   setHapticsEnabled: (v: boolean) => void;
@@ -69,6 +71,7 @@ const defaults: Settings = {
   playOnLeft: false,
   focusMode: false,
   offlineClock: "standard",
+  fourColourSuits: false,
 };
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -107,6 +110,7 @@ function parseStored(v: Record<string, unknown>): Partial<Settings> {
   if (typeof v.playOnLeft === "boolean") out.playOnLeft = v.playOnLeft;
   if (typeof v.focusMode === "boolean") out.focusMode = v.focusMode;
   if (isOfflineClock(v.offlineClock)) out.offlineClock = v.offlineClock;
+  if (typeof v.fourColourSuits === "boolean") out.fourColourSuits = v.fourColourSuits;
   return out;
 }
 
@@ -156,8 +160,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   }, [settings.cardBack, settings.tableFelt]);
 
   useEffect(() => {
-    setTableChoices({ playOnLeft: settings.playOnLeft, focusMode: settings.focusMode, offlineClock: settings.offlineClock });
-  }, [settings.playOnLeft, settings.focusMode, settings.offlineClock]);
+    setTableChoices({ playOnLeft: settings.playOnLeft, focusMode: settings.focusMode, offlineClock: settings.offlineClock, fourColourSuits: settings.fourColourSuits });
+  }, [settings.playOnLeft, settings.focusMode, settings.offlineClock, settings.fourColourSuits]);
 
   useEffect(() => () => setTableChoices(DEFAULT_TABLE_CHOICES), []);
 
@@ -181,6 +185,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setSettings((s) => ({ ...s, focusMode: v })), []);
   const setOfflineClock = useCallback((v: OfflineClock) =>
     setSettings((s) => ({ ...s, offlineClock: v })), []);
+  const setFourColourSuits = useCallback((v: boolean) =>
+    setSettings((s) => ({ ...s, fourColourSuits: v })), []);
 
   const contextValue = useMemo(
     () => ({
@@ -188,6 +194,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setPlayOnLeft,
       setFocusMode,
       setOfflineClock,
+      setFourColourSuits,
       setSoundVolume,
       setMusicVolume,
       setHapticsEnabled,
@@ -201,6 +208,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setPlayOnLeft,
       setFocusMode,
       setOfflineClock,
+      setFourColourSuits,
       setSoundVolume,
       setMusicVolume,
       setHapticsEnabled,
@@ -224,12 +232,12 @@ export function useSettings() {
   return ctx;
 }
 
-const DEFAULT_TABLE_CHOICES: TableChoices = { playOnLeft: defaults.playOnLeft, focusMode: defaults.focusMode, offlineClock: defaults.offlineClock };
+const DEFAULT_TABLE_CHOICES: TableChoices = { playOnLeft: defaults.playOnLeft, focusMode: defaults.focusMode, offlineClock: defaults.offlineClock, fourColourSuits: defaults.fourColourSuits };
 let tableChoices = DEFAULT_TABLE_CHOICES;
 const tableListeners = new Set<() => void>();
 
 function setTableChoices(next: TableChoices): void {
-  if (next.playOnLeft === tableChoices.playOnLeft && next.focusMode === tableChoices.focusMode && next.offlineClock === tableChoices.offlineClock) return;
+  if (next.playOnLeft === tableChoices.playOnLeft && next.focusMode === tableChoices.focusMode && next.offlineClock === tableChoices.offlineClock && next.fourColourSuits === tableChoices.fourColourSuits) return;
   tableChoices = next;
   tableListeners.forEach((fn) => fn());
 }

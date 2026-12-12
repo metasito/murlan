@@ -124,6 +124,8 @@ export function SettingsModal({ visible, onClose }: Props) {
     musicVolume,
     hapticsEnabled,
     screenShake,
+    fourColourSuits,
+    setFourColourSuits,
     motion,
     setSoundVolume,
     setMusicVolume,
@@ -350,6 +352,14 @@ export function SettingsModal({ visible, onClose }: Props) {
                 />
               </SettingsRow>
               <TurnClockRow />
+              <SettingsRow icon="color-palette-outline" label={t("settings.fourColourSuits")} hint={t("settings.fourColourSuitsSubtitle")}>
+                <Toggle
+                  value={fourColourSuits}
+                  onValueChange={setFourColourSuits}
+                  a11yLabel={t("settings.fourColourSuitsA11yLabel")}
+                  a11yHint={t("settings.fourColourSuitsA11yHint")}
+                />
+              </SettingsRow>
               <SettingsRow icon="globe-outline" label={t("settings.language")} hint={t("settings.languageSubtitle")} stacked>
                 <ChoiceChips
                   choices={locales.map((code) => ({ value: code, label: localeLabels[code] }))}

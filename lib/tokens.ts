@@ -123,6 +123,9 @@ export const Colors = {
   heart:        '#C8102E',
   diamond:      '#C8102E',
   club:         '#1A1A1A',
+  // The optional four-colour deck's two extra inks (settings.fourColourSuits).
+  diamondBlue:  '#1565C0',
+  clubGreen:    '#2E7D32',
 
   // What a shadow is cast in. `Shadow.*` (lib/theme.ts) is the same colour
   // pre-applied; this is for the shadows whose radius scales with the card.
