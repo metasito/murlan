@@ -58,7 +58,7 @@ import { pillRace, pillRowName, type PillRow, type PillStandings } from "@/lib/g
 import { tableFontSize } from "@/components/cardFaceModel";
 import {
   BOARD_H,
-  PILL_HEADER,
+  HEADER_PX,
   PILL_PLATE_STOPS,
   PILL_ROW,
   PILL_SHADOW,
@@ -89,14 +89,14 @@ const CAPS_TRACKING = FontSize.xs * Tracking.caps;
 // The mockup's px, multiplied by `anchor.unit`.
 const PX = {
   padH: 10,
-  between: 6,
+  between: HEADER_PX.between,
   icon: 11,
   youTracking: CAPS_TRACKING,
   sepH: 11,
   badgeRadius: 4,
   badgePadH: 4,
   badgePadV: 2,
-  chevW: 7,
+  chevW: HEADER_PX.chevW,
   chevH: 5,
   progInset: 11,
   progBottom: 2.5,
@@ -248,7 +248,7 @@ export function ScorePill({
   });
   const headerStyle = useAnimatedStyle(() => {
     const at = scorePillHeader(boardProgress.value, u, fit.value);
-    return { transformOrigin: "top left", transform: [{ translateX: at.x }, { translateY: at.y }, { scale: at.scale }] };
+    return { width: at.w, transformOrigin: "top left", transform: [{ translateX: at.x }, { translateY: at.y }, { scale: at.scale }] };
   });
   const ruleStyle = useAnimatedStyle(() => ({ transform: [{ translateY: boardProgress.value * (PX.headRule.board - PX.headRule.open) * u }] }));
 
@@ -355,7 +355,7 @@ export function ScorePill({
               <MatchWinnerBox winner={match.winner} unit={u} height={BOARD_H * u} />
             </Animated.View>
           )}
-          <Animated.View {...a11yHidden()} style={[styles.header, { width: PILL_HEADER.w * u }, headerStyle]}>
+          <Animated.View {...a11yHidden()} style={[styles.header, { gap: PX.between * u }, headerStyle]}>
             <TableText style={[styles.head, { fontSize: small, letterSpacing: PX.headTracking * u }]}>
               {t("scorePill.standings")}
             </TableText>
@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
   trackFill: { position: "absolute", left: 0, top: 0, bottom: 0 },
   header: { position: "absolute", left: 0, top: 0, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   head: { ...Type.sectionLabel },
-  headSub: { flexDirection: "row", alignItems: "center" },
+  headSub: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
   sub: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted },
   headRule: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth },
   row: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center", overflow: "hidden" },

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -9,6 +10,8 @@ import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { useVoteTallyCues } from "./useVoteTallyCues";
 import { VOTED_INK, VoteCheck } from "./voteLook";
+import { BOARD_PX } from "./scorePillModel";
+import { PRIMARY_GRADIENT_PRESSED, pressedStyles } from "@/components/MenuButton";
 
 // The end-of-match board's own content, inside the score pill's board state: the mockup's
 // `.bx` winner box and `.bt` actions (#1267).
@@ -18,7 +21,9 @@ export interface MatchWinner {
   name: string;
   mine: boolean;
   draw: boolean;
-  line: string;
+  race: string;
+  /** The sole winner's total, on a line of its own: race and total on one line overflowed the box in sq. */
+  total?: number;
   /** Online only: what the match did to the viewer's rating, or that the round went unrecorded. */
   rating?: MatchRating;
   finish?: { place: number; of: number };
@@ -33,7 +38,7 @@ export interface MatchBoardActions {
 }
 
 const PX = {
-  box: 150,
+  box: BOARD_PX.box,
   ring: 48,
   trophy: 24,
   ringBorder: 1.5,
@@ -43,11 +48,11 @@ const PX = {
   nameTracking: Tracking.title,
   nameGlow: 14,
   btnH: 40,
-  btnPadH: 18,
-  btnGap: 10,
-  voteMarkGap: 6,
-  actionsW: 264,
-  rating: 118,
+  btnPadH: BOARD_PX.btnPadH,
+  btnGap: BOARD_PX.btnGap,
+  voteMarkGap: BOARD_PX.voteMarkGap,
+  actionsW: BOARD_PX.actionsW,
+  rating: BOARD_PX.ratingSlot,
   ratingAround: 9,
   ratingGap: 5,
 };
@@ -55,7 +60,7 @@ const PX = {
 export const BOARD_ACTIONS_AT = { x: 162, y: 200 };
 
 export function matchWinnerSpoken(winner: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
-  return [winnerLabel(winner, t), winner.name, winner.line, finishLine(winner, t), ...ratingSpoken(winner.rating, t)].filter(Boolean).join(". ");
+  return [winnerLabel(winner, t), winner.name, winner.race, winner.total, finishLine(winner, t), ...ratingSpoken(winner.rating, t)].filter(Boolean).join(". ");
 }
 
 function finishLine({ finish }: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
@@ -149,7 +154,12 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
           {winner.name}
         </TableText>
       ) : null}
-      <TableText style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>{winner.line}</TableText>
+      <TableText style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>{winner.race}</TableText>
+      {winner.total === undefined ? null : (
+        <TableText testID="match-total" style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>
+          {winner.total}
+        </TableText>
+      )}
       {winner.finish ? (
         <TableText testID="match-finish" style={[styles.label, styles.finish, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>
           {finishLine(winner, t)}
@@ -220,10 +230,15 @@ export function BoardButton({
   const hint = useA11yHint(voted ? t("matchBoard.withdrawVoteA11yHint") : undefined);
   const h = PX.btnH * u;
   const slop = Math.max(0, (TOUCH_TARGET_MIN - h) / 2);
+  const [down, setDown] = useState(false);
+  const pressed = down && live && !disabled;
+  const lit = primary && !voted;
   return (
     <Pressable
       testID={testID}
       onPress={onPress}
+      onPressIn={() => setDown(true)}
+      onPressOut={() => setDown(false)}
       disabled={disabled || !live}
       accessibilityLabel={a11yLabel ?? label}
       {...a11yState({ role: "button", disabled: disabled || !live, selected: voted })}
@@ -233,10 +248,10 @@ export function BoardButton({
       <View style={[styles.btnSeat, { borderRadius: Radius.key * u }]}>
         <View
           testID="board-key-face"
-          style={[styles.btn, primary && styles.btnPrimary, voted && styles.btnVoted, { height: h, borderRadius: Radius.key * u, paddingHorizontal: PX.btnPadH * u, gap: voted ? PX.voteMarkGap * u : 0 }]}
+          style={[styles.btn, primary && styles.btnPrimary, voted && styles.btnVoted, pressed && (lit ? pressedStyles.primary : pressedStyles.secondary), { height: h, borderRadius: Radius.key * u, paddingHorizontal: PX.btnPadH * u, gap: voted ? PX.voteMarkGap * u : 0 }]}
         >
           {primary && !voted && (
-            <LinearGradient testID="board-key-fill" colors={Gradient.playButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+            <LinearGradient testID="board-key-fill" colors={pressed ? PRIMARY_GRADIENT_PRESSED : Gradient.playButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           )}
           <View pointerEvents="none" style={TopEdgeLight} />
           {voted && (

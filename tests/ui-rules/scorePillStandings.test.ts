@@ -180,13 +180,13 @@ describe("matchBoardFor", () => {
     assert.deepEqual(board, {
       winnerKeys: ["player_0"],
       actions,
-      winner: { name: playerLabel(true, "Arta", t), mine: true, draw: false, line: "scorePill.race(21) · 21", rating: 7, finish: undefined },
+      winner: { name: playerLabel(true, "Arta", t), mine: true, draw: false, race: "scorePill.race(21)", total: 21, rating: 7, finish: undefined },
     });
   });
 
   test("a draw names every winner and gives the race alone", () => {
     const board = matchBoardFor({ standings: solo, players: four, winners: ["player_0", "player_2"], score: { target: 21 }, actions, t });
-    assert.deepEqual(board.winner, { name: `${playerLabel(true, "Arta", t)} · Besnik`, mine: false, draw: true, line: "scorePill.race(21)", rating: undefined, finish: undefined });
+    assert.deepEqual(board.winner, { name: `${playerLabel(true, "Arta", t)} · Besnik`, mine: false, draw: true, race: "scorePill.race(21)", total: undefined, rating: undefined, finish: undefined });
   });
 
   test("a loss says where the viewer finished, and of how many", () => {
@@ -230,7 +230,8 @@ describe("matchBoardFor", () => {
       name: "lobby.team(A)",
       mine: false,
       draw: false,
-      line: "scorePill.race(21) · 21",
+      race: "scorePill.race(21)",
+      total: 21,
       rating: undefined,
       finish: { place: 2, of: 2 },
     });
@@ -238,7 +239,7 @@ describe("matchBoardFor", () => {
 
   test("a single round names the format instead of a race", () => {
     const board = matchBoardFor({ standings: solo, players: four, winners: ["player_1"], score: { target: 21, single: true }, actions, t });
-    assert.equal(board.winner.line, "result.singleRoundFormat · 12");
+    assert.deepEqual([board.winner.race, board.winner.total], ["result.singleRoundFormat", 12]);
     assert.equal(board.winner.mine, false);
   });
 

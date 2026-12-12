@@ -25,7 +25,11 @@ const BOARD_ROW_SCALE = 1.2;
 
 export const PILL_ROW = { x: 8, y: 26, step: 24, w: 220, h: 22 };
 const BOARD_ROW = { x: 162, y: 46, step: 38 };
-export const PILL_HEADER = { x: 12, y: 8, boardX: 164, boardY: 18, w: 212 };
+/** The widths the board's and the header's words must fit (`tests/tooling/matchBoardFit.test.ts`), in mockup px. */
+export const BOARD_PX = { box: 150, ratingSlot: 118, actionsW: 264, btnPadH: 18, btnGap: 10, voteMarkGap: 6, btnBorder: 1 };
+export const HEADER_PX = { between: 6, chevW: 7 };
+
+export const PILL_HEADER = { x: 12, y: 8, boardX: 164, boardY: 18 };
 
 export interface PillAnchor {
   /** The pill's right edge, which it opens leftward from. */
@@ -141,12 +145,18 @@ export function scorePillRow(pos: number, board: number, unit: number, fit: numb
   };
 }
 
-export function scorePillHeader(board: number, unit: number, fit: number): { x: number; y: number; scale: number } {
+/** The header's box: its rule and its race label end as far inside the rows' right edge as it starts inside their left. `w` is in the header's own, unscaled px. */
+export function scorePillHeader(board: number, unit: number, fit: number): { x: number; y: number; scale: number; w: number } {
   "worklet";
+  const row = scorePillRow(0, board, 1, fit);
+  const x = lerp(PILL_HEADER.x * fit, PILL_HEADER.boardX, board);
+  const scale = lerp(fit, 1, board);
+  const right = row.x + PILL_ROW.w * row.scale - (x - row.x);
   return {
-    x: lerp(PILL_HEADER.x * fit, PILL_HEADER.boardX, board) * unit,
+    x: x * unit,
     y: lerp(PILL_HEADER.y * fit, PILL_HEADER.boardY, board) * unit,
-    scale: lerp(fit, 1, board),
+    scale,
+    w: ((right - x) / scale) * unit,
   };
 }
 

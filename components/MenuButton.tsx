@@ -129,7 +129,7 @@ export function MenuButton({
 // at the top-left corner, dropping to goldDark at the bottom-right — is what
 // makes it read as a struck metal surface instead.
 const PRIMARY_GRADIENT = Gradient.menuButton;
-const PRIMARY_GRADIENT_PRESSED = [Colors.gold, Colors.goldDark, Colors.goldDim] as const;
+export const PRIMARY_GRADIENT_PRESSED = [Colors.gold, Colors.goldDark, Colors.goldDim] as const;
 
 const styles = StyleSheet.create({
   base: {
@@ -190,7 +190,7 @@ const labelStyles = StyleSheet.create({
 
 // Real pressed states — distinct from `disabled`, applied only while the
 // finger is down and the button is interactive.
-const pressedStyles = StyleSheet.create({
+export const pressedStyles = StyleSheet.create({
   primary: { backgroundColor: Colors.goldDark },
   secondary: { backgroundColor: Colors.goldMuted, borderColor: Colors.goldLight },
   danger: { backgroundColor: Colors.dangerDim },
