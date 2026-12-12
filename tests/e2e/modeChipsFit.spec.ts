@@ -166,3 +166,42 @@ test("the turn clock chips show their whole word inside the offline table's sett
     }
   }
 });
+
+test("the vs-bot lobby's mode and format chips all lie in the first view, with no scroll, in en, it and sq", async ({ page, baseURL }) => {
+  test.setTimeout(4 * 60_000);
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("firstview"));
+
+  for (const [name, L] of Object.entries({ en, ...LOCALES }) as [string, Catalogue][]) {
+    const words = [
+      L["term.mode.freeForAll"],
+      L["term.mode.teams"],
+      ...MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]),
+    ];
+    for (const [orientation, size] of [
+      ["landscape", { width: 874, height: 402 }],
+      ["portrait", { width: 390, height: 844 }],
+    ] as const) {
+      await page.setViewportSize(size);
+      await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+      await page.goto(baseURL!);
+      await page.getByRole("button", { name: L["lobby.titleVsBot"], exact: true }).click();
+      for (const word of words) await page.getByRole("radio", { name: chipName(word) }).waitFor();
+      // Nothing is scrolled to: a chip a player must scroll to, with no cue that it scrolls, is not shown.
+      await expect(async () => {
+        for (const word of words) {
+          const outside = await page.getByRole("radio", { name: chipName(word) }).evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const boxes = [{ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }];
+            for (let a = el.parentElement; a; a = a.parentElement) {
+              const { overflowX, overflowY } = getComputedStyle(a);
+              if (overflowX !== "visible" || overflowY !== "visible") boxes.push(a.getBoundingClientRect().toJSON());
+            }
+            return boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1);
+          });
+          expect(outside, `${name} ${orientation}: "${word}" is not whole in the first view`).toBe(false);
+        }
+      }).toPass({ timeout: 10_000 });
+    }
+  }
+});
