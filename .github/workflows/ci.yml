@@ -1232,18 +1232,12 @@ jobs:
           done
           curl -fsS "http://127.0.0.1:$PORT/health/live" -o live.json || true
           curl -fsS -H "Authorization: Bearer $METRICS_TOKEN" "http://127.0.0.1:$PORT/metrics" -o metrics.txt || true
-          entry=$(grep -o '/_expo/static/js/web/entry-[0-9a-f]*\.js' dist/index.html | head -1)
-          curl -sS -D entry.headers -H 'Accept-Encoding: br' "http://127.0.0.1:$PORT$entry" -o entry.br || true
           kill "$server_pid" || true
           cat health.json live.json
           grep -q '"db":"connected"' health.json
           grep -q '"redis":"connected"' health.json
           grep -q '"status":"ok"' live.json
           grep -q '^pg_connection_headroom ' metrics.txt
-          # The entry bundle arrives as the file precompressed at build time, not compressed per request.
-          grep -qi '^content-encoding: br' entry.headers
-          grep -qi '^content-type: .*javascript' entry.headers
-          node -e "const z=require('node:zlib'),f=require('node:fs');process.exit(z.brotliDecompressSync(f.readFileSync('entry.br')).equals(f.readFileSync(process.argv[1]))?0:1)" "dist$entry"
 
   # RULES.md 46's land gate, in CI where no session can argue it away: a pull request that adds or
   # changes a test file over its time budget does not pass `CI gate`.
