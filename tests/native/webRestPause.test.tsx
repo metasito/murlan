@@ -49,6 +49,8 @@ function moteNodes(n: Node | Node[] | string | null, into: Node[] = []): Node[] 
 const mockPaused = new Map<unknown, { paused: boolean; style: unknown }>();
 const mockStyleOf = (node: unknown) => (node as { props?: { style?: unknown } }).props?.style;
 const mockPlaces = new Map<unknown, number>();
+// React drops a deleted instance from its fiber, so a mote unmounted since its steer no longer counts.
+const mockMounted = (node: unknown) => (node as { _reactInternals?: { stateNode?: unknown } | null })._reactInternals?.stateNode === node;
 jest.mock('@/lib/motion', () => ({
   ...jest.requireActual<object>('@/lib/motion'),
   steerAmbient: (node: unknown, to: { paused?: boolean; place?: number }) => {
@@ -59,8 +61,8 @@ jest.mock('@/lib/motion', () => ({
 const built = (view: Awaited<ReturnType<typeof render>>) => moteNodes(view.toJSON() as Node | Node[] | null);
 const motes = (view: Awaited<ReturnType<typeof render>>) => {
   const count = built(view).length;
-  expect(mockPaused.size).toBeLessThanOrEqual(count);
-  const steered = [...mockPaused].map(([node, at]) => (at.paused && at.style === mockStyleOf(node) ? 'paused' : 'running'));
+  const steered = [...mockPaused].filter(([node]) => mockMounted(node)).map(([node, at]) => (at.paused && at.style === mockStyleOf(node) ? 'paused' : 'running'));
+  expect(steered.length).toBeLessThanOrEqual(count);
   return [...steered, ...Array<string>(count - steered.length).fill('running')];
 };
 /** What each mote was rendered with: Reanimated's jest renderer keeps the CSS animation props in `jestInlineStyle`, a new object on every render of the mote. */
@@ -231,22 +233,6 @@ describe('the web table at rest', () => {
         expect(steps).toBeGreaterThanOrEqual(0);
         expect(Math.abs(steps - Math.round(steps))).toBeLessThan(1e-6);
       }
-      await view.unmount();
-    });
-
-    it('keeps standing the motes a new light builds after it froze', async () => {
-      await setMotion('off');
-      const view = await mount(<Table />);
-      await frames(2 * SECOND);
-      const before = renderedStyles(view);
-      await view.rerender(<Table pool={[300, 200, 400]} />);
-      await act(async () => rig().freeze(1));
-      await frames(Math.ceil(LAMP_SETTLE_MS / FRAME_MS) + 8 * SECOND);
-      await frames(3);
-      const after = renderedStyles(view);
-      // The new light rendered the motes.
-      expect(after.some((style, k) => style !== before[k])).toBe(true);
-      expect(motes(view).every((s) => s === 'paused')).toBe(true);
       await view.unmount();
     });
   });

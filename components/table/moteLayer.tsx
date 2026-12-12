@@ -154,7 +154,7 @@ export function MoteLayer({ rig }: { rig: Pick<LampRig, "lamp" | "now" | "sx" | 
     if (standing) nodes.current.forEach((node) => steerAmbient(node, { paused: true }));
     else if (stood.current) nodes.current.forEach((node) => steerAmbient(node, { paused: false }));
     stood.current = standing;
-  }, [playing, standing]);
+  }, [playing, standing, frameMs]);
 
   const lightNow = useCallback((): RestLight => {
     const s = now();
