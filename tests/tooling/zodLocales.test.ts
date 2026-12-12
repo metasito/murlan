@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const SHIPPED = ["app", "components", "context", "lib", "shared"];
 
 const OTHER_BINDING =
-  /import\s+(?!(?:type\s+)?\{ z \} from|\* as z from "zod\/mini"|en from "zod\/v4\/locales\/en\.js")[^;]*?from "zod[^"]*"/g;
+  /import\s+(?!(?:type\s+)?\{ z \} from|\* as z from "zod\/mini"|en from "zod\/v4\/locales\/en\.cjs")[^;]*?from "zod[^"]*"/g;
 const READS_LOCALES = /\bz\s*\.\s*(?:core\s*\.\s*)?locales\b/g;
 
 test("the scans see what they are for", () => {

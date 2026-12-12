@@ -300,7 +300,8 @@ settled tables above sit at 1,020 to 1,363.
   same moves read p95 0.5 and 0.6, worst 13.6 and 41, and 0 and 3 moves over a frame, the last on
   a machine busy with another session's build. Moving the bot search off the interaction path
   would save under a millisecond at p95; it is not done.
-- **First load:** 951.1 KB of gzipped JS in one file, against `bundle-budget.mjs`'s 960 KB (8.9 KB
+- **First load:** 957.2 KB of gzipped JS in three files (Metro's runtime, a 1.5 KB common chunk, the
+  entry; 951.1 KB when it was one file, before main's #2236), against `bundle-budget.mjs`'s 965 KB (7.8 KB
   headroom); deferred JS 159.9 KB in five files. § Zod in the client has what moved it.
 - **`asyncRoutes` (`app.json`):** an export of the same tree with it on loads 868.0 KB first, 99.6 KB
   (10%) less, and the switch is the whole app's, not one group's. Of the saving, the `(online)`
