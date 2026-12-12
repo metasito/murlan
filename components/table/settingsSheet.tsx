@@ -323,7 +323,7 @@ const sheetStyles = StyleSheet.create({
     borderColor: Colors.border,
     overflow: "hidden",
   },
-  rows: { flexGrow: 0, flexShrink: 1 },
+  rows: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0 },
   exit: {
     flexShrink: 0,

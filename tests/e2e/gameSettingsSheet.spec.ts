@@ -452,16 +452,22 @@ test("scrolled to its end, the settings list shows its last row whole under no f
     await openSheet(page, baseURL!, name, L, { width: 874, height: 402 });
     const rows = page.locator(ROWS);
     await rows.waitFor();
-    // The list can still grow as fonts and the slide-in settle, so each try scrolls to the end it has now.
+    const metrics = () => rows.evaluate((el) => `scrollHeight ${el.scrollHeight}, clientHeight ${el.clientHeight}, scrollTop ${Math.round(el.scrollTop)}`);
+    // Without this, the fade check below could pass on a list that never needed to scroll.
+    const overflow = await rows.evaluate((el) => el.scrollHeight - el.clientHeight);
+    if (overflow <= 1) failures.push(`${name}: the list does not overflow, so it cannot scroll (${await metrics()})`);
+    // The list can still grow as fonts and the slide-in settle, so each try wheels again.
+    const box = (await rows.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await expect(async () => {
-      await rows.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+      await page.mouse.wheel(0, 2000);
       await expect(page.getByTestId("settings-rows-fade")).toHaveCount(0, { timeout: 1000 });
     })
       .toPass({ timeout: 10_000 })
-      .catch(() => failures.push(`${name}: the fade is still drawn at the list's end`));
+      .catch(async () => failures.push(`${name}: the fade is still drawn at the list's end (${await metrics()})`));
     const last = (await page.getByTestId(`settings-row-${L["gameSettingsSheet.focusMode"]}`).boundingBox())!;
     const list = (await rows.boundingBox())!;
-    if (last.y + last.height > list.y + list.height + 1) failures.push(`${name}: the last row is cut by the list`);
+    if (last.y + last.height > list.y + list.height + 1) failures.push(`${name}: the last row is cut by the list (${await metrics()})`);
   }
   expect(failures, "every locale that failed").toEqual([]);
 });
