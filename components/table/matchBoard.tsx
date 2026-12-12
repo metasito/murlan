@@ -45,7 +45,7 @@ const PX = {
   labelTracking: FontSize.xs * Tracking.caps,
   nameTracking: Tracking.title,
   nameGlow: 14,
-  btnH: 40,
+  btnH: BOARD_PX.btnH,
   btnPadH: BOARD_PX.btnPadH,
   btnBorder: BOARD_PX.btnBorder,
   btnGap: BOARD_PX.btnGap,
@@ -56,11 +56,9 @@ const PX = {
   ratingGap: BOARD_PX.ratingGap,
 };
 
-export const BOARD_ACTIONS_AT = { x: 162, y: 200 };
-
 export function matchWinnerSpoken(winner: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
   const race = winner.total === undefined ? winner.race : `${winner.race} · ${winner.total}`;
-  return [winnerLabel(winner, t), winner.name, race, finishLine(winner, t), ...ratingSpoken(winner.rating, t)].filter(Boolean).join(". ");
+  return [winnerLabel(winner, t), foldsName(winner) ? "" : winner.name, race, finishLine(winner, t), ...ratingSpoken(winner.rating, t)].filter(Boolean).join(". ");
 }
 
 function finishLine({ finish }: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
@@ -113,10 +111,31 @@ function MatchRatingSlot({ rating, unit: u }: { rating: MatchRating; unit: numbe
   );
 }
 
+const winsText = (t: ReturnType<typeof useTranslation>["t"], name: string) => t("matchBoard.winsName", { name });
+
 function winnerLabel(winner: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
   if (!winner.name) return t("result.matchOverTitle");
   if (winner.draw) return t("result.matchDrawTitle");
-  return winner.mine ? t("matchBoard.youWon") : t("matchBoard.wins");
+  return winner.mine ? t("matchBoard.youWon") : winsText(t, winner.name);
+}
+
+/** Whether the kicker already carries the winner's name, so the name line is not drawn again. */
+const foldsName = (winner: MatchWinner) => !!winner.name && !winner.draw && !winner.mine;
+
+const NAME_SLOT = "\u0001";
+
+/** "Besnik wins": the name gives way to an ellipsis, the words around it never do. */
+function WinnerLine({ name, unit: u }: { name: string; unit: number }) {
+  const { t } = useTranslation();
+  const [before, after] = winsText(t, NAME_SLOT).split(NAME_SLOT);
+  const text = { fontSize: tableFontSize(FontSize.lg, u), letterSpacing: PX.nameTracking * u };
+  return (
+    <View testID="match-winner-name" style={styles.winnerLine}>
+      {before ? <TableText style={[styles.name, text]}>{before}</TableText> : null}
+      <TableText numberOfLines={1} style={[styles.name, styles.winnerName, text]}>{name}</TableText>
+      {after ? <TableText style={[styles.name, text]}>{after}</TableText> : null}
+    </View>
+  );
 }
 
 export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinner; unit: number; height: number }) {
@@ -137,10 +156,12 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
       >
         <Ionicons name="trophy-outline" size={IconSize.m * u} color={Colors.gold} {...a11yHidden()} />
       </View>
-      <TableText style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>
-        {winnerLabel(winner, t)}
-      </TableText>
-      {winner.name ? (
+      {foldsName(winner) ? (
+        <WinnerLine name={winner.name} unit={u} />
+      ) : (
+        <TableText style={[styles.label, { fontSize: label, letterSpacing: PX.labelTracking * u }]}>{winnerLabel(winner, t)}</TableText>
+      )}
+      {winner.name && !foldsName(winner) ? (
         <TableText
           testID="match-winner-name"
           numberOfLines={1}
@@ -288,6 +309,8 @@ const styles = StyleSheet.create({
   },
   ring: { alignItems: "center", justifyContent: "center", borderColor: Colors.goldStrong, backgroundColor: Colors.goldMuted },
   label: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted, textAlign: "center" },
+  winnerLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", maxWidth: "100%" },
+  winnerName: { flexShrink: 1 },
   name: { fontFamily: Font.rajdhaniBold, color: Colors.text, textAlign: "center" },
   nameMine: { color: Colors.goldLit, textShadowColor: withAlpha(Colors.goldLit, 0.5) },
   rating: { alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.goldSoft },

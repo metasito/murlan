@@ -300,8 +300,9 @@ settled tables above sit at 1,020 to 1,363.
   same moves read p95 0.5 and 0.6, worst 13.6 and 41, and 0 and 3 moves over a frame, the last on
   a machine busy with another session's build. Moving the bot search off the interaction path
   would save under a millisecond at p95; it is not done.
-- **First load:** 967.6 KB of gzipped JS in one file, against `bundle-budget.mjs`'s 995 KB (27.4 KB
-  headroom); deferred JS 159.4 KB in five files.
+- **First load:** 957.2 KB of gzipped JS in three files (Metro's runtime, a 1.5 KB common chunk, the
+  entry; 951.1 KB when it was one file, before main's #2236), against `bundle-budget.mjs`'s 965 KB (7.8 KB
+  headroom); deferred JS 159.9 KB in five files. § Zod in the client has what moved it.
 - **`asyncRoutes` (`app.json`):** an export of the same tree with it on loads 868.0 KB first, 99.6 KB
   (10%) less, and the switch is the whole app's, not one group's. Of the saving, the `(online)`
   group's own route chunks are 48 to 65 KB (37.5 KB for friends, history, leaderboard, quickmatch,
@@ -420,6 +421,53 @@ session, alternating, with the load average beside the figures.
 
 Re-record and update this table whenever the baseline legitimately moves, in the
 same commit that moves it, so the number and its cause travel together.
+
+## Zod in the client, and Expo's granular chunking (#2240)
+
+Production exports on a Windows desktop, `npm run expo:web:build`, sizes of `entry-*.js` and its `.br`
+from `scripts/precompressDist.mjs`, gzip from `npm run bundle:budget`.
+
+| Entry | raw | br | gzip |
+|---|---|---|---|
+| `867c7e84`'s tree, before | 3,626,354 | 758,858 | 992,839 (972.9 KB) |
+| client schemas on `zod/mini` | 3,622,831 | 754,311 | 987,857 |
+| and Metro stubbing the zod files nothing calls | 3,556,271 | 740,707 | 970,413 (951.1 KB measured by the budget) |
+
+The mini move alone saved 3.5 KB raw: zod's weight is `zod/v4/core`, which mini shares with classic. The
+saving came from stubbing six core files the client never calls (`compile`, `json-schema-processors`,
+`to-json-schema`, `json-schema-generator`, `memoizer`, `visit`, about 180 KB of source) in `metro.config.js`,
+as the locale index already is. The bundle still carries about 270 KB of zod source, `core/schemas.js`
+alone 107 KB, so the ticket's under-80-KB-raw target was not met: what is left is the validators the client
+parses with. `shared/zod.ts` registers zod's English locale, which mini does not, so every message reads as
+before (`tests/engine/schemaVerdicts.test.ts` pins them). `shared/playerReport.ts` holds the report constants
+`components/PlayerMenu.tsx` read from `httpSchemas.ts`, which took the server's schemas, the username filter and
+the password list into the client for three numbers. `@react-navigation/bottom-tabs` (15 modules) is
+still in the entry and is not stubbed: no route here uses `Tabs`, but expo-router's own `layouts/Tabs.js`
+requires its bottom-tabs modules as it loads, so an empty stub is unmeasured risk for a few KB; left for a
+ticket of its own.
+
+`throttled-load` (Lighthouse mobile throttling, 5 runs of each, interleaved, one local static server with
+the precompressed files): before, TBT 2707, 3032, 2277, 4048, 4648 (median 3032); after, 2378, 2839, 2138,
+4128, 2929 (median 2839). FCP 404 to 540 ms before, 404 to 420 after; LCP 2952 to 2976 before, 2972 to
+2996 after. TBT swings by a second between runs on this machine, so the 6% reads as no worse and the bytes
+are the result.
+
+**Granular chunking (`experiments.chunking.mode: "granular"`), not shipped.** Two exports, each run 5 to 8
+times against the zod-slimmed baseline:
+
+| Export | first load (gzip) | deferred (gzip) | TBT median, ms |
+|---|---|---|---|
+| baseline (`asyncRoutes: false`) | 951.1 KB, one file | 159.9 KB, 5 files | 2482 (8 runs) |
+| granular, `asyncRoutes: false` | 941.8 KB, entry plus Metro's runtime | 159.3 KB, 5 files | 2339 (8 runs) |
+| granular, `asyncRoutes: true` | 288.8 KB, entry plus runtime | 886.6 KB, 94 files | 2230 (8 runs) |
+
+With `asyncRoutes` off, granular finds nothing to split (it cuts at async boundaries) and only moves
+Metro's 10 KB runtime out of the entry. With it on, the first load falls to 289 KB and the deferred JS
+rises to 886.6 KB in 94 files, 642 KB over `DEFERRED_BUDGET_BYTES`; `web.output: "single"` writes no
+route manifest, so `index.html` preloads none of the chunks home needs. Runs ranged 1.4 to 3.3 s in
+every arm, FCP and LCP did not move (LCP is 2.98 to 3.02 s in all three), and the medians differ by less
+than a run's own spread. The audit's TBT 2.1-2.7 s to 1.14 s was not reproduced. Reverted; revisit only
+with a preload of home's chunks and a budget set for the split.
 
 ## Candidates measured first (#2239)
 

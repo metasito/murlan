@@ -41,7 +41,8 @@ process.env.MURLAN_AFK_TIMEOUT_MS = "400";
 // the #808 test below, where the disconnected seat is forced through every
 // one of its own turns) never races the seat's own disconnect-grace vacate —
 // `handleRoundOver` cancels that timer once the round actually ends.
-process.env.MURLAN_DISCONNECT_GRACE_MS = "20000";
+const DISCONNECT_GRACE_MS = 20_000;
+process.env.MURLAN_DISCONNECT_GRACE_MS = String(DISCONNECT_GRACE_MS);
 // The reconnect loops below buy a ticket every few hundred milliseconds.
 process.env.MURLAN_TICKET_RATE_LIMIT = "1000";
 
@@ -858,6 +859,7 @@ describe("reconnect", { skip: hasDatabase() ? false : skipMessage() }, () => {
       const payload = await failed;
       assert.equal(payload.roomId, asked);
       assert.equal(payload.code, "GAME_NOT_FOUND");
+      assert.equal(payload.graceMs, DISCONNECT_GRACE_MS);
     } finally {
       gina.socket.close();
     }
