@@ -679,9 +679,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
 
     const onAwaySummary = ({ cards, rounds, points }: AwaySummary) => {
       const changes = [
+        points > 0 && t("onlineGame.awayPoints", { points }),
         cards > 0 && tn("onlineGame.awayCards", cards),
         rounds > 0 && tn("onlineGame.awayRounds", rounds),
-        points > 0 && t("onlineGame.awayPoints", { points }),
       ].filter((change) => change !== false);
       showNotification({
         type: "game_info",

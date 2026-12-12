@@ -58,7 +58,7 @@ const bannerAfter = async (summary: AwaySummary) => {
 describe('the summary of a seat reclaimed from a bot', () => {
   it('names the rounds decided and the points scored, and nothing that did not change', async () => {
     const banner = await bannerAfter({ rounds: 1, points: 3, cards: 0 });
-    expect(banner).toMatchObject({ title: 'While you were away', message: '1 round played this match · Match points: +3' });
+    expect(banner).toMatchObject({ title: 'While you were away', message: 'Match points: +3 · 1 round played this match' });
   });
 
   it('names the cards the bot played from the hand handed back', async () => {
@@ -68,6 +68,6 @@ describe('the summary of a seat reclaimed from a bot', () => {
 
   it('puts every change in one line, in plural where it counts more than one', async () => {
     const banner = await bannerAfter({ rounds: 2, points: 1, cards: 5 });
-    expect(banner?.message).toBe('The bot played 5 cards this round · 2 rounds played this match · Match points: +1');
+    expect(banner?.message).toBe('Match points: +1 · The bot played 5 cards this round · 2 rounds played this match');
   });
 });
