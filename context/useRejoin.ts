@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 import { INTENT_ACK_TIMEOUT_MS, send, type IntentOutcome } from "@/lib/sendIntent";
 import type { Socket } from "@/lib/socket";
 import { readTableHandles, storeTableHandles, type TableHandles } from "@/lib/tableHandles";
-import type { ServerPayload, WireGameState, WireRoomState } from "@/shared/protocol";
-import { notAnAnswer, rejoinEnds, rejoinRetryIn } from "@/shared/rejoin";
+import type { RejoinRefusal, ServerPayload, WireGameState, WireRoomState } from "@/shared/protocol";
+import { DISCONNECT_GRACE_MS, notAnAnswer, rejoinEnds, rejoinRetryIn } from "@/shared/rejoin";
 
 const ANY_CODE_ANSWERS = (): boolean => false;
 
@@ -34,7 +34,7 @@ export interface Rejoin {
    * when the steps are spent — nothing is outstanding then, the handles are kept, and `onSpent`
    * has been told. `onNothingSent` runs if an armed retry finds nothing left to ask for.
    */
-  failed(refusal: ServerPayload & { roomId?: string }, onNothingSent: () => void): RejoinVerdict;
+  failed(refusal: RejoinRefusal, onNothingSent: () => void): RejoinVerdict;
   /**
    * `ends` when a `room:error` with `code` refuses the outstanding `room:rejoin` for good; `told` when
    * it is a refusal that run asks again on, and the same one was already shown since the last room
@@ -68,6 +68,7 @@ export function useRejoin(
   const rejoiningCodeRef = useRef<string | null>(null);
   const stepRef = useRef(0);
   const runStartedAtRef = useRef(0);
+  const graceRef = useRef(DISCONNECT_GRACE_MS);
   const toldCodesRef = useRef(new Set<string>());
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const askSeqRef = useRef(0);
@@ -164,7 +165,7 @@ export function useRejoin(
     (onNothingSent: () => void, cause: ServerPayload | null): boolean => {
       const arm = (nothingSent: () => void, why: ServerPayload | null): boolean => {
         if (retryTimerRef.current) return true;
-        const delay = rejoinRetryIn(stepRef.current, performance.now() - runStartedAtRef.current, INTENT_ACK_TIMEOUT_MS);
+        const delay = rejoinRetryIn(stepRef.current, performance.now() - runStartedAtRef.current, INTENT_ACK_TIMEOUT_MS, graceRef.current);
         if (delay === undefined) {
           spend(why);
           return false;
@@ -184,6 +185,7 @@ export function useRejoin(
   const attempt = useCallback((): boolean => {
     stepRef.current = 0;
     runStartedAtRef.current = performance.now();
+    graceRef.current = DISCONNECT_GRACE_MS;
     toldCodesRef.current = new Set();
     unspend();
     return ask(() => schedule(() => {}, null));
@@ -195,9 +197,11 @@ export function useRejoin(
   }, [answered, hold]);
 
   const failed = useCallback(
-    (refusal: ServerPayload & { roomId?: string }, onNothingSent: () => void): RejoinVerdict => {
+    (refusal: RejoinRefusal, onNothingSent: () => void): RejoinVerdict => {
       if (!refusal.roomId || refusal.roomId !== requestedRoomIdRef.current) return "stale";
       if (rejoinEnds(refusal.code)) return "ended";
+      const { graceMs } = refusal;
+      if (typeof graceMs === "number" && Number.isFinite(graceMs) && graceMs > 0) graceRef.current = graceMs;
       return schedule(onNothingSent, refusal) ? "retrying" : "exhausted";
     },
     [schedule]
