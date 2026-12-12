@@ -65,8 +65,10 @@ const TABLE_TYPES: readonly NotificationType[] = ["game_info", "game_error", "af
  * seat; anything social, sticky or carrying an action keeps the banner, the only surface that takes a tap.
  */
 export function noticeSurface(n: NotificationData, tableInView: boolean): "table" | "banner" {
-  return tableInView && TABLE_TYPES.includes(n.type) && !n.sticky && !n.onPress ? "table" : "banner";
+  return tableInView && forTable(n) ? "table" : "banner";
 }
+
+const forTable = (n: NotificationData) => TABLE_TYPES.includes(n.type) && !n.sticky && !n.onPress;
 
 export function createNotifyCommands(
   showNotification: (n: NotificationData) => void,
@@ -125,7 +127,7 @@ const TableContext = createContext<TableValue | null>(null);
 const noop = () => {};
 
 /**
- * The next notification for a table in view, which the table takes once it shows it; nothing while
+ * The next notification for a table in view, which the table takes once its note has gone; nothing while
  * `inView` is false, so it waits for the banner instead. No provider, no notice: a table rendered on its own.
  */
 export function useTableNotice(inView: boolean): { notice: NotificationData | null; take: (n: NotificationData) => void } {
@@ -166,9 +168,12 @@ export function NotificationProvider({
       const next = [...prev.slice(onScreen.length), n];
       const queued = [...onScreen, ...next.filter((q) => !q.sticky), ...next.filter((q) => q.sticky)];
       // The stalest of those waiting behind the shown one go, never a sticky one, which nothing would show again.
-      const waiting = queued.slice(1);
-      const excess = Math.max(0, waiting.length - (NOTIFICATION_QUEUE_MAX - 1));
-      const stalest = waiting.filter((q) => !q.sticky).slice(0, excess);
+      // The table's news and the banner's are trimmed apart, so game news never pushes out a friend's invite.
+      const stalest = [true, false].flatMap((table) => {
+        const waiting = queued.filter((q) => forTable(q) === table).slice(1);
+        const excess = Math.max(0, waiting.length - (NOTIFICATION_QUEUE_MAX - 1));
+        return waiting.filter((q) => !q.sticky).slice(0, excess);
+      });
       return queued.filter((q) => !stalest.includes(q));
     });
   }, []);

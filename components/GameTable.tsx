@@ -1150,7 +1150,7 @@ export function GameTable({
           float={float}
           at={{ x: anchors.pile.x, y: layout.floatTop }}
           beside={layout.floatBeside}
-          between={layout.result}
+          between={{ ...layout.result, h: layout.handZone.y - layout.result.y }}
           scale={scale}
           veiled={tableWithdrawn}
         />

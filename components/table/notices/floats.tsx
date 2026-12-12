@@ -5,8 +5,9 @@ import { Layer, Motion } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { A11yStatus, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
 import { NoticeDot, NoticeText, TableNotice } from "../TableNotice";
-import { NoticeTypeIcon } from "../noticeIcon";
-import { mockupPx } from "../noticeModel";
+import { NoticeIcon } from "../noticeIcon";
+import { mockupPx, tableNoteKind } from "../noticeModel";
+import { notificationGlyph } from "@/components/notificationGlyph";
 import type { Float, FloatNote } from "../floatModel";
 
 
@@ -79,11 +80,26 @@ export function ErrorToast({ text, scale }: { text: string; scale: number }) {
   );
 }
 
-/** A notification the table says itself, under its pile where no seat is: its type's glyph, its title, its words. */
-export function TableNoteFloat({ note, text, scale }: { note: FloatNote; text: string; scale: number }) {
+/**
+ * A notification the table says itself, between its pile and the hand where no seat is: its type's glyph, its
+ * title, its words. `strip` is the room between the two, which picks title over words or one row.
+ */
+export function TableNoteFloat({ note, text, scale, strip }: { note: FloatNote; text: string; scale: number; strip: { w: number; h: number } }) {
+  const tone = note.type === "game_error" ? "bad" : "neutral";
+  const glyph = <NoticeIcon name={notificationGlyph(note.type)} />;
+  if (tableNoteKind(strip.h, scale) === "tableNoteRow")
+    return (
+      <TableNotice kind="tableNoteRow" tone={tone} scale={scale} hold={note.hold} room={strip.w}>
+        {glyph}
+        <NoticeText runtime>
+          <NoticeText strong runtime>{note.title}</NoticeText>
+          {`  ${text}`}
+        </NoticeText>
+      </TableNotice>
+    );
   return (
-    <TableNotice kind="tableNote" tone={note.type === "game_error" ? "bad" : "neutral"} scale={scale} hold={note.hold}>
-      <NoticeTypeIcon type={note.type} />
+    <TableNotice kind="tableNote" tone={tone} scale={scale} hold={note.hold}>
+      {glyph}
       <View style={styles.lines}>
         <NoticeText strong runtime>{note.title}</NoticeText>
         <NoticeText runtime>{text}</NoticeText>
@@ -108,7 +124,7 @@ export function FloatSlot({
   float: Float | null;
   at: { x: number; y: number };
   beside: BesideGioca;
-  /** The strip between the pile's foot and the hand, which a note centres in. */
+  /** The room between the pile's foot and the hand's top edge, which a note centres in. */
   between: { x: number; y: number; w: number; h: number };
   scale: number;
   veiled: boolean;
@@ -131,7 +147,7 @@ export function FloatSlot({
           ) : float.kind === "toast" ? (
             <ErrorToast key={float.id} text={float.text} scale={scale} />
           ) : float.note ? (
-            <TableNoteFloat key={float.id} note={float.note} text={float.text} scale={scale} />
+            <TableNoteFloat key={float.id} note={float.note} text={float.text} scale={scale} strip={between} />
           ) : (
             <PassFloat key={float.id} text={float.text} scale={scale} />
           )}

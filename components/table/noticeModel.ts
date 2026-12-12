@@ -31,8 +31,9 @@ const MOCKUP = {
   "#n-offline": EXTRA_PILL,
   "#n-reject": REJECT,
   "#n-toast": TOAST,
-  // The mockup draws no table note: the refusal's two-line plate at the toast's width.
+  // The mockup draws no table note: the refusal's two-line plate at the toast's width, or one row as wide as the strip lets it.
   "#n-note": { ...REJECT, maxWidth: TOAST.maxWidth },
+  "#n-note-row": { ...REJECT, maxWidth: 2 * TOAST.maxWidth, lines: 1 },
   "#n-waiting": EXTRA_PILL,
   "#n-empty": EXTRA_PILL,
   "#n-vote": EXTRA_PILL,
@@ -76,6 +77,7 @@ export const NOTICES = {
   rejectFloat: { shape: "float", selector: "#n-reject", tones: ["bad"] },
   errorToast: { shape: "float", selector: "#n-toast", tones: ["bad"] },
   tableNote: { shape: "float", selector: "#n-note", tones: ["neutral", "bad"] },
+  tableNoteRow: { shape: "float", selector: "#n-note-row", tones: ["neutral", "bad"] },
   waitingOthers: { shape: "pill", selector: "#n-waiting", tones: ["gold"] },
   emptyHand: { shape: "pill", selector: "#n-empty", tones: ["gold"] },
   endMatchVote: { shape: "pill", selector: "#n-vote", tones: ["neutral", "lit"] },
@@ -127,6 +129,7 @@ const RUNTIME: { [K in NoticeKind]?: Partial<Record<NoticeRole, RuntimePx>> } = 
   rejectFloat: { text: "plate" },
   errorToast: { text: "plate" },
   tableNote: { text: "plate", strong: "plate" },
+  tableNoteRow: { text: "plate", strong: "plate" },
   roundVote: { badge: { chars: TALLY_CHARS } },
   roundResult: { strong: { chars: POINTS_CHARS } },
   endMatchVote: { badge: { chars: TALLY_CHARS } },
@@ -168,6 +171,13 @@ export function noticeBox(kind: NoticeKind, scale: number, room?: number): Notic
     else runtime[role] = { maxWidth: box.maxWidth, lines: box.lines, on: "plate" };
   }
   return { ...box, runtime };
+}
+
+/** The table note's shape for a strip `stripH` tall: its title over words of up to two lines, or one row where those would not fit. */
+export function tableNoteKind(stripH: number, scale: number): "tableNote" | "tableNoteRow" {
+  const box = noticeBox("tableNote", scale);
+  const stacked = 2 * box.padY + (1 + box.lines) * (box.lineHeight ?? box.fontSize);
+  return stacked <= stripH ? "tableNote" : "tableNoteRow";
 }
 
 /** A count on gold at a plate's end and the result's medal, in the mockup's px; the vote's glyph is one icon step. */

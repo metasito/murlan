@@ -7,10 +7,12 @@ import { viewerOwnsSeat } from "@/components/seatLayout";
 import { uiFeedback } from "@/lib/device/feedback";
 import { noticeDuration, type NotificationData } from "@/context/NotificationContext";
 import { floatLabels, nextFloat, raised, type Float } from "./floatModel";
+import { noticeTiming } from "./noticeModel";
 
 /**
  * The float over the pile: what each new state, refusal, auto-pass and notification for the table raises, and a
- * refusal raised by hand. Each auto-pass also warns the hand; each notification is taken once it is raised.
+ * refusal raised by hand. Each auto-pass also warns the hand; a notification waits out the opening gate, and
+ * stays the queue's until its note has gone, so the next one waits behind it.
  */
 export function useTableFloat(i: {
   gameState: ViewedGameState;
@@ -24,13 +26,14 @@ export function useTableFloat(i: {
 }): { float: Float | null; raise: (kind: "reject", text: string) => void } {
   const { gameState, error, autoPassed, withdrawn, viewerSeat, spectating, notice, takeNotice } = i;
   const { t } = useTranslation();
-  const inputs = { gameState, error, autoPassed, withdrawn, notice };
+  const shownNotice = withdrawn ? null : notice;
+  const inputs = { gameState, error, autoPassed, withdrawn, notice: shownNotice };
   const [seen, setSeen] = useState<typeof inputs>({ ...inputs, error: null, notice: null });
   const [float, setFloat] = useState<Float | null>(null);
   const moved = seen.gameState !== gameState;
   const move = moved ? moveSince(seen.gameState.lastMove, gameState.lastMove) : null;
   const erred = seen.error?.seq !== error?.seq;
-  const noticed = seen.notice !== notice;
+  const noticed = seen.notice !== shownNotice;
   if (moved || erred || noticed || seen.autoPassed !== autoPassed || seen.withdrawn !== withdrawn) {
     setSeen(inputs);
     const shown = nextFloat(
@@ -41,8 +44,8 @@ export function useTableFloat(i: {
           : undefined,
         error: erred ? error : undefined,
         note:
-          noticed && notice
-            ? { type: notice.type, title: notice.title, text: notice.message, hold: noticeDuration(notice) }
+          noticed && shownNotice
+            ? { type: shownNotice.type, title: shownNotice.title, text: shownNotice.message, hold: noticeDuration(shownNotice) }
             : undefined,
         autoPassed: seen.autoPassed !== autoPassed,
         withdrawn,
@@ -53,8 +56,11 @@ export function useTableFloat(i: {
     if (shown !== float) setFloat(shown);
   }
   useEffect(() => {
-    if (notice) takeNotice(notice);
-  }, [notice, takeNotice]);
+    if (!shownNotice) return;
+    const { enter, exit } = noticeTiming("float", false);
+    const gone = setTimeout(() => takeNotice(shownNotice), enter + noticeDuration(shownNotice) + exit);
+    return () => clearTimeout(gone);
+  }, [shownNotice, takeNotice]);
   const counted = useRef(autoPassed);
   useEffect(() => {
     if (autoPassed > counted.current) uiFeedback("warn");

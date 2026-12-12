@@ -2327,6 +2327,28 @@ export const TEXT_METRICS = {
         }
       }
     },
+    "tableNoteRow": {
+      "text": {
+        "face": "regular",
+        "upper": false,
+        "tabular": false,
+        "bound": {
+          "maxWidth": 814.9253731343284,
+          "lines": 1,
+          "on": "plate"
+        }
+      },
+      "strong": {
+        "face": "bold",
+        "upper": false,
+        "tabular": true,
+        "bound": {
+          "maxWidth": 814.9253731343284,
+          "lines": 1,
+          "on": "plate"
+        }
+      }
+    },
     "endMatchVote": {
       "badge": {
         "face": "bold",

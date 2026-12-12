@@ -59,7 +59,7 @@ const summaryAfter = async (summary: AwaySummary, tableInView = false) => {
 describe('the summary of a seat reclaimed from a bot', () => {
   it('names the rounds decided and the points scored, and nothing that did not change', async () => {
     const { banner } = await summaryAfter({ rounds: 1, points: 3, cards: 0 });
-    expect(banner).toMatchObject({ title: 'While you were away', message: '+3 pts · 1 round played' });
+    expect(banner).toMatchObject({ title: 'While you were away', message: 'Points +3 · 1 round played' });
   });
 
   it('names the cards the bot played from the hand handed back', async () => {
@@ -69,13 +69,13 @@ describe('the summary of a seat reclaimed from a bot', () => {
 
   it('puts every change in one line, in plural where it counts more than one', async () => {
     const { banner } = await summaryAfter({ rounds: 2, points: 1, cards: 5 });
-    expect(banner?.message).toBe('+1 pt · Bot played 5 cards · 2 rounds played');
+    expect(banner?.message).toBe('Points +1 · Bot played 5 cards · 2 rounds played');
   });
 
   it('is the table’s to say while the table is in view, and raises no banner over it', async () => {
     const { banner, table } = await summaryAfter({ rounds: 2, points: 1, cards: 5 }, true);
     expect(banner).toBeNull();
-    expect(table).toMatchObject({ title: 'While you were away', message: '+1 pt · Bot played 5 cards · 2 rounds played' });
+    expect(table).toMatchObject({ title: 'While you were away', message: 'Points +1 · Bot played 5 cards · 2 rounds played' });
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React from 'react';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, renderHook, screen } from '@testing-library/react-native';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { setMotionPreference } from '@/lib/accessibility';
@@ -8,7 +8,9 @@ import { Hold, Motion } from '@/lib/theme';
 import { en } from '@/locales/en';
 import { FloatSlot, type Float } from '@/components/table/notices/floats';
 import { NoticeText, TableNotice } from '@/components/table/TableNotice';
-import { noticeRise } from '@/components/table/noticeModel';
+import { noticeRise, noticeTiming } from '@/components/table/noticeModel';
+import { useTableFloat } from '@/components/table/useTableFloat';
+import type { NotificationData } from '@/context/NotificationContext';
 import { GameTable } from '@/components/GameTable';
 import { buildCombination, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { aThreePlayed } from '../support/game';
@@ -20,7 +22,7 @@ const { enter, exit } = Motion.mark;
 const hold = Hold.mark;
 
 const BESIDE = { giocaTopFromBottom: 60, left: 0, right: 0, mirrored: false };
-const BETWEEN = { x: 60, y: 240, w: 700, h: 50 };
+const BETWEEN = { x: 60, y: 240, w: 700, h: 400 };
 const slot = (float: Float | null) => <FloatSlot float={float} at={AT} beside={BESIDE} between={BETWEEN} scale={1} veiled={false} />;
 const drawn = () => {
   const style = getAnimatedStyle(screen.getByTestId(PLATE, hidden)) as { opacity?: number; transform?: Record<string, number>[] };
@@ -228,6 +230,42 @@ describe('the table puts up the viewer’s own pass', () => {
     const r = await render(table(lastToAnswer, 2));
     await r.rerender(table(closed, 2));
     expect(floats()).toBe(1);
+    await r.unmount();
+  });
+});
+
+describe("a notification's note", () => {
+  const AWAY: NotificationData = { type: 'game_info', title: 'While you were away', message: '+3 pts', duration: 4000 };
+  const life = (n: NotificationData) => {
+    const { enter, exit } = noticeTiming('float', false);
+    return enter + n.duration! + exit;
+  };
+  const hook = (withdrawn: boolean, takeNotice: (n: NotificationData) => void) =>
+    renderHook(
+      ({ withdrawn }: { withdrawn: boolean }) =>
+        useTableFloat({ gameState: LED as never, error: null, autoPassed: 0, withdrawn, viewerSeat: 0, spectating: false, notice: AWAY, takeNotice }),
+      { initialProps: { withdrawn } }
+    );
+
+  it('stays the queue’s until the note has gone, so the next waits behind it', async () => {
+    const take = jest.fn();
+    const r = await hook(false, take);
+    expect(r.result.current.float).toMatchObject({ kind: 'note', live: true, note: { title: AWAY.title } });
+    await advance(life(AWAY) - 1);
+    expect(take).not.toHaveBeenCalled();
+    await advance(1);
+    expect(take).toHaveBeenCalledWith(AWAY);
+    await r.unmount();
+  });
+
+  it('waits out the opening gate, then is shown and spoken', async () => {
+    const take = jest.fn();
+    const r = await hook(true, take);
+    await advance(2 * life(AWAY));
+    expect(r.result.current.float).toBeNull();
+    expect(take).not.toHaveBeenCalled();
+    await r.rerender({ withdrawn: false });
+    expect(r.result.current.float).toMatchObject({ kind: 'note', live: true });
     await r.unmount();
   });
 });

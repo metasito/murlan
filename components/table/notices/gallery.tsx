@@ -13,6 +13,11 @@ import { RoundResultNote, WhoStartsCard } from "./panels";
 import { TrickWinnerMark } from "./pileNotices";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./seatMarks";
 
+/** Room enough for a table note's title over its words. */
+const ROOMY = { w: 2000, h: 400 };
+/** A strip too short for that, as wide as any plate. */
+const SHORT = { w: 2000, h: 0 };
+
 const PODIUM_ROWS = [3, 2, 1, 0].map((gain, order) => ({ before: 8, total: 8 + gain, gain, order, mine: true }));
 
 /** The result as its ending holds it. */
@@ -154,13 +159,27 @@ export const NOTICE_GALLERY = {
       name: "back from away",
       tone: "neutral",
       render: (scale) => (
-        <TableNoteFloat note={{ type: "game_info", title: "Ndërsa ishe larg", hold: 4000 }} text="+3 pikë · Boti luajti 4 letra · U luajtën 2 raunde" scale={scale} />
+        <TableNoteFloat note={{ type: "game_info", title: "Ndërsa ishe larg", hold: 4000 }} text="Pikë +3 · Boti luajti 4 letra · 2 raunde të luajtura" scale={scale} strip={ROOMY} />
       ),
     },
     {
       name: "a move that never arrived",
       tone: "bad",
-      render: (scale) => <TableNoteFloat note={{ type: "game_error", title: "Errore", hold: 4000 }} text="La mossa non è arrivata" scale={scale} />,
+      render: (scale) => <TableNoteFloat note={{ type: "game_error", title: "Errore", hold: 4000 }} text="La mossa non è arrivata" scale={scale} strip={ROOMY} />,
+    },
+  ],
+  tableNoteRow: [
+    {
+      name: "back from away, on a short strip",
+      tone: "neutral",
+      render: (scale) => (
+        <TableNoteFloat note={{ type: "game_info", title: "Mentre eri via", hold: 4000 }} text="Punti +12 · Il bot ha giocato 13 carte · 3 smazzate giocate" scale={scale} strip={SHORT} />
+      ),
+    },
+    {
+      name: "a move that never arrived, on a short strip",
+      tone: "bad",
+      render: (scale) => <TableNoteFloat note={{ type: "game_error", title: "Errore", hold: 4000 }} text="La mossa non è arrivata" scale={scale} strip={SHORT} />,
     },
   ],
   waitingOthers: [{ name: "you went out", tone: "gold", render: (scale) => <WaitingLine scale={scale} /> }],

@@ -17,7 +17,8 @@ import { Colors, IconSize, Spacing, Radius, Type, Shadow, TOUCH_TARGET_MIN, Laye
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { noticeDuration, type NotificationType, type NotificationData } from "@/context/NotificationContext";
-import { NotificationGlyph } from "@/components/NotificationGlyph";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { notificationGlyph } from "@/components/notificationGlyph";
 import { A11yStatus, a11yHidden, a11yVeiled, useA11yHint } from "@/lib/a11y";
 
 export type { NotificationType, NotificationData };
@@ -189,7 +190,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
         >
           {dismissHint.node}
           <View style={[styles.iconCircle, { backgroundColor: withAlpha(color, 0.13) }]} {...a11yHidden()}>
-            <NotificationGlyph type={notification?.type} size={IconSize.m} color={color} />
+            <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.m} color={color} {...a11yHidden()} />
           </View>
           <View style={styles.textGroup} {...a11yHidden()}>
             <Text style={styles.title} numberOfLines={1}>{notification?.title ?? ""}</Text>
