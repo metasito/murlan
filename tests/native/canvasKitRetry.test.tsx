@@ -8,11 +8,30 @@ jest.mock('@/components/table/skiaCanvases', () => ({}));
 
 type Boundary = typeof import('@/components/table/feltSkiaBoundary');
 let boundary: Boundary;
+let state: typeof import('@/components/table/canvasKitState');
 
 beforeEach(() => {
   mockLoadSkiaWeb.mockReset();
   jest.isolateModules(() => {
     boundary = require('@/components/table/feltSkiaBoundary');
+    state = require('@/components/table/canvasKitState');
+  });
+});
+
+describe('CanvasKit status', () => {
+  it('is unknown until a load answers, then loaded', async () => {
+    mockLoadSkiaWeb.mockResolvedValue(undefined);
+    expect(state.canvasKitStatus()).toBe('unknown');
+    await boundary.canvasKitLoads();
+    expect(state.canvasKitStatus()).toBe('loaded');
+  });
+
+  it('is failed after a load that fails, and loaded again after a retry succeeds', async () => {
+    mockLoadSkiaWeb.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(undefined);
+    await boundary.canvasKitLoads();
+    expect(state.canvasKitStatus()).toBe('failed');
+    await boundary.canvasKitLoadsAtMount();
+    expect(state.canvasKitStatus()).toBe('loaded');
   });
 });
 
