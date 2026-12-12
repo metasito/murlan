@@ -239,7 +239,7 @@ export function ambientPlace(element: Element): number | null {
 export function steerAmbient(element: Element, steer: { place: number } | { paused: boolean }): void {
   const animation = animationOf(element);
   if (!animation) return;
-  if ("place" in steer) animation.currentTime = steer.place * 1000 + Number(animation.effect?.getTiming?.().delay ?? 0);
+  if ("place" in steer) animation.currentTime = steer.place * 1000 + Number(animation.effect?.getTiming().delay ?? 0);
   else if (steer.paused) animation.pause();
   else animation.play();
 }
