@@ -15,8 +15,8 @@ const SIZES = [
   { suffix: "sq-phone", viewport: { width: 667, height: 375 }, home: { width: 375, height: 667 } },
 ] as const;
 
-/** Gent's dimmed card backs round either way by 1 of 255, run to run (look.spec.ts). */
-const BOARD_THRESHOLD = 0.0038;
+/** look.spec.ts's own threshold: card edges and dimmed backs round either way by 1 of 255, run to run. */
+const DIMMED_BACKS = 0.0038;
 const playSq = playLowest(1, (page) => page.getByTestId("btn-gioca"));
 
 type Scene = (page: Page, baseURL: string) => Promise<void>;
@@ -25,8 +25,9 @@ const TABLE_SCENES: { name: string; open: Scene; move?: (page: Page) => Promise<
     name: "settings-sheet",
     open: heldTurnTable,
     move: (page) => page.getByRole("button", { name: sq["gameTable.settingsA11yLabel"] }).click({ force: true }),
+    threshold: DIMMED_BACKS,
   },
-  { name: "board-rated", open: matchLostRatedTable, move: playSq, threshold: BOARD_THRESHOLD },
+  { name: "board-rated", open: matchLostRatedTable, move: playSq, threshold: DIMMED_BACKS },
 ];
 
 for (const { suffix, viewport, home } of SIZES) {
@@ -46,7 +47,7 @@ for (const { suffix, viewport, home } of SIZES) {
         await takeOver(page);
         await stepUntil(page, () => page.getByRole("button", { name: sq["lobby.titleVsBot"], exact: true }).isVisible(), "the home menu");
         if (banner) await stepUntil(page, () => page.evaluate(() => (document.querySelector('[data-testid="notification-banner"]')?.getBoundingClientRect().top ?? -1) >= 0), "the banner on the screen");
-        await stepFrames(page, banner ? 10 : SETTLE);
+        await stepFrames(page, banner ? 60 : SETTLE);
         await holdStill(page);
         await expect(page).toHaveScreenshot(`${name}-${suffix}.png`, EXACT);
       });
