@@ -137,6 +137,7 @@ export function GameSettingsSheet({
   useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
   const [rowsH, setRowsH] = useState(0);
   const [contentH, setContentH] = useState(0);
+  const [scrollY, setScrollY] = useState(0);
   const titleSize = tableFontSize(FontSize.lg, scale);
   const footSize = tableFontSize(FontSize.xs, scale);
 
@@ -163,11 +164,11 @@ export function GameSettingsSheet({
         a11yLabel: t("settings.hapticsA11yLabel"),
         a11yHint: t("settings.hapticsA11yHint"),
       }),
+    extra,
     toggle("focus", "eye-outline", t("gameSettingsSheet.focusMode"), focusMode, setFocusMode, {
       hint: t("gameSettingsSheet.focusModeHint"),
       a11yHint: t("gameSettingsSheet.focusModeA11yHint"),
     }),
-    extra,
   ].filter(Boolean);
 
   return (
@@ -236,6 +237,8 @@ export function GameSettingsSheet({
                 showsVerticalScrollIndicator={false}
                 onLayout={(e) => setRowsH(e.nativeEvent.layout.height)}
                 onContentSizeChange={(_, h) => setContentH(h)}
+                onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
+                scrollEventThrottle={16}
               >
                 {rows.map((row, i) => (
                   <Fragment key={i}>
@@ -244,7 +247,7 @@ export function GameSettingsSheet({
                   </Fragment>
                 ))}
               </ScrollView>
-              {contentH > rowsH + 1 && (
+              {contentH > rowsH + 1 && scrollY + rowsH < contentH - 1 && (
                 <LinearGradient
                   pointerEvents="none"
                   colors={ROWS_FADE_GRADIENT}

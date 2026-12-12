@@ -7,7 +7,13 @@
 // answers (docs/agents/checks.md).
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openSeededGame } from "./helpers/offlineSeed";
+import { offlineSave, openSeededGame, seedSave } from "./helpers/offlineSeed";
+import { chipName } from "./helpers/navigation";
+import { PHONES } from "./helpers/phones";
+import { en } from "../../locales/en.ts";
+import { it } from "../../locales/it.ts";
+import { sq } from "../../locales/sq.ts";
+import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { tapPoint } from "./helpers/press";
 import { paintedFrames, type EachPaint } from "./helpers/virtualClock";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens";
@@ -223,15 +229,15 @@ test.describe("the rail's settings sheet", () => {
       rows.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
 
     // The window's surplus height becomes pad, so the list's room is the same in design units at
-    // every size, and it holds exactly the shared rows: an offline table's turn clock sits below it.
+    // every size, and it holds all but the last row.
     const roomy = await overflowOf();
     const listBox = (await rows.boundingBox())!;
-    const focusBox = (await page.getByTestId("settings-row-Modalità focus").boundingBox())!;
-    expect(focusBox.y + focusBox.height, "a shared row is cut by the list unscrolled").toBeLessThanOrEqual(
+    const musicBox = (await page.getByTestId("settings-row-Musica").boundingBox())!;
+    expect(musicBox.y + musicBox.height, "a shared row is cut by the list unscrolled").toBeLessThanOrEqual(
       listBox.y + listBox.height + 1
     );
     const clockBox = (await page.getByTestId("settings-row-Tempo per turno").boundingBox())!;
-    expect(roomy.scroll - roomy.client, "more than the table's own row is past the fold").toBeLessThanOrEqual(
+    expect(roomy.scroll - roomy.client, "more than one row is past the fold").toBeLessThanOrEqual(
       clockBox.height + 2
     );
 
@@ -397,4 +403,38 @@ test("the open sheet takes the table out of the accessibility tree", async ({ pa
 
   // Closing gives it all back.
   await expect(passByRole, "the table never came back").toHaveCount(1);
+});
+
+test("the turn clock's chips sit whole on one line inside the sheet at every phone size, in en, it and sq", async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(4 * 60_000);
+  await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
+  for (const [name, L] of Object.entries({ en, it, sq }) as [string, typeof it][]) {
+    const clocks = [L["settings.turnClockStandard"], L["settings.turnClockRelaxed"], L["settings.turnClockOff"]];
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+    for (const phone of PHONES) {
+      await page.setViewportSize({ width: phone.width, height: phone.height });
+      await page.goto(baseURL!);
+      await page.getByRole("button", { name: L["home.resumeGame"] }).click();
+      await page.locator('[data-testid="game-table"]').waitFor();
+      await page.getByRole("button", { name: L["gameTable.settingsA11yLabel"] }).click();
+      const sheet = (await page.locator(SHEET).boundingBox())!;
+      const rows = page.locator('[data-testid="settings-rows"]');
+      const where = `${name} ${phone.name}`;
+      const boxes = [];
+      for (const word of clocks) {
+        const chip = page.getByRole("radio", { name: chipName(word) });
+        await chip.waitFor();
+        boxes.push((await chip.boundingBox())!);
+      }
+      const list = (await rows.boundingBox())!;
+      for (const b of boxes) {
+        expect(b.x >= sheet.x - 1 && b.x + b.width <= sheet.x + sheet.width + 1, `${where}: a chip is cut across the sheet`).toBe(true);
+        expect(b.y >= list.y - 1 && b.y + b.height <= list.y + list.height + 1, `${where}: a chip is cut by the list unscrolled`).toBe(true);
+        expect(Math.abs(b.y - boxes[0].y), `${where}: the chips wrap onto a second line`).toBeLessThanOrEqual(1);
+      }
+    }
+  }
 });

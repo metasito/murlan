@@ -104,7 +104,7 @@ export function ChoiceChips<T extends string | number>({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: Spacing.snug, flexWrap: "wrap" },
-  rowCompact: { gap: Spacing.xs },
+  rowCompact: { gap: Spacing.xs, flexWrap: "nowrap" },
   rowDisabled: { opacity: 0.4 },
   chip: {
     minWidth: TOUCH_TARGET_MIN,
