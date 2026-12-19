@@ -1,7 +1,7 @@
 ---
 description: Work one ticket, then exit — tools/loop/queue-loop.mjs starts the next process
 argument-hint: "[issue-number]"
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Task, Skill, SlashCommand, TodoWrite
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Task, Skill
 model: opus
 ---
 
