@@ -30,9 +30,9 @@ and the server and tests read it.
 - **`session` table**: `createTableIfMissing: false`, absent from `shared/schema.ts`, excluded from
   drizzle-kit by `tablesFilter`. Clear its rows; never drop it while the server runs.
 - **Before a schema change** — `pg_dump` first, and read `db:push`'s rename-or-drop prompt
-  (`docs/DEPLOY-RUNBOOK.md`) rather than accepting it. The database holds no real accounts yet, so
-  a reshape loses nothing today — reject a design for losing data only once there is data; the
-  habit is built ahead of it. Order a change by design, not deploy cost: derive from existing rows
+  (`docs/DEPLOY-RUNBOOK.md`) rather than accepting it. Until there are real accounts, a reshape
+  loses nothing — reject a design for losing data only once there is data; the habit is built
+  ahead of it. Order a change by design, not deploy cost: derive from existing rows
   → ride an existing jsonb column → new table → new column.
 
 ## Server invariants — each is a bug that shipped

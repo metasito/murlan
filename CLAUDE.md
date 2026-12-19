@@ -69,8 +69,8 @@ A change adding more comment lines than code is explaining itself instead of bei
 
 - **Design first** for anything touching storage, the socket protocol, or many files.
 - **Send independent commands together**: one `Bash` call joined by `&&`, or several tool calls
-  in one message. Each turn re-reads the whole conversation (about seven cents at a working
-  context); split only where a command needs the last one's output.
+  in one message. Each turn re-reads the whole conversation; split only where a command needs the
+  last one's output.
 
 ## Known pitfalls
 

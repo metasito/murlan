@@ -31,8 +31,9 @@ What it must deliver:
    session sharing the machine.
 4. `webUrl`: the URL of a web build that is **already** being served, or `null`. Do not start a
    build for the audit.
-5. `scratch`: a new, empty directory outside every checkout, for the reproductions the audit
-   writes: `C:/Users/roton/murlan-plans/audit-<first 8 of sha>/`, with a `proofs/` folder in it.
+5. `plans`: `C:/Users/roton/murlan-plans` on the owner's machine, `~/murlan-plans` on any other.
+   `scratch`: a new, empty directory outside every checkout, for the reproductions the audit
+   writes: `<plans>/audit-<first 8 of sha>/`, with a `proofs/` folder in it.
 6. The tool layer: `node tools/audit/staticLayer.mjs --repo <repo> --out <scratch>/alerts.json`
    runs dependency-cruiser, knip, jscpd and reads CodeQL's open alerts on main. Its JSON is
    `staticLayer`. A tool listed in `failed` is reported as a coverage gap, never read as clean.
@@ -70,7 +71,7 @@ coverage, dismissedAlerts, judged, record }`.
      onto it rather than filing a new map or a loose ticket.
 
 4. **Record the run.** Append `record`, with today's date and `"kind": "audit"`, as one JSON line
-   to `C:/Users/roton/murlan-plans/audit-runs.jsonl`. When an issue filed from an audit is later
+   to `<plans>/audit-runs.jsonl`. When an issue filed from an audit is later
    closed as not a defect, that is the audit's precision, read against this line.
 
 **Done when:** your final message contains:
@@ -85,7 +86,7 @@ Run this instead of Steps 2–3 when the owner asks to calibrate the audit, and 
 `.claude/workflows/audit.mjs` that could change what it finds.
 
 1. `node tools/audit/plantDefects.mjs --repo <main checkout> --sha <sha> --into
-   C:/Users/roton/murlan-calibration/<first 8 of sha> --count 10` reverts the production half of up
+   <plans>/../murlan-calibration/<first 8 of sha> --count 10` reverts the production half of up
    to ten past `bug` fixes into a detached checkout and prints its `repo`, `sha` and `record` file.
    The record names each planted defect; never pass it, or its path, to the workflow.
 2. Run Step 1 items 5–6 and Step 2 against that checkout: its `repo` and `sha`, `openIssues: []`,
@@ -96,7 +97,7 @@ Run this instead of Steps 2–3 when the owner asks to calibrate the audit, and 
    `recall` is the share of planted defects a kept finding landed on; `refuted` counts the ones a
    skeptic or a passing reproduction talked the audit out of.
 4. Append `record` plus the score, with today's date and `"kind": "calibration"`, to
-   `C:/Users/roton/murlan-plans/audit-runs.jsonl`. File no tickets: these defects were planted.
+   `<plans>/audit-runs.jsonl`. File no tickets: these defects were planted.
 5. From the main checkout, `npm run worktrees:remove -- <the calibration checkout>` (rule 39).
 
 ## Owner context the code cannot tell you
