@@ -33,7 +33,7 @@ import { userStore, UsernameTakenError } from "../../store/userStore.ts";
 import { deletePushToken } from "../../socket/push.ts";
 import { revokeAccountSockets } from "../../socket/socketRegistry.ts";
 import { mintSocketTicket } from "../../socket/ticket.ts";
-import { payload } from "../../shared/payload.ts";
+import { fieldPayloads, payload } from "../../shared/payload.ts";
 import { track } from "../../shared/inFlight.ts";
 import { passwordProblem } from "../../../shared/password.ts";
 
@@ -283,7 +283,7 @@ export function mountAuth(app: Express): void {
 
     const existingUsername = await userStore.getUserByUsername(username);
     if (existingUsername) {
-      res.status(409).json({ ...payload("USERNAME_TAKEN") });
+      res.status(409).json({ ...fieldPayloads({ username: payload("USERNAME_TAKEN") }) });
       return;
     }
 
@@ -293,7 +293,7 @@ export function mountAuth(app: Express): void {
       user = await userStore.createUser({ username, password: passwordHash, email });
     } catch (err) {
       if (err instanceof UsernameTakenError) {
-        res.status(409).json({ ...payload("USERNAME_TAKEN") });
+        res.status(409).json({ ...fieldPayloads({ username: payload("USERNAME_TAKEN") }) });
         return;
       }
       throw err;
@@ -396,7 +396,7 @@ export function mountAuth(app: Express): void {
       return;
     }
     if (passwordProblem(newPassword, user.username) === "matchesUsername") {
-      res.status(400).json({ ...payload("PASSWORD_MATCHES_USERNAME") });
+      res.status(400).json({ ...fieldPayloads({ newPassword: payload("PASSWORD_MATCHES_USERNAME") }) });
       return;
     }
 
@@ -536,7 +536,7 @@ export function mountAuth(app: Express): void {
       const ownerId = await authTokenOwner(token, "password_reset");
       const owner = ownerId ? await userStore.getUser(ownerId) : undefined;
       if (owner && passwordProblem(newPassword, owner.username) === "matchesUsername") {
-        res.status(400).json({ ...payload("PASSWORD_MATCHES_USERNAME") });
+        res.status(400).json({ ...fieldPayloads({ newPassword: payload("PASSWORD_MATCHES_USERNAME") }) });
         return;
       }
       const userId = await redeemAuthToken(token, "password_reset");

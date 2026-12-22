@@ -1,3 +1,4 @@
+import type { FieldRefusals } from "@/shared/http";
 import { translateServerPayload, type ServerPayload } from "./i18n";
 
 /**
@@ -45,4 +46,10 @@ export function serverErrorMessage(e: unknown, fallback: string): string {
   if (!(e instanceof ApiError)) return fallback;
   if (e.payload) return translateServerPayload(e.payload);
   return e.body || fallback;
+}
+
+/** The refused fields the server named, by request-body key, each with its sentence in the player's language. */
+export function serverFieldErrors(e: unknown): Record<string, string> {
+  const fields = e instanceof ApiError ? (e.payload as FieldRefusals | null)?.fields : undefined;
+  return Object.fromEntries(Object.entries(fields ?? {}).map(([field, refused]) => [field, translateServerPayload(refused)]));
 }

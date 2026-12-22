@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { SUPPORTED_LOCALES, type Locale } from "./i18n.ts";
-import { USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN, isOffensiveUsername } from "./username.ts";
-import { PASSWORD_MIN, passwordProblem } from "./password.ts";
+import { SUPPORTED_LOCALES, type Locale, type TranslationParams } from "./i18n.ts";
+import { USERNAME_MAX, USERNAME_MIN, usernameProblem, type UsernameProblem } from "./username.ts";
+import { passwordProblem, type PasswordProblem } from "./password.ts";
+import { PASSWORD_MAX, PASSWORD_MIN } from "./passwordLength.ts";
 import { PLAYER_REPORT_DETAILS_MAX, PLAYER_REPORT_REASONS } from "./playerReport.ts";
 import { text } from "./text.ts";
 
@@ -17,35 +18,68 @@ export const BUG_REPORT_LIMITS = {
   locale: 20,
 } as const;
 
+const USERNAME_REFUSAL = {
+  tooShort: { code: "USERNAME_TOO_SHORT", params: { min: USERNAME_MIN } },
+  tooLong: { code: "USERNAME_TOO_LONG", params: { max: USERNAME_MAX } },
+  invalidChars: { code: "USERNAME_INVALID_CHARS" },
+  notAllowed: { code: "USERNAME_NOT_ALLOWED" },
+} as const satisfies Record<UsernameProblem, object>;
+
+const PASSWORD_REFUSAL = {
+  tooShort: { code: "PASSWORD_TOO_SHORT", params: { min: PASSWORD_MIN } },
+  tooLong: { code: "PASSWORD_TOO_LONG", params: { max: PASSWORD_MAX } },
+  tooCommon: { code: "PASSWORD_TOO_COMMON" },
+  matchesUsername: { code: "PASSWORD_MATCHES_USERNAME" },
+} as const satisfies Record<PasswordProblem, object>;
+
+const EMAIL_REFUSAL = { code: "EMAIL_INVALID" } as const;
+
 /**
  * A refusal a schema names itself, which `validate()` (server/http/validate.ts) answers in place
- * of `INVALID_PAYLOAD` so the player is told which rule their input broke.
+ * of `INVALID_PAYLOAD`, under its field, so the player is told which rule their input broke.
  */
-export type SchemaRefusal = "USERNAME_NOT_ALLOWED" | "PASSWORD_TOO_COMMON" | "PASSWORD_MATCHES_USERNAME";
+export type SchemaRefusal = {
+  code: (
+    | (typeof USERNAME_REFUSAL)[UsernameProblem]
+    | (typeof PASSWORD_REFUSAL)[PasswordProblem]
+    | typeof EMAIL_REFUSAL
+  )["code"];
+  params?: TranslationParams;
+};
 
-const refusal = (code: SchemaRefusal) => ({ params: { code } });
+/** A check that adds the refusal `refusalOf` finds, if any. */
+const refusing = (refusalOf: (value: string) => SchemaRefusal | null) => (value: string, ctx: z.RefinementCtx) => {
+  const params = refusalOf(value);
+  if (params) ctx.addIssue({ code: "custom", params });
+};
+
+const EMAIL = z.email();
+// RFC 5321's own limit, checked ahead of the format so no regex reads a pathological value.
+const EMAIL_MAX = 254;
 
 export const RegisterSchema = z
   .object({
-    username: text()
-      .min(USERNAME_MIN)
-      .max(USERNAME_MAX)
-      .regex(USERNAME_PATTERN, { message: "Letters, numbers and underscores only" })
-      .refine((name) => !isOffensiveUsername(name), refusal("USERNAME_NOT_ALLOWED")),
-    // OWASP ASVS 5.0 V6.2.1. The ceiling bounds what one hash reads.
-    password: text()
-      .min(PASSWORD_MIN)
-      .max(100)
-      .refine((password) => passwordProblem(password) !== "tooCommon", refusal("PASSWORD_TOO_COMMON")),
-    // #34: required at signup. Bounded to RFC 5321's own limit, ahead of the
-    // format check, so a pathological value is rejected on size before regex
-    // backtracking ever sees it.
-    email: text().trim().min(3).max(254).pipe(z.email()),
+    username: text().superRefine(
+      refusing((name) => {
+        const problem = usernameProblem(name);
+        return problem && USERNAME_REFUSAL[problem];
+      })
+    ),
+    password: text().superRefine(
+      refusing((password) => {
+        const problem = passwordProblem(password);
+        return problem && PASSWORD_REFUSAL[problem];
+      })
+    ),
+    // #34: required at signup.
+    email: text()
+      .trim()
+      .superRefine(refusing((email) => (email.length <= EMAIL_MAX && EMAIL.safeParse(email).success ? null : EMAIL_REFUSAL))),
     locale: text().max(16).optional(),
   })
   .refine((body) => passwordProblem(body.password, body.username) !== "matchesUsername", {
     path: ["password"],
-    ...refusal("PASSWORD_MATCHES_USERNAME"),
+    params: PASSWORD_REFUSAL.matchesUsername,
   });
 
 /** `code` is the 6-digit value mailed by replaceEmailVerifyCode — see server/http/authTokens.ts. */
@@ -84,14 +118,14 @@ export const RenameSchema = z.object({ username: RegisterSchema.shape.username }
 // credentials match, never which half of them was malformed.
 export const LoginSchema = z.object({
   username: text().min(1).max(USERNAME_MAX),
-  password: text().min(1).max(100),
+  password: text().min(1).max(PASSWORD_MAX),
 });
 
 // currentPassword is bounded but not shape-validated, like LoginSchema's
 // password above — a wrong current password is refused by the check
 // against the stored hash, not by this schema. newPassword takes RegisterSchema's own rule.
 export const ChangePasswordSchema = z.object({
-  currentPassword: text().min(1).max(100),
+  currentPassword: text().min(1).max(PASSWORD_MAX),
   newPassword: RegisterSchema.shape.password,
 });
 
