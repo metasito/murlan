@@ -11,9 +11,8 @@ const VIEWPORT = { width: 874, height: 402 };
 const RESTED = () => (window as unknown as { murlanTrace: { frames: { lamp?: { rested: boolean } }[] } }).murlanTrace.frames.at(-1)?.lamp?.rested === true;
 /** The moth's anchors, present while a flight plays: nothing else in the air is an unnamed child of a child. */
 const MOTH = '[data-testid="air"] > div > div:not([data-testid])';
-/** The floor on frames drawn of frames begun, at 60 Hz with the recorder's own frame callback stopped (it would draw them all): without holds every one draws (1.00). Held at the 0.25 pt band, end B changes about 44 times a second and the motes 30, so about nine in ten draw (0.89 measured). 0.95 sits between the two and is only a backstop with that margin; the guard that catches one track losing its hold is the per-track easing test, which reads every gloss track and every mote. */
+/** The floor on frames drawn of frames begun, at 60 Hz with the recorder's own frame callback stopped (it would draw them all): without holds every one draws (1.00). Held at the 0.25 pt band, end B changes about 44 times a second and the motes 30, so about nine in ten draw (0.89 measured). 0.95 sits between the two and is only a backstop with that margin; the guard that catches one track losing its hold is the per-track test, which reads end B, every gloss track and every mote. */
 const DRAWN_OF_BEGUN = 0.95;
-const STEPS_ONE = /^steps\(1(, (end|jump-end))?\)$/;
 const STEPS_ANY = /^steps\(\d+/;
 
 test.use({ reducedMotion: "no-preference", deviceScaleFactor: 1, viewport: VIEWPORT });
@@ -27,22 +26,31 @@ async function restedTable(page: Page, baseURL: string): Promise<void> {
   await expect(page.locator('[data-testid="felt-end-b"]')).toHaveCount(1);
 }
 
-/** The easing of every keyframe but the last of the first animation on each of up to `count` elements matching `selector`, or on the parent of the first when `parent`. */
-function easings(page: Page, selector: string, count: number, parent = false) {
+/** The `linear()` tables of the held tracks on the elements `selector` finds, or on the parent of each when `parent`: how many keyframes play one, how many steps it holds, and how many of its stops slope. */
+function tables(page: Page, selector: string, parent = false) {
   return page.evaluate(
-    ([selector, count, parent]) => {
-      const out: { n: number; easings: string[] }[] = [];
-      for (const found of document.querySelectorAll(selector as string)) {
-        const el = parent ? found.parentElement! : found;
-        const a = el.getAnimations()[0];
-        if (!a) continue;
+    ([selector, parent]) =>
+      [...document.querySelectorAll(selector as string)].flatMap((found) => {
+        const a = (parent ? found.parentElement! : found).getAnimations()[0];
+        if (!a) return [];
         const kf = (a.effect as KeyframeEffect).getKeyframes();
-        out.push({ n: kf.length, easings: kf.slice(0, -1).map((k) => String(k.easing)) });
-        if (out.length >= (count as number)) break;
-      }
-      return out;
-    },
-    [selector, count, parent] as const
+        const stops = (/^linear\((.+)\)$/.exec(String(kf[0]!.easing))?.[1] ?? "").split(", ").map((s) => s.split(" ").map(parseFloat));
+        // Two stops that differ in value at different times are a slope between them: the compositor would draw every frame of it.
+        const points = stops.flatMap(([v, ...at]) => at.map((p) => ({ v: v!, p })));
+        const slopes = points.slice(1).filter((s, i) => s.v !== points[i]!.v && s.p !== points[i]!.p).length;
+        return [{ keyframes: kf.length, steps: new Set(points.map((s) => s.p)).size - 1, slopes, unplaced: stops.filter((s) => s.length < 2).length }];
+      }),
+    [selector, parent] as const
+  );
+}
+
+/** The easing of every keyframe but the last of the first animation on each element matching `selector`. */
+function easings(page: Page, selector: string) {
+  return page.locator(selector).evaluateAll((els) =>
+    els.flatMap((el) => {
+      const a = el.getAnimations()[0];
+      return a ? [{ easings: (a.effect as KeyframeEffect).getKeyframes().slice(0, -1).map((k) => String(k.easing)) }] : [];
+    })
   );
 }
 
@@ -59,18 +67,16 @@ test("end B, the gloss and the motes hold their value between steps", async ({ p
   test.setTimeout(120_000);
   await restedTable(page, baseURL!);
 
-  const [endB] = await easings(page, '[data-testid="felt-end-b"]', 1, true);
-  expect(endB?.n ?? 0, "end B's keyframes").toBeGreaterThan(100);
-  expect(endB!.easings.filter((e) => !STEPS_ONE.test(e)), "end B keyframes that interpolate").toEqual([]);
-
-  const glosses = await easings(page, '[data-testid="card-gloss"] *', Infinity);
+  const endB = await tables(page, '[data-testid="felt-end-b"]', true);
+  expect(endB, "end B's track").toHaveLength(1);
+  const glosses = await tables(page, '[data-testid="card-gloss"] *');
   expect(glosses.length, "gloss tracks").toBeGreaterThanOrEqual(3);
-  for (const g of glosses) {
-    expect(g.n, "a gloss track's keyframes").toBeGreaterThan(50);
-    expect(g.easings.filter((e) => !STEPS_ONE.test(e)), "gloss keyframes that interpolate").toEqual([]);
+  for (const track of [...endB, ...glosses]) {
+    expect(track.steps, "steps a track holds").toBeGreaterThan(100);
+    expect({ ...track, steps: 0 }, "a track of two keyframes whose table never slopes").toEqual({ keyframes: 2, steps: 0, slopes: 0, unplaced: 0 });
   }
 
-  const motes = await easings(page, '[data-testid="air-mote"]', Infinity);
+  const motes = await easings(page, '[data-testid="air-mote"]');
   expect(motes.length, "motes with an animation").toBeGreaterThan(10);
   for (const m of motes) expect(m.easings.filter((e) => !STEPS_ANY.test(e)), "mote keyframes that interpolate").toEqual([]);
 });
