@@ -2,13 +2,14 @@
 // up a waiting one elsewhere as a leave does, and is refused while a match elsewhere still runs.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
-import { connectAs, eventually, intent, nothingArrives, waitFor, waitForWhere } from "../helpers/client.ts";
+import { connectAs, eventually, intent, nothingArrives, reconnectWith, waitFor, waitForWhere } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
-import { whileUserLocked } from "../helpers/userLock.ts";
+import { holdRowLock, whileUserLocked } from "../helpers/userLock.ts";
 import { setUpRoom, startGame, type Client } from "../helpers/table.ts";
 import { restartUnder, seatedUsers } from "../helpers/liveGame.ts";
 import { roomWritesLanded } from "../../server/game/roomWriteChain.ts";
+import { deleteUser } from "../../server/http/deleteAccount.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 
 const TABLE = { gameMode: "free_for_all", maxPlayers: 3 } as const;
@@ -151,6 +152,44 @@ describe("one account, one seat", { skip: hasDatabase() ? false : skipMessage() 
     assert.deepEqual([answer.ok, "code" in answer && answer.code], [false, "SEATED_ELSEWHERE"]);
     assert.deepEqual(await seatsOf(player.user.id), [two.roomId]);
     for (const c of [player, w, x, y, z]) await intent(c.socket, "room:leave");
+  });
+
+  test("a seat left from a socket the table never saw is given up, once the leave names it", async () => {
+    const [player, x] = await fresh();
+    const live = await setUpRoom([player, x], 2);
+    await startGame([player, x]);
+    await roomWritesLanded(live.roomId);
+    player.socket.close();
+    player.socket = await reconnectWith(server, player.cookie);
+    assert.equal((await intent(player.socket, "room:leave", { roomId: live.roomId })).ok, true);
+    assert.equal((await intent(player.socket, "room:create", TABLE)).ok, true);
+    assert.ok(!(await seatsOf(player.user.id)).includes(live.roomId));
+    await intent(x.socket, "room:leave");
+  });
+
+  test("a host deleting the account while a guest moves to another room: both land", async () => {
+    const [guest, other] = await fresh();
+    const host = await connectAs(server, uniqueUsername("os_"));
+    try {
+      const left = await setUpRoom([host, guest], 3);
+      const target = await setUpRoom([other], 3);
+      const lock = await holdRowLock("SELECT id FROM rooms WHERE id = $1 FOR UPDATE", [left.roomId]);
+      let both: Promise<[{ ok: boolean }, string[]]>;
+      try {
+        const claim = roomStore.claimRoomSeat(target.roomId, guest.user.id, 0);
+        await lock.waitForBlocked(1);
+        both = Promise.all([claim, deleteUser(host.user.id)]);
+        both.catch(() => undefined);
+        await lock.waitForBlocked(2);
+      } finally {
+        await lock.release();
+      }
+      assert.equal((await both)[0].ok, true);
+      assert.deepEqual(await seatsOf(guest.user.id), [target.roomId]);
+      assert.equal(await roomStore.getRoomById(left.roomId), undefined);
+    } finally {
+      host.socket.close();
+    }
   });
 
   test("a row no table stands behind does not hold the account", async () => {

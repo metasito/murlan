@@ -228,7 +228,7 @@ opened and false for one a host did. The client reads it, and never `visibility`
 rewrite: every seat of such a room is told that players are being looked for and that the match
 starts by itself, and its host is offered neither the format, since the table deals the default,
 nor the matchmaking switch. Bots and an early start stay offered, so a wait nobody joins still ends in a match.
-The field is optional and came with protocol 31: an older bundle ignores it and keeps its host's
+The field is optional and came with protocol 32: an older bundle ignores it and keeps its host's
 room, and a server that sends none reads as a hosted room.
 
 **Disconnect → grace period → bot takeover (not abandonment):**

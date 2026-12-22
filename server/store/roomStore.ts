@@ -110,6 +110,12 @@ async function seatsElsewhere(tx: Tx, userId: string, exceptRoomId: string | nul
     );
 }
 
+/** Always in id order and before any `room_players` row of theirs, or two transactions deadlock. */
+async function lockRooms(tx: Tx | Database, ids: string[]): Promise<Room[]> {
+  if (ids.length === 0) return [];
+  return tx.select().from(rooms).where(inArray(rooms.id, ids)).orderBy(asc(rooms.id)).for("update");
+}
+
 interface OnlySeat {
   target: Room | undefined;
   live: Room | undefined;
@@ -128,11 +134,7 @@ async function lockForOnlySeat(tx: Tx, userId: string, targetRoomId: string | nu
   const before = await seatsElsewhere(tx, userId, targetRoomId);
   const ids = before.map((s) => s.roomId);
   if (targetRoomId !== null) ids.push(targetRoomId);
-  const locked = new Map<string, Room>();
-  if (ids.length > 0) {
-    const rows = await tx.select().from(rooms).where(inArray(rooms.id, ids)).orderBy(asc(rooms.id)).for("update");
-    for (const room of rows) locked.set(room.id, room);
-  }
+  const locked = new Map((await lockRooms(tx, ids)).map((room) => [room.id, room]));
   const others = (before.length > 0 ? await seatsElsewhere(tx, userId, targetRoomId) : []).flatMap((s) => {
     const room = locked.get(s.roomId);
     return room ? [{ room, live: s.live }] : [];
@@ -471,12 +473,21 @@ export const roomStore = {
     }
   },
 
+  /** The account's row, then every room it hosts or sits in: a seat claim's order, for a transaction that ends the account. */
+  async lockAccountRooms(tx: Tx, userId: string): Promise<void> {
+    await lockUsers(tx, [userId]);
+    const hosted = await tx.select({ id: rooms.id }).from(rooms).where(eq(rooms.hostUserId, userId));
+    const seated = await tx.select({ id: roomPlayers.roomId }).from(roomPlayers).where(eq(roomPlayers.userId, userId));
+    await lockRooms(tx, [...new Set([...hosted, ...seated].map((r) => r.id))]);
+  },
+
   /**
    * `room_players` has no cascade, so its rows go before the rooms they name. A table row still
    * holding unapplied results stays, for its commit. Returns how many rooms went.
    */
   async purgeRooms(tx: Tx | Database, ids: string[]): Promise<number> {
     if (ids.length === 0) return 0;
+    await lockRooms(tx, ids);
     await tx.delete(roomPlayers).where(inArray(roomPlayers.roomId, ids));
     await tx.delete(activeGames).where(and(inArray(activeGames.roomId, ids), activeGameSettled));
     const gone = await tx.delete(rooms).where(inArray(rooms.id, ids)).returning({ id: rooms.id });

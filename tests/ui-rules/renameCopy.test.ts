@@ -1,20 +1,14 @@
-// tests/ui-rules/renameCopy.test.ts — the four ways a rename can fail read as four
-// different sentences.
+// tests/ui-rules/renameCopy.test.ts — the ways a rename can fail read as different sentences.
 //
 // Copy that distinguishes nothing looks exactly like copy that works: every
 // path shows *a* message, every locale has *a* string, and the player is told
-// "something went wrong" four times. So the assertion is that the sentences
+// "something went wrong" every time. So the assertion is that the sentences
 // differ from each other, in every language, rather than that each exists.
-//
-// Two of the four come from the server as codes and two are decided on the
-// device, because `validate` answers a name that is too short and a name with a
-// slash in it with the same `INVALID_PAYLOAD`.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { SUPPORTED_LOCALES, catalogs, type Locale } from "../../shared/i18n.ts";
-import { usernameProblem } from "../../shared/username.ts";
 
 const calls = (node: ts.Node, name: string): ts.CallExpression[] => {
   const out: ts.CallExpression[] = [];
@@ -53,11 +47,11 @@ function catchRendersServer(source: string): boolean {
 
 /** Every distinct thing a player can be told about a refused rename. */
 const FAILURE_KEYS = [
-  // Decided on the device, from the shared rule.
-  "profile.renameTooShort",
-  "profile.renameTooLong",
-  "profile.renameInvalidChars",
-  // Decided by the server, as codes it already emits.
+  // Codes the server emits.
+  "server.USERNAME_TOO_SHORT",
+  "server.USERNAME_TOO_LONG",
+  "server.USERNAME_INVALID_CHARS",
+  "server.USERNAME_NOT_ALLOWED",
   "server.USERNAME_TAKEN",
   "server.RENAME_RATE_LIMITED",
   // …and the one for a failure that was not the server answering at all.
@@ -91,27 +85,26 @@ describe("a refused rename says which refusal it was", () => {
     }
   });
 
-  // The two length messages are the only ones carrying a number, and a number
-  // hardcoded into the copy drifts the moment the rule moves.
-  test("the length messages interpolate the bound rather than naming it", () => {
+  // A number hardcoded into the copy drifts the moment the rule moves.
+  test("every sentence with a bound interpolates it rather than naming it", () => {
+    const bounds = {
+      "server.USERNAME_TOO_SHORT": ["min"],
+      "server.USERNAME_TOO_LONG": ["max"],
+      "server.PASSWORD_TOO_SHORT": ["min"],
+      "server.PASSWORD_TOO_LONG": ["max"],
+      "auth.usernameRule": ["min", "max"],
+      "auth.passwordRule": ["min"],
+    } as const;
     for (const locale of SUPPORTED_LOCALES) {
-      const table = catalogs[locale as Locale];
-      assert.match(table["profile.renameTooShort"], /\{\{min\}\}/, locale);
-      assert.match(table["profile.renameTooLong"], /\{\{max\}\}/, locale);
-      assert.ok(!/\d/.test(table["profile.renameTooShort"]), `${locale} hardcodes the minimum`);
-      assert.ok(!/\d/.test(table["profile.renameTooLong"]), `${locale} hardcodes the maximum`);
+      for (const [key, names] of Object.entries(bounds) as [keyof typeof bounds, readonly string[]][]) {
+        const sentence = catalogs[locale as Locale][key];
+        for (const name of names) assert.ok(sentence.includes(`{{${name}}}`), `${locale}'s ${key} names no ${name}`);
+        assert.ok(!/\d/.test(sentence), `${locale}'s ${key} hardcodes a bound`);
+      }
     }
   });
 
-  // The floor: each device-side message has to be reachable, or it is copy for
-  // a state the screen can never show.
-  test("each device-side message answers a name that really produces it", () => {
-    assert.equal(usernameProblem("ab"), "tooShort");
-    assert.equal(usernameProblem("a".repeat(31)), "tooLong");
-    assert.equal(usernameProblem("ana besi"), "invalidChars");
-  });
-
-  // `tests/native/renameFailureCopy.test.tsx` proves the five sentences differ
+  // `tests/native/renameFailureCopy.test.tsx` proves the sentences differ
   // once a refusal reaches `serverErrorMessage`. Nothing there proves the
   // screen calls it, and no test can drive the control to find out (#523), so
   // the last link is read from source: a `catch` that rendered its own fallback

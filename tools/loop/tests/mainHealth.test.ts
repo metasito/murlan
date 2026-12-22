@@ -8,6 +8,8 @@ import {
   decideMainHealth,
   MAIN_RED_LABEL,
   mainFailures,
+  OWN_TRIGGER_JOBS,
+  RUNS_BACK,
   titleFor,
   WINDOW,
   type FiledIssue,
@@ -36,7 +38,7 @@ const JOBS: JobRow[] = [
  * A GitHub that keeps the issues filed against it, so "the same red run twice" is answered by the
  * state a second call would really read rather than by a stub told what to say.
  */
-function fakeGh(runs: MainRun[], seed: FiledIssue[] = []) {
+function fakeGh(runs: MainRun[], seed: FiledIssue[] = [], jobsOf: Record<number, JobRow[]> = {}) {
   const issues = [...seed];
   const calls: string[][] = [];
   let next = 900;
@@ -44,7 +46,7 @@ function fakeGh(runs: MainRun[], seed: FiledIssue[] = []) {
     calls.push(args);
     const ci = ciCall(args);
     if (ci?.kind === "runs") return JSON.stringify(restRuns(runs));
-    if (ci?.kind === "jobs") return JSON.stringify(restJobs(JOBS));
+    if (ci?.kind === "jobs") return JSON.stringify(restJobs(jobsOf[ci.id!] ?? JOBS));
     if (ci?.kind === "issues") {
       // Newest first, and only the page asked for, as GitHub itself answers.
       const limit = Number(ci.query.get("per_page"));
@@ -62,12 +64,13 @@ function fakeGh(runs: MainRun[], seed: FiledIssue[] = []) {
       const issue = issues.find((i) => i.number === ci.id);
       if (!issue) throw new Error(`no issue ${ci.id}`);
       if (fieldOf(args, "state") === "closed") issue.state = "CLOSED";
+      issue.title = fieldOf(args, "title") ?? issue.title;
       return "{}";
     }
     throw new Error(`unexpected gh call: ${args.join(" ")}`);
   };
   const created = () => calls.filter((c) => ciCall(c)?.kind === "create");
-  const closed = () => calls.filter((c) => ciCall(c)?.kind === "edit-issue");
+  const closed = () => calls.filter((c) => ciCall(c)?.kind === "edit-issue" && fieldOf(c, "state") === "closed");
   return { gh, calls, created, closed, issues };
 }
 
@@ -86,11 +89,10 @@ describe("the DoD path, off a fixture gh payload", () => {
     assert.match(body, /2646def6abc/, "and the commit it ran against");
   });
 
-  test("a green main files nothing, and never asks for the jobs", () => {
+  test("a green main files nothing", () => {
     const hub = fakeGh([GREEN]);
     assert.equal(checkMain({ repo: "metasito/murlan", gh: hub.gh }).state, "green");
     assert.equal(hub.created().length, 0);
-    assert.equal(hub.calls.some((c) => ciCall(c)?.kind === "jobs"), false);
   });
 
   test("the same red main twice files once", () => {
@@ -107,14 +109,26 @@ describe("the DoD path, off a fixture gh payload", () => {
     );
   });
 
-  test("a second, different red run files again", () => {
-    const later: MainRun = { ...RED, databaseId: RED.databaseId + 1 };
-    const hub = fakeGh([RED]);
-    checkMain({ repo: "metasito/murlan", gh: hub.gh });
-    const runs = [later];
-    const gh = (args: string[]) => (ciCall(args)?.kind === "runs" ? JSON.stringify(restRuns(runs)) : hub.gh(args));
-    checkMain({ repo: "metasito/murlan", gh });
-    assert.equal(hub.created().length, 2, "a new red run is news, whatever was filed before it");
+  test("a later red run is told once on the issue still open, and files a new one after that closed", () => {
+    const runs = [RED];
+    const hub = fakeGh(runs);
+    const comments = () => hub.calls.filter((c) => ciCall(c)?.kind === "comment");
+    const check = () => checkMain({ repo: "metasito/murlan", gh: hub.gh });
+    check();
+    const later: MainRun = { ...RED, databaseId: RED.databaseId + 1, url: "https://example.test/later" };
+    runs.unshift(later);
+    const again = check();
+    check();
+    assert.equal(hub.created().length, 1, "one ongoing red is one issue, however many nights it lasts");
+    assert.equal(comments().length, 1);
+    assert.match(String(fieldOf(comments()[0], "body")), /example\.test\/later[\s\S]*Typecheck and tests/);
+    assert.equal(hub.issues[0].title, titleFor(later.databaseId));
+    assert.deepEqual(again, { state: "filed", runId: later.databaseId, title: titleFor(later.databaseId), why: "Typecheck and tests failed", url: hub.issues[0].url });
+
+    hub.issues[0].state = "CLOSED";
+    runs.unshift({ ...RED, databaseId: RED.databaseId + 2 });
+    check();
+    assert.equal(hub.created().length, 2);
   });
 
   test("a budget gate that could not read its lists is infrastructure on main too, and files nothing", () => {
@@ -211,7 +225,7 @@ describe("a green main closes the main-red issues it filed", () => {
   });
 
   test("the close is decided as data, before any gh call", () => {
-    const health = decideMainHealth(GREEN, [], [filed(5, GREEN.databaseId - 3), filed(6, GREEN.databaseId + 1)]);
+    const health = decideMainHealth(GREEN, JOBS, [filed(5, GREEN.databaseId - 3), filed(6, GREEN.databaseId + 1)]);
     assert.deepEqual(health, { state: "green", why: "ci.yml passed", runId: GREEN.databaseId, close: [5] });
   });
 
@@ -228,7 +242,14 @@ describe("decideMainHealth", () => {
   const none: FiledIssue[] = [];
 
   test("green is green", () => {
-    assert.equal(decideMainHealth(GREEN, [], none).state, "green");
+    assert.equal(decideMainHealth(GREEN, JOBS, none).state, "green");
+  });
+
+  test("a green run with a suite job skipped, or no job at all, is unknown", () => {
+    const skipped = (name: string): JobRow[] => [{ name: "CI gate", conclusion: "success", steps: 4 }, { name, conclusion: "skipped", steps: 0 }];
+    assert.equal(decideMainHealth(GREEN, skipped("Lint"), none).state, "unknown");
+    assert.equal(decideMainHealth(GREEN, [], none).state, "unknown");
+    for (const name of OWN_TRIGGER_JOBS) assert.equal(decideMainHealth(GREEN, skipped(name), none).state, "green", name);
   });
 
   test("a run still going is unknown, not red", () => {
@@ -273,6 +294,60 @@ describe("decideMainHealth", () => {
   });
 });
 
+describe("a run that ran no suite says nothing about main", () => {
+  const REPO = "metasito/murlan";
+  const at = (n: number, over: Partial<MainRun> = {}): MainRun => ({ ...GREEN, databaseId: GREEN.databaseId + n, event: "push", ...over });
+  const nightly = (n: number, conclusion: string): MainRun => at(n, { conclusion, event: "schedule" });
+  // Run 51003518236, 2026-12-22: a merge whose pull request had passed that tree.
+  const SKIPPED: JobRow[] = [
+    { name: "Does this change need the suite?", conclusion: "success", steps: 9 },
+    { name: "Lint", conclusion: "skipped", steps: 0 },
+    { name: "Android compiles", conclusion: "skipped", steps: 0 },
+    { name: "CI gate", conclusion: "success", steps: 4 },
+  ];
+  const suite = (lint: string, android = "skipped"): JobRow[] => [
+    { name: "Lint", conclusion: lint, steps: 9 },
+    { name: "Android compiles", conclusion: android, steps: android === "skipped" ? 0 : 9 },
+  ];
+
+  test("a skipped merge after a red nightly leaves main red, and closes nothing", () => {
+    const open = [{ number: 5, title: titleFor(GREEN.databaseId - 3), state: "OPEN" }];
+    const hub = fakeGh([at(2), at(1), nightly(0, "failure")], open, { [at(2).databaseId]: SKIPPED, [at(1).databaseId]: SKIPPED, [GREEN.databaseId]: suite("failure") });
+    const health = checkMain({ repo: REPO, gh: hub.gh });
+    assert.equal(health.state, "filed");
+    assert.match(health.why, /Lint/);
+    assert.equal(hub.closed().length, 0);
+  });
+
+  test("a cancelled or still-running newest run does not hide the red under it", () => {
+    const runs = [at(2, { status: "in_progress", conclusion: null }), at(1, { conclusion: "cancelled" }), nightly(0, "failure")];
+    const hub = fakeGh(runs, [], { [at(1).databaseId]: [], [GREEN.databaseId]: suite("failure") });
+    assert.equal(checkMain({ repo: REPO, gh: hub.gh }).state, "filed");
+  });
+
+  test("a run that ran the suite green closes, over skipped merges after it", () => {
+    const open = [{ number: 5, title: titleFor(GREEN.databaseId - 3), state: "OPEN" }];
+    const hub = fakeGh([at(1), nightly(0, "success"), nightly(-3, "failure")], open, {
+      [at(1).databaseId]: SKIPPED,
+      [GREEN.databaseId]: suite("success"),
+      [at(-3).databaseId]: suite("failure", "success"),
+    });
+    assert.deepEqual([checkMain({ repo: REPO, gh: hub.gh }).state, hub.closed().length], ["green", 1]);
+  });
+
+  test("a device compile red in its weekly run stays red through the nightlies that skip it", () => {
+    const jobs = { [GREEN.databaseId]: suite("success"), [at(-1).databaseId]: suite("success"), [at(-2).databaseId]: suite("failure", "failure") };
+    const runs = [nightly(0, "success"), nightly(-1, "success"), nightly(-2, "failure"), nightly(-3, "failure")];
+    const hub = fakeGh(runs, [], jobs);
+    const health = checkMain({ repo: REPO, gh: hub.gh });
+    assert.deepEqual([health.state, health.why], ["filed", "Android compiles failed"]);
+    assert.ok(!hub.calls.some((c) => ciCall(c)?.kind === "jobs" && ciCall(c)?.id === at(-3).databaseId), "the newest weekly run answers; an older one is history");
+
+    const healed = fakeGh(runs, [], { ...jobs, [at(-1).databaseId]: suite("success", "success") });
+    assert.equal(checkMain({ repo: REPO, gh: healed.gh }).state, "green");
+  });
+});
+
 describe("alreadyFiled", () => {
   test("matches on the run id in the title, whatever else the title says", () => {
     const issues: FiledIssue[] = [{ number: 1, title: `[bug] ${titleFor(77)} — still red` }];
@@ -291,13 +366,13 @@ describe("alreadyFiled", () => {
 });
 
 describe("what is asked of GitHub", () => {
-  test("the run read is pinned to ci.yml on main, and its newest run alone", () => {
+  test("the run read is pinned to ci.yml on main", () => {
     const hub = fakeGh([RED]);
     checkMain({ repo: "metasito/murlan", gh: hub.gh });
     const runs = hub.calls.find((c) => ciCall(c)?.kind === "runs") ?? [];
     assert.match(String(runs.at(-1)), /actions\/workflows\/ci\.yml\/runs\?/, "another workflow's green would read as main's");
     assert.equal(ciCall(runs)?.query.get("branch"), "main");
-    assert.equal(ciCall(runs)?.query.get("per_page"), "1");
+    assert.equal(ciCall(runs)?.query.get("per_page"), String(RUNS_BACK));
     const run = restRun(RED);
     assert.ok(run.html_url && run.status && run.id, "the url, status and id the module reads all come from the REST run");
   });

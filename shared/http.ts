@@ -5,7 +5,11 @@ import type { z } from "zod";
 import type { RouteParameters } from "express-serve-static-core";
 import type { GameMode } from "../lib/game/gameEngine.ts";
 import type { ReplayDto, ReplaySummary } from "../lib/game/replay.ts";
+import type { ServerPayload } from "./protocol.ts";
 import * as S from "./httpSchemas.ts";
+
+/** A refusal about what was typed: the first refused field's own, with each one by its request-body key. */
+export type FieldRefusals = ServerPayload & { fields?: Record<string, ServerPayload> };
 
 export interface UserStatsDto {
   userId: string;

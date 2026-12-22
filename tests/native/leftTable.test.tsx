@@ -233,6 +233,16 @@ describe('leftTable', () => {
     await view.unmount();
   });
 
+  // The server maps no table to the socket that reconnects, so an unnamed leave frees nothing there.
+  it('leaving while the connection is down names the table', async () => {
+    const view = await mount();
+    await act(async () => live.drop('transport close'));
+    await act(async () => view.result.current.leaveRoom());
+    await act(async () => live.open());
+    expect(view.socket().sentAs('room:leave')).toEqual([expect.objectContaining({ roomId: 'R1' })]);
+    await view.unmount();
+  });
+
   it('a released seat after the reclaim goes through the rejoin teardown', async () => {
     const view = await mount();
     await live.deliver('game:seat_bot_takeover', takeover('u1', 'Ana', 0));
