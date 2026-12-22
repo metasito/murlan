@@ -462,7 +462,7 @@ describe("handleRoundOver — a commit that fails", () => {
         activeGames.set(ROOM, game);
         await handleRoundOver(s.rt, ROOM, game);
         leave(game);
-        t.mock.timers.tick(500);
+        t.mock.timers.tick(5_000);
         await settled();
         assert.equal(attempts, 1, why);
       }

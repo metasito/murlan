@@ -19,12 +19,13 @@ afterEach(async () => {
 });
 
 /** The room's lock as `pg_locks` shows it; a shutting-down process never asks for it. */
-function scriptLock(t: TestContext, heldElsewhere: boolean) {
+function scriptLock(t: TestContext, heldElsewhere: boolean | "unreadable") {
   const lock = { taken: 0 };
   t.mock.method(Client.prototype, "connect", async () => {});
   t.mock.method(Client.prototype, "end", async () => {});
   t.mock.method(Client.prototype, "query", async (sql: string) => {
     if (/pg_try_advisory_lock/.test(sql)) lock.taken++;
+    if (/pg_locks/.test(sql) && heldElsewhere === "unreadable") throw new Error("Query read timeout");
     return { rows: /pg_locks/.test(sql) && heldElsewhere ? [{ current: false, pid: 7, started: "1" }] : [] };
   });
   return lock;
@@ -71,12 +72,14 @@ describe("a process on its way out", () => {
     }
   });
 
-  test("does not read a missing owner record as nobody holding the table", async (t) => {
-    scriptLock(t, true);
-    const { rt } = recordingRuntime();
-    beginShutdown();
-    assert.deepEqual(await applyOrForward(rt, reaction), { ok: false, code: "TABLE_UNREACHABLE" });
-  });
+  for (const [lock, held] of [["held elsewhere", true], ["unreadable", "unreadable"]] as const) {
+    test(`does not read a missing owner record as nobody holding the table while its lock is ${lock}`, async (t) => {
+      scriptLock(t, held);
+      const { rt } = recordingRuntime();
+      beginShutdown();
+      assert.deepEqual(await applyOrForward(rt, reaction), { ok: false, code: "TABLE_UNREACHABLE" });
+    });
+  }
 
   test("still applies an action to a table it holds, without asking anyone", async () => {
     const { peers, asks } = ownedElsewhere(() => ({ ok: true }));

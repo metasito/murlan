@@ -199,7 +199,7 @@ function scheduleRetry(rt: TableRuntime, roomId: string): void {
 export function roundResultsPendingAgeSeconds(): number {
   let oldest = Infinity;
   for (const game of activeGames.values()) oldest = Math.min(oldest, game.pendingResults[0]?.finishedAt ?? Infinity);
-  return oldest === Infinity ? 0 : Math.max(0, (now() - oldest) / 1000);
+  return Math.max(0, (now() - oldest) / 1000);
 }
 
 /** Rounds a restore found in a row and could not read, so cannot commit; the row keeps them. */
