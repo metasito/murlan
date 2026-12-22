@@ -77,7 +77,7 @@ describe('the replay scrubber', () => {
 
     const scrubber = view.getByLabelText(t('replay.scrubA11yLabel'));
     expect(scrubber.props.accessibilityRole).toBe('adjustable');
-    expect(scrubber.props.accessibilityValue).toEqual({ min: 0, max: 3, now: 2 });
+    expect(scrubber.props.accessibilityValue).toEqual({ min: 0, max: 3, now: 2, text: t('replay.moveOf', { n: 2, total: 3 }) });
   });
 
   it('moves without a drag, which is the whole point of the adjustable role', async () => {
@@ -92,6 +92,26 @@ describe('the replay scrubber', () => {
 
     expect(onScrub).toHaveBeenNthCalledWith(1, 2);
     expect(onScrub).toHaveBeenNthCalledWith(2, 0);
+  });
+
+  // On native a touch's locationX is measured from the view it lands on, so a child that takes the
+  // touch reports a place on itself and the replay jumps there.
+  it('takes every touch on the bar itself, never on the track or the knob', async () => {
+    const view = await transport();
+    const hit = view.getByTestId('scrub-hit');
+    expect(hit.children.length).toBeGreaterThan(0);
+    for (const child of hit.children) {
+      expect(typeof child !== 'string' && child.props.pointerEvents).toBe('none');
+    }
+  });
+
+  it('reads a touch from the middle of the knob, so both ends of the bar are reachable', async () => {
+    const onScrub = jest.fn();
+    const view = await transport({ onScrub });
+    const hit = view.getByTestId('scrub-hit');
+    await fireEvent(hit, 'layout', { nativeEvent: { layout: { width: 316, height: 44 } } });
+    for (const locationX of [0, 8, 158, 308, 316]) await fireEvent(hit, 'responderGrant', { nativeEvent: { locationX } });
+    expect(onScrub.mock.calls.map(([to]) => to)).toEqual([-1, -1, 1, 2, 2]);
   });
 
   it('offers the jump only when there is somewhere to jump to', async () => {

@@ -14,7 +14,7 @@
  *         npm run db:backup
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { dumpName } from "./backupNaming.mjs";
 
@@ -59,8 +59,9 @@ const { error, status } = spawnSync(
 );
 
 if (error?.code === "ENOENT") {
+  const { postgres } = JSON.parse(readFileSync(new URL("../deploy/runtime.json", import.meta.url), "utf8"));
   fail(
-    "pg_dump is not on PATH. Install a Postgres 16 client (deploy/runtime.json `postgres`)\n" +
+    `pg_dump is not on PATH. Install a Postgres ${postgres} client (deploy/runtime.json \`postgres\`)\n` +
       "matching the server's major version. Nothing was written."
   );
 }

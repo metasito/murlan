@@ -25,10 +25,11 @@ interface TutorialCardProps {
   onPress?: () => void;
   testID?: string;
   style?: object;
+  scale?: number;
 }
 
 /** A card the tutorial offers to tap: it lifts when selected and rises under the finger. */
-export function TutorialCard({ card, selected, disabled = false, onPress, testID, style }: TutorialCardProps) {
+export function TutorialCard({ card, selected, disabled = false, onPress, testID, style, scale }: TutorialCardProps) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
   const selectedHint = useA11yHint(selected ? t("cardView.selectedA11yHint") : undefined);
@@ -80,7 +81,7 @@ export function TutorialCard({ card, selected, disabled = false, onPress, testID
         {...selectedHint.props}
       >
         {selectedHint.node}
-        <CardView card={card} selected={selected} decorative />
+        <CardView card={card} selected={selected} scale={scale} decorative />
       </Pressable>
     </Animated.View>
   );

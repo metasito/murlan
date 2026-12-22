@@ -158,6 +158,8 @@ export async function commitRoundResults(
 }
 
 const TRANSIENT_CODES = new Set([
+  "25P03", // idle_in_transaction_session_timeout
+  "25P04", // transaction_timeout
   "40001", // serialization_failure
   "40P01", // deadlock_detected
   "55P03", // lock_not_available
@@ -177,7 +179,8 @@ export function isTransientDbError(err: unknown): boolean {
     if (typeof code === "string" && (TRANSIENT_CODES.has(code) || code.startsWith("08") || TRANSIENT_NETWORK.has(code))) {
       return true;
     }
-    if (/Connection terminated|timeout exceeded when trying to connect|Query read timeout|connection timeout/i.test(e.message)) {
+    // `not queryable`: the connection was ended between two statements, so no query carries its code.
+    if (/Connection terminated|is not queryable|timeout exceeded when trying to connect|Query read timeout|connection timeout/i.test(e.message)) {
       return true;
     }
   }

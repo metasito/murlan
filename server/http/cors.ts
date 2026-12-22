@@ -4,13 +4,19 @@ import { HTTP } from "../../shared/http.ts";
 /** The methods the player API mounts, read from its contract, plus the preflight's own. */
 export const ALLOWED_METHODS = [...new Set([...Object.keys(HTTP).map((key) => key.split(" ")[0]!), "OPTIONS"])].join(", ");
 
+/** The origin the app is served from, or `undefined` where the environment names none. */
+export function publicOrigin(): string | undefined {
+  return process.env.PUBLIC_HOST ? `https://${process.env.PUBLIC_HOST}` : undefined;
+}
+
 /**
  * Single source of truth for the CORS allowlist, shared by the Express
  * middleware and the socket.io server.
  */
 export function allowedOrigins(): Set<string> {
   const origins = new Set<string>();
-  if (process.env.PUBLIC_HOST) origins.add(`https://${process.env.PUBLIC_HOST}`);
+  const own = publicOrigin();
+  if (own) origins.add(own);
   for (const origin of process.env.ALLOWED_ORIGINS?.split(",") ?? []) {
     if (origin.trim()) origins.add(origin.trim());
   }

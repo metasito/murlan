@@ -41,6 +41,7 @@ const RULES: Record<"en" | "it" | "sq", Rule[]> = {
     { why: `smazzata, not ${OLD_ROUND} or round`, re: word(`${OLD_ROUND}|round`), sample: `Prossima ${OLD_ROUND}` },
     { why: "a team is a squadra", re: word("a coppie"), sample: "Modalità a coppie" },
     { why: "a room is entered, not joined", re: word("unisciti|unirti|unirsi"), sample: "Unisciti alla stanza" },
+    { why: "a username is a nome utente", re: /(?<![\p{L}@{])username(?![\p{L}}])/iu, sample: "Username non valido" },
     { why: "Italian sets a dash as a spaced en dash", re: /—/, sample: "Nessuno scambio — doppio jolly" },
   ],
   sq: [
@@ -49,6 +50,9 @@ const RULES: Record<"en" | "it" | "sq", Rule[]> = {
     { why: `raund, not ${OLD_ROUND}`, re: word(`${OLD_ROUND.slice(0, -1)}\\p{L}*`), sample: `edhe 1 ${OLD_ROUND}` },
     { why: "four of a kind is a katërshe", re: word("bomb(?:ë|a|ën|ës|at|ave)"), sample: "një Bombë", keys: ["reactionLayer.emoji.bomb"] },
     { why: "the reader is ti, not ju", re: word("juaj|tuaj|luani|prekni|kthejeni|u nxorët"), sample: "pranoi kërkesën tuaj" },
+    { why: "a replay is a replay", re: word("përsëritj\\p{L}*"), sample: "Përsëritja nuk u gjet" },
+    { why: "a length is counted in shenja, digits included", re: /\d+ shkronja/, sample: "minimumi 6 shkronja" },
+    { why: "a trick is a xhiro; the one who leads opens that, not the raund", re: /ti e hap raundin/i, sample: "Ti e hap raundin" },
     { why: "signing in is hyr", re: word("identifik\\p{L}*|kyçja|i kyçur"), sample: "Identifikohu" },
     { why: "Albanian sets a dash as a spaced en dash", re: /—/, sample: "Pa shkëmbim — dy xholat" },
   ],

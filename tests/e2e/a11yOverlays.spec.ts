@@ -10,11 +10,13 @@
 // other question no renderer can answer: it needs real font metrics.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openApp, startOfflineGame } from "./helpers/navigation";
+import { tapPoint } from "./helpers/press";
+import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
 import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { atRest } from "./helpers/settle";
 
 import { HAND_CARDS, TABLE } from "./helpers/selectors.ts";
+import { it as copy } from "../../locales/it";
 
 // ── A11Y-02 ──────────────────────────────────────────────────────────────────
 
@@ -242,4 +244,45 @@ test("PASSA's label fits at the font-scale cap when it is the only move", async 
     uncapped.map((c) => c.text),
     "the measurement reaches PASSA's label, which clips uncapped"
   ).toContain(PASSA);
+});
+
+/** The dialog on top: its name, and what holds focus, once focus has gone in. */
+async function openDialog(page: Page, name: string) {
+  const dialog = page.locator('[role="dialog"][aria-modal="true"]').last();
+  await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement)), `focus goes into "${name}"`).toBe(true);
+  return dialog.evaluate((el) => ({
+    name: el.getAttribute("aria-label") ?? "",
+    focusHidden: document.activeElement?.closest('[aria-hidden="true"]') !== null,
+  }));
+}
+
+test("every menu dialog has a name, takes focus onto something a reader can see, and closes on its backdrop", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("dialog"));
+  await page.route("**/api/ratings/leaderboard", (route) =>
+    route.fulfill({ json: [{ rank: 1, userId: "someone-else", username: "Ana", rating: 1200, rounds: 40 }] })
+  );
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).locator("visible=true").first().click();
+  const opened: [string, string, () => Promise<unknown>][] = [
+    ["/", copy["settings.title"], () => press(copy["home.settingsA11yLabel"])],
+    ["/profile", copy["profile.changePasswordModalTitle"], () => press(copy["profile.changePasswordAction"])],
+    ["/leaderboard", "Ana", () => press(copy["playerMenu.openA11yLabel"].replace("{{username}}", "Ana"))],
+    ["/", copy["onlineLobby.joinModalTitle"], async () => {
+      await press(copy["onlineLobby.title"]);
+      await press("Inserisci codice stanza");
+    }],
+  ];
+  const found: Record<string, unknown> = {};
+  const owed: Record<string, unknown> = {};
+  for (const [path, name, open] of opened) {
+    await page.goto(`${baseURL}${path}`);
+    await open();
+    found[name] = await openDialog(page, name);
+    owed[name] = { name, focusHidden: false };
+    await tapPoint(page, 4, 4);
+    await expect(page.locator('[role="dialog"][aria-modal="true"]'), `${name} closes on its backdrop`).toHaveCount(0);
+  }
+  expect(found).toEqual(owed);
 });

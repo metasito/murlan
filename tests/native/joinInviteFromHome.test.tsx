@@ -9,7 +9,8 @@
 // code the player has already chosen (#398).
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { act, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { en } from '@/locales/en';
 import { setWindow } from './harness/env';
 import { renderAppHook } from './harness/renderApp';
 import { room } from './harness/wire';
@@ -142,6 +143,19 @@ describe('an ordinary visit to the hub', () => {
     expect(screen.queryByText('Room code')).toBeNull();
     expect(screen.queryByText('Joining the table…')).toBeNull();
 
+    await r.unmount();
+  });
+});
+
+describe('the join dialog before a code is typed', () => {
+  it('says why it is waiting once, under Join, and speaks it on both buttons', async () => {
+    const r = await mount();
+    await act(async () => fireEvent.press(screen.getByLabelText(en['onlineLobby.enterRoomCode'])));
+
+    expect(screen.getAllByText(en['onlineLobby.roomCodeA11yHint'], { includeHiddenElements: true })).toHaveLength(1);
+    for (const key of ['onlineLobby.enter', 'onlineLobby.watch'] as const) {
+      expect(screen.getByLabelText(en[key]).props.accessibilityHint).toBe(en['onlineLobby.roomCodeA11yHint']);
+    }
     await r.unmount();
   });
 });

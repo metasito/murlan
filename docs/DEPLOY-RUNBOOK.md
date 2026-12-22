@@ -137,7 +137,7 @@ the web app instead:
   hex; with it, `/.well-known/assetlinks.json` names it for `app.json`'s `android.package`
 
 The runtime shape any host must provide is `deploy/runtime.json`: the Node and Postgres
-majors, the number of proxy hops in front of the app (`trustProxySetting()` in
+majors, the image CI and dev run that Postgres from, the number of proxy hops in front of the app (`trustProxySetting()` in
 `server/http/cors.ts`), the SIGTERM grace period, and the Postgres connection budget per
 instance. `tests/server/deployRuntime.test.ts` pins the code against this file.
 

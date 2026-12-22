@@ -7,7 +7,7 @@ import type { Card } from "@/lib/game/gameEngine";
 import { MenuCard } from "@/components/MenuCard";
 import { useSettings } from "@/context/SettingsContext";
 import { useTranslation } from "@/lib/i18n";
-import { a11yHidden, a11yState } from "@/lib/a11y";
+import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import {
   CARD_BACK_IDS,
@@ -55,6 +55,7 @@ function Option({
       }}
       style={pressDim(styles.option)}
       {...a11yState({ role: "radio", selected })}
+      {...a11yRoving(selected)}
       accessibilityLabel={label}
     >
       <View style={[styles.frame, selected && styles.frameSelected]} {...a11yHidden()}>

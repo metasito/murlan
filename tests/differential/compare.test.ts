@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compareTraces, parseTrace, type Accepted } from "./compare.ts";
-import { TABLES } from "./trace.ts";
+import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
+import { TABLES, traceTree } from "./trace.ts";
 
 type Match = { orders?: string[][]; error?: string; turns?: number[] };
 
@@ -107,4 +108,18 @@ test("--match compares that one match only, with the floors of its table alone",
   assert.equal(report.matches, 1);
   assert.deepEqual(report.diffs, []);
   assert.deepEqual(report.failures, []);
+});
+
+test("every personality plays every seat of every table, so a change to one tier's play is seen", () => {
+  const seated = new Map<string, Set<string>>();
+  const record = ({ players, gameMode }: { players: { personality: string }[]; gameMode: string }) => {
+    players.forEach((p, i) => {
+      const seat = `${players.length}-${gameMode}:${i}`;
+      seated.set(seat, (seated.get(seat) ?? new Set()).add(p.personality));
+    });
+    return { rounds: [], winners: [], isDraw: false };
+  };
+  traceTree(record, [1, 2, 3], Object.keys(TABLES));
+  assert.equal(seated.size, Object.values(TABLES).reduce((n, t) => n + t.seats, 0));
+  for (const [seat, ids] of seated) assert.equal(ids.size, BOT_PERSONALITIES.length, seat);
 });
