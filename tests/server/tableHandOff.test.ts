@@ -4,8 +4,9 @@ import { test, describe, beforeEach, afterEach, type TestContext } from "node:te
 import assert from "node:assert/strict";
 import { Client } from "pg";
 import { applyOrForward, inFlight, TABLE_ANSWER, TABLE_ASK } from "../../server/game/tableRouter.ts";
-import { HAND_OFF, HAND_OFF_ANSWER } from "../../server/game/tableHandOff.ts";
-import { activeGames } from "../../server/game/gameRoom.ts";
+import { HAND_OFF, HAND_OFF_ANSWER, noteApplying } from "../../server/game/tableHandOff.ts";
+import { activeGames, __resetShutdown, beginShutdown } from "../../server/game/gameRoom.ts";
+import { queueBarrier } from "../../server/game/roomWriteChain.ts";
 import { clearAllTimersForUser, clearRoomTimers, pending, usersInLobbyGrace, seatKey } from "../../server/game/gameTimers.ts";
 import { closeOwnership, ownershipKey, ownsRoom, reopenOwnership } from "../../server/game/gameOwnership.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
@@ -146,6 +147,10 @@ async function owningWith(
   return { ...harness, offers, asks };
 }
 
+const settled = async () => {
+  for (let i = 0; i < 10; i++) await new Promise((resolve) => setImmediate(resolve));
+};
+
 describe("a table handed off at shutdown", () => {
   test("goes to the first live peer whose inbox is still kept, and its intents follow it there", async (t) => {
     const { unlocked } = scriptLock(t);
@@ -258,6 +263,44 @@ describe("a table handed off at shutdown", () => {
     assert.deepEqual(asks.map((a) => [a.to, a.action.kind]), [["deaf-peer", "rejoin"]]);
   });
 
+  test("is offered only once the move being applied and every write it queues have landed", async (t) => {
+    scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const { rt, offers } = await owningWith(["live-peer"], () => "claims");
+    const step = () => Promise.withResolvers<void>();
+    const [applied, written, writtenLate] = [step(), step(), step()];
+    noteApplying(room, applied.promise.then(() => void queueBarrier(room, () => written.promise)));
+
+    const handing = rt.handOffTables(5_000);
+    await settled();
+    assert.deepEqual(offers, [], "offered while a move was being applied");
+    applied.resolve();
+    await settled();
+    assert.deepEqual(offers, [], "offered before the move was written");
+    void queueBarrier(room, () => writtenLate.promise);
+    written.resolve();
+    await settled();
+    assert.deepEqual(offers, [], "offered before a write queued during the wait");
+    writtenLate.resolve();
+    await handing;
+    assert.deepEqual(offers, ["live-peer"]);
+  });
+
+  test("is kept when its last write does not land within the budget", async (t) => {
+    const { unlocked } = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const { rt, offers } = await owningWith(["live-peer"], () => "claims");
+    const stuck = Promise.withResolvers<void>();
+    void queueBarrier(room, () => stuck.promise);
+
+    await rt.handOffTables(100);
+    stuck.resolve();
+    assert.deepEqual(offers, []);
+    assert.deepEqual(unlocked, []);
+    assert.equal(activeGames.has(room) && ownsRoom(room), true);
+    assert.deepEqual(await applyOrForward(rt, { kind: "reaction", roomId: room, userId: "ana", emoji: "👍" }), { ok: true });
+  });
+
   test("is kept when the live peers cannot be read", async (t) => {
     scriptLock(t);
     useMemoryTableStores(t, { rows: [[room, row()]] });
@@ -272,6 +315,38 @@ describe("a table handed off at shutdown", () => {
 });
 
 describe("a peer taken a table at its owner's shutdown", () => {
+  /** What this instance answers a departing owner that offers it `room`. */
+  async function claimOffered(): Promise<unknown> {
+    const handlers = new Map<string, InstanceHandler>();
+    const answered = Promise.withResolvers<unknown>();
+    recordingRuntime({
+      peers: {
+        on: (kind, handler) => void handlers.set(kind, handler),
+        send: async (_to, message) => answered.resolve(message.claimed),
+      },
+    });
+    const action = { kind: "resume", roomId: room, userId: "ana", id: "resume-1" };
+    void handlers.get(HAND_OFF)?.({ kind: HAND_OFF, from: "departing-owner", ask: "hand-off", action });
+    return answered.promise;
+  }
+
+  test("refuses it on its way out itself, taking no lock", async (t) => {
+    const { state } = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    t.after(__resetShutdown);
+    beginShutdown();
+    assert.equal(await claimOffered(), false);
+    assert.equal(state.asked, 0);
+  });
+
+  test("refuses one with nothing stored to restore, and hands its lock back", async (t) => {
+    const { unlocked } = scriptLock(t);
+    useMemoryTableStores(t);
+    assert.equal(await claimOffered(), false);
+    assert.equal(ownsRoom(room), false);
+    assert.deepEqual(unlocked, [ownershipKey(room)]);
+  });
+
   test("takes it while an intent of its own waits on that owner, and the owner's forward of it is answered", async (t) => {
     const { reads } = scriptLock(t);
     useMemoryTableStores(t, { rows: [[room, row()]] });
