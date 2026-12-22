@@ -1,8 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { MenuButton } from "@/components/MenuButton";
 import { modalSurface } from "@/components/modalSurface";
-import { a11yHidden } from "@/lib/a11y";
 import { FontSize, Spacing, Type } from "@/lib/theme";
 
 export interface ConfirmRequest {
@@ -52,14 +51,12 @@ export function ConfirmDialog({
     // there is no cancel to fall back to.
     <AppModal
       visible={request !== null}
-      accessibilityLabel={request?.title}
+      accessibilityLabel={request?.title ?? ""}
       onRequestClose={dismissable ? onClose : () => {}}
+      onBackdropPress={dismissable ? onClose : undefined}
     >
       {request && (
-        <View style={styles.backdrop}>
-          {dismissable && (
-            <Pressable style={StyleSheet.absoluteFill} onPress={onClose} {...a11yHidden()} />
-          )}
+        <View style={styles.backdrop} pointerEvents="box-none">
           <View style={styles.card} accessibilityViewIsModal accessibilityRole="none">
             <Text style={styles.title} accessibilityRole="header">
               {request.title}

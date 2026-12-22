@@ -50,7 +50,7 @@ const hand = (id: string, participants: Participant[], replayId: string | null) 
 /** The label a watchable row carries, whatever summary it wraps. */
 const WATCH_LABEL = new RegExp(t('history.watchA11yLabel', { summary: '' }));
 /** How a row opens its list of seats, whatever the copy says. */
-const WITH_PREFIX = new RegExp(t('history.with', { names: '' }));
+const WITH_PREFIX = new RegExp(`, ${t('history.with', { names: '' })}`);
 
 /**
  * A row's seats are asserted on its accessibility label, not on its text: the

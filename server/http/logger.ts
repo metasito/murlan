@@ -27,9 +27,9 @@ import { PROBE_PATHS } from "./health.ts";
 //
 // With no pattern to write, `kind` says which of the app's surfaces was asked
 // for, from `unmatchedKind`'s fixed four words. Without it a scan sweep of the
-// API and a deploy that lost a file out of `dist/` are the same line — and the
-// lost file is not even a 404, since the SPA catch-all answers it with the
-// shell, which is what `ANSWERED_BY_SHELL` is read for.
+// API and a deploy that lost a file out of `dist/` are the same line: the SPA
+// catch-all answers the lost file with the shell and a 404, which is what
+// `ANSWERED_BY_SHELL` is read for.
 type LoggedRequest = IncomingMessage & {
   route?: { path?: unknown };
   originalUrl?: string;

@@ -57,8 +57,8 @@ describe("the SPA fallback from a dot-prefixed checkout", { skip: hasDatabase() 
     }
   });
 
-  test("an arbitrary client-side route gets the app shell, not a 404", async () => {
-    const res = await fetch(`${server.url}/lobby/table/42`);
+  test("an arbitrary client-side route gets the app shell", async () => {
+    const res = await fetch(`${server.url}/join/ABC123`);
     const body = await res.text();
     assert.equal(res.status, 200, body);
     assert.match(res.headers.get("content-type") ?? "", /text\/html/);

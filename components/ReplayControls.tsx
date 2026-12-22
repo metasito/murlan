@@ -8,6 +8,7 @@
 
 import React, { useMemo, useState } from "react";
 import {
+  Platform,
   View,
   Text,
   Pressable,
@@ -21,7 +22,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { cardRankText } from "@/lib/cardNames";
 import type { ReplayDto, ReplayMoment } from "@/lib/game/replay";
 import { Colors, Font, FontSize, IconSize, Radius, pressDim, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
-import { a11yHidden } from "@/lib/a11y";
+import { a11yHidden, a11yValue } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import { uiFeedback } from "@/lib/device/feedback";
 import type { TFn } from "@/lib/i18n";
@@ -49,6 +50,24 @@ function moveActionText(replay: ReplayDto, index: number, t: TFn): string {
   return t("replay.movePlayed", { combo: comboName(combo.type, t), cards: ranks });
 }
 
+function positionText(index: number, total: number, t: TFn): string {
+  return index < 0 ? t("replay.start") : t("replay.moveOf", { n: index + 1, total });
+}
+
+/** The keyboard half of the bar; a screen reader's half is its accessibility actions. */
+function scrubKeys(to: Record<string, number>, onScrub: (index: number) => void): object {
+  if (Platform.OS !== "web") return {};
+  return {
+    tabIndex: 0,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      const target = to[e.key];
+      if (target === undefined) return;
+      e.preventDefault();
+      onScrub(target);
+    },
+  };
+}
+
 function clampRatio(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
@@ -72,8 +91,9 @@ function ScrubBar({
   const progress = total > 0 ? clampRatio((index + 1) / total) : 0;
 
   const scrubTo = (event: GestureResponderEvent) => {
-    if (width <= 0 || total <= 0) return;
-    onScrub(Math.round(clampRatio(event.nativeEvent.locationX / width) * total) - 1);
+    const travel = width - SCRUB_THUMB;
+    if (travel <= 0 || total <= 0) return;
+    onScrub(Math.round(clampRatio((event.nativeEvent.locationX - SCRUB_THUMB / 2) / travel) * total) - 1);
   };
 
   return (
@@ -89,14 +109,22 @@ function ScrubBar({
       // drag is unusable for anyone who cannot perform one.
       accessibilityRole="adjustable"
       accessibilityLabel={t("replay.scrubA11yLabel")}
-      accessibilityValue={{ min: 0, max: Math.max(total, 0), now: index + 1 }}
+      {...a11yValue({ min: 0, max: total, now: index + 1, text: positionText(index, total, t) })}
+      {...scrubKeys({
+        ArrowLeft: index - 1,
+        ArrowDown: index - 1,
+        ArrowRight: index + 1,
+        ArrowUp: index + 1,
+        Home: -1,
+        End: total - 1,
+      }, onScrub)}
       accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === "increment") onScrub(index + 1);
         if (event.nativeEvent.actionName === "decrement") onScrub(index - 1);
       }}
     >
-      <View testID="scrub-track" style={styles.scrubTrack}>
+      <View testID="scrub-track" style={styles.scrubTrack} pointerEvents="none">
         <View style={[styles.scrubFill, { width: `${progress * 100}%` }]} />
         {moments.map((moment) => (
           <View
@@ -113,8 +141,8 @@ function ScrubBar({
             )}
           </View>
         ))}
+        <View testID="scrub-thumb" style={[styles.thumb, { left: `${progress * 100}%` }]} {...a11yHidden()} />
       </View>
-      <View style={[styles.thumb, { left: `${progress * 100}%` }]} {...a11yHidden()} />
     </View>
   );
 }
@@ -236,7 +264,7 @@ export function ReplayTransport({
         />
         {!compact && (
           <Text style={styles.counter}>
-            {index < 0 ? t("replay.start") : t("replay.moveOf", { n: index + 1, total })}
+            {positionText(index, total, t)}
           </Text>
         )}
         <ScrubBar index={index} total={total} moments={moments} onScrub={onScrub} t={t} />
@@ -367,6 +395,7 @@ const styles = StyleSheet.create({
   },
   scrubTrack: {
     height: SCRUB_TRACK_H,
+    marginHorizontal: SCRUB_THUMB / 2,
     borderRadius: Radius.full,
     backgroundColor: Colors.track,
   },
@@ -387,6 +416,7 @@ const styles = StyleSheet.create({
   markerEnd: { backgroundColor: Colors.textMuted },
   thumb: {
     position: "absolute",
+    top: (SCRUB_TRACK_H - SCRUB_THUMB) / 2,
     width: SCRUB_THUMB,
     height: SCRUB_THUMB,
     borderRadius: Radius.full,
