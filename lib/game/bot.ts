@@ -21,6 +21,7 @@ import type {
   Combination,
   ExchangePhase,
   GameState,
+  TableDemand,
 } from "./gameEngine.ts";
 
 /**
@@ -65,23 +66,30 @@ export function bombPossible(played: number[], myHand: Card[]): boolean {
   return out.some((n, i) => DECK_BY_STRENGTH[i] === 4 && n === 4);
 }
 
+/** The hand without the cards of any royal straight it holds; the hand itself when it holds none. */
+function outsideRoyals(hand: Card[], legalLead: Combination[] | null): Card[] {
+  const royals = (legalLead ?? getAllValidPlays(hand, { toBeat: null, mustInclude: null })).filter(
+    (p) => p.type === "royal_straight"
+  );
+  if (royals.length === 0) return hand;
+  const held = new Set(royals.flatMap((r) => r.cards.map((c) => c.id)));
+  return hand.filter((c) => !held.has(c.id));
+}
+
 /**
  * Drops every play that spends a card of a held royal straight without being one
- * (`docs/GAME-RULES.md` §7.3); the royals themselves stay candidates. The royals come
- * from the engine, so the suit and sequence test lives in one place.
+ * (`docs/GAME-RULES.md` §7.3); the royals themselves stay candidates.
  *
- * Whether to filter is decided on the royal-free plays alone. The royal is nearly always
+ * The rest are enumerated from `spare`, never filtered out of `plays`: `getAllValidPlays` returns
+ * one play per strength, and the copy it returns may be the royal's.
+ *
+ * Whether to drop is decided on the royal-free plays alone. The royal is nearly always
  * legal, so counting it would make "nothing else left" never true and turn every forced
  * split into spending the whole royal. When no royal-free play exists (including an
  * opening whose mandatory 3♠ is in the royal) every play stays.
  */
-function keepingRoyals(plays: Combination[], hand: Card[], legalLead: Combination[] | null): Combination[] {
-  const royals = (legalLead ?? getAllValidPlays(hand, { toBeat: null, mustInclude: null })).filter(
-    (p) => p.type === "royal_straight"
-  );
-  if (royals.length === 0) return plays;
-  const held = new Set(royals.flatMap((r) => r.cards.map((c) => c.id)));
-  const free = plays.filter((p) => !p.cards.some((c) => held.has(c.id)));
+function keepingRoyals(plays: Combination[], spare: Card[], demand: TableDemand): Combination[] {
+  const free = getAllValidPlays(spare, demand);
   if (free.length === 0) return plays;
   return [...free, ...plays.filter((p) => p.type === "royal_straight")];
 }
@@ -291,7 +299,8 @@ export function pickGivebackCard(hand: Card[], excludeCardId?: string): Card | u
 export function botChoosePlay(view: BotView, rng: () => number = Math.random): Combination | null {
   const { hand, toBeat: lastPlayed, mustInclude: requireCard, partnerHoldsTop, playedRanks, knownOpponentCard } = view;
   const isNewTrick = lastPlayed === null;
-  const legalPlays = getAllValidPlays(hand, { toBeat: lastPlayed, mustInclude: requireCard ?? null });
+  const demand: TableDemand = { toBeat: lastPlayed, mustInclude: requireCard ?? null };
+  const legalPlays = getAllValidPlays(hand, demand);
   if (legalPlays.length === 0) return null;
 
   // Universal: if this play empties the hand, always do it. No personality
@@ -301,7 +310,8 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
     return finishingPlays[0];
   }
 
-  const plays = keepingRoyals(legalPlays, hand, lastPlayed === null && !requireCard ? legalPlays : null);
+  const spare = outsideRoyals(hand, isNewTrick && !requireCard ? legalPlays : null);
+  const plays = spare === hand ? legalPlays : keepingRoyals(legalPlays, spare, demand);
 
   const personality = getBotPersonality(view.personality);
   const diff = personality.difficulty;
