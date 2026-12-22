@@ -14,7 +14,7 @@ import { ERROR_GROUP_WINDOW_DAYS } from "./serverErrors.ts";
 export const CLIENT_ERROR_RETENTION_DAYS = 90;
 
 /** No page of this table is unbounded; the table grows with every crash. */
-export const CLIENT_ERROR_PAGE = 50;
+const CLIENT_ERROR_PAGE = 50;
 
 export interface ClientErrorInput {
   userId: string | null;
