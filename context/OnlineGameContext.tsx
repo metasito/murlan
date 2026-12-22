@@ -15,6 +15,7 @@ import { useNotification, type NotificationData } from "@/context/NotificationCo
 import { awaySummaryNotice } from "@/context/awaySummary";
 import { t, translateServerPayload, useTranslation, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
+import { resendIntent } from "@/shared/rejoin";
 import { send, undelivered, type IntentEvent, type IntentOutcome, type SendArgs } from "@/lib/sendIntent";
 import { DEFAULT_MATCH_LENGTH, firstTargetFor } from "@/lib/game/gameEngine";
 import {
@@ -354,6 +355,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   const [seatElsewhere, setSeatElsewhere] = useState<string | null>(null);
   /** The last request for a seat, sent again once the seat that refused it is given up. */
   const seatRequestRef = useRef<(() => void) | null>(null);
+  /** The latest ask to watch a table, kept while it is watched. */
+  const watchRef = useRef<{ code: string } | null>(null);
 
   const roomRef = useRef<RoomState | null>(null);
   const gameStateRef = useRef<WireGameState | null>(null);
@@ -423,6 +426,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     setIsSpectator(false);
     setSeatElsewhere(null);
     seatRequestRef.current = null;
+    watchRef.current = null;
     setPlayerLeft(false);
     setRejoinFailed(false);
     setLeftTable(null);
@@ -466,10 +470,46 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     [showNotification, resetTable]
   );
 
+  /**
+   * Every intent waits to be told it arrived and says so if it never was — a
+   * move that vanished used to look exactly like a player who did not move.
+   */
+  const deliver = useCallback(
+    <E extends IntentEvent>(event: E, ...args: SendArgs<E>) => {
+      if (event.startsWith("room:")) rejoin.roomIntentSent();
+      return send(socket, event, ...args).then((outcome) => {
+        if (undelivered(outcome)) {
+          notifyError(t(event.startsWith("game:") ? "game.moveNotDelivered" : "room.requestNotDelivered"), {
+            duration: Reading.notice,
+          });
+        }
+        return outcome;
+      });
+    },
+    [socket, notifyError, rejoin]
+  );
+
+  const askToWatch = useCallback(
+    (code: string) => {
+      const ask = { code };
+      watchRef.current = ask;
+      void deliver("room:spectate", ask).then((outcome) => {
+        // Down, the next connect asks again, and that newer ask is then the one to judge.
+        if (!undelivered(outcome) || watchRef.current !== ask || !socket?.connected) return;
+        watchRef.current = null;
+        setIsSpectator(false);
+        if (gameStateRef.current) resetTable();
+      });
+    },
+    [deliver, resetTable, socket]
+  );
+
   useEffect(() => {
     const onConnect = () => {
       // Who came back meanwhile was told to a socket that was down; the rejoin re-sends who is still away.
       setDisconnectedSeats({});
+      // The server forgets a watcher with their socket, and a watcher has no seat to rejoin.
+      if (watchRef.current) return askToWatch(watchRef.current.code);
       rejoin.attempt();
     };
 
@@ -500,7 +540,14 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       // already dropped them from, so it goes with the error rather than
       // leaving them waiting on a game they are not in.
       const reading = rejoin.roomError(payload.code);
-      if (reading === "ends") resetTable();
+      if (watchRef.current && resendIntent(payload.code)) {
+        // `send` is still asking; `askToWatch` judges how that ends.
+        if (!gameStateRef.current) refuse(payload);
+        return;
+      }
+      // A watcher's table goes the same way: refused again, nothing more of it will arrive.
+      if (reading === "ends" || (watchRef.current && gameStateRef.current)) resetTable();
+      watchRef.current = null;
       // `spectateRoom` claims the flag before the server has answered, and a
       // refusal is the only answer some attempts ever get. Left set it would
       // send `room:unspectate` for the next table the player actually sits at,
@@ -824,26 +871,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       // pending removals both have to go with the table.
       clearReactions();
     };
-  }, [socket, userId, rejoin, resetTable, abandonRejoin, showNotification, qc, announce, refuse, setLeftTable]);
-
-  /**
-   * Every intent waits to be told it arrived and says so if it never was — a
-   * move that vanished used to look exactly like a player who did not move.
-   */
-  const deliver = useCallback(
-    <E extends IntentEvent>(event: E, ...args: SendArgs<E>) => {
-      if (event.startsWith("room:")) rejoin.roomIntentSent();
-      return send(socket, event, ...args).then((outcome) => {
-        if (undelivered(outcome)) {
-          notifyError(t(event.startsWith("game:") ? "game.moveNotDelivered" : "room.requestNotDelivered"), {
-            duration: Reading.notice,
-          });
-        }
-        return outcome;
-      });
-    },
-    [socket, notifyError, rejoin]
-  );
+  }, [socket, userId, rejoin, resetTable, abandonRejoin, showNotification, qc, announce, refuse, setLeftTable, askToWatch]);
 
   const createRoom = useCallback((gameMode: "free_for_all" | "teams", maxPlayers: number) => {
     setEntrySource("friends");
@@ -858,6 +886,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     setIsSpectator(false);
     setError(null);
     rejoin.cancelLobby();
+    watchRef.current = null;
     const request = () => deliver("room:create", { gameMode, maxPlayers }, { retry: false });
     seatRequestRef.current = request;
     request();
@@ -874,6 +903,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     // table it was about and hides this join's own answer behind it.
     setError(null);
     rejoin.cancelLobby();
+    watchRef.current = null;
     const request = () => deliver("room:join", { code }, { retry: false });
     seatRequestRef.current = request;
     return request();
@@ -887,9 +917,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       setRejoinFailed(false);
       setError(null);
       rejoin.cancelLobby();
-      deliver("room:spectate", { code });
+      askToWatch(code);
     },
-    [deliver, rejoin]
+    [askToWatch, rejoin]
   );
 
   const leaveRoom = useCallback(() => {
@@ -934,6 +964,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     const offline = !socket?.connected;
     // socket.io holds an emit made offline and drops it when its ack times out, unless a connection came first;
     // an ack that timed out on a live connection may answer a request the server already seated.
+    watchRef.current = null;
     const request = () => deliver("room:quickmatch", { maxPlayers, gameMode }, { retry: false });
     seatRequestRef.current = request;
     return request().then(
