@@ -13,6 +13,8 @@ const RESTED = () => (window as unknown as { murlanTrace: { frames: { lamp?: { r
 const MOTH = '[data-testid="air"] > div > div:not([data-testid])';
 /** The floor on frames drawn of frames begun, at 60 Hz with the recorder's own frame callback stopped (it would draw them all): without holds every one draws (1.00). Held at the 0.25 pt band, end B changes about 44 times a second and the motes 30, so about nine in ten draw (0.89 measured). 0.95 sits between the two and is only a backstop with that margin; the guard that catches one track losing its hold is the per-track test, which reads end B, every gloss track and every mote. */
 const DRAWN_OF_BEGUN = 0.95;
+/** A whole swing of the lamp (6.3 to 9 s, 7.3 at the middle): end B changes on every frame as the lamp passes the centre and hardly at all at the turn, so a shorter window reads the phase it lands on. */
+const SWING_MS = 7_500;
 const STEPS_ANY = /^steps\(\d+/;
 
 test.use({ reducedMotion: "no-preference", deviceScaleFactor: 1, viewport: VIEWPORT });
@@ -99,7 +101,7 @@ test("a rested table draws a frame only when something visible changed", async (
   await page.addStyleTag({ content: `${MOTH} { animation: none !important; opacity: 0 !important; }` });
   const { events, cdp } = await traced(page, async () => {
     // fixed wait on purpose: counting frames over elapsed time
-    await page.waitForTimeout(3_000);
+    await page.waitForTimeout(SWING_MS);
   });
   await cdp.detach();
   const count = (name: string) => events.filter((e) => e.name === name).length;
