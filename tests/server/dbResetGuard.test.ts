@@ -107,7 +107,7 @@ describe("db reset guard", () => {
 });
 
 /** A row in each table, whatever its columns: with triggers off, a row need satisfy no foreign key. */
-async function seedEvery(client: pg.PoolClient, tables: string[]): Promise<void> {
+async function seedEvery(client: pg.Client, tables: string[]): Promise<void> {
   await client.query("SET session_replication_role = replica");
   for (const table of tables) {
     const { rows } = await client.query<{ name: string; type: string; label: string | null }>(
@@ -141,24 +141,27 @@ test("an armed reset empties every table the server created, session included, a
   // Creates and drops the scratch database, which no connection to that database can.
   const maintenance = new pg.Pool({ connectionString: at("postgres") });
   await maintenance.query(`CREATE DATABASE "${database}"`);
-  // The scratch database the reset empties, never the test server's.
-  const pool = new pg.Pool({ connectionString: at(database) });
+  // A client, not a pool: a pool's end() returns with sockets still closing, and the forced drop fails them.
+  const reader = new pg.Client({ connectionString: at(database) });
+  await reader.connect();
   try {
     process.env.DATABASE_URL = at(database);
     await ensureSchema();
-    const { rows } = await pool.query<{ name: string }>("SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY 1");
+    const { rows } = await reader.query<{ name: string }>("SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY 1");
     const tables = rows.map((r) => r.name);
     assert.ok(tables.length >= 15 && tables.includes("session"), `the server created ${tables.join(", ")}`);
 
-    const client = await pool.connect();
+    const seeder = new pg.Client({ connectionString: at(database) });
+    await seeder.connect();
     try {
-      await seedEvery(client, tables);
+      await seedEvery(seeder, tables);
     } finally {
-      client.release(true);
+      await seeder.end();
     }
     const filled = async () => {
-      const counts = await Promise.all(tables.map(async (table) => (await pool.query(`SELECT 1 FROM "${table}" LIMIT 1`)).rowCount));
-      return tables.filter((_, i) => counts[i]! > 0);
+      const rowsIn: string[] = [];
+      for (const table of tables) if ((await reader.query(`SELECT 1 FROM "${table}" LIMIT 1`)).rowCount) rowsIn.push(table);
+      return rowsIn;
     };
     assert.deepEqual(await filled(), tables, "the seed must reach every table, or an empty one proves nothing");
 
@@ -167,7 +170,7 @@ test("an armed reset empties every table the server created, session included, a
     assert.deepEqual(await filled(), []);
   } finally {
     process.env.DATABASE_URL = configuredUrl;
-    await pool.end();
+    await reader.end();
     await maintenance.query(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
     await maintenance.end();
   }
