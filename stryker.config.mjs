@@ -118,7 +118,7 @@ export default {
   disableTypeChecks: "{lib/game,server/game}/**/*.ts",
   reporters: ["clear-text", "json", "progress-append-only"],
   clearTextReporter: { logTests: false },
-  ignorePatterns: ["/ios", "/android", "/assets", "/public", "/reports"],
+  ignorePatterns: ["/ios", "/android", "/assets", "/reports"],
   concurrency: 4,
   dryRunTimeoutMinutes: 20,
   tempDirName: ".stryker-tmp",
