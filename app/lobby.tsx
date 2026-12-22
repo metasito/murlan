@@ -9,7 +9,6 @@ import { SectionLabel } from "@/components/SectionLabel";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -22,7 +21,8 @@ import { BOT_PERSONALITIES, botSeatNames, getBotPersonality } from "@/lib/game/b
 import { DifficultyLadder } from "@/components/DifficultyLadder";
 import { Avatar, DIAMETER } from "@/components/Avatar";
 import { Colors, Font, IconSize, Spacing, FontSize, TeamColor, Tracking, Type } from '@/lib/theme';
-import { MenuLayout } from "@/components/MenuLayout";
+import { MENU_WIDE_MAX_W, MenuLayout } from "@/components/MenuLayout";
+import { BackdropFade } from "@/components/BackdropFade";
 import { MenuButton } from "@/components/MenuButton";
 import { MatchLengthPicker, ModePicker, SeatCountPicker } from "@/components/lobbyPickers";
 import { useTranslation } from "@/lib/i18n";
@@ -244,12 +244,12 @@ export default function LobbyScreen() {
   );
 
   return (
-    <MenuLayout scrollable={false} centered={false} maxWidth={isLandscape ? null : undefined} style={{ paddingBottom: 0 }}>
+    <MenuLayout scrollable={false} centered={false} maxWidth={isLandscape ? MENU_WIDE_MAX_W : undefined} style={{ paddingBottom: 0 }}>
       <ScreenHeader title={isBot ? t("lobby.titleVsBot") : t("lobby.titlePassPlay")} />
 
       {isLandscape ? (
         <View style={styles.landscapeBody}>
-          <View style={styles.landscapeLeftCol}>
+          <View style={styles.landscapeLeftCol} testID="lobby-left-col">
             <ScrollView contentContainerStyle={styles.landscapeLeftScroll}>
               {configSection}
             </ScrollView>
@@ -275,7 +275,7 @@ export default function LobbyScreen() {
             pointerEvents="box-none"
             onLayout={(e) => setStartBarH(Math.ceil(e.nativeEvent.layout.height))}
           >
-            <LinearGradient colors={[Colors.bgClear, Colors.bg, Colors.bg]} locations={[0, START_BAR_FADE_END, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+            <BackdropFade testID="lobby-start-fade" solidFrom={START_BAR_FADE_END} style={StyleSheet.absoluteFill} />
             {startButton}
           </View>
         </>

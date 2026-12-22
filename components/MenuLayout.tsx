@@ -9,9 +9,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '@/lib/theme';
 import { keyboardBehavior } from '@/lib/device/keyboard';
-import { a11yHidden } from '@/lib/a11y';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { useBannerBottom } from '@/context/NotificationContext';
+import { BackdropFade } from '@/components/BackdropFade';
 import { SLIDE_DURATION, TOP_GAP } from '@/components/NotificationBanner';
 
 const BACKDROP = [Colors.bg, Colors.bg, Colors.feltDark] as const;
@@ -24,6 +24,8 @@ const SCROLL_THROTTLE_MS = 16;
 // The app is served as a web bundle, so a 1920-wide browser is a real viewport
 // and an uncapped menu row puts its two ends a metre apart.
 const MENU_MAX_W = 800;
+/** The cap for a body laid out in two columns: just past the widest phone lying down, so no phone meets it. */
+export const MENU_WIDE_MAX_W = 960;
 
 /**
  * A style whose `paddingTop` is `base + target`, reached over `duration` rather
@@ -132,7 +134,7 @@ export function MenuLayout({
   ];
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} role="main">
       {/* A faint green cast rising from the bottom edge: the same felt the
           table is made of, read as a glow behind the menu rather than as a
           surface. A flat fill at this size reads as an empty canvas. */}
@@ -173,13 +175,7 @@ export function MenuLayout({
                 appear once you already scroll, which is the thing being
                 decided against. */}
             {hasMore && (
-              <LinearGradient
-                testID="menu-more-below"
-                colors={[Colors.bgClear, Colors.bg]}
-                style={styles.moreBelow}
-                pointerEvents="none"
-                {...a11yHidden()}
-              />
+              <BackdropFade testID="menu-more-below" style={styles.moreBelow} />
             )}
           </View>
         ) : (

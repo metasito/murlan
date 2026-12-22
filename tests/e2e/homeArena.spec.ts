@@ -9,9 +9,9 @@
 // against the bottom edge" and "the account block is never one line" are true
 // or false only in a browser.
 import { atRest } from "./helpers/atRest";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { OFFLINE_SAVE_KEY } from "../../lib/storageKeys.ts";
+import { LOCALE_KEY, OFFLINE_SAVE_KEY } from "../../lib/storageKeys.ts";
 import { setDeviceOffline } from "./helpers/deviceNetwork";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { offlineSave, seedSave } from "./helpers/offlineSeed";
@@ -252,4 +252,51 @@ test("a discarded-save banner does not cover the hero in landscape", async ({ pa
       return b.y < 0 ? -Infinity : hero.y - (b.y + b.height);
     }, { message: "the banner covers Gioca online" })
     .toBeGreaterThanOrEqual(-1);
+});
+
+const WIDE = { width: 1440, height: 900 };
+/** Just past the widest phone, so no phone's layout is capped. */
+const WIDE_BODY_MAX = 960;
+
+test("on a wide window home and the bots lobby keep a centred body, no wider than its cap", async ({ page, baseURL }) => {
+  await page.setViewportSize(WIDE);
+  await openApp(page, baseURL!);
+  const span = async (left: Locator, right: Locator) => {
+    const a = (await left.boundingBox())!;
+    const b = (await right.boundingBox())!;
+    return { width: b.x + b.width - a.x, offCentre: Math.abs((a.x + b.x + b.width) / 2 - WIDE.width / 2) };
+  };
+  await atRest(page, HERO);
+  const home = await span(page.getByTestId("home-brand"), page.getByTestId("home-play"));
+  await page.goto(`${baseURL}/lobby?mode=bot`);
+  const lobby = await span(page.getByTestId("lobby-left-col"), page.getByTestId("lobby-right-col"));
+  for (const [name, body] of Object.entries({ home, lobby })) {
+    expect(body.width, `${name}'s body`).toBeLessThanOrEqual(WIDE_BODY_MAX);
+    expect(body.offCentre, `${name}'s body is centred`).toBeLessThanOrEqual(1);
+  }
+});
+
+test("no mode tile cuts its name in Albanian, on the narrowest phones each way up", async ({ page, baseURL }) => {
+  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "sq"]);
+  const cut: string[] = [];
+  for (const { saved, ...viewport } of [
+    { width: 320, height: 568, saved: false },
+    { width: 667, height: 375, saved: true },
+    { width: 568, height: 320, saved: true },
+    { width: 320, height: 568, saved: true },
+  ]) {
+    await page.setViewportSize(viewport);
+    await (saved ? openWithSave : openApp)(page, baseURL!);
+    await expect(page.locator(TILE)).toHaveCount(saved ? 4 : 3);
+    const found = await page.locator(TILE).evaluateAll((tiles) =>
+      tiles.flatMap((tile) =>
+        [...tile.querySelectorAll<HTMLElement>("*")]
+          .filter((el) => el.childElementCount === 0 && getComputedStyle(el).webkitLineClamp !== "none")
+          .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
+          .map((el) => el.textContent)
+      )
+    );
+    cut.push(...found.map((label) => `${viewport.width}x${viewport.height}: ${label}`));
+  }
+  expect(cut).toEqual([]);
 });

@@ -19,6 +19,7 @@ import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigatio
 import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
+import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 
 /** The smallest handset the layout suite claims, read rather than restated. */
 const SMALLEST = PHONES.reduce((a, b) => (a.width * a.height <= b.width * b.height ? a : b));
@@ -278,4 +279,45 @@ test.describe(`every control is reachable on an ${SMALLEST.name}`, () => {
       }
     });
   }
+});
+
+const FINISHED = {
+  id: "h1", userId: "me", finishedAt: "2026-01-01T00:00:00.000Z", gameMode: "free_for_all", placement: 1, playerCount: 4, points: 3,
+  opponents: [], participants: [{ name: "Ana", bot: false }], replayId: null, ratingDelta: null, abandoned: false,
+};
+const STATS = {
+  userId: "me", roundsPlayed: 12, roundsWon: 5, matchesWon: 2, currentStreak: 1, bestStreak: 3, dailyStreak: 2, bombsPlayed: 4,
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+test("/profile's stats fill their grid and a played round names its mode whole, in Albanian", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("stats"));
+  await page.route(/\/api\/stats\/(me|history)(\?|$)/, (route) =>
+    route.fulfill({ json: route.request().url().includes("history") ? [FINISHED] : STATS })
+  );
+  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "sq"]);
+  const failures: string[] = [];
+  for (const { width, height } of [{ width: 320, height: 568 }, { width: 375, height: 667 }, { width: 874, height: 402 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/profile");
+    const grid = page.getByTestId("profile-stats");
+    await grid.waitFor();
+    await settled(page, SETTLE_CEILING_MS);
+    const { edge, rights } = await grid.evaluate((el) => {
+      const rows: Record<number, number> = {};
+      for (const tile of el.children) {
+        const r = tile.getBoundingClientRect();
+        rows[Math.round(r.top)] = Math.max(rows[Math.round(r.top)] ?? 0, Math.round(r.right));
+      }
+      return { edge: Math.round(el.getBoundingClientRect().right), rights: Object.values(rows) };
+    });
+    expect(rights.length, `${width}: more than one row`).toBeGreaterThan(1);
+    if (rights.some((right) => Math.abs(right - edge) > 2)) failures.push(`${width}: rows end at ${rights}, the grid at ${edge}`);
+
+    const { text, shown, needed } = await page.getByTestId("history-mode").first().evaluate((el) => ({ text: el.textContent, shown: el.clientWidth, needed: el.scrollWidth }));
+    if (needed > shown) failures.push(`${width}: "${text}" needs ${needed}px and has ${shown}`);
+  }
+  expect(failures).toEqual([]);
 });
