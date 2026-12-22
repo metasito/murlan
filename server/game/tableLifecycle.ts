@@ -214,13 +214,11 @@ export async function startMatchAction(
     activeGames.set(roomId, newGame);
     // Awaited: until a dealt-in player has left `spectators` on every instance,
     // the table they watched keeps sending its state to their user room.
-    const [ladder] = await Promise.all([
-      ladderTermsOf(rt, closed.room, newGame),
-      Promise.all(Object.values(playerMap).map((uid) => stopSpectatingEverywhere(rt, uid))).catch((err: unknown) =>
-        logger.warn({ err, roomId }, "Failed to stop a dealt-in player spectating")
-      ),
-    ]);
-    settleLadder(newGame, ladder);
+    await Promise.all(Object.values(playerMap).map((uid) => stopSpectatingEverywhere(rt, uid))).catch((err: unknown) =>
+      logger.warn({ err, roomId }, "Failed to stop a dealt-in player spectating")
+    );
+    // Last: a seat that goes to a bot during any wait before the deal must be seen.
+    settleLadder(newGame, await ladderTermsOf(rt, closed.room, newGame));
 
     // The room hears that it started, before anyone is sent their cards.
     // `game:state` is addressed to one player and carries both facts at once —

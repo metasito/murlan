@@ -1,6 +1,6 @@
 // How each seat of a quick match was taken decides whether the match counts for the ladder, and every
 // player is told so before the deal and at it (docs/GAME-RULES.md § Decisions, "What counts for the ranking").
-import { test, before, after, afterEach, describe } from "node:test";
+import { test, before, after, beforeEach, afterEach, describe } from "node:test";
 import assert from "node:assert/strict";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { intent, leaveRooms, waitFor, waitForWhere } from "../helpers/client.ts";
@@ -11,14 +11,20 @@ import type { RoundOverPayload, WireRoomState } from "../../shared/protocol.ts";
 
 describe("who a quick match counts for", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
+  // Taken in turn, a test each: one account playing every round here meets the action rate limit.
+  const trios: Client[][] = [];
   let everyone: Client[];
+  let next = 0;
   before(async () => {
     server = await startTestServer();
-    everyone = await makeClients(server, ["seats_ana", "seats_ben", "seats_cel"]);
+    for (const i of [1, 2, 3]) trios.push(await makeClients(server, [`seats_ana${i}`, `seats_ben${i}`, `seats_cel${i}`]));
+  });
+  beforeEach(() => {
+    everyone = trios[next++ % trios.length]!;
   });
   afterEach(() => leaveRooms(everyone.map((c) => c.socket)));
   after(async () => {
-    for (const c of everyone) c.socket.close();
+    for (const c of trios.flat()) c.socket.close();
     await server.stop();
   });
 
@@ -90,17 +96,6 @@ describe("who a quick match counts for", { skip: hasDatabase() ? false : skipMes
         await unfriend(ana, ben);
       },
     ],
-    [
-      "an invited friend pressed quick match instead, and is a friend no more",
-      async (ana, ben, code) => {
-        await befriend(server, ana, ben);
-        const invited = waitFor(ben.socket, "friend:invite");
-        ana.socket.emit("friend:invite", { friendUserId: ben.user.id, roomCode: code });
-        await invited;
-        await ok(ben, "room:quickmatch", quick(2));
-        await unfriend(ana, ben);
-      },
-    ],
   ];
   for (const [name, join] of letIn) {
     test(`${name}: nobody`, async () => {
@@ -112,6 +107,29 @@ describe("who a quick match counts for", { skip: hasDatabase() ? false : skipMes
       await assertCounts([host.rankedFor, (await guest).rankedFor], [ana, ben], []);
     });
   }
+
+  test("a player with an old invite to it was matched there by chance: everyone", async () => {
+    const [ana, ben] = everyone as [Client, Client, Client];
+    await befriend(server, ana, ben);
+    const { code } = await told(ana, () => ok(ana, "room:quickmatch", quick(2)), 1);
+    const invited = waitFor(ben.socket, "friend:invite");
+    ana.socket.emit("friend:invite", { friendUserId: ben.user.id, roomCode: code });
+    await invited;
+    // The friendship's own row, so the invite outlives it.
+    await server.query("DELETE FROM friends WHERE user_id = ANY($1)", [[ana.user.id, ben.user.id]]);
+    const full = await told(ana, () => ok(ben, "room:quickmatch", quick(2)), 2);
+    assert.equal(full.code, code);
+    await assertCounts([full.rankedFor], [ana, ben], [ana, ben]);
+  });
+
+  test("its host cannot hide it until a chosen partner is ready", async () => {
+    const [ana, ben] = everyone as [Client, Client, Client];
+    const { code } = await told(ana, () => ok(ana, "room:quickmatch", quick(2)), 1);
+    const hidden = await intent(ana.socket, "room:setVisibility", { visibility: "private" });
+    assert.deepEqual([hidden.ok, !hidden.ok && hidden.code], [false, "NOT_HOST"]);
+    const full = await told(ana, () => ok(ben, "room:quickmatch", quick(2)), 2);
+    assert.equal(full.code, code, "the next player to be matched still lands there");
+  });
 
   test("a player who joined by code left before a matched one came: nobody", async () => {
     const [ana, ben, cel] = everyone as [Client, Client, Client];

@@ -19,6 +19,7 @@ const ROOM = {
   gameMode: "free_for_all",
   maxPlayers: 4,
   hostUserId: "u1",
+  autoStart: false,
 };
 
 function fakePort(opts: {
@@ -341,15 +342,18 @@ describe("room:setVisibility", () => {
     assert.deepEqual(calls, []);
   });
 
-  test("a missing room, a guest and a started room are each refused, and nothing is written", async () => {
+  test("a missing room, a guest, a started room and a quick match are each refused, and nothing is written", async () => {
     for (const [room, code] of [
       [null, "ROOM_NOT_FOUND"],
       [{ hostUserId: "u2" }, "NOT_HOST"],
       [{ status: "in_progress" }, "GAME_ALREADY_STARTED"],
+      [{ autoStart: true }, "NOT_HOST"],
     ] as const) {
-      const { port, calls } = fakePort({ room });
-      assert.deepEqual(await setVisibilityIntent(port, "room-1", { visibility: "public" }), told(code));
-      assert.deepEqual(calls, ["getRoomById room-1"]);
+      for (const visibility of ["public", "private"] as const) {
+        const { port, calls } = fakePort({ room });
+        assert.deepEqual(await setVisibilityIntent(port, "room-1", { visibility }), told(code));
+        assert.deepEqual(calls, ["getRoomById room-1"]);
+      }
     }
   });
 

@@ -5,7 +5,7 @@ import { rankedAmong, type LadderTerms } from "../../lib/game/rating.ts";
 import { logger } from "../shared/logger.ts";
 
 type Friends = TableRuntime["store"]["friends"];
-type LadderRoom = Pick<Room, "id" | "autoStart" | "joinedByCode" | "gameMode">;
+type LadderRoom = Pick<Room, "id" | "autoStart" | "joinedByCode" | "gameMode" | "maxPlayers">;
 
 /** A read that fails leaves the match counting for nothing. */
 async function termsAt(friends: Friends, room: LadderRoom, seats: () => { people: string[]; bots: number }): Promise<LadderTerms> {
@@ -37,9 +37,9 @@ export function rankedInMatch(game: Pick<OnlineGameState, "ladder" | "playerMap"
   return rankedAmong(dealtIn, game.ladder.friends);
 }
 
-/** The accounts a match would count for, dealt to the people in the lobby now; one alone is still to be matched. */
+/** The accounts a match would count for, dealt to the people in the lobby; an open seat may yet bring each a stranger. */
 export async function rankedInLobby(friends: Friends, room: LadderRoom, people: string[]): Promise<string[]> {
   const terms = await termsAt(friends, room, () => ({ people, bots: 0 }));
   if (!terms) return [];
-  return people.length === 1 ? people : rankedAmong(people, terms.friends);
+  return people.length < room.maxPlayers ? people : rankedAmong(people, terms.friends);
 }
