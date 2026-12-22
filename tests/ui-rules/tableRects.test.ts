@@ -14,7 +14,7 @@ import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 import type { NoticeContent } from "../../components/table/noticeWidth.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { INSETS } from "../helpers/tableMatrix.ts";
-import { capturedTable, comboScene, exchangeScenes, TABLETS, turnScenes } from "../helpers/tableScenes.ts";
+import { capturedTable, comboScene, exchangeScenes, scoreWords, TABLETS, turnScenes } from "../helpers/tableScenes.ts";
 
 const VIEWPORTS = [...PHONES, ...TABLETS];
 
@@ -28,6 +28,8 @@ for (const hand of [0, 1, 13, 18])
   for (const pile of [0, 1, 5, 12, 13]) EXTREMES.push({ seats: FULL, hand: { cards: hand, onTurn: true, faceDown: false }, pile });
 /** The widest name an account may take, on the move. */
 const LONGEST_USERNAME = "W".repeat(USERNAME_MAX);
+/** A score of three digits, at the place English spells widest. */
+const LONGEST_SCORE = { total: 100, target: 101, place: 2 } as const;
 /** The exchange is announced over a fresh deal: every seat full, the pile empty. */
 const DEALT: Omit<TableState, "chips"> = { seats: FULL, hand: { cards: 13, onTurn: true, faceDown: false }, pile: 0 };
 /** Every online seat's badge, the countdown at its widest: the server's default grace is 60 seconds. */
@@ -51,12 +53,13 @@ function* cases(): Generator<Case> {
   for (const vp of VIEWPORTS)
     for (const [inset, insets] of Object.entries(INSETS))
       for (const locale of SUPPORTED_LOCALES) {
+        const score = scoreWords(locale, vp, LONGEST_SCORE);
         const at = (scene: string, state: TableState): Case => ({
           label: `${vp.name} (${vp.width}x${vp.height}), ${inset}, ${locale}, ${scene}, seats ${seatsOf(state.seats)}, hand ${state.hand.cards}, pile ${state.pile}, combo ${tagOf(state.chips.combo)}, turn ${tagOf(state.chips.turn)}`,
           ...vp,
           insets,
           locale,
-          state,
+          state: { ...state, chips: { ...state.chips, score } },
         });
         for (const s of states) {
           const name = longest(s.game.players.map((p) => p.name));

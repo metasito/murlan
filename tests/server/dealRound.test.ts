@@ -62,6 +62,7 @@ test("a deal tells the room the round started and what the match stands at", asy
   assert.equal(states[0]?.target, 15);
   assert.equal(states[0]?.roundsPlayed, 2);
   assert.equal(states[0]?.scores["player_1"], 6);
+  assert.deepEqual(events("game:turn_deadline"), [], "a clock was announced for hands no seat has been sent");
 });
 
 test("a deal clears the room's other timers and arms the new round's first turn", async () => {

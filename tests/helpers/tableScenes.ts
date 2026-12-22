@@ -12,7 +12,15 @@ import type { TFn, TranslationKey } from "../../lib/i18n.ts";
 import { CAPTURE_VIEWER_SEAT, captureGameState, type CaptureState } from "../../lib/captureStates.ts";
 import { seatDirection, type OpponentSide } from "../../components/seatLayout.ts";
 import type { TableState } from "../../components/tableRects.ts";
-import { catalogs, templateParts, type Locale } from "../../shared/i18n.ts";
+import { catalogs, templateParts, translate, type Locale } from "../../shared/i18n.ts";
+import { tableScale } from "../../components/cardFaceModel.ts";
+import { pillUnit, pricedWords, type PillWords } from "../../components/table/scorePillModel.ts";
+
+/** The score pill's words for `total` of `target` at `place`, priced as the pill sets them on this window's table. */
+export function scoreWords(locale: Locale, window: { width: number; height: number }, { total, target, place }: { total: number; target: number; place: 1 | 2 | 3 | 4 }): PillWords {
+  const t = (key: TranslationKey) => translate(locale, key);
+  return pricedWords(pillUnit(tableScale(window)), locale, t, { total, target, place: t(`result.position${place}`) }, 1, "snapped");
+}
 
 export const tagged = ((key: TranslationKey, params?: Record<string, string | number>) =>
   `⟦${key}⟧${Object.values(params ?? {}).map((v) => `⟨${v}⟩`).join("")}`) as TFn;

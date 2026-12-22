@@ -868,6 +868,7 @@ export const it: Record<keyof typeof en, string> = {
   "room.requestNotDelivered": "La richiesta non è arrivata al server. Controlla la connessione e riprova.",
   "room.inviteFriendsTitle": "Invita amici",
   "room.noFriendsOnline": "Nessun amico online",
+  "room.friendsAllHere": "I tuoi amici online sono già nella stanza",
   "room.invite": "Invita",
   "room.inviteA11yLabel": "Invita {{username}}",
   "room.inviteSentA11yLabel": "Invito inviato a {{username}}",
