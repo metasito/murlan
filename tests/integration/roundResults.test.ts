@@ -324,7 +324,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
       assert.equal(await roomStatus(game.roomId), "in_progress", "a room was finished under the round being played");
 
       const second = roundOf(ids, first.round + 1);
-      const unwritable = { ...roundOf(ids, first.round + 2), gameMode: null as never };
+      const unwritable: PendingResult = { ...roundOf(ids, first.round + 2), gameMode: null as never };
       game.pendingResults.push(second, unwritable);
       game.gameState = { ...game.gameState, roundOver: true };
       const stopped = await server.rt.writers.applyPendingResults(game.roomId, game);
