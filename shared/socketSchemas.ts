@@ -2,7 +2,7 @@ import { z } from "zod";
 import { gameModeSchema, matchLengthSchema } from "./gameStateSchema.ts";
 import { REACTIONS } from "./reactions.ts";
 import { SEATS_MAX, SEATS_MIN } from "./seats.ts";
-import { text } from "./text.ts";
+import { rowId, text } from "./text.ts";
 
 /**
  * Runtime schemas for every inbound socket event.
@@ -48,7 +48,7 @@ export const RoomRejoinSchema = RoomJoinSchema;
  * the client of. A client before protocol 31 names none and leaves the room it is in.
  */
 export const RoomLeaveSchema = z
-  .union([z.undefined(), z.null(), z.looseObject({ roomId: IdSchema.optional() })])
+  .union([z.undefined(), z.null(), z.looseObject({ roomId: rowId().optional() })])
   .transform((v) => ({ roomId: v?.roomId }));
 
 export const RoomSetVisibilitySchema = z.object({
@@ -110,7 +110,7 @@ export const GamePassSchema = z.object({
 });
 
 export const GameRejoinSchema = z.object({
-  roomId: IdSchema,
+  roomId: rowId(),
 });
 
 export const GameReactionSchema = z.object({
@@ -123,6 +123,6 @@ export const GameExchangeGiveCardSchema = z.object({
 });
 
 export const FriendInviteSchema = z.object({
-  friendUserId: IdSchema,
+  friendUserId: rowId(),
   roomCode: IdSchema,
 });
