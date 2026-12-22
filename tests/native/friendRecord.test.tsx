@@ -28,8 +28,8 @@ const RECORD = '/api/friends/f1/record';
 const asked = () => httpRequests().filter((r) => r.path === RECORD).length;
 const openRow = () => fireEvent.press(screen.getByRole('button', { name: /^Ana, .*See your rounds together$/ }));
 
-async function mount() {
-  route('GET', '/api/friends', { body: [{ id: 'f1', username: 'Ana', lastSeen: null }] });
+async function mount(username = 'Ana') {
+  route('GET', '/api/friends', { body: [{ id: 'f1', username, lastSeen: null }] });
   route('GET', '/api/friends/sent', { body: [] });
   await setWindow({ width: 390, height: 844 });
   const view = await renderApp(<FriendsScreen />, { user: { id: 'u1', username: 'Me' }, online: true });
@@ -52,6 +52,17 @@ describe('a tap on a friend', () => {
     await openRow();
     expect(await screen.findByLabelText('You 12, Ana 10')).toBeTruthy();
     expect(asked()).toBe(2);
+    await view.unmount();
+  });
+
+  it('keeps the two sides apart for a friend named like the word for the viewer', async () => {
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+    route('GET', RECORD, { body: { won: 3, lost: 1 } });
+    const view = await mount(locale['gameShared.you']);
+    await fireEvent.press(screen.getByRole('button', { name: /^You, .*See your rounds together$/ }));
+    expect(await screen.findByLabelText('You 3, You 1')).toBeTruthy();
+    expect(errors.mock.calls.filter(([what]) => String(what).includes('same key'))).toEqual([]);
+    errors.mockRestore();
     await view.unmount();
   });
 

@@ -839,7 +839,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  modePillText: { ...Type.caption, color: Colors.textSecondary },
+  modePillText: { ...Type.caption, color: Colors.textSecondary, flexShrink: 1 },
 
   portraitBody: { flex: 1 },
   portraitScroll: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.md, paddingBottom: Spacing.lg, gap: Spacing.cosy },
