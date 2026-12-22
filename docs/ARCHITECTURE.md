@@ -138,7 +138,10 @@ rather than the two coexisting. The older socket receives `SESSION_REPLACED` ove
 `socket:error` path and disconnects itself — `SocketProvider`'s retry loop
 (`context/SocketContext.tsx`) would otherwise reconnect it and evict the new connection
 right back. The evicted tab renders a terminal "opened elsewhere" state with a manual
-reconnect action; it does not go silently dead, and it does not reconnect on its own.
+reconnect action; it does not go silently dead, and it does not reconnect on its own. Going back to
+the menu from it takes the online screens off the stack without the leave question
+(`context/useSeatBackGuard.ts`): the other session holds the seat. Entering them again takes the
+account back (`useResumeOnline`).
 
 **Table ownership and forwarding (`server/game/gameOwnership.ts`, `server/game/tableRouter.ts`):** a live
 game lives in one process's `activeGames` map, and more than one process may be running. A room
@@ -262,6 +265,11 @@ process (`scheduleAutoStart`), so a restart loses it: the first player back at t
   marker (`SeatBadges` in `components/table/seats.tsx`) for the rest of the match, not just
   the four-second `game:notification` banner — a player who looks away has to be able to
   tell, on return, that the seat is no longer human.
+- The end-match tally goes to the room with every published state (`serveState`,
+  `server/game/gamePersistence.ts`) and when an instance takes the table over, so whatever clears it
+  (a departure, a return, a deal, the match's end) needs no announcement of its own. A departure
+  between rounds publishes no state: the next deal carries its tally, and no client offers the vote
+  before it.
 - `game:rejoin` failures reply `game:rejoin_failed`. The client leaves the room and returns
   to the lobby only on a verdict code (`rejoinEnds`, `shared/rejoin.ts`); any other code, and
   an ask left unanswered, is asked again on `rejoinRetryIn`, whose run lasts no longer than the
@@ -280,9 +288,22 @@ settles it in its own transaction, under the account's row lock (`lockForOnlySea
   certain, and that room is told as for a leave (`announceReleasedElsewhere`,
   `server/socket/socketTable.ts`). A refused claim costs nothing.
 - A seat in a *running* match, between its rounds included, refuses the claim with
-  `SEATED_ELSEWHERE`, whose `params` name that table. The client offers the way back or leaving
-  it for good (`SeatElsewhereDialog`), the latter a `room:leave` naming the room. The table is asked
+  `SEATED_ELSEWHERE`, whose `params` name that table, and so refuses `room:spectate`, which claims
+  nothing. The client offers the way back or leaving
+  it (`SeatElsewhereDialog`), the latter a `room:leave` naming the room. The table is asked
   first (`seatHeld`), so a row left behind by a match that is gone does not hold the account.
+- A seat left in a running match is taken back by joining its room again, by code, link or invite:
+  `room:join` of a room already dealt asks the table as `game:rejoin` does (`takeSeatBack`,
+  `server/socket/seating.ts`), and an account that left no seat there is told the match has started.
+- A client at a table or in a waiting room asks its player before it sends any of these
+  (`takeTable`, `context/OnlineGameContext.tsx`), whatever opened the other room, and sends nothing
+  on a no. A yes leaves a running match first; a waiting room is left to the server's own rule
+  above, except for a watch, which claims no seat to give it up. A match that is over is not asked
+  about. An invite that arrives at a table shows its banner and nothing else; pressing it accepts it,
+  and it stays in the player's list until its join is sent.
+- What is still on its way from a table the client left does not bring it back: its state, its room
+  and its clock are dropped until the client asks for that table again (`isLeft`,
+  `context/OnlineGameContext.tsx`). A table the server took away is not one it left.
 
 **AFK (distinct from disconnect):** a connected-but-idle player gets a 30s-default
 (`afkTimeoutMs()`) auto-pass/auto-play timer, re-armed on every turn transition: every move,

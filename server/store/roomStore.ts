@@ -88,7 +88,7 @@ const matchStillRuns = sql<boolean>`(${rooms.status} = 'in_progress'
  * such a row holds nothing. Between the rounds of a match `rooms.status` reads `finished` too, so
  * the persisted table is what says the match still runs.
  */
-async function seatsElsewhere(tx: Tx, userId: string, exceptRoomId: string | null) {
+async function seatsElsewhere(tx: Tx | Database, userId: string, exceptRoomId: string | null) {
   return tx
     .select({ roomId: rooms.id, live: matchStillRuns })
     .from(roomPlayers)
@@ -280,6 +280,12 @@ export const roomStore = {
       const room = await lockRoom(tx, roomId);
       return room ? releaseSeatIn(tx, room, userId) : null;
     });
+  },
+
+  /** The room of the running match the account is seated at, `roomId` aside. A read alone: it claims nothing. */
+  async liveSeatElsewhere(userId: string, roomId: string): Promise<Room | undefined> {
+    const live = (await seatsElsewhere(db(), userId, roomId)).find((s) => s.live);
+    return live && this.getRoomById(live.roomId);
   },
 
   /**

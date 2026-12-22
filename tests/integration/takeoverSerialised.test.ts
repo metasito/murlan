@@ -102,13 +102,13 @@ describe("two actions for one room in the same tick", () => {
       assert.equal(a.ok, true, "the first action was refused");
       assert.equal(b.ok, true, "the second action was refused");
       assert.equal(applies(roomId), 2, "an action was dropped rather than applied");
-      // What makes `applies` a count of actions: the restore itself sent the
-      // room nothing, because with both players online it armed no grace.
+      // What makes `applies` a count of actions: the one restore itself sent the
+      // room only the end-match tally, because with both players online it armed no grace.
       assert.equal(pending("disconnect", seatKey(roomId, "u1")) || pending("disconnect", seatKey(roomId, "u2")), false, "the restore armed a grace");
       assert.deepEqual(usersInLobbyGrace(roomId), []);
       assert.deepEqual(
         sent.filter((e) => "room" in e.to && e.to.room === roomId).map((e) => e.event),
-        ["game:turn_deadline", "game:turn_deadline"]
+        ["game:end_match_vote_state", "game:turn_deadline", "game:turn_deadline"]
       );
 
       clearRoomTimers(roomId);

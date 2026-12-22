@@ -33,6 +33,8 @@ function fakePort(opts: {
   creates?: RoomOpening[];
   connected?: boolean;
   held?: { ok: boolean; code?: string };
+  takeBack?: { ok: boolean; code?: string };
+  live?: unknown;
 }) {
   const calls: string[] = [];
   const room = opts.room === null ? undefined : { ...ROOM, ...opts.room };
@@ -62,6 +64,7 @@ function fakePort(opts: {
         calls.push(`claimRoomSeat ${id} ${u}${claimOpts.avoidBlocked ? " avoiding blocks" : ""}`);
         return opts.claims?.[id] ?? opts.claim ?? { ok: true, seatIndex: 1, room: { ...room, id }, released: [] };
       },
+      liveSeatElsewhere: async () => opts.live,
       updateRoomVisibility: async (id: string, visibility: string) => {
         calls.push(`updateRoomVisibility ${id} ${visibility}`);
       },
@@ -80,6 +83,10 @@ function fakePort(opts: {
       calls.push(`seat ${id}`);
       seats.set("s1", id);
       return true;
+    },
+    takeSeatBack: async (id: string) => {
+      calls.push(`takeSeatBack ${id}`);
+      return opts.takeBack ?? { ok: true };
     },
     connected: () => opts.connected ?? true,
     releasedElsewhere: async (released: { room: { id: string } }[]) => {
@@ -136,10 +143,37 @@ describe("room:join", () => {
     assert.deepEqual(calls, ["getRoomByCode ABCDEF"]);
   });
 
-  test("a room past waiting is GAME_ALREADY_STARTED", async () => {
-    const { port, calls } = fakePort({ room: { status: "playing" } });
-    assert.deepEqual(await joinRoomIntent(port, { code: "ABCDEF" }), told("GAME_ALREADY_STARTED"));
-    assert.deepEqual(calls.slice(1), []);
+  test("a room past waiting is GAME_ALREADY_STARTED to an account whose seat it is not", async () => {
+    for (const code of ["UNAUTHORIZED", "GAME_NOT_FOUND", "NO_LIVE_GAME", "SEAT_RELEASED"]) {
+      const { port, calls } = fakePort({ room: { status: "in_progress" }, takeBack: { ok: false, code } });
+      assert.deepEqual(await joinRoomIntent(port, { code: "ABCDEF" }), told("GAME_ALREADY_STARTED"));
+      assert.deepEqual(calls.slice(1), ["takeSeatBack room-1"]);
+    }
+  });
+
+  test("a room past waiting gives back the seat an account left there", async () => {
+    const { port, calls } = fakePort({ room: { status: "in_progress" } });
+    assert.deepEqual(await joinRoomIntent(port, { code: "ABCDEF" }), { ok: true });
+    assert.deepEqual(calls.slice(1), ["takeSeatBack room-1"]);
+  });
+
+  test("a seat another running match holds off is told so, and no answer from the table stays none", async () => {
+    for (const refusal of [told("SEATED_ELSEWHERE"), { ok: false, code: "TABLE_UNREACHABLE" }]) {
+      const { port } = fakePort({ room: { status: "in_progress" }, takeBack: refusal });
+      assert.deepEqual(await joinRoomIntent(port, { code: "ABCDEF" }), refusal);
+    }
+  });
+
+  test("a table that failed, or refused without words, is worded here; one never reached is worded by the client", async () => {
+    const silent = (code: string) => ({ ok: false as const, code });
+    for (const [answer, expected] of [
+      [silent("SERVER_ERROR"), told("SERVER_ERROR")],
+      [silent("SEATED_ELSEWHERE"), told("SEATED_ELSEWHERE")],
+      [silent("UNKNOWN_ACTION"), silent("UNKNOWN_ACTION")],
+    ] as const) {
+      const { port } = fakePort({ room: { status: "in_progress" }, takeBack: answer });
+      assert.deepEqual(await joinRoomIntent(port, { code: "ABCDEF" }), expected);
+    }
   });
 
   test("a refused seat claim returns its mapped code and joins nothing", async () => {
@@ -181,14 +215,15 @@ describe("a claim by an account seated in another room", () => {
     ["create", (port) => createRoomIntent(port, { gameMode: "free_for_all", maxPlayers: 4 })],
     ["join", (port) => joinRoomIntent(port, { code: "ABCDEF" })],
     ["quickmatch", (port) => quickmatchIntent(port, { gameMode: "free_for_all", maxPlayers: 4 })],
+    ["watch", (port) => spectateRoomIntent(port, { code: "ABCDEF" })],
   ];
 
-  test("is refused with the live table's identity, and takes and gives up nothing", async () => {
+  test("is refused with the live table's identity, and takes, watches and gives up nothing", async () => {
     for (const [name, way] of ways) {
-      const { port, calls } = fakePort({ claim: LIVE, creates: [LIVE], waiting: ["r1", "r2"] });
+      const { port, calls } = fakePort({ claim: LIVE, creates: [LIVE], waiting: ["r1", "r2"], live: LIVE.room });
       assert.deepEqual(await way(port), REFUSED_LIVE, name);
       assert.ok(calls.includes("seatHeld live-1"), `${name} never asked the table`);
-      assert.deepEqual(calls.filter((c) => /^(seat|leaveSeat|released) |claimRoomSeat r2/.test(c)), [], name);
+      assert.deepEqual(calls.filter((c) => /^(seat|spectate|leaveSeat|released) |claimRoomSeat r2/.test(c)), [], name);
     }
   });
 

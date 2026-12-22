@@ -19,7 +19,7 @@ import {
   announceReleasedElsewhere,
   announceRoomChanged,
 } from "./socketTable.ts";
-import { seatSocket, stopSpectating, unseatSocket } from "./seating.ts";
+import { seatSocket, stopSpectating, takeSeatBack, unseatSocket } from "./seating.ts";
 import { REJOIN_LIMIT } from "../../shared/rejoin.ts";
 import {
   type LobbyPort,
@@ -50,6 +50,7 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
       store: roomStore,
       watching: spectatorRoomMap,
       seat: (roomId) => seatSocket(rt, socket, userId, roomId),
+      takeSeatBack: (roomId) => takeSeatBack(rt, socket, userId, roomId),
       connected: () => socket.connected,
       releasedElsewhere: (released) => announceReleasedElsewhere(rt, userId, released),
       leaveSeat: (roomId) => handleSeatRelease(rt, roomId, userId, { socket, source: "leave" }),

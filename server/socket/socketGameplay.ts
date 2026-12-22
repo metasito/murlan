@@ -16,7 +16,7 @@ import { onEvent, type EventContext } from "./socketSafety.ts";
 import { socketRoomMap } from "../game/gameRoom.ts";
 import type { TableActionDraft } from "../game/tableActions.ts";
 import type { Outcome } from "../shared/refusal.ts";
-import { seatSocket } from "./seating.ts";
+import { takeSeatBack } from "./seating.ts";
 import { rejoinFailure } from "./rejoinFailure.ts";
 import { REJOIN_LIMIT } from "../../shared/rejoin.ts";
 import { countRejoin } from "../shared/metrics.ts";
@@ -65,16 +65,7 @@ export function registerGameplayHandlers({ rt, socket, userId }: HandlerContext)
       socket,
       "game:rejoin",
       GameRejoinSchema,
-      async ({ roomId }) => {
-        const seated = socketRoomMap.get(socket.id) === roomId;
-        const outcome = await rt.route({ kind: "rejoin", roomId, userId, connectedAt: socket.handshake.issued, seated });
-        if (!outcome.ok) return outcome;
-        // Only once the table has accepted them: a socket joined to a room it
-        // holds no seat at would receive every broadcast for that table.
-        await seatSocket(rt, socket, userId, roomId);
-        countRejoin("OK");
-        return outcome;
-      },
+      ({ roomId }) => takeSeatBack(rt, socket, userId, roomId),
       {
         ...REJOIN_LIMIT,
         // Every failure, a thrown handler's SERVER_ERROR included, resolves on

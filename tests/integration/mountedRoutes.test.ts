@@ -37,6 +37,7 @@ const PASS_THROUGH = new Set([
   "compression",
   "session",
   "refuseSourceMaps",
+  "precompressed",
   "serveStatic",
   "errorHandler",
 ]);

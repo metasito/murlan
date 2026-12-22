@@ -12,6 +12,7 @@ import type { TableRuntime } from "../../server/game/tableRuntime.ts";
 import { rehydrateGame } from "../../server/game/tableLifecycle.ts";
 import { announceRejoin } from "../../server/socket/socketTable.ts";
 import { applyOrForward } from "../../server/game/tableRouter.ts";
+import { vacateSeat } from "../../server/game/gameTurn.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
@@ -182,6 +183,27 @@ describe("the end-match vote, offered only after a vacancy, decided by unanimity
         ]
       );
     } finally {
+      activeGames.delete(ROOM);
+    }
+  });
+
+  test("a second player leaving empties the tally, and the room hears it", async (t) => {
+    useMemoryTableStores(t);
+    const { rt, emitted } = stubIo();
+    const game = baseGame({
+      gameState: midRoundOneVacated(),
+      playerMap: { 0: "alice", 2: "carl", 3: "dee" },
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
+    });
+    activeGames.set(ROOM, game);
+
+    try {
+      await vote(rt, "alice");
+      await vacateSeat(rt, ROOM, "dee");
+      const told = emitted.filter((e) => e.event === "game:end_match_vote_state").at(-1);
+      assert.deepEqual([told?.to, told?.payload], [{ room: ROOM }, { votes: [], total: 2 }]);
+    } finally {
+      clearRoomTimers(ROOM);
       activeGames.delete(ROOM);
     }
   });

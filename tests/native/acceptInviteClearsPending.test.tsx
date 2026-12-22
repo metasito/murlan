@@ -101,12 +101,14 @@ describe('accepting an invite', () => {
     await unmount();
   });
 
-  it('takes the invite off the list without declining the seat it holds', async () => {
+  it('leaves the list once its join is sent, without declining the seat it holds', async () => {
     serverHas([{ fromUsername: 'ana', roomCode: 'ABC123' }]);
     const { result, unmount } = await mount();
     expect(result.current.invites).toHaveLength(1);
 
     await act(async () => result.current.accept('ABC123'));
+    expect(result.current.invites).toHaveLength(1);
+    await act(async () => result.current.hide('ABC123'));
 
     expect(result.current.invites).toEqual([]);
     expect(httpRequests().filter((r) => r.method === 'DELETE' && r.path === '/api/friends/invites/ABC123')).toEqual([]);
@@ -114,7 +116,7 @@ describe('accepting an invite', () => {
     await unmount();
   });
 
-  it('keeps an accepted invite off the list when a refetch still returns its row', async () => {
+  it('keeps an invite being joined off the list when a refetch still returns its row', async () => {
     const row = { fromUsername: 'ana', roomCode: 'ABC123' };
     serverHas([row]);
     const { result, unmount } = await mount();
@@ -124,7 +126,7 @@ describe('accepting an invite', () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
 
-    await act(async () => result.current.accept('ABC123'));
+    await act(async () => result.current.hide('ABC123'));
     await serverStillReturnsRow();
     expect(result.current.invites).toEqual([]);
 
@@ -172,7 +174,7 @@ describe('hidden invites across accounts', () => {
     await act(async () => {
       serverHas([{ fromUsername: 'cleo', roomCode: 'XYZ789' }]);
     });
-    await act(async () => result.current.accept('XYZ789'));
+    await act(async () => result.current.hide('XYZ789'));
     expect(result.current.invites).toEqual([]);
 
     await act(async () => decline.reject(new Error('unauthorized')));
@@ -185,7 +187,7 @@ describe('hidden invites across accounts', () => {
     const row = { fromUsername: 'ana', roomCode: 'ABC123' };
     serverHas([row]);
     const { result, signIn, signOut, unmount } = await mount();
-    await act(async () => result.current.accept('ABC123'));
+    await act(async () => result.current.hide('ABC123'));
 
     await signOut();
     await signIn(ANA);
@@ -198,15 +200,17 @@ describe('hidden invites across accounts', () => {
     await unmount();
   });
 
-  it('hides an invite accepted by a child in the commit that signs the account in', async () => {
+  it('hides an invite for a child that asks in the commit that signs the account in', async () => {
     serverHas([{ fromUsername: 'cleo', roomCode: 'XYZ789' }]);
     const { result, signIn, unmount } = await mountHook(() => {
       const invites = useInvites();
-      const { accept } = invites;
+      const { accept, hide } = invites;
       const signedIn = useAuth().user !== null;
       React.useEffect(() => {
-        if (signedIn) accept('XYZ789');
-      }, [signedIn, accept]);
+        if (!signedIn) return;
+        accept('XYZ789');
+        hide('XYZ789');
+      }, [signedIn, accept, hide]);
       return invites;
     }, null);
 
@@ -271,8 +275,11 @@ describe('accepting from the friends screen', () => {
 
     await fireEvent.press(screen.getByLabelText(/join ana/i));
     expect(joins()).toEqual([]);
+    const listed = () => seen.current?.invites.map((i) => i.roomCode);
+    expect(listed()).toEqual(['ABC123']);
 
     await act(async () => socket.open());
+    expect(listed()).toEqual([]);
     await answerJoin({ ok: true });
     await act(async () => socket.open());
 

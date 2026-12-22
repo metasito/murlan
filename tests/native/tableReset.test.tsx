@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act } from '@testing-library/react-native';
 
 import { aThreePlayed, seat, state } from '../support/game';
-import { ACTIVE_ROOM_KEY } from '@/lib/storageKeys';
+import { ACTIVE_ROOM_KEY, WAITING_ROOM_KEY } from '@/lib/storageKeys';
 import { renderAppHook } from './harness/renderApp';
 import { room, roundOver, wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
@@ -148,6 +148,19 @@ describe('the listener effect', () => {
   });
 });
 
+it('keeps the end-match tally a state repeats, so a move wakes none of its readers', async () => {
+  const { result, unmount } = await mount();
+  const tally = async (votes: string[], total: number) => {
+    await live.deliver('game:end_match_vote_state', { votes, total });
+    return result.current.endMatchVoteState;
+  };
+  const first = await tally(['u1'], 3);
+  expect(await tally(['u1'], 3)).toBe(first);
+  expect(await tally(['u1'], 2)).toEqual({ votes: ['u1'], total: 2 });
+  expect(await tally([], 2)).toEqual({ votes: [], total: 2 });
+  await unmount();
+});
+
 describe('a room:error while a lobby rejoin is outstanding', () => {
   async function inALobbyRejoining(result: { current: OnlineGameContextValue }) {
     await live.deliver('room:state', room({ roomId: 'R1', code: 'ABCDEF', hostUserId: userId, maxPlayers: 2, players: seated() }));
@@ -175,12 +188,28 @@ describe('a room:error while a lobby rejoin is outstanding', () => {
     await unmount();
   });
 
+  it.each([
+    ['NOT_IN_ROOM', false],
+    ['ROOM_NOT_FOUND', false],
+    ['GAME_ALREADY_STARTED', true],
+  ])('of a room only the last visit held, refused %s: told %s', async (code, told) => {
+    await AsyncStorage.setItem(WAITING_ROOM_KEY, 'ABCDEF');
+    const { result, unmount } = await mount();
+    expect(emitted()).toContainEqual({ event: 'room:rejoin', payload: expect.objectContaining({ code: 'ABCDEF' }) });
+
+    await live.deliver('room:error', { code, message: code });
+    expect(result.current.error !== null).toBe(told);
+    expect(await AsyncStorage.getItem(WAITING_ROOM_KEY)).toBeNull();
+    await unmount();
+  });
+
   it('answers a join sent since, which cancelled the rejoin, and resets nothing', async () => {
     const { result, unmount } = await mount();
     await inALobbyRejoining(result);
     await act(async () => {
       void result.current.joinRoom('WXYZAB');
     });
+    await act(async () => result.current.leaveSeatElsewhere());
     const { error: _before, ...before } = dataOf(result.current);
 
     await live.deliver('room:error', { code: 'ROOM_FULL', message: 'Room is full' });

@@ -80,9 +80,9 @@ test("a deal clears the room's other timers and arms the new round's first turn"
   assert.equal(pending("bot", ROOM), true, "nobody was set to play the opening turn");
 });
 
-test("a deal leaves no walkout, weak seat or end-match vote of the last round standing", async () => {
+test("a deal leaves no walkout, weak seat or end-match vote of the last round standing, and the room hears it", async () => {
   restoreClock = installClock(fakeClock());
-  const { rt } = recordingRuntime();
+  const { rt, sent } = recordingRuntime();
   const game = onlineTable({
     roomId: ROOM,
     gameState: startRound(SEATS, "free_for_all"),
@@ -97,4 +97,6 @@ test("a deal leaves no walkout, weak seat or end-match vote of the last round st
   assert.equal(game.weakSeats.size, 0);
   assert.equal(game.abandonedSeats.size, 0);
   assert.equal(game.endMatchVotes.size, 0);
+  const tallies = sent.filter((e) => e.event === "game:end_match_vote_state");
+  assert.deepEqual(tallies.map((e) => [e.to, (e.payload as { votes: string[] }).votes]), [[{ room: ROOM }, []]]);
 });
