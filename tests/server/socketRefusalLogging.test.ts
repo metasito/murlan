@@ -21,6 +21,9 @@ import { logger } from "../../server/shared/logger.ts";
 import { OK, refuse } from "../../server/shared/refusal.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
+import { idFor } from "../helpers/idFor.ts";
+
+const ROOM = idFor("room");
 
 interface Recorded {
   level: string;
@@ -84,8 +87,8 @@ describe("onEvent leaves every refusal in the log", () => {
       windowMs: 60_000,
     });
 
-    assert.deepEqual(await socket.send("game:rejoin", { roomId: "r1" }), { ok: true });
-    assert.deepEqual(await socket.send("game:rejoin", { roomId: "r1" }), {
+    assert.deepEqual(await socket.send("game:rejoin", { roomId: ROOM }), { ok: true });
+    assert.deepEqual(await socket.send("game:rejoin", { roomId: ROOM }), {
       ok: false,
       code: "RATE_LIMITED",
     });
@@ -105,7 +108,7 @@ describe("onEvent leaves every refusal in the log", () => {
       windowMs: 60_000,
     });
 
-    for (let i = 0; i < 200; i++) await socket.send("game:rejoin", { roomId: "r1" });
+    for (let i = 0; i < 200; i++) await socket.send("game:rejoin", { roomId: ROOM });
 
     assert.equal(
       lines.filter((l) => l.fields.code === "RATE_LIMITED").length,
@@ -124,11 +127,11 @@ describe("onEvent leaves every refusal in the log", () => {
       windowMs: 200,
     });
 
-    await socket.send("game:rejoin", { roomId: "r1" });
-    await socket.send("game:rejoin", { roomId: "r1" });
+    await socket.send("game:rejoin", { roomId: ROOM });
+    await socket.send("game:rejoin", { roomId: ROOM });
     clock.advance(200);
-    await socket.send("game:rejoin", { roomId: "r1" });
-    await socket.send("game:rejoin", { roomId: "r1" });
+    await socket.send("game:rejoin", { roomId: ROOM });
+    await socket.send("game:rejoin", { roomId: ROOM });
 
     assert.equal(lines.filter((l) => l.fields.code === "RATE_LIMITED").length, 2);
   });
@@ -140,7 +143,7 @@ describe("onEvent leaves every refusal in the log", () => {
       code: "NOT_AT_A_TABLE",
     }));
 
-    assert.deepEqual(await socket.send("game:rejoin", { roomId: "r1" }), {
+    assert.deepEqual(await socket.send("game:rejoin", { roomId: ROOM }), {
       ok: false,
       code: "NOT_AT_A_TABLE",
     });
@@ -202,7 +205,7 @@ describe("onEvent leaves every refusal in the log", () => {
       throw new Error("boom");
     });
 
-    assert.deepEqual(await socket.send("game:rejoin", { roomId: "r1" }), {
+    assert.deepEqual(await socket.send("game:rejoin", { roomId: ROOM }), {
       ok: false,
       code: "SERVER_ERROR",
     });
@@ -220,13 +223,13 @@ describe("onEvent leaves every refusal in the log", () => {
       code: "UNAUTHORIZED",
     }));
 
-    await socket.send("game:rejoin", { roomId: "table-7" });
+    await socket.send("game:rejoin", { roomId: ROOM });
 
     const refusal = lines.find((l) => l.fields.code === "UNAUTHORIZED");
     assert.ok(refusal);
     assert.deepEqual(
       refusal.fields.payload,
-      { roomId: "table-7" },
+      { roomId: ROOM },
       "which table was refused is the first thing anyone reading this asks"
     );
   });
@@ -238,7 +241,7 @@ describe("onEvent leaves every refusal in the log", () => {
       windowMs: 60_000,
     });
 
-    assert.deepEqual(await socket.send("game:rejoin", { roomId: "r1" }), { ok: true });
+    assert.deepEqual(await socket.send("game:rejoin", { roomId: ROOM }), { ok: true });
     assert.deepEqual(lines, []);
   });
 });
