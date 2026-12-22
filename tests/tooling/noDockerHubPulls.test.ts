@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { cacheName } from "../../scripts/dockerEngine.mjs";
 import { blankComments } from "../helpers/sourceScan.ts";
 import { trackedFiles } from "../helpers/trackedFiles.ts";
+import { workflowFiles, loadWorkflow, type Workflow } from "../helpers/workflow.ts";
+import { outputFromManifest } from "../helpers/workflowOutput.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
@@ -364,9 +366,21 @@ describe("no CI job pulls an image from Docker Hub", () => {
     assert.deepEqual(imageRefs("w.yml", "  # image: postgres:16\n"), []);
   });
 
+  const manifest = JSON.parse(read("deploy/runtime.json"));
+  const pulledAs = (workflow: Workflow, ref: string) =>
+    Object.keys(workflow.jobs).map((job) => outputFromManifest(workflow, job, ref, manifest)).find((image) => image !== undefined) ?? ref;
+  const workflows = new Map(workflowFiles().map((name) => [`.github/workflows/${name}`, loadWorkflow(name)]));
   const found = scannedFiles().flatMap((file) =>
-    imageRefs(file, read(file)).map((ref) => ({ file, ref })),
+    imageRefs(file, read(file)).map((ref) => ({ file, ref: ref.startsWith("${{ needs.") ? pulledAs(workflows.get(file)!, ref) : ref })),
   );
+
+  test("an image a workflow reads from the manifest is judged as the image it is", () => {
+    const run = `node -p '"image=" + JSON.parse(require("fs").readFileSync("deploy/runtime.json")).postgresImage' >> "$GITHUB_OUTPUT"`;
+    const ref = "${{ needs.scope.outputs.image }}";
+    const workflow = { on: {}, jobs: { scope: { outputs: { image: "${{ steps.pg.outputs.image }}" }, steps: [{ id: "pg", run }] }, verify: { needs: "scope" } } };
+    assert.equal(pulledAs(workflow, ref), manifest.postgresImage);
+    assert.deepEqual(hubPulls([{ file: "w.yml", ref: pulledAs({ on: {}, jobs: { verify: {} } }, ref) }], []), [`w.yml: ${ref}`]);
+  });
 
   test("the scan finds the images CI actually pulls", () => {
     const count = (file: string) => found.filter((f) => f.file === file).length;
