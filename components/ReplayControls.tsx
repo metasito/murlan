@@ -103,6 +103,7 @@ function ScrubBar({
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       onStartShouldSetResponder={() => true}
       onMoveShouldSetResponder={() => true}
+      onResponderTerminationRequest={() => false}
       onResponderGrant={scrubTo}
       onResponderMove={scrubTo}
       // Adjustable rather than a bare view: a scrubber that answers only to a

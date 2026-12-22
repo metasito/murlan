@@ -1,6 +1,7 @@
 // tests/e2e/tableCanvases.spec.ts — the Skia table holds one WebGL context, the felt's: each one more is
 // a full-viewport redraw a frame (#1988 item 8). No other canvas lies over the table to draw the cards'
 // contacts, under any name or renderer; which view draws each contact is `cardContact.ts`'s `contactOnFelt`.
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import type { TraceFrame } from "../../lib/e2eTrace";
 import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
@@ -61,6 +62,20 @@ test("the Skia table draws on one WebGL context, the felt's, and a play in fligh
   expect(await live()).toEqual(rest);
 });
 
+const WIDTH = 874;
+
+/** Resizes the window `times` times, each once the felt has drawn at the size before. */
+async function resizeAgainAndAgain(page: Page, times: number) {
+  for (let i = 1; i <= times; i++) {
+    const before = await page.evaluate(() => (window as unknown as { murlanTrace: { frames: TraceFrame[] } }).murlanTrace.frames.at(-1)?.feltK);
+    await page.setViewportSize({ width: WIDTH + 12 * i, height: Math.round(((WIDTH + 12 * i) * 402) / WIDTH) });
+    await page.waitForFunction((k) => {
+      const last = (window as unknown as { murlanTrace: { frames: TraceFrame[] } }).murlanTrace.frames.at(-1);
+      return last?.felt === "skia" && last.feltK !== k;
+    }, before);
+  }
+}
+
 /** More resizes than Chromium keeps WebGL contexts live (16), so a context opened per bake loses one. */
 const RESIZES = 20;
 
@@ -81,20 +96,36 @@ test("resizing the window again and again bakes the felt on one offscreen contex
     window.addEventListener("webglcontextlost", (e) => lost.push((e.target as Element).closest("[data-testid]")?.getAttribute("data-testid") ?? "(no testid)"), true);
     (window as unknown as { murlanBakeContexts: () => { offscreen: number; lost: string[] } }).murlanBakeContexts = () => ({ offscreen: offscreen.size, lost });
   });
-  const width = 874;
-  await page.setViewportSize({ width, height: 402 });
+  await page.setViewportSize({ width: WIDTH, height: 402 });
   await resumeSaved(page, baseURL!, offlineSave({ seats: 2 }));
   await untilSkiaFelt(page);
-  for (let i = 1; i <= RESIZES; i++) {
-    const before = await page.evaluate(() => (window as unknown as { murlanTrace: { frames: TraceFrame[] } }).murlanTrace.frames.at(-1)?.feltK);
-    await page.setViewportSize({ width: width + 12 * i, height: Math.round(((width + 12 * i) * 402) / 874) });
-    await page.waitForFunction((k) => {
-      const last = (window as unknown as { murlanTrace: { frames: TraceFrame[] } }).murlanTrace.frames.at(-1);
-      return last?.felt === "skia" && last.feltK !== k;
-    }, before);
-  }
+  await resizeAgainAndAgain(page, RESIZES);
   expect(await page.evaluate(() => (window as unknown as { murlanBakeContexts: () => { offscreen: number; lost: string[] } }).murlanBakeContexts())).toEqual({
     offscreen: 1,
     lost: [],
   });
+});
+
+/** A task of React's scheduler this late lands several frames after the page's own commit, as on a loaded machine. */
+const LATE_MS = 120;
+
+test("a canvas whose commit is late draws no image the felt has freed", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await skiaOnSoftware(page);
+  await page.addInitScript(() => {
+    const post = MessagePort.prototype.postMessage as (this: MessagePort, ...a: unknown[]) => void;
+    const late = window as unknown as { murlanLateMs?: number; murlanLatePosts?: number };
+    MessagePort.prototype.postMessage = function (this: MessagePort, ...args: unknown[]) {
+      if (!late.murlanLateMs) return post.apply(this, args);
+      late.murlanLatePosts = (late.murlanLatePosts ?? 0) + 1;
+      setTimeout(() => post.apply(this, args), late.murlanLateMs);
+    } as typeof MessagePort.prototype.postMessage;
+  });
+  await page.setViewportSize({ width: WIDTH, height: 402 });
+  await resumeSaved(page, baseURL!, offlineSave({ seats: 2 }));
+  await untilSkiaFelt(page);
+  await page.waitForFunction(() => (window as unknown as { murlanTrace: { frames: TraceFrame[] } }).murlanTrace.frames.at(-1)?.lamp?.rested === true, undefined, { timeout: 60_000 });
+  await page.evaluate((ms) => void ((window as unknown as { murlanLateMs: number }).murlanLateMs = ms), LATE_MS);
+  await resizeAgainAndAgain(page, 6);
+  expect(await page.evaluate(() => (window as unknown as { murlanLatePosts?: number }).murlanLatePosts ?? 0), "tasks of React's scheduler held back").toBeGreaterThan(6);
 });

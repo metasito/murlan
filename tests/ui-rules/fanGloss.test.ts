@@ -44,7 +44,7 @@ function after(s: Lamp, frames: number): Lamp {
 /** The spot as the compositor draws it: its pose at the centre of the sway and the slide, a card turned 0 so the slide is in the card's own axes. */
 function slid(track: EndTrack, s: Lamp, sec: number) {
   const pose = spotPose(endLamp(s, 0), BACK.placed, BACK.box);
-  const slide = spotSlide(track.sway, { a: spotPose(endLamp(s, -SWAY), BACK.placed, BACK.box), b: spotPose(endLamp(s, SWAY), BACK.placed, BACK.box), centre: pose }, S, 0);
+  const slide = spotSlide(track, { a: spotPose(endLamp(s, -SWAY), BACK.placed, BACK.box), b: spotPose(endLamp(s, SWAY), BACK.placed, BACK.box), centre: pose }, S, 0);
   const dx = valueAt(slide as Frames, track.duration, sec, (f) => (f.transform as Record<string, number>[]).find((m) => "translateX" in m)!.translateX!);
   return { x: pose.x + dx / S, y: pose.y, alpha: pose.alpha };
 }
@@ -109,11 +109,33 @@ describe("the spot slides along the lamp's sway, as the mockup's one spot", () =
   });
 });
 
+describe("a held gloss track", () => {
+  test("is affine in the sway, so its two ends and the step table between them are its every value", () => {
+    const start = resting();
+    const track = endTrack(start.ph, start.t, true);
+    const spots = { a: spotPose(endLamp(start, -SWAY), BACK.placed, BACK.box), b: spotPose(endLamp(start, SWAY), BACK.placed, BACK.box), centre: spotPose(endLamp(start, 0), BACK.placed, BACK.box) };
+    const moved = (f: Record<string, unknown>) => (f.transform as Record<string, number>[]).map((m) => Object.values(m)[0]!);
+    const numbers = (f: Record<string, unknown>) => ("transform" in f ? moved(f) : [f.opacity as number]);
+    for (const along of [(t: Pick<EndTrack, "sway" | "steps">) => fadeA(t), (t: Pick<EndTrack, "sway" | "steps">) => spotSlide(t, spots, S, BACK.placed.rot)]) {
+      const held = along(track) as Frames;
+      assert.deepEqual(Object.keys(held), ["0%", "100%"]);
+      assert.equal(held["0%"]!.animationTimingFunction, track.steps);
+      const [from, to] = [numbers(held["0%"]!), numbers(held["100%"]!)];
+      const linear = Object.values(along({ sway: track.sway, steps: undefined }) as Frames);
+      assert.ok(linear.length > 100);
+      linear.forEach((frame, i) => {
+        const w = 0.5 + 0.5 * track.sway[i]!;
+        numbers(frame).forEach((v, k) => assert.ok(Math.abs(v - (from[k]! + w * (to[k]! - from[k]!))) < 1e-9, `stop ${i}`));
+      });
+    }
+  });
+});
+
 describe("the streak pair", () => {
   test("the fades are the felt's lean, and sum to one", () => {
     const start = resting();
     const track = bakedFrom(start);
-    const a = fadeA(track.sway) as Frames;
+    const a = fadeA(track) as Frames;
     for (let n = 0; n < 1800; n += 37) {
       const sec = n * FRAME;
       const live = after(start, n);
@@ -214,6 +236,28 @@ describe("the gloss is the felt's while the lamp rests", () => {
       tracks.follow(s);
     }
     assert.equal(taken, 1, "taken once for the move, not every frame of it");
+  });
+
+  test("a lamp that leaves its rest tells the fans and changes nothing they bake from; its settle does", () => {
+    const s = restingLamp([200, 300, 1]);
+    const value = <T,>(v: T) => ({ value: v, get: () => v }) as never;
+    const tracks = createGlossTracks({ now: () => s, clock: () => s.t }, { rest: value(restLight(s)), light: value(restLight(s)), ends: value(0) }, s);
+    let told = 0;
+    tracks.subscribe(() => void (told += 1));
+    const rested = tracks.get();
+    lampControls.setTarget(s, [700, 120, 1], false);
+    stepLamp(s, FRAME, false);
+    tracks.follow(s);
+    assert.equal(tracks.live(), true);
+    assert.equal(told, 1, "told that the backs draw their own");
+    assert.equal(tracks.get(), rested, "a gloss no one sees is not baked again");
+    for (let n = 0; n < 60 * 25; n++) {
+      stepLamp(s, FRAME, false);
+      tracks.follow(s);
+    }
+    assert.equal(told, 2);
+    assert.notEqual(tracks.get(), rested);
+    assert.equal(tracks.get().tx, 700, "baked where the lamp settled");
   });
 
   test("the step the gloss holds still for is no more than the 2 pt the fan glide spec checks", () => {

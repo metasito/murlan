@@ -78,6 +78,9 @@ export const AMBIENT_HZ = 30;
 /** A timing function that holds a keyframe's value for `steps` frames of its segment, where the browser composites it: Chromium (Edge, Opera and WebViews carry its token) does; WebKit runs `steps()` on the main thread every frame and Firefox is unmeasured, so there, on native and on a server render it is undefined and the track stays linear. */
 export const ambientHold: ((steps: number) => CSSAnimationTimingFunction) | undefined = CHROMIUM ? (n) => (n === 1 ? "step-end" : steps(n, "jump-end")) : undefined;
 
+/** Whether a whole track may hold its values by one `linear()` table: where `ambientHold` holds, but for a Chromium older than the function (113), whose tracks stay linear between keyframes. */
+export const ambientSteps = CHROMIUM && CSS.supports("animation-timing-function", "linear(0, 1)");
+
 const FRAME_SAMPLES = 16;
 let frameMs = 1000 / 60;
 
