@@ -50,9 +50,6 @@ async function playARound() {
     'game:round_over',
     roundOver({ ...dealt, finishingOrder: ['player_0', 'player_1'] }, { player_0: 3 }, {
       totals: { player_0: 8 },
-      matchOver: true,
-      matchContinues: false,
-      matchWinnerIds: ['player_0'],
       ratingDeltas: { [userId]: 14 },
       ratingsAfter: { [userId]: { rating: 1014, rounds: 3 } },
     })

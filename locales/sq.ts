@@ -87,6 +87,7 @@ export const sq: Record<keyof typeof en, string> = {
   "server.GAME_ALREADY_STARTED": "Ndeshja ka filluar tashmë",
   "server.ROOM_FULL": "Dhoma është plot",
   "server.SEAT_HELD": "Çdo vend i lirë është i rezervuar për një mik",
+  "server.SEATED_ELSEWHERE": "Ke ende një vend në një tavolinë tjetër",
   "server.ALREADY_IN_ROOM": "Je tashmë në dhomë",
   "server.NOT_IN_ROOM": "Nuk je në këtë dhomë",
   "server.NOT_HOST": "Vetëm pritësi mund ta ndryshojë këtë",
@@ -517,6 +518,9 @@ export const sq: Record<keyof typeof en, string> = {
   "onlineGame.quitConfirmTitle": "Të largohesh nga ndeshja?",
   "onlineGame.quitConfirmBody": "Do të largohesh vërtet nga ndeshja në vazhdim?",
   "onlineGame.quitConfirmConfirm": "Largohu",
+  "onlineGame.seatElsewhereTitle": "Ke ende një vend",
+  "onlineGame.seatElsewhereBody": "Ndeshja jote në një tavolinë tjetër vazhdon ende. Kthehu te ajo, ose largohu përfundimisht para se të zësh një vend të ri.",
+  "onlineGame.seatElsewhereLeave": "Largohu nga ajo ndeshje",
 
   // ----------------------------------------------------------------- replay.*
   "replay.title": "Replay",

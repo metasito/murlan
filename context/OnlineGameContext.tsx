@@ -149,6 +149,13 @@ interface OnlineGameContextValue {
   /** Whether a table's state has arrived: `gameState !== null`, without waking on every move. */
   hasGame: boolean;
   leaveRoom: () => void;
+  /** The table of the running match that had the server refuse a new seat, until one of the three below answers it. */
+  seatElsewhere: string | null;
+  /** Goes back to that table. */
+  returnToSeat: () => void;
+  /** Gives that seat up for good, and asks again for the seat it refused. */
+  leaveSeatElsewhere: () => void;
+  dismissSeatElsewhere: () => void;
   /** Settles false only when the request provably never left the device; true when the server may be matching. */
   quickmatch: (maxPlayers: number, gameMode: "free_for_all" | "teams") => Promise<boolean>;
   /** Host-only: whether the matcher may seat strangers into the empty seats. */
@@ -222,6 +229,10 @@ type RoomSlice = Pick<
   | "joinRoom"
   | "spectateRoom"
   | "leaveRoom"
+  | "seatElsewhere"
+  | "returnToSeat"
+  | "leaveSeatElsewhere"
+  | "dismissSeatElsewhere"
   | "quickmatch"
   | "setRoomVisibility"
   | "startGame"
@@ -340,6 +351,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   } = useExchangeAnnouncement(gameState?.exchangePhase !== undefined);
   const [reconnectNotice, setReconnectNotice] = useState<ReconnectNotice | null>(null);
   const [isSpectator, setIsSpectator] = useState(false);
+  const [seatElsewhere, setSeatElsewhere] = useState<string | null>(null);
+  /** The last request for a seat, sent again once the seat that refused it is given up. */
+  const seatRequestRef = useRef<(() => void) | null>(null);
 
   const roomRef = useRef<RoomState | null>(null);
   const gameStateRef = useRef<WireGameState | null>(null);
@@ -407,6 +421,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     setTurnDeadline(NO_TURN_DEADLINE);
     deadlineOrderRef.current = null;
     setIsSpectator(false);
+    setSeatElsewhere(null);
+    seatRequestRef.current = null;
     setPlayerLeft(false);
     setRejoinFailed(false);
     setLeftTable(null);
@@ -489,6 +505,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       // which releases nothing — the seat stays occupied and keeps being dealt.
       setIsSpectator(false);
       if (reading !== "told") refuse(payload);
+      if (payload.code === "SEATED_ELSEWHERE" && typeof payload.params?.roomId === "string") {
+        setSeatElsewhere(payload.params.roomId);
+      }
     };
 
     const onGameState = (
@@ -836,7 +855,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     setIsSpectator(false);
     setError(null);
     rejoin.cancelLobby();
-    deliver("room:create", { gameMode, maxPlayers }, { retry: false });
+    const request = () => deliver("room:create", { gameMode, maxPlayers }, { retry: false });
+    seatRequestRef.current = request;
+    request();
   }, [deliver, rejoin]);
 
   const joinRoom = useCallback((input: string) => {
@@ -850,7 +871,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     // table it was about and hides this join's own answer behind it.
     setError(null);
     rejoin.cancelLobby();
-    return deliver("room:join", { code }, { retry: false });
+    const request = () => deliver("room:join", { code }, { retry: false });
+    seatRequestRef.current = request;
+    return request();
   }, [deliver, rejoin]);
 
   const spectateRoom = useCallback(
@@ -875,6 +898,30 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     resetTable();
   }, [deliver, isSpectator, resetTable]);
 
+  const dismissSeatElsewhere = useCallback(() => setSeatElsewhere(null), []);
+
+  const returnToSeat = useCallback(() => {
+    if (seatElsewhere === null) return;
+    setSeatElsewhere(null);
+    setError(null);
+    rejoin.hold({ roomId: seatElsewhere });
+    rejoin.attempt();
+  }, [seatElsewhere, rejoin]);
+
+  const leaveSeatElsewhere = useCallback(() => {
+    if (seatElsewhere === null) return;
+    const request = seatRequestRef.current;
+    if (roomRef.current?.roomId === seatElsewhere) resetTable();
+    else rejoin.hold({ roomId: null });
+    setSeatElsewhere(null);
+    setError(null);
+    seatRequestRef.current = request;
+    void deliver("room:leave", { roomId: seatElsewhere }).then(({ ok }) => {
+      // A request replaced or cancelled while the leave was out is no longer wanted.
+      if (ok && request !== null && seatRequestRef.current === request) request();
+    });
+  }, [seatElsewhere, rejoin, resetTable, deliver]);
+
   const quickmatch = useCallback((maxPlayers: number, gameMode: "free_for_all" | "teams") => {
     setEntrySource("quickmatch");
     setRejoinFailed(false);
@@ -884,7 +931,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     const offline = !socket?.connected;
     // socket.io holds an emit made offline and drops it when its ack times out, unless a connection came first;
     // an ack that timed out on a live connection may answer a request the server already seated.
-    return deliver("room:quickmatch", { maxPlayers, gameMode }, { retry: false }).then(
+    const request = () => deliver("room:quickmatch", { maxPlayers, gameMode }, { retry: false });
+    seatRequestRef.current = request;
+    return request().then(
       (outcome) => !(undelivered(outcome) && offline && !socket?.connected)
     );
   }, [deliver, rejoin, socket]);
@@ -980,11 +1029,15 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       joinRoom,
       spectateRoom,
       leaveRoom,
+      seatElsewhere,
+      returnToSeat,
+      leaveSeatElsewhere,
+      dismissSeatElsewhere,
       quickmatch,
       setRoomVisibility,
       startGame,
     }),
-    [room, entrySource, isSpectator, hasGame, createRoom, joinRoom, spectateRoom, leaveRoom, quickmatch, setRoomVisibility, startGame]
+    [room, entrySource, isSpectator, hasGame, createRoom, joinRoom, spectateRoom, leaveRoom, seatElsewhere, returnToSeat, leaveSeatElsewhere, dismissSeatElsewhere, quickmatch, setRoomVisibility, startGame]
   );
 
   const tableValue = useMemo(
