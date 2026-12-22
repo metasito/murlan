@@ -26,8 +26,8 @@ import { useIsLandscape } from "@/lib/device/orientation";
 /** Gold, silver and bronze for the top three; everyone else takes the plain ink. */
 const RANK_COLORS = [Colors.podiumGold, Colors.podiumSilver, Colors.podiumBronze];
 
-const RANK_W = 28;
-const RATING_MIN_W = 52;
+const RANK_W = 22;
+const RATING_MIN_W = 40;
 const ASIDE_W = 260;
 
 export default function LeaderboardScreen() {
@@ -76,7 +76,7 @@ export default function LeaderboardScreen() {
         {standing}
 
         <MenuCard padding="sm" width={isLandscape ? "auto" : "100%"} style={isLandscape ? styles.boardCardLandscape : styles.boardCard}>
-          <View testID="ladder-board" style={styles.board}>
+          <View testID="ladder-board">
             {boardQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
 
             {boardQuery.isError && (
@@ -174,7 +174,6 @@ const styles = StyleSheet.create({
   scope: { marginBottom: Spacing.md },
   boardCard: { marginBottom: Spacing.sm },
   boardCardLandscape: { ...takesSlack, marginBottom: Spacing.sm, flexShrink: 1 },
-  board: { paddingHorizontal: Spacing.xs },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -183,7 +182,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
   },
   rowSelf: { backgroundColor: Colors.goldMuted },
-  rowText: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
+  rowText: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   rank: {
     fontFamily: Font.rajdhaniBold,
     fontSize: FontSize.lg,

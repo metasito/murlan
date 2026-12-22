@@ -35,7 +35,8 @@ export default function OnlineLayout() {
     <OnlineGameProvider userId={user.id}>
       <FollowTable />
       <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
-        <Stack.Screen name="index" />
+        {/* An invite opened from any screen brings the one lobby forward, never a second. */}
+        <Stack.Screen name="index" dangerouslySingular />
         <Stack.Screen name="room" />
         <Stack.Screen name="game" options={{ animation: "slide_from_bottom" }} />
         <Stack.Screen name="friends" />

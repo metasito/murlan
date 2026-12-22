@@ -3,9 +3,12 @@
 // can say it: `react-test-renderer` runs no flexbox.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { driveGameToCompletion } from "./helpers/bot";
-import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
+import { offlineSave, resumeOnVirtualClock, resumeSaved } from "./helpers/offlineSeed";
+import { playLowest } from "./helpers/seededTables";
+import { HAND_CARD_BOXES } from "./helpers/selectors";
 import { atRest } from "./helpers/settle";
+import { installVirtualClock, STEP_MS, stepFrames, stepUntil } from "./helpers/virtualClock";
+import { ROUND_STEPS, roundResultDealMs } from "../../lib/timeline/roundEnding";
 
 type Box = { x: number; y: number; width: number; height: number };
 const PHONES = [
@@ -69,6 +72,19 @@ const ENDINGS = [
   { outcome: "loss", turn: 3, holding: [["4_diamonds", "8_diamonds", "10_hearts", "Q_diamonds"], ["2_hearts"], ["A_hearts"], ["K_clubs"]], medals: 3, trophy: 0 },
 ];
 const ENDING_SIZES = [{ width: 874, height: 402 }, ...PHONES.slice(1), { width: 1180, height: 820 }];
+const SEED = 1255;
+/** From the result showing to its standings open and re-ranked, and what a resize then gets of the clock: together inside the result's hold, which deals the next round. */
+const PAID_OUT = Math.ceil((ROUND_STEPS.close - ROUND_STEPS.open) / STEP_MS);
+const RELAID = 20;
+if ((PAID_OUT + ENDING_SIZES.length * RELAID) * STEP_MS > roundResultDealMs(false) / 2) throw new Error("the ending's frames near the next deal");
+
+/** The table laid out again at `vp`, the clock held but for `RELAID` frames: a `ResizeObserver` reports in real time, the styles it moves only on a frame. */
+async function resizeTo(page: Page, vp: { width: number; height: number }) {
+  await page.setViewportSize(vp);
+  await atRest(page, '[data-testid="game-table"]');
+  await stepFrames(page, RELAID);
+  await atRest(page, '[data-testid="game-table"]');
+}
 
 /** Every frame of the ending: what the result or the standings, as drawn, came to touch. */
 function watchEnding(page: Page) {
@@ -106,16 +122,21 @@ for (const { outcome, turn, holding, medals, trophy } of ENDINGS) {
   test(`a round's ${outcome}: the result, the standings, the medals, the pile and the turn chip stay clear of one another`, async ({ page, baseURL }) => {
     test.setTimeout(3 * 60_000);
     await page.setViewportSize(ENDING_SIZES[0]);
+    await installVirtualClock(page, SEED);
     await watchEnding(page);
-    await resumeSaved(page, baseURL!, offlineSave({ seats: 4, length: "match", turn, holding }));
+    await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 4, length: "match", turn, holding }), undefined, {});
+    const plate = page.getByTestId("score-pill-plate");
+    await stepUntil(page, () => plate.isVisible(), "the table", { chunkMs: STEP_MS });
     const [rest] = await boxes(page, '[data-testid="score-pill-plate"]');
     const result = page.getByTestId("notice-roundResult");
-    if (outcome === "win") await driveGameToCompletion(page, { isFinished: () => result.isVisible() });
-    await result.waitFor({ timeout: 60_000 });
+    if (outcome === "win") {
+      await stepUntil(page, () => page.locator(HAND_CARD_BOXES).first().isVisible(), "the hand");
+      await playLowest(1)(page);
+    }
+    await stepUntil(page, () => result.isVisible(), "the round's result", { chunkMs: STEP_MS });
+    await stepFrames(page, PAID_OUT);
     await expect(page.getByTestId("seat-medal")).toHaveCount(medals);
     await expect(page.getByTestId("round-result-trophy")).toHaveCount(trophy);
-    await atRest(page, '[data-testid="round-result"]');
-    await atRest(page, '[data-testid="score-pill-plate"]');
     inPlace((await boxes(page, '[data-testid="score-pill-plate"]'))[0], rest, `${outcome} at ${ENDING_SIZES[0].width}`);
     const seen = await page.evaluate(() => (window as unknown as { __seen: { hits: string[]; piles: number; notes: number } }).__seen);
     expect(seen.notes, "the result was never sampled").toBeGreaterThan(0);
@@ -123,8 +144,7 @@ for (const { outcome, turn, holding, medals, trophy } of ENDINGS) {
     expect([...new Set(seen.hits)].slice(0, 5)).toEqual([]);
     for (const vp of ENDING_SIZES) {
       const where = `${vp.width}×${vp.height}`;
-      await page.setViewportSize(vp);
-      await atRest(page, '[data-testid="score-pill-plate"]');
+      await resizeTo(page, vp);
       await clearOfSeats(page, "the round's result", '[data-testid="notice-roundResult"]', where);
       const [panel] = await boxes(page, '[data-testid="score-pill-plate"]');
       const [chip] = await boxes(page, '[data-testid="notice-turn"]');

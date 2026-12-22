@@ -58,7 +58,8 @@ describe("a match abandoned with no round yet decided is voided, not scored (#85
       const over = roundOverSchema.parse(events("game:round_over")[0]);
       assert.equal(over.voided, true);
       assert.deepEqual(over.finishingOrder, []);
-      assert.deepEqual(over.scores, []);
+      assert.deepEqual(over.scores.map((line) => [line.points, line.total]), [[0, 0], [0, 0]], "a voided match scored a seat");
+      assert.deepEqual(over.matchWinnerIds, []);
       assert.equal(over.recorded, false);
       // The table is gone — void is terminal, not "waiting on a rematch vote".
       assert.equal(activeGames.has(ROOM), false);

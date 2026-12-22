@@ -1,11 +1,19 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Redirect, useLocalSearchParams } from "expo-router";
+import { useNavigationState } from "expo-router/react-navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useInvites } from "@/context/SocketContext";
 import { joinCode, joinRouteFor } from "@/lib/deepLink";
+import { leaveScreen } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
 import { LoadingBlock } from "@/components/StateBlock";
 import { useTranslation } from "@/lib/i18n";
+
+/** The group's own routing takes the player to the room; a second group would hold a second table. */
+function BackToOnline() {
+  useEffect(leaveScreen, []);
+  return null;
+}
 
 export default function JoinScreen() {
   const { t } = useTranslation();
@@ -13,6 +21,9 @@ export default function JoinScreen() {
   const { user, loading } = useAuth();
   const { accept: acceptInvite } = useInvites();
   const roomCode = joinCode(code);
+  const below = useNavigationState((stack) => stack.routes[stack.index - 1]?.name);
+  // The first answer only: the stack is already without this screen while it renders on its way out.
+  const [openedOver] = useState(below);
   const signedIn = user !== null;
 
   useEffect(() => {
@@ -28,5 +39,5 @@ export default function JoinScreen() {
   }
   if (!roomCode) return <Redirect href="/" />;
   if (!signedIn) return <Redirect href={{ pathname: "/auth", params: { next: joinRouteFor(roomCode) } }} />;
-  return <Redirect href="/(online)" />;
+  return openedOver === "(online)" ? <BackToOnline /> : <Redirect href="/(online)" />;
 }

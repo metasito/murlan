@@ -179,9 +179,18 @@ describe("what a reclaim tells the player about their time away", () => {
     const game = table({ moveLog: [play(1, 2)] });
     vacate(game, 1, { midHand: true });
     fold(game, 5);
-    game.moveLog = [play(0, 1), play(1, 2)];
+    game.moveLog = [play(1, 2), play(0, 1)];
 
     assert.deepEqual(reclaim(game, "u-drita")?.away, { rounds: 1, points: 5, cards: 2 });
+  });
+
+  test("a round decided without the bot scoring is told all the same", () => {
+    const game = table({ moveLog: [] });
+    vacate(game, 1, { midHand: true });
+    fold(game, 0);
+    game.gameState.roundOver = true;
+
+    assert.deepEqual(reclaim(game, "u-drita")?.away, { rounds: 1, points: 0, cards: 0 });
   });
 
   test("at the results screen there is no hand to hand back, so no cards", () => {

@@ -131,6 +131,8 @@ export function nextShown(held: Shown, s: Lamp, side: number): Shown {
 export interface EndTrack {
   /** The sway, -1 to 1, at each `TRACK_STEP`: what `keyframes` are the opacity of. */
   sway: readonly number[];
+  /** `swaySteps` of it where the track holds; undefined where it plays linear between stops. */
+  steps: string | undefined;
   keyframes: CSSAnimationKeyframes;
   /** One pass, in milliseconds. */
   duration: number;
@@ -152,42 +154,48 @@ export const endWeight = (v: number) => 0.5 + 0.5 * v;
 export const SWAY_BAND = FELT_STEP / 2 / SWAY;
 
 /**
- * A style per stop of a baked sway, keyed as a CSS animation's keyframes: `of` takes the sway, -1 to 1. With `hold`, a
- * timing function that keeps a value for a whole segment, a keyframe falls only where the sway crosses into another band
- * of `SWAY_BAND` and holds that band's centre, so the compositor draws no frame between two the eye cannot tell apart.
+ * A held sway as a `linear()` table of `endWeight`: it steps only where the sway crosses into another band of `SWAY_BAND`
+ * and holds that band's centre, so the compositor draws no frame between two the eye cannot tell apart.
  */
-export function swayKeyframes(sway: readonly number[], of: (v: number) => object, hold?: unknown): CSSAnimationKeyframes {
+export function swaySteps(sway: readonly number[]): string {
   const last = sway.length - 1;
-  const keyframes: Record<string, object> = {};
-  if (hold === undefined) {
-    sway.forEach((v, i) => {
-      keyframes[`${((i / last) * 100).toFixed(4)}%`] = of(v);
-    });
-    return keyframes as CSSAnimationKeyframes;
-  }
   const bandOf = (v: number) => Math.floor(v / SWAY_BAND);
-  const put = (at: number, band: number, held: boolean) => {
+  const steps: string[] = [];
+  let from = 0;
+  const hold = (band: number, to: number) => {
     const centre = Math.max(-1, Math.min(1, (band + 0.5) * SWAY_BAND));
-    keyframes[`${(at * 100).toFixed(4)}%`] = held ? { ...of(centre), animationTimingFunction: hold } : of(centre);
+    steps.push(`${+endWeight(centre).toFixed(6)} ${(from * 100).toFixed(4)}% ${(to * 100).toFixed(4)}%`);
+    from = to;
   };
-  put(0, bandOf(sway[0]!), true);
+  let band = bandOf(sway[0]!);
   for (let i = 0; i < last; i++) {
-    const [from, to] = [bandOf(sway[i]!), bandOf(sway[i + 1]!)];
-    const up = to > from;
-    for (let band = from; band !== to; ) {
+    const to = bandOf(sway[i + 1]!);
+    while (band !== to) {
+      const up = to > band;
+      const edge = (up ? band + 1 : band) * SWAY_BAND;
+      hold(band, (i + (edge - sway[i]!) / (sway[i + 1]! - sway[i]!)) / last);
       band += up ? 1 : -1;
-      const edge = (up ? band : band + 1) * SWAY_BAND;
-      put((i + (edge - sway[i]!) / (sway[i + 1]! - sway[i]!)) / last, band, true);
     }
   }
-  put(1, bandOf(sway[last]!), false);
-  return keyframes as CSSAnimationKeyframes;
+  hold(band, 1);
+  return `linear(${steps.join(", ")})`;
 }
 
-/** End B's opacity from the rig's `ph` and `t`, sampled `TRACK_STEP` apart for `TRACK_SECONDS`; `hold` as `swayKeyframes` takes it. */
-export function endTrack(ph: number, t: number, hold?: unknown): EndTrack {
+/** A baked sway, and its `swaySteps` where the track holds. */
+export type BakedSway = Pick<EndTrack, "sway" | "steps">;
+
+/** A CSS animation's keyframes along a baked sway: `of` takes the sway, -1 to 1, and must be affine in it, since a held track is its two ends and the table between them. */
+export function swayKeyframes({ sway, steps }: BakedSway, of: (v: number) => object): CSSAnimationKeyframes {
+  if (steps !== undefined) return { "0%": { ...of(-1), animationTimingFunction: steps }, "100%": of(1) } as CSSAnimationKeyframes;
+  const last = sway.length - 1;
+  return Object.fromEntries(sway.map((v, i) => [`${((i / last) * 100).toFixed(4)}%`, of(v)])) as CSSAnimationKeyframes;
+}
+
+/** End B's opacity from the rig's `ph` and `t`, sampled `TRACK_STEP` apart for `TRACK_SECONDS`; `holds` where the browser may step it (`ambientSteps`). */
+export function endTrack(ph: number, t: number, holds = false): EndTrack {
   const sway = bakeSway({ ph, t }, TRACK_SECONDS);
-  return { sway, keyframes: swayKeyframes(sway, (v) => ({ opacity: endWeight(v) }), hold), duration: (sway.length - 1) * TRACK_STEP * 1000, t };
+  const steps = holds ? swaySteps(sway) : undefined;
+  return { sway, steps, keyframes: swayKeyframes({ sway, steps }, (v) => ({ opacity: endWeight(v) })), duration: (sway.length - 1) * TRACK_STEP * 1000, t };
 }
 
 /** Seconds before a track ends that the next is baked: an animation loops back to its start. */

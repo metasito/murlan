@@ -15,8 +15,8 @@ on:
         description: Also compile for Android and iOS
         type: boolean
         default: false
-  # Weekly runs the two device compiles (`android-build`, `ios-build`) and commits the
-  # timings; a change to native dependencies and `-f native=true` above run the compiles
+  # Weekly runs the two device compiles (`android-build`, `ios-build`) and keeps the report
+  # e2e-timings.yml commits the timings from; a change to native dependencies and `-f native=true` above run the compiles
   # too. Daily runs the whole suite on main, which a merge skips when its pull request
   # already passed that tree.
   schedule:
@@ -314,6 +314,56 @@ jobs:
             echo "::error::the planted credential fired a different rule than aws-access-token — the self-test no longer proves what it claims."
             exit 1
           fi
+
+      # The browser shards' web bundle, exported once for all of them. Here because this is the one
+      # job that waits on nothing: it starts ~35 s before a shard and has the bundle up about when the
+      # shards are ready for it, where a job behind `scope` has it a whole export later. A shard that
+      # finds none builds its own, so nothing here can turn the scan red but an upload that failed twice:
+      # each step has a limit of its own, together under the job's, which no `continue-on-error` covers.
+      - name: Does this change run the browser tests?
+        id: shards
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: node tools/ci/scope.mjs "${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/install
+        id: deps
+        if: fromJSON(steps.shards.outputs.jobs || '{}')['browser']
+        continue-on-error: true
+        timeout-minutes: 3
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.deps.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          path: /tmp/metro-cache
+          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
+      - name: Export the browser tests' bundle
+        id: web
+        if: steps.deps.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node scripts/e2e-server.mjs --export
+      - name: Upload e2e-web
+        id: up-web
+        if: steps.web.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-web
+          path: dist-e2e/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload e2e-web again after a failed attempt
+        if: ${{ !cancelled() && steps.up-web.outcome == 'failure' }}
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          overwrite: true
+          name: e2e-web
+          path: dist-e2e/
+          if-no-files-found: error
+          retention-days: 1
 
   # The three checks that need the Postgres service, and only those: jest and
   # eslint are their own jobs so this one's ~150s of tests stops standing in
@@ -782,14 +832,13 @@ jobs:
     if: fromJSON(needs.scope.outputs.jobs)['browser']
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Each shard builds its own bundle and its own disposable Postgres
-    # (scripts/e2e-server.mjs) rather than reusing another job's, which is what
-    # lets them all start at the same moment as everything else instead of
-    # waiting. That costs the same 85s of setup on every shard — measured on
-    # run 33063120496: 33s for `npm ci` and the browser, 31s for the Expo
-    # export, the rest booting. Hoisting the export into a job the shards wait
-    # on adds its own ~20s of setup ahead of every shard to save 31s inside
-    # shards already running in parallel, so it loses on wall clock.
+    permissions:
+      contents: read
+      # The secret scan's `e2e-web`, looked for while that job may still be running.
+      actions: read
+    # Each shard boots its own disposable Postgres (scripts/e2e-server.mjs), so all of them start with
+    # everything else. The bundle comes from the secret scan's job, which waits on nothing: a `needs`
+    # on it would hold every shard's own ~35 s of setup behind the export.
     strategy:
       # One shard's red must not cancel the others: the report the merge job
       # builds is only whole if every shard uploaded, and a suite that stops at
@@ -854,6 +903,24 @@ jobs:
           node scripts/dev-stack.mjs held
           node scripts/dev-stack.mjs cached | xargs docker save -o "$RUNNER_TEMP/dev-stack-images.tar"
 
+      # A minute, over the 41 s the first shards of five measured runs would have waited: a shorter
+      # wait gives up on a bundle about to arrive and then pays for an export as well.
+      - name: Wait for the web bundle
+        id: bundle
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/ci/await-artifact.mjs e2e-web "Secret scan" 60
+      - name: Take the web bundle
+        id: web
+        if: steps.bundle.outcome == 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-web
+          path: dist-e2e
+
       # The only layer that exercises react-native-web's side of every
       # Platform.OS branch, and the only one that measures a laid-out box —
       # tap targets, and whether the table renders off the side of the screen.
@@ -867,6 +934,7 @@ jobs:
         run: npm run test:e2e -- $(node tools/ci/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }})
         env:
           MURLAN_TEST_RESULTS: ${{ runner.temp }}/test-results
+          E2E_SKIP_BUILD: ${{ steps.web.outcome == 'success' && '1' || '' }}
       - name: Upload test-results-browser-${{ matrix.shard }}-${{ github.run_attempt }}
         if: ${{ !cancelled() }}
         id: up6
@@ -970,21 +1038,18 @@ jobs:
     if: ${{ !cancelled() && needs.browser.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # For the `git push` below. A token is scoped per job, not per step, so this
-    # job's pull request runs carry a write token they never reach a use for —
-    # the only step that commits is gated on the weekly cron.
     permissions:
-      contents: write
+      contents: read
       actions: read
     env:
-      COMMIT_TIMINGS: ${{ github.event.schedule == '17 4 * * 1' && needs.browser.result == 'success' }}
+      KEEP_REPORT: ${{ github.event.schedule == '17 4 * * 1' && needs.browser.result == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           package-manager-cache: false
           node-version-file: .node-version
-      # Short of the weekly commit, this job's scripts import only `node:` modules; the one package
+      # This job's scripts import only `node:` modules; the one package
       # they run is Playwright's CLI, pinned to the lockfile's version because a blob report is read
       # by the version that wrote it.
       - name: Playwright's CLI
@@ -1085,6 +1150,27 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      # What e2e-timings.yml commits main's timings from.
+      - name: Keep the merged report for the weekly timings commit
+        if: ${{ env.KEEP_REPORT == 'true' }}
+        id: up12
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: weekly-e2e-report
+          path: merged-report.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload weekly-e2e-report again after a failed attempt
+        if: ${{ !cancelled() && steps.up12.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          overwrite: true
+          name: weekly-e2e-report
+          path: merged-report.json
+          if-no-files-found: error
+          retention-days: 7
+
       # At this run's prices for the specs the pull request touched, main's for the rest
       # (tools/ci/e2e-shard.mjs judgedPrices); the guess is scope's plan's, which split by it.
       - name: The split was measured, even and within the target
@@ -1105,61 +1191,6 @@ jobs:
             fi
           fi
           node tools/ci/e2e-shard.mjs check "$PROBLEMS" "$RUNNER_TEMP/stable.json" tests/e2e/timings.json "$BASE" "$changed"
-
-      # The commit's gate, e2eShardSplit.test.ts, imports `yaml` and lists the suite with the
-      # lockfile's Playwright: the one step here that needs node_modules.
-      # Past a red split check: refreshed prices are how a split priced from stale ones gets even again.
-      - name: Dependencies for the timings commit
-        id: install
-        if: ${{ !cancelled() && steps.regen.outcome == 'success' && env.COMMIT_TIMINGS == 'true' }}
-        uses: ./.github/actions/install
-
-      # On the weekly schedule only, never per-merge. `main` has no branch
-      # protection blocking a direct push, and a push authored with the default
-      # GITHUB_TOKEN does not trigger a new workflow run, so this cannot loop.
-      #
-      # A red run is not a measurement: `merge-reports` exits 0 for a report
-      # full of failures, and a test that fails at its timeout prices its spec
-      # at the timeout while one that fails on its first assertion prices it at
-      # seconds. Either number is indistinguishable from a real duration once
-      # committed, and lands as a lopsided split every later run splits by —
-      # which is the defect this job exists to end.
-      #
-      # Regenerating on every green main push moved `main` under every open
-      # pull request, which cost each one a branch update and a full extra run
-      # — and moved the tree out from under `scope`'s skip, so the next main
-      # push ran the whole suite and regenerated again. Nine such commits on
-      # 2026-09-11. A spec merged in between is priced once a green main run
-      # has measured it; a merge that skips the browser shards measures nothing,
-      # and until main's next one the spec is a guess on every pull request.
-      - name: Commit the regenerated timings, if main's copy is stale
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          # `main` moves while the browser shards run: the concurrency group
-          # serializes this workflow's runs, not the merges that queue behind
-          # them, so a second merge landing during this run leaves the push
-          # non-fast-forward. Re-derive against the new tip rather than rebase
-          # — both sides rewrote the whole file.
-          for attempt in 1 2 3; do
-            node tools/ci/clamp-timings.mjs
-            if git diff --quiet -- tests/e2e/timings.json; then
-              echo "tests/e2e/timings.json already matches this run's measurements."
-              exit 0
-            fi
-            if ! node tools/ci/e2e-shard.mjs judge tests/e2e/timings.json || ! node --test tests/tooling/e2eShardSplit.test.ts; then
-              echo "::error::The measured timings split badly or fail tests/tooling/e2eShardSplit.test.ts; committed, they would red every pull request."
-              exit 1
-            fi
-            git commit -q -m "Regenerate tests/e2e/timings.json from measured durations" -- tests/e2e/timings.json
-            if git push; then exit 0; fi
-            git fetch --force origin main:refs/remotes/origin/main
-            git reset --hard refs/remotes/origin/main
-            node tools/ci/e2e-timings.mjs merged-report.json
-          done
-          echo "::error::main moved under each of three attempts to commit the regenerated timings."
-          exit 1
 
   build:
     name: Build and boot
@@ -1225,6 +1256,10 @@ jobs:
           EXPO_PUBLIC_DIAGNOSTICS: "1"
         run: npx expo export --platform web --output-dir dist-diag && node scripts/e2eBuildMark.mjs --present dist-diag --mark diagnostics
 
+      # Booted from here, away from the checkout's node_modules, a package the assembly missed is a red.
+      - name: Assemble what production runs
+        run: node scripts/assemble-server.mjs "$RUNNER_TEMP/app"
+
       # The bundle esbuild produces is otherwise first executed by a production
       # deploy. /health answers only once the server has booted, and its body
       # says whether Postgres answers it.
@@ -1239,7 +1274,7 @@ jobs:
         run: |
           test -f dist/index.html
           test -f server_dist/index.mjs
-          node server_dist/index.mjs &
+          (cd "$RUNNER_TEMP/app" && exec node server_dist/index.mjs) &
           server_pid=$!
           for _ in $(seq 1 30); do
             if curl -fsS "http://127.0.0.1:$PORT/health" -o health.json && grep -q '"db":"connected"' health.json && grep -q '"redis":"connected"' health.json; then break; fi

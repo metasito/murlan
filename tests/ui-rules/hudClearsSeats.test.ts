@@ -8,6 +8,7 @@ import { handVisibleH } from "../../components/seatLayout.ts";
 import { noticeBox, panelLine } from "../../components/table/noticeModel.ts";
 import { roundRowScale, roundRowWidth, type NoticeLocale } from "../../components/table/noticeWidth.ts";
 import { pillFit, scorePillBox } from "../../components/table/scorePillModel.ts";
+import { scoreWords } from "../helpers/tableScenes.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
 const PHONES = [
@@ -44,10 +45,11 @@ test("the standings, open on four seats, stop short of the turn chip, at the ope
   const phrase = { it: 119, long: 190 };
   for (const [w, h] of WINDOWS) {
     const { layout } = table(w, h);
-    for (const atScaleOne of Object.values(phrase)) {
-      const { turn } = layout.chipRow({ combo: 0, turn: atScaleOne * layout.chips });
+    const scores = [{}, scoreWords("en", { width: w, height: h }, { total: 100, target: 101, place: 2 })];
+    for (const [atScaleOne, score] of Object.values(phrase).flatMap((words) => scores.map((s) => [words, s] as const))) {
+      const { turn, score: atRest } = layout.chipRow({ combo: 0, turn: atScaleOne * layout.chips, score });
       for (const rows of [2, SEATS_MAX]) {
-        const pill = { ...layout.pill, rows, fit: pillFit(layout.pill, turn) };
+        const pill = { ...atRest, rows, fit: pillFit(atRest, turn) };
         for (const open of [1, 1.1]) {
           const box = scorePillBox(open, 0, pill);
           assert.ok(box.x > turn.left + turn.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the chip's ${turn.left + turn.w}`);

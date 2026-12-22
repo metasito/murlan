@@ -33,6 +33,7 @@ export function TurnClockRow({ scale }: { scale?: number }) {
         })}
         fill={false}
         compact={inSheet}
+        scale={scale}
         value={offlineClock}
         onChange={setOfflineClock}
         weight="caption"

@@ -20,7 +20,8 @@ const SIZE_TOLERANCE = 0.002;
 interface Frame { t: number; w: number; s: number; faceW: number }
 
 type Series = "wrapper" | "face";
-const drawn = (f: Frame, series: Series) => (series === "wrapper" ? f.w : f.faceW) * f.s;
+const laidOut = (f: Frame, series: Series) => (series === "wrapper" ? f.w : f.faceW);
+const drawn = (f: Frame, series: Series) => laidOut(f, series) * f.s;
 const near = (a: number, b: number) => Math.abs(a / b - 1) < SIZE_TOLERANCE;
 
 async function press(page: Page, target: Locator) {
@@ -32,7 +33,8 @@ async function press(page: Page, target: Locator) {
   await step(page);
 }
 
-interface Resize { from: number; to: number; frames: Frame[] }
+/** `since` is the last frame laid out at the old size: the resize runs from that commit, and its first frame may still draw the old size. */
+interface Resize { from: number; to: number; since: number; frames: Frame[] }
 
 /** Every resize the trace holds, from its last settled frame to its first at the other size. */
 function resizes(frames: Frame[], series: Series, big: number, trace: string): Resize[] {
@@ -50,7 +52,9 @@ function resizes(frames: Frame[], series: Series, big: number, trace: string): R
     let j = i;
     while (j < frames.length && !near(drawn(frames[j], series), to)) j++;
     expect(j, `${series}: the resize from ${was.toFixed(2)} reaches ${to.toFixed(2)}: ${trace}`).toBeLessThan(frames.length);
-    out.push({ from: was, to, frames: frames.slice(i - 1, j + 1) });
+    let k = i - 1;
+    while (k > 0 && near(laidOut(frames[k], series), laidOut(frames[i], series))) k--;
+    out.push({ from: was, to, since: frames[k].t, frames: frames.slice(i - 1, j + 1) });
     i = j + 1;
   }
   return out;
@@ -117,12 +121,11 @@ test("a hand card moves between its two sizes on every frame of a turn change, w
 
   for (const series of ["wrapper", "face"] as const) {
     const found = resizes(frames, series, big, trace);
-    for (const { from, to, frames: r } of found) {
+    for (const { from, to, since, frames: r } of found) {
       const lo = Math.min(from, to);
       const hi = Math.max(from, to);
-      const start = r[0].t;
       const reached = r[r.length - 1];
-      expect(reached.t - start, `${series}: the new size ${to.toFixed(2)} drawn before its time, on ${frameText(reached, t0)}: ${trace}`).toBeGreaterThanOrEqual(Motion.handResize - STEP_MS);
+      expect(reached.t - since, `${series}: the new size ${to.toFixed(2)} drawn before its time, on ${frameText(reached, t0)}: ${trace}`).toBeGreaterThanOrEqual(Motion.handResize - STEP_MS);
       const inside = r.slice(1, -1);
       for (const f of inside) {
         const d = drawn(f, series);

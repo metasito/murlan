@@ -2,10 +2,13 @@ interface ParamEvent {
   kind: "set" | "ramp" | "target" | "cancel" | "hold";
   value: number;
   time: number;
+  tau?: number;
 }
 
-interface MockParam {
+export interface MockParam {
   value: number;
+  /** Where an automation with nothing before it starts, as in the native library, whatever `value` was. */
+  readonly defaultValue: number;
   events: ParamEvent[];
   setValueAtTime(v: number, t: number): MockParam;
   linearRampToValueAtTime(v: number, t: number): MockParam;
@@ -18,6 +21,7 @@ interface MockBuffer {
   path: string;
   duration: number;
   sampleRate: number;
+  getChannelData(channel: number): Float32Array;
 }
 
 export interface MockNode {
@@ -30,12 +34,13 @@ export interface MockNode {
   buffer: MockBuffer | null;
   loop: boolean;
   startedAt?: number;
+  offset?: number;
   startedWith?: MockBuffer | null;
   stoppedAt?: number;
   onEnded?: unknown;
   connect(to: MockNode): MockNode;
   disconnect(): void;
-  start(when?: number): void;
+  start(when?: number, offset?: number): void;
   stop(when?: number): void;
 }
 
@@ -50,21 +55,62 @@ interface AudioApiState {
   failDecode: boolean;
   failSession: boolean;
   durationS: number;
+  /** The decoded samples of the effect at `path`; by default sound from the first sample. */
+  pcm: ((path: string) => Float32Array) | null;
 }
 
 export function audioApiState(): AudioApiState {
   const g = globalThis as { __audioApi?: AudioApiState };
-  g.__audioApi ??= { log: [], session: [], contexts: [], decoded: [], nextId: 0, epoch: 0, failResumes: 0, failDecode: false, failSession: false, durationS: 1 };
+  g.__audioApi ??= { log: [], session: [], contexts: [], decoded: [], nextId: 0, epoch: 0, failResumes: 0, failDecode: false, failSession: false, durationS: 1, pcm: null };
   return g.__audioApi;
 }
 
-function param(value: number): MockParam {
+type Line = ParamEvent[];
+
+function walk(initial: number, line: Line, t: number): number {
+  let v = initial;
+  let from = 0;
+  for (const [i, e] of line.entries()) {
+    if (e.kind === "ramp") {
+      if (t < e.time) return v + ((e.value - v) * (t - from)) / (e.time - from);
+      v = e.value;
+    } else {
+      if (t < e.time) return v;
+      if (e.kind === "set") v = e.value;
+      else v = e.value + (v - e.value) * Math.exp(-(Math.min(t, line[i + 1]?.time ?? t) - e.time) / e.tau!);
+    }
+    from = e.time;
+  }
+  return v;
+}
+
+/** What a param reads at `t` once every call made on it has been honoured, as the Web Audio spec orders them. */
+export function valueAt(p: MockParam, t: number): number {
+  let line: Line = [];
+  for (const e of p.events) {
+    const next = line.findIndex((x) => x.time > e.time);
+    const at = next === -1 ? line.length : next;
+    if (e.kind === "cancel") line = line.filter((x) => x.time < e.time);
+    else if (e.kind === "hold") {
+      const held = walk(p.defaultValue, line, e.time);
+      const kind = line[at]?.kind === "ramp" ? "ramp" : line[at - 1]?.kind === "target" ? "set" : null;
+      line = [...line.slice(0, at), ...(kind ? [{ kind, value: held, time: e.time } as ParamEvent] : [])];
+    } else line.splice(at, 0, e);
+  }
+  return walk(p.defaultValue, line, t);
+}
+
+/** Assigning `value` also schedules it, as in the library: a cancel at that same time takes it back. */
+function param(value: number, time: () => number): MockParam {
+  let now = value;
   const p: MockParam = {
-    value,
+    get value() { return now; },
+    set value(v: number) { p.setValueAtTime(v, time()); },
+    defaultValue: value,
     events: [],
-    setValueAtTime(v, t) { p.events.push({ kind: "set", value: v, time: t }); p.value = v; return p; },
+    setValueAtTime(v, t) { p.events.push({ kind: "set", value: v, time: t }); now = v; return p; },
     linearRampToValueAtTime(v, t) { p.events.push({ kind: "ramp", value: v, time: t }); return p; },
-    setTargetAtTime(v, t) { p.events.push({ kind: "target", value: v, time: t }); return p; },
+    setTargetAtTime(v, t, tau) { p.events.push({ kind: "target", value: v, time: t, tau }); return p; },
     cancelScheduledValues(t) { p.events.push({ kind: "cancel", value: NaN, time: t }); return p; },
     cancelAndHoldAtTime(t) { p.events.push({ kind: "hold", value: NaN, time: t }); return p; },
   };
@@ -72,25 +118,26 @@ function param(value: number): MockParam {
 }
 
 function node(kind: MockNode["kind"], ctx: MockContext | null): MockNode {
+  const time = () => ctx?.currentTime ?? 0;
   const n: MockNode = {
     id: audioApiState().nextId++,
     kind,
     outputs: [],
     disconnected: false,
-    gain: param(1),
-    playbackRate: param(1),
+    gain: param(1, time),
+    playbackRate: param(1, time),
     buffer: null,
     loop: false,
     connect(to) { n.outputs.push(to); return to; },
     disconnect() { n.disconnected = true; n.outputs = []; },
-    start(when = 0) { n.startedAt = when; n.startedWith = n.buffer; },
+    start(when = 0, offset = 0) { n.startedAt = when; n.offset = offset; n.startedWith = n.buffer; },
     stop(when = 0) { n.stoppedAt = when; },
   };
   ctx?.nodes.push(n);
   return n;
 }
 
-class MockContext {
+export class MockContext {
   state: "running" | "suspended" | "closed" = "suspended";
   readonly sampleRate: number;
   readonly destination = node("destination", null);
@@ -138,9 +185,17 @@ export function newEpoch(): void {
   s.failDecode = false;
   s.failSession = false;
   s.durationS = 1;
+  s.pcm = null;
   s.log.length = 0;
   s.session.length = 0;
   for (const c of s.contexts) for (const n of c.nodes) { n.gain.events.length = 0; n.playbackRate.events.length = 0; }
+}
+
+const LOUD = new Float32Array([1]);
+
+export function buffer(path: string, sampleRate: number): MockBuffer {
+  const s = audioApiState();
+  return { path, duration: s.durationS, sampleRate, getChannelData: () => s.pcm?.(path) ?? LOUD };
 }
 
 export function audioApiModule() {
@@ -159,7 +214,7 @@ export function audioApiModule() {
     },
     decodeAudioData: async (input: string, sampleRate?: number): Promise<MockBuffer> => {
       if (s.failDecode) throw new Error("decode failed");
-      const b = { path: input, duration: s.durationS, sampleRate: sampleRate ?? 48000 };
+      const b = buffer(input, sampleRate ?? 48000);
       s.decoded.push(b);
       return b;
     },

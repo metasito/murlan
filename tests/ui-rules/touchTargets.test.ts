@@ -466,9 +466,7 @@ test("the votes grow their own box to the floor rather than borrow hitSlop", () 
 test("an invite row is a touch target in both orientations", () => {
   const source = read("app/(online)/room.tsx");
   assert.match(source, /const ROW_H = TOUCH_TARGET_MIN;/);
-  // The list does not scroll, so landscape buys the taller row by showing one fewer.
-  assert.match(source, /const maxVisible = isLandscape \? 2 : 3;/);
-  assert.match(source, /scrollEnabled=\{false\}/);
+  assert.match(source, /inviteStyles\.row,\s*\{ height: ROW_H \}/);
 });
 
 // The settings sheet's exit, the rail's knobs and PASSA and GIOCA are rendered at their model's

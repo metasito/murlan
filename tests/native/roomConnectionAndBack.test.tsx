@@ -3,7 +3,7 @@
 // intents, so neither is live without a connection, and the screen says why.
 // Back by any route asks the same question as the header's back button; the
 // guard steps aside once the room is gone or a game exists, since the router
-// replaces away from the room then and a held guard would trap the player.
+// moves away from the room then and a held guard would trap the player.
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
 import { BackHandler, Platform } from 'react-native';
@@ -207,5 +207,27 @@ describe('the room of a match already running', () => {
     await fireEvent.press(screen.getByLabelText(locale['onlineGame.quitConfirmConfirm']));
     expect(left(view)).toBe(1);
     await view.unmount();
+  });
+});
+
+describe("the room's column", () => {
+  it('fades again once turned, however far the last one was scrolled', async () => {
+    await mount();
+    const more = () => screen.queryByTestId('room-more-below', { includeHiddenElements: true }) !== null;
+    const measured = async (viewport: number, content: number) => {
+      const inside = screen.getByText('ABCDEF', { includeHiddenElements: true });
+      await fireEvent(inside, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: viewport } } });
+      await fireEvent(inside, 'contentSizeChange', 300, content);
+      return inside;
+    };
+    for (const turned of [{ width: 844, height: 390 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+      const inside = await measured(600, 900);
+      expect(more()).toBe(true);
+      await fireEvent.scroll(inside, { nativeEvent: { contentOffset: { x: 0, y: 300 } } });
+      expect(more()).toBe(false);
+      await setWindow(turned);
+    }
+    await measured(600, 900);
+    expect(more()).toBe(true);
   });
 });

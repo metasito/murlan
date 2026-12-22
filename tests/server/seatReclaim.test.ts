@@ -9,6 +9,7 @@ import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { applyOrForward } from "../../server/game/tableRouter.ts";
 import { armTurn } from "../../server/game/gameTurn.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
+import { roomStore } from "../../server/store/roomStore.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
@@ -83,6 +84,69 @@ describe("a vacated seat is reclaimable by the account that left it (#850 clause
       const reconnected = emitted.find((e) => e.event === "game:player_reconnected");
       assert.ok(reconnected, "the return must be announced");
       assert.equal((reconnected!.payload as { seatIndex: number }).seatIndex, 1);
+    } finally {
+      clearRoomTimers(ROOM);
+      activeGames.delete(ROOM);
+    }
+  });
+
+  test("the seat stays the bot's while its player sits at another running match, or once the table has gone", async () => {
+    const claims: [string, (typeof roomStore)["reclaimRoomSeat"]][] = [
+      ["SEATED_ELSEWHERE", async () => ({ ok: false, reason: "seated_live", room: { id: "other-room" } as never })],
+      ["NO_LIVE_GAME", async () => (activeGames.delete(ROOM), { ok: true, released: [] })],
+    ];
+    for (const [code, claim] of claims) {
+      const { rt } = recordingRuntime({ store: { rooms: { ...roomStore, reclaimRoomSeat: claim } } });
+      const game = baseGame({
+        gameState: midRound(),
+        playerMap: { 0: "alice", 2: "carl", 3: "dee" },
+        vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
+      });
+      activeGames.set(ROOM, game);
+      try {
+        assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: ROOM, userId: "drita" }), { ok: false, code });
+        assert.deepEqual(game.playerMap, { 0: "alice", 2: "carl", 3: "dee" });
+        assert.equal(game.gameState.players[1]!.type, "bot");
+      } finally {
+        clearRoomTimers(ROOM);
+        activeGames.delete(ROOM);
+      }
+    }
+  });
+
+  test("a player who was waiting in another room when they came back is shown as gone from it", async () => {
+    const left = { id: "left-room", code: "BBBBBB", gameMode: "free_for_all", maxPlayers: 4, status: "waiting", hostUserId: "ema" } as never;
+    const remaining = [{ userId: "ema", seatIndex: 0, user: { id: "ema", username: "Ema" } }] as never;
+    const reclaimRoomSeat = async () => ({ ok: true as const, released: [{ room: left, remaining, emptied: false, wasHost: false }] });
+    const { rt, sent } = recordingRuntime({ store: { rooms: { ...roomStore, reclaimRoomSeat, upsertRoomPlayer: async () => {} } } });
+    activeGames.set(ROOM, baseGame({
+      gameState: midRound(),
+      playerMap: { 0: "alice", 2: "carl", 3: "dee" },
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
+    }));
+    try {
+      assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: ROOM, userId: "drita" }), { ok: true });
+      const told = sent.find((e) => e.event === "room:state");
+      assert.deepEqual(told?.to, { room: "left-room" });
+      assert.deepEqual((told?.payload as { players: { userId: string }[] }).players.map((p) => p.userId), ["ema"]);
+    } finally {
+      clearRoomTimers(ROOM);
+      activeGames.delete(ROOM);
+    }
+  });
+
+  test("a store that fails to record the seat does not cost the player it", async () => {
+    const reclaimRoomSeat = async () => Promise.reject(new Error("db down"));
+    const { rt } = recordingRuntime({ store: { rooms: { ...roomStore, reclaimRoomSeat, upsertRoomPlayer: reclaimRoomSeat } } });
+    const game = baseGame({
+      gameState: midRound(),
+      playerMap: { 0: "alice", 2: "carl", 3: "dee" },
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
+    });
+    activeGames.set(ROOM, game);
+    try {
+      assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: ROOM, userId: "drita" }), { ok: true });
+      assert.equal(game.playerMap[1], "drita");
     } finally {
       clearRoomTimers(ROOM);
       activeGames.delete(ROOM);

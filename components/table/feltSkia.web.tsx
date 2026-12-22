@@ -41,7 +41,7 @@ export function Felt({ rig, stops, pool, ready, onReady, cards }: FeltProps) {
   const status = useSyncExternalStore(onCanvasKitStatus, canvasKitStatus);
   const [warm] = useState(() => status === "loaded" && drawsOnGpu());
   const bare = warm && status !== "failed";
-  const [skia, setSkia] = useState(warm);
+  const [skia, setSkia] = useState<boolean | null>(warm || null);
   const shadeStyle = useAnimatedStyle(() => ({ opacity: levelShade(rig.lamp.value.level) }));
 
   useEffect(() => {
@@ -49,6 +49,15 @@ export function Felt({ rig, stops, pool, ready, onReady, cards }: FeltProps) {
     const id = requestAnimationFrame(() => setSkia(drawsOnGpu()));
     return () => cancelAnimationFrame(id);
   }, [warm]);
+
+  // The fallback lights the lamp's target, not its sway: nothing on it is left for the rig to step at rest.
+  const stays = skia === false || status === "failed";
+  const ends = rig.tracks?.ends;
+  useEffect(() => {
+    if (!stays || !ends) return;
+    ends.set(-1);
+    return () => ends.set(0);
+  }, [stays, ends]);
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">

@@ -306,7 +306,7 @@ test.describe("the offline clock running out", () => {
     await page.locator('[data-testid="game-table"]').waitFor({ timeout: 60_000 });
 
     await waitForAnswerableTurn(page);
-    for (let s = 0; s < OFFLINE_CLOCK_MS / 1000; s++) await page.clock.runFor(1000);
+    for (let s = 0; s < OFFLINE_CLOCK_MS / 1000; s++) await page.clock.fastForward(1000);
 
     await expect(page.locator('[data-testid="notice-passFloat"]')).toContainText(AUTO_PASS_TITLE, { timeout: 15_000 });
     // The banner never unmounts; empty, it names nothing.
@@ -366,7 +366,8 @@ test.describe("another seat's AFK pass over a live table", () => {
       // drives, idles a window into the server's AFK move.
       const tableState = page.locator('[data-testid="game-table"]');
       await expect(async () => {
-        if ((await page.locator(NOTE).first().textContent().catch(() => null))?.includes(OTHER_SEAT_AFK)) return;
+        // Counted, never read: reading a note that is not there yet waits for one, and the viewer's own window runs out unplayed.
+        if ((await page.locator(NOTE, { hasText: OTHER_SEAT_AFK }).count()) > 0) return;
         if (((await tableState.getAttribute(TABLE_STATE)) ?? "").startsWith(YOUR_TURN_PREFIX)) await playAnyLegal(page);
         throw new Error(`no "${OTHER_SEAT_AFK}" note on the table yet`);
       }).toPass({ timeout: 2 * SERVER_AFK_MS + 30_000, intervals: [500] });

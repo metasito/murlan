@@ -231,7 +231,8 @@ rewrite: every seat of such a room is told that players are being looked for and
 starts by itself, and its host is offered neither the format, since the table deals the default,
 nor the matchmaking switch. Bots and an early start stay offered, so a wait nobody joins still ends in a match.
 The field is optional and came with protocol 32: an older bundle ignores it and keeps its host's
-room, and a server that sends none reads as a hosted room.
+room, and a server that sends none reads as a hosted room. The countdown to that deal lives in one
+process (`scheduleAutoStart`), so a restart loses it: the first player back at the full table arms it again.
 
 **Disconnect → grace period → bot takeover (not abandonment):**
 - On `disconnect`, unless the user has a socket back at this table (`rt.presence.isAtTable`;
@@ -394,7 +395,8 @@ collapsed:
   and pile note;
   `turnTimerUi` whether passing is open and the turn clock; `lib/table/stagedPlay.ts` the play-button
   label, which is the engine's `SelectionRefusal` or `"play"`; `tableFrame` the
-  safe-area/rail arithmetic; `tableA11y` the screen-reader description. `table/throws`
+  safe-area/rail arithmetic; `tableA11y` the screen-reader description and
+  what each move announces; `table/tableKeys` what each key does. `table/throws`
   takes `seatDirection` from `seatLayout`; the reverse must never happen.
 - **`components/GameTable.tsx`** — the one presentational table. It takes a `GameState`, a
   `viewerSeat`, and a small set of slots (`turnTimer`, `exchangeAnnouncement`,

@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { MenuButton } from "@/components/MenuButton";
 import { modalSurface } from "@/components/modalSurface";
-import { a11yHidden } from "@/lib/a11y";
+import { byTestId, restoreFocus } from "@/lib/focus";
 import { FontSize, Spacing, Type } from "@/lib/theme";
 
 export interface ConfirmRequest {
@@ -28,10 +29,15 @@ export interface ConfirmRequest {
 export function ConfirmDialog({
   request,
   onClose,
+  onDismiss,
 }: {
   request: ConfirmRequest | null;
   onClose: () => void;
+  onDismiss?: () => void;
 }) {
+  // One question taking another's place unmounts the button that held focus.
+  useEffect(() => restoreFocus([byTestId("confirm-cancel"), byTestId("confirm-accept")]), [request?.title]);
+
   const dismissable = request?.cancelLabel !== undefined;
   const accept = request && (
     <MenuButton
@@ -52,14 +58,13 @@ export function ConfirmDialog({
     // there is no cancel to fall back to.
     <AppModal
       visible={request !== null}
-      accessibilityLabel={request?.title}
+      accessibilityLabel={request?.title ?? ""}
       onRequestClose={dismissable ? onClose : () => {}}
+      onDismiss={onDismiss}
+      onBackdropPress={dismissable ? onClose : undefined}
     >
       {request && (
-        <View style={styles.backdrop}>
-          {dismissable && (
-            <Pressable style={StyleSheet.absoluteFill} onPress={onClose} {...a11yHidden()} />
-          )}
+        <View style={styles.backdrop} pointerEvents="box-none">
           <View style={styles.card} accessibilityViewIsModal accessibilityRole="none">
             <Text style={styles.title} accessibilityRole="header">
               {request.title}

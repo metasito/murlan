@@ -34,8 +34,7 @@ export function useOnlineRouting(): void {
 
     const navigation = navigationFor(prev, next, here, entrySource);
     seen.current = { facts: next, here, left: navigation ? here : null };
-    if (navigation?.kind === "push") router.push(navigation.to);
-    else if (navigation?.kind === "replace") router.replace(navigation.to);
+    if (navigation) router[navigation.kind](navigation.to);
     if (next.rejoinFailed) clearRejoinFailed();
   }, [roomId, hasGame, isSpectator, rejoinFailed, here, entrySource, clearRejoinFailed]);
 

@@ -2,7 +2,7 @@
 // (tests/e2e/fixtures/exchange-legs, "Through the pile"), frame by frame on the virtual clock.
 import type { Page } from "@playwright/test";
 import { expect } from "../fixtures";
-import { installVirtualClock, step, stepUntil } from "./virtualClock";
+import { installVirtualClock, step, stepFrames, stepUntil } from "./virtualClock";
 import { HAND_CARDS, SEAT_LIT } from "./selectors";
 import { exchangeSave, resumeOnVirtualClock } from "./offlineSeed";
 import type { OfflineSave } from "../../../lib/offlineSave";
@@ -48,56 +48,50 @@ export const table = (page: Page) =>
 /** Room for a deal the table may run before the exchange goes. */
 export const SLACK = 3000;
 
-/** React commits on a MessageChannel task after the frame, so the DOM is read after one. */
-export async function frame(page: Page): Promise<Frame> {
-  await page.evaluate(() => new Promise<void>((r) => {
-    const c = new MessageChannel();
-    c.port1.onmessage = () => r();
-    c.port2.postMessage(0);
+/** Runs in the page: the frame as it is drawn now. */
+function readFrame({ fliers, hand, seatLit }: { fliers: string[]; hand: string; seatLit: string }): Omit<Frame, "facts"> {
+  const seen = (el: Element | null) => {
+    let k = el ? 1 : 0;
+    for (let n = el; n; n = n.parentElement) k *= Number(getComputedStyle(n).opacity);
+    return k;
+  };
+  const centre = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  };
+  const out: Record<string, { x: number; y: number; face: boolean }> = {};
+  for (const id of fliers) {
+    const el = document.querySelector(`[data-testid="${id}"]`);
+    if (el && seen(el) > 0) out[id] = { ...centre(el), face: seen(el.firstElementChild) > 0.5 };
+  }
+  const pile = document.querySelector('[data-testid="pile-area"]');
+  const label = document.querySelector('[data-testid="exchange-pill-note"]');
+  const seats = [...document.querySelectorAll('[data-testid="top-seat"], [data-testid^="side-seat-"]')].map((s) => ({
+    name: s.querySelector('[data-testid="seat-name"]')?.textContent ?? "",
+    lit: s.querySelector('[data-testid="seat-ring"]')?.getAttribute(seatLit) === "true",
+    ping: seen(s.querySelector('[data-testid="seat-ring-ping"]')) > 0.05,
   }));
-  const f: Omit<Frame, "facts"> = await page.evaluate(({ fliers, hand, seatLit }) => {
-    const seen = (el: Element | null) => {
-      let k = el ? 1 : 0;
-      for (let n = el; n; n = n.parentElement) k *= Number(getComputedStyle(n).opacity);
-      return k;
-    };
-    const centre = (el: Element) => {
-      const r = el.getBoundingClientRect();
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-    };
-    const out: Record<string, { x: number; y: number; face: boolean }> = {};
-    for (const id of fliers) {
-      const el = document.querySelector(`[data-testid="${id}"]`);
-      if (el && seen(el) > 0) out[id] = { ...centre(el), face: seen(el.firstElementChild) > 0.5 };
-    }
-    const pile = document.querySelector('[data-testid="pile-area"]');
-    const label = document.querySelector('[data-testid="exchange-pill-note"]');
-    const seats = [...document.querySelectorAll('[data-testid="top-seat"], [data-testid^="side-seat-"]')].map((s) => ({
-      name: s.querySelector('[data-testid="seat-name"]')?.textContent ?? "",
-      lit: s.querySelector('[data-testid="seat-ring"]')?.getAttribute(seatLit) === "true",
-      ping: seen(s.querySelector('[data-testid="seat-ring-ping"]')) > 0.05,
-    }));
-    return {
-      t: performance.now(),
-      fliers: out,
-      pile: pile ? centre(pile) : null,
-      label: label && seen(label) > 0 ? { ...centre(label), text: label.textContent ?? "" } : null,
-      lit: seats.filter((s) => s.lit).map((s) => s.name),
-      ping: seats.filter((s) => s.ping).map((s) => s.name),
-      glow: [...document.querySelectorAll('[data-testid="hand-received-highlight"]')].some((el) => seen(el) > 0),
-      hand: [...document.querySelectorAll(hand)].map((el) => el.getAttribute("aria-label") ?? ""),
-      dealt: document.querySelectorAll('[data-testid="dealt-back"]').length,
-    };
-  }, { fliers: FLIERS, hand: HAND_CARDS, seatLit: SEAT_LIT });
-  /** Only a frame with the note drawn is ever held to where it sits, so only that one pays the second read. */
-  return { ...f, facts: f.label ? await page.evaluate(readPillFacts, NEIGHBOUR_IDS) : NO_FACTS };
+  return {
+    t: performance.now(),
+    fliers: out,
+    pile: pile ? centre(pile) : null,
+    label: label && seen(label) > 0 ? { ...centre(label), text: label.textContent ?? "" } : null,
+    lit: seats.filter((s) => s.lit).map((s) => s.name),
+    ping: seats.filter((s) => s.ping).map((s) => s.name),
+    glow: [...document.querySelectorAll('[data-testid="hand-received-highlight"]')].some((el) => seen(el) > 0),
+    hand: [...document.querySelectorAll(hand)].map((el) => el.getAttribute("aria-label") ?? ""),
+    dealt: document.querySelectorAll('[data-testid="dealt-back"]').length,
+  };
 }
 
+/** Only a frame with the note drawn is ever held to where it sits, so only that one pays the second read. */
+const READ = `(() => {
+  const f = (${String(readFrame)})(${JSON.stringify({ fliers: FLIERS, hand: HAND_CARDS, seatLit: SEAT_LIT })});
+  return { ...f, facts: f.label ? (${String(readPillFacts)})(${JSON.stringify(NEIGHBOUR_IDS)}) : ${JSON.stringify(NO_FACTS)} };
+})()`;
+
 export async function run(page: Page, ms: number, frames: Frame[]) {
-  for (let t = 0; t < ms; t += FRAME) {
-    await step(page);
-    frames.push(await frame(page));
-  }
+  frames.push(...(await stepFrames<Frame>(page, Math.ceil(ms / FRAME), READ)));
 }
 
 /** A press the hand reads as a tap: it measures the press on the clock this spec holds. */

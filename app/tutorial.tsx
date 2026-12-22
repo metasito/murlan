@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Platform, View, Text, StyleSheet, type ScrollViewInstance } from "react-native";
 import { router } from "expo-router";
 import Animated, { FadeIn } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -7,9 +7,10 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { leaveScreen, ScreenHeader } from "@/components/ScreenHeader";
 import { Colors, IconSize, Spacing, Radius, FontSize, Type, Motion } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useIsLandscape } from "@/lib/device/orientation";
 import { markTutorialSeen } from "@/lib/tutorialSeen";
 import { useAuth } from "@/context/AuthContext";
-import { MenuLayout } from "@/components/MenuLayout";
+import { MENU_WIDE_MAX_W, MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { CardView } from "@/components/CardView";
@@ -31,13 +32,35 @@ import { A11yStatus, a11yHidden } from "@/lib/a11y";
 import { TurnChip } from "@/components/table/notices/hud";
 import { CHIP_KEYS } from "@/components/turnTimerUi";
 
-function FeedbackBox({ feedback }: { feedback: { ok: boolean; text: string } | null }) {
+/** Lying down, a hand this size stands whole over its buttons on the shortest phone. */
+const HAND_SCALE_LANDSCAPE = 0.8;
+const PILE_SCALE = 0.625;
+
+function BeatTitle({ title }: { title: string }) {
+  return (
+    <Text style={styles.beatTitle} accessibilityRole="header">
+      {title}
+    </Text>
+  );
+}
+
+function Tip({ text, apart = false }: { text: string; apart?: boolean }) {
+  return (
+    <View style={[styles.tipBox, apart && styles.tipApart]}>
+      <Ionicons name="information-circle-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
+      <Text style={styles.tipText}>{text}</Text>
+    </View>
+  );
+}
+
+function FeedbackBox({ feedback, tight }: { feedback: { ok: boolean; text: string } | null; tight: boolean }) {
   return (
     <>
       <A11yStatus label={feedback?.text ?? ""} role={feedback && !feedback.ok ? "alert" : "text"} />
       {feedback && (
         <View
-          style={[styles.feedbackBox, feedback.ok ? styles.feedbackOk : styles.feedbackError]}
+          testID="tutorial-answer"
+          style={[styles.feedbackBox, tight && styles.feedbackTight, feedback.ok ? styles.feedbackOk : styles.feedbackError]}
           {...a11yHidden()}
         >
           <Ionicons
@@ -60,6 +83,7 @@ export default function TutorialScreen() {
   const { user, loading: authLoading } = useAuth();
   const userId = user?.id ?? null;
   const reduceMotion = usePrefersReducedMotion();
+  const isLandscape = useIsLandscape();
   const BEATS = React.useMemo(() => buildBeats(t), [t]);
   const [stepIndex, setStepIndex] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -89,6 +113,18 @@ export default function TutorialScreen() {
     void saveProgress(stepId);
   }, [stepId, loaded]);
 
+  // The button that moved on goes with its step, and a browser then drops the keyboard's place to the
+  // top of the page. The step's box takes it, not the new title: the entrance starts hidden, and
+  // nothing hidden takes focus.
+  const stepBox = useRef<React.ComponentRef<typeof View>>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) return;
+    if (Platform.OS === "web" && document.activeElement === document.body) (stepBox.current as HTMLElement | null)?.focus({ preventScroll: true });
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  }, [stepIndex]);
+
   const [shownStep, setShownStep] = useState(stepIndex);
   if (stepIndex !== shownStep) {
     setShownStep(stepIndex);
@@ -115,6 +151,7 @@ export default function TutorialScreen() {
 
   function goBack() {
     if (stepIndex > 0) {
+      moved.current = true;
       setStepIndex((i) => i - 1);
     } else {
       leaveScreen();
@@ -127,6 +164,7 @@ export default function TutorialScreen() {
       router.replace({ pathname: "/lobby", params: { mode: "bot" } });
       return;
     }
+    moved.current = true;
     setStepIndex((i) => i + 1);
   }
 
@@ -183,9 +221,7 @@ export default function TutorialScreen() {
     if (beat.kind === "info" || beat.kind === "complete") {
       return (
         <MenuCard padding="lg">
-          <Text style={styles.beatTitle} accessibilityRole="header">
-            {beat.title}
-          </Text>
+          <BeatTitle title={beat.title} />
           {beat.body.map((p, i) => (
             <Text key={i} style={styles.paragraph}>
               {p}
@@ -194,7 +230,7 @@ export default function TutorialScreen() {
           {beat.kind === "info" && beat.cards && (
             <View style={styles.cardRow} {...a11yHidden()}>
               {beat.cards.map((c) => (
-                <CardView key={c.id} card={c} scale={0.625} compact decorative />
+                <CardView key={c.id} card={c} scale={PILE_SCALE} compact decorative />
               ))}
             </View>
           )}
@@ -216,70 +252,78 @@ export default function TutorialScreen() {
       );
     }
 
+    const cardScale = isLandscape ? HAND_SCALE_LANDSCAPE : undefined;
+    const cardPadding = isLandscape ? "sm" : "md";
+    const told = (
+      <MenuCard padding={isLandscape ? "sm" : "lg"}>
+        <BeatTitle title={beat.title} />
+        <Text style={styles.instruction}>{beat.instruction}</Text>
+        {beat.tip && !isLandscape && <Tip text={beat.tip} />}
+      </MenuCard>
+    );
+    const tipApart = beat.tip && isLandscape ? <Tip text={beat.tip} apart /> : null;
+    const goOn = (
+      <MenuButton
+        label={t("tutorial.continue")}
+        onPress={goNext}
+        icon={<Ionicons name="arrow-forward" size={IconSize.m} color={Colors.bg} />}
+      />
+    );
+
     if (beat.kind === "play") {
       const stagedText = stagedLine(beat, selectedIds, beatDone, t);
       const canPlay = playEnabled(beat, selectedIds);
-      return (
-        <>
-          <MenuCard padding="lg">
-            <Text style={styles.beatTitle} accessibilityRole="header">{beat.title}</Text>
-            <Text style={styles.instruction}>{beat.instruction}</Text>
-            {beat.tip && (
-              <View style={styles.tipBox}>
-                <Ionicons name="information-circle-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
-                <Text style={styles.tipText}>{beat.tip}</Text>
-              </View>
-            )}
-          </MenuCard>
-
-          {beat.demand.toBeat && (
-            <MenuCard title={beat.opponentLabel ?? t("tutorial.onTable")}>
-              <View style={styles.cardRow}>
-                {beat.demand.toBeat.cards.map((c) => (
-                  <CardView key={c.id} card={c} scale={0.625} compact />
-                ))}
-              </View>
-            </MenuCard>
+      const pile = beat.demand.toBeat && (
+        <MenuCard title={beat.opponentLabel ?? t("tutorial.onTable")} padding={cardPadding}>
+          <View style={[styles.cardRow, isLandscape && styles.pileTight]}>
+            {beat.demand.toBeat.cards.map((c) => (
+              <CardView key={c.id} card={c} scale={PILE_SCALE} compact />
+            ))}
+          </View>
+        </MenuCard>
+      );
+      const hand = (
+        <MenuCard title={t("tutorial.yourHand")} padding={cardPadding} contentStyle={isLandscape ? styles.liftRoom : undefined}>
+          <View style={styles.cardRow}>
+            {beat.handCards.map((c) => (
+              <TutorialCard
+                key={c.id}
+                testID={`tutorial-card-${c.id}`}
+                card={c}
+                scale={cardScale}
+                selected={selectedIds.has(c.id)}
+                disabled={beatDone}
+                onPress={() => toggleCard(c, false)}
+                style={beat.highlightIds.includes(c.id) ? styles.highlightRing : undefined}
+              />
+            ))}
+          </View>
+          <A11yStatus label={stagedText ?? ""} />
+          {stagedText !== null && (
+            <Text
+              testID="tutorial-staged"
+              style={[styles.stagedText, canPlay && styles.stagedReady]}
+              {...a11yHidden()}
+            >
+              {stagedText}
+            </Text>
           )}
-
-          <MenuCard title={t("tutorial.yourHand")}>
-            <View style={styles.cardRow}>
-              {beat.handCards.map((c) => (
-                <TutorialCard
-                  key={c.id}
-                  testID={`tutorial-card-${c.id}`}
-                  card={c}
-                  selected={selectedIds.has(c.id)}
-                  disabled={beatDone}
-                  onPress={() => toggleCard(c, false)}
-                  style={beat.highlightIds.includes(c.id) ? styles.highlightRing : undefined}
-                />
-              ))}
+        </MenuCard>
+      );
+      const actions = beatDone ? goOn : (
+        <View style={isLandscape && styles.actionRow}>
+          {beat.passes && (
+            <View style={isLandscape && styles.passAction}>
+              <MenuButton
+                label={t("tutorial.pass")}
+                variant="secondary"
+                onPress={() => submitPass(beat)}
+                haptic={null}
+                icon={<Ionicons name="hand-left-outline" size={IconSize.m} color={Colors.gold} />}
+              />
             </View>
-            <A11yStatus label={stagedText ?? ""} />
-            {stagedText !== null && (
-              <Text
-                testID="tutorial-staged"
-                style={[styles.stagedText, canPlay && styles.stagedReady]}
-                {...a11yHidden()}
-              >
-                {stagedText}
-              </Text>
-            )}
-          </MenuCard>
-
-          <FeedbackBox feedback={feedback} />
-
-          {!beatDone && beat.passes && (
-            <MenuButton
-              label={t("tutorial.pass")}
-              variant="secondary"
-              onPress={() => submitPass(beat)}
-              haptic={null}
-              icon={<Ionicons name="hand-left-outline" size={IconSize.m} color={Colors.gold} />}
-            />
           )}
-          {!beatDone ? (
+          <View style={isLandscape && styles.action}>
             <MenuButton
               label={t("tutorial.playCombination")}
               onPress={() => submitPlay(beat)}
@@ -287,38 +331,31 @@ export default function TutorialScreen() {
               disabled={!canPlay}
               icon={<Ionicons name="play" size={IconSize.m} color={Colors.bg} />}
             />
-          ) : (
-            <MenuButton
-              label={t("tutorial.continue")}
-              onPress={goNext}
-              icon={<Ionicons name="arrow-forward" size={IconSize.m} color={Colors.bg} />}
-            />
-          )}
-        </>
+          </View>
+        </View>
+      );
+      return sideBySide(
+        <>{told}{pile}{tipApart}</>,
+        hand,
+        actions
       );
     }
 
     // exchange
     const { hand: winnerHand, receivedId } = exchangeHand(beat);
-    return (
-      <>
-        <MenuCard padding="lg">
-          <Text style={styles.beatTitle} accessibilityRole="header">{beat.title}</Text>
-          <Text style={styles.instruction}>{beat.instruction}</Text>
-          <View style={styles.tipBox}>
-            <Ionicons name="information-circle-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
-            <Text style={styles.tipText}>{beat.tip}</Text>
-          </View>
-        </MenuCard>
-
-        <MenuCard title={t("tutorial.yourHandAfterReceiving")}>
+    return sideBySide(
+      <>{told}{tipApart}</>,
+      (
+        <MenuCard title={t("tutorial.yourHandAfterReceiving")} padding={cardPadding} contentStyle={isLandscape ? styles.liftRoom : undefined}>
           <View style={styles.cardRow}>
             {winnerHand.map((c) => {
               const isReceived = c.id === receivedId;
               return (
                 <View key={c.id} style={styles.exchangeCardWrap}>
                   <TutorialCard
+                    testID={`tutorial-card-${c.id}`}
                     card={c}
+                    scale={cardScale}
                     selected={selectedIds.has(c.id)}
                     disabled={beatDone || isReceived}
                     onPress={isReceived ? undefined : () => toggleCard(c, true)}
@@ -329,50 +366,64 @@ export default function TutorialScreen() {
             })}
           </View>
         </MenuCard>
-
-        <FeedbackBox feedback={feedback} />
-
-        {!beatDone ? (
-          <MenuButton
-            label={t("tutorial.giveback")}
-            onPress={() => submitExchange(beat)}
-            haptic={null}
-            disabled={selectedIds.size === 0}
-            icon={<Ionicons name="swap-horizontal" size={IconSize.m} color={Colors.bg} />}
-          />
-        ) : (
-          <MenuButton label={t("tutorial.continue")} onPress={goNext} icon={<Ionicons name="arrow-forward" size={IconSize.m} color={Colors.bg} />} />
-        )}
-      </>
+      ),
+      beatDone ? goOn : (
+        <MenuButton
+          label={t("tutorial.giveback")}
+          onPress={() => submitExchange(beat)}
+          haptic={null}
+          disabled={selectedIds.size === 0}
+          icon={<Ionicons name="swap-horizontal" size={IconSize.m} color={Colors.bg} />}
+        />
+      )
     );
   }
 
+  /**
+   * What the step says and what it asks for: one column standing up, two lying down. There the answer to a play
+   * heads the left one, the only place on the shortest screens that is in view and moves no button.
+   */
+  function sideBySide(says: React.ReactNode, asks: React.ReactNode, actions: React.ReactNode) {
+    const answer = <FeedbackBox feedback={feedback} tight={isLandscape} />;
+    if (!isLandscape) return <>{says}{asks}{answer}{actions}</>;
+    return (
+      <View style={styles.columns}>
+        <View style={styles.saysColumn}>{answer}{says}</View>
+        <View style={styles.asksColumn}>{asks}{actions}</View>
+      </View>
+    );
+  }
+
+  const informs = beat.kind === "info" || beat.kind === "complete";
+
   return (
-    <MenuLayout scrollable centered={false}>
+    <MenuLayout scrollable centered={false} scrollRef={scroller} maxWidth={isLandscape ? MENU_WIDE_MAX_W : undefined}>
       {header}
-      <Animated.View
-        key={stepIndex}
-        entering={reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel)}
-        style={styles.body}
-      >
-        {renderBody()}
+      <View ref={stepBox} tabIndex={-1}>
+        <Animated.View
+          key={stepIndex}
+          entering={reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel)}
+          style={[styles.body, isLandscape && !informs && styles.bodyWide]}
+        >
+          {renderBody()}
 
-        {(beat.kind === "info" || beat.kind === "complete") && (
-          <MenuButton
-            label={beat.cta}
-            onPress={goNext}
-            haptic={isLast ? "success" : "light"}
-            icon={<Ionicons name={beat.kind === "complete" ? "game-controller" : "arrow-forward"} size={IconSize.m} color={Colors.bg} />}
-          />
-        )}
+          {informs && (
+            <MenuButton
+              label={beat.cta}
+              onPress={goNext}
+              haptic={isLast ? "success" : "light"}
+              icon={<Ionicons name={beat.kind === "complete" ? "game-controller" : "arrow-forward"} size={IconSize.m} color={Colors.bg} />}
+            />
+          )}
 
-        {beat.kind === "complete" && (
-          <View style={styles.postCompleteRow}>
-            <MenuButton label={t("tutorial.rereadRules")} variant="secondary" onPress={() => router.push("/rules")} />
-            <MenuButton label={t("tutorial.backToHome")} variant="ghost" onPress={() => router.replace("/")} />
-          </View>
-        )}
-      </Animated.View>
+          {beat.kind === "complete" && (
+            <View style={styles.postCompleteRow}>
+              <MenuButton label={t("tutorial.rereadRules")} variant="secondary" onPress={() => router.push("/rules")} />
+              <MenuButton label={t("tutorial.backToHome")} variant="ghost" onPress={() => router.replace("/")} />
+            </View>
+          )}
+        </Animated.View>
+      </View>
     </MenuLayout>
   );
 }
@@ -393,6 +444,14 @@ const styles = StyleSheet.create({
   },
   progressText: Type.caption,
   body: { width: "100%", maxWidth: 560, alignSelf: "center", gap: 0 },
+  bodyWide: { maxWidth: MENU_WIDE_MAX_W },
+  columns: { flexDirection: "row", gap: Spacing.cosy },
+  saysColumn: { flex: 2 },
+  asksColumn: { flex: 3 },
+  actionRow: { flexDirection: "row", gap: Spacing.sm },
+  passAction: { flex: 2 },
+  action: { flex: 3 },
+  liftRoom: { paddingTop: Spacing.md },
 
   beatTitle: { ...Type.heading, marginBottom: Spacing.cosy },
   paragraph: { ...Type.body, marginBottom: Spacing.sm, lineHeight: 20 },
@@ -407,6 +466,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     alignItems: "flex-start",
   },
+  tipApart: { marginTop: 0, marginBottom: Spacing.md },
   tipText: { ...Type.caption, color: Colors.text, flex: 1, lineHeight: 16 },
 
   cardRow: {
@@ -414,6 +474,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: Spacing.sm,
   },
+  pileTight: { gap: Spacing.xs },
   clockRow: { alignItems: "flex-start", marginTop: Spacing.sm },
   stagedText: { ...Type.caption, color: Colors.dangerDim, marginTop: Spacing.sm },
   stagedReady: { color: Colors.success },
@@ -437,6 +498,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     borderWidth: 1,
   },
+  feedbackTight: { padding: Spacing.sm },
   feedbackOk: { backgroundColor: Colors.successMuted, borderColor: Colors.success },
   feedbackError: { backgroundColor: Colors.redMuted, borderColor: Colors.dangerDim },
   feedbackText: { ...Type.body, flex: 1, lineHeight: 18 },

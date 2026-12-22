@@ -14,6 +14,7 @@ import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
 import { sq } from "../../locales/sq.ts";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
+import { atRest } from "./helpers/settle";
 import { tapPoint } from "./helpers/press";
 import { paintedFrames, type EachPaint } from "./helpers/virtualClock";
 import { Spacing, TOUCH_TARGET_MIN } from "../../lib/tokens";
@@ -350,6 +351,8 @@ test("the open sheet keeps Tab off the table behind its veil", async ({ page, ba
   const TOUR = 24;
   const tour = await tabTour(page, TOUR);
   expect(tour.filter((stop) => stop.startsWith("OUT"))).toEqual([]);
+  expect(await page.locator(VEIL).evaluate((el) => (el as HTMLElement).tabIndex), "the veil is hidden, so it takes no focus").toBe(-1);
+  await expect(page.locator('[role="main"]').locator("visible=true"), "the table is the page's one main landmark").toHaveCount(1);
 
   // The knob is the sheet's own close control and sits outside its box, so it
   // has to be one of the stops — by keyboard, not only by tap.
@@ -442,6 +445,29 @@ test("the turn clock's chips sit whole on one line inside the sheet at every pho
     }
   }
   expect(failures, "every phone and locale that failed").toEqual([]);
+});
+
+test("the turn clock's chips grow with the sheet's own words from a phone to a desktop window", async ({ page, baseURL }) => {
+  test.setTimeout(2 * 60_000);
+  await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
+  const clocks = [it["settings.turnClockStandard"], it["settings.turnClockRelaxed"], it["settings.turnClockOff"]];
+  await openSheet(page, baseURL!, "it", it, { width: 874, height: 402 });
+  const against = async (size: { width: number; height: number }) => {
+    await page.setViewportSize(size);
+    await atRest(page, SHEET);
+    const [chip] = await clockChipBoxes(page, clocks);
+    const px = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
+    const label = await page.getByText(it["settings.turnClock"], { exact: true }).evaluate(px);
+    const caption = await page.getByRole("radio", { name: chipName(clocks[0]) }).locator("> *").last().evaluate(px);
+    return { label, chip: chip.height / label, caption: caption / label };
+  };
+  const phone = await against({ width: 874, height: 402 });
+  const desktop = await against({ width: 1440, height: 900 });
+  expect(desktop.label, "the sheet never grew, so nothing was compared").toBeGreaterThan(phone.label * 1.5);
+  for (const part of ["chip", "caption"] as const) {
+    const share = desktop[part] / phone[part];
+    expect(Math.abs(share - 1), `the ${part} against the row's label: ${JSON.stringify({ phone, desktop })}`).toBeLessThan(0.15);
+  }
 });
 
 test("scrolled to its end, the settings list shows its last row whole under no fade, in it and sq", async ({ page, baseURL }) => {

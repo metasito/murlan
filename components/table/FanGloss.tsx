@@ -5,7 +5,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { e2eMeasure } from "@/lib/e2eConfig";
 import { CardGloss } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
-import { ambient, ambientHold } from "@/lib/motion";
+import { ambient, ambientSteps } from "@/lib/motion";
 import { CARD_BACK_H, CARD_BACK_W, cardRadius } from "@/components/cardFaceModel";
 import type { ArcCard } from "@/components/tableArc";
 import { bandBox } from "./cardGloss";
@@ -13,8 +13,8 @@ import { designRect, TABLE_AT_REST, type DrawnCard, type Felt } from "./cardRect
 import { fadeA, spotPose, spotSlide, streakPose, type Placed, type StreakEnd } from "./fanTrack";
 import { SPOT_STOPS, STREAK_STOPS } from "./glossStops";
 import type { GlossTracks } from "./glossTrackStore";
-import { SWAY } from "./lampRig";
-import { endLamp, endTrack, endWeight, type Shown } from "./restEnds";
+import { SWAY, type Lamp } from "./lampRig";
+import { endLamp, endTrack, endWeight, type EndTrack, type Shown } from "./restEnds";
 import { sameGloss } from "./sameGloss";
 import { useAmbientTrack } from "./useAmbientTrack";
 
@@ -31,6 +31,14 @@ interface Props {
   tilt: ViewStyle;
   /** Told when the gloss is drawn and still, and when it is not (it is gone, or the lamp moves): the backs draw their own then. */
   onCover: (covered: boolean) => void;
+}
+
+/** The one track every fan plays, by the lamp the store took. */
+const tracksOf = new WeakMap<Lamp, EndTrack>();
+function trackOf(taken: Lamp): EndTrack {
+  let track = tracksOf.get(taken);
+  if (!track) tracksOf.set(taken, (track = e2eMeasure("gloss-bake", () => endTrack(taken.ph, taken.t, ambientSteps))));
+  return track;
 }
 
 /**
@@ -53,7 +61,7 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
   const reduceMotion = usePrefersReducedMotion();
   const [gaveUp, setGaveUp] = useState(false);
   // Baked where the lamp rests, as the felt's end B is: from the lamp as the store took it at the settle, or when a track ran out.
-  const baked = useMemo(() => ({ track: e2eMeasure("gloss-bake", () => endTrack(taken.ph, taken.t, ambientHold?.(1))), ends: [endLamp(taken, -SWAY), endLamp(taken, SWAY)] as const, centre: endLamp(taken, 0) }), [taken]);
+  const baked = useMemo(() => ({ track: trackOf(taken), ends: [endLamp(taken, -SWAY), endLamp(taken, SWAY)] as const, centre: endLamp(taken, 0) }), [taken]);
   const { track } = baked;
   const shapes = useMemo(() => silhouettes(cards, boxW, w, h), [cards, boxW, w, h]);
   const streaks = useMemo(() => placed.map((p) => streakPose(baked.ends, p, { w: w / s, h: h / s })), [baked, placed, w, h, s]);
@@ -61,7 +69,7 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
   const pictures = useMemo(() => [0, 1].map((end) => pictureOf(streakXml(end, shapes, cards, streaks, s, w, h, boxW, boxH, frame))), [shapes, cards, streaks, s, w, h, boxW, boxH, frame]);
   const spot = useMemo(() => spotOf(baked, placed, cards, shapes, s, w, h), [baked, placed, cards, shapes, s, w, h]);
   const motion = useMemo(
-    () => (reduceMotion ? [] : [fadeA(track.sway, ambientHold?.(1)), track.keyframes, spotSlide(track.sway, spot.slide, s, spot.rot, ambientHold?.(1))].map((keyframes) => ambient({ keyframes, duration: track.duration }))),
+    () => (reduceMotion ? [] : [fadeA(track), track.keyframes, spotSlide(track, spot.slide, s, spot.rot)].map((keyframes) => ambient({ keyframes, duration: track.duration }))),
     [reduceMotion, track, s, spot]
   );
   // Motionless, the lamp is at the centre: the ends cross half and half and the spot stands.

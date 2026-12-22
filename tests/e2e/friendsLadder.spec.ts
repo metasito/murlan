@@ -60,3 +60,41 @@ test("a friendless viewer's empty state leads to the friends screen", async ({ p
   await page.getByRole("button", { name: copy["ladder.friendsEmptyAction"] }).click();
   await page.waitForURL(/\/friends/);
 });
+
+/** An ordinary long name, drawn at the wide end of the ladder's face. */
+const LONG_NAME = "MaximilianoRossi22";
+
+test("a long name is whole on the ladder, on a small phone each way up", async ({ page, baseURL }) => {
+  test.setTimeout(2 * 60_000);
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("e2elname"));
+  await page.route("**/api/ratings/leaderboard", (route) =>
+    route.fulfill({ json: [{ rank: 12, userId: "someone-else", username: LONG_NAME, rating: 1248, rounds: 40 }] })
+  );
+  const cut: string[] = [];
+  for (const viewport of [{ width: 375, height: 667 }, { width: 667, height: 375 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`${baseURL}/leaderboard`);
+    const name = page.getByTestId("ladder-rows-global").getByText(LONG_NAME, { exact: true });
+    await name.waitFor();
+    const { shown, needed } = await name.evaluate((el) => ({ shown: el.clientWidth, needed: el.scrollWidth }));
+    if (needed > shown) cut.push(`${viewport.width}x${viewport.height}: ${needed}px of name in ${shown}px`);
+  }
+  expect(cut).toEqual([]);
+});
+
+test("the ladder's tabs answer the arrow keys", async ({ page, baseURL }) => {
+  test.setTimeout(2 * 60_000);
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("e2elkeys"));
+  await page.goto(`${baseURL}/leaderboard`);
+  const friends = page.getByRole("tab", { name: copy["ladder.scopeFriends"] });
+  const global = page.getByRole("tab", { name: copy["ladder.scopeGlobal"] });
+  await global.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(friends).toHaveAttribute("aria-selected", "true");
+  await expect(friends).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(global).toHaveAttribute("aria-selected", "true");
+  await expect(friends).toHaveAttribute("tabindex", "-1");
+});

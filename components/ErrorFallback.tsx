@@ -108,6 +108,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
           visible={isModalVisible}
           animation="slide"
           onRequestClose={() => setIsModalVisible(false)}
+          accessibilityLabel={t("errorFallback.detailsTitle")}
         >
           <View style={styles.modalOverlay}>
             <View style={styles.modalContainer}>

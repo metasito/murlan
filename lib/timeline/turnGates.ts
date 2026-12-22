@@ -10,6 +10,8 @@ export const OPENING_NOTICE_MS = Reading.notice;
 export function gateMs(gates: readonly Gate[], counts: readonly number[], twoJokers: boolean): number {
   const dealt = dealEndMs(counts, DEAL_GATE_OFFSET_MS);
   const span: Record<Gate, number> = {
+    // One device passed by hand, which no online table does.
+    handoff: 0,
     deal: dealt,
     receive: exchangeGiveDelayMs(counts) - dealt,
     ceremony: exchangeAnnounceMs(twoJokers),

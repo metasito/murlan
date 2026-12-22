@@ -20,7 +20,7 @@
 // the opposite of the fix other specs in this directory needed, and the reason
 // it is written down: a sweep that scopes them all is making this one worse.
 import type { Page } from "@playwright/test";
-import { test, expect } from "./fixtures";
+import { NO_SUCH_SCREEN, test, expect } from "./fixtures";
 import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
 import { createRoom, goToOnlineLobby } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
@@ -165,6 +165,20 @@ const SIZES = [
   { name: "tablet landscape", width: 1280, height: 720 },
 ];
 
+/**
+ * Armed before the app loads, resolves once the table has said it is dealing and then that it is
+ * not. The deal starts with the table and may land before the opening notice is tapped away, so
+ * asking the table afterwards whether it is dealing can come too late.
+ */
+async function watchDeal(page: Page): Promise<() => Promise<unknown>> {
+  await page.addInitScript(({ table, dealing }) => {
+    new MutationObserver((changes) => {
+      if (changes.some((c) => c.oldValue === "true" && (c.target as Element).matches(table))) document.documentElement.dataset.dealLanded = "";
+    }).observe(document, { subtree: true, attributeFilter: [dealing], attributeOldValue: true });
+  }, { table: TABLE, dealing: TABLE_DEALING });
+  return () => page.locator("html[data-deal-landed]").waitFor({ state: "attached", timeout: 15_000 });
+}
+
 for (const size of SIZES) {
   test(`no control is buried on the menus — ${size.name}`, async ({ page, baseURL }) => {
     test.setTimeout(90_000);
@@ -213,12 +227,12 @@ for (const size of SIZES) {
     test.setTimeout(2 * 60_000);
     await page.setViewportSize({ width: size.width, height: size.height });
 
+    const dealLanded = await watchDeal(page);
     await openApp(page, baseURL!);
     await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "match" });
-    const table = page.locator(TABLE);
-    await expect(table).toHaveAttribute(TABLE_DEALING, "true");
     // The table holds still through its entry beat before the deal, long enough to pass for settled.
-    await expect(table).toHaveAttribute(TABLE_DEALING, "false", { timeout: 15_000 });
+    await dealLanded();
+    await expect(page.locator(TABLE)).toHaveAttribute(TABLE_DEALING, "false");
     await settled(page, 5000);
 
     const pill = page.getByTestId("score-pill");
@@ -360,6 +374,12 @@ for (const size of SIZES) {
       await otherPage.getByRole("button", { name: dismiss }).scrollIntoViewIfNeeded({ timeout: 15_000 });
       await settled(otherPage, 2500);
       await sweepSizes(otherPage, "friends, a game invite", [], [dismiss]);
+
+      await otherPage.getByRole("button", { name: copy["common.back"] }).locator("visible=true").first().click();
+      const invite = otherPage.getByText(copy["home.inviteWaiting"].replace("{{name}}", sender)).locator("visible=true");
+      await invite.waitFor();
+      const over = await invite.evaluate((el) => Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight));
+      expect(over, "home's invitation is cut short").toBeLessThanOrEqual(1);
     } finally {
       await other.close();
     }
@@ -382,6 +402,7 @@ for (const size of SIZES.filter((s) => s.width > s.height)) {
 
   test(`no control is undersized on the result board — ${size.name}`, async ({ page, baseURL }) => {
     test.setTimeout(4 * 60_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: size.width, height: size.height });
 
     await resumeSaved(page, baseURL!, offlineSave({ seats: 4, hand: SHORT_HAND, length: "single" }));
@@ -444,7 +465,7 @@ test("every menu screen stays capped at 1920 wide", async ({ page, baseURL }) =>
   };
 
   await openApp(page, baseURL!);
-  await page.goto(`${baseURL!}/this-route-does-not-exist`);
+  await page.goto(`${baseURL!}${NO_SUCH_SCREEN}`);
   await assertCapped("not-found");
 
   await openApp(page, baseURL!);

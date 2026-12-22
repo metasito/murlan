@@ -4,7 +4,7 @@
 // TableAction: those route to the instance holding a live game, and a lobby has
 // no game to hold.
 import type { ReleasedSeat, roomStore, SeatClaim, SeatedLive } from "../store/roomStore.ts";
-import type { roomStatePayload, announceIfFilled } from "./socketTable.ts";
+import type { roomStatePayload, announceIfFilled, scheduleAutoStart } from "./socketTable.ts";
 import type { TableActionDraft } from "../game/tableActions.ts";
 import type { trackEvent } from "../shared/events.ts";
 import type { WireRoomState } from "../../shared/protocol.ts";
@@ -50,6 +50,8 @@ export interface LobbyPort {
   roomState: typeof roomStatePayload;
   table(draft: TableActionDraft): Promise<Outcome>;
   announceFilled(room: Parameters<typeof announceIfFilled>[1], seated: number): Promise<void>;
+  /** `server/socket/socketTable.ts` `scheduleAutoStart`. */
+  armAutoStart(room: Parameters<typeof scheduleAutoStart>[1], seated: number): void;
   announceChanged(roomId: string): Promise<void>;
   clearLobbyGrace(roomId: string, userId: string): void;
   /** `server/game/gameTimers.ts` `seatHoldMs`. */
@@ -215,6 +217,7 @@ export async function rejoinRoomIntent(port: LobbyPort, { code }: z.infer<typeof
 
   const players = await port.store.getRoomPlayers(room.id);
   port.broadcastState(room.id, await port.roomState(claim.room, players));
+  port.armAutoStart(claim.room, players.length);
   return OK;
 }
 

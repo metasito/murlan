@@ -127,23 +127,6 @@ interface Measurement {
   };
 }
 
-/**
- * A table's numbers, with `wide` narrowed to what overflows *steadily*.
- *
- * The moment overlays a played hand raises — a bomb's flare grows to 7x its
- * 150 px (`BombBurst`, components/table/moments.tsx) — are drawn wider than the
- * screen on purpose and are gone again inside two seconds. Reading twice and keeping only what both readings hold measures the
- * laid-out table rather than whatever a bot happened to play, which is what the
- * audit's own `wide` column means. It caught one on two runs in about
- * twenty-five before this.
- */
-async function measure(page: Page): Promise<Measurement> {
-  const first = await readTable(page);
-  await page.waitForTimeout(MOMENT_CEILING_MS);
-  const second = await readTable(page);
-  return { ...second, wide: second.wide.filter((node) => first.wide.includes(node)) };
-}
-
 async function readTable(page: Page): Promise<Measurement> {
   const m = await page.evaluate(
     ({ table: tableSel, hand: handSel, cards: cardSel, turn: turnAttr, yourTurn }) => {
@@ -294,7 +277,7 @@ function line(kind: "ONLINE" | "OFFLINE", vp: (typeof VIEWPORTS)[number], m: Mea
   return [kind, vp.name, `vp=${vp.width}x${vp.height}`, fields(m)].join("\t");
 }
 
-/** Readings of the record's own fields that must agree before one is taken. */
+/** Readings of the record's own fields that must agree, over `MOMENT_CEILING_MS` at least, before one is taken. */
 const AGREEING_READINGS = 3;
 const READING_GAP_MS = 150;
 const STILL_MEASURING_CEILING_MS = 20_000;
@@ -308,12 +291,15 @@ const STILL_MEASURING_CEILING_MS = 20_000;
  * the wrong thing to watch anyway — what has to be stable is this measurement,
  * so this watches that and nothing else. A screen that will not hold one
  * reading says so, rather than being recorded mid-movement.
+ *
+ * The readings have to agree for longer than a moment lasts: the overlays a
+ * played hand raises — a bomb's flare grows to 7x its 150 px (`BombBurst`,
+ * components/table/moments.tsx) — are drawn wider than the screen on purpose,
+ * and `wide` is for what overflows steadily.
  */
 /**
  * #785 diagnosis: every raw reading `stillMeasure` takes, none of it asserted
- * on or written to the record. `measure()` reads twice (the moment-overlay
- * settle) and reports the second's debug block, which is the one `fields()`
- * — and so agreement — is computed from.
+ * on or written to the record.
  */
 function debugLine(kind: "ONLINE" | "OFFLINE", attempt: number, elapsedMs: number, m: Measurement): string {
   const d = m.debug;
@@ -334,15 +320,18 @@ async function stillMeasure(page: Page, kind: "ONLINE" | "OFFLINE"): Promise<Mea
   const deadline = started + STILL_MEASURING_CEILING_MS;
   let previous: Measurement | null = null;
   let agreeing = 1;
+  let since = started;
 
   for (let attempt = 1; ; attempt++) {
-    const current = await measure(page);
+    const at = Date.now();
+    const current = await readTable(page);
     console.log(debugLine(kind, attempt, Date.now() - started, current));
     agreeing = previous && fields(current) === fields(previous) ? agreeing + 1 : 1;
-    if (agreeing >= AGREEING_READINGS) return current;
+    if (agreeing === 1) since = Date.now();
+    if (agreeing >= AGREEING_READINGS && at - since >= MOMENT_CEILING_MS) return current;
     if (Date.now() >= deadline) {
       throw new Error(
-        `the ${kind} table never held one measurement for ${AGREEING_READINGS} readings in ` +
+        `the ${kind} table never held one measurement for ${MOMENT_CEILING_MS}ms in ` +
           `${STILL_MEASURING_CEILING_MS}ms, so nothing it reports is what it lays out as. ` +
           `Last two:\n  ${fields(previous!)}\n  ${fields(current)}`
       );

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -7,6 +7,7 @@ import { Colors, Font, FontSize, Gradient, IconSize, PressedFace, Radius, Shadow
 import type { MatchRating } from "@/lib/game/scorePill";
 import { tn, useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
+import { byTestId, restoreFocus } from "@/lib/focus";
 import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { useVoteTallyCues } from "./useVoteTallyCues";
@@ -187,16 +188,22 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
   );
 }
 
+const HOME = "btn-home";
+
 export function MatchBoardButtons({ actions, unit: u, live }: { actions: MatchBoardActions; unit: number; live: boolean }) {
   const { t } = useTranslation();
   const tally = actions.again?.tally;
   useVoteTallyCues(tally);
+  const first = actions.again?.testID ?? HOME;
+  useEffect(() => {
+    if (live) restoreFocus([byTestId(first), byTestId(HOME)]);
+  }, [live, first]);
   const waiting = tally?.voted
     ? t("roundOverOverlay.nextRoundWaiting", { count: tally.votes, total: tally.total })
     : null;
   return (
     <View style={[styles.actions, { width: PX.actionsW * u, gap: PX.btnGap * u }]} pointerEvents={live ? "box-none" : "none"}>
-      <BoardButton testID="btn-home" label={t("result.home")} onPress={actions.onHome} unit={u} live={live} />
+      <BoardButton testID={HOME} label={t("result.home")} onPress={actions.onHome} unit={u} live={live} />
       {actions.again ? (
         <BoardButton
           primary
