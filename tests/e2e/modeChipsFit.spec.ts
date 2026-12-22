@@ -7,6 +7,7 @@ import { test, expect } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 import { chipName, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { PHONES } from "./helpers/phones";
+import { settled } from "./helpers/settle";
 import { offlineSave, seedSave } from "./helpers/offlineSeed";
 import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
@@ -297,7 +298,7 @@ test("quick match and the room keep to one centred column on a desktop window, a
         const row = boxes.filter((b) => Math.round(b.y) === y);
         expect(right - Math.max(...row.map((b) => b.x + b.width)), `${size.width}: the row at ${y} ends short of the others`).toBeLessThanOrEqual(1);
       }
-      expect(rows.size, `${size.width}: rows of chips`).toBe(size.width === 390 ? 2 : 3);
+      expect(rows.size, `${size.width}: rows of chips`).toBe(size.width === 390 ? 2 : 1);
     }).toPass({ timeout: 10_000 });
   }
 });
@@ -337,6 +338,52 @@ test("the seat-elsewhere dialog shows its three buttons whole, in en, it and sq"
   expect(found).toEqual([]);
 });
 
+test("the landscape host sees every match length without scrolling, whatever kind of room, in en, it and sq", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await page.clock.install();
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("length"));
+  await page.goto(`${baseURL!}/(online)`);
+  await page.getByRole("button", { name: it["onlineLobby.createRoom"] }).click();
+  await page.waitForURL(/\/room/);
+  const room = page.url();
+  const found: string[] = [];
+  // The shortest phone has room for the choice's head alone, running into the fade.
+  const read = async (L: Catalogue, where: string) => {
+    for (const [width, height] of [[667, 375], [844, 390], [568, 320]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.getByTestId("room-body").waitFor();
+      const chips = MATCH_LENGTHS.map((length) => page.getByRole("radio", { name: chipName(L[MATCH_LENGTH_TITLE[length]]) }));
+      const fade = page.getByTestId("room-seats-more-below");
+      await settled(page, 3_000, '[data-testid="room-body"]');
+      if (height === 320) await expect(fade, `${where} ${width}: no fade over what is below`).toBeVisible();
+      const veil = (await fade.count()) ? (await fade.boundingBox())!.y : height;
+      for (const [i, chip] of chips.entries()) {
+        const at = `${where} ${width}x${height}: ${MATCH_LENGTHS[i]}`;
+        if (await labelCut(chip)) found.push(`${at} is cut short`);
+        const box = (await chip.boundingBox())!;
+        const shown = Math.min(box.y + box.height, veil) - box.y;
+        if (height === 320 ? shown <= 0 : (await outsideFirstView(chip)) || shown < box.height - 1) found.push(`${at} shows ${Math.round(shown)} of ${Math.round(box.height)}`);
+      }
+    }
+  };
+  for (const [name, L] of Object.entries({ en, it, sq }) as [string, Catalogue][]) {
+    await page.setViewportSize(ORIENTATIONS.portrait);
+    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+    await page.goto(room);
+    const matchmaking = page.getByRole("switch", { name: L["room.fillWithMatchmakingA11yLabel"] });
+    await matchmaking.waitFor();
+    if (await matchmaking.isChecked()) await matchmaking.click();
+    await read(L, `${name} private`);
+    await page.setViewportSize(ORIENTATIONS.portrait);
+    await page.clock.fastForward("01:00");
+    await page.getByRole("switch", { name: L["room.fillWithBotsA11yLabel"] }).click();
+    await matchmaking.click();
+    await read(L, `${name} public with bots`);
+  }
+  expect(found).toEqual([]);
+});
+
 test("a room whose column goes on past its fold fades into it, and the fade goes at the end", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   await openApp(page, baseURL!);
@@ -346,7 +393,7 @@ test("a room whose column goes on past its fold fades into it, and the fade goes
   await page.getByRole("button", { name: sq["onlineLobby.createRoom"] }).click();
   await page.waitForURL(/\/room/);
   const fade = page.getByTestId("room-more-below");
-  const last = page.getByRole("radio", { name: chipName(sq[MATCH_LENGTH_TITLE[MATCH_LENGTHS.at(-1)!]]) });
+  const last = page.getByRole("switch", { name: sq["room.fillWithMatchmakingA11yLabel"] });
   await last.waitFor();
   // Asked again until it lands: a turn swaps the column, and the one found can be gone before it is scrolled.
   const scrollTo = (end: "top" | "foot") =>
@@ -357,7 +404,7 @@ test("a room whose column goes on past its fold fades into it, and the fade goes
         scroller!.scrollTop = end === "top" ? 0 : scroller!.scrollHeight;
       }, end)
     ).toPass();
-  for (const size of [{ width: 667, height: 375 }, { width: 1000, height: 420 }, { width: 390, height: 600 }]) {
+  for (const size of [{ width: 667, height: 375 }, { width: 1000, height: 360 }, { width: 390, height: 600 }]) {
     await page.setViewportSize(size);
     await scrollTo("top");
     await expect(fade, `${size.width}x${size.height}: content cut at the fold with no fade`).toBeVisible();
