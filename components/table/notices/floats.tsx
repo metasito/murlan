@@ -137,7 +137,7 @@ export function FloatSlot({
   float: Float | null;
   at: { x: number; y: number };
   beside: BesideGioca;
-  /** The room a note centres in: from the pile's foot to the hand's top edge, or the keys' row under a match board. */
+  /** The room a note centres in: `TableLayout.noteRoom`. */
   between: { x: number; y: number; w: number; h: number };
   /** The note has faded out, so the notification it says is done with. */
   onNoteGone?: () => void;
