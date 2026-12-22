@@ -29,6 +29,7 @@ import { replaysNaming } from "../game/replays.ts";
  */
 export async function deleteUser(userId: string): Promise<string[]> {
   const seatedRoomIds = await transaction(async (tx) => {
+    await roomStore.lockAccountRooms(tx, userId);
     await tx
       .delete(friends)
       .where(or(eq(friends.userId, userId), eq(friends.friendUserId, userId)));
