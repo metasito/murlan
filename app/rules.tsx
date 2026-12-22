@@ -60,17 +60,28 @@ const FAQ_LINE = 20;
 
 function useFaqs(): FAQ[] {
   const { t } = useTranslation();
-  return React.useMemo(
-    () =>
-      Array.from({ length: FAQ_COUNT }, (_, i) => {
-        const n = i + 1;
-        return {
-          question: t(`rules.faq.q${n}` as TranslationKey),
-          answer: t(`rules.faq.a${n}` as TranslationKey, { undealt: HEADS_UP_UNDEALT, ...LADDERS }),
-        };
-      }),
-    [t]
-  );
+  return React.useMemo(() => {
+    const params = {
+      undealt: HEADS_UP_UNDEALT,
+      ...LADDERS,
+      playOnline: t("quickmatch.title"),
+      mode1v1: t("quickmatch.mode2Label"),
+      modeTrio: t("quickmatch.modeTrioLabel"),
+      mode4Free: t("quickmatch.mode4FreeLabel"),
+      mode2v2: t("quickmatch.mode2v2Label"),
+      nextRound: t("result.nextRound"),
+      newMatch: t("result.newMatch"),
+      ready: t("roundOverOverlay.nextRoundWaiting", { count: 2, total: 4 }),
+      menu: t("result.home"),
+      easy: t("bot.difficultyEasy"),
+      normal: t("bot.difficultyNormal"),
+      hard: t("bot.difficultyHard"),
+    };
+    return Array.from({ length: FAQ_COUNT }, (_, i) => {
+      const n = i + 1;
+      return { question: t(`rules.faq.q${n}` as TranslationKey), answer: t(`rules.faq.a${n}` as TranslationKey, params) };
+    });
+  }, [t]);
 }
 
 function FAQItem({ item, isLast, index }: { item: FAQ; isLast: boolean; index: number }) {

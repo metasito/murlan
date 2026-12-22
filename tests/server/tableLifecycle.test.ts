@@ -620,6 +620,7 @@ describe("the sweep for tables nobody holds", () => {
     const stranded = async (online: string[] | null, unconfirmed: string[] = [], answer: Outcome = { ok: true }) => {
       cluster.down = online === null;
       cluster.online.clear();
+      cluster.unconfirmed.clear();
       for (const u of online ?? []) cluster.online.add(u);
       for (const u of unconfirmed) cluster.unconfirmed.add(u);
       routed.mock.mockImplementation(async () => answer);

@@ -462,7 +462,7 @@ describe("handleRoundOver — a commit that fails", () => {
         activeGames.set(ROOM, game);
         await handleRoundOver(s.rt, ROOM, game);
         leave(game);
-        t.mock.timers.tick(500);
+        t.mock.timers.tick(5_000);
         await settled();
         assert.equal(attempts, 1, why);
       }
@@ -567,9 +567,18 @@ describe("handleRoundOver — what a finished round stops and starts", () => {
 });
 
 describe("closing a match without scoring", () => {
+  const standingLine = (seatIndex: number, userId: string, username: string, total: number) => ({
+    seatIndex,
+    engineId: `player_${seatIndex}`,
+    userId,
+    username,
+    points: 0,
+    total,
+    vacated: false,
+  });
   const closedPayload = (voided: boolean) => ({
     finishingOrder: [],
-    scores: [],
+    scores: [standingLine(0, "u_alice", "Alice", 5), standingLine(1, "u_bob", "Bob", 3)],
     matchTarget: 21,
     matchLength: "match",
     roundsPlayed: 2,
@@ -596,9 +605,9 @@ describe("closing a match without scoring", () => {
     try {
       await voidAbandonedMatch(s.rt, ROOM, game);
 
-      assert.deepEqual(s.emitted.map((e) => e.event), ["game:round_over"]);
-      assert.deepEqual(s.emitted[0].payload, closedPayload(true));
-      assert.equal(game.lastRoundOverPayload, s.emitted[0].payload, "a rejoin is handed the same payload");
+      assert.deepEqual(s.emitted.map((e) => e.event), ["game:state", "game:state", "game:round_over"]);
+      assert.deepEqual(s.emitted[2].payload, closedPayload(true));
+      assert.equal(game.lastRoundOverPayload, s.emitted[2].payload, "a rejoin is handed the same payload");
       assert.equal(game.matchOver, true);
       assert.equal(game.endedByVote, undefined, "a void is not an agreement");
       assert.equal(game.gameState.roundOver, true);
@@ -622,12 +631,37 @@ describe("closing a match without scoring", () => {
       await endMatchByAgreement(s.rt, ROOM, game);
 
       assert.equal(game.endMatchVotes.size, 0, "a closed match keeps no vote to close it");
-      assert.deepEqual(s.emitted[0].payload, closedPayload(false));
+      assert.deepEqual(s.emitted.at(-1)?.payload, closedPayload(false));
       assert.equal(game.endedByVote, true);
       assert.equal(game.matchOver, true);
       assert.equal(game.roundsPlayed, 2);
       assert.deepEqual(liveTimers(), { afk: false, bot: false, disconnect: false });
       assert.deepEqual(s.names(), ["updateRoomStatus", "persistGameState"]);
+    } finally {
+      clearRoomTimers(ROOM);
+    }
+  });
+
+  test("a finished round whose results land after the agreement does not reopen the match", async () => {
+    let commit = () => {};
+    const landing = new Promise<void>((resolve) => (commit = resolve));
+    const s = stubServer({}, {
+      applyPendingResults: async (roomId, game) => {
+        await landing;
+        return committing()(roomId, game);
+      },
+    });
+    const game = makeGame({ roundsPlayed: 2 });
+    try {
+      const round = handleRoundOver(s.rt, ROOM, game);
+      await endMatchByAgreement(s.rt, ROOM, game);
+      commit();
+      await round;
+
+      const over = s.emitted.filter((e) => e.event === "game:round_over");
+      assert.equal(over.length, 1);
+      assert.equal(game.pendingResults.length, 0, "the finished round is still recorded");
+      assert.equal((game.lastRoundOverPayload as { matchContinues: boolean }).matchContinues, false);
     } finally {
       clearRoomTimers(ROOM);
     }

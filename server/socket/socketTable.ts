@@ -24,6 +24,7 @@ import {
   seatHoldMs,
 } from "../game/gameTimers.ts";
 import { sendGameStateTo } from "../game/gamePersistence.ts";
+import { roundOverToResend } from "../game/roundOver.ts";
 import { emitEndMatchVoteState, emitMatchState, emitVoteState } from "../game/tableBroadcasts.ts";
 import { armTurnIfIdle } from "../game/gameTurn.ts";
 import { payload } from "../shared/payload.ts";
@@ -193,7 +194,8 @@ export async function announceRejoin(
     // `game:round_over` when the round ended, but this socket was not one of them.
     // Re-sent to this account only, so a client that never left is not told
     // its own round twice.
-    if (game.lastRoundOverPayload) rt.out.user(userId).emit("game:round_over", game.lastRoundOverPayload);
+    const over = roundOverToResend(game);
+    if (over) rt.out.user(userId).emit("game:round_over", over);
     // Even without one: a restart restores no votes, and the client keeps its
     // tally across a finished table re-sent.
     emitVoteState(rt.out.user(userId), game);

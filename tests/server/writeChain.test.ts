@@ -18,6 +18,8 @@ import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { heldRoom } from "../helpers/heldRoom.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
+import { pendingEntry } from "../helpers/recordRound.ts";
+import { logger } from "../../server/shared/logger.ts";
 
 let ROOM = "";
 const SEATS = ["Ana", "B1"].map((name, i) => ({ name, type: "human" as const, id: `player_${i}` }));
@@ -180,6 +182,28 @@ test("a room kept on disposal is handed back only once its queued writes landed"
   await ticks();
   assert.equal(unlocks, 1);
   assert.equal(ownsRoom(ROOM), false);
+});
+
+test("a finished round whose row write failed is written before it is committed, never read as committed already", async (t) => {
+  ROOM = "chain-final-failed";
+  const { rows } = useMemoryTableStores(t, { rows: [[ROOM, {}]] });
+  t.mock.method(logger, "error", () => undefined);
+  const write = activeGameStore.write;
+  let failures = 1;
+  t.mock.method(activeGameStore, "write", async (...args: Parameters<typeof write>) => {
+    if (failures-- > 0) throw new Error("Query read timeout");
+    return write(...args);
+  });
+  const { rt } = recordingRuntime({ persist: "real" });
+  await heldRoom(t, ROOM);
+  const game = table();
+  const owed = pendingEntry([], "free_for_all", new Date());
+  game.pendingResults.push(owed);
+
+  await rt.writers.persistFinalState(ROOM, game);
+  assert.deepEqual(rows.get(ROOM), {});
+  await rt.writers.applyPendingResults(ROOM, game);
+  assert.deepEqual((rows.get(ROOM) as PersistedEnvelope).pendingResults, [owed]);
 });
 
 test("stopping the tables waits for the queued snapshot as well as the one in flight", async (t) => {

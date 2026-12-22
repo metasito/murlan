@@ -1,0 +1,171 @@
+// tests/native/oneLobby.test.tsx — however many tables come and go, one lobby stands in the stack:
+// expo-router's own navigators under the app's group layout, routing and join screen, the server
+// driving. A mocked `router` cannot see this: every call it counts is a right one.
+import { describe, expect, it, jest } from '@jest/globals';
+import React from 'react';
+import { act } from '@testing-library/react-native';
+import { ExpoRoot, router, Stack, useNavigationContainerRef } from 'expo-router';
+import { inMemoryContext } from 'expo-router/build/testing-library/context-stubs';
+import { guardsRoomBack } from '@/context/onlineRouting';
+import { useOnlineConnection, useOnlineRoom } from '@/context/onlineGameHooks';
+import { useBackGuard } from '@/lib/useBackGuard';
+import JoinScreen from '@/app/join/[code]';
+import OnlineLayout from '@/app/(online)/_layout';
+import { state } from '../support/game';
+import { renderApp } from './harness/renderApp';
+import { room, wire } from './harness/wire';
+
+const asked = jest.fn();
+const Blank = () => null;
+const at = { root: () => undefined as unknown, room: null as ReturnType<typeof useOnlineRoom> | null };
+
+function Root() {
+  const container = useNavigationContainerRef();
+  React.useEffect(() => {
+    at.root = () => container.getRootState();
+  }, [container]);
+  return <Stack />;
+}
+/** The hub's screens stay mounted under a table, and are where a table is asked for. */
+function Hub() {
+  const value = useOnlineRoom();
+  React.useEffect(() => {
+    at.room = value;
+  }, [value]);
+  return null;
+}
+function Room() {
+  const { room: held, hasGame, isSpectator } = useOnlineRoom();
+  const { rejoinFailed } = useOnlineConnection();
+  useBackGuard(guardsRoomBack({ roomId: held?.roomId ?? null, hasGame, isSpectator, rejoinFailed }), asked);
+  return null;
+}
+function Game() {
+  useBackGuard(useOnlineRoom().hasGame, asked);
+  return null;
+}
+const TREE = inMemoryContext({
+  _layout: Root,
+  index: Blank,
+  'join/[code]': JoinScreen,
+  '(online)/_layout': OnlineLayout,
+  '(online)/index': Hub,
+  '(online)/friends': Hub,
+  '(online)/quickmatch': Hub,
+  '(online)/replay': Blank,
+  '(online)/leaderboard': Blank,
+  '(online)/history': Blank,
+  '(online)/room': Room,
+  '(online)/game': Game,
+});
+
+type Tree = { routes: { name: string; state?: Tree }[] };
+type Names = (string | [string, Names])[];
+const names = (tree: Tree): Names => tree.routes.map((r) => (r.state ? [r.name, names(r.state)] : r.name));
+
+let accounts = 0;
+const boot = async (from = '/') => {
+  asked.mockClear();
+  const userId = `u${++accounts}`;
+  const view = await renderApp(<ExpoRoot context={TREE} location={from} />, { user: { id: userId, username: 'Ana' }, connected: true });
+  const seat = (roomId: string) => view.socket().deliver('room:state', room({ roomId, hostUserId: userId }));
+  const sit = async (roomId: string) => {
+    await seat(roomId);
+    await view.socket().deliver('game:state', wire(state(), 0, { roomId }), () => {});
+  };
+  const leave = () => act(async () => at.room!.leaveRoom());
+  return {
+    seat,
+    sit,
+    leave,
+    unmount: view.unmount,
+    stack: () => (names(at.root() as Tree)[0] as [string, Names])[1],
+    playMatches: async (count: number) => {
+      for (let i = 0; i < count; i++) {
+        await sit(`r${i}`);
+        await leave();
+      }
+    },
+  };
+};
+const go = (to: string) => act(async () => router.push(to as never));
+
+describe('the stack after a table', () => {
+  it.each<[string, string, string[]]>([
+    ['the lobby', '/(online)', ['index']],
+    ['the friends list', '/(online)/friends', ['friends', 'index']],
+  ])('from %s holds one lobby after three matches, and no leave is asked about again', async (_, from, left) => {
+    const app = await boot();
+    await go(from);
+    await app.playMatches(3);
+    expect(app.stack()).toEqual(['index', ['(online)', left]]);
+    expect(asked).not.toHaveBeenCalled();
+    await app.unmount();
+  });
+
+  it('from quick match holds that one screen after three matches', async () => {
+    const app = await boot();
+    await go('/(online)/quickmatch');
+    for (const roomId of ['r1', 'r2', 'r3']) {
+      await act(async () => void at.room!.quickmatch(4, 'free_for_all'));
+      await app.sit(roomId);
+      expect(app.stack()).toEqual(['index', ['(online)', ['game']]]);
+      await app.leave();
+      expect(app.stack()).toEqual(['index', ['(online)', ['quickmatch']]]);
+    }
+    await app.unmount();
+  });
+
+  it('holds one lobby after a room is left before it starts', async () => {
+    const app = await boot();
+    await go('/(online)');
+    for (const roomId of ['r1', 'r2']) {
+      await app.seat(roomId);
+      expect(app.stack()).toEqual(['index', ['(online)', ['index', 'room']]]);
+      await app.leave();
+    }
+    expect(app.stack()).toEqual(['index', ['(online)', ['index']]]);
+    expect(asked).not.toHaveBeenCalled();
+    await app.unmount();
+  });
+
+  it('an invite opened over the lobby or the friends list stacks no second lobby', async () => {
+    const app = await boot();
+    await go('/(online)');
+    await go('/(online)');
+    expect(app.stack()).toEqual(['index', ['(online)', ['index']]]);
+    await go('/(online)/friends');
+    await go('/(online)');
+    expect(app.stack()).toEqual(['index', ['(online)', ['friends', 'index']]]);
+    await app.playMatches(2);
+    expect(app.stack()).toEqual(['index', ['(online)', ['friends', 'index']]]);
+    await app.unmount();
+  });
+
+  it('a join link tapped inside the online screens comes back to them', async () => {
+    const app = await boot();
+    await go('/(online)');
+    await go('/join/QX7K2M');
+    expect(app.stack()).toEqual(['index', ['(online)', ['index']]]);
+    await app.playMatches(1);
+    expect(app.stack()).toEqual(['index', ['(online)', ['index']]]);
+
+    await app.sit('live');
+    await go('/join/QX7K2M');
+    expect(app.stack()).toEqual(['index', ['(online)', ['index', 'game']]]);
+    expect(asked).not.toHaveBeenCalled();
+    await app.unmount();
+  });
+
+  it.each<[string, string, Names]>([
+    ['cold', '/join/QX7K2M', []],
+    ['from home', '/', ['index']],
+  ])('a join link opened %s lands in the one lobby', async (_, from, below) => {
+    const app = await boot(from);
+    if (from === '/') await go('/join/QX7K2M');
+    expect(app.stack()).toEqual([...below, ['(online)', ['index']]]);
+    await app.playMatches(2);
+    expect(app.stack()).toEqual([...below, ['(online)', ['index']]]);
+    await app.unmount();
+  });
+});

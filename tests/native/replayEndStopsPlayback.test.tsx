@@ -1,8 +1,5 @@
 // tests/native/replayEndStopsPlayback.test.tsx — the transport at the end of
-// the tape. Playback used to stop itself from an effect on `atEnd`, so a play
-// tapped once the last move was showing turned the key to pause over a tape
-// that never moved again. Whether the replay is playing is now answered in
-// render, and this is the answer nothing else asks for.
+// the tape: playback stops there, and the play key starts it over.
 import { describe, it, expect, jest } from '@jest/globals';
 
 jest.mock('expo-router', () => ({
@@ -58,16 +55,20 @@ const show = async (answer?: Parameters<typeof route>[2]) => {
 };
 
 describe('the replay transport once the tape has run out', () => {
-  it('answers play, not pause, to a play tapped on the last move', async () => {
+  it('plays again from the start, and says so', async () => {
     const view = await show({ body: REPLAY });
+    const move = () => view.getByLabelText(t('replay.scrubA11yLabel')).props.accessibilityValue.now;
+    expect(view.queryByLabelText(t('replay.playAgainA11yLabel'))).toBeNull();
     // Two moves, so stepping twice lands on the last one.
     await fireEvent.press(view.getByLabelText(t('replay.nextA11yLabel')));
     await fireEvent.press(view.getByLabelText(t('replay.nextA11yLabel')));
-
-    await fireEvent.press(view.getByLabelText(t('replay.playA11yLabel')));
-
+    expect(move()).toBe(REPLAY.moves.length);
     expect(view.queryByLabelText(t('replay.pauseA11yLabel'))).toBeNull();
-    expect(view.queryByLabelText(t('replay.playA11yLabel'))).not.toBeNull();
+
+    await fireEvent.press(view.getByLabelText(t('replay.playAgainA11yLabel')));
+
+    expect(move()).toBe(0);
+    expect(view.queryByLabelText(t('replay.pauseA11yLabel'))).not.toBeNull();
     await view.unmount();
   });
 });

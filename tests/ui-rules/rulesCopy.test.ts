@@ -40,7 +40,26 @@ const ROYAL = [
 
 test("the lesson and the rules both name the one play that beats a royal straight (§ Decisions, \"Royal straight beats any play\")", () => {
   for (const [locale, beaten] of ROYAL) {
-    for (const key of ["tutorial.beat.royal.successNarrative", "rules.faq.a13"] as const) assert.ok(locale[key].includes(beaten), `${key}: ${locale[key]}`);
+    for (const key of ["tutorial.beat.royal.successNarrative", "tutorial.errRoyalBeatsAll", "rules.faq.a13"] as const) assert.ok(locale[key].includes(beaten), `${key}: ${locale[key]}`);
+  }
+});
+
+/** What beats a bomb (§7.3): a higher bomb, or a royal straight of any strength. */
+const OVER_A_BOMB = [
+  [en, /higher bomb/i, /royal straight/i],
+  [it, /bomba più alta/i, /scala reale/i],
+  [sq, /katërshe(je)? më (e|të) lartë/i, /shkall(a|ë|e) mbretërore/i],
+] as const;
+
+test("every sentence that says what beats a bomb names both a higher bomb and a royal straight (§7.3)", () => {
+  for (const [locale, bomb, royal] of OVER_A_BOMB) {
+    for (const key of ["gameTable.playA11ySpokenBombOnly", "tutorial.errOnlyHigherBomb", "rules.comboBombDesc"] as const) {
+      assert.match(locale[key], bomb, key);
+      assert.match(locale[key], royal, key);
+    }
+    const last = locale["rules.faq.a12"].split("\n").at(-1)!;
+    assert.match(last, bomb, "rules.faq.a12");
+    assert.match(last, royal, "rules.faq.a12");
   }
 });
 

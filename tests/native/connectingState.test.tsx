@@ -13,10 +13,10 @@ import { renderApp } from './harness/renderApp';
 
 import { en as locale } from '@/locales/en';
 
-const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 
 jest.mock('expo-router', () => ({
-  router: { replace: (...args: unknown[]) => mockReplace(...args), push: jest.fn(), back: jest.fn() },
+  router: { dismissTo: (...args: unknown[]) => mockDismissTo(...args), replace: jest.fn(), push: jest.fn(), back: jest.fn() },
 }));
 
 // Required, not imported: an import is hoisted above the mock functions the
@@ -47,7 +47,7 @@ const BACK_LABEL = locale['onlineGame.backToLobby'];
 
 describe('the online table with no state yet', () => {
   beforeEach(() => {
-    mockReplace.mockClear();
+    mockDismissTo.mockClear();
   });
 
   it('says what it is waiting for', async () => {
@@ -74,7 +74,7 @@ describe('the online table with no state yet', () => {
     fireEvent.press(view.getByRole('button', { name: BACK_LABEL }));
 
     await waitFor(() => expect(view.socket().sentAs('room:unspectate')).toHaveLength(1));
-    expect(mockReplace).toHaveBeenCalledWith('/(online)');
+    expect(mockDismissTo).toHaveBeenCalledWith('/(online)');
 
     await view.unmount();
   });

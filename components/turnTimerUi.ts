@@ -179,7 +179,7 @@ export function turnPresentation(i: {
 }): TurnPresentation {
   const { exchange, timer, vote, roundOver } = i;
   const clockShown = i.shownTurnIsMine && !i.isFinished && !roundOver;
-  const state = turnState({ roundOver, matchOver: i.matchOver, dealing: i.dealing, viewerOnMove: clockShown && !i.dealing });
+  const state = turnState({ roundOver, matchOver: i.matchOver, dealing: i.dealing, viewerOnMove: i.shownTurnIsMine });
   const say = (key: TranslationKey) => (state === "turnOf" ? i.t(key, { name: i.onMoveName }) : i.t(key));
   const announcementHolds = i.holdingForStart && timer?.table === "offline";
   // The ring only ever sits on a seat whose turn it is, and never on one that has gone out:

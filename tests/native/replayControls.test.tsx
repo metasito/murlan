@@ -55,6 +55,7 @@ function transport(overrides: Partial<React.ComponentProps<typeof ReplayTranspor
       total={REPLAY.moves.length}
       moments={replayMoments(REPLAY)}
       playing={false}
+      atEnd={false}
       speed={1}
       movesOpen={false}
       onScrub={NOOP}
