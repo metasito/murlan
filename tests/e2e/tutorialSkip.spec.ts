@@ -7,11 +7,15 @@
 // doing, the browser's answer has to be on record first: it is the difference
 // between a defect and a platform difference.
 
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { TUTORIAL_SEEN_KEY as SEEN_KEY } from "../../lib/storageKeys";
+import { it as copy } from "../../locales/it";
 
 // iPhone 12, the handset the layout suite runs on.
 const VIEWPORT = { width: 390, height: 844 };
+/** Longer than a step's fade in, so a box read after it is at rest. */
+const ENTRANCE_MS = 600;
 
 test("skipping the first-run tutorial lands on the home screen", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
@@ -57,3 +61,87 @@ test("a tutorial card is tapped by role and name and selects", async ({ page, ba
 
   await expect(play).toBeEnabled();
 });
+
+type Step = { select: string[]; act: string } | { next: string };
+const PLAY = copy["tutorial.playCombination"];
+/** Each beat's answer, in the order the lesson gives them. */
+const STEPS: Step[] = [
+  { next: copy["tutorial.beat.welcome.cta"] },
+  { select: ["3_spades"], act: PLAY },
+  { select: ["9_clubs"], act: PLAY },
+  { select: [], act: copy["tutorial.pass"] },
+  { next: copy["tutorial.beat.clock.cta"] },
+  { select: ["8_hearts", "8_diamonds"], act: PLAY },
+  { select: ["9_diamonds", "9_spades"], act: PLAY },
+  { select: ["J_clubs", "J_diamonds", "J_hearts"], act: PLAY },
+  { select: ["5_spades", "6_diamonds", "7_clubs", "8_clubs", "9_diamonds"], act: PLAY },
+  { select: ["K_spades", "K_hearts", "K_diamonds", "K_clubs"], act: PLAY },
+  { select: ["8_spades", "9_spades", "10_spades", "J_spades", "Q_spades"], act: PLAY },
+  { select: ["3_hearts"], act: copy["tutorial.giveback"] },
+];
+
+/** What a phone lying on its side leaves clear of the island and the home bar. */
+const ISLAND = { side: 62, bottom: 21 };
+
+async function outsideWindow(page: Page, targets: Locator[], bottomInset: number): Promise<string[]> {
+  const { width, height } = page.viewportSize()!;
+  const out: string[] = [];
+  for (const target of targets) {
+    const b = (await target.boundingBox())!;
+    if (b.x < 0 || b.y < 0 || b.x + b.width > width || b.y + b.height > height - bottomInset) {
+      out.push(`${(await target.getAttribute("aria-label")) ?? "?"}: y ${Math.round(b.y)}–${Math.round(b.y + b.height)}`);
+    }
+  }
+  return out;
+}
+
+for (const { width, height, inset } of [
+  { width: 874, height: 402, inset: true },
+  { width: 667, height: 375, inset: false },
+]) {
+  test(`lying down at ${width}x${height}, every step's hand and buttons are on screen, and the keyboard keeps its place`, async ({ page, baseURL }) => {
+    test.setTimeout(3 * 60_000);
+    await page.setViewportSize({ width, height });
+    if (inset) {
+      await page.addInitScript(({ side, bottom }) => {
+        document.addEventListener("DOMContentLoaded", () => {
+          const style = document.createElement("style");
+          style.textContent = `div[style*="safe-area-inset-left"] { padding: 0 ${side}px ${bottom}px !important; }`;
+          document.head.appendChild(style);
+        });
+      }, ISLAND);
+    }
+    await page.goto(baseURL!);
+    const bottom = inset ? ISLAND.bottom : 0;
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const failures: string[] = [];
+    const onScreen = async (step: number, what: string, targets: Locator[]) => {
+      for (const miss of await outsideWindow(page, targets, bottom)) failures.push(`step ${step}, ${what}: ${miss}`);
+    };
+
+    for (const [i, step] of STEPS.entries()) {
+      const at = page.getByText(copy["tutorial.progressText"].replace("{{current}}", String(i + 1)).replace("{{total}}", "13"));
+      await at.waitFor({ timeout: 30_000 });
+      let next = "next" in step ? step.next : step.act;
+      await button(next).waitFor();
+      await page.waitForTimeout(ENTRANCE_MS);
+      if (i > 0 && (await page.evaluate(() => document.activeElement === document.body))) {
+        failures.push(`step ${i + 1}: the keyboard's place fell back to the page`);
+      }
+      if ("act" in step) {
+        const act = button(step.act);
+        const cards = await page.locator('[data-testid^="tutorial-card-"]').all();
+        expect(cards.length, `step ${i + 1} draws its hand`).toBeGreaterThan(2);
+        await onScreen(i + 1, "asked", [...cards, act]);
+        for (const id of step.select) await page.getByTestId(`tutorial-card-${id}`).click();
+        await act.click();
+        next = copy["tutorial.continue"];
+        await button(next).waitFor();
+      }
+      await onScreen(i + 1, "way on", [button(next)]);
+      await button(next).focus();
+      await page.keyboard.press("Enter");
+    }
+    expect(failures).toEqual([]);
+  });
+}
