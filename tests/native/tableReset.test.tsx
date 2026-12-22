@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act } from '@testing-library/react-native';
 
 import { aThreePlayed, seat, state } from '../support/game';
-import { ACTIVE_ROOM_KEY } from '@/lib/storageKeys';
+import { ACTIVE_ROOM_KEY, WAITING_ROOM_KEY } from '@/lib/storageKeys';
 import { renderAppHook } from './harness/renderApp';
 import { room, roundOver, wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
@@ -185,6 +185,21 @@ describe('a room:error while a lobby rejoin is outstanding', () => {
     expect(rest).toEqual(fresh);
     expect(error).not.toBeNull();
     expect(await AsyncStorage.getAllKeys()).toEqual(freshKeys);
+    await unmount();
+  });
+
+  it.each([
+    ['NOT_IN_ROOM', false],
+    ['ROOM_NOT_FOUND', false],
+    ['GAME_ALREADY_STARTED', true],
+  ])('of a room only the last visit held, refused %s: told %s', async (code, told) => {
+    await AsyncStorage.setItem(WAITING_ROOM_KEY, 'ABCDEF');
+    const { result, unmount } = await mount();
+    expect(emitted()).toContainEqual({ event: 'room:rejoin', payload: expect.objectContaining({ code: 'ABCDEF' }) });
+
+    await live.deliver('room:error', { code, message: code });
+    expect(result.current.error !== null).toBe(told);
+    expect(await AsyncStorage.getItem(WAITING_ROOM_KEY)).toBeNull();
     await unmount();
   });
 

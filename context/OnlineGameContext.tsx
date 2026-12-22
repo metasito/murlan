@@ -569,14 +569,14 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         return;
       }
       // A watcher's table goes the same way: refused again, nothing more of it will arrive.
-      if (reading === "ends" || (watchRef.current && isWatched(gameStateRef.current))) resetTable();
+      if (reading === "ends" || reading === "gone" || (watchRef.current && isWatched(gameStateRef.current))) resetTable();
       watchRef.current = null;
       // `spectateRoom` claims the flag before the server has answered, and a
       // refusal is the only answer some attempts ever get. Left set it would
       // send `room:unspectate` for the next table the player actually sits at,
       // which releases nothing — the seat stays occupied and keeps being dealt.
       setIsSpectator(isWatched(gameStateRef.current));
-      if (reading !== "told") refuse(payload);
+      if (reading !== "told" && reading !== "gone") refuse(payload);
       if (payload.code === "SEATED_ELSEWHERE" && typeof payload.params?.roomId === "string") {
         setSeatElsewhere({ at: "elsewhere", roomId: payload.params.roomId });
       }
