@@ -15,11 +15,15 @@ export interface TableHandles {
   waitingCode: string | null;
 }
 
-export function handlesFor(room: Pick<WireRoomState, "roomId" | "code" | "status">): TableHandles {
-  return {
-    roomId: room.status === "in_progress" ? room.roomId : null,
-    waitingCode: room.status === "waiting" ? room.code : null,
-  };
+/**
+ * What a room's status says of the handles. `finished` leaves `roomId` alone: the rooms row reads it
+ * between the rounds of a running match too, and what ends the match is `game:round_over`.
+ */
+export function handlesFor(room: Pick<WireRoomState, "roomId" | "code" | "status">): Partial<TableHandles> {
+  if (room.status === "finished") return { waitingCode: null };
+  return room.status === "in_progress"
+    ? { roomId: room.roomId, waitingCode: null }
+    : { roomId: null, waitingCode: room.code };
 }
 
 export async function readTableHandles(): Promise<TableHandles> {

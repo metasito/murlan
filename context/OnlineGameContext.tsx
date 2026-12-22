@@ -516,6 +516,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       if (supersedes(order, deadlineOrderRef.current)) {
         setTurnDeadline({ turnDeadlineMs: state.turnDeadlineMs, turnRemainingMs: state.turnRemainingMs });
       }
+      const seatLost = seatLossRef.current !== null;
       if (typeof state.viewerSeatIndex === "number") {
         setMySeatIndex(state.viewerSeatIndex);
         setLeftTable(null);
@@ -533,11 +534,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       if (!sameResults) setRematchVoteState(null);
       if (!state.roundOver) setPlacementPointsCurrent(false);
 
-      // The match genuinely ending is the only reason to forget the room while
-      // still seated; a rematch re-arms it on the next non-final state.
-      if (state.roundOver) {
-        rejoin.hold({ roomId: null });
-      } else if (roomRef.current) {
+      // Held between rounds too: only `game:round_over` says the match ended, and it follows this
+      // state, so results re-sent must not take back what it said.
+      if (roomRef.current && seatLossRef.current === null && (!sameResults || seatLost)) {
         rejoin.hold({ roomId: roomRef.current.roomId });
       }
       // A dealt table is not a lobby any more, and `room:start` broadcasts no
@@ -611,6 +610,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         ratingsAfter,
         recorded,
       } = parsed.data;
+      if (matchOver) rejoin.hold({ roomId: null });
       // Kept whole and keyed by user id: this context has no identity of its
       // own, and the overlay that shows the number already knows whose it is.
       setRatingDeltas(ratingDeltas);
@@ -666,6 +666,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     ) => {
       if (payload.userId === userId) {
         setLeftTable("vacated");
+        // A cold start must not take back a seat only the player's own press may (docs/GAME-RULES.md § Decisions).
+        rejoin.hold({ roomId: null });
       } else {
         showNotification({
           type: "game_info",
