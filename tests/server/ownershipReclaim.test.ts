@@ -820,14 +820,19 @@ test("a room is not handed off before it is entered, while its row is being dele
   assert.equal(await releaseForHandOff("own-offered"), null, "not entered");
 
   assert.equal((await enterTable("own-offered")).held, true);
-  let reclaiming!: Promise<unknown>;
+  const offers: Promise<unknown>[] = [];
   pg.lockAnswer = () => {
-    reclaiming = releaseForHandOff("own-offered");
+    offers.push(releaseForHandOff("own-offered"));
     return true;
   };
+  const epochOf = activeGameStore.epochOf;
+  t.mock.method(activeGameStore, "epochOf", (roomId: string) => {
+    offers.push(releaseForHandOff("own-offered"));
+    return epochOf(roomId);
+  }, { times: 1 });
   pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
   await settle();
-  assert.equal(await reclaiming, null, "during a reclaim");
+  assert.deepEqual(await Promise.all(offers), [null, null], "while its lock is retaken, and while its epoch is read after");
 
   let deleted!: () => void;
   const released = releaseRoomAfter("own-offered", new Promise<void>((resolve) => (deleted = resolve)));

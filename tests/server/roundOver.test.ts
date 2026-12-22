@@ -424,7 +424,7 @@ describe("handleRoundOver — a commit that fails", () => {
     let attempts = 0;
     const commit = committing();
     const s = stubServer({}, {
-      applyPendingResults: async (roomId, game) => (++attempts <= 2 ? failingWith(transient())() : commit(roomId, game)),
+      applyPendingResults: async (roomId, game) => (++attempts <= 3 ? failingWith(transient())() : commit(roomId, game)),
     });
     const game = makeGame();
     activeGames.set(ROOM, game);
@@ -432,9 +432,13 @@ describe("handleRoundOver — a commit that fails", () => {
       await handleRoundOver(s.rt, ROOM, game);
       game.gameState = finishedState();
       await handleRoundOver(s.rt, ROOM, game);
-      t.mock.timers.tick(10_000);
+      for (let i = 0; i < 2; i++) {
+        t.mock.timers.tick(500);
+        await settled();
+      }
+      assert.equal(attempts, 3, "the second round started a retry of its own");
+      t.mock.timers.tick(500);
       await settled();
-      assert.equal(attempts, 3);
       assert.deepEqual(game.pendingResults, []);
     } finally {
       activeGames.delete(ROOM);
