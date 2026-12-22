@@ -343,16 +343,20 @@ test("a room whose column goes on past its fold fades into it, and the fade goes
   const fade = page.getByTestId("room-more-below");
   const last = page.getByRole("radio", { name: chipName(sq[MATCH_LENGTH_TITLE[MATCH_LENGTHS.at(-1)!]]) });
   await last.waitFor();
-  const toTheEnd = () =>
-    last.evaluate((el) => {
-      let scroller = el.parentElement;
-      while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-      scroller!.scrollTop = scroller!.scrollHeight;
-    });
+  // Asked again until it lands: a turn swaps the column, and the one found can be gone before it is scrolled.
+  const scrollTo = (end: "top" | "foot") =>
+    expect(() =>
+      last.evaluate((el, end) => {
+        let scroller = el.parentElement;
+        while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+        scroller!.scrollTop = end === "top" ? 0 : scroller!.scrollHeight;
+      }, end)
+    ).toPass();
   for (const size of [{ width: 667, height: 375 }, { width: 1000, height: 420 }, { width: 390, height: 600 }]) {
     await page.setViewportSize(size);
+    await scrollTo("top");
     await expect(fade, `${size.width}x${size.height}: content cut at the fold with no fade`).toBeVisible();
-    await toTheEnd();
+    await scrollTo("foot");
     await expect(fade, `${size.width}x${size.height}: the fade covers the end`).toHaveCount(0);
   }
   await page.setViewportSize(DESKTOP);
