@@ -701,7 +701,7 @@ export const en = {
   "rules.faqSectionLabel": "Frequently asked questions",
 
   "rules.keyboardTitle": "Keyboard",
-  "rules.keyboardBody": "Left and Right move between your cards. Space picks a card or puts it back. Enter plays the picked cards, P passes, and Escape puts every card back. Shift with Left or Right moves a card within your hand.",
+  "rules.keyboardBody": "Left and Right move between your cards. Space picks a card or puts it back. Enter plays the picked cards, P passes while you are on a card, and Escape puts every card back. Shift with Left or Right moves a card within your hand.",
   "rules.faq.q1": "What's the goal of the game?",
   "rules.faq.a1": "Be the first player to run out of cards. In teams, the two partners' placement points added together decide the round. The round continues until every player but the last has finished their cards.",
   "rules.faq.q2": "Who goes first?",

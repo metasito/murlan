@@ -177,9 +177,9 @@ function ResultPoints({ row, ending }: { row: ResultRow; ending: SharedValue<num
   );
 }
 
-/** Where the viewer finished the round and what it paid, between the pile and the hand; where the viewer moves the table on, a press continues. */
 const CONTINUE = "round-result-continue";
 
+/** Where the viewer finished the round and what it paid, between the pile and the hand; where the viewer moves the table on, a press continues. */
 export function RoundResultNote({
   place,
   seats,

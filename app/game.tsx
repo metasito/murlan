@@ -113,10 +113,8 @@ export default function GameScreen() {
         holdMsOverride: driver.exchangeHold,
       }}
       overlays={() => (
-        <>
-          <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} onDismiss={returnFocusToHand} />
-          <ConfirmDialog request={handOff} onClose={() => {}} onDismiss={returnFocusToHand} />
-        </>
+        // One dialog for both: iOS can refuse a modal presented while another is on its way out.
+        <ConfirmDialog request={confirming ?? handOff} onClose={() => setConfirming(null)} onDismiss={returnFocusToHand} />
       )}
     />
   );

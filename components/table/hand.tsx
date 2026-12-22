@@ -45,6 +45,7 @@ import type { HandSelection } from "./useSelection";
 import type { SettledSelection } from "./selectionLeaves";
 import { a11yShortcuts, a11yToolbar } from "@/lib/a11y";
 import { KEY_SHORTCUTS } from "./tableKeys";
+import { HAND_CARD } from "@/lib/focus";
 import { useTableKeys } from "./useTableKeys";
 import { DEAL_FLIGHT_MS, dealLeaveMs } from "@/lib/timeline/dealTimeline";
 import { clipOverflow, webDeps } from "@/lib/platform";
@@ -151,9 +152,7 @@ const HELD_RISE = 8;
 const GAP_CARDS = 1;
 const MOVE_LEFT = "moveCardLeft";
 const MOVE_RIGHT = "moveCardRight";
-/** The same two moves from a keyboard, which is the whole of them on web. */
 /** Directly over the card it dims, so it is derived from its band rather than guessed. */
-const HAND_CARD = '[data-testid^="hand-card-"]';
 const VEIL_Z = Layer.table + 1;
 /** The halo sits behind the card, on the same step the selection bloom does. */
 const GIVEABLE_HALO_Z = Layer.felt;

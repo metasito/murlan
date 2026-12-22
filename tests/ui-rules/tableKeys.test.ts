@@ -28,9 +28,10 @@ test("off turn a key only chooses", () => {
   assert.deepEqual(tableKey(press("Escape"), at("card", off)), { kind: "clear" });
 });
 
-test("P passes and Escape clears, from any control", () => {
+test("P passes from a card alone, and Escape clears from any control", () => {
+  assert.deepEqual(tableKey(press("P"), at("card")), { kind: "pass" });
+  for (const focus of ["table", "control"] as const) assert.equal(tableKey(press("p"), at(focus)), null, focus);
   for (const focus of ["card", "table", "control"] as const) {
-    assert.deepEqual(tableKey(press("P"), at(focus)), { kind: "pass" });
     assert.deepEqual(tableKey(press("Escape"), at(focus, { chosen: true })), { kind: "clear" });
     assert.equal(tableKey(press("Escape"), at(focus)), null);
   }

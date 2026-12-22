@@ -702,7 +702,7 @@ export const sq: Record<keyof typeof en, string> = {
   "rules.faqSectionLabel": "Pyetje të shpeshta",
 
   "rules.keyboardTitle": "Tastiera",
-  "rules.keyboardBody": "Majtas dhe Djathtas kalojnë nga një letër te tjetra. Hapësira zgjedh një letër ose e kthen poshtë. Enter luan letrat e zgjedhura, P kalon radhën dhe Esc i kthen poshtë të gjitha letrat. Shift me Majtas ose Djathtas e zhvendos letrën në dorë.",
+  "rules.keyboardBody": "Majtas dhe Djathtas kalojnë nga një letër te tjetra. Hapësira zgjedh një letër ose e kthen poshtë. Enter luan letrat e zgjedhura, P kalon radhën kur je te një letër dhe Esc i kthen poshtë të gjitha letrat. Shift me Majtas ose Djathtas e zhvendos letrën në dorë.",
   "rules.faq.q1": "Cili është qëllimi i lojës?",
   "rules.faq.a1": "Të jesh lojtari i parë që mbetet pa letra. Në çifte, raundin e vendosin pikët e vendit të dy partnerëve, të mbledhura bashkë. Raundi vazhdon derisa të gjithë lojtarët përveç të fundit të kenë mbaruar letrat.",
   "rules.faq.q2": "Kush fillon i pari?",

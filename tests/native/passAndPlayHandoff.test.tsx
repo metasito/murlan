@@ -186,6 +186,25 @@ describe('pass and play', () => {
     await view.unmount();
   });
 
+  it('puts the cover in the dialog a question leaves, never in a second one beside it', async () => {
+    const view = await mount(LEADING);
+    await reveal();
+    await act(async () => { await fireEvent.press(screen.getByLabelText(t('gameTable.settingsA11yLabel'))); });
+    await act(async () => { await fireEvent.press(screen.getByLabelText(t('gameSettingsSheet.exit'))); });
+    await act(async () => view.result.current.playCards([SEAT0_LEAD.id]));
+    expect(cover()).toBeNull();
+    expect(inHand(SEAT1_CARD)).toBe(false);
+    const dialog = () => screen.getByTestId('modal-orientation-root', hideAll);
+    const asking = dialog();
+
+    await act(async () => { await fireEvent.press(screen.getByTestId('confirm-cancel')); });
+    expect(coverFor('Besi')).toBe(true);
+    expect(dialog() === asking).toBe(true);
+    await reveal();
+    expect(cardShown(SEAT1_CARD)).toBe(true);
+    await view.unmount();
+  });
+
   it('warns that quitting loses the match, since no save brings it back', async () => {
     const view = await mount(LEADING);
     await reveal();

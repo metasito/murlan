@@ -695,7 +695,7 @@ export const it: Record<keyof typeof en, string> = {
   "rules.faqSectionLabel": "Domande frequenti",
 
   "rules.keyboardTitle": "Tastiera",
-  "rules.keyboardBody": "Sinistra e Destra passano da una carta all'altra. Spazio sceglie una carta o la rimette giù. Invio gioca le carte scelte, P passa il turno ed Esc rimette giù tutte le carte. Maiusc con Sinistra o Destra sposta una carta nella mano.",
+  "rules.keyboardBody": "Sinistra e Destra passano da una carta all'altra. Spazio sceglie una carta o la rimette giù. Invio gioca le carte scelte, P passa il turno mentre sei su una carta ed Esc rimette giù tutte le carte. Maiusc con Sinistra o Destra sposta una carta nella mano.",
   "rules.faq.q1": "Qual è l'obiettivo del gioco?",
   "rules.faq.a1": "Essere il primo giocatore a rimanere senza carte. A squadre, la smazzata la decidono i punti di piazzamento dei due compagni, sommati. La smazzata continua finché tutti i giocatori tranne l'ultimo hanno finito le carte.",
   "rules.faq.q2": "Chi inizia per primo?",
