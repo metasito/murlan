@@ -134,7 +134,21 @@ test("online — a dropped connection says so, and the table comes back", async 
     const still = await sampleDot();
     expect(Math.min(...still), `the dot holds still under reduced motion: ${still}`).toBe(1);
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    const blink = await sampleDot();
+    // Every frame, since the dim end of a blink is no wider than the gap between two spaced samples:
+    // the opacities of the first window, one blink and a quarter long, that holds both ends of one.
+    const blink = await page.evaluate(async ({ turn, words }) => {
+      let seen: { at: number; opacity: number }[] = [];
+      for (;;) {
+        const at = await new Promise<number>(requestAnimationFrame);
+        // Looked up again each frame: a pill taken off the page still has its dot, whose opacity reads "", so 0.
+        const pill = document.querySelector(turn);
+        const dot = pill?.querySelector('[data-testid="turn-chip-dot"]');
+        const over = !dot || !pill!.textContent!.includes(words);
+        if (!over) seen = [...seen.filter((s) => at - s.at <= 1125), { at, opacity: Number(getComputedStyle(dot).opacity) }];
+        const opacities = seen.map((s) => s.opacity);
+        if (over || (Math.min(...opacities) <= 0.4 && Math.max(...opacities) >= 0.9)) return opacities;
+      }
+    }, { turn: TURN, words: RECONNECTING });
     expect(Math.min(...blink), `the reconnecting dot blinks: ${blink}`).toBeLessThanOrEqual(0.4);
     expect(Math.max(...blink), `the reconnecting dot blinks: ${blink}`).toBeGreaterThanOrEqual(0.9);
 
