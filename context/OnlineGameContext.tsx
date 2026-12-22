@@ -555,7 +555,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       watchAskRef.current = ask;
       return deliver("room:spectate", ask).then((outcome) => {
         // A late refusal of something else can have dropped it: `room:error` names no request.
-        if (outcome.ok && isWatched(gameStateRef.current)) watchRef.current ??= ask;
+        if (outcome.ok && !watchRef.current && isWatched(gameStateRef.current)) watchRef.current = ask;
         if (outcome.ok && watchRef.current === ask) watchAskRef.current = null;
         // Down, the next connect asks again, and that newer ask is then the one to judge.
         if (!undelivered(outcome) || watchAskRef.current !== ask || !socket?.connected) return outcome;
