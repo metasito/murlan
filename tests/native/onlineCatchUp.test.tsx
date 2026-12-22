@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { aThreePlayed, state } from '../support/game';
 import { Reconnect } from '@/lib/tokens';
+import { useOnlineRoom } from '@/context/onlineGameHooks';
 import { renderApp } from './harness/renderApp';
 import { roundOver, wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
@@ -155,6 +156,28 @@ describe('after the viewer was away themselves', () => {
     expect(awaySeats()).toEqual(['1']);
     await view.unmount();
   });
+});
+
+it('offers reactions to a player and not to a watcher, whose seatless socket may send none', async () => {
+  const rail = () => (lastTable() as unknown as { railExtra?: unknown }).railExtra;
+  let online!: ReturnType<typeof useOnlineRoom>;
+  function Room() {
+    const value = useOnlineRoom();
+    React.useEffect(() => {
+      online = value;
+    }, [value]);
+    return null;
+  }
+  const view = await mount(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <Room />
+      <OnlineGameScreen />
+    </SafeAreaProvider>
+  );
+  expect(rail()).toBeDefined();
+  await act(async () => online.spectateRoom('ABCDEF'));
+  expect(rail()).toBeUndefined();
+  await view.unmount();
 });
 
 /** The socket down for as long as the table waits before it stops waiting. */
