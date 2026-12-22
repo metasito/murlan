@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   TextInput,
   ScrollView,
   KeyboardAvoidingView,
@@ -254,14 +253,16 @@ export default function OnlineLobbyScreen() {
       <AppModal
         visible={joinModalVisible}
         onRequestClose={closeJoin}
+        onBackdropPress={closeJoin}
         accessibilityLabel={t("onlineLobby.joinModalTitle")}
       >
         <KeyboardAvoidingView
           behavior={keyboardBehavior({ contentAdjustsInsets: false })}
           style={styles.modalOverlay}
+          pointerEvents="box-none"
         >
-          <Pressable style={StyleSheet.absoluteFill} onPress={closeJoin} {...a11yHidden()} />
           <ScrollView
+            pointerEvents="box-none"
             contentContainerStyle={styles.modalScroll}
             bounces={false}
             keyboardShouldPersistTaps="handled"
@@ -304,10 +305,9 @@ export default function OnlineLobbyScreen() {
                     label={t("onlineLobby.watch")}
                     onPress={handleSpectate}
                     disabled={!canJoin}
-                    reason={t("onlineLobby.roomCodeA11yHint")}
                     variant="secondary"
                     size="sm"
-                    hint={t("onlineLobby.watchA11yHint")}
+                    hint={canJoin ? t("onlineLobby.watchA11yHint") : t("onlineLobby.roomCodeA11yHint")}
                   />
                 </View>
                 <View style={styles.modalCell}>
@@ -379,6 +379,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.overlay,
   },
   modalScroll: { 
+    pointerEvents: 'box-none',
     flexGrow: 1, 
     justifyContent: 'center', 
     alignItems: 'center', 

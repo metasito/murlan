@@ -78,7 +78,7 @@ describe('useIsLandscape on the very first render', () => {
     }
     const tree = (open: boolean) => (
       <OrientationProvider>
-        <AppModal visible={open} onRequestClose={() => {}}>
+        <AppModal visible={open} onRequestClose={() => {}} accessibilityLabel="Probe">
           {open ? <FirstRead /> : null}
         </AppModal>
       </OrientationProvider>
