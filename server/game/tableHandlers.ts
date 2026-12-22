@@ -25,10 +25,10 @@ import { activeGames, isShuttingDown, seatName } from "./gameRoom.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
 import { publishState, sendGameStateTo } from "./gamePersistence.ts";
 import { armTurnIfIdle, vacateSeat } from "./gameTurn.ts";
-import { disconnectGraceMs, clearDisconnectGrace, clearLobbyGrace, pending } from "./gameTimers.ts";
+import { disconnectGraceMs, clearDisconnectGrace, clearLobbyGrace, pending, seatKey } from "./gameTimers.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
-import { reclaim } from "./seatLedger.ts";
-import { announceRejoin, armLobbyGrace } from "../socket/socketTable.ts";
+import { reclaim, vacatedSeatOf } from "./seatLedger.ts";
+import { announceRejoin, announceReleasedElsewhere, armLobbyGrace } from "../socket/socketTable.ts";
 import type { TableAction } from "./tableActions.ts";
 import type { AwaySummary } from "../../shared/protocol.ts";
 import { UNKNOWN_ACTION } from "./tableRouter.ts";
@@ -47,6 +47,20 @@ async function rejoinAction(
   const { roomId, userId } = action;
   let seat = seatOfUser(game.playerMap, userId);
   let away: AwaySummary | null = null;
+  if (seat === null) {
+    const vacated = vacatedSeatOf(game, userId);
+    if (vacated !== null) {
+      // A store that failed costs the record, as below, and not the seat.
+      const claim = await rt.store.rooms.reclaimRoomSeat(roomId, userId, vacated).catch((err: unknown) => {
+        logger.warn({ err, roomId, userId }, "reclaimRoomSeat failed");
+        return null;
+      });
+      if (claim && !claim.ok) return { ok: false, code: "SEATED_ELSEWHERE" };
+      if (claim) await announceReleasedElsewhere(rt, userId, claim.released);
+      if (activeGames.get(roomId) !== game) return { ok: false, code: "NO_LIVE_GAME" };
+      seat = seatOfUser(game.playerMap, userId);
+    }
+  }
   if (seat === null) {
     const reclaimed = reclaim(game, userId);
     if (reclaimed === null) {
@@ -75,7 +89,7 @@ async function rejoinAction(
     sockets.set(userId, Math.max(sockets.get(userId) ?? action.connectedAt, action.connectedAt));
     rejoinedWith.set(game, sockets);
   }
-  clearDisconnectGrace(userId);
+  clearDisconnectGrace(roomId, userId);
   clearLobbyGrace(roomId, userId);
 
   // Idempotent — an INSERT on every reconnect would pile up duplicate
@@ -122,7 +136,7 @@ async function seatLostAction(
   if (seat === null) return { ok: false, code: "NOT_SEATED" };
 
   // A restore that found the seat empty armed it already, and the sweep's loss that woke it follows.
-  if (!game.gameState.roundOver && pending("disconnect", userId) && !asking("disconnect", userId)) return OK;
+  if (!game.gameState.roundOver && pending("disconnect", seatKey(roomId, userId)) && !asking("disconnect", seatKey(roomId, userId))) return OK;
   if (!game.gameState.roundOver) {
     // Distinct from losing: the hand was still running when they went.
     trackEvent("game.abandoned", userId, {
@@ -167,7 +181,7 @@ export function armSeatGrace(
   // Asked of the cluster, not of this process: the instance that owns a
   // table need not be the one holding the player's socket. Back at this
   // table, not merely online: a socket in the lobby cannot play the seat.
-  armSeatAsking("disconnect", userId, disconnectGraceMs(), () => rt.presence.isAtTable(userId, roomId), {
+  armSeatAsking("disconnect", seatKey(roomId, userId), disconnectGraceMs(), () => rt.presence.isAtTable(userId, roomId), {
     back: async () => {
       // The banner this grace raised comes down only as a rejoin's does.
       const kept = activeGames.get(roomId);
@@ -236,6 +250,10 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
       return OK;
     case "seatLost":
       return seatLostAction(rt, game, action);
+    case "seatHeld":
+      // Asking may have restored the table, and nothing else would start its clock.
+      armTurnIfIdle(rt, action.roomId);
+      return seatOfUser(game.playerMap, action.userId) === null ? { ok: false, code: "NOT_SEATED" } : OK;
     case "resume":
       armTurnIfIdle(rt, action.roomId);
       return OK;

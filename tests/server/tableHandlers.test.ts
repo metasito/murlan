@@ -150,13 +150,13 @@ describe("a rejoin", () => {
     const upsert = upserts(t);
     const { rt, sent } = recordingRuntime();
     live();
-    arm("disconnect", "besi", 60_000, () => {});
+    arm("disconnect", seatKey(ROOM, "besi"), 60_000, () => {});
     arm("lobbyGrace", seatKey(ROOM, "besi"), 20_000, () => {});
 
     assert.deepEqual(await applyTableAction(rt, act({ kind: "rejoin", userId: "besi" })), { ok: true });
 
     assert.deepEqual(upsert.mock.calls.map((c) => c.arguments), [[ROOM, "besi", 1]]);
-    assert.equal(pending("disconnect", "besi"), false);
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
     assert.deepEqual(usersInLobbyGrace(ROOM), []);
     const back = sent.find((e) => e.event === "game:player_reconnected");
     assert.deepEqual(back?.payload, {
@@ -250,7 +250,7 @@ describe("a seat lost", () => {
         ],
       ]
     );
-    assert.equal(pending("disconnect", "besi"), true);
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), true);
   });
 
   test("mid-round keeps the turn moving: a vacant seat's turn is armed while the grace runs", async (t) => {
@@ -267,7 +267,7 @@ describe("a seat lost", () => {
     cluster.online.add("besi");
     live();
     await applyTableAction(rt, gone("besi"));
-    assert.equal(pending("disconnect", "besi"), true);
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), true);
     assert.equal(disconnects(sent).length, 1);
   });
 
@@ -287,7 +287,7 @@ describe("a seat lost", () => {
     live();
     assert.deepEqual(await applyTableAction(rt, gone("besi")), { ok: true });
     assert.deepEqual(sent, []);
-    assert.equal(pending("disconnect", "besi"), false);
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
   });
 
   describe("after a rejoin on a newer socket", () => {
@@ -314,7 +314,7 @@ describe("a seat lost", () => {
       const { rt, sent } = harness;
       assert.deepEqual(await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", ...s1 })), { ok: true });
       assert.deepEqual(sent, []);
-      assert.equal(pending("disconnect", "besi"), false);
+      assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
     });
 
     test("the drop of the socket they rejoined with holds the seat under the grace", async (t) => {
@@ -322,7 +322,7 @@ describe("a seat lost", () => {
       await rejoinOn(harness, s2);
       const { rt, sent } = harness;
       await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", ...s2 }));
-      assert.equal(pending("disconnect", "besi"), true);
+      assert.equal(pending("disconnect", seatKey(ROOM, "besi")), true);
       assert.equal(disconnects(sent).length, 1);
     });
 
@@ -331,7 +331,7 @@ describe("a seat lost", () => {
       await rejoinOn(harness, s2);
       const { rt, sent } = harness;
       await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", ...s3 }));
-      assert.equal(pending("disconnect", "besi"), true);
+      assert.equal(pending("disconnect", seatKey(ROOM, "besi")), true);
       assert.equal(disconnects(sent).length, 1);
     });
   });
@@ -344,7 +344,7 @@ describe("a seat lost", () => {
     cluster.unconfirmed.add("besi");
     live();
     await applyTableAction(rt, gone("besi"));
-    assert.equal(pending("disconnect", "besi"), true);
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), true);
   });
 
   test("mid-round a socket in another room is not back", async (t) => {
@@ -354,7 +354,7 @@ describe("a seat lost", () => {
     cluster.atTable.set("besi", new Set(["elsewhere"]));
     live();
     await applyTableAction(rt, gone("besi"));
-    assert.equal(pending("disconnect", "besi"), true);
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), true);
   });
 
   test("an account with no seat is refused", async (t) => {
@@ -372,7 +372,7 @@ describe("a seat lost", () => {
     live({}, between());
     assert.deepEqual(await applyTableAction(rt, gone("besi")), { ok: true });
     assert.deepEqual(usersInLobbyGrace(ROOM), ["besi"]);
-    assert.equal(pending("disconnect", "besi"), false);
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
     assert.deepEqual(disconnects(sent), []);
   });
 
@@ -453,7 +453,7 @@ describe("a seat lost", () => {
       assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
       assert.equal(release.mock.callCount(), 0);
       assert.ok(!sent.some((e) => e.event === "game:player_reconnected"), "the banner came down on an answer that was not yes");
-      assert.equal(pending("disconnect", "besi"), true, "nothing asks again: the seat is held for good");
+      assert.equal(pending("disconnect", seatKey(ROOM, "besi")), true, "nothing asks again: the seat is held for good");
 
       cluster.unconfirmed.delete("besi");
       grace.clock.advance(INSTANCE_TTL_MS);
@@ -461,7 +461,7 @@ describe("a seat lost", () => {
       const back = sent.find((e) => e.event === "game:player_reconnected");
       assert.deepEqual(back?.to, { room: ROOM }, "the room's disconnected banner for besi is never taken down");
       assert.equal((back?.payload as { userId?: string } | undefined)?.userId, "besi");
-      assert.equal(pending("disconnect", "besi"), false);
+      assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
     });
 
     test("a rejoin that lands while the expiry is asking ends the grace, and an answer that cannot say does not arm it again", async (t) => {
@@ -480,7 +480,7 @@ describe("a seat lost", () => {
       await applyTableAction(rt, act({ kind: "rejoin", userId: "besi" }));
       answer(null);
       for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
-      assert.equal(pending("disconnect", "besi"), false, "a grace the rejoin cleared was armed again on the player now seated");
+      assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false, "a grace the rejoin cleared was armed again on the player now seated");
     });
 
     test("a drop that lands while the expiry is asking arms a fresh grace, which the read that began before it cannot end", async (t) => {
@@ -500,7 +500,7 @@ describe("a seat lost", () => {
       await applyTableAction(rt, gone("besi"));
       answer(true);
       for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
-      assert.equal(pending("disconnect", "besi"), true, "a player who dropped again holds the seat with no grace running");
+      assert.equal(pending("disconnect", seatKey(ROOM, "besi")), true, "a player who dropped again holds the seat with no grace running");
     });
 
     test("a player at this table only through a peer not confirmed up, and gone once its entries lapsed, loses the seat to a bot", async (t) => {

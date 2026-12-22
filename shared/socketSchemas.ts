@@ -42,6 +42,14 @@ export const RoomSpectateSchema = RoomJoinSchema;
  */
 export const RoomRejoinSchema = RoomJoinSchema;
 
+/**
+ * `roomId` names a seat to give up at a table this socket is not at, which `SEATED_ELSEWHERE` told
+ * the client of. A client before protocol 30 names none and leaves the room it is in.
+ */
+export const RoomLeaveSchema = z
+  .union([z.undefined(), z.null(), z.looseObject({ roomId: IdSchema.optional() })])
+  .transform((v) => ({ roomId: v?.roomId }));
+
 export const RoomSetVisibilitySchema = z.object({
   visibility: z.enum(["public", "private"]),
 });

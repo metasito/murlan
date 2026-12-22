@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applyTableAction } from "../../server/game/tableHandlers.ts";
 import { activeGames, __resetShutdown, beginShutdown } from "../../server/game/gameRoom.ts";
-import { clearRoomTimers, pending, usersInLobbyGrace } from "../../server/game/gameTimers.ts";
+import { clearRoomTimers, pending, usersInLobbyGrace, seatKey } from "../../server/game/gameTimers.ts";
 import type { TableAction } from "../../server/game/tableActions.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
@@ -30,7 +30,7 @@ test("a shutdown drops every socket, and a seat lost mid-round is not held or an
     const lost = { id: "a1", kind: "seatLost", roomId: ROOM, userId: "besi" } as unknown as TableAction;
     assert.deepEqual(await applyTableAction(rt, lost), { ok: true });
     assert.deepEqual(sent, []);
-    assert.equal(pending("disconnect", "besi"), false);
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
     assert.deepEqual(usersInLobbyGrace(ROOM), []);
     assert.deepEqual(activeGames.get(ROOM)!.playerMap, { 0: "ana", 1: "besi" });
   } finally {

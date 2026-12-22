@@ -463,9 +463,9 @@ describe("restoring a table from active_games", () => {
 
     const held = sent.filter((e) => e.event === "game:player_disconnected").map((e) => (e.payload as { userId: string }).userId);
     assert.deepEqual(held, ["carl"], "ana is acting, besi is online");
-    assert.equal(pending("disconnect", "carl"), true);
-    assert.equal(pending("disconnect", "ana"), false);
-    assert.equal(pending("disconnect", "besi"), false);
+    assert.equal(pending("disconnect", seatKey(ROOM, "carl")), true);
+    assert.equal(pending("disconnect", seatKey(ROOM, "ana")), false);
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
   });
 
   test("a table between rounds counts presence at that table: a player online elsewhere is still holding a lobby grace", async (t) => {
@@ -486,8 +486,8 @@ describe("restoring a table from active_games", () => {
     for (const userId of ["besi", "carl"]) cluster.online.add(userId);
     cluster.unconfirmed.add("carl");
     await rehydrateClaimed(t, rt, ROOM, "ana");
-    assert.equal(pending("disconnect", "carl"), true, "carl's seat is auto-passed with no grace to end it");
-    assert.equal(pending("disconnect", "besi"), false);
+    assert.equal(pending("disconnect", seatKey(ROOM, "carl")), true, "carl's seat is auto-passed with no grace to end it");
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
   });
 
   test("between rounds, a player at the table through a peer not confirmed up is held by a lobby grace", async (t) => {
@@ -509,7 +509,7 @@ describe("restoring a table from active_games", () => {
     cluster.down = true;
     assert.equal(await rehydrateClaimed(t, rt, ROOM, "ana"), "restored");
     assert.deepEqual(sent, []);
-    assert.equal(pending("disconnect", "besi"), false);
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
   });
 
   test("a row that cannot be restored is deleted, and the claim on it is left alone", async (t) => {
