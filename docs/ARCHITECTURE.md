@@ -232,7 +232,8 @@ single round.
 opened and false for one a host did. The client reads it, and never `visibility`, which a host may
 rewrite: every seat of such a room is told that players are being looked for and that the match
 starts by itself, and its host is offered neither the format, since the table deals the default,
-nor the matchmaking switch. Bots and an early start stay offered, so a wait nobody joins still ends in a match.
+nor the matchmaking switch. Its format pill says the match is ranked where `countsForLadder` does,
+until its host asks for bots. Bots and an early start stay offered, so a wait nobody joins still ends in a match.
 The field is optional and came with protocol 32: an older bundle ignores it and keeps its host's
 room, and a server that sends none reads as a hosted room. The countdown to that deal lives in one
 process (`scheduleAutoStart`), so a restart loses it: the first player back at the full table arms it again.
@@ -377,6 +378,10 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   friendships included, is settled when it is dealt (`server/game/ladderTerms.ts`), kept in the
   envelope and copied into each pending round, so a restore, a retry or a friendship ended meanwhile
   rates it the same. A seat a bot takes over later changes nothing; a new match at the table is judged anew.
+- **The rounds between two friends** (`GET /api/friends/:friendUserId/record`, `getRecordAgainst` in
+  `server/game/stats.ts`) are counted from both players' `round_history` when a friend's row is
+  tapped, never per row of the list. History names no match and no team side, so they are
+  free-for-all rounds, and as far back as either history is kept.
 - **A finished round's results** — stats, ratings, history, achievements and the replay —
   commit in one transaction (`server/game/roundResults.ts`), which also takes the round out of
   its row's `pendingResults`. A round whose commit failed stays in that list, and its row is

@@ -601,8 +601,8 @@ describe("translate() produces the expected output per locale", () => {
   });
 
   test("a key with two params interpolates both", () => {
-    const out = translate("en", "room.unrankedFormat", { mode: "Teams", n: 4 });
-    assert.equal(out, "Teams · 4 players · not ranked");
+    const out = translate("en", "friendRecord.openA11yLabel", { username: "Ana", status: "Online" });
+    assert.equal(out, "Ana, Online. See your rounds together");
   });
 
   test("renders an unknown key as itself rather than blank", () => {
@@ -1210,8 +1210,6 @@ describe("a count is never interpolated into a noun", () => {
     "ladder.roundsLabel": "shown only from PROVISIONAL_ROUNDS (5) rounds",
     "ladder.emptyBody": "the constant PROVISIONAL_ROUNDS (5)",
     "lobby.playerCountOptionA11yLabel": "SEAT_COUNTS is 2, 3, 4",
-    "room.rankedFormat": "a room seats at least 2",
-    "room.unrankedFormat": "a room seats at least 2",
     "lobby.seatsNeedModeA11yLabel": "TEAMS_PLAYER_COUNT is 4",
     "lobby.modeNeedsSeatsA11yLabel": "TEAMS_PLAYER_COUNT is 4",
     "gameShared.comboMultiplier": "printed only for combinations of more than 2 cards",

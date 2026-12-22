@@ -73,14 +73,16 @@ describe("the record against a friend", { skip: hasDatabase() ? false : skipMess
   test("is the same for both once one of them has played past what their history keeps", async () => {
     const [me, ana] = await friendsNamed("rec_window");
     await round([me.user.id, ana.user.id]);
+    await round([ana.user.id, me.user.id]);
+    await round([ana.user.id, me.user.id]);
     for (let i = 0; i < MAX_HISTORY_ROWS_PER_USER; i++) await round([me.user.id, "bot:1"]);
     const [kept] = await server.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM round_history WHERE user_id = $1 AND opponents @> $2::jsonb",
       [me.user.id, JSON.stringify([ana.user.id])]
     );
-    assert.equal(kept!.n, 0, "the round is still in this player's own history");
-    assert.deepEqual(await record(me, ana), { won: 1, lost: 0 });
-    assert.deepEqual(await record(ana, me), { won: 0, lost: 1 });
+    assert.equal(kept!.n, 0, "the rounds are still in this player's own history");
+    assert.deepEqual(await record(me, ana), { won: 1, lost: 2 });
+    assert.deepEqual(await record(ana, me), { won: 2, lost: 1 });
   });
 
   test("is refused for anybody who is not a friend now", async () => {

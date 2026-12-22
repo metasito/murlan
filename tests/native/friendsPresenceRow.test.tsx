@@ -8,12 +8,13 @@
 // because nothing read the row's resolved style.
 import { describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { screen } from '@testing-library/react-native';
 
+import type { TestInstance } from 'test-renderer';
 import { setWindow } from './harness/env';
 import { queriesSettled, renderApp } from './harness/renderApp';
 import { route } from './mocks/http';
-import { getVisibleText } from './visibilityHelpers';
 
 jest.mock('expo-router', () => {
   const ReactActual = require('react');
@@ -48,16 +49,27 @@ async function mount() {
   return view;
 }
 
+/** The row speaks as one button, so its words are hidden from a screen reader and must still be painted. */
+function expectPainted(words: RegExp) {
+  for (let node = screen.getByText(words, { includeHiddenElements: true }) as TestInstance | null; node; node = node.parent) {
+    const style = StyleSheet.flatten(node.props.style) as { opacity?: number; display?: string } | undefined;
+    expect(style?.opacity).not.toBe(0);
+    expect(style?.display).not.toBe('none');
+  }
+}
+
 describe('a friend row carries presence by text, not only by the avatar dot', () => {
-  it('shows the online friend’s status text, actually visible', async () => {
+  it('shows and speaks the online friend’s status text', async () => {
     const r = await mount();
-    getVisibleText(screen, /online/i);
+    expectPainted(/online/i);
+    expect(screen.getByRole('button', { name: /^Besi, Online\./ })).toBeTruthy();
     await r.unmount();
   });
 
-  it('shows the offline friend’s last-seen text, actually visible', async () => {
+  it('shows and speaks the offline friend’s last-seen text', async () => {
     const r = await mount();
-    getVisibleText(screen, /seen/i);
+    expectPainted(/seen/i);
+    expect(screen.getByRole('button', { name: /^Ana, Last seen/ })).toBeTruthy();
     await r.unmount();
   });
 

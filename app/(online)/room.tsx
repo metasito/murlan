@@ -564,14 +564,11 @@ export default function RoomScreen() {
 
   const connectionStatus = <ConnectionStatus connected={connected} username={user?.username ?? ""} />;
 
-  const mode = modeLabel(room.gameMode, t);
   const modePill = (
     <View style={styles.modePill}>
       <ModeIcon mode={room.gameMode} size="s" color={Colors.textMuted} />
       <Text style={styles.modePillText}>
-        {ranked
-          ? t("room.rankedFormat", { mode, n: room.maxPlayers })
-          : t("room.unrankedFormat", { mode, n: room.maxPlayers })}
+        {t(ranked ? "room.rankedFormat" : "room.unrankedFormat", { mode: modeLabel(room.gameMode, t) })}
       </Text>
     </View>
   );

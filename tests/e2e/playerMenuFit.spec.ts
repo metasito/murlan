@@ -70,3 +70,45 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
   }
   expect(found).toEqual([]);
 });
+
+test("the rounds against a friend fit the window whole, whatever there is to show", async ({ page, baseURL, browserErrors }) => {
+  test.setTimeout(2 * 60_000);
+  const friend = { ...FRIEND, username: "Wwwwwwwwwwwwwwwwwwww" };
+  let answer: { status?: number; json: unknown } = { json: {} };
+  await page.route(/\/api\/friends(\?|$)/, (route) => route.fulfill({ json: [friend] }));
+  await page.route(/\/api\/friends\/f0\/record$/, (route) => route.fulfill(answer));
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("record"));
+  const found: string[] = [];
+  for (const [locale, L] of Object.entries({ en, it, sq })) {
+    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale] as const);
+    for (const [state, reply, shows] of [
+      ["score", { json: { won: 100, lost: 88 } }, L["friendRecord.note"].replace("{{mode2v2}}", L["quickmatch.mode2v2Label"])],
+      ["empty", { json: { won: 0, lost: 0 } }, L["friendRecord.emptyTitle"]],
+      ["error", { status: 500, json: {} }, L["friendRecord.errorTitle"]],
+    ] as const) {
+      answer = reply;
+      await page.goto(`${baseURL!}/friends`);
+      const row = page.getByTestId("friend-row");
+      expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN);
+      await row.click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByText(shows).waitFor();
+      const close = dialog.getByRole("button", { name: L["common.close"], exact: true });
+      for (const [width, height] of SIZES) {
+        const where = `${locale} ${state} ${width}x${height}`;
+        await page.setViewportSize({ width, height });
+        const title = (await dialog.getByRole("heading").boundingBox())!;
+        const last = (await close.boundingBox())!;
+        if (title.y < 0 || last.y + last.height > height) found.push(`${where}: the dialog runs from ${Math.round(title.y)} to ${Math.round(last.y + last.height)}`);
+        const words = await brokenWords(page, '[role="dialog"] div[dir="auto"]');
+        // A name this long is cut on purpose; nothing else may be.
+        found.push(...words.filter((w) => !w.includes("Wwww")).map((w) => `${where}: ${w}`));
+      }
+    }
+  }
+  // The browser's own line for each answer refused above.
+  expect(browserErrors.entries.filter((entry) => !entry.includes("500"))).toEqual([]);
+  browserErrors.entries.length = 0;
+  expect(found).toEqual([]);
+});
