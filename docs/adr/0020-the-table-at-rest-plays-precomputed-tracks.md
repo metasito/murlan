@@ -1,6 +1,6 @@
 # 0020. The table at rest plays precomputed tracks, and nothing redraws per frame
 
-**Status:** Accepted; decisions 4 and 1 amended 2026-11-12 and 2026-12-01
+**Status:** Accepted; decisions 4 and 1 amended 2026-11-12 and 2026-12-01; decision 1's encoding updated 2026-12-22
 **Date:** 2026-11-10
 
 ## Context
@@ -49,6 +49,11 @@ the mockup wins.
   60 s tracks (a rebuild cost a median 70 ms at 4x CPU: 100, 52, 77, 50, 62, 180). The motes' light no longer follows
   the lamp's sway, a deviation of up to 0.06 alpha that the owner approved on a before/after capture. Their steps are
   delayed half a measured frame interval so none falls on a frame tick.
+  - **How a held sway track is written, 2026-12-22** (the decision is unchanged): end B and the gloss are two keyframes
+    and one `linear()` table of steps at the same bands (`swaySteps`, `components/table/restEnds.ts`), not a keyframe a
+    band. About 1,250 keyframes a rule, nine rules a settle, were most of what a settle cost in script. The table runs
+    between a track's two ends, so a style it moves must be affine in the sway. `ambientSteps` (`lib/motion.ts`) names
+    where: Chromium from 113, which has `linear()`; an older one plays the linear tracks. `ambientHold` is the motes'.
 
 ## Not adopted
 

@@ -345,6 +345,7 @@ export function ExchangeLegs({
       testID="exchange-announce"
       pointerEvents={tapToRelease ? "auto" : "none"}
       onStartShouldSetResponder={() => tapToRelease}
+      onResponderTerminationRequest={() => false}
       onResponderRelease={() => calls.current.onDismiss()}
       style={StyleSheet.absoluteFill}
     >
