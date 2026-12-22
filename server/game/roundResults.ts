@@ -43,14 +43,12 @@ export async function commitRoundResults(
       const live = await lockUsers(tx, humans.map((r) => r.userId));
       const seated = humans.filter((r) => live.has(r.userId));
 
-      const rated = await ratedSeatsOf(tx, entry.results, entry.gameMode, seasonKey(finishedAt), live);
-      const deltas = ratingDeltas(rated);
-      const after = rated.map((s) => ({
-        userId: s.userId,
-        delta: deltas.get(s.userId) ?? 0,
-        rating: s.rating + (deltas.get(s.userId) ?? 0),
-        rounds: s.rounds + 1,
-      }));
+      const finishers = entry.ladder ? await ratedSeatsOf(tx, entry.results, seasonKey(finishedAt), live) : [];
+      const deltas = ratingDeltas(finishers, entry.ladder?.friends);
+      const after = finishers.flatMap((s) => {
+        const delta = deltas.get(s.userId);
+        return delta === undefined ? [] : [{ userId: s.userId, delta, rating: s.rating + delta, rounds: s.rounds + 1 }];
+      });
       if (after.length > 0) {
         await tx
           .insert(userRatings)

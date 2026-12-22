@@ -73,11 +73,9 @@ async function currentRow(tx: Reader, userId: string, season: string): Promise<S
 export async function ratedSeatsOf(
   tx: Tx,
   seatResults: { userId: string; placement: number }[],
-  gameMode: string,
   season: string,
   live: ReadonlySet<string>
 ): Promise<RatedSeat[]> {
-  if (gameMode !== "free_for_all") return [];
   // Re-run rather than filter in place: the deltas read placement as a rank out
   // of the seats present, so dropping one has to close the gap it leaves.
   const finishers = ratedFinishers(ratedFinishers(seatResults).filter((f) => live.has(f.userId)));

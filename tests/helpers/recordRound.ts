@@ -5,6 +5,7 @@ import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { commitRoundResults, type ResultsCommit } from "../../server/game/roundResults.ts";
 import type { GameResult } from "../../lib/achievements.ts";
 import type { GameMode, LastMove } from "../../lib/game/gameEngine.ts";
+import type { LadderTerms } from "../../lib/game/rating.ts";
 import type { ReplayMove, ReplaySeat } from "../../lib/game/replay.ts";
 import type { PendingResult, PersistedEnvelope } from "../../shared/persistedEnvelope.ts";
 
@@ -14,6 +15,8 @@ export interface RoundInput {
   moves?: ReplayMove[] | null;
   opening?: LastMove | null;
   finishingOrder?: string[];
+  /** Left out, the round is one of a quick match between strangers. */
+  ladder?: LadderTerms;
 }
 
 export function pendingEntry(results: GameResult[], gameMode: GameMode, finishedAt: Date, input: RoundInput = {}): PendingResult {
@@ -21,6 +24,7 @@ export function pendingEntry(results: GameResult[], gameMode: GameMode, finished
     round: finishedAt.getTime(),
     finishedAt: finishedAt.getTime(),
     gameMode,
+    ladder: input.ladder === undefined && gameMode === "free_for_all" ? { friends: [] } : (input.ladder ?? null),
     results,
     outcome: {
       finishingOrder: input.finishingOrder ?? [],

@@ -24,15 +24,19 @@ export async function makeClients(server: TestServer, usernames: string[]): Prom
   return clients;
 }
 
-/** clients[0] creates the room, everyone else joins in order. Returns the room state after the last join. */
+/**
+ * clients[0] opens the room, everyone else joins in order. Returns the room state after the last join.
+ * Only a room opened by `room:quickmatch` counts for the ladder.
+ */
 export async function setUpRoom(
   clients: Client[],
   maxPlayers: number,
-  gameMode: "free_for_all" | "teams" = "free_for_all"
+  gameMode: "free_for_all" | "teams" = "free_for_all",
+  openedBy: "room:create" | "room:quickmatch" = "room:create"
 ): Promise<WireRoomState> {
   const host = clients[0]!;
   const created = waitFor(host.socket, "room:state");
-  host.socket.emit("room:create", { gameMode, maxPlayers });
+  host.socket.emit(openedBy, { gameMode, maxPlayers });
   let state = await created;
   for (const guest of clients.slice(1)) {
     const joined = waitFor(guest.socket, "room:state");

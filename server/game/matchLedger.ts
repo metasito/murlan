@@ -1,9 +1,10 @@
 import type { OnlineGameState } from "./gameRoom.ts";
 import type { ResolveRoundEndResult } from "./onlineGameLogic.ts";
+import type { LadderTerms } from "../../lib/game/rating.ts";
 
 /**
  * The only writer of a table's match fields — `rematchVotes`, `cumulativeScores`,
- * `matchTarget`, `roundsPlayed`, `matchOver` and `endedByVote`, read-only
+ * `matchTarget`, `roundsPlayed`, `matchOver`, `endedByVote` and `ladder`, read-only
  * everywhere else (`tests/server/ledgerFields.types.test.ts`). It mutates state
  * and nothing else: emits, timers and persistence stay with the callers.
  */
@@ -14,6 +15,7 @@ interface MatchFields {
   roundsPlayed: number;
   matchOver: boolean;
   endedByVote?: boolean;
+  ladder: LadderTerms;
 }
 
 function match(game: OnlineGameState): MatchFields {
@@ -81,6 +83,10 @@ export function rollForward(game: OnlineGameState, firstTarget: number): void {
   fields.matchTarget = firstTarget;
   fields.roundsPlayed = 0;
   fields.matchOver = false;
+}
+
+export function settleLadder(game: OnlineGameState, ladder: LadderTerms): void {
+  match(game).ladder = ladder;
 }
 
 export function carrySeatScore(game: OnlineGameState, fromKey: string, toUserId: string): number {

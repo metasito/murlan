@@ -371,8 +371,12 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   The season is `YYYY-MM` **derived from the clock**, never written by a scheduled job:
   a reset that has to run on a host that sleeps is a reset that eventually does not.
   A new season is a new row seeded from half the previous one's distance to 1000, so
-  last season stays readable. Written per round with the stats, on the same
-  `isContestedTable` gate, free-for-all only.
+  last season stays readable. Written per round with the stats, for a match that counts
+  (`countsForLadder`, `lib/game/rating.ts`): a free-for-all quick match dealt with a person in every
+  seat. Friends at such a table exchange no points (`ratingDeltas`). What a match counts for, its
+  friendships included, is settled when it is dealt (`server/game/ladderTerms.ts`), kept in the
+  envelope and copied into each pending round, so a restore, a retry or a friendship ended meanwhile
+  rates it the same. A seat a bot takes over later changes nothing; a new match at the table is judged anew.
 - **A finished round's results** — stats, ratings, history, achievements and the replay —
   commit in one transaction (`server/game/roundResults.ts`), which also takes the round out of
   its row's `pendingResults`. A round whose commit failed stays in that list, and its row is

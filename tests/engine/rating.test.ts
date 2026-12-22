@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {
   PROVISIONAL_ROUNDS,
   START_RATING,
+  countsForLadder,
   expectedScore,
   formatSeason,
   kFactor,
@@ -316,6 +317,55 @@ test("a tie on the remainder goes to the lower user id, not to the better place"
   assert.equal(lowerLost.get("z"), -5);
   assert.equal(sum(lowerWon), 0);
   assert.equal(sum(lowerLost), 0);
+});
+
+test("only a free-for-all quick match with a person in every seat counts", () => {
+  const counted = { matchmade: true, gameMode: "free_for_all", bots: 0 } as const;
+  assert.equal(countsForLadder(counted), true);
+  assert.equal(countsForLadder({ ...counted, matchmade: false }), false);
+  assert.equal(countsForLadder({ ...counted, gameMode: "teams" }), false);
+  assert.equal(countsForLadder({ ...counted, bots: 1 }), false);
+});
+
+test("two friends alone at a table move nothing, and neither is rated", () => {
+  assert.equal(ratingDeltas([seat("a", 1), seat("b", 2)], [["b", "a"]]).size, 0);
+});
+
+test("a pair of friends exchanges no points, whichever of the two finishes ahead", () => {
+  const table = (first: string, second: string) =>
+    ratingDeltas([seat(first, 1), seat(second, 2), seat("x", 3), seat("y", 4)], [["a", "b"]]);
+  const [won, lost] = [table("a", "b"), table("b", "a")];
+  assert.equal(won.get("a"), won.get("b"), "one place apart, and the same strangers beaten");
+  assert.deepEqual([won.get("a"), won.get("b")], [lost.get("a"), lost.get("b")]);
+  assert.ok(won.get("a")! > 0);
+});
+
+test("two friends at the table leave what strangers win and lose to each other as it is", () => {
+  const seats = [seat("a", 1), seat("x", 2), seat("b", 3), seat("y", 4)];
+  const [apart, friends] = [ratingDeltas(seats), ratingDeltas(seats, [["a", "b"]])];
+  assert.equal(friends.get("x"), apart.get("x"));
+  assert.equal(friends.get("y"), apart.get("y"));
+  assert.ok(friends.get("a")! < apart.get("a")!, "the win over a friend pays nothing");
+  assert.ok(friends.get("b")! > apart.get("b")!, "the loss to a friend costs nothing");
+});
+
+test("a seat whose every opponent is a friend is not rated, and the strangers still are", () => {
+  const seats = [seat("a", 1), seat("b", 2), seat("c", 3)];
+  const deltas = ratingDeltas(seats, [["a", "b"], ["a", "c"]]);
+  assert.deepEqual([...deltas.keys()].sort(), ["b", "c"]);
+  assert.ok(deltas.get("b")! > 0);
+});
+
+test("a table on one K conserves rating exactly, whoever is friends with whom", () => {
+  const next = seeded(777);
+  for (let trial = 0; trial < 500; trial++) {
+    const n = 2 + Math.floor(next() * 3);
+    const seats = Array.from({ length: n }, (_, i) => seat(`p${i}`, i + 1, Math.round(400 + next() * 1600), 40));
+    const friends = seats.flatMap((a, i) =>
+      seats.slice(i + 1).filter(() => next() < 0.4).map((b): [string, string] => [a.userId, b.userId])
+    );
+    assert.equal(sum(ratingDeltas(seats, friends)), 0, `n=${n} trial ${trial} friends ${JSON.stringify(friends)}`);
+  }
 });
 
 test("only a key that is exactly YYYY-MM names a season", () => {
