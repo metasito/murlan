@@ -96,7 +96,9 @@ Restoring the dump undoes every write since it was taken, not just the schema ch
 game played, account created, or match finished in that window is gone with it. That is the
 trade the dump exists to make available, not one to reach for by default.
 
-**The code** — host-specific; § Host-specific steps.
+**The code** — host-specific; § Host-specific steps. A build older than the argon2id password hash
+rejects every password a login has already upgraded, so a rollback past it locks those accounts out
+until they reset.
 
 ## Secrets
 
