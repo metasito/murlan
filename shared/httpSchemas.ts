@@ -32,7 +32,7 @@ export const RegisterSchema = z
       .max(USERNAME_MAX)
       .regex(USERNAME_PATTERN, { message: "Letters, numbers and underscores only" })
       .refine((name) => !isOffensiveUsername(name), refusal("USERNAME_NOT_ALLOWED")),
-    // OWASP ASVS 5.0 V6.2.1. The ceiling keeps bcrypt's 72-byte input in range.
+    // OWASP ASVS 5.0 V6.2.1. The ceiling bounds what one hash reads.
     password: text()
       .min(PASSWORD_MIN)
       .max(100)
@@ -88,8 +88,8 @@ export const LoginSchema = z.object({
 });
 
 // currentPassword is bounded but not shape-validated, like LoginSchema's
-// password above — a wrong current password is refused by bcrypt.compare,
-// not by this schema. newPassword takes RegisterSchema's own rule.
+// password above — a wrong current password is refused by the check
+// against the stored hash, not by this schema. newPassword takes RegisterSchema's own rule.
 export const ChangePasswordSchema = z.object({
   currentPassword: text().min(1).max(100),
   newPassword: RegisterSchema.shape.password,

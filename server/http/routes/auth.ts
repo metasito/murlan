@@ -1,5 +1,4 @@
 import type { Express, Request, Response } from "express";
-import bcrypt from "bcryptjs";
 import type { User } from "../../../shared/schema.ts";
 import {
   AddEmailSchema,
@@ -15,7 +14,8 @@ import { routeLimiter } from "../rateLimit.ts";
 import { on, onSignedIn } from "../mount.ts";
 import { validate } from "../validate.ts";
 import { loadUser } from "../access.ts";
-import { hashPassword, sessionUser, signIn, SignInError } from "../accountSession.ts";
+import { sessionUser, signIn, SignInError } from "../accountSession.ts";
+import { hashPassword, spendVerifyCost, verifyPassword } from "../passwordHash.ts";
 import { mailLocale, sendPasswordResetEmail, sendVerificationEmail } from "../accountMail.ts";
 import { deleteUser } from "../deleteAccount.ts";
 import { logger } from "../../shared/logger.ts";
@@ -56,11 +56,6 @@ export const authLimiter = routeLimiter({
   message: payload("AUTH_RATE_LIMITED"),
 });
 
-// Never a real user's hash — exists only so the limiter below can spend
-// bcrypt.compare's cost without a real password to check. Sync and at
-// module scope: it runs once, at startup, not on any request path.
-const LOGIN_LIMIT_DECOY_HASH = bcrypt.hashSync("murlan-rate-limit-timing-decoy", 10);
-
 /**
  * Per-account login attempts (#41), on top of `authLimiter`'s per-IP ceiling
  * shared with register. Keyed on the same normalized username
@@ -77,10 +72,10 @@ const LOGIN_LIMIT_DECOY_HASH = bcrypt.hashSync("murlan-rate-limit-timing-decoy",
  * The response on trip is deliberately not express-rate-limit's default: it
  * has to be byte-for-byte the wrong-password response below, including its
  * timing. Skipping straight to a 401 would return faster than a real
- * bcrypt.compare does, and that gap is itself an oracle — a request that
+ * password check does, and that gap is itself an oracle — a request that
  * comes back suspiciously fast is one this account's password was never
  * checked against, which tells an attacker they've already exhausted the
- * account's real guesses. Paying a decoy bcrypt.compare closes that gap; see
+ * account's real guesses. `spendVerifyCost` closes that gap; see
  * #41's PR description for the measurement.
  */
 export const loginUsernameLimiter = routeLimiter({
@@ -91,7 +86,7 @@ export const loginUsernameLimiter = routeLimiter({
   keyBy: "username",
   skipSuccessfulRequests: true,
   handler: async (_req, res) => {
-    await bcrypt.compare("x", LOGIN_LIMIT_DECOY_HASH);
+    await spendVerifyCost();
     res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
   },
 });
@@ -131,13 +126,13 @@ export const resetPasswordLimiter = routeLimiter({
 
 /**
  * Per-account bound on POST /api/auth/change-password (#892) — the route
- * carried no limiter at all, so an authenticated caller could spend
- * bcrypt.compare's cost (~100ms) against a wrong currentPassword without
+ * carried no limiter at all, so an authenticated caller could spend a
+ * password check's cost against a wrong currentPassword without
  * limit. skipSuccessfulRequests mirrors loginUsernameLimiter's reasoning: a
  * person legitimately changing their password twice must not spend the
  * budget a wrong currentPassword does.
  *
- * No decoy hash here, unlike loginUsernameLimiter: that one exists because a
+ * No decoy check here, unlike loginUsernameLimiter: that one exists because a
  * fast 401 tells an *anonymous* attacker they have exhausted an account's
  * guesses. This route is already authenticated as the account it is
  * guessing at, so there is no oracle to close.
@@ -302,7 +297,7 @@ export function mountAuth(app: Express): void {
       return;
     }
 
-    const ok = await bcrypt.compare(password, user.password);
+    const { ok, outdated } = await verifyPassword(password, user.password);
     if (!ok) {
       res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
       return;
@@ -318,6 +313,13 @@ export function mountAuth(app: Express): void {
     }
     logger.info({ userId: user.id, username }, "User logged in");
     res.json(sessionUser(user));
+    if (outdated) {
+      void track(
+        hashPassword(password)
+          .then((hash) => userStore.upgradePasswordHash(user.id, user.password, hash))
+          .catch((err) => logger.error({ err, userId: user.id }, "Failed to upgrade a password hash"))
+      );
+    }
   });
 
   on(app, "POST /api/auth/logout", async (req, res) => {
@@ -345,7 +347,7 @@ export function mountAuth(app: Express): void {
   });
 
   // A live session alone is not proof of intent to change a credential —
-  // mirrors login's own bcrypt.compare, and answers a wrong currentPassword
+  // mirrors login's own check, and answers a wrong currentPassword
   // with the same generic code login does, so the two are indistinguishable.
   onSignedIn(app, "POST /api/auth/change-password", changePasswordLimiter, validate(ChangePasswordSchema), async (req, res, userId) => {
     const { currentPassword, newPassword } = req.body;
@@ -353,7 +355,7 @@ export function mountAuth(app: Express): void {
     const user = await loadUser(res, userId);
     if (!user) return;
 
-    const ok = await bcrypt.compare(currentPassword, user.password);
+    const { ok } = await verifyPassword(currentPassword, user.password);
     if (!ok) {
       res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
       return;

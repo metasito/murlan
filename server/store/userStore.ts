@@ -165,6 +165,14 @@ export const userStore = {
     }
   },
 
+  /** The same password under a newer hash, so sessions stand. Only over `from`: a password changed meanwhile wins. */
+  async upgradePasswordHash(userId: string, from: string, to: string): Promise<void> {
+    await db()
+      .update(users)
+      .set({ password: to })
+      .where(and(eq(users.id, userId), eq(users.password, from)));
+  },
+
   /**
    * `deleteAccount.ts`'s own `DELETE FROM session WHERE sess->>'userId'`
    * idiom, narrowed by `sid != keepSid` so the session the request itself
