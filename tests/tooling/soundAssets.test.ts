@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { MPEGDecoder } from "mpg123-decoder";
 import { moduleEdges } from "../helpers/moduleEdges.ts";
+import { effectOf } from "../../lib/device/audioShared.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const soundsDir = path.join(repoRoot, "assets", "sounds");
@@ -32,6 +33,8 @@ interface Decoded {
   seconds: number;
   peak: number;
   lufs: number;
+  /** From the first audible sample to the hit, as the engine measures it. */
+  hitLead: number;
   /** Last moment the signal is still above SILENCE_FLOOR_DB of its own peak. */
   soundEndsAt: number;
 }
@@ -86,7 +89,9 @@ async function decodeMp3(file: string): Promise<Decoded> {
     for (let i = start; i < stop; i++) sum += square[i];
     if (Math.sqrt(sum / (stop - start)) > floor) soundEnd = stop;
   }
+  const { onset, hit } = effectOf({ duration: n / result.sampleRate, sampleRate: result.sampleRate, getChannelData: () => pcm });
   return {
+    hitLead: hit - onset,
     soundEndsAt: soundEnd / result.sampleRate,
     sampleRate: result.sampleRate,
     samples: n,
@@ -234,6 +239,14 @@ describe("sound assets", () => {
     for (const file of requiredFiles()) {
       const { peak } = await readMp3(file);
       assert.ok(peak <= PEAK_CEILING, `${file} peaks at ${peak.toFixed(3)}, above ${PEAK_CEILING}`);
+    }
+  });
+
+  test("a landing is timed by its slap, past the slide, and a shuffle or an exchange by its onset", async () => {
+    const leads: Record<string, number> = { "play.mp3": 0.061, "combo.mp3": 0.044, "bomb.mp3": 0.059, "deal.mp3": 0, "exchange.mp3": 0 };
+    for (const [file, lead] of Object.entries(leads)) {
+      const { hitLead } = await readMp3(file);
+      assert.ok(Math.abs(hitLead - lead) <= 0.005, `${file} hits ${(hitLead * 1000).toFixed(0)} ms after its onset, expected ${lead * 1000}`);
     }
   });
 

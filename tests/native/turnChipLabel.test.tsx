@@ -9,7 +9,7 @@ import React from 'react';
 import { act, render, screen } from '@testing-library/react-native';
 
 import { TurnChip } from '@/components/table/notices/hud';
-import { bootFeedback, effects, haptics, soundOf } from './helpers/feedback';
+import { bootFeedback, ctxAt, effects, haptics, soundOf } from './helpers/feedback';
 import { CLOCK_RUNNING_OUT_SECONDS } from '@/components/turnTimerUi';
 import { tn } from '@/lib/i18n';
 import { Colors } from '@/lib/theme';
@@ -20,6 +20,8 @@ const SPOKEN_SEAT = "It's your turn.";
 const DRAWN_SEAT = 'Your turn';
 
 const secondsLeft = (n: number) => tn('gameTable.a11ySecondsLeft', n);
+/** Whole seconds into the last ones, past the moment the ticks start. */
+const INTO_TICKS_MS = 4000;
 const clockVoices = () => effects().filter((n) => soundOf(n) === 'clockRunningOut');
 
 const chip = (active = true, lit = true) => (
@@ -134,6 +136,9 @@ describe('the turn chip', () => {
     }
     expect(clockVoices()).toHaveLength(1);
     expect(clockVoices()[0].stoppedAt).toBeUndefined();
+    await act(async () => {
+      jest.advanceTimersByTime(INTO_TICKS_MS + 100);
+    });
     await r.unmount();
     expect(clockVoices()[0].stoppedAt).toBeDefined();
   });
@@ -154,6 +159,7 @@ describe('the turn chip', () => {
     const r = await render(keyed('A'));
     await runFor(intoRunningOut);
     expect(clockVoices()).toHaveLength(1);
+    await runFor(INTO_TICKS_MS);
     await r.rerender(keyed('B'));
     await runFor(1000);
     await r.rerender(keyed('A'));
@@ -213,6 +219,24 @@ describe('the turn chip', () => {
     await r.unmount();
   });
 
+  it('ends its ticks on the deadline', async () => {
+    const r = await render(chip());
+    const deadline = performance.now() + CLOCK_SECONDS * 1000;
+    await runFor((CLOCK_SECONDS - CLOCK_RUNNING_OUT_SECONDS) * 1000);
+    expect(clockVoices()).toHaveLength(1);
+    expect(clockVoices()[0].startedAt! + clockVoices()[0].buffer!.duration).toBeCloseTo(ctxAt(deadline), 1);
+    await r.unmount();
+  });
+
+  it('leaves no sound behind a move made before the ticks start', async () => {
+    const r = await render(chip());
+    await runFor((CLOCK_SECONDS - CLOCK_RUNNING_OUT_SECONDS + 1) * 1000);
+    await r.rerender(chip(false));
+    await runFor(CLOCK_RUNNING_OUT_SECONDS * 1000);
+    expect(clockVoices()).toHaveLength(0);
+    await r.unmount();
+  });
+
   it('counts a clock that does not warn down to the end in silence, its seconds still drawn', async () => {
     const r = await render(
       <TurnChip seconds={CLOCK_SECONDS} active warns={false} resetKey="vote" scale={1} lit={false} chipText={DRAWN_SEAT} spokenSeat={SPOKEN_SEAT} />
@@ -230,6 +254,10 @@ describe('the turn chip', () => {
     const r = await render(warning(true));
     await runFor((CLOCK_SECONDS - CLOCK_RUNNING_OUT_SECONDS) * 1000);
     expect(clockVoices()).toHaveLength(1);
+    await runFor(INTO_TICKS_MS);
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
     await r.rerender(warning(false));
     expect(clockVoices()[0].stoppedAt).toBeDefined();
     await r.unmount();

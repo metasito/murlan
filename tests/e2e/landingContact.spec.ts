@@ -4,6 +4,8 @@ import { botMove, pairsTable, pass, playLowest, recorded } from "./helpers/seede
 
 test.use({ launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] } });
 
+const OUTPUT_LATENCY_S = 0.04;
+
 const SOUND_SPY = `(() => {
   window.__scheduled = [];
   window.__badStamps = [];
@@ -11,26 +13,34 @@ const SOUND_SPY = `(() => {
   const stamp = AudioContext.prototype.getOutputTimestamp;
   AudioContext.prototype.getOutputTimestamp = function () {
     const c0 = this.currentTime, p0 = performance.now();
-    used = stamp.call(this);
+    const raw = stamp.call(this);
     // The stamp here is the virtual clock's stub (helpers/virtualClock.ts), and mapping through it reads back whatever it holds: this keeps that stub paired with the clocks it fakes.
     const q = 128 / this.sampleRate;
-    const ok = used.contextTime >= c0 - q && used.contextTime <= this.currentTime + q && used.performanceTime >= p0 && used.performanceTime <= performance.now();
-    if (!ok) window.__badStamps.push({ contextTime: used.contextTime, performanceTime: used.performanceTime, c0, p0 });
+    const ok = raw.contextTime >= c0 - q && raw.contextTime <= this.currentTime + q && raw.performanceTime >= p0 && raw.performanceTime <= performance.now();
+    if (!ok) window.__badStamps.push({ contextTime: raw.contextTime, performanceTime: raw.performanceTime, c0, p0 });
+    // The stub has no output latency and a device has: the sample leaving the speaker is one rendered this long ago.
+    used = { contextTime: raw.contextTime - ${OUTPUT_LATENCY_S}, performanceTime: raw.performanceTime };
     queueMicrotask(() => (used = null));
     return used;
   };
+  // Where a listener hears the slap: the first sample at half the file's peak.
+  const slapS = (buffer) => {
+    const pcm = buffer.getChannelData(0);
+    const peak = pcm.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    return pcm.findIndex((v) => Math.abs(v) >= peak / 2) / buffer.sampleRate;
+  };
   const start = AudioBufferSourceNode.prototype.start;
-  AudioBufferSourceNode.prototype.start = function (when = 0, ...rest) {
+  AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0, ...rest) {
     const ctx = this.context;
     // The engine's own stamp: the audio clock runs on under the paused page clock, and a fresh currentTime can be a render burst past it.
-    const s = used ?? { contextTime: ctx.currentTime, performanceTime: performance.now() };
-    window.__scheduled.push({ at: s.performanceTime + Math.max(0, when - s.contextTime) * 1000, state: ctx.state });
-    return start.call(this, when, ...rest);
+    const s = used ?? { contextTime: ctx.currentTime - ${OUTPUT_LATENCY_S}, performanceTime: performance.now() };
+    const toSlap = (slapS(this.buffer) - offset) / this.playbackRate.value;
+    window.__scheduled.push({ at: s.performanceTime + (when - s.contextTime + toSlap) * 1000, state: ctx.state });
+    return start.call(this, when, offset, ...rest);
   };
 })()`;
 
-// The scheduled `when` only. Output latency is the device's, and Task 11's gate measures it on the phone; adding it here would move the spec with the headless browser's audio sink.
-test("each landing sound is scheduled for the frame the cards touch the pile", async ({ page, baseURL }) => {
+test("each landing's slap is heard on the frame the cards touch the pile", async ({ page, baseURL }) => {
   await installVirtualClock(page, 1259);
   await page.addInitScript(SOUND_SPY);
   await pairsTable(page, baseURL!);
