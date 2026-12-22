@@ -157,19 +157,19 @@ test("online — a dropped connection says so, and the table comes back", async 
     await expect(page.getByTestId("notice-turn").getByText(OFFLINE), "the device offline outranks the reconnect").toBeVisible();
     const offTable = await stage(page).plate('[data-testid="notice-offline"]');
     expect(offTable?.opacity, "the pill off the table yields to the table").toBe(0);
-    // The app keeps its own retry going under the give-up, one every 5 s at
-    // most, and the network coming back starts one at once, which can bring the
-    // table back before Riprova is pressed, taking the button with it. An
-    // attempt starts no other until it fails, and a socket left unconnected here
-    // fails only at socket.io's 20 s `timeout`, so the press waits for the app's
-    // attempt to be held: what reaches the server after the press is Riprova's.
+    // The app keeps its own retry going under the give-up, one every 5 s at most, and an attempt of
+    // its own reaching the server would bring the table back before Riprova is pressed, taking the
+    // button with it. An attempt starts no other until it fails, and a socket left unconnected here
+    // fails only at socket.io's 20 s `timeout`, so the press waits for the app's attempt to be held:
+    // what reaches the server after the press is Riprova's. Held before the network is back, or one
+    // let through a moment earlier could still open once it is.
     holding = true;
+    await expect.poll(() => held.length, { message: "the app's own attempt, held", timeout: 10_000 }).toBe(1);
     await setDeviceOffline(context, page, false);
     networkDown = false;
 
     // Back inside the server's grace window, so the seat was never vacated: the
     // table says so, lets go of the grey and is the same table.
-    await expect.poll(() => held.length, { message: "the app's own attempt, held", timeout: 10_000 }).toBe(1);
     pressed = true;
     await Promise.all([
       // Watched from before the press: the pill may say it for a few frames only.
