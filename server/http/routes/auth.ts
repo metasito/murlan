@@ -178,6 +178,45 @@ export const verificationMailLimiter = routeLimiter({
   message: payload("RATE_LIMITED"),
 });
 
+/** Notes the caller's account in `res.locals.codeHolderId` when the submitted address is its own. */
+const findCodeHolder: RequestHandler = async (req, res, next) => {
+  const user = req.session.userId ? await userStore.getUser(req.session.userId) : undefined;
+  if (user?.email?.toLowerCase() === req.body.email.toLowerCase()) res.locals.codeHolderId = user?.id;
+  next();
+};
+
+const heldCode = (_req: Request, res: Response) => res.locals.codeHolderId !== undefined;
+
+/**
+ * Wrong codes guessed at one address by anyone but its signed-in owner, whose
+ * own guesses MAX_CODE_ATTEMPTS bounds. The client address is in the key so
+ * that a stranger's guesses cannot lock out an owner who reads the mail on a
+ * device with no session.
+ */
+export const verifyCodeLimiter = routeLimiter({
+  name: "verifyCode",
+  windowMs: 15 * 60 * 1000,
+  defaultMax: 5,
+  keyBy: "email+ip",
+  skipSuccessfulRequests: true,
+  skip: heldCode,
+  message: payload("RATE_LIMITED"),
+});
+
+/**
+ * The same guesses from every address together: a code is six digits, so a
+ * budget per client address alone would be bought back with more addresses.
+ */
+export const verifyCodeCeilingLimiter = routeLimiter({
+  name: "verifyCodeCeiling",
+  windowMs: 15 * 60 * 1000,
+  defaultMax: 10,
+  keyBy: "email",
+  skipSuccessfulRequests: true,
+  skip: heldCode,
+  message: payload("RATE_LIMITED"),
+});
+
 /** Resolves the unverified address a resend would mail, for `verificationMailLimiter` to key on. */
 const findUnverifiedEmail: RequestHandler = async (req, res, next) => {
   const user = await loadUser(res, req.session.userId as string);
@@ -398,13 +437,11 @@ export function mountAuth(app: Express): void {
   // Public: the code plus the email it was sent to is the credential
   // (server/http/authTokens.ts), not the session — reachable signed-out, the same
   // as the redeem this replaces. A hit resolves the userId from the matched
-  // row itself, no lookup needed; a miss does look accounts up by email, to
-  // charge every pending row at that address, and an unknown address skips
-  // that write — a timing difference authLimiter's per-IP cap makes
-  // uneconomical to enumerate through.
-  on(app, "POST /api/auth/verify-email", authLimiter, validate(VerifyEmailSchema), async (req, res) => {
+  // row itself, and a signed-out miss does the same work whether or not the
+  // address has an account.
+  on(app, "POST /api/auth/verify-email", authLimiter, validate(VerifyEmailSchema), findCodeHolder, verifyCodeLimiter, verifyCodeCeilingLimiter, async (req, res) => {
     const { email, code } = req.body;
-    const userId = await redeemAuthCode({ email, purpose: "email_verify", code });
+    const userId = await redeemAuthCode({ email, purpose: "email_verify", code, holderId: res.locals.codeHolderId });
     if (!userId) {
       res.status(400).json({ ...payload("INVALID_TOKEN") });
       return;

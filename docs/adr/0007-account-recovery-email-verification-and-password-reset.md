@@ -31,6 +31,9 @@ these by box number; the numbering below is that citation's target.
 - **Box 4 — Rate limiting.** Reset-request: a per-email limiter plus the existing per-IP
   `authLimiter` backstop, mirroring #41's two-tier login shape. Reset-submit: a modest per-IP cap
   as defense-in-depth — the token's 256 bits of entropy, not the limiter, is the real defense.
+  A verification code is six digits, so guesses are counted: against the code itself when its own
+  signed-in account makes them, and otherwise per email and client address under a per-email
+  ceiling, so that a stranger who knows an address cannot spend its owner's guesses.
 - **Box 5 — Enumeration.** `POST /api/auth/request-password-reset` returns the same `200 { ok:
   true }` in the same time whether or not the address exists: the handler replies before
   dispatching the send, so the outbound mail call (the actual timing oracle) never gates the

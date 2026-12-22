@@ -9,7 +9,7 @@ export const LIMITERS: Record<string, string[]> = {
   "GET /api/auth/me": [],
   "POST /api/auth/change-password": ["changePasswordLimiter"],
   "POST /api/auth/add-email": ["verificationMailLimiter"],
-  "POST /api/auth/verify-email": ["authLimiter"],
+  "POST /api/auth/verify-email": ["authLimiter", "verifyCodeLimiter", "verifyCodeCeilingLimiter"],
   "POST /api/auth/resend-verification": ["verificationMailLimiter"],
   "POST /api/auth/request-password-reset": ["authLimiter", "passwordResetRequestLimiter"],
   "POST /api/auth/reset-password": ["resetPasswordLimiter"],
