@@ -22,7 +22,7 @@ import {
   UNMEASURED_SECONDS,
 } from "../../tools/ci/e2e-shard.mjs";
 import { NIGHTLY, PERF } from "../e2e/tiers.mjs";
-import { committersIn, gateProblems, timingsCommitters, WEEKLY_REPORT } from "../helpers/timingsCommit.ts";
+import { gateProblems, timingsCommitters, WEEKLY_REPORT } from "../helpers/timingsCommit.ts";
 import { loadWorkflow, needsOf, type Job } from "../helpers/workflow.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -186,14 +186,8 @@ describe("the split is stable and even", () => {
     const uploads = uploadsOf("e2e-timings");
     assert.equal(uploads.length, 2, "the timings uploads moved");
     assert.ok(checkAt > Math.max(...uploads), "a red split would stop this run's timings from reaching the next run");
-    const [commit] = committersIn("ci.yml", ci);
-    if (commit) {
-      const install = steps.findIndex((s) => s.id === "install");
-      assert.ok(checkAt < install && install < steps.indexOf(commit.step), "the weekly commit can reset to a newer main before the check reads this run's split");
-    } else {
-      const weekly = uploadsOf(WEEKLY_REPORT);
-      assert.ok(weekly.length > 0 && checkAt > Math.max(...weekly), "a red split would keep the prices that made it");
-    }
+    const weekly = uploadsOf(WEEKLY_REPORT);
+    assert.ok(weekly.length > 0 && checkAt > Math.max(...weekly), "a red split would keep the prices that made it");
     assert.equal(steps.find((s) => s.id === "regen")?.name, "Regenerate tests/e2e/timings.json");
   });
 

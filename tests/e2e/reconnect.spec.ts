@@ -111,6 +111,24 @@ async function expectRetryFits(page: Page) {
   await settled(page, 2_000);
 }
 
+async function sitWithBots(page: Page, baseURL: string) {
+  await openApp(page, baseURL);
+  await registerNewAccount(page, uniqueUsername("e2erec"));
+  await goToOnlineLobby(page);
+  await createRoom(page, { playerCount: 2, gameMode: "free_for_all" });
+  await fillWithBotsAndStart(page);
+  await expect(page.getByTestId("game-table")).toBeVisible();
+}
+
+// Apart from the comeback below, whose every second offline comes out of the server's grace window.
+test("the retry key holds its words at every size", async ({ page, context, baseURL }) => {
+  test.setTimeout(2 * 60_000);
+  await sitWithBots(page, baseURL!);
+  await context.setOffline(true);
+  await expect(page.getByTestId("btn-retry")).toBeVisible({ timeout: 45_000 });
+  await expectRetryFits(page);
+});
+
 test("online — a dropped connection says so, and the table comes back", async ({
   browser,
   baseURL,
@@ -148,14 +166,8 @@ test("online — a dropped connection says so, and the table comes back", async 
       if (holding) held.push(ws);
       if (!holding || pressed) ws.connectToServer();
     });
-    await openApp(page, baseURL!);
-    await registerNewAccount(page, uniqueUsername("e2erec"));
-    await goToOnlineLobby(page);
-    await createRoom(page, { playerCount: 2, gameMode: "free_for_all" });
-    await fillWithBotsAndStart(page);
-
+    await sitWithBots(page, baseURL!);
     const table = page.locator('[data-testid="game-table"]');
-    await expect(table).toBeVisible();
 
     const greyOf = () =>
       page.evaluate((ids) => {
@@ -223,7 +235,6 @@ test("online — a dropped connection says so, and the table comes back", async 
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "on screen").toBe(true);
     const hand = (await page.getByTestId("hand-slot").boundingBox())!;
     expect(box.x + box.width <= hand.x || box.x >= hand.x + hand.width, "beside the hand, never over it").toBe(true);
-    await expectRetryFits(page);
     await expectPlate(page, LOST, PAINT.lost, 5_000);
 
     await setDeviceOffline(context, page, true);

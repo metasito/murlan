@@ -24,8 +24,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RUN: ${{ github.event.workflow_run.id }}
     steps:
-      # A daily run keeps none, nor does a weekly one with a red browser shard, nor any while ci.yml
-      # still commits the timings itself (tests/tooling/timingsCommit.test.ts: one of the two does). A red
+      # A daily run keeps none, nor does a weekly one with a red browser shard: a red
       # run is not a measurement. A test that fails at its timeout prices its spec at the timeout and
       # one that fails on its first assertion prices it at seconds, and either lands as a lopsided
       # split every later run splits by.
