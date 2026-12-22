@@ -3,6 +3,7 @@
 // and its locks dropped, and a round's results commit ended that way is retried.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { eventually, register, waitForPendingCode } from "../helpers/client.ts";
@@ -109,7 +110,7 @@ describe("a transaction's total bound", { skip: hasDatabase() ? false : skipMess
       await server.query(`CREATE TRIGGER slow BEFORE INSERT ON ${table} FOR EACH STATEMENT EXECUTE FUNCTION slow_statement()`);
     }
 
-    const roomId = "results-tx-bound";
+    const roomId = randomUUID();
     const game = newTable(
       { id: roomId, code: "ABCDEF", gameMode: "free_for_all", maxPlayers: 2 },
       ids.map((userId, seatIndex) => ({ seatIndex, userId, username: `p${seatIndex}`, isBot: false }))

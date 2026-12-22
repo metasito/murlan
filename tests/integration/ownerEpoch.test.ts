@@ -18,11 +18,11 @@ import { instanceId } from "../../server/store/redis.ts";
 import { tableOwnerKey } from "../../server/store/tableOwners.ts";
 import { shutdown } from "../../server/http/shutdown.ts";
 import { startRound } from "../../lib/game/gameEngine.ts";
+import { randomUUID } from "node:crypto";
 
 const SEATS = ["Ana", "Besi"].map((name, i) => ({ name, type: "human" as const, id: `player_${i}` }));
 const table = (roomId: string) =>
   onlineTable({ roomId, playerMap: { 0: "ana", 1: "besi" }, gameState: startRound(SEATS, "free_for_all") });
-const newRoom = (tag: string) => `epoch-${tag}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
 describe("the owner epoch", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
@@ -49,7 +49,7 @@ describe("the owner epoch", { skip: hasDatabase() ? false : skipMessage() }, () 
     )[0];
 
   test("each claim moves the row to a new epoch, and a holder left behind writes nothing over it", async () => {
-    const roomId = newRoom("fence");
+    const roomId = randomUUID();
     await server.query("INSERT INTO active_games (room_id, game_state) VALUES ($1, $2)", [
       roomId,
       JSON.stringify(toEnvelope(table(roomId))),
@@ -115,7 +115,7 @@ describe("the owner epoch", { skip: hasDatabase() ? false : skipMessage() }, () 
   });
 
   test("two claims of a room with no row never share an epoch, so the first cannot write over the second", async () => {
-    const roomId = newRoom("norow");
+    const roomId = randomUUID();
     const a = await activeGameStore.claim(roomId);
     const b = await activeGameStore.claim(roomId);
     assert.equal(a.row, undefined);
@@ -129,7 +129,7 @@ describe("the owner epoch", { skip: hasDatabase() ? false : skipMessage() }, () 
   });
 
   test("a row deleted and made again never takes back an epoch a former holder still has", async () => {
-    const roomId = newRoom("remade");
+    const roomId = randomUUID();
     const first = await activeGameStore.claim(roomId);
     assert.equal(await activeGameStore.write(roomId, toEnvelope(table(roomId)), first.epoch), true);
     const second = await activeGameStore.claim(roomId);
@@ -146,7 +146,7 @@ describe("the owner epoch", { skip: hasDatabase() ? false : skipMessage() }, () 
   });
 
   test("a row deleted under its holder is written again at the holder's epoch, and only then", async () => {
-    const roomId = newRoom("purged");
+    const roomId = randomUUID();
     const envelope = toEnvelope(table(roomId));
     assert.equal(await activeGameStore.write(roomId, envelope, 3), true);
     await server.query("DELETE FROM active_games WHERE room_id = $1", [roomId]);
@@ -160,7 +160,7 @@ describe("the owner epoch", { skip: hasDatabase() ? false : skipMessage() }, () 
   });
 
   test("the owner record names this instance and the claim's epoch, and goes with the release", async () => {
-    const roomId = newRoom("record");
+    const roomId = randomUUID();
     assert.equal(await claimRoom(roomId), true);
     assert.equal(await redis.get(tableOwnerKey(roomId)), null, "the lock alone recorded an owner");
     assert.equal(await rehydrateGame(server.rt, roomId, null), "missing");
@@ -174,7 +174,7 @@ describe("the owner epoch", { skip: hasDatabase() ? false : skipMessage() }, () 
   });
 
   test("a release leaves a later owner's record alone", async () => {
-    const roomId = newRoom("later");
+    const roomId = randomUUID();
     assert.equal(await claimRoom(roomId), true);
     await rehydrateGame(server.rt, roomId, null);
     await eventually(async () => (await redis.get(tableOwnerKey(roomId))) !== null, "the claim recorded");
@@ -183,7 +183,7 @@ describe("the owner epoch", { skip: hasDatabase() ? false : skipMessage() }, () 
     await releaseRoom(roomId);
     // One connection carries every record and clear in order: once a later clear has landed,
     // this one has too.
-    const marker = newRoom("marker");
+    const marker = randomUUID();
     assert.equal(await claimRoom(marker), true);
     await rehydrateGame(server.rt, marker, null);
     await releaseRoom(marker);
@@ -192,7 +192,7 @@ describe("the owner epoch", { skip: hasDatabase() ? false : skipMessage() }, () 
   });
 
   test("an owner record expires unless the ownership heartbeat renews it", { timeout: 120_000 }, async () => {
-    const roomId = newRoom("ttl");
+    const roomId = randomUUID();
     assert.equal(await claimRoom(roomId), true);
     await rehydrateGame(server.rt, roomId, null);
     await eventually(async () => (await redis.get(tableOwnerKey(roomId))) !== null, "the claim recorded");
@@ -210,7 +210,7 @@ describe("the owner epoch", { skip: hasDatabase() ? false : skipMessage() }, () 
   });
 
   test("a shutdown clears the owner record of every table it held", { timeout: 30_000 }, async () => {
-    const roomId = newRoom("shutdown");
+    const roomId = randomUUID();
     assert.equal(await claimRoom(roomId), true);
     await rehydrateGame(server.rt, roomId, null);
     await eventually(async () => (await redis.get(tableOwnerKey(roomId))) !== null, "the claim recorded");

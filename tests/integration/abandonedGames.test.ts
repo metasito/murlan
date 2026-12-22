@@ -23,6 +23,7 @@ import {
   pruneStaleRooms as pruneRooms,
   STALE_ROOM_MAX_AGE_MS as roomMaxAgeMs,
 } from "../../server/game/retention.ts";
+import { idFor } from "../helpers/idFor.ts";
 
 describe("abandoned game rows", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
@@ -40,12 +41,12 @@ describe("abandoned game rows", { skip: hasDatabase() ? false : skipMessage() },
     await server.query(
       `INSERT INTO active_games (room_id, game_state, updated_at)
        VALUES ($1, '{}'::jsonb, now() - make_interval(secs => $2))`,
-      [roomId, ageMs / 1000]
+      [idFor(roomId), ageMs / 1000]
     );
   }
 
   const exists = async (roomId: string) =>
-    (await server.query("SELECT 1 FROM active_games WHERE room_id = $1", [roomId])).length > 0;
+    (await server.query("SELECT 1 FROM active_games WHERE room_id = $1", [idFor(roomId)])).length > 0;
 
   test("a row older than the cutoff goes, and a fresh one stays", async () => {
     // Comfortably either side of the threshold, so this does not turn on the
