@@ -33,7 +33,7 @@ import { userStore, UsernameTakenError } from "../../store/userStore.ts";
 import { deletePushToken } from "../../socket/push.ts";
 import { revokeAccountSockets } from "../../socket/socketRegistry.ts";
 import { mintSocketTicket } from "../../socket/ticket.ts";
-import { payload } from "../../shared/payload.ts";
+import { fieldPayloads, payload } from "../../shared/payload.ts";
 import { track } from "../../shared/inFlight.ts";
 import { passwordProblem } from "../../../shared/password.ts";
 
@@ -217,6 +217,18 @@ export const verifyCodeCeilingLimiter = routeLimiter({
   message: payload("RATE_LIMITED"),
 });
 
+/**
+ * Ahead of `verificationMailLimiter`, so a sign-up that mails nothing spends none of the address's
+ * budget. `authLimiter` runs first and bounds how many names one caller can try.
+ */
+const refuseTakenUsername: RequestHandler = async (req, res, next) => {
+  if (await userStore.getUserByUsername(req.body.username)) {
+    res.status(409).json({ ...fieldPayloads({ username: payload("USERNAME_TAKEN") }) });
+    return;
+  }
+  next();
+};
+
 /** Resolves the unverified address a resend would mail, for `verificationMailLimiter` to key on. */
 const findUnverifiedEmail: RequestHandler = async (req, res, next) => {
   const user = await loadUser(res, req.session.userId as string);
@@ -265,7 +277,7 @@ async function rollbackRegistration(req: Request, userId: string, res: Response)
 }
 
 export function mountAuth(app: Express): void {
-  // #897: neutral by construction, not by matching a decoy. There is no
+  // #897: neutral about the address by construction, not by matching a decoy. There is no
   // pre-check and no separate "taken" branch — createUser is attempted
   // directly, and a taken-but-unverified address succeeds exactly like a
   // free one (users_email_verified_lower_uq only constrains a *verified*
@@ -278,14 +290,8 @@ export function mountAuth(app: Express): void {
   // old unconditional index has not run yet — that must fail loudly (a 500)
   // rather than degrade into a second, session-less registration outcome
   // that a client cannot tell apart from success.
-  on(app, "POST /api/auth/register", authLimiter, validate(RegisterSchema), verificationMailLimiter, async (req, res) => {
+  on(app, "POST /api/auth/register", authLimiter, validate(RegisterSchema), refuseTakenUsername, verificationMailLimiter, async (req, res) => {
     const { username, password, email, locale } = req.body;
-
-    const existingUsername = await userStore.getUserByUsername(username);
-    if (existingUsername) {
-      res.status(409).json({ ...payload("USERNAME_TAKEN") });
-      return;
-    }
 
     const passwordHash = await hashPassword(password);
     let user: User;
@@ -293,7 +299,7 @@ export function mountAuth(app: Express): void {
       user = await userStore.createUser({ username, password: passwordHash, email });
     } catch (err) {
       if (err instanceof UsernameTakenError) {
-        res.status(409).json({ ...payload("USERNAME_TAKEN") });
+        res.status(409).json({ ...fieldPayloads({ username: payload("USERNAME_TAKEN") }) });
         return;
       }
       throw err;
@@ -396,7 +402,7 @@ export function mountAuth(app: Express): void {
       return;
     }
     if (passwordProblem(newPassword, user.username) === "matchesUsername") {
-      res.status(400).json({ ...payload("PASSWORD_MATCHES_USERNAME") });
+      res.status(400).json({ ...fieldPayloads({ newPassword: payload("PASSWORD_MATCHES_USERNAME") }) });
       return;
     }
 
@@ -536,7 +542,7 @@ export function mountAuth(app: Express): void {
       const ownerId = await authTokenOwner(token, "password_reset");
       const owner = ownerId ? await userStore.getUser(ownerId) : undefined;
       if (owner && passwordProblem(newPassword, owner.username) === "matchesUsername") {
-        res.status(400).json({ ...payload("PASSWORD_MATCHES_USERNAME") });
+        res.status(400).json({ ...fieldPayloads({ newPassword: payload("PASSWORD_MATCHES_USERNAME") }) });
         return;
       }
       const userId = await redeemAuthToken(token, "password_reset");

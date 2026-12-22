@@ -2,7 +2,7 @@
 // waits: a queued packet holds its payload for as long as the handler ahead of it is held.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { NoPayloadSchema } from "../../shared/socketSchemas.ts";
+import { RoomLeaveSchema } from "../../shared/socketSchemas.ts";
 import { __resetRateLimits, MAX_QUEUED_INTENTS, onEvent } from "../../server/socket/socketSafety.ts";
 
 beforeEach(() => __resetRateLimits());
@@ -20,7 +20,7 @@ function heldSocket(limit?: number) {
   };
   const { promise: held, resolve: release } = Promise.withResolvers<void>();
   let ran = 0;
-  onEvent(socket as never, "room:leave", NoPayloadSchema, async () => {
+  onEvent(socket as never, "room:leave", RoomLeaveSchema, async () => {
     ran += 1;
     await held;
     return { ok: true };

@@ -13,6 +13,8 @@ export interface ConfirmRequest {
   cancelLabel?: string;
   destructive?: boolean;
   onConfirm: () => void;
+  /** A second way out, below the pair: it closes nothing itself, so it may ask a question of its own. */
+  alternative?: { label: string; onPress: () => void };
 }
 
 /**
@@ -74,6 +76,14 @@ export function ConfirmDialog({
                 />
               </View>
             </View>
+            {request.alternative && (
+              <MenuButton
+                testID="confirm-alternative"
+                label={request.alternative.label}
+                variant="ghost"
+                onPress={request.alternative.onPress}
+              />
+            )}
           </View>
         </View>
       )}

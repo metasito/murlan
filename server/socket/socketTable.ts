@@ -7,7 +7,7 @@
 import { now } from "../http/clock.ts";
 import type { TableRuntime } from "../game/tableRuntime.ts";
 import { friendStore } from "../store/friendStore.ts";
-import { roomStore } from "../store/roomStore.ts";
+import { roomStore, type ReleasedSeat } from "../store/roomStore.ts";
 import { logger } from "../shared/logger.ts";
 import { isShuttingDown, seatName } from "../game/gameRoom.ts";
 import { seatOfUser } from "../game/onlineGameLogic.ts";
@@ -168,7 +168,9 @@ export async function announceRejoin(
   rt: TableRuntime,
   userId: string,
   roomId: string,
-  game: OnlineGameState
+  game: OnlineGameState,
+  /** False for a client that only asked for the table again: the room is not told of a return. */
+  { returned }: { returned: boolean } = { returned: true }
 ) {
   const seatIndex = seatOfUser(game.playerMap, userId);
   const username = seatName(game, seatIndex);
@@ -195,7 +197,7 @@ export async function announceRejoin(
   }
   emitEndMatchVoteState(rt.out.user(userId), game);
   for (const other of Object.values(game.playerMap)) {
-    const deadline = timerDeadline("disconnect", other);
+    const deadline = timerDeadline("disconnect", seatKey(roomId, other));
     if (other === userId || deadline === undefined) continue;
     const otherSeat = seatOfUser(game.playerMap, other);
     const otherName = seatName(game, otherSeat);
@@ -207,12 +209,14 @@ export async function announceRejoin(
       ...payload("PLAYER_DISCONNECTED_GRACE", { username: otherName, seconds }),
     });
   }
-  rt.out.room(roomId).emit("game:player_reconnected", {
-    userId,
-    username,
-    seatIndex,
-    ...payload("PLAYER_RECONNECTED", { username }),
-  });
+  if (returned) {
+    rt.out.room(roomId).emit("game:player_reconnected", {
+      userId,
+      username,
+      seatIndex,
+      ...payload("PLAYER_RECONNECTED", { username }),
+    });
+  }
   armTurnIfIdle(rt, roomId);
 }
 
@@ -418,8 +422,31 @@ export async function handleSeatRelease(
     await rt.route({ kind: "vacate", roomId, userId });
     return;
   }
-  const { room, remaining, emptied } = released;
+  await announceRelease(rt, userId, released);
+}
 
+/**
+ * The seats a claim elsewhere gave up in its own transaction (`roomStore` `lockForOnlySeat`), for
+ * the rest of what `handleSeatRelease` does for a leave.
+ */
+export async function announceReleasedElsewhere(
+  rt: TableRuntime,
+  userId: string,
+  released: readonly ReleasedSeat[]
+): Promise<void> {
+  for (const { room } of released) {
+    clearAllTimersForUser(userId, room.id);
+    clearAutoStart(room.id);
+  }
+  for (const seat of released) {
+    await announceRelease(rt, userId, seat).catch((err: unknown) =>
+      logger.warn({ err, roomId: seat.room.id, userId }, "Could not tell a room its player took a seat elsewhere")
+    );
+  }
+}
+
+async function announceRelease(rt: TableRuntime, userId: string, { room, remaining, emptied }: ReleasedSeat): Promise<void> {
+  const roomId = room.id;
   if (emptied) {
     await retireRoomInvites(rt, roomId, room.code);
   } else if (room.status === "waiting") {

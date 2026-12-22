@@ -58,6 +58,13 @@ describe("verification mail to one address is capped across routes and accounts"
     assert.equal((await post("add-email", fourth, { email: "mailbox_d2@example.test" })).status, 200);
   });
 
+  test("a sign-up refused for a taken name spends nothing", async () => {
+    const mailbox = "mailbox_taken@example.test";
+    assert.equal((await register("mailbox_owner", "mailbox_owner@example.test")).status, 202);
+    for (let i = 0; i < 6; i++) assert.equal((await register("MAILBOX_owner", mailbox)).status, 409);
+    assert.equal((await register("mailbox_free", mailbox)).status, 202);
+  });
+
   test("a resend that mails nothing spends nothing", async () => {
     const { cookie } = await register("mailbox_verified", "mailbox_verified@example.test");
     await server.query("UPDATE users SET email_verified_at = now() WHERE username = 'mailbox_verified'");

@@ -228,7 +228,11 @@ single round.
   `game:player_disconnected` to the room, arms a fresh turn cycle so the table doesn't
   stall on the disconnected seat, and starts a `disconnectGraceMs()` (60s default) timer.
 - If the same `userId` reconnects and emits `game:rejoin` before the timer fires, the timer
-  is cleared and the seat is unaffected.
+  is cleared and the seat is unaffected. The room is told with `game:player_reconnected` only of a
+  player who was away: a client also asks for the table to catch up, from the socket that already
+  holds the seat (`seated` on the `rejoin` action), and that is no return.
+- A watcher holds no seat and no grace: their socket closing ends the watch, so the client repeats
+  `room:spectate` on the next connect and goes back to the lobby when that is refused.
 - If the grace period expires, `vacateSeat()` runs: the seat's player row is removed, the
   seat's `type` flips to `"bot"` so the engine's own bot plays it, and the room is told via
   `game:seat_bot_takeover` — **not** `game:player_left`, which is reserved for genuine
@@ -248,6 +252,17 @@ single round.
   ask: the client never learns when the server's grace began. A spent run, refused or unanswered, keeps the seat's
   handles and shows a notice that stays until it is pressed, and the press asks again. A seat
   reclaim in flight goes back to its reclaim button, and the press reclaims it.
+
+**One account, one seat.** Every seat claim (create, join, quick match, a lobby rejoin, a reclaim)
+settles it in its own transaction, under the account's row lock (`lockForOnlySeat`,
+`server/store/roomStore.ts`), so two sockets or instances of one account take turns:
+- A seat in another *waiting* room, or at a match that is over, is given up once the new one is
+  certain, and that room is told as for a leave (`announceReleasedElsewhere`,
+  `server/socket/socketTable.ts`). A refused claim costs nothing.
+- A seat in a *running* match, between its rounds included, refuses the claim with
+  `SEATED_ELSEWHERE`, whose `params` name that table. The client offers the way back or leaving
+  it for good (`SeatElsewhereDialog`), the latter a `room:leave` naming the room. The table is asked
+  first (`seatHeld`), so a row left behind by a match that is gone does not hold the account.
 
 **AFK (distinct from disconnect):** a connected-but-idle player gets a 30s-default
 (`afkTimeoutMs()`) auto-pass/auto-play timer, re-armed on every turn transition: every move,

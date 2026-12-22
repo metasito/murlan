@@ -8,6 +8,7 @@ import { useDuring } from "@/lib/motion";
 import { MOTES } from "./air";
 import { DESIGN } from "./lampRig";
 import type { LampRig } from "./useLampRig";
+import { SkiaLoadFailed } from "./feltSkia.web";
 import { bombFx, landingDust, spawn, tableRng, type ParticleEmitter } from "./particles";
 import { burstIdle, createBurstScene, stepBurst, type BurstScene } from "./burstScene";
 import { startEmber } from "./ember";
@@ -149,9 +150,11 @@ export function ParticleLayer({ ref, rig, landing }: {
 
   return (
     <>
-      <Suspense fallback={null}>
-        <MoteLayer rig={rig} />
-      </Suspense>
+      <SkiaLoadFailed>
+        <Suspense fallback={null}>
+          <MoteLayer rig={rig} />
+        </Suspense>
+      </SkiaLoadFailed>
       <canvas
         ref={canvas}
         data-testid="particles"

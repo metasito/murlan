@@ -1,9 +1,8 @@
 /**
  * Destructive: wipes ALL application data so the schema can be re-pushed clean.
  *
- * TRUNCATE ... CASCADE empties TABLES below *and every table with an FK into them*,
- * and clears all login sessions. Intended for a deliberate clean slate — it is
- * NOT a migration and it preserves nothing.
+ * Empties every table of `shared/schema.ts` and clears all login sessions; Redis is not touched.
+ * Intended for a deliberate clean slate — it is NOT a migration and it preserves nothing.
  *
  * The `session` table is left in place — connect-pg-simple runs with
  * createTableIfMissing:false — and only its rows are cleared.
@@ -13,6 +12,9 @@
  */
 import pg from "pg";
 import { parse } from "pg-connection-string";
+import { is } from "drizzle-orm";
+import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
+import * as schema from "../shared/schema.ts";
 
 const HOW_TO =
   "To really do it, type this yourself (the npm script cannot):\n" +
@@ -64,19 +66,24 @@ if (!LOCAL_HOSTS.has(dbHost) && process.env.ALLOW_REMOTE_RESET !== "1") {
   process.exit(1);
 }
 
-const TABLES = ["active_games", "room_players", "rooms", "friends", "users"];
+const TABLES = Object.values(schema)
+  .filter((table) => is(table, PgTable))
+  .map((table) => getTableConfig(table).name);
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
 try {
   const before = {};
+  const present = [];
   for (const t of TABLES) {
-    try {
-      const { rows } = await pool.query(`SELECT count(*)::int AS n FROM ${t}`);
-      before[t] = rows[0].n;
-    } catch {
+    const { rows: found } = await pool.query("SELECT to_regclass($1) IS NOT NULL AS found", [t]);
+    if (!found[0].found) {
       before[t] = "(table does not exist yet)";
+      continue;
     }
+    present.push(t);
+    const { rows } = await pool.query(`SELECT count(*)::int AS n FROM ${t}`);
+    before[t] = rows[0].n;
   }
   try {
     const { rows } = await pool.query("SELECT count(*)::int AS n FROM session");
@@ -86,12 +93,12 @@ try {
   }
 
   console.log("Rows before reset:");
-  for (const [t, n] of Object.entries(before)) console.log(`  ${t.padEnd(14)} ${n}`);
+  for (const [t, n] of Object.entries(before)) console.log(`  ${t.padEnd(20)} ${n}`);
 
   await pool.query("BEGIN");
   // TRUNCATE ... CASCADE clears dependent rows in one statement and resets
   // sequences; it is also far faster than DELETE on a table with FKs.
-  await pool.query(`TRUNCATE TABLE ${TABLES.join(", ")} RESTART IDENTITY CASCADE`);
+  if (present.length > 0) await pool.query(`TRUNCATE TABLE ${present.join(", ")} RESTART IDENTITY CASCADE`);
   // Sessions are keyed by userId in their JSON payload, so every one of them is
   // now dangling. Clear rows only — never drop this table.
   await pool.query("DELETE FROM session");

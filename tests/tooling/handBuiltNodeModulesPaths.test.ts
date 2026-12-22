@@ -30,6 +30,10 @@ const SKIP_DIRS = new Set([
  * fixture — it is not locating an existing package relative to a worktree,
  * so the flat-layout assumption this scan protects against never applies.
  *
+ * tests/server/productionInstall.test.ts and tests/server/postinstall.test.ts plant a fake install
+ * under a `mkdtempSync` root the same way, for what the assembly and a production install do when
+ * a package is absent.
+ *
  * tools/loop/workspace.mjs's `installedVersion` reads an arbitrary root's own
  * node_modules from outside — the shared checkout, inspected for drift, not
  * this process's own dependency graph — so Node's resolver is the wrong
@@ -44,6 +48,8 @@ const SKIP_DIRS = new Set([
  * upward search finds no install; it locates no package.
  */
 const IGNORE_LIST = new Set([
+  "tests/server/postinstall.test.ts",
+  "tests/server/productionInstall.test.ts",
   "tools/audit/plantDefects.mjs",
   "tools/loop/tests/lockDrift.test.ts",
   "tools/loop/workspace.mjs",

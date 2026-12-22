@@ -14,6 +14,7 @@ import {
   connectSocket as connectTo,
   eventually,
   intent,
+  leaveRooms,
   nothingArrives,
   openSocket,
   settled,
@@ -348,6 +349,7 @@ describe("broadcasts cross server instances", {
 
   /** A fresh two-seat table, both seats human, hosted from instance 1. */
   async function openTable(): Promise<{ roomId: string; code: string }> {
+    await leaveRooms([aSocket, bSocket]);
     const created = waitFor(aSocket, "room:state");
     aSocket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });
     const room = await created;

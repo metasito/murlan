@@ -96,10 +96,8 @@ describe("reconnect", { skip: hasDatabase() ? false : skipMessage() }, () => {
    * `{ userId, username }`, which the client runs through
    * `translateServerPayload`: with no `code` and no `message` that resolves to
    * "an unexpected error occurred" and the whole table is shown an error
-   * banner on the most ordinary reconnect there is. Both reconnect paths now
-   * go through one emitter, so the payload is asserted on the path that had
-   * the wrong one — and then again after an explicit `game:rejoin`, which is
-   * what the app itself emits on connect.
+   * banner on the most ordinary reconnect there is. The app's own `game:rejoin`
+   * follows on the same socket and must not announce the return twice.
    */
   test("a reconnect inside the grace window is announced as PLAYER_RECONNECTED", async () => {
     const alice = await connectAs(server, "recon_notice_alice");
@@ -135,20 +133,15 @@ describe("reconnect", { skip: hasDatabase() ? false : skipMessage() }, () => {
       assert.equal(notice.params?.username, bob.user.username);
       assert.ok(notice.message, "the payload must carry a fallback message");
 
-      // The other path, from the same socket: the app fires game:rejoin from
-      // its own connect handler.
-      const rejoined = waitFor(alice.socket, "game:player_reconnected", 5_000);
+      // The app fires game:rejoin from its own connect handler, on the socket just announced.
+      const table = waitFor(back, "game:state", 5_000);
       back.emit("game:rejoin", { roomId: room.roomId });
-      await rejoined;
-
-      assert.ok(notices.length >= 2, "both reconnect paths must announce the return");
-      for (const seen of notices) {
-        assert.equal(
-          seen.code,
-          "PLAYER_RECONNECTED",
-          `every reconnect notice must be renderable: ${JSON.stringify(seen)}`
-        );
-      }
+      await table;
+      // Sent after the rejoin on the same socket, so a second notice would have come first.
+      const fence = waitFor(alice.socket, "game:reaction", 5_000);
+      back.emit("game:reaction", { emoji: "👏" });
+      await fence;
+      assert.equal(notices.length, 1, `one return, one notice: ${JSON.stringify(notices)}`);
     } finally {
       await closeTable(table);
     }

@@ -48,12 +48,12 @@ Devices app; the phone and PC on the same Wi-Fi.
 
 ## Deploying it
 
-Starting the built server (`npm run server:build && npm run server:prod`) serves both the
-REST API and the Expo web bundle — no extra setup beyond the env in `docs/DEPLOY-RUNBOOK.md`
-§ Secrets. The host itself is undecided (`docs/adr/0006-the-host-is-no-longer-replit.md`,
-#1107); `deploy/runtime.json` is the contract any host must meet, and deploy details (the
-`session` table, `trust proxy`, deployment shape) are documented in `docs/DEPLOY-RUNBOOK.md`,
-not here.
+`npm run expo:web:build && npm run server:build && npm run server:prod` serves both the REST API
+and the Expo web bundle, given the env in `docs/DEPLOY-RUNBOOK.md` § Secrets; `Dockerfile` builds
+the same as an image (§ The container there). The host itself is undecided
+(`docs/adr/0006-the-host-is-no-longer-replit.md`, #1107); `deploy/runtime.json` is the contract any
+host must meet, and deploy details (the `session` table, `trust proxy`, deployment shape) are
+documented in `docs/DEPLOY-RUNBOOK.md`, not here.
 
 ## Tests
 
@@ -72,8 +72,8 @@ retyped. Running the app against an empty database is all the setup there is.
 npm run db:push   # only for destructive changes — dropping, retyping, renaming
 ```
 
-`scripts/reset-db.mjs` empties every table's contents except `session` (which is only
-emptied, never dropped — see `docs/DEPLOY-RUNBOOK.md` for why), then `db:push` re-applies the schema.
+`scripts/reset-db.mjs` empties every table, `session` included (never dropped — see
+`docs/DEPLOY-RUNBOOK.md` for why), then `db:push` re-applies the schema. Redis is not touched.
 
 It has no npm script, by design: it refuses without `ALLOW_DESTRUCTIVE=1` and `--yes` typed
 by whoever runs it, and refuses outright when `NODE_ENV=production`. To really wipe a

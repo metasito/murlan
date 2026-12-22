@@ -58,6 +58,12 @@ export function vacate(
   return { abandoned };
 }
 
+/** The seat `reclaim` would give `userId` back. */
+export function vacatedSeatOf(game: OnlineGameState, userId: string): number | null {
+  for (const [seat, vacated] of game.vacatedSeats) if (vacated.userId === userId) return seat;
+  return null;
+}
+
 /**
  * Gives `userId` back the seat they vacated this match, carrying the points
  * the bot scored there onto their own key. Null when they vacated none.
@@ -69,9 +75,9 @@ export function reclaim(
   game: OnlineGameState,
   userId: string
 ): { seat: number; away: AwaySummary | null } | null {
-  const found = [...game.vacatedSeats].find(([, vacated]) => vacated.userId === userId);
-  if (found === undefined) return null;
-  const [seat, vacated] = found;
+  const seat = vacatedSeatOf(game, userId);
+  const vacated = seat === null ? undefined : game.vacatedSeats.get(seat);
+  if (seat === null || vacated === undefined) return null;
 
   // Read before `playerMap` names the seat again, which changes its key.
   const botKey = scoreKeyForSeat(game.playerMap, seat);

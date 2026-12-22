@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadWorkflow, step } from "../helpers/workflow.ts";
@@ -9,18 +9,18 @@ import { loadWorkflow, step } from "../helpers/workflow.ts";
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const script = path.join(repoRoot, "tools", "ci", "report-to-tracker.sh");
 
-function report(title: string, open: { number: number; title: string }[], fail = false): { status: number | null; calls: string[] } {
+function report(title: string, open: { number: number; title: string }[], fail = false, close = false): { status: number | null; calls: string[] } {
   const dir = mkdtempSync(path.join(tmpdir(), "tracker-"));
   const log = path.join(dir, "calls.log");
   writeFileSync(path.join(dir, "list.json"), JSON.stringify(open));
   const gh = path.join(dir, "gh");
   writeFileSync(gh, `#!/usr/bin/env bash\nif [ "$2" = list ]; then cat "${dir}/list.json"; elif [ -n "$STUB_FAIL" ]; then exit 1; else echo "$*" >> "${log}"; fi\n`);
   chmodSync(gh, 0o755);
-  const run = spawnSync("bash", [script, title, "body.md", "soak", "bug"], {
+  const run = spawnSync("bash", [script, ...(close ? ["--close"] : []), title, "body.md", "soak", ...(close ? [] : ["bug"])], {
     env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, STUB_FAIL: fail ? "1" : "" },
     encoding: "utf8",
   });
-  const calls = fail ? [] : readFileSync(log, "utf8").trim().split("\n");
+  const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
   return { status: run.status, calls };
 }
 
@@ -46,6 +46,12 @@ test("a title with quotes, a dollar sign and backticks is matched exactly", () =
 test("an empty tracker files a new issue", () => {
   const { calls } = report("A red", []);
   assert.deepEqual(calls, ["issue create --title A red --label soak --label bug --body-file body.md"]);
+});
+
+test("a green run comments on and closes the open issue of its own title, and touches nothing without one", () => {
+  const open = [{ number: 4, title: "Another red" }, { number: 9, title: "A red" }];
+  assert.deepEqual(report("A red", open, false, true), { status: 0, calls: ["issue comment 9 --body-file body.md", "issue close 9"] });
+  assert.deepEqual(report("A third red", open, false, true), { status: 0, calls: [] });
 });
 
 test("a gh failure fails the report", () => {

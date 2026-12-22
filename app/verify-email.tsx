@@ -10,7 +10,8 @@ import { FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormF
 import { useAuth } from "@/context/AuthContext";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
-import { serverErrorMessage } from "@/lib/apiError";
+import { a11yInvalid } from "@/lib/a11y";
+import { useFormErrors } from "@/lib/useFormErrors";
 import { Colors, Spacing } from "@/lib/theme";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 
@@ -39,7 +40,7 @@ export default function VerifyEmailScreen() {
     if (signedInEmail) setEmail((current) => current || signedInEmail);
   }
   const [verified, setVerified] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const errors = useFormErrors(["email"]);
   const [notice, setNotice] = useState<string | null>(null);
 
   const verify = useGuardedSubmit(async () => {
@@ -47,21 +48,21 @@ export default function VerifyEmailScreen() {
     const trimmedEmail = email.trim();
     const trimmedCode = code.trim();
     if (!trimmedEmail) {
-      setError(t("verifyEmail.missingEmail"));
+      errors.say(t("verifyEmail.missingEmail"));
       return;
     }
     if (!trimmedCode) {
-      setError(t("verifyEmail.missingCode"));
+      errors.say(t("verifyEmail.missingCode"));
       return;
     }
-    setError(null);
+    errors.dismiss();
     setNotice(null);
     try {
       await api("POST auth/verify-email", { body: { email: trimmedEmail, code: trimmedCode } });
       await refreshUser();
       setVerified(true);
     } catch (e: unknown) {
-      setError(serverErrorMessage(e, t("verifyEmail.failed")));
+      errors.refuse(e, t("verifyEmail.failed"));
     }
   });
 
@@ -70,13 +71,13 @@ export default function VerifyEmailScreen() {
   // names the actual destination rather than implying the field controls it.
   const { busy: resending, submit: resend } = useGuardedSubmit(async () => {
     const destination = user?.email ?? "";
-    setError(null);
+    errors.dismiss();
     setNotice(null);
     try {
       await api("POST auth/resend-verification", { body: { locale: getLocale() } });
       setNotice(t("verifyEmail.resendSent", { email: destination }));
     } catch (e: unknown) {
-      setError(serverErrorMessage(e, t("verifyEmail.resendFailed")));
+      errors.refuse(e, t("verifyEmail.resendFailed"));
     }
   });
 
@@ -99,17 +100,18 @@ export default function VerifyEmailScreen() {
             <View style={styles.form}>
               <Text style={fieldStyles.body}>{t("verifyEmail.body")}</Text>
 
-              <FormField label={t("auth.emailLabel")} icon="mail-outline">
+              <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email}>
                 <TextInput
                   style={fieldStyles.input}
                   value={email}
-                  onChangeText={(v) => { setEmail(v); setError(null); }}
+                  onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
                   placeholder={t("auth.emailPlaceholder")}
                   placeholderTextColor={Colors.textMuted}
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="email-address"
                   accessibilityLabel={t("auth.emailLabel")}
+                  {...a11yInvalid(!!errors.fields.email)}
                   testID="input-verify-email-address"
                 />
               </FormField>
@@ -118,7 +120,7 @@ export default function VerifyEmailScreen() {
                 <TextInput
                   style={fieldStyles.input}
                   value={code}
-                  onChangeText={(v) => { setCode(v); setError(null); }}
+                  onChangeText={(v) => { setCode(v); errors.dismiss(); }}
                   placeholder={t("verifyEmail.codePlaceholder")}
                   placeholderTextColor={Colors.textMuted}
                   autoCapitalize="none"
@@ -133,7 +135,7 @@ export default function VerifyEmailScreen() {
                 />
               </FormField>
 
-              {error && <FormNotice tone="error" text={error} />}
+              {errors.form && <FormNotice tone="error" text={errors.form} />}
               {notice && <FormNotice tone="success" text={notice} />}
 
               <MenuButton

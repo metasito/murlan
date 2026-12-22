@@ -16,7 +16,5 @@ test("a scheduled green closes the issue a scheduled red opened", () => {
   assert.ok(title, "the failure step names the issue title it files under");
   const [cleared] = scheduled("success");
   assert.ok(cleared, "no step runs on a scheduled success");
-  assert.match(cleared.run!, /--label parity --state open/);
-  assert.ok(cleared.run!.includes(title), `the success step does not look for "${title}"`);
-  assert.match(cleared.run!, /gh issue comment\b[\s\S]*gh issue close\b/);
+  assert.match(cleared.run!, new RegExp(`report-to-tracker\\.sh --close "${title}" parity-green\\.md parity$`, "m"));
 });

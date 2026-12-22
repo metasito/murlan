@@ -8,6 +8,7 @@ type RejoinCode =
   | "RATE_LIMITED"
   | "UNAUTHORIZED"
   | "SEAT_RELEASED"
+  | "SEATED_ELSEWHERE"
   | "NO_LIVE_GAME"
   | "GAME_NO_LONGER_VALID"
   | "INVALID_PAYLOAD"
@@ -22,6 +23,7 @@ type RejoinCode =
 const REJOIN_FAILURE: Record<RejoinCode, ReturnType<typeof payload>> = {
   UNAUTHORIZED: payload("UNAUTHORIZED"),
   SEAT_RELEASED: payload("SEAT_RELEASED"),
+  SEATED_ELSEWHERE: payload("SEATED_ELSEWHERE"),
   NO_LIVE_GAME: payload("GAME_NOT_FOUND"),
   GAME_NO_LONGER_VALID: payload("GAME_NO_LONGER_VALID"),
   INVALID_PAYLOAD: payload("INVALID_PAYLOAD"),
