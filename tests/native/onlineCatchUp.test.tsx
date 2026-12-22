@@ -117,6 +117,33 @@ describe('the online table under a reconnect notice', () => {
   });
 });
 
+describe('after the viewer was away themselves', () => {
+  const carlAway = { userId: 'carl', username: 'Carl', seatIndex: 1, code: 'NEWER_SERVER_NOTICE', message: 'Carl disconnected', params: { seconds: 30 } };
+  const awaySeats = () => Object.keys((lastTable() as unknown as { disconnectedSeats: object }).disconnectedSeats);
+  const online = () =>
+    mount(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <OnlineGameScreen />
+      </SafeAreaProvider>
+    );
+  const dropAndReturn = (socket: FakeSocket) =>
+    act(async () => {
+      socket.drop('transport close');
+      socket.open();
+    });
+
+  it('a seat is away only if the server says so again', async () => {
+    const view = await online();
+    await view.socket().deliver('game:player_disconnected', carlAway);
+    expect(awaySeats()).toEqual(['1']);
+    await dropAndReturn(view.socket());
+    expect(awaySeats()).toEqual([]);
+    await view.socket().deliver('game:player_disconnected', carlAway);
+    expect(awaySeats()).toEqual(['1']);
+    await view.unmount();
+  });
+});
+
 /** The socket down for as long as the table waits before it stops waiting. */
 async function giveUp(socket: FakeSocket) {
   await act(async () => socket.drop('transport close'));

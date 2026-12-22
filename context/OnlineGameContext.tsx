@@ -468,6 +468,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
 
   useEffect(() => {
     const onConnect = () => {
+      // Who came back meanwhile was told to a socket that was down; the rejoin re-sends who is still away.
+      setDisconnectedSeats({});
       rejoin.attempt();
     };
 
