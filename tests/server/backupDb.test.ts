@@ -159,6 +159,7 @@ test("the runbook's restore command changes nothing when the dump fails partway,
   await onMaintenance(configuredUrl, `CREATE DATABASE "${database}"`);
   const url = urlFor(configuredUrl, database);
   const dir = mkdtempSync(path.join(tmpdir(), "murlan-runbook-"));
+  // The scratch database the restore runs against, not the test server's.
   const pool = new pg.Pool({ connectionString: url });
   try {
     await pool.query("CREATE TABLE kept (n int); INSERT INTO kept VALUES (1)");
