@@ -97,11 +97,28 @@ function keepingRoyals(plays: Combination[], spare: Card[], demand: TableDemand)
 
 const isBombOrRoyal = (p: Combination) => p.type === "bomb" || p.type === "royal_straight";
 
-/** Drops every play that spends part of a held bomb; `plays` itself when a lead would be left with bombs alone. */
-function keepingBombs(plays: Combination[], spare: Card[], isNewTrick: boolean): Combination[] {
+function without(hand: Card[], play: Combination): Card[] {
+  const spent = new Set(play.cards.map((c) => c.id));
+  return hand.filter((c) => !spent.has(c.id));
+}
+
+/** A straight may run through a held bomb when the hand empties in at least this many plays fewer for it. */
+const BOMB_WORTH_TURNS = 2;
+
+/**
+ * Drops every play that spends part of a held bomb, but for a straight that saves enough plays to be
+ * worth one; `plays` itself when a lead would be left with bombs alone.
+ */
+function keepingBombs(plays: Combination[], hand: Card[], spare: Card[], isNewTrick: boolean): Combination[] {
   const tally = emptyRankTally();
   for (const card of spare) tally[getRankStrength(card.rank)] += 1;
-  const whole = plays.filter((p) => isBombOrRoyal(p) || !p.cards.some((c) => tally[getRankStrength(c.rank)] === 4));
+  const bombs = tally.filter((n) => n === 4).length;
+  if (bombs === 0) return plays;
+  const inBomb = (c: Card) => tally[getRankStrength(c.rank)] === 4;
+  const turnsWhole = bombs + turnsLeft(hand.filter((c) => !inBomb(c)));
+  const worthIt = (p: Combination) =>
+    p.type === "straight" && 1 + turnsLeft(without(hand, p)) + BOMB_WORTH_TURNS <= turnsWhole;
+  const whole = plays.filter((p) => isBombOrRoyal(p) || !p.cards.some(inBomb) || worthIt(p));
   return whole.length === 0 || (isNewTrick && whole.every(isBombOrRoyal)) ? plays : whole;
 }
 
@@ -110,10 +127,7 @@ const TURN_COST = 8;
 
 /** The answer that leaves the hand closest to empty, a lower card breaking near ties. */
 function cheapestForTheHand(plays: Combination[], hand: Card[]): Combination {
-  const cost = (play: Combination) => {
-    const spent = new Set(play.cards.map((c) => c.id));
-    return TURN_COST * turnsLeft(hand.filter((c) => !spent.has(c.id))) + play.strength;
-  };
+  const cost = (play: Combination) => TURN_COST * turnsLeft(without(hand, play)) + play.strength;
   return plays.map((play) => ({ play, cost: cost(play) })).reduce((a, b) => (b.cost < a.cost ? b : a)).play;
 }
 
@@ -356,7 +370,7 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
   const safeLeads = knownCard && isNewTrick ? plays.filter((p) => !losesLeadToExchangeCard(p, knownCard)) : [];
   const safePlays = isNewTrick && safeLeads.length > 0 ? safeLeads : plays;
   // After the safe leads: taken first, a hand whose only safe leads are the bomb's own cards would open with the bomb.
-  const leadPlays = diff === "hard" ? keepingBombs(safePlays, spare, isNewTrick) : safePlays;
+  const leadPlays = diff === "hard" ? keepingBombs(safePlays, hand, spare, isNewTrick) : safePlays;
 
   /**
    * Whether leading this card takes the trick on everything a tally can see:

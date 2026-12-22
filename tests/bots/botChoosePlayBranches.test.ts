@@ -200,6 +200,33 @@ describe("hard tier: a held bomb", () => {
     assert.equal(ids(botChoosePlay(view("gent", [...bomb, ...small, c("K", "clubs")]), KEEP)), "3_clubs");
   });
 
+  const middle = [c("5", "clubs"), c("6", "diamonds"), c("7", "hearts"), c("8", "spades")];
+  const four = (rank: Rank) => bomb.map((x) => c(rank, x.suit!));
+  const ranksOf = (play: Combination | null) => play?.cards.map((x) => x.rank);
+
+  test("leads the straight through it that leaves little else", () => {
+    const loose = [c("4", "clubs"), c("5", "diamonds"), c("6", "clubs"), ...four("7"), c("8", "diamonds"), c("9", "clubs"), c("10", "hearts")];
+    assert.deepEqual(ranksOf(botChoosePlay(view("gent", [...bomb, ...middle]), KEEP)), ["5", "6", "7", "8", "9"]);
+    assert.deepEqual(ranksOf(botChoosePlay(view("gent", loose), KEEP)), ["4", "5", "6", "7", "8", "9", "10"]);
+  });
+
+  test("against one card it leads that straight too, and what is left of the bomb goes out", () => {
+    const duel = { opponentHandCounts: [1] };
+    assert.deepEqual(ranksOf(botChoosePlay(view("gent", [...bomb, ...middle], duel), KEEP)), ["5", "6", "7", "8", "9"]);
+    assert.deepEqual(ranksOf(botChoosePlay(view("gent", bomb.slice(1), duel), KEEP)), ["9", "9", "9"]);
+  });
+
+  test("answers a straight with the one through it that leaves little else", () => {
+    const toBeat = combo(c("4", "hearts"), c("5", "spades"), c("6", "hearts"), c("7", "clubs"), c("8", "hearts"));
+    assert.deepEqual(ranksOf(botChoosePlay(view("gent", [...bomb, ...middle], { toBeat }), KEEP)), ["5", "6", "7", "8", "9"]);
+  });
+
+  test("a straight through it that saves a single play is not worth it", () => {
+    const paired = [...middle, c("5", "hearts"), c("6", "clubs"), c("K", "clubs")];
+    const choice = botChoosePlay(view("gent", [...bomb, ...paired]), KEEP);
+    assert.deepEqual(ranksOf(choice), ["5", "5"]);
+  });
+
   test("lets a trick go while every opponent holds 7 cards, and is thrown whole once one is under", () => {
     const answer = (opponentHandCounts: number[]) =>
       ids(botChoosePlay(view("gent", [...bomb, ...small], { toBeat: SINGLE_8, opponentHandCounts }), KEEP));
