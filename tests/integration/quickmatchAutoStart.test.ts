@@ -44,11 +44,13 @@ describe("a matchmade table deals itself", { skip: hasDatabase() ? false : skipM
     const first = await player("qm_first");
     const made = waitFor(first.socket, "room:state");
     first.socket.emit("room:quickmatch", { maxPlayers: 2, gameMode: "free_for_all" });
-    await made;
+    assert.equal((await made).autoStart, true, "the player who opened the table is not told it deals itself");
 
     const second = await player("qm_second");
     const dealt = waitFor(first.socket, "game:started");
+    const joined = waitFor(second.socket, "room:state");
     second.socket.emit("room:quickmatch", { maxPlayers: 2, gameMode: "free_for_all" });
+    assert.equal((await joined).autoStart, true, "the player seated at it is not told either");
 
     await dealt;
   });
@@ -58,6 +60,7 @@ describe("a matchmade table deals itself", { skip: hasDatabase() ? false : skipM
     const made = waitFor(host.socket, "room:state");
     host.socket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });
     const room = await made;
+    assert.equal(room.autoStart, false);
 
     const guest = await player("cr_guest");
     // Server time from the room filling, so an auto-start it armed fires on the advance below.

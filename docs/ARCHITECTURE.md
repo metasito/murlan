@@ -224,6 +224,15 @@ room screen already offers bot-fill and the match-length picker together, so a s
 against bots plays a complete match to the target, the same as a full human table — not a
 single round.
 
+**A matchmade room says so:** `room:state` carries `autoStart`, the room's own `rooms.auto_start`
+(`docs/GAME-RULES.md` § Decisions, "Who starts a matchmade table"), true for a room quick match
+opened and false for one a host did. The client reads it, and never `visibility`, which a host may
+rewrite: every seat of such a room is told that players are being looked for and that the match
+starts by itself, and its host is offered neither the format, since the table deals the default,
+nor the matchmaking switch. Bots and an early start stay offered, so a wait nobody joins still ends in a match.
+The field is optional and came with protocol 32: an older bundle ignores it and keeps its host's
+room, and a server that sends none reads as a hosted room.
+
 **Disconnect → grace period → bot takeover (not abandonment):**
 - On `disconnect`, unless the user has a socket back at this table (`rt.presence.isAtTable`;
   being online in the lobby or another room does not count), the server emits
@@ -233,6 +242,11 @@ single round.
   is cleared and the seat is unaffected. The room is told with `game:player_reconnected` only of a
   player who was away: a client also asks for the table to catch up, from the socket that already
   holds the seat (`seated` on the `rejoin` action), and that is no return.
+- **A table asked for is sent at once.** A socket has at most one unacknowledged `game:state` per
+  table, later ones waiting behind it, and on any screen outside `(online)` nothing listens to
+  acknowledge one. The state answering `game:rejoin` or `room:spectate` therefore takes the
+  outstanding one's place (`asked`, `server/socket/delivery.ts`). The room screen a returning player crosses
+  meanwhile says they are being taken to the table, for any room that is no longer `waiting`.
 - A watcher holds no seat and no grace: their socket closing ends the watch, so the client repeats
   `room:spectate` on the next connect and goes back to the lobby when that is refused.
 - If the grace period expires, `vacateSeat()` runs: the seat's player row is removed, the
@@ -254,6 +268,9 @@ single round.
   ask: the client never learns when the server's grace began. A spent run, refused or unanswered, keeps the seat's
   handles and shows a notice that stays until it is pressed, and the press asks again. A seat
   reclaim in flight goes back to its reclaim button, and the press reclaims it.
+- The results of a finished match hold a seat too, which a vote for another match needs, so a client
+  showing its own asks on every reconnect. A verdict there takes nothing off the screen: there is no
+  match to lose, and the results stay until the player leaves them.
 
 **One account, one seat.** Every seat claim (create, join, quick match, a lobby rejoin, a reclaim)
 settles it in its own transaction, under the account's row lock (`lockForOnlySeat`,

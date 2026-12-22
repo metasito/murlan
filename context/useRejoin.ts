@@ -135,8 +135,12 @@ export function useRejoin(
       const seatLoss = seatLossRef.current;
       if (seatLoss === "vacated") return false;
       const stored = handlesRef.current;
+      // The results of a finished match hold a seat too, which a rematch vote needs, and by then the
+      // room reads `finished` and no handle is stored.
+      const seatedHere =
+        typeof currentGame?.viewerSeatIndex === "number" && (currentGame.roomId ?? currentRoom?.roomId) === currentRoom?.roomId;
       const playing =
-        currentRoom?.status === "in_progress" || seatLoss === "reclaiming" || stored.roomId === currentRoom?.roomId;
+        currentRoom?.status === "in_progress" || seatLoss === "reclaiming" || stored.roomId === currentRoom?.roomId || seatedHere;
       if (currentRoom && ((currentGame && !currentGame.roundOver) || playing)) {
         requestedRoomIdRef.current = currentRoom.roomId;
         return asked(send(socket, "game:rejoin", { roomId: currentRoom.roomId }, { retry: false }));

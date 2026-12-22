@@ -47,6 +47,7 @@ export const Colors = {
   // stop of another hue reads as grey at half strength (see `clear`, below).
   bgClear:      'rgba(3,16,8,0)',
   goldClear:    'rgba(201,168,76,0)',
+  feltDarkClear: 'rgba(8,43,26,0)',
   bgCard:       '#0A1F18',
   bgSurface:    SURFACE,
   bgElevated:   '#142E24',

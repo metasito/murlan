@@ -50,6 +50,7 @@ export async function roomStatePayload(
     gameMode: WireRoomState["gameMode"];
     maxPlayers: number;
     visibility: WireRoomState["visibility"];
+    autoStart: boolean;
   },
   players: { seatIndex: number; userId: string; user: { username: string } }[]
 ): Promise<WireRoomState> {
@@ -69,6 +70,7 @@ export async function roomStatePayload(
     gameMode: room.gameMode,
     maxPlayers: room.maxPlayers,
     visibility: room.visibility,
+    autoStart: room.autoStart,
     players: players.map((p) => ({
       seatIndex: p.seatIndex,
       userId: p.userId,
@@ -109,6 +111,7 @@ function roomOf(game: OnlineGameState) {
     // Reached only when the rooms row could not be read, and a running game
     // takes nobody either way. Private is the answer that cannot mislead.
     visibility: "private",
+    autoStart: false,
   } as const;
 }
 
@@ -179,7 +182,7 @@ export async function announceRejoin(
   await emitRoomStateTo(rt, userId, roomId, game).catch((err: unknown) =>
     logger.warn({ err, roomId, userId }, "emitRoomStateTo failed")
   );
-  sendGameStateTo(rt, userId, game);
+  sendGameStateTo(rt, userId, game, { asked: true });
   // The client reads this as the framing of a round that has just begun and
   // zeroes the match verdict along with it, so it is only right while one is
   // running — at the results screen `game:round_over` owns that.
