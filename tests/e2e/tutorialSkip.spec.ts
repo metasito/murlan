@@ -9,13 +9,13 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { settled } from "./helpers/settle";
 import { TUTORIAL_SEEN_KEY as SEEN_KEY } from "../../lib/storageKeys";
 import { it as copy } from "../../locales/it";
 
 // iPhone 12, the handset the layout suite runs on.
 const VIEWPORT = { width: 390, height: 844 };
-/** Longer than a step's fade in, so a box read after it is at rest. */
-const ENTRANCE_MS = 600;
+const SETTLE_CEILING_MS = 2_000;
 
 test("skipping the first-run tutorial lands on the home screen", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
@@ -124,7 +124,7 @@ for (const { width, height, inset } of [
       await at.waitFor({ timeout: 30_000 });
       let next = "next" in step ? step.next : step.act;
       await button(next).waitFor();
-      await page.waitForTimeout(ENTRANCE_MS);
+      await settled(page, SETTLE_CEILING_MS);
       if (i > 0 && (await page.evaluate(() => document.activeElement === document.body))) {
         failures.push(`step ${i + 1}: the keyboard's place fell back to the page`);
       }

@@ -1,5 +1,6 @@
 // tests/server/clientRoutes.test.ts — an address the app has a screen for is a 200, any other a 404
 // that still carries the app; the page names itself for a link preview and the files it names exist.
+// The route list itself is pinned to app/ in tests/tooling/bundleRoutes.test.ts.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -10,7 +11,6 @@ import type { AddressInfo } from "node:net";
 import express from "express";
 import { __testables } from "../../server/app.ts";
 import { CLIENT_ROUTES } from "../../server/http/clientRoutes.ts";
-import { expectedRouteKeys } from "../../scripts/bundleRoutes.mjs";
 import { Colors } from "../../lib/tokens.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -70,15 +70,6 @@ function get(target: string, port = ports.bare) {
 }
 
 const isShell = (body: Buffer) => body.includes('<div id="root">');
-
-test("the route list is the screens under app/, no more and no fewer", () => {
-  const screens = expectedRouteKeys(path.join(repoRoot, "app"))
-    .map((key: string) => key.slice(1).replace(/\.tsx?$/, ""))
-    .filter((route: string) => !/\/(_layout|\+[^/]+)$/.test(route))
-    .map((route: string) => route.replace(/\/index$/, "") || "/");
-  assert.ok(screens.length > 15, `only ${screens.length} screens found`);
-  assert.deepEqual([...CLIENT_ROUTES].sort(), screens.sort());
-});
 
 test("every screen's address answers 200 with the app, its group named or not", async () => {
   const addresses = CLIENT_ROUTES.flatMap((route) => {

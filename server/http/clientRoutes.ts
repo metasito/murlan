@@ -1,4 +1,4 @@
-/** The app's own screens, as `app/` names them (tests/server/clientRoutes.test.ts holds the two equal). A `[param]` is one segment. */
+/** The app's own screens, as `app/` names them (tests/tooling/bundleRoutes.test.ts holds the two equal). A `[param]` is one segment. */
 export const CLIENT_ROUTES = [
   "/",
   "/auth",

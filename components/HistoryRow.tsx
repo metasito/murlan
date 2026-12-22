@@ -59,7 +59,7 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
         <Text style={[styles.posBadgeText, won && styles.posBadgeTextWinner]}>{posText}</Text>
       </View>
       <View style={styles.rowInfo} {...a11yHidden()}>
-        <Text testID="history-mode" style={styles.rowName} numberOfLines={2}>{modeText}</Text>
+        <Text testID="history-mode" style={styles.rowName}>{modeText}</Text>
         <Text style={styles.rowSub} numberOfLines={1}>
           {withText === "" ? playersText : `${playersText} · ${withText}`}
         </Text>

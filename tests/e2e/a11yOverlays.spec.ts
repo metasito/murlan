@@ -10,6 +10,7 @@
 // other question no renderer can answer: it needs real font metrics.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { tapPoint } from "./helpers/press";
 import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
 import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { atRest } from "./helpers/settle";
@@ -276,7 +277,7 @@ test("every menu dialog has a name, takes focus onto something a reader can see,
     await open();
     found[name] = await openDialog(page, name);
     owed[name] = { name, focusHidden: false };
-    await page.mouse.click(4, 4);
+    await tapPoint(page, 4, 4);
     await expect(page.locator('[role="dialog"][aria-modal="true"]'), `${name} closes on its backdrop`).toHaveCount(0);
   }
   expect(found).toEqual(owed);
