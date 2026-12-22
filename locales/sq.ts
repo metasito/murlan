@@ -37,7 +37,6 @@ export const sq: Record<keyof typeof en, string> = {
   "common.pointsAbbrev": "{{n}} p",
   "term.mode.teams": "Në çifte",
   "term.mode.freeForAll": "Të gjithë kundër të gjithëve",
-  "term.mode.freeForAllShort": "Solo",
   "term.combo.single": "Letër teke",
   "term.combo.pair": "Dyshe",
   "term.combo.triple": "Treshe",

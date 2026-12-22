@@ -316,8 +316,8 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
     expect(rights.length, `${width}: more than one row`).toBeGreaterThan(1);
     if (rights.some((right) => Math.abs(right - edge) > 2)) failures.push(`${width}: rows end at ${rights}, the grid at ${edge}`);
 
-    const { text, shown, needed } = await page.getByTestId("history-mode").first().evaluate((el) => ({ text: el.textContent, shown: el.clientWidth, needed: el.scrollWidth }));
-    if (needed > shown) failures.push(`${width}: "${text}" needs ${needed}px and has ${shown}`);
+    const { text, shown, needed } = await page.getByTestId("history-mode").first().evaluate((el) => ({ text: el.textContent, shown: [el.clientWidth, el.clientHeight], needed: [el.scrollWidth, el.scrollHeight] }));
+    if (needed.some((size, i) => size > shown[i]! + 1)) failures.push(`${width}: "${text}" needs ${needed}px and has ${shown}`);
   }
   expect(failures).toEqual([]);
 });

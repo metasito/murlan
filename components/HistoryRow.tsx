@@ -9,7 +9,7 @@ import { useTranslation } from "@/lib/i18n";
 import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { positionLabel } from "@/lib/placement";
-import { modeLabel, shortModeLabel } from "@/lib/modeLabel";
+import { modeLabel } from "@/lib/modeLabel";
 import type { RoundHistoryDto } from "@/shared/http";
 
 /**
@@ -59,7 +59,7 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
         <Text style={[styles.posBadgeText, won && styles.posBadgeTextWinner]}>{posText}</Text>
       </View>
       <View style={styles.rowInfo} {...a11yHidden()}>
-        <Text testID="history-mode" style={styles.rowName} numberOfLines={1}>{shortModeLabel(hand.gameMode, t)}</Text>
+        <Text testID="history-mode" style={styles.rowName} numberOfLines={2}>{modeText}</Text>
         <Text style={styles.rowSub} numberOfLines={1}>
           {withText === "" ? playersText : `${playersText} · ${withText}`}
         </Text>

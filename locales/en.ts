@@ -28,7 +28,6 @@ export const en = {
   "common.pointsAbbrev": "{{n}} pt",
   "term.mode.teams": "Teams",
   "term.mode.freeForAll": "Free-for-all",
-  "term.mode.freeForAllShort": "Solo",
   "term.combo.single": "Single",
   "term.combo.pair": "Pair",
   "term.combo.triple": "Triple",

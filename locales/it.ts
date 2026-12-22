@@ -21,7 +21,6 @@ export const it: Record<keyof typeof en, string> = {
   "common.pointsAbbrev": "{{n}} pt",
   "term.mode.teams": "Squadre",
   "term.mode.freeForAll": "Tutti contro tutti",
-  "term.mode.freeForAllShort": "Solo",
   "term.combo.single": "Singola",
   "term.combo.pair": "Coppia",
   "term.combo.triple": "Tris",
