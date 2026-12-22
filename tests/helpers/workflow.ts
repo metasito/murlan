@@ -24,6 +24,8 @@ export interface Job {
   "continue-on-error"?: unknown;
   permissions?: Record<string, string>;
   env?: Record<string, string>;
+  outputs?: Record<string, string>;
+  services?: Record<string, { image: string }>;
   strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown> };
   steps?: Step[];
 }
