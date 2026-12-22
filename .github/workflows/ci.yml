@@ -64,11 +64,18 @@ jobs:
       stable: ${{ steps.plan.outputs.stable }}
       split-problems: ${{ steps.plan.outputs.split-problems }}
       verify-timings: ${{ steps.verify-plan.outputs.verify-timings }}
+      postgres-image: ${{ steps.postgres.outputs.image }}
+      postgres-major: ${{ steps.postgres.outputs.major }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The check diffs against the base commit.
           fetch-depth: 0
+      # A service's image can read a job output and no file, so production's Postgres reaches the jobs from here.
+      - id: postgres
+        shell: bash
+        run: |
+          node -p 'const m = JSON.parse(require("fs").readFileSync("deploy/runtime.json", "utf8")); `image=${m.postgresImage}\nmajor=${m.postgres}`' >> "$GITHUB_OUTPUT"
       # The decision is `tools/ci/scope.mjs`'s; this step only skips a tree CI already passed and
       # runs everything without a base.
       - id: scope
@@ -317,7 +324,7 @@ jobs:
     name: Typecheck and tests ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: scope
     if: fromJSON(needs.scope.outputs.jobs)['verify']
-    # Pinned: the restore test installs postgresql-client-16 from the distro, and ubuntu-latest moved to 26.04, which does not package it.
+    # Pinned: the kept Postgres client packages below are this Ubuntu's.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -333,7 +340,7 @@ jobs:
     # deadlock, and a silent skip would let any of those regress unnoticed.
     services:
       postgres:
-        image: mirror.gcr.io/library/postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+        image: ${{ needs.scope.outputs.postgres-image }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -379,25 +386,33 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/pg-debs
-          key: postgresql-client-16-debs-${{ runner.os }}-24.04
+          key: pgdg-client-${{ needs.scope.outputs.postgres-major }}-debs-${{ runner.os }}-24.04
       # A stuck mirror once held this step for the job's whole 20 minutes (run 46897422812); it fails here instead.
       - name: Install postgresql-client
         timeout-minutes: 8
         env:
+          PG_MAJOR: ${{ needs.scope.outputs.postgres-major }}
           DEBIAN_FRONTEND: noninteractive
           APT_FAST: -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20
         run: |
           debs="$RUNNER_TEMP/pg-debs"
           if ! { ls "$debs"/*.deb > /dev/null 2>&1 && sudo -E apt-get install -y --no-install-recommends "$debs"/*.deb; }; then
-            mkdir -p "$debs/partial"
+            rm -rf "$debs" && mkdir -p "$debs/partial"
+            # PGDG packages every supported major; Ubuntu packages one a release.
+            pgdg=/usr/share/keyrings/pgdg.asc
+            sudo curl -fsSL --retry 3 --connect-timeout 20 --max-time 60 -o "$pgdg" https://www.postgresql.org/media/keys/ACCC4CF8.asc
+            echo "deb [signed-by=$pgdg] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" \
+              | sudo tee /etc/apt/sources.list.d/murlan-pgdg.list > /dev/null
             sudo -E apt-get update $APT_FAST
-            sudo -E apt-get install $APT_FAST -y --no-install-recommends -o Dir::Cache::archives="$debs" postgresql-client-16
+            sudo -E apt-get install $APT_FAST -y --no-install-recommends -o Dir::Cache::archives="$debs" postgresql-client-"$PG_MAJOR"
             # apt's root-only lock would fail the cache's save.
             sudo rm -rf "$debs/lock" "$debs/partial"
           fi
+          # Ahead of Debian's pg_wrapper, which runs a local cluster's own major when the image carries one.
+          echo "/usr/lib/postgresql/$PG_MAJOR/bin" >> "$GITHUB_PATH"
 
       # A skipped integration suite still exits 0; CI gate's verdict over these results is what
-      # turns a missing Postgres, Redis, postgresql-client-16 or pwsh red (RULES.md 53).
+      # turns a missing Postgres, Redis, Postgres client or pwsh red (RULES.md 53).
       - name: Test
         env:
           MURLAN_TEST_RESULTS: ${{ runner.temp }}/test-results
@@ -1156,7 +1171,7 @@ jobs:
     # The boot check reaches a real database, the same way a deploy does.
     services:
       postgres:
-        image: mirror.gcr.io/library/postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+        image: ${{ needs.scope.outputs.postgres-image }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
