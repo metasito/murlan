@@ -120,12 +120,15 @@ describe('the fan\'s gloss against the rig', () => {
     expect(root().opacity).not.toBe(0);
     const away = structuredClone(lamp.value);
     lampControls.setTarget(away, [700, 120, 1], false);
+    css.started = 0;
     await act(async () => tracks.follow(away));
+    expect(css.started).toBe(0);
     expect(covered).toHaveBeenLastCalledWith(false);
     expect(root().opacity).toBe(0);
     expect(root().display).not.toBe('none');
     lamp.value.t += 3;
     await act(async () => tracks.follow(lamp.value));
+    expect(css.started).toBeGreaterThan(0);
     expect(covered).toHaveBeenLastCalledWith(true);
     expect(root().opacity).not.toBe(0);
     await act(async () => void jest.advanceTimersByTime(100));
