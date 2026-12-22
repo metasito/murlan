@@ -67,7 +67,7 @@ formality.
 top of the push, and a `curl` that runs too early reads as a false failure:
 
 ```bash
-npm run server:build
+npm run expo:web:build && npm run server:build
 NODE_ENV=production PORT=5051 node server_dist/index.mjs > /tmp/boot.log 2>&1 &
 for i in $(seq 1 60); do curl -fsS http://127.0.0.1:5051/health && break || sleep 1; done
 cat /tmp/boot.log
@@ -86,9 +86,11 @@ wrote the new one has been rolled back but the schema it left behind has not. Re
 pre-change dump instead:
 
 ```bash
-psql "$DATABASE_URL" -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
-psql "$DATABASE_URL" -f backups/murlan-<timestamp>.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction \
+  -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" -f backups/murlan-<timestamp>.sql
 ```
+
+One transaction, so a dump that fails partway exits non-zero and leaves the database as it was.
 
 Restoring the dump undoes every write since it was taken, not just the schema change — any
 game played, account created, or match finished in that window is gone with it. That is the
@@ -169,6 +171,23 @@ psql "$DATABASE_URL" -c "UPDATE users SET is_admin = true WHERE username = '<use
 `/privacy` and `/terms` serve `docs/PRIVACY.md` and `docs/TERMS.md`, read once at boot from the
 `docs/` folder beside `server_dist/` (`server/http/legalPages.ts`). A deploy ships `docs/` with
 the bundle, or the server refuses to start.
+
+## The container
+
+`Dockerfile` is the whole deploy for a host that runs containers, and names none: `docker build -t
+murlan .` builds the web app and the server on `deploy/runtime.json`'s Node, and the image holds only
+what `scripts/assemble-server.mjs` puts together: both builds, the legal pages, the assets and the
+server's own packages at the lockfile's versions. It runs as the unprivileged `node` user with the
+§ Secrets environment, and listens on `PORT`. Two things stay the host's to set:
+
+- **The SIGTERM grace**, `deploy/runtime.json`'s `sigtermGraceMs`: Docker's own default is 10 s, too
+  short for the table hand-off (`docker run --stop-timeout 12`).
+- **The probes** (§ Health and metrics): the image's `HEALTHCHECK` asks `/health/live` only.
+
+`scripts/assemble-server.mjs <dir>` makes the same directory for a host that takes files instead of
+an image. Neither holds a git checkout, so `/api/admin/version`'s `commit` reads `unknown`: tag the
+image with the commit. A host that installs for itself can run `npm ci --omit=dev`, which brings the
+Expo app's packages too, about 1.6 GB.
 
 ## Store listings
 
@@ -318,4 +337,4 @@ when the product does — not when a build does.
 Everything that depended on a specific host — where to run `psql`/`pg_dump` from, what
 triggers a build and deploy, how to verify a live deployment, where a previous build is kept
 for fast rollback, and where the daily backup schedule executes — is undecided until #1107
-picks the next host. Rewrite this section once it does.
+picks the next host. Rewrite this section once it does. What it runs is settled: § The container.

@@ -34,6 +34,7 @@ export const SCANS = [
   "tests/server/passwordHashScan.test.ts",
   "tests/server/pgConnections.test.ts",
   "tests/server/presenceScan.test.ts",
+  "tests/server/productionInstall.test.ts",
   "tests/server/protocolEvents.test.ts",
   "tests/server/protocolVersion.test.ts",
   "tests/server/rateLimiterFactory.test.ts",
