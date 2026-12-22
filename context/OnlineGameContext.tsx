@@ -40,6 +40,7 @@ import { clearReactions, pushReaction } from "@/lib/reactions";
 import { joinCode } from "@/lib/deepLink";
 import { handlesFor } from "@/lib/tableHandles";
 import { useRejoin, type RejoinSpent } from "@/context/useRejoin";
+import type { Reaction } from "@/shared/reactions";
 import { orderOf, reaches, supersedes } from "@/shared/stateOrder";
 import type { MatchLength } from "@/lib/game/gameEngine";
 import type { MatchVerdict } from "@/lib/game/matchState";
@@ -169,7 +170,7 @@ interface OnlineGameContextValue {
   pass: () => void;
   giveExchangeCard: (cardId: string) => void;
   acknowledgeExchange: () => void;
-  sendReaction: (emoji: string) => void;
+  sendReaction: (emoji: Reaction) => void;
   /** Clears the standing refusal only while it is still the one numbered `seq`. */
   clearError: (seq: number) => void;
   clearPlayerLeft: () => void;
@@ -931,7 +932,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     if (state) void deliver("game:exchange_give_card", { cardId, turn: state.turn }).then(catchUpIfStale);
   }, [deliver, catchUpIfStale]);
 
-  const sendReaction = useCallback((emoji: string) => {
+  const sendReaction = useCallback((emoji: Reaction) => {
     deliver("game:reaction", { emoji });
   }, [deliver]);
 

@@ -157,7 +157,8 @@ With no web build present `/` answers a plain-text 503 saying the web build is m
 paths are in `configureWebBuild()`.
 
 `ALLOW_RESET=1 node scripts/reset-password.mjs <username>` sets a new random password on one
-account and prints it once.
+account and prints it once. Run it from a checkout, not from the bundle: it loads
+`server/http/passwordHash.ts`, the server's own hashing.
 
 Nothing in the app grants `/admin`; an account becomes an administrator by hand:
 

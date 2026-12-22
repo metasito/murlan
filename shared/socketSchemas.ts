@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { gameModeSchema, matchLengthSchema } from "./gameStateSchema.ts";
+import { REACTIONS } from "./reactions.ts";
 import { SEATS_MAX, SEATS_MIN } from "./seats.ts";
+import { text } from "./text.ts";
 
 /**
  * Runtime schemas for every inbound socket event.
@@ -11,7 +13,7 @@ import { SEATS_MAX, SEATS_MIN } from "./seats.ts";
  * taking the whole process down for every table on the server.
  */
 
-const IdSchema = z.string().min(1).max(64);
+const IdSchema = text().min(1).max(64);
 
 /** Events that carry no payload still receive `undefined` from socket.io. */
 export const NoPayloadSchema = z
@@ -24,8 +26,7 @@ export const RoomCreateSchema = z.object({
 });
 
 export const RoomJoinSchema = z.object({
-  code: z
-    .string()
+  code: text()
     .trim()
     .min(4)
     .max(10)
@@ -105,8 +106,7 @@ export const GameRejoinSchema = z.object({
 });
 
 export const GameReactionSchema = z.object({
-  // Emoji only, and short: this is broadcast to the whole room.
-  emoji: z.string().min(1).max(8),
+  emoji: z.enum(REACTIONS),
 });
 
 export const GameExchangeGiveCardSchema = z.object({

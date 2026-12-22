@@ -6,9 +6,14 @@ export const errorHandler = (err: unknown, req: Request, res: Response, next: Ne
   const error = err as {
     status?: number;
     statusCode?: number;
+    type?: string;
   };
   const status = error.status || error.statusCode || 500;
-  (req.log ?? logger).error({ err }, "Internal Server Error");
+  const log = req.log ?? logger;
+  // `error` and above is kept in server_errors, and anyone can send a request that is refused here:
+  // no limiter has run yet. `type` is http-errors' own fixed word, never the caller's text.
+  if (status < 500) log.warn({ status, type: error.type }, "Request refused");
+  else log.error({ err }, "Internal Server Error");
   // Delegating destroys the socket, which a finished response does not
   // deserve: express-session saves after `res.end`, so a store failing
   // there would drop a connection the client is still pooling.

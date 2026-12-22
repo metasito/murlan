@@ -112,7 +112,7 @@ describe("in-app change password", { skip: hasDatabase() ? false : skipMessage()
   });
 
   // #892: change-password carried no rate limiter at all, so a wrong
-  // currentPassword's bcrypt.compare could be driven without limit.
+  // currentPassword's check could be driven without limit.
   // MURLAN_CHANGE_PASSWORD_RATE_LIMIT=5 in tests/helpers/testServer.ts.
   test("repeated wrong passwords trip the limiter", async () => {
     const { cookie } = await register(server, "change_pw_limited_wrong");

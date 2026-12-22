@@ -22,3 +22,20 @@ test("every auth route and every limited route names exactly its written limiter
     "a route's limiters changed — update LIMITERS deliberately rather than widening the check"
   );
 });
+
+/** GETs a signed-in read limiter would be wrong for. */
+const UNLIMITED_READS = [
+  // The app asks it to learn whether it is signed in at all, and it reads one row by its key.
+  "GET /api/auth/me",
+  // Opened by a single-use link, which is its own limit.
+  "GET /api/users/me/export/download",
+  // The owner's alone, and it reads two constants.
+  "GET /api/admin/version",
+];
+
+test("every GET under /api names a limiter", () => {
+  const gets = allRouteCalls().filter((m) => m.route.startsWith("GET /api/"));
+  assert.ok(gets.length >= 17, `only ${gets.length} GET routes were found`);
+  const unlimited = gets.filter((m) => !m.middleware.some((name) => /Limiter$/.test(name))).map((m) => m.route);
+  assert.deepEqual(unlimited.sort(), [...UNLIMITED_READS].sort());
+});

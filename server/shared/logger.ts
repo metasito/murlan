@@ -21,17 +21,44 @@ export const REDACT_PATHS = [
 // drizzle's DrizzleQueryError renders the failed statement's bound parameters
 // into its own `message` — and, through the merged `caused by:` text, into
 // `stack` — so an insert into `users` that trips a constraint writes the email
-// and the bcrypt hash to the log. Every `logger.error({ err }, ...)` in the
+// and the password hash to the log. Every `logger.error({ err }, ...)` in the
 // server reaches this one serializer.
 const PARAMS_LINE = /\nparams:[^\n]*/g;
 
-function stripParams(err: Error): Record<string, unknown> {
-  const line = pino.stdSerializers.err(err) as Record<string, unknown>;
+type Thrown = { message?: unknown; body?: unknown; cause?: unknown; errors?: unknown };
+
+/** The messages of every error in `thrown` that carries a request body: V8's JSON errors quote it. */
+function messagesQuotingBody(thrown: unknown, seen = new Set<unknown>()): string[] {
+  if (!thrown || typeof thrown !== "object" || seen.has(thrown)) return [];
+  seen.add(thrown);
+  const { message, body, cause, errors } = thrown as Thrown;
+  const own = body !== undefined && typeof message === "string" && message !== "" ? [message] : [];
+  const nested = [cause, ...(Array.isArray(errors) ? errors : [])];
+  return [...own, ...nested.flatMap((inner) => messagesQuotingBody(inner, seen))];
+}
+
+function redactErrorLine(line: Record<string, unknown>, quoting: string[]): void {
   delete line.params;
+  delete line.body;
   for (const key of ["message", "stack"] as const) {
     const value = line[key];
-    if (typeof value === "string") line[key] = value.replace(PARAMS_LINE, "\nparams: [redacted]");
+    if (typeof value !== "string") continue;
+    line[key] = quoting
+      .reduce((text, message) => text.replaceAll(message, "[request body]"), value)
+      .replace(PARAMS_LINE, "\nparams: [redacted]");
   }
+  if (Array.isArray(line.aggregateErrors)) {
+    for (const inner of line.aggregateErrors as unknown[]) {
+      if (inner && typeof inner === "object") redactErrorLine(inner as Record<string, unknown>, quoting);
+    }
+  }
+}
+
+function serializeError(err: unknown): unknown {
+  if (!err || typeof err !== "object") return err;
+  // pino hands anything but an Error back as itself, and the caller's own object is not ours to strip.
+  const line = { ...pino.stdSerializers.err(err as Error) } as Record<string, unknown>;
+  redactErrorLine(line, messagesQuotingBody(err));
   return line;
 }
 
@@ -76,7 +103,7 @@ export function createLogger(destination?: pino.DestinationStream) {
         paths: REDACT_PATHS,
         censor: "[redacted]",
       },
-      serializers: { err: stripParams },
+      serializers: { err: serializeError },
       transport:
         !destination && process.env.NODE_ENV !== "production" && pretty
           ? { target: "pino-pretty", options: { colorize: true } }

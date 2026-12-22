@@ -5,11 +5,20 @@ import assert from "node:assert/strict";
 import type { z } from "zod";
 import { validate } from "../../server/http/validate.ts";
 import {
+  AddFriendSchema,
+  BugReportSchema,
   ChangePasswordSchema,
+  LoginSchema,
+  PLAYER_REPORT_REASONS,
+  PlayerReportSchema,
   RegisterSchema,
   RenameSchema,
   ResetPasswordSchema,
+  RoomCodeParam,
+  RouteParam,
+  UserSearchQuery,
 } from "../../shared/httpSchemas.ts";
+import { GameRejoinSchema } from "../../shared/socketSchemas.ts";
 
 /** What `validate(schema)` answers for `body`: the status and code it sent, or "next" if it let it through. */
 function answer(schema: z.ZodType, body: unknown): { status: number; code: string } | "next" {
@@ -51,6 +60,20 @@ test("rename, change and reset name the same refusals through the shared fields"
     answer(ResetPasswordSchema, { token: "t".repeat(32), newPassword: "12345678" }),
     { status: 400, code: "PASSWORD_TOO_COMMON" }
   );
+});
+
+test("a NUL, which Postgres refuses in any text, is refused before it can become a 500", () => {
+  const refused = { status: 400, code: "INVALID_PAYLOAD" };
+  assert.deepEqual(answer(LoginSchema, { username: "a\0b", password: "x" }), refused);
+  assert.deepEqual(answer(LoginSchema, { username: "ab", password: "x\0" }), refused);
+  assert.deepEqual(answer(AddFriendSchema, { username: "a\0b" }), refused);
+  assert.deepEqual(answer(BugReportSchema, { description: "it\0broke" }), refused);
+  assert.deepEqual(answer(PlayerReportSchema, { reason: PLAYER_REPORT_REASONS[0], details: "a\0" }), refused);
+  assert.deepEqual(answer(UserSearchQuery, { username: "a\0" }), refused);
+  assert.deepEqual(answer(RouteParam, "a\0"), refused);
+  assert.deepEqual(answer(RoomCodeParam, "ABCDE\0"), refused);
+  assert.deepEqual(answer(GameRejoinSchema, { roomId: "a\0" }), refused);
+  assert.equal(answer(LoginSchema, { username: "ab", password: "x" }), "next");
 });
 
 test("a failure no schema named stays the generic refusal", () => {

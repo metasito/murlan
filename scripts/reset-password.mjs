@@ -17,8 +17,8 @@
  * the exact casing the account was registered with.
  */
 import { randomBytes } from "node:crypto";
-import bcrypt from "bcryptjs";
 import pg from "pg";
+import { hashPassword } from "../server/http/passwordHash.ts";
 
 const username = process.argv[2];
 
@@ -38,7 +38,7 @@ if (!process.env.DATABASE_URL) {
 
 // Base64url of 9 bytes: 12 characters, no ambiguous punctuation to read aloud.
 const temporary = randomBytes(9).toString("base64url");
-const hash = await bcrypt.hash(temporary, 10);
+const hash = await hashPassword(temporary);
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const client = await pool.connect();

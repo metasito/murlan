@@ -156,6 +156,12 @@ function intentIdOf(raw: unknown): { ok: true; intentId?: string } | { ok: false
   return parsed.success ? { ok: true, intentId: parsed.data } : { ok: false };
 }
 
+/**
+ * How many of one socket's intents may wait at once. No client sends this many
+ * ahead of its answers, and each one waiting holds up to `maxHttpBufferSize`.
+ */
+export const MAX_QUEUED_INTENTS = 32;
+
 export function onEvent<E extends keyof InboundSchemas>(
   socket: Socket,
   event: E,
@@ -197,20 +203,36 @@ export function onEvent<E extends keyof InboundSchemas>(
       }
     };
 
+    const refuseUnqueued = () => {
+      try {
+        decline(refusal("RATE_LIMITED"));
+      } catch (err) {
+        logger.error({ err, event, userId: socket.data?.userId }, "Socket refusal could not be sent");
+      }
+    };
+    // Both checks come before the queue: a packet waiting its turn to be refused
+    // is held in memory for as long as the handler ahead of it is.
+    if (
+      options.limit !== undefined &&
+      // Records its own refusal, once per window rather than per packet.
+      !allowSocketAction(socket, event, options.limit, options.windowMs ?? 10_000)
+    ) {
+      refuseUnqueued();
+      return;
+    }
+    const waiting = socket.data.queuedIntents ?? 0;
+    if (!options.unqueued && waiting >= MAX_QUEUED_INTENTS) {
+      logRefusal(event, socket, "RATE_LIMITED", { waiting });
+      refuseUnqueued();
+      socket.disconnect(true);
+      return;
+    }
+
     // One socket's intents run in the order it sent them: a leave sent straight
     // after a create must not run first and find no room to leave.
     const previous: Promise<unknown> = options.unqueued ? Promise.resolve() : (socket.data.intentQueue ?? Promise.resolve());
     const run = previous.then(async () => {
       try {
-        if (
-          options.limit !== undefined &&
-          // Records its own refusal, once per window rather than per packet.
-          !allowSocketAction(socket, event, options.limit, options.windowMs ?? 10_000)
-        ) {
-          decline(refusal("RATE_LIMITED"));
-          return;
-        }
-
         const parsed = schema.safeParse(rawPayload);
         const intent = intentIdOf(rawPayload);
         if (!parsed.success || !intent.ok) {
@@ -237,8 +259,16 @@ export function onEvent<E extends keyof InboundSchemas>(
     const contained = run.catch((err: unknown) => {
       logger.error({ err, event, userId: socket.data?.userId }, "Socket refusal could not be sent");
     });
-    if (options.unqueued) void track(contained);
-    else socket.data.intentQueue = track(contained);
+    if (options.unqueued) {
+      void track(contained);
+      return;
+    }
+    socket.data.queuedIntents = waiting + 1;
+    socket.data.intentQueue = track(
+      contained.finally(() => {
+        socket.data.queuedIntents = (socket.data.queuedIntents ?? 1) - 1;
+      })
+    );
   }) as Parameters<typeof socket.on<E>>[1]);
 }
 

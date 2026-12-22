@@ -3,6 +3,7 @@
 // rateLimit() under server/.
 import {
   MemoryStore,
+  ipKeyGenerator,
   rateLimit,
   type ClientRateLimitInfo,
   type IncrementResponse,
@@ -13,7 +14,7 @@ import {
 import { createHmac } from "node:crypto";
 import { RedisStore, type RedisReply } from "rate-limit-redis";
 import { Counter } from "@prometheus-io/client";
-import type { Request, RequestHandler } from "express";
+import type { Request, RequestHandler, Response } from "express";
 import { defineScript, openRedis, redisKey, type CommandParser, type RedisClient } from "../store/redis.ts";
 import { testOnlyEnv } from "./testOnlyEnv.ts";
 
@@ -27,14 +28,22 @@ import { testOnlyEnv } from "./testOnlyEnv.ts";
  * behind requireAuth, so that bucket is only ever reached by a request that
  * was going to be refused anyway.
  */
-type LimiterKey = "ip" | "session" | "email" | "username";
+type LimiterKey = "ip" | "session" | "email" | "email+ip" | "username" | "username+ip";
 
-const KEY_GENERATORS: Record<Exclude<LimiterKey, "ip">, (req: Request) => string> = {
+// Case-folded to the form storage looks the account up by, so `Ana@x.com`
+// and `ana@x.com` cannot fork one account into two budgets. `res.locals.email`
+// is an earlier layer's, for a route whose caller submits no address.
+const email = (req: Request, res: Response) =>
+  ((res.locals.email ?? (req.body as { email: string }).email) as string).toLowerCase();
+const username = (req: Request) => (req.body as { username: string }).username.toLowerCase();
+const address = (req: Request) => ipKeyGenerator(req.ip ?? "");
+
+const KEY_GENERATORS: Record<Exclude<LimiterKey, "ip">, (req: Request, res: Response) => string> = {
   session: (req) => req.session?.userId ?? "anonymous",
-  // Case-folded to the form storage looks the account up by, so `Ana@x.com`
-  // and `ana@x.com` cannot fork one account into two budgets.
-  email: (req) => (req.body as { email: string }).email.toLowerCase(),
-  username: (req) => (req.body as { username: string }).username.toLowerCase(),
+  email,
+  "email+ip": (req, res) => `${address(req)} ${email(req, res)}`,
+  username,
+  "username+ip": (req) => `${address(req)} ${username(req)}`,
 };
 
 type LimiterSpec = {
@@ -47,6 +56,8 @@ type LimiterSpec = {
   envVar?: string;
   keyBy?: LimiterKey;
   skipSuccessfulRequests?: boolean;
+  /** Requests this limiter neither counts nor refuses. */
+  skip?: (req: Request, res: Response) => boolean;
 };
 
 /**
@@ -285,6 +296,7 @@ export function routeLimiter({
   envVar,
   keyBy = "ip",
   skipSuccessfulRequests,
+  skip,
   message,
   handler,
 }: LimiterOptions): RequestHandler {
@@ -298,6 +310,7 @@ export function routeLimiter({
     legacyHeaders: false,
     ...(keyBy === "ip" ? {} : { keyGenerator: KEY_GENERATORS[keyBy] }),
     ...(skipSuccessfulRequests === undefined ? {} : { skipSuccessfulRequests }),
+    ...(skip ? { skip } : {}),
     ...(handler ? { handler } : { message }),
   });
 }

@@ -117,6 +117,19 @@ describe("what a hand-written line may name", () => {
       );
   });
 
+  test("a caught error is logged as `err`, the one field whose serializer redacts it", () => {
+    for (const { file, fields } of loggerCalls())
+      assert.doesNotMatch(
+        fields,
+        /[{,]\s*(?:\w*Err|\w*[eE]rror|\w*[eE]xception)\s*(?=[,}])/,
+        `server/${file}: a logger call passes an error under its own name — write \`err: …\``
+      );
+    assert.ok(
+      loggerCalls().some((c) => /\berr: \w+Err\b/.test(c.fields)),
+      "no call renames a caught error to err, so the pattern above may be reading nothing"
+    );
+  });
+
   test("no line names an email address", () => {
     // `to` is the recipient's address at every call site that binds it, so the
     // rule is the name rather than a list of lines. `userId` is what a failed
