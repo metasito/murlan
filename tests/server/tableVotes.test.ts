@@ -232,15 +232,41 @@ describe("the next-round vote at a table between rounds", () => {
     assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
   });
 
+  test("the next round opens with the exchange between the last one's winner and loser", async (t) => {
+    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
+    const { rt } = recordingRuntime();
+    const game = overTable({ rematchVotes: new Set(["ana", "besi"]) });
+    game.gameState.finishingOrder = ["player_2", "player_0", "player_1"];
+    await rematchVoteAction(rt, game, ballot("carl"));
+    assert.equal(game.gameState.exchangePhase?.winnerIdx, 2);
+    assert.equal(game.gameState.exchangePhase?.loserIdx, 1);
+  });
+
+  test("the next round is dealt from the next seat round the table", async (t) => {
+    const four = [...SEATS, { name: "dea", type: "bot" as const, id: "player_3" }];
+    useMemoryTableStores(t, { rooms: [[ROOM, { ...roomRow[1], maxPlayers: 4 }]], seats: [seatRows] });
+    const { rt } = recordingRuntime();
+    const game = overTable({
+      maxPlayers: 4,
+      dealFirstSeat: 0,
+      rematchVotes: new Set(["ana", "besi"]),
+      gameState: { ...startRound(four, "free_for_all"), roundOver: true, finishingOrder: [] },
+    });
+    await rematchVoteAction(rt, game, ballot("carl"));
+    assert.deepEqual(game.gameState.players.map((p) => p.hand.length), [13, 14, 14, 13], "the two longer hands move on a seat");
+    assert.equal(game.dealFirstSeat, 1);
+  });
+
   test("a table whose room row is gone refuses the deal, shows the voter why, and keeps the votes", async (t) => {
     useMemoryTableStores(t, { seats: [seatRows] });
-    const { rt, sent } = recordingRuntime();
+    const { rt, sent, writes } = recordingRuntime();
     const game = overTable({ rematchVotes: new Set(["ana", "besi"]) });
     assert.deepEqual(await rematchVoteAction(rt, game, ballot("carl")), refuse("ROOM_NOT_FOUND"));
     assert.equal(started(sent).length, 0);
     assert.equal(game.gameState.roundOver, true);
     assert.deepEqual([...game.rematchVotes].sort(), ["ana", "besi", "carl"]);
     assert.deepEqual(voteStates(sent).at(-1), { votes: ["ana", "besi", "carl"], total: 3 });
+    assert.equal(writes("persistGameState").length, 0, "a row was written for a room that no longer exists");
   });
 
   test("a round with fewer than two seats refuses the deal and keeps the votes", async (t) => {
