@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BOARD_ACTIONS_AT, PILL_ROW, pillAround, pillFit, scorePillBox, scorePillFades, scorePillFloor, scorePillHeader, scorePillHitBox, scorePillLift, scorePillRow } from "../../components/table/scorePillModel.ts";
+import { BOARD_ACTIONS_AT, PILL_ROW, pillAround, pillFit, pricedWords, scorePillBox, scorePillFades, scorePillFloor, scorePillHeader, scorePillHitBox, scorePillLift, scorePillRow } from "../../components/table/scorePillModel.ts";
+import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
+import { translate, type TranslationKey } from "../../shared/i18n.ts";
 
 // The Lantern Table's own frame: `RIGHT = 846.2`, `y = 13.4`, `BOARD = {x:237, y:72}` at 874 × 402.
 const MOCKUP = { right: 846.2, top: 13.4, restH: 23.7, restW: 124, centreX: 457, unit: 1, rows: 4, fit: 1 };
@@ -36,6 +38,16 @@ test("the pill keeps the mockup's width around words that fit, and grows leftwar
     close(scorePillBox(1, 0, grown), scorePillBox(1, 0, { ...MOCKUP, unit }));
   }
   assert.ok(pillAround(MOCKUP, { title: 90 }).restW > 124, "the title alone");
+});
+
+test("the words are priced as the table's text grows them: with the OS setting up to the table's cap, and the title where the viewer holds no seat", () => {
+  const t = (key: TranslationKey) => translate("en", key);
+  const at = (os?: number) => pricedWords(1, "en", t, { total: 100, target: 101, place: "2nd" }, os);
+  const [plain, capped] = [at(), at(TABLE_FONT_SCALE_MAX)];
+  close(capped, { you: plain.you! * TABLE_FONT_SCALE_MAX, total: plain.total! * TABLE_FONT_SCALE_MAX });
+  assert.deepEqual(at(3), capped);
+  assert.ok(pillAround(MOCKUP, plain).restW > 124 && pillAround(MOCKUP, capped).restW > pillAround(MOCKUP, plain).restW);
+  assert.deepEqual(Object.keys(pricedWords(1, "en", t, null)), ["title"]);
 });
 
 test("the press target is 44 pt tall around the pill at rest, and the panel itself when open", () => {

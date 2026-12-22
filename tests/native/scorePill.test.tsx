@@ -14,7 +14,7 @@ import { motionMs, Opacity } from '@/lib/tokens';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { playerLabel } from '@/lib/game/playerLabel';
 import { activate } from './tapHelpers';
-import { setMotion } from './harness/env';
+import { setMotion, setWindow } from './harness/env';
 import { aThreePlayed } from '../support/game';
 
 const METRICS = {
@@ -47,11 +47,11 @@ const state = (teams: boolean): GameState => ({
 const SCORES = { player_0: 7, player_1: 12, player_2: 9, player_3: 3 };
 
 const noop = () => {};
-const table = (opts: { teams?: boolean; match?: boolean } = {}) => (
+const table = (opts: { teams?: boolean; match?: boolean; score?: { scores: Record<string, number>; target: number } } = {}) => (
   <SafeAreaProvider initialMetrics={METRICS}>
     <GameTable
       gameState={state(opts.teams ?? false)}
-      matchScore={opts.match === false ? undefined : { scores: SCORES, target: 21 }}
+      matchScore={opts.match === false ? undefined : (opts.score ?? { scores: SCORES, target: 21 })}
       viewerSeat={0}
       onPlay={noop}
       onPass={noop}
@@ -110,11 +110,22 @@ describe('the score pill', () => {
       return box();
     };
     const rest = box();
-    expect(await draws(24)).toEqual(rest);
+    const drawn = await draws(40);
     const grown = await draws(100);
-    expect(grown.width).toBeGreaterThan(rest.width);
-    expect(grown.left + grown.width).toBeCloseTo(rest.left + rest.width);
+    expect(grown.width - drawn.width).toBeCloseTo(60);
+    for (const { left, width } of [drawn, grown]) expect(left + width).toBeCloseTo(rest.left + rest.width);
     await r.unmount();
+  });
+
+  it('has room for its words before the first of them is measured', async () => {
+    await setWindow({ width: 844, height: 390, fontScale: 1 });
+    const widthOf = async (scores: Record<string, number>, target: number) => {
+      const r = await render(table({ score: { scores, target } }));
+      const { width } = getAnimatedStyle(pill().parent!) as { width: number };
+      await r.unmount();
+      return width;
+    };
+    expect(await widthOf({ ...SCORES, player_0: 100 }, 101)).toBeGreaterThan(10 + (await widthOf(SCORES, 21)));
   });
 
   it('dims its plate while a finger is down and gives it back on release', async () => {
