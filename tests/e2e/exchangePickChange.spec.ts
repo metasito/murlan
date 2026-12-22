@@ -8,7 +8,8 @@
 // the wrong one. Only a real re-render, in a real browser, catches it — #328.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { exchangeSave, resumeSaved } from "./helpers/offlineSeed";
+import { exchangeSave } from "./helpers/offlineSeed";
+import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
 import { HAND_ZONE, TABLE } from "./helpers/selectors.ts";
 import { tap } from "./helpers/press";
 
@@ -36,12 +37,7 @@ const midExchangeSave = () =>
  * cards are now — there is no second copy of them in a dialog any more.
  */
 async function openExchange(page: Page, baseURL: string) {
-  await resumeSaved(page, baseURL, midExchangeSave());
-
-  await expect(
-    page.getByTestId("exchange-prompt"),
-    "the exchange has to ask on the felt"
-  ).toBeVisible({ timeout: 15_000 });
+  await resumeToExchangePrompt(page, baseURL, midExchangeSave());
   return page.locator(TABLE);
 }
 

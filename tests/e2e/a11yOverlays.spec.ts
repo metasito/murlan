@@ -13,6 +13,7 @@ import { test, expect } from "./fixtures";
 import { tapPoint } from "./helpers/press";
 import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
 import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
+import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
 import { atRest } from "./helpers/settle";
 
 import { HAND_CARDS, TABLE } from "./helpers/selectors.ts";
@@ -69,11 +70,7 @@ test("the exchange leaves reachable exactly the cards the rules allow", async ({
   baseURL,
 }) => {
   test.setTimeout(120_000);
-  await resumeSaved(page, baseURL!, midExchangeSave());
-  await expect(
-    page.getByTestId("exchange-prompt"),
-    "the exchange asks on the felt"
-  ).toBeVisible({ timeout: 15_000 });
+  await resumeToExchangePrompt(page, baseURL!, midExchangeSave());
 
   // The whole hand is on screen, which is the point of the rebuild.
   expect(await page.locator(HAND_CARDS).count(), "the whole hand is drawn").toBe(4);

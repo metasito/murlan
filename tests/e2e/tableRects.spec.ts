@@ -3,6 +3,7 @@
 // ties the solver to it.
 import { test, expect } from "./fixtures";
 import { DEAL_SIZE, exchangeSave, offlineSave, resumeOnVirtualClock } from "./helpers/offlineSeed";
+import { skipToExchangePrompt } from "./helpers/exchangePrompt";
 import { installVirtualClock, stepUntil } from "./helpers/virtualClock";
 import { openOnlineTable } from "./helpers/onlineTable";
 import { PHONES } from "./helpers/phones";
@@ -51,8 +52,10 @@ test.describe("the table at its limits is drawn in the solver's rects", () => {
       test.setTimeout(120_000);
       await page.setViewportSize({ width: vp.width, height: vp.height });
       const save = exchangeSave({ seats: 3, hand: DEAL_SIZE[3], winner: 0, loser: 1, names: [EXCHANGE_NAME, EXCHANGE_NAME, EXCHANGE_NAME] });
+      await page.clock.install();
       await open(page, baseURL!, save, "it", insets);
-      await expect(page.getByTestId("exchange-prompt"), "the winner's hand lifts once the exchange asks").toBeVisible({ timeout: 15_000 });
+      // The winner's hand lifts once the exchange asks.
+      await skipToExchangePrompt(page);
       await check(page, `${vp.name}, exchange`, vp, insets, "it", gameTable(save.gameState), EXCHANGE_NAME);
     });
 
