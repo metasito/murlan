@@ -12,7 +12,7 @@ import { act, waitFor } from '@testing-library/react-native';
 
 import { seat, state } from '../support/game';
 import { renderAppHook } from './harness/renderApp';
-import { wire } from './harness/wire';
+import { room, wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
 import { useOnlineGame } from './onlineSurface';
 
@@ -25,7 +25,7 @@ async function mountProvider() {
 const sentEvents = () => live.sent.map((e) => e.event);
 
 /** A sanitized seatless view — what a spectate the server accepted answers with. */
-const spectatorState = () => wire(state({ players: [seat(0), seat(1)] }), null);
+const spectatorState = () => wire(state({ players: [seat(0), seat(1)] }), null, { roomId: 'WATCHED' });
 
 describe('a refused spectate', () => {
   beforeEach(async () => {
@@ -126,10 +126,11 @@ describe('a refused spectate', () => {
     await unmount();
   });
 
-  it('is not asked for again once the table is left, or a seat is asked for', async () => {
+  it('is not asked for again once the table is left, or a seat is taken', async () => {
     for (const end of ['leaveRoom', 'joinRoom'] as const) {
       const { result, unmount } = await watching();
       await act(async () => void (end === 'leaveRoom' ? result.current.leaveRoom() : result.current.joinRoom('FEDCBA')));
+      if (end === 'joinRoom') await live.deliver('room:state', room({ code: 'FEDCBA' }));
       await reconnect();
       expect(spectates()).toEqual([]);
       await unmount();

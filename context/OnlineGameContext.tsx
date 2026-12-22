@@ -556,7 +556,6 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       return deliver("room:spectate", ask).then((outcome) => {
         // A late refusal of something else can have dropped it: `room:error` names no request.
         if (outcome.ok && isWatched(gameStateRef.current)) watchRef.current ??= ask;
-        // The table on screen again: its state may be the one already held, which is dropped as such.
         if (outcome.ok && watchRef.current === ask) watchAskRef.current = null;
         // Down, the next connect asks again, and that newer ask is then the one to judge.
         if (!undelivered(outcome) || watchAskRef.current !== ask || !socket?.connected) return outcome;
@@ -657,7 +656,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       const watch = !watched ? null : tableHere() === state.roomId ? watchRef.current : asked ?? watchRef.current;
       takeUp(state.roomId);
       watchRef.current = watch;
-      if (watch === asked || !watched) watchAskRef.current = null;
+      // Still out until the server answers it: a state can come from before a drop.
+      watchAskRef.current = watched ? asked : null;
       setIsSpectator(watched);
       rejoin.answered();
       if (supersedes(order, deadlineOrderRef.current)) {
