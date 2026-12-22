@@ -12,6 +12,7 @@ import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
 import { sq } from "../../locales/sq.ts";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
+import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { MATCH_LENGTHS } from "../../lib/game/gameEngine.ts";
 import { MATCH_LENGTH_TITLE } from "../../lib/matchLengthLabel.ts";
 
@@ -83,13 +84,17 @@ function labelCut(target: Locator) {
   );
 }
 
-/** Whether the element, scrolled to nowhere, lies partly outside the window or a box that clips it. */
+/**
+ * Whether the element, where it now is, lies partly outside the window or a box that clips it, or
+ * was only brought in by scrolling a box no player can: focus moves an overflow-hidden one too.
+ */
 function outsideFirstView(target: Locator, across = false) {
   return target.evaluate((el, across) => {
     const r = el.getBoundingClientRect();
     const boxes = [{ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }];
     for (let a = el.parentElement; a; a = a.parentElement) {
       const { overflowX, overflowY } = getComputedStyle(a);
+      if (/hidden|clip/.test(overflowY) && a.scrollTop > 0) return true;
       if (overflowX !== "visible" || overflowY !== "visible") boxes.push(a.getBoundingClientRect().toJSON());
     }
     return boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1 || (!across && (r.top < b.top - 1 || r.bottom > b.bottom + 1)));
@@ -361,4 +366,57 @@ test("a room whose column goes on past its fold fades into it, and the fade goes
   }
   await page.setViewportSize(DESKTOP);
   await expect(fade, "nothing is below the fold on a desktop window").toHaveCount(0);
+});
+
+test("the keyboard reaches every online friend in the room, each row whole, at every size", async ({ page, baseURL }) => {
+  test.setTimeout(2 * 60_000);
+  const friends = Array.from({ length: 8 }, (_, i) => ({ id: `f${i}`, username: `Miku${i}`, lastSeen: null }));
+  await page.route(/\/api\/friends(\?|$)/, (route) => route.fulfill({ json: friends }));
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((message) =>
+      ws.send(
+        String(message).startsWith('42["friend:online_list"')
+          ? `42${JSON.stringify(["friend:online_list", { onlineIds: friends.map((f) => f.id) }])}`
+          : message
+      )
+    );
+  });
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("invites"));
+  await page.evaluate((key) => window.localStorage.setItem(key, "sq"), LOCALE_KEY);
+  await page.goto(`${baseURL!}/(online)`);
+  await page.getByRole("button", { name: sq["onlineLobby.createRoom"] }).click();
+  await page.waitForURL(/\/room/);
+  const row = (username: string) =>
+    page.getByRole("button", { name: sq["room.inviteA11yLabel"].replace("{{username}}", username), exact: true });
+  const found: string[] = [];
+  for (const { width, height } of [ORIENTATIONS.landscape, { width: 667, height: 375 }, { width: 844, height: 390 }, { width: 390, height: 844 }, { width: 1180, height: 820 }]) {
+    await page.setViewportSize({ width, height });
+    // A turn rebuilds the room: a row focused before it lands is gone with the old column.
+    await expect(page.getByTestId("room-body")).toHaveCount(width > height ? 1 : 0);
+    await row(friends[0]!.username).focus();
+    for (const { username } of friends) {
+      const where = `${width}x${height}: ${username}`;
+      if ((await row(username).count()) === 0) {
+        found.push(`${where} is not offered`);
+        continue;
+      }
+      await expect.soft(row(username), `${where} is not the next tab stop`).toBeFocused();
+      if (await outsideFirstView(row(username))) found.push(`${where} is cut or off screen`);
+      const box = (await row(username).boundingBox())!;
+      if (box.height < TOUCH_TARGET_MIN) found.push(`${where} is ${box.height} high`);
+      await page.keyboard.press("Tab");
+    }
+    if (width > height) {
+      const seats = page.getByTestId("room-seat-0");
+      await seats.evaluate((el) => {
+        let scroller = el.parentElement;
+        while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+        if (scroller) scroller.scrollTop = 0;
+      });
+      await expect.soft(page.getByTestId("room-seats-more-below"), `${width}x${height}: the cue that more is below`).toHaveCount(height < 700 ? 1 : 0);
+    }
+  }
+  expect(found).toEqual([]);
 });

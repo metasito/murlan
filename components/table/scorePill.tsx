@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   Easing,
   ReduceMotion,
@@ -45,7 +45,6 @@ import {
   TEAM_RING,
   type Team,
   TOUCH_TARGET_MIN,
-  Tracking,
   Type,
   withAlpha,
 } from "@/lib/theme";
@@ -59,7 +58,9 @@ import { tableFontSize } from "@/components/cardFaceModel";
 import {
   BOARD_ACTIONS_AT,
   BOARD_H,
+  CHIP_PX,
   HEADER_PX,
+  PILL_BORDER,
   PILL_PLATE_STOPS,
   PILL_ROW,
   PILL_SHADOW,
@@ -71,6 +72,7 @@ import {
   scorePillLift,
   scorePillRow,
   type PillAnchor,
+  type PillWords,
 } from "./scorePillModel";
 
 // ─── Score pill ───────────────────────────────────────────────────────────────
@@ -86,25 +88,24 @@ const GLOW = withAlpha(Colors.goldLit, 0.55);
 const GLOW_BLUR = 18;
 const GAIN_FROM_SCALE = 0.5;
 const DISC_GLOW = withAlpha(Colors.goldLit, 0.6);
-const CAPS_TRACKING = FontSize.xs * Tracking.caps;
 
 // The mockup's px, multiplied by `anchor.unit`.
 const PX = {
-  padH: 10,
+  padH: CHIP_PX.padH,
   between: HEADER_PX.between,
-  icon: 11,
-  youTracking: CAPS_TRACKING,
+  icon: CHIP_PX.icon,
+  youTracking: CHIP_PX.tracking,
   sepH: 11,
   badgeRadius: 4,
-  badgePadH: 4,
+  badgePadH: CHIP_PX.badgePadH,
   badgePadV: 2,
   chevW: HEADER_PX.chevW,
   chevH: 5,
   progInset: 11,
   progBottom: 2.5,
   progH: 1.5,
-  headTracking: CAPS_TRACKING,
-  subTracking: CAPS_TRACKING,
+  headTracking: CHIP_PX.tracking,
+  subTracking: CHIP_PX.tracking,
   /** Under the header: the open panel's first row starts right below it, the board's lower. */
   headRule: { open: 2, board: 7 },
   rowRadius: 6,
@@ -129,6 +130,7 @@ export function ScorePill({
   open,
   onPress,
   anchor,
+  onWord,
   ending,
   match = null,
 }: {
@@ -144,6 +146,8 @@ export function ScorePill({
   /** Toggles `open`. A tap elsewhere on the table closing it is the table's job. */
   onPress: () => void;
   anchor: PillAnchor;
+  /** Hears how wide each of the closed pill's words is drawn, which `pillAround` sizes `anchor` by. */
+  onWord: (word: keyof PillWords, width: number) => void;
   /** The ending's clock (`lib/timeline/roundEnding.ts`), which opens, counts in, re-ranks and closes the pill. */
   ending?: SharedValue<number>;
   /** The match is over: `ending` runs `lib/timeline/matchEnding.ts`, and the pill becomes the board. */
@@ -183,27 +187,22 @@ export function ScorePill({
   const mineRow = standings.rows.find((r) => r.mine);
   const glows = (mineRow?.gain ?? 0) > 0;
 
-  const counts = standings.rows.map(({ before, total, order, beforePlace, place }) => ({ before, total, order, beforePlace, place }));
-  const [countedKey, setCountedKey] = useState("");
+  const counts = standings.rows.map(({ key, before, total, order, beforePlace, place }) => ({ key, before, total, order, beforePlace, place }));
+  const [countedJson, setCountedJson] = useState("[]");
   useAnimatedReaction(
     () => {
       const e = clock.value;
       const reranked = roundRerank(e, steps) >= 0.5;
-      return counts
-        .map((r) => `${roundRowTotal(e, r, steps)}:${reranked ? r.place : r.beforePlace}`)
-        .join(",");
+      return JSON.stringify(counts.map((r) => ({ key: r.key, total: roundRowTotal(e, r, steps), place: reranked ? r.place : r.beforePlace })));
     },
-    (key, prev) => {
-      if (key !== prev) scheduleOnRN(setCountedKey, key);
+    (json, prev) => {
+      if (json !== prev) scheduleOnRN(setCountedJson, json);
     }
   );
-  const counted = countedKey.split(",").map((cell) => cell.split(":").map(Number));
-  const shownOf = (i: number) => {
-    const row = standings.rows[i];
-    const [total, place] = counted.length === standings.rows.length ? counted[i] : [row.total, row.place];
-    return { total, place };
-  };
-  const mineShown = mineRow ? shownOf(standings.rows.indexOf(mineRow)) : null;
+  const counted: Pick<PillRow, "key" | "total" | "place">[] = JSON.parse(countedJson);
+  // By key, not by position: the rows re-sort a render before the count over them reports.
+  const shownOf = (row: PillRow) => counted.find((c) => c.key === row.key) ?? row;
+  const mineShown = mineRow ? shownOf(mineRow) : null;
 
   useEffect(() => {
     progress.value = withTiming(open ? 1 : 0, {
@@ -255,6 +254,8 @@ export function ScorePill({
   });
   const ruleStyle = useAnimatedStyle(() => ({ transform: [{ translateY: boardProgress.value * (PX.headRule.board - PX.headRule.open) * u }] }));
 
+  const measured = (word: keyof PillWords) => (e: LayoutChangeEvent) => onWord(word, e.nativeEvent.layout.width);
+
   const nameOf = (row: PillRow) => pillRowName(row, standings.teams, t);
   const mine = standings.mine;
   const label = mine
@@ -302,15 +303,15 @@ export function ScorePill({
           </Svg>
           {mineShown ? (
             <>
-              <TableText style={[styles.you, { fontSize: small, letterSpacing: PX.youTracking * u }]}>
+              <TableText onLayout={measured("you")} style={[styles.you, { fontSize: small, letterSpacing: PX.youTracking * u }]}>
                 {t("scorePill.you")}
               </TableText>
-              <TableText testID="score-pill-total" style={[styles.total, { fontSize: tableFontSize(FontSize.sm, u) }]}>
+              <TableText testID="score-pill-total" onLayout={measured("total")} style={[styles.total, { fontSize: tableFontSize(FontSize.sm, u) }]}>
                 {mineShown.total}
                 <TableText style={[styles.of, { fontSize: small }]}>/{target}</TableText>
               </TableText>
               <View style={[styles.sep, { height: PX.sepH * u }]} />
-              <View style={[styles.badge, { borderRadius: PX.badgeRadius * u }]}>
+              <View onLayout={measured("place")} style={[styles.badge, { borderRadius: PX.badgeRadius * u }]}>
                 <LinearGradient
                   colors={Gradient.playButton}
                   start={{ x: 0, y: 0 }}
@@ -328,7 +329,7 @@ export function ScorePill({
               </View>
             </>
           ) : (
-            <TableText style={[styles.you, { fontSize: small, letterSpacing: PX.youTracking * u }]}>
+            <TableText onLayout={measured("title")} style={[styles.you, { fontSize: small, letterSpacing: PX.youTracking * u }]}>
               {t("scorePill.standings")}
             </TableText>
           )}
@@ -378,7 +379,7 @@ export function ScorePill({
             <StandingRowView
               key={row.key}
               row={row}
-              shown={shownOf(pos)}
+              shown={shownOf(row)}
               name={nameOf(row)}
               initial={row.initial}
               pos={pos}
@@ -535,7 +536,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 0,
     overflow: "hidden",
-    borderWidth: 1,
+    borderWidth: PILL_BORDER,
     borderColor: Colors.goldStrong,
   },
   // The plate's own fill lets the felt through; the board covers the pile, which must not show.

@@ -6,8 +6,8 @@ import {
   Pressable,
   ScrollView,
   Share,
-  FlatList,
   Platform,
+  type StyleProp,
   type ViewStyle,
 } from "react-native";
 import { SectionLabel } from "@/components/SectionLabel";
@@ -16,6 +16,7 @@ import { useBackGuard } from "@/lib/useBackGuard";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { useIsLandscape, useOrientedWindow } from "@/lib/device/orientation";
 import Animated, { FadeIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Avatar } from "@/components/Avatar";
@@ -231,10 +232,8 @@ function InviteFriendsPanel({
 
   const { data: friendsData, isLoading, isError, refetch } = useApi(queryKey("friends"));
 
-  const friends = friendsData ?? [];
-  const onlineFriendsNotInRoom = friends.filter(
-    (f) => onlineIds.has(f.id) && !playerUserIds.includes(f.id)
-  );
+  const onlineFriends = (friendsData ?? []).filter((f) => onlineIds.has(f.id));
+  const invitable = onlineFriends.filter((f) => !playerUserIds.includes(f.id));
 
   const forget = (set: React.Dispatch<React.SetStateAction<Set<string>>>, id: string) =>
     set((prev) => {
@@ -253,14 +252,10 @@ function InviteFriendsPanel({
     });
   }
 
-  // The list does not scroll, so its height is exactly the rows it shows: landscape keeps
-  // the row at the touch floor by showing one fewer, never by making the row shorter.
   const ROW_H = TOUCH_TARGET_MIN;
-  const maxVisible = isLandscape ? 2 : 3;
-  const listMaxHeight = ROW_H * maxVisible + 12;
 
   return (
-    <View style={{ flex: 1, minHeight: isLandscape ? 80 : 110 }}>
+    <View>
       <SectionLabel style={{ marginBottom: isLandscape ? Spacing.xs : Spacing.slim }}>
         {t("room.inviteFriendsTitle")}
       </SectionLabel>
@@ -273,68 +268,61 @@ function InviteFriendsPanel({
       )}
       {isLoading ? (
         <LoadingBlock label={t("common.loading")} />
-      ) : isError && friendsData === undefined ? null : onlineFriendsNotInRoom.length === 0 ? (
+      ) : isError && friendsData === undefined ? null : invitable.length === 0 ? (
         <View style={inviteStyles.emptyContainer}>
           <Ionicons name="people-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
-          <Text style={inviteStyles.emptyText}>{t("room.noFriendsOnline")}</Text>
+          <Text style={inviteStyles.emptyText}>
+            {t(onlineFriends.length > 0 ? "room.friendsAllHere" : "room.noFriendsOnline")}
+          </Text>
         </View>
       ) : (
-        <FlatList
-          data={onlineFriendsNotInRoom.slice(0, maxVisible)}
-          keyExtractor={(f) => f.id}
-          // The data is already capped at maxVisible and the list is tall
-          // enough for it; scrolling here would only nest inside the portrait
-          // ScrollView.
-          scrollEnabled={false}
-          style={[inviteStyles.list, { maxHeight: listMaxHeight }]}
-          ItemSeparatorComponent={ListDivider}
-          showsVerticalScrollIndicator={true}
-          renderItem={({ item: friend }) => {
+        <View style={inviteStyles.list}>
+          {invitable.map((friend, i) => {
             const sent = sentIds.has(friend.id);
             return (
-              <Pressable
-                onPress={() => handleInvite(friend)}
-                disabled={sent || sendingIds.has(friend.id)}
-                style={({ pressed }) => [
-                  inviteStyles.row,
-                  { height: ROW_H },
-                  pressed && { opacity: 0.8 },
-                ]}
-                accessibilityLabel={sent ? t("room.inviteSentA11yLabel", { username: friend.username }) : t("room.inviteA11yLabel", { username: friend.username })}
-                {...a11yState({ role: "button", disabled: sent || sendingIds.has(friend.id) })}
-              >
-                <Avatar name={friend.username} size={isLandscape ? "sm" : "md"} online />
-                <Text style={inviteStyles.friendName} numberOfLines={1} {...a11yHidden()}>
-                  {friend.username}
-                </Text>
-                {sent ? (
-                  <Ionicons name="checkmark-circle-outline" size={IconSize.m} color={Colors.success} {...a11yHidden()} />
-                ) : (
-                  <View style={inviteStyles.inviteBtn} {...a11yHidden()}>
-                    <Text style={inviteStyles.inviteBtnText}>{t("room.invite")}</Text>
-                  </View>
-                )}
-              </Pressable>
+              <React.Fragment key={friend.id}>
+                {i > 0 && <ListDivider />}
+                <Pressable
+                  onPress={() => handleInvite(friend)}
+                  disabled={sent || sendingIds.has(friend.id)}
+                  style={({ pressed }) => [
+                    inviteStyles.row,
+                    { height: ROW_H },
+                    pressed && { opacity: 0.8 },
+                  ]}
+                  accessibilityLabel={sent ? t("room.inviteSentA11yLabel", { username: friend.username }) : t("room.inviteA11yLabel", { username: friend.username })}
+                  {...a11yState({ role: "button", disabled: sent || sendingIds.has(friend.id) })}
+                >
+                  <Avatar name={friend.username} size={isLandscape ? "sm" : "md"} online />
+                  <Text style={inviteStyles.friendName} numberOfLines={1} {...a11yHidden()}>
+                    {friend.username}
+                  </Text>
+                  {sent ? (
+                    <Ionicons name="checkmark-circle-outline" size={IconSize.m} color={Colors.success} {...a11yHidden()} />
+                  ) : (
+                    <View style={inviteStyles.inviteBtn} {...a11yHidden()}>
+                      <Text style={inviteStyles.inviteBtnText}>{t("room.invite")}</Text>
+                    </View>
+                  )}
+                </Pressable>
+              </React.Fragment>
             );
-          }}
-          ListEmptyComponent={
-            <Text style={inviteStyles.emptyText}>{t("room.noFriendsOnline")}</Text>
-          }
-        />
+          })}
+        </View>
       )}
     </View>
   );
 }
 
 /** Its own component, so each orientation's scroller is measured from its own top. */
-function FadingColumn({ style, contentStyle, children }: { style: ViewStyle; contentStyle: ViewStyle; children: React.ReactNode }) {
+function FadingColumn({ style, contentStyle, fadeTestID = "room-more-below", children }: { style: ViewStyle; contentStyle: StyleProp<ViewStyle>; fadeTestID?: string; children: React.ReactNode }) {
   const { hasMore, scroller } = useMoreBelow(SCROLL_FADE_H);
   return (
     <View style={style}>
       <ScrollView contentContainerStyle={contentStyle} showsVerticalScrollIndicator={false} {...scroller}>
         {children}
       </ScrollView>
-      {hasMore && <BackdropFade testID="room-more-below" style={styles.scrollFade} />}
+      {hasMore && <BackdropFade testID={fadeTestID} style={styles.scrollFade} />}
     </View>
   );
 }
@@ -360,6 +348,7 @@ export default function RoomScreen() {
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
+  const insets = useSafeAreaInsets();
   const isLandscape = useIsLandscape();
   const roomy = useOrientedWindow().width > MENU_WIDE_MAX_W;
   // Read `finished` between the rounds of a running match too, so only a waiting room is a lobby.
@@ -578,8 +567,8 @@ export default function RoomScreen() {
     </View>
   );
 
-  // Carded only in portrait, where the column scrolls: landscape's right column
-  // does not, and a card's padding there is height the invite panel needs.
+  // Carded only in portrait: in landscape a card's padding is height that pushes the
+  // invite panel below the fold.
   const seats = (
     <RoomSeatList
       maxSeats={maxSeats}
@@ -630,7 +619,11 @@ export default function RoomScreen() {
           <View style={styles.landscapeDivider} />
 
           {/* RIGHT: giocatori + invita amici */}
-          <View style={styles.landscapeRight}>
+          <FadingColumn
+            style={styles.landscapeRight}
+            contentStyle={[styles.landscapeRightContent, { paddingBottom: Math.max(insets.bottom, Spacing.sm) }]}
+            fadeTestID="room-seats-more-below"
+          >
             <View style={{ gap: Spacing.xs, marginBottom: Spacing.sm }}>
               <SectionLabel style={{ marginBottom: Spacing.xxs }}>
                 {t("room.playersCount", { current: room.players.length, max: maxSeats })}
@@ -645,7 +638,7 @@ export default function RoomScreen() {
                 isLandscape={isLandscape}
               />
             )}
-          </View>
+          </FadingColumn>
         </View>
 
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
@@ -728,7 +721,7 @@ const inviteStyles = StyleSheet.create({
     borderColor: Colors.border,
     backgroundColor: Colors.bgCard,
   },
-  emptyText: { ...Type.body, color: Colors.textMuted },
+  emptyText: { ...Type.body, color: Colors.textMuted, flexShrink: 1 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -770,12 +763,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.border,
     marginRight: Spacing.cosy,
   },
-  landscapeRight: {
-    flex: 1,
-    paddingRight: Spacing.sm,
-    paddingTop: Spacing.xs,
-    gap: 0,
-  },
+  landscapeRight: { flex: 1 },
+  landscapeRightContent: { paddingRight: Spacing.sm, paddingTop: Spacing.xs },
   landscapeFooter: {
     gap: Spacing.slim,
     paddingTop: Spacing.sm,

@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { fits, type Box, type Fit } from "../../helpers/drawnFit";
 import type { Rect, RectName, TableRects } from "../../../components/tableRects";
+import type { PillWords } from "../../../components/table/scorePillModel";
 
 export const DRAWN: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   rail: { sel: '[data-testid="control-rail"]', fit: "same" },
@@ -41,7 +42,7 @@ export const RAIL: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   railMenu: DRAWN.railMenu,
   railFoot: { sel: '[data-testid="control-rail"] > div:last-child [role="button"]', fit: "same" },
 };
-export interface Drawn { boxes: Partial<Record<RectName, Box>>; clip: Rect | null; texts: { combo: string; turn: string; note: string } }
+export interface Drawn { boxes: Partial<Record<RectName, Box>>; clip: Rect | null; texts: { combo: string; turn: string; note: string }; /** The score pill's words as the table's own `onLayout` reports them; none off a match. */ score: PillWords }
 
 /** Each rect as the union of what its selector matched; a scrolled hand as the part its window shows. */
 export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: string; fit: Fit }>>): Promise<Drawn> {
@@ -100,8 +101,11 @@ export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: s
     }
     const window = document.querySelector('[data-testid="hand-window"]');
     const c = window && getComputedStyle(window).overflowX !== "visible" ? window.getBoundingClientRect() : null;
+    const total = document.querySelector<HTMLElement>('[data-testid="score-pill-total"]');
+    const wide = (el: Element | null | undefined) => (el as HTMLElement).offsetWidth;
     return {
       boxes,
+      score: total ? { you: wide(total.previousElementSibling), total: wide(total), place: wide(total.nextElementSibling?.nextElementSibling) } : {},
       clip: c && { x: c.left, y: c.top, w: c.width, h: c.height },
       // An icon's glyph is a private-use character in the words; the scenes name the icon apart from them.
       texts: {

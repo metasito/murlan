@@ -875,6 +875,7 @@ export const sq: Record<keyof typeof en, string> = {
   "room.requestNotDelivered": "Kërkesa nuk arriti te serveri. Kontrollo lidhjen dhe provo sërish.",
   "room.inviteFriendsTitle": "Fto miq",
   "room.noFriendsOnline": "Asnjë mik online",
+  "room.friendsAllHere": "Miqtë e tu online janë tashmë në dhomë",
   "room.invite": "Fto",
   "room.inviteA11yLabel": "Fto {{username}}",
   "room.inviteSentA11yLabel": "Ftesa iu dërgua {{username}}",
