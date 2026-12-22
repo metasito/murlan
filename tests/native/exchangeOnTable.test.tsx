@@ -165,7 +165,7 @@ describe('the winner picks from their own hand', () => {
     const giveable = new Set(getValidGivebackCards(WINNER_HAND, FROM_LOSER.id).map((c) => c.id));
 
     // The engine's own answer, not a rank range restated here: the fan's
-    // highlighting and `processExchangeChoice`'s validation must agree, and
+    // highlighting and `applyMove`'s validation must agree, and
     // they can only be made to agree by asking the same function.
     expect([...giveable].sort()).toEqual([FIVE.id, NINE.id].sort());
 

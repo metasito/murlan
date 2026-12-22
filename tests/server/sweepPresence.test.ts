@@ -110,6 +110,19 @@ test("a sweep disposes a finished table nobody is connected to, and keeps one so
   assert.equal(activeGames.has(ROOM), false);
 });
 
+test("a swept table's uncommitted round is committed before its row is deleted", async () => {
+  const { rt, journal } = recordingRuntime();
+  finishedTable();
+  activeGames.get(ROOM)!.pendingResults.push({ round: 1 } as never);
+
+  await sweepFinishedTables(rt);
+
+  assert.deepEqual(
+    journal.map((e) => (e.kind === "write" ? e.name : e.kind)),
+    ["applyPendingResults", "discardGame"]
+  );
+});
+
 test("a sweep with no finished table asks nobody, and disposes only the finished one among several", async () => {
   let asked = 0;
   const { rt, cluster } = recordingRuntime({

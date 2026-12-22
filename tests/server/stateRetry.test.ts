@@ -30,6 +30,19 @@ test("the retry sends the live table, not the state that missed", () => {
   );
 });
 
+test("each state a table sends names its room and is ordered after the last", () => {
+  const { rt, events } = recordingRuntime();
+  const game = onlineTable({ roomId: ROOM, seq: 4, playerMap: { 0: "ana" }, gameState: startRound(SEATS, "free_for_all") });
+
+  sendGameStateTo(rt, "ana", game);
+  sendGameStateTo(rt, "ana", game);
+
+  assert.deepEqual(
+    (events("game:state") as WireGameState[]).map(({ roomId, epoch, seq }) => ({ roomId, epoch, seq })),
+    [{ roomId: ROOM, epoch: 0, seq: 5 }, { roomId: ROOM, epoch: 0, seq: 6 }]
+  );
+});
+
 test("a table that ended before the retry sends nothing more", () => {
   const { rt, missAck, events } = recordingRuntime();
   const game = onlineTable({ roomId: ROOM, playerMap: { 0: "ana" }, gameState: startRound(SEATS, "free_for_all") });
