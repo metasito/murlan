@@ -29,9 +29,10 @@ export interface TableOutbox {
   /**
    * `game:state` to one account. If the ack does not come, `render(true)` is
    * called once more and its result sent; `null` sends nothing. A newer state
-   * for the same table replaces one still waiting to go.
+   * for the same table replaces one still waiting to go. `asked`: the client asked for the table,
+   * so the state leaves at once, over an unacknowledged one too.
    */
-  state(userId: string, render: (retrying: boolean) => OrderedGameState | null): void;
+  state(userId: string, render: (retrying: boolean) => OrderedGameState | null, asking?: { asked: boolean }): void;
 }
 
 /**

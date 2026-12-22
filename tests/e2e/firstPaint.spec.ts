@@ -47,6 +47,41 @@ test("once the app mounts the placeholder is gone", async ({ page, baseURL }) =>
   await expect(page.locator("#first-paint")).toBeHidden();
 });
 
+test("one copy of the logo is drawn, by the placeholder until home draws it", async ({ page, baseURL }) => {
+  await page.setViewportSize(PORTRAIT);
+  await page.addInitScript(() => {
+    const seen = ((window as unknown as { logoFrames: string[] }).logoFrames = []) as string[];
+    const drawn = (img: HTMLImageElement | null) => !!img && img.complete && img.naturalWidth > 0;
+    const look = () => {
+      const placeholder = document.querySelector<HTMLElement>("#first-paint");
+      const by = !placeholder ? "" : getComputedStyle(placeholder).display !== "none"
+        ? drawn(placeholder.querySelector("img")) && "placeholder"
+        : drawn(document.querySelector("#root [role=img] img")) && "home";
+      if (by !== "" && seen.at(-1) !== (by || "nobody")) seen.push(by || "nobody");
+      if (by !== "home") requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const asked: string[] = [];
+  page.on("request", (req) => {
+    if (/logo/i.test(new URL(req.url()).pathname)) asked.push(new URL(req.url()).pathname);
+  });
+  // A slow phone's order: the logo is in before the bundle runs.
+  await page.route(/\.js$/, async (route) => {
+    await page.waitForFunction(() => document.querySelector<HTMLImageElement>("#first-paint img")?.naturalWidth);
+    await route.continue();
+  });
+  await openApp(page, baseURL!);
+  const home = page.locator("#root [role=img] img").first();
+  await expect.poll(() => home.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  const src = await page.locator("#first-paint img").getAttribute("src");
+  expect(asked, "one request, for the placeholder's own file").toEqual([src]);
+  const frames = () => page.evaluate(() => (window as unknown as { logoFrames: string[] }).logoFrames);
+  await expect.poll(async () => (await frames()).at(-1)).toBe("home");
+  const drawnBy = await frames();
+  expect(drawnBy.slice(drawnBy.indexOf("placeholder")), "who drew the logo, frame by frame, once it was in").toEqual(["placeholder", "home"]);
+});
+
 for (const viewport of [PORTRAIT, { width: 844, height: 390 }]) {
   test(`the placeholder logo sits where home draws it at ${viewport.width}x${viewport.height}`, async ({ browser, baseURL }) => {
     const bare = await browser.newContext({ javaScriptEnabled: false, viewport });

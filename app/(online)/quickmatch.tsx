@@ -16,7 +16,7 @@ import { useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { LinearGradient } from "expo-linear-gradient";
 import { Colors, Font, FontSize, Gradient, IconOversized, IconSize, Motion, Radius, Shadow, Spacing, TopEdgeLight, Type } from '@/lib/theme';
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { MenuLayout, CONTENT_H_PAD } from "@/components/MenuLayout";
+import { MENU_WIDE_MAX_W, MenuLayout, CONTENT_H_PAD } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden, a11yState } from "@/lib/a11y";
@@ -150,12 +150,10 @@ export default function QuickmatchScreen() {
   if (phase === "selecting") {
     const hPad = insets.left + insets.right + 2 * CONTENT_H_PAD;
     const availW = W - hPad;
-    const cardW = isLandscape
-      ? Math.floor((availW - 3 * Spacing.cosy) / 4)
-      : Math.floor((Math.min(availW, GRID_MAX_W) - Spacing.cosy) / 2);
+    const cardW = Math.floor((Math.min(availW, GRID_MAX_W) - Spacing.cosy) / 2);
 
     return (
-      <MenuLayout scrollable={true} centered={false}>
+      <MenuLayout scrollable={true} centered={false} maxWidth={isLandscape ? MENU_WIDE_MAX_W : undefined}>
         <ScreenHeader title={t("quickmatch.title")} onBack={handleCancelHome} />
 
         <View style={styles.selectBody}>
@@ -163,14 +161,13 @@ export default function QuickmatchScreen() {
             {isLandscape ? t("quickmatch.subtitleShort") : t("quickmatch.subtitle")}
           </Text>
 
-          <View style={[styles.modeCardsRow, isLandscape && styles.modeCardsRowLandscape]}>
+          <View testID="quickmatch-modes" style={[styles.modeCardsRow, isLandscape && styles.modeCardsRowLandscape]}>
             {MODES.map((mode) => (
               <Pressable
                 key={`${mode.maxPlayers}-${mode.gameMode}`}
                 style={({ pressed }) => [
                   styles.modeCard,
-                  { width: cardW },
-                  isLandscape && styles.modeCardLandscape,
+                  isLandscape ? styles.modeCardLandscape : { width: cardW },
                   pressed && styles.modeCardPressed,
                 ]}
                 onPress={() => handleSelectMode(mode)}
@@ -294,7 +291,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     ...Shadow.dark,
   },
-  modeCardLandscape: { paddingVertical: Spacing.md, paddingHorizontal: Spacing.snug, gap: Spacing.xs },
+  modeCardLandscape: { flex: 1, paddingVertical: Spacing.md, paddingHorizontal: Spacing.snug, gap: Spacing.xs },
   modeCardPressed: { borderColor: Colors.goldStrong },
   modeCardLight: { ...TopEdgeLight },
   modeIconRow: {

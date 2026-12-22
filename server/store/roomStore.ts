@@ -5,7 +5,7 @@ import { users, rooms, roomPlayers, gameInvites, activeGames, activeGameSettled 
 import type { User, Room, RoomPlayer, RoomVisibility } from "../../shared/schema.ts";
 import { heldSeats, renumbering, seatForClaim, settleRelease, startRefusal } from "../game/seatAllocation.ts";
 import type { SeatHold, SeatInvite, SeatedPlayer, SeatingRoom } from "../game/seatAllocation.ts";
-import { randomCode } from "./codes.ts";
+import { generateRoomCode } from "./codes.ts";
 import { friendStore } from "./friendStore.ts";
 import { lockUsers } from "./userLock.ts";
 
@@ -144,12 +144,6 @@ async function lockForOnlySeat(tx: Tx, userId: string, targetRoomId: string | nu
 }
 
 const QUICK_MATCH_PAGE = 20;
-
-function generateRoomCode(): string {
-  // Cryptographically random and always exactly 6 characters — a live room
-  // code must not be guessable.
-  return randomCode(6);
-}
 
 const statusWrites = new Map<string, Promise<void>>();
 

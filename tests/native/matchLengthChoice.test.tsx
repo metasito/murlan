@@ -13,7 +13,7 @@ import { room } from './harness/wire';
 import { route } from './mocks/http';
 
 import { useGameTable } from '@/context/GameContext';
-import { firstTargetFor } from '@/lib/game/gameEngine';
+import { DEFAULT_MATCH_LENGTH, firstTargetFor } from '@/lib/game/gameEngine';
 import { en as locale } from '@/locales/en';
 
 jest.mock('expo-router', () => ({
@@ -58,6 +58,40 @@ describe('the room host', () => {
     await fireEvent.press(screen.getByRole('button', { name: locale['room.startGame'] }));
 
     expect(view.socket().sentAs('room:start')).toEqual([expect.objectContaining({ matchLength: 'short' })]);
+    await view.unmount();
+  });
+
+  const seated = (n: number) =>
+    ['host', 'b', 'c'].slice(0, n).map((userId, seatIndex) => ({ seatIndex, userId, username: userId }));
+  const matchmade = async (me: string, players: number) => {
+    route('GET', '/api/friends', { body: [] });
+    const view = await renderApp(<RoomScreen />, { user: { id: me, username: me }, online: true, connected: true });
+    await view.socket().deliver(
+      'room:state',
+      room({ hostUserId: 'host', visibility: 'public', autoStart: true, maxPlayers: 3, players: seated(players) })
+    );
+    return view;
+  };
+
+  it('is offered no format at a table that deals itself, and an early start plays the default', async () => {
+    const view = await matchmade('host', 2);
+    expect(screen.getByText(locale['room.lookingForPlayers'])).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toEqual([]);
+    expect(screen.queryByRole('switch', { name: locale['room.fillWithMatchmakingA11yLabel'] })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: locale['room.startGame'] }));
+    expect(view.socket().sentAs('room:start')).toEqual([expect.objectContaining({ matchLength: DEFAULT_MATCH_LENGTH })]);
+    await view.unmount();
+  });
+
+  it.each([
+    ['the only player at it', 'host', 1, 'room.lookingForPlayers'],
+    ['a guest while a seat is free', 'b', 2, 'room.lookingForPlayers'],
+    ['a guest once it is full', 'b', 3, 'room.tableFull'],
+  ] as const)('is not who a table that deals itself waits for: %s', async (_who, me, players, says) => {
+    const view = await matchmade(me, players);
+    expect(screen.getByTestId('room-waiting-for').props.children).toBe(locale[says]);
+    expect(screen.queryByText(locale['room.waitingForHost'])).toBeNull();
+    expect(screen.queryByRole('button', { name: locale['room.waitingForPlayers'] })).toBeNull();
     await view.unmount();
   });
 });

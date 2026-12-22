@@ -361,6 +361,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
 
   const roomRef = useRef<RoomState | null>(null);
   const gameStateRef = useRef<WireGameState | null>(null);
+  /** `matchState.over`, for the socket handlers. */
+  const matchOverRef = useRef(false);
   /** The last order applied for each table seen lately, so a table returned to keeps its own. */
   const stateOrderRef = useRef(new Map<string, StateOrder>());
   /** The order of the last `game:turn_deadline` taken: a state at or below it carries an older clock. */
@@ -419,6 +421,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     const left = gameStateRef.current?.roomId;
     if (left !== undefined) stateOrderRef.current.delete(left);
     gameStateRef.current = null;
+    matchOverRef.current = false;
     setRoom(null);
     setGameState(null);
     setMySeatIndex(-1);
@@ -652,6 +655,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       roundsPlayed?: number;
       scores: Record<string, number>;
     }) => {
+      matchOverRef.current = false;
       setMatchState({ ...INITIAL_MATCH, target, length, roundsPlayed: roundsPlayed ?? 0 });
       setCumulativeScores(scores);
       // No round has been played on this match yet, so nothing has been
@@ -680,6 +684,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         recorded,
       } = parsed.data;
       if (matchOver) rejoin.hold({ roomId: null });
+      matchOverRef.current = matchOver;
       // Kept whole and keyed by user id: this context has no identity of its
       // own, and the overlay that shows the number already knows whose it is.
       setRatingDeltas(ratingDeltas);
@@ -792,7 +797,10 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     };
 
     const onRejoinFailed = (data: RejoinRefusal) => {
-      if (rejoin.failed(data, () => abandonRejoin(data)) === "ended") abandonRejoin(data);
+      if (rejoin.failed(data, () => abandonRejoin(data)) !== "ended") return;
+      // A finished match has nothing left to come back to: its results stay until the player leaves them.
+      if (matchOverRef.current && seatLossRef.current === null) return rejoin.answered();
+      abandonRejoin(data);
     };
 
     // The room-wide announcement that the lobby is over. `game:state` is

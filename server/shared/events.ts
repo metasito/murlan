@@ -19,7 +19,7 @@ import type { EventContext, EventName } from "../../shared/events.ts";
 export const EVENT_RETENTION_DAYS = 90;
 
 /** Nothing on the dashboard reads further back than this. */
-export const FUNNEL_WINDOW_DAYS = 30;
+const FUNNEL_WINDOW_DAYS = 30;
 
 interface EventRow {
   name: EventName;

@@ -12,6 +12,7 @@ import { Colors, Font, Spacing, Radius, FontSize, Gradient, Motion, Shadow, TopE
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { useOwnedValue } from '@/lib/motion';
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
+import { uiFeedback, type TapHaptic } from "@/lib/device/feedback";
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 type Size = 'sm' | 'md' | 'lg';
@@ -31,6 +32,8 @@ interface MenuButtonProps {
   testID?: string;
   /** Working, with the label still shown: `loading` replaces it with a spinner. */
   busy?: boolean;
+  /** What a press feels like: a commit says `medium` or `success`; null where the press answers with its outcome's own. */
+  haptic?: TapHaptic | null;
   /** Why the button is disabled, shown under it and spoken as its hint while it is. */
   reason?: string;
 }
@@ -43,7 +46,7 @@ const PRESS_TRAVEL = 2;
 export function MenuButton({
   label, onPress, variant = 'primary', size = 'md',
   disabled, loading, icon, style, fullWidth = true,
-  accessibilityLabel, hint, testID, busy, reason,
+  accessibilityLabel, hint, testID, busy, reason, haptic = "light",
 }: MenuButtonProps) {
   const isDisabled = !!(disabled || loading);
   const dead = !!disabled && !loading;
@@ -69,7 +72,10 @@ export function MenuButton({
     >
       <Pressable
         testID={testID}
-        onPress={onPress}
+        onPress={(e) => {
+          if (haptic) uiFeedback(haptic);
+          onPress(e);
+        }}
         onPressIn={() => setPress(true)}
         onPressOut={() => setPress(false)}
         disabled={isDisabled}

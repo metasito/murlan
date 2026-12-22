@@ -35,7 +35,7 @@ test("a place the destination check refuses sends sign-in home, as before", () =
 });
 
 test("a join link keeps its code in view, and friends says why it is locked", () => {
-  assert.deepEqual(authReasonFor("/join/abcd"), { key: "auth.joinCodeKept", params: { code: "ABCD" } });
+  assert.deepEqual(authReasonFor("/join/abcdef"), { key: "auth.joinCodeKept", params: { code: "ABCDEF" } });
   assert.deepEqual(authReasonFor("/(online)"), { key: "home.lockedFriends" });
   assert.equal(authReasonFor("/(online)/quickmatch"), null);
   assert.equal(authReasonFor(undefined), null);

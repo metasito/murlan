@@ -103,7 +103,6 @@ export default function TutorialScreen() {
   const isLast = stepIndex === BEATS.length - 1;
 
   async function handleSkip() {
-    uiFeedback("light");
     // Nothing between the press and the navigation may be able to outlive it.
     // The resume marker is not read again until this screen is next opened, so
     // clearing it is started rather than waited on; the seen flag is awaited
@@ -116,7 +115,6 @@ export default function TutorialScreen() {
 
   function goBack() {
     if (stepIndex > 0) {
-      uiFeedback("selection");
       setStepIndex((i) => i - 1);
     } else {
       leaveScreen();
@@ -125,12 +123,10 @@ export default function TutorialScreen() {
 
   async function goNext() {
     if (isLast) {
-      uiFeedback("success");
       await clearProgress();
       router.replace({ pathname: "/lobby", params: { mode: "bot" } });
       return;
     }
-    uiFeedback("selection");
     setStepIndex((i) => i + 1);
   }
 
@@ -279,6 +275,7 @@ export default function TutorialScreen() {
               label={t("tutorial.pass")}
               variant="secondary"
               onPress={() => submitPass(beat)}
+              haptic={null}
               icon={<Ionicons name="hand-left-outline" size={IconSize.m} color={Colors.gold} />}
             />
           )}
@@ -286,6 +283,7 @@ export default function TutorialScreen() {
             <MenuButton
               label={t("tutorial.playCombination")}
               onPress={() => submitPlay(beat)}
+              haptic={null}
               disabled={!canPlay}
               icon={<Ionicons name="play" size={IconSize.m} color={Colors.bg} />}
             />
@@ -338,6 +336,7 @@ export default function TutorialScreen() {
           <MenuButton
             label={t("tutorial.giveback")}
             onPress={() => submitExchange(beat)}
+            haptic={null}
             disabled={selectedIds.size === 0}
             icon={<Ionicons name="swap-horizontal" size={IconSize.m} color={Colors.bg} />}
           />
@@ -362,6 +361,7 @@ export default function TutorialScreen() {
           <MenuButton
             label={beat.cta}
             onPress={goNext}
+            haptic={isLast ? "success" : "light"}
             icon={<Ionicons name={beat.kind === "complete" ? "game-controller" : "arrow-forward"} size={IconSize.m} color={Colors.bg} />}
           />
         )}

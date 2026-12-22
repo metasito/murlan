@@ -183,3 +183,29 @@ describe('back on the waiting room', () => {
     }
   });
 });
+
+describe('the room of a match already running', () => {
+  it.each([
+    ['its host, mid-round', 'in_progress', true],
+    ['a guest, mid-round', 'in_progress', false],
+    ['a guest, between rounds', 'finished', false],
+  ] as const)('takes %s to the table, and waits for no host', async (_who, status, hosting) => {
+    const view = await mount();
+    const me = `host${accounts}`;
+    const players = [
+      { seatIndex: 0, userId: me, username: 'Ana' },
+      { seatIndex: 1, userId: 'b', username: 'Besi' },
+    ];
+    await view.socket().deliver('room:state', room({ hostUserId: hosting ? me : 'b', status, players }));
+
+    expect(screen.getByText(locale['room.toTheTable'])).toBeTruthy();
+    expect(screen.queryByText(locale['room.waitingForHost'])).toBeNull();
+    expect(screen.queryByRole('button', { name: START })).toBeNull();
+
+    await act(async () => mockGuard.onPrevented!(POP));
+    expect(screen.getByText(locale['onlineGame.quitConfirmBody'])).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(locale['onlineGame.quitConfirmConfirm']));
+    expect(left(view)).toBe(1);
+    await view.unmount();
+  });
+});

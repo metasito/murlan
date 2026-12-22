@@ -726,7 +726,7 @@ export const en = {
   "rules.faq.q16": "How does the table move on online?",
   "rules.faq.a16": "Online, the table moves on together:\n\n• After a round, every player taps Next round, and the next round is dealt once everyone is ready\n• After a match, New match works the same way\n• The board counts in real time how many are ready (e.g. 2/4 ready)\n• You can leave at any time from the table's settings, or with Home on the results board\n\nPoints add up from round to round, and the first player (or team) to reach the match target wins it – see \"How are points calculated?\" for the targets.",
   "rules.faq.q17": "How do the bots play?",
-  "rules.faq.a17": "Every bot plays at one of three difficulty levels:\n• Luan (Easy): impulsive and unpredictable\n• Besnik (Normal): contests every trick\n• Gent (Hard): ruthless, lets nothing through\nDifficulty decides how hard a bot contests a trick, and when it gives one up. Gent holds a 2, a Joker or a bomb back for when nothing ordinary is left to play; Luan and Besnik spend one when their style says to press. Difficulty never changes which combinations are legal.",
+  "rules.faq.a17": "Every bot plays at one of three difficulty levels:\n• Luan (Easy): impulsive and unpredictable\n• Besnik (Normal): contests every trick\n• Gent (Hard): ruthless, lets nothing through\nDifficulty decides how hard a bot contests a trick, and when it gives one up. Gent holds a 2, a Joker or a bomb back for when nothing ordinary is left to play or an opponent is on their last card; Luan and Besnik spend one when their style says to press. Difficulty never changes which combinations are legal.",
   "rules.faq.q18": "Does the round end as soon as I finish my cards?",
   "rules.faq.a18": "No. If there are other players, the round continues among them, and you wait for them to finish. The finishing order shows at the end of the round (1st, 2nd, 3rd, 4th).",
 
@@ -887,6 +887,9 @@ export const en = {
   "room.startGame": "Start match",
   "room.startNeedsPlayers": "Wait for more players to join before starting",
   "room.waitingForHost": "Waiting for the host to start the match…",
+  "room.toTheTable": "Taking you to the table…",
+  "room.lookingForPlayers": "Looking for players. The match starts by itself when the table is full.",
+  "room.tableFull": "The table is full. The match is about to start.",
   "room.leaveConfirmTitle": "Leave the room",
   "room.leaveConfirmBody": "Are you sure you want to leave the room?",
   "room.leaveConfirmConfirm": "Leave",

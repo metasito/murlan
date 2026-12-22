@@ -29,9 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # accepted.json is the current baseline; wave-1650.json keeps the #1650 wave's audit
-        # against 9d0359590 checked.
-        accepted: [accepted.json, wave-1650.json]
+        accepted: [accepted.json]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

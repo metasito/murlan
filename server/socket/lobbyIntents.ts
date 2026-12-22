@@ -60,7 +60,7 @@ export interface LobbyPort {
 type SeatClaimReason = Extract<SeatClaim, { ok: false }>["reason"];
 
 /** Why a seat claim was refused, as the code the client localises. */
-export const SEAT_CLAIM_REFUSAL = {
+const SEAT_CLAIM_REFUSAL = {
   no_room: "ROOM_NOT_FOUND",
   not_waiting: "GAME_ALREADY_STARTED",
   full: "ROOM_FULL",

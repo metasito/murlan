@@ -13,7 +13,7 @@ import { SectionLabel } from "@/components/SectionLabel";
 import { guardsRoomBack } from "@/context/onlineRouting";
 import { useBackGuard } from "@/lib/useBackGuard";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
-import { useIsLandscape } from "@/lib/device/orientation";
+import { useIsLandscape, useOrientedWindow } from "@/lib/device/orientation";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -41,7 +41,9 @@ import { isContestedTable } from "@/lib/game/contestedTable";
 import { DEFAULT_BOT_PERSONALITY, botBlurbKey } from "@/lib/game/botPersonalities";
 import type { BotPersonalityId } from "@/lib/game/botPersonalities";
 import { DifficultyLadder } from "@/components/DifficultyLadder";
-import { MenuLayout } from "@/components/MenuLayout";
+import { MENU_WIDE_MAX_W, MenuLayout } from "@/components/MenuLayout";
+import { BackdropFade } from "@/components/BackdropFade";
+import { useMoreBelow } from "@/components/useMoreBelow";
 import { MenuButton } from "@/components/MenuButton";
 import { Toggle } from "@/components/Toggle";
 import { RoomKindNote } from "@/components/RoomKindNote";
@@ -66,6 +68,8 @@ const COPIED_FOR_MS = 1200;
 export const BOTS_OFFERED_AFTER_MS = 30_000;
 
 const LANDSCAPE_LEFT_W = 240;
+const SCROLL_FADE_H = Spacing.lg;
+const LANDSCAPE_LEFT_ROOMY_W = 320;
 
 /** One second, as the countdown's step and as its ms-to-seconds divisor. */
 const COUNTDOWN_TICK_MS = 1_000;
@@ -123,10 +127,7 @@ function BotFillControls({
           </View>
           <Toggle
             value={fillWithBots}
-            onValueChange={(value) => {
-              onToggleFillWithBots(value);
-              uiFeedback("selection");
-            }}
+            onValueChange={onToggleFillWithBots}
             a11yLabel={t("room.fillWithBotsA11yLabel")}
             a11yHint={t("room.fillWithBotsA11yHint")}
           />
@@ -172,10 +173,7 @@ function MatchmakingToggle({
         </View>
         <Toggle
           value={open}
-          onValueChange={(value) => {
-            onChange(value);
-            uiFeedback("selection");
-          }}
+          onValueChange={onChange}
           a11yLabel={t("room.fillWithMatchmakingA11yLabel")}
           a11yHint={t("room.fillWithMatchmakingA11yHint")}
           disabled={disabled}
@@ -190,16 +188,18 @@ function MatchLengthControls({
   value,
   onChange,
   seats,
+  inRail,
 }: {
   value: MatchLength;
   onChange: (length: MatchLength) => void;
   seats: number;
+  inRail: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <View style={formatStyles.section}>
       <SectionLabel>{t("room.formatLabel")}</SectionLabel>
-      <MatchLengthPicker value={value} onChange={onChange} seats={seats} />
+      <MatchLengthPicker value={value} onChange={onChange} seats={seats} twoColumns={!inRail} oneColumn={inRail} />
     </View>
   );
 }
@@ -347,6 +347,10 @@ export default function RoomScreen() {
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
   const isLandscape = useIsLandscape();
+  const roomy = useOrientedWindow().width > MENU_WIDE_MAX_W;
+  const { hasMore, scroller } = useMoreBelow(SCROLL_FADE_H);
+  // Read `finished` between the rounds of a running match too, so only a waiting room is a lobby.
+  const underway = room !== null && room.status !== "waiting";
 
   useEffect(() => {
     if (error) {
@@ -357,16 +361,16 @@ export default function RoomScreen() {
 
   const handleLeave = useCallback(() => {
     setConfirming({
-      title: t("room.leaveConfirmTitle"),
-      body: t("room.leaveConfirmBody"),
+      title: t(underway ? "onlineGame.quitConfirmTitle" : "room.leaveConfirmTitle"),
+      body: t(underway ? "onlineGame.quitConfirmBody" : "room.leaveConfirmBody"),
       cancelLabel: t("common.cancel"),
-      confirmLabel: t("room.leaveConfirmConfirm"),
+      confirmLabel: t(underway ? "onlineGame.quitConfirmConfirm" : "room.leaveConfirmConfirm"),
       destructive: true,
       onConfirm: () => {
         leaveRoom();
       },
     });
-  }, [t, leaveRoom]);
+  }, [t, leaveRoom, underway]);
 
   const guardsBack = guardsRoomBack({ roomId: room?.roomId ?? null, hasGame, isSpectator, rejoinFailed });
   useBackGuard(guardsBack, handleLeave);
@@ -390,7 +394,8 @@ export default function RoomScreen() {
   // reached for.
   const hostIsWaiting = isHost && room.status === "waiting" && hasEmptySeats;
   const showBotFillControls = hostIsWaiting && botsOffered;
-  const showMatchmakingToggle = hostIsWaiting;
+  const dealsItself = room.autoStart === true;
+  const showMatchmakingToggle = hostIsWaiting && !dealsItself;
 
   // The button's face is the only feedback there is: nothing else on the
   // screen changes when the code reaches the clipboard, and the haptic below
@@ -438,14 +443,13 @@ export default function RoomScreen() {
 
   function handleStart() {
     if (!canStart) return;
-    uiFeedback("medium");
     startGame({ fillWithBots, botPersonality, matchLength });
   }
 
   const playerUserIds = room.players.map((p) => p.userId);
 
-  const formatControls = isHost && room.status === "waiting" ? (
-    <MatchLengthControls value={matchLength} onChange={setMatchLength} seats={maxSeats} />
+  const formatControls = isHost && !underway && !dealsItself ? (
+    <MatchLengthControls value={matchLength} onChange={setMatchLength} seats={maxSeats} inRail={isLandscape} />
   ) : null;
 
   const matchmakingControls = showMatchmakingToggle ? (
@@ -468,7 +472,15 @@ export default function RoomScreen() {
     hostIsWaiting && <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} />
   );
 
-  const StartButton = isHost ? (
+  const waitingFor = underway
+    ? t("room.toTheTable")
+    : dealsItself
+      ? t(hasEmptySeats ? "room.lookingForPlayers" : "room.tableFull")
+      : isHost
+        ? null
+        : t("room.waitingForHost");
+
+  const startButton = isHost && !underway && (canStart || !dealsItself) ? (
     <MenuButton
       label={
         teamsNeedFour
@@ -478,16 +490,24 @@ export default function RoomScreen() {
             : t("room.startGame")
       }
       onPress={handleStart}
+      haptic="medium"
       disabled={!canStart}
       reason={isLandscape ? undefined : notEnoughPlayers ? t("room.startNeedsPlayers") : !connected ? t("onlineLobby.connecting") : undefined}
       size={isLandscape ? "sm" : "md"}
       icon={<Ionicons name="play-circle" size={IconSize.l} color={canStart ? Colors.bgCard : Colors.textMuted} />}
     />
-  ) : (
-    <View style={styles.waitingHost}>
-      <Ionicons name="time-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
-      <Text style={styles.waitingText}>{t("room.waitingForHost")}</Text>
-    </View>
+  ) : null;
+
+  const foot = (
+    <>
+      {waitingFor && (
+        <View style={styles.waiting}>
+          <Ionicons name="time-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
+          <Text testID="room-waiting-for" style={styles.waitingText}>{waitingFor}</Text>
+        </View>
+      )}
+      {startButton}
+    </>
   );
 
   // Built once and placed by each orientation, rather than written out in
@@ -564,37 +584,40 @@ export default function RoomScreen() {
 
   if (isLandscape) {
     return (
-      <MenuLayout scrollable={false} centered={false} maxWidth={null} style={{ paddingBottom: 0 }}>
+      <MenuLayout scrollable={false} centered={false} maxWidth={MENU_WIDE_MAX_W} style={{ paddingBottom: 0 }}>
         <ScreenHeader
           title={t("room.title")}
           onBack={handleLeave}
           backLabel={t("room.leaveA11yLabel")}
         />
 
-        <View style={styles.landscapeBody}>
+        <View testID="room-body" style={styles.landscapeBody}>
           {/* LEFT: code card, mode pill, start button */}
-          <View style={styles.landscapeLeft}>
+          <View style={[styles.landscapeLeft, roomy && styles.landscapeLeftRoomy]}>
             {/* Scrolls rather than overflows: at phone-landscape heights the
                 code card, mode pill, format picker and bot controls together
                 exceed the column, and without this they ran underneath the
                 start button instead of being reachable. */}
-            <ScrollView
-              style={styles.landscapeLeftScroll}
-              contentContainerStyle={styles.landscapeLeftScrollContent}
-              showsVerticalScrollIndicator={false}
-            >
-              {connectionStatus}
-              {codeCard}
+            <View style={styles.landscapeLeftScroll}>
+              <ScrollView
+                contentContainerStyle={styles.landscapeLeftScrollContent}
+                showsVerticalScrollIndicator={false}
+                {...scroller}
+              >
+                {connectionStatus}
+                {codeCard}
 
-              {modePill}
+                {modePill}
 
-              {formatControls}
-              {matchmakingControls}
-              {botFillControls}
-            </ScrollView>
+                {formatControls}
+                {matchmakingControls}
+                {botFillControls}
+              </ScrollView>
+              {hasMore && <BackdropFade testID="room-more-below" style={styles.scrollFade} />}
+            </View>
 
             <View style={styles.landscapeFooter}>
-              {StartButton}
+              {foot}
             </View>
           </View>
 
@@ -637,6 +660,7 @@ export default function RoomScreen() {
           style={styles.portraitBody}
           contentContainerStyle={styles.portraitScroll}
           showsVerticalScrollIndicator={false}
+          {...scroller}
         >
           {connectionStatus}
           {codeCard}
@@ -662,17 +686,10 @@ export default function RoomScreen() {
             />
           )}
         </ScrollView>
-        {/* The column ends at a pinned footer, and with no indicator a list cut
-            there reads as finished: the same fade `MenuLayout` draws. */}
-        <LinearGradient
-          colors={[Colors.bgClear, Colors.bg]}
-          style={styles.scrollFade}
-          pointerEvents="none"
-          {...a11yHidden()}
-        />
+        {hasMore && <BackdropFade testID="room-more-below" style={styles.scrollFade} />}
       </View>
 
-      <View style={styles.footer}>{StartButton}</View>
+      <View style={styles.footer}>{foot}</View>
 
       <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
     </MenuLayout>
@@ -747,6 +764,7 @@ const styles = StyleSheet.create({
     paddingLeft: Spacing.cosy,
     paddingRight: Spacing.cosy,
   },
+  landscapeLeftRoomy: { width: LANDSCAPE_LEFT_ROOMY_W },
   landscapeLeftScroll: { flex: 1 },
   landscapeLeftScrollContent: { gap: Spacing.sm },
   landscapeDivider: {
@@ -830,14 +848,14 @@ const styles = StyleSheet.create({
 
   portraitBody: { flex: 1 },
   portraitScroll: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.md, paddingBottom: Spacing.lg, gap: Spacing.cosy },
-  scrollFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: Spacing.lg },
+  scrollFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: SCROLL_FADE_H },
   footer: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.sm, paddingBottom: Spacing.xs, gap: Spacing.xs },
-  waitingHost: {
+  waiting: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.snug,
     paddingVertical: Spacing.snug,
   },
-  waitingText: { ...Type.body, color: Colors.textMuted },
+  waitingText: { ...Type.body, color: Colors.textMuted, flexShrink: 1 },
 });
