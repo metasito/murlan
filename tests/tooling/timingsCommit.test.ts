@@ -4,29 +4,25 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { committersIn, keepsReport, MEASURED, timingsCommitters, WEEKLY_REPORT } from "../helpers/timingsCommit.ts";
+import { MEASURED, timingsCommitters, WEEKLY_REPORT } from "../helpers/timingsCommit.ts";
 import { loadWorkflow, step } from "../helpers/workflow.ts";
 
 const ci = loadWorkflow("ci.yml");
 const workflow = loadWorkflow("e2e-timings.yml");
 
-test("one place commits the weekly timings: ci.yml, or e2e-timings.yml from the report ci.yml keeps", () => {
-  const inCi = committersIn("ci.yml", ci);
-  assert.equal(inCi.length > 0, !keepsReport(ci), inCi.length > 0 ? "both would commit" : "neither would commit");
-  assert.deepEqual(timingsCommitters().map((c) => `${c.file}:${c.id}`).sort(), [...inCi.map(() => "ci.yml:browser-report"), "e2e-timings.yml:commit"]);
+test("one place commits the weekly timings: e2e-timings.yml, from the report ci.yml keeps", () => {
+  assert.deepEqual(timingsCommitters().map((c) => `${c.file}:${c.id}`), ["e2e-timings.yml:commit"]);
 });
 
 test("ci.yml keeps a report only from a green weekly run, and e2e-timings.yml reads that one", () => {
   const report = ci.jobs["browser-report"];
   const uploads = Object.values(ci.jobs).flatMap((j) => (j.steps ?? []).filter((s) => s.with?.name === WEEKLY_REPORT));
-  if (keepsReport(ci)) {
-    assert.equal(report.env?.KEEP_REPORT, MEASURED);
-    const [first, again] = uploads;
-    assert.equal(uploads.length, 2);
-    assert.equal(first.if, "${{ env.KEEP_REPORT == 'true' }}");
-    assert.equal(again.if, `\${{ !cancelled() && steps.${first.id}.outcome == 'failure' }}`);
-    for (const s of uploads) assert.equal(s.with?.path, "merged-report.json");
-  }
+  assert.equal(report.env?.KEEP_REPORT, MEASURED);
+  const [first, again] = uploads;
+  assert.equal(uploads.length, 2);
+  assert.equal(first.if, "${{ env.KEEP_REPORT == 'true' }}");
+  assert.equal(again.if, `\${{ !cancelled() && steps.${first.id}.outcome == 'failure' }}`);
+  for (const s of uploads) assert.equal(s.with?.path, "merged-report.json");
   assert.match(step(workflow.jobs.commit, "report").run ?? "", new RegExp(`/actions/runs/\\$RUN/artifacts\\?name=${WEEKLY_REPORT}"`));
   assert.match(step(workflow.jobs.commit, "Fetch the merged report").run ?? "", new RegExp(`^gh run download "\\$RUN" --name ${WEEKLY_REPORT} --dir "\\$RUNNER_TEMP/report"$`));
 });
