@@ -221,13 +221,13 @@ export const ticketLimiter = routeLimiter({
 // Both failure paths call this so the rollback isn't duplicated.
 async function rollbackRegistration(req: Request, userId: string, res: Response) {
   await deleteUser(userId).catch((cleanupErr) =>
-    logger.error({ cleanupErr, userId }, "Failed to roll back orphaned registration")
+    logger.error({ err: cleanupErr, userId }, "Failed to roll back orphaned registration")
   );
   // express-session retries the save at `res.end` for as long as a session is
   // attached, and the save is what just failed.
   await new Promise<void>((resolve) =>
     req.session.destroy((destroyErr) => {
-      if (destroyErr) logger.error({ destroyErr, userId }, "Failed to drop the session after a failed registration");
+      if (destroyErr) logger.error({ err: destroyErr, userId }, "Failed to drop the session after a failed registration");
       resolve();
     })
   );

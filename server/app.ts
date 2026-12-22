@@ -29,12 +29,6 @@ import { createHash } from "node:crypto";
 import * as fs from "fs";
 import * as path from "path";
 
-declare module "http" {
-  interface IncomingMessage {
-    rawBody: unknown;
-  }
-}
-
 // Against this module, not the working directory: app.ts sits one folder below the repository
 // root exactly as the bundle `server_dist/index.mjs` does, so one relative path finds docs/
 // from source and from the build (tests/server/legalPages.test.ts pins the depths).
@@ -108,9 +102,7 @@ function setupCors(app: express.Application) {
 }
 
 function setupBodyParsing(app: express.Application) {
-  app.use(
-    express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } })
-  );
+  app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
 }
 
