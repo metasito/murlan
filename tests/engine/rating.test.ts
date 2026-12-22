@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
   PROVISIONAL_ROUNDS,
   START_RATING,
-  countsForLadder,
+  rankedAmong,
   expectedScore,
   formatSeason,
   kFactor,
@@ -15,6 +15,7 @@ import {
   seasonKey,
   seedRating,
   type RatedSeat,
+  type FriendPair,
 } from "../../lib/game/rating.ts";
 
 const seat = (userId: string, placement: number, rating = START_RATING, rounds = 30): RatedSeat => ({
@@ -319,12 +320,20 @@ test("a tie on the remainder goes to the lower user id, not to the better place"
   assert.equal(sum(lowerLost), 0);
 });
 
-test("only a free-for-all quick match with a person in every seat counts", () => {
-  const counted = { matchmade: true, gameMode: "free_for_all", bots: 0 } as const;
-  assert.equal(countsForLadder(counted), true);
-  assert.equal(countsForLadder({ ...counted, matchmade: false }), false);
-  assert.equal(countsForLadder({ ...counted, gameMode: "teams" }), false);
-  assert.equal(countsForLadder({ ...counted, bots: 1 }), false);
+test("the players told a match counts for them are the ones it then rates", () => {
+  const ids = ["a", "b", "c", "d"];
+  const pairs = ids.flatMap((x, i) => ids.slice(i + 1).map((y): FriendPair => [x, y]));
+  const seen = new Set<number>();
+  for (let n = 1; n <= ids.length; n++) {
+    for (let mask = 0; mask < 1 << pairs.length; mask++) {
+      const friends = pairs.filter((_, i) => mask & (1 << i)).map(([x, y], i): FriendPair => (i % 2 ? [y, x] : [x, y]));
+      const seated = ids.slice(0, n);
+      const ranked = rankedAmong(seated, friends);
+      assert.deepEqual([...ratingDeltas(seated.map((id, i) => seat(id, i + 1, 1000, 12)), friends).keys()], ranked);
+      seen.add(ranked.length);
+    }
+  }
+  assert.deepEqual([...seen].sort(), [0, 2, 3, 4]);
 });
 
 test("two friends alone at a table move nothing, and neither is rated", () => {

@@ -268,11 +268,7 @@ export async function quickmatchIntent(
 
   for await (const roomId of port.store.findQuickMatchCandidates({ userId: port.userId, gameMode, maxPlayers })) {
     const claim = await claimOnlySeat(port, () =>
-      port.store.claimRoomSeat(roomId, port.userId, port.seatHoldMs(), {
-        requirePublic: true,
-        requireOccupied: true,
-        avoidBlocked: true,
-      })
+      port.store.claimRoomSeat(roomId, port.userId, port.seatHoldMs(), { matchmaking: true })
     );
     if (!claim.ok) {
       if (claim.reason === "seated_live") return refuseClaim(claim);

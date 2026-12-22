@@ -2,7 +2,6 @@
 // screens' bundle; loads under `node --test` — docs/agents/checks.md, "Node's TypeScript loader".
 import type { TranslationKey } from "../../shared/i18n.ts";
 import { isBotSeatKey } from "./botSeat.ts";
-import type { GameMode } from "./gameEngine.ts";
 //
 // Every constant here carries its own reasoning; the two that are conventions
 // rather than measurements (SEASON_CARRY, the K tiers) say so.
@@ -13,12 +12,15 @@ export type FriendPair = [string, string];
 /** What a match's results count for on the ladder, settled when it is dealt; null where it counts for nothing. */
 export type LadderTerms = { friends: FriendPair[] } | null;
 
-/**
- * Whether a match counts for the ladder. `matchmade` is `rooms.auto_start`, which alone does not
- * mean a person in every seat: a quick match's host may start it early with bots.
- */
-export function countsForLadder(deal: { matchmade: boolean; gameMode: GameMode; bots: number }): boolean {
-  return deal.matchmade && deal.gameMode === "free_for_all" && deal.bots === 0;
+function strangersOf<S extends { userId: string }>(userId: string, seats: readonly S[], friends: readonly FriendPair[]): S[] {
+  const befriended = (id: string) => friends.some(([a, b]) => (a === userId && b === id) || (b === userId && a === id));
+  return seats.filter((other) => other.userId !== userId && !befriended(other.userId));
+}
+
+/** Those of `userIds` with a stranger to play, the only ones `ratingDeltas` rates. */
+export function rankedAmong(userIds: readonly string[], friends: readonly FriendPair[]): string[] {
+  const seats = userIds.map((userId) => ({ userId }));
+  return userIds.filter((userId) => strangersOf(userId, seats, friends).length > 0);
 }
 
 /** Where an unrated player starts, and the centre a season's soft reset pulls toward. */
@@ -141,10 +143,9 @@ export function ratingDeltas(seats: RatedSeat[], friends: readonly FriendPair[] 
   if (n < 2) return out;
 
   const pairs = (n * (n - 1)) / 2;
-  const befriended = (a: string, b: string) => friends.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
 
   const exact = seats.flatMap((seat) => {
-    const strangers = seats.filter((other) => other.userId !== seat.userId && !befriended(seat.userId, other.userId));
+    const strangers = strangersOf(seat.userId, seats, friends);
     if (strangers.length === 0) return [];
     const actual = strangers.filter((other) => other.placement > seat.placement).length / pairs;
     const expected = strangers.reduce((total, other) => total + expectedScore(seat.rating, other.rating), 0);

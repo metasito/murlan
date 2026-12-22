@@ -229,7 +229,7 @@ export async function startMatchAction(
     // once a `room:state` says `in_progress`, and without it `game:rejoin` has
     // nothing to ask about. This is a room broadcast, so it does not depend on
     // resolving any one player.
-    rt.out.room(roomId).emit("room:state", await roomStatePayload(closed.room, players));
+    rt.out.room(roomId).emit("room:state", await roomStatePayload(closed.room, players, newGame));
 
     await dealRound(rt, newGame, newGame.gameState);
     logger.info(

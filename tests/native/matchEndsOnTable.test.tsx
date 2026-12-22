@@ -20,7 +20,7 @@ import { StyleSheet } from 'react-native';
 import { aThreePlayed, state } from '../support/game';
 import { useGameTable } from '@/context/GameContext';
 import { offlineSave, renderAppHook } from './harness/renderApp';
-import { roundOver, wire } from './harness/wire';
+import { room, roundOver, wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
 
 const seat = (i: number): Player => ({ id: `player_${i}`, name: ['Ana', 'Luan', 'Erion', 'Besa'][i], hand: [], type: i === 0 ? 'human' : 'bot' });
@@ -343,6 +343,27 @@ describe('the viewer rating under the winner', () => {
     expect(screen.getByText(t('room.botsUnrecordedNote'), HIDDEN)).toBeTruthy();
     expect(screen.queryByTestId('match-rating-delta', HIDDEN)).toBeNull();
     expect(spoken()).toContain(t('room.botsUnrecordedNote'));
+    await view.unmount();
+  });
+
+  it.each([
+    ['a quick match that does not count for them', { autoStart: true }, ['luan'], lastRound({}), 'matchBoard.notRanked'],
+    ['one that counts, its results still to be written', { autoStart: true }, ['alice', 'luan'], lastRound({}), null],
+    ['one whose server does not say', { autoStart: true }, undefined, lastRound({}), null],
+    ['a room a player opened', { autoStart: false }, [], lastRound({}), null],
+    ['one that does not count and was not recorded either', { autoStart: true }, [], lastRound({ recorded: false }), 'room.botsUnrecordedNote'],
+  ] as const)('says of %s only what holds', async (_, over, rankedFor, round, key) => {
+    const view = await mount('online', { scored: false });
+    // The lobby promised otherwise: what the match was dealt on is what stands.
+    await live.deliver('room:state', room({ status: 'in_progress', rankedFor: rankedFor && ['alice', 'luan'], ...over }));
+    await live.deliver('game:match_state', { target: 21, length: 'match', roundsPlayed: 0, scores: {}, rankedFor: rankedFor && [...rankedFor] });
+    await live.deliver('room:state', room({ status: 'in_progress', ...over }));
+    await live.deliver('game:round_over', round);
+    await advance(board + settled);
+    const notes = ['matchBoard.notRanked', 'room.botsUnrecordedNote'] as const;
+    expect(notes.filter((note) => screen.queryByText(t(note), HIDDEN))).toEqual(key ? [key] : []);
+    expect(notes.filter((note) => spoken().includes(t(note)))).toEqual(key ? [key] : []);
+    expect(screen.queryByTestId('match-rating-delta', HIDDEN)).toBeNull();
     await view.unmount();
   });
 

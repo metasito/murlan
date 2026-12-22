@@ -25,8 +25,8 @@ export async function makeClients(server: TestServer, usernames: string[]): Prom
 }
 
 /**
- * clients[0] opens the room, everyone else joins in order. Returns the room state after the last join.
- * Only a room opened by `room:quickmatch` counts for the ladder.
+ * clients[0] opens the room, everyone else takes a seat in order. Returns the room state after the last.
+ * With `room:quickmatch` every guest is matched into it too, the only table that counts for the ladder.
  */
 export async function setUpRoom(
   clients: Client[],
@@ -40,8 +40,11 @@ export async function setUpRoom(
   let state = await created;
   for (const guest of clients.slice(1)) {
     const joined = waitFor(guest.socket, "room:state");
-    guest.socket.emit("room:join", { code: state.code });
+    if (openedBy === "room:quickmatch") guest.socket.emit("room:quickmatch", { gameMode, maxPlayers });
+    else guest.socket.emit("room:join", { code: state.code });
+    const { code } = state;
     state = await joined;
+    assert.equal(state.code, code, "a guest was seated at another table");
   }
   return state;
 }

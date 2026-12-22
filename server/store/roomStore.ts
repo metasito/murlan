@@ -329,23 +329,27 @@ export const roomStore = {
    *
    * Under a row lock on the room, so two simultaneous joins
    * cannot race into the same seat — and so the invites the hold is read from
-   * cannot change between the read and the insert. Quick-match's own filters
-   * are asked again here, because its candidate list was read without the lock;
-   * so is its block check, which two blocked players arriving together would
-   * otherwise both pass.
+   * cannot change between the read and the insert. With `matchmaking`, quick-match's
+   * own filters are asked again here, because its candidate list was read without
+   * the lock; so is its block check, which two blocked players arriving together
+   * would otherwise both pass.
+   *
+   * Any other claim marks the room `joinedByCode`, and so does matchmaking for a
+   * player it holds an invite for: a hold keeps strangers out, which would make a
+   * friend's landing there certain.
    */
   async claimRoomSeat(
     roomId: string,
     userId: string,
     holdMs: number,
-    opts: { requirePublic?: boolean; requireOccupied?: boolean; avoidBlocked?: boolean } = {}
+    { matchmaking = false }: { matchmaking?: boolean } = {}
   ): Promise<SeatClaim> {
     return transaction(async (tx): Promise<SeatClaim> => {
       const seat = await lockForOnlySeat(tx, userId, roomId);
       const room = seat.target;
       if (!room) return { ok: false, reason: "no_room" };
       if (room.status !== "waiting") return { ok: false, reason: "not_waiting" };
-      if (opts.requirePublic && room.visibility !== "public") return { ok: false, reason: "not_public" };
+      if (matchmaking && room.visibility !== "public") return { ok: false, reason: "not_public" };
 
       const seated = await tx
         .select()
@@ -355,9 +359,9 @@ export const roomStore = {
       if (seated.some((p) => p.userId === userId))
         return { ok: false, reason: "already_joined", room };
       if (seat.live) return { ok: false, reason: "seated_live", room: seat.live };
-      if (opts.requireOccupied && seated.length === 0) return { ok: false, reason: "empty" };
+      if (matchmaking && seated.length === 0) return { ok: false, reason: "empty" };
       if (seated.length >= room.maxPlayers) return { ok: false, reason: "full" };
-      if (opts.avoidBlocked && (await friendStore.blockedAmong(userId, seated.map((p) => p.userId), tx)))
+      if (matchmaking && (await friendStore.blockedAmong(userId, seated.map((p) => p.userId), tx)))
         return { ok: false, reason: "blocked" };
 
       const invites = await tx
@@ -381,7 +385,11 @@ export const roomStore = {
       if (seatIndex === null) return { ok: false, reason: "held" };
 
       await tx.insert(roomPlayers).values({ roomId, userId, seatIndex });
-      return { ok: true, seatIndex, room, released: await seat.releaseOthers() };
+      const byCode = !matchmaking || invites.some((i) => i.inviteeId === userId);
+      const [marked] = byCode && !room.joinedByCode
+        ? await tx.update(rooms).set({ joinedByCode: true }).where(eq(rooms.id, roomId)).returning()
+        : [room];
+      return { ok: true, seatIndex, room: marked!, released: await seat.releaseOthers() };
     });
   },
 
@@ -418,8 +426,10 @@ export const roomStore = {
   },
 
   /**
-   * The rooms quick match may seat this player in, oldest first so the
-   * fullest room fills before four arrivals open four rooms. An empty room is
+   * The rooms quick match may seat this player in: those whose match can still
+   * count for the ladder, then its other rooms, then the ones a player opened.
+   * Within each oldest first, so the fullest room fills before four arrivals
+   * open four rooms. An empty room is
    * not one: its row outlived the write that should have closed it, and its
    * host is gone.
    *
@@ -442,10 +452,11 @@ export const roomStore = {
       .from(roomPlayers)
       .where(and(eq(roomPlayers.roomId, rooms.id), eq(roomPlayers.userId, want.userId)));
     const age = sql`coalesce(${rooms.createdAt}, 'infinity'::timestamp)`;
-    let after: { age: string; id: string } | undefined;
+    const tier = sql<number>`case when ${rooms.autoStart} and not ${rooms.joinedByCode} then 0 when ${rooms.autoStart} then 1 else 2 end`;
+    let after: { tier: number; age: string; id: string } | undefined;
     for (;;) {
       const page = await db()
-        .select({ id: rooms.id, age: sql<string>`${age}::text` })
+        .select({ id: rooms.id, tier, age: sql<string>`${age}::text` })
         .from(rooms)
         .where(
           and(
@@ -455,10 +466,10 @@ export const roomStore = {
             eq(rooms.maxPlayers, want.maxPlayers),
             sql`(${seated}) between 1 and ${rooms.maxPlayers} - 1`,
             sql`not exists (${callerSeated})`,
-            after && sql`(${age}, ${rooms.id}) > (${after.age}::timestamp, ${after.id})`
+            after && sql`(${tier}, ${age}, ${rooms.id}) > (${after.tier}::int, ${after.age}::timestamp, ${after.id})`
           )
         )
-        .orderBy(age, rooms.id)
+        .orderBy(tier, age, rooms.id)
         .limit(QUICK_MATCH_PAGE);
       for (const row of page) yield row.id;
       if (page.length < QUICK_MATCH_PAGE) return;

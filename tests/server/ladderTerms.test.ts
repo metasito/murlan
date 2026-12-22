@@ -5,9 +5,12 @@ import { startMatchAction } from "../../server/game/tableLifecycle.ts";
 import { rematchVoteAction } from "../../server/game/tableVotes.ts";
 import { vacateSeat } from "../../server/game/gameTurn.ts";
 import { activeGames, type OnlineGameState } from "../../server/game/gameRoom.ts";
+import { rankedInMatch } from "../../server/game/ladderTerms.ts";
 import { clearAllTimersForUser, clearRoomTimers } from "../../server/game/gameTimers.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
+import { roomStore } from "../../server/store/roomStore.ts";
 import { logger } from "../../server/shared/logger.ts";
+import { roomStatePayload } from "../../server/socket/socketTable.ts";
 import type { TableAction } from "../../server/game/tableActions.ts";
 import type { Room } from "../../shared/schema.ts";
 import { startRound } from "../../lib/game/gameEngine.ts";
@@ -66,6 +69,7 @@ describe("a match dealt for the first time", () => {
   const uncounted: [string, Parameters<typeof useTable>[1], boolean][] = [
     ["in a room somebody opened", { room: { autoStart: false } }, false],
     ["in an open room that strangers may join", { room: { autoStart: false, visibility: "public" } }, false],
+    ["in a quick match somebody joined by code, now or before", { room: { joinedByCode: true } }, false],
     ["in a quick match its host filled with bots", { seated: ["ana", "besi"] }, true],
     ["in a quick match of two pairs", { room: { gameMode: "teams", maxPlayers: 4 }, seated: USERS }, false],
   ];
@@ -124,6 +128,7 @@ describe("a match already dealt", () => {
     assert.equal(game.gameState.roundOver, false, "the next round was dealt");
     assert.deepEqual(game.ladder, { friends: [] });
     assert.deepEqual(asked, []);
+    assert.deepEqual(rankedInMatch(game).sort(), ["ana", "besi", "carl"], "the one who left is rated too");
   });
 
   test("is followed by a new one judged afresh: its friends are read again", async (t) => {
@@ -134,6 +139,15 @@ describe("a match already dealt", () => {
     assert.deepEqual(game.ladder, { friends: FRIENDS });
   });
 
+  test("is followed by one that does not count when somebody joined the room by code", async (t) => {
+    const { rt } = useTable(t, { room: { status: "finished", joinedByCode: true } });
+    const game = between({ matchOver: true, rematchVotes: new Set(["ana", "besi"]) });
+    assert.deepEqual(await rematchVoteAction(rt, game, vote("carl")), { ok: true });
+    assert.equal(game.matchOver, false);
+    assert.equal(game.ladder, null);
+    assert.deepEqual(rankedInMatch(game), []);
+  });
+
   test("is followed by one that does not count when a bot holds a seat of it", async (t) => {
     const { rt } = useTable(t, { room: { status: "finished" } });
     const game = between({ matchOver: true, rematchVotes: new Set(["ana"]) });
@@ -141,5 +155,38 @@ describe("a match already dealt", () => {
     assert.deepEqual(await rematchVoteAction(rt, game, vote("besi")), { ok: true });
     assert.equal(game.matchOver, false);
     assert.equal(game.ladder, null);
+  });
+});
+
+describe("what the room is told", () => {
+  const people = (ids: string[]) => ids.map((userId, seatIndex) => ({ userId, seatIndex, user: { username: userId } }));
+  const room = (over: Partial<Room> = {}) =>
+    ({ id: ROOM, code: "AAAAAA", hostUserId: "ana", status: "waiting", gameMode: "free_for_all", maxPlayers: 3, visibility: "public", autoStart: true, joinedByCode: false, ...over }) as Room;
+  const lobby = async (t: TestContext, over: Partial<Room>, ids: string[], pairs: () => Promise<Pairs> = async () => []) => {
+    t.mock.method(roomStore, "getRoomSeatHolds", async () => []);
+    t.mock.method(friendStore, "pairsAmong", pairs);
+    return (await roomStatePayload(room(over), people(ids))).rankedFor;
+  };
+
+  test("a lobby names the people it would count for as they sit now", async (t) => {
+    assert.deepEqual(await lobby(t, {}, ["ana"]), ["ana"]);
+    assert.deepEqual(await lobby(t, {}, ["ana", "carl"], async () => FRIENDS), []);
+    assert.deepEqual(await lobby(t, {}, ["ana", "besi", "carl"], async () => FRIENDS), ["ana", "besi", "carl"]);
+    for (const over of [{ autoStart: false }, { joinedByCode: true }, { gameMode: "teams" as const }])
+      assert.deepEqual(await lobby(t, over, ["ana", "besi"]), [], JSON.stringify(over));
+  });
+
+  test("a lobby whose friendships cannot be read promises nothing", async (t) => {
+    const logged = t.mock.method(logger, "error", () => {});
+    assert.deepEqual(await lobby(t, {}, ["ana", "besi"], async () => { throw new Error("db down"); }), []);
+    assert.equal(logged.mock.callCount(), 1);
+  });
+
+  test("a match dealt answers on its own terms, and a room past its lobby says nothing without one", async (t) => {
+    t.mock.method(friendStore, "pairsAmong", async () => FRIENDS);
+    const game = onlineTable({ roomId: ROOM, playerMap: { 0: "ana", 1: "carl" }, ladder: { friends: [] } });
+    const running = room({ status: "in_progress" });
+    assert.deepEqual((await roomStatePayload(running, people(["ana", "carl"]), game)).rankedFor, ["ana", "carl"]);
+    assert.equal((await roomStatePayload(running, people(["ana", "carl"]))).rankedFor, undefined);
   });
 });

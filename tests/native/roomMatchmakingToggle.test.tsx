@@ -241,28 +241,32 @@ describe('the room screen note about an unrecorded table', () => {
 describe('whether the room counts for the ranking', () => {
   const RANKED = /· ranked$/;
   const NOT_RANKED = /· not ranked$/;
+  const says = (view: Awaited<ReturnType<typeof renderRoom>>) =>
+    view.queryByText(RANKED) ? 'ranked' : view.queryByText(NOT_RANKED) ? 'not ranked' : 'nothing';
   const saysRanked = async (overrides: Parameters<typeof room>[0]) => {
     const view = await renderRoom();
     await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', ...overrides }));
-    return { view, ranked: view.queryByText(RANKED) !== null && view.queryByText(NOT_RANKED) === null };
+    return view;
   };
 
   it.each([
-    ['a room somebody made', { autoStart: false }, false],
-    ['a room whose server does not say who made it', {}, false],
-    ['a quick match', { autoStart: true }, true],
-    ['a quick match of two pairs', { autoStart: true, gameMode: 'teams', maxPlayers: 4 }, false],
-  ] as const)('says it of %s', async (_name, overrides, expected) => {
-    const { view, ranked } = await saysRanked(overrides);
-    expect(ranked).toBe(expected);
+    ['counts for its host', { autoStart: true, rankedFor: ['host', 'p2'] }, 'ranked'],
+    ['counts for a guest', { autoStart: true, hostUserId: 'p2', rankedFor: ['p2', 'host'] }, 'ranked'],
+    ['counts for the others and not for the viewer', { autoStart: true, rankedFor: ['p2', 'p3'] }, 'not ranked'],
+    ['counts for nobody', { autoStart: true, rankedFor: [] }, 'not ranked'],
+    ['counts by a server that does not say', { autoStart: true }, 'nothing'],
+  ] as const)('a room that %s', async (_name, overrides, expected) => {
+    const view = await saysRanked({ ...overrides, rankedFor: 'rankedFor' in overrides ? [...overrides.rankedFor] : undefined });
+    expect(says(view)).toBe(expected);
+    expect(view.getByText(new RegExp(`^${locale['term.mode.freeForAll']}`))).toBeTruthy();
     await view.unmount();
   });
 
   it('stops saying so once its host asks for bots in the empty seats', async () => {
     jest.useFakeTimers();
     try {
-      const { view, ranked } = await saysRanked({ autoStart: true });
-      expect(ranked).toBe(true);
+      const view = await saysRanked({ autoStart: true, rankedFor: ['host'] });
+      expect(says(view)).toBe('ranked');
       await act(async () => {
         jest.advanceTimersByTime(BOTS_OFFERED_AFTER_MS);
       });

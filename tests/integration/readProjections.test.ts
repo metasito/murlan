@@ -96,7 +96,7 @@ describe("store reads select only what their callers use", { skip: hasDatabase()
     }
   });
 
-  test("quick match reads at most 20 rooms of the asked shape, oldest first, none the caller sits in", async () => {
+  test("quick match reads at most 20 rooms of the asked shape, those that can count for the ladder first and then its own, oldest first, none the caller sits in", async () => {
     const caller = await user("rp_qm_caller");
     const seaters = await Promise.all([0, 1, 2, 3].map((i) => user(`rp_qm_seat${i}`)));
     const shapes = [
@@ -107,7 +107,7 @@ describe("store reads select only what their callers use", { skip: hasDatabase()
       ["free_for_all", 4],
       ["free_for_all", 4],
     ] as const;
-    type Fixture = { id: string; mode: string; max: number; seats: number; callerSeated: boolean; age: number; open: boolean };
+    type Fixture = { id: string; mode: string; max: number; seats: number; callerSeated: boolean; age: number; open: boolean; tier: number };
     let widest = 0;
     const fixtures: Fixture[] = [];
     for (let i = 0; i < 170; i++) {
@@ -119,14 +119,16 @@ describe("store reads select only what their callers use", { skip: hasDatabase()
         seats,
         callerSeated: seats > 0 && i % 7 === 0,
         age: (i * 37) % 170,
+        // 0 matched only, 1 matched but somebody came by code, 2 opened by a player.
+        tier: (i % 5) % 3,
         visibility: i < 150 || i % 4 === 0 ? "public" : "private",
         status: i < 150 || i % 4 === 2 ? "waiting" : "in_progress",
       };
       const [room] = await server.query<{ id: string }>(
-        `INSERT INTO rooms (code, host_user_id, status, game_mode, max_players, visibility, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, timestamp '2026-01-01' + make_interval(secs => $7))
+        `INSERT INTO rooms (code, host_user_id, status, game_mode, max_players, visibility, created_at, auto_start, joined_by_code)
+         VALUES ($1, $2, $3, $4, $5, $6, timestamp '2026-01-01' + make_interval(secs => $7), $8, $9)
          RETURNING id`,
-        [`Q${String(i).padStart(5, "0")}`, seaters[0], fixture.status, mode, max, fixture.visibility, 170 - fixture.age]
+        [`Q${String(i).padStart(5, "0")}`, seaters[0], fixture.status, mode, max, fixture.visibility, 170 - fixture.age, fixture.tier < 2, fixture.tier === 1 || (fixture.tier === 2 && i % 2 === 0)]
       );
       for (let seat = 0; seat < seats; seat++) {
         const who = fixture.callerSeated && seat === 0 ? caller : seaters[seat];
@@ -146,7 +148,7 @@ describe("store reads select only what their callers use", { skip: hasDatabase()
       const expected = fixtures
         .filter((f) => f.open && f.mode === gameMode && f.max === maxPlayers)
         .filter((f) => f.seats > 0 && f.seats < f.max && !f.callerSeated)
-        .sort((a, b) => b.age - a.age)
+        .sort((a, b) => a.tier - b.tier || b.age - a.age)
         .map((f) => f.id);
       assert.ok(expected.length > 0, `the fixture has no ${gameMode}/${maxPlayers} room to find`);
       assert.deepEqual(result, expected.slice(0, 20), `${gameMode}/${maxPlayers}`);
