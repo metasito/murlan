@@ -12,6 +12,7 @@ import { friendStore } from "../../server/store/friendStore.ts";
 import { packPersistedState } from "../../shared/persistedEnvelope.ts";
 import type { TableActionDraft } from "../../server/game/tableActions.ts";
 import type { GameState } from "../../lib/game/gameEngine.ts";
+import { eventually } from "../helpers/client.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { forwardedTo, ownedElsewhere, recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
@@ -160,16 +161,67 @@ describe("an action for a table no instance holds, from a player who sat at it",
     assert.deepEqual(lock.unlocked, [keyOf]);
     assert.equal(rows.has(ROOM), true);
   });
+
+  test("whose row could not be read hands the claim back, so any instance can take it on the next try", async (t) => {
+    const lock = scriptLock(t);
+    const { rt } = useInstance(t);
+    const claim = activeGameStore.claim;
+    let failures = 1;
+    t.mock.method(activeGameStore, "claim", async (roomId: string) => {
+      if (failures-- > 0) throw new Error("Query read timeout");
+      return claim(roomId);
+    });
+    await assert.rejects(applyOrForward(rt, resume()), /Query read timeout/);
+    assert.equal(ownsRoom(ROOM), false, "a table nobody plays was kept from every other instance");
+    assert.deepEqual(lock.unlocked, [keyOf]);
+    assert.deepEqual(await applyOrForward(rt, resume()), { ok: true });
+  });
 });
 
-describe("a start at a room no instance holds", () => {
-  const roomRow: [string, Record<string, unknown>] = [ROOM, { code: "AAAAAA", gameMode: "free_for_all", maxPlayers: 2, status: "waiting", hostUserId: "ana" }];
-  const seats: [string, { userId: string; seatIndex: number; user: never }[]] = [
-    ROOM,
-    ["ana", "besi"].map((userId, seatIndex) => ({ userId, seatIndex, user: { id: userId, username: userId } as never })),
-  ];
-  const start: TableActionDraft = { kind: "startMatch", roomId: ROOM, userId: "ana", fillWithBots: false };
+describe("a table another instance takes while this one is restoring it", () => {
+  /** The ownership session dies during the restore, and the room's lock is another instance's by the reclaim. */
+  function loseMidRestore(t: TestContext, lock: ReturnType<typeof scriptLock>) {
+    const sessions: Client[] = [];
+    t.mock.method(Client.prototype, "connect", async function (this: Client) {
+      sessions.push(this);
+    });
+    const claim = activeGameStore.claim;
+    t.mock.method(activeGameStore, "claim", async (roomId: string) => {
+      const claimed = await claim(roomId);
+      lock.elsewhere.add(keyOf);
+      sessions.at(-1)!.emit("error", new Error("Connection terminated unexpectedly"));
+      await eventually(() => !ownsRoom(ROOM), "the reclaim to find the room taken");
+      return claimed;
+    });
+  }
 
+  test("is unreachable to its player, not gone", async (t) => {
+    const lock = scriptLock(t);
+    const { rt } = useInstance(t);
+    loseMidRestore(t, lock);
+    assert.deepEqual(await applyOrForward(rt, resume()), { ok: false, code: "TABLE_UNREACHABLE" });
+    assert.equal(activeGames.has(ROOM), false);
+  });
+
+  test("is not dealt over by a start", async (t) => {
+    const lock = scriptLock(t);
+    useMemoryTableStores(t, { rooms: [roomRow], seats: [seats], rows: [[ROOM, row()]] });
+    t.mock.method(friendStore, "clearGameInvites", async () => [] as string[]);
+    loseMidRestore(t, lock);
+    const { rt } = recordingRuntime();
+    assert.deepEqual(await applyOrForward(rt, start), { ok: false, code: "TABLE_UNREACHABLE" });
+    assert.equal(activeGames.has(ROOM), false);
+  });
+});
+
+const roomRow: [string, Record<string, unknown>] = [ROOM, { code: "AAAAAA", gameMode: "free_for_all", maxPlayers: 2, status: "waiting", hostUserId: "ana" }];
+const seats: [string, { userId: string; seatIndex: number; user: never }[]] = [
+  ROOM,
+  ["ana", "besi"].map((userId, seatIndex) => ({ userId, seatIndex, user: { id: userId, username: userId } as never })),
+];
+const start: TableActionDraft = { kind: "startMatch", roomId: ROOM, userId: "ana", fillWithBots: false };
+
+describe("a start at a room no instance holds", () => {
   test("claims the room and deals, keeping the claim", async (t) => {
     const lock = scriptLock(t);
     useMemoryTableStores(t, { rooms: [roomRow], seats: [seats] });
