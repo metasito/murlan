@@ -6,10 +6,16 @@
 // `code` back through, in its own language).
 import { DEFAULT_LOCALE, translate } from "../../shared/i18n.ts";
 import type { TranslationKey, TranslationParams } from "../../shared/i18n.ts";
+import type { FieldRefusals } from "../../shared/http.ts";
 
 type ExtractServerCode<K> = K extends `server.${infer C}` ? C : never;
 export type ServerCode = ExtractServerCode<TranslationKey>;
 
 export function payload<C extends ServerCode>(code: C, params: TranslationParams = {}) {
   return { code, message: translate(DEFAULT_LOCALE, `server.${code}`, params), params };
+}
+
+/** A refusal that names the fields it is about: the first one's payload, with every one under `fields`. */
+export function fieldPayloads(fields: Record<string, ReturnType<typeof payload>>) {
+  return { ...Object.values(fields)[0]!, fields } satisfies FieldRefusals;
 }

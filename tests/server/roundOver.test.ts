@@ -18,7 +18,7 @@ import {
   type AppliedResults,
   type RoundOverWriters,
 } from "../../server/game/roundOver.ts";
-import { arm, pending, clearRoomTimers } from "../../server/game/gameTimers.ts";
+import { arm, pending, clearRoomTimers, seatKey } from "../../server/game/gameTimers.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { reclaim } from "../../server/game/seatLedger.ts";
 import { firstTargetFor } from "../../lib/game/gameEngine.ts";
@@ -436,15 +436,15 @@ function armLiveTable() {
   arm("afk", `${ROOM}:u_alice`, 600_000, () => {});
   arm("afk", `${ROOM}:u_bob`, 600_000, () => {});
   arm("bot", ROOM, 600_000, () => {});
-  arm("disconnect", "u_alice", 600_000, () => {});
-  arm("disconnect", "u_bob", 600_000, () => {});
+  arm("disconnect", seatKey(ROOM, "u_alice"), 600_000, () => {});
+  arm("disconnect", seatKey(ROOM, "u_bob"), 600_000, () => {});
 }
 
 function liveTimers() {
   return {
     afk: pending("afk", `${ROOM}:u_alice`) || pending("afk", `${ROOM}:u_bob`),
     bot: pending("bot", ROOM),
-    disconnect: pending("disconnect", "u_alice") || pending("disconnect", "u_bob"),
+    disconnect: pending("disconnect", seatKey(ROOM, "u_alice")) || pending("disconnect", seatKey(ROOM, "u_bob")),
   };
 }
 

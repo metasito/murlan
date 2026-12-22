@@ -267,12 +267,6 @@ export default function FriendsScreen() {
     void registerForPush();
   }, []);
 
-  function handleJoinGameInvite(roomCode: string) {
-    uiFeedback("medium");
-    acceptInvite(roomCode);
-  }
-
-
   const searchEmpty = !searchQuery.trim();
 
   return (
@@ -448,7 +442,8 @@ export default function FriendsScreen() {
                       </Pressable>
                       <MenuButton
                         label={t("friends.join")}
-                        onPress={() => handleJoinGameInvite(invite.roomCode)}
+                        onPress={() => acceptInvite(invite.roomCode)}
+                        haptic="medium"
                         size="sm"
                         fullWidth={false}
                         style={styles.rowPill}

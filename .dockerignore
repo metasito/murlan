@@ -1,0 +1,27 @@
+# An allowlist, so a new file, a dump or a credential is never sent to the build by default.
+*
+!package.json
+!package-lock.json
+!app.json
+!babel.config.js
+!metro.config.js
+!tsconfig.json
+!patches
+!app
+!assets
+!components
+!context
+!lib
+!locales
+!modules
+!plugins
+!public
+!scripts
+!server
+!shared
+!deploy/runtime.json
+!docs/PRIVACY.md
+!docs/TERMS.md
+**/node_modules
+**/.DS_Store
+**/.env*

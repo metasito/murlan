@@ -9,7 +9,7 @@ import {
   spectateRoomIntent,
   type LobbyPort,
 } from "../../server/socket/lobbyIntents.ts";
-import type { SeatClaim } from "../../server/store/roomStore.ts";
+import type { RoomOpening, SeatClaim } from "../../server/store/roomStore.ts";
 import { payload } from "../../server/shared/payload.ts";
 
 const ROOM = {
@@ -30,6 +30,9 @@ function fakePort(opts: {
   seated?: string[];
   waiting?: string[];
   announceThrows?: boolean;
+  creates?: RoomOpening[];
+  connected?: boolean;
+  held?: { ok: boolean; code?: string };
 }) {
   const calls: string[] = [];
   const room = opts.room === null ? undefined : { ...ROOM, ...opts.room };
@@ -44,7 +47,7 @@ function fakePort(opts: {
         { gameMode, maxPlayers, visibility = "private", autoStart = false }: Record<string, unknown>
       ) => {
         calls.push(`createRoom ${host} ${gameMode} ${maxPlayers} ${visibility} ${autoStart}`);
-        return ROOM;
+        return opts.creates?.shift() ?? { ok: true, room: ROOM, released: [] };
       },
       getRoomPlayers: async () => (opts.seated ?? ["u0", "u1"]).map((userId) => ({ userId })),
       getRoomByCode: async (code: string) => {
@@ -57,7 +60,7 @@ function fakePort(opts: {
       },
       claimRoomSeat: async (id: string, u: string, _holdMs: number, claimOpts: { avoidBlocked?: boolean } = {}) => {
         calls.push(`claimRoomSeat ${id} ${u}${claimOpts.avoidBlocked ? " avoiding blocks" : ""}`);
-        return opts.claims?.[id] ?? opts.claim ?? { ok: true, seatIndex: 1, room: { ...room, id } };
+        return opts.claims?.[id] ?? opts.claim ?? { ok: true, seatIndex: 1, room: { ...room, id }, released: [] };
       },
       updateRoomVisibility: async (id: string, visibility: string) => {
         calls.push(`updateRoomVisibility ${id} ${visibility}`);
@@ -76,11 +79,18 @@ function fakePort(opts: {
     seat: async (id: string) => {
       calls.push(`seat ${id}`);
       seats.set("s1", id);
+      return true;
     },
+    connected: () => opts.connected ?? true,
+    releasedElsewhere: async (released: { room: { id: string } }[]) => {
+      for (const { room: left } of released) calls.push(`released ${left.id}`);
+    },
+    leaveSeat: async (id: string) => void calls.push(`leaveSeat ${id}`),
     leave: (id: string) => calls.push(`leave ${id}`),
     roomState: async (r: { id: string }) => ({ roomId: r.id }),
     table: async (d: { kind: string; roomId: string }) => {
       calls.push(`${d.kind} ${d.roomId}`);
+      if (d.kind === "seatHeld") return opts.held ?? { ok: true };
       return d.kind === "spectate" ? (opts.admit ?? { ok: true }) : { ok: true };
     },
     announceFilled: async (_r: unknown, seated: number) => {
@@ -158,7 +168,62 @@ describe("room:join", () => {
   });
 });
 
+const LIVE = { ok: false, reason: "seated_live", room: { ...ROOM, id: "live-1", code: "LIVE01" } as never } as const;
+const REFUSED_LIVE = {
+  ok: false,
+  code: "SEATED_ELSEWHERE",
+  notice: payload("SEATED_ELSEWHERE", { roomId: "live-1", roomCode: "LIVE01" }),
+};
+
+describe("a claim by an account seated in another room", () => {
+  const ways: [string, (port: LobbyPort) => Promise<unknown>][] = [
+    ["create", (port) => createRoomIntent(port, { gameMode: "free_for_all", maxPlayers: 4 })],
+    ["join", (port) => joinRoomIntent(port, { code: "ABCDEF" })],
+    ["quickmatch", (port) => quickmatchIntent(port, { gameMode: "free_for_all", maxPlayers: 4 })],
+  ];
+
+  test("is refused with the live table's identity, and takes and gives up nothing", async () => {
+    for (const [name, way] of ways) {
+      const { port, calls } = fakePort({ claim: LIVE, creates: [LIVE], waiting: ["r1", "r2"] });
+      assert.deepEqual(await way(port), REFUSED_LIVE, name);
+      assert.ok(calls.includes("seatHeld live-1"), `${name} never asked the table`);
+      assert.deepEqual(calls.filter((c) => /^(seat|leaveSeat|released) |claimRoomSeat r2/.test(c)), [], name);
+    }
+  });
+
+  test("stays refused while the table cannot say whether the seat is held", async () => {
+    for (const code of ["TABLE_UNREACHABLE", "UNKNOWN_ACTION", "SERVER_ERROR"]) {
+      const { port, calls } = fakePort({ creates: [LIVE], held: { ok: false, code } });
+      assert.deepEqual(await createRoomIntent(port, { gameMode: "free_for_all", maxPlayers: 4 }), REFUSED_LIVE);
+      assert.ok(!calls.includes("leaveSeat live-1"), code);
+    }
+  });
+
+  test("gives up a row no table stands behind, and claims again", async () => {
+    for (const code of ["NO_LIVE_GAME", "NOT_SEATED", "UNAUTHORIZED", "GAME_NO_LONGER_VALID"]) {
+      const { port, calls } = fakePort({ creates: [LIVE], held: { ok: false, code } });
+      assert.deepEqual(await createRoomIntent(port, { gameMode: "free_for_all", maxPlayers: 4 }), { ok: true });
+      assert.deepEqual(calls.slice(1, 5), ["seatHeld live-1", "leaveSeat live-1", "createRoom u1 free_for_all 4 private false", "seat room-1"], code);
+    }
+  });
+
+  test("tells the lobbies it gave up only once it is seated", async () => {
+    const { port, calls } = fakePort({
+      claim: { ok: true, seatIndex: 1, room: ROOM, released: [{ room: { id: "old-1" } }] } as never,
+    });
+    assert.deepEqual(await joinRoomIntent(port, { code: "ABCDEF" }), { ok: true });
+    assert.deepEqual(calls.slice(2, 5), ["seat room-1", "released old-1", "broadcastState room-1"]);
+  });
+});
+
 describe("room:spectate", () => {
+  test("let in on a socket that closed meanwhile, the watcher is taken off the table again", async () => {
+    const { port, calls, watching } = fakePort({ connected: false });
+    await spectateRoomIntent(port, { code: "ABCDEF" });
+    assert.deepEqual(calls.slice(1), ["spectate room-1", "unspectate room-1"]);
+    assert.equal(watching.size, 0);
+  });
+
   test("an unknown code is refused ROOM_NOT_FOUND", async () => {
     const { port, calls } = fakePort({ room: null });
     assert.deepEqual(await spectateRoomIntent(port, { code: "ABCDEF" }), told("ROOM_NOT_FOUND"));
@@ -222,8 +287,8 @@ describe("room:rejoin", () => {
     assert.deepEqual(await rejoinRoomIntent(port, { code: "ABCDEF" }), { ok: true });
     assert.deepEqual(calls.slice(1), [
       "claimRoomSeat room-1 u1",
-      "seat room-1",
       "clearLobbyGrace room-1 u1",
+      "seat room-1",
       "broadcastState room-1",
     ]);
   });

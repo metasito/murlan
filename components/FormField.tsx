@@ -23,23 +23,38 @@ const BODY_LINE_H = FontSize.sm * 1.4;
 export function FormField({
   label,
   icon,
+  hint,
+  error,
   children,
 }: {
   label: string;
   icon: IconName;
+  /** The field's rule, stated up front; `error` takes its place. */
+  hint?: string;
+  error?: string;
   children: ReactNode;
 }) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <View style={[styles.row, focused && styles.rowFocused]} {...focusWithin(setFocused)}>
+      <View style={[styles.row, !!error && styles.rowRefused, focused && styles.rowFocused]} {...focusWithin(setFocused)}>
         {children}
         <View style={styles.glyph} pointerEvents="none">
           <Ionicons name={icon} size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
         </View>
       </View>
+      {error ? <FieldError text={error} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
+  );
+}
+
+/** Why the server refused the field above it. */
+export function FieldError({ text, testID = "field-error" }: { text: string; testID?: string }) {
+  return (
+    <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite" testID={testID}>
+      {text}
+    </Text>
   );
 }
 
@@ -130,6 +145,9 @@ const styles = StyleSheet.create({
     minHeight: FIELD_H,
   },
   rowFocused: { borderColor: Colors.gold, outlineColor: Colors.gold, outlineWidth: 1, outlineStyle: "solid" },
+  rowRefused: { borderColor: Colors.dangerDim },
+  hint: { ...Type.caption, paddingHorizontal: Spacing.xxs },
+  error: { ...Type.caption, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
   glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },
   link: { alignSelf: "center" },
   notice: {

@@ -1,16 +1,37 @@
 import { now } from "../http/clock.ts";
-import { eq, and, asc, inArray, sql } from "drizzle-orm";
+import { eq, and, asc, inArray, ne, or, isNotNull, sql } from "drizzle-orm";
 import { db, transaction, type Database, type Tx } from "./db.ts";
 import { users, rooms, roomPlayers, gameInvites, activeGames, activeGameSettled } from "../../shared/schema.ts";
 import type { User, Room, RoomPlayer, RoomVisibility } from "../../shared/schema.ts";
 import { heldSeats, renumbering, seatForClaim, settleRelease, startRefusal } from "../game/seatAllocation.ts";
 import type { SeatHold, SeatInvite, SeatedPlayer, SeatingRoom } from "../game/seatAllocation.ts";
-import { randomCode } from "./codes.ts";
+import { generateRoomCode } from "./codes.ts";
 import { friendStore } from "./friendStore.ts";
+import { lockUsers } from "./userLock.ts";
+
+/** What giving up a seat left behind. */
+export interface ReleasedSeat {
+  room: Room;
+  remaining: SeatedUser[];
+  /** This release is the one that finished the lobby. */
+  emptied: boolean;
+  /** The player held the room before it. */
+  wasHost: boolean;
+}
+
+/** `room` is the table of the live match the account is seated at. */
+export type SeatedLive = { ok: false; reason: "seated_live"; room: Room };
+
+/** `released`: the seats the same transaction gave up elsewhere. */
+type SeatTaken = { ok: true; released: ReleasedSeat[] };
+
+export type RoomOpening = (SeatTaken & { room: Room }) | SeatedLive;
+export type SeatReclaim = SeatTaken | SeatedLive;
 
 export type SeatClaim =
-  | { ok: true; seatIndex: number; room: Room }
+  | (SeatTaken & { seatIndex: number; room: Room })
   | { ok: false; reason: "already_joined"; room: Room }
+  | SeatedLive
   | { ok: false; reason: "no_room" | "not_waiting" | "full" | "held" | "not_public" | "empty" | "blocked" };
 
 type SeatedUser = RoomPlayer & { user: User };
@@ -54,13 +75,82 @@ async function seatedUsers(tx: Tx | Database, roomId: string): Promise<SeatedUse
   return rows.map((r) => ({ ...r.room_players, user: r.users }));
 }
 
-const QUICK_MATCH_PAGE = 20;
+async function releaseSeatIn(tx: Tx, room: Room, userId: string): Promise<ReleasedSeat> {
+  await tx
+    .delete(roomPlayers)
+    .where(and(eq(roomPlayers.roomId, room.id), eq(roomPlayers.userId, userId)));
+  const remaining = await seatedUsers(tx, room.id);
 
-function generateRoomCode(): string {
-  // Cryptographically random and always exactly 6 characters — a live room
-  // code must not be guessable.
-  return randomCode(6);
+  const { emptied, wasHost, set } = settleRelease(room, userId, remaining);
+  if (!set) return { room, remaining, emptied, wasHost };
+  const [updated] = await tx.update(rooms).set(set).where(eq(rooms.id, room.id)).returning();
+  return { room: updated!, remaining, emptied, wasHost };
 }
+
+const matchStillRuns = sql<boolean>`(${rooms.status} = 'in_progress'
+  or (${activeGames.roomId} is not null and (${activeGames.gameState}->'match'->>'matchOver') is distinct from 'true'))`;
+
+/**
+ * The account's seats outside `exceptRoomId`, but for those at a finished room whose table is gone:
+ * such a row holds nothing. Between the rounds of a match `rooms.status` reads `finished` too, so
+ * the persisted table is what says the match still runs.
+ */
+async function seatsElsewhere(tx: Tx, userId: string, exceptRoomId: string | null) {
+  return tx
+    .select({ roomId: rooms.id, live: matchStillRuns })
+    .from(roomPlayers)
+    .innerJoin(rooms, eq(rooms.id, roomPlayers.roomId))
+    .leftJoin(activeGames, eq(activeGames.roomId, rooms.id))
+    .where(
+      and(
+        eq(roomPlayers.userId, userId),
+        exceptRoomId === null ? undefined : ne(rooms.id, exceptRoomId),
+        or(ne(rooms.status, "finished"), isNotNull(activeGames.roomId))
+      )
+    );
+}
+
+/** Always in id order and before any `room_players` row of theirs, or two transactions deadlock. */
+async function lockRooms(tx: Tx | Database, ids: string[]): Promise<Room[]> {
+  if (ids.length === 0) return [];
+  return tx.select().from(rooms).where(inArray(rooms.id, ids)).orderBy(asc(rooms.id)).for("update");
+}
+
+interface OnlySeat {
+  target: Room | undefined;
+  live: Room | undefined;
+  /** Gives up every other seat. Called once the claim is certain, so a refused one costs nothing. */
+  releaseOthers(): Promise<ReleasedSeat[]>;
+}
+
+/**
+ * One account, one seat: every seat claim starts here. The user's row lock makes two claims of one
+ * account, from any two sockets or instances, take turns; the rooms it may change are locked after
+ * it, in id order, so neither two accounts crossing between the same rooms nor a start of the room
+ * being left can pass between the read and the release.
+ */
+async function lockForOnlySeat(tx: Tx, userId: string, targetRoomId: string | null): Promise<OnlySeat> {
+  await lockUsers(tx, [userId]);
+  const before = await seatsElsewhere(tx, userId, targetRoomId);
+  const ids = before.map((s) => s.roomId);
+  if (targetRoomId !== null) ids.push(targetRoomId);
+  const locked = new Map((await lockRooms(tx, ids)).map((room) => [room.id, room]));
+  const others = (before.length > 0 ? await seatsElsewhere(tx, userId, targetRoomId) : []).flatMap((s) => {
+    const room = locked.get(s.roomId);
+    return room ? [{ room, live: s.live }] : [];
+  });
+  return {
+    target: targetRoomId === null ? undefined : locked.get(targetRoomId),
+    live: others.find((s) => s.live)?.room,
+    async releaseOthers() {
+      const released: ReleasedSeat[] = [];
+      for (const { room } of others) released.push(await releaseSeatIn(tx, room, userId));
+      return released;
+    },
+  };
+}
+
+const QUICK_MATCH_PAGE = 20;
 
 const statusWrites = new Map<string, Promise<void>>();
 
@@ -77,7 +167,8 @@ export const roomStore = {
    * the code, so the insert asks the constraint and retries on the answer.
    *
    * The host takes seat 0 in the same transaction, so a room never exists
-   * without the player who opened it.
+   * without the player who opened it, and gives up the account's other seat as
+   * a claim does.
    */
   async createRoom(
     hostUserId: string,
@@ -87,10 +178,12 @@ export const roomStore = {
       visibility?: RoomVisibility;
       autoStart?: boolean;
     }
-  ): Promise<Room> {
+  ): Promise<RoomOpening> {
     for (let attempt = 0; attempt < 10; attempt++) {
       try {
-        return await transaction(async (tx) => {
+        return await transaction(async (tx): Promise<RoomOpening> => {
+          const seat = await lockForOnlySeat(tx, hostUserId, null);
+          if (seat.live) return { ok: false, reason: "seated_live", room: seat.live };
           const [room] = await tx.insert(rooms).values({
             code: generateRoomCode(),
             hostUserId,
@@ -103,7 +196,7 @@ export const roomStore = {
           }).returning();
           if (!room) throw new Error("createRoom: insert returned no row");
           await tx.insert(roomPlayers).values({ roomId: room.id, userId: hostUserId, seatIndex: 0 });
-          return room;
+          return { ok: true, room, released: await seat.releaseOthers() };
         });
       } catch (err) {
         const constraint = (err as { constraint?: string })?.constraint;
@@ -187,25 +280,25 @@ export const roomStore = {
   /**
    * Frees a seat and settles who holds the room: a lobby left empty is
    * finished, and otherwise a host who is no longer seated hands it to the
-   * lowest seat. `emptied` says this release is the one that finished it;
-   * `wasHost` that the player held the room before it.
+   * lowest seat.
    */
-  async releaseSeat(
-    roomId: string,
-    userId: string
-  ): Promise<{ room: Room; remaining: SeatedUser[]; emptied: boolean; wasHost: boolean } | null> {
+  async releaseSeat(roomId: string, userId: string): Promise<ReleasedSeat | null> {
     return transaction(async (tx) => {
       const room = await lockRoom(tx, roomId);
-      if (!room) return null;
-      await tx
-        .delete(roomPlayers)
-        .where(and(eq(roomPlayers.roomId, roomId), eq(roomPlayers.userId, userId)));
-      const remaining = await seatedUsers(tx, roomId);
+      return room ? releaseSeatIn(tx, room, userId) : null;
+    });
+  },
 
-      const { emptied, wasHost, set } = settleRelease(room, userId, remaining);
-      if (!set) return { room, remaining, emptied, wasHost };
-      const [updated] = await tx.update(rooms).set(set).where(eq(rooms.id, roomId)).returning();
-      return { room: updated!, remaining, emptied, wasHost };
+  /**
+   * Records the seat a player is about to take back from the bot that has it, on a claim's terms:
+   * a live seat elsewhere refuses it, a waiting one is given up.
+   */
+  async reclaimRoomSeat(roomId: string, userId: string, seatIndex: number): Promise<SeatReclaim> {
+    return transaction(async (tx): Promise<SeatReclaim> => {
+      const seat = await lockForOnlySeat(tx, userId, roomId);
+      if (seat.live) return { ok: false, reason: "seated_live", room: seat.live };
+      await upsertSeatRow(tx, roomId, userId, seatIndex);
+      return { ok: true, released: await seat.releaseOthers() };
     });
   },
 
@@ -232,7 +325,10 @@ export const roomStore = {
   },
 
   /**
-   * Seats a player under a row lock on the room, so two simultaneous joins
+   * Seats a player, giving up the seat they hold in another lobby and refusing
+   * while a match they are seated in runs (`lockForOnlySeat`).
+   *
+   * Under a row lock on the room, so two simultaneous joins
    * cannot race into the same seat — and so the invites the hold is read from
    * cannot change between the read and the insert. Quick-match's own filters
    * are asked again here, because its candidate list was read without the lock;
@@ -246,7 +342,8 @@ export const roomStore = {
     opts: { requirePublic?: boolean; requireOccupied?: boolean; avoidBlocked?: boolean } = {}
   ): Promise<SeatClaim> {
     return transaction(async (tx): Promise<SeatClaim> => {
-      const room = await lockRoom(tx, roomId);
+      const seat = await lockForOnlySeat(tx, userId, roomId);
+      const room = seat.target;
       if (!room) return { ok: false, reason: "no_room" };
       if (room.status !== "waiting") return { ok: false, reason: "not_waiting" };
       if (opts.requirePublic && room.visibility !== "public") return { ok: false, reason: "not_public" };
@@ -258,6 +355,7 @@ export const roomStore = {
 
       if (seated.some((p) => p.userId === userId))
         return { ok: false, reason: "already_joined", room };
+      if (seat.live) return { ok: false, reason: "seated_live", room: seat.live };
       if (opts.requireOccupied && seated.length === 0) return { ok: false, reason: "empty" };
       if (seated.length >= room.maxPlayers) return { ok: false, reason: "full" };
       if (opts.avoidBlocked && (await friendStore.blockedAmong(userId, seated.map((p) => p.userId), tx)))
@@ -284,7 +382,7 @@ export const roomStore = {
       if (seatIndex === null) return { ok: false, reason: "held" };
 
       await tx.insert(roomPlayers).values({ roomId, userId, seatIndex });
-      return { ok: true, seatIndex, room };
+      return { ok: true, seatIndex, room, released: await seat.releaseOthers() };
     });
   },
 
@@ -369,12 +467,21 @@ export const roomStore = {
     }
   },
 
+  /** The account's row, then every room it hosts or sits in: a seat claim's order, for a transaction that ends the account. */
+  async lockAccountRooms(tx: Tx, userId: string): Promise<void> {
+    await lockUsers(tx, [userId]);
+    const hosted = await tx.select({ id: rooms.id }).from(rooms).where(eq(rooms.hostUserId, userId));
+    const seated = await tx.select({ id: roomPlayers.roomId }).from(roomPlayers).where(eq(roomPlayers.userId, userId));
+    await lockRooms(tx, [...new Set([...hosted, ...seated].map((r) => r.id))]);
+  },
+
   /**
    * `room_players` has no cascade, so its rows go before the rooms they name. A table row still
    * holding unapplied results stays, for its commit. Returns how many rooms went.
    */
   async purgeRooms(tx: Tx | Database, ids: string[]): Promise<number> {
     if (ids.length === 0) return 0;
+    await lockRooms(tx, ids);
     await tx.delete(roomPlayers).where(inArray(roomPlayers.roomId, ids));
     await tx.delete(activeGames).where(and(inArray(activeGames.roomId, ids), activeGameSettled));
     const gone = await tx.delete(rooms).where(inArray(rooms.id, ids)).returning({ id: rooms.id });

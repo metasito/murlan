@@ -10,7 +10,6 @@ import { useOrientedWindow } from "@/lib/device/orientation";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { PlayerSetupConfig } from "@/context/GameContext";
@@ -154,7 +153,6 @@ export default function LobbyScreen() {
   };
 
   const startGame = () => {
-    uiFeedback("success");
     setupGame(players, gameMode, matchLength);
     router.replace("/game");
   };
@@ -178,6 +176,7 @@ export default function LobbyScreen() {
     <MenuButton
       label={t("lobby.start")}
       onPress={handleStart}
+      haptic={hasSavedGame ? "light" : "success"}
       disabled={!bootSettled}
       variant="primary"
       size={isLandscape ? "md" : "lg"}

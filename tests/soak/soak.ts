@@ -65,9 +65,9 @@ function makeRng(seed: number): () => number {
  * The server runs in this process and its `shuffleDeck` draws from
  * `globalThis.crypto.getRandomValues`, so shadowing that one method on the
  * instance seeds every deal without a server seam (map #1650, D6). Only the
- * deal's own `Uint32Array` draws are seeded: bcrypt's salts and pg's SCRAM
- * nonces ask for bytes through the same method, as many times as connections
- * happen to open, and a stream they shared would deal differently every run.
+ * deal's own `Uint32Array` draws are seeded: pg's SCRAM nonces ask for bytes
+ * through the same method, as many times as connections happen to open, and a
+ * stream they shared would deal differently every run.
  */
 export function seedDeals(seed: number): () => void {
   const crypto = globalThis.crypto;

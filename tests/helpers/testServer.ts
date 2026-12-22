@@ -37,7 +37,7 @@ process.env.MURLAN_PG_POOL_MAX ??= "4";
 process.env.MURLAN_AUTH_RATE_LIMIT ??= "200";
 
 /**
- * The per-username login limiter (#41) defaults to 10 in production. A test
+ * The per-username-and-address login limiter (#41) defaults to 10 in production. A test
  * proving it trips has to make that many failed attempts against one
  * account first; lowered here so that loop stays short. Safe to lower: it's
  * keyed per-username and skips successful logins, so no other test in the
@@ -59,16 +59,10 @@ process.env.MURLAN_PASSWORD_RESET_REQUEST_RATE_LIMIT ??= "5";
 process.env.MURLAN_CHANGE_PASSWORD_RATE_LIMIT ??= "5";
 
 /**
- * register's per-email limiter (#892) already defaults to 5 in production —
+ * The per-address limiter on verification mail already defaults to 5 in production —
  * set here anyway, so a test never depends on that default staying where it is.
  */
-process.env.MURLAN_REGISTER_EMAIL_RATE_LIMIT ??= "5";
-
-/**
- * add-email's per-address limiter (#894 review, finding 4) — same pattern
- * and reasoning as MURLAN_REGISTER_EMAIL_RATE_LIMIT above.
- */
-process.env.MURLAN_ADD_EMAIL_RATE_LIMIT ??= "5";
+process.env.MURLAN_VERIFICATION_MAIL_RATE_LIMIT ??= "5";
 
 /**
  * The retention sweep (#895) shares startSweeper's 5-minute interval. A test

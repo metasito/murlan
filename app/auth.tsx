@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
 import { Colors, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
@@ -19,14 +18,16 @@ import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { useTranslation } from "@/lib/i18n";
-import { serverErrorMessage } from "@/lib/apiError";
-import { a11yHidden, useA11yHint } from "@/lib/a11y";
+import { useFormErrors } from "@/lib/useFormErrors";
+import { a11yHidden, a11yInvalid, useA11yHint } from "@/lib/a11y";
 import { EmptyBlock } from "@/components/StateBlock";
 import { authReasonFor, destinationAfterAuth } from "@/lib/authRedirect";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
 import { Wordmark } from "@/components/Wordmark";
 import { useIsLandscape } from "@/lib/device/orientation";
+import { PASSWORD_MIN } from "@/shared/passwordLength";
+import { USERNAME_MAX, USERNAME_MIN } from "@/shared/username";
 
 type Tab = "login" | "register";
 
@@ -40,18 +41,20 @@ export default function AuthScreen() {
   const isLandscape = useIsLandscape();
   const usernameHint = useA11yHint(t("auth.usernameA11yHint"));
   const emailHint = useA11yHint(t("auth.emailA11yHint"));
-  const passwordHint = useA11yHint(t("auth.passwordA11yHint"));
   const { login, register, user } = useAuth();
   const openLegalPage = useOpenLegalPage();
   const params = useLocalSearchParams<{ notice?: string; next?: string }>();
   const afterAuth = destinationAfterAuth(params.next);
   const reason = authReasonFor(params.next);
   const [tab, setTab] = useState<Tab>("login");
+  const passwordHint = useA11yHint(
+    tab === "register" ? t("auth.passwordRule", { min: PASSWORD_MIN }) : t("auth.passwordA11yHint")
+  );
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPwd, setShowPwd] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const errors = useFormErrors(["username", "email", "password"]);
   // Seeded from the query param app/recover.tsx returns through, once — a
   // later re-render (a field edit, a tab switch) must not resurrect it after
   // the handler below clears it.
@@ -65,13 +68,12 @@ export default function AuthScreen() {
   const emailReturn = useReturnFocuses(pwdRef);
 
   const { busy: loading, submit: handleSubmit, field: submitField } = useGuardedSubmit(async () => {
-    setError(null);
+    errors.dismiss();
     setNotice(null);
     if (!username.trim() || !password.trim() || (tab === "register" && !email.trim())) {
-      setError(t(tab === "register" ? "auth.missingFieldsRegister" : "auth.missingFields"));
+      errors.say(t(tab === "register" ? "auth.missingFieldsRegister" : "auth.missingFields"));
       return;
     }
-    uiFeedback("light");
     try {
       if (tab === "login") {
         await login(username.trim(), password);
@@ -86,7 +88,7 @@ export default function AuthScreen() {
         // signed in".
         const signedIn = await register(username.trim(), password, email.trim());
         if (signedIn === undefined) {
-          setError(t("auth.unknownError"));
+          errors.say(t("auth.unknownError"));
           return;
         }
         // The interstitial still renders underneath, unnavigated away from,
@@ -95,7 +97,7 @@ export default function AuthScreen() {
         router.push({ pathname: "/verify-email", params: { email: email.trim() } });
       }
     } catch (e: unknown) {
-      setError(serverErrorMessage(e, t("auth.unknownError")));
+      errors.refuse(e, t("auth.unknownError"));
     }
   });
 
@@ -111,7 +113,7 @@ export default function AuthScreen() {
 
   return (
     <MenuLayout scrollable centered={false}>
-      <ScreenHeader title={t("profile.title")} />
+      <ScreenHeader title={t(tab === "login" ? "auth.tabLogin" : "auth.tabRegister")} />
 
       <View style={[styles.contentWrapper, isLandscape && styles.contentWrapperWide]}>
         <View style={[styles.header, isLandscape && styles.headerWide]}>
@@ -121,7 +123,7 @@ export default function AuthScreen() {
               ? reason.key === "auth.joinCodeKept"
                 ? t(reason.key, reason.params)
                 : t(reason.key)
-              : t("auth.subtitle")}
+              : t(tab === "login" ? "auth.subtitle" : "auth.subtitleRegister")}
           </Text>
         </View>
 
@@ -159,15 +161,20 @@ export default function AuthScreen() {
                 { key: "register", label: t("auth.tabRegister") },
               ]}
               selected={tab}
-              onSelect={(next: Tab) => { setTab(next); setError(null); setNotice(null); }}
+              onSelect={(next: Tab) => { setTab(next); errors.dismiss(); setNotice(null); }}
             />
 
             {notice && <FormNotice tone="success" text={notice} />}
-            <FormField label={t("auth.usernameLabel")} icon="person-outline">
+            <FormField
+              label={t("auth.usernameLabel")}
+              icon="person-outline"
+              hint={tab === "register" ? t("auth.usernameRule", { min: USERNAME_MIN, max: USERNAME_MAX }) : undefined}
+              error={errors.fields.username}
+            >
                 <TextInput
                   style={fieldStyles.input}
                   value={username}
-                  onChangeText={(v) => { setUsername(v); setError(null); }}
+                  onChangeText={(v) => { setUsername(v); errors.dismiss(); }}
                   autoCapitalize="none"
                   autoCorrect={false}
                   autoComplete="username"
@@ -175,17 +182,18 @@ export default function AuthScreen() {
                   {...usernameReturn}
                   accessibilityLabel={t("auth.usernameLabel")}
                   {...usernameHint.props}
+                  {...a11yInvalid(!!errors.fields.username)}
                 />
                 {usernameHint.node}
             </FormField>
 
             {tab === "register" && (
-              <FormField label={t("auth.emailLabel")} icon="mail-outline">
+              <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email}>
                   <TextInput
                     ref={emailRef}
                     style={fieldStyles.input}
                     value={email}
-                    onChangeText={(v) => { setEmail(v); setError(null); }}
+                    onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
                     placeholder={t("auth.emailPlaceholder")}
                     placeholderTextColor={Colors.textMuted}
                     autoCapitalize="none"
@@ -196,17 +204,23 @@ export default function AuthScreen() {
                     {...emailReturn}
                     accessibilityLabel={t("auth.emailLabel")}
                     {...emailHint.props}
+                    {...a11yInvalid(!!errors.fields.email)}
                   />
                   {emailHint.node}
               </FormField>
             )}
 
-            <FormField label={t("auth.passwordLabel")} icon="lock-closed-outline">
+            <FormField
+              label={t("auth.passwordLabel")}
+              icon="lock-closed-outline"
+              hint={tab === "register" ? t("auth.passwordRule", { min: PASSWORD_MIN }) : undefined}
+              error={errors.fields.password}
+            >
                 <TextInput
                   ref={pwdRef}
                   style={fieldStyles.input}
                   value={password}
-                  onChangeText={(v) => { setPassword(v); setError(null); }}
+                  onChangeText={(v) => { setPassword(v); errors.dismiss(); }}
                   secureTextEntry={!showPwd}
                   autoCapitalize="none"
                   autoComplete={tab === "login" ? "current-password" : "new-password"}
@@ -214,6 +228,7 @@ export default function AuthScreen() {
                   returnKeyType="done"
                   accessibilityLabel={t("auth.passwordLabel")}
                   {...passwordHint.props}
+                  {...a11yInvalid(!!errors.fields.password)}
                   {...submitField}
                 />
                 {passwordHint.node}
@@ -232,20 +247,16 @@ export default function AuthScreen() {
                 </Pressable>
             </FormField>
 
-            {tab === "register" && <Text style={styles.hint}>{t("auth.hint")}</Text>}
+            {errors.form && <FormNotice tone="error" text={errors.form} />}
 
-            {error && <FormNotice tone="error" text={error} />}
-
-            <View style={isLandscape && tab === "login" ? styles.submitRow : null}>
-              <View style={isLandscape && tab === "login" ? styles.submitCell : null}>
-                <MenuButton
-                  label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
-                  onPress={handleSubmit}
-                  variant="primary"
-                  loading={loading}
-                  accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
-                />
-              </View>
+            <View>
+              <MenuButton
+                label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
+                onPress={handleSubmit}
+                variant="primary"
+                loading={loading}
+                accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
+              />
               {tab === "login" ? (
                 <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
               ) : null}
@@ -293,8 +304,6 @@ const styles = StyleSheet.create({
   subtitle: { ...Type.body, textAlign: "center" },
   form: { gap: Spacing.md },
   formCompact: { gap: Spacing.sm },
-  submitRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
-  submitCell: { flex: 1 },
   // Overlaps the input's right padding (components/FormField.tsx), so the glyph sits where the row's edge would put it.
   eyeBtn: {
     width: TOUCH_TARGET_MIN,
@@ -305,7 +314,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  hint: { ...Type.caption, lineHeight: CAPTION_LINE_H, paddingHorizontal: Spacing.xxs },
   legal: { alignItems: "center" },
   legalBody: { ...Type.caption, lineHeight: CAPTION_LINE_H, textAlign: "center" },
   legalLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: Spacing.sm },

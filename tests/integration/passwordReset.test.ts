@@ -3,7 +3,7 @@
 // "owner password reset" below is the break-glass script
 // (scripts/reset-password.mjs): the only recovery for an account with no
 // verified email yet, or that has lost access to its mailbox. It writes a
-// bcrypt hash directly, which means the login route has to accept it —
+// password hash directly, which means the login route has to accept it —
 // asserted here against the real server rather than by reading both sides
 // and hoping they agree.
 //

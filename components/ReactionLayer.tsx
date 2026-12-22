@@ -21,6 +21,7 @@ import { Colors, Font, FontSize, Layer, Motion, motionMs, Radius, Scrim, Spacing
 import { seatDirection, type FlyDirection } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTableReactions, type TableReaction } from "@/lib/reactions";
+import { REACTIONS, type Reaction } from "@/shared/reactions";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
 import { RailKnob } from "@/components/table/chrome";
@@ -28,16 +29,16 @@ import { KnobGlyph } from "@/components/table/knobGlyph";
 
 // The spoken word travels with the glyph: a label built from the glyph alone leaves
 // the announcement to the OS's emoji pronunciation.
-const EMOJIS = [
-  { glyph: "😂", labelKey: "reactionLayer.emoji.laugh" },
-  { glyph: "🔥", labelKey: "reactionLayer.emoji.fire" },
-  { glyph: "😤", labelKey: "reactionLayer.emoji.frustrated" },
-  { glyph: "👏", labelKey: "reactionLayer.emoji.applause" },
-  { glyph: "😱", labelKey: "reactionLayer.emoji.shock" },
-  { glyph: "🤡", labelKey: "reactionLayer.emoji.clown" },
-  { glyph: "💣", labelKey: "reactionLayer.emoji.bomb" },
-  { glyph: "👑", labelKey: "reactionLayer.emoji.crown" },
-] as const satisfies readonly { glyph: string; labelKey: TranslationKey }[];
+const LABEL_KEYS = {
+  "😂": "reactionLayer.emoji.laugh",
+  "🔥": "reactionLayer.emoji.fire",
+  "😤": "reactionLayer.emoji.frustrated",
+  "👏": "reactionLayer.emoji.applause",
+  "😱": "reactionLayer.emoji.shock",
+  "🤡": "reactionLayer.emoji.clown",
+  "💣": "reactionLayer.emoji.bomb",
+  "👑": "reactionLayer.emoji.crown",
+} as const satisfies Record<Reaction, TranslationKey>;
 
 /** Above the picker it flies out of; the gap itself carries no meaning. */
 const EMOJI_Z = Layer.held + 1;
@@ -118,7 +119,7 @@ export function ReactionPanel({
   left,
   bottom,
 }: {
-  onSelect: (emoji: string) => void;
+  onSelect: (emoji: Reaction) => void;
   onClose: () => void;
   /** Beside the rail's lower knob — the trigger this tray belongs to. */
   left: number;
@@ -131,7 +132,7 @@ export function ReactionPanel({
       entering={reduceMotion ? undefined : SlideInLeft.duration(Motion.duration.shift)}
       style={[styles.panel, { left, bottom }]}
     >
-      {EMOJIS.map(({ glyph, labelKey }) => (
+      {REACTIONS.map((glyph) => (
         <Pressable
           key={glyph}
           onPress={() => {
@@ -140,7 +141,7 @@ export function ReactionPanel({
           }}
           style={({ pressed }) => [styles.emojiBtn, pressed && styles.emojiBtnPressed]}
           accessibilityRole="button"
-          accessibilityLabel={t("reactionLayer.emojiA11yLabel", { emoji: t(labelKey) })}
+          accessibilityLabel={t("reactionLayer.emojiA11yLabel", { emoji: t(LABEL_KEYS[glyph]) })}
         >
           <Text style={styles.emojiBtnText} {...a11yHidden()}>{glyph}</Text>
         </Pressable>

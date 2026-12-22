@@ -23,7 +23,7 @@ export function e2eMeasure<T>(name: string, run: () => T): T {
  * A key the e2e harness wrote before the bundle evaluated. The build gate short-circuits: no build
  * outside the harness reads the store at all.
  */
-export function storedValue(key: string): string | null {
+function storedValue(key: string): string | null {
   if (!E2E_FAST) return null;
   try {
     const store = (globalThis as { localStorage?: { getItem(key: string): string | null } }).localStorage;

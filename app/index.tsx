@@ -231,10 +231,7 @@ function HomeHero({
         testID="home-hero"
         label={label}
         size="lg"
-        onPress={() => {
-          uiFeedback("light");
-          onPress();
-        }}
+        onPress={onPress}
         accessibilityLabel={sublabel ? `${label}. ${sublabel}` : label}
         icon={<Ionicons name={icon} size={IconSize.l} color={Colors.bg} />}
       />
@@ -449,10 +446,7 @@ function HomeSignIn() {
       variant="secondary"
       size="sm"
       fullWidth={false}
-      onPress={() => {
-        uiFeedback("light");
-        goSignIn();
-      }}
+      onPress={goSignIn}
       icon={<Ionicons name="log-in-outline" size={IconSize.m} color={Colors.gold} />}
     />
   );
@@ -635,8 +629,8 @@ function HomeInviteCard({
         variant="secondary"
         size="sm"
         fullWidth={false}
+        haptic="medium"
         onPress={() => {
-          uiFeedback("light");
           acceptInvite(roomCode);
           router.push("/(online)");
         }}

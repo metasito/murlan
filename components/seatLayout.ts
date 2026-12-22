@@ -34,7 +34,7 @@ export const KEY_BORDER = 1;
 /** A comfortable thumb, in physical points — never `48 * scale`. */
 export const ACTION_BTN_FLOOR = 48;
 /** The least air under PASSA and GIOCA, in physical points: on a phone with no bottom inset they would sit on the glass. */
-export const KEY_EDGE_FLOOR = Spacing.sm;
+const KEY_EDGE_FLOOR = Spacing.sm;
 /** How far above the window's foot the keys stand: the safe line, or the floor where the device reports none. */
 export function keyFoot(bottomPad: number): number {
   return Math.max(bottomPad, KEY_EDGE_FLOOR);
@@ -259,8 +259,8 @@ export const SEAT_NAME_LINE = 17;
  * marks are the shorter `.passo`: shrinking it would lift the top ring, which
  * the mockup specs measure.
  */
-export const SEAT_LABEL_GAP = Spacing.xxs;
-export const SEAT_LABEL_PAD = Spacing.xs;
+const SEAT_LABEL_GAP = Spacing.xxs;
+const SEAT_LABEL_PAD = Spacing.xs;
 export function seatLabelH(scale: number): number {
   return (SEAT_NAME_LINE + SEAT_LABEL_GAP + SEAT_LABEL_PAD) * scale + CHIP_H(scale);
 }

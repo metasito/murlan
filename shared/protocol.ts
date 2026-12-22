@@ -9,7 +9,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 29;
+export const PROTOCOL_VERSION = 32;
 export const MIN_PROTOCOL_VERSION = 27;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -65,6 +65,8 @@ export interface WireRoomState {
   gameMode: "free_for_all" | "teams";
   visibility: "public" | "private";
   maxPlayers: number;
+  /** The table deals itself once full; a server that sends none leaves it to the host. */
+  autoStart?: boolean;
   players: { seatIndex: number; userId: string; username: string }[];
   /** Remaining, never a deadline: the client's clock is not the server's. */
   seatHolds?: { seatIndex: number; username: string; expiresInMs: number }[];
@@ -159,7 +161,7 @@ export interface IntentSchemas {
   "room:spectate": typeof Inbound.RoomSpectateSchema;
   "room:rejoin": typeof Inbound.RoomRejoinSchema;
   "room:unspectate": typeof Inbound.NoPayloadSchema;
-  "room:leave": typeof Inbound.NoPayloadSchema;
+  "room:leave": typeof Inbound.RoomLeaveSchema;
   "room:setVisibility": typeof Inbound.RoomSetVisibilitySchema;
   "room:quickmatch": typeof Inbound.RoomQuickmatchSchema;
   "room:start": typeof Inbound.RoomStartSchema;

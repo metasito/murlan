@@ -16,7 +16,7 @@ import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { realClock, type Clock } from "../../server/http/clock.ts";
 import { ownershipKey, ownsRoom } from "../../server/game/gameOwnership.ts";
 import { activeGames, userSocketMap } from "../../server/game/gameRoom.ts";
-import { pending, usersInLobbyGrace } from "../../server/game/gameTimers.ts";
+import { pending, usersInLobbyGrace, seatKey } from "../../server/game/gameTimers.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import type { WireGameState, WireRoomState } from "../../shared/protocol.ts";
 import { CLOCK_CEILING_MS } from "../../shared/clock.ts";
@@ -214,7 +214,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: NO_SIGTE
     assert.ok(reconnectAfterMs >= 0 && reconnectAfterMs < 10_000, `reconnectAfterMs ${reconnectAfterMs}`);
     assert.deepEqual(replies.filter((r) => (r.reply as { ok?: boolean }).ok !== true), [], "a rejoin during the hand-off was refused");
     assert.ok(activeGames.has(room.roomId), "the peer does not hold the game");
-    await eventually(() => pending("disconnect", host.user.id), "the in-game grace for the host, who never came back", 10_000);
+    await eventually(() => pending("disconnect", seatKey(room.roomId, host.user.id)), "the in-game grace for the host, who never came back", 10_000);
   });
 
   test("an idle table is handed off before a socket closes", { timeout: 90_000 }, async (t) => {
@@ -283,7 +283,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: NO_SIGTE
     await lock.stop();
 
     for (const user of [guest.user, host.user]) {
-      await eventually(() => pending("disconnect", user.id), `the in-game grace for ${user.username} at the new owner`);
+      await eventually(() => pending("disconnect", seatKey(room.roomId, user.id)), `the in-game grace for ${user.username} at the new owner`);
     }
     assert.equal(holding().filter((ms) => ms === DISCONNECT_GRACE_MS).length >= 2, true, "the graces armed are not the in-game ones");
     assert.deepEqual(usersInLobbyGrace(room.roomId), [], "a seat at a live table was held as a lobby seat");
@@ -298,7 +298,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: NO_SIGTE
     assert.deepEqual(await back.timeout(ACK_MS).emitWithAck("game:rejoin", { roomId: room.roomId }), { ok: true });
     const state = await restored;
     assert.ok(state.players[state.viewerSeatIndex!]!.hand.length > 0, "the rejoined seat has no hand");
-    assert.equal(pending("disconnect", guest.user.id), false, "the rejoin did not clear the grace");
+    assert.equal(pending("disconnect", seatKey(room.roomId, guest.user.id)), false, "the rejoin did not clear the grace");
   });
 
   test("a hand-off held past the owner's exit and the presence sweep leaves the player rejoining through it seated", { timeout: 260_000 }, async (t) => {

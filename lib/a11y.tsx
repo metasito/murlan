@@ -108,6 +108,11 @@ export function a11yGroup(label: string): AccessibilityProps {
   return isWeb ? { ...props, role: "group" } : props;
 }
 
+/** Marks a field whose value was refused. Web only: React Native has no counterpart. */
+export function a11yInvalid(invalid: boolean): object {
+  return isWeb && invalid ? { "aria-invalid": true } : {};
+}
+
 /** Hides a decorative subtree from assistive technology on both platforms. */
 export function a11yHidden(hidden = true): AccessibilityProps {
   return {

@@ -66,9 +66,11 @@
     </script>
     <!-- What a slow phone sees while the bundle loads: the home screen's backdrop
          (app/index.tsx) and its logo, in markup and CSS alone. It is a sibling of
-         #root, so React never hydrates over it, and the rule below hides it the
-         moment React's first render puts anything in #root. No animation, so there
-         is nothing for prefers-reduced-motion to switch off. -->
+         #root, so React never hydrates over it, and the last rules below hide it
+         once React has drawn a screen: the first commit is one empty wrapper, while
+         the stored language is read. A browser without :has() hides it at that
+         wrapper. No animation, so there is nothing for prefers-reduced-motion to
+         switch off. -->
     <style id="first-paint-style">
       #first-paint {
         position: fixed;
@@ -103,6 +105,11 @@
       #root:not(:empty) ~ #first-paint {
         display: none;
       }
+      @supports selector(:has(*)) {
+        #root:not(:empty):not(:has(> * > *)) ~ #first-paint {
+          display: block;
+        }
+      }
     </style>
   </head>
 
@@ -113,6 +120,6 @@
     </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
-    <div id="first-paint" aria-hidden="true"><img src="/first-paint-logo.png" alt="" width="900" height="507" /></div>
+    <div id="first-paint" aria-hidden="true"><img src="/logo.webp" alt="" width="900" height="507" /></div>
   </body>
 </html>

@@ -3,7 +3,7 @@
 // `node --test` can drive them with no socket and no Postgres. Not a
 // TableAction: those route to the instance holding a live game, and a lobby has
 // no game to hold.
-import type { roomStore, SeatClaim } from "../store/roomStore.ts";
+import type { ReleasedSeat, roomStore, SeatClaim, SeatedLive } from "../store/roomStore.ts";
 import type { roomStatePayload, announceIfFilled } from "./socketTable.ts";
 import type { TableActionDraft } from "../game/tableActions.ts";
 import type { trackEvent } from "../shared/events.ts";
@@ -19,7 +19,7 @@ import type { ServerCode } from "../shared/payload.ts";
 import { notAnAnswer } from "../../shared/rejoin.ts";
 import { teamsSizeRefusal } from "./socketTable.ts";
 import { logger } from "../shared/logger.ts";
-import { OK, refuse, type Outcome } from "../shared/refusal.ts";
+import { OK, refuse, type Outcome, type Refusal } from "../shared/refusal.ts";
 
 export interface LobbyPort {
   userId: string;
@@ -35,8 +35,14 @@ export interface LobbyPort {
     | "findQuickMatchCandidates"
   >;
   watching: Map<string, string>;
-  /** `server/socket/seating.ts` `seatSocket`, the only way a socket takes a seat. */
-  seat(roomId: string): Promise<void>;
+  /** `server/socket/seating.ts` `seatSocket`, the only way a socket takes a seat; false when the socket is gone. */
+  seat(roomId: string): Promise<boolean>;
+  /** Whether the socket can still receive anything. */
+  connected(): boolean;
+  /** `server/socket/socketTable.ts` `announceReleasedElsewhere`. */
+  releasedElsewhere(released: readonly ReleasedSeat[]): Promise<void>;
+  /** Gives up the account's seat in a room this socket need not be in. */
+  leaveSeat(roomId: string): Promise<void>;
   sendState(state: WireRoomState): void;
   broadcastState(roomId: string, state: WireRoomState): void;
   join(roomId: string): void;
@@ -54,7 +60,7 @@ export interface LobbyPort {
 type SeatClaimReason = Extract<SeatClaim, { ok: false }>["reason"];
 
 /** Why a seat claim was refused, as the code the client localises. */
-export const SEAT_CLAIM_REFUSAL = {
+const SEAT_CLAIM_REFUSAL = {
   no_room: "ROOM_NOT_FOUND",
   not_waiting: "GAME_ALREADY_STARTED",
   full: "ROOM_FULL",
@@ -63,9 +69,36 @@ export const SEAT_CLAIM_REFUSAL = {
   not_public: "ROOM_NOT_FOUND",
   empty: "ROOM_NOT_FOUND",
   blocked: "ROOM_NOT_FOUND",
+  seated_live: "SEATED_ELSEWHERE",
 } as const satisfies Record<SeatClaimReason, ServerCode>;
 
-type ClaimedRoom = Extract<SeatClaim, { ok: true }>["room"];
+/** A seat in a running match elsewhere is told with that table's identity, which is what the client offers a way back to. */
+function refuseClaim(claim: Extract<SeatClaim, { ok: false }>): Refusal {
+  if (claim.reason === "seated_live") {
+    return refuse(SEAT_CLAIM_REFUSAL[claim.reason], { roomId: claim.room.id, roomCode: claim.room.code });
+  }
+  return refuse(SEAT_CLAIM_REFUSAL[claim.reason]);
+}
+
+/**
+ * Runs a claim, and once more when what refused it was a seat row its table does not stand behind:
+ * a restart can strand a room `in_progress` with no game, and a vacate whose row delete failed
+ * leaves the row. The table is asked only on that refusal; one that cannot answer keeps the seat.
+ */
+async function claimOnlySeat<C extends { ok: true } | { ok: false; reason: string }>(
+  port: LobbyPort,
+  claim: () => Promise<C | SeatedLive>
+): Promise<C | SeatedLive> {
+  const first = await claim();
+  if (first.ok || first.reason !== "seated_live") return first;
+  const roomId = (first as SeatedLive).room.id;
+  const held = await port.table({ kind: "seatHeld", roomId, userId: port.userId });
+  if (held.ok || notAnAnswer(held.code)) return first;
+  await port.leaveSeat(roomId);
+  return claim();
+}
+
+type Claimed = Extract<SeatClaim, { ok: true }>;
 
 /**
  * The tail every claimed seat runs, whichever intent claimed it. `seated` runs
@@ -73,10 +106,11 @@ type ClaimedRoom = Extract<SeatClaim, { ok: true }>["room"];
  */
 async function takeClaimedSeat(
   port: LobbyPort,
-  room: ClaimedRoom,
+  { room, released }: Claimed,
   seated: (count: number) => void = () => {}
 ): Promise<void> {
   await port.seat(room.id);
+  await port.releasedElsewhere(released);
   const players = await port.store.getRoomPlayers(room.id);
   port.broadcastState(room.id, await port.roomState(room, players));
   seated(players.length);
@@ -96,9 +130,14 @@ async function openRoom(
   { gameMode, maxPlayers }: z.infer<typeof RoomCreateSchema>,
   opts?: { visibility: "public"; autoStart: true }
 ): Promise<Outcome> {
-  const room = await port.store.createRoom(port.userId, { gameMode, maxPlayers, ...opts });
+  const opened = await claimOnlySeat(port, () =>
+    port.store.createRoom(port.userId, { gameMode, maxPlayers, ...opts })
+  );
+  if (!opened.ok) return refuseClaim(opened);
+  const { room } = opened;
 
   await port.seat(room.id);
+  await port.releasedElsewhere(opened.released);
 
   const players = await port.store.getRoomPlayers(room.id);
   port.sendState(await port.roomState(room, players));
@@ -111,10 +150,12 @@ export async function joinRoomIntent(port: LobbyPort, { code }: z.infer<typeof R
   if (!room) return refuse("ROOM_NOT_FOUND");
   if (room.status !== "waiting") return refuse("GAME_ALREADY_STARTED");
 
-  const claim = await port.store.claimRoomSeat(room.id, port.userId, port.seatHoldMs());
-  if (!claim.ok) return refuse(SEAT_CLAIM_REFUSAL[claim.reason]);
+  const claim = await claimOnlySeat(port, () =>
+    port.store.claimRoomSeat(room.id, port.userId, port.seatHoldMs())
+  );
+  if (!claim.ok) return refuseClaim(claim);
 
-  await takeClaimedSeat(port, claim.room, (playerCount) =>
+  await takeClaimedSeat(port, claim, (playerCount) =>
     port.track("room.joined", port.userId, { playerCount, gameMode: claim.room.gameMode })
   );
   return OK;
@@ -141,6 +182,11 @@ export async function spectateRoomIntent(
     await port.table({ kind: "unspectate", roomId: previous, userId: port.userId });
     port.leave(previous);
   }
+  // Its disconnect has already run, and found nothing being watched.
+  if (!port.connected()) {
+    await port.table({ kind: "unspectate", roomId: room.id, userId: port.userId });
+    return OK;
+  }
   port.watching.set(port.socketId, room.id);
   port.join(room.id);
   return OK;
@@ -160,10 +206,12 @@ export async function rejoinRoomIntent(port: LobbyPort, { code }: z.infer<typeof
   if (!seated.some((p) => p.userId === port.userId)) return refuse("NOT_IN_ROOM");
 
   const claim = await port.store.claimRoomSeat(room.id, port.userId, port.seatHoldMs());
-  if (!claim.ok && claim.reason !== "already_joined") return refuse(SEAT_CLAIM_REFUSAL[claim.reason]);
+  if (!claim.ok && claim.reason !== "already_joined") return refuseClaim(claim);
 
-  await port.seat(room.id);
+  // Before the seat, which arms it again for a socket already gone.
   port.clearLobbyGrace(room.id, port.userId);
+  await port.seat(room.id);
+  if (claim.ok) await port.releasedElsewhere(claim.released);
 
   const players = await port.store.getRoomPlayers(room.id);
   port.broadcastState(room.id, await port.roomState(claim.room, players));
@@ -198,14 +246,19 @@ export async function quickmatchIntent(
   if (teams) return teams;
 
   for await (const roomId of port.store.findQuickMatchCandidates({ userId: port.userId, gameMode, maxPlayers })) {
-    const claim = await port.store.claimRoomSeat(roomId, port.userId, port.seatHoldMs(), {
-      requirePublic: true,
-      requireOccupied: true,
-      avoidBlocked: true,
-    });
-    if (!claim.ok) continue;
+    const claim = await claimOnlySeat(port, () =>
+      port.store.claimRoomSeat(roomId, port.userId, port.seatHoldMs(), {
+        requirePublic: true,
+        requireOccupied: true,
+        avoidBlocked: true,
+      })
+    );
+    if (!claim.ok) {
+      if (claim.reason === "seated_live") return refuseClaim(claim);
+      continue;
+    }
 
-    await takeClaimedSeat(port, claim.room);
+    await takeClaimedSeat(port, claim);
     return OK;
   }
 

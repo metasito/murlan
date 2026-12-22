@@ -70,7 +70,7 @@ export function noticeSurface(n: NotificationData, tableInView: boolean): "table
 
 const forTable = (n: NotificationData) => TABLE_TYPES.includes(n.type) && !n.sticky && !n.onPress;
 
-export function createNotifyCommands(
+function createNotifyCommands(
   showNotification: (n: NotificationData) => void,
   withdrawNotification: (n: NotificationData) => void
 ): NotificationCommands {

@@ -17,6 +17,7 @@ import { SettingsHairline, SettingsRow } from "@/components/SettingsRow";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { Slider } from "@/components/Slider";
 import { volumeText } from "@/lib/audioLevel";
+import { uiFeedback } from "@/lib/device/feedback";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { useSettings } from "@/context/SettingsContext";
@@ -259,7 +260,10 @@ export function GameSettingsSheet({
 
             <Pressable
               testID="settings-exit"
-              onPress={onExit}
+              onPress={() => {
+                uiFeedback("light");
+                onExit();
+              }}
               accessibilityRole="button"
               accessibilityLabel={t("gameSettingsSheet.exit")}
               style={({ pressed }) => [

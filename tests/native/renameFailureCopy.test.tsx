@@ -15,7 +15,6 @@ import { describe, it, expect } from '@jest/globals';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
 import type { TranslationKey, TranslationParams } from '@/shared/i18n';
 import { ApiError, serverErrorMessage } from '@/lib/apiError';
-import { USERNAME_MAX, USERNAME_MIN, usernameProblem } from '@/shared/username';
 
 const t = (key: string, params?: TranslationParams) =>
   translate(DEFAULT_LOCALE, key as TranslationKey, params);
@@ -23,21 +22,8 @@ const t = (key: string, params?: TranslationParams) =>
 const FALLBACK = t('profile.renameFailed');
 
 /** What the screen shows for a request the server refused with `code`. */
-const refusal = (status: number, code: string) =>
-  serverErrorMessage(new ApiError(status, { code, message: '' }, '{}'), FALLBACK);
-
-/** …and what it shows for a name the device rejected before spending one. */
-function localRefusal(name: string): string {
-  const problem = usernameProblem(name);
-  if (!problem) throw new Error(`${name} is a valid username`);
-  const key = {
-    tooShort: 'profile.renameTooShort',
-    tooLong: 'profile.renameTooLong',
-    invalidChars: 'profile.renameInvalidChars',
-    notAllowed: 'server.USERNAME_NOT_ALLOWED',
-  }[problem];
-  return t(key, { min: USERNAME_MIN, max: USERNAME_MAX });
-}
+const refusal = (status: number, code: string, params?: TranslationParams) =>
+  serverErrorMessage(new ApiError(status, { code, message: '', params }, '{}'), FALLBACK);
 
 describe('a refused rename says which refusal it was', () => {
   it('keeps the server`s own reason for a name that is taken', () => {
@@ -56,12 +42,10 @@ describe('a refused rename says which refusal it was', () => {
   });
 
   it('names which rule a bad name broke', () => {
-    expect(localRefusal('ab')).toBe(t('profile.renameTooShort', { min: USERNAME_MIN }));
-    expect(localRefusal('ana besi')).toBe(t('profile.renameInvalidChars'));
-    expect(localRefusal('a'.repeat(USERNAME_MAX + 1))).toBe(
-      t('profile.renameTooLong', { max: USERNAME_MAX })
-    );
-    expect(localRefusal('N1gg3r_99')).toBe(t('server.USERNAME_NOT_ALLOWED'));
+    expect(refusal(400, 'USERNAME_TOO_SHORT', { min: 3 })).toBe('The username needs at least 3 characters.');
+    expect(refusal(400, 'USERNAME_TOO_LONG', { max: 30 })).toBe('The username can have at most 30 characters.');
+    expect(refusal(400, 'USERNAME_INVALID_CHARS')).toBe(t('server.USERNAME_INVALID_CHARS'));
+    expect(refusal(400, 'USERNAME_NOT_ALLOWED')).toBe(t('server.USERNAME_NOT_ALLOWED'));
   });
 
   // The floor. Every assertion above passes on its own if all six paths render
@@ -70,9 +54,9 @@ describe('a refused rename says which refusal it was', () => {
     const shown = [
       refusal(409, 'USERNAME_TAKEN'),
       refusal(429, 'RENAME_RATE_LIMITED'),
-      localRefusal('ab'),
-      localRefusal('ana besi'),
-      localRefusal('N1gg3r_99'),
+      refusal(400, 'USERNAME_TOO_SHORT', { min: 3 }),
+      refusal(400, 'USERNAME_INVALID_CHARS'),
+      refusal(400, 'USERNAME_NOT_ALLOWED'),
       FALLBACK,
     ];
     expect(new Set(shown).size).toBe(shown.length);

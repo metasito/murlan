@@ -525,7 +525,7 @@ function CardViewBase({
  * arrives as fresh JSON, so the card objects are new on every server message
  * even when nothing about the hand changed.
  */
-export const cardViewPropsEqual = propsEqualExcept<CardViewProps>({ card: byId });
+const cardViewPropsEqual = propsEqualExcept<CardViewProps>({ card: byId });
 
 export const CardView = React.memo(CardViewBase, cardViewPropsEqual);
 CardView.displayName = "CardView";

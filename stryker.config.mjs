@@ -1,6 +1,7 @@
 // Weekly mutation testing (.github/workflows/mutation.yml): a measurement, never a gate.
 import { readdirSync } from "node:fs";
 import path from "node:path";
+import { NO_BACKGROUND_JIT } from "./scripts/nodeTest.mjs";
 
 export const TEST_DIRS = ["tests/engine", "tests/bots", "tests/server"];
 
@@ -23,14 +24,17 @@ export const SCANS = [
   "tests/server/exchangeVisibilityScan.test.ts",
   "tests/server/historyBound.test.ts",
   "tests/server/inFlightScan.test.ts",
+  "tests/server/inboundTextScan.test.ts",
   "tests/server/shutdownReset.test.ts",
   "tests/server/layering.test.ts",
   "tests/server/legalPages.test.ts",
   "tests/server/shutdownBudget.test.ts",
   "tests/server/logRedactionScan.test.ts",
   "tests/server/noEnvReadAtImport.test.ts",
+  "tests/server/passwordHashScan.test.ts",
   "tests/server/pgConnections.test.ts",
   "tests/server/presenceScan.test.ts",
+  "tests/server/productionInstall.test.ts",
   "tests/server/protocolEvents.test.ts",
   "tests/server/protocolVersion.test.ts",
   "tests/server/rateLimiterFactory.test.ts",
@@ -98,9 +102,15 @@ export const testFiles = [
 
 export const MUTATE = ["lib/game/**/*.ts", "server/game/**/*.ts"];
 
+/**
+ * The tap runner spawns `node <these>` per test file and parses its stdout. Node prints the spec
+ * reporter on a pipe, which parses as no test at all, and a file that keeps a handle open never exits.
+ */
+export const nodeArgs = [...NO_BACKGROUND_JIT, "--test-force-exit", "--test-reporter=tap", "-r", "{{hookFile}}", "{{testFile}}"];
+
 export default {
   testRunner: "tap",
-  tap: { testFiles },
+  tap: { testFiles, nodeArgs },
   mutate: MUTATE,
   coverageAnalysis: "perTest",
   // Scoped to what is mutated: the default reaches public/index.html, where Stryker's Babel 8 meets

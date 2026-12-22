@@ -107,9 +107,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="The nightly pixel specs failed"
-          gh issue list --label parity --state open --limit 20 --json number,title \
-            --jq "map(select(.title == \"$title\")) | .[].number" | while read -r n; do
-            gh issue comment "$n" --body "The nightly pixel specs passed. [Run]($RUN_URL)"
-            gh issue close "$n"
-          done
+          echo "The nightly pixel specs passed. [Run]($RUN_URL)" > parity-green.md
+          bash tools/ci/report-to-tracker.sh --close "The nightly pixel specs failed" parity-green.md parity

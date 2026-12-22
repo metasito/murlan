@@ -4,7 +4,7 @@ import { adminSnapshot } from "../admin.ts";
 import { renderAdminPage } from "../adminPage.ts";
 import { runningCommitSha } from "../buildInfo.ts";
 import { logger } from "../../shared/logger.ts";
-import { PROVISIONAL_ROUNDS } from "../../game/ratings.ts";
+import { PROVISIONAL_ROUNDS } from "../../../lib/game/rating.ts";
 
 // Server-rendered on purpose. This is never part of the app bundle, so no
 // admin code reaches a player's browser (#103). Plain `app.get`, never the

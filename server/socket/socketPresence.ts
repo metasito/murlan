@@ -12,7 +12,6 @@ import type { DisconnectReason } from "socket.io";
 import type { HandlerContext, SocketServer, GameSocket as Socket } from "./socketTypes.ts";
 import type { TableRuntime } from "../game/tableRuntime.ts";
 import { friendStore } from "../store/friendStore.ts";
-import { roomStore } from "../store/roomStore.ts";
 import { userStore } from "../store/userStore.ts";
 import { logger } from "../shared/logger.ts";
 import { friendships, type InviteRefusal } from "./friendships.ts";
@@ -21,15 +20,14 @@ import { countSocketClose } from "../shared/metrics.ts";
 import { track } from "../shared/inFlight.ts";
 import { onEvent } from "./socketSafety.ts";
 import {
-  isShuttingDown,
   openedAfter,
   userRoom,
   userSocketMap,
 } from "../game/gameRoom.ts";
 import { clearDisconnectGrace } from "../game/gameTimers.ts";
 import { heldRoundFor } from "../game/gameTurn.ts";
-import { announceRejoin, armLobbyGrace } from "./socketTable.ts";
-import { seatSocket, stopSpectating, unseatSocket } from "./seating.ts";
+import { announceRejoin } from "./socketTable.ts";
+import { seatDropped, seatSocket, stopSpectating, unseatSocket } from "./seating.ts";
 import { NoPayloadSchema, FriendInviteSchema } from "../../shared/socketSchemas.ts";
 import { isShownOnline, shownOnlineAmong } from "./socketRegistry.ts";
 import { forgetPresence, onPresenceLost, onPresenceRestored, socialVersion, type LostHandler } from "../store/presence.ts";
@@ -85,10 +83,10 @@ export function registerFriendHandlers({ socket, userId }: HandlerContext) {
  */
 export async function announcePresence({ rt, socket, userId }: HandlerContext) {
 
-    const held = clearDisconnectGrace(userId) ? heldRoundFor(userId) : null;
-    if (held) {
+    const round = heldRoundFor(userId);
+    const held = round && clearDisconnectGrace(round.roomId, userId) ? round : null;
+    if (held && (await seatSocket(rt, socket, userId, held.roomId))) {
       const { roomId, game } = held;
-      await seatSocket(rt, socket, userId, roomId);
       try {
         await announceRejoin(rt, userId, roomId, game);
         logger.info(
@@ -202,35 +200,6 @@ export function registerRestoredPresence(): void {
       );
     }
   });
-}
-
-/**
- * A seated socket is gone, or may be: seen by its own instance's disconnect, or by the sweep of an
- * instance whose liveness lapsed, dead or only stalled. The seat is held under the grace its
- * table's state calls for, whose expiry asks the cluster again. `connectedAt` is the handshake on
- * the socket's own clock, or from a sweep the store's stamp of its connect: `seatLostAction`
- * orders it against a rejoin's handshake across that skew, as it does between instances.
- */
-async function seatDropped(rt: TableRuntime, roomId: string, userId: string, connectedAt: number | undefined): Promise<void> {
-  // Whether this is a round in progress, a finished table or a waiting
-  // lobby is a question about the game, which lives in one instance's
-  // memory — and not necessarily this one. Reading `activeGames` here
-  // read every table held elsewhere as a lobby and released the seat.
-  // A lobby has no game anywhere, so a process on its way out need not
-  // spend its last seconds asking.
-  const lobby = isShuttingDown() && (await roomStore.getRoomById(roomId))?.status === "waiting";
-  const seat = lobby ? { ok: false, code: "NO_LIVE_GAME" } : await rt.route({ kind: "seatLost", roomId, userId, connectedAt });
-  // Only "no game anywhere" is a lobby. `NOT_SEATED` is the owner
-  // saying the table is live and this account holds no seat at it, and
-  // `TABLE_UNREACHABLE` is nobody having answered — releasing a seat on
-  // either would be acting on a question that was never answered.
-  if (seat.code !== "NO_LIVE_GAME") return;
-
-  // No instance holds a game for this room. Nobody is mid-turn, but the
-  // seat is still theirs: releasing it on the disconnect itself made a
-  // two-second hiccup cost a player their place in a room they were
-  // waiting in.
-  await armLobbyGrace(rt, roomId, userId);
 }
 
 export function registerDisconnect({ rt, socket, userId }: HandlerContext) {
