@@ -62,7 +62,7 @@ test("a tutorial card is tapped by role and name and selects", async ({ page, ba
   await expect(play).toBeEnabled();
 });
 
-type Step = { select: string[]; act: string } | { next: string };
+type Step = { select: string[]; act: string; oneIsRefused?: true } | { next: string };
 const PLAY = copy["tutorial.playCombination"];
 /** Each beat's answer, in the order the lesson gives them. */
 const STEPS: Step[] = [
@@ -74,9 +74,9 @@ const STEPS: Step[] = [
   { select: ["8_hearts", "8_diamonds"], act: PLAY },
   { select: ["9_diamonds", "9_spades"], act: PLAY },
   { select: ["J_clubs", "J_diamonds", "J_hearts"], act: PLAY },
-  { select: ["5_spades", "6_diamonds", "7_clubs", "8_clubs", "9_diamonds"], act: PLAY },
+  { select: ["5_spades", "6_diamonds", "7_clubs", "8_clubs", "9_diamonds"], act: PLAY, oneIsRefused: true },
   { select: ["K_spades", "K_hearts", "K_diamonds", "K_clubs"], act: PLAY },
-  { select: ["8_spades", "9_spades", "10_spades", "J_spades", "Q_spades"], act: PLAY },
+  { select: ["8_spades", "9_spades", "10_spades", "J_spades", "Q_spades"], act: PLAY, oneIsRefused: true },
   { select: ["3_hearts"], act: copy["tutorial.giveback"] },
 ];
 
@@ -98,8 +98,9 @@ async function outsideWindow(page: Page, targets: Locator[], bottomInset: number
 for (const { width, height, inset } of [
   { width: 874, height: 402, inset: true },
   { width: 667, height: 375, inset: false },
+  { width: 568, height: 320, inset: false },
 ]) {
-  test(`lying down at ${width}x${height}, every step's hand and buttons are on screen, and the keyboard keeps its place`, async ({ page, baseURL }) => {
+  test(`lying down at ${width}x${height}, every step's hand, buttons and answer are on screen, and the keyboard keeps its place`, async ({ page, baseURL }) => {
     test.setTimeout(3 * 60_000);
     await page.setViewportSize({ width, height });
     if (inset) {
@@ -133,10 +134,20 @@ for (const { width, height, inset } of [
         const cards = await page.locator('[data-testid^="tutorial-card-"]').all();
         expect(cards.length, `step ${i + 1} draws its hand`).toBeGreaterThan(2);
         await onScreen(i + 1, "asked", [...cards, act]);
+        const answer = page.getByTestId("tutorial-answer");
+        if (step.oneIsRefused) {
+          const [first] = step.select;
+          await page.getByTestId(`tutorial-card-${first}`).click();
+          await act.click();
+          await answer.waitFor();
+          await onScreen(i + 1, "refused", [answer, act]);
+          await page.getByTestId(`tutorial-card-${first}`).click();
+        }
         for (const id of step.select) await page.getByTestId(`tutorial-card-${id}`).click();
         await act.click();
         next = copy["tutorial.continue"];
         await button(next).waitFor();
+        await onScreen(i + 1, "answered", [answer]);
       }
       await onScreen(i + 1, "way on", [button(next)]);
       await button(next).focus();

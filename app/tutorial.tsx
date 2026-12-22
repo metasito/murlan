@@ -53,13 +53,14 @@ function Tip({ text, apart = false }: { text: string; apart?: boolean }) {
   );
 }
 
-function FeedbackBox({ feedback }: { feedback: { ok: boolean; text: string } | null }) {
+function FeedbackBox({ feedback, tight }: { feedback: { ok: boolean; text: string } | null; tight: boolean }) {
   return (
     <>
       <A11yStatus label={feedback?.text ?? ""} role={feedback && !feedback.ok ? "alert" : "text"} />
       {feedback && (
         <View
-          style={[styles.feedbackBox, feedback.ok ? styles.feedbackOk : styles.feedbackError]}
+          testID="tutorial-answer"
+          style={[styles.feedbackBox, tight && styles.feedbackTight, feedback.ok ? styles.feedbackOk : styles.feedbackError]}
           {...a11yHidden()}
         >
           <Ionicons
@@ -332,7 +333,8 @@ export default function TutorialScreen() {
       );
       return sideBySide(
         <>{told}{pile}{tipApart}</>,
-        <>{hand}{answered(actions)}</>
+        hand,
+        actions
       );
     }
 
@@ -340,7 +342,7 @@ export default function TutorialScreen() {
     const { hand: winnerHand, receivedId } = exchangeHand(beat);
     return sideBySide(
       <>{told}{tipApart}</>,
-      <>
+      (
         <MenuCard title={t("tutorial.yourHandAfterReceiving")} padding={cardPadding} contentStyle={isLandscape ? styles.liftRoom : undefined}>
           <View style={styles.cardRow}>
             {winnerHand.map((c) => {
@@ -361,33 +363,30 @@ export default function TutorialScreen() {
             })}
           </View>
         </MenuCard>
-
-        {answered(beatDone ? goOn : (
-          <MenuButton
-            label={t("tutorial.giveback")}
-            onPress={() => submitExchange(beat)}
-            haptic={null}
-            disabled={selectedIds.size === 0}
-            icon={<Ionicons name="swap-horizontal" size={IconSize.m} color={Colors.bg} />}
-          />
-        ))}
-      </>
+      ),
+      beatDone ? goOn : (
+        <MenuButton
+          label={t("tutorial.giveback")}
+          onPress={() => submitExchange(beat)}
+          haptic={null}
+          disabled={selectedIds.size === 0}
+          icon={<Ionicons name="swap-horizontal" size={IconSize.m} color={Colors.bg} />}
+        />
+      )
     );
   }
 
-  /** The buttons and the answer to a play. Lying down the buttons come first, so a long answer never pushes them off. */
-  function answered(actions: React.ReactNode) {
-    const answer = <FeedbackBox feedback={feedback} />;
-    return isLandscape ? <>{actions}<View style={styles.answerBelow}>{answer}</View></> : <>{answer}{actions}</>;
-  }
-
-  /** What the step says and what it asks for: one column standing up, two lying down. */
-  function sideBySide(says: React.ReactNode, asks: React.ReactNode) {
-    if (!isLandscape) return <>{says}{asks}</>;
+  /**
+   * What the step says and what it asks for: one column standing up, two lying down. There the answer to a play
+   * heads the left one, the only place on the shortest screens that is in view and moves no button.
+   */
+  function sideBySide(says: React.ReactNode, asks: React.ReactNode, actions: React.ReactNode) {
+    const answer = <FeedbackBox feedback={feedback} tight={isLandscape} />;
+    if (!isLandscape) return <>{says}{asks}{answer}{actions}</>;
     return (
       <View style={styles.columns}>
-        <View style={styles.saysColumn}>{says}</View>
-        <View style={styles.asksColumn}>{asks}</View>
+        <View style={styles.saysColumn}>{answer}{says}</View>
+        <View style={styles.asksColumn}>{asks}{actions}</View>
       </View>
     );
   }
@@ -449,7 +448,6 @@ const styles = StyleSheet.create({
   actionRow: { flexDirection: "row", gap: Spacing.sm },
   passAction: { flex: 2 },
   action: { flex: 3 },
-  answerBelow: { marginTop: Spacing.sm },
   liftRoom: { paddingTop: Spacing.md },
 
   beatTitle: { ...Type.heading, marginBottom: Spacing.cosy },
@@ -497,6 +495,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     borderWidth: 1,
   },
+  feedbackTight: { padding: Spacing.sm },
   feedbackOk: { backgroundColor: Colors.successMuted, borderColor: Colors.success },
   feedbackError: { backgroundColor: Colors.redMuted, borderColor: Colors.dangerDim },
   feedbackText: { ...Type.body, flex: 1, lineHeight: 18 },
