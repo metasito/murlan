@@ -9,6 +9,7 @@ import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { applyOrForward } from "../../server/game/tableRouter.ts";
 import { armTurn } from "../../server/game/gameTurn.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
+import { roomStore } from "../../server/store/roomStore.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
@@ -86,6 +87,30 @@ describe("a vacated seat is reclaimable by the account that left it (#850 clause
     } finally {
       clearRoomTimers(ROOM);
       activeGames.delete(ROOM);
+    }
+  });
+
+  test("the seat stays the bot's while its player sits at another running match, or once the table has gone", async () => {
+    const claims: [string, (typeof roomStore)["reclaimRoomSeat"]][] = [
+      ["SEATED_ELSEWHERE", async () => ({ ok: false, reason: "seated_live", room: { id: "other-room" } as never })],
+      ["NO_LIVE_GAME", async () => (activeGames.delete(ROOM), { ok: true, released: [] })],
+    ];
+    for (const [code, claim] of claims) {
+      const { rt } = recordingRuntime({ store: { rooms: { ...roomStore, reclaimRoomSeat: claim } } });
+      const game = baseGame({
+        gameState: midRound(),
+        playerMap: { 0: "alice", 2: "carl", 3: "dee" },
+        vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
+      });
+      activeGames.set(ROOM, game);
+      try {
+        assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: ROOM, userId: "drita" }), { ok: false, code });
+        assert.deepEqual(game.playerMap, { 0: "alice", 2: "carl", 3: "dee" });
+        assert.equal(game.gameState.players[1]!.type, "bot");
+      } finally {
+        clearRoomTimers(ROOM);
+        activeGames.delete(ROOM);
+      }
     }
   });
 

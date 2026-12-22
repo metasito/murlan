@@ -141,6 +141,16 @@ describe("watching a table", () => {
   });
 });
 
+describe("asking whether a seat is held", () => {
+  test("starts the turn clock of a table that has none, and answers for that account alone", async () => {
+    const { rt } = recordingRuntime();
+    live();
+    assert.deepEqual(await applyTableAction(rt, act({ kind: "seatHeld", userId: "drita" })), { ok: false, code: "NOT_SEATED" });
+    assert.equal(pending("afk", seatKey(ROOM, "ana")), true);
+    assert.deepEqual(await applyTableAction(rt, act({ kind: "seatHeld", userId: "besi" })), { ok: true });
+  });
+});
+
 describe("a rejoin", () => {
   const upserts = (t: TestContext) => t.mock.method(roomStore, "upsertRoomPlayer", async () => {});
 
@@ -484,6 +494,25 @@ describe("a seat lost", () => {
       assert.deepEqual(back?.to, { room: ROOM }, "the room's disconnected banner for besi is never taken down");
       assert.equal((back?.payload as { userId?: string } | undefined)?.userId, "besi");
       assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
+    });
+
+    test("a player whose presence could not be read keeps the seat until it can be", async (t) => {
+      const grace = useGrace(t, { where: "lobby" });
+      const { rt } = grace.harness;
+      await applyTableAction(rt, gone("besi"));
+      const atTable = rt.presence.isAtTable;
+      rt.presence.isAtTable = async () => {
+        throw new Error("Redis unreachable");
+      };
+      grace.clock.advance(60_000);
+      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      const { game } = grace;
+      assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
+
+      rt.presence.isAtTable = atTable;
+      grace.clock.advance(INSTANCE_TTL_MS);
+      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
     });
 
     test("a rejoin that lands while the expiry is asking ends the grace, and an answer that cannot say does not arm it again", async (t) => {
