@@ -55,8 +55,8 @@ export function throwPair(by = 3, catchUp = false) {
   return render(tableAfter({ by, combo: PAIR, catchUp }));
 }
 
-/** That table as an element, for `rerender`: `by` threw `combo` and seat `turn` is on move. */
-export function tableAfter({ by, combo, passCount = 0, turn = 0, catchUp = false, turnSeconds }: { by: number; combo: Combination | null; passCount?: number; turn?: number; catchUp?: boolean; turnSeconds?: number }) {
+/** That table as an element, for `rerender`: `by` threw `combo` and seat `turn` is on move; seat `out` has played its last card. */
+export function tableAfter({ by, combo, passCount = 0, turn = 0, catchUp = false, turnSeconds, out }: { by: number; combo: Combination | null; passCount?: number; turn?: number; catchUp?: boolean; turnSeconds?: number; out?: number }) {
   // A distinct count per thrower and pass, so each state this helper draws records its own move.
   const seq = 1 + by * 8 + passCount;
   const lastMove: LastMove =
@@ -66,14 +66,14 @@ export function tableAfter({ by, combo, passCount = 0, turn = 0, catchUp = false
         ? { seq, kind: 'pass', seat: (turn + 1) % 4, closedTrick: false }
         : { seq, kind: 'play', seat: by };
   const state: GameState = {
-    players: [0, 1, 2, 3].map(seat),
+    players: [0, 1, 2, 3].map((i) => (i === out ? { ...seat(i), hand: [], finishPosition: 1 } : seat(i))),
     currentTurnIndex: turn,
     lastPlayedCombination: combo,
     lastPlayedBy: by,
     passCount,
     gameMode: 'free_for_all',
     roundOver: false,
-    finishingOrder: [],
+    finishingOrder: out === undefined ? [] : [seat(out).id],
     openingCard: null,
     playedRanks: aThreePlayed(),
     lastMove,
