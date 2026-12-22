@@ -1,9 +1,11 @@
 // node tests/differential/trace.ts <tree-root> [--seeds 1-150] [--tables 2,3,4,4-teams]
-// Plays seeded all-bot matches on the tree at <tree-root> and writes one JSON line per match
-// (round level) and, when that tree's `simulateOfflineMatch` offers `onTransition`, one per
-// committed state. `compare.ts` diffs two of these; docs/agents/suites.md has the workflow.
+// Plays seeded all-bot matches on the tree at <tree-root>, the personalities taking turns at every
+// seat, and writes one JSON line per match (round level) and, when that tree's
+// `simulateOfflineMatch` offers `onTransition`, one per committed state. `compare.ts` diffs two of
+// these; docs/agents/suites.md has the workflow.
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
 import { teamForSeat, type GameMode, type GameState } from "../../lib/game/gameEngine.ts";
 import { mulberry32 } from "../support/game.ts";
 
@@ -65,12 +67,13 @@ export function traceTree(simulateOfflineMatch: Simulate, seeds: number[], table
   const out: TraceLine[] = [];
   for (const table of tables) {
     const { seats, gameMode } = TABLES[table];
-    const players = Array.from({ length: seats }, (_, i) => ({
-      name: `Bot${i}`,
-      type: "bot",
-      team: teamForSeat(i, seats, gameMode),
-    }));
     for (const seed of seeds) {
+      const players = Array.from({ length: seats }, (_, i) => ({
+        name: `Bot${i}`,
+        type: "bot",
+        personality: BOT_PERSONALITIES[(seed + i) % BOT_PERSONALITIES.length].id,
+        team: teamForSeat(i, seats, gameMode),
+      }));
       const transitions: TraceLine[] = [];
       let round = -1;
       let seq = 0;
