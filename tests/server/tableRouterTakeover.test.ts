@@ -4,9 +4,11 @@ import { test, describe, beforeEach, afterEach, type TestContext } from "node:te
 import assert from "node:assert/strict";
 import { Client } from "pg";
 import { applyOrForward, inFlight } from "../../server/game/tableRouter.ts";
+import { resumeOrphanedTables } from "../../server/game/tableLifecycle.ts";
+import type { TableWriters } from "../../server/game/tableRuntime.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { clearAllTimersForUser, clearRoomTimers } from "../../server/game/gameTimers.ts";
-import { claimRoom, closeOwnership, ownershipKey, ownsRoom, reopenOwnership } from "../../server/game/gameOwnership.ts";
+import { claimRoom, closeOwnership, ownershipKey, ownsRoom, releaseRoom, reopenOwnership } from "../../server/game/gameOwnership.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
 import { packPersistedState } from "../../shared/persistedEnvelope.ts";
@@ -14,6 +16,7 @@ import type { TableActionDraft } from "../../server/game/tableActions.ts";
 import type { GameState } from "../../lib/game/gameEngine.ts";
 import { eventually } from "../helpers/client.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
+import { pendingEntry } from "../helpers/recordRound.ts";
 import { forwardedTo, ownedElsewhere, recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { aThreePlayed } from "../support/game.ts";
@@ -97,9 +100,9 @@ const resume = (userId = "ana"): TableActionDraft => ({ kind: "resume", roomId: 
 const turnDeadlines = (sent: ReturnType<typeof recordingRuntime>["sent"]) =>
   sent.filter((e) => e.event === "game:turn_deadline").length;
 
-function useInstance(t: TestContext, rows: [string, unknown][] = [[ROOM, row()]]) {
+function useInstance(t: TestContext, rows: [string, unknown][] = [[ROOM, row()]], writers: Partial<TableWriters> = {}) {
   const stores = useMemoryTableStores(t, { rows });
-  const harness = recordingRuntime();
+  const harness = recordingRuntime({ writers });
   harness.cluster.online.add("ana");
   harness.cluster.online.add("besi");
   return { ...harness, ...stores };
@@ -116,6 +119,23 @@ describe("an action for a table no instance holds, from a player who sat at it",
     assert.equal(ownsRoom(ROOM), true);
     assert.deepEqual(lock.unlocked, []);
     assert.equal(turnDeadlines(sent), 1);
+  });
+
+  test("sends states that outrank those of the table's owner before", async (t) => {
+    scriptLock(t);
+    const { rt, sent } = useInstance(t);
+    const epochs: number[] = [];
+    for (let owner = 0; owner < 2; owner++) {
+      sent.length = 0;
+      assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: ROOM, userId: "ana" }), { ok: true });
+      const told = sent.find((e) => e.event === "game:state")?.payload as { epoch: number } | undefined;
+      assert.ok(told, "the player who came back was sent no state");
+      epochs.push(told.epoch);
+      clearRoomTimers(ROOM);
+      activeGames.delete(ROOM);
+      await releaseRoom(ROOM);
+    }
+    assert.ok(epochs[0]! > 0 && epochs[1]! > epochs[0]!, `the owners' states came at epochs ${epochs.join(", ")}`);
   });
 
   test("two at once restore it once and are both answered", async (t) => {
@@ -220,6 +240,50 @@ const seats: [string, { userId: string; seatIndex: number; user: never }[]] = [
   ["ana", "besi"].map((userId, seatIndex) => ({ userId, seatIndex, user: { id: userId, username: userId } as never })),
 ];
 const start: TableActionDraft = { kind: "startMatch", roomId: ROOM, userId: "ana", fillWithBots: false };
+
+describe("the sweep settling a finished round still owed at a table no instance holds", () => {
+  const owing = (over: Record<string, unknown> = {}) => row({ pendingResults: [pendingEntry([], "free_for_all", new Date())], ...over });
+
+  test("has a player who comes back meanwhile wait for it, then restores the table for them", async (t) => {
+    const lock = scriptLock(t);
+    const committed = Promise.withResolvers<void>();
+    const { rt, writes, cluster } = useInstance(t, [[ROOM, owing()]], {
+      applyPendingResults: async () => (await committed.promise, { applied: [], held: true }),
+    });
+    cluster.online.clear();
+    const sweeping = resumeOrphanedTables(rt);
+    await eventually(() => writes("applyPendingResults").length === 1, "the sweep to commit the round");
+    const resumed = applyOrForward(rt, resume());
+    for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(writes("applyPendingResults").length, 1, "the table was restored under the sweep's own claim");
+
+    committed.resolve();
+    await sweeping;
+    assert.deepEqual(await resumed, { ok: true });
+    assert.equal(activeGames.has(ROOM) && ownsRoom(ROOM), true);
+    assert.deepEqual([lock.asked, lock.unlocked], [2, [keyOf]]);
+  });
+
+  test("leaves a room claimed here to whoever claimed it", async (t) => {
+    const lock = scriptLock(t);
+    const { rt, writes, cluster } = useInstance(t, [[ROOM, owing()]]);
+    cluster.online.clear();
+    assert.equal(await claimRoom(ROOM), true);
+    await resumeOrphanedTables(rt);
+    assert.deepEqual(writes("applyPendingResults"), []);
+    assert.equal(ownsRoom(ROOM), true, "the claim a table is being restored under was released");
+    assert.deepEqual(lock.unlocked, []);
+  });
+
+  test("commits a finished match's last round without bringing the match back", async (t) => {
+    scriptLock(t);
+    const { rt, writes } = useInstance(t, [[ROOM, owing({ match: { ...row().match, matchOver: true } })]]);
+    await resumeOrphanedTables(rt);
+    assert.equal(writes("applyPendingResults").length, 1);
+    assert.equal(activeGames.has(ROOM), false);
+    assert.equal(ownsRoom(ROOM), false);
+  });
+});
 
 describe("a start at a room no instance holds", () => {
   test("claims the room and deals, keeping the claim", async (t) => {

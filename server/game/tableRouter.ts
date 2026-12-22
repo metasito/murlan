@@ -297,6 +297,11 @@ const asking = new Set<string>();
 /** Hand-offs being taken, per room (`acceptHandOff`). */
 const accepting = new Map<string, Promise<boolean>>();
 
+/** Whether this process is already claiming the room, whose lock a second claim would take twice. */
+export function takingOver(roomId: string): boolean {
+  return inFlight.has(roomId) || accepting.has(roomId);
+}
+
 /**
  * What `askClaimAndApply` returns when this attempt settled nothing: another
  * instance holds the room and could not be reached, so the caller sleeps and
