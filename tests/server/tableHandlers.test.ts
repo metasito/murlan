@@ -247,13 +247,15 @@ describe("a rejoin", () => {
     assert.deepEqual(sent, []);
   });
 
-  test("by a stranger is unauthorized", async () => {
+  test("by a stranger is unauthorized, and takes no seat in the room", async (t) => {
+    const { seats } = useMemoryTableStores(t);
     const { rt } = recordingRuntime();
     live();
     assert.deepEqual(await applyTableAction(rt, act({ kind: "rejoin", userId: "drita" })), {
       ok: false,
       code: "UNAUTHORIZED",
     });
+    assert.equal(seats.has(ROOM), false);
   });
 });
 
@@ -342,6 +344,7 @@ describe("a seat lost", () => {
 
     test("the older socket's drop, landing before the new one is at the table, announces nothing", async (t) => {
       const harness = useTable(t);
+      await rejoinOn(harness, s1);
       await rejoinOn(harness, s2);
       const { rt, sent } = harness;
       assert.deepEqual(await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", ...s1 })), { ok: true });
@@ -514,6 +517,28 @@ describe("a seat lost", () => {
       for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
       assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
     });
+
+    for (const [why, unanswered] of [
+      ["could not say", async () => null],
+      ["failed", async () => Promise.reject(new Error("Redis unreachable"))],
+    ] as const) {
+      test(`a loss reported again after the expiry's read ${why} is told to nobody twice, and the seat's grace is not started over`, async (t) => {
+        const { clock, harness, game } = useGrace(t);
+        const { rt, sent } = harness;
+        await applyTableAction(rt, gone("besi"));
+        const atTable = rt.presence.isAtTable;
+        rt.presence.isAtTable = unanswered;
+        clock.advance(60_000);
+        for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+
+        rt.presence.isAtTable = atTable;
+        assert.deepEqual(await applyTableAction(rt, gone("besi")), { ok: true });
+        assert.equal(disconnects(sent).length, 1);
+        clock.advance(INSTANCE_TTL_MS);
+        for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+        assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
+      });
+    }
 
     test("a rejoin that lands while the expiry is asking ends the grace, and an answer that cannot say does not arm it again", async (t) => {
       const grace = useGrace(t, { where: "unconfirmed" });

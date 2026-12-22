@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Platform, View, Text, StyleSheet } from "react-native";
+import { Platform, View, Text, StyleSheet, type ScrollViewInstance } from "react-native";
 import { router } from "expo-router";
 import Animated, { FadeIn } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -117,9 +117,12 @@ export default function TutorialScreen() {
   // top of the page. The step's box takes it, not the new title: the entrance starts hidden, and
   // nothing hidden takes focus.
   const stepBox = useRef<React.ComponentRef<typeof View>>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const moved = useRef(false);
   useEffect(() => {
-    if (Platform.OS === "web" && moved.current && document.activeElement === document.body) stepBox.current?.focus();
+    if (!moved.current) return;
+    if (Platform.OS === "web" && document.activeElement === document.body) (stepBox.current as HTMLElement | null)?.focus({ preventScroll: true });
+    scroller.current?.scrollTo({ y: 0, animated: false });
   }, [stepIndex]);
 
   const [shownStep, setShownStep] = useState(stepIndex);
@@ -394,7 +397,7 @@ export default function TutorialScreen() {
   const informs = beat.kind === "info" || beat.kind === "complete";
 
   return (
-    <MenuLayout scrollable centered={false} maxWidth={isLandscape ? MENU_WIDE_MAX_W : undefined}>
+    <MenuLayout scrollable centered={false} scrollRef={scroller} maxWidth={isLandscape ? MENU_WIDE_MAX_W : undefined}>
       {header}
       <View ref={stepBox} tabIndex={-1}>
         <Animated.View

@@ -114,6 +114,27 @@ describe("a vacated seat is reclaimable by the account that left it (#850 clause
     }
   });
 
+  test("a player who was waiting in another room when they came back is shown as gone from it", async () => {
+    const left = { id: "left-room", code: "BBBBBB", gameMode: "free_for_all", maxPlayers: 4, status: "waiting", hostUserId: "ema" } as never;
+    const remaining = [{ userId: "ema", seatIndex: 0, user: { id: "ema", username: "Ema" } }] as never;
+    const reclaimRoomSeat = async () => ({ ok: true as const, released: [{ room: left, remaining, emptied: false, wasHost: false }] });
+    const { rt, sent } = recordingRuntime({ store: { rooms: { ...roomStore, reclaimRoomSeat, upsertRoomPlayer: async () => {} } } });
+    activeGames.set(ROOM, baseGame({
+      gameState: midRound(),
+      playerMap: { 0: "alice", 2: "carl", 3: "dee" },
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
+    }));
+    try {
+      assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: ROOM, userId: "drita" }), { ok: true });
+      const told = sent.find((e) => e.event === "room:state");
+      assert.deepEqual(told?.to, { room: "left-room" });
+      assert.deepEqual((told?.payload as { players: { userId: string }[] }).players.map((p) => p.userId), ["ema"]);
+    } finally {
+      clearRoomTimers(ROOM);
+      activeGames.delete(ROOM);
+    }
+  });
+
   test("a store that fails to record the seat does not cost the player it", async () => {
     const reclaimRoomSeat = async () => Promise.reject(new Error("db down"));
     const { rt } = recordingRuntime({ store: { rooms: { ...roomStore, reclaimRoomSeat, upsertRoomPlayer: reclaimRoomSeat } } });

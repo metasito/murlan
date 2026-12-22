@@ -7,7 +7,7 @@
 // doing, the browser's answer has to be on record first: it is the difference
 // between a defect and a platform difference.
 
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { settled } from "./helpers/settle";
 import { TUTORIAL_SEEN_KEY as SEEN_KEY } from "../../lib/storageKeys";
@@ -88,6 +88,8 @@ const SHORTEST: Clear = { width: 568, height: 320, side: 0, bottom: 0 };
 /** What an island and a home bar leave clear. */
 const NOTCHED: Clear = { width: 874, height: 402, side: 62, bottom: 21 };
 
+const contentTop = async (page: Page) => Math.round((await page.getByTestId("menu-content").boundingBox())!.y);
+
 async function outsideWindow(targets: Locator[], { width, height, side, bottom }: Clear): Promise<string[]> {
   const out: string[] = [];
   for (const target of targets) {
@@ -115,6 +117,8 @@ test("lying down, every step's hand, buttons and answer are on screen, and the k
     let next = "next" in step ? step.next : step.act;
     await button(next).waitFor();
     await settled(page, SETTLE_CEILING_MS);
+    const top = await contentTop(page);
+    if (top !== 0) failures.push(`step ${i + 1}: opens ${-top} px down`);
     if (i > 0 && (await page.evaluate(() => document.activeElement === document.body))) {
       failures.push(`step ${i + 1}: the keyboard's place fell back to the page`);
     }
@@ -147,6 +151,25 @@ test("lying down, every step's hand, buttons and answer are on screen, and the k
     await page.keyboard.press("Enter");
   }
   expect(failures).toEqual([]);
+});
+
+test("a step opens at its top after a scrolled one, and the keyboard's place moves with it", async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize(SHORTEST);
+  await page.goto(baseURL!);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button(copy["tutorial.beat.welcome.cta"]).click({ timeout: 30_000 });
+  await page.getByTestId("tutorial-card-3_spades").click();
+  await button(PLAY).click();
+  await page.mouse.move(SHORTEST.width / 2, SHORTEST.height / 2);
+  await page.mouse.wheel(0, SHORTEST.height);
+  await expect.poll(() => contentTop(page), "the played step scrolls").toBeLessThan(0);
+  await button(copy["tutorial.continue"]).click();
+  await page.getByTestId("tutorial-card-9_clubs").waitFor();
+  await settled(page, SETTLE_CEILING_MS);
+  expect(await contentTop(page), "the step opens at its top").toBe(0);
+  expect(await page.evaluate(() => document.activeElement?.querySelector('[data-testid="tutorial-card-9_clubs"]') !== null && document.activeElement !== document.body), "the step's box holds the focus").toBe(true);
+  expect(await outsideWindow([button("Indietro"), button(copy["tutorial.skipA11yLabel"])], SHORTEST)).toEqual([]);
 });
 
 test("lying down, a step keeps clear of the island and the home bar", async ({ page, baseURL }) => {

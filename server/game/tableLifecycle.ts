@@ -16,7 +16,7 @@ import { dealIfSeatLeftGateClosed, nextDealTallyStands, voteForNextDeal } from "
 import { beginDeal, endDeal, isDealing, matchStillPlayed } from "./matchLedger.ts";
 import { armSeatGrace } from "./tableHandlers.ts";
 import { claimRoom, enterTable, ownsRoom, releaseRoom } from "./gameOwnership.ts";
-import { inFlight } from "./tableRouter.ts";
+import { inFlight, takingOver } from "./tableRouter.ts";
 import { track } from "../shared/inFlight.ts";
 import { tableTakeovers } from "../shared/metrics.ts";
 
@@ -250,7 +250,7 @@ export async function resumeOrphanedTables(rt: TableRuntime): Promise<boolean> {
   if (isShuttingDown()) return true;
   const rows = await rt.store.games.listResumable();
   for (const row of rows) {
-    if (!row.pending || activeGames.has(row.roomId) || ownsRoom(row.roomId) || inFlight.has(row.roomId)) continue;
+    if (!row.pending || activeGames.has(row.roomId) || ownsRoom(row.roomId) || takingOver(row.roomId)) continue;
     if (isShuttingDown()) return true;
     await settleOrphanedResults(rt, row.roomId);
   }

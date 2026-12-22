@@ -15,10 +15,11 @@ import { room, wire } from './harness/wire';
 
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
+const mockDismissTo = jest.fn();
 const mockSegments = { now: ['(online)'] };
 
 jest.mock('expo-router', () => ({
-  router: { replace: (to: unknown) => mockReplace(to), push: (to: unknown) => mockPush(to), back: jest.fn() },
+  router: { replace: (to: unknown) => mockReplace(to), push: (to: unknown) => mockPush(to), dismissTo: (to: unknown) => mockDismissTo(to), back: jest.fn() },
   useSegments: () => mockSegments.now,
 }));
 
@@ -31,7 +32,8 @@ let accounts = 0;
 
 describe('a table lost while the room is being replaced by the game', () => {
   beforeEach(() => {
-    mockReplace.mockReset();
+    mockReplace.mockClear();
+    mockDismissTo.mockReset();
     mockPush.mockClear();
     mockSegments.now = ['(online)'];
   });
@@ -60,22 +62,22 @@ describe('a table lost while the room is being replaced by the game', () => {
   it('leaves the game for the lobby once it lands', async () => {
     const view = await startThenLose(async ({ result }) => act(async () => result.current.room.leaveRoom()));
 
-    expect(mockReplace).toHaveBeenLastCalledWith('/(online)');
-    expect(mockReplace).toHaveBeenCalledTimes(2);
+    expect(mockDismissTo.mock.calls).toEqual([['/(online)']]);
+    expect(mockReplace).toHaveBeenCalledTimes(1);
 
     await view.unmount();
   });
 
   it('acts on a refused rejoin before consuming it', async () => {
-    const failedWhenReplaced: boolean[] = [];
+    const failedWhenLeft: boolean[] = [];
     const view = await startThenLose(async (v) => {
-      mockReplace.mockImplementation(() => failedWhenReplaced.push(v.result.current.connection.rejoinFailed));
+      mockDismissTo.mockImplementation(() => failedWhenLeft.push(v.result.current.connection.rejoinFailed));
       await v.socket().deliver('connect');
       await v.socket().deliver('game:rejoin_failed', { roomId: 'r1', code: 'GAME_NOT_FOUND', message: 'That room has closed.' });
     });
 
-    expect(mockReplace).toHaveBeenLastCalledWith('/(online)');
-    expect(failedWhenReplaced.at(-1)).toBe(true);
+    expect(mockDismissTo).toHaveBeenLastCalledWith('/(online)');
+    expect(failedWhenLeft.at(-1)).toBe(true);
     expect(view.result.current.connection.rejoinFailed).toBe(false);
 
     await view.unmount();
