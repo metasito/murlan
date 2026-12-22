@@ -20,7 +20,7 @@ import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
 import pg from "pg";
 import type { WireGameState, WireRoomState } from "../../shared/protocol.ts";
-import { connectSocket, eventually, nothingArrives, settled, waitFor, type TestSocket } from "../helpers/client.ts";
+import { connectSocket, eventually, nothingArrives, settled, waitFor, waitForWhere, type TestSocket } from "../helpers/client.ts";
 import { boot as bootInstance, stopInstance } from "../helpers/instance.ts";
 import { dropSchema, hasDatabase, scopedDatabaseUrl, skipMessage } from "../helpers/testServer.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
@@ -391,27 +391,23 @@ describe(
 
       server = await replaceServer(server, [a, b], scoped, SHORT_GRACE);
 
-      const rejoinTallies: Promise<unknown>[] = [];
       for (const client of [a, b]) {
         client.socket = await connect(client.cookie);
         client.game = null;
         listen(client);
-        rejoinTallies.push(waitFor(client.socket, "game:end_match_vote_state", 10_000));
         client.socket.emit("game:rejoin", { roomId: table.roomId });
       }
       await until(
         "the replacement instance restored the table without the vacated seat",
         () => [a, b].every((client) => vacatedAt(client, cSeat) === true)
       );
-      // A rejoin is answered with the tally as it stands, after the state: one still in flight
-      // would be read below as the vote's own.
-      await Promise.all(rejoinTallies);
 
       // One vote of the two seats a human still holds, so the tally comes back
       // and the match stays live. `endMatchVoteAction` refuses with
       // NO_VACANCY_TO_END before it tallies anything when `vacatedSeats` is
-      // empty, so a tally arriving at all is the restored map being read.
-      const tally = waitFor(a.socket, "game:end_match_vote_state", 10_000);
+      // empty, so a tally that counts a vote is the restored map being read. An
+      // empty one comes with every state.
+      const tally = waitForWhere(a.socket, "game:end_match_vote_state", (t) => t.votes.length > 0, 10_000);
       a.socket.emit("game:end_match_vote", { wants: true });
       assert.equal(
         (await tally)?.votes.length,
