@@ -1003,7 +1003,7 @@ export function GameTable({
   return (
     <CardTableProvider value={cardTable}>
     <CardCastContext.Provider value={cardCast}>
-    <View ref={tableRoot} testID="game-root" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
+    <View ref={tableRoot} testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       {/* Felt — decoration only: one canvas that never carries game
           information (#1244), lit by the one lamp rig. */}
       <Animated.View

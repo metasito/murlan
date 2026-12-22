@@ -22,7 +22,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { useSettings } from "@/context/SettingsContext";
 import { hapticsAvailable } from "@/lib/platform";
-import { a11yDialog, a11yHidden, useFocusTrap } from "@/lib/a11y";
+import { a11yDialog, a11yHidden, a11yTabStop, useFocusTrap } from "@/lib/a11y";
 
 const SHEET_TESTID = "settings-sheet";
 
@@ -180,6 +180,7 @@ export function GameSettingsSheet({
         testID="settings-veil"
         onPress={onClose}
         {...a11yHidden()}
+        {...a11yTabStop(false)}
         style={[
           sheetStyles.veil,
           { left: rail, right: 0, zIndex: SHEET_Z },

@@ -6,7 +6,7 @@ import { Layer, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { OPENING_NOTICE_MS } from "@/lib/timeline/turnGates";
 import { useTranslation } from "@/lib/i18n";
 import { byTestId, restoreFocus } from "@/lib/focus";
-import { a11yHidden, a11yState, A11yStatus } from "@/lib/a11y";
+import { a11yHidden, a11yState, A11yStatus, a11yTabStop } from "@/lib/a11y";
 import { placementMetal, positionLabel } from "@/lib/placement";
 import type { PillRow } from "@/lib/game/scorePill";
 import { ROUND_STEPS, roundNoteShown, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnding";
@@ -126,6 +126,7 @@ export function WhoStartsPanel({
           accessibilityLabel={t("gameShared.startReasonDismiss")}
           style={styles.gate}
           {...a11yHidden()}
+          {...a11yTabStop(false)}
         >
           <NoticeDim />
         </Pressable>
