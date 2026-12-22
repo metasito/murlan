@@ -217,7 +217,7 @@ function wrappedEventsIn(source: string): string[] {
   return [...source.matchAll(WRAPPED_RE)].map((m) => m[2]);
 }
 
-const WRAPPED_EVENT_COUNT = 19; // #2116 added socket:probe.
+const WRAPPED_EVENT_COUNT = 20; // game:phrase beside game:reaction.
 
 /**
  * The files the connection handler registers from. One list, so a family split

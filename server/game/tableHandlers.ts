@@ -214,14 +214,14 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
   switch (action.kind) {
     case "move":
       return moveAction(rt, game, action);
-    case "reaction": {
+    case "reaction":
+    case "phrase": {
       const seat = seatOfUser(game.playerMap, action.userId);
       if (seat === null) return { ok: false, code: "NOT_SEATED" };
-      rt.out.room(action.roomId).emit("game:reaction", {
-        emoji: action.emoji,
-        fromSeat: seat,
-        username: seatName(game, seat),
-      });
+      const room = rt.out.room(action.roomId);
+      const from = { fromSeat: seat, userId: action.userId, username: seatName(game, seat) };
+      if (action.kind === "phrase") room.emit("game:phrase", { phrase: action.phrase, ...from });
+      else room.emit("game:reaction", { emoji: action.emoji, ...from });
       return OK;
     }
     case "rematchVote":

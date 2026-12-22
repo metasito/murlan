@@ -50,7 +50,7 @@ jest.mock('@/components/GameTable', () => {
       matchActions?: { onHome: () => void };
       gameState: { roundOver: boolean };
       matchOver: boolean;
-      overlays?: (v: object, layout: import('@/components/tableLayout').TableLayout) => React.ReactNode;
+      overlays?: (v: object, layout: import('@/components/tableLayout').TableLayout, stage: 'play', tray: { open: boolean }) => React.ReactNode;
     }) =>
       react.createElement(
         rn.View,
@@ -59,7 +59,7 @@ jest.mock('@/components/GameTable', () => {
         props.matchActions && props.gameState.roundOver && props.matchOver
           ? react.createElement(rn.Pressable, { testID: 'btn-home', onPress: props.matchActions.onHome })
           : null,
-        props.overlays ? props.overlays({}, tableLayout({ ...rn.Dimensions.get('window'), insets: { top: 0, bottom: 0, left: 0, right: 0 } })) : null
+        props.overlays ? props.overlays({}, tableLayout({ ...rn.Dimensions.get('window'), insets: { top: 0, bottom: 0, left: 0, right: 0 } }), 'play', { open: false }) : null
       ),
   };
 });

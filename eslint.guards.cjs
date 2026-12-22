@@ -934,8 +934,8 @@ const GUARDS = [
     selector: [
       "CallExpression[callee.property.name=/^(removeQueries|resetQueries)$/]",
       // A Set or Map its module owns, by name: lastVoice (lib/device/audioEngine.ts),
-      // reportedSignatures (lib/errorReporting.ts), timers (lib/reactions.ts).
-      'CallExpression[callee.property.name="clear"][arguments.length=0]:not([callee.object.name=/^(lastVoice|reportedSignatures|timers)$/])',
+      // reportedSignatures (lib/errorReporting.ts).
+      'CallExpression[callee.property.name="clear"][arguments.length=0]:not([callee.object.name=/^(lastVoice|reportedSignatures)$/])',
     ].join(", "),
     files: SCREENS,
     ignores: [{ glob: "context/SocketContext.tsx", reason: "the sign-out, which empties the query cache" }],

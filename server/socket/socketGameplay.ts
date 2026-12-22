@@ -1,6 +1,6 @@
 // server/socket/socketGameplay.ts — everything a player does at a live table: playing
 // and passing, the exchange a round winner owes, rejoining a round in progress,
-// reactions, and voting for another round.
+// reactions and phrases, and voting for another round.
 //
 // Every handler here resolves the room and hands the intent to
 // `applyOrForward`, which runs it on the instance that owns the table. None of
@@ -25,11 +25,14 @@ import {
   GamePassSchema,
   GameRejoinSchema,
   GameReactionSchema,
+  GamePhraseSchema,
   GameExchangeGiveCardSchema,
   GameVoteSchema,
 } from "../../shared/socketSchemas.ts";
 
 const GAME_ACTION_RATE_LIMIT = 60;
+/** One allowance for emojis and phrases together. */
+const SAID_LIMIT = { limit: 8, windowMs: 10_000, bucket: "game:reaction" } as const;
 
 type DraftBody = TableActionDraft extends infer T
   ? T extends TableActionDraft
@@ -74,7 +77,9 @@ export function registerGameplayHandlers({ rt, socket, userId }: HandlerContext)
       }
     );
 
-    onEvent(socket, "game:reaction", GameReactionSchema, atTable(({ emoji }) => ({ kind: "reaction", emoji })), { limit: 8, windowMs: 10_000 });
+    onEvent(socket, "game:reaction", GameReactionSchema, atTable(({ emoji }) => ({ kind: "reaction", emoji })), SAID_LIMIT);
+
+    onEvent(socket, "game:phrase", GamePhraseSchema, atTable(({ phrase }) => ({ kind: "phrase", phrase })), SAID_LIMIT);
 
     onEvent(socket, "game:exchange_give_card", GameExchangeGiveCardSchema, atTable(({ cardId, turn }) => ({ kind: "move", move: { kind: "giveback", cardId }, turn })), { limit: 30, windowMs: 60_000 });
 }

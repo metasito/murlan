@@ -117,7 +117,7 @@ describe("TAKEOVER", () => {
     for (const kind of ["move", "rejoin"] as const) {
       assert.equal(TAKEOVER[kind], "restore", `${kind} must be able to take a table over`);
     }
-    for (const kind of ["seatLost", "vacate", "reaction", "spectate"] as const) {
+    for (const kind of ["seatLost", "vacate", "reaction", "phrase", "spectate"] as const) {
       assert.equal(TAKEOVER[kind], "forward", `${kind} must not revive a stranded round`);
     }
   });

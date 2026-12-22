@@ -4,11 +4,12 @@
 // knob has to stay tappable to close it, and a full-screen modal would take
 // the tap away from it along with everything else.
 
-import { Fragment, useEffect, useState, type ComponentProps, type ReactNode } from "react";
-import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Fragment, useState, type ComponentProps, type ReactNode } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { SlideInLeft } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { RAIL_TESTID } from "./chrome";
+import { useBackToClose, useEscapeToClose } from "./useDismissKeys";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
@@ -25,43 +26,6 @@ import { hapticsAvailable } from "@/lib/platform";
 import { a11yDialog, a11yHidden, a11yTabStop, useFocusTrap } from "@/lib/a11y";
 
 const SHEET_TESTID = "settings-sheet";
-
-/**
- * Closes on Escape, but only when nothing sits above the sheet already — a
- * react-native-web Modal (the exit confirmation) wires its own Escape
- * handler onto itself while `active`, and both listeners otherwise fire on
- * the same keypress, closing the confirmation *and* the sheet behind it in
- * one tap of a key the player only meant for the dialog on top.
- */
-function useEscapeToClose(onEscape: () => void) {
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-      onEscape();
-    };
-    document.addEventListener("keyup", handler);
-    return () => document.removeEventListener("keyup", handler);
-  }, [onEscape]);
-}
-
-/**
- * Android's back gesture is the system's own "dismiss what is on top", which a
- * React Native Modal answers for free. This sheet is not one, so unanswered the
- * gesture reaches the router and pops the whole game screen out from behind a
- * sheet the player only meant to close.
- */
-function useBackToClose(onBack: () => void) {
-  useEffect(() => {
-    if (Platform.OS !== "android") return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      onBack();
-      return true;
-    });
-    return () => sub.remove();
-  }, [onBack]);
-}
 
 /** The sheet's rows are laid out at their own scale, so the switch follows it. */
 const SWITCH_SCALE = 34 / 52;
