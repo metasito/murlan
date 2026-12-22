@@ -27,11 +27,12 @@ type Outgoing = { [E in OutEvent]: { e: E; a: Parameters<ServerToClientEvents[E]
 
 type Item =
   | ({ t: "emit"; u: string[] } & Outgoing)
-  | { t: "state"; u: string; s: OrderedGameState; r: boolean };
+  | { t: "state"; u: string; s: OrderedGameState; r: boolean; asked?: boolean };
 
 interface Pending {
   state: OrderedGameState;
   retry: boolean;
+  asked: boolean;
   missed: () => void;
   /** When this instance took the state, on its own clock. */
   at: number;
@@ -80,6 +81,8 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
     });
 
   // ── At most one state outstanding per socket and table, and one queued behind it ──
+  // An asked state does not wait: the send it replaces may have gone to a client with nothing
+  // listening, and the ask says one listens now. The replaced send's ack then moves nothing.
   // Per socket, not per account: a reconnect's new socket must not wait out the old one's ack.
   const slots = new Map<string, Slot>();
 
@@ -100,11 +103,12 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
       if (slot) {
         // By order, not arrival: an old owner's late state must not displace a new owner's.
         if (supersedes(once.state, (slot.queued ?? slot.sent).state)) slot.queued = once;
-        continue;
+        if (!once.asked || !slot.queued) continue;
       }
-      const fresh: Slot = { sent: once, queued: null };
+      const next = slot?.queued ?? once;
+      const fresh: Slot = { sent: next, queued: null };
       slots.set(key, fresh);
-      emitState(socket, key, fresh, once);
+      emitState(socket, key, fresh, next);
     }
   }
 
@@ -116,6 +120,7 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
     slot.sent = pending;
     socket.timeout(stateAckTimeoutMs()).emit("game:state", leaving(pending.state, pending.at), (err: unknown) => {
       if (err) stateAcksMissed.inc();
+      if (slots.get(key) !== slot) return;
       const next = slot.queued;
       slot.queued = null;
       if (next) return emitState(socket, key, slot, next);
@@ -202,20 +207,20 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
   }
 
   /** Renders a state, a retry included, and sends it behind every message already made for its room. */
-  function dispatch(userId: string, render: (retrying: boolean) => OrderedGameState | null, retrying: boolean): void {
+  function dispatch(userId: string, render: (retrying: boolean) => OrderedGameState | null, retrying: boolean, asked = false): void {
     const state = render(retrying);
     if (!state) return;
     const at = now();
-    inRoomOrder(state.roomId, state, (s) => sendState(userId, s, retrying, render, at));
+    inRoomOrder(state.roomId, state, (s) => sendState(userId, s, retrying, asked, render, at));
   }
 
-  function sendState(userId: string, state: OrderedGameState, retry: boolean, render: (retrying: boolean) => OrderedGameState | null, at: number): void {
+  function sendState(userId: string, state: OrderedGameState, retry: boolean, asked: boolean, render: (retrying: boolean) => OrderedGameState | null, at: number): void {
     if (isLocal(userId)) {
-      offer(userId, { state, retry, at, missed: () => dispatch(userId, render, true) });
+      offer(userId, { state, retry, asked, at, missed: () => dispatch(userId, render, true) });
       return;
     }
     if (!retry) remember(userId, state.roomId, render);
-    enqueue({ t: "state", u: userId, s: leaving(state, at), r: retry });
+    enqueue({ t: "state", u: userId, s: leaving(state, at), r: retry, ...(asked && { asked }) });
   }
 
   on(STATE_NACK, ({ roomId, userId }) => {
@@ -240,6 +245,7 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
       offer(userId, {
         state,
         retry: item.r,
+        asked: item.asked === true,
         at: now(),
         missed: () =>
           void track(send(from, { kind: STATE_NACK, roomId: state.roomId, userId }).catch((err: unknown) =>
@@ -291,6 +297,6 @@ export function deliveryOutbox(io: SocketServer, options: DeliveryOptions = {}):
   return {
     room: (roomId) => emitter((out) => emitToRoom(roomId, out)),
     user: (userId) => emitter((out) => emitTo([userId], out)),
-    state: (userId, render) => dispatch(userId, render, false),
+    state: (userId, render, asking) => dispatch(userId, render, false, asking?.asked),
   };
 }

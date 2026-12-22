@@ -5,7 +5,7 @@
 
 import type { CSSAnimationKeyframes } from "react-native-reanimated";
 import { cardGloss, glossSpot } from "./cardGloss.ts";
-import { endWeight, swayKeyframes, type Shown } from "./restEnds.ts";
+import { endWeight, swayKeyframes, type BakedSway, type Shown } from "./restEnds.ts";
 
 /** The place and size of a back as the table lays it out: its centre in design points, its own box and turn. */
 export interface Placed {
@@ -49,7 +49,7 @@ export function spotPose(centre: Shown, placed: Placed, box: BackBox): Spot {
 }
 
 /** End A's opacity, the fade that end B's (`endTrack`) leaves: they sum to one. */
-export const fadeA = (sway: readonly number[], hold?: unknown): CSSAnimationKeyframes => swayKeyframes(sway, (v) => ({ opacity: 1 - endWeight(v) }), hold);
+export const fadeA = (track: BakedSway): CSSAnimationKeyframes => swayKeyframes(track, (v) => ({ opacity: 1 - endWeight(v) }));
 
 /**
  * The spot's slide off where it stands with the lamp at the centre of its sway, in a back's own axes turned by `rot`: the
@@ -57,13 +57,13 @@ export const fadeA = (sway: readonly number[], hold?: unknown): CSSAnimationKeyf
  * mid-sway. It goes from the spot at end A to the spot at end B as the lamp does, by `endWeight`. `s` the felt's
  * points-to-pixels scale.
  */
-export function spotSlide(sway: readonly number[], spots: { a: Spot; b: Spot; centre: Spot }, s: number, rot: number, hold?: unknown): CSSAnimationKeyframes {
+export function spotSlide(track: BakedSway, spots: { a: Spot; b: Spot; centre: Spot }, s: number, rot: number): CSSAnimationKeyframes {
   const t = (rot * Math.PI) / 180;
   const { a, b, centre } = spots;
-  return swayKeyframes(sway, (v) => {
+  return swayKeyframes(track, (v) => {
     const w = endWeight(v);
     const dx = (a.x + w * (b.x - a.x) - centre.x) * s;
     const dy = (a.y + w * (b.y - a.y) - centre.y) * s;
     return { transform: [{ translateX: dx * Math.cos(t) - dy * Math.sin(t) }, { translateY: dx * Math.sin(t) + dy * Math.cos(t) }] };
-  }, hold);
+  });
 }

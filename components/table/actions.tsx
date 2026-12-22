@@ -17,7 +17,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import { TableText } from "./TableText";
-import { a11yHidden, a11yState } from "@/lib/a11y";
+import { a11yHidden, a11yShortcuts, a11yState } from "@/lib/a11y";
+import { KEY_SHORTCUTS } from "./tableKeys";
 import { useTranslation } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
@@ -44,6 +45,8 @@ function usePressScale(enabled: boolean) {
 const BTN_LABEL_FS = 15;
 const BTN_TRACKING = BTN_LABEL_FS * Tracking.caps;
 const BTN_GLOW = 26;
+/** Smaller than the one-word keys' and untracked: the retry's words are the longest a key carries. */
+const RETRY_LABEL_FS = 12;
 
 // Raked light across the gold surface: bright at the top-left corner, dropping
 // to goldDark at the bottom-right. The table's most-pressed control is lit a
@@ -128,6 +131,7 @@ export function GiocaButton({
         onPressOut={() => setPress(false)}
         style={[styles.actionBtnInner, styles.playBtnFront]}
         accessibilityLabel={a11yLabel}
+        {...a11yShortcuts(KEY_SHORTCUTS.play)}
         // No `disabled` state, on either platform: an illegal play is answered
         // with the shake and the spoken reason rather than ignored, so the
         // control is operable and its name is what carries the refusal.
@@ -196,7 +200,7 @@ export function RetryKey({ onPress, label, size, scale }: { onPress: () => void;
       >
         <View style={[styles.actionBtnFace, styles.btnDimFace, styles.softFace, { borderRadius: Radius.key * scale }]}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, pressed ? styles.softWashPressed : styles.softWash]} />
-          <TableText {...a11yHidden()} style={[styles.actionBtnLabel, styles.softLabel, { fontSize: tableFontSize(BTN_LABEL_FS, scale), letterSpacing: keyLabelTracking(BTN_TRACKING * scale, PixelRatio.getFontScale()) }]}>
+          <TableText {...a11yHidden()} style={[styles.actionBtnLabel, styles.softLabel, styles.retryLabel, { fontSize: tableFontSize(RETRY_LABEL_FS, scale) }]}>
             {label}
           </TableText>
         </View>
@@ -254,6 +258,7 @@ export function PassaButton({
         disabled={!turn}
         style={[styles.actionBtnInner, { borderRadius: Radius.key * scale, overflow: "hidden" }]}
         accessibilityLabel={a11yLabel}
+        {...a11yShortcuts(KEY_SHORTCUTS.pass)}
         // Operable on the viewer's turn even when leading: the press is answered with the
         // shake and the reason, which the name carries.
         {...a11yState({ role: "button", disabled: !turn })}
@@ -470,4 +475,5 @@ const styles = StyleSheet.create({
   softWash: { backgroundColor: Colors.goldMuted },
   softWashPressed: { backgroundColor: Colors.goldSoft },
   softLabel: { color: Colors.goldLight },
+  retryLabel: { textAlign: "center", paddingHorizontal: Spacing.xs },
 });

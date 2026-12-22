@@ -43,6 +43,10 @@ import { dropIndex, lendBack } from "@/components/handOrder";
 import { byId, propsEqualExcept, shallowEqual } from "@/lib/memo";
 import type { HandSelection } from "./useSelection";
 import type { SettledSelection } from "./selectionLeaves";
+import { a11yShortcuts, a11yToolbar } from "@/lib/a11y";
+import { KEY_SHORTCUTS } from "./tableKeys";
+import { HAND_CARD } from "@/lib/focus";
+import { useTableKeys } from "./useTableKeys";
 import { DEAL_FLIGHT_MS, dealLeaveMs } from "@/lib/timeline/dealTimeline";
 import { clipOverflow, webDeps } from "@/lib/platform";
 import { dealEase, handDealArc } from "@/components/table/dealPose";
@@ -148,8 +152,6 @@ const HELD_RISE = 8;
 const GAP_CARDS = 1;
 const MOVE_LEFT = "moveCardLeft";
 const MOVE_RIGHT = "moveCardRight";
-/** The same two moves from a keyboard, which is the whole of them on web. */
-const MOVE_KEYS = { ArrowLeft: MOVE_LEFT, ArrowRight: MOVE_RIGHT };
 /** Directly over the card it dims, so it is derived from its band rather than guessed. */
 const VEIL_Z = Layer.table + 1;
 /** The halo sits behind the card, on the same step the selection bloom does. */
@@ -221,6 +223,8 @@ interface CardItemProps {
   rects?: HandRects;
   /** How far it rises when chosen: the row's `lift`. */
   lift: number;
+  /** Whether Tab lands here: one card of the row holds the stop. */
+  tabStop: boolean | undefined;
 }
 
 interface DrawnCard { liftY: SharedValue<number>; tilt: SharedValue<number>; shift: SharedValue<number> }
@@ -272,6 +276,7 @@ function CardItemBase({
   hidden,
   rects,
   lift,
+  tabStop,
 }: CardItemProps) {
   const { left, bottom, rot: arcRot, shift: shiftX, hitW, restX, restY } = place;
   const { w: cardW, h: cardH } = size;
@@ -520,7 +525,7 @@ function CardItemBase({
         hint={hint}
         a11yActions={a11yActions}
         onA11yAction={onMove ? handleMove : undefined}
-        a11yActionKeys={MOVE_KEYS}
+        tabStop={tabStop}
         style={handStyles.cardLayer}
       />
       {marked && (
@@ -591,6 +596,7 @@ export const StraightHand = React.memo(function StraightHand({
   store,
   selection,
   onActivate,
+  onClear,
   disabled,
   availW,
   roomW,
@@ -620,6 +626,8 @@ export const StraightHand = React.memo(function StraightHand({
   selection: HandSelection;
   /** A screen reader's activate, or Enter or Space: the tap, from the JS thread. */
   onActivate: (id: string) => void;
+  /** Escape: puts every chosen card back. */
+  onClear?: () => void;
   disabled: boolean;
   /** The hard width: past it the row scrolls rather than clip or bury a card. */
   availW: number;
@@ -754,12 +762,17 @@ export const StraightHand = React.memo(function StraightHand({
   const rowShiftStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: -panShown(pan.value, panLimit) }],
   }));
-  const panToFocused = (e: { target: unknown; currentTarget: unknown }) => {
+  const [cursor, setCursor] = useState<{ id: string; index: number }>({ id: "", index: 0 });
+  const followFocus = (e: { target: unknown; currentTarget: unknown }) => {
     const target = e.target as HTMLElement;
-    // A press focuses the card too; panning then would slide the row out from under the finger.
+    // A press focuses the card too: panning then would slide the row out from under the finger, and
+    // moving the tab stop would render the row for a tap.
     if (!target.matches(":focus-visible")) return;
-    const card = target.closest<HTMLElement>('[data-testid^="hand-card-"]');
+    const card = target.closest<HTMLElement>(HAND_CARD);
     if (!card) return;
+    const index = cards.findIndex((c) => card.dataset.testid === `hand-card-${c.id}`);
+    if (index !== -1) setCursor({ id: cards[index].id, index });
+    if (!scrollable) return;
     const box = card.getBoundingClientRect();
     const view = (e.currentTarget as Element).getBoundingClientRect();
     // About the centre, at the unturned width: a tilted card's bounding box is wider than the row lets it show.
@@ -845,6 +858,15 @@ export const StraightHand = React.memo(function StraightHand({
     [cards, onReorder]
   );
 
+  const arrangeAt = useCallback(
+    (index: number, by: 1 | -1) => {
+      const card = cards[index];
+      if (card && canReorder && giveableSet?.has(card.id) !== false) moveByAction(card.id, by < 0 ? MOVE_LEFT : MOVE_RIGHT);
+    },
+    [cards, canReorder, giveableSet, moveByAction]
+  );
+  useTableKeys({ enabled: !disabled && !faceDown, onTurn: onTurn || giveableIds !== undefined, store, onClear, onArrange: arrangeAt });
+
   // The held card is the only thing on this table that leaves the arc and
   // follows a finger in free two dimensions, which is what makes "held" legible
   // beside "selected" without a legend — selection has already spent lift,
@@ -889,6 +911,9 @@ export const StraightHand = React.memo(function StraightHand({
   // is a consequence of the slot, so measuring the slot against a row the gap
   // has already moved makes the two chase each other.
   const lefts = strips.lefts;
+  // A card that has gone leaves the stop with whichever now stands in its place.
+  const cursorAt = rest.findIndex((c) => c.id === cursor.id);
+  const stopAt = cursorAt === -1 ? Math.min(cursor.index, rest.length - 1) : cursorAt;
   const refused = useMemo(() => rest.map((c) => giveableSet?.has(c.id) === false), [rest, giveableSet]);
   const shownIds = selection.shown;
   const liftH = row.lift;
@@ -1190,6 +1215,7 @@ export const StraightHand = React.memo(function StraightHand({
     <GestureDetector gesture={gestures}>
     <View
       testID="hand-row"
+      {...(faceDown ? null : { ...a11yToolbar(t("tutorial.yourHand")), ...a11yShortcuts(KEY_SHORTCUTS.hand) })}
       style={[
         handStyles.handRow,
         { width: row.width, height: visibleH },
@@ -1232,6 +1258,7 @@ export const StraightHand = React.memo(function StraightHand({
           hidden={lifted}
           rects={handRow}
           lift={row.lift}
+          tabStop={disabled ? undefined : i === stopAt}
           // An ungiveable card during an exchange is a button that reports
           // itself unavailable, rather than one that silently does nothing.
           disabled={disabled || giveable === false}
@@ -1317,7 +1344,7 @@ export const StraightHand = React.memo(function StraightHand({
             clipOverflow,
           ],
         ]}
-        onFocus={scrollable && Platform.OS === "web" ? panToFocused : undefined}
+        onFocus={Platform.OS === "web" ? followFocus : undefined}
       >
         <View testID="hand-rest" style={{ width: totalW, transform: [{ translateX: availW / 2 + row.left }] }}>
           <Animated.View testID="hand-pan" style={[{ width: totalW }, rowShiftStyle]}>{rowView}</Animated.View>

@@ -15,6 +15,7 @@ import {
   handleSeatRelease,
   roomStatePayload,
   announceIfFilled,
+  scheduleAutoStart,
   announceReleasedElsewhere,
   announceRoomChanged,
 } from "./socketTable.ts";
@@ -59,6 +60,7 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
       roomState: roomStatePayload,
       table: (draft) => rt.route(draft),
       announceFilled: (room, seated) => announceIfFilled(rt, room, seated),
+      armAutoStart: (room, seated) => scheduleAutoStart(rt, room, seated),
       announceChanged: (roomId) => announceRoomChanged(rt, roomId),
       clearLobbyGrace,
       seatHoldMs,

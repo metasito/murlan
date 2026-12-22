@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View, Pressable } from "react-native";
+import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
 import { ChoiceChips, type Choice } from "@/components/ChoiceChips";
@@ -7,7 +7,6 @@ import { IconButton } from "@/components/IconButton";
 import { MenuButton } from "@/components/MenuButton";
 import { useNotification } from "@/context/NotificationContext";
 import { serverErrorMessage } from "@/lib/apiError";
-import { a11yHidden } from "@/lib/a11y";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation } from "@/lib/i18n";
 import { markStale, stale } from "@/lib/queries";
@@ -105,9 +104,8 @@ export function PlayerMenu({
         color={Colors.textMuted}
         testID="player-menu"
       />
-      <AppModal visible={step !== null} onRequestClose={close}>
-        <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.backdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={close} {...a11yHidden()} />
+      <AppModal visible={step !== null} onRequestClose={close} onBackdropPress={close} accessibilityLabel={username}>
+        <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.backdrop} pointerEvents="box-none">
           <View style={styles.card} accessibilityViewIsModal accessibilityRole="none">
             {step === "menu" && (
               <>

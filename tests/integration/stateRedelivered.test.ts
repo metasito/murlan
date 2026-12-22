@@ -17,7 +17,7 @@ import {
 } from "../helpers/testServer.ts";
 import { connectAs, eventually, nothingArrives, settled, waitFor, withholdStateAcks, type TestSocket } from "../helpers/client.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
-import type { WireGameState } from "../../shared/protocol.ts";
+import type { IntentReply, WireGameState } from "../../shared/protocol.ts";
 import { stateAckTimeoutMs } from "../../server/game/gameTimers.ts";
 
 // Short enough that a suite is not spent waiting for a retry, long enough that
@@ -57,7 +57,7 @@ describe("a state broadcast is delivered", { skip: hasDatabase() ? false : skipM
     const seated = waitFor(a.socket, "room:state");
     b.socket.emit("room:join", { code: room.code });
     await seated;
-    return { a, b };
+    return { a, b, code: room.code };
   }
 
   /** Counts deliveries, answering the server or staying silent as asked. */
@@ -93,6 +93,34 @@ describe("a state broadcast is delivered", { skip: hasDatabase() ? false : skipM
       "a client that answered is not sent the same state twice"
     );
   });
+
+  for (const way of ["game:rejoin", "room:spectate"] as const) {
+    test(`a table asked for with ${way} does not wait behind a state nobody acknowledged`, async () => {
+      const { a, code } = await pair(way === "game:rejoin" ? "asks" : "looks");
+      const dealt = waitFor(a.socket, "game:state", 10_000);
+      a.socket.emit("room:start");
+      const { roomId } = await dealt;
+      const asker = way === "game:rejoin" ? a : await player("watch");
+      const seen = countStates(asker.socket, { ack: false });
+      const ask = () =>
+        new Promise<IntentReply>((resolve) =>
+          way === "game:rejoin"
+            ? asker.socket.emit(way, { roomId: roomId! }, resolve)
+            : asker.socket.emit(way, { code }, resolve)
+        );
+
+      assert.deepEqual(await ask(), { ok: true });
+      await settled(asker.socket);
+      assert.equal(seen.length, 1, "the first ask was not answered with a state");
+      const asked = performance.now();
+      assert.deepEqual(await ask(), { ok: true });
+      await settled(asker.socket);
+      const took = performance.now() - asked;
+      assert.ok(took < stateAckTimeoutMs(), `the ack timeout itself passed (${took} ms): this run shows nothing`);
+      assert.equal(seen.length, 2, "the asked state waited behind the unacknowledged one");
+      assert.ok(seen[1]!.seq! > seen[0]!.seq!, "the asked state was not the newer one");
+    });
+  }
 
   /**
    * The re-send is bounded. A genuinely gone client must not be shouted at for

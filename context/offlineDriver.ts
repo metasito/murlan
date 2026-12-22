@@ -4,19 +4,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { useLocalExchange, useLocalMatch, useLocalTable } from "@/context/gameHooks";
-import type { ExchangeHold } from "@/lib/game/sharedGameFlow";
+import type { TableHand } from "@/components/GameTable";
+import { isOneWay, type ExchangeHold } from "@/lib/game/sharedGameFlow";
 import { E2E_FAST, e2e, exchangeHold } from "@/lib/e2eConfig";
 import { flushSync } from "@/lib/flushSync";
 import { turnOf } from "@/lib/game/moves";
-import { offlineTurnSeconds, thinkLeft, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
+import { deviceIsShared, offlineTurnSeconds, thinkLeft, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
 import { roundResultDealMs } from "@/lib/timeline/roundEnding";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTableChoices } from "@/context/SettingsContext";
 
 const EXCHANGE_HOLD = exchangeHold(Platform.OS);
 
+/** The device changing hands in pass and play: `to` must take it before their cards are shown. */
+export interface HandOff {
+  to: number;
+  onReveal: () => void;
+}
+
 export interface OfflineDriver {
   viewerSeat: number;
+  /** What the viewer's hand shows: nobody's faces until the player on move holds the device. */
+  hand: TableHand;
+  handOff: HandOff | null;
   autoPassed: number;
   /** The table has shown the received card, so a bot winner's choice follows what was seen. */
   onExchangeReady: () => void;
@@ -35,10 +45,12 @@ export interface GatesSeen {
   dealing: boolean;
   announcing: boolean;
   received: boolean;
+  inHand: boolean;
 }
 
 /** Whether each gate is past; a `Record` over `Gate`, so a gate added to the schedule fails to compile until it is answered here. */
 const PAST: Record<Gate, (seen: GatesSeen) => boolean> = {
+  handoff: (seen) => seen.inHand,
   deal: (seen) => !seen.dealing,
   receive: (seen) => seen.received,
   ceremony: (seen) => !seen.announcing,
@@ -75,17 +87,6 @@ export function useOfflineDriver(asking = false): OfflineDriver {
     };
   }, [passTurn, runBotTurn]);
 
-  // Pass and play seats several humans at one device, so the table belongs to
-  // whichever of them is on move; a bot's turn leaves it with the first human.
-  // The exchange winner keeps it until the ceremony ends, not just the phase.
-  const seatOnMove = gameState?.exchangePhase && (gameState.exchangePhase.kind === "open" || exchangeAnnouncing)
-    ? gameState.exchangePhase.winnerIdx
-    : gameState?.currentTurnIndex;
-  const viewerSeat =
-    seatOnMove !== undefined && gameState?.players[seatOnMove]?.type === "human"
-      ? seatOnMove
-      : (gameState?.players.findIndex((p) => p.type === "human") ?? -1);
-
   const [roundLandedAt, setRoundLandedAt] = useState<number | null>(null);
   const dealAfter = roundResultDealMs(usePrefersReducedMotion());
   const roundEnding = gameState?.roundOver === true && !match.over;
@@ -107,8 +108,25 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   const [exchangeReady, setExchangeReady] = useState(false);
   if (!exchangeOpen && exchangeReady) setExchangeReady(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const slot = gameState && turnSchedule(gameState, "offline", (seat) => gameState.players[seat]?.type === "bot", offlineClock);
-  const gatesObserved = !!slot && gatesPast(slot.gates, { dealing, announcing: exchangeAnnouncing, received: exchangeReady });
+  const isBot = (seat: number) => gameState?.players[seat]?.type === "bot";
+  const slot = gameState && turnSchedule(gameState, "offline", isBot, offlineClock);
+
+  // Pass and play seats several humans at one device. It stays with the player who last revealed
+  // their hand, through a bot's turn and through the ceremony of the card they gave back, until the
+  // next one takes it; a new round finds it on the table.
+  const [holder, setHolder] = useState<{ seat: number; roundEnded: boolean } | null>(null);
+  const roundOver = gameState?.roundOver === true;
+  if (holder && holder.roundEnded !== roundOver) setHolder(roundOver ? { ...holder, roundEnded: true } : null);
+  const phase = gameState?.exchangePhase;
+  const givenBack = exchangeAnnouncing && phase?.kind === "settled" && !isOneWay(phase);
+  const shared = gameState !== null && deviceIsShared(gameState, isBot);
+  const handOffTo = slot?.gates.includes("handoff") && slot.seat !== holder?.seat && !givenBack ? slot.seat : null;
+  const viewerSeat = holder?.seat ?? handOffTo ?? gameState?.players.findIndex((p) => p.type === "human") ?? -1;
+  const onReveal = () => {
+    if (handOffTo !== null) setHolder({ seat: handOffTo, roundEnded: false });
+  };
+
+  const gatesObserved = !!slot && gatesPast(slot.gates, { dealing, announcing: exchangeAnnouncing, received: exchangeReady, inHand: slot.seat === holder?.seat });
   const menuHeld = !!slot?.menuHolds && (menuOpen || asking);
   const botTurnKey = gameState && slot?.bot && gatesObserved && !menuHeld && !e2e.suspendBot ? turnOf(gameState) : null;
   const thinkMs = E2E_FAST ? 0 : (slot?.thinkMs ?? 0);
@@ -147,6 +165,8 @@ export function useOfflineDriver(asking = false): OfflineDriver {
 
   return {
     viewerSeat,
+    hand: handOffTo !== null ? "covered" : shared && holder === null ? "backs" : "faces",
+    handOff: handOffTo !== null ? { to: handOffTo, onReveal } : null,
     autoPassed,
     onExchangeReady,
     onDealing: setDealing,
@@ -154,7 +174,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
     onRoundLanded: roundEnding ? setRoundLandedAt : undefined,
     roundResult: roundEnding ? { onContinue: continueRound } : undefined,
     // Nothing else is keeping this clock, so it can be stopped while an announcement holds the table.
-    turnTimer: turnSeconds === null ? undefined : { seconds: turnSeconds, table: "offline", onExpire, held: menuHeld },
+    turnTimer: turnSeconds === null ? undefined : { seconds: turnSeconds, table: "offline", onExpire, held: menuHeld || handOffTo !== null },
     exchangeHold: EXCHANGE_HOLD,
   };
 }

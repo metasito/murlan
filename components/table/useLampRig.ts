@@ -100,7 +100,7 @@ function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight
       web?.onHold();
       return false;
     }
-    // On web only where the tracks cannot carry the sway (the fallback felt, or an end B given up): the rig steps it.
+    // On web only where the tracks cannot carry the sway (Skia still loading, or an end B given up): the rig steps it.
     if (!reduced.value && isRested(s)) {
       if (untilRestPause(s.t, rest.touchedT.value) === 0) {
         rest.paused.value = true;

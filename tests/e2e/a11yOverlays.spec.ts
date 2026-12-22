@@ -10,11 +10,13 @@
 // other question no renderer can answer: it needs real font metrics.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openApp, startOfflineGame } from "./helpers/navigation";
+import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
 import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
+import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
 import { atRest } from "./helpers/settle";
 
 import { HAND_CARDS, TABLE } from "./helpers/selectors.ts";
+import { it as copy } from "../../locales/it";
 
 // ── A11Y-02 ──────────────────────────────────────────────────────────────────
 
@@ -46,11 +48,11 @@ const midExchangeSave = () =>
     holding: [["4_hearts", "9_clubs", "K_spades", "2_spades"], ["5_diamonds", "J_hearts"]],
   });
 
-/** Every name focus lands on across `presses` tabs, in order. */
-async function tabTour(page: Page, presses: number): Promise<string[]> {
+/** Every name focus lands on as `keys` are pressed, in order. */
+async function focusTour(page: Page, keys: string[]): Promise<string[]> {
   const seen: string[] = [];
-  for (let i = 0; i < presses; i++) {
-    await page.keyboard.press("Tab");
+  for (const key of keys) {
+    await page.keyboard.press(key);
     seen.push(
       await page.evaluate(() => {
         const el = document.activeElement;
@@ -67,11 +69,7 @@ test("the exchange leaves reachable exactly the cards the rules allow", async ({
   baseURL,
 }) => {
   test.setTimeout(120_000);
-  await resumeSaved(page, baseURL!, midExchangeSave());
-  await expect(
-    page.getByTestId("exchange-prompt"),
-    "the exchange asks on the felt"
-  ).toBeVisible({ timeout: 15_000 });
+  await resumeToExchangePrompt(page, baseURL!, midExchangeSave());
 
   // The whole hand is on screen, which is the point of the rebuild.
   expect(await page.locator(HAND_CARDS).count(), "the whole hand is drawn").toBe(4);
@@ -80,10 +78,14 @@ test("the exchange leaves reachable exactly the cards the rules allow", async ({
   // is seen. A keyboard has no way to know a card is unpickable except by being
   // told, so a King that answers Tab and then silently does nothing is the
   // defect this looks for.
-  const tour = await tabTour(page, 24);
+  const tour = await focusTour(page, Array<string>(24).fill("Tab"));
+  // The hand is one of those stops, and the arrows walk it from end to end.
+  const inHand = page.locator(`${HAND_CARDS} [role="button"]:focus`);
+  for (let i = 0; i < 24 && (await inHand.count()) === 0; i++) await page.keyboard.press("Tab");
+  tour.push(...(await focusTour(page, ["ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight"])));
   expect(
     tour.filter((stop) => UNGIVEABLE_SPOKEN.includes(stop)),
-    `an ungiveable card must not be a tab stop while the exchange is open — the tour was [${tour.join(", ")}]`
+    `an ungiveable card must take no focus while the exchange is open — the tour was [${tour.join(", ")}]`
   ).toEqual([]);
   expect(
     new Set(tour.filter((stop) => GIVEABLE_SPOKEN.includes(stop))).size,
@@ -238,4 +240,49 @@ test("PASSA's label fits at the font-scale cap when it is the only move", async 
     uncapped.map((c) => c.text),
     "the measurement reaches PASSA's label, which clips uncapped"
   ).toContain(PASSA);
+});
+
+/** The dialog on top: its name, and what holds focus, once focus has gone in. */
+async function openDialog(page: Page, name: string) {
+  const dialog = page.locator('[role="dialog"][aria-modal="true"]').last();
+  await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement)), `focus goes into "${name}"`).toBe(true);
+  return dialog.evaluate((el) => ({
+    name: el.getAttribute("aria-label") ?? "",
+    focusHidden: document.activeElement?.closest('[aria-hidden="true"]') !== null,
+  }));
+}
+
+test("every menu dialog has a name, takes focus onto something a reader can see, and closes on its backdrop", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("dialog"));
+  await page.route("**/api/ratings/leaderboard", (route) =>
+    route.fulfill({ json: [{ rank: 1, userId: "someone-else", username: "Ana", rating: 1200, rounds: 40 }] })
+  );
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).locator("visible=true").first().click();
+  const opened: [string, string, () => Promise<unknown>][] = [
+    ["/", copy["settings.title"], () => press(copy["home.settingsA11yLabel"])],
+    ["/profile", copy["profile.changePasswordModalTitle"], () => press(copy["profile.changePasswordAction"])],
+    ["/leaderboard", "Ana", () => press(copy["playerMenu.openA11yLabel"].replace("{{username}}", "Ana"))],
+    ["/", copy["onlineLobby.joinModalTitle"], async () => {
+      await press(copy["onlineLobby.title"]);
+      await press("Inserisci codice stanza");
+    }],
+  ];
+  const found: Record<string, unknown> = {};
+  const owed: Record<string, unknown> = {};
+  for (const [path, name, open] of opened) {
+    await page.goto(`${baseURL}${path}`);
+    await open();
+    found[name] = await openDialog(page, name);
+    owed[name] = { name, focusHidden: false };
+    await page.mouse.move(4, 4);
+    await page.mouse.down();
+    // A screen still arriving scrolls the document under the press, on its own time.
+    await page.evaluate(() => document.dispatchEvent(new Event("scroll")));
+    await page.mouse.up();
+    await expect(page.locator('[role="dialog"][aria-modal="true"]'), `${name} closes on its backdrop`).toHaveCount(0);
+  }
+  expect(found).toEqual(owed);
 });

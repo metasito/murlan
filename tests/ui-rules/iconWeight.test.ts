@@ -22,7 +22,7 @@ const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
   "app/(online)/room.tsx play-circle": [1, GOLD_CTA],
   "app/lobby.tsx play": [1, GOLD_CTA],
   "app/rules.tsx school": [1, GOLD_CTA],
-  "app/tutorial.tsx arrow-forward": [3, GOLD_CTA],
+  "app/tutorial.tsx arrow-forward": [2, GOLD_CTA],
   "app/tutorial.tsx game-controller": [1, GOLD_CTA],
   "app/tutorial.tsx play": [1, GOLD_CTA],
   "app/tutorial.tsx swap-horizontal": [1, GOLD_CTA],

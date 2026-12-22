@@ -11,7 +11,7 @@ import { hasDatabase, skipMessage } from "../helpers/testServer.ts";
 import { HEAL_CHUNK, LEAVING_MS, openPresenceStore, type PresenceStore } from "../../server/store/presence.ts";
 import { DRAINING_SPREAD_MS } from "../../lib/reconnectDelay.ts";
 import { closeRedis, redisReady } from "../../server/store/redis.ts";
-import { startProxy, targetOf, viaProxy } from "../helpers/tcpProxy.ts";
+import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { storePresence } from "../../server/socket/socketOutbox.ts";
@@ -45,6 +45,15 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     };
   }
 
+  /** Every connection opened so far is up. One a test left behind its closed proxy never is, and would hold each later test the whole timeout. */
+  const linked = async () => assert.ok(await redisReady(), "a connection is not up: an earlier test left a store open behind a proxy it closed");
+
+  /** The stores before the proxy: one still open would look for it for ever. */
+  const closeWithStores = (proxy: Proxy) => {
+    for (const store of opened) store.close();
+    return proxy.close();
+  };
+
   before(() => probe.connect());
   after(async () => {
     for (const store of opened) store.close();
@@ -60,7 +69,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("an evicted socket's late clear leaves its replacement's entry and seat", async () => {
     const c = cluster();
     const [x, y] = [c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([x.beat(), y.beat()]);
     x.record("ana", "sock-a");
     x.seat("sock-a", "room-1");
@@ -87,7 +96,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("a clear by the socket the entry names removes it, and its instance stops listing the account", async () => {
     const c = cluster();
     const x = c.open();
-    await redisReady();
+    await linked();
     await x.beat();
     x.record("ben", "sock-1");
     await eventually(async () => (await x.locate(["ben"])).has("ben"), "the entry");
@@ -99,7 +108,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("an entry whose instance has no liveness reads as offline", async () => {
     const c = cluster();
     const [x, y] = [c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([x.beat(), y.beat()]);
     y.record("cara", "sock-c");
     await eventually(async () => (await x.locate(["cara"])).has("cara"), "the entry");
@@ -111,7 +120,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("two live instances sweep one dead one at once, and each of its accounts is reported exactly once", async () => {
     const c = cluster();
     const [a, b, dead] = [c.open(), c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([a.beat(), b.beat(), dead.beat()]);
     const users = Array.from({ length: 20 }, (_, i) => `u${i}`);
     for (const u of users) {
@@ -149,7 +158,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("a dead instance that held no accounts is reported gone exactly once however many instances sweep it, and a live one never", async () => {
     const c = cluster();
     const [a, b, dead] = [c.open(), c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([a.beat(), b.beat(), dead.beat()]);
     const gone: string[] = [];
     for (const x of [a, b]) x.onGone((instance) => gone.push(instance));
@@ -168,7 +177,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("an instance stopping sweeps no peer, so a dead one is reported by an instance that stays", async () => {
     const c = cluster();
     const [stopping, stays, dead] = [c.open(), c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([stopping.beat(), stays.beat(), dead.beat()]);
     const gone: string[] = [];
     stopping.onGone((instance) => gone.push(`stopping:${instance}`));
@@ -194,7 +203,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       hooks: { beforeExec: async (keys) => void (keys.length === 1 && keys[0] === c.key(`instance:${dead.id}`) && stopping.quiesce()) },
     });
     opened.push(stopping);
-    await redisReady();
+    await linked();
     await Promise.all([stopping.beat(), stays.beat(), dead.beat()]);
     const gone: string[] = [];
     stopping.onGone((instance) => gone.push(`stopping:${instance}`));
@@ -213,7 +222,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("a leaving instance's departures are reported by a peer's sweep once the reconnect window has passed, and one that came back elsewhere never", async () => {
     const c = cluster();
     const [peer, leaving] = [c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([peer.beat(), leaving.beat()]);
     leaving.record("early", "s-early");
     leaving.record("gone", "s-gone");
@@ -265,7 +274,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("a departure after leave() whose connect never reached Redis is cleared at once, not left to a sweep", async () => {
     const c = cluster();
     const [peer, leaving] = [c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([peer.beat(), leaving.beat()]);
     const reported: string[] = [];
     peer.onLost((ids) => reported.push(...ids));
@@ -285,7 +294,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       const peer = c.open();
       const x = openPresenceStore({ ns: c.ns, url: viaProxy(redisUrl, proxy), heartbeat: false });
       opened.push(x);
-      await redisReady();
+      await linked();
       await Promise.all([peer.beat(), x.beat()]);
       const reported: string[] = [];
       peer.onLost((ids) => reported.push(...ids));
@@ -305,14 +314,14 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       await peer.beat();
       assert.deepEqual(reported, [], "an account cleared before leave() was announced again by the sweep");
     } finally {
-      await proxy.close();
+      await closeWithStores(proxy);
     }
   });
 
   test("a beat in flight when leave() is called never puts the liveness back", async () => {
     const c = cluster();
     const x = c.open();
-    await redisReady();
+    await linked();
     await x.beat();
     const beating = x.beat();
     void x.leave();
@@ -329,7 +338,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     try {
       const x = openPresenceStore({ ns: c.ns, url: viaProxy(redisUrl, proxy), heartbeat: false, hooks: { beforeExec: async () => void (await gate) } });
       opened.push(x);
-      await redisReady();
+      await linked();
       await x.beat();
       x.record("uli", "s-uli");
       await eventually(async () => (await probe.exists(c.key("online:uli"))) === 1, "the entry");
@@ -347,14 +356,14 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       await eventually(async () => (await probe.exists(c.key("online:uli"))) === 0, "the retried clear");
     } finally {
       release();
-      await proxy.close();
+      await closeWithStores(proxy);
     }
   });
 
   test("a departure after leave() whose entry a sweep already took is reported by its own instance", async () => {
     const c = cluster();
     const x = c.open();
-    await redisReady();
+    await linked();
     await x.beat();
     x.record("vik", "s-vik");
     await eventually(async () => (await probe.exists(c.key("online:vik"))) === 1, "the entry");
@@ -377,7 +386,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     const x = openPresenceStore({ ns: c.ns, heartbeat: false, hooks: { beforeExec: async () => void (await gate) } });
     opened.push(x);
     try {
-      await redisReady();
+      await linked();
       await x.beat();
       x.record("wes", "s-wes");
       await eventually(async () => (await probe.exists(c.key("online:wes"))) === 1, "the entry");
@@ -394,7 +403,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("a departure before leave()'s mark has landed is cleared at once; one after it is left to the sweep and shown online until then", async () => {
     const c = cluster();
     const [peer, x] = [c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([peer.beat(), x.beat()]);
     x.record("early", "s-early");
     x.record("late", "s-late");
@@ -412,7 +421,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("an entry naming a left instance that never handed its socket to the sweep is not shown online", async () => {
     const c = cluster();
     const [peer, x] = [c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([peer.beat(), x.beat()]);
     x.record("una", "s-una");
     await eventually(async () => (await peer.locate(["una"])).has("una"), "the entry");
@@ -441,7 +450,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     try {
       const x = openPresenceStore({ ns: c.ns, url: viaProxy(redisUrl, proxy), heartbeat: false, hooks: { beforeExec } });
       opened.push(x);
-      await redisReady();
+      await linked();
       await x.beat();
       x.record("ada", "s-ada");
       x.record("rio", "s-rio-1");
@@ -466,7 +475,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       assert.equal(await probe.exists(c.key("online:rio")), 0, "the newer socket's failed clear was dropped by the old one's retry, so its entry stays for good");
     } finally {
       release();
-      await proxy.close();
+      await closeWithStores(proxy);
     }
   });
 
@@ -477,7 +486,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       const peer = c.open();
       const x = openPresenceStore({ ns: c.ns, url: viaProxy(redisUrl, proxy), heartbeat: false });
       opened.push(x);
-      await redisReady();
+      await linked();
       await Promise.all([peer.beat(), x.beat()]);
       x.record("yan", "s-yan");
       await eventually(async () => (await peer.locate(["yan"])).has("yan"), "the entry");
@@ -490,14 +499,14 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       await settleInFlight(10_000);
       assert.deepEqual(here, ["yan"], "a departure whose entry could not be read was never reported");
     } finally {
-      await proxy.close();
+      await closeWithStores(proxy);
     }
   });
 
   test("a crashed instance's accounts are reported with when each connected", async () => {
     const c = cluster();
     const [peer, dead] = [c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([peer.beat(), dead.beat()]);
     const before = Date.now();
     dead.record("zed", "s-zed");
@@ -515,7 +524,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("a crashed instance's seat whose account reconnected elsewhere before the sweep is reported, and the account is not", async () => {
     const c = cluster();
     const [peer, dead] = [c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([peer.beat(), dead.beat()]);
     dead.record("hana", "s-old");
     dead.seat("s-old", "room-h");
@@ -544,7 +553,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("a dead instance's list left as a set, by an earlier version or a bad write, stops no beat from sweeping the others", async () => {
     const c = cluster();
     const [peer, dead] = [c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([peer.beat(), dead.beat()]);
     dead.record("ines", "s-ines");
     await eventually(async () => (await peer.locate(["ines"])).has("ines"), "the entry");
@@ -568,7 +577,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("an instance swept while its liveness lapsed puts its accounts back on its next beat", async () => {
     const c = cluster();
     const [a, stalled] = [c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([a.beat(), stalled.beat()]);
     stalled.record("dora", "s-dora");
     stalled.seat("s-dora", "room-s");
@@ -586,7 +595,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("the social version moves with each change, and with the store's lifetime", async () => {
     const c = cluster();
     const x = c.open();
-    await redisReady();
+    await linked();
     await x.beat();
     const first = await x.social("fay");
     assert.ok(first, "no version for an account with no change yet");
@@ -606,10 +615,10 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("with Redis stopped, both sweeps and a restore's presence answer null, and nothing is disposed or woken", async (t) => {
     const c = cluster();
     const proxy = await startProxy(targetOf(redisUrl, 6379));
-    t.after(() => proxy.close());
+    t.after(() => closeWithStores(proxy));
     const store = openPresenceStore({ ns: c.ns, url: viaProxy(redisUrl, proxy), heartbeat: false });
     opened.push(store);
-    await redisReady();
+    await linked();
     store.record("ana", "s-ana");
     proxy.refuse(true);
     await eventually(() => store.locate(["ana"]).then(() => false, () => true), "reads to fail");
@@ -669,14 +678,14 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       }, "the clear the cut interrupted to land", 15_000);
       assert.equal(cut, true, "the link was never cut between WATCH and EXEC");
     } finally {
-      await link.close();
+      await closeWithStores(link);
     }
   });
 
   test("an instance whose players a peer swept during its lapse says they are back", async () => {
     const c = cluster();
     const [a, stalled] = [c.open(), c.open()];
-    await redisReady();
+    await linked();
     await Promise.all([a.beat(), stalled.beat()]);
     stalled.record("ivo", "s-ivo");
     await eventually(async () => (await a.locate(["ivo"])).has("ivo"), "the entry");
@@ -699,7 +708,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     const connecting = new Promise<void>((resolve) => (land = resolve));
     const x = openPresenceStore({ ns: c.ns, heartbeat: false, hooks: { beforeConnect: () => connecting } });
     opened.push(x);
-    await redisReady();
+    await linked();
     await x.beat();
     const back: string[] = [];
     x.onRestored((ids) => back.push(...ids));
@@ -722,7 +731,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
     try {
       const x = openPresenceStore({ ns: c.ns, url: viaProxy(redisUrl, proxy), heartbeat: false });
       opened.push(x);
-      await redisReady();
+      await linked();
       await x.beat();
       const first = await x.social("kim");
       proxy.refuse(true);
@@ -732,7 +741,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       await eventually(() => x.beat().then(() => true, () => false), "a beat to land");
       assert.notEqual(await x.social("kim"), first, "the mark made while Redis was away was never made");
     } finally {
-      await proxy.close();
+      await closeWithStores(proxy);
     }
   });
 
@@ -760,7 +769,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       await x.beat();
       assert.equal(await probe.exists(c.key("online:lea")), 0, "a socket that went was put back online");
     } finally {
-      await link.close();
+      await closeWithStores(link);
     }
   });
 
@@ -783,7 +792,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
   test("a full chunk of lost entries is put back in one transaction", async () => {
     const c = cluster();
     const { x, execs } = refilling(c);
-    await redisReady();
+    await linked();
     await x.beat();
     const users = Array.from({ length: HEAL_CHUNK }, (_, i) => `h${i}`);
     for (const u of users) x.record(u, `s-${u}`);
@@ -807,7 +816,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       newer = `elsewhere|s-newer|${BigInt(seconds) * 1_000_000n + BigInt(micros) + 60_000_000n}`;
       await probe.set(c.key("online:pia"), newer);
     });
-    await redisReady();
+    await linked();
     await x.beat();
     for (const u of users) x.record(u, `s-${u}`);
     await eventually(async () => (await probe.exists(users.map((u) => c.key(`online:${u}`)))) === users.length, "every entry written");
@@ -833,7 +842,7 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       } },
     });
     opened.push(a);
-    await redisReady();
+    await linked();
     await Promise.all([a.beat(), dead.beat()]);
     for (const u of users) dead.record(u, `s-${u}`);
     await eventually(async () => (await a.locate(users)).size === users.length, "the dead instance's entries");

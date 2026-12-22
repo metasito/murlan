@@ -11,16 +11,26 @@ import { CANVASKIT_URL } from "../../lib/canvaskit.ts";
 export const CONTENT_HASHED = /[.-][0-9a-f]{32}(@[0-9]+x)?\.[^.]+$/;
 
 /** The files under `dist/` that keep their URL across deploys. */
-const SHELL_FILES = new Set(["index.html", "favicon.ico", "metadata.json"]);
+const SHELL_FILES = new Set([
+  "index.html",
+  "favicon.ico",
+  "metadata.json",
+  "robots.txt",
+  "manifest.webmanifest",
+  "apple-touch-icon.png",
+  "app-icon-192.png",
+  "app-icon-512.png",
+  "share-card.png",
+]);
 
 /** The two prefixes under which the build and the repo emit files, and nothing else. */
 const STATIC_MOUNT = /^\/(assets|_expo)\//;
 
 /**
  * Marks a request the SPA catch-all answered. `express.static` sets no
- * `req.route` and neither does a wildcard worth logging, so without this a file
- * that is present and one that is missing are the same line: both 200, both
- * with no address. A symbol rather than a field, so nothing serializes it.
+ * `req.route` and neither does a wildcard worth logging, so without this a missing
+ * build file and an address nobody has are the same line: both 404, both with no
+ * address. A symbol rather than a field, so nothing serializes it.
  */
 export const ANSWERED_BY_SHELL = Symbol("murlan.answeredByShell");
 
@@ -32,8 +42,7 @@ export const ANSWERED_BY_SHELL = Symbol("murlan.answeredByShell");
  *
  * `shell` is the one that names a fault — a request shaped like a build file
  * that the SPA fallback answered with `index.html`, which is what a deploy
- * missing a bundle looks like from the outside. It is not a 404, so the status
- * code alone reports nothing.
+ * missing a bundle looks like from the outside.
  */
 export function unmatchedKind(
   pathname: string,

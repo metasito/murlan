@@ -115,7 +115,8 @@ export function roundOutcomeFor(
   viewerId: string | undefined,
   isTeamMode: boolean
 ): RoundOutcome {
-  if (viewerId === undefined || finishingOrder.length === 0) return "neutral";
+  // Every round played out places every seat; a shorter order is one the table stopped.
+  if (viewerId === undefined || finishingOrder.length < players.length) return "neutral";
   if (isTeamMode && finishingOrder.some((id) => !(id in placementPoints))) return "pending";
   if (isTeamMode && isDrawnRound(players, placementPoints)) return "draw";
   if (celebratesViewer(players, [finishingOrder[0]], viewerId, isTeamMode)) return "won";
@@ -140,17 +141,17 @@ export function scoredOutcome(
 }
 
 /**
- * What a finished match did to `viewerId`: `"pending"` until its winners are known, `"neutral"` for a spectator,
- * `"draw"` for a co-winner of a match tied at the last target (GAME-RULES.md §12, tie escalation).
+ * What a finished match did to `viewerId`: `"pending"` until its winners are known, `"neutral"` for a spectator
+ * and for a match that closed with none, `"draw"` for a co-winner of a match tied at the last target (GAME-RULES.md §12, tie escalation).
  */
 export function matchOutcomeFor(
   players: readonly { id: string; team?: string }[],
-  matchWinners: readonly string[],
+  matchWinners: readonly string[] | undefined,
   viewerId: string | undefined,
   isTeamMode: boolean
 ): RoundOutcome {
-  if (matchWinners.length === 0) return "pending";
-  if (viewerId === undefined) return "neutral";
+  if (matchWinners === undefined) return "pending";
+  if (viewerId === undefined || matchWinners.length === 0) return "neutral";
   const celebrated = matchWinners.map((id) => celebratesViewer(players, [id], viewerId, isTeamMode));
   if (!celebrated.includes(true)) return "lost";
   return celebrated.includes(false) ? "draw" : "won";

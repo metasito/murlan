@@ -1,5 +1,5 @@
 import React, { useContext } from "react";
-import { View, StyleSheet, Pressable, Image, Platform, type KeyDownEvent, type StyleProp, type ViewStyle } from "react-native";
+import { View, StyleSheet, Pressable, Image, Platform, type AccessibilityActionEvent, type KeyDownEvent, type StyleProp, type ViewStyle } from "react-native";
 import { TableText } from "@/components/table/TableText";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import type { Felt } from "@/components/table/cardRects";
@@ -45,7 +45,7 @@ import {
   suitMarksPath,
   ART_FILL,
 } from "@/components/cardFaceModel";
-import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
+import { a11yHidden, a11yState, a11yTabStop, useA11yHint } from "@/lib/a11y";
 import { byId, propsEqualExcept } from "@/lib/memo";
 
 // Suit → colour. `Suit` is plural ("spades") while the theme tokens are singular
@@ -298,8 +298,8 @@ interface CardViewProps {
    */
   a11yActions?: { name: string; label?: string }[];
   onA11yAction?: (name: string) => void;
-  /** Which action each arrow key takes, on web. */
-  a11yActionKeys?: Record<string, string>;
+  /** In a row that is one tab stop, whether this card holds it. */
+  tabStop?: boolean;
 }
 
 /** Outside the card's box, which clips to its corners; an outset shadow paints nothing under the card it is cast by. */
@@ -342,7 +342,7 @@ function CardViewBase({
   hint,
   a11yActions,
   onA11yAction,
-  a11yActionKeys,
+  tabStop,
 }: CardViewProps) {
   const { t } = useTranslation();
   const suitColors = useSuitColors();
@@ -403,24 +403,13 @@ function CardViewBase({
     ? card.rank === "joker_colored" ? Colors.heart : Colors.cardInk
     : card.suit ? suitColors[card.suit] : Colors.spade;
 
-  // react-native-web forwards `onKeyDown` straight to the DOM, and forwards
-  // `accessibilityActions` nowhere at all — so on web this is the only
-  // equivalent of the drag there is. Native reaches the same two actions
-  // through VoiceOver's and TalkBack's own rotor.
-  const webActionKeys =
-    Platform.OS === "web" && (onActivate !== undefined || (a11yActionKeys !== undefined && onA11yAction !== undefined))
+  const webKeys =
+    Platform.OS === "web" && onActivate !== undefined
       ? {
           onKeyDown: (e: KeyDownEvent) => {
-            const { key } = e.nativeEvent;
-            if (onActivate !== undefined && ACTIVATE_KEYS.has(key)) {
-              e.preventDefault();
-              handleActivate();
-              return;
-            }
-            const action = a11yActionKeys?.[key];
-            if (action === undefined || onA11yAction === undefined) return;
+            if (!ACTIVATE_KEYS.has(e.nativeEvent.key)) return;
             e.preventDefault();
-            onA11yAction(action);
+            handleActivate();
           },
         }
       : {};
@@ -430,31 +419,14 @@ function CardViewBase({
     else onA11yAction?.(name);
   };
 
-  return (
-    <View style={style}>
-      <Pressable
-        testID={testID}
-        disabled={!interactive}
-        {...a11yHidden(decorative)}
-        accessibilityLabel={decorative ? undefined : cardSpokenName(card, t)}
-        // No onActivate at all is information, not a control — it keeps its name
-        // but claiming `button` would announce an action that does not exist.
-        //
-        // An onActivate that is momentarily disabled stays a button reporting
-        // itself unavailable: dropping the role would make the hand vanish and
-        // reappear in the button rotation every turn.
-        {...a11yState({ role: onActivate ? "button" : undefined, selected, disabled: !interactive })}
-        {...selectedHint.props}
-        accessibilityActions={actions}
-        onAccessibilityAction={
-          onA11yAction || onActivate ? (e) => onAction(e.nativeEvent.actionName) : undefined
-        }
-        {...webActionKeys}
-        // The pressable is the tap strip; the view inside it is the card. Two
-        // boxes rather than one because `styles.card` clips to its own rounded
-        // corners, and a strip narrower than the card would clip the art with it.
-        style={{ width: hitWidth ?? w, height: h }}
-      >
+  const boxStyle = { width: hitWidth ?? w, height: h };
+  const named = decorative ? undefined : cardSpokenName(card, t);
+  const actionProps = {
+    accessibilityActions: actions,
+    onAccessibilityAction: onA11yAction || onActivate ? (e: AccessibilityActionEvent) => onAction(e.nativeEvent.actionName) : undefined,
+  };
+  const drawn = (
+    <>
         {contact}
         {/* Named because it is not the same box as the pressable around it: in
             a hand, that one is only the strip this card exposes. Anything
@@ -499,6 +471,49 @@ function CardViewBase({
           </TableText>
         </View>
         <LevelShade rectKey={rectKey} rects={rects} width={w} height={h} />
+    </>
+  );
+
+  if (!onActivate) {
+    return (
+      <View style={style}>
+        <View
+          testID={testID}
+          accessible={!decorative}
+          accessibilityRole={decorative ? undefined : "image"}
+          accessibilityLabel={named}
+          {...a11yHidden(decorative)}
+          {...selectedHint.props}
+          {...actionProps}
+          style={boxStyle}
+        >
+          {drawn}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={style}>
+      <Pressable
+        testID={testID}
+        disabled={!interactive}
+        {...a11yHidden(decorative)}
+        accessibilityLabel={named}
+        // One momentarily disabled stays a button reporting itself unavailable:
+        // dropping the role would make the hand vanish and reappear in the
+        // button rotation every turn.
+        {...a11yState({ role: "button", selected, disabled: !interactive })}
+        {...selectedHint.props}
+        {...actionProps}
+        {...webKeys}
+        {...a11yTabStop(tabStop)}
+        // The pressable is the tap strip; the view inside it is the card. Two
+        // boxes rather than one because `styles.card` clips to its own rounded
+        // corners, and a strip narrower than the card would clip the art with it.
+        style={boxStyle}
+      >
+        {drawn}
       </Pressable>
     </View>
   );
@@ -510,7 +525,7 @@ function CardViewBase({
  * arrives as fresh JSON, so the card objects are new on every server message
  * even when nothing about the hand changed.
  */
-export const cardViewPropsEqual = propsEqualExcept<CardViewProps>({ card: byId });
+const cardViewPropsEqual = propsEqualExcept<CardViewProps>({ card: byId });
 
 export const CardView = React.memo(CardViewBase, cardViewPropsEqual);
 CardView.displayName = "CardView";

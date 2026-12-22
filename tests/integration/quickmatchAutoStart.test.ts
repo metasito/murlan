@@ -13,10 +13,10 @@ import {
   skipMessage,
   type TestServer,
 } from "../helpers/testServer.ts";
-import { connectAs, leaveRooms, nothingArrives, type TestSocket, waitFor } from "../helpers/client.ts";
+import { connectAs, intent, leaveRooms, nothingArrives, type TestSocket, waitFor } from "../helpers/client.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { installClock } from "../../server/http/clock.ts";
-import { autoStartDelayMs } from "../../server/game/gameTimers.ts";
+import { autoStartDelayMs, clear, pending } from "../../server/game/gameTimers.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
 
 describe("a matchmade table deals itself", { skip: hasDatabase() ? false : skipMessage() }, () => {
@@ -44,13 +44,37 @@ describe("a matchmade table deals itself", { skip: hasDatabase() ? false : skipM
     const first = await player("qm_first");
     const made = waitFor(first.socket, "room:state");
     first.socket.emit("room:quickmatch", { maxPlayers: 2, gameMode: "free_for_all" });
-    await made;
+    assert.equal((await made).autoStart, true, "the player who opened the table is not told it deals itself");
 
     const second = await player("qm_second");
     const dealt = waitFor(first.socket, "game:started");
+    const joined = waitFor(second.socket, "room:state");
     second.socket.emit("room:quickmatch", { maxPlayers: 2, gameMode: "free_for_all" });
+    assert.equal((await joined).autoStart, true, "the player seated at it is not told either");
 
     await dealt;
+  });
+
+  test("and still does when the process that was counting down is gone", async () => {
+    const clock = fakeClock(Date.now());
+    const restore = installClock(clock);
+    try {
+      const first = await player("rs_first");
+      const made = waitFor(first.socket, "room:state");
+      first.socket.emit("room:quickmatch", { maxPlayers: 2, gameMode: "free_for_all" });
+      const { roomId, code } = await made;
+      const second = await player("rs_second");
+      assert.deepEqual(await intent(second.socket, "room:join", { code }), { ok: true });
+      assert.ok(clear("autoStart", roomId), "the full table never armed its start");
+
+      assert.deepEqual(await intent(first.socket, "room:rejoin", { code }), { ok: true });
+      assert.ok(pending("autoStart", roomId), "a player back at the full table did not arm its start again");
+      const dealt = waitFor(second.socket, "game:started");
+      clock.advance(autoStartDelayMs());
+      await dealt;
+    } finally {
+      restore();
+    }
   });
 
   test("but a room opened with create room still waits for its host", async () => {
@@ -58,6 +82,7 @@ describe("a matchmade table deals itself", { skip: hasDatabase() ? false : skipM
     const made = waitFor(host.socket, "room:state");
     host.socket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });
     const room = await made;
+    assert.equal(room.autoStart, false);
 
     const guest = await player("cr_guest");
     // Server time from the room filling, so an auto-start it armed fires on the advance below.

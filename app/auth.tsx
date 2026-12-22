@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
 import { Colors, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
@@ -75,7 +74,6 @@ export default function AuthScreen() {
       errors.say(t(tab === "register" ? "auth.missingFieldsRegister" : "auth.missingFields"));
       return;
     }
-    uiFeedback("light");
     try {
       if (tab === "login") {
         await login(username.trim(), password);

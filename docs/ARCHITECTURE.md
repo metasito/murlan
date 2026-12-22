@@ -86,8 +86,10 @@ lib/game/gameEngine.ts (offline: called directly)   server/socket/socket.ts (onl
 User actions call context methods that call the engine directly and set new state. The
 whole match — engine state, scoreboard, and the seat setup the next
 round is dealt from — is written to AsyncStorage on every change (`lib/offlineSave.ts`),
-so a kill mid-round is resumable from the home screen. A save from another version is
-discarded rather than migrated, the same call `active_games` makes.
+so a kill mid-round is resumable from the home screen. A save from an older app version is
+resumed if its stored version is at least `OLDEST_OFFLINE_SAVE_VERSION`, read by the shape that
+version was written in; an older or newer one is discarded and the player is told. `active_games`
+rows are read on the same policy (`OLDEST_GAME_SCHEMA_VERSION`, `shared/persistedEnvelope.ts`).
 
 **Online:** `OnlineGameContext` holds a `GameState` it only ever receives from the server
 via socket events (`game:state`, `game:round_over`, …). User actions call context methods
@@ -222,6 +224,16 @@ room screen already offers bot-fill and the match-length picker together, so a s
 against bots plays a complete match to the target, the same as a full human table — not a
 single round.
 
+**A matchmade room says so:** `room:state` carries `autoStart`, the room's own `rooms.auto_start`
+(`docs/GAME-RULES.md` § Decisions, "Who starts a matchmade table"), true for a room quick match
+opened and false for one a host did. The client reads it, and never `visibility`, which a host may
+rewrite: every seat of such a room is told that players are being looked for and that the match
+starts by itself, and its host is offered neither the format, since the table deals the default,
+nor the matchmaking switch. Bots and an early start stay offered, so a wait nobody joins still ends in a match.
+The field is optional and came with protocol 32: an older bundle ignores it and keeps its host's
+room, and a server that sends none reads as a hosted room. The countdown to that deal lives in one
+process (`scheduleAutoStart`), so a restart loses it: the first player back at the full table arms it again.
+
 **Disconnect → grace period → bot takeover (not abandonment):**
 - On `disconnect`, unless the user has a socket back at this table (`rt.presence.isAtTable`;
   being online in the lobby or another room does not count), the server emits
@@ -231,6 +243,11 @@ single round.
   is cleared and the seat is unaffected. The room is told with `game:player_reconnected` only of a
   player who was away: a client also asks for the table to catch up, from the socket that already
   holds the seat (`seated` on the `rejoin` action), and that is no return.
+- **A table asked for is sent at once.** A socket has at most one unacknowledged `game:state` per
+  table, later ones waiting behind it, and on any screen outside `(online)` nothing listens to
+  acknowledge one. The state answering `game:rejoin` or `room:spectate` therefore takes the
+  outstanding one's place (`asked`, `server/socket/delivery.ts`). The room screen a returning player crosses
+  meanwhile says they are being taken to the table, for any room that is no longer `waiting`.
 - A watcher holds no seat and no grace: their socket closing ends the watch, so the client repeats
   `room:spectate` on the next connect and goes back to the lobby when that is refused.
 - If the grace period expires, `vacateSeat()` runs: the seat's player row is removed, the
@@ -252,6 +269,9 @@ single round.
   ask: the client never learns when the server's grace began. A spent run, refused or unanswered, keeps the seat's
   handles and shows a notice that stays until it is pressed, and the press asks again. A seat
   reclaim in flight goes back to its reclaim button, and the press reclaims it.
+- The results of a finished match hold a seat too, which a vote for another match needs, so a client
+  showing its own asks on every reconnect. A verdict there takes nothing off the screen: there is no
+  match to lose, and the results stay until the player leaves them.
 
 **One account, one seat.** Every seat claim (create, join, quick match, a lobby rejoin, a reclaim)
 settles it in its own transaction, under the account's row lock (`lockForOnlySeat`,
@@ -290,11 +310,11 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
 
 ## 4. Persistence
 
-- **`active_games`** (`shared/schema.ts`): one row per room, and only three columns —
+- **`active_games`** (`shared/schema.ts`): one row per room, and four columns —
   `roomId` primary key, `updatedAt` (a column because `pruneAbandonedGames` filters on it
-  in SQL), and `gameState`, the versioned envelope `PersistedEnvelope`
-  (`shared/persistedEnvelope.ts`) specifies. Everything else rides inside that envelope: the
-  hand itself, `roundFlags`, `dealFirstSeat`, the room's six-character `joinCode` (duplicated
+  in SQL), `ownerEpoch` (§3, table ownership), and `gameState`, the versioned envelope
+  `PersistedEnvelope` (`shared/persistedEnvelope.ts`) specifies. Everything else rides inside that envelope: the
+  hand itself, `roundFlags`, `dealFirstSeat`, the room's `joinCode` (duplicated
   from `rooms.code` so a cold-start rejoin can still draw the room screen once that row is
   gone — a code cannot be invented, and an unjoinable one on screen is worse than none), and
   a `match` object holding `playerMap`
@@ -316,12 +336,11 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
 - **`round_replays`**: one row per finished round — `seats`, `moves` and `finishingOrder` as
   jsonb, plus `playerIds` for the containment filter both reads go through, so a player
   can only ever fetch a round they sat at. **No round is stored**: a move carries what was
-  played and the counts that followed, never what anyone held. The live log is memory
-  only (`OnlineGameState.moveLog`), unlike `roundFlags`, because the `game_state` envelope
-  is rewritten after every move and a round a restart interrupts has no replay either way.
-  Pruned by age (`REPLAY_RETENTION_DAYS`) inside the insert's transaction — a row belongs
-  to up to four players, so a per-player cap could not delete one alone. The write is not
-  awaited: if it fails it is logged, and the only consequence is an empty replays list.
+  played and the counts that followed, never what anyone held. The live log
+  (`OnlineGameState.moveLog`) rides the `active_games` envelope, so a round a restart
+  interrupts keeps its replay. Written with the round's other results (below). Pruned by age
+  (`REPLAY_RETENTION_DAYS`) by the periodic sweep (`server/game/retention.ts`) — a row belongs
+  to up to four players, so a per-player cap could not delete one alone.
   It is also the one user-naming table with **no** cascading foreign key — a replay
   belongs to up to four players, so `deleteUser` erases the departing player from it
   by hand (id out of `player_ids`, name blanked in `seats`) and drops replays nobody
@@ -331,8 +350,12 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   The season is `YYYY-MM` **derived from the clock**, never written by a scheduled job:
   a reset that has to run on a host that sleeps is a reset that eventually does not.
   A new season is a new row seeded from half the previous one's distance to 1000, so
-  last season stays readable. Written per round beside the stats write, on the same
-  `isContestedTable` gate, free-for-all only. Not awaited and not required to exist.
+  last season stays readable. Written per round with the stats, on the same
+  `isContestedTable` gate, free-for-all only.
+- **A finished round's results** — stats, ratings, history, achievements and the replay —
+  commit in one transaction (`server/game/roundResults.ts`), which also takes the round out of
+  its row's `pendingResults`. A round whose commit failed stays in that list, and its row is
+  not deleted until it lands (ADR-0014, decision 1).
 - **`rooms` / `room_players` / `friends` / `users`**: relational state for lobby, matchmaking
   and the friends system, unrelated to in-hand game state.
 
@@ -372,7 +395,8 @@ collapsed:
   and pile note;
   `turnTimerUi` whether passing is open and the turn clock; `lib/table/stagedPlay.ts` the play-button
   label, which is the engine's `SelectionRefusal` or `"play"`; `tableFrame` the
-  safe-area/rail arithmetic; `tableA11y` the screen-reader description. `table/throws`
+  safe-area/rail arithmetic; `tableA11y` the screen-reader description and
+  what each move announces; `table/tableKeys` what each key does. `table/throws`
   takes `seatDirection` from `seatLayout`; the reverse must never happen.
 - **`components/GameTable.tsx`** — the one presentational table. It takes a `GameState`, a
   `viewerSeat`, and a small set of slots (`turnTimer`, `exchangeAnnouncement`,

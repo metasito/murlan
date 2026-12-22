@@ -2,6 +2,7 @@ import { Pressable, StyleSheet } from "react-native";
 import { Opacity, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { a11yState, useA11yHint } from "@/lib/a11y";
+import { uiFeedback } from "@/lib/device/feedback";
 
 /**
  * An on/off switch.
@@ -30,7 +31,11 @@ export function Toggle({
   return (
     <>
       <Pressable
-        onPress={() => onValueChange(!value)}
+        // After the change, so the haptics switch itself is felt turning on.
+        onPress={() => {
+          onValueChange(!value);
+          uiFeedback("selection");
+        }}
         disabled={disabled}
         accessibilityLabel={a11yLabel}
         {...a11yState({ role: "switch", checked: value, disabled })}

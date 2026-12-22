@@ -1,4 +1,6 @@
-const CODE = /^[A-Z0-9]{4,6}$/;
+import { ROOM_CODE_LENGTH } from "../shared/roomCode.ts";
+
+const CODE = new RegExp(`^[A-Z0-9]{${ROOM_CODE_LENGTH}}$`);
 const JOIN_LINK = /^(?:murlan:\/\/|https?:\/\/[^/]+\/|\/)?join\/([^/?#]*)\/?(?:[?#].*)?$/i;
 
 export function joinCode(code: unknown): string | null {

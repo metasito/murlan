@@ -184,6 +184,76 @@ test("a reconnected socket is sent the table at once, not after the old socket's
   assert.deepEqual(a.states("ana").map((s) => s.state.seq), [1, 2]);
 });
 
+const asked = { asked: true };
+
+test("a state the client asked for leaves at once, over one nobody has acknowledged and whatever waits behind it", () => {
+  const { instance } = cluster();
+  const a = instance("a");
+  a.connect("ana");
+  a.out.state("ana", () => stateOf(1));
+  a.out.state("ana", () => stateOf(2));
+  a.out.state("ana", () => stateOf(3), asked);
+  assert.deepEqual(a.states("ana").map((s) => s.state.seq), [1, 3]);
+});
+
+test("a client still acknowledging when it asks again gets every newest state, in order", () => {
+  const { instance } = cluster();
+  const a = instance("a");
+  a.connect("ana");
+  const seqs = () => a.states("ana").map((s) => s.state.seq);
+  a.out.state("ana", () => stateOf(1));
+  a.out.state("ana", () => stateOf(2), asked);
+  a.out.state("ana", () => stateOf(3));
+  assert.deepEqual(seqs(), [1, 2], "a state after the asked one did not wait for its ack");
+  a.states("ana")[0]!.ack(null);
+  assert.deepEqual(seqs(), [1, 2], "the replaced send's late ack released the queue");
+  a.out.state("ana", () => stateOf(4));
+  assert.deepEqual(seqs(), [1, 2], "the replaced send's late ack freed the slot");
+  a.states("ana")[1]!.ack(null);
+  assert.deepEqual(seqs(), [1, 2, 4], "the state behind the asked one was lost");
+});
+
+test("the replaced send timing out re-derives nothing; the asked one timing out still does", () => {
+  const { instance } = cluster();
+  const a = instance("a");
+  a.connect("ana");
+  const renders: string[] = [];
+  const render = (name: string, seq: number) => (retrying: boolean) => {
+    renders.push(`${name}${retrying ? " again" : ""}`);
+    return stateOf(retrying ? seq + 10 : seq);
+  };
+  a.out.state("ana", render("first", 1));
+  a.out.state("ana", render("asked", 2), asked);
+  assert.equal(a.states("ana").length, 2, "the asked state waited");
+  a.states("ana")[0]!.ack(new Error("operation has timed out"));
+  assert.deepEqual(renders, ["first", "asked"]);
+  a.states("ana")[1]!.ack(new Error("operation has timed out"));
+  assert.deepEqual(renders, ["first", "asked", "asked again"]);
+  assert.deepEqual(a.states("ana").map((s) => s.state.seq), [1, 2, 12]);
+});
+
+test("an old owner's answer to an ask never goes over a new owner's state, which leaves in its place", () => {
+  const { instance } = cluster();
+  const a = instance("a");
+  a.connect("ana");
+  a.out.state("ana", () => stateOf(40, "", 1));
+  a.out.state("ana", () => stateOf(1, "", 2));
+  a.out.state("ana", () => stateOf(41, "", 1), asked);
+  assert.deepEqual(a.states("ana").map((s) => [s.state.epoch, s.state.seq]), [[1, 40], [2, 1]]);
+});
+
+test("a state asked for through another instance leaves at once there too", async () => {
+  const { instance } = cluster();
+  const owner = instance("owner");
+  const holder = instance("holder");
+  holder.connect("besi");
+  owner.out.state("besi", () => stateOf(1));
+  await ticks();
+  owner.out.state("besi", () => stateOf(2), asked);
+  await ticks();
+  assert.deepEqual(holder.states("besi").map((s) => s.state.seq), [1, 2]);
+});
+
 test("a local state that goes unacknowledged is re-derived once, and counted", async () => {
   const { instance } = cluster();
   const a = instance("a");

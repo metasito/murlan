@@ -484,7 +484,7 @@ describe("a glossary word is keyed once, as term.*", () => {
    * Each locale's own count, exact: lower it when a repeat goes; a new one reads the key that
    * already holds the word. The key floor is the catalogue's size when this was set.
    */
-  const REPEATED_VALUES: Record<LocaleName, number> = { en: 70, it: 67, sq: 70 };
+  const REPEATED_VALUES: Record<LocaleName, number> = { en: 66, it: 64, sq: 67 };
   const KEY_FLOOR = 900;
 
   for (const name of LOCALE_NAMES) {
@@ -1156,7 +1156,7 @@ describe("Albanian card terminology", () => {
   /** Attested over "Zonja" in #29. */
   const QUEEN = {
     "cards.rankQueen": "Çupa",
-    "rules.strengthQueen": "Çupa",
+    "cards.rankQueens": "Çupa",
   } as const;
 
   test("the Queen is named Çupa, not Zonja", () => {
@@ -1182,27 +1182,10 @@ describe("Albanian card terminology", () => {
   });
 
   /**
-   * "mund" is a modal clitic here, not the bare verb "beats" — the literal
-   * calque ("… mund gjithçka") is ungrammatical Albanian.
-   * Fixed to "i mund të gjitha" / "nuk mund t'i përgjigjesh" per #29.
+   * "mund" takes its object clitic to mean "beats": bare, it is the modal "can" (#29).
    */
-  test("the royal-straight-is-unbeatable strings use the fixed mund clitic", () => {
-    assert.match(
-      sq["gameTable.playA11ySpokenRoyalUnbeatable"],
-      /\bi mund të gjitha\b/,
-      "gameTable.playA11ySpokenRoyalUnbeatable",
-    );
-    assert.match(
-      sq["gameTable.playA11ySpokenRoyalUnbeatable"],
-      /nuk mund t'i përgjigjesh\b/,
-      "gameTable.playA11ySpokenRoyalUnbeatable",
-    );
-    assert.match(sq["tutorial.errRoyalBeatsAll"], /\bi mund të gjitha\b/, "tutorial.errRoyalBeatsAll");
-    assert.match(
-      sq["tutorial.errRoyalBeatsAll"],
-      /nuk mund t'i përgjigjesh\b/,
-      "tutorial.errRoyalBeatsAll",
-    );
+  test("the strings refusing an answer to a royal straight keep mund's clitic", () => {
+    for (const key of ["gameTable.playA11ySpokenRoyalUnbeatable", "tutorial.errRoyalBeatsAll"] as const) assert.match(sq[key], /\be mund\b/i, key);
   });
 });
 

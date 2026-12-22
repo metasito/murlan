@@ -24,6 +24,7 @@ import {
   seatHoldMs,
 } from "../game/gameTimers.ts";
 import { sendGameStateTo } from "../game/gamePersistence.ts";
+import { roundOverToResend } from "../game/roundOver.ts";
 import { emitEndMatchVoteState, emitMatchState, emitVoteState } from "../game/tableBroadcasts.ts";
 import { armTurnIfIdle } from "../game/gameTurn.ts";
 import { payload } from "../shared/payload.ts";
@@ -50,6 +51,7 @@ export async function roomStatePayload(
     gameMode: WireRoomState["gameMode"];
     maxPlayers: number;
     visibility: WireRoomState["visibility"];
+    autoStart: boolean;
   },
   players: { seatIndex: number; userId: string; user: { username: string } }[]
 ): Promise<WireRoomState> {
@@ -69,6 +71,7 @@ export async function roomStatePayload(
     gameMode: room.gameMode,
     maxPlayers: room.maxPlayers,
     visibility: room.visibility,
+    autoStart: room.autoStart,
     players: players.map((p) => ({
       seatIndex: p.seatIndex,
       userId: p.userId,
@@ -109,6 +112,7 @@ function roomOf(game: OnlineGameState) {
     // Reached only when the rooms row could not be read, and a running game
     // takes nobody either way. Private is the answer that cannot mislead.
     visibility: "private",
+    autoStart: false,
   } as const;
 }
 
@@ -179,7 +183,7 @@ export async function announceRejoin(
   await emitRoomStateTo(rt, userId, roomId, game).catch((err: unknown) =>
     logger.warn({ err, roomId, userId }, "emitRoomStateTo failed")
   );
-  sendGameStateTo(rt, userId, game);
+  sendGameStateTo(rt, userId, game, { asked: true });
   // The client reads this as the framing of a round that has just begun and
   // zeroes the match verdict along with it, so it is only right while one is
   // running — at the results screen `game:round_over` owns that.
@@ -190,7 +194,8 @@ export async function announceRejoin(
     // `game:round_over` when the round ended, but this socket was not one of them.
     // Re-sent to this account only, so a client that never left is not told
     // its own round twice.
-    if (game.lastRoundOverPayload) rt.out.user(userId).emit("game:round_over", game.lastRoundOverPayload);
+    const over = roundOverToResend(game);
+    if (over) rt.out.user(userId).emit("game:round_over", over);
     // Even without one: a restart restores no votes, and the client keeps its
     // tally across a finished table re-sent.
     emitVoteState(rt.out.user(userId), game);
@@ -341,7 +346,7 @@ export async function announceIfFilled(
 ): Promise<void> {
   if (seated < room.maxPlayers) return;
   await announceRoomJoinable(rt, room.id, room.code, false);
-  scheduleAutoStart(rt, room);
+  scheduleAutoStart(rt, room, seated);
 }
 
 /**
@@ -355,12 +360,16 @@ export async function announceIfFilled(
  * The room is read again when the timer fires rather than trusted from the
  * moment it was armed: a seat can empty in between, and dealing then would
  * start a match the table no longer has.
+ *
+ * The countdown dies with its process while the seats stay full, so a player back
+ * in the lobby arms it as well as the one who fills it.
  */
-function scheduleAutoStart(
+export function scheduleAutoStart(
   rt: TableRuntime,
-  room: { id: string; hostUserId: string | null; autoStart: boolean }
+  room: { id: string; maxPlayers: number; autoStart: boolean },
+  seated: number
 ): void {
-  if (!room.autoStart || pending("autoStart", room.id)) return;
+  if (!room.autoStart || seated < room.maxPlayers || pending("autoStart", room.id)) return;
 
   arm("autoStart", room.id, autoStartDelayMs(), () => {
     void track((async () => {

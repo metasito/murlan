@@ -24,7 +24,7 @@ Record the result next to each line: ✅, or what happened.
 
 ## Alone on one device
 - [ ] From the home menu, play a pass-and-play match end to end on a single device. Does
-      the handoff screen hide the previous player's hand before the next one picks up?
+      the handoff screen hide every hand until the next player presses "Show my cards"?
 - [ ] A player who has never played opens the tutorial and finishes it. Does it explain
       the exchange, and does it hand back to the menu rather than dead-ending?
 

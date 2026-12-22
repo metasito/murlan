@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { MenuButton } from "@/components/MenuButton";
 import { modalSurface } from "@/components/modalSurface";
-import { a11yHidden } from "@/lib/a11y";
+import { byTestId, restoreFocus } from "@/lib/focus";
 import { FontSize, Spacing, Type } from "@/lib/theme";
 
 export interface ConfirmRequest {
@@ -13,7 +14,7 @@ export interface ConfirmRequest {
   cancelLabel?: string;
   destructive?: boolean;
   onConfirm: () => void;
-  /** A second way out, below the pair: it closes nothing itself, so it may ask a question of its own. */
+  /** A second way out, beside cancel, with the confirm on a row of its own. It closes nothing itself, so it may ask a question of its own. */
   alternative?: { label: string; onPress: () => void };
 }
 
@@ -28,33 +29,51 @@ export interface ConfirmRequest {
 export function ConfirmDialog({
   request,
   onClose,
+  onDismiss,
 }: {
   request: ConfirmRequest | null;
   onClose: () => void;
+  onDismiss?: () => void;
 }) {
+  // One question taking another's place unmounts the button that held focus.
+  useEffect(() => restoreFocus([byTestId("confirm-cancel"), byTestId("confirm-accept")]), [request?.title]);
+
   const dismissable = request?.cancelLabel !== undefined;
+  const accept = request && (
+    <MenuButton
+      testID="confirm-accept"
+      label={request.confirmLabel}
+      variant={request.destructive ? "danger" : "primary"}
+      size="sm"
+      haptic="medium"
+      onPress={() => {
+        onClose();
+        request.onConfirm();
+      }}
+    />
+  );
 
   return (
     // A notice the player can only acknowledge answers Escape and ignores it:
     // there is no cancel to fall back to.
     <AppModal
       visible={request !== null}
-      accessibilityLabel={request?.title}
+      accessibilityLabel={request?.title ?? ""}
       onRequestClose={dismissable ? onClose : () => {}}
+      onDismiss={onDismiss}
+      onBackdropPress={dismissable ? onClose : undefined}
     >
       {request && (
-        <View style={styles.backdrop}>
-          {dismissable && (
-            <Pressable style={StyleSheet.absoluteFill} onPress={onClose} {...a11yHidden()} />
-          )}
+        <View style={styles.backdrop} pointerEvents="box-none">
           <View style={styles.card} accessibilityViewIsModal accessibilityRole="none">
             <Text style={styles.title} accessibilityRole="header">
               {request.title}
             </Text>
             <Text style={styles.body}>{request.body}</Text>
-            <View style={styles.actions}>
+            {request.alternative && <View style={styles.apart}>{accept}</View>}
+            <View style={[styles.actions, request.alternative ? styles.wrapping : styles.apart]}>
               {request.cancelLabel !== undefined && (
-                <View style={styles.action}>
+                <View style={request.alternative ? styles.asWide : styles.action}>
                   <MenuButton
                     testID="confirm-cancel"
                     label={request.cancelLabel}
@@ -63,27 +82,19 @@ export function ConfirmDialog({
                   />
                 </View>
               )}
-              <View style={styles.action}>
-                <MenuButton
-                  testID="confirm-accept"
-                  label={request.confirmLabel}
-                  variant={request.destructive ? "danger" : "primary"}
-                  size="sm"
-                  onPress={() => {
-                    onClose();
-                    request.onConfirm();
-                  }}
-                />
+              <View style={request.alternative ? styles.asWide : styles.action}>
+                {request.alternative ? (
+                  <MenuButton
+                    testID="confirm-alternative"
+                    label={request.alternative.label}
+                    variant="ghost"
+                    onPress={request.alternative.onPress}
+                  />
+                ) : (
+                  accept
+                )}
               </View>
             </View>
-            {request.alternative && (
-              <MenuButton
-                testID="confirm-alternative"
-                label={request.alternative.label}
-                variant="ghost"
-                onPress={request.alternative.onPress}
-              />
-            )}
           </View>
         </View>
       )}
@@ -102,7 +113,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    marginTop: Spacing.sm,
   },
+  apart: { marginTop: Spacing.sm },
   action: { flex: 1 },
+  wrapping: { flexWrap: "wrap" },
+  asWide: { flexGrow: 1, maxWidth: "100%" },
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { awaitArtifact } from "../../tools/ci/await-artifact.mjs";
+import { awaitArtifact, triesWithin } from "../../tools/ci/await-artifact.mjs";
 
 const APP = "Restore the app and bundle its JS";
 const env = { GITHUB_REPOSITORY: "metasito/murlan", GITHUB_RUN_ID: "37985630688" };
@@ -78,4 +78,12 @@ test("a run with no such job, or an artifact that never comes, is red", async ()
   assert.equal(never.code, 1);
   assert.equal(never.sleeps, 3);
   assert.match(never.lines.at(-1)!, /^::error::/);
+});
+
+test("a caller that can do without the artifact stops within its own seconds", async () => {
+  const { code, sleeps, lines } = await poll([{ job: running, artifacts: [] }], triesWithin(20));
+  assert.equal(code, 1);
+  assert.ok(sleeps <= 5 && sleeps >= 4, `${sleeps} waits of 5 s in 20 s`);
+  assert.match(lines.at(-1)!, /never appeared/);
+  assert.throws(() => triesWithin(Number("soon")), /not a count of seconds/);
 });

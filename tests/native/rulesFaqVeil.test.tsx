@@ -2,11 +2,13 @@
 // from assistive tech, and opening it brings it back.
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { targetsFor } from '@/lib/game/gameEngine';
+import { setLocale, SUPPORTED_LOCALES, type TranslationKey } from '@/lib/i18n';
 import { en as locale } from '@/locales/en';
+import { catalogs } from '@/shared/i18n';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() } }));
 
@@ -46,5 +48,27 @@ describe('the rules FAQ', () => {
     }
     expect(answer).not.toContain('{{');
     await view.unmount();
+  });
+
+  it.each(SUPPORTED_LOCALES)('quotes each control by the label it wears, in %s', async (name) => {
+    const words = catalogs[name];
+    await act(async () => setLocale(name));
+    const view = await render(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <RulesScreen />
+      </SafeAreaProvider>
+    );
+    const answer = (index: number) => within(screen.getByTestId(`faq-answer-${index}`, HIDDEN)).getByText(/./s, HIDDEN).props.children as string;
+    const quoted: [number, TranslationKey[]][] = [
+      [9, ['quickmatch.title', 'quickmatch.mode2Label', 'quickmatch.modeTrioLabel', 'quickmatch.mode4FreeLabel', 'quickmatch.mode2v2Label']],
+      [16, ['result.nextRound', 'result.newMatch', 'result.home']],
+      [17, ['bot.difficultyEasy', 'bot.difficultyNormal', 'bot.difficultyHard']],
+    ];
+    for (const [n, keys] of quoted) {
+      for (const key of keys) expect(answer(n - 1)).toMatch(new RegExp(`(?<!\\p{L})${words[key]}(?!\\p{L})`, 'u'));
+      expect(answer(n - 1)).not.toContain('{{');
+    }
+    await view.unmount();
+    await act(async () => setLocale('en'));
   });
 });

@@ -7,6 +7,7 @@ import { TableText } from "@/components/table/TableText";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { Colors, Font, FontSize, IconSize, Spacing } from "@/lib/theme";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
+import { uiFeedback } from "@/lib/device/feedback";
 
 const ICON_GUTTER = 22;
 const HAIRLINE_INSET = ICON_GUTTER + Spacing.cosy;
@@ -73,7 +74,7 @@ export function SettingsRow({
   const box = { paddingVertical: Spacing.sm * s, gap: Spacing.sm * s, minHeight: physicalTouchTarget(s) };
   if (stacked) {
     return (
-      <View testID={testID} style={{ paddingVertical: Spacing.sm * s }}>
+      <View testID={testID} style={[{ paddingVertical: Spacing.sm * s }, scale === undefined && styles.stackedMenu]}>
         {left}
         <View style={flush ? undefined : { marginLeft: (ICON_GUTTER + Spacing.cosy) * s }}>{children}</View>
       </View>
@@ -89,7 +90,11 @@ export function SettingsRow({
     <>
       <Pressable
         testID={testID}
-        onPress={onPress}
+        // After the change, as in `Toggle`.
+        onPress={() => {
+          onPress();
+          uiFeedback("selection");
+        }}
         accessibilityLabel={a11yLabel ?? label}
         {...a11yState({ role: "switch", checked })}
         {...a11y.props}
@@ -113,6 +118,7 @@ export function SettingsHairline({ scale = 1 }: { scale?: number }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  stackedMenu: { gap: Spacing.sm },
   pressed: { backgroundColor: Colors.goldGhost },
   left: { flex: 1, flexDirection: "row", alignItems: "center" },
   labels: { flexShrink: 1 },

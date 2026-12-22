@@ -12,6 +12,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, exist
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expectedRouteKeys, missingRoutes } from "../../scripts/bundleRoutes.mjs";
+import { CLIENT_ROUTES } from "../../server/http/clientRoutes.ts";
 
 function fakeAppDir(): string {
   const dir = mkdtempSync(path.join(tmpdir(), "murlan-routes-"));
@@ -146,4 +147,13 @@ describe("the cache paths that shipped do not come back", () => {
       .map(({ name }) => name);
     assert.deepEqual(offenders, [], "these clear a Metro cache that is not there");
   });
+});
+
+test("the addresses the server answers 200 are the screens under app/, no more and no fewer", () => {
+  const screens = expectedRouteKeys(path.resolve(import.meta.dirname, "..", "..", "app"))
+    .map((key: string) => key.slice(1).replace(/\.tsx?$/, ""))
+    .filter((route: string) => !/\/(_layout|\+[^/]+)$/.test(route))
+    .map((route: string) => route.replace(/\/index$/, "") || "/");
+  assert.ok(screens.length > 15, `only ${screens.length} screens found`);
+  assert.deepEqual([...CLIENT_ROUTES].sort(), screens.sort());
 });

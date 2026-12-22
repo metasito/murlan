@@ -1,7 +1,7 @@
 // tests/e2e/screenHeaderHeight.spec.ts — every menu screen's header is one height, SCREEN_HEADER_H, at a
 // phone's width: subtitles and right-hand controls included. Only a browser runs flexbox.
 import type { Page } from "@playwright/test";
-import { test, expect } from "./fixtures";
+import { NO_SUCH_SCREEN, test, expect } from "./fixtures";
 import { SCREEN_HEADER_H } from "../../lib/tokens.ts";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { it as copy } from "../../locales/it";
@@ -23,7 +23,7 @@ test("every menu screen's header is SCREEN_HEADER_H tall at a phone's width", as
   await openApp(page, baseURL!);
 
   const heights: Record<string, number> = {};
-  for (const path of ["/rules", "/auth", "/lobby?mode=bot", "/tutorial", "/profile", "/no-such-screen"]) {
+  for (const path of ["/rules", "/auth", "/lobby?mode=bot", "/tutorial", "/profile", NO_SUCH_SCREEN]) {
     await page.goto(`${baseURL}${path}`);
     heights[path] = await headerHeight(page, path);
   }

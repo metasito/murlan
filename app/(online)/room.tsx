@@ -6,15 +6,17 @@ import {
   Pressable,
   ScrollView,
   Share,
-  FlatList,
   Platform,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
 import { SectionLabel } from "@/components/SectionLabel";
 import { guardsRoomBack } from "@/context/onlineRouting";
 import { useBackGuard } from "@/lib/useBackGuard";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
-import { useIsLandscape } from "@/lib/device/orientation";
+import { useIsLandscape, useOrientedWindow } from "@/lib/device/orientation";
 import Animated, { FadeIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Avatar } from "@/components/Avatar";
@@ -41,7 +43,9 @@ import { isContestedTable } from "@/lib/game/contestedTable";
 import { DEFAULT_BOT_PERSONALITY, botBlurbKey } from "@/lib/game/botPersonalities";
 import type { BotPersonalityId } from "@/lib/game/botPersonalities";
 import { DifficultyLadder } from "@/components/DifficultyLadder";
-import { MenuLayout } from "@/components/MenuLayout";
+import { MENU_WIDE_MAX_W, MenuLayout } from "@/components/MenuLayout";
+import { BackdropFade } from "@/components/BackdropFade";
+import { useMoreBelow } from "@/components/useMoreBelow";
 import { MenuButton } from "@/components/MenuButton";
 import { Toggle } from "@/components/Toggle";
 import { RoomKindNote } from "@/components/RoomKindNote";
@@ -66,6 +70,8 @@ const COPIED_FOR_MS = 1200;
 export const BOTS_OFFERED_AFTER_MS = 30_000;
 
 const LANDSCAPE_LEFT_W = 240;
+const SCROLL_FADE_H = Spacing.lg;
+const LANDSCAPE_LEFT_ROOMY_W = 320;
 
 /** One second, as the countdown's step and as its ms-to-seconds divisor. */
 const COUNTDOWN_TICK_MS = 1_000;
@@ -123,10 +129,7 @@ function BotFillControls({
           </View>
           <Toggle
             value={fillWithBots}
-            onValueChange={(value) => {
-              onToggleFillWithBots(value);
-              uiFeedback("selection");
-            }}
+            onValueChange={onToggleFillWithBots}
             a11yLabel={t("room.fillWithBotsA11yLabel")}
             a11yHint={t("room.fillWithBotsA11yHint")}
           />
@@ -172,10 +175,7 @@ function MatchmakingToggle({
         </View>
         <Toggle
           value={open}
-          onValueChange={(value) => {
-            onChange(value);
-            uiFeedback("selection");
-          }}
+          onValueChange={onChange}
           a11yLabel={t("room.fillWithMatchmakingA11yLabel")}
           a11yHint={t("room.fillWithMatchmakingA11yHint")}
           disabled={disabled}
@@ -190,16 +190,18 @@ function MatchLengthControls({
   value,
   onChange,
   seats,
+  inRail,
 }: {
   value: MatchLength;
   onChange: (length: MatchLength) => void;
   seats: number;
+  inRail: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <View style={formatStyles.section}>
       <SectionLabel>{t("room.formatLabel")}</SectionLabel>
-      <MatchLengthPicker value={value} onChange={onChange} seats={seats} />
+      <MatchLengthPicker value={value} onChange={onChange} seats={seats} twoColumns={!inRail} oneColumn={inRail} />
     </View>
   );
 }
@@ -230,10 +232,8 @@ function InviteFriendsPanel({
 
   const { data: friendsData, isLoading, isError, refetch } = useApi(queryKey("friends"));
 
-  const friends = friendsData ?? [];
-  const onlineFriendsNotInRoom = friends.filter(
-    (f) => onlineIds.has(f.id) && !playerUserIds.includes(f.id)
-  );
+  const onlineFriends = (friendsData ?? []).filter((f) => onlineIds.has(f.id));
+  const invitable = onlineFriends.filter((f) => !playerUserIds.includes(f.id));
 
   const forget = (set: React.Dispatch<React.SetStateAction<Set<string>>>, id: string) =>
     set((prev) => {
@@ -252,14 +252,10 @@ function InviteFriendsPanel({
     });
   }
 
-  // The list does not scroll, so its height is exactly the rows it shows: landscape keeps
-  // the row at the touch floor by showing one fewer, never by making the row shorter.
   const ROW_H = TOUCH_TARGET_MIN;
-  const maxVisible = isLandscape ? 2 : 3;
-  const listMaxHeight = ROW_H * maxVisible + 12;
 
   return (
-    <View style={{ flex: 1, minHeight: isLandscape ? 80 : 110 }}>
+    <View>
       <SectionLabel style={{ marginBottom: isLandscape ? Spacing.xs : Spacing.slim }}>
         {t("room.inviteFriendsTitle")}
       </SectionLabel>
@@ -272,55 +268,61 @@ function InviteFriendsPanel({
       )}
       {isLoading ? (
         <LoadingBlock label={t("common.loading")} />
-      ) : isError && friendsData === undefined ? null : onlineFriendsNotInRoom.length === 0 ? (
+      ) : isError && friendsData === undefined ? null : invitable.length === 0 ? (
         <View style={inviteStyles.emptyContainer}>
           <Ionicons name="people-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
-          <Text style={inviteStyles.emptyText}>{t("room.noFriendsOnline")}</Text>
+          <Text style={inviteStyles.emptyText}>
+            {t(onlineFriends.length > 0 ? "room.friendsAllHere" : "room.noFriendsOnline")}
+          </Text>
         </View>
       ) : (
-        <FlatList
-          data={onlineFriendsNotInRoom.slice(0, maxVisible)}
-          keyExtractor={(f) => f.id}
-          // The data is already capped at maxVisible and the list is tall
-          // enough for it; scrolling here would only nest inside the portrait
-          // ScrollView.
-          scrollEnabled={false}
-          style={[inviteStyles.list, { maxHeight: listMaxHeight }]}
-          ItemSeparatorComponent={ListDivider}
-          showsVerticalScrollIndicator={true}
-          renderItem={({ item: friend }) => {
+        <View style={inviteStyles.list}>
+          {invitable.map((friend, i) => {
             const sent = sentIds.has(friend.id);
             return (
-              <Pressable
-                onPress={() => handleInvite(friend)}
-                disabled={sent || sendingIds.has(friend.id)}
-                style={({ pressed }) => [
-                  inviteStyles.row,
-                  { height: ROW_H },
-                  pressed && { opacity: 0.8 },
-                ]}
-                accessibilityLabel={sent ? t("room.inviteSentA11yLabel", { username: friend.username }) : t("room.inviteA11yLabel", { username: friend.username })}
-                {...a11yState({ role: "button", disabled: sent || sendingIds.has(friend.id) })}
-              >
-                <Avatar name={friend.username} size={isLandscape ? "sm" : "md"} online />
-                <Text style={inviteStyles.friendName} numberOfLines={1} {...a11yHidden()}>
-                  {friend.username}
-                </Text>
-                {sent ? (
-                  <Ionicons name="checkmark-circle-outline" size={IconSize.m} color={Colors.success} {...a11yHidden()} />
-                ) : (
-                  <View style={inviteStyles.inviteBtn} {...a11yHidden()}>
-                    <Text style={inviteStyles.inviteBtnText}>{t("room.invite")}</Text>
-                  </View>
-                )}
-              </Pressable>
+              <React.Fragment key={friend.id}>
+                {i > 0 && <ListDivider />}
+                <Pressable
+                  onPress={() => handleInvite(friend)}
+                  disabled={sent || sendingIds.has(friend.id)}
+                  style={({ pressed }) => [
+                    inviteStyles.row,
+                    { height: ROW_H },
+                    pressed && { opacity: 0.8 },
+                  ]}
+                  accessibilityLabel={sent ? t("room.inviteSentA11yLabel", { username: friend.username }) : t("room.inviteA11yLabel", { username: friend.username })}
+                  {...a11yState({ role: "button", disabled: sent || sendingIds.has(friend.id) })}
+                >
+                  <Avatar name={friend.username} size={isLandscape ? "sm" : "md"} online />
+                  <Text style={inviteStyles.friendName} numberOfLines={1} {...a11yHidden()}>
+                    {friend.username}
+                  </Text>
+                  {sent ? (
+                    <Ionicons name="checkmark-circle-outline" size={IconSize.m} color={Colors.success} {...a11yHidden()} />
+                  ) : (
+                    <View style={inviteStyles.inviteBtn} {...a11yHidden()}>
+                      <Text style={inviteStyles.inviteBtnText}>{t("room.invite")}</Text>
+                    </View>
+                  )}
+                </Pressable>
+              </React.Fragment>
             );
-          }}
-          ListEmptyComponent={
-            <Text style={inviteStyles.emptyText}>{t("room.noFriendsOnline")}</Text>
-          }
-        />
+          })}
+        </View>
       )}
+    </View>
+  );
+}
+
+/** Its own component, so each orientation's scroller is measured from its own top. */
+function FadingColumn({ style, contentStyle, fadeTestID = "room-more-below", children }: { style: ViewStyle; contentStyle: StyleProp<ViewStyle>; fadeTestID?: string; children: React.ReactNode }) {
+  const { hasMore, scroller } = useMoreBelow(SCROLL_FADE_H);
+  return (
+    <View style={style}>
+      <ScrollView contentContainerStyle={contentStyle} showsVerticalScrollIndicator={false} {...scroller}>
+        {children}
+      </ScrollView>
+      {hasMore && <BackdropFade testID={fadeTestID} style={styles.scrollFade} />}
     </View>
   );
 }
@@ -346,7 +348,11 @@ export default function RoomScreen() {
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
+  const insets = useSafeAreaInsets();
   const isLandscape = useIsLandscape();
+  const roomy = useOrientedWindow().width > MENU_WIDE_MAX_W;
+  // Read `finished` between the rounds of a running match too, so only a waiting room is a lobby.
+  const underway = room !== null && room.status !== "waiting";
 
   useEffect(() => {
     if (error) {
@@ -357,16 +363,16 @@ export default function RoomScreen() {
 
   const handleLeave = useCallback(() => {
     setConfirming({
-      title: t("room.leaveConfirmTitle"),
-      body: t("room.leaveConfirmBody"),
+      title: t(underway ? "onlineGame.quitConfirmTitle" : "room.leaveConfirmTitle"),
+      body: t(underway ? "onlineGame.quitConfirmBody" : "room.leaveConfirmBody"),
       cancelLabel: t("common.cancel"),
-      confirmLabel: t("room.leaveConfirmConfirm"),
+      confirmLabel: t(underway ? "onlineGame.quitConfirmConfirm" : "room.leaveConfirmConfirm"),
       destructive: true,
       onConfirm: () => {
         leaveRoom();
       },
     });
-  }, [t, leaveRoom]);
+  }, [t, leaveRoom, underway]);
 
   const guardsBack = guardsRoomBack({ roomId: room?.roomId ?? null, hasGame, isSpectator, rejoinFailed });
   useBackGuard(guardsBack, handleLeave);
@@ -390,7 +396,8 @@ export default function RoomScreen() {
   // reached for.
   const hostIsWaiting = isHost && room.status === "waiting" && hasEmptySeats;
   const showBotFillControls = hostIsWaiting && botsOffered;
-  const showMatchmakingToggle = hostIsWaiting;
+  const dealsItself = room.autoStart === true;
+  const showMatchmakingToggle = hostIsWaiting && !dealsItself;
 
   // The button's face is the only feedback there is: nothing else on the
   // screen changes when the code reaches the clipboard, and the haptic below
@@ -438,14 +445,13 @@ export default function RoomScreen() {
 
   function handleStart() {
     if (!canStart) return;
-    uiFeedback("medium");
     startGame({ fillWithBots, botPersonality, matchLength });
   }
 
   const playerUserIds = room.players.map((p) => p.userId);
 
-  const formatControls = isHost && room.status === "waiting" ? (
-    <MatchLengthControls value={matchLength} onChange={setMatchLength} seats={maxSeats} />
+  const formatControls = isHost && !underway && !dealsItself ? (
+    <MatchLengthControls value={matchLength} onChange={setMatchLength} seats={maxSeats} inRail={isLandscape} />
   ) : null;
 
   const matchmakingControls = showMatchmakingToggle ? (
@@ -468,7 +474,15 @@ export default function RoomScreen() {
     hostIsWaiting && <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} />
   );
 
-  const StartButton = isHost ? (
+  const waitingFor = underway
+    ? t("room.toTheTable")
+    : dealsItself
+      ? t(hasEmptySeats ? "room.lookingForPlayers" : "room.tableFull")
+      : isHost
+        ? null
+        : t("room.waitingForHost");
+
+  const startButton = isHost && !underway && (canStart || !dealsItself) ? (
     <MenuButton
       label={
         teamsNeedFour
@@ -478,16 +492,24 @@ export default function RoomScreen() {
             : t("room.startGame")
       }
       onPress={handleStart}
+      haptic="medium"
       disabled={!canStart}
       reason={isLandscape ? undefined : notEnoughPlayers ? t("room.startNeedsPlayers") : !connected ? t("onlineLobby.connecting") : undefined}
       size={isLandscape ? "sm" : "md"}
       icon={<Ionicons name="play-circle" size={IconSize.l} color={canStart ? Colors.bgCard : Colors.textMuted} />}
     />
-  ) : (
-    <View style={styles.waitingHost}>
-      <Ionicons name="time-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
-      <Text style={styles.waitingText}>{t("room.waitingForHost")}</Text>
-    </View>
+  ) : null;
+
+  const foot = (
+    <>
+      {waitingFor && (
+        <View style={styles.waiting}>
+          <Ionicons name="time-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
+          <Text testID="room-waiting-for" style={styles.waitingText}>{waitingFor}</Text>
+        </View>
+      )}
+      {startButton}
+    </>
   );
 
   // Built once and placed by each orientation, rather than written out in
@@ -545,8 +567,8 @@ export default function RoomScreen() {
     </View>
   );
 
-  // Carded only in portrait, where the column scrolls: landscape's right column
-  // does not, and a card's padding there is height the invite panel needs.
+  // Carded only in portrait: in landscape a card's padding is height that pushes the
+  // invite panel below the fold.
   const seats = (
     <RoomSeatList
       maxSeats={maxSeats}
@@ -564,25 +586,21 @@ export default function RoomScreen() {
 
   if (isLandscape) {
     return (
-      <MenuLayout scrollable={false} centered={false} maxWidth={null} style={{ paddingBottom: 0 }}>
+      <MenuLayout scrollable={false} centered={false} maxWidth={MENU_WIDE_MAX_W} style={{ paddingBottom: 0 }}>
         <ScreenHeader
           title={t("room.title")}
           onBack={handleLeave}
           backLabel={t("room.leaveA11yLabel")}
         />
 
-        <View style={styles.landscapeBody}>
+        <View testID="room-body" style={styles.landscapeBody}>
           {/* LEFT: code card, mode pill, start button */}
-          <View style={styles.landscapeLeft}>
+          <View style={[styles.landscapeLeft, roomy && styles.landscapeLeftRoomy]}>
             {/* Scrolls rather than overflows: at phone-landscape heights the
                 code card, mode pill, format picker and bot controls together
                 exceed the column, and without this they ran underneath the
                 start button instead of being reachable. */}
-            <ScrollView
-              style={styles.landscapeLeftScroll}
-              contentContainerStyle={styles.landscapeLeftScrollContent}
-              showsVerticalScrollIndicator={false}
-            >
+            <FadingColumn style={styles.landscapeLeftScroll} contentStyle={styles.landscapeLeftScrollContent}>
               {connectionStatus}
               {codeCard}
 
@@ -591,17 +609,21 @@ export default function RoomScreen() {
               {formatControls}
               {matchmakingControls}
               {botFillControls}
-            </ScrollView>
+            </FadingColumn>
 
             <View style={styles.landscapeFooter}>
-              {StartButton}
+              {foot}
             </View>
           </View>
 
           <View style={styles.landscapeDivider} />
 
           {/* RIGHT: giocatori + invita amici */}
-          <View style={styles.landscapeRight}>
+          <FadingColumn
+            style={styles.landscapeRight}
+            contentStyle={[styles.landscapeRightContent, { paddingBottom: Math.max(insets.bottom, Spacing.sm) }]}
+            fadeTestID="room-seats-more-below"
+          >
             <View style={{ gap: Spacing.xs, marginBottom: Spacing.sm }}>
               <SectionLabel style={{ marginBottom: Spacing.xxs }}>
                 {t("room.playersCount", { current: room.players.length, max: maxSeats })}
@@ -616,7 +638,7 @@ export default function RoomScreen() {
                 isLandscape={isLandscape}
               />
             )}
-          </View>
+          </FadingColumn>
         </View>
 
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
@@ -632,47 +654,33 @@ export default function RoomScreen() {
         backLabel={t("room.leaveA11yLabel")}
       />
 
-      <View style={styles.portraitBody}>
-        <ScrollView
-          style={styles.portraitBody}
-          contentContainerStyle={styles.portraitScroll}
-          showsVerticalScrollIndicator={false}
-        >
-          {connectionStatus}
-          {codeCard}
+      <FadingColumn style={styles.portraitBody} contentStyle={styles.portraitScroll}>
+        {connectionStatus}
+        {codeCard}
 
-          {modePill}
+        {modePill}
 
-          {formatControls}
-          {matchmakingControls}
-          {botFillControls}
+        {formatControls}
+        {matchmakingControls}
+        {botFillControls}
 
-          <View style={{ gap: Spacing.slim }}>
-            <SectionLabel style={{ marginBottom: Spacing.xxs }}>
-              {t("room.playersCount", { current: room.players.length, max: maxSeats })}
-            </SectionLabel>
-            {seatList}
-          </View>
+        <View style={{ gap: Spacing.slim }}>
+          <SectionLabel style={{ marginBottom: Spacing.xxs }}>
+            {t("room.playersCount", { current: room.players.length, max: maxSeats })}
+          </SectionLabel>
+          {seatList}
+        </View>
 
-          {showInvitePanel && (
-            <InviteFriendsPanel
-              roomCode={room.code}
-              playerUserIds={playerUserIds}
-              isLandscape={isLandscape}
-            />
-          )}
-        </ScrollView>
-        {/* The column ends at a pinned footer, and with no indicator a list cut
-            there reads as finished: the same fade `MenuLayout` draws. */}
-        <LinearGradient
-          colors={[Colors.bgClear, Colors.bg]}
-          style={styles.scrollFade}
-          pointerEvents="none"
-          {...a11yHidden()}
-        />
-      </View>
+        {showInvitePanel && (
+          <InviteFriendsPanel
+            roomCode={room.code}
+            playerUserIds={playerUserIds}
+            isLandscape={isLandscape}
+          />
+        )}
+      </FadingColumn>
 
-      <View style={styles.footer}>{StartButton}</View>
+      <View style={styles.footer}>{foot}</View>
 
       <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
     </MenuLayout>
@@ -713,7 +721,7 @@ const inviteStyles = StyleSheet.create({
     borderColor: Colors.border,
     backgroundColor: Colors.bgCard,
   },
-  emptyText: { ...Type.body, color: Colors.textMuted },
+  emptyText: { ...Type.body, color: Colors.textMuted, flexShrink: 1 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -747,6 +755,7 @@ const styles = StyleSheet.create({
     paddingLeft: Spacing.cosy,
     paddingRight: Spacing.cosy,
   },
+  landscapeLeftRoomy: { width: LANDSCAPE_LEFT_ROOMY_W },
   landscapeLeftScroll: { flex: 1 },
   landscapeLeftScrollContent: { gap: Spacing.sm },
   landscapeDivider: {
@@ -754,12 +763,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.border,
     marginRight: Spacing.cosy,
   },
-  landscapeRight: {
-    flex: 1,
-    paddingRight: Spacing.sm,
-    paddingTop: Spacing.xs,
-    gap: 0,
-  },
+  landscapeRight: { flex: 1 },
+  landscapeRightContent: { paddingRight: Spacing.sm, paddingTop: Spacing.xs },
   landscapeFooter: {
     gap: Spacing.slim,
     paddingTop: Spacing.sm,
@@ -830,14 +835,14 @@ const styles = StyleSheet.create({
 
   portraitBody: { flex: 1 },
   portraitScroll: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.md, paddingBottom: Spacing.lg, gap: Spacing.cosy },
-  scrollFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: Spacing.lg },
+  scrollFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: SCROLL_FADE_H },
   footer: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.sm, paddingBottom: Spacing.xs, gap: Spacing.xs },
-  waitingHost: {
+  waiting: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.snug,
     paddingVertical: Spacing.snug,
   },
-  waitingText: { ...Type.body, color: Colors.textMuted },
+  waitingText: { ...Type.body, color: Colors.textMuted, flexShrink: 1 },
 });

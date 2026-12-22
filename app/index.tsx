@@ -63,7 +63,7 @@ import {
 import { useTranslation } from "@/lib/i18n";
 import { MenuButton } from "@/components/MenuButton";
 import { MenuCard } from "@/components/MenuCard";
-import { useEasedPadTop } from "@/components/MenuLayout";
+import { MENU_WIDE_MAX_W, useEasedPadTop } from "@/components/MenuLayout";
 import { SLIDE_DURATION, TOP_GAP } from "@/components/NotificationBanner";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { SettingsModal } from "@/components/SettingsModal";
@@ -231,10 +231,7 @@ function HomeHero({
         testID="home-hero"
         label={label}
         size="lg"
-        onPress={() => {
-          uiFeedback("light");
-          onPress();
-        }}
+        onPress={onPress}
         accessibilityLabel={sublabel ? `${label}. ${sublabel}` : label}
         icon={<Ionicons name={icon} size={IconSize.l} color={Colors.bg} />}
       />
@@ -248,6 +245,10 @@ function HomeHero({
 }
 
 const TILE_DISC = 48;
+/** The narrowest phone sets a name of three words one to a line. */
+const TILE_LABEL_LINES = 3;
+/** Lying down, the clear width under which four tiles on one line are too narrow for their names. */
+const TILES_ONE_LINE_MIN_W = 740;
 const TILE_MIN_H = 104;
 // A window this short has no room for full tiles beside a raised banner: the tiles are what gives.
 const COMPACT_BELOW_H = 480;
@@ -319,7 +320,7 @@ function HomeModeTile({
           <Text
             {...a11yHidden()}
             style={[styles.tileLabel, locked && styles.tileLabelLocked]}
-            numberOfLines={2}
+            numberOfLines={TILE_LABEL_LINES}
           >
             {label}
           </Text>
@@ -449,10 +450,7 @@ function HomeSignIn() {
       variant="secondary"
       size="sm"
       fullWidth={false}
-      onPress={() => {
-        uiFeedback("light");
-        goSignIn();
-      }}
+      onPress={goSignIn}
       icon={<Ionicons name="log-in-outline" size={IconSize.m} color={Colors.gold} />}
     />
   );
@@ -626,7 +624,7 @@ function HomeInviteCard({
   return (
     <Animated.View style={[styles.inviteCard, entrance]}>
       <Ionicons name="mail-unread-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
-      <Text style={styles.inviteText} numberOfLines={1}>
+      <Text style={styles.inviteText} numberOfLines={2}>
         {t("home.inviteWaiting", { name: from })}
       </Text>
       <MenuButton
@@ -635,8 +633,8 @@ function HomeInviteCard({
         variant="secondary"
         size="sm"
         fullWidth={false}
+        haptic="medium"
         onPress={() => {
-          uiFeedback("light");
           acceptInvite(roomCode);
           router.push("/(online)");
         }}
@@ -658,11 +656,11 @@ const TILE_ICONS: Record<HomeAction, IconName> = {
  * Explicit rows, not `flexWrap`: Yoga's line-breaking for a `flexWrap` row
  * combining a percentage `flexBasis` with `gap` has gone stale mid-session on
  * device and dropped every tile to its own line. A row the code builds itself
- * never depends on that wrap decision. Four tiles make a square in portrait
- * and one line in landscape; otherwise rows hold three.
+ * never depends on that wrap decision. Four tiles make one line where there is
+ * room for it and a square elsewhere; otherwise rows hold three.
  */
-function tileRows(tiles: HomeTile[], landscape: boolean): HomeTile[][] {
-  const perRow = tiles.length === 4 ? (landscape ? 4 : 2) : 3;
+function tileRows(tiles: HomeTile[], oneLine: boolean): HomeTile[][] {
+  const perRow = tiles.length === 4 ? (oneLine ? 4 : 2) : 3;
   const rows: HomeTile[][] = [];
   for (let i = 0; i < tiles.length; i += perRow) rows.push(tiles.slice(i, i + perRow));
   return rows;
@@ -821,7 +819,7 @@ export default function HomeScreen() {
     />
   );
 
-  const rows = tileRows(menu.tiles, isLandscape);
+  const rows = tileRows(menu.tiles, isLandscape && windowWidth - leftPad - rightPad >= TILES_ONE_LINE_MIN_W);
   const tiles = (
     <View style={styles.tileGrid}>
       {rows.map((row, r) => (
@@ -872,6 +870,7 @@ export default function HomeScreen() {
   if (isLandscape) {
     return (
       <Animated.View
+        role="main"
         style={[
           styles.container,
           { paddingBottom: bottomPad, paddingLeft: leftPad, paddingRight: rightPad },
@@ -880,18 +879,19 @@ export default function HomeScreen() {
       >
         {backdrop}
         <View style={styles.landscapeRow}>
-          <View style={styles.brandColumn}>
+          <View testID="home-brand" style={styles.brandColumn}>
             {wordmark}
             <HomePlayerUnit />
           </View>
 
           <ScrollView
+            testID="home-play"
             style={styles.playColumn}
             contentContainerStyle={styles.playColumnContent}
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.playGroup}>
-                      {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
+              {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
               {hero}
               {offline && <HomeOfflineBanner />}
               {tiles}
@@ -905,7 +905,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <Animated.View style={[styles.container, { paddingBottom: bottomPad }, padTopStyle]}>
+    <Animated.View role="main" style={[styles.container, { paddingBottom: bottomPad }, padTopStyle]}>
       {backdrop}
       <HomeTopBar />
 
@@ -1072,14 +1072,14 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     paddingLeft: Spacing.md,
     paddingRight: Spacing.sm,
-    borderRadius: Radius.full,
+    borderRadius: Radius.lg,
     backgroundColor: Colors.bgSurface,
     borderWidth: HAIRLINE,
     borderColor: Colors.goldBorder,
   },
   inviteText: { ...Type.bodyStrong, flex: 1 },
 
-  landscapeRow: { flex: 1, flexDirection: "row" },
+  landscapeRow: { flex: 1, flexDirection: "row", width: "100%", maxWidth: MENU_WIDE_MAX_W, alignSelf: "center" },
   brandColumn: {
     width: "38%",
     alignItems: "center",

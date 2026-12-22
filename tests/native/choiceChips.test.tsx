@@ -1,8 +1,10 @@
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 
 import { ChoiceChips } from '@/components/ChoiceChips';
+import { FontSize, Spacing, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from '@/lib/theme';
 
 const CHOICES = [
   { value: 'match', label: 'MATCH', detail: 'first to 100' },
@@ -32,6 +34,21 @@ describe('ChoiceChips', () => {
     await fireEvent.press(view.getAllByRole('radio')[1]);
     expect(onChange).toHaveBeenCalledWith('single');
     await view.unmount();
+  });
+
+  it('grows with the sheet it sits in, its words capped like the table\'s, and keeps a finger\'s height on a small one', async () => {
+    const drawn = async (scale?: number) => {
+      const view = await render(<ChoiceChips choices={CHOICES} value="match" onChange={() => {}} weight="caption" scale={scale} />);
+      const chip = StyleSheet.flatten(view.getAllByRole('radio')[0].props.style);
+      const label = view.getByText('MATCH', { includeHiddenElements: true });
+      const at = { h: chip.minHeight, pad: chip.paddingHorizontal, font: StyleSheet.flatten(label.props.style).fontSize, cap: label.props.maxFontSizeMultiplier };
+      await view.unmount();
+      return at;
+    };
+    const menu = await drawn();
+    expect(menu).toEqual({ h: TOUCH_TARGET_MIN, pad: Spacing.sm, font: FontSize.xs, cap: undefined });
+    expect(await drawn(2)).toEqual({ h: 2 * menu.h, pad: 2 * menu.pad, font: 2 * menu.font, cap: TABLE_FONT_SCALE_MAX });
+    expect((await drawn(0.8)).h).toBe(TOUCH_TARGET_MIN);
   });
 
   it('speaks an a11yLabel in place of a bare digit', async () => {

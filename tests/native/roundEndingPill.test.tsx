@@ -38,7 +38,14 @@ const BEFORE = 7;
 const AFTER = 10;
 const { gains, settled, pileFade, deal } = roundEndingOnsets(4);
 
-function table(onRoundLanded: (at: number) => void, gameState: GameState = ENDED) {
+const PLAYING: GameState = { ...ENDED, roundOver: false, finishingOrder: [] };
+const RESULT = {
+  gains: { player_0: AFTER - BEFORE, player_1: 1, player_2: 0, player_3: 0 } as Record<string, number>,
+  scores: { player_0: AFTER, player_1: 4, player_2: 2, player_3: 1 } as Record<string, number>,
+  target: 21,
+};
+
+function table(onRoundLanded: (at: number) => void, gameState: GameState = ENDED, { gains, scores, target } = RESULT) {
   return (
     <>
       <ReducedMotionConfig mode={ReduceMotion.Always} />
@@ -46,8 +53,8 @@ function table(onRoundLanded: (at: number) => void, gameState: GameState = ENDED
         <GameTable
           gameState={gameState}
           viewerSeat={0}
-          placementPoints={{ player_0: AFTER - BEFORE, player_1: 1, player_2: 0, player_3: 0 }}
-          matchScore={{ scores: { player_0: AFTER, player_1: 4, player_2: 2, player_3: 1 }, target: 21 }}
+          placementPoints={gains}
+          matchScore={{ scores, target }}
           onPlay={noop}
           onPass={noop}
           onQuit={noop}
@@ -88,6 +95,20 @@ describe('the score pill at the end of a round', () => {
     await view.unmount();
   });
 
+  it('keeps the viewer on their own score as the result lands and reorders the standings', async () => {
+    const at = (scores: number[]) => Object.fromEntries(scores.map((v, i) => [`player_${i}`, v]));
+    const target = 101;
+    const view = await render(table(noop, PLAYING, { gains: at([0, 0, 0, 0]), scores: at([9, 10, 2, 1]), target }));
+    await advance(16);
+    const chip = () => [shownTotal(), screen.getAllByText(/^(1st|2nd)$/, HIDDEN)[0].props.children];
+    expect(chip()).toEqual([9, '2nd']);
+    await act(async () => view.rerender(table(noop, ENDED, { gains: at([3, 0, 2, 1]), scores: at([12, 10, 4, 2]), target })));
+    expect(chip()).toEqual([9, '2nd']);
+    await advance(settled);
+    expect(chip()).toEqual([12, '1st']);
+    await view.unmount();
+  });
+
   it('names nobody on move while the ending holds the table', async () => {
     const view = await render(table(noop));
     expect(screen.queryAllByText('Round over', HIDDEN).length).toBeGreaterThan(0);
@@ -109,7 +130,7 @@ describe('the score pill at the end of a round', () => {
     expect(pile()).toBe(1);
     await advance(deal - pileFade + 32);
     expect(pile()).toBe(0);
-    await act(async () => view.rerender(table(noop, { ...ENDED, roundOver: false, finishingOrder: [], openingCard: null })));
+    await act(async () => view.rerender(table(noop, PLAYING)));
     await advance(16);
     expect(pile()).toBe(1);
     await view.unmount();
@@ -118,7 +139,7 @@ describe('the score pill at the end of a round', () => {
   it('keeps the glow fading through the next deal', async () => {
     const view = await render(table(noop));
     await advance(deal);
-    await act(async () => view.rerender(table(noop, { ...ENDED, roundOver: false, finishingOrder: [], openingCard: null })));
+    await act(async () => view.rerender(table(noop, PLAYING)));
     await advance(16);
     expect(glow()).toBeGreaterThan(0.5);
     await advance(1000);

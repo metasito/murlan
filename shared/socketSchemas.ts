@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { gameModeSchema, matchLengthSchema } from "./gameStateSchema.ts";
 import { REACTIONS } from "./reactions.ts";
+import { ROOM_CODE_LENGTH } from "./roomCode.ts";
 import { SEATS_MAX, SEATS_MIN } from "./seats.ts";
 import { text } from "./text.ts";
 
@@ -28,8 +29,7 @@ export const RoomCreateSchema = z.object({
 export const RoomJoinSchema = z.object({
   code: text()
     .trim()
-    .min(4)
-    .max(10)
+    .length(ROOM_CODE_LENGTH)
     .regex(/^[A-Za-z0-9]+$/, "Invalid room code"),
 });
 

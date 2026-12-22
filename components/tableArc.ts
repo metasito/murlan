@@ -152,8 +152,6 @@ export interface ArcBudget {
 
 /** The viewer's own hand: nearly flat, so the width budget is what binds. */
 export const HAND_ARC: ArcBudget = { radius: 2200, stepRatio: 0.68, rise: 15 };
-/** A combination lying on the felt — flatter still than a held hand. */
-export const FIELD_ARC: ArcBudget = { radius: 1100, stepRatio: 0.52, rise: 13 };
 /** An opponent's backs: a tight bowl, bound by its rise rather than its width. */
 export const SEAT_ARC: ArcBudget = { radius: 150, stepRatio: 1 / 3, rise: 16 };
 

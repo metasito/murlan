@@ -5,10 +5,11 @@ import { scheduleOnRN } from "react-native-worklets";
 import { Layer, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { OPENING_NOTICE_MS } from "@/lib/timeline/turnGates";
 import { useTranslation } from "@/lib/i18n";
-import { a11yHidden, a11yState, A11yStatus } from "@/lib/a11y";
+import { byTestId, restoreFocus } from "@/lib/focus";
+import { a11yHidden, a11yState, A11yStatus, a11yTabStop } from "@/lib/a11y";
 import { placementMetal, positionLabel } from "@/lib/placement";
 import type { PillRow } from "@/lib/game/scorePill";
-import { ROUND_STEPS, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnding";
+import { ROUND_STEPS, roundNoteShown, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnding";
 import { getCardDisplayRank, getSuitSymbol, type StartReason } from "@/lib/game/gameEngine";
 import { NoticeDim, NoticeDisc, NoticeLine, NoticeMedal, NoticeName, NoticeRule, NoticeText, NoticeTile, TableNotice } from "../TableNotice";
 import { noticeBox, panelParts } from "../noticeModel";
@@ -125,6 +126,7 @@ export function WhoStartsPanel({
           accessibilityLabel={t("gameShared.startReasonDismiss")}
           style={styles.gate}
           {...a11yHidden()}
+          {...a11yTabStop(false)}
         >
           <NoticeDim />
         </Pressable>
@@ -175,6 +177,8 @@ function ResultPoints({ row, ending }: { row: ResultRow; ending: SharedValue<num
   );
 }
 
+const CONTINUE = "round-result-continue";
+
 /** Where the viewer finished the round and what it paid, between the pile and the hand; where the viewer moves the table on, a press continues. */
 export function RoundResultNote({
   place,
@@ -201,6 +205,12 @@ export function RoundResultNote({
   const { t, tn } = useTranslation();
   const metal = placementMetal(place, seats);
   const spent = useRef(false);
+  useAnimatedReaction(
+    () => roundNoteShown(ending.value) >= 1,
+    (shown, was) => {
+      if (shown && !was) scheduleOnRN(restoreFocus, [byTestId(CONTINUE)]);
+    }
+  );
   const row = rows?.find((r) => r.mine);
   const headline = t("gameTable.roundFinished", { position: positionLabel(place, t) });
   const spoken = row ? `${headline}. ${tn("gameTable.roundPointsA11yLabel", row.gain, { total: row.total })}` : headline;
@@ -229,7 +239,7 @@ export function RoundResultNote({
       <A11yStatus label={spoken} />
       {onContinue ? (
         <Pressable
-          testID="round-result-continue"
+          testID={CONTINUE}
           style={pressDim(styles.reach)}
           // Only a touch passes here, after the table's own capture: a key or a screen reader presses without one.
           onStartShouldSetResponderCapture={() => {

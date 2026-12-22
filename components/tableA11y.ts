@@ -2,6 +2,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
+import type { LastMove } from "../lib/game/gameEngine.ts";
 import { turnState, type TurnState } from "./turnTimerUi.ts";
 
 // ─── Screen-reader description ─────────────────────────────────────────────────
@@ -41,6 +42,7 @@ export interface TableA11yStrings {
   emptyTable: string;
   youPlayed: (label: string) => string;
   playerPlayed: (name: string, label: string) => string;
+  playerPassed: (name: string) => string;
   opponentCardCount: (name: string, count: number) => string;
   yourCardCount: (count: number) => string;
   exchangeGiveCard: (loserName: string) => string;
@@ -67,15 +69,8 @@ export interface TableA11yInput {
   dealing?: boolean;
 }
 
-/**
- * Assembles the table into one sentence-per-fact description, in the fixed
- * priority order above. The exchange phase (§10 of docs/GAME-RULES.md) replaces
- * the turn sentence for whichever of the two players it actually concerns —
- * a bystander mid-exchange just sees the ordinary turn state, since nothing
- * is asked of them.
- */
-export function describeTableForA11y(input: TableA11yInput, strings: TableA11yStrings): string {
-  const parts: string[] = [];
+/** What the exchange asks of the viewer, or whose turn it is, or that nobody is on move. */
+function turnSentence(input: TableA11yInput, strings: TableA11yStrings): string {
   const state = turnState({
     roundOver: input.roundOver ?? false,
     matchOver: input.matchOver ?? false,
@@ -94,15 +89,24 @@ export function describeTableForA11y(input: TableA11yInput, strings: TableA11ySt
     yourTurn: onMove ?? (() => strings.yourTurn),
     turnOf: onMove ?? (() => strings.turnOf(input.currentTurnName)),
   };
-  parts.push(said[state]());
+  return said[state]();
+}
 
-  parts.push(
-    input.lastPlay
-      ? input.lastPlay.byViewer
-        ? strings.youPlayed(input.lastPlay.label)
-        : strings.playerPlayed(input.lastPlay.byName, input.lastPlay.label)
-      : strings.emptyTable
-  );
+function playSentence(play: TableA11yLastPlay, strings: TableA11yStrings): string {
+  return play.byViewer ? strings.youPlayed(play.label) : strings.playerPlayed(play.byName, play.label);
+}
+
+/**
+ * Assembles the table into one sentence-per-fact description, in the fixed
+ * priority order above. The exchange phase (§10 of docs/GAME-RULES.md) replaces
+ * the turn sentence for whichever of the two players it actually concerns —
+ * a bystander mid-exchange just sees the ordinary turn state, since nothing
+ * is asked of them.
+ */
+export function describeTableForA11y(input: TableA11yInput, strings: TableA11yStrings): string {
+  const parts: string[] = [turnSentence(input, strings)];
+
+  parts.push(input.lastPlay ? playSentence(input.lastPlay, strings) : strings.emptyTable);
 
   for (const opp of input.opponents) {
     parts.push(strings.opponentCardCount(opp.name, opp.cardCount));
@@ -110,5 +114,40 @@ export function describeTableForA11y(input: TableA11yInput, strings: TableA11ySt
 
   parts.push(strings.yourCardCount(input.myCardCount));
 
+  return parts.join(" ");
+}
+
+/** A table state as the announcer compares it with the one before. */
+export interface TableNews extends TableA11yInput {
+  move: LastMove;
+  viewerSeat: number;
+  /** Who made `move`; unread for a deal. */
+  mover: { name: string; isViewer: boolean; cardCount: number };
+}
+
+/** At this many cards or fewer, a play is followed by how many its player has left. */
+const COUNT_SPOKEN_AT = 3;
+
+/**
+ * What changed on the way from `prev` to `next`: the play or the pass, then whose turn it is. A
+ * state not one move from the last (the first one, a deal, a rewind, a catch-up, another player at
+ * the same device) says where the table stands instead. The viewer's own pass is the float's to say.
+ */
+export function announceTable(prev: TableNews | null, next: TableNews, strings: TableA11yStrings): string {
+  const turn = turnSentence(next, strings);
+  const stands = () => [turn, next.lastPlay && playSentence(next.lastPlay, strings)].filter(Boolean).join(" ");
+  const steps = prev ? next.move.seq - prev.move.seq : -1;
+  if (!prev || prev.viewerSeat !== next.viewerSeat || steps < 0 || steps > 1) return stands();
+  const parts: string[] = [];
+  if (steps === 1 && next.move.kind === "play" && next.lastPlay) {
+    parts.push(playSentence(next.lastPlay, strings));
+    const { name, isViewer, cardCount } = next.mover;
+    if (!isViewer && cardCount > 0 && cardCount <= COUNT_SPOKEN_AT) parts.push(strings.opponentCardCount(name, cardCount));
+  }
+  if (steps === 1 && next.move.kind === "pass") {
+    if (!next.mover.isViewer) parts.push(strings.playerPassed(next.mover.name));
+    if (!next.lastPlay && !next.roundOver) parts.push(strings.emptyTable);
+  }
+  if (turn !== turnSentence(prev, strings)) parts.push(turn);
   return parts.join(" ");
 }

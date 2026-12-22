@@ -26,7 +26,6 @@ import {
   nextMoment,
   isReadableReplay,
 } from "@/lib/game/replay";
-import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { useAuth } from "@/context/AuthContext";
 
@@ -102,25 +101,22 @@ export default function ReplayScreen() {
     [clamp]
   );
 
-  const goTo = useCallback(
-    (next: number) => {
-      scrubTo(next);
-      uiFeedback("selection");
-    },
-    [scrubTo]
-  );
 
   const step = useCallback(
     (delta: number) => {
       setPlayRequested(false);
       setScrubbed(delta !== 1);
       setIndex((i) => clamp(i + delta));
-      uiFeedback("selection");
     },
     [clamp]
   );
 
-  const restart = useCallback(() => goTo(-1), [goTo]);
+  const restart = useCallback(() => scrubTo(-1), [scrubTo]);
+
+  const togglePlay = () => {
+    if (atEnd) restart();
+    setPlayRequested(!playing);
+  };
 
   // A player who deleted their account is erased from the stored seat, which
   // keeps no wording of its own (server/http/deleteAccount.ts). The label is
@@ -195,28 +191,20 @@ export default function ReplayScreen() {
           total={total}
           moments={moments}
           playing={playing}
+          atEnd={atEnd}
           speed={speed}
           movesOpen={movesOpen}
           onScrub={scrubTo}
           onStep={step}
           onRestart={restart}
-          onTogglePlay={() => {
-            setPlayRequested((p) => !p);
-            uiFeedback("selection");
-          }}
-          onCycleSpeed={() => {
-            setSpeedIndex((i) => (i + 1) % REPLAY_SPEEDS.length);
-            uiFeedback("selection");
-          }}
+          onTogglePlay={togglePlay}
+          onCycleSpeed={() => setSpeedIndex((i) => (i + 1) % REPLAY_SPEEDS.length)}
           onJump={() => {
             const moment = nextMoment(moments, index);
-            if (moment) goTo(moment.index);
+            if (moment) scrubTo(moment.index);
           }}
           onQuit={leaveScreen}
-          onToggleMoves={() => {
-            setMovesOpen((open) => !open);
-            uiFeedback("selection");
-          }}
+          onToggleMoves={() => setMovesOpen((open) => !open)}
           t={t}
         />
       }
@@ -225,7 +213,7 @@ export default function ReplayScreen() {
           <ReplayMoveList
             replay={named}
             index={index}
-            onJumpTo={goTo}
+            onJumpTo={scrubTo}
             onClose={() => setMovesOpen(false)}
             viewerSeat={viewerSeat}
             watching={watching}
