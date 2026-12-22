@@ -537,7 +537,7 @@ describe("restoring a table from active_games", () => {
     const { rt, cluster, sent } = recordingRuntime();
     cluster.down = true;
     assert.equal(await rehydrateClaimed(t, rt, ROOM, "ana"), "restored");
-    assert.deepEqual(sent, []);
+    assert.deepEqual(sent.map((e) => e.event), ["game:end_match_vote_state"]);
     assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
   });
 

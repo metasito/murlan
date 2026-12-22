@@ -10,9 +10,10 @@
 // Only a browser can answer it. `react-test-renderer` never runs flexbox, so a
 // native test can assert the banner's declared `top` and learn nothing about
 // what is underneath it.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { tapPoint } from "./helpers/press";
 import { settled } from "./helpers/settle";
 import { it as copy } from "../../locales/it";
 import { Reading } from "../../lib/tokens";
@@ -133,6 +134,58 @@ test("a banner displaces the controls under it rather than covering them", async
       // Back to a screen that can reach /friends again for the next viewport.
       await page.goBack();
       await settled(page, 2_000);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test("a banner closes at a click and at a touch, on its words and on its cross, and takes no press outside its card", async ({
+  browser,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(2 * 60_000);
+  const context = await browser.newContext({ locale: "it-IT", hasTouch: true, viewport: VIEWPORTS[2] });
+  const page = await context.newPage();
+  const banner = page.locator(BANNER);
+  const words = banner.getByRole("button", { name: copy["friends.requestSentTitle"] });
+  const cross = banner.getByRole("button", { name: copy["notificationBanner.closeA11yLabel"] });
+  const centre = async (target: Locator) => {
+    const box = (await target.boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  const ways = [
+    { name: "a click on its words", press: async () => tapPoint(page, ...(await centre(words))) },
+    { name: "a click on its cross", press: async () => tapPoint(page, ...(await centre(cross))) },
+    { name: "a touch on its words", press: async () => page.touchscreen.tap(...(await centre(words))) },
+    { name: "a touch on its cross", press: async () => page.touchscreen.tap(...(await centre(cross))) },
+  ];
+
+  try {
+    const targets = ways.map(() => uniqueUsername("e2ebantap"));
+    for (const username of targets) {
+      const registered = await request.post(`${baseURL}/api/auth/register`, {
+        data: { username, email: `${username}@example.test`, password: "e2e-test-pw" },
+      });
+      expect(registered.status(), `registering ${username}`).toBe(202);
+    }
+    await openApp(page, baseURL!);
+    await registerNewAccount(page, uniqueUsername("e2ebantapa"));
+    await page.getByRole("button", { name: FRIENDS_BUTTON }).first().click();
+    await page.waitForURL(/\/friends/);
+
+    for (const [i, way] of ways.entries()) {
+      await raiseBanner(page, targets[i]);
+      await settled(page, STILL_MS, BANNER);
+      const swallowed = await banner.evaluate((el) => {
+        const card = el.getBoundingClientRect();
+        const outside = [[card.left - 4, card.top + card.height / 2], [card.left + card.width / 2, card.bottom + 4]];
+        return outside.filter(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+      });
+      expect(swallowed, "the banner swallows a press outside its card").toEqual([]);
+      await way.press();
+      await expect(banner, `${way.name} left the banner up`).toHaveCSS("opacity", "0", { timeout: Reading.notice / 4 });
     }
   } finally {
     await context.close();

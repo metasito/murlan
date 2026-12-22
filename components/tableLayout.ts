@@ -70,6 +70,8 @@ export interface TableLayout {
   votes: { right: number; top: number };
   /** The round's result and the vote beside it: the strip between the pile and the hand, its content at the foot. */
   result: Rect;
+  /** The room a note no seat says stands in: over the pile's foot in play, clear above the round's `result`, and in the keys' row under the match board, which takes the keys away. */
+  noteRoom: Record<"play" | "result" | "board", Rect>;
   /** The panel of a viewer whose seat was given away, centred on the pile, clear of every seat. */
   seatLost: Rect;
   /** The middle of the felt the table is drawn on, between the rail and the far margin and inside the surplus. */
@@ -198,12 +200,18 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     left: sideNameInset("left", anchors.left.x, ring, width),
     right: sideNameInset("right", anchors.right.x, ring, width),
   };
-  const { sideReach, topW } = drawnFanBounds(scale);
+  const { sideReach, sideH, topW } = drawnFanBounds(scale);
   const pill = pillAnchorFor(frame, width, scale);
   const fansApart = Math.min(anchors.pile.x - (anchors.left.x + sideReach), anchors.right.x - sideReach - anchors.pile.x) - frame.pad;
   const lostW = Math.min(noticeBox("leftTable", scale).width ?? Infinity, 2 * fansApart);
   const seatLost = { x: anchors.pile.x - lostW / 2, y: pileBand.y, w: lostW, h: pileBand.h };
   const result = { x: frame.tableLeft + frame.pad, y: pileFoot, w: tableW - 2 * frame.pad, h: handZone.y + handRowHeadroom(handCardH) - handGap - pileFoot };
+  const sidesFoot = sideY + sideH / 2;
+  const noteRoom = {
+    play: { ...result, h: handZone.y - result.y },
+    result: { ...result, y: sidesFoot, h: result.y - sidesFoot },
+    board: { ...result, y: gioca.y, h: gioca.h },
+  };
   const [fanLeft, fanRight] = [anchors.top.x - topW / 2, anchors.top.x + topW / 2];
   const badgeRoom = {
     top: Infinity,
@@ -225,6 +233,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
     votes: { right: width - pill.right, top: voteTop(pill, scale) },
     result,
+    noteRoom,
     seatLost,
     tableCentre: { x: (frame.tableLeft + width - frame.tableRight) / 2, y: (frame.tableTop + height - frame.surplus) / 2 },
     chips,

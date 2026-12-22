@@ -146,7 +146,7 @@ describe('at the results of a finished match', () => {
     await live.deliver('game:round_over', roundOver(round(true), POINTS, { matchOver: true }));
     await live.deliver('room:state', { ...ROOM, roomId: 'R2', code: 'R2', status: 'waiting' });
     await reconnect();
-    expect(rejoins()).toEqual([]);
+    expect(rejoins()).toEqual([['room:rejoin', expect.objectContaining({ code: 'R2' })]]);
   });
 
   it('sends a watcher back to watching, not to a seat', async () => {

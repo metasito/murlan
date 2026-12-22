@@ -1,7 +1,8 @@
 // A focused form field rings its whole row in gold and the input draws no outline of its own; a
 // failed sign-in lands in the one inline error, white on the danger scrim.
 import { test, expect } from "./fixtures";
-import { openApp } from "./helpers/navigation";
+import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { it } from "../../locales/it";
 
 test("focus rings the row, and a sign-in error is the danger-scrim banner", async ({ page, baseURL, browserErrors }) => {
   await openApp(page, baseURL!);
@@ -52,4 +53,28 @@ test("focus rings the row, and a sign-in error is the danger-scrim banner", asyn
   expect(browserErrors.entries).toHaveLength(1);
   expect(browserErrors.entries[0]).toContain("401");
   browserErrors.entries.length = 0;
+});
+
+test("the username being changed is ringed once, and a form's Cancel sits level with its Save", async ({ page, baseURL }) => {
+  test.setTimeout(60_000);
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("rename"));
+  await page.goto(`${baseURL!}/profile`);
+  const middle = async (name: string) => {
+    const box = (await page.getByRole("button", { name, exact: true }).boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  const level = async (where: string) =>
+    expect(Math.abs((await middle(it["common.cancel"])) - (await middle(it["common.save"]))), `${where}: Cancel is off its Save`).toBeLessThanOrEqual(1);
+
+  await page.getByTestId("btn-rename").click();
+  const field = page.getByTestId("input-rename");
+  await expect(field).toBeFocused();
+  const look = await field.evaluate((el) => ({ own: getComputedStyle(el).outlineStyle, row: getComputedStyle(el.parentElement!).borderTopColor }));
+  expect(look).toEqual({ own: "none", row: "rgb(201, 168, 76)" });
+  await level("rename");
+  await page.getByRole("button", { name: it["common.cancel"], exact: true }).click();
+
+  await page.getByRole("button", { name: it["profile.changePasswordAction"], exact: true }).click();
+  await level("change password");
 });

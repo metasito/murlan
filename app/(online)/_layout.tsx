@@ -1,8 +1,10 @@
-import { Stack, Redirect, useGlobalSearchParams, useSegments } from "expo-router";
+import { useEffect } from "react";
+import { Stack, Redirect, useGlobalSearchParams, useNavigation, useSegments } from "expo-router";
+import { StackActions } from "expo-router/react-navigation";
 import { useAuth } from "@/context/AuthContext";
 import { returnPathFor } from "@/lib/authRedirect";
 import { OnlineGameProvider } from "@/context/OnlineGameContext";
-import { useResumeOnline } from "@/context/SocketContext";
+import { useResumeOnline, useSessionReplaced } from "@/context/SocketContext";
 import { useOnlineRouting } from "@/context/useOnlineRouting";
 import { View, ActivityIndicator } from "react-native";
 import { Colors } from '@/lib/theme';
@@ -11,9 +13,23 @@ import { SeatElsewhereDialog } from "@/components/SeatElsewhereDialog";
 
 export const ErrorBoundary = routeErrorBoundary("online");
 
+/**
+ * From a replaced session the menu is the stack above's `index`: a href of "/" names this group's own
+ * lobby from inside it, and `useResumeOnline` reopens the socket only as the group mounts again.
+ */
+function useMenuFromReplaced() {
+  const navigation = useNavigation();
+  const { leaveWith } = useSessionReplaced();
+  useEffect(() => {
+    leaveWith(() => navigation.dispatch(StackActions.popTo("index")));
+    return () => leaveWith(null);
+  }, [navigation, leaveWith]);
+}
+
 function FollowTable() {
   useOnlineRouting();
   useResumeOnline();
+  useMenuFromReplaced();
   return null;
 }
 

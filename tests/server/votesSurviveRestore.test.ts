@@ -22,7 +22,7 @@ const ROOM = "votes-survive-restore-room";
 
 /** `game` held here over `stores`, writing its row through the real writers. */
 async function heldTable(t: TestContext, { rows }: MemoryTableStores, game: OnlineGameState) {
-  const { rt } = recordingRuntime({ persist: "real" });
+  const { rt, sent } = recordingRuntime({ persist: "real" });
   await heldRoom(t, ROOM);
   activeGames.set(ROOM, game);
   t.after(() => {
@@ -41,7 +41,7 @@ async function heldTable(t: TestContext, { rows }: MemoryTableStores, game: Onli
     assert.equal(await rehydrateGame(rt, ROOM, "alice"), "restored");
     return activeGames.get(ROOM)!;
   };
-  return { rt, stored, restored };
+  return { rt, sent, stored, restored };
 }
 
 describe("a vote cast before a restore", () => {
@@ -83,8 +83,8 @@ describe("a vote cast before a restore", () => {
     assert.deepEqual(game.rematchVotes, new Set());
   });
 
-  test("to end the match is in the row, and counted by the table restored from it", async (t) => {
-    const { rt, stored, restored } = await heldTable(
+  test("to end the match is in the row, counted by the table restored from it, and told to its room", async (t) => {
+    const { rt, sent, stored, restored } = await heldTable(
       t,
       useMemoryTableStores(t),
       onlineTable({
@@ -102,8 +102,11 @@ describe("a vote cast before a restore", () => {
     assert.deepEqual(await applyOrForward(rt, { kind: "endMatchVote", roomId: ROOM, userId: "alice", wants: true }), { ok: true });
     await eventually(() => stored()?.seats.endMatchVotes.includes("alice"), "the vote to reach the row");
 
+    sent.length = 0;
     const game = await restored();
     assert.deepEqual(game.endMatchVotes, new Set(["alice"]));
+    const told = sent.find((e) => e.event === "game:end_match_vote_state");
+    assert.deepEqual([told?.to, told?.payload], [{ room: ROOM }, { votes: ["alice"], total: 2 }]);
   });
 
   test("for a new match, refused until the table is ready, is in the row, and counted by the table restored from it", async (t) => {

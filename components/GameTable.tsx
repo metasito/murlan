@@ -536,10 +536,9 @@ export function GameTable({
       viewerId: sideId,
     });
   const matchOnTable = gameState.roundOver && matchOver && matchActions !== undefined;
-  // The match board fills the room under the pile and takes the keys away, so a note stands in their row.
-  const noteStrip = matchOnTable
-    ? { ...layout.result, y: layout.buttons.gioca.y, h: layout.buttons.gioca.h }
-    : { ...layout.result, h: layout.handZone.y - layout.result.y };
+  const roundPlace = sideId && gameState.roundOver && !matchOver ? gameState.finishingOrder.indexOf(sideId) + 1 : 0;
+  const resultOnTable = !leftTable && (roundVote !== null || (roundResult !== undefined && roundPlace > 0));
+  const noteRoom = layout.noteRoom[matchOnTable ? "board" : resultOnTable ? "result" : "play"];
   const matchBoard =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({
@@ -731,7 +730,6 @@ export function GameTable({
     pileEmpty: trick.plays.length === 0,
     onLanded: onRoundLanded,
   });
-  const roundPlace = sideId && gameState.roundOver && !matchOver ? gameState.finishingOrder.indexOf(sideId) + 1 : 0;
   const roundShown = useRoundOutcome({ ended: gameState.roundOver && !matchOver, outcome, landed });
   const matchShown = useRoundOutcome({ ended: gameState.roundOver && matchOver, outcome: matchOutcome, landed });
   const shown = matchShown ?? roundShown;
@@ -1158,7 +1156,7 @@ export function GameTable({
           </Animated.View>
         )}
 
-        {!leftTable && (roundVote || (roundResult && roundPlace > 0)) && (
+        {resultOnTable && (
           <View
             {...behindVeil}
             pointerEvents="box-none"
@@ -1196,7 +1194,7 @@ export function GameTable({
           float={float}
           at={{ x: anchors.pile.x, y: layout.floatTop }}
           beside={layout.floatBeside}
-          between={noteStrip}
+          between={noteRoom}
           onNoteGone={noteGone}
           scale={scale}
           veiled={tableWithdrawn}

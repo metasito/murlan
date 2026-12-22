@@ -55,11 +55,12 @@ export const en = {
   "server.CHECK_YOUR_EMAIL": "Check your email to verify your address",
   "server.EMAIL_VERIFIED_ELSEWHERE": "This email is already verified on a different account. If that account is yours, sign in there or reset its password. If it isn't, you can add a different email from your profile.",
   "server.INVALID_TOKEN": "Invalid or expired verification code",
-  "server.INVALID_RESET_TOKEN": "Invalid or expired reset link",
+  "server.INVALID_RESET_TOKEN": "Invalid or expired reset code",
   "server.EMAIL_NOT_SET": "This account has no email to verify",
   "server.EMAIL_ALREADY_VERIFIED": "This email is already verified",
   "server.INTERNAL_SERVER_ERROR": "Internal server error",
   "server.INVALID_CREDENTIALS": "Wrong username or password",
+  "server.WRONG_CURRENT_PASSWORD": "That's not your current password.",
   "server.USER_NOT_FOUND": "User not found",
   "server.ACCOUNT_DELETED": "Account deleted successfully",
   "server.ACCOUNT_DELETE_FAILED": "Deletion failed",
@@ -537,7 +538,7 @@ export const en = {
   "onlineGame.quitConfirmBody": "Do you want to leave the match in progress?",
   "onlineGame.quitConfirmConfirm": "Leave",
   "onlineGame.seatElsewhereTitle": "You still have a seat",
-  "onlineGame.seatElsewhereBody": "Your match at another table is still running. Go back to it, or leave it for good before you take a new seat.",
+  "onlineGame.seatElsewhereBody": "Your match at another table is still running. Go back to it, or leave it before you take a new seat.",
   "onlineGame.seatElsewhereLeave": "Leave that match",
 
   // ----------------------------------------------------------------- replay.*

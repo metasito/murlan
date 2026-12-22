@@ -149,6 +149,7 @@ describe("the guard registry's floor", () => {
     "svg-aspect": ["app", "components"],
     "icon-size-scale": ["app", "components"],
     "press-feedback": ["app", "components"],
+    "box-pointer-events-need-a-sheet": ["app", "components"],
     "modal-keeps-landscape": ["app", "components"],
     "web-drops-a11y-prop": ["app", "components"],
     "animate-compositor-props": ["app", "components"],

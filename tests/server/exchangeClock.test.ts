@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { publishState, sanitizeStateForPlayer } from "../../server/game/gamePersistence.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
+import { onlineTable } from "../helpers/onlineTable.ts";
 import { exchangeAnnounceMs } from "../../lib/timeline/exchangeTimeline.ts";
 import type { GameState, Player } from "../../lib/game/gameEngine.ts";
 import { installClock } from "../../server/http/clock.ts";
@@ -38,13 +39,11 @@ function justClosedExchange(): OnlineGameState {
     lastMove: { seq: 1, kind: "giveback", seat: WINNER },
     exchangePhase: { kind: "settled", winnerIdx: WINNER, loserIdx: LOSER, cardFromLoser: TAKEN, cardToLoser: RETURNED },
   };
-  return {
+  return onlineTable({
     roomId: "exchange-clock-room",
     gameState,
     playerMap: Object.fromEntries(USERS.map((u, i) => [i, u])),
-    spectators: new Set<string>(),
-    vacatedSeats: new Map(),
-  } as unknown as OnlineGameState;
+  });
 }
 
 describe("the exchange ceremony runs on the server clock", () => {

@@ -41,10 +41,11 @@ describe('game:state order', () => {
     expect(result.current.gameState?.passCount).toBe(1);
   });
 
-  it('forgets the order when the room is left', async () => {
+  it('forgets the order of a room that was left, once it is asked for again', async () => {
     const { result, live } = await mount();
     await live.deliver('game:state', at(3, 11, 11), () => {});
     await act(async () => result.current.leaveRoom());
+    await act(async () => void result.current.joinRoom('ABCDEF'));
     await live.deliver('game:state', at(3, 10, 10), () => {});
     expect(result.current.gameState?.passCount).toBe(10);
   });

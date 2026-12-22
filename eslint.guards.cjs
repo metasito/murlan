@@ -1557,6 +1557,21 @@ const GUARDS = [
     ].map((code) => ({ file: "components/Plant.tsx", code }))),
   },
   {
+    id: "box-pointer-events-need-a-sheet",
+    why: "react-native-web turns `box-none` and `box-only` into CSS only in a StyleSheet.create style or the `pointerEvents` prop; in any other style the browser drops the word and keeps the last valid one. Use the prop, as components/NotificationBanner.tsx does.",
+    selector: 'Property[key.name="pointerEvents"]:has(Literal[value=/^box-/]):not(CallExpression[callee.object.name="StyleSheet"][callee.property.name="create"] Property)',
+    files: DRAWN,
+    plant: [
+      { file: "components/Plant.tsx", code: 'const a = <View style={[s.a, { pointerEvents: up ? ("box-none" as const) : "none" }]} />;', hits: 1 },
+      { file: "app/Plant.tsx", code: 'const style = { pointerEvents: "box-only" as const };', hits: 1 },
+    ],
+    spare: [
+      'const s = StyleSheet.create({ rail: { position: "absolute", pointerEvents: "box-none" } });',
+      'const a = <View pointerEvents={up ? "box-none" : "none"} />;',
+      'const a = <View style={{ pointerEvents: "none" }} />;',
+    ].map((code) => ({ file: "components/Plant.tsx", code })),
+  },
+  {
     id: "one-bake-context",
     why: "Skia's web MakeOffscreen, and every Skia helper built on it, opens a WebGL context per surface and never closes it; past sixteen Chromium loses the oldest, which can be the table's own canvas. Bake on components/table/bakeSurface.ts, whose web twin draws every bake on one context (components/table/bakeContext.ts).",
     selector: [
