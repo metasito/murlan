@@ -3,7 +3,7 @@ import type { TableRuntime } from "./tableRuntime.ts";
 import { logger } from "../shared/logger.ts";
 import { arm, clearRoomTimers, clearRoomDisconnectTimers, voteDeadlineMs } from "./gameTimers.ts";
 import { voteStateOf, type OnlineGameState } from "./gameRoom.ts";
-import { resolveRoundEnd, scoreLines, seatTotal } from "./onlineGameLogic.ts";
+import { resolveRoundEnd, scoreLines } from "./onlineGameLogic.ts";
 import { serveState } from "./gamePersistence.ts";
 import { closeMatch, applyRoundFold, rollForward } from "./matchLedger.ts";
 import { clearEndMatchVotes, restartAway } from "./seatLedger.ts";
@@ -315,17 +315,4 @@ export function rollMatchForward(game: OnlineGameState) {
   if (!game.matchOver) return;
   rollForward(game, firstTargetFor(game.gameState.players.length, game.matchLength));
   restartAway(game);
-}
-
-/**
- * Cumulative match points keyed by engine player id — the identity `finishingOrder`,
- * the match winners and the `game:round_over` scoreboard are all stated in. Keying
- * it by display name collapsed two seats sharing one, silently.
- */
-export function scoresByEngineId(game: OnlineGameState): Record<string, number> {
-  const byId: Record<string, number> = {};
-  game.gameState.players.forEach((p, seat) => {
-    byId[p.id] = seatTotal(game.cumulativeScores, game.playerMap, game.vacatedSeats, seat);
-  });
-  return byId;
 }

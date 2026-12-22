@@ -736,7 +736,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     };
 
     const onVoteState = (vs: RematchVoteState) => setRematchVoteState(vs);
-    const onEndMatchVoteState = (vs: RematchVoteState) => setEndMatchVoteState(vs);
+    // It comes with every state; an unchanged one keeps its object, so a move wakes no reader of it.
+    const onEndMatchVoteState = (vs: RematchVoteState) =>
+      setEndMatchVoteState((cur) => (cur && cur.total === vs.total && cur.votes.join() === vs.votes.join() ? cur : vs));
 
     const onReaction = (r: { emoji: string; fromSeat: number; username: string }) =>
       pushReaction(r);

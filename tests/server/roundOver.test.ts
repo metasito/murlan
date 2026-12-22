@@ -605,9 +605,9 @@ describe("closing a match without scoring", () => {
     try {
       await voidAbandonedMatch(s.rt, ROOM, game);
 
-      assert.deepEqual(s.emitted.map((e) => e.event), ["game:state", "game:state", "game:round_over"]);
-      assert.deepEqual(s.emitted[2].payload, closedPayload(true));
-      assert.equal(game.lastRoundOverPayload, s.emitted[2].payload, "a rejoin is handed the same payload");
+      assert.deepEqual(s.emitted.map((e) => e.event), ["game:end_match_vote_state", "game:state", "game:state", "game:round_over"]);
+      assert.deepEqual(s.emitted[3].payload, closedPayload(true));
+      assert.equal(game.lastRoundOverPayload, s.emitted[3].payload, "a rejoin is handed the same payload");
       assert.equal(game.matchOver, true);
       assert.equal(game.endedByVote, undefined, "a void is not an agreement");
       assert.equal(game.gameState.roundOver, true);

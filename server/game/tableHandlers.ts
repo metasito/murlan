@@ -13,7 +13,6 @@
 // socket, in the handler families. The play and disconnect chains through these
 // files: docs/ARCHITECTURE.md and docs/DISCONNECT-POLICY.md.
 import type { TableRuntime } from "./tableRuntime.ts";
-import { emitEndMatchVoteState } from "./tableBroadcasts.ts";
 import { payload } from "../shared/payload.ts";
 import { OK, type Outcome } from "../shared/refusal.ts";
 import { armSeatAsking, asking, confirmedThere } from "./presenceAnswer.ts";
@@ -77,10 +76,6 @@ async function rejoinAction(
     // it — has to reach them. A normal reconnect skips this: the seat was
     // never vacated on the wire in the first place.
     void track(publishState(rt, game));
-    // reclaim clears the (now-stale) end-match tally; every seat still
-    // holding a vote for it has to be told, or its banner keeps counting a
-    // vote the server no longer has.
-    emitEndMatchVoteState(rt.out.room(roomId), game);
   }
 
   // The grace timer lives on whichever instance saw the socket go, and the

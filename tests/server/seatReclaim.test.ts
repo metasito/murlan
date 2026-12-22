@@ -14,7 +14,7 @@ import { clearRoomTimers } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
 import { resolveRoundEnd } from "../../server/game/onlineGameLogic.ts";
-import { scoresByEngineId } from "../../server/game/roundOver.ts";
+import { scoresByEngineId } from "../../server/game/tableBroadcasts.ts";
 import { applyRoundFold } from "../../server/game/matchLedger.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";

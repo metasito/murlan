@@ -148,6 +148,19 @@ describe('the listener effect', () => {
   });
 });
 
+it('keeps the end-match tally a state repeats, so a move wakes none of its readers', async () => {
+  const { result, unmount } = await mount();
+  const tally = async (votes: string[], total: number) => {
+    await live.deliver('game:end_match_vote_state', { votes, total });
+    return result.current.endMatchVoteState;
+  };
+  const first = await tally(['u1'], 3);
+  expect(await tally(['u1'], 3)).toBe(first);
+  expect(await tally(['u1'], 2)).toEqual({ votes: ['u1'], total: 2 });
+  expect(await tally([], 2)).toEqual({ votes: [], total: 2 });
+  await unmount();
+});
+
 describe('a room:error while a lobby rejoin is outstanding', () => {
   async function inALobbyRejoining(result: { current: OnlineGameContextValue }) {
     await live.deliver('room:state', room({ roomId: 'R1', code: 'ABCDEF', hostUserId: userId, maxPlayers: 2, players: seated() }));

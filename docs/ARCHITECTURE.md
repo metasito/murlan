@@ -262,6 +262,9 @@ process (`scheduleAutoStart`), so a restart loses it: the first player back at t
   marker (`SeatBadges` in `components/table/seats.tsx`) for the rest of the match, not just
   the four-second `game:notification` banner — a player who looks away has to be able to
   tell, on return, that the seat is no longer human.
+- The end-match tally goes to the room with every published state (`serveState`,
+  `server/game/gamePersistence.ts`) and when an instance takes the table over, so whatever clears it
+  (a departure, a return, a deal, the match's end) needs no announcement of its own.
 - `game:rejoin` failures reply `game:rejoin_failed`. The client leaves the room and returns
   to the lobby only on a verdict code (`rejoinEnds`, `shared/rejoin.ts`); any other code, and
   an ask left unanswered, is asked again on `rejoinRetryIn`, whose run lasts no longer than the

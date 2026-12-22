@@ -10,6 +10,7 @@ import { buildSeatRoster } from "./onlineGameLogic.ts";
 import { fromEnvelope, newTable } from "./tableState.ts";
 import { handleSeatRelease, retireRoomInvites, roomStatePayload, teamsSizeRefusal } from "../socket/socketTable.ts";
 import { dealRound } from "./dealRound.ts";
+import { emitEndMatchVoteState } from "./tableBroadcasts.ts";
 import type { TableAction } from "./tableActions.ts";
 import type { RehydrateOutcome } from "./tableRouter.ts";
 import { dealIfSeatLeftGateClosed, nextDealTallyStands, voteForNextDeal } from "./tableVotes.ts";
@@ -79,6 +80,8 @@ export async function rehydrateGame(
     await settleRoundResults(rt, game);
   }
   activeGames.set(roomId, game);
+  // The last owner may have died between a vote changing here and the room hearing of it.
+  emitEndMatchVoteState(rt.out.room(roomId), game);
   tableTakeovers.inc();
   logger.info({ roomId }, "Took over a table from active_games");
   if (game.gameState.roundOver) {
