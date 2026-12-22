@@ -13,7 +13,8 @@ import { setMotionPreference } from '@/lib/accessibility';
 import { SETTINGS_KEY } from '@/lib/storageKeys';
 import type { GameState, Player } from '@/lib/game/gameEngine';
 import { matchEndingOnsets } from '@/lib/timeline/matchEnding';
-import { t } from '@/lib/i18n';
+import { t, tn } from '@/lib/i18n';
+import { positionLabel } from '@/lib/placement';
 import { Layer } from '@/lib/theme';
 import { StyleSheet } from 'react-native';
 import { aThreePlayed, state } from '../support/game';
@@ -91,7 +92,7 @@ let live: FakeSocket;
  */
 const mount = async (
   where: Screen,
-  { round = lastRound(), scored = true, served = where === 'online' }: { round?: ReturnType<typeof lastRound>; scored?: boolean; served?: boolean } = {}
+  { round = lastRound(), scored = true, served = where === 'online', table = ENDED }: { round?: ReturnType<typeof lastRound>; scored?: boolean; served?: boolean; table?: GameState } = {}
 ) => {
   const Screen = where === 'offline' ? OfflineGameScreen : OnlineGameScreen;
   const view = await renderAppHook(useGameTable, {
@@ -114,7 +115,7 @@ const mount = async (
   if (served) {
     live = view.socket();
     live.reset();
-    await live.deliver('game:state', wire(ENDED, 0), () => {});
+    await live.deliver('game:state', wire(table, 0), () => {});
     if (scored) await live.deliver('game:round_over', round);
   }
   return view;
@@ -234,6 +235,40 @@ describe('New match on the board', () => {
     let slot = toast.parent;
     while (slot && StyleSheet.flatten(slot.props.style)?.position !== 'absolute') slot = slot.parent;
     expect(StyleSheet.flatten(slot!.props.style).zIndex).toBeGreaterThan(Layer.moment);
+    await view.unmount();
+  });
+});
+
+describe('a match the table agreed to end', () => {
+  const STANDING = { player_0: 7, player_1: 9, player_2: 4, player_3: 2 };
+  const closed = () =>
+    roundOver({ ...ENDED, finishingOrder: [] }, {}, {
+      totals: STANDING,
+      matchOver: true,
+      matchContinues: false,
+      recorded: false,
+    });
+  const litSeats = () =>
+    screen.getAllByTestId('seat-ring', HIDDEN).filter((ring) => ring.props.dataSet?.seatLit === 'true').length;
+
+  it.each([
+    ['with nobody out', 0, 1],
+    ['after two seats went out', 2, 3],
+  ])('shows the board as the last round left it, %s, with nobody on move and Home', async (_, out, turn) => {
+    const finishingOrder = ENDING.finishingOrder.slice(0, out);
+    const view = await mount('online', { scored: false, table: state({ ...ENDING, finishingOrder, currentTurnIndex: turn, roundOver: true }) });
+    await live.deliver('game:round_over', closed());
+    await advance(settled + 100);
+
+    expect(screen.getByTestId('score-pill-panel', HIDDEN).props.accessibilityLabel).toContain(t('result.matchOverTitle'));
+    expect(screen.queryByTestId('match-winner-name', HIDDEN)).toBeNull();
+    expect(screen.getAllByTestId('score-pill-row', HIDDEN).length).toBe(4);
+    expect(screen.getByTestId('score-pill-panel', HIDDEN).props.accessibilityLabel).toContain(
+      tn('scorePill.a11yRow', 9, { position: positionLabel(1, t), name: 'Luan' })
+    );
+    expect(litSeats()).toBe(0);
+    expect(screen.getByText(t('result.tableStops'), HIDDEN)).toBeTruthy();
+    expect(pressable('btn-home')).toBe(true);
     await view.unmount();
   });
 });

@@ -658,7 +658,7 @@ export function GameTable({
   const timeline = useTableTimeline();
   const isTeamMode = gameState.gameMode === "teams";
   const outcome = roundOutcomeFor(players, gameState.finishingOrder, placementPoints, sideId, isTeamMode);
-  const matchOutcome = matchOutcomeFor(players, matchWinners ?? [], sideId, isTeamMode);
+  const matchOutcome = matchOutcomeFor(players, matchOver ? matchWinners : undefined, sideId, isTeamMode);
   const {
     passaFlashStyle,
     kickStyle,
@@ -677,7 +677,7 @@ export function GameTable({
     scrubbed,
     roundOver: gameState.roundOver,
     outcome: scoredOutcome(outcome, gameState.finishingOrder, placementPoints),
-    matchOutcome: matchOver ? matchOutcome : "pending",
+    matchOutcome,
     scale,
     landing: landingSignal,
     timeline,

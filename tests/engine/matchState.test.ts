@@ -218,6 +218,15 @@ describe("scoredOutcome", () => {
   });
 });
 
+describe("a round that stopped before every seat was placed", () => {
+  const FREE_TABLE = [{ id: "player_0" }, { id: "player_1" }, { id: "player_2" }];
+
+  test("is neither won by the first out nor lost by the last", () => {
+    for (const id of ["player_0", "player_2"])
+      assert.equal(roundOutcomeFor(FREE_TABLE, ["player_0", "player_2"], {}, id, false), "neutral", id);
+  });
+});
+
 describe("matchOutcomeFor", () => {
   const FREE_TABLE = [{ id: "player_0" }, { id: "player_1" }, { id: "player_2" }];
   const TEAMS_TABLE = [
@@ -242,8 +251,12 @@ describe("matchOutcomeFor", () => {
     assert.equal(matchOutcomeFor(TEAMS_TABLE, winners, "player_1", true), "lost");
   });
 
+  test("is neutral for everyone when it closed with no winner", () => {
+    assert.equal(matchOutcomeFor(FREE_TABLE, [], "player_0", false), "neutral");
+  });
+
   test("is pending until its winners are known, and neutral for a spectator", () => {
-    assert.equal(matchOutcomeFor(FREE_TABLE, [], "player_0", false), "pending");
+    assert.equal(matchOutcomeFor(FREE_TABLE, undefined, "player_0", false), "pending");
     assert.equal(matchOutcomeFor(FREE_TABLE, ["player_0"], undefined, false), "neutral");
   });
 });
