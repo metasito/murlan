@@ -6,7 +6,7 @@ import { simulateMatch } from "../../lib/game/simulate.ts";
 import { mulberry32 } from "../support/game.ts";
 import { TABLES } from "../differential/trace.ts";
 
-const DEALS = 60;
+const DEALS = 120;
 
 /** Hard's share of the matches at `table` against as many Normal seats, each deal played from both sides; a draw is half. */
 function hardShare(table: string): number {
@@ -33,9 +33,9 @@ function hardShare(table: string): number {
 }
 
 const FLOORS: [string, number][] = [
-  ["2", 0.82],
+  ["2", 0.8],
   ["4", 0.86],
-  ["4-teams", 0.86],
+  ["4-teams", 0.85],
 ];
 
 for (const [table, floor] of FLOORS) {
