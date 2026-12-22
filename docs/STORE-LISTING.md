@@ -13,8 +13,9 @@ Facts the listing may rely on:
 - Bots have three personalities and three difficulty levels (`locales/en.ts` `bot.*`).
 - Four formats: 1 vs 1, trio, four-player free-for-all, 2 vs 2 teams (rules FAQ, `rules.faq.a9`).
 - 54-card deck with two Jokers; the loser passes their best card to the winner after each round.
-- The only in-table communication is eight fixed emoji reactions (`components/ReactionLayer.tsx`,
-  `server/game/tableHandlers.ts`). There is no free-text chat.
+- The only in-table communication is eight fixed emoji reactions and eight ready-made phrases, each
+  read in the reader's own language (`shared/reactions.ts`, `components/ReactionLayer.tsx`). There is
+  no free-text chat.
 - Points are match scores, not currency. There are no chips, bets, stakes, coins, ads, in-app
   purchases or real-money play (`docs/BRIEF.md` §5, no payment or ad SDK in `package.json`).
   Card backs and table felts are free local preferences (`lib/cosmetics.ts`).
@@ -71,7 +72,7 @@ Learn Murlan in a minute, then play it your way: offline against bots that each 
 Welcome to Murlan Royale. Learn the game in the tutorial, play offline against bots, or invite friends to a table online.
 ```
 
-**Full description** (1476 / 4000)
+**Full description** (1505 / 4000)
 
 ```
 Murlan is the classic Albanian card game, for two to four players. Be the first to empty your hand: play singles, pairs, triples, straights and bombs, beat what is on the table or pass, and keep your Jokers and 2s for the moment they matter.
@@ -90,7 +91,7 @@ More reasons to come back
 - Match history, with a replay of every recent round.
 - Achievements and daily streaks.
 - Friends, with an invite that reaches you even when the app is closed.
-- Eight quick emoji reactions at the table, and free card backs and table felts.
+- Eight quick emoji reactions and eight ready-made phrases at the table, and free card backs and table felts.
 - English, Italian and Albanian.
 
 The full 54-card deck is in play, Jokers included, and after every round the loser passes their best card to the winner. It is the traditional game, with the rules written down.
@@ -136,7 +137,7 @@ Impara il Murlan in un minuto, poi gioca a modo tuo: offline contro bot dal cara
 Ti diamo il benvenuto in Murlan Royale. Impara il gioco con il tutorial, gioca offline contro i bot o invita gli amici a un tavolo online.
 ```
 
-**Full description** (1554 / 4000)
+**Full description** (1574 / 4000)
 
 ```
 Il Murlan è il classico gioco di carte albanese, per due-quattro giocatori. Vince chi per primo resta senza carte: gioca singole, coppie, tris, scale e bombe, batti quello che c'è sul tavolo oppure passa, e tieni jolly e 2 per il momento giusto.
@@ -155,7 +156,7 @@ Motivi per tornare
 - Lo storico, con il replay delle smazzate recenti.
 - Obiettivi e serie di giorni consecutivi.
 - Amici, con un invito che ti raggiunge anche ad app chiusa.
-- Otto reazioni emoji al tavolo, dorsi delle carte e panni da tavolo gratuiti.
+- Otto reazioni emoji e otto frasi pronte al tavolo, dorsi delle carte e panni da tavolo gratuiti.
 - In inglese, italiano e albanese.
 
 Si gioca con tutto il mazzo da 54 carte, jolly compresi, e a fine smazzata chi ha perso passa la sua carta migliore al vincitore. È il gioco della tradizione, con le regole messe nero su bianco.
@@ -206,7 +207,7 @@ Mëso Murlanin për një minutë, pastaj luaje si të të pëlqejë: offline kun
 Mirë se erdhe në Murlan Royale. Mëso lojën me udhëzuesin, luaj offline kundër bot-ëve ose fto miqtë në një tavolinë online.
 ```
 
-**Full description** (1536 / 4000)
+**Full description** (1562 / 4000)
 
 ```
 Murlani është loja klasike shqiptare e letrave, për dy deri në katër lojtarë. Fiton ai që mbetet i pari pa letra: hidh letër teke, dyshe, treshe, letra të njëpasnjëshme dhe katërshe, mposht atë që ka tavolina ose kalo, dhe ruaj Xholat dhe dyshet për çastin e duhur.
@@ -225,7 +226,7 @@ Arsye për t'u kthyer
 - Historiku i ndeshjeve, me përsëritje të raundeve të fundit.
 - Arritje dhe seri ditore.
 - Miq, me ftesë që të vjen edhe kur aplikacioni është mbyllur.
-- Tetë reagime me emoji në tavolinë, si dhe kurriz letrash e pëlhurë tavoline falas.
+- Tetë reagime me emoji dhe tetë fraza të gatshme në tavolinë, si dhe kurriz letrash e pëlhurë tavoline falas.
 - Në anglisht, italisht dhe shqip.
 
 Luhet me gjithë pakon prej 54 letrash, Xholat përfshirë, dhe pas çdo raundi humbësi i jep fituesit letrën e tij më të mirë. Është loja e traditës, me rregullat të shkruara qartë.
@@ -260,8 +261,8 @@ Expected result: 4+ (under Apple's current 4+/9+/13+/16+/18+ scale). Answer each
 |---|---|---|
 | Parental controls / age assurance (capabilities) | None | No such feature |
 | Unrestricted web access | No | The app opens no in-app browser; links go to the system |
-| User-generated content | Yes (see note) | The username is the only content a player writes that others see; it is filtered, and players can report and block one another. Otherwise fixed emoji only; no free text, images or uploads |
-| Messaging and chat | No | Eight fixed emoji reactions only (`ReactionLayer.tsx`); no free-text message exists |
+| User-generated content | Yes (see note) | The username is the only content a player writes that others see; it is filtered, and players can report and block one another. Otherwise fixed emoji and ready-made phrases only; no free text, images or uploads |
+| Messaging and chat | No | Eight fixed emoji reactions and eight ready-made phrases only (`shared/reactions.ts`); no free-text message exists |
 | Advertising | No | No ad SDK |
 | In-app purchases / loot boxes | No | None exist (`docs/BRIEF.md` §5, #694 deferred) |
 | Cartoon or fantasy violence | None | |
@@ -302,7 +303,7 @@ Category: Game. Answers:
 |---|---|
 | Violence, blood, fear, sexuality, language, controlled substances | No to all |
 | Gambling (real or simulated) | No |
-| Users can interact or exchange content with each other | Yes: online tables, friend lists and fixed emoji reactions; usernames are filtered, and players can report and block one another. No free text, images or files |
+| Users can interact or exchange content with each other | Yes: online tables, friend lists, fixed emoji reactions and ready-made phrases; usernames are filtered, and players can report and block one another. No free text, images or files |
 | Shares the user's location with other users | No |
 | Allows users to buy digital goods | No |
 | Unrestricted internet access | No |
@@ -448,7 +449,7 @@ for online play. Purposes use Google's wording.
 | Device or other IDs | Push token (Expo) | Yes | No | No | Optional (only if notifications are enabled) | App functionality |
 
 Not collected: Location, Financial info, Health and fitness, Messages (no chat; emoji reactions
-are transient table events), Photos and videos, Audio, Files and docs, Calendar, Contacts, Web
+and ready-made phrases are transient table events), Photos and videos, Audio, Files and docs, Calendar, Contacts, Web
 browsing. Name, Address, Phone number, Race, Political or religious beliefs, Sexual orientation
 and Other personal info are not collected; the username is a handle, declared as User IDs.
 
@@ -499,8 +500,8 @@ sign-up form links both as well.
 Notifications are optional and requested only from the Friends screen or Settings; the only push the
 app sends is a friend's game invite.
 
-The only communication between players is a fixed set of eight emoji reactions at the table. There
-is no free-text chat. The only content a player writes that others see is their username, which is
+The only communication between players is a fixed set of eight emoji reactions and eight ready-made
+phrases at the table. There is no free-text chat. The only content a player writes that others see is their username, which is
 checked against a filter of slurs and obscenities at sign-up and on every rename.
 
 Report and Block: on the Friends screen, tap the "..." beside any player row (a friend, a search
