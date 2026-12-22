@@ -217,6 +217,18 @@ export const verifyCodeCeilingLimiter = routeLimiter({
   message: payload("RATE_LIMITED"),
 });
 
+/**
+ * Ahead of `verificationMailLimiter`, so a sign-up that mails nothing spends none of the address's
+ * budget. `authLimiter` runs first and bounds how many names one caller can try.
+ */
+const refuseTakenUsername: RequestHandler = async (req, res, next) => {
+  if (await userStore.getUserByUsername(req.body.username)) {
+    res.status(409).json({ ...fieldPayloads({ username: payload("USERNAME_TAKEN") }) });
+    return;
+  }
+  next();
+};
+
 /** Resolves the unverified address a resend would mail, for `verificationMailLimiter` to key on. */
 const findUnverifiedEmail: RequestHandler = async (req, res, next) => {
   const user = await loadUser(res, req.session.userId as string);
@@ -265,7 +277,7 @@ async function rollbackRegistration(req: Request, userId: string, res: Response)
 }
 
 export function mountAuth(app: Express): void {
-  // #897: neutral by construction, not by matching a decoy. There is no
+  // #897: neutral about the address by construction, not by matching a decoy. There is no
   // pre-check and no separate "taken" branch — createUser is attempted
   // directly, and a taken-but-unverified address succeeds exactly like a
   // free one (users_email_verified_lower_uq only constrains a *verified*
@@ -278,14 +290,8 @@ export function mountAuth(app: Express): void {
   // old unconditional index has not run yet — that must fail loudly (a 500)
   // rather than degrade into a second, session-less registration outcome
   // that a client cannot tell apart from success.
-  on(app, "POST /api/auth/register", authLimiter, validate(RegisterSchema), verificationMailLimiter, async (req, res) => {
+  on(app, "POST /api/auth/register", authLimiter, validate(RegisterSchema), refuseTakenUsername, verificationMailLimiter, async (req, res) => {
     const { username, password, email, locale } = req.body;
-
-    const existingUsername = await userStore.getUserByUsername(username);
-    if (existingUsername) {
-      res.status(409).json({ ...fieldPayloads({ username: payload("USERNAME_TAKEN") }) });
-      return;
-    }
 
     const passwordHash = await hashPassword(password);
     let user: User;
