@@ -97,6 +97,7 @@ function fakePort(opts: {
       calls.push(`announceFilled ${seated}`);
       if (opts.announceThrows) throw new Error("invitees unreadable");
     },
+    armAutoStart: (r: { id: string }, seated: number) => void calls.push(`armAutoStart ${r.id} ${seated}`),
     announceChanged: async (id: string) => {
       calls.push(`announceChanged ${id}`);
     },
@@ -290,6 +291,7 @@ describe("room:rejoin", () => {
       "clearLobbyGrace room-1 u1",
       "seat room-1",
       "broadcastState room-1",
+      "armAutoStart room-1 2",
     ]);
   });
 });
