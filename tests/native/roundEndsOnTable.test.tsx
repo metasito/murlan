@@ -19,6 +19,7 @@ jest.mock('expo-router', () => ({
 type TableProps = {
   onRoundLanded?: (landsAt: number) => void;
   roundResult?: { onContinue: () => void };
+  onPlayOutThrow?: (inAir: boolean) => void;
   onPlay?: (cardIds: string[]) => void;
 };
 const mockTable: { props: TableProps } = { props: {} };
@@ -153,6 +154,16 @@ describe('the end of a round, offline', () => {
       jest.advanceTimersByTime(LONG_AFTER);
     });
     expect(deals()).toBe(1);
+    await view.unmount();
+  });
+
+  it("the bots' quick pace lasts to the round's end, and the next deal is played at the ordinary one", async () => {
+    const view = await mount();
+    expect(mockTable.props.onPlayOutThrow).toBeDefined();
+    await act(async () => mockTable.props.onRoundLanded?.(performance.now()));
+    await act(async () => mockTable.props.roundResult?.onContinue());
+    expect(deals()).toBe(1);
+    expect(mockTable.props.onPlayOutThrow).toBeUndefined();
     await view.unmount();
   });
 

@@ -105,6 +105,7 @@ import type { OwnLink } from "@/lib/ownLink";
 import { CardTableProvider, useCardTableValue } from "@/components/table/useCardRects";
 import { lampOval, lampPools } from "@/components/table/lampRig";
 import { useTableTimeline } from "@/components/table/tableTimeline";
+import { usePlayOutGate } from "@/components/table/usePlayOutGate";
 import { useRoundEnding } from "@/components/table/useRoundEnding";
 import { roundNoteShown, roundVoteShown } from "@/lib/timeline/roundEnding";
 import { roundOutcomeFor, matchOutcomeFor, onViewersSide, scoredOutcome } from "@/lib/game/matchState";
@@ -247,6 +248,11 @@ export interface GameTableProps {
    * landing that ended it, which the next round is timed from.
    */
   onRoundLanded?: (landsAt: number) => void;
+  /**
+   * Present while the offline bots play out a round no human is in any more: a bot's throw takes the
+   * catch-up's timing and hands the turn on as it lands, and this hears each throw leave (true) and land (false).
+   */
+  onPlayOutThrow?: (inAir: boolean) => void;
   /** Present where the viewer moves the table on from a round's result: it holds the pill open, and a tap no control takes, settling nothing, continues. */
   roundResult?: { onContinue: () => void };
 
@@ -325,6 +331,7 @@ export function GameTable({
   onDealing,
   onMenuOpen,
   onRoundLanded,
+  onPlayOutThrow,
   roundResult,
   turnTimer,
   exchangeAnnouncement,
@@ -659,6 +666,7 @@ export function GameTable({
 
   const landingSignal = useSharedValue<LandingSignal>(NO_LANDING);
   const timeline = useTableTimeline();
+  usePlayOutGate(onPlayOutThrow, timeline.inFlight);
   const isTeamMode = gameState.gameMode === "teams";
   const outcome = roundOutcomeFor(players, gameState.finishingOrder, placementPoints, sideId, isTeamMode);
   const matchOutcome = matchOutcomeFor(players, matchOver ? matchWinners : undefined, sideId, isTeamMode);
@@ -720,6 +728,7 @@ export function GameTable({
     handOrigins,
     roomW: frame.fieldRoomW,
     catchUp,
+    playingOut: onPlayOutThrow !== undefined,
     restored,
   });
   const landed = ending?.landedAt ?? null;
@@ -762,7 +771,9 @@ export function GameTable({
       if (live !== prev) scheduleOnRN(setLeftTableLive, live);
     }
   );
-  const shownTurnIndex = useShownTurn(gameState.currentTurnIndex, timeline);
+  // The ordinary hand-off would reach a seat only as its bot moves on, so a quick turn passes with the landing.
+  const handsOffAt = onPlayOutThrow ? timeline.landsAt : timeline.handsOffAt;
+  const shownTurnIndex = useShownTurn(gameState.currentTurnIndex, { handsOffAt, pending: timeline.pending });
   const shownTurnIsMine = viewerOwnsSeat(shownTurnIndex, viewerSeat, concealed);
 
   // The owner's own remedy for an announcement nobody noticed: swing the lamp
@@ -1213,7 +1224,7 @@ export function GameTable({
         {/* Over the whole table rather than inside the mid band: while gated it holds
             the table as well as saying something, so the first tap is spent clearing
             it instead of playing a card; then it stays, holding nothing, until the first play. */}
-        {hand !== "covered" && (startGated || startCardDue) && whoStarts && (
+        {hand !== "covered" && !gameState.roundOver && (startGated || startCardDue) && whoStarts && (
           <WhoStartsPanel
             reason={whoStarts}
             starterName={players[whoStarts.playerIdx]?.name ?? ""}

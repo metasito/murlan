@@ -1,10 +1,10 @@
-import { actingSeat, openingIsPending, TURN_TIMEOUT_MS, type GameState } from "./gameEngine.ts";
+import { actingSeat, isBombOrRoyal, openingIsPending, TURN_TIMEOUT_MS, type GameState } from "./gameEngine.ts";
 import { isOneWay } from "./sharedGameFlow.ts";
 
 export type TableKind = "online" | "offline";
 
 /** What the table shows before the seat on move may act, in the order it shows them. */
-export const GATES = ["handoff", "deal", "receive", "ceremony", "oneWay", "opening"] as const;
+export const GATES = ["landing", "handoff", "deal", "receive", "ceremony", "oneWay", "opening"] as const;
 export type Gate = (typeof GATES)[number];
 
 export type TurnAction = "give" | "lead" | "follow";
@@ -12,7 +12,7 @@ export type TurnAction = "give" | "lead" | "follow";
 export interface TurnPolicy {
   /** A human on move here is under a deadline. */
   timed: boolean;
-  /** A bot on move here waits `BOT_THINK_MS` once the gates are past. */
+  /** A bot on move here thinks once the gates are past. */
   thinks: boolean;
 }
 
@@ -36,6 +36,9 @@ export function underDeadline(table: TableKind, action: TurnAction, bot: boolean
 }
 
 export const BOT_THINK_MS = 1200;
+
+/** A bot's think while the round is `playingOut`, by what it follows; `moment` is a bomb, a royal straight or a hand emptied. */
+export const PLAYING_OUT_THINK_MS = { play: 200, pass: 200, trickClosed: 450, moment: 700 } as const;
 
 /** docs/GAME-RULES.md § Decisions, "The turn clock": the offline player's own choice of how long the turns `TURN_POLICY` times there run. */
 export const OFFLINE_CLOCKS = ["standard", "relaxed", "off"] as const;
@@ -90,13 +93,27 @@ const NO_GATES: readonly Gate[] = [];
 export const deviceIsShared = (state: GameState, isBot: (seat: number) => boolean): boolean =>
   state.players.filter((_, seat) => !isBot(seat)).length > 1;
 
+/** docs/GAME-RULES.md § Decisions, "The turn clock": no human at this offline table holds a card any more, so its bots play the round out at their quicker pace. */
+export function playingOut(state: GameState, table: TableKind, isBot: (seat: number) => boolean): boolean {
+  const humans = state.players.filter((_, seat) => !isBot(seat));
+  return table === "offline" && humans.length > 0 && humans.every((p) => p.hand.length === 0);
+}
+
+function playingOutThinkMs({ lastMove, lastPlayedCombination, players }: GameState): number {
+  if (lastMove.kind === "pass") return PLAYING_OUT_THINK_MS[lastMove.closedTrick ? "trickClosed" : "pass"];
+  const emptied = "seat" in lastMove && players[lastMove.seat]?.hand.length === 0;
+  return PLAYING_OUT_THINK_MS[emptied || (lastPlayedCombination && isBombOrRoyal(lastPlayedCombination)) ? "moment" : "play"];
+}
+
 function humanGates(state: GameState, table: TableKind, isBot: (seat: number) => boolean): readonly Gate[] {
   const opening: readonly Gate[] = openingIsPending(state) ? ["opening"] : NO_GATES;
   return table === "offline" && deviceIsShared(state, isBot) ? ["handoff", ...opening] : opening;
 }
 
-function tableGates(state: GameState): readonly Gate[] {
+function tableGates(state: GameState, quick: boolean): readonly Gate[] {
   switch (state.lastMove.kind) {
+    case "play":
+      return quick ? ["landing"] : NO_GATES;
     case "deal":
       if (state.exchangePhase?.kind === "open") return ["deal", "receive"];
       if (state.exchangePhase?.kind === "twoJokers") return ["deal", "ceremony"];
@@ -129,13 +146,14 @@ export function turnSchedule(state: GameState, table: TableKind, isBot: (seat: n
   const bot = isBot(seat);
   const action = turnAction({ exchangeOpen: state.exchangePhase?.kind === "open", leading: state.lastPlayedCombination === null });
   const policy = TURN_POLICY[table][action];
+  const quick = playingOut(state, table, isBot);
   return {
     seat,
     bot,
     action,
-    gates: bot ? tableGates(state) : humanGates(state, table, isBot),
+    gates: bot ? tableGates(state, quick) : humanGates(state, table, isBot),
     timed: underDeadline(table, action, bot) && (table === "online" || (offlineClock !== undefined && offlineTurnSeconds(offlineClock) !== null)),
-    thinkMs: bot && policy.thinks ? BOT_THINK_MS : 0,
+    thinkMs: bot && policy.thinks ? (quick ? playingOutThinkMs(state) : BOT_THINK_MS) : 0,
     menuHolds: MENU_HOLDS[table],
   };
 }

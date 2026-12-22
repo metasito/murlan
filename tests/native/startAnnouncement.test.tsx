@@ -300,4 +300,14 @@ describe('the round-opening announcement', () => {
 
     await view.unmount();
   });
+
+  it('leaves with a round that ends before its first card, as a match voted off does', async () => {
+    const opening: GameState = { ...state(OPENER), openingCard: card('3_1'), startReason: undefined };
+    const view = await render(table(opening));
+    expect(screen.getByTestId('who-starts-status', { includeHiddenElements: true })).toBeTruthy();
+
+    await view.rerender(table({ ...opening, roundOver: true }));
+
+    expect(screen.queryByTestId('who-starts-status', { includeHiddenElements: true })).toBeNull();
+  });
 });

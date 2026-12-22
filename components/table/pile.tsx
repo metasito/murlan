@@ -557,6 +557,8 @@ export interface PileFlightInput {
   roomW: number;
   /** A reconnect is replaying the table, so the throw is the mockup's shorter catch-up. */
   catchUp: boolean;
+  /** GameTable's `onPlayOutThrow` is present: the bots are playing the round out. */
+  playingOut?: boolean;
   /** Read at mount only: the play the table mounts on was thrown before a save, so it rests on the pile. */
   restored: boolean;
 }
@@ -585,6 +587,7 @@ export function usePileFlight({
   handOrigins,
   roomW,
   catchUp,
+  playingOut = false,
   restored,
 }: PileFlightInput) {
   const reduceMotion = usePrefersReducedMotion();
@@ -595,7 +598,8 @@ export function usePileFlight({
   // the trick's winner. The seat is what is stored, not the name — the name is looked up at render,
   // so a game update that only changes the player list cannot restart the banner's own timers.
   // The won cards are held under it unless a replay reached the pass by a rewind or a jump, which
-  // leaves some other play on the felt.
+  // leaves some other play on the felt. While bots play the round out the lead takes the tag down with
+  // them: at that pace it would outlast the next trick's plays.
   const [watch, setWatch] = useState<{
     seen: LastMove | null;
     holds: boolean;
@@ -607,7 +611,7 @@ export function usePileFlight({
     setWatch({
       seen: lastMove,
       holds: closes && !scrubbed,
-      tag: closes ? { seat: lastPlayedBy, closure: fresh.seq } : watch.tag,
+      tag: closes ? { seat: lastPlayedBy, closure: fresh.seq } : playingOut && fresh.kind === "play" ? null : watch.tag,
     });
   }
   const trickWinnerTag = watch.tag;
@@ -722,7 +726,7 @@ export function usePileFlight({
 
     const thrown = readThrownPlay({ combo, playedBy: lastPlayedBy }, layout, seating, handOrigins.current);
     const to = pileSlots(thrown.cards.length, CARD_W(layout.scale * FIELD_SCALE), roomW, CARD_H(layout.scale * FIELD_SCALE));
-    const play: TrickPlay = { key, combo, playedBy: lastPlayedBy, spec: flightSpec(key, thrown.from, to, catchUp, reduceMotion, Platform.OS !== "web") };
+    const play: TrickPlay = { key, combo, playedBy: lastPlayedBy, spec: flightSpec(key, thrown.from, to, catchUp || (playingOut && thrown.dir !== "bottom"), reduceMotion, Platform.OS !== "web") };
     if (atRest) {
       setTrick((t) => playOnto(t, play));
       return;
@@ -769,6 +773,7 @@ export function usePileFlight({
     handOrigins,
     roomW,
     catchUp,
+    playingOut,
     awaitFlight,
     moment,
     drop,
