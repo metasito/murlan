@@ -331,3 +331,30 @@ test("the seat-elsewhere dialog shows its three buttons whole, in en, it and sq"
   }
   expect(found).toEqual([]);
 });
+
+test("a room whose column goes on past its fold fades into it, and the fade goes at the end", async ({ page, baseURL }) => {
+  test.setTimeout(2 * 60_000);
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("fade"));
+  await page.evaluate((key) => window.localStorage.setItem(key, "sq"), LOCALE_KEY);
+  await page.goto(`${baseURL!}/(online)`);
+  await page.getByRole("button", { name: sq["onlineLobby.createRoom"] }).click();
+  await page.waitForURL(/\/room/);
+  const fade = page.getByTestId("room-more-below");
+  const last = page.getByRole("radio", { name: chipName(sq[MATCH_LENGTH_TITLE[MATCH_LENGTHS.at(-1)!]]) });
+  await last.waitFor();
+  const toTheEnd = () =>
+    last.evaluate((el) => {
+      let scroller = el.parentElement;
+      while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+      scroller!.scrollTop = scroller!.scrollHeight;
+    });
+  for (const size of [{ width: 667, height: 375 }, { width: 1000, height: 420 }, { width: 390, height: 600 }]) {
+    await page.setViewportSize(size);
+    await expect(fade, `${size.width}x${size.height}: content cut at the fold with no fade`).toBeVisible();
+    await toTheEnd();
+    await expect(fade, `${size.width}x${size.height}: the fade covers the end`).toHaveCount(0);
+  }
+  await page.setViewportSize(DESKTOP);
+  await expect(fade, "nothing is below the fold on a desktop window").toHaveCount(0);
+});

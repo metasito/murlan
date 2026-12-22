@@ -42,6 +42,8 @@ import { DEFAULT_BOT_PERSONALITY, botBlurbKey } from "@/lib/game/botPersonalitie
 import type { BotPersonalityId } from "@/lib/game/botPersonalities";
 import { DifficultyLadder } from "@/components/DifficultyLadder";
 import { MENU_WIDE_MAX_W, MenuLayout } from "@/components/MenuLayout";
+import { BackdropFade } from "@/components/BackdropFade";
+import { useMoreBelow } from "@/components/useMoreBelow";
 import { MenuButton } from "@/components/MenuButton";
 import { Toggle } from "@/components/Toggle";
 import { RoomKindNote } from "@/components/RoomKindNote";
@@ -66,6 +68,7 @@ const COPIED_FOR_MS = 1200;
 export const BOTS_OFFERED_AFTER_MS = 30_000;
 
 const LANDSCAPE_LEFT_W = 240;
+const SCROLL_FADE_H = Spacing.lg;
 const LANDSCAPE_LEFT_ROOMY_W = 320;
 
 /** One second, as the countdown's step and as its ms-to-seconds divisor. */
@@ -351,6 +354,7 @@ export default function RoomScreen() {
 
   const isLandscape = useIsLandscape();
   const roomy = useOrientedWindow().width > MENU_WIDE_MAX_W;
+  const { hasMore, scroller } = useMoreBelow(SCROLL_FADE_H);
   // Read `finished` between the rounds of a running match too, so only a waiting room is a lobby.
   const underway = room !== null && room.status !== "waiting";
 
@@ -600,20 +604,23 @@ export default function RoomScreen() {
                 code card, mode pill, format picker and bot controls together
                 exceed the column, and without this they ran underneath the
                 start button instead of being reachable. */}
-            <ScrollView
-              style={roomy ? styles.landscapeLeftScrollRoomy : styles.landscapeLeftScroll}
-              contentContainerStyle={styles.landscapeLeftScrollContent}
-              showsVerticalScrollIndicator={false}
-            >
-              {connectionStatus}
-              {codeCard}
+            <View style={roomy ? styles.landscapeLeftScrollRoomy : styles.landscapeLeftScroll}>
+              <ScrollView
+                contentContainerStyle={styles.landscapeLeftScrollContent}
+                showsVerticalScrollIndicator={false}
+                {...scroller}
+              >
+                {connectionStatus}
+                {codeCard}
 
-              {modePill}
+                {modePill}
 
-              {formatControls}
-              {matchmakingControls}
-              {botFillControls}
-            </ScrollView>
+                {formatControls}
+                {matchmakingControls}
+                {botFillControls}
+              </ScrollView>
+              {hasMore && <BackdropFade testID="room-more-below" style={styles.scrollFade} />}
+            </View>
 
             <View style={styles.landscapeFooter}>
               {foot}
@@ -659,6 +666,7 @@ export default function RoomScreen() {
           style={styles.portraitBody}
           contentContainerStyle={styles.portraitScroll}
           showsVerticalScrollIndicator={false}
+          {...scroller}
         >
           {connectionStatus}
           {codeCard}
@@ -684,14 +692,7 @@ export default function RoomScreen() {
             />
           )}
         </ScrollView>
-        {/* The column ends at a pinned footer, and with no indicator a list cut
-            there reads as finished: the same fade `MenuLayout` draws. */}
-        <LinearGradient
-          colors={[Colors.bgClear, Colors.bg]}
-          style={styles.scrollFade}
-          pointerEvents="none"
-          {...a11yHidden()}
-        />
+        {hasMore && <BackdropFade testID="room-more-below" style={styles.scrollFade} />}
       </View>
 
       <View style={styles.footer}>{foot}</View>
@@ -855,7 +856,7 @@ const styles = StyleSheet.create({
 
   portraitBody: { flex: 1 },
   portraitScroll: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.md, paddingBottom: Spacing.lg, gap: Spacing.cosy },
-  scrollFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: Spacing.lg },
+  scrollFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: SCROLL_FADE_H },
   footer: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.sm, paddingBottom: Spacing.xs, gap: Spacing.xs },
   waiting: {
     flexDirection: "row",
