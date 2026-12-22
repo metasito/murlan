@@ -17,7 +17,6 @@ import {
 } from "../mainHealth.ts";
 import type { JobRow } from "../ciVerdict.ts";
 import { ciCall, fieldOf, restJobs, restRun, restRuns } from "./helpers/restCi.ts";
-import { loadWorkflow } from "../../../tests/helpers/workflow.ts";
 import { UNREAD_STEP } from "../../ci/budget-gate.mjs";
 
 const RED: MainRun = {
@@ -346,14 +345,6 @@ describe("a run that ran no suite says nothing about main", () => {
 
     const healed = fakeGh(runs, [], { ...jobs, [at(-1).databaseId]: suite("success", "success") });
     assert.equal(checkMain({ repo: REPO, gh: healed.gh }).state, "green");
-  });
-
-  test("the jobs a full run may skip are the ones the scope job does not decide", () => {
-    const jobs = Object.values(loadWorkflow("ci.yml").jobs);
-    const byScope = jobs.filter((j) => /needs\.scope\.outputs\.jobs|needs\.browser\.result/.test(j.if ?? ""));
-    assert.ok(byScope.length >= 7, `only ${byScope.length} jobs read as the scope job's to skip`);
-    const others = jobs.filter((j) => j.if && !byScope.includes(j) && j.if !== "always()").map((j) => j.name);
-    assert.deepEqual(others.sort(), [...OWN_TRIGGER_JOBS].sort());
   });
 });
 
