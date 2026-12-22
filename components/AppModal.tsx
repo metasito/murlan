@@ -63,6 +63,8 @@ export function AppModal({
             testID="modal-backdrop"
             style={StyleSheet.absoluteFill}
             onStartShouldSetResponder={() => true}
+            // react-native-web offers the press up to any scroll of the page under it, a layout shift's included.
+            onResponderTerminationRequest={() => false}
             onResponderRelease={onBackdropPress}
             {...a11yHidden()}
           />
