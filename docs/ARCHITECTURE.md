@@ -242,8 +242,8 @@ then the ones a player opened to anybody (`findQuickMatchCandidates`).
 **The server says whom a match counts for:** `rankedFor` on `room:state` and `game:match_state` lists
 the accounts the match counts for on the ladder (`server/game/ladderTerms.ts`). It is a list and not
 one answer for the room, because at one table a player whose opponents are all their friends plays for
-nothing while two strangers beside them do not. A lobby's is what a deal to the people seated now
-would count for, one player alone being still to be matched; once dealt it is the match's own terms.
+nothing while two strangers beside them do not. A lobby's is what a deal to the people in it
+would count for, each open seat taken as a stranger still to be matched; once dealt it is the match's own terms.
 The client shows it and derives nothing: the lobby's format pill, and the line in the rating's place on
 the match board of a quick match that did not count. Only the host's choice of bots, which reaches the
 server with `room:start`, changes the pill by itself. The field came with protocol 33; without it the
@@ -385,10 +385,10 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   A new season is a new row seeded from half the previous one's distance to 1000, so
   last season stays readable. Written per round with the stats, for a match that counts
   (`server/game/ladderTerms.ts`): a free-for-all quick match dealt with a person in every seat, each
-  but the opener seated by matchmaking. A seat taken by code, link or invite, or by matchmaking for a
-  player the room holds an invite for, sets `rooms.joined_by_code` with the seat (`claimRoomSeat`), and
-  nothing sets it back: no match dealt in that room counts from then on, whoever has left. Taking back
-  a seat already held is no new join. Friends whom matchmaking seats together exchange no points
+  but the opener seated by matchmaking. A seat taken by code, link or invite sets `rooms.joined_by_code`
+  with the seat (`claimRoomSeat`), and nothing sets it back: no match dealt in that room counts from then on, whoever has left. Taking back
+  a seat already held is no new join. A quick match cannot be hidden (`setVisibilityIntent`), so its
+  opener has no way to wait for a chosen partner. Friends whom matchmaking seats together exchange no points
   (`ratingDeltas`). What a match counts for, its
   friendships included, is settled when it is dealt (`server/game/ladderTerms.ts`), kept in the
   envelope and copied into each pending round, so a restore, a retry or a friendship ended meanwhile

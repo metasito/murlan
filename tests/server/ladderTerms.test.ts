@@ -103,6 +103,20 @@ describe("a match dealt for the first time", () => {
   });
 });
 
+describe("a match whose players are still being taken off the tables they watched", () => {
+  test("does not count when a seat goes to a bot meanwhile", async (t) => {
+    const { rt } = useTable(t);
+    const { instanceOf } = rt.peers;
+    rt.peers.instanceOf = async (userId) => {
+      await new Promise((resolve) => setImmediate(resolve));
+      delete (activeGames.get(ROOM)!.playerMap as Record<number, string>)[2];
+      return instanceOf(userId);
+    };
+    assert.deepEqual(await startMatchAction(rt, start()), { ok: true });
+    assert.equal(activeGames.get(ROOM)!.ladder, null);
+  });
+});
+
 describe("a match already dealt", () => {
   const seats = ["ana", "besi", "carl"].map((name) => ({ name, type: "human" as const }));
   const between = (over: Partial<OnlineGameState>) => {
@@ -168,9 +182,10 @@ describe("what the room is told", () => {
     return (await roomStatePayload(room(over), people(ids))).rankedFor;
   };
 
-  test("a lobby names the people it would count for as they sit now", async (t) => {
+  test("a lobby counts for everyone while a stranger can still sit, and full for those with one to play", async (t) => {
     assert.deepEqual(await lobby(t, {}, ["ana"]), ["ana"]);
-    assert.deepEqual(await lobby(t, {}, ["ana", "carl"], async () => FRIENDS), []);
+    assert.deepEqual(await lobby(t, {}, ["ana", "carl"], async () => FRIENDS), ["ana", "carl"]);
+    assert.deepEqual(await lobby(t, { maxPlayers: 2 }, ["ana", "carl"], async () => FRIENDS), []);
     assert.deepEqual(await lobby(t, {}, ["ana", "besi", "carl"], async () => FRIENDS), ["ana", "besi", "carl"]);
     for (const over of [{ autoStart: false }, { joinedByCode: true }, { gameMode: "teams" as const }])
       assert.deepEqual(await lobby(t, over, ["ana", "besi"]), [], JSON.stringify(over));
@@ -178,7 +193,7 @@ describe("what the room is told", () => {
 
   test("a lobby whose friendships cannot be read promises nothing", async (t) => {
     const logged = t.mock.method(logger, "error", () => {});
-    assert.deepEqual(await lobby(t, {}, ["ana", "besi"], async () => { throw new Error("db down"); }), []);
+    assert.deepEqual(await lobby(t, { maxPlayers: 2 }, ["ana", "besi"], async () => { throw new Error("db down"); }), []);
     assert.equal(logged.mock.callCount(), 1);
   });
 

@@ -36,8 +36,8 @@ export function FriendRecord({ friend }: { friend: { id: string; username: strin
     );
 
   const sides = [
-    { name: t("gameShared.you"), rounds: data.won, ahead: data.won >= data.lost },
-    { name: friend.username, rounds: data.lost, ahead: data.lost >= data.won },
+    { key: "you", name: t("gameShared.you"), rounds: data.won, ahead: data.won >= data.lost },
+    { key: "friend", name: friend.username, rounds: data.lost, ahead: data.lost >= data.won },
   ];
   return (
     <>
@@ -48,7 +48,7 @@ export function FriendRecord({ friend }: { friend: { id: string; username: strin
         {...a11yGroup(sides.map((side) => `${side.name} ${side.rounds}`).join(", "))}
       >
         {sides.map((side) => (
-          <View key={side.name} style={styles.side} {...a11yHidden()}>
+          <View key={side.key} style={styles.side} {...a11yHidden()}>
             <Text style={styles.name} numberOfLines={1}>{side.name}</Text>
             <Text style={[styles.rounds, side.ahead && styles.ahead]}>{side.rounds}</Text>
           </View>

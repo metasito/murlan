@@ -241,7 +241,8 @@ export async function rejoinRoomIntent(port: LobbyPort, { code }: z.infer<typeof
 
 // Making a room visible to strangers is the host's act and nobody else's, so
 // the seat that asked is checked against the row rather than against whatever
-// the client believes about who is hosting.
+// the client believes about who is hosting. A quick match has nobody with that say:
+// hidden until a chosen partner is ready, it would let its opener pick whom it matches.
 export async function setVisibilityIntent(
   port: LobbyPort,
   roomId: string | null,
@@ -251,7 +252,7 @@ export async function setVisibilityIntent(
 
   const room = await port.store.getRoomById(roomId);
   if (!room) return refuse("ROOM_NOT_FOUND");
-  if (room.hostUserId !== port.userId) return refuse("NOT_HOST");
+  if (room.autoStart || room.hostUserId !== port.userId) return refuse("NOT_HOST");
   if (room.status !== "waiting") return refuse("GAME_ALREADY_STARTED");
 
   await port.store.updateRoomVisibility(roomId, visibility);

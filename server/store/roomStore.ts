@@ -334,9 +334,7 @@ export const roomStore = {
    * the lock; so is its block check, which two blocked players arriving together
    * would otherwise both pass.
    *
-   * Any other claim marks the room `joinedByCode`, and so does matchmaking for a
-   * player it holds an invite for: a hold keeps strangers out, which would make a
-   * friend's landing there certain.
+   * Any other claim marks the room `joinedByCode`.
    */
   async claimRoomSeat(
     roomId: string,
@@ -385,8 +383,7 @@ export const roomStore = {
       if (seatIndex === null) return { ok: false, reason: "held" };
 
       await tx.insert(roomPlayers).values({ roomId, userId, seatIndex });
-      const byCode = !matchmaking || invites.some((i) => i.inviteeId === userId);
-      const [marked] = byCode && !room.joinedByCode
+      const [marked] = !matchmaking && !room.joinedByCode
         ? await tx.update(rooms).set({ joinedByCode: true }).where(eq(rooms.id, roomId)).returning()
         : [room];
       return { ok: true, seatIndex, room: marked!, released: await seat.releaseOthers() };
