@@ -10,7 +10,7 @@ import { CONTENT_HASHED } from "./staticPaths.ts";
  * to `express.static` with no header changed. `compression()` leaves an encoded response alone.
  */
 export function servePrecompressed(distPath: string): RequestHandler {
-  return (req: Request, res: Response, next: NextFunction) => {
+  return function precompressed(req: Request, res: Response, next: NextFunction) {
     if ((req.method !== "GET" && req.method !== "HEAD") || !CONTENT_HASHED.test(path.posix.basename(req.path))) return next();
     res.vary("Accept-Encoding");
     const encoding = pickEncoding(req);
