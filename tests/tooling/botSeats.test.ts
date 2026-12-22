@@ -55,7 +55,6 @@ const ONE_SEAT_REFERENCES: Record<string, number> = {
   "helpers/bot.ts": 2,
   "helpers/motionPath.ts": 1,
   "helpers/offlineRound.ts": 3,
-  "hudClearsSeats.spec.ts": 2,
   "iconGlyphs.spec.ts": 2,
   "offlineMatch.spec.ts": 2,
   "online.spec.ts": 2,

@@ -3,15 +3,17 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { drawnShortEdge } from "../cardFaceModel.ts";
+import { drawnShortEdge, tableFontSize } from "../cardFaceModel.ts";
 import { CHIP_H } from "../seatLayout.ts";
 import type { TableFrame } from "../tableFrame.ts";
 import { MOCKUP_STAGE_H, mockupPx } from "./noticeModel.ts";
-import { FontSize, Tracking } from "../../lib/tokens.ts";
+import { faceWordsWidth, type NoticeLocale, type Pricing } from "./noticeWidth.ts";
+import { FontSize, TABLE_FONT_SCALE_MAX, Tracking } from "../../lib/tokens.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
+import type { TranslationKey } from "../../shared/i18n.ts";
 
 const REST_W = 124;
-/** Added to a grown pill: react-native-web rounds each of the row's three measured words to a whole point. */
+/** Added to a grown pill, whose three words are each taken to a whole point: react-native-web measures them so. */
 const MEASURE_ROUNDING = 1.5;
 const OPEN_W = 236;
 /** How far `roundOpen`'s back-out takes the panel past its width, as a share of its growth, and the air it keeps at that. */
@@ -79,9 +81,29 @@ export function pillAnchorFor(frame: TableFrame, windowWidth: number, scale: num
 /** How wide the closed pill's words are drawn, in points: a score's three, or the title where the viewer holds no seat. */
 export type PillWords = Partial<Record<"you" | "total" | "place" | "title", number>>;
 
+/** The closed pill's words priced before they are drawn, in a table of `unit` under this OS font scale; `score` is null where the viewer holds no seat. */
+export function pricedWords(
+  unit: number,
+  locale: NoticeLocale,
+  t: (key: TranslationKey) => string,
+  score: { total: number; target: number; place: string } | null,
+  osFontScale = 1,
+  pricing: Pricing = "linear"
+): PillWords {
+  const grown = Math.min(osFontScale, TABLE_FONT_SCALE_MAX);
+  const width = (face: "regular" | "bold", size: number, words: string, tracking = 0) =>
+    faceWordsWidth(face, { size: tableFontSize(size, unit) * grown, tracking: tracking * unit * grown, upper: false }, locale, words, pricing);
+  if (score === null) return { title: width("regular", FontSize.xs, t("scorePill.standings"), CHIP_PX.tracking) };
+  return {
+    you: width("regular", FontSize.xs, t("scorePill.you"), CHIP_PX.tracking),
+    total: width("bold", FontSize.sm, String(score.total)) + width("regular", FontSize.xs, `/${score.target}`),
+    place: width("bold", FontSize.xs, score.place) + 2 * CHIP_PX.badgePadH * unit,
+  };
+}
+
 /** The pill at rest around its words: the mockup's width until they need more. */
 export function pillAround(pill: PillAnchor, drawn: PillWords): PillAnchor {
-  const words = Object.values(drawn);
+  const words = Object.values(drawn).map(Math.round);
   const { padH, icon } = CHIP_PX;
   const { between, chevW } = HEADER_PX;
   const rules = drawn.title === undefined ? 1 : 0;

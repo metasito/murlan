@@ -8,6 +8,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  PixelRatio,
   View,
   StyleSheet,
   type AccessibilityProps,
@@ -62,8 +63,9 @@ import { TableAnnouncer } from "@/components/table/tableAnnouncer";
 import { ScorePill } from "@/components/table/scorePill";
 import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoard";
 import { matchDim } from "@/lib/timeline/matchEnding";
+import { positionLabel } from "@/lib/placement";
 import { roundRowScale } from "@/components/table/noticeWidth";
-import { pillFit, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
+import { pillFit, pricedWords, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
 import { matchBoardFor, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
 import { HudComboPill, PileNote, WindowTurnChip } from "@/components/table/notices/hud";
@@ -357,8 +359,6 @@ export function GameTable({
   const { chips, rail, buttons } = layout;
   const [chipWidths, setChipWidths] = useState<ChipWidths>({ combo: 0, turn: 0, score: {} });
   const measureScore = useCallback((word: keyof PillWords, width: number) => setChipWidths((w) => (w.score[word] === width ? w : { ...w, score: { ...w.score, [word]: width } })), []);
-  const hud = React.useMemo(() => layout.chipRow(chipWidths), [layout, chipWidths]);
-  const liveFit = pillFit(hud.score, hud.turn);
   // What the player sees of a hand card, and how tall PASSA and GIOCA are —
   // the row reads as one band even though only the cards are cropped.
   const actionBtn = buttons.gioca.w;
@@ -535,8 +535,7 @@ export function GameTable({
       finishingOrder: gameState.finishingOrder,
       viewerId: sideId,
     });
-  const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
-  const pillAnchor = { ...hud.score, rows: pillRows };
+  const matchOnTable = gameState.roundOver && matchOver && matchActions !== undefined;
   const matchBoard =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({
@@ -548,6 +547,18 @@ export function GameTable({
           t,
         })
       : null;
+  const pillDrawn = pillStandings !== undefined && (!matchScore?.single || matchOnTable);
+  const { total, place } = pillStandings?.mine ?? {};
+  const target = matchScore?.target;
+  const fontScale = PixelRatio.getFontScale();
+  const hud = React.useMemo(() => {
+    const score = total === undefined || place === undefined || target === undefined ? null : { total, target, place: positionLabel(place, t) };
+    const priced = pillDrawn ? pricedWords(layout.pill.unit, locale, t, score, fontScale) : {};
+    return layout.chipRow({ ...chipWidths, score: { ...priced, ...chipWidths.score } });
+  }, [layout, chipWidths, pillDrawn, total, target, place, locale, t, fontScale]);
+  const liveFit = pillFit(hud.score, hud.turn);
+  const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
+  const pillAnchor = { ...hud.score, rows: pillRows };
 
   const dealFresh = roundUnplayed(gameState);
   const deal = useDeal({
@@ -725,7 +736,6 @@ export function GameTable({
   const winnerSeat = players.findIndex((p) => p.id === winnerId);
   const winnerDir = winnerSeat < 0 ? null : seatDirection(winnerSeat, viewerSeat, players.length);
   const lampToWinner = winnerDir !== null && (shown === "lost" || shown === "neutral");
-  const matchOnTable = gameState.roundOver && matchOver && matchActions !== undefined;
   const matchEnding = useRoundEnding({
     ended: matchOnTable,
     landed,
@@ -1088,7 +1098,7 @@ export function GameTable({
           </A11yVeil>
         </Animated.View>
 
-        {pillStandings && matchScore && (!matchScore.single || matchOnTable) && (
+        {pillDrawn && pillStandings && matchScore && (
           <Animated.View {...behindVeil} testID="score-pill-layer" pointerEvents="box-none" style={[styles.pillLayer, greyStyle]}>
             {matchOnTable && (
               <Animated.View testID="match-dim" pointerEvents="none" style={[styles.matchDim, dimStyle]} />
