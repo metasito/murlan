@@ -17,6 +17,7 @@ import {
   lobbyGraceMs,
   pending,
   usersInLobbyGrace,
+  seatKey,
 } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
@@ -311,8 +312,8 @@ describe("a restore with one player present and one away", () => {
     useMemoryTableStores(t, { rows: [[ROOM, row]] });
 
     assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
-    assert.ok(pending("disconnect", "besi"));
-    assert.ok(!pending("disconnect", "ana"), "ana is online and was given 60 s to come back anyway");
+    assert.ok(pending("disconnect", seatKey(ROOM, "besi")));
+    assert.ok(!pending("disconnect", seatKey(ROOM, "ana")), "ana is online and was given 60 s to come back anyway");
   });
 });
 
@@ -343,7 +344,7 @@ describe("a seatLost that arrives after its player is back", () => {
       await applyOrForward(rt, { kind: "seatLost", roomId: ROOM, userId: "besi" });
 
       assert.ok(!emitted.some((e) => e.event === "game:player_disconnected"));
-      assert.ok(!pending("disconnect", "besi"), "a disconnect grace no reconnect will clear");
+      assert.ok(!pending("disconnect", seatKey(ROOM, "besi")), "a disconnect grace no reconnect will clear");
       assert.deepEqual(usersInLobbyGrace(ROOM), []);
     });
   }

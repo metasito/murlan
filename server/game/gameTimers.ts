@@ -8,8 +8,8 @@ import { clock, now } from "../http/clock.ts";
 import type { TurnClock, VoteState } from "../../shared/protocol.ts";
 
 /**
- * Keys: `afk` and `lobbyGrace` are `roomId:userId` (`seatKey`), `bot`,
- * `autoStart` and `voteDeadline` are the room id, `disconnect` is the user id.
+ * Keys: `afk`, `disconnect` and `lobbyGrace` are `roomId:userId` (`seatKey`); `bot`,
+ * `autoStart` and `voteDeadline` are the room id.
  */
 export const TIMER_KINDS = ["afk", "disconnect", "lobbyGrace", "bot", "autoStart", "voteDeadline"] as const;
 export type TimerKind = (typeof TIMER_KINDS)[number];
@@ -167,7 +167,7 @@ export function voteDeadlineOf(deadlineMs: number): Required<Pick<VoteState, "de
   return { deadlineMs, remainingMs: msUntil(deadlineMs) };
 }
 
-/** Keyed per room, so one account can hold a seat in only one lobby. */
+/** Keyed per room as well as per account: a grace at one table says nothing of a seat at another. */
 export function seatKey(roomId: string, userId: string): string {
   return `${roomId}:${userId}`;
 }
@@ -217,19 +217,17 @@ export function clearLobbyGrace(roomId: string, userId: string): boolean {
  * is back, not that they have taken their turn, and re-arming the clock on
  * every rejoin lets a client loop hold a table open indefinitely.
  */
-export function clearDisconnectGrace(userId: string): boolean {
-  return clear("disconnect", userId);
+export function clearDisconnectGrace(roomId: string, userId: string): boolean {
+  return clear("disconnect", seatKey(roomId, userId));
 }
 
-export function clearAllTimersForUser(userId: string, roomId?: string) {
-  clearDisconnectGrace(userId);
-  if (roomId) {
-    clearAfkTimer(roomId, userId);
-    clearLobbyGrace(roomId, userId);
-  }
+export function clearAllTimersForUser(userId: string, roomId: string) {
+  clearDisconnectGrace(roomId, userId);
+  clearAfkTimer(roomId, userId);
+  clearLobbyGrace(roomId, userId);
 }
 
 /** Cancels the grace timers of everyone seated in this room. */
 export function clearRoomDisconnectTimers(game: OnlineGameState) {
-  for (const uid of Object.values(game.playerMap)) clearDisconnectGrace(uid);
+  for (const uid of Object.values(game.playerMap)) clearDisconnectGrace(game.roomId, uid);
 }

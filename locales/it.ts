@@ -71,6 +71,7 @@ export const it: Record<keyof typeof en, string> = {
   "server.GAME_ALREADY_STARTED": "Partita già iniziata",
   "server.ROOM_FULL": "Stanza piena",
   "server.SEAT_HELD": "Ogni posto libero è riservato a un amico",
+  "server.SEATED_ELSEWHERE": "Hai ancora un posto a un altro tavolo",
   "server.ALREADY_IN_ROOM": "Sei già nella stanza",
   "server.NOT_IN_ROOM": "Non sei in questa stanza",
   "server.NOT_HOST": "Solo l'host può cambiare questa impostazione",
@@ -510,6 +511,9 @@ export const it: Record<keyof typeof en, string> = {
   "onlineGame.quitConfirmTitle": "Lasciare la partita?",
   "onlineGame.quitConfirmBody": "Vuoi davvero lasciare la partita in corso?",
   "onlineGame.quitConfirmConfirm": "Lascia",
+  "onlineGame.seatElsewhereTitle": "Hai ancora un posto",
+  "onlineGame.seatElsewhereBody": "La tua partita a un altro tavolo è ancora in corso. Torna a giocarla, oppure lasciala per sempre prima di prendere un nuovo posto.",
+  "onlineGame.seatElsewhereLeave": "Lascia quella partita",
 
   // ----------------------------------------------------------------- replay.*
   "replay.title": "Replay",

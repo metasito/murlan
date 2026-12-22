@@ -284,7 +284,7 @@ const MOVED_TO_MENU_BUTTON: [string, string, number][] = [
   ["app/index.tsx", "HomeSignIn", 1],
   ["app/index.tsx", "HomeInviteCard", 1],
   ["components/FormField.tsx", "FormLink", 1],
-  ["components/ConfirmDialog.tsx", "ConfirmDialog", 2],
+  ["components/ConfirmDialog.tsx", "ConfirmDialog", 3],
 ];
 
 /** The source of `name`, from its declaration to the next top-level function. */

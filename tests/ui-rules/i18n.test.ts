@@ -622,7 +622,7 @@ describe("translate() produces the expected output per locale", () => {
     const codes = new Set(entries.map((m) => m[1]));
     assert.deepEqual(
       [...codes].sort(),
-      ["GAME_NOT_FOUND", "GAME_NO_LONGER_VALID", "INVALID_PAYLOAD", "RATE_LIMITED", "SEAT_RELEASED", "SERVER_ERROR", "TABLE_UNREACHABLE", "UNAUTHORIZED"]
+      ["GAME_NOT_FOUND", "GAME_NO_LONGER_VALID", "INVALID_PAYLOAD", "RATE_LIMITED", "SEATED_ELSEWHERE", "SEAT_RELEASED", "SERVER_ERROR", "TABLE_UNREACHABLE", "UNAUTHORIZED"]
     );
     for (const locale of ["it", "en", "sq"] as const) {
       const rendered = [...codes].map((code) =>

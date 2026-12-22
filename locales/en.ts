@@ -78,6 +78,7 @@ export const en = {
   "server.GAME_ALREADY_STARTED": "Match already started",
   "server.ROOM_FULL": "Room full",
   "server.SEAT_HELD": "Every free seat is being held for a friend",
+  "server.SEATED_ELSEWHERE": "You still have a seat at another table",
   "server.ALREADY_IN_ROOM": "You're already in the room",
   "server.NOT_IN_ROOM": "You're not in this room",
   "server.NOT_HOST": "Only the host can change this",
@@ -516,6 +517,9 @@ export const en = {
   "onlineGame.quitConfirmTitle": "Leave the match?",
   "onlineGame.quitConfirmBody": "Do you want to leave the match in progress?",
   "onlineGame.quitConfirmConfirm": "Leave",
+  "onlineGame.seatElsewhereTitle": "You still have a seat",
+  "onlineGame.seatElsewhereBody": "Your match at another table is still running. Go back to it, or leave it for good before you take a new seat.",
+  "onlineGame.seatElsewhereLeave": "Leave that match",
 
   // ----------------------------------------------------------------- replay.*
   "replay.title": "Replay",

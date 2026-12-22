@@ -176,5 +176,6 @@ export type TableRoomPort = Pick<
   | "releaseSeat"
   | "restoreSeat"
   | "upsertRoomPlayer"
+  | "reclaimRoomSeat"
   | "closeForStart"
 >;
