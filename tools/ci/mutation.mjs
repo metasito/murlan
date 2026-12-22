@@ -101,12 +101,13 @@ const code = (text) => (text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``
 const isTested = (m) => DETECTED.includes(m.status) || m.status === "Survived";
 
 /**
- * How many mutants a shard holds when it tested none of them, 0 when it measured.
+ * What a shard that measured nothing has to say, null when it measured. No mutants at all is the same
+ * failure: `shards` starts none empty.
  * @param {{ files: Record<string, { mutants: Mutant[] }> }} report
  */
-export function untestedIn(report) {
+export function unmeasured(report) {
   const held = Object.values(report.files).flatMap((f) => f.mutants);
-  return held.some(isTested) ? 0 : held.length;
+  return held.some(isTested) ? null : `${held.length} mutants, none tested`;
 }
 
 /**
@@ -119,8 +120,8 @@ export function summarize(reports, expected, runUrl = "") {
   const reported = new Set(reports.map((r) => r.slug));
   const errors = expected.filter((s) => !reported.has(s.slug)).map((s) => `\`${s.mutate}\`: no report — its shard failed before Stryker wrote one.`);
   for (const { slug, report } of reports) {
-    const untested = untestedIn(report);
-    if (untested > 0) errors.push(`\`${expected.find((s) => s.slug === slug)?.mutate ?? slug}\`: ${untested} mutants, none tested.`);
+    const nothing = unmeasured(report);
+    if (nothing) errors.push(`\`${expected.find((s) => s.slug === slug)?.mutate ?? slug}\`: ${nothing}.`);
   }
   /** @type {Record<string, Mutant[]>} */
   const files = {};
@@ -175,9 +176,9 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
     if (matrix.length === 0) throw new Error(`no mutant in ${MUTATE.join(", ")}`);
     process.stdout.write(JSON.stringify(matrix));
   } else if (command === "measured" && dir) {
-    const untested = untestedIn(JSON.parse(readFileSync(dir, "utf8")));
-    if (untested > 0) {
-      console.error(`${untested} mutants, none tested: no test file in stryker.config.mjs runs these lines.`);
+    const nothing = unmeasured(JSON.parse(readFileSync(dir, "utf8")));
+    if (nothing) {
+      console.error(`${nothing}: no test file in stryker.config.mjs runs these lines, or Stryker found nothing to mutate.`);
       process.exitCode = 1;
     }
   } else if (command === "report" && dir && out) {

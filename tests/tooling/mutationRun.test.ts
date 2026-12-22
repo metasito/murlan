@@ -144,6 +144,17 @@ test("a shard that holds mutants but tested none is an error, though the rest of
   assert.doesNotMatch(markdown, new RegExp(`\`${movesFile}:1-19\`: `));
 });
 
+test("a shard whose report holds no mutant is an error: no shard is started empty", () => {
+  for (const files of [{}, { [rulesFile]: { mutants: [] } }]) {
+    const { markdown, ok } = summarize(
+      [reportOf("a", movesFile, [mutant("Killed", 4)]), { slug: "b", report: { files } }],
+      [shard(movesFile, 1, 19, "a"), shard(rulesFile, 1, 40, "b")],
+    );
+    assert.equal(ok, false);
+    assert.match(markdown, new RegExp(`\`${rulesFile}:1-40\`: 0 mutants, none tested`));
+  }
+});
+
 test("a shard with no report fails the run and is named", () => {
   const { markdown, ok } = summarize([reportOf("a", movesFile, [mutant("Killed", 4)])], [shard(movesFile, 1, 10, "a"), shard(movesFile, 11, 19, "b")]);
   assert.equal(ok, false);
@@ -228,6 +239,9 @@ test("a shard that tested none of its mutants fails its own job, and one that te
     const empty = measured("NoCoverage", "NoCoverage", "RuntimeError");
     assert.equal(empty.status, 1);
     assert.match(empty.stderr, /3 mutants, none tested/);
+    assert.equal(measured().status, 1);
+    writeFileSync(file, JSON.stringify({ files: {} }));
+    assert.equal(spawnSync(process.execPath, [path.join(repoRoot, "tools", "ci", "mutation.mjs"), "measured", file]).status, 1);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
