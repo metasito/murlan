@@ -598,7 +598,7 @@ export default function RoomScreen() {
                 code card, mode pill, format picker and bot controls together
                 exceed the column, and without this they ran underneath the
                 start button instead of being reachable. */}
-            <View style={roomy ? styles.landscapeLeftScrollRoomy : styles.landscapeLeftScroll}>
+            <View style={styles.landscapeLeftScroll}>
               <ScrollView
                 contentContainerStyle={styles.landscapeLeftScrollContent}
                 showsVerticalScrollIndicator={false}
@@ -766,8 +766,6 @@ const styles = StyleSheet.create({
   },
   landscapeLeftRoomy: { width: LANDSCAPE_LEFT_ROOMY_W },
   landscapeLeftScroll: { flex: 1 },
-  // As tall as what it holds, so what the room waits for sits under it and not at the foot of a tall window.
-  landscapeLeftScrollRoomy: { flexGrow: 0, flexShrink: 1, marginBottom: Spacing.sm },
   landscapeLeftScrollContent: { gap: Spacing.sm },
   landscapeDivider: {
     width: 1,
