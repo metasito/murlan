@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { blankComments } from "../helpers/sourceScan.ts";
-import { EXTRA_TESTS, SCANS, TEST_DIRS, testFiles } from "../../stryker.config.mjs";
+import config, { EXTRA_TESTS, SCANS, TEST_DIRS, testFiles } from "../../stryker.config.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 
@@ -55,6 +55,27 @@ test("every scan in the run's test directories is kept out", () => {
     all.filter((file) => scans(read(file)) && !SCANS.includes(file)),
     [],
     "a scan in the run fails the dry run or kills a mutant by reading it",
+  );
+});
+
+const PATH_CALL = /\b(?:join|resolve|URL|readFileSync|readdirSync|existsSync|readFile|readdir)\([^)]*/g;
+
+/** The directories of `leftOut` (stryker's root-anchored ignorePatterns) that `source` names in a path. */
+function namesLeftOut(source: string, leftOut: string[]): string[] {
+  const paths = [...blankComments(source).matchAll(PATH_CALL)].map(([call]) => call);
+  return leftOut.filter((dir) => paths.some((call) => new RegExp(`["'\`](?:\\.{1,2}/)*${dir.slice(1)}(?:/[^"'\`]*)?["'\`]`).test(call)));
+}
+
+test("no test in the run reads a directory the sandbox leaves out", () => {
+  const leftOut = config.ignorePatterns;
+  assert.ok(leftOut.length >= 1 && leftOut.every((dir) => /^\/[\w-]+$/.test(dir)), `not top-level directories: ${leftOut.join(", ")}`);
+  assert.deepEqual(namesLeftOut('readdirSync(path.join(root, "assets"));', ["/assets", "/ios"]), ["/assets"]);
+  assert.deepEqual(namesLeftOut('new URL("../../assets/icon.png", import.meta.url);', ["/assets"]), ["/assets"]);
+  assert.deepEqual(namesLeftOut('unmatchedKind("/assets/icon.png");', ["/assets"]), []);
+  assert.deepEqual(
+    testFiles.flatMap((file) => namesLeftOut(read(file), leftOut).map((dir) => `${file} reads ${dir}`)),
+    [],
+    "the file fails the dry run, and with it every shard: take the directory out of ignorePatterns",
   );
 });
 
