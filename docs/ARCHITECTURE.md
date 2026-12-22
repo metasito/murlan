@@ -266,6 +266,9 @@ room, and a server that sends none reads as a hosted room.
   ask: the client never learns when the server's grace began. A spent run, refused or unanswered, keeps the seat's
   handles and shows a notice that stays until it is pressed, and the press asks again. A seat
   reclaim in flight goes back to its reclaim button, and the press reclaims it.
+- The results of a finished match hold a seat too, which a vote for another match needs, so a client
+  showing its own asks on every reconnect. A verdict there takes nothing off the screen: there is no
+  match to lose, and the results stay until the player leaves them.
 
 **One account, one seat.** Every seat claim (create, join, quick match, a lobby rejoin, a reclaim)
 settles it in its own transaction, under the account's row lock (`lockForOnlySeat`,
