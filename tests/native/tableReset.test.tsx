@@ -37,7 +37,7 @@ function dataOf(value: OnlineGameContextValue) {
 /** A table played through a round: every field the table owns holds something. */
 async function playARound() {
   const dealt = state({ players: [seat(0, [], { id: 'player_0', name: 'Ana' }), seat(1, [], { id: 'player_1', name: 'Besi' })], openingCard: null, playedRanks: aThreePlayed() });
-  await live.deliver('room:state', room({ roomId: 'R1', code: 'ABCD', hostUserId: userId, status: 'in_progress', maxPlayers: 2, players: seated() }));
+  await live.deliver('room:state', room({ roomId: 'R1', code: 'ABCDEF', hostUserId: userId, status: 'in_progress', maxPlayers: 2, players: seated() }));
   await live.deliver('game:state', wire(dealt, 0, { turnDeadlineMs: 1000, turnRemainingMs: 30_000 }), () => {});
   await live.deliver('game:notification', {
     type: 'afk',
@@ -111,15 +111,15 @@ describe('a room code', () => {
     const { result, unmount } = await mount();
 
     await act(async () => {
-      result.current.joinRoom(' abcd ');
-      result.current.spectateRoom('xy9z');
+      result.current.joinRoom(' abcdef ');
+      result.current.spectateRoom('xy9zab');
       result.current.joinRoom('ab');
       result.current.spectateRoom('no way!');
     });
 
     expect(emitted().filter((e) => e.event === 'room:join' || e.event === 'room:spectate')).toEqual([
-      { event: 'room:join', payload: expect.objectContaining({ code: 'ABCD' }) },
-      { event: 'room:spectate', payload: expect.objectContaining({ code: 'XY9Z' }) },
+      { event: 'room:join', payload: expect.objectContaining({ code: 'ABCDEF' }) },
+      { event: 'room:spectate', payload: expect.objectContaining({ code: 'XY9ZAB' }) },
     ]);
     await unmount();
   });
@@ -130,10 +130,10 @@ describe('the listener effect', () => {
     const { result, unmount } = await mount();
 
     await playARound();
-    await act(async () => result.current.spectateRoom('ABCD'));
+    await act(async () => result.current.spectateRoom('ABCDEF'));
     await act(async () => result.current.leaveRoom());
     await act(async () => {
-      void result.current.joinRoom('ABCD');
+      void result.current.joinRoom('ABCDEF');
     });
     await live.deliver('game:rejoin_failed', { roomId: 'R1', code: 'GAME_NOT_FOUND', message: 'Game not found' });
 
@@ -150,13 +150,13 @@ describe('the listener effect', () => {
 
 describe('a room:error while a lobby rejoin is outstanding', () => {
   async function inALobbyRejoining(result: { current: OnlineGameContextValue }) {
-    await live.deliver('room:state', room({ roomId: 'R1', code: 'ABCD', hostUserId: userId, maxPlayers: 2, players: seated() }));
+    await live.deliver('room:state', room({ roomId: 'R1', code: 'ABCDEF', hostUserId: userId, maxPlayers: 2, players: seated() }));
     await live.deliver('game:match_state', { target: 41, length: 'match', roundsPlayed: 1, scores: { player_0: 5 } });
     await act(async () => {
       live.drop('transport close');
       live.open();
     });
-    expect(emitted()).toContainEqual({ event: 'room:rejoin', payload: expect.objectContaining({ code: 'ABCD' }) });
+    expect(emitted()).toContainEqual({ event: 'room:rejoin', payload: expect.objectContaining({ code: 'ABCDEF' }) });
     expect(result.current.matchState.target).toBe(41);
   }
 
@@ -179,7 +179,7 @@ describe('a room:error while a lobby rejoin is outstanding', () => {
     const { result, unmount } = await mount();
     await inALobbyRejoining(result);
     await act(async () => {
-      void result.current.joinRoom('WXYZ');
+      void result.current.joinRoom('WXYZAB');
     });
     const { error: _before, ...before } = dataOf(result.current);
 

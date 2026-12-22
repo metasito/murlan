@@ -30,7 +30,7 @@ const OnlineGameScreen = (require('@/app/(online)/game') as { default: React.Com
 // bounce off the screen either.
 function Spectating() {
   const { spectateRoom } = useOnlineRoom();
-  useEffect(() => spectateRoom('ABCD'), [spectateRoom]);
+  useEffect(() => spectateRoom('ABCDEF'), [spectateRoom]);
   return null;
 }
 

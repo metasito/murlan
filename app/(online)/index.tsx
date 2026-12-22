@@ -34,6 +34,7 @@ import { A11yStatus, a11yHidden, useA11yHint } from "@/lib/a11y";
 import { AppModal } from "@/components/AppModal";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { joinCode as roomCodeOf } from "@/lib/deepLink";
+import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 
 export default function OnlineLobbyScreen() {
   const { t } = useTranslation();
@@ -281,12 +282,11 @@ export default function OnlineLobbyScreen() {
               <TextInput
                 style={[styles.codeInput, isLandscape && styles.codeInputLandscape]}
                 value={joinCode}
-                onChangeText={(v) => setJoinCode(v.toUpperCase())}
+                onChangeText={(v) => setJoinCode(v.trim().toUpperCase().slice(0, ROOM_CODE_LENGTH))}
                 placeholder={t("onlineLobby.roomCodePlaceholder")}
                 placeholderTextColor={Colors.textMuted}
                 autoCapitalize="characters"
                 autoFocus={true}
-                maxLength={8}
                 accessibilityLabel={t("onlineLobby.roomCodeA11yLabel")}
                 {...roomCodeHint.props}
               />
