@@ -19,7 +19,6 @@ describe("what a replay seat names", { skip: hasDatabase() ? false : skipMessage
     const { user: stayer, cookie } = await register(server, `${tag}_stayer`);
     const { user: leaver, cookie: leaverCookie } = await register(server, `${tag}_leaver`);
     await recordRound([], "free_for_all", new Date(), {
-      roomId: `room-${tag}`,
       seats: [
         { seatIndex: 0, userId: stayer.id, vacatedBy: null, name: stayer.username },
         { seatIndex: 1, userId: null, vacatedBy: leaver.id, name: leaver.username },

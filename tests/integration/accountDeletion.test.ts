@@ -1,31 +1,18 @@
 // tests/integration/accountDeletion.test.ts — deleting an account costs the same at any table size:
 // every lookup it makes, its own and its foreign keys' cascades, is served by an index, its
 // replay erasure is a fixed number of statements, and the log purge runs after it commits.
-import { test, before, after, describe, type TestContext } from "node:test";
+import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
-import pg from "pg";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
 import { eventually, register } from "../helpers/client.ts";
+import { indexNodes, recordStatements, type Statement } from "../helpers/statements.ts";
 import { recordRound } from "../helpers/recordRound.ts";
 import { deleteUser } from "../../server/http/deleteAccount.ts";
 import { db, pool } from "../../server/store/db.ts";
 import type { ReplaySeat } from "../../lib/game/replay.ts";
-
-type Statement = { client: pg.Client; text: string; values: unknown[] };
-
-function recordStatements(t: TestContext): Statement[] {
-  const seen: Statement[] = [];
-  const original = pg.Client.prototype.query as (...args: unknown[]) => unknown;
-  t.mock.method(pg.Client.prototype, "query", function (this: pg.Client, ...args: unknown[]) {
-    const [q, v] = args as [string | { text?: string; values?: unknown[] }, unknown];
-    const text = typeof q === "string" ? q : (q?.text ?? "");
-    seen.push({ client: this, text, values: Array.isArray(v) ? v : typeof q === "string" ? [] : (q?.values ?? []) });
-    return original.apply(this, args);
-  });
-  return seen;
-}
+import { idFor } from "../helpers/idFor.ts";
 
 /** What the delete's transaction sent, between its BEGIN and its COMMIT. */
 function insideTransaction(seen: Statement[]): Statement[] {
@@ -37,15 +24,7 @@ function insideTransaction(seen: Statement[]): Statement[] {
   return seen.slice(begin + 1, commit).filter((s) => s.client === client);
 }
 
-function indexesUsed(plan: unknown): string[] {
-  if (Array.isArray(plan)) return plan.flatMap(indexesUsed);
-  if (!plan || typeof plan !== "object") return [];
-  const node = plan as Record<string, unknown>;
-  return [
-    ...(typeof node["Index Name"] === "string" ? [node["Index Name"]] : []),
-    ...Object.values(node).flatMap(indexesUsed),
-  ];
-}
+const indexesUsed = (plan: unknown) => indexNodes(plan).map((node) => String(node["Index Name"]));
 
 const seat = (seatIndex: number, userId: string | null, name: string, vacatedBy: string | null = null): ReplaySeat => ({
   seatIndex,
@@ -60,7 +39,7 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
   after(async () => { if (server) await server.stop(); });
 
   async function replay(roomId: string, seats: ReplaySeat[]) {
-    await recordRound([], "free_for_all", new Date(), { roomId, seats, moves: [{ seat: 0, combo: null, handCounts: [1] }] });
+    await recordRound([], "free_for_all", new Date(), { roomId: idFor(roomId), seats, moves: [{ seat: 0, combo: null, handCounts: [1] }] });
   }
 
   async function history(userId: string, opponents: string[]) {
@@ -154,20 +133,23 @@ describe("account deletion at any size", { skip: hasDatabase() ? false : skipMes
     const replayStatements = insideTransaction(seen).filter((s) => /round_replays/.test(s.text)).map((s) => s.text.trim().split(/\s/)[0]!.toUpperCase());
     assert.deepEqual(replayStatements.sort(), ["DELETE", "UPDATE"]);
 
+    const names = ["alone", "shared", "vacated"].flatMap((kind) => Array.from({ length: 10 }, (_, i) => `${kind}-${i}`)).concat("untouched");
+    const named = new Map(names.map((name) => [idFor(name), name]));
     const rows = await server.query<{ room_id: string; player_ids: string[]; seats: ReplaySeat[] }>(
-      `SELECT room_id, player_ids, seats FROM round_replays WHERE room_id ~ '^(alone|shared|vacated)-|^untouched$' ORDER BY room_id`
+      `SELECT room_id, player_ids, seats FROM round_replays WHERE room_id = ANY($1)`,
+      [[...named.keys()]]
     );
-    const byRoom = new Map(rows.map((r) => [r.room_id, r]));
-    assert.equal(rows.filter((r) => r.room_id.startsWith("alone-")).length, 0, "a replay naming only the leaver survived");
-    assert.equal(rows.length, 21);
+    const byRoom = new Map(rows.map((r) => [named.get(r.room_id)!, r]));
+    assert.deepEqual([...byRoom.keys()].filter((name) => name.startsWith("alone-")), [], "a replay naming only the leaver survived");
+    assert.equal(byRoom.size, 21);
     for (let i = 0; i < 10; i++) {
       assert.deepEqual(byRoom.get(`shared-${i}`), {
-        room_id: `shared-${i}`,
+        room_id: idFor(`shared-${i}`),
         player_ids: [stayer.id],
         seats: [seat(0, stayer.id, stayer.username), seat(1, null, ""), seat(2, null, "Bot")],
       });
       assert.deepEqual(byRoom.get(`vacated-${i}`), {
-        room_id: `vacated-${i}`,
+        room_id: idFor(`vacated-${i}`),
         player_ids: [stayer.id],
         seats: [seat(0, stayer.id, stayer.username), seat(1, null, "")],
       });

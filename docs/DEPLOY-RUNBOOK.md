@@ -135,6 +135,30 @@ stopped. There is no old database left to go back to, so take and rehearse the d
 (`server/store/pool.ts`), which Postgres 16 and older refuse at connect. The server does not boot
 against them.
 
+## A database from before uuid ids
+
+Every id is a native `uuid`. A database created while ids were `varchar`, and any dump of one, holds
+the old column types, and `ensureSchema()` refuses to start on it: it names the first such column.
+In development nothing is worth keeping: `node scripts/dev-stack.mjs down`, then `up`.
+
+To keep the rows, move the data and not the schema. The ids are already uuids in text, so they load
+as they are. Stop every instance first.
+
+1. Create an empty database and start one instance of the new build against it, so `ensureSchema()`
+   makes the tables. Stop it once `/health` says `"db":"connected"`.
+2. Copy the rows:
+
+```bash
+pg_dump --data-only --no-owner --file=data.sql "$OLD_DATABASE_URL"
+psql --single-transaction -v ON_ERROR_STOP=1 -f data.sql "$NEW_DATABASE_URL"
+psql "$NEW_DATABASE_URL" -c "ANALYZE;"
+```
+
+3. Compare `SELECT count(*) FROM users;` on both, then point `DATABASE_URL` at the new one.
+
+`data.sql` holds every account: delete it afterwards. A backup taken before the change is restored the
+same way: into a scratch database first, then these steps from there.
+
 ## Bloat
 
 Every move rewrites its table's `active_games` row, so dead rows are normal and autovacuum clears

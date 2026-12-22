@@ -65,22 +65,32 @@ test("an index a failed concurrent build left INVALID is dropped and rebuilt at 
   if (!hasDatabase()) return t.skip(skipMessage());
   await inFreshSchema(async (sql) => {
     await ensureSchema();
-    await sql.query(`DROP INDEX "events_occurred_idx"`);
-    await sql.query(`INSERT INTO "events" ("name") VALUES ('dup'), ('dup')`);
+    await sql.query(`DROP INDEX "client_errors_occurred_idx"`);
+    await sql.query(`INSERT INTO "client_errors" ("message") VALUES ('dup'), ('dup')`);
     await assert.rejects(
-      sql.query(`CREATE UNIQUE INDEX CONCURRENTLY "events_occurred_idx" ON "events" ("name")`),
+      sql.query(`CREATE UNIQUE INDEX CONCURRENTLY "client_errors_occurred_idx" ON "client_errors" ("message")`),
       /could not create unique index/
     );
-    assert.deepEqual(await invalidIndexes(sql), ["events_occurred_idx"], "the fixture left no INVALID index");
+    assert.deepEqual(await invalidIndexes(sql), ["client_errors_occurred_idx"], "the fixture left no INVALID index");
 
     await ensureSchema();
 
     assert.deepEqual(await invalidIndexes(sql), []);
     const { rows } = await sql.query<{ indexdef: string }>(
-      "SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'events_occurred_idx'"
+      "SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'client_errors_occurred_idx'"
     );
     assert.equal(rows.length, 1);
     assert.match(rows[0].indexdef, /^CREATE INDEX .* \(occurred_at\)$/);
+  });
+});
+
+test("boot refuses a database whose ids are still text, before it changes anything", async (t) => {
+  if (!hasDatabase()) return t.skip(skipMessage());
+  await inFreshSchema(async (sql) => {
+    await sql.query(`CREATE TABLE "round_replays" ("id" varchar PRIMARY KEY, "room_id" text NOT NULL)`);
+    await assert.rejects(ensureSchema(), /Database out of date: "round_replays"\."(id|room_id)" is not uuid/);
+    const { rows } = await sql.query<{ tablename: string }>("SELECT tablename FROM pg_tables WHERE schemaname = current_schema()");
+    assert.deepEqual(rows, [{ tablename: "round_replays" }]);
   });
 });
 
@@ -90,11 +100,11 @@ const leftovers = {
     return "IDX_session_expire";
   },
   "an INVALID index": async (sql: pg.Client) => {
-    await sql.query(`DROP INDEX "events_occurred_idx"`);
-    await sql.query(`INSERT INTO "events" ("name") VALUES ('dup'), ('dup')`);
-    await sql.query(`CREATE UNIQUE INDEX CONCURRENTLY "events_occurred_idx" ON "events" ("name")`).catch(() => {});
-    assert.deepEqual(await invalidIndexes(sql), ["events_occurred_idx"], "the fixture left no INVALID index");
-    return "events_occurred_idx";
+    await sql.query(`DROP INDEX "client_errors_occurred_idx"`);
+    await sql.query(`INSERT INTO "client_errors" ("message") VALUES ('dup'), ('dup')`);
+    await sql.query(`CREATE UNIQUE INDEX CONCURRENTLY "client_errors_occurred_idx" ON "client_errors" ("message")`).catch(() => {});
+    assert.deepEqual(await invalidIndexes(sql), ["client_errors_occurred_idx"], "the fixture left no INVALID index");
+    return "client_errors_occurred_idx";
   },
 };
 

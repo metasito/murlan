@@ -1,14 +1,17 @@
 import { sql } from "drizzle-orm";
-import { pgTable, pgSequence, text, varchar, timestamp, integer, bigint, boolean, pgEnum, jsonb, index, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, pgSequence, text, uuid, varchar, timestamp, integer, bigint, boolean, pgEnum, jsonb, index, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
 import type { LastMove } from "../lib/game/gameEngine.ts";
 import type { PersistedEnvelope } from "./persistedEnvelope.ts";
 import type { ReplayMove, ReplaySeat } from "../lib/game/replay.ts";
 import type { PlayerReportReason } from "./httpSchemas.ts";
 
+/** Time-ordered, so the id discloses when its row was made: never on `users`, `rooms` or `friends`. */
+const uuidv7 = sql`uuidv7()`;
+
 export const users = pgTable(
   "users",
   {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
     username: text("username").notNull().unique(),
     password: text("password").notNull(),
     friendCode: varchar("friend_code", { length: 6 }).notNull().unique(),
@@ -57,9 +60,9 @@ export const roomVisibilityEnum = pgEnum("room_visibility", ["public", "private"
 export const rooms = pgTable(
   "rooms",
   {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
     code: varchar("code", { length: 6 }).notNull().unique(),
-    hostUserId: varchar("host_user_id").references(() => users.id),
+    hostUserId: uuid("host_user_id").references(() => users.id),
     status: roomStatusEnum("status").default("waiting").notNull(),
     gameMode: gameModeEnum("game_mode").default("free_for_all").notNull(),
     maxPlayers: integer("max_players").default(4).notNull(),
@@ -80,9 +83,9 @@ export const rooms = pgTable(
 export const roomPlayers = pgTable(
   "room_players",
   {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    roomId: varchar("room_id").references(() => rooms.id).notNull(),
-    userId: varchar("user_id").references(() => users.id).notNull(),
+    id: uuid("id").primaryKey().default(uuidv7),
+    roomId: uuid("room_id").references(() => rooms.id).notNull(),
+    userId: uuid("user_id").references(() => users.id).notNull(),
     seatIndex: integer("seat_index").notNull(),
     team: varchar("team", { length: 1 }),
   },
@@ -101,9 +104,9 @@ export const friendStatusEnum = pgEnum("friend_status", ["pending", "accepted"])
 export const friends = pgTable(
   "friends",
   {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    userId: varchar("user_id").references(() => users.id).notNull(),
-    friendUserId: varchar("friend_user_id").references(() => users.id).notNull(),
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: uuid("user_id").references(() => users.id).notNull(),
+    friendUserId: uuid("friend_user_id").references(() => users.id).notNull(),
     status: friendStatusEnum("status").default("pending").notNull(),
     createdAt: timestamp("created_at").defaultNow(),
   },
@@ -138,14 +141,14 @@ export const friends = pgTable(
 export const gameInvites = pgTable(
   "game_invites",
   {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    roomId: varchar("room_id")
+    id: uuid("id").primaryKey().default(uuidv7),
+    roomId: uuid("room_id")
       .references(() => rooms.id, { onDelete: "cascade" })
       .notNull(),
-    inviterId: varchar("inviter_id")
+    inviterId: uuid("inviter_id")
       .references(() => users.id, { onDelete: "cascade" })
       .notNull(),
-    inviteeId: varchar("invitee_id")
+    inviteeId: uuid("invitee_id")
       .references(() => users.id, { onDelete: "cascade" })
       .notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -165,7 +168,7 @@ export const gameInvites = pgTable(
 // One live table. Everything about it rides the versioned `game_state`
 // envelope — see `PersistedEnvelope` in shared/persistedEnvelope.ts.
 export const activeGames = pgTable("active_games", {
-  roomId:     text("room_id").primaryKey(),
+  roomId:     uuid("room_id").primaryKey(),
   gameState:  jsonb("game_state").$type<PersistedEnvelope>().notNull(),
   updatedAt:  timestamp("updated_at").defaultNow().notNull(),
   // Which claim owns the row; see `server/game/gameOwnership.ts` `enterTable`.
@@ -180,7 +183,7 @@ export const activeGameSettled = sql`coalesce(${activeGames.gameState}->'pending
 export const ownerEpochs = pgSequence("active_games_owner_epoch_seq");
 
 export const userStats = pgTable("user_stats", {
-  userId: varchar("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   roundsPlayed: integer("rounds_played").notNull().default(0),
   roundsWon: integer("rounds_won").notNull().default(0),
   matchesWon: integer("matches_won").notNull().default(0),
@@ -191,8 +194,8 @@ export const userStats = pgTable("user_stats", {
 });
 
 export const roundHistory = pgTable("round_history", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  id: uuid("id").primaryKey().default(uuidv7),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   finishedAt: timestamp("finished_at").defaultNow().notNull(),
   gameMode: text("game_mode").notNull(),
   placement: integer("placement").notNull(),
@@ -239,8 +242,8 @@ export const roundHistory = pgTable("round_history", {
  * losing the report would be worse than losing the attribution.
  */
 export const clientErrors = pgTable("client_errors", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }),
+  id: uuid("id").primaryKey().default(uuidv7),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
   occurredAt: timestamp("occurred_at").defaultNow().notNull(),
   appVersion: text("app_version"),
   platform: text("platform"),
@@ -260,7 +263,7 @@ export const clientErrors = pgTable("client_errors", {
 
 /** Every server log line at `error` or above, kept SERVER_ERROR_RETENTION_DAYS. */
 export const serverErrors = pgTable("server_errors", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: uuid("id").primaryKey().default(uuidv7),
   occurredAt: timestamp("occurred_at").defaultNow().notNull(),
   level: integer("level").notNull(),
   message: text("message").notNull(),
@@ -283,8 +286,8 @@ export const serverErrors = pgTable("server_errors", {
  * reporter's own.
  */
 export const bugReports = pgTable("bug_reports", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  id: uuid("id").primaryKey().default(uuidv7),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   description: text("description").notNull(),
   screen: text("screen"),
@@ -304,8 +307,8 @@ export const bugReports = pgTable("bug_reports", {
  * between them.
  */
 export const userBlocks = pgTable("user_blocks", {
-  blockerId: varchar("blocker_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  blockedId: varchar("blocked_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  blockerId: uuid("blocker_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  blockedId: uuid("blocked_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [
   primaryKey({ columns: [t.blockerId, t.blockedId] }),
@@ -314,10 +317,10 @@ export const userBlocks = pgTable("user_blocks", {
 
 /** One player reporting another, kept for PLAYER_REPORT_RETENTION_DAYS (server/store/playerReports.ts). */
 export const playerReports = pgTable("player_reports", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  reporterId: varchar("reporter_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  reporterId: uuid("reporter_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   // Null once the reported account is deleted: the report is still evidence until its retention ends.
-  reportedId: varchar("reported_id").references(() => users.id, { onDelete: "set null" }),
+  reportedId: uuid("reported_id").references(() => users.id, { onDelete: "set null" }),
   // The name as it read when reported: a rename or a deletion would otherwise erase what an
   // offensive-username report was about.
   reportedUsername: text("reported_username").notNull(),
@@ -339,8 +342,8 @@ export const playerReports = pgTable("player_reports", {
  * enum would additionally need a migration this schema module cannot write.
  */
 export const events = pgTable("events", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }),
+  id: uuid("id").primaryKey().default(uuidv7),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
   occurredAt: timestamp("occurred_at").defaultNow().notNull(),
   name: text("name").notNull(),
   context: jsonb("context").notNull().default({}),
@@ -351,7 +354,7 @@ export const events = pgTable("events", {
 ]);
 
 export const userAchievements = pgTable("user_achievements", {
-  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   achievementId: text("achievement_id").notNull(),
   unlockedAt: timestamp("unlocked_at").defaultNow().notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.achievementId] })]);
@@ -360,8 +363,8 @@ export const userAchievements = pgTable("user_achievements", {
 // than a column on round_history: a write to a missing table fails alone, and a
 // replay belongs to the table rather than to any one player's history row.
 export const roundReplays = pgTable("round_replays", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  roomId: text("room_id").notNull(),
+  id: uuid("id").primaryKey().default(uuidv7),
+  roomId: uuid("room_id").notNull(),
   finishedAt: timestamp("finished_at").defaultNow().notNull(),
   gameMode: text("game_mode").notNull(),
   // The seated userIds, bots excluded — what a player's own list is read through.
@@ -384,7 +387,7 @@ export const roundReplays = pgTable("round_replays", {
 // value that gets overwritten, so a reset is a new row and the previous
 // season stays readable.
 export const userRatings = pgTable("user_ratings", {
-  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   season: text("season").notNull(),
   rating: integer("rating").notNull(),
   rounds: integer("rounds").notNull().default(0),
@@ -405,7 +408,7 @@ export const userRatings = pgTable("user_ratings", {
  */
 export const pushTokens = pgTable("push_tokens", {
   token: text("token").primaryKey(),
-  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   platform: text("platform").notNull(),
   /**
    * The language this device reads. A push is rendered by the OS with no
@@ -446,8 +449,8 @@ export const socketTicketNonces = pgTable("socket_ticket_nonces", {
 export const authTokens = pgTable(
   "auth_tokens",
   {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+    id: uuid("id").primaryKey().default(uuidv7),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
     purpose: text("purpose").$type<"email_verify" | "password_reset" | "account_export">().notNull(),
     tokenHash: text("token_hash").notNull(),
     attempts: integer("attempts").default(0).notNull(),
