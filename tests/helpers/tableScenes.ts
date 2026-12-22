@@ -12,7 +12,22 @@ import type { TFn, TranslationKey } from "../../lib/i18n.ts";
 import { CAPTURE_VIEWER_SEAT, captureGameState, type CaptureState } from "../../lib/captureStates.ts";
 import { seatDirection, type OpponentSide } from "../../components/seatLayout.ts";
 import type { TableState } from "../../components/tableRects.ts";
-import { catalogs, templateParts, type Locale } from "../../shared/i18n.ts";
+import { catalogs, templateParts, translate, type Locale } from "../../shared/i18n.ts";
+import { tableFontSize, tableScale } from "../../components/cardFaceModel.ts";
+import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
+import { CHIP_PX, pillUnit, type PillWords } from "../../components/table/scorePillModel.ts";
+import { FontSize } from "../../lib/tokens.ts";
+
+/** The score pill's words for `total` of `target` at `place`, priced as the pill sets them on this window's table. */
+export function scoreWords(locale: Locale, window: { width: number; height: number }, { total, target, place }: { total: number; target: number; place: 1 | 2 | 3 | 4 }): Required<Omit<PillWords, "title">> {
+  const u = pillUnit(tableScale(window));
+  const set = (size: number, tracking = 0) => ({ size: tableFontSize(size, u), tracking: tracking * u, upper: false });
+  return {
+    you: faceWordsWidth("regular", set(FontSize.xs, CHIP_PX.tracking), locale, translate(locale, "scorePill.you")),
+    total: faceWordsWidth("bold", set(FontSize.sm), locale, String(total)) + faceWordsWidth("regular", set(FontSize.xs), locale, `/${target}`),
+    place: faceWordsWidth("bold", set(FontSize.xs), locale, translate(locale, `result.position${place}`)) + 2 * CHIP_PX.badgePadH * u,
+  };
+}
 
 export const tagged = ((key: TranslationKey, params?: Record<string, string | number>) =>
   `⟦${key}⟧${Object.values(params ?? {}).map((v) => `⟨${v}⟩`).join("")}`) as TFn;

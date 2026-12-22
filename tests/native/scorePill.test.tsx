@@ -99,6 +99,24 @@ describe('the score pill', () => {
     await r.unmount();
   });
 
+  it('makes room for the words it is told it draws, from its right edge leftward', async () => {
+    const r = await render(table());
+    const box = () => getAnimatedStyle(pill().parent!) as { left: number; width: number };
+    const draws = async (width: number) => {
+      await fireEvent(screen.getByTestId('score-pill-total', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height: 16 } } });
+      await act(async () => {
+        jest.advanceTimersByTime(FRAME_MS);
+      });
+      return box();
+    };
+    const rest = box();
+    expect(await draws(24)).toEqual(rest);
+    const grown = await draws(100);
+    expect(grown.width).toBeGreaterThan(rest.width);
+    expect(grown.left + grown.width).toBeCloseTo(rest.left + rest.width);
+    await r.unmount();
+  });
+
   it('dims its plate while a finger is down and gives it back on release', async () => {
     const r = await render(table());
     const plateOpacity = () => getAnimatedStyle(screen.getByTestId('score-pill-plate')).opacity;

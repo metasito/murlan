@@ -63,7 +63,7 @@ import { ScorePill } from "@/components/table/scorePill";
 import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoard";
 import { matchDim } from "@/lib/timeline/matchEnding";
 import { roundRowScale } from "@/components/table/noticeWidth";
-import { pillFit, scorePillHitBox } from "@/components/table/scorePillModel";
+import { pillFit, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
 import { matchBoardFor, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
 import { HudComboPill, PileNote, WindowTurnChip } from "@/components/table/notices/hud";
@@ -355,9 +355,10 @@ export function GameTable({
   );
   const { scale } = layout;
   const { chips, rail, buttons } = layout;
-  const [chipWidths, setChipWidths] = useState<ChipWidths>({ combo: 0, turn: 0 });
-  const hud = layout.chipRow(chipWidths);
-  const liveFit = pillFit(layout.pill, hud.turn);
+  const [chipWidths, setChipWidths] = useState<ChipWidths>({ combo: 0, turn: 0, score: {} });
+  const measureScore = useCallback((word: keyof PillWords, width: number) => setChipWidths((w) => (w.score[word] === width ? w : { ...w, score: { ...w.score, [word]: width } })), []);
+  const hud = React.useMemo(() => layout.chipRow(chipWidths), [layout, chipWidths]);
+  const liveFit = pillFit(hud.score, hud.turn);
   // What the player sees of a hand card, and how tall PASSA and GIOCA are —
   // the row reads as one band even though only the cards are cropped.
   const actionBtn = buttons.gioca.w;
@@ -535,7 +536,7 @@ export function GameTable({
       viewerId: sideId,
     });
   const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
-  const pillAnchor = { ...layout.pill, rows: pillRows };
+  const pillAnchor = { ...hud.score, rows: pillRows };
   const matchBoard =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({
@@ -1099,6 +1100,7 @@ export function GameTable({
               open={scoreOpen}
               onPress={toggleScore}
               anchor={pillAnchor}
+              onWord={measureScore}
               liveFit={liveFit}
               fit={panelFit}
               ending={matchOnTable ? matchEnding.clock : roundEnding.clock}
