@@ -8,6 +8,7 @@ import {
   Share,
   FlatList,
   Platform,
+  type ViewStyle,
 } from "react-native";
 import { SectionLabel } from "@/components/SectionLabel";
 import { guardsRoomBack } from "@/context/onlineRouting";
@@ -325,6 +326,19 @@ function InviteFriendsPanel({
   );
 }
 
+/** Its own component, so each orientation's scroller is measured from its own top. */
+function FadingColumn({ style, contentStyle, children }: { style: ViewStyle; contentStyle: ViewStyle; children: React.ReactNode }) {
+  const { hasMore, scroller } = useMoreBelow(SCROLL_FADE_H);
+  return (
+    <View style={style}>
+      <ScrollView contentContainerStyle={contentStyle} showsVerticalScrollIndicator={false} {...scroller}>
+        {children}
+      </ScrollView>
+      {hasMore && <BackdropFade testID="room-more-below" style={styles.scrollFade} />}
+    </View>
+  );
+}
+
 export default function RoomScreen() {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
@@ -348,7 +362,6 @@ export default function RoomScreen() {
 
   const isLandscape = useIsLandscape();
   const roomy = useOrientedWindow().width > MENU_WIDE_MAX_W;
-  const { hasMore, scroller } = useMoreBelow(SCROLL_FADE_H);
   // Read `finished` between the rounds of a running match too, so only a waiting room is a lobby.
   const underway = room !== null && room.status !== "waiting";
 
@@ -598,23 +611,16 @@ export default function RoomScreen() {
                 code card, mode pill, format picker and bot controls together
                 exceed the column, and without this they ran underneath the
                 start button instead of being reachable. */}
-            <View style={styles.landscapeLeftScroll}>
-              <ScrollView
-                contentContainerStyle={styles.landscapeLeftScrollContent}
-                showsVerticalScrollIndicator={false}
-                {...scroller}
-              >
-                {connectionStatus}
-                {codeCard}
+            <FadingColumn style={styles.landscapeLeftScroll} contentStyle={styles.landscapeLeftScrollContent}>
+              {connectionStatus}
+              {codeCard}
 
-                {modePill}
+              {modePill}
 
-                {formatControls}
-                {matchmakingControls}
-                {botFillControls}
-              </ScrollView>
-              {hasMore && <BackdropFade testID="room-more-below" style={styles.scrollFade} />}
-            </View>
+              {formatControls}
+              {matchmakingControls}
+              {botFillControls}
+            </FadingColumn>
 
             <View style={styles.landscapeFooter}>
               {foot}
@@ -655,39 +661,31 @@ export default function RoomScreen() {
         backLabel={t("room.leaveA11yLabel")}
       />
 
-      <View style={styles.portraitBody}>
-        <ScrollView
-          style={styles.portraitBody}
-          contentContainerStyle={styles.portraitScroll}
-          showsVerticalScrollIndicator={false}
-          {...scroller}
-        >
-          {connectionStatus}
-          {codeCard}
+      <FadingColumn style={styles.portraitBody} contentStyle={styles.portraitScroll}>
+        {connectionStatus}
+        {codeCard}
 
-          {modePill}
+        {modePill}
 
-          {formatControls}
-          {matchmakingControls}
-          {botFillControls}
+        {formatControls}
+        {matchmakingControls}
+        {botFillControls}
 
-          <View style={{ gap: Spacing.slim }}>
-            <SectionLabel style={{ marginBottom: Spacing.xxs }}>
-              {t("room.playersCount", { current: room.players.length, max: maxSeats })}
-            </SectionLabel>
-            {seatList}
-          </View>
+        <View style={{ gap: Spacing.slim }}>
+          <SectionLabel style={{ marginBottom: Spacing.xxs }}>
+            {t("room.playersCount", { current: room.players.length, max: maxSeats })}
+          </SectionLabel>
+          {seatList}
+        </View>
 
-          {showInvitePanel && (
-            <InviteFriendsPanel
-              roomCode={room.code}
-              playerUserIds={playerUserIds}
-              isLandscape={isLandscape}
-            />
-          )}
-        </ScrollView>
-        {hasMore && <BackdropFade testID="room-more-below" style={styles.scrollFade} />}
-      </View>
+        {showInvitePanel && (
+          <InviteFriendsPanel
+            roomCode={room.code}
+            playerUserIds={playerUserIds}
+            isLandscape={isLandscape}
+          />
+        )}
+      </FadingColumn>
 
       <View style={styles.footer}>{foot}</View>
 
