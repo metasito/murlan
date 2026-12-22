@@ -265,6 +265,23 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
     assert.deepEqual(await recorded([ids[1]!]), { stats: 0, history: 0, ratings: 0, replays: 0 });
   });
 
+  test("a first round starts a streak for its winner alone, and one nobody moved in leaves no replay", async () => {
+    const ids = await users(2, "first");
+    await recordRound([seat(ids[0]!, 1), seat(ids[1]!, 2)], "free_for_all", new Date(), {
+      seats: ids.map((userId, seatIndex) => ({ seatIndex, userId, vacatedBy: null, name: `p${seatIndex}` })),
+      moves: [],
+    });
+    const streaks = await server.query<{ user_id: string; current_streak: number; best_streak: number }>(
+      "SELECT user_id, current_streak, best_streak FROM user_stats WHERE user_id = ANY($1)",
+      [ids]
+    );
+    assert.deepEqual(
+      ids.map((id) => streaks.find((s) => s.user_id === id)).map((s) => [s?.current_streak, s?.best_streak]),
+      [[1, 1], [0, 0]]
+    );
+    assert.equal((await recorded(ids)).replays, 0);
+  });
+
   test("a commit under an epoch the table has moved on from rolls back and applies nothing", async () => {
     const ids = await users(2, "stale");
     const roomId = `results-stale-${++rooms}`;

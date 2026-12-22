@@ -6,7 +6,7 @@ import { activeGames } from "../../server/game/gameRoom.ts";
 import { arm, clearAllTimersForUser, clearRoomTimers, pending, seatKey, usersInLobbyGrace } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { logger } from "../../server/shared/logger.ts";
-import { refuse } from "../../server/shared/refusal.ts";
+import { refuse, type Outcome } from "../../server/shared/refusal.ts";
 import { rematchVoteAction, endMatchVoteAction } from "../../server/game/tableVotes.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
@@ -18,6 +18,7 @@ import { fakeClock } from "../helpers/fakeClock.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { rehydrateClaimed } from "../helpers/heldRoom.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
+import { pendingEntry } from "../helpers/recordRound.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { aThreePlayed } from "../support/game.ts";
 
@@ -424,6 +425,20 @@ describe("restoring a table from active_games", () => {
     assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
   });
 
+  for (const [where, state, announced] of [
+    ["announced at the table still standing on it", () => overHand(players(), ["player_0", "player_1", "player_2"]), 1],
+    ["not announced at a table a round further on", midRound, 0],
+  ] as const) {
+    test(`a round still owed is committed, and ${where}`, async (t) => {
+      const owed = pendingEntry([], "free_for_all", new Date());
+      useMemoryTableStores(t, { rows: [[ROOM, { ...row(state()), pendingResults: [owed] }]] });
+      const { rt, writes, events } = recordingRuntime({ presence: { tablePresence: async () => null } });
+      assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
+      assert.equal(writes("applyPendingResults").length, 1);
+      assert.equal(events("game:round_over").length, announced);
+    });
+  }
+
   test("a finished round in the row that cannot be read is reported", async (t) => {
     const error = t.mock.method(logger, "error", () => undefined);
     const { rt } = recordingRuntime({ presence: { tablePresence: async () => null } });
@@ -562,7 +577,7 @@ describe("the sweep for tables nobody holds", () => {
     const { rt, cluster } = recordingRuntime();
     if (online === null) cluster.down = true;
     else for (const u of online) cluster.online.add(u);
-    return { rt, routed: t.mock.method(rt, "route", async () => ({ ok: true as const })) };
+    return { rt, cluster, routed: t.mock.method(rt, "route", async (): Promise<Outcome> => ({ ok: true })) };
   }
 
   async function sweep({ rt, routed }: ReturnType<typeof useCluster>) {
@@ -598,6 +613,23 @@ describe("the sweep for tables nobody holds", () => {
 
   test("does nothing when the cluster cannot say who is online", async (t) => {
     assert.deepEqual(await sweep(useCluster(t, [["r1", live("r1")]], null)), []);
+  });
+
+  test("answers whether it may have left a table stranded, so it is asked again", async (t) => {
+    const { rt, routed, cluster } = useCluster(t, [["r1", live("r1")]], []);
+    const stranded = async (online: string[] | null, unconfirmed: string[] = [], answer: Outcome = { ok: true }) => {
+      cluster.down = online === null;
+      cluster.online.clear();
+      for (const u of online ?? []) cluster.online.add(u);
+      for (const u of unconfirmed) cluster.unconfirmed.add(u);
+      routed.mock.mockImplementation(async () => answer);
+      return !(await resumeOrphanedTables(rt));
+    };
+    assert.equal(await stranded(["besi"]), false, "woken");
+    assert.equal(await stranded([]), false, "everyone known to be away");
+    assert.equal(await stranded(null), true, "presence did not answer");
+    assert.equal(await stranded(["besi"], ["besi"]), true, "one player may be there");
+    assert.equal(await stranded(["besi"], [], refuse("TABLE_UNREACHABLE")), true, "the resume was refused");
   });
 
   test("goes through every table, not only the first", async (t) => {
