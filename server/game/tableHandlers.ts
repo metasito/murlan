@@ -47,6 +47,7 @@ async function rejoinAction(
   const { roomId, userId } = action;
   let seat = seatOfUser(game.playerMap, userId);
   let away: AwaySummary | null = null;
+  let returned = !action.seated;
   if (seat === null) {
     const vacated = vacatedSeatOf(game, userId);
     if (vacated !== null) {
@@ -70,6 +71,7 @@ async function rejoinAction(
       return { ok: false, code };
     }
     ({ seat, away } = reclaimed);
+    returned = true;
     // Every viewer's own `vacated` flag for this seat must flip false, and
     // the returning player's hand — still theirs; `vacateSeat` never touched
     // it — has to reach them. A normal reconnect skips this: the seat was
@@ -89,7 +91,7 @@ async function rejoinAction(
     sockets.set(userId, Math.max(sockets.get(userId) ?? action.connectedAt, action.connectedAt));
     rejoinedWith.set(game, sockets);
   }
-  clearDisconnectGrace(roomId, userId);
+  if (clearDisconnectGrace(roomId, userId)) returned = true;
   clearLobbyGrace(roomId, userId);
 
   // Idempotent — an INSERT on every reconnect would pile up duplicate
@@ -98,7 +100,7 @@ async function rejoinAction(
     .upsertRoomPlayer(roomId, userId, seat)
     .catch((err: unknown) => logger.warn({ err, roomId, userId }, "upsertRoomPlayer failed"));
 
-  await announceRejoin(rt, userId, roomId, game);
+  await announceRejoin(rt, userId, roomId, game, { returned });
   if (away) rt.out.user(userId).emit("game:away_summary", away);
   logger.info({ userId, roomId }, "Player rejoined game");
   return OK;

@@ -168,7 +168,9 @@ export async function announceRejoin(
   rt: TableRuntime,
   userId: string,
   roomId: string,
-  game: OnlineGameState
+  game: OnlineGameState,
+  /** False for a client that only asked for the table again: the room is not told of a return. */
+  { returned }: { returned: boolean } = { returned: true }
 ) {
   const seatIndex = seatOfUser(game.playerMap, userId);
   const username = seatName(game, seatIndex);
@@ -207,12 +209,14 @@ export async function announceRejoin(
       ...payload("PLAYER_DISCONNECTED_GRACE", { username: otherName, seconds }),
     });
   }
-  rt.out.room(roomId).emit("game:player_reconnected", {
-    userId,
-    username,
-    seatIndex,
-    ...payload("PLAYER_RECONNECTED", { username }),
-  });
+  if (returned) {
+    rt.out.room(roomId).emit("game:player_reconnected", {
+      userId,
+      username,
+      seatIndex,
+      ...payload("PLAYER_RECONNECTED", { username }),
+    });
+  }
   armTurnIfIdle(rt, roomId);
 }
 

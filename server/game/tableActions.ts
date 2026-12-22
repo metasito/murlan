@@ -34,7 +34,12 @@ export type TableAction =
    * The half of `game:rejoin` that needs the game. The socket's own half —
    * `socket.join`, `socketRoomMap` — stays where the socket is.
    */
-  | (TableActionBase & { kind: "rejoin"; connectedAt?: number })
+  | (TableActionBase & {
+      kind: "rejoin";
+      connectedAt?: number;
+      /** The asking socket already held the seat, so its player has not been away. Absent from an older instance. */
+      seated?: boolean;
+    })
   | (TableActionBase & { kind: "spectate" })
   | (TableActionBase & { kind: "unspectate" })
   | (TableActionBase & {

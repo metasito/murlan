@@ -16,6 +16,7 @@ import { INSTANCE_TTL_MS } from "../../server/store/presence.ts";
 import { payload } from "../../server/shared/payload.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import type { TableAction } from "../../server/game/tableActions.ts";
+import type { TableRuntime } from "../../server/game/tableRuntime.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
@@ -203,6 +204,27 @@ describe("a rejoin", () => {
     live();
     assert.deepEqual(await applyTableAction(rt, act({ kind: "rejoin", userId: "ana" })), { ok: true });
     assert.ok(sent.some((e) => e.event === "game:player_reconnected"));
+  });
+
+  test("tells the room of a return, and not of a player who never left", async (t) => {
+    t.after(installClock(fakeClock()));
+    useMemoryTableStores(t);
+    const announced = async (before: (rt: TableRuntime) => unknown, seated?: boolean, game: Parameters<typeof live>[0] = {}) => {
+      const { rt, sent } = recordingRuntime();
+      live(game);
+      await before(rt);
+      await applyTableAction(rt, act({ kind: "rejoin", userId: "besi", seated }));
+      assert.ok(sent.some((e) => e.event === "game:state"), "the asker still gets the table");
+      return sent.filter((e) => e.event === "game:player_reconnected").length;
+    };
+    const drop = (rt: TableRuntime) => applyTableAction(rt, act({ kind: "seatLost", userId: "besi" }));
+    const vacated = { vacatedSeats: new Map([[1, { userId: "besi", username: "Besi", away: { rounds: 0, moves: 0 } }]]) };
+
+    assert.equal(await announced(() => {}, true), 0, "a client catching up on its own seated socket");
+    assert.equal(await announced(drop, true), 1, "the room was told they were gone");
+    assert.equal(await announced(() => {}, false), 1, "a new socket, whose grace another instance may hold");
+    assert.equal(await announced(() => {}), 1, "an instance that does not say");
+    assert.equal(await announced(() => {}, true, { playerMap: { 0: "ana" }, ...vacated }), 1, "a seat taken back");
   });
 
   test("by an account that left and kept no seat to reclaim is told the seat was released", async () => {
