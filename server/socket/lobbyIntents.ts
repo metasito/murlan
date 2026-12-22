@@ -16,7 +16,7 @@ import type {
   RoomSetVisibilitySchema,
 } from "../../shared/socketSchemas.ts";
 import type { ServerCode } from "../shared/payload.ts";
-import { notAnAnswer } from "../../shared/rejoin.ts";
+import { notAnAnswer, resendIntent } from "../../shared/rejoin.ts";
 import { teamsSizeRefusal } from "./socketTable.ts";
 import { logger } from "../shared/logger.ts";
 import { OK, refuse, type Outcome, type Refusal } from "../shared/refusal.ts";
@@ -156,8 +156,11 @@ export async function joinRoomIntent(port: LobbyPort, { code }: z.infer<typeof R
   if (room.status !== "waiting") {
     // The way back for a player who left the match: a leave drops the client's own handle on it.
     const back = await port.takeSeatBack(room.id);
-    if (back.ok || back.code === "SEATED_ELSEWHERE" || notAnAnswer(back.code)) return back;
-    return refuse("GAME_ALREADY_STARTED");
+    // The client words an ask that never reached the table itself (`undelivered`, lib/sendIntent.ts).
+    if (back.ok || resendIntent(back.code)) return back;
+    // An owner on an earlier build names no table.
+    if (back.code === "SEATED_ELSEWHERE") return back.notice ? back : refuse("SEATED_ELSEWHERE");
+    return refuse(notAnAnswer(back.code) ? "SERVER_ERROR" : "GAME_ALREADY_STARTED");
   }
 
   const claim = await claimOnlySeat(port, () =>

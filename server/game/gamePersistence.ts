@@ -247,7 +247,8 @@ export function serveState(rt: TableRuntime, game: OnlineGameState): void {
   markExchangeSettled(game.gameState.exchangePhase, at);
   if (game.gameState.lastMove.kind === "deal") game.gameState.dealtAt ??= at;
   // With every state, never by the caller that emptied it: the seat ledger clears it on any change of
-  // roster, on a deal and on the match's end, and each of those publishes the table.
+  // roster, on a deal and on the match's end. A seat gone between rounds publishes nothing, and the
+  // tally waits for the deal: no client offers the vote until then.
   emitEndMatchVoteState(rt.out.room(game.roomId), game);
   // Spectators go through the same sanitiser. seatOfUser returns null for
   // a userId that holds no seat, and every hand is blanked on that basis, so a

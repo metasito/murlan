@@ -164,6 +164,18 @@ describe("room:join", () => {
     }
   });
 
+  test("a table that failed, or refused without words, is worded here; one never reached is worded by the client", async () => {
+    const silent = (code: string) => ({ ok: false as const, code });
+    for (const [answer, expected] of [
+      [silent("SERVER_ERROR"), told("SERVER_ERROR")],
+      [silent("SEATED_ELSEWHERE"), told("SEATED_ELSEWHERE")],
+      [silent("UNKNOWN_ACTION"), silent("UNKNOWN_ACTION")],
+    ] as const) {
+      const { port } = fakePort({ room: { status: "in_progress" }, takeBack: answer });
+      assert.deepEqual(await joinRoomIntent(port, { code: "ABCDEF" }), expected);
+    }
+  });
+
   test("a refused seat claim returns its mapped code and joins nothing", async () => {
     const { port, calls, seats } = fakePort({ claim: { ok: false, reason: "full" } });
     assert.deepEqual(await joinRoomIntent(port, { code: "ABCDEF" }), told("ROOM_FULL"));

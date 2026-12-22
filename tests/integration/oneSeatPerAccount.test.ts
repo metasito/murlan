@@ -4,6 +4,7 @@ import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { connectAs, eventually, intent, nothingArrives, reconnectWith, waitFor, waitForWhere } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
+import { scraped } from "../helpers/scrape.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { holdRowLock, whileUserLocked } from "../helpers/userLock.ts";
 import { setUpRoom, startGame, type Client } from "../helpers/table.ts";
@@ -153,7 +154,9 @@ describe("one account, one seat", { skip: hasDatabase() ? false : skipMessage() 
     assert.deepEqual([refused.ok, refused.code], [false, "GAME_ALREADY_STARTED"]);
     const dealt = waitForWhere(player.socket, "game:state", (s) => s.roomId === room.roomId && s.viewerSeatIndex !== null);
     const told = waitFor(w.socket, "game:player_reconnected");
+    const counted = await scraped("rejoins_total", { code: "OK" });
     assert.equal((await intent(player.socket, "room:join", { code: room.code })).ok, true);
+    assert.equal((await scraped("rejoins_total", { code: "OK" })) - counted, 1);
     assert.ok((await dealt).players[(await dealt).viewerSeatIndex!]!.hand.length > 0);
     assert.equal((await told).userId, player.user.id);
     assert.deepEqual(await seatsOf(player.user.id), [room.roomId]);

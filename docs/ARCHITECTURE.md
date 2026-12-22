@@ -267,7 +267,9 @@ process (`scheduleAutoStart`), so a restart loses it: the first player back at t
   tell, on return, that the seat is no longer human.
 - The end-match tally goes to the room with every published state (`serveState`,
   `server/game/gamePersistence.ts`) and when an instance takes the table over, so whatever clears it
-  (a departure, a return, a deal, the match's end) needs no announcement of its own.
+  (a departure, a return, a deal, the match's end) needs no announcement of its own. A departure
+  between rounds publishes no state: the next deal carries its tally, and no client offers the vote
+  before it.
 - `game:rejoin` failures reply `game:rejoin_failed`. The client leaves the room and returns
   to the lobby only on a verdict code (`rejoinEnds`, `shared/rejoin.ts`); any other code, and
   an ask left unanswered, is asked again on `rejoinRetryIn`, whose run lasts no longer than the
@@ -297,7 +299,11 @@ settles it in its own transaction, under the account's row lock (`lockForOnlySea
   (`takeTable`, `context/OnlineGameContext.tsx`), whatever opened the other room, and sends nothing
   on a no. A yes leaves a running match first; a waiting room is left to the server's own rule
   above, except for a watch, which claims no seat to give it up. A match that is over is not asked
-  about. An invite that arrives at a table shows its banner and nothing else; pressing it accepts it.
+  about. An invite that arrives at a table shows its banner and nothing else; pressing it accepts it,
+  and it stays in the player's list until its join is sent.
+- What is still on its way from a table the client left does not bring it back: its state, its room
+  and its clock are dropped until the client asks for that table again (`isLeft`,
+  `context/OnlineGameContext.tsx`). A table the server took away is not one it left.
 
 **AFK (distinct from disconnect):** a connected-but-idle player gets a 30s-default
 (`afkTimeoutMs()`) auto-pass/auto-play timer, re-armed on every turn transition: every move,

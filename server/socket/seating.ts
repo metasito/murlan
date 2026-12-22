@@ -11,6 +11,7 @@ import { logger } from "../shared/logger.ts";
 import type { Outcome } from "../shared/refusal.ts";
 import { seatPresence, unseatPresence } from "../store/presence.ts";
 import { track } from "../shared/inFlight.ts";
+import { countRejoin } from "../shared/metrics.ts";
 
 export async function stopSpectating(rt: TableRuntime, socket: Socket, userId: string): Promise<void> {
   const roomId = spectatorRoomMap.get(socket.id);
@@ -52,7 +53,10 @@ export async function takeSeatBack(rt: TableRuntime, socket: Socket, userId: str
   const outcome = await rt.route({ kind: "rejoin", roomId, userId, connectedAt: socket.handshake.issued, seated });
   // Only once the table has accepted them: a socket joined to a room it
   // holds no seat at would receive every broadcast for that table.
-  if (outcome.ok) await seatSocket(rt, socket, userId, roomId);
+  if (outcome.ok) {
+    countRejoin("OK");
+    await seatSocket(rt, socket, userId, roomId);
+  }
   return outcome;
 }
 

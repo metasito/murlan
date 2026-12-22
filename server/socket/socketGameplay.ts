@@ -65,11 +65,7 @@ export function registerGameplayHandlers({ rt, socket, userId }: HandlerContext)
       socket,
       "game:rejoin",
       GameRejoinSchema,
-      async ({ roomId }) => {
-        const outcome = await takeSeatBack(rt, socket, userId, roomId);
-        if (outcome.ok) countRejoin("OK");
-        return outcome;
-      },
+      ({ roomId }) => takeSeatBack(rt, socket, userId, roomId),
       {
         ...REJOIN_LIMIT,
         // Every failure, a thrown handler's SERVER_ERROR included, resolves on
