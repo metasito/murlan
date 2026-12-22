@@ -928,7 +928,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     // sending it anyway would run the seated teardown for a table this socket
     // does not occupy.
     if (isSpectator) deliver("room:unspectate");
-    else deliver("room:leave");
+    // Named, because a leave pressed while the connection is down arrives on a socket the server
+    // has mapped to no table.
+    else deliver("room:leave", { roomId: roomRef.current?.roomId });
     resetTable();
   }, [deliver, isSpectator, resetTable]);
 
