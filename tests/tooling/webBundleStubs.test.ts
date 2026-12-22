@@ -40,8 +40,10 @@ test("on web the tabs are empty, and their index is the one context the rest of 
     const inTabs = file.startsWith(path.dirname(TABS_INDEX) + path.sep) || file.startsWith(path.join(ROUTER, "layouts", "Tabs"));
     if (inTabs) continue;
     const source = readFileSync(file, "utf8");
-    const bound = /const (\w+) = [^;]*require\("[^"]*\/bottom-tabs"\)/.exec(source)?.[1];
-    if (bound) for (const [, name] of source.matchAll(new RegExp(`\\b${bound}\\.(\\w+)`, "g"))) read.add(name);
+    if (!source.includes('/bottom-tabs")')) continue;
+    const names = [...source.matchAll(/\b_bottomtabs\w*\.(\w+)/g)].map(([, name]) => name);
+    assert.ok(names.length > 0, `${file} takes the tabs' index in a way this test cannot read`);
+    for (const name of names) read.add(name);
   }
   assert.ok(read.size > 0, "nothing in the router reads the tabs' index: the answer for it can go");
   const offered = readFileSync(instead, "utf8");
