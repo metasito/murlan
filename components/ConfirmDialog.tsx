@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { MenuButton } from "@/components/MenuButton";
 import { modalSurface } from "@/components/modalSurface";
+import { byTestId, restoreFocus } from "@/lib/focus";
 import { FontSize, Spacing, Type } from "@/lib/theme";
 
 export interface ConfirmRequest {
@@ -33,6 +35,9 @@ export function ConfirmDialog({
   onClose: () => void;
   onDismiss?: () => void;
 }) {
+  // One question taking another's place unmounts the button that held focus.
+  useEffect(() => restoreFocus([byTestId("confirm-cancel"), byTestId("confirm-accept")]), [request?.title]);
+
   const dismissable = request?.cancelLabel !== undefined;
   const accept = request && (
     <MenuButton

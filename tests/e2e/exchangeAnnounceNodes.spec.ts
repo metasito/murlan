@@ -10,7 +10,8 @@
 // Chromium's own accessibility tree, the instrument `oneAccessibleNode.spec.ts`
 // uses and for the same reason.
 import { test, expect } from "./fixtures";
-import { exchangeSave, resumeSaved } from "./helpers/offlineSeed";
+import { exchangeSave } from "./helpers/offlineSeed";
+import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
 import { tap } from "./helpers/press";
 
 /** Roles a reader lands on. An announcement must hold none of them. */
@@ -46,12 +47,7 @@ test("the exchange announcement speaks without becoming a control", async ({
   baseURL,
 }) => {
   test.setTimeout(120_000);
-  await resumeSaved(page, baseURL!, midExchangeSave());
-
-  const prompt = page.getByTestId("exchange-prompt");
-  await expect(prompt, "the exchange asks on the felt, not in a dialog").toBeVisible({
-    timeout: 15_000,
-  });
+  await resumeToExchangePrompt(page, baseURL!, midExchangeSave());
   // The hand stays on the table and the table's own key is the confirm, so both
   // clicks land on controls that were already there.
   await tap(page, page.getByRole("button", { name: GIVEBACK_SPOKEN, exact: true }));

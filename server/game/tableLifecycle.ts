@@ -10,13 +10,14 @@ import { buildSeatRoster } from "./onlineGameLogic.ts";
 import { fromEnvelope, newTable } from "./tableState.ts";
 import { handleSeatRelease, retireRoomInvites, roomStatePayload, teamsSizeRefusal } from "../socket/socketTable.ts";
 import { dealRound } from "./dealRound.ts";
+import { emitEndMatchVoteState } from "./tableBroadcasts.ts";
 import type { TableAction } from "./tableActions.ts";
 import type { RehydrateOutcome } from "./tableRouter.ts";
 import { dealIfSeatLeftGateClosed, nextDealTallyStands, voteForNextDeal } from "./tableVotes.ts";
 import { beginDeal, endDeal, isDealing, matchStillPlayed } from "./matchLedger.ts";
 import { armSeatGrace } from "./tableHandlers.ts";
 import { claimRoom, enterTable, ownsRoom, releaseRoom } from "./gameOwnership.ts";
-import { inFlight } from "./tableRouter.ts";
+import { inFlight, takingOver } from "./tableRouter.ts";
 import { track } from "../shared/inFlight.ts";
 import { tableTakeovers } from "../shared/metrics.ts";
 
@@ -79,6 +80,8 @@ export async function rehydrateGame(
     await settleRoundResults(rt, game);
   }
   activeGames.set(roomId, game);
+  // The last owner may have died between a vote changing here and the room hearing of it.
+  emitEndMatchVoteState(rt.out.room(roomId), game);
   tableTakeovers.inc();
   logger.info({ roomId }, "Took over a table from active_games");
   if (game.gameState.roundOver) {
@@ -250,7 +253,7 @@ export async function resumeOrphanedTables(rt: TableRuntime): Promise<boolean> {
   if (isShuttingDown()) return true;
   const rows = await rt.store.games.listResumable();
   for (const row of rows) {
-    if (!row.pending || activeGames.has(row.roomId) || ownsRoom(row.roomId) || inFlight.has(row.roomId)) continue;
+    if (!row.pending || activeGames.has(row.roomId) || ownsRoom(row.roomId) || takingOver(row.roomId)) continue;
     if (isShuttingDown()) return true;
     await settleOrphanedResults(rt, row.roomId);
   }

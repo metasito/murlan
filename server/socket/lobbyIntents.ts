@@ -16,7 +16,7 @@ import type {
   RoomSetVisibilitySchema,
 } from "../../shared/socketSchemas.ts";
 import type { ServerCode } from "../shared/payload.ts";
-import { notAnAnswer } from "../../shared/rejoin.ts";
+import { notAnAnswer, resendIntent } from "../../shared/rejoin.ts";
 import { teamsSizeRefusal } from "./socketTable.ts";
 import { logger } from "../shared/logger.ts";
 import { OK, refuse, type Outcome, type Refusal } from "../shared/refusal.ts";
@@ -31,12 +31,15 @@ export interface LobbyPort {
     | "getRoomByCode"
     | "getRoomById"
     | "claimRoomSeat"
+    | "liveSeatElsewhere"
     | "updateRoomVisibility"
     | "findQuickMatchCandidates"
   >;
   watching: Map<string, string>;
   /** `server/socket/seating.ts` `seatSocket`, the only way a socket takes a seat; false when the socket is gone. */
   seat(roomId: string): Promise<boolean>;
+  /** `server/socket/seating.ts` `takeSeatBack`. */
+  takeSeatBack(roomId: string): Promise<Outcome>;
   /** Whether the socket can still receive anything. */
   connected(): boolean;
   /** `server/socket/socketTable.ts` `announceReleasedElsewhere`. */
@@ -150,7 +153,15 @@ async function openRoom(
 export async function joinRoomIntent(port: LobbyPort, { code }: z.infer<typeof RoomJoinSchema>): Promise<Outcome> {
   const room = await port.store.getRoomByCode(code.toUpperCase());
   if (!room) return refuse("ROOM_NOT_FOUND");
-  if (room.status !== "waiting") return refuse("GAME_ALREADY_STARTED");
+  if (room.status !== "waiting") {
+    // The way back for a player who left the match: a leave drops the client's own handle on it.
+    const back = await port.takeSeatBack(room.id);
+    // The client words an ask that never reached the table itself (`undelivered`, lib/sendIntent.ts).
+    if (back.ok || resendIntent(back.code)) return back;
+    // An owner on an earlier build names no table.
+    if (back.code === "SEATED_ELSEWHERE") return back.notice ? back : refuse("SEATED_ELSEWHERE");
+    return refuse(notAnAnswer(back.code) ? "SERVER_ERROR" : "GAME_ALREADY_STARTED");
+  }
 
   const claim = await claimOnlySeat(port, () =>
     port.store.claimRoomSeat(room.id, port.userId, port.seatHoldMs())
@@ -172,6 +183,13 @@ export async function spectateRoomIntent(
 ): Promise<Outcome> {
   const room = await port.store.getRoomByCode(code.toUpperCase());
   if (!room) return refuse("ROOM_NOT_FOUND");
+
+  // Before the table admits them: admission already sends its state, over the one they are playing.
+  const free = await claimOnlySeat(port, async () => {
+    const live = await port.store.liveSeatElsewhere(port.userId, room.id);
+    return live ? { ok: false as const, reason: "seated_live" as const, room: live } : { ok: true as const };
+  });
+  if (!free.ok) return refuseClaim(free);
 
   const admitted = await port.table({ kind: "spectate", roomId: room.id, userId: port.userId });
   if (!admitted.ok) {

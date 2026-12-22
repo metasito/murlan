@@ -86,10 +86,13 @@ export function thinkLeft(thinkMs: number, spentMs: number): number {
 
 const NO_GATES: readonly Gate[] = [];
 
+/** Whether several humans play this offline table on one device, which is then handed from seat to seat. */
+export const deviceIsShared = (state: GameState, isBot: (seat: number) => boolean): boolean =>
+  state.players.filter((_, seat) => !isBot(seat)).length > 1;
+
 function humanGates(state: GameState, table: TableKind, isBot: (seat: number) => boolean): readonly Gate[] {
   const opening: readonly Gate[] = openingIsPending(state) ? ["opening"] : NO_GATES;
-  const shared = table === "offline" && state.players.filter((_, seat) => !isBot(seat)).length > 1;
-  return shared ? ["handoff", ...opening] : opening;
+  return table === "offline" && deviceIsShared(state, isBot) ? ["handoff", ...opening] : opening;
 }
 
 function tableGates(state: GameState): readonly Gate[] {

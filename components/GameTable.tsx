@@ -536,6 +536,9 @@ export function GameTable({
       viewerId: sideId,
     });
   const matchOnTable = gameState.roundOver && matchOver && matchActions !== undefined;
+  const roundPlace = sideId && gameState.roundOver && !matchOver ? gameState.finishingOrder.indexOf(sideId) + 1 : 0;
+  const resultOnTable = !leftTable && (roundVote !== null || (roundResult !== undefined && roundPlace > 0));
+  const noteRoom = layout.noteRoom[matchOnTable ? "board" : resultOnTable ? "result" : "play"];
   const matchBoard =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({
@@ -658,7 +661,7 @@ export function GameTable({
   const timeline = useTableTimeline();
   const isTeamMode = gameState.gameMode === "teams";
   const outcome = roundOutcomeFor(players, gameState.finishingOrder, placementPoints, sideId, isTeamMode);
-  const matchOutcome = matchOutcomeFor(players, matchWinners ?? [], sideId, isTeamMode);
+  const matchOutcome = matchOutcomeFor(players, matchOver ? matchWinners : undefined, sideId, isTeamMode);
   const {
     passaFlashStyle,
     kickStyle,
@@ -677,7 +680,7 @@ export function GameTable({
     scrubbed,
     roundOver: gameState.roundOver,
     outcome: scoredOutcome(outcome, gameState.finishingOrder, placementPoints),
-    matchOutcome: matchOver ? matchOutcome : "pending",
+    matchOutcome,
     scale,
     landing: landingSignal,
     timeline,
@@ -727,7 +730,6 @@ export function GameTable({
     pileEmpty: trick.plays.length === 0,
     onLanded: onRoundLanded,
   });
-  const roundPlace = sideId && gameState.roundOver && !matchOver ? gameState.finishingOrder.indexOf(sideId) + 1 : 0;
   const roundShown = useRoundOutcome({ ended: gameState.roundOver && !matchOver, outcome, landed });
   const matchShown = useRoundOutcome({ ended: gameState.roundOver && matchOver, outcome: matchOutcome, landed });
   const shown = matchShown ?? roundShown;
@@ -858,7 +860,8 @@ export function GameTable({
     installInputStyles();
   }, []);
   useLandscapeLock();
-  const dealCue = useCallback((at: number) => event([{ kind: "deal" }], Math.max(performance.now(), at)), []);
+  const dealMs = deal.endMs - deal.startMs;
+  const dealCue = useCallback((at: number) => event([{ kind: "deal", endsAt: at + dealMs }], Math.max(performance.now(), at)), [dealMs]);
   // Under reduced motion no deal flies to start the cue, and sound is not motion.
   useEffect(() => {
     if (dealFresh && reduceMotion) dealCue(performance.now());
@@ -1153,7 +1156,7 @@ export function GameTable({
           </Animated.View>
         )}
 
-        {!leftTable && (roundVote || (roundResult && roundPlace > 0)) && (
+        {resultOnTable && (
           <View
             {...behindVeil}
             pointerEvents="box-none"
@@ -1191,7 +1194,7 @@ export function GameTable({
           float={float}
           at={{ x: anchors.pile.x, y: layout.floatTop }}
           beside={layout.floatBeside}
-          between={{ ...layout.result, h: layout.handZone.y - layout.result.y }}
+          between={noteRoom}
           onNoteGone={noteGone}
           scale={scale}
           veiled={tableWithdrawn}

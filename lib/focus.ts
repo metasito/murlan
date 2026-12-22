@@ -2,12 +2,23 @@
 // never for one on a mouse or a finger. Native has no DOM, and every function here does nothing.
 
 const inDom = typeof document !== "undefined";
+const PRESSED_BY_KEY = 'button,[role="button"]';
 
 // Until something is pressed nobody is known to need focus, and a page that opens with a ring drawn reads as a bug.
 let byPointer = true;
 if (inDom) {
   document.addEventListener("pointerdown", () => (byPointer = true), true);
   document.addEventListener("keydown", () => (byPointer = false), true);
+  // A key still down after its press moved focus would press whatever focus landed on: the cover that hides the next player's hand.
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (!e.repeat || (e.key !== "Enter" && e.key !== " ") || !(e.target as Element).matches(PRESSED_BY_KEY)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true
+  );
   // A screen reader's activation is a click no pointer pressed.
   document.addEventListener("click", (e) => e.detail === 0 && (byPointer = false), true);
 }
@@ -27,4 +38,6 @@ export function restoreFocus(selectors: readonly string[]): void {
   }
 }
 
+/** One card of the hand, whichever it is. */
+export const HAND_CARD = '[data-testid^="hand-card-"]';
 export const byTestId = (id: string) => `[data-testid="${id}"]`;

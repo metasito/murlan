@@ -1,0 +1,143 @@
+// What the web and native engines agree on: each keeps only its own context, clock and loading.
+import type { SoundSpec } from "./soundAssets";
+
+export type Bus = "sfx" | "sting" | "music";
+export type AudioState = "running" | "suspended" | "failed";
+export interface EngineStats {
+  audioMs: number;
+  plays: number;
+  dropped: number;
+  rebuilds: number;
+  resident: number;
+}
+export interface PlayOptions {
+  /** `performance.now()` ms at which the hit is heard, dropped if already past; absent, the whole sound starts now. */
+  at?: number;
+  gain?: number;
+  bus?: Bus;
+  /** `performance.now()` ms at which the sound fades out, if it runs that long. */
+  until?: number;
+}
+
+export const BUSES: readonly Bus[] = ["sfx", "sting", "music"];
+export const LATE_MS = 10;
+export const MUSIC_CROSSFADE_MS = 600;
+export const TRIM_TAU_S = 0.05;
+const GAIN_JITTER = 0.08;
+const PITCH_JITTER = 0.04;
+const RAMP_TAUS = 3;
+const FADE_TAUS = 5;
+const UNTIL_TAU_S = 0.05;
+
+const ONSET_DB = -40;
+const HIT_DB = -14;
+/** A sound that takes longer than this to reach its hit swells rather than hits, and is timed by its onset. */
+export const MAX_HIT_LEAD_S = 0.07;
+const PEAK_STRIDE = 4;
+
+interface Pcm {
+  duration: number;
+  sampleRate: number;
+  getChannelData(channel: number): Float32Array;
+}
+
+/** A decoded effect, with where its sound begins and where its hit falls, in seconds into the buffer. */
+export interface Effect<B extends Pcm> {
+  buffer: B;
+  onset: number;
+  hit: number;
+}
+
+// Measured, never tabled: how much of an MP3's encoder delay a decoder trims differs by platform.
+export function rawLead(buffer: Pcm): { onset: number; hit: number } {
+  const pcm = buffer.getChannelData(0);
+  let peak = 0;
+  for (let i = 0; i < pcm.length; i += PEAK_STRIDE) {
+    const v = Math.abs(pcm[i]);
+    if (v > peak) peak = v;
+  }
+  if (peak === 0) return { onset: 0, hit: 0 };
+  const firstOver = (db: number, from: number) => {
+    const floor = peak * 10 ** (db / 20);
+    let i = from;
+    while (i < pcm.length && Math.abs(pcm[i]) < floor) i++;
+    return i;
+  };
+  const onset = firstOver(ONSET_DB, 0);
+  return { onset: onset / buffer.sampleRate, hit: firstOver(HIT_DB, onset) / buffer.sampleRate };
+}
+
+export function effectOf<B extends Pcm>(buffer: B): Effect<B> {
+  const { onset, hit } = rawLead(buffer);
+  return { buffer, onset, hit: hit - onset <= MAX_HIT_LEAD_S ? hit : onset };
+}
+
+/**
+ * Where in its buffer a cue starts, and in how many seconds, for its hit to sound `ahead` seconds from now.
+ * With too little time left it starts now, part of the way to its hit. `ahead` null starts the whole sound now.
+ */
+export function cueStart(e: Effect<Pcm>, rate: number, ahead: number | null): { delay: number; offset: number } {
+  if (ahead === null) return { delay: 0, offset: e.onset };
+  const early = ahead - (e.hit - e.onset) / rate;
+  return { delay: Math.max(0, early), offset: Math.min(e.hit, e.onset + Math.max(0, -early) * rate) };
+}
+
+/** From a cue's hit, which is what falls on its `at`, to its end. */
+export function msFromHit(e: Effect<Pcm> | undefined, spec: SoundSpec): number {
+  return e ? ((e.buffer.duration - e.hit) * 1000) / (spec.rate ?? 1) : 0;
+}
+
+const jitter = (spread: number) => 1 + (Math.random() * 2 - 1) * spread;
+
+/** A play's pitch and level, which vary for the effects that repeat through a round. */
+export function voiced(spec: SoundSpec, gain = 1): { rate: number; level: number } {
+  return {
+    rate: (spec.rate ?? 1) * (spec.vary ? jitter(PITCH_JITTER) : 1),
+    level: Math.min(1, spec.gain * gain * (spec.vary ? jitter(GAIN_JITTER) : 1)),
+  };
+}
+
+interface Param {
+  value: number;
+  setValueAtTime(value: number, t: number): unknown;
+  cancelScheduledValues(t: number): unknown;
+  setTargetAtTime(value: number, t: number, tau: number): unknown;
+}
+
+// Not `cancelAndHoldAtTime` and a linear ramp: with nothing in progress at `t` the hold leaves no anchor,
+// and the ramp then starts from whichever event came last, however long ago.
+function glide(param: Param, to: number, t: number, tau: number): void {
+  param.cancelScheduledValues(t);
+  param.setTargetAtTime(to, t, tau);
+}
+
+export function rampTo(param: Param, to: number, t: number, ms: number): void {
+  glide(param, to, t, ms / 1000 / RAMP_TAUS);
+}
+
+export function fadeToSilence(param: Param, t: number, fadeS: number): void {
+  glide(param, 0, t, fadeS / FADE_TAUS);
+}
+
+/**
+ * Opens a gain that has yet to sound, at `t`. Nothing is cancelled: natively `value` is itself an event,
+ * and a cancel at its own time would leave the fade to start from the gain's default of 1.
+ */
+export function fadeIn(param: Param, t: number, fadeS: number): void {
+  param.value = 0;
+  param.setValueAtTime(0, t);
+  param.setTargetAtTime(1, t, fadeS / FADE_TAUS);
+}
+
+interface Voice {
+  gain: { gain: Param };
+  source: { stop(t: number): unknown };
+}
+
+/** Fades a playing voice out from `t`; returns when it stops. */
+export function fadeOut(voice: Voice, t: number): number {
+  glide(voice.gain.gain, 0, t, UNTIL_TAU_S);
+  const end = t + UNTIL_TAU_S * FADE_TAUS;
+  voice.source.stop(end);
+  return end;
+}

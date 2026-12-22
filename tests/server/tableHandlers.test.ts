@@ -141,6 +141,16 @@ describe("watching a table", () => {
   });
 });
 
+describe("asking whether a seat is held", () => {
+  test("starts the turn clock of a table that has none, and answers for that account alone", async () => {
+    const { rt } = recordingRuntime();
+    live();
+    assert.deepEqual(await applyTableAction(rt, act({ kind: "seatHeld", userId: "drita" })), { ok: false, code: "NOT_SEATED" });
+    assert.equal(pending("afk", seatKey(ROOM, "ana")), true);
+    assert.deepEqual(await applyTableAction(rt, act({ kind: "seatHeld", userId: "besi" })), { ok: true });
+  });
+});
+
 describe("a rejoin", () => {
   const upserts = (t: TestContext) => t.mock.method(roomStore, "upsertRoomPlayer", async () => {});
 
@@ -237,13 +247,15 @@ describe("a rejoin", () => {
     assert.deepEqual(sent, []);
   });
 
-  test("by a stranger is unauthorized", async () => {
+  test("by a stranger is unauthorized, and takes no seat in the room", async (t) => {
+    const { seats } = useMemoryTableStores(t);
     const { rt } = recordingRuntime();
     live();
     assert.deepEqual(await applyTableAction(rt, act({ kind: "rejoin", userId: "drita" })), {
       ok: false,
       code: "UNAUTHORIZED",
     });
+    assert.equal(seats.has(ROOM), false);
   });
 });
 
@@ -332,6 +344,7 @@ describe("a seat lost", () => {
 
     test("the older socket's drop, landing before the new one is at the table, announces nothing", async (t) => {
       const harness = useTable(t);
+      await rejoinOn(harness, s1);
       await rejoinOn(harness, s2);
       const { rt, sent } = harness;
       assert.deepEqual(await applyTableAction(rt, act({ kind: "seatLost", userId: "besi", ...s1 })), { ok: true });
@@ -485,6 +498,47 @@ describe("a seat lost", () => {
       assert.equal((back?.payload as { userId?: string } | undefined)?.userId, "besi");
       assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
     });
+
+    test("a player whose presence could not be read keeps the seat until it can be", async (t) => {
+      const grace = useGrace(t, { where: "lobby" });
+      const { rt } = grace.harness;
+      await applyTableAction(rt, gone("besi"));
+      const atTable = rt.presence.isAtTable;
+      rt.presence.isAtTable = async () => {
+        throw new Error("Redis unreachable");
+      };
+      grace.clock.advance(60_000);
+      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      const { game } = grace;
+      assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
+
+      rt.presence.isAtTable = atTable;
+      grace.clock.advance(INSTANCE_TTL_MS);
+      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
+    });
+
+    for (const [why, unanswered] of [
+      ["could not say", async () => null],
+      ["failed", async () => Promise.reject(new Error("Redis unreachable"))],
+    ] as const) {
+      test(`a loss reported again after the expiry's read ${why} is told to nobody twice, and the seat's grace is not started over`, async (t) => {
+        const { clock, harness, game } = useGrace(t);
+        const { rt, sent } = harness;
+        await applyTableAction(rt, gone("besi"));
+        const atTable = rt.presence.isAtTable;
+        rt.presence.isAtTable = unanswered;
+        clock.advance(60_000);
+        for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+
+        rt.presence.isAtTable = atTable;
+        assert.deepEqual(await applyTableAction(rt, gone("besi")), { ok: true });
+        assert.equal(disconnects(sent).length, 1);
+        clock.advance(INSTANCE_TTL_MS);
+        for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+        assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
+      });
+    }
 
     test("a rejoin that lands while the expiry is asking ends the grace, and an answer that cannot say does not arm it again", async (t) => {
       const grace = useGrace(t, { where: "unconfirmed" });

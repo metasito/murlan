@@ -175,7 +175,9 @@ it('offers reactions to a player and not to a watcher, whose seatless socket may
     </SafeAreaProvider>
   );
   expect(rail()).toBeDefined();
+  await act(async () => online.leaveRoom());
   await act(async () => online.spectateRoom('ABCDEF'));
+  await view.socket().deliver('game:state', wire(midRound, null), () => {});
   expect(rail()).toBeUndefined();
   await view.unmount();
 });

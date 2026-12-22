@@ -6,7 +6,7 @@
 // states (reconnect notice, a player leaving, a failed rejoin).
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useBackGuard } from "@/lib/useBackGuard";
+import { useSeatBackGuard } from "@/context/useSeatBackGuard";
 import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
 import { leaveNavigation } from "@/context/onlineRouting";
@@ -23,6 +23,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { GameTable } from "@/components/GameTable";
+import { returnFocusToHand } from "@/components/table/useTableKeys";
 import { linkNote } from "@/components/table/connectionNote";
 import type { MatchRating } from "@/components/table/matchBoard";
 import { provisionalLeft } from "@/lib/game/rating";
@@ -141,9 +142,9 @@ export default function OnlineGameScreen() {
     [matchIsOver, t, leaveRoom]
   );
 
-  // Off only once the table is gone: leaveRoom clears `gameState` before the router replaces away,
-  // and a guard left on during that `router.replace` would hold the player here.
-  useBackGuard(!!gameState, requestLeave);
+  // Off only once the table is gone: leaveRoom clears `gameState` before the router leaves,
+  // and a guard left on during that `router.dismissTo` would hold the player here.
+  useSeatBackGuard(!!gameState, requestLeave);
 
   // No state yet: the first `game:state` is either still in flight or was never
   // coming, because the request that would have produced it was refused. The
@@ -161,7 +162,7 @@ export default function OnlineGameScreen() {
             onPress={() => {
               const exit = leaveNavigation({ roomId: room?.roomId ?? null, hasGame: false }, entrySource);
               leaveRoom();
-              if (exit) router.replace(exit.to);
+              if (exit) router[exit.kind](exit.to);
             }}
           />
         </View>
@@ -313,7 +314,7 @@ export default function OnlineGameScreen() {
           {/* A <Modal> renders above the settings sheet rather than behind it,
               so the veil would take away the confirmation the sheet just
               asked for. */}
-          <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
+          <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} onDismiss={returnFocusToHand} />
 
           {/* One veil for the whole slot: these are siblings of the table, and
               a layer added here later is behind the sheet by construction

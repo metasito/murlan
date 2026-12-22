@@ -8,7 +8,8 @@ export type OnlineFacts = {
 };
 export type LobbyPath = "/(online)" | "/(online)/quickmatch";
 export type OnlinePath = LobbyPath | "/(online)/room" | "/(online)/game";
-export type Navigation = { kind: "push" | "replace"; to: OnlinePath } | null;
+/** Named for the `router` method that carries it: `dismissTo` goes back to `to`, or puts it in the table's place where the stack holds none. */
+export type Navigation = { kind: "push" | "replace"; to: OnlinePath } | { kind: "dismissTo"; to: LobbyPath } | null;
 
 export const NO_TABLE: OnlineFacts = { roomId: null, hasGame: false, isSpectator: false, rejoinFailed: false };
 
@@ -30,7 +31,7 @@ export function leaveNavigation(
   held: Pick<OnlineFacts, "roomId" | "hasGame">,
   entrySource: EntrySource
 ): Navigation {
-  return holdsTable(held) ? null : { kind: "replace", to: lobbyFor(entrySource) };
+  return holdsTable(held) ? null : toLobby(entrySource);
 }
 
 /** The mirror of `leaveNavigation`: back to a table already held changes no fact either, while one not yet held is followed when it arrives. */
@@ -40,9 +41,18 @@ export function returnNavigation(held: Pick<OnlineFacts, "roomId" | "hasGame">, 
 }
 
 /**
- * Whether back on the room screen asks before leaving. Off wherever `navigationFor` replaces
- * away from the room: `router.replace` fires `beforeRemove` too, and a guard left on then
- * holds the player on a room that is gone.
+ * Where an invite's banner goes when pressed: to the lobby, which asks, or null to answer it at the
+ * table held. Quick match is a lobby too, so the other one takes its place.
+ */
+export function inviteNavigation(held: Pick<OnlineFacts, "roomId" | "hasGame">, here: OnlineRoute): Navigation {
+  if (holdsTable(held)) return null;
+  return here === "quickmatch" ? { kind: "dismissTo", to: "/(online)" } : { kind: "push", to: "/(online)" };
+}
+
+/**
+ * Whether back on the room screen asks before leaving. Off wherever `navigationFor` moves
+ * away from the room: `router.replace` and `router.dismissTo` fire `beforeRemove` too, and a guard
+ * left on then holds the player on a room that is gone.
  */
 export function guardsRoomBack(facts: OnlineFacts): boolean {
   return facts.roomId !== null && !facts.hasGame && !facts.rejoinFailed;
@@ -50,6 +60,11 @@ export function guardsRoomBack(facts: OnlineFacts): boolean {
 
 export function lobbyFor(entrySource: EntrySource): LobbyPath {
   return entrySource === "quickmatch" ? "/(online)/quickmatch" : "/(online)";
+}
+
+/** Back to the lobby under the table, never another one over it: each would cost one more back. */
+function toLobby(entrySource: EntrySource): Navigation {
+  return { kind: "dismissTo", to: lobbyFor(entrySource) };
 }
 
 /**
@@ -65,17 +80,17 @@ export function navigationFor(
   entrySource: EntrySource
 ): Navigation {
   const atTable = here === "room" || here === "game";
-  const lobby = { kind: "replace", to: lobbyFor(entrySource) } as const;
+  const lobby = toLobby(entrySource);
 
   if (next.rejoinFailed && !prev.rejoinFailed) return atTable ? lobby : null;
 
   if (here === "room") {
-    if (!next.roomId) return lobby;
     if (next.hasGame) return { kind: "replace", to: "/(online)/game" };
-    return null;
+    return next.roomId ? null : lobby;
   }
 
   if (here === "game") {
+    if (prev.hasGame && next.roomId && !next.hasGame) return { kind: "replace", to: "/(online)/room" };
     return holdsTable(prev) && !holdsTable(next) ? lobby : null;
   }
 

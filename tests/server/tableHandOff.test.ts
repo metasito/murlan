@@ -5,19 +5,26 @@ import assert from "node:assert/strict";
 import { Client } from "pg";
 import { applyOrForward, inFlight, TABLE_ANSWER, TABLE_ASK } from "../../server/game/tableRouter.ts";
 import { HAND_OFF, HAND_OFF_ANSWER } from "../../server/game/tableHandOff.ts";
-import { activeGames } from "../../server/game/gameRoom.ts";
+import { activeGames, __resetShutdown, beginShutdown } from "../../server/game/gameRoom.ts";
+import { queueBarrier } from "../../server/game/roomWriteChain.ts";
 import { clearAllTimersForUser, clearRoomTimers, pending, usersInLobbyGrace, seatKey } from "../../server/game/gameTimers.ts";
-import { closeOwnership, ownershipKey, ownsRoom, reopenOwnership } from "../../server/game/gameOwnership.ts";
+import { closeOwnership, ownershipKey, ownsRoom, releaseRoom, reopenOwnership } from "../../server/game/gameOwnership.ts";
+import { roomStore } from "../../server/store/roomStore.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { packPersistedState } from "../../shared/persistedEnvelope.ts";
 import type { TableAction } from "../../server/game/tableActions.ts";
 import type { GameState } from "../../lib/game/gameEngine.ts";
 import type { InstanceHandler, InstanceMessage } from "../../server/store/instanceInbox.ts";
 import type { Peers } from "../../server/game/tableRuntime.ts";
+import { installClock } from "../../server/http/clock.ts";
+import { fakeClock } from "../helpers/fakeClock.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
+import { scraped } from "../helpers/scrape.ts";
 import { eventually } from "../helpers/client.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
-import { aThreePlayed } from "../support/game.ts";
+import { pendingEntry } from "../helpers/recordRound.ts";
+import { resumeOrphanedTables } from "../../server/game/tableLifecycle.ts";
+import { aThreePlayed, card } from "../support/game.ts";
 
 let rooms = 0;
 let room = "";
@@ -25,12 +32,13 @@ let room = "";
 /**
  * The lock as Postgres answers it: every unlock sent, by key; how often the lock was read rather
  * than asked for, and asked for; `elsewhere` while another instance holds it; `down` while the
- * ownership connection cannot be opened, and each one that was.
+ * ownership connection cannot be opened, and each one that was; `unlocking` runs before an unlock
+ * is answered.
  */
 function scriptLock(t: TestContext) {
   const unlocked: string[] = [];
   const reads = { n: 0 };
-  const state = { elsewhere: false, down: false, asked: 0, sessions: [] as Client[] };
+  const state = { elsewhere: false, down: false, asked: 0, sessions: [] as Client[], unlocking: async () => {} };
   t.mock.method(Client.prototype, "connect", async function (this: Client) {
     if (state.down) throw new Error("connect ECONNREFUSED");
     state.sessions.push(this);
@@ -47,6 +55,7 @@ function scriptLock(t: TestContext) {
     }
     if (/pg_advisory_unlock/.test(sql)) {
       unlocked.push(params![0]!);
+      await state.unlocking();
       return { rows: [{ released: true }] };
     }
     return { rows: [] };
@@ -84,9 +93,17 @@ const state = (): GameState => ({
   lastMove: { seq: 0, kind: "deal" },
 });
 
-const row = () =>
+const dealt = (): GameState["players"] => {
+  const [ana, besi] = state().players;
+  return [
+    { ...ana!, hand: [card("4", "hearts"), card("9", "hearts")] },
+    { ...besi!, hand: [card("5", "clubs"), card("J", "clubs")] },
+  ];
+};
+
+const row = (over: Partial<GameState> = {}) =>
   packPersistedState(
-    state(),
+    { ...state(), ...over },
     {},
     0,
     "AAAAAA",
@@ -107,18 +124,26 @@ const row = () =>
 
 /**
  * This instance owning the room, with `live` peers: each claims an offered table as `claims` says
- * (`gone` refuses the offer, `silent` never answers), and answers every intent forwarded to it ok.
+ * (`gone` refuses the offer, `refuses` answers that it did not claim, `silent` never answers), and answers every intent forwarded to it ok.
+ * `forward` is another instance forwarding an intent here; it resolves on what that is answered.
  */
 async function owningWith(
   live: string[],
-  claims: (peer: string) => "claims" | "gone" | "silent",
+  claims: (peer: string) => "claims" | "gone" | "refuses" | "silent",
   claimAfterMs = 0,
   peers: Partial<Peers> = {}
 ) {
   const handlers = new Map<string, InstanceHandler>();
   const offers: string[] = [];
+  const offered: TableAction[] = [];
   const asks: { to: string; action: TableAction }[] = [];
   const reply = (kind: string, message: InstanceMessage) => setImmediate(() => void handlers.get(kind)?.(message));
+  const forwards = new Map<unknown, (outcome: unknown) => void>();
+  const forward = (action: TableAction) =>
+    new Promise<unknown>((resolve) => {
+      forwards.set(action.id, resolve);
+      void handlers.get(TABLE_ASK)?.({ kind: TABLE_ASK, from: "asker-instance", ask: action.id, action });
+    });
   const harness = recordingRuntime({
     peers: {
       on: (kind, handler) => void handlers.set(kind, handler),
@@ -126,12 +151,15 @@ async function owningWith(
       offer: async (to, message) => {
         assert.equal(message.kind, HAND_OFF);
         offers.push(to);
+        offered.push(message.action as TableAction);
         const answer = claims(to);
         if (answer === "gone") return false;
-        if (answer === "claims") setTimeout(() => reply(HAND_OFF_ANSWER, { kind: HAND_OFF_ANSWER, ask: message.ask, claimed: true }), claimAfterMs);
+        const claimed = answer === "claims";
+        if (answer !== "silent") setTimeout(() => reply(HAND_OFF_ANSWER, { kind: HAND_OFF_ANSWER, ask: message.ask, claimed }), claimAfterMs);
         return true;
       },
       send: async (to, message) => {
+        if (message.kind === TABLE_ANSWER) forwards.get(message.ask)?.(message.outcome);
         if (message.kind !== TABLE_ASK) return;
         asks.push({ to, action: message.action as TableAction });
         reply(TABLE_ANSWER, { kind: TABLE_ANSWER, ask: message.ask, outcome: { ok: true } });
@@ -143,17 +171,22 @@ async function owningWith(
   harness.cluster.online.add("besi");
   assert.deepEqual(await applyOrForward(harness.rt, { kind: "resume", roomId: room, userId: "ana" }), { ok: true });
   assert.ok(activeGames.has(room) && ownsRoom(room), "the table never came to this instance");
-  return { ...harness, offers, asks };
+  return { ...harness, offers, offered, asks, forward };
 }
+
+const settled = async () => {
+  for (let i = 0; i < 10; i++) await new Promise((resolve) => setImmediate(resolve));
+};
 
 describe("a table handed off at shutdown", () => {
   test("goes to the first live peer whose inbox is still kept, and its intents follow it there", async (t) => {
     const { unlocked } = scriptLock(t);
     useMemoryTableStores(t, { rows: [[room, row()]] });
-    const { rt, offers, asks, sent } = await owningWith(["gone-peer", "live-peer"], (peer) => (peer === "gone-peer" ? "gone" : "claims"));
+    const { rt, offers, offered, asks, sent } = await owningWith(["gone-peer", "live-peer"], (peer) => (peer === "gone-peer" ? "gone" : "claims"));
 
     await rt.handOffTables(2_000);
     assert.equal(offers.at(-1), "live-peer");
+    assert.deepEqual({ ...offered.at(-1), id: "" }, { kind: "resume", roomId: room, userId: "ana", id: "" });
     assert.equal(activeGames.has(room), false, "the table stayed in memory here");
     assert.equal(ownsRoom(room), false);
     assert.deepEqual(unlocked, [ownershipKey(room)]);
@@ -162,6 +195,24 @@ describe("a table handed off at shutdown", () => {
     assert.deepEqual(asks.map((a) => [a.to, a.action.kind]), [["live-peer", "reaction"]]);
     assert.equal(sent.filter((e) => e.event === "game:reaction").length, 0, "the reaction was applied here too");
   });
+
+  for (const [does, answer] of [["answers that it did not claim it", "refuses"], ["never answers", "silent"]] as const) {
+    test(`goes to the next peer when the first ${does}`, async (t) => {
+      scriptLock(t);
+      useMemoryTableStores(t, { rows: [[room, row()]] });
+      let passed = false;
+      const { rt, offers, asks } = await owningWith(["one-peer", "other-peer"], () => {
+        if (passed) return "claims";
+        passed = true;
+        return answer;
+      });
+
+      await rt.handOffTables(3_000);
+      assert.equal(offers.length, 2);
+      assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: room, userId: "besi" }), { ok: true });
+      assert.deepEqual(asks.map((a) => a.to), [offers[1]]);
+    });
+  }
 
   test("holds an intent sent while the peer claims, and has the peer answer it", async (t) => {
     scriptLock(t);
@@ -175,6 +226,51 @@ describe("a table handed off at shutdown", () => {
     await handing;
     assert.deepEqual(asks.map((a) => [a.to, a.action.kind]), [["live-peer", "seatLost"]]);
   });
+
+  test("answers a player on another instance through the peer that claimed it, during the hand-off and after", async (t) => {
+    scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const { rt, asks, offers, forward, sent } = await owningWith(["live-peer"], () => "claims", 100);
+    const reaction = (id: string): TableAction => ({ kind: "reaction", roomId: room, userId: "besi", emoji: "👍", id });
+
+    const handing = rt.handOffTables(2_000);
+    await eventually(() => offers.length === 1, "the table to be offered");
+    assert.deepEqual(await forward(reaction("during")), { ok: true });
+    await handing;
+    assert.deepEqual(await forward(reaction("after")), { ok: true });
+    assert.deepEqual(asks.map((a) => [a.to, a.action.id]), [["live-peer", "during"], ["live-peer", "after"]]);
+    assert.equal(sent.filter((e) => e.event === "game:reaction").length, 0, "a reaction was applied here too");
+  });
+
+  for (const [when, roundOver] of [["mid-hand", false], ["between hands", true]] as const) {
+    test(`${when}, has no turn played and no seat emptied by a clock left running here`, async (t) => {
+      const clock = fakeClock();
+      t.after(installClock(clock));
+      const { state: lock } = scriptLock(t);
+      const stores = useMemoryTableStores(t, {
+        rooms: [[room, { code: "AAAAAA", gameMode: "free_for_all", maxPlayers: 2, status: "in_progress", hostUserId: "ana" }]],
+        seats: [[room, ["ana", "besi"].map((userId, seatIndex) => ({ userId, seatIndex, user: { id: userId } as never }))]],
+        rows: [[room, row({ players: dealt(), roundOver })]],
+      });
+      const { rt, offers, sent, cluster } = await owningWith(["live-peer"], () => "claims");
+      cluster.online.delete("besi");
+      assert.deepEqual(await applyOrForward(rt, { kind: "seatLost", roomId: room, userId: "besi" }), { ok: true });
+      const told = sent.length;
+      const stored = structuredClone(stores.rows.get(room));
+      lock.unlocking = async () => {
+        clock.advance(120_000);
+        await settled();
+      };
+
+      await rt.handOffTables(600_000);
+      clock.advance(120_000);
+      await settled();
+      assert.deepEqual(offers, ["live-peer"]);
+      assert.deepEqual(sent.slice(told).map((e) => e.event), []);
+      assert.deepEqual(stores.seats.get(room)?.map((s) => s.userId), ["ana", "besi"]);
+      assert.deepEqual(stores.rows.get(room), stored);
+    });
+  }
 
   test("answers TABLE_UNREACHABLE, never NO_LIVE_GAME, when no peer claims within the budget", async (t) => {
     scriptLock(t);
@@ -212,6 +308,18 @@ describe("a table handed off at shutdown", () => {
 
     await rt.handOffTables(2_000);
     assert.equal(ownsRoom(room), true, "the lock was left free with nobody behind it");
+    assert.deepEqual(await applyOrForward(rt, { kind: "seatLost", roomId: room, userId: "besi" }), { ok: false, code: "TABLE_UNREACHABLE" });
+  });
+
+  test("that throws half-way costs the shutdown nothing, and reads as unreachable, never as no game", async (t) => {
+    scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const { rt } = await owningWith(["live-peer"], () => "claims");
+    rt.peers.offer = () => {
+      throw new Error("not a promise");
+    };
+
+    await rt.handOffTables(2_000);
     assert.deepEqual(await applyOrForward(rt, { kind: "seatLost", roomId: room, userId: "besi" }), { ok: false, code: "TABLE_UNREACHABLE" });
   });
 
@@ -258,6 +366,70 @@ describe("a table handed off at shutdown", () => {
     assert.deepEqual(asks.map((a) => [a.to, a.action.kind]), [["deaf-peer", "rejoin"]]);
   });
 
+  test("is offered only once the intent being applied and every write it queues have landed", async (t) => {
+    scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const { rt, offers } = await owningWith(["live-peer"], () => "claims");
+    const step = () => Promise.withResolvers<void>();
+    const [applied, written, writtenLate] = [step(), step(), step()];
+    t.mock.method(roomStore, "upsertRoomPlayer", async () => {
+      await applied.promise;
+      void queueBarrier(room, () => written.promise);
+    });
+    const rejoined = applyOrForward(rt, { kind: "rejoin", roomId: room, userId: "ana" });
+
+    const handing = rt.handOffTables(5_000);
+    await settled();
+    assert.deepEqual(offers, [], "offered while an intent was being applied");
+    applied.resolve();
+    await settled();
+    assert.deepEqual(offers, [], "offered before what it changed was written");
+    void queueBarrier(room, () => writtenLate.promise);
+    written.resolve();
+    await settled();
+    assert.deepEqual(offers, [], "offered before a write queued during the wait");
+    writtenLate.resolve();
+    await handing;
+    assert.deepEqual(await rejoined, { ok: true });
+    assert.deepEqual(offers, ["live-peer"]);
+  });
+
+  test("is kept when its last write does not land within the budget", async (t) => {
+    const { unlocked } = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const { rt, offers } = await owningWith(["live-peer"], () => "claims");
+    const stuck = Promise.withResolvers<void>();
+    void queueBarrier(room, () => stuck.promise);
+
+    await rt.handOffTables(100);
+    stuck.resolve();
+    assert.deepEqual(offers, []);
+    assert.deepEqual(unlocked, []);
+    assert.equal(activeGames.has(room) && ownsRoom(room), true);
+    assert.deepEqual(await applyOrForward(rt, { kind: "reaction", roomId: room, userId: "ana", emoji: "👍" }), { ok: true });
+  });
+
+  test("and kept after all, applies here what its own players and another instance sent meanwhile", async (t) => {
+    scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const { rt, asks, forward, sent } = await owningWith(["live-peer"], () => "claims");
+    const reactions = () => sent.filter((e) => e.event === "game:reaction").length;
+    const stuck = Promise.withResolvers<void>();
+    void queueBarrier(room, () => stuck.promise);
+
+    const handing = rt.handOffTables(100);
+    await settled();
+    const forwarded = forward({ kind: "reaction", roomId: room, userId: "besi", emoji: "👍", id: "meanwhile" });
+    const own = applyOrForward(rt, { kind: "reaction", roomId: room, userId: "ana", emoji: "👍" });
+    await settled();
+    assert.equal(reactions(), 0, "applied while the table might still leave");
+    await handing;
+    stuck.resolve();
+    assert.deepEqual([await forwarded, await own], [{ ok: true }, { ok: true }]);
+    assert.equal(reactions(), 2);
+    assert.deepEqual(asks, []);
+  });
+
   test("is kept when the live peers cannot be read", async (t) => {
     scriptLock(t);
     useMemoryTableStores(t, { rows: [[room, row()]] });
@@ -272,6 +444,157 @@ describe("a table handed off at shutdown", () => {
 });
 
 describe("a peer taken a table at its owner's shutdown", () => {
+  /** What this instance answers a departing owner that offers it `room`, after offers with a field of theirs `broken`. */
+  async function claimOffered(broken: Record<string, unknown>[] = []): Promise<unknown> {
+    const handlers = new Map<string, InstanceHandler>();
+    const answered = Promise.withResolvers<unknown>();
+    recordingRuntime({
+      peers: {
+        on: (kind, handler) => void handlers.set(kind, handler),
+        send: async (_to, message) => answered.resolve(message.claimed),
+      },
+    });
+    const action = { kind: "resume", roomId: room, userId: "ana", id: "resume-1" };
+    const offered = { kind: HAND_OFF, from: "departing-owner", ask: "hand-off", action };
+    for (const fields of broken) {
+      void handlers.get(HAND_OFF)?.({ ...offered, ...fields });
+      await settled();
+      assert.equal(ownsRoom(room), false, `took a table offered with ${JSON.stringify(Object.keys(fields))} broken`);
+    }
+    void handlers.get(HAND_OFF)?.(offered);
+    return answered.promise;
+  }
+
+  test("refuses it on its way out itself, taking no lock", async (t) => {
+    const { state } = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    t.after(__resetShutdown);
+    beginShutdown();
+    assert.equal(await claimOffered(), false);
+    assert.equal(state.asked, 0);
+  });
+
+  test("refuses one whose lock another instance got to first", async (t) => {
+    const { state } = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    state.elsewhere = true;
+    assert.equal(await claimOffered(), false);
+    assert.equal(activeGames.has(room), false);
+  });
+
+  test("refuses one with nothing stored to restore, and hands its lock back", async (t) => {
+    const { unlocked } = scriptLock(t);
+    useMemoryTableStores(t);
+    assert.equal(await claimOffered(), false);
+    assert.equal(ownsRoom(room), false);
+    assert.deepEqual(unlocked, [ownershipKey(room)]);
+  });
+
+  test("takes none whose owner it could not tell, and still takes a sound offer after", async (t) => {
+    const { state } = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    assert.equal(await claimOffered([{ from: undefined }, { ask: 7 }]), true);
+    assert.equal(state.asked, 1);
+    assert.equal(activeGames.has(room), true);
+  });
+
+  /** This instance with a departing owner: `offer` has it offer `room` and resolves on the answer; other messages go to `onSend`. */
+  function withDeparting(onSend: (message: InstanceMessage) => void = () => {}, peers: Partial<Peers> = {}) {
+    const handlers = new Map<string, InstanceHandler>();
+    const deliver = (message: InstanceMessage) => void handlers.get(message.kind)?.(message);
+    const answered = new Map<unknown, (claimed: unknown) => void>();
+    const harness = recordingRuntime({
+      peers: {
+        on: (kind, handler) => void handlers.set(kind, handler),
+        send: async (_to, message) => (message.kind === HAND_OFF_ANSWER ? answered.get(message.ask)?.(message.claimed) : onSend(message)),
+        ...peers,
+      },
+    });
+    for (const userId of ["ana", "besi"]) harness.cluster.online.add(userId);
+    const offer = () =>
+      new Promise<unknown>((resolve) => {
+        const ask = `${room}-hand-off-${answered.size}`;
+        answered.set(ask, resolve);
+        deliver({ kind: HAND_OFF, from: "departing-owner", ask, action: { kind: "resume", roomId: room, userId: "ana", id: ask } });
+      });
+    return { ...harness, offer, deliver };
+  }
+
+  test("waits for a takeover of it already running here, as an intent forwarded here does, and restores it once", async (t) => {
+    const { state } = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const answers: unknown[] = [];
+    const { rt, offer, deliver } = withDeparting((message) => void (message.kind === TABLE_ANSWER && answers.push(message.outcome)));
+    const claim = activeGameStore.claim;
+    const read = Promise.withResolvers<void>();
+    const entered = t.mock.method(activeGameStore, "claim", async (roomId: string) => (await read.promise, claim(roomId)));
+    const takeovers = await scraped("table_takeovers_total");
+
+    const resumed = applyOrForward(rt, { kind: "resume", roomId: room, userId: "ana" });
+    await eventually(() => entered.mock.callCount() === 1, "the takeover to read the row");
+    const claimed = offer();
+    deliver({ kind: TABLE_ASK, from: "asker-instance", ask: "early", action: { kind: "reaction", roomId: room, userId: "besi", emoji: "👍", id: "early" } });
+    await settled();
+    read.resolve();
+    assert.deepEqual([await resumed, await claimed], [{ ok: true }, true]);
+    await settled();
+    assert.deepEqual(answers, [{ ok: true }]);
+    assert.equal((await scraped("table_takeovers_total")) - takeovers, 1);
+    assert.equal(state.asked, 1);
+  });
+
+  test("takes it with its turn clock running, and again once given back, once however often it is offered at once", async (t) => {
+    const { state } = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row({ players: dealt() })]] });
+    const { offer } = withDeparting();
+    const giveBack = async () => {
+      clearRoomTimers(room);
+      activeGames.delete(room);
+      await releaseRoom(room);
+    };
+    assert.equal(await offer(), true);
+    assert.notEqual(activeGames.get(room)?.turnDeadlineMs, undefined, "no clock runs at the table taken");
+    await giveBack();
+    assert.deepEqual(await Promise.all([offer(), offer()]), [true, true]);
+    assert.equal(state.asked, 2);
+  });
+
+  test("applies to it an intent whose own ask came to nothing meanwhile, restoring nothing over it", async (t) => {
+    scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const asks: InstanceMessage[] = [];
+    const { rt, offer, deliver } = withDeparting((message) => void asks.push(message), { ownerOf: async () => "departing-owner", up: async () => true });
+    const rejoined = applyOrForward(rt, { kind: "rejoin", roomId: room, userId: "besi" });
+    await eventually(() => asks.length === 1, "the intent to reach the departing owner");
+    assert.equal(await offer(), true);
+    const taken = activeGames.get(room);
+
+    deliver({ kind: TABLE_ANSWER, ask: asks[0]!.ask, outcome: { ok: false, code: "NOT_THIS_INSTANCE" } });
+    assert.deepEqual(await rejoined, { ok: true });
+    assert.equal(activeGames.get(room), taken);
+  });
+
+  test("takes it with one lock while its own sweep settles the round the table is owed", async (t) => {
+    const { state, unlocked } = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, { ...row(), pendingResults: [pendingEntry([], "free_for_all", new Date())] }]] });
+    const claimed = claimOffered();
+    await resumeOrphanedTables(recordingRuntime().rt);
+    assert.equal(await claimed, true);
+    assert.equal(activeGames.has(room) && ownsRoom(room), true);
+    assert.deepEqual([state.asked, unlocked], [1, []], "a lock taken twice is never freed by the one unlock its release sends");
+  });
+
+  test("refuses one whose restore fails, and hands its lock back for the next peer", async (t) => {
+    const { unlocked } = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    t.mock.method(activeGameStore, "claim", async () => {
+      throw new Error("Query read timeout");
+    });
+    assert.equal(await claimOffered(), false);
+    assert.equal(ownsRoom(room), false, "a table nobody plays was kept from every other peer");
+    assert.deepEqual(unlocked, [ownershipKey(room)]);
+  });
+
   test("takes it while an intent of its own waits on that owner, and the owner's forward of it is answered", async (t) => {
     const { reads } = scriptLock(t);
     useMemoryTableStores(t, { rows: [[room, row()]] });

@@ -18,7 +18,7 @@ async function settle() {
 
 test("a tick that lands while the last sweep runs starts nothing", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval"] });
-  t.mock.method(db(), "execute", async (_q: SQL) => ({ rows: [], rowCount: 0 }));
+  const pruned = t.mock.method(db(), "execute", async (_q: SQL) => ({ rows: [], rowCount: 0 }));
 
   let started = 0;
   let finish: () => void = () => {};
@@ -32,8 +32,13 @@ test("a tick that lands while the last sweep runs starts nothing", async (t) => 
   startSweeper({} as TableRuntime, resumeOrphans);
 
   t.mock.timers.tick(sweepIntervalMs());
+  await settle();
+  const oneSweep = pruned.mock.callCount();
+  assert.ok(oneSweep > 0, "the first tick pruned nothing");
   t.mock.timers.tick(sweepIntervalMs());
+  await settle();
   assert.equal(started, 1, "the second tick joined a sweep still in flight");
+  assert.equal(pruned.mock.callCount(), oneSweep, "the second tick pruned beside a sweep still in flight");
 
   finish();
   await settle();

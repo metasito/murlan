@@ -11,7 +11,8 @@ const CARDS = `${HAND} [role="button"]`;
 export const HAND_STOP = `${CARDS}[tabindex="0"]`;
 /** For a dialog over the table, whose opener has gone by the time it closes. */
 export const returnFocusToHand = () => restoreFocus([HAND_STOP]);
-const LAYER_ABOVE = '[role="dialog"],[role="alertdialog"],[role="menu"]';
+/** A dialog still fading in has no role yet. */
+const LAYER_ABOVE = '[aria-modal="true"],[role="dialog"],[role="alertdialog"],[role="menu"]';
 const FIELD = 'input,textarea,select,[contenteditable="true"]';
 const CONTROL = 'button,a[href],[role="button"],[role="switch"],[role="slider"],[role="radio"],[role="tab"],[tabindex="0"]';
 

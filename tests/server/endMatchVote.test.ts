@@ -10,7 +10,9 @@ import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { heldRoom } from "../helpers/heldRoom.ts";
 import type { TableRuntime } from "../../server/game/tableRuntime.ts";
 import { rehydrateGame } from "../../server/game/tableLifecycle.ts";
+import { announceRejoin } from "../../server/socket/socketTable.ts";
 import { applyOrForward } from "../../server/game/tableRouter.ts";
+import { vacateSeat } from "../../server/game/gameTurn.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
@@ -185,6 +187,27 @@ describe("the end-match vote, offered only after a vacancy, decided by unanimity
     }
   });
 
+  test("a second player leaving empties the tally, and the room hears it", async (t) => {
+    useMemoryTableStores(t);
+    const { rt, emitted } = stubIo();
+    const game = baseGame({
+      gameState: midRoundOneVacated(),
+      playerMap: { 0: "alice", 2: "carl", 3: "dee" },
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
+    });
+    activeGames.set(ROOM, game);
+
+    try {
+      await vote(rt, "alice");
+      await vacateSeat(rt, ROOM, "dee");
+      const told = emitted.filter((e) => e.event === "game:end_match_vote_state").at(-1);
+      assert.deepEqual([told?.to, told?.payload], [{ room: ROOM }, { votes: [], total: 2 }]);
+    } finally {
+      clearRoomTimers(ROOM);
+      activeGames.delete(ROOM);
+    }
+  });
+
   test("the agreement is announced to the room as an info notice", async () => {
     const { rt, emitted } = stubIo();
     const game = baseGame({
@@ -262,6 +285,91 @@ describe("the end-match vote, offered only after a vacancy, decided by unanimity
       assert.equal(outcome.ok, true);
       assert.equal(game.endMatchVotes.size, 0);
     } finally {
+      activeGames.delete(ROOM);
+    }
+  });
+});
+
+describe("a carried vote takes everyone to the board", () => {
+  const drita = { userId: "drita", username: "Drita", away: { rounds: 1, moves: null } };
+  const standing = () =>
+    baseGame({
+      gameState: midRoundOneVacated(),
+      playerMap: { 0: "alice", 2: "carl", 3: "dee" },
+      vacatedSeats: new Map([[1, drita]]),
+      cumulativeScores: { alice: 5, drita: 2, "bot:1": 1, carl: 3 },
+      spectators: new Set(["watcher"]),
+    });
+  const agree = async (rt: TableRuntime) => {
+    for (const userId of ["alice", "carl", "dee"]) await vote(rt, userId);
+  };
+  const totals = (over: RoundOverPayload) => over.scores.map((s) => [s.engineId, s.points, s.total, s.vacated]);
+  const STANDINGS = [
+    ["p0", 0, 5, false],
+    ["p1", 0, 3, true],
+    ["p2", 0, 3, false],
+    ["p3", 0, 0, false],
+  ];
+
+  test("each player and spectator is served the finished table before the standings", async () => {
+    const { rt, emitted } = stubIo();
+    activeGames.set(ROOM, standing());
+    try {
+      await agree(rt);
+      const over = emitted.findIndex((e) => e.event === "game:round_over");
+      const states = emitted.slice(0, over).filter((e) => e.event === "game:state");
+      assert.deepEqual(
+        states.map((e) => [(e.to as { user: string }).user, (e.args[0] as { roundOver: boolean }).roundOver]),
+        [["alice", true], ["carl", true], ["dee", true], ["watcher", true]]
+      );
+      assert.deepEqual(totals(emitted[over].args[0] as RoundOverPayload), STANDINGS);
+    } finally {
+      clearRoomTimers(ROOM);
+      activeGames.delete(ROOM);
+    }
+  });
+
+  test("an exchange still open is closed with the round", async () => {
+    const { rt, emitted } = stubIo();
+    const game = standing();
+    game.gameState = {
+      ...game.gameState,
+      exchangePhase: { kind: "open", winnerIdx: 0, loserIdx: 2, cardFromLoser: { id: "A_spades", rank: "A", suit: "spades", isJoker: false } },
+    };
+    activeGames.set(ROOM, game);
+    try {
+      await agree(rt);
+      const states = emitted.filter((e) => e.event === "game:state").map((e) => e.args[0] as GameState);
+      assert.equal(states.length, 4);
+      for (const state of states) assert.equal(state.exchangePhase, undefined);
+    } finally {
+      clearRoomTimers(ROOM);
+      activeGames.delete(ROOM);
+    }
+  });
+
+  test("a player back after a restart is sent the same standings", async (t) => {
+    const { rt, sent } = recordingRuntime({ persist: "real" });
+    const { rows } = useMemoryTableStores(t);
+    await heldRoom(t, ROOM);
+    activeGames.set(ROOM, standing());
+    try {
+      await agree(rt);
+      const told = sent.find((e) => e.event === "game:round_over")?.args[0];
+      await eventually(() => {
+        const row = unpackPersistedState(rows.get(ROOM));
+        return row.ok && row.match.endedByVote;
+      }, "the vote's end persisted");
+      activeGames.delete(ROOM);
+      assert.equal(await rehydrateGame(rt, ROOM, "alice"), "restored");
+
+      sent.length = 0;
+      await announceRejoin(rt, "alice", ROOM, activeGames.get(ROOM)!);
+      const again = sent.find((e) => e.event === "game:round_over");
+      assert.deepEqual(again?.to, { user: "alice" });
+      assert.deepEqual(again?.args[0], told);
+    } finally {
+      clearRoomTimers(ROOM);
       activeGames.delete(ROOM);
     }
   });

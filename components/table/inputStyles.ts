@@ -1,7 +1,7 @@
 // The table's focus rings and hover, in CSS: a state the browser already knows costs no render, and
 // nothing while it is off.
 import { Colors, Layer } from "@/lib/theme";
-import { byTestId } from "@/lib/focus";
+import { byTestId, HAND_CARD } from "@/lib/focus";
 
 const RING_W = 3;
 /** Dark around the gold, so the ring reads on a card's paper as well as on the felt. */
@@ -9,7 +9,6 @@ const HALO_W = 5;
 const CONTROL_RING_W = 2;
 const HOVER_BRIGHTNESS = 1.12;
 
-const HAND_CARD = '[data-testid^="hand-card-"]';
 // The settings knob and the score pill are left out: the approved pictures are taken with the mouse resting on them.
 const HOVERED = ["btn-gioca", "btn-passa", "btn-retry", "round-result-continue", "btn-new-match", "btn-home"];
 

@@ -7,7 +7,7 @@ import Animated, { useAnimatedReaction } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { E2E_FAST, e2eMeasure } from "@/lib/e2eConfig";
-import { ambientHold, useAmbient } from "@/lib/motion";
+import { ambientSteps, useAmbient } from "@/lib/motion";
 import type { EndsProps } from "./feltCanvas";
 import { endTrack, isRested, QUIET_MS, type EndTrack } from "./restEnds";
 import { useAmbientTrack } from "./useAmbientTrack";
@@ -28,7 +28,7 @@ function copyOf(host: unknown, into: HTMLCanvasElement): boolean {
 
 const bakedAt = (tracks: EndsProps["tracks"]): EndTrack => {
   const s = tracks.rig.now();
-  return e2eMeasure("end-b-bake", () => endTrack(s.ph, s.t, ambientHold?.(1)));
+  return e2eMeasure("end-b-bake", () => endTrack(s.ph, s.t, ambientSteps));
 };
 
 export function EndB({ lamp, tracks, settle, content, side, host, canvas: skia }: EndsProps) {

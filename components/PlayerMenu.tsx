@@ -29,6 +29,8 @@ const REASON_LABEL = {
 } as const satisfies Record<PlayerReportReason, string>;
 
 const CARD_MAX_W = 340;
+/** Lying down there is width to spare and no height: the reasons take one row and the buttons one line. */
+const REPORT_MAX_W = 480;
 const DETAILS_LINES = 3;
 
 /**
@@ -106,7 +108,7 @@ export function PlayerMenu({
       />
       <AppModal visible={step !== null} onRequestClose={close} onBackdropPress={close} accessibilityLabel={username}>
         <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.backdrop} pointerEvents="box-none">
-          <View style={styles.card} accessibilityViewIsModal accessibilityRole="none">
+          <View style={[styles.card, step === "report" && styles.reportCard]} accessibilityViewIsModal accessibilityRole="none">
             {step === "menu" && (
               <>
                 <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
@@ -195,7 +197,7 @@ export function PlayerMenu({
                   value={reason}
                   onChange={setReason}
                   weight="caption"
-                  lines={2}
+                  fill={false}
                   a11yLabel={t("playerMenu.reportReasonLabel")}
                 />
                 <TextInput
@@ -250,6 +252,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     ...Shadow.overlay,
   },
+  reportCard: { maxWidth: REPORT_MAX_W },
   title: {
     ...Type.heading,
     color: Colors.gold,
@@ -269,6 +272,6 @@ const styles = StyleSheet.create({
     padding: Spacing.cosy,
     textAlignVertical: "top",
   },
-  actions: { flexDirection: "row", gap: Spacing.sm, marginTop: Spacing.xs },
+  actions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.xs },
   action: { flex: 1 },
 });

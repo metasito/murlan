@@ -50,6 +50,25 @@ describe("the turn pill", () => {
     await view.unmount();
   });
 
+  it("never names the viewer to themselves while the card they went out on is still flying", async () => {
+    const view = await render(tableAfter({ by: 3, combo: PAIR, turn: 0 }));
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    await act(async () => view.rerender(tableAfter({ by: 0, combo: SINGLE, turn: 1, out: 0 })));
+    const chip = () =>
+      within(view.getByTestId("game-hud-stack")).getByText(/turn$/i, { includeHiddenElements: true }).props.children;
+    const said: string[] = [];
+    for (let f = 0; f < 120 && said.at(-1) !== "P1's turn"; f++) {
+      if (said.at(-1) !== chip()) said.push(chip());
+      await act(async () => {
+        jest.advanceTimersByTime(16);
+      });
+    }
+    expect(said).toEqual(["Your turn", "P1's turn"]);
+    await view.unmount();
+  });
+
   it("draws the viewer's clock once the pill turns to them, counted from the state's turn", async () => {
     const view = await render(tableAfter({ by: 2, combo: PAIR, turn: 3, turnSeconds: 30 }));
     await act(async () => {

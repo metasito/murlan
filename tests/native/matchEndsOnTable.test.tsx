@@ -11,9 +11,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setMotionPreference } from '@/lib/accessibility';
 import { SETTINGS_KEY } from '@/lib/storageKeys';
-import type { GameState, Player } from '@/lib/game/gameEngine';
+import type { GameState, MatchLength, Player } from '@/lib/game/gameEngine';
 import { matchEndingOnsets } from '@/lib/timeline/matchEnding';
-import { t } from '@/lib/i18n';
+import { t, tn } from '@/lib/i18n';
+import { positionLabel } from '@/lib/placement';
 import { Layer } from '@/lib/theme';
 import { StyleSheet } from 'react-native';
 import { aThreePlayed, state } from '../support/game';
@@ -91,14 +92,14 @@ let live: FakeSocket;
  */
 const mount = async (
   where: Screen,
-  { round = lastRound(), scored = true, served = where === 'online' }: { round?: ReturnType<typeof lastRound>; scored?: boolean; served?: boolean } = {}
+  { round = lastRound(), scored = true, served = where === 'online', table = ENDED, length = 'match' }: { round?: ReturnType<typeof lastRound>; scored?: boolean; served?: boolean; table?: GameState; length?: MatchLength } = {}
 ) => {
   const Screen = where === 'offline' ? OfflineGameScreen : OnlineGameScreen;
   const view = await renderAppHook(useGameTable, {
     user: { id: 'alice', username: 'Alice' },
     online: served,
     connected: served,
-    offline: where === 'offline' ? offlineSave(ENDING, { length: 'match', target: 21, scores: { player_0: 11, player_1: 20, player_2: 6, player_3: 3 } }) : undefined,
+    offline: where === 'offline' ? offlineSave(ENDING, { length, target: 21, scores: { player_0: 11, player_1: 20, player_2: 6, player_3: 3 } }) : undefined,
     wrap: (probe) => (
       <SafeAreaProvider initialMetrics={METRICS}>
         {probe}
@@ -114,7 +115,7 @@ const mount = async (
   if (served) {
     live = view.socket();
     live.reset();
-    await live.deliver('game:state', wire(ENDED, 0), () => {});
+    await live.deliver('game:state', wire(table, 0), () => {});
     if (scored) await live.deliver('game:round_over', round);
   }
   return view;
@@ -179,6 +180,38 @@ describe.each<[Screen, string]>([
   });
 });
 
+describe('the pill between the last card and the board', () => {
+  /** How visible `testID` is, every ancestor's fade counted. */
+  const seen = (testID: string) => {
+    let opacity = 1;
+    for (let node: ReturnType<typeof screen.getByTestId> | null = screen.getByTestId(testID, HIDDEN); node; node = node.parent) {
+      opacity *= Number(getAnimatedStyle(node).opacity ?? 1);
+    }
+    return opacity;
+  };
+
+  it.each<[MatchLength, boolean]>([['match', true], ['single', false]])(
+    'a %s shows its points against a target: %s',
+    async (length, shows) => {
+      const view = await mount('offline', { length });
+      let most = 0;
+      let first: number | undefined;
+      for (let at = 0; at < settled + 100; at += 16) {
+        if (screen.queryByTestId('score-pill-total', HIDDEN)) {
+          most = Math.max(most, seen('score-pill-total'));
+          first ??= seen('score-pill-plate');
+        }
+        await advance(16);
+      }
+      expect(most > 0).toBe(shows);
+      expect(seen('score-pill-race')).toBe(1);
+      expect(first).toBe(shows ? 1 : 0);
+      expect(seen('score-pill-plate')).toBe(1);
+      await view.unmount();
+    }
+  );
+});
+
 describe('New match on the board', () => {
   it('starts a new match offline, with no route change', async () => {
     const view = await mount('offline');
@@ -236,6 +269,40 @@ describe('New match on the board', () => {
     let slot = toast.parent;
     while (slot && StyleSheet.flatten(slot.props.style)?.position !== 'absolute') slot = slot.parent;
     expect(StyleSheet.flatten(slot!.props.style).zIndex).toBeGreaterThan(Layer.moment);
+    await view.unmount();
+  });
+});
+
+describe('a match the table agreed to end', () => {
+  const STANDING = { player_0: 7, player_1: 9, player_2: 4, player_3: 2 };
+  const closed = () =>
+    roundOver({ ...ENDED, finishingOrder: [] }, {}, {
+      totals: STANDING,
+      matchOver: true,
+      matchContinues: false,
+      recorded: false,
+    });
+  const litSeats = () =>
+    screen.getAllByTestId('seat-ring', HIDDEN).filter((ring) => ring.props.dataSet?.seatLit === 'true').length;
+
+  it.each([
+    ['with nobody out', 0, 1],
+    ['after two seats went out', 2, 3],
+  ])('shows the board as the last round left it, %s, with nobody on move and Home', async (_, out, turn) => {
+    const finishingOrder = ENDING.finishingOrder.slice(0, out);
+    const view = await mount('online', { scored: false, table: state({ ...ENDING, finishingOrder, currentTurnIndex: turn, roundOver: true }) });
+    await live.deliver('game:round_over', closed());
+    await advance(settled + 100);
+
+    expect(screen.getByTestId('score-pill-panel', HIDDEN).props.accessibilityLabel).toContain(t('result.matchOverTitle'));
+    expect(screen.queryByTestId('match-winner-name', HIDDEN)).toBeNull();
+    expect(screen.getAllByTestId('score-pill-row', HIDDEN).length).toBe(4);
+    expect(screen.getByTestId('score-pill-panel', HIDDEN).props.accessibilityLabel).toContain(
+      tn('scorePill.a11yRow', 9, { position: positionLabel(1, t), name: 'Luan' })
+    );
+    expect(litSeats()).toBe(0);
+    expect(screen.getByText(t('result.tableStops'), HIDDEN)).toBeTruthy();
+    expect(pressable('btn-home')).toBe(true);
     await view.unmount();
   });
 });

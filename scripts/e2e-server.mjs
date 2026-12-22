@@ -7,7 +7,9 @@
  * directly; `npm run test:e2e` does not need its own orchestration.
  *
  * Set E2E_SKIP_BUILD=1 to reuse an existing dist-e2e/ build across repeated
- * local runs — the suite itself never sets it, so CI always builds fresh.
+ * local runs; with no build there it builds one, so it never boots an old
+ * tree's bundle on a fresh checkout. `--export` makes that build, checks it
+ * as a boot would, and starts nothing.
  *
  * EXPO_PUBLIC_E2E_FAST=1 is set before the build so lib/e2eConfig.ts, which every
  * offline and online pacing reads, bakes in a zero-delay bot/result pacing instead of
@@ -33,6 +35,8 @@ import { startBin, stopTree } from "./lib/proc.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PLAY = process.argv.includes("--play");
+const EXPORT_ONLY = process.argv.includes("--export");
+if (PLAY && EXPORT_ONLY) throw new Error("--export builds the E2E bundle; --play is a server");
 const PORT = String(PLAY ? PLAY_PORT : 0);
 const DEV_STACK = path.join(ROOT, "scripts", "dev-stack.mjs");
 const DIST = PLAY ? "dist" : "dist-e2e";
@@ -98,10 +102,11 @@ const build =
         ["expo", "export", "--platform", "web", "--output-dir", DIST, ...(PLAY ? ["--clear"] : [])]
       )
     : Promise.resolve();
-await Promise.all([run(process.execPath, [DEV_STACK, "up"]), build]).catch(stopTheRest);
+await Promise.all([...(EXPORT_ONLY ? [] : [run(process.execPath, [DEV_STACK, "up"])]), build]).catch(stopTheRest);
 
 assertBundleHasRoutes(path.join(ROOT, DIST), path.join(ROOT, "app"));
 assertMark(PLAY ? "--absent" : "--present", [path.join(ROOT, DIST)]);
+if (EXPORT_ONLY) process.exit(0);
 
 Object.assign(process.env, stackUrls());
 // --play listens on the LAN, where a secret published in this repo would let anyone forge a session.

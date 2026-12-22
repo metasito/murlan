@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { SOUNDS, SOUND_FILES, type SoundId } from '@/lib/device/soundAssets';
 import { TRACKS } from '@/lib/device/musicTracks';
 import { turboHapticsState } from '../mocks/turboHaptics';
-import { audioApiState, type MockNode } from '../mocks/audioApi';
+import { audioApiState, valueAt, type MockNode } from '../mocks/audioApi';
 
 const KEYS = [...Object.keys(SOUND_FILES), ...Object.keys(TRACKS)];
 
@@ -37,6 +37,16 @@ export function soundOf(n: MockNode): SoundId | undefined {
 
 export const sounds = () => effects().map(soundOf);
 export const startsOf = (id: SoundId) => effects().filter((n) => soundOf(n) === id).map((n) => n.startedAt!);
+/** The context time a voice's hit, its samples' first loud one, is played at. */
+export const hitAt = (n: MockNode, hitS: number) => n.startedAt! + (hitS - n.offset!) / n.playbackRate.value;
+export const gainAt = (n: MockNode, t: number) => valueAt(n.gain, t);
+/** Samples at 48 kHz: silence, then a slide from `onsetS`, then full level from `hitS`. */
+export function slideThenHit(onsetS: number, hitS: number): Float32Array {
+  const pcm = new Float32Array(Math.round((hitS + 0.05) * 48000));
+  pcm.fill(0.05, Math.round(onsetS * 48000));
+  pcm.fill(1, Math.round(hitS * 48000));
+  return pcm;
+}
 export const voiceGain = (n: MockNode) => n.outputs[0].gain.value;
 export const musicBus = () => loops().at(-1)!.outputs[0].outputs[0];
 

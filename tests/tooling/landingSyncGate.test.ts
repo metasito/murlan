@@ -30,6 +30,12 @@ test("a sound that plays early by 25 ms fails: the gate is signed, not only late
   assert.equal(GATES.landingSync(rows(contacts.map(() => -25))).pass, false);
 });
 
+test("the slide heard before the slap is not taken for the landing", () => {
+  const slides = contacts.map((c) => ({ k: "onset", t: c - LEAD - 60, db: -34, source: "app" }));
+  assert.equal(GATES.landingSync([...rows(contacts.map(() => 2)), ...slides]).pass, true);
+  assert.equal(GATES.landingSync([...rows(contacts.map(() => 40)), ...slides]).pass, false);
+});
+
 test("fewer than 40 landings is not a pass", () => {
   assert.equal(GATES.landingSync(rows(contacts.map(() => 0)).filter((r) => !(r.k === "trigger" && r.t > 30000))).pass, false);
 });

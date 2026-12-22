@@ -2,13 +2,13 @@ import { useEffect, useRef } from "react";
 import { router, useSegments } from "expo-router";
 import { useInvites } from "./SocketContext";
 import { useOnlineConnection, useOnlineRoom } from "./onlineGameHooks";
-import { NO_TABLE, navigationFor, onlineRouteOf, type OnlineFacts, type OnlineRoute } from "./onlineRouting";
+import { NO_TABLE, inviteNavigation, navigationFor, onlineRouteOf, type OnlineFacts, type OnlineRoute } from "./onlineRouting";
 
 /** Mounted once, inside `OnlineGameProvider`, in `app/(online)/_layout.tsx`: screens only render. */
 export function useOnlineRouting(): void {
   const { room, hasGame, isSpectator, entrySource, joinRoom } = useOnlineRoom();
   const { connected, rejoinFailed, clearRejoinFailed } = useOnlineConnection();
-  const { accepted: acceptedInvite, clearAccepted: clearAcceptedInvite } = useInvites();
+  const { accepted: acceptedInvite, clearAccepted: clearAcceptedInvite, accept: acceptInvite, openWith } = useInvites();
   const here = onlineRouteOf(useSegments());
 
   const roomId = room?.roomId ?? null;
@@ -34,10 +34,18 @@ export function useOnlineRouting(): void {
 
     const navigation = navigationFor(prev, next, here, entrySource);
     seen.current = { facts: next, here, left: navigation ? here : null };
-    if (navigation?.kind === "push") router.push(navigation.to);
-    else if (navigation?.kind === "replace") router.replace(navigation.to);
+    if (navigation) router[navigation.kind](navigation.to);
     if (next.rejoinFailed) clearRejoinFailed();
   }, [roomId, hasGame, isSpectator, rejoinFailed, here, entrySource, clearRejoinFailed]);
+
+  useEffect(() => {
+    openWith((code) => {
+      const navigation = inviteNavigation({ roomId, hasGame }, here);
+      if (navigation) router[navigation.kind](navigation.to);
+      else acceptInvite(code);
+    });
+    return () => openWith(null);
+  }, [openWith, acceptInvite, roomId, hasGame, here]);
 
   // Held until the socket is up: `joinRoom` emits, and an emit on a socket that has not
   // connected is dropped without a word. Accepted stays set until the join's answer, which

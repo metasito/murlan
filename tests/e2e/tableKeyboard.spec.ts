@@ -120,6 +120,22 @@ test("P passes from the hand, and off turn neither P nor Enter does anything", a
   expect(await tableState(page)).toBe(after);
 });
 
+test("P does nothing away from the hand, nor from it while a dialog is fading in", async ({ page, baseURL }) => {
+  await open(page, baseURL!, mustPass());
+  expect(await focused(page)).toBe("BODY");
+  await page.keyboard.type("stop");
+  await tabToHand(page);
+  await page.evaluate(() => {
+    const card = document.activeElement as HTMLElement;
+    const dialog = document.body.appendChild(document.createElement("div"));
+    dialog.setAttribute("aria-modal", "true");
+    card.focus();
+  });
+  await page.keyboard.press("p");
+  await atRest(page, HAND);
+  expect(await tableState(page)).toMatch(YOUR_TURN);
+});
+
 test("an open settings sheet keeps the table's keys from the table", async ({ page, baseURL }) => {
   await open(page, baseURL!, mustPass());
   await page.getByRole("button", { name: copy["gameTable.settingsA11yLabel"] }).click();
@@ -172,9 +188,14 @@ test("two players at one device: a named dialog hides both hands until the next 
   await expect.poll(() => inHand(page)).toBe(true);
 
   await page.keyboard.press("Space");
-  await page.keyboard.press("Enter");
+  // Held: each further `down` is the keyboard's own repeat.
+  await page.keyboard.down("Enter");
+  await expect(dialogFor("Besi")).toBeVisible();
+  await expect.poll(() => focused(page)).toBe("confirm-accept");
+  for (let i = 0; i < 5; i++) await page.keyboard.down("Enter");
   await expect(dialogFor("Besi")).toBeVisible();
   await expect(faces).toHaveCount(0);
+  await page.keyboard.up("Enter");
   await page.keyboard.press("Enter");
   await expect(faces).toHaveCount(THEIRS.length);
   await expect(page.getByTestId(`hand-card-${THEIRS[0]}`)).toBeVisible();

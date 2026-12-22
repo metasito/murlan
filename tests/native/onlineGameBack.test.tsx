@@ -70,6 +70,18 @@ describe('back on the live online table', () => {
     await view.unmount();
   });
 
+  it('asks nothing once the session moved to another device, which holds the seat, and asks again back here', async () => {
+    const view = await mount();
+    await view.socket().deliver('game:state', wire(live, 0), () => {});
+    await view.socket().deliver('socket:error', { code: 'SESSION_REPLACED', message: 'x' });
+    expect(mockGuard.prevent).toBe(false);
+
+    await fireEvent.press(view.getByLabelText(locale['sessionReplaced.reconnect']));
+    expect(mockGuard.prevent).toBe(true);
+    expect(view.socket().sentAs('room:leave')).toHaveLength(0);
+    await view.unmount();
+  });
+
   it('leaves the room without a question once the match is decided, then lets the router go', async () => {
     const view = await mount();
     await view.socket().deliver('game:state', wire(live, 0), () => {});

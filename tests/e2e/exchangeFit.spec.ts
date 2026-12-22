@@ -15,7 +15,8 @@
 // (CLAUDE.md, *Known pitfalls*), and the other exchange specs set no viewport,
 // so they run at the 720pt-tall desktop default where everything fits.
 import { test, expect } from "./fixtures";
-import { resumeSaved, exchangeSave, DEAL_SIZE } from "./helpers/offlineSeed";
+import { exchangeSave, DEAL_SIZE } from "./helpers/offlineSeed";
+import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens";
 import { HAND_CARDS, TABLE, TABLE_SCREEN } from "./helpers/selectors.ts";
 import { atRest } from "./helpers/settle";
@@ -39,10 +40,9 @@ for (const vp of VIEWPORTS) {
   test(`the whole exchange is on screen and hittable — ${vp.name}`, async ({ page, baseURL }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    await resumeSaved(page, baseURL!, midExchangeSave());
+    await resumeToExchangePrompt(page, baseURL!, midExchangeSave());
 
     const prompt = page.getByTestId("exchange-prompt");
-    await expect(prompt, "the exchange has to ask on the felt").toBeVisible({ timeout: 15_000 });
     await atRest(page, TABLE_SCREEN);
 
     // Soft, so one run reports every way it does not fit rather than stopping
@@ -111,10 +111,8 @@ test("the giveable marker is light around a card, not a line around the run", as
 }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 568, height: 320 });
-  await resumeSaved(page, baseURL!, midExchangeSave());
-  await page.locator(TABLE).waitFor({ timeout: 30_000 });
-  await expect(page.getByTestId("exchange-prompt")).toBeVisible({ timeout: 15_000 });
-  await page.waitForTimeout(1_500);
+  await resumeToExchangePrompt(page, baseURL!, midExchangeSave());
+  await atRest(page, TABLE_SCREEN);
 
   const marks = await page.evaluate((sel) => {
     const gold = "rgb(201, 168, 76)";

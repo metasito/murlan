@@ -5,9 +5,11 @@
 // and Albanian.
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
-import { DEAL_SIZE, offlineSave, seedSave } from "./helpers/offlineSeed";
+import { DEAL_SIZE, offlineSave, resumeOnVirtualClock, seedSave } from "./helpers/offlineSeed";
 import { openApp } from "./helpers/navigation";
 import { PHONES } from "./helpers/phones";
+import { atRest } from "./helpers/settle";
+import { installVirtualClock, STEP_MS, stepFrames, stepUntil } from "./helpers/virtualClock";
 import { captureGameState, captureStateById, seatedSituation, type CaptureState } from "../../lib/captureStates";
 import { E2E_AWAY_SUMMARY_KEY } from "../../lib/storageKeys";
 import { it as italian } from "../../locales/it";
@@ -85,3 +87,37 @@ for (const [locale, words] of [["it-IT", italian], ["sq-AL", sq]] as const) {
     });
   });
 }
+
+/** The bots run their last cards out one over the other, so the round ends with the summary still up. */
+const ENDS_AT_ONCE = [["4_diamonds", "8_diamonds", "10_hearts", "Q_diamonds"], ["2_hearts"], ["A_hearts"], ["K_clubs"]];
+const RESULT_SIZES = [[568, 320], [667, 375], [844, 390], [932, 430], [1024, 768], [1440, 900]] as const;
+const SEED = 2283;
+const RELAID = 20;
+
+test("a note at the round's result covers neither the result, nor its button, nor a seat, at any table size", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await page.setViewportSize(SMALLEST_LANDSCAPE);
+  await installVirtualClock(page, SEED);
+  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [E2E_AWAY_SUMMARY_KEY, JSON.stringify(SUMMARY)] as const);
+  await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 4, length: "match", turn: 3, holding: ENDS_AT_ONCE }), undefined, {});
+  const result = page.getByTestId("notice-roundResult");
+  await stepUntil(page, () => result.isVisible(), "the round's result", { chunkMs: STEP_MS });
+  await stepFrames(page, RELAID);
+  const found: string[] = [];
+  for (const [width, height] of RESULT_SIZES) {
+    await page.setViewportSize({ width, height });
+    await atRest(page, '[data-testid="game-table"]');
+    await stepFrames(page, RELAID);
+    await atRest(page, '[data-testid="game-table"]');
+    const where = `${width}x${height}`;
+    const [plate] = await boxes(page, NOTE);
+    expect(plate, `${where}: the note is no longer up`).toBeTruthy();
+    if (plate!.x < 0 || plate!.x + plate!.w > width) found.push(`${where}: the note leaves the window`);
+    for (const [name, selector] of [["the result", '[data-testid="notice-roundResult"]'], ["a seat", '[data-testid="seat-ring"], [data-testid="seat-name"], [data-testid="top-seat"]'], ["the standings", '[data-testid="score-pill-plate"]'], ["the turn chip", '[data-testid="notice-turn"]']] as const) {
+      const others = await boxes(page, selector);
+      expect(others.length, `${where}: ${name} is not on the table`).toBeGreaterThan(0);
+      for (const other of others) if (overlaps(plate!, other)) found.push(`${where}: the note ${JSON.stringify(plate)} covers ${name} ${JSON.stringify(other)}`);
+    }
+  }
+  expect(found).toEqual([]);
+});

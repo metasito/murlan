@@ -97,8 +97,9 @@ describe("in-app change password", { skip: hasDatabase() ? false : skipMessage()
     const res = await changePassword(deviceB, "not-the-real-password", "new-password-456");
     const body = await res.json();
     assert.equal(res.status, 401);
-    // Generic, indistinguishable from a wrong login — never a dedicated code.
-    assert.deepEqual(body, { message: "Wrong username or password", code: "INVALID_CREDENTIALS", params: {} });
+    assert.equal(body.code, "WRONG_CURRENT_PASSWORD");
+    assert.deepEqual(Object.keys(body.fields), ["currentPassword"], "the refusal names the field it is about");
+    assert.equal(body.fields.currentPassword.code, "WRONG_CURRENT_PASSWORD");
 
     // Neither session was touched by the refused attempt.
     assert.equal((await me(deviceA)).status, 200, "an unrelated session must survive a refused change");

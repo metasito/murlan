@@ -36,9 +36,11 @@ const SPECS = {
   play: { file: "play", gain: 1, vary: true },
   combo: { file: "combo", gain: 1, vary: true },
   goingOut: { file: "room_full", gain: 0.8, rate: 1.12 },
+  /** The going-out's own card, heard landing under `goingOut`. */
+  goingOutCard: { file: "play", gain: 0.55 },
   pass: { file: "pass", gain: 1, vary: true },
   deal: { file: "deal", gain: 1, vary: true },
-  reject: { file: "reject", gain: 0.7, vary: true },
+  reject: { file: "reject", gain: 0.45, vary: true },
   bomb: { file: "bomb", gain: 1 },
   exchange: { file: "exchange", gain: 1 },
   turn: { file: "turn", gain: 1 },

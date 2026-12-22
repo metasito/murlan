@@ -2,7 +2,8 @@
 // exchange handed over carries a gold edge that stays until the first play.
 
 import { test, expect } from "./fixtures";
-import { exchangeSave, resumeSaved } from "./helpers/offlineSeed";
+import { exchangeSave } from "./helpers/offlineSeed";
+import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
 import { tapPoint } from "./helpers/press";
 
 const KING = "hand-card-K_spades";
@@ -19,9 +20,8 @@ const save = () =>
 test("a refused give nudges the card and pulses the prompt", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await resumeSaved(page, baseURL!, save());
+  await resumeToExchangePrompt(page, baseURL!, save());
   const prompt = page.getByTestId("exchange-prompt");
-  await expect(prompt).toBeVisible({ timeout: 15_000 });
 
   const king = page.getByTestId(KING);
   await expect(king).toBeAttached();

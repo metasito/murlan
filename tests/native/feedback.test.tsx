@@ -1,11 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import {
-  backgroundMusic, event, setHapticsEnabled, setSoundVolume, silence, startLandingPulses, uiFeedback, withdraw,
+  backgroundMusic, clockRunningOut, event, setHapticsEnabled, setMusicVolume, setSoundVolume, silence, startLandingPulses, uiFeedback, withdraw,
 } from '@/lib/device/feedback';
-import { bootFeedback, ctxAt, ctxTime, effects, fileOf, hapticCalls, haptics, loops, musicBus, settle, sounds, startsOf } from './helpers/feedback';
+import { bootFeedback, ctxAt, ctxTime, effects, fileOf, gainAt, hapticCalls, haptics, loops, musicBus, settle, sounds, startsOf } from './helpers/feedback';
 
 const NINE_DB_DOWN = 10 ** (-9 / 20);
 const STING_S = 1;
+
+/** A deck started in this test: the engine outlives one, and asked for the track it already plays it starts nothing. */
+const freshMusic = () => {
+  backgroundMusic('hand');
+  backgroundMusic('menu');
+};
 
 describe('feedback', () => {
   beforeEach(async () => {
@@ -25,16 +31,36 @@ describe('feedback', () => {
   });
 
   it('a sting ducks the music 9 dB over 60 ms at its start, and returns over 400 ms at its end', async () => {
-    backgroundMusic('menu');
+    freshMusic();
     const at = performance.now() + 500;
     event([{ kind: 'roundOver', outcome: 'won' }], at);
     await settle();
-    expect(musicBus().gain.events).toEqual([
-      { kind: 'hold', value: NaN, time: expect.closeTo(ctxAt(at), 3) },
-      { kind: 'ramp', value: expect.closeTo(NINE_DB_DOWN, 3), time: expect.closeTo(ctxAt(at) + 0.06, 3) },
-      { kind: 'hold', value: NaN, time: expect.closeTo(ctxAt(at) + STING_S, 3) },
-      { kind: 'ramp', value: 1, time: expect.closeTo(ctxAt(at) + STING_S + 0.4, 3) },
-    ]);
+    const music = (s: number) => gainAt(musicBus(), ctxAt(at) + s);
+    expect(music(-0.01)).toBe(1);
+    expect(music(0.06)).toBeCloseTo(NINE_DB_DOWN, 1);
+    for (const s of [0.2, STING_S / 2, STING_S - 0.01]) expect(music(s)).toBeCloseTo(NINE_DB_DOWN, 2);
+    expect(music(STING_S + 0.1)).toBeLessThan(0.75);
+    expect(music(STING_S + 0.4)).toBeCloseTo(1, 1);
+  });
+
+  it('a sting inside a longer one leaves the music down until the longer one ends', async () => {
+    freshMusic();
+    const at = performance.now() + 500;
+    event([{ kind: 'roundOver', outcome: 'won' }], at);
+    event([{ kind: 'landing', cards: 4, bomb: true, mine: true }], at - 400);
+    await settle();
+    expect(startsOf('bomb')).toHaveLength(1);
+    for (const s of [-0.2, 0.3, 0.7, 0.95]) expect(gainAt(musicBus(), ctxAt(at) + s)).toBeCloseTo(NINE_DB_DOWN, 2);
+    expect(gainAt(musicBus(), ctxAt(at) + STING_S + 0.4)).toBeCloseTo(1, 1);
+  });
+
+  it("the music's trim keeps the slider's range under a fixed headroom", async () => {
+    freshMusic();
+    const trim = () => gainAt(musicBus().outputs[0], ctxTime(performance.now()) + 2);
+    setMusicVolume(1);
+    expect(trim()).toBeCloseTo(0.5, 2);
+    setMusicVolume(0.5);
+    expect(trim()).toBeCloseTo(0.25, 2);
   });
 
   it('the music switch after a sting waits for the sting to end', async () => {
@@ -110,11 +136,29 @@ describe('feedback', () => {
     expect(haptics()).toEqual(['impactLight']);
   });
 
-  it('silencing the clock stops its voice now', async () => {
-    event([{ kind: 'clockRunningOut' }]);
-    await settle();
-    silence('clockRunningOut');
+  it('the clock is felt now and its ticks end on the deadline', async () => {
+    const now = performance.now();
+    clockRunningOut(now + 5000);
+    await settle(5);
+    expect(startsOf('clockRunningOut')).toEqual([expect.closeTo(ctxAt(now + 5000) - STING_S, 2)]);
+    expect(hapticCalls()).toEqual([{ type: 'impactMedium', at: expect.closeTo(now, 0) }]);
+  });
+
+  it('silencing the clock stops its voice now, and says whether it had yet to start', async () => {
+    clockRunningOut(performance.now() + 5000);
+    await settle(4500);
+    expect(silence('clockRunningOut')).toBe(false);
     expect(effects()[0].stoppedAt).toBeCloseTo(ctxTime(performance.now()), 3);
+  });
+
+  it('a clock silenced before its ticks leaves nothing to mask what sounds when they were due', async () => {
+    clockRunningOut(performance.now() + 5000);
+    await settle(1000);
+    expect(silence('clockRunningOut')).toBe(true);
+    await settle(3010);
+    event([{ kind: 'pass' }]);
+    await settle();
+    expect(sounds()).toEqual(['pass']);
   });
 
   it('a cue sent ahead is taken back, whether still queued or already in the engine; one sounding plays out', async () => {

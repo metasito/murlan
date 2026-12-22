@@ -7,11 +7,13 @@ import { test, expect } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 import { chipName, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { PHONES } from "./helpers/phones";
+import { settled } from "./helpers/settle";
 import { offlineSave, seedSave } from "./helpers/offlineSeed";
 import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
 import { sq } from "../../locales/sq.ts";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
+import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { MATCH_LENGTHS } from "../../lib/game/gameEngine.ts";
 import { MATCH_LENGTH_TITLE } from "../../lib/matchLengthLabel.ts";
 
@@ -83,13 +85,17 @@ function labelCut(target: Locator) {
   );
 }
 
-/** Whether the element, scrolled to nowhere, lies partly outside the window or a box that clips it. */
+/**
+ * Whether the element, where it now is, lies partly outside the window or a box that clips it, or
+ * was only brought in by scrolling a box no player can: focus moves an overflow-hidden one too.
+ */
 function outsideFirstView(target: Locator, across = false) {
   return target.evaluate((el, across) => {
     const r = el.getBoundingClientRect();
     const boxes = [{ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }];
     for (let a = el.parentElement; a; a = a.parentElement) {
       const { overflowX, overflowY } = getComputedStyle(a);
+      if (/hidden|clip/.test(overflowY) && a.scrollTop > 0) return true;
       if (overflowX !== "visible" || overflowY !== "visible") boxes.push(a.getBoundingClientRect().toJSON());
     }
     return boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1 || (!across && (r.top < b.top - 1 || r.bottom > b.bottom + 1)));
@@ -292,7 +298,7 @@ test("quick match and the room keep to one centred column on a desktop window, a
         const row = boxes.filter((b) => Math.round(b.y) === y);
         expect(right - Math.max(...row.map((b) => b.x + b.width)), `${size.width}: the row at ${y} ends short of the others`).toBeLessThanOrEqual(1);
       }
-      expect(rows.size, `${size.width}: rows of chips`).toBe(size.width === 390 ? 2 : 3);
+      expect(rows.size, `${size.width}: rows of chips`).toBe(size.width === 390 ? 2 : 1);
     }).toPass({ timeout: 10_000 });
   }
 });
@@ -332,6 +338,52 @@ test("the seat-elsewhere dialog shows its three buttons whole, in en, it and sq"
   expect(found).toEqual([]);
 });
 
+test("the landscape host sees every match length without scrolling, whatever kind of room, in en, it and sq", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await page.clock.install();
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("length"));
+  await page.goto(`${baseURL!}/(online)`);
+  await page.getByRole("button", { name: it["onlineLobby.createRoom"] }).click();
+  await page.waitForURL(/\/room/);
+  const room = page.url();
+  const found: string[] = [];
+  // The shortest phone has room for the choice's head alone, running into the fade.
+  const read = async (L: Catalogue, where: string) => {
+    for (const [width, height] of [[667, 375], [844, 390], [568, 320]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.getByTestId("room-body").waitFor();
+      const chips = MATCH_LENGTHS.map((length) => page.getByRole("radio", { name: chipName(L[MATCH_LENGTH_TITLE[length]]) }));
+      const fade = page.getByTestId("room-seats-more-below");
+      await settled(page, 3_000, '[data-testid="room-body"]');
+      if (height === 320) await expect(fade, `${where} ${width}: no fade over what is below`).toBeVisible();
+      const veil = (await fade.count()) ? (await fade.boundingBox())!.y : height;
+      for (const [i, chip] of chips.entries()) {
+        const at = `${where} ${width}x${height}: ${MATCH_LENGTHS[i]}`;
+        if (await labelCut(chip)) found.push(`${at} is cut short`);
+        const box = (await chip.boundingBox())!;
+        const shown = Math.min(box.y + box.height, veil) - box.y;
+        if (height === 320 ? shown <= 0 : (await outsideFirstView(chip)) || shown < box.height - 1) found.push(`${at} shows ${Math.round(shown)} of ${Math.round(box.height)}`);
+      }
+    }
+  };
+  for (const [name, L] of Object.entries({ en, it, sq }) as [string, Catalogue][]) {
+    await page.setViewportSize(ORIENTATIONS.portrait);
+    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+    await page.goto(room);
+    const matchmaking = page.getByRole("switch", { name: L["room.fillWithMatchmakingA11yLabel"] });
+    await matchmaking.waitFor();
+    if (await matchmaking.isChecked()) await matchmaking.click();
+    await read(L, `${name} private`);
+    await page.setViewportSize(ORIENTATIONS.portrait);
+    await page.clock.fastForward("01:00");
+    await page.getByRole("switch", { name: L["room.fillWithBotsA11yLabel"] }).click();
+    await matchmaking.click();
+    await read(L, `${name} public with bots`);
+  }
+  expect(found).toEqual([]);
+});
+
 test("a room whose column goes on past its fold fades into it, and the fade goes at the end", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   await openApp(page, baseURL!);
@@ -341,7 +393,7 @@ test("a room whose column goes on past its fold fades into it, and the fade goes
   await page.getByRole("button", { name: sq["onlineLobby.createRoom"] }).click();
   await page.waitForURL(/\/room/);
   const fade = page.getByTestId("room-more-below");
-  const last = page.getByRole("radio", { name: chipName(sq[MATCH_LENGTH_TITLE[MATCH_LENGTHS.at(-1)!]]) });
+  const last = page.getByRole("switch", { name: sq["room.fillWithMatchmakingA11yLabel"] });
   await last.waitFor();
   // Asked again until it lands: a turn swaps the column, and the one found can be gone before it is scrolled.
   const scrollTo = (end: "top" | "foot") =>
@@ -352,7 +404,7 @@ test("a room whose column goes on past its fold fades into it, and the fade goes
         scroller!.scrollTop = end === "top" ? 0 : scroller!.scrollHeight;
       }, end)
     ).toPass();
-  for (const size of [{ width: 667, height: 375 }, { width: 1000, height: 420 }, { width: 390, height: 600 }]) {
+  for (const size of [{ width: 667, height: 375 }, { width: 1000, height: 360 }, { width: 390, height: 600 }]) {
     await page.setViewportSize(size);
     await scrollTo("top");
     await expect(fade, `${size.width}x${size.height}: content cut at the fold with no fade`).toBeVisible();
@@ -361,4 +413,57 @@ test("a room whose column goes on past its fold fades into it, and the fade goes
   }
   await page.setViewportSize(DESKTOP);
   await expect(fade, "nothing is below the fold on a desktop window").toHaveCount(0);
+});
+
+test("the keyboard reaches every online friend in the room, each row whole, at every size", async ({ page, baseURL }) => {
+  test.setTimeout(2 * 60_000);
+  const friends = Array.from({ length: 8 }, (_, i) => ({ id: `f${i}`, username: `Miku${i}`, lastSeen: null }));
+  await page.route(/\/api\/friends(\?|$)/, (route) => route.fulfill({ json: friends }));
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((message) =>
+      ws.send(
+        String(message).startsWith('42["friend:online_list"')
+          ? `42${JSON.stringify(["friend:online_list", { onlineIds: friends.map((f) => f.id) }])}`
+          : message
+      )
+    );
+  });
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("invites"));
+  await page.evaluate((key) => window.localStorage.setItem(key, "sq"), LOCALE_KEY);
+  await page.goto(`${baseURL!}/(online)`);
+  await page.getByRole("button", { name: sq["onlineLobby.createRoom"] }).click();
+  await page.waitForURL(/\/room/);
+  const row = (username: string) =>
+    page.getByRole("button", { name: sq["room.inviteA11yLabel"].replace("{{username}}", username), exact: true });
+  const found: string[] = [];
+  for (const { width, height } of [ORIENTATIONS.landscape, { width: 667, height: 375 }, { width: 844, height: 390 }, { width: 390, height: 844 }, { width: 1180, height: 820 }]) {
+    await page.setViewportSize({ width, height });
+    // A turn rebuilds the room: a row focused before it lands is gone with the old column.
+    await expect(page.getByTestId("room-body")).toHaveCount(width > height ? 1 : 0);
+    await row(friends[0]!.username).focus();
+    for (const { username } of friends) {
+      const where = `${width}x${height}: ${username}`;
+      if ((await row(username).count()) === 0) {
+        found.push(`${where} is not offered`);
+        continue;
+      }
+      await expect.soft(row(username), `${where} is not the next tab stop`).toBeFocused();
+      if (await outsideFirstView(row(username))) found.push(`${where} is cut or off screen`);
+      const box = (await row(username).boundingBox())!;
+      if (box.height < TOUCH_TARGET_MIN) found.push(`${where} is ${box.height} high`);
+      await page.keyboard.press("Tab");
+    }
+    if (width > height) {
+      const seats = page.getByTestId("room-seat-0");
+      await seats.evaluate((el) => {
+        let scroller = el.parentElement;
+        while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+        if (scroller) scroller.scrollTop = 0;
+      });
+      await expect.soft(page.getByTestId("room-seats-more-below"), `${width}x${height}: the cue that more is below`).toHaveCount(height < 700 ? 1 : 0);
+    }
+  }
+  expect(found).toEqual([]);
 });

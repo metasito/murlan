@@ -3,7 +3,8 @@ import type { TableRuntime } from "./tableRuntime.ts";
 import { logger } from "../shared/logger.ts";
 import { arm, clearRoomTimers, clearRoomDisconnectTimers, voteDeadlineMs } from "./gameTimers.ts";
 import { voteStateOf, type OnlineGameState } from "./gameRoom.ts";
-import { resolveRoundEnd, seatTotal } from "./onlineGameLogic.ts";
+import { resolveRoundEnd, scoreLines } from "./onlineGameLogic.ts";
+import { serveState } from "./gamePersistence.ts";
 import { closeMatch, applyRoundFold, rollForward } from "./matchLedger.ts";
 import { clearEndMatchVotes, restartAway } from "./seatLedger.ts";
 import { replaySeatsOf } from "./replayShape.ts";
@@ -199,7 +200,7 @@ function scheduleRetry(rt: TableRuntime, roomId: string): void {
 export function roundResultsPendingAgeSeconds(): number {
   let oldest = Infinity;
   for (const game of activeGames.values()) oldest = Math.min(oldest, game.pendingResults[0]?.finishedAt ?? Infinity);
-  return oldest === Infinity ? 0 : Math.max(0, (now() - oldest) / 1000);
+  return Math.max(0, (now() - oldest) / 1000);
 }
 
 /** Rounds a restore found in a row and could not read, so cannot commit; the row keeps them. */
@@ -233,29 +234,11 @@ async function closeRound(rt: TableRuntime, roomId: string, game: OnlineGameStat
   await rt.writers.persistGameState(roomId, game);
 }
 
-/**
- * Ends the match without scoring whatever round was in progress: nothing is
- * folded into `cumulativeScores`, `roundsPlayed` does not advance, and no
- * stats/rating/replay write runs — the whole point being that this round
- * never happened. `game:round_over` still goes out, so the table's clients leave
- * the game screen the one way they know how, rather than being torn down.
- */
-async function closeMatchWithoutScoring(
-  rt: TableRuntime,
-  roomId: string,
-  game: OnlineGameState,
-  voided: boolean
-): Promise<void> {
-  game.lastRoundOverPayload = undefined;
-  clearRoomTimers(roomId);
-  clearRoomDisconnectTimers(game);
-  game.gameState.roundOver = true;
-  closeMatch(game, { endedByVote: !voided });
-  clearEndMatchVotes(game);
-
-  const over: RoundOverPayload = {
+/** The standings as the last finished round left them; the round in progress placed nobody. */
+function closedMatchPayload(game: OnlineGameState, voided: boolean): RoundOverPayload {
+  return {
     finishingOrder: [],
-    scores: [],
+    scores: scoreLines({ ...game, players: game.gameState.players }, {}),
     matchTarget: game.matchTarget,
     matchLength: game.matchLength,
     roundsPlayed: game.roundsPlayed,
@@ -268,6 +251,39 @@ async function closeMatchWithoutScoring(
     recorded: false,
     voided,
   };
+}
+
+/** What a rejoin at the results is told. A restart keeps the vote's end and not its payload. */
+export function roundOverToResend(game: OnlineGameState): RoundOverPayload | undefined {
+  return game.lastRoundOverPayload ?? (game.endedByVote ? closedMatchPayload(game, false) : undefined);
+}
+
+/**
+ * Ends the match without scoring whatever round was in progress: nothing is
+ * folded into `cumulativeScores`, `roundsPlayed` does not advance, and no
+ * stats/rating/replay write runs — the whole point being that this round
+ * never happened. The table is told the way every round's end is: the finished state, then
+ * `game:round_over`, which the clients' board needs in that order.
+ */
+async function closeMatchWithoutScoring(
+  rt: TableRuntime,
+  roomId: string,
+  game: OnlineGameState,
+  voided: boolean
+): Promise<void> {
+  game.lastRoundOverPayload = undefined;
+  clearRoomTimers(roomId);
+  clearRoomDisconnectTimers(game);
+  // A finished round whose results are still landing must not announce itself over this close.
+  game.roundOverDue = undefined;
+  game.gameState.roundOver = true;
+  // Its choice went with the round: left open, every client draws it over the board.
+  game.gameState.exchangePhase = undefined;
+  closeMatch(game, { endedByVote: !voided });
+  clearEndMatchVotes(game);
+
+  serveState(rt, game);
+  const over = closedMatchPayload(game, voided);
   rt.out.room(roomId).emit("game:round_over", over);
   game.lastRoundOverPayload = over;
   await closeRound(rt, roomId, game, "Failed to set rooms.status = finished after the match closed with no further scoring");
@@ -299,17 +315,4 @@ export function rollMatchForward(game: OnlineGameState) {
   if (!game.matchOver) return;
   rollForward(game, firstTargetFor(game.gameState.players.length, game.matchLength));
   restartAway(game);
-}
-
-/**
- * Cumulative match points keyed by engine player id — the identity `finishingOrder`,
- * the match winners and the `game:round_over` scoreboard are all stated in. Keying
- * it by display name collapsed two seats sharing one, silently.
- */
-export function scoresByEngineId(game: OnlineGameState): Record<string, number> {
-  const byId: Record<string, number> = {};
-  game.gameState.players.forEach((p, seat) => {
-    byId[p.id] = seatTotal(game.cumulativeScores, game.playerMap, game.vacatedSeats, seat);
-  });
-  return byId;
 }

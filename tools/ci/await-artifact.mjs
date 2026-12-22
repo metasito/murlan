@@ -1,11 +1,18 @@
-// Holds an ios.yml shard, its simulator already booted beside the app job, until that job has
-// uploaded the app to this run; red as soon as the job ends without it.
+// Holds a job until another job of this run has uploaded what it needs, red as soon as that job ends
+// without it: an ios.yml shard, its simulator already booted beside the app job, waits for the app.
+// A caller that can do without the artifact gives the seconds it will wait.
 
 import { execFileSync } from "node:child_process";
 import { setTimeout as sleepMs } from "node:timers/promises";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 
 export const POLL_MS = 5000;
+
+/** The reads that fit in `seconds`, the first of them at once. @param {number} seconds */
+export function triesWithin(seconds) {
+  if (!(seconds >= 0)) throw new Error(`await-artifact: "${seconds}" is not a count of seconds`);
+  return Math.floor((seconds * 1000) / POLL_MS) + 1;
+}
 
 /**
  * @param {string} artifact
@@ -48,7 +55,8 @@ export async function awaitArtifact(artifact, producer, env, ghApi, sleep, log =
 }
 
 if (isInvokedDirectly(process.argv[1], import.meta.url)) {
-  const [artifact, producer] = process.argv.slice(2);
+  const [artifact, producer, seconds] = process.argv.slice(2);
   const ghApi = (route) => execFileSync("gh", ["api", route], { encoding: "utf8" });
-  process.exitCode = await awaitArtifact(artifact, producer, process.env, ghApi, () => sleepMs(POLL_MS));
+  const tries = seconds === undefined ? undefined : triesWithin(Number(seconds));
+  process.exitCode = await awaitArtifact(artifact, producer, process.env, ghApi, () => sleepMs(POLL_MS), undefined, tries);
 }

@@ -16,8 +16,10 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { resumeSaved, exchangeSave, offlineSave, DEAL_SIZE } from "./helpers/offlineSeed";
 import { PHONES } from "./helpers/phones";
-import { PAST_HOLD_MS, TAP_MS } from "./helpers/press";
-import { TABLE, HAND_CARDS, HAND_ZONE } from "./helpers/selectors";
+import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
+import { PAST_HOLD_MS, tapPoint } from "./helpers/press";
+import { TABLE, HAND_CARDS, HAND_SELECTED, HAND_ZONE } from "./helpers/selectors";
+import { atRest } from "./helpers/settle";
 
 /**
  * The seat count that deals the widest hand, asked of the engine rather than
@@ -92,6 +94,18 @@ async function clippedCards(page: Page): Promise<number> {
   }, `${TABLE} ${HAND_ZONE}`);
 }
 
+/** The centre of the first card of `cards`, past `skip`, that a press there reaches: the clip and the card beside it cover the others'. */
+function reachableCard(page: Page, cards: string, skip = 0): Promise<{ x: number; y: number } | null> {
+  return page.evaluate(({ cards, skip }) => {
+    for (const el of Array.from(document.querySelectorAll(cards)).slice(skip)) {
+      const r = el.getBoundingClientRect();
+      const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (at && el.contains(at)) return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }
+    return null;
+  }, { cards, skip });
+}
+
 /** Every hand card whose own box falls outside a clipping ancestor. */
 async function cutCards(page: Page): Promise<Cut[]> {
   return page.evaluate((sel: string) => {
@@ -132,10 +146,8 @@ for (const phone of PHONES) {
   test(`no card in the hand is cut off — ${phone.name}`, async ({ page, baseURL }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: phone.width, height: phone.height });
-    await resumeSaved(page, baseURL!, midExchangeSave());
-    await page.locator(TABLE).waitFor({ timeout: 30_000 });
-    await expect(page.getByTestId("exchange-prompt")).toBeVisible({ timeout: 15_000 });
-    await page.waitForTimeout(1_200);
+    await resumeToExchangePrompt(page, baseURL!, midExchangeSave());
+    await atRest(page, HAND_ZONE);
 
     // The floor: on the smallest handset the row cannot fit, so the window this
     // spec is about must exist. Without this the whole file passes by drawing no
@@ -151,17 +163,11 @@ for (const phone of PHONES) {
     // Choosing one lifts it, which is the state the clearance is for. Pressed
     // rather than clicked: a zero-duration click is not a tap, and the hand
     // reads the press's length.
-    for (const card of await page.locator(HAND_CARDS).all()) {
-      if ((await card.getAttribute("aria-disabled")) === "true") continue;
-      const box = await card.boundingBox();
-      if (!box) continue;
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      await page.mouse.down();
-      await page.waitForTimeout(TAP_MS);
-      await page.mouse.up();
-      break;
-    }
-    await page.waitForTimeout(700);
+    const giveable = await reachableCard(page, `${HAND_CARDS}:not([aria-disabled="true"])`);
+    expect(giveable, "no giveable card the clip leaves reachable").not.toBeNull();
+    await tapPoint(page, giveable!.x, giveable!.y);
+    await expect(page.locator(`${TABLE} ${HAND_SELECTED}`), "a card was chosen").toHaveCount(1);
+    await atRest(page, HAND_ZONE);
 
     const cut = await cutCards(page);
     expect(
@@ -181,18 +187,10 @@ test(`a card dragged out of the fan is not cut off — ${NARROWEST.name}`, async
   test.setTimeout(120_000);
   await page.setViewportSize({ width: NARROWEST.width, height: NARROWEST.height });
   await resumeSaved(page, baseURL!, offlineSave({ seats: WIDEST_SEATS, hand: DEAL_SIZE[WIDEST_SEATS] }));
-  await page.locator(TABLE).waitFor({ timeout: 30_000 });
-  await page.waitForTimeout(1_200);
+  await atRest(page, HAND_ZONE);
   expect(await clippedCards(page), "no clipping window to test against").toBeGreaterThan(0);
 
-  const dragged = await page.evaluate((sel: string) => {
-    for (const el of Array.from(document.querySelectorAll(sel)).slice(2)) {
-      const r = el.getBoundingClientRect();
-      const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-      if (at && el.contains(at)) return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-    }
-    return null;
-  }, HAND_CARDS);
+  const dragged = await reachableCard(page, HAND_CARDS, 2);
   expect(dragged, "no card the clip leaves reachable to drag").not.toBeNull();
 
   const { x, y } = dragged!;

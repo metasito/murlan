@@ -35,12 +35,15 @@ afterEach(() => {
 const nextFrame = () => act(() => new Promise<void>((frame) => requestAnimationFrame(() => frame())));
 
 describe('the web fallback felt', () => {
-  it('stays where WebGL draws on the CPU, and darkens with the lamp level as the Skia felt does', async () => {
+  it('stays where WebGL draws on the CPU, and darkens with the lamp level as the Skia felt does, and lets a resting rig stop', async () => {
     const lamp = makeMutable(restingLamp(TABLE_CENTRE, 0.75));
-    const rig = { lamp, sx: 1, sy: 1 } as unknown as LampRig;
+    const ends = makeMutable(0);
+    const rig = { lamp, tracks: { ends }, sx: 1, sy: 1 } as unknown as LampRig;
     const cards = {} as CardTable;
     const view = await render(<Felt rig={rig} stops={FeltGradients.verde} pool={TABLE_CENTRE} ready={false} onReady={() => {}} cards={cards} />);
+    expect(ends.value).toBe(0);
     await nextFrame();
+    expect(ends.value).not.toBe(0);
 
     expect(createElement).toHaveBeenCalledWith('canvas');
     expect(screen.queryByTestId('felt-skia')).toBeNull();
@@ -48,5 +51,6 @@ describe('the web fallback felt', () => {
     const opacity = getAnimatedStyle(screen.getByTestId('felt-level-shade')).opacity as number;
     expect(opacity).toBeCloseTo((1 - 0.75) * SHADE_MAX, 6);
     await view.unmount();
+    expect(ends.value).toBe(0);
   });
 });

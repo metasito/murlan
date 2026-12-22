@@ -3,6 +3,7 @@
 // lamp; and a large window's felt bakes once per place the lamp aims, however many times it returns.
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
+import type { TraceFrame } from "../../lib/e2eTrace";
 import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { settled } from "./helpers/settle";
 import { shadowLayers } from "./helpers/cardContact";
@@ -110,4 +111,27 @@ test("a large window's felt bakes once per place the lamp aims", async ({ browse
   } finally {
     await context.close();
   }
+});
+
+test("a resting table on the fallback felt steps no lamp and restyles nothing of its felt", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await seatedTable(page, baseURL!);
+  type Traced = { murlanTrace: { start(): void; frames: TraceFrame[] } };
+  await page.evaluate(() => (window as unknown as Traced).murlanTrace.start());
+  await page.waitForFunction(() => (window as unknown as Traced).murlanTrace.frames.at(-1)?.lamp?.held === true, undefined, { timeout: 60_000 });
+  const seen = await page.evaluate(async () => {
+    const lamp = () => (window as unknown as Traced).murlanTrace.frames.at(-1)!.lamp!;
+    let writes = 0;
+    const felt = new MutationObserver((records) => void (writes += records.length));
+    felt.observe(document.querySelector('[data-testid="table-felt"]')!, { attributes: true, childList: true, subtree: true });
+    const from = lamp();
+    // fixed wait on purpose: a window in which nothing may happen
+    await new Promise((done) => setTimeout(done, 3_000));
+    felt.disconnect();
+    const to = lamp();
+    return { writes, rig: to.rig! - from.rig!, clock: to.clock! - from.clock! };
+  });
+  expect(seen.clock, "seconds of sway the held lamp's clock ran on").toBeGreaterThan(2);
+  expect({ writes: seen.writes, rig: seen.rig }).toEqual({ writes: 0, rig: 0 });
 });

@@ -9,7 +9,7 @@ import { isOneWay, type ExchangeHold } from "@/lib/game/sharedGameFlow";
 import { E2E_FAST, e2e, exchangeHold } from "@/lib/e2eConfig";
 import { flushSync } from "@/lib/flushSync";
 import { turnOf } from "@/lib/game/moves";
-import { offlineTurnSeconds, thinkLeft, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
+import { deviceIsShared, offlineTurnSeconds, thinkLeft, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
 import { roundResultDealMs } from "@/lib/timeline/roundEnding";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTableChoices } from "@/context/SettingsContext";
@@ -108,7 +108,8 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   const [exchangeReady, setExchangeReady] = useState(false);
   if (!exchangeOpen && exchangeReady) setExchangeReady(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const slot = gameState && turnSchedule(gameState, "offline", (seat) => gameState.players[seat]?.type === "bot", offlineClock);
+  const isBot = (seat: number) => gameState?.players[seat]?.type === "bot";
+  const slot = gameState && turnSchedule(gameState, "offline", isBot, offlineClock);
 
   // Pass and play seats several humans at one device. It stays with the player who last revealed
   // their hand, through a bot's turn and through the ceremony of the card they gave back, until the
@@ -118,7 +119,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   if (holder && holder.roundEnded !== roundOver) setHolder(roundOver ? { ...holder, roundEnded: true } : null);
   const phase = gameState?.exchangePhase;
   const givenBack = exchangeAnnouncing && phase?.kind === "settled" && !isOneWay(phase);
-  const shared = gameState !== null && gameState.players.filter((p) => p.type === "human").length > 1;
+  const shared = gameState !== null && deviceIsShared(gameState, isBot);
   const handOffTo = slot?.gates.includes("handoff") && slot.seat !== holder?.seat && !givenBack ? slot.seat : null;
   const viewerSeat = holder?.seat ?? handOffTo ?? gameState?.players.findIndex((p) => p.type === "human") ?? -1;
   const onReveal = () => {
@@ -165,8 +166,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   return {
     viewerSeat,
     hand: handOffTo !== null ? "covered" : shared && holder === null ? "backs" : "faces",
-    // A dialog already up keeps the screen: iOS presents one Modal at a time.
-    handOff: handOffTo !== null && !asking ? { to: handOffTo, onReveal } : null,
+    handOff: handOffTo !== null ? { to: handOffTo, onReveal } : null,
     autoPassed,
     onExchangeReady,
     onDealing: setDealing,

@@ -1182,27 +1182,10 @@ describe("Albanian card terminology", () => {
   });
 
   /**
-   * "mund" is a modal clitic here, not the bare verb "beats" — the literal
-   * calque ("… mund gjithçka") is ungrammatical Albanian.
-   * Fixed to "i mund të gjitha" / "nuk mund t'i përgjigjesh" per #29.
+   * "mund" takes its object clitic to mean "beats": bare, it is the modal "can" (#29).
    */
-  test("the royal-straight-is-unbeatable strings use the fixed mund clitic", () => {
-    assert.match(
-      sq["gameTable.playA11ySpokenRoyalUnbeatable"],
-      /\bi mund të gjitha\b/,
-      "gameTable.playA11ySpokenRoyalUnbeatable",
-    );
-    assert.match(
-      sq["gameTable.playA11ySpokenRoyalUnbeatable"],
-      /nuk mund t'i përgjigjesh\b/,
-      "gameTable.playA11ySpokenRoyalUnbeatable",
-    );
-    assert.match(sq["tutorial.errRoyalBeatsAll"], /\bi mund të gjitha\b/, "tutorial.errRoyalBeatsAll");
-    assert.match(
-      sq["tutorial.errRoyalBeatsAll"],
-      /nuk mund t'i përgjigjesh\b/,
-      "tutorial.errRoyalBeatsAll",
-    );
+  test("the strings refusing an answer to a royal straight keep mund's clitic", () => {
+    for (const key of ["gameTable.playA11ySpokenRoyalUnbeatable", "tutorial.errRoyalBeatsAll"] as const) assert.match(sq[key], /\be mund\b/i, key);
   });
 });
 
