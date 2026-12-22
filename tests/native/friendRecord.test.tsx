@@ -64,6 +64,24 @@ describe('a tap on a friend', () => {
     await view.unmount();
   });
 
+  it.each([
+    [{ won: 12, lost: 9 }, 'You 12, Ana 9'],
+    [{ won: 0, lost: 0 }, null],
+  ])('keeps %j on screen when it cannot be read again', async (body, score) => {
+    const shown = () => score ? screen.findByLabelText(score) : screen.findByText(locale['friendRecord.emptyTitle'], { includeHiddenElements: true });
+    route('GET', RECORD, { body });
+    const view = await mount();
+    await openRow();
+    await shown();
+    await fireEvent.press(screen.getByRole('button', { name: locale['common.close'] }));
+    route('GET', RECORD, { status: 500 });
+    await openRow();
+    expect(await screen.findByText(locale['common.refreshFailed'])).toBeTruthy();
+    expect(await shown()).toBeTruthy();
+    expect(screen.getByRole('button', { name: locale['friendRecord.retryA11yLabel'] })).toBeTruthy();
+    await view.unmount();
+  });
+
   it('says it is loading, then that it failed, and asks again', async () => {
     let answer: (reply: { status: number }) => void = () => {};
     route('GET', RECORD, () => new Promise((resolve) => (answer = resolve)));

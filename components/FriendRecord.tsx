@@ -15,22 +15,24 @@ export function FriendRecord({ friend }: { friend: { id: string; username: strin
   });
   const mode2v2 = t("quickmatch.mode2v2Label");
 
-  if (isError)
-    return (
-      <ErrorBlock
-        stale={data !== undefined}
-        title={t("friendRecord.errorTitle")}
-        retry={{ label: t("common.retry"), a11yLabel: t("friendRecord.retryA11yLabel"), onPress: () => void refetch() }}
-      />
-    );
-  if (!data) return <LoadingBlock label={t("friendRecord.loadingA11yLabel")} />;
+  const failed = isError && (
+    <ErrorBlock
+      stale={data !== undefined}
+      title={t("friendRecord.errorTitle")}
+      retry={{ label: t("common.retry"), a11yLabel: t("friendRecord.retryA11yLabel"), onPress: () => void refetch() }}
+    />
+  );
+  if (!data) return failed || <LoadingBlock label={t("friendRecord.loadingA11yLabel")} />;
   if (data.won + data.lost === 0)
     return (
-      <EmptyBlock
-        icon="people-outline"
-        title={t("friendRecord.emptyTitle")}
-        body={t("friendRecord.emptyBody", { mode2v2 })}
-      />
+      <>
+        {failed}
+        <EmptyBlock
+          icon="people-outline"
+          title={t("friendRecord.emptyTitle")}
+          body={t("friendRecord.emptyBody", { mode2v2 })}
+        />
+      </>
     );
 
   const sides = [
@@ -39,6 +41,7 @@ export function FriendRecord({ friend }: { friend: { id: string; username: strin
   ];
   return (
     <>
+      {failed}
       <View
         testID="friend-record"
         style={styles.score}
