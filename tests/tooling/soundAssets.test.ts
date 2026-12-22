@@ -11,6 +11,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { MPEGDecoder } from "mpg123-decoder";
+import { PLAYING_OUT_THINK_MS } from "../../lib/game/turnSchedule.ts";
 import { moduleEdges } from "../helpers/moduleEdges.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -244,6 +245,11 @@ describe("sound assets", () => {
       trick.lufs < round.lufs,
       `trick_win at ${trick.lufs.toFixed(1)} LUFS is not under round_won at ${round.lufs.toFixed(1)}`
     );
+  });
+
+  test("a trick won is heard out before its winner leads, bots playing a round out at the quick pace", async () => {
+    const { seconds } = await readMp3("trick_win.mp3");
+    assert.ok(seconds * 1000 < PLAYING_OUT_THINK_MS.trickClosed, `trick_win runs ${seconds.toFixed(3)}s, past the lead ${PLAYING_OUT_THINK_MS.trickClosed} ms after it`);
   });
 
   test("a drawn round's sting sits well under both verdicts (D6)", async () => {
