@@ -942,7 +942,7 @@ export const it: Record<keyof typeof en, string> = {
   "playerMenu.reasonOther": "Altro",
   "playerMenu.reportDetailsPlaceholder": "Aggiungi dettagli (facoltativo)",
   "playerMenu.reportDetailsA11yLabel": "Dettagli della segnalazione, facoltativi",
-  "playerMenu.reportSend": "Invia la segnalazione",
+  "playerMenu.reportSend": "Invia",
   "playerMenu.reportSendA11yLabel": "Invia la segnalazione su {{username}}",
   "playerMenu.reportedTitle": "Grazie della segnalazione",
   "playerMenu.reportedBody": "Esaminiamo ogni segnalazione.",
