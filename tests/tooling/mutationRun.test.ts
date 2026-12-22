@@ -215,6 +215,28 @@ test("the report's exit tells a lost shard from a run that measured nothing", ()
   }
 });
 
+test("a shard that tested none of its mutants fails its own job, and one that tested any does not", () => {
+  const out = mkdtempSync(path.join(tmpdir(), "mutation-measured-"));
+  try {
+    const file = path.join(out, "mutation.json");
+    const measured = (...statuses: string[]) => {
+      writeFileSync(file, JSON.stringify(reportOf("a", movesFile, statuses.map((status) => mutant(status, 4))).report));
+      return spawnSync(process.execPath, [path.join(repoRoot, "tools", "ci", "mutation.mjs"), "measured", file], { encoding: "utf8" });
+    };
+    assert.equal(measured("NoCoverage", "Survived").status, 0);
+    assert.equal(measured("NoCoverage", "Killed").status, 0);
+    const empty = measured("NoCoverage", "NoCoverage", "RuntimeError");
+    assert.equal(empty.status, 1);
+    assert.match(empty.stderr, /3 mutants, none tested/);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+  const steps = loadWorkflow("mutation.yml").jobs.mutate.steps ?? [];
+  const mutate = steps.findIndex((s) => s.name === "Mutate");
+  assert.equal(steps[mutate + 1]?.run, "node tools/ci/mutation.mjs measured reports/mutation/mutation.json");
+  assert.equal(steps[mutate + 1]?.if, undefined);
+});
+
 test("mutation.yml runs weekly or on demand, never on a push or a pull request", () => {
   const on = loadWorkflow("mutation.yml").on as Record<string, unknown>;
   assert.deepEqual(Object.keys(on).sort(), ["schedule", "workflow_dispatch"]);

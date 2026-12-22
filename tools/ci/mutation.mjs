@@ -1,7 +1,8 @@
-// The weekly mutation run's two decisions (.github/workflows/mutation.yml): which shards to run,
-// and what the tracker is told about them.
+// The weekly mutation run's decisions (.github/workflows/mutation.yml): which shards to run,
+// whether one measured anything, and what the tracker is told about them.
 //
 //   node tools/ci/mutation.mjs shards                      → the matrix, as JSON
+//   node tools/ci/mutation.mjs measured <mutation.json>    → exits 1 when the shard tested none of its mutants
 //   MUTATION_SHARDS=<matrix> node tools/ci/mutation.mjs report <dir> <out.md> [run url]
 //                                                          → exits 3 when a shard measured nothing, 1 when they all did
 import { existsSync, globSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -97,6 +98,17 @@ const oneLine = (text) => {
 };
 const code = (text) => (text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``);
 
+const isTested = (m) => DETECTED.includes(m.status) || m.status === "Survived";
+
+/**
+ * How many mutants a shard holds when it tested none of them, 0 when it measured.
+ * @param {{ files: Record<string, { mutants: Mutant[] }> }} report
+ */
+export function untestedIn(report) {
+  const held = Object.values(report.files).flatMap((f) => f.mutants);
+  return held.some(isTested) ? 0 : held.length;
+}
+
 /**
  * @typedef {{ mutatorName: string, replacement?: string, status: string, location: { start: { line: number } } }} Mutant
  * @param {{ slug: string, report: { files: Record<string, { mutants: Mutant[] }> } }[]} reports every shard's Stryker JSON report
@@ -106,13 +118,9 @@ const code = (text) => (text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``
 export function summarize(reports, expected, runUrl = "") {
   const reported = new Set(reports.map((r) => r.slug));
   const errors = expected.filter((s) => !reported.has(s.slug)).map((s) => `\`${s.mutate}\`: no report — its shard failed before Stryker wrote one.`);
-  const isTested = (m) => DETECTED.includes(m.status) || m.status === "Survived";
   for (const { slug, report } of reports) {
-    const held = Object.values(report.files).flatMap((f) => f.mutants);
-    if (held.length > 0 && !held.some(isTested)) {
-      const name = expected.find((s) => s.slug === slug)?.mutate ?? slug;
-      errors.push(`\`${name}\`: ${held.length} mutants, none tested.`);
-    }
+    const untested = untestedIn(report);
+    if (untested > 0) errors.push(`\`${expected.find((s) => s.slug === slug)?.mutate ?? slug}\`: ${untested} mutants, none tested.`);
   }
   /** @type {Record<string, Mutant[]>} */
   const files = {};
@@ -166,6 +174,12 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
     const matrix = await shards();
     if (matrix.length === 0) throw new Error(`no mutant in ${MUTATE.join(", ")}`);
     process.stdout.write(JSON.stringify(matrix));
+  } else if (command === "measured" && dir) {
+    const untested = untestedIn(JSON.parse(readFileSync(dir, "utf8")));
+    if (untested > 0) {
+      console.error(`${untested} mutants, none tested: no test file in stryker.config.mjs runs these lines.`);
+      process.exitCode = 1;
+    }
   } else if (command === "report" && dir && out) {
     const expected = JSON.parse(process.env.MUTATION_SHARDS || "[]");
     if (expected.length === 0) throw new Error("MUTATION_SHARDS names no shard: the run's shard list is lost");
@@ -179,6 +193,6 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
     parts.slice(1).forEach((part, i) => writeFileSync(continuationOf(out, i + 2), part));
     process.exitCode = ok ? 0 : tested > 0 ? 3 : 1;
   } else {
-    throw new Error("usage: mutation.mjs shards | report <dir> <out.md> [run url]");
+    throw new Error("usage: mutation.mjs shards | measured <mutation.json> | report <dir> <out.md> [run url]");
   }
 }
