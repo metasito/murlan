@@ -7,6 +7,7 @@ import { TableText } from "@/components/table/TableText";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { Colors, Font, FontSize, IconSize, Spacing } from "@/lib/theme";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
+import { uiFeedback } from "@/lib/device/feedback";
 
 const ICON_GUTTER = 22;
 const HAIRLINE_INSET = ICON_GUTTER + Spacing.cosy;
@@ -89,7 +90,11 @@ export function SettingsRow({
     <>
       <Pressable
         testID={testID}
-        onPress={onPress}
+        // After the change, as in `Toggle`.
+        onPress={() => {
+          onPress();
+          uiFeedback("selection");
+        }}
         accessibilityLabel={a11yLabel ?? label}
         {...a11yState({ role: "switch", checked })}
         {...a11y.props}

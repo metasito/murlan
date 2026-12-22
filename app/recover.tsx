@@ -8,7 +8,9 @@ import { MenuButton } from "@/components/MenuButton";
 import { FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
-import { serverErrorMessage } from "@/lib/apiError";
+import { a11yInvalid } from "@/lib/a11y";
+import { useFormErrors } from "@/lib/useFormErrors";
+import { PASSWORD_MIN } from "@/shared/passwordLength";
 import { Colors, Spacing } from "@/lib/theme";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 
@@ -26,35 +28,35 @@ export default function RecoverScreen() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const errors = useFormErrors(["email", "newPassword"]);
 
   const request = useGuardedSubmit(async () => {
     if (!email.trim()) {
-      setError(t("recover.missingEmail"));
+      errors.say(t("recover.missingEmail"));
       return;
     }
-    setError(null);
+    errors.dismiss();
     try {
       await api("POST auth/request-password-reset", { body: { email: email.trim(), locale: getLocale() } });
       setStep("reset");
     } catch (e: unknown) {
-      setError(serverErrorMessage(e, t("recover.requestFailed")));
+      errors.refuse(e, t("recover.requestFailed"));
     }
   });
 
   const reset = useGuardedSubmit(async () => {
     if (!code.trim() || !newPassword.trim()) {
-      setError(t("recover.missingFields"));
+      errors.say(t("recover.missingFields"));
       return;
     }
-    setError(null);
+    errors.dismiss();
     try {
       await api("POST auth/reset-password", { body: { token: code.trim(), newPassword } });
       // reset-password mints no session: the password just chosen is the
       // thing to prove, not this request.
       router.replace({ pathname: "/auth", params: { notice: "passwordReset" } });
     } catch (e: unknown) {
-      setError(serverErrorMessage(e, t("recover.resetFailed")));
+      errors.refuse(e, t("recover.resetFailed"));
     }
   });
 
@@ -68,11 +70,11 @@ export default function RecoverScreen() {
             <View style={styles.form}>
               <Text style={fieldStyles.body}>{t("recover.requestIntro")}</Text>
 
-              <FormField label={t("recover.emailLabel")} icon="mail-outline">
+              <FormField label={t("recover.emailLabel")} icon="mail-outline" error={errors.fields.email}>
                 <TextInput
                   style={fieldStyles.input}
                   value={email}
-                  onChangeText={(v) => { setEmail(v); setError(null); }}
+                  onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
                   placeholder={t("recover.emailPlaceholder")}
                   placeholderTextColor={Colors.textMuted}
                   autoCapitalize="none"
@@ -82,12 +84,13 @@ export default function RecoverScreen() {
                   textContentType="emailAddress"
                   returnKeyType="done"
                   {...request.field}
+                  {...a11yInvalid(!!errors.fields.email)}
                   accessibilityLabel={t("recover.emailLabel")}
                   testID="input-recover-email"
                 />
               </FormField>
 
-              {error && <FormNotice tone="error" text={error} />}
+              {errors.form && <FormNotice tone="error" text={errors.form} />}
 
               <MenuButton
                 label={request.busy ? t("recover.requestSaving") : t("recover.requestSubmit")}
@@ -98,7 +101,7 @@ export default function RecoverScreen() {
               />
               <FormLink
                 label={t("recover.haveCodeAlready")}
-                onPress={() => { setError(null); setStep("reset"); }}
+                onPress={() => { errors.dismiss(); setStep("reset"); }}
               />
             </View>
           ) : (
@@ -109,7 +112,7 @@ export default function RecoverScreen() {
                 <TextInput
                   style={fieldStyles.input}
                   value={code}
-                  onChangeText={(v) => { setCode(v); setError(null); }}
+                  onChangeText={(v) => { setCode(v); errors.dismiss(); }}
                   placeholder={t("recover.codePlaceholder")}
                   placeholderTextColor={Colors.textMuted}
                   autoCapitalize="none"
@@ -120,11 +123,16 @@ export default function RecoverScreen() {
                 />
               </FormField>
 
-              <FormField label={t("recover.newPasswordLabel")} icon="lock-closed-outline">
+              <FormField
+                label={t("recover.newPasswordLabel")}
+                icon="lock-closed-outline"
+                hint={t("auth.passwordRule", { min: PASSWORD_MIN })}
+                error={errors.fields.newPassword}
+              >
                 <TextInput
                   style={fieldStyles.input}
                   value={newPassword}
-                  onChangeText={(v) => { setNewPassword(v); setError(null); }}
+                  onChangeText={(v) => { setNewPassword(v); errors.dismiss(); }}
                   placeholder={t("recover.newPasswordPlaceholder")}
                   placeholderTextColor={Colors.textMuted}
                   secureTextEntry
@@ -133,12 +141,13 @@ export default function RecoverScreen() {
                   textContentType="newPassword"
                   returnKeyType="done"
                   {...reset.field}
+                  {...a11yInvalid(!!errors.fields.newPassword)}
                   accessibilityLabel={t("recover.newPasswordLabel")}
                   testID="input-recover-new-password"
                 />
               </FormField>
 
-              {error && <FormNotice tone="error" text={error} />}
+              {errors.form && <FormNotice tone="error" text={errors.form} />}
 
               <MenuButton
                 label={reset.busy ? t("recover.resetSaving") : t("recover.resetSubmit")}
@@ -149,7 +158,7 @@ export default function RecoverScreen() {
               />
               <FormLink
                 label={t("recover.backToEmail")}
-                onPress={() => { setError(null); setCode(""); setStep("request"); }}
+                onPress={() => { errors.dismiss(); setCode(""); setStep("request"); }}
               />
             </View>
           )}

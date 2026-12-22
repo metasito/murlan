@@ -1,0 +1,94 @@
+// The account form on a landscape phone, in each language: the submit button holds its whole label
+// on one line, and each field's rule or refusal is whole, inside the card and can be scrolled to.
+import type { Locator, Page } from "@playwright/test";
+import { test, expect } from "./fixtures";
+import { openApp } from "./helpers/navigation";
+import { PASSWORD_MIN } from "../../shared/passwordLength.ts";
+import { USERNAME_MAX, USERNAME_MIN } from "../../shared/username.ts";
+import { translate, type Locale, type TranslationKey, type TranslationParams } from "../../shared/i18n.ts";
+
+const PHONES = [
+  { width: 568, height: 320 },
+  { width: 667, height: 375 },
+  { width: 750, height: 342 },
+];
+const ONE_LINE_BUTTON_MAX_H = 60;
+const HALF_PT = 0.5;
+
+/** How far `el`'s words run outside its own box and outside `within`'s, in points. */
+async function overflow(el: Locator, within: Locator): Promise<number> {
+  const outer = (await within.boundingBox())!;
+  const { own, words } = await el.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const plain = ({ left, right, top, bottom }: DOMRect) => ({ left, right, top, bottom });
+    return { own: plain(node.getBoundingClientRect()), words: plain(range.getBoundingClientRect()) };
+  });
+  const box = { left: outer.x, right: outer.x + outer.width, top: outer.y, bottom: outer.y + outer.height };
+  return Math.max(
+    ...[own, box].flatMap((b) => [b.left - words.left, words.right - b.right, b.top - words.top, words.bottom - b.bottom])
+  );
+}
+
+async function submitFits(page: Page, label: string, where: string) {
+  const button = page.getByRole("button", { name: label, exact: true }).last();
+  await button.scrollIntoViewIfNeeded();
+  const text = button.getByText(label, { exact: true });
+  await expect(text, `${where} shows no label`).toBeVisible();
+  expect((await button.boundingBox())!.height, `${where} is more than a line high`).toBeLessThan(ONE_LINE_BUTTON_MAX_H);
+  expect(await overflow(text, button), `${where} loses part of its label`).toBeLessThanOrEqual(HALF_PT);
+}
+
+async function noteFits(page: Page, text: string, where: string) {
+  // The last: the input's spoken hint holds the same words, clipped to nothing, ahead of it.
+  const note = page.getByText(text, { exact: true }).last();
+  await note.scrollIntoViewIfNeeded();
+  await expect(note, `${where} cannot be scrolled to`).toBeInViewport({ ratio: 1 });
+  expect(await overflow(note, page.getByTestId("menu-content").last()), `${where} is cut`).toBeLessThanOrEqual(HALF_PT);
+}
+
+for (const locale of ["en", "it", "sq"] as const satisfies readonly Locale[]) {
+  test.describe(locale, () => {
+    test.use({ locale });
+
+    test("the account form fits every landscape phone", async ({ page, baseURL, browserErrors }) => {
+      const t = (key: TranslationKey, params?: TranslationParams) => translate(locale, key, params);
+      await page.setViewportSize(PHONES[0]!);
+      await openApp(page, baseURL!);
+      await page.goto(`${baseURL}/auth`);
+
+      const onEach = async (check: (size: string) => Promise<void>) => {
+        for (const phone of PHONES) {
+          await page.setViewportSize(phone);
+          await check(`${locale} ${phone.width}x${phone.height}`);
+        }
+      };
+
+      await onEach((size) => submitFits(page, t("auth.submitLogin"), `${size}: the sign-in button`));
+
+      await page.getByRole("tab", { name: t("auth.tabRegister") }).click();
+      await onEach(async (size) => {
+        await noteFits(page, t("auth.usernameRule", { min: USERNAME_MIN, max: USERNAME_MAX }), `${size}: the username rule`);
+        await noteFits(page, t("auth.passwordRule", { min: PASSWORD_MIN }), `${size}: the password rule`);
+        await submitFits(page, t("auth.submitRegister"), `${size}: the sign-up button`);
+      });
+
+      await page.getByLabel(t("auth.usernameLabel"), { exact: true }).fill("a!");
+      await page.getByLabel(t("auth.emailLabel"), { exact: true }).fill("nope");
+      await page.getByLabel(t("auth.passwordLabel"), { exact: true }).fill("abc");
+      await page.getByRole("button", { name: t("auth.submitRegister"), exact: true }).last().click();
+      await expect(page.getByTestId("field-error")).toHaveCount(3);
+      await onEach(async (size) => {
+        await noteFits(page, t("server.USERNAME_TOO_SHORT", { min: USERNAME_MIN }), `${size}: the username refusal`);
+        await noteFits(page, t("server.EMAIL_INVALID"), `${size}: the email refusal`);
+        await noteFits(page, t("server.PASSWORD_TOO_SHORT", { min: PASSWORD_MIN }), `${size}: the password refusal`);
+        await submitFits(page, t("auth.submitRegister"), `${size}: the refused sign-up button`);
+      });
+
+      // The refused sign-up is the one console error this test provokes.
+      expect(browserErrors.entries).toHaveLength(1);
+      expect(browserErrors.entries[0]).toContain("400");
+      browserErrors.entries.length = 0;
+    });
+  });
+}

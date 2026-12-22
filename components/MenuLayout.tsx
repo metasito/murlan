@@ -13,6 +13,7 @@ import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { useBannerBottom } from '@/context/NotificationContext';
 import { BackdropFade } from '@/components/BackdropFade';
 import { SLIDE_DURATION, TOP_GAP } from '@/components/NotificationBanner';
+import { useMoreBelow } from '@/components/useMoreBelow';
 
 const BACKDROP = [Colors.bg, Colors.bg, Colors.feltDark] as const;
 
@@ -20,7 +21,6 @@ const CONTENT_H_PAD = 20;
 // Tall enough to read as the page continuing rather than as a shadow, short
 // enough not to wash out the last line of content.
 const MORE_BELOW_H = 56;
-const SCROLL_THROTTLE_MS = 16;
 // The app is served as a web bundle, so a 1920-wide browser is a real viewport
 // and an uncapped menu row puts its two ends a metre apart.
 const MENU_MAX_W = 800;
@@ -93,18 +93,7 @@ export function MenuLayout({
   const insets = useSafeAreaInsets();
   const bannerBottom = useBannerBottom();
 
-  const scrolled = React.useRef({ viewportH: 0, contentH: 0, offsetY: 0, more: false });
-  const [hasMore, setHasMore] = React.useState(false);
-  const measure = (next: Partial<typeof scrolled.current>) => {
-    const m = Object.assign(scrolled.current, next);
-    // Half the fade's own height: less than that left to travel and the hint is
-    // covering the end of the content rather than pointing past it.
-    const more = m.contentH - m.offsetY - m.viewportH > MORE_BELOW_H / 2;
-    // Against the last value set, not the render's: two measurements can land in one batch.
-    if (more === m.more) return;
-    m.more = more;
-    setHasMore(more);
-  };
+  const { hasMore, scroller } = useMoreBelow(MORE_BELOW_H);
 
   const paddingTop    = Math.max(insets.top, contentPad);
   const paddingBottom = Math.max(insets.bottom, contentPad);
@@ -162,10 +151,7 @@ export function MenuLayout({
               keyboardShouldPersistTaps="handled"
               automaticallyAdjustKeyboardInsets
               showsVerticalScrollIndicator={false}
-              scrollEventThrottle={SCROLL_THROTTLE_MS}
-              onLayout={(e) => measure({ viewportH: e.nativeEvent.layout.height })}
-              onContentSizeChange={(_w, h) => measure({ contentH: h })}
-              onScroll={(e) => measure({ offsetY: e.nativeEvent.contentOffset.y })}
+              {...scroller}
             >
               <Animated.View testID="menu-content" style={contentStyle}>{children}</Animated.View>
             </ScrollView>

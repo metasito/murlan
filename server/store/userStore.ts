@@ -69,19 +69,6 @@ export const userStore = {
     return user;
   },
 
-  /**
-   * Unlike `getUserByEmail`, may legitimately return more than one id: the
-   * partial unique index only covers verified rows, so several unverified
-   * accounts can share an address (see `getVerifiedUserByEmail`'s doc).
-   */
-  async getUserIdsByEmail(email: string): Promise<string[]> {
-    const rows = await db()
-      .select({ id: users.id })
-      .from(users)
-      .where(sql`lower(${users.email}) = lower(${email})`);
-    return rows.map((row) => row.id);
-  },
-
   async createUser(insertUser: InsertUser): Promise<User> {
     for (let attempt = 0; attempt < 10; attempt++) {
       try {
@@ -163,6 +150,14 @@ export const userStore = {
       if (uniqueViolation(err)?.includes("username")) throw new UsernameTakenError();
       throw err;
     }
+  },
+
+  /** The same password under a newer hash, so sessions stand. Only over `from`: a password changed meanwhile wins. */
+  async upgradePasswordHash(userId: string, from: string, to: string): Promise<void> {
+    await db()
+      .update(users)
+      .set({ password: to })
+      .where(and(eq(users.id, userId), eq(users.password, from)));
   },
 
   /**

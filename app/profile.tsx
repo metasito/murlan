@@ -36,12 +36,15 @@ import type { TranslationKey } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { RatingSummary } from "@/components/RatingSummary";
-import { a11yGroup, a11yHidden } from "@/lib/a11y";
+import { a11yGroup, a11yHidden, a11yInvalid } from "@/lib/a11y";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { HistoryRow } from "@/components/HistoryRow";
 import { serverErrorMessage } from "@/lib/apiError";
+import { useFormErrors } from "@/lib/useFormErrors";
+import { FieldError } from "@/components/FormField";
 import { api } from "@/lib/query-client";
-import { USERNAME_MAX, USERNAME_MIN, usernameProblem } from "@/shared/username";
+import { PASSWORD_MIN } from "@/shared/passwordLength";
+import { USERNAME_MAX } from "@/shared/username";
 import { placementColor, positionLabel } from "@/lib/placement";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 
@@ -80,13 +83,7 @@ function StatTile({ icon, value, label }: { icon: IconName; value: string; label
   );
 }
 
-/**
- * The signed-in player, and the one control that changes who they are.
- *
- * `usernameProblem` runs before the request so "too short" and "invalid
- * characters" can be told apart: the server answers both with `INVALID_PAYLOAD`,
- * and it is one rule read twice rather than two rules (`shared/username.ts`).
- */
+/** The signed-in player, and the one control that changes who they are. */
 function UserCard({ user }: { user: { username: string } }) {
   const { t } = useTranslation();
   const { rename } = useAuth();
@@ -101,22 +98,10 @@ function UserCard({ user }: { user: { username: string } }) {
     setEditing(true);
   };
 
-  const problemKey: Record<NonNullable<ReturnType<typeof usernameProblem>>, TranslationKey> = {
-    tooShort: "profile.renameTooShort",
-    tooLong: "profile.renameTooLong",
-    invalidChars: "profile.renameInvalidChars",
-    notAllowed: "server.USERNAME_NOT_ALLOWED",
-  };
-
   const { busy: saving, submit: save, field: saveField } = useGuardedSubmit(async () => {
     const name = draft.trim();
     if (name === user.username) {
       setEditing(false);
-      return;
-    }
-    const problem = usernameProblem(name);
-    if (problem) {
-      setError(t(problemKey[problem], { min: USERNAME_MIN, max: USERNAME_MAX }));
       return;
     }
     setError(null);
@@ -217,10 +202,10 @@ function ChangePasswordCard() {
   const [open, setOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const errors = useFormErrors(["newPassword"]);
 
   const { busy: saving, submit, field: submitField } = useGuardedSubmit(async () => {
-    setError(null);
+    errors.dismiss();
     try {
       await changePassword(currentPassword, newPassword);
       setOpen(false);
@@ -232,7 +217,7 @@ function ChangePasswordCard() {
         message: t("profile.passwordChangedBody"),
       });
     } catch (e: unknown) {
-      setError(serverErrorMessage(e, t("profile.changePasswordFailed")));
+      errors.refuse(e, t("profile.changePasswordFailed"));
     }
   });
 
@@ -241,7 +226,7 @@ function ChangePasswordCard() {
     setOpen(false);
     setCurrentPassword("");
     setNewPassword("");
-    setError(null);
+    errors.dismiss();
   }
 
   return (
@@ -264,7 +249,7 @@ function ChangePasswordCard() {
             <TextInput
               style={styles.modalInput}
               value={currentPassword}
-              onChangeText={(v) => { setCurrentPassword(v); setError(null); }}
+              onChangeText={(v) => { setCurrentPassword(v); errors.dismiss(); }}
               placeholder={t("profile.changePasswordCurrentPlaceholder")}
               placeholderTextColor={Colors.textMuted}
               secureTextEntry
@@ -279,7 +264,7 @@ function ChangePasswordCard() {
             <TextInput
               style={styles.modalInput}
               value={newPassword}
-              onChangeText={(v) => { setNewPassword(v); setError(null); }}
+              onChangeText={(v) => { setNewPassword(v); errors.dismiss(); }}
               placeholder={t("profile.changePasswordNewPlaceholder")}
               placeholderTextColor={Colors.textMuted}
               secureTextEntry
@@ -290,13 +275,18 @@ function ChangePasswordCard() {
               returnKeyType="done"
               accessibilityLabel={t("profile.changePasswordNewA11yLabel")}
               {...submitField}
+              {...a11yInvalid(!!errors.fields.newPassword)}
               testID="input-new-password"
             />
-            <Text style={styles.modalHint}>{t("profile.changePasswordHint")}</Text>
+            {errors.fields.newPassword ? (
+              <FieldError text={errors.fields.newPassword} testID="change-password-field-error" />
+            ) : (
+              <Text style={styles.modalHint}>{t("auth.passwordRule", { min: PASSWORD_MIN })}</Text>
+            )}
 
-            {error && (
+            {errors.form && (
               <Text style={styles.modalError} accessibilityLiveRegion="polite" testID="change-password-error">
-                {error}
+                {errors.form}
               </Text>
             )}
 

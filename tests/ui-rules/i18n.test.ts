@@ -93,6 +93,8 @@ function literalsIn(node: ts.Node, sourceFile: ts.SourceFile): string[] {
 function isZodChain(node: ts.Expression): boolean {
   let current: ts.Expression = node;
   for (;;) {
+    // `text()` is shared/text.ts's own chain root, and only when called.
+    if (ts.isCallExpression(current) && ts.isIdentifier(current.expression) && current.expression.text === "text") return true;
     if (ts.isCallExpression(current)) current = current.expression;
     else if (ts.isPropertyAccessExpression(current)) current = current.expression;
     else return ts.isIdentifier(current) && current.text === "z";
@@ -620,7 +622,7 @@ describe("translate() produces the expected output per locale", () => {
     const codes = new Set(entries.map((m) => m[1]));
     assert.deepEqual(
       [...codes].sort(),
-      ["GAME_NOT_FOUND", "GAME_NO_LONGER_VALID", "INVALID_PAYLOAD", "RATE_LIMITED", "SEAT_RELEASED", "SERVER_ERROR", "TABLE_UNREACHABLE", "UNAUTHORIZED"]
+      ["GAME_NOT_FOUND", "GAME_NO_LONGER_VALID", "INVALID_PAYLOAD", "RATE_LIMITED", "SEATED_ELSEWHERE", "SEAT_RELEASED", "SERVER_ERROR", "TABLE_UNREACHABLE", "UNAUTHORIZED"]
     );
     for (const locale of ["it", "en", "sq"] as const) {
       const rendered = [...codes].map((code) =>

@@ -25,7 +25,7 @@ test("a code the table has no reason for is a server error, and a roomId that is
 });
 
 test("every refusal carries the grace this process holds a seat for after its player drops", () => {
-  const codes = ["TABLE_UNREACHABLE", "UNKNOWN_ACTION", "RATE_LIMITED", "UNAUTHORIZED", "SEAT_RELEASED", "NO_LIVE_GAME", "GAME_NO_LONGER_VALID", "INVALID_PAYLOAD", "SERVER_ERROR", "constructor"];
+  const codes = ["TABLE_UNREACHABLE", "UNKNOWN_ACTION", "RATE_LIMITED", "UNAUTHORIZED", "SEAT_RELEASED", "SEATED_ELSEWHERE", "NO_LIVE_GAME", "GAME_NO_LONGER_VALID", "INVALID_PAYLOAD", "SERVER_ERROR", "constructor"];
   const prior = process.env.MURLAN_DISCONNECT_GRACE_MS;
   try {
     process.env.MURLAN_DISCONNECT_GRACE_MS = "1234";
@@ -64,7 +64,7 @@ test("a table that could not be asked is sent as itself, never as a verdict", ()
 });
 
 test("only the table's verdicts end a rejoin", () => {
-  for (const c of ["UNAUTHORIZED", "SEAT_RELEASED", "GAME_NOT_FOUND", "GAME_NO_LONGER_VALID", "INVALID_PAYLOAD"]) assert.equal(rejoinEnds(c), true, c);
+  for (const c of ["UNAUTHORIZED", "SEAT_RELEASED", "SEATED_ELSEWHERE", "GAME_NOT_FOUND", "GAME_NO_LONGER_VALID", "INVALID_PAYLOAD"]) assert.equal(rejoinEnds(c), true, c);
   for (const c of ["TABLE_UNREACHABLE", "RATE_LIMITED", "SERVER_ERROR", "SOMETHING_NEW", undefined]) assert.equal(rejoinEnds(c), false, String(c));
 });
 

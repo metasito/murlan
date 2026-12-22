@@ -36,10 +36,11 @@ import { fakeClock } from "../helpers/fakeClock.ts";
 
 let restoreClock = () => {};
 
+const ROOM = "timers-room";
 const USER = "game-timers-user";
 
 afterEach(() => {
-  clear("disconnect", USER);
+  clear("disconnect", seatKey(ROOM, USER));
   restoreClock();
 });
 
@@ -50,23 +51,23 @@ describe("a timer armed through gameTimers", () => {
     let fired = 0;
     let pendingInside: boolean | undefined;
 
-    arm("disconnect", USER, 60_000, () => {
+    arm("disconnect", seatKey(ROOM, USER), 60_000, () => {
       fired++;
-      pendingInside = pending("disconnect", USER);
+      pendingInside = pending("disconnect", seatKey(ROOM, USER));
     });
-    assert.equal(deadline("disconnect", USER), clock.now() + 60_000);
-    assert.equal(pending("disconnect", USER), true);
+    assert.equal(deadline("disconnect", seatKey(ROOM, USER)), clock.now() + 60_000);
+    assert.equal(pending("disconnect", seatKey(ROOM, USER)), true);
 
     clock.advance(59_999);
     assert.equal(fired, 0, "fired before its deadline");
-    assert.equal(pending("disconnect", USER), true);
+    assert.equal(pending("disconnect", seatKey(ROOM, USER)), true);
 
     clock.advance(1);
     assert.equal(fired, 1);
     assert.equal(pendingInside, false, "still pending inside its own handler, so a re-arm there is skipped");
-    assert.equal(pending("disconnect", USER), false);
-    assert.equal(deadline("disconnect", USER), undefined, "the deadline outlived its timer");
-    assert.deepEqual(pendingKeys("disconnect").filter((k) => k === USER), []);
+    assert.equal(pending("disconnect", seatKey(ROOM, USER)), false);
+    assert.equal(deadline("disconnect", seatKey(ROOM, USER)), undefined, "the deadline outlived its timer");
+    assert.deepEqual(pendingKeys("disconnect").filter((k) => k === seatKey(ROOM, USER)), []);
   });
 
   test("re-arming replaces the timer and its deadline together", () => {
@@ -75,10 +76,10 @@ describe("a timer armed through gameTimers", () => {
     let first = 0;
     let second = 0;
 
-    arm("disconnect", USER, 10_000, () => first++);
+    arm("disconnect", seatKey(ROOM, USER), 10_000, () => first++);
     clock.advance(5_000);
-    arm("disconnect", USER, 10_000, () => second++);
-    assert.equal(deadline("disconnect", USER), clock.now() + 10_000);
+    arm("disconnect", seatKey(ROOM, USER), 10_000, () => second++);
+    assert.equal(deadline("disconnect", seatKey(ROOM, USER)), clock.now() + 10_000);
 
     clock.advance(10_000);
     assert.equal(first, 0, "the replaced timer still fired");
@@ -90,11 +91,11 @@ describe("a timer armed through gameTimers", () => {
     restoreClock = installClock(clock);
     let fired = 0;
 
-    arm("disconnect", USER, 10_000, () => fired++);
-    assert.equal(clearDisconnectGrace(USER), true);
-    assert.equal(deadline("disconnect", USER), undefined);
-    assert.equal(pending("disconnect", USER), false);
-    assert.equal(clearDisconnectGrace(USER), false, "a second clear claimed a grace was still armed");
+    arm("disconnect", seatKey(ROOM, USER), 10_000, () => fired++);
+    assert.equal(clearDisconnectGrace(ROOM, USER), true);
+    assert.equal(deadline("disconnect", seatKey(ROOM, USER)), undefined);
+    assert.equal(pending("disconnect", seatKey(ROOM, USER)), false);
+    assert.equal(clearDisconnectGrace(ROOM, USER), false, "a second clear claimed a grace was still armed");
 
     clock.advance(10_000);
     assert.equal(fired, 0, "a cleared timer fired");
@@ -241,29 +242,21 @@ describe("clearing a room's timers", () => {
     assert.equal(clearLobbyGrace(A, "u2"), false);
   });
 
-  test("clearAllTimersForUser with a room stops the user's grace, AFK window and lobby hold there", () => {
+  test("clearAllTimersForUser stops the user's grace, AFK window and lobby hold there", () => {
     restoreClock = installClock(fakeClock());
-    arm("disconnect", "u1", 5_000, noop);
+    arm("disconnect", seatKey(A, "u1"), 5_000, noop);
     arm("afk", seatKey(A, "u1"), 5_000, noop);
     arm("lobbyGrace", seatKey(A, "u1"), 5_000, noop);
     arm("afk", seatKey(A, "u2"), 5_000, noop);
+    arm("disconnect", seatKey(B, "u1"), 5_000, noop);
 
     clearAllTimersForUser("u1", A);
 
-    assert.equal(pending("disconnect", "u1"), false);
+    assert.equal(pending("disconnect", seatKey(B, "u1")), true, "the same account's grace at another table was stopped");
+
+    assert.equal(pending("disconnect", seatKey(A, "u1")), false);
     assert.equal(pending("afk", seatKey(A, "u1")), false);
     assert.equal(pending("lobbyGrace", seatKey(A, "u1")), false);
     assert.equal(pending("afk", seatKey(A, "u2")), true);
-  });
-
-  test("clearAllTimersForUser without a room stops the disconnect grace and nothing held in a room", () => {
-    restoreClock = installClock(fakeClock());
-    arm("disconnect", "u1", 5_000, noop);
-    arm("afk", seatKey(A, "u1"), 5_000, noop);
-
-    clearAllTimersForUser("u1");
-
-    assert.equal(pending("disconnect", "u1"), false);
-    assert.equal(pending("afk", seatKey(A, "u1")), true);
   });
 });

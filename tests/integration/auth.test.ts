@@ -6,7 +6,8 @@ import { CLIENT_OUTDATED, MIN_PROTOCOL_VERSION } from "../../shared/protocol.ts"
 import { userStore, UsernameTakenError } from "../../server/store/userStore.ts";
 import { db } from "../../server/store/db.ts";
 import { replaceEmailVerifyCode, redeemAuthCode } from "../../server/http/authTokens.ts";
-import { authTokens } from "../../shared/schema.ts";
+import { authTokens, users } from "../../shared/schema.ts";
+import bcrypt from "bcryptjs";
 import { eq, and } from "drizzle-orm";
 
 // One server for the whole file, shared by both describe blocks below. Guarded
@@ -299,7 +300,60 @@ describe("login rate limiting", { skip: hasDatabase() ? false : skipMessage() },
     });
   });
 
-  test("a limited response does not time like a fast rejection — it pays bcrypt's cost like a real one", async () => {
+  test("wrong guesses from one address do not lock the player out of another, until the username's own ceiling", async () => {
+    const username = "ratelimit_two_addresses";
+    await register(server, username);
+    const from = (address: string, password: string) =>
+      fetch(`${server.url}/api/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": address },
+        body: JSON.stringify({ username, password }),
+      });
+    const ceiling = process.env.MURLAN_LOGIN_USERNAME_CEILING;
+    server.app.set("trust proxy", 1);
+    try {
+      for (let i = 0; i < 6; i++) await from("203.0.113.7", "definitely-wrong");
+      assert.equal((await from("203.0.113.7", "murlan-test-pw")).status, 401, "the guessing address was not limited");
+      const home = await from("198.51.100.4", "murlan-test-pw");
+      assert.equal(home.status, 200, await home.text());
+
+      // Five guesses reached the ceiling's count; the ones the pair already refused did not.
+      process.env.MURLAN_LOGIN_USERNAME_CEILING = "7";
+      for (let i = 0; i < 2; i++) await from(`203.0.113.${20 + i}`, "definitely-wrong");
+      const capped = await from("198.51.100.4", "murlan-test-pw");
+      const cappedBody = await capped.text();
+      assert.equal(capped.status, 401, "many addresses guessed one account without bound");
+      const wrong = await from("198.51.100.5", "definitely-wrong");
+      assert.equal(cappedBody, await wrong.text(), "the ceiling answers differently from a wrong password");
+    } finally {
+      server.app.set("trust proxy", false);
+      if (ceiling === undefined) delete process.env.MURLAN_LOGIN_USERNAME_CEILING;
+      else process.env.MURLAN_LOGIN_USERNAME_CEILING = ceiling;
+    }
+  });
+
+  test("an account hashed with bcrypt logs in, and its hash is upgraded to the current one", async () => {
+    const { user } = await register(server, "legacy_hash");
+    const legacy = await bcrypt.hash("murlan-test-pw", 4);
+    await db().update(users).set({ password: legacy }).where(eq(users.id, user.id));
+
+    assert.equal((await login("legacy_hash", "definitely-wrong")).status, 401);
+    assert.equal((await userStore.getUser(user.id))?.password, legacy, "a wrong password rewrote the hash");
+
+    const res = await login("legacy_hash", "murlan-test-pw");
+    assert.equal(res.status, 200, await res.text());
+    const upgraded = await eventually(async () => {
+      const stored = (await userStore.getUser(user.id))?.password;
+      return stored?.startsWith("$argon2id$") ? stored : null;
+    }, "the upgraded hash");
+    assert.equal((await login("legacy_hash", "murlan-test-pw")).status, 200);
+    assert.equal((await login("legacy_hash", "definitely-wrong")).status, 401);
+
+    await userStore.upgradePasswordHash(user.id, legacy, "stale");
+    assert.equal((await userStore.getUser(user.id))?.password, upgraded, "an upgrade overwrote a password changed since");
+  });
+
+  test("a limited response does not time like a fast rejection — it pays a check's cost like a real one", async () => {
     const limited = "ratelimit_timing_acct";
     await register(server, limited);
     for (let i = 0; i < 5; i++) await login(limited, "definitely-wrong");
@@ -328,12 +382,12 @@ describe("login rate limiting", { skip: hasDatabase() ? false : skipMessage() },
 
     // Not asserting near-equality — CI timing is noisy. What the regression
     // this guards against looks like is a limiter that answers without ever
-    // reaching bcrypt: a large, consistent gap, not sampling noise. A loose
+    // hashing: a large, consistent gap, not sampling noise. A loose
     // floor catches that without making the suite flaky.
     assert.ok(
       limitedAvg > genuineAvg * 0.5,
       `limited responses averaged ${limitedAvg.toFixed(1)}ms vs ${genuineAvg.toFixed(1)}ms ` +
-        `for a genuine wrong password — the decoy bcrypt.compare may not be running`
+        `for a genuine wrong password — the decoy check may not be running`
     );
   });
 });

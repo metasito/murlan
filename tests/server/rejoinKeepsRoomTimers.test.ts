@@ -16,7 +16,7 @@ const { rt } = recordingRuntime();
 const TURN_KINDS: ReadonlySet<TimerKind> = new Set(["afk", "bot"]);
 const NON_TURN = TIMER_KINDS.filter((kind) => !TURN_KINDS.has(kind));
 
-const keysFor = (kind: TimerKind) => (kind === "disconnect" ? [USER] : [ROOM, seatKey(ROOM, USER)]);
+const KEYS = [ROOM, seatKey(ROOM, USER)];
 
 /** The kinds a rejoin onto an idle bot table cleared, of those planted beforehand. */
 function clearedByRejoin(planted: readonly TimerKind[]): TimerKind[] {
@@ -24,12 +24,12 @@ function clearedByRejoin(planted: readonly TimerKind[]): TimerKind[] {
   const seats = [0, 1, 2, 3].map((i) => ({ name: `B${i}`, type: "bot" as const, id: `player_${i}` }));
   activeGames.set(ROOM, { roomId: ROOM, gameState: startRound(seats, "free_for_all"), playerMap: {} } as unknown as OnlineGameState);
   try {
-    for (const kind of planted) for (const key of keysFor(kind)) arm(kind, key, 60_000, () => {});
+    for (const kind of planted) for (const key of KEYS) arm(kind, key, 60_000, () => {});
     armTurnIfIdle(rt, ROOM);
     assert.ok(pending("bot", ROOM), "the rejoin never reached armTurn, so nothing was tested");
-    return planted.filter((kind) => keysFor(kind).some((key) => !pending(kind, key)));
+    return planted.filter((kind) => KEYS.some((key) => !pending(kind, key)));
   } finally {
-    for (const kind of TIMER_KINDS) for (const key of keysFor(kind)) clear(kind, key);
+    for (const kind of TIMER_KINDS) for (const key of KEYS) clear(kind, key);
     activeGames.delete(ROOM);
     restoreClock();
   }

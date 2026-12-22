@@ -1,9 +1,9 @@
 import { now } from "./clock.ts";
 import { randomBytes, randomInt, createHash } from "node:crypto";
-import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db, transaction, type Database, type Tx } from "../store/db.ts";
 import { lockUsers } from "../store/userLock.ts";
-import { userStore, uniqueViolation } from "../store/userStore.ts";
+import { uniqueViolation } from "../store/userStore.ts";
 import { authTokens } from "../../shared/schema.ts";
 import type { AuthTokenPurpose } from "../../shared/schema.ts";
 
@@ -20,7 +20,7 @@ export const PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 // Long enough for a browser to open the link the app just handed it.
 export const ACCOUNT_EXPORT_LINK_TTL_MS = 5 * 60 * 1000;
 
-/** #925: wrong guesses against one live code, resends included. */
+/** #925: wrong guesses by a code's own account against one live code, resends included. */
 export const MAX_CODE_ATTEMPTS = 5;
 
 function hashToken(raw: string): string {
@@ -60,8 +60,10 @@ async function claimCredential(params: {
   tokenHash: string;
   purpose: AuthTokenPurpose;
   maxAttempts?: number;
+  userId?: string;
 }): Promise<string | null> {
-  const { tokenHash, purpose, maxAttempts } = params;
+  const { tokenHash, purpose, maxAttempts, userId } = params;
+  const ownerGuard = userId === undefined ? sql`` : sql`AND user_id = ${userId}`;
   const attemptsGuard = maxAttempts === undefined ? sql`` : sql`AND attempts < ${maxAttempts}`;
   const result = await db().execute<{ user_id: string }>(sql`
     UPDATE auth_tokens
@@ -71,6 +73,7 @@ async function claimCredential(params: {
       AND used_at IS NULL
       AND ${gt(authTokens.expiresAt, new Date(now()))}
       ${attemptsGuard}
+      ${ownerGuard}
     RETURNING user_id
   `);
   return result.rows[0]?.user_id ?? null;
@@ -167,10 +170,13 @@ export async function replaceEmailVerifyCode(params: {
 
 /**
  * Matched by `(email, purpose, code)`, so a hit's own `user_id` answers
- * "which account" with no separate lookup, and a miss can still be charged
- * without knowing it up front — every still-pending row at that address gets
- * `attempts + 1`, which is more than one row only when several accounts
- * share an address.
+ * "which account" with no separate lookup.
+ *
+ * `holderId` is the signed-in account the address belongs to, when the caller
+ * is that account: only its own code redeems, and a miss is charged to it.
+ * Anyone else's miss is charged to nobody, or a stranger who knows an address
+ * could spend its owner's guesses; `verifyCodeLimiter` and
+ * `verifyCodeCeilingLimiter` (server/http/routes/auth.ts) bound those instead.
  *
  * A hit is one atomic `UPDATE`, so two concurrent right guesses can't both
  * redeem. A miss takes no row lock (its `WHERE` matches nothing), so several
@@ -183,20 +189,20 @@ export async function redeemAuthCode(params: {
   email: string;
   purpose: AuthTokenPurpose;
   code: string;
+  holderId?: string;
 }): Promise<string | null> {
-  const { email, purpose, code } = params;
+  const { email, purpose, code, holderId } = params;
   const tokenHash = hashToken(codeHashInput(email, purpose, code));
-  const redeemedUserId = await claimCredential({ tokenHash, purpose, maxAttempts: MAX_CODE_ATTEMPTS });
-  if (redeemedUserId) return redeemedUserId;
+  const redeemedUserId = await claimCredential({ tokenHash, purpose, maxAttempts: MAX_CODE_ATTEMPTS, userId: holderId });
+  if (redeemedUserId || holderId === undefined) return redeemedUserId;
 
-  const userIds = await userStore.getUserIdsByEmail(email);
   await db().execute(sql`
     UPDATE auth_tokens
     SET attempts = attempts + 1
     WHERE purpose = ${purpose}
       AND used_at IS NULL
       AND ${gt(authTokens.expiresAt, new Date(now()))}
-      AND ${inArray(authTokens.userId, userIds)}
+      AND user_id = ${holderId}
   `);
   return null;
 }

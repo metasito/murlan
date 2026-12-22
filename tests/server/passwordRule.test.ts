@@ -3,7 +3,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { ChangePasswordSchema, RegisterSchema, ResetPasswordSchema } from "../../shared/httpSchemas.ts";
-import { COMMON_PASSWORDS, PASSWORD_MIN, passwordProblem } from "../../shared/password.ts";
+import { COMMON_PASSWORDS, passwordProblem } from "../../shared/password.ts";
+import { PASSWORD_MIN } from "../../shared/passwordLength.ts";
 
 const ok = { username: "player", email: "player@example.com" };
 

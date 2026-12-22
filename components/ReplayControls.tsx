@@ -24,6 +24,7 @@ import type { ReplayDto, ReplayMoment } from "@/lib/game/replay";
 import { Colors, Font, FontSize, IconSize, Radius, pressDim, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden, a11yValue } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
+import { uiFeedback } from "@/lib/device/feedback";
 import type { TFn } from "@/lib/i18n";
 import { comboMark, comboName } from "@/lib/comboName";
 import { playerLabel } from "@/components/table/noticeModel";
@@ -150,7 +151,10 @@ function ScrubBar({
 function TextButton({ text, label, onPress }: { text: string; label: string; onPress: () => void }) {
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        uiFeedback("selection");
+        onPress();
+      }}
       style={pressDim(styles.button)}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -184,6 +188,7 @@ function TransportKey({
       name={name}
       label={label}
       onPress={onPress}
+      haptic="selection"
       size="m"
       color={primary ? Colors.bg : Colors.gold}
       style={[styles.button, primary && styles.buttonPrimary]}
@@ -312,7 +317,10 @@ export function ReplayMoveList({
           {rows.map((row) => (
             <Pressable
               key={row.i}
-              onPress={() => onJumpTo(row.i)}
+              onPress={() => {
+                uiFeedback("selection");
+                onJumpTo(row.i);
+              }}
               style={pressDim(styles.moveRow, row.i === index && styles.moveRowCurrent)}
               accessibilityRole="button"
               accessibilityLabel={t(row.i === index ? "replay.moveRowCurrentA11yLabel" : "replay.moveRowA11yLabel", {

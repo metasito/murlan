@@ -169,8 +169,11 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setSettings((s) => withSound(s, withVolume(soundLevel(s), v))), []);
   const setMusicVolume = useCallback((v: number) =>
     setSettings((s) => withMusic(s, withVolume(musicLevel(s), v))), []);
-  const setHapticsEnabled = useCallback((v: boolean) =>
-    setSettings((s) => ({ ...s, hapticsEnabled: v })), []);
+  // Turned on, the gate opens before the state settles, so the switch's own tap is the first one felt.
+  const setHapticsEnabled = useCallback((v: boolean) => {
+    if (v) feedback.setHapticsEnabled(true);
+    setSettings((s) => ({ ...s, hapticsEnabled: v }));
+  }, []);
   const setScreenShake = useCallback((v: boolean) =>
     setSettings((s) => ({ ...s, screenShake: v })), []);
   const setMotion = useCallback((v: MotionPreference) =>

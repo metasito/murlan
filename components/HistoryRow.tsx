@@ -20,7 +20,7 @@ import type { RoundHistoryDto } from "@/shared/http";
  */
 export const LIST_ROW_MIN_H = 56;
 /** The leading mark of a list row — an avatar's or a placing's — so names start on one line. */
-export const LIST_ROW_LEAD = 36;
+const LIST_ROW_LEAD = 36;
 
 export function ListDivider() {
   return <View style={styles.divider} {...a11yHidden()} />;

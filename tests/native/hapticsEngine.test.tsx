@@ -48,6 +48,21 @@ describe('the haptics engine', () => {
     expect(haptics()).toEqual(['impactLight']);
   });
 
+  it('in a browser, a card tap is a keyclick and each strength is felt over the one below', () => {
+    const vibrate = jest.fn<(pattern: number[]) => boolean>(() => true);
+    const nav = globalThis.navigator;
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { vibrate } });
+    try {
+      for (const kind of ['selection', 'light', 'rigid', 'medium', 'heavy'] as const) webHaptics.tap(kind);
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: nav });
+    }
+    const lengths = vibrate.mock.calls.map(([p]) => p[0]);
+    expect(lengths).toHaveLength(5);
+    expect(lengths[0]).toBeLessThanOrEqual(20);
+    expect(lengths).toEqual([...new Set(lengths)].sort((a, b) => a - b));
+  });
+
   it('the gate silences taps, scheduled taps and pulses', async () => {
     setHapticsGate(false);
     tap('light');

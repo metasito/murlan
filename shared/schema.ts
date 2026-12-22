@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { pgTable, pgSequence, text, varchar, timestamp, integer, bigint, boolean, pgEnum, jsonb, index, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
+import { ROOM_CODE_LENGTH } from "./roomCode.ts";
 import type { LastMove } from "../lib/game/gameEngine.ts";
 import type { PersistedEnvelope } from "./persistedEnvelope.ts";
 import type { ReplayMove, ReplaySeat } from "../lib/game/replay.ts";
@@ -58,7 +59,7 @@ export const rooms = pgTable(
   "rooms",
   {
     id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    code: varchar("code", { length: 6 }).notNull().unique(),
+    code: varchar("code", { length: ROOM_CODE_LENGTH }).notNull().unique(),
     hostUserId: varchar("host_user_id").references(() => users.id),
     status: roomStatusEnum("status").default("waiting").notNull(),
     gameMode: gameModeEnum("game_mode").default("free_for_all").notNull(),

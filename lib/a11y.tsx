@@ -121,6 +121,11 @@ export function a11yRoving(stop: boolean): object {
   return isWeb ? { tabIndex: stop ? 0 : -1, onKeyDown: rove } : {};
 }
 
+/** Marks a field whose value was refused. Web only: React Native has no counterpart. */
+export function a11yInvalid(invalid: boolean): object {
+  return isWeb && invalid ? { "aria-invalid": true } : {};
+}
+
 /** Hides a decorative subtree from assistive technology on both platforms. */
 export function a11yHidden(hidden = true): AccessibilityProps {
   return {
