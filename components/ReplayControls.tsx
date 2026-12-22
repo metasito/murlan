@@ -21,7 +21,7 @@ import {
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { cardRankText } from "@/lib/cardNames";
 import type { ReplayDto, ReplayMoment } from "@/lib/game/replay";
-import { Colors, Font, FontSize, IconSize, Radius, pressDim, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Layer, Radius, pressDim, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden, a11yValue } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -306,7 +306,7 @@ export function ReplayMoveList({
   );
 
   return (
-    <View {...veiled} style={styles.movePanel}>
+    <View testID="move-list" {...veiled} style={styles.movePanel}>
       <View style={styles.movePanelHead}>
         <Text style={styles.movePanelTitle}>{t("replay.moveListTitle")}</Text>
         <TransportKey name="close-outline" label={t("replay.moveListCloseA11yLabel")} onPress={onClose} />
@@ -429,6 +429,7 @@ const styles = StyleSheet.create({
   },
   movePanel: {
     position: "absolute",
+    zIndex: Layer.sheet,
     right: Spacing.md,
     top: Spacing.md,
     bottom: Spacing.md,
