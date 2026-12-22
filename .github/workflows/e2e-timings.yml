@@ -1,0 +1,99 @@
+# Commits the weekly CI run's measured spec durations to main. It is a workflow of its own because it
+# holds a token that writes the repository and CI runs pull requests' code: workflow_run runs main's
+# copy of this file and of every script below, and the report it reads was written by a run of main.
+name: E2E timings
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  commit:
+    name: Commit the measured timings
+    if: github.event.workflow_run.event == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.event.workflow_run.id }}
+    steps:
+      # A daily run keeps none, nor does a weekly one with a red browser shard, nor any while ci.yml
+      # still commits the timings itself (tests/tooling/timingsCommit.test.ts: one of the two does). A red
+      # run is not a measurement. A test that fails at its timeout prices its spec at the timeout and
+      # one that fails on its first assertion prices it at seconds, and either lands as a lopsided
+      # split every later run splits by.
+      - name: Did this run measure the suite for main?
+        id: report
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts?name=weekly-e2e-report" --jq .total_count)
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          [ "$count" -gt 0 ] || echo "::notice::Run $RUN kept no weekly-e2e-report: nothing to commit."
+
+      - if: steps.report.outputs.count != '0'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The commit's gate, e2eShardSplit.test.ts, imports `yaml` and lists the suite with the
+      # lockfile's Playwright.
+      - if: steps.report.outputs.count != '0'
+        uses: ./.github/actions/install
+
+      - name: Fetch the merged report
+        if: steps.report.outputs.count != '0'
+        run: gh run download "$RUN" --name weekly-e2e-report --dir "$RUNNER_TEMP/report"
+
+      # Weekly, never per merge: regenerating on every green main push moved `main` under every open
+      # pull request, which cost each one a branch update and a full extra run. `main` has no branch
+      # protection blocking a direct push, and a push authored with the default GITHUB_TOKEN does not
+      # trigger a new workflow run, so this cannot loop.
+      - name: Commit the regenerated timings, if main's copy is stale
+        if: steps.report.outputs.count != '0'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          # A merge landing during this job leaves the push non-fast-forward. Re-derive against the
+          # new tip rather than rebase: both sides rewrote the whole file.
+          for attempt in 1 2 3; do
+            node tools/ci/e2e-timings.mjs "$RUNNER_TEMP/report/merged-report.json"
+            node tools/ci/clamp-timings.mjs
+            if git diff --quiet -- tests/e2e/timings.json; then
+              echo "tests/e2e/timings.json already matches this run's measurements."
+              exit 0
+            fi
+            if ! node tools/ci/e2e-shard.mjs judge tests/e2e/timings.json || ! node --test tests/tooling/e2eShardSplit.test.ts; then
+              echo "::error::The measured timings split badly or fail tests/tooling/e2eShardSplit.test.ts; committed, they would red every pull request."
+              exit 1
+            fi
+            git commit -q -m "Regenerate tests/e2e/timings.json from measured durations" -- tests/e2e/timings.json
+            if git push; then exit 0; fi
+            git fetch --force origin main:refs/remotes/origin/main
+            git reset --hard refs/remotes/origin/main
+          done
+          echo "::error::main moved under each of three attempts to commit the regenerated timings."
+          exit 1
+
+  # workflow-watch.yml files the reds of workflows with a schedule, which this has not.
+  report:
+    name: Report the failure to the tracker
+    needs: commit
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          echo "\`e2e-timings.yml\` could not commit the weekly timings, so \`tests/e2e/timings.json\` goes stale. [Run]($RUN_URL)" > timings-failure.md
+          bash tools/ci/report-to-tracker.sh "The weekly timings commit failed" timings-failure.md bug needs-triage
