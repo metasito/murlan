@@ -462,6 +462,7 @@ function StandingRowView({
     return { transform: [{ translateX: -(1 - Math.min(counted, target) / target) * PX.bar * u }] };
   });
   const text = tableFontSize(FontSize.xs, u);
+  const bar = <View style={[styles.rowMineBar, { width: PX.meBar * u }]} />;
   return (
     <Animated.View
       {...a11yHidden()}
@@ -470,12 +471,18 @@ function StandingRowView({
         styles.row,
         { width: w, height: h, borderRadius: PX.rowRadius * u, paddingLeft: PX.rowPadL * u, paddingRight: PX.rowPadR * u, gap: PX.between * u },
         row.mine && styles.rowMine,
-        // The winner's disc glows past its row, which a clip would cut: its bar rounds its own corners instead.
+        // The winner's disc glows past its row, which a clip would cut: only its bar is clipped, below.
         !won && styles.rowClipped,
         placed,
       ]}
     >
-      {row.mine && <View style={[styles.rowMineBar, { width: PX.meBar * u }, won && { borderTopLeftRadius: PX.rowRadius * u, borderBottomLeftRadius: PX.rowRadius * u }]} />}
+      {row.mine && won ? (
+        <View style={[StyleSheet.absoluteFill, styles.rowClipped, { borderRadius: PX.rowRadius * u }]} pointerEvents="none">
+          {bar}
+        </View>
+      ) : (
+        row.mine && bar
+      )}
       <TableText testID={won ? "score-pill-winner-row" : undefined} style={[styles.place, won && styles.placeWon, { width: PX.place * u, fontSize: text }]}>
         {place}
       </TableText>
