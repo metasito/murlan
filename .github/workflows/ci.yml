@@ -318,7 +318,8 @@ jobs:
       # The browser shards' web bundle, exported once for all of them. Here because this is the one
       # job that waits on nothing: it starts ~35 s before a shard and has the bundle up about when the
       # shards are ready for it, where a job behind `scope` has it a whole export later. A shard that
-      # finds none builds its own, so nothing here can turn the scan red but an upload that failed twice.
+      # finds none builds its own, so nothing here can turn the scan red but an upload that failed twice:
+      # each step has a limit of its own, together under the job's, which no `continue-on-error` covers.
       - name: Does this change run the browser tests?
         id: shards
         if: github.event_name == 'pull_request'
@@ -328,9 +329,11 @@ jobs:
         id: deps
         if: fromJSON(steps.shards.outputs.jobs || '{}')['browser']
         continue-on-error: true
+        timeout-minutes: 3
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.deps.outcome == 'success'
         continue-on-error: true
+        timeout-minutes: 1
         with:
           path: /tmp/metro-cache
           key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
@@ -338,12 +341,13 @@ jobs:
         id: web
         if: steps.deps.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 4
+        timeout-minutes: 2
         run: node scripts/e2e-server.mjs --export
       - name: Upload e2e-web
         id: up-web
         if: steps.web.outcome == 'success'
         continue-on-error: true
+        timeout-minutes: 1
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-web
@@ -352,6 +356,7 @@ jobs:
           retention-days: 1
       - name: Upload e2e-web again after a failed attempt
         if: ${{ !cancelled() && steps.up-web.outcome == 'failure' }}
+        timeout-minutes: 1
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           overwrite: true
@@ -902,6 +907,7 @@ jobs:
       # wait gives up on a bundle about to arrive and then pays for an export as well.
       - name: Wait for the web bundle
         id: bundle
+        if: github.event_name == 'pull_request'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
