@@ -10,7 +10,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { card as c, seat as makePlayer, state as makeState } from "../support/game.ts";
 import { played, refusalOf } from "../support/moves.ts";
-import { buildCombination, type Card, type GameState, type Move } from "../../lib/game/gameEngine.ts";
+import { applyMove, buildCombination, type Card, type GameState, type Move } from "../../lib/game/gameEngine.ts";
 
 const combo = (cards: Card[]) => buildCombination(cards)!;
 const play = (...cardIds: string[]): Move => ({ kind: "play", cardIds });
@@ -38,6 +38,21 @@ describe("the engine's floor under a play", () => {
 
   test("refuses a hand that holds only some of what it played", () => {
     assert.equal(refused(table(), play("5_spades", "5_hearts")), "notHeld");
+  });
+
+  test("refuses a card not held, though a corrupt hand holds the other one twice", () => {
+    const state = table();
+    state.players[0].hand = [c("5", "spades"), c("5", "spades")];
+    assert.equal(refused(state, play("5_spades", "5_hearts")), "notHeld");
+  });
+
+  test("names the refusal of a state that has lost its last move", () => {
+    const { lastMove: _, ...rest } = table();
+    const state = rest as GameState;
+    assert.equal(refused(state, play("A_diamonds")), "notHeld");
+    assert.equal(refused(state, { kind: "pass" }), "mustLead");
+    assert.equal(refused(state, { kind: "giveback", cardId: "5_spades" }), "noExchange");
+    assert.deepEqual(applyMove(state, 1, play("9_clubs")), { ok: false, code: "notYourTurn" });
   });
 
   test("refuses a combination that cannot beat the table", () => {

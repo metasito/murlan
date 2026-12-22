@@ -460,7 +460,8 @@ function checkPlay(
   const hand = state.players[seat]?.hand ?? [];
   const wanted = new Set(cardIds);
   const cards = hand.filter((card) => wanted.has(card.id));
-  if (cards.length !== wanted.size) return { ok: false, code: "notHeld" };
+  const held = new Set(cards.map((card) => card.id));
+  if (held.size !== wanted.size || cards.length !== wanted.size) return { ok: false, code: "notHeld" };
   return checkSelection(cards, tableDemand(state));
 }
 
@@ -536,7 +537,7 @@ export function actingSeat(state: GameState): number {
 export function applyMove(state: GameState, seat: number, move: Move): MoveResult {
   if (state.roundOver) return { ok: false, code: "roundOver" };
   const exchange = state.exchangePhase?.kind === "open" ? state.exchangePhase : null;
-  const seq = state.lastMove.seq + 1;
+  const nextSeq = () => state.lastMove.seq + 1;
   if (move.kind === "giveback") {
     if (!exchange) return { ok: false, code: "noExchange" };
     if (seat !== exchange.winnerIdx) return { ok: false, code: "notExchangeWinner" };
@@ -545,7 +546,7 @@ export function applyMove(state: GameState, seat: number, move: Move): MoveResul
     if (!card) return { ok: false, code: "notHeld" };
     if (!getValidGivebackCards(hand, exchange.cardFromLoser.id).includes(card)) return { ok: false, code: "notGiveable" };
     const next = processExchangeChoice(state, exchange, card);
-    next.lastMove = { seq, kind: "giveback", seat };
+    next.lastMove = { seq: nextSeq(), kind: "giveback", seat };
     return { ok: true, state: next, move: { kind: "giveback", seat, card } };
   }
   if (exchange) return { ok: false, code: "exchangeOpen" };
@@ -556,14 +557,14 @@ export function applyMove(state: GameState, seat: number, move: Move): MoveResul
       const check = checkPlay(state, seat, move.cardIds);
       if (!check.ok) return check;
       const next = processPlay(state, check.combo);
-      next.lastMove = { seq, kind: "play", seat };
+      next.lastMove = { seq: nextSeq(), kind: "play", seat };
       return { ok: true, state: next, move: { kind: "play", seat, combo: check.combo } };
     }
     case "pass": {
       const check = checkPass(state);
       if (!check.ok) return check;
       const next = processPass(state);
-      next.lastMove = { seq, kind: "pass", seat, closedTrick: next.lastPlayedCombination === null };
+      next.lastMove = { seq: nextSeq(), kind: "pass", seat, closedTrick: next.lastPlayedCombination === null };
       return { ok: true, state: next, move: { kind: "pass", seat } };
     }
   }
