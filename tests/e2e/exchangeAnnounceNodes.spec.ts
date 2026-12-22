@@ -59,7 +59,7 @@ test("the exchange announcement speaks without becoming a control", async ({
 
   // The sentence is on screen before the tree is read; it clears itself on a
   // timer, so an unwaited read races it.
-  const announcement = page.getByRole("alert", { name: /Ana dà .+ a Luan/ });
+  const announcement = page.getByRole("alert", { name: /Dai .+ a Luan/ });
   await expect(announcement).toBeVisible({ timeout: 15_000 });
   const spoken = (await announcement.getAttribute("aria-label")) ?? "";
 
