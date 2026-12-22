@@ -3,7 +3,7 @@
 //
 //   node tools/ci/mutation.mjs shards                      → the matrix, as JSON
 //   MUTATION_SHARDS=<matrix> node tools/ci/mutation.mjs report <dir> <out.md> [run url]
-//                                                          → exits 1 on a shard that measured nothing
+//                                                          → exits 3 when a shard measured nothing, 1 when they all did
 import { existsSync, globSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
@@ -101,7 +101,7 @@ const code = (text) => (text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``
  * @typedef {{ mutatorName: string, replacement?: string, status: string, location: { start: { line: number } } }} Mutant
  * @param {{ slug: string, report: { files: Record<string, { mutants: Mutant[] }> } }[]} reports every shard's Stryker JSON report
  * @param {{ slug: string, mutate: string }[]} expected every shard the run started
- * @returns {{ markdown: string, parts: string[], ok: boolean }} `parts` is the report cut into comments of at most COMMENT_LIMIT, none of the survivors dropped; `markdown` is the first
+ * @returns {{ markdown: string, parts: string[], ok: boolean, tested: number }} `parts` is the report cut into comments of at most COMMENT_LIMIT, none of the survivors dropped; `markdown` is the first
  */
 export function summarize(reports, expected, runUrl = "") {
   const reported = new Set(reports.map((r) => r.slug));
@@ -157,7 +157,7 @@ export function summarize(reports, expected, runUrl = "") {
     length += line.length + 1;
   }
   if (survivors.length === 0) parts[0] += "\n- none";
-  return { markdown: `${parts[0]}\n`, parts: parts.map((part) => `${part}\n`), ok: errors.length === 0 };
+  return { markdown: `${parts[0]}\n`, parts: parts.map((part) => `${part}\n`), ok: errors.length === 0, tested };
 }
 
 if (isInvokedDirectly(process.argv[1], import.meta.url)) {
@@ -174,10 +174,10 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
       slug: name.replace(/^mutation-/, ""),
       report: JSON.parse(readFileSync(path.join(dir, name, "mutation.json"), "utf8")),
     }));
-    const { parts, ok } = summarize(reports, expected, runUrl);
+    const { parts, ok, tested } = summarize(reports, expected, runUrl);
     writeFileSync(out, parts[0]);
     parts.slice(1).forEach((part, i) => writeFileSync(continuationOf(out, i + 2), part));
-    process.exitCode = ok ? 0 : 1;
+    process.exitCode = ok ? 0 : tested > 0 ? 3 : 1;
   } else {
     throw new Error("usage: mutation.mjs shards | report <dir> <out.md> [run url]");
   }
