@@ -156,6 +156,9 @@ psql "$NEW_DATABASE_URL" -c "ANALYZE;"
 
 3. Compare `SELECT count(*) FROM users;` on both, then point `DATABASE_URL` at the new one.
 
+Keep the old database untouched until the new one has proved itself: going back means the old build and
+the old `DATABASE_URL` together, and loses what was played since.
+
 `data.sql` holds every account: delete it afterwards. A backup taken before the change is restored the
 same way: into a scratch database first, then these steps from there.
 
