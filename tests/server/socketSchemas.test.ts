@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { REACTIONS } from "../../shared/reactions.ts";
-import { GameReactionSchema, RoomStartSchema } from "../../shared/socketSchemas.ts";
+import { PHRASES, REACTIONS } from "../../shared/reactions.ts";
+import { GamePhraseSchema, GameReactionSchema, RoomStartSchema } from "../../shared/socketSchemas.ts";
 import { getBotPersonality } from "../../lib/game/botPersonalities.ts";
 import { MATCH_LENGTHS } from "../../lib/game/gameEngine.ts";
 
@@ -20,6 +20,15 @@ test("a reaction is one of the picker's glyphs, never text of the sender's own",
   for (const emoji of ["IDIOTA!!", "x", "", "👍", `${REACTIONS[0]}${REACTIONS[0]}`, `${REACTIONS[0]} `]) {
     assert.equal(GameReactionSchema.safeParse({ emoji }).success, false, JSON.stringify(emoji));
   }
+});
+
+test("a phrase is one of the picker's keys, never its words or the sender's own", () => {
+  assert.equal(PHRASES.length, 8);
+  for (const phrase of PHRASES) assert.deepEqual(GamePhraseSchema.parse({ phrase }), { phrase });
+  for (const phrase of ["IDIOTA!!", "Well played!", "", "WELLPLAYED", " wellPlayed", "constructor", "👏", 7, null, ["wellPlayed"]]) {
+    assert.equal(GamePhraseSchema.safeParse({ phrase }).success, false, JSON.stringify(phrase));
+  }
+  assert.deepEqual(GamePhraseSchema.parse({ phrase: "thanks", text: "IDIOTA!!" }), { phrase: "thanks" }, "a sender's extra words travel on");
 });
 
 describe("room:start's match length", () => {

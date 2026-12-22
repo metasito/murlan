@@ -306,7 +306,7 @@ export const it: Record<keyof typeof en, string> = {
   "notifications.gameInviteBody": "Stanza {{code}} – tocca per entrare",
 
   // -------------------------------------------------------- reactionLayer.*
-  "reactionLayer.triggerA11yLabel": "Invia una reazione",
+  "reactionLayer.triggerA11yLabel": "Invia un'emoji o una frase",
   "reactionLayer.emojiA11yLabel": "Reazione: {{emoji}}",
   "reactionLayer.emoji.laugh": "risata",
   "reactionLayer.emoji.fire": "fuoco",
@@ -316,6 +316,15 @@ export const it: Record<keyof typeof en, string> = {
   "reactionLayer.emoji.clown": "pagliaccio",
   "reactionLayer.emoji.bomb": "bomba",
   "reactionLayer.emoji.crown": "corona",
+  "reactionLayer.phrase.hello": "Ciao!",
+  "reactionLayer.phrase.goodLuck": "Buona fortuna!",
+  "reactionLayer.phrase.wellPlayed": "Bella giocata!",
+  "reactionLayer.phrase.thanks": "Grazie!",
+  "reactionLayer.phrase.letsPlay": "Dai, giochiamo!",
+  "reactionLayer.phrase.oneMoment": "Un attimo!",
+  "reactionLayer.phrase.goodGame": "Bella partita!",
+  "reactionLayer.phrase.oneMore": "Un'altra partita?",
+  "reactionLayer.phraseSpoken": "{{name}}: {{phrase}}",
 
   // ----------------------------------------------------------------- exchange.*
   "exchange.chipTitle": "Scambio",

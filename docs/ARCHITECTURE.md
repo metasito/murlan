@@ -246,7 +246,7 @@ nothing while two strangers beside them do not. A lobby's is what a deal to the 
 would count for, each open seat taken as a stranger still to be matched; once dealt it is the match's own terms.
 The client shows it and derives nothing: the lobby's format pill, and the line in the rating's place on
 the match board of a quick match that did not count. Only the host's choice of bots, which reaches the
-server with `room:start`, changes the pill by itself. The field came with protocol 33; without it the
+server with `room:start`, changes the pill by itself. The field came with protocol 34; without it the
 pill names the format alone.
 
 **Disconnect → grace period → bot takeover (not abandonment):**

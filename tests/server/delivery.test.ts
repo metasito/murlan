@@ -282,7 +282,7 @@ test("one publish reaching both instances puts one message in the other's inbox 
   b.connect("dani");
   activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: { 0: "ana", 1: "besi", 2: "cara", 3: "dani" } }));
 
-  a.out.room(ROOM).emit("game:reaction", { emoji: "x", fromSeat: 0, username: "Ana" });
+  a.out.room(ROOM).emit("game:reaction", { emoji: "x", fromSeat: 0, userId: "ana", username: "Ana" });
   for (const user of ["ana", "besi", "cara", "dani"]) a.out.state(user, () => stateOf(1, user));
   await ticks();
 
@@ -310,7 +310,7 @@ test("nobody on this instance means no presence read either", async () => {
   const a = instance("a");
   a.connect("ana");
   activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: { 0: "ana" } }));
-  a.out.room(ROOM).emit("game:reaction", { emoji: "x", fromSeat: 0, username: "Ana" });
+  a.out.room(ROOM).emit("game:reaction", { emoji: "x", fromSeat: 0, userId: "ana", username: "Ana" });
   a.out.state("ana", () => stateOf(1));
   await ticks();
   assert.deepEqual(located, []);

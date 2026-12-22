@@ -1,4 +1,4 @@
-// The emoji reactions currently rising from the felt.
+// The emoji reactions and ready-made phrases currently on the felt.
 //
 // A module store rather than a field on OnlineGameContext, for the same reason
 // lib/cosmetics.ts is one: an incoming reaction writes twice — once to show it,
@@ -10,40 +10,51 @@
 //
 // Loads under `node --test` — docs/agents/checks.md, "Node's TypeScript loader".
 import { useSyncExternalStore } from "react";
+import { Reading } from "./tokens.ts";
+import type { Speaker } from "../shared/protocol.ts";
+import type { Phrase } from "../shared/reactions.ts";
 
-export interface TableReaction {
-  id: string;
-  emoji: string;
-  username: string;
-  fromSeat: number;
-}
+type Said = Speaker & { id: string };
+export type TableEmoji = Said & { emoji: string; phrase?: undefined };
+export type TablePhrase = Said & { phrase: Phrase; emoji?: undefined };
+export type TableReaction = TableEmoji | TablePhrase;
 
-/** How long a reaction stays mounted. It has faded out well before this. */
+/** How long an emoji stays mounted. It has faded out well before this. */
 export const REACTION_TTL_MS = 2500;
+/** How long a phrase stays mounted, its fades included. */
+export const PHRASE_TTL_MS = Reading.notice;
 
 /** A burst rolls off the oldest rather than piling up on the felt. */
 const MAX_ON_SCREEN = 10;
 
 let current: TableReaction[] = [];
 const listeners = new Set<() => void>();
-const timers = new Set<ReturnType<typeof setTimeout>>();
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
 let nextId = 0;
 
 function emit(): void {
   listeners.forEach((fn) => fn());
 }
 
-/** Shows a reaction and schedules its own removal. */
-export function pushReaction(reaction: Omit<TableReaction, "id">): void {
-  const id = `r${nextId++}`;
-  current = [...current.slice(1 - MAX_ON_SCREEN), { ...reaction, id }];
+function keep(next: TableReaction[]): void {
+  for (const { id } of current) {
+    if (next.some((r) => r.id === id)) continue;
+    clearTimeout(timers.get(id));
+    timers.delete(id);
+  }
+  current = next;
   emit();
-  const timer = setTimeout(() => {
-    timers.delete(timer);
-    current = current.filter((r) => r.id !== id);
-    emit();
-  }, REACTION_TTL_MS);
-  timers.add(timer);
+}
+
+/** Shows a reaction and schedules its own removal. A seat's phrase takes the place of its last one. */
+export function pushReaction(reaction: Omit<TableEmoji, "id"> | Omit<TablePhrase, "id">): void {
+  const id = `r${nextId++}`;
+  const replaces = (r: TableReaction) => reaction.phrase !== undefined && r.phrase !== undefined && r.fromSeat === reaction.fromSeat;
+  keep([...current.filter((r) => !replaces(r)).slice(1 - MAX_ON_SCREEN), { ...reaction, id }]);
+  timers.set(
+    id,
+    setTimeout(() => keep(current.filter((r) => r.id !== id)), reaction.phrase === undefined ? REACTION_TTL_MS : PHRASE_TTL_MS)
+  );
 }
 
 /**
@@ -52,11 +63,7 @@ export function pushReaction(reaction: Omit<TableReaction, "id">): void {
  * otherwise the next one opens with the last one's emoji still on it.
  */
 export function clearReactions(): void {
-  timers.forEach(clearTimeout);
-  timers.clear();
-  if (current.length === 0) return;
-  current = [];
-  emit();
+  if (current.length > 0) keep([]);
 }
 
 /** The useSyncExternalStore pair, exported so the store is testable without a renderer. */

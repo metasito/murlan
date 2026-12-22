@@ -200,7 +200,8 @@ once, and does not contradict any other.
 | VoiceOver/TalkBack flow unverified | #30 | open |
 
 **Explicitly out of scope unless you say otherwise:** real-money play, ads, social feeds,
-chat with free text (moderation burden), cross-promotion.
+chat with free text (moderation burden: players choose from eight ready-made phrases instead, #59),
+cross-promotion.
 
 ---
 

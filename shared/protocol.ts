@@ -9,7 +9,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 33;
+export const PROTOCOL_VERSION = 34;
 export const MIN_PROTOCOL_VERSION = 27;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -67,7 +67,7 @@ export interface WireRoomState {
   maxPlayers: number;
   /** The table deals itself once full; a server that sends none leaves it to the host. */
   autoStart?: boolean;
-  /** The accounts the match counts for on the ladder, or would, dealt to the people here now. A server before 33 sends none. */
+  /** The accounts the match counts for on the ladder, or would, dealt to the people here now. A server before 34 sends none. */
   rankedFor?: string[];
   players: { seatIndex: number; userId: string; username: string }[];
   /** Remaining, never a deadline: the client's clock is not the server's. */
@@ -87,6 +87,13 @@ interface SeatEvent {
   userId: string;
   username: string;
   seatIndex: number;
+}
+
+/** Who said a reaction or a phrase. A reader silences by `userId`: a seat changes hands and a name can be changed. */
+export interface Speaker {
+  fromSeat: number;
+  userId: string;
+  username: string;
 }
 
 /** A seat the server could not place is sent as `null`. */
@@ -134,7 +141,9 @@ export interface ServerToClientEvents {
   /** To the reclaiming player alone, once the reclaim is applied, and only when something changed; it may arrive before that table's `game:state`. */
   "game:away_summary": (summary: AwaySummary) => void;
   "game:rejoin_failed": (refusal: RejoinRefusal) => void;
-  "game:reaction": (reaction: { emoji: string; fromSeat: number; username: string }) => void;
+  "game:reaction": (reaction: { emoji: string } & Speaker) => void;
+  /** Not a shape of `game:reaction`, whose `emoji` a bundle before 33 draws as it comes; those hear nothing here. */
+  "game:phrase": (said: { phrase: string } & Speaker) => void;
   "game:error": (error: ServerPayload) => void;
   "room:error": (error: ServerPayload) => void;
   "socket:error": (error: ServerPayload) => void;
@@ -173,6 +182,7 @@ export interface IntentSchemas {
   "game:end_match_vote": typeof Inbound.GameVoteSchema;
   "game:rejoin": typeof Inbound.GameRejoinSchema;
   "game:reaction": typeof Inbound.GameReactionSchema;
+  "game:phrase": typeof Inbound.GamePhraseSchema;
   "game:exchange_give_card": typeof Inbound.GameExchangeGiveCardSchema;
 }
 

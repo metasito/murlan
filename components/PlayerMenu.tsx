@@ -11,7 +11,7 @@ import { a11yHidden } from "@/lib/a11y";
 import { serverErrorMessage } from "@/lib/apiError";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation } from "@/lib/i18n";
-import { markStale, stale } from "@/lib/queries";
+import { markBlocked, markStale, stale } from "@/lib/queries";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { Colors, Font, FontSize, pressDim, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Tracking, Type } from "@/lib/theme";
@@ -70,6 +70,7 @@ export function PlayerMenu({
       return;
     }
     close();
+    await markBlocked(qc, player);
     markStale(qc, stale.afterBlock);
     showNotification({
       type: "game_info",

@@ -57,14 +57,14 @@ jest.mock('@/components/GameTable', () => {
   return {
     GameTable: (props: {
       endMatchVote?: import('@/components/table/notices/netNotes').EndMatchVoteNote | null;
-      overlays?: (v: object, layout: import('@/components/tableLayout').TableLayout) => React.ReactNode;
+      overlays?: (v: object, layout: import('@/components/tableLayout').TableLayout, stage: 'play', tray: { open: boolean }) => React.ReactNode;
     }) =>
       react.createElement(rn.View, null, [
         props.endMatchVote ? react.createElement(EndMatchVote, { key: 'vote', ...props.endMatchVote, scale: 1 }) : null,
         react.createElement(
           rn.View,
           { key: 'overlays' },
-          props.overlays ? props.overlays({}, tableLayout({ ...rn.Dimensions.get('window'), insets: { top: 0, bottom: 0, left: 0, right: 0 } })) : null
+          props.overlays ? props.overlays({}, tableLayout({ ...rn.Dimensions.get('window'), insets: { top: 0, bottom: 0, left: 0, right: 0 } }), 'play', { open: false }) : null
         ),
       ]),
   };

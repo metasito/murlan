@@ -33,6 +33,7 @@ import {
   type ServerToClientEvents,
   type RejoinRefusal,
   type AwaySummary,
+  type Speaker,
 } from "@/shared/protocol";
 import { requireUpdate } from "@/lib/updateRequired";
 import { reportError } from "@/lib/errorReporting";
@@ -41,7 +42,7 @@ import { clearReactions, pushReaction } from "@/lib/reactions";
 import { joinCode } from "@/lib/deepLink";
 import { handlesFor } from "@/lib/tableHandles";
 import { useRejoin, type RejoinSpent } from "@/context/useRejoin";
-import type { Reaction } from "@/shared/reactions";
+import { isPhrase, type Phrase, type Reaction } from "@/shared/reactions";
 import { orderOf, reaches, supersedes } from "@/shared/stateOrder";
 import type { MatchLength } from "@/lib/game/gameEngine";
 import type { MatchVerdict } from "@/lib/game/matchState";
@@ -194,6 +195,7 @@ interface OnlineGameContextValue {
   giveExchangeCard: (cardId: string) => void;
   acknowledgeExchange: () => void;
   sendReaction: (emoji: Reaction) => void;
+  sendPhrase: (phrase: Phrase) => void;
   /** Clears the standing refusal only while it is still the one numbered `seq`. */
   clearError: (seq: number) => void;
   clearPlayerLeft: () => void;
@@ -261,6 +263,7 @@ type TableSlice = Pick<
   | "playCards"
   | "pass"
   | "sendReaction"
+  | "sendPhrase"
   | "disconnectedSeats"
   | "autoPassed"
   | "leftTable"
@@ -800,8 +803,11 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     const onEndMatchVoteState = (vs: RematchVoteState) =>
       setEndMatchVoteState((cur) => (cur && cur.total === vs.total && cur.votes.join() === vs.votes.join() ? cur : vs));
 
-    const onReaction = (r: { emoji: string; fromSeat: number; username: string }) =>
-      pushReaction(r);
+    const onReaction = (r: { emoji: string } & Speaker) => pushReaction(r);
+
+    const onPhrase = ({ phrase, ...from }: { phrase: string } & Speaker) => {
+      if (isPhrase(phrase)) pushReaction({ phrase, ...from });
+    };
 
     const clearDisconnectedSeat = (seat: number | null | undefined) => {
       if (typeof seat !== "number") return;
@@ -933,6 +939,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     socket?.on("game:vote_state", onVoteState);
     socket?.on("game:end_match_vote_state", onEndMatchVoteState);
     socket?.on("game:reaction", onReaction);
+    socket?.on("game:phrase", onPhrase);
     socket?.on("game:player_left", onPlayerLeft);
     socket?.on("game:seat_bot_takeover", onSeatBotTakeover);
     socket?.on("game:away_summary", onAwaySummary);
@@ -955,6 +962,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       socket?.off("game:vote_state", onVoteState);
       socket?.off("game:end_match_vote_state", onEndMatchVoteState);
       socket?.off("game:reaction", onReaction);
+      socket?.off("game:phrase", onPhrase);
       socket?.off("game:player_left", onPlayerLeft);
       socket?.off("game:seat_bot_takeover", onSeatBotTakeover);
       socket?.off("game:away_summary", onAwaySummary);
@@ -1138,6 +1146,10 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     if (state) void deliver("game:exchange_give_card", { cardId, turn: state.turn }).then(catchUpIfStale);
   }, [deliver, catchUpIfStale]);
 
+  const sendPhrase = useCallback((phrase: Phrase) => {
+    deliver("game:phrase", { phrase });
+  }, [deliver]);
+
   const sendReaction = useCallback((emoji: Reaction) => {
     deliver("game:reaction", { emoji });
   }, [deliver]);
@@ -1197,8 +1209,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   );
 
   const tableValue = useMemo(
-    () => ({ gameState, mySeatIndex, playCards, pass, sendReaction, disconnectedSeats, autoPassed, leftTable, reclaimSeat }),
-    [gameState, mySeatIndex, playCards, pass, sendReaction, disconnectedSeats, autoPassed, leftTable, reclaimSeat]
+    () => ({ gameState, mySeatIndex, playCards, pass, sendReaction, sendPhrase, disconnectedSeats, autoPassed, leftTable, reclaimSeat }),
+    [gameState, mySeatIndex, playCards, pass, sendReaction, sendPhrase, disconnectedSeats, autoPassed, leftTable, reclaimSeat]
   );
 
   const turnClockValue = useMemo(

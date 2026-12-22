@@ -46,6 +46,9 @@ function placeIn(outer: Rect, inner: Rect, x: Span, y: Span): Placed & PlacedY {
   return { ...across, ...down };
 }
 
+/** What stands on the table: a round being played, a round's result, or the match board, which takes the keys away and covers the seats. */
+export type TableStage = "play" | "result" | "board";
+
 export interface TableLayout {
   scale: number;
   window: { width: number; height: number };
@@ -71,7 +74,7 @@ export interface TableLayout {
   /** The round's result and the vote beside it: the strip between the pile and the hand, its content at the foot. */
   result: Rect;
   /** The room a note no seat says stands in: over the pile's foot in play, clear above the round's `result`, and in the keys' row under the match board, which takes the keys away. */
-  noteRoom: Record<"play" | "result" | "board", Rect>;
+  noteRoom: Record<TableStage, Rect>;
   /** The panel of a viewer whose seat was given away, centred on the pile, clear of every seat. */
   seatLost: Rect;
   /** The middle of the felt the table is drawn on, between the rail and the far margin and inside the surplus. */

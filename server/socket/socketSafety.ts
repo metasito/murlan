@@ -45,6 +45,8 @@ export interface EventOptions {
   limit?: number;
   /** Window length in ms (default 10s). */
   windowMs?: number;
+  /** The allowance this event spends, shared with every event naming it. Defaults to the event's own. */
+  bucket?: string;
   /**
    * Tells the client about a refusal, wrapper-made or returned. Defaults to the
    * namespace's error event carrying the refusal's notice, when it has one; an
@@ -215,7 +217,7 @@ export function onEvent<E extends keyof InboundSchemas>(
     if (
       options.limit !== undefined &&
       // Records its own refusal, once per window rather than per packet.
-      !allowSocketAction(socket, event, options.limit, options.windowMs ?? 10_000)
+      !allowSocketAction(socket, options.bucket ?? event, options.limit, options.windowMs ?? 10_000)
     ) {
       refuseUnqueued();
       return;

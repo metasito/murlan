@@ -83,7 +83,7 @@ const ONLINE: Record<string, string[]> = {
     "seatElsewhere", "returnToSeat", "leaveSeatElsewhere", "dismissSeatElsewhere",
   ],
   useOnlineTable: [
-    "gameState", "mySeatIndex", "playCards", "pass", "sendReaction", "disconnectedSeats", "autoPassed",
+    "gameState", "mySeatIndex", "playCards", "pass", "sendReaction", "sendPhrase", "disconnectedSeats", "autoPassed",
     "leftTable", "reclaimSeat",
   ],
   useOnlineTurnClock: ["turnRemainingMs", "turnDeadlineMs"],

@@ -312,7 +312,7 @@ export const en = {
   "notifications.gameInviteBody": "Room {{code}} – tap to join",
 
   // -------------------------------------------------------- reactionLayer.*
-  "reactionLayer.triggerA11yLabel": "Send a reaction",
+  "reactionLayer.triggerA11yLabel": "Send an emoji or a phrase",
   "reactionLayer.emojiA11yLabel": "Reaction: {{emoji}}",
   // A word per glyph, because a screen reader's emoji pronunciation is the OS's, not ours.
   "reactionLayer.emoji.laugh": "laughing",
@@ -323,6 +323,16 @@ export const en = {
   "reactionLayer.emoji.clown": "clown",
   "reactionLayer.emoji.bomb": "bomb",
   "reactionLayer.emoji.crown": "crown",
+  // Ready-made, for a table that may hold strangers and children: friendly, and about the game rather than a player.
+  "reactionLayer.phrase.hello": "Hello!",
+  "reactionLayer.phrase.goodLuck": "Good luck!",
+  "reactionLayer.phrase.wellPlayed": "Well played!",
+  "reactionLayer.phrase.thanks": "Thank you!",
+  "reactionLayer.phrase.letsPlay": "Come on, let's play!",
+  "reactionLayer.phrase.oneMoment": "One moment!",
+  "reactionLayer.phrase.goodGame": "Good game!",
+  "reactionLayer.phrase.oneMore": "One more match?",
+  "reactionLayer.phraseSpoken": "{{name}}: {{phrase}}",
 
   // ----------------------------------------------------------------- exchange.*
   // The turn chip's, while the trade runs and then while the winner chooses.

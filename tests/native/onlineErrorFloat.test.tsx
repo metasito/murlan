@@ -35,10 +35,10 @@ jest.mock('@/components/GameTable', () => {
   const rn = require('react-native') as typeof import('react-native');
   const { tableLayout } = require('@/components/tableLayout') as typeof import('@/components/tableLayout');
   return {
-    GameTable: (props: { error?: { text: string } | null; overlays?: (v: object, layout: import('@/components/tableLayout').TableLayout) => React.ReactNode }) => {
+    GameTable: (props: { error?: { text: string } | null; overlays?: (v: object, layout: import('@/components/tableLayout').TableLayout, stage: 'play', tray: { open: boolean }) => React.ReactNode }) => {
       mockTable(props.error?.text);
       const layout = tableLayout({ ...rn.Dimensions.get('window'), insets: { top: 0, bottom: 0, left: 0, right: 0 } });
-      return react.createElement(rn.View, null, props.overlays ? props.overlays({}, layout) : null);
+      return react.createElement(rn.View, null, props.overlays ? props.overlays({}, layout, 'play', { open: false }) : null);
     },
   };
 });
