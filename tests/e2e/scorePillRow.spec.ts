@@ -13,8 +13,6 @@ const SCORES = [
   { target: 21, scores: { player_0: 15, player_1: 11, player_2: 16, player_3: 10 } },
   { target: 101, scores: { player_0: 100, player_1: 88, player_2: 101, player_3: 90 } },
 ];
-/** The mockup px the two glyphs may give up together before the pill grows for them. */
-const GIVE = 2.5;
 const ROUNDING = 0.5;
 const PLATE = '[data-testid="score-pill-plate"]';
 
@@ -47,7 +45,7 @@ for (const locale of SUPPORTED_LOCALES) {
         const [icon, chevron] = at.glyphs;
         const unit = icon.set / 11;
         const lost = at.glyphs.reduce((sum, g) => sum + g.set - g.width, 0);
-        if (lost > GIVE * unit + ROUNDING) failures.push(`${where}: the glyphs lose ${lost.toFixed(1)} of ${(icon.set + chevron.set).toFixed(1)}`);
+        if (lost > ROUNDING) failures.push(`${where}: the glyphs lose ${lost.toFixed(1)} of ${(icon.set + chevron.set).toFixed(1)}`);
         if (icon.left < at.left || chevron.right > at.right - 7 * unit) failures.push(`${where}: the row runs to ${chevron.right.toFixed(1)} in a pill to ${at.right.toFixed(1)}`);
         if (at.left <= at.turnRight) failures.push(`${where}: the pill from ${at.left.toFixed(1)} meets the turn chip's ${at.turnRight.toFixed(1)}`);
       }
