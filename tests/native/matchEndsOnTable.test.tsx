@@ -11,7 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setMotionPreference } from '@/lib/accessibility';
 import { SETTINGS_KEY } from '@/lib/storageKeys';
-import type { GameState, Player } from '@/lib/game/gameEngine';
+import type { GameState, MatchLength, Player } from '@/lib/game/gameEngine';
 import { matchEndingOnsets } from '@/lib/timeline/matchEnding';
 import { t, tn } from '@/lib/i18n';
 import { positionLabel } from '@/lib/placement';
@@ -92,14 +92,14 @@ let live: FakeSocket;
  */
 const mount = async (
   where: Screen,
-  { round = lastRound(), scored = true, served = where === 'online', table = ENDED }: { round?: ReturnType<typeof lastRound>; scored?: boolean; served?: boolean; table?: GameState } = {}
+  { round = lastRound(), scored = true, served = where === 'online', table = ENDED, length = 'match' }: { round?: ReturnType<typeof lastRound>; scored?: boolean; served?: boolean; table?: GameState; length?: MatchLength } = {}
 ) => {
   const Screen = where === 'offline' ? OfflineGameScreen : OnlineGameScreen;
   const view = await renderAppHook(useGameTable, {
     user: { id: 'alice', username: 'Alice' },
     online: served,
     connected: served,
-    offline: where === 'offline' ? offlineSave(ENDING, { length: 'match', target: 21, scores: { player_0: 11, player_1: 20, player_2: 6, player_3: 3 } }) : undefined,
+    offline: where === 'offline' ? offlineSave(ENDING, { length, target: 21, scores: { player_0: 11, player_1: 20, player_2: 6, player_3: 3 } }) : undefined,
     wrap: (probe) => (
       <SafeAreaProvider initialMetrics={METRICS}>
         {probe}
@@ -176,6 +176,38 @@ describe.each<[Screen, string]>([
     expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
     await view.unmount();
   });
+});
+
+describe('the pill between the last card and the board', () => {
+  /** How visible `testID` is, every ancestor's fade counted. */
+  const seen = (testID: string) => {
+    let opacity = 1;
+    for (let node: ReturnType<typeof screen.getByTestId> | null = screen.getByTestId(testID, HIDDEN); node; node = node.parent) {
+      opacity *= Number(getAnimatedStyle(node).opacity ?? 1);
+    }
+    return opacity;
+  };
+
+  it.each<[MatchLength, boolean]>([['match', true], ['single', false]])(
+    'a %s shows its points against a target: %s',
+    async (length, shows) => {
+      const view = await mount('offline', { length });
+      let most = 0;
+      let first: number | undefined;
+      for (let at = 0; at < settled + 100; at += 16) {
+        if (screen.queryByTestId('score-pill-total', HIDDEN)) {
+          most = Math.max(most, seen('score-pill-total'));
+          first ??= seen('score-pill-plate');
+        }
+        await advance(16);
+      }
+      expect(most > 0).toBe(shows);
+      expect(seen('score-pill-race')).toBe(1);
+      expect(first).toBe(shows ? 1 : 0);
+      expect(seen('score-pill-plate')).toBe(1);
+      await view.unmount();
+    }
+  );
 });
 
 describe('New match on the board', () => {

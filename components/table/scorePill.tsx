@@ -70,6 +70,7 @@ import {
   scorePillHeader,
   scorePillHitBox,
   scorePillLift,
+  scorePillOpened,
   scorePillRow,
   type PillAnchor,
   type PillWords,
@@ -140,7 +141,7 @@ export function ScorePill({
   fit: SharedValue<number>;
   standings: PillStandings;
   target: number;
-  /** A single round races to no target: the header names the format instead. */
+  /** A single round races to no target: the header names the format instead, and no closed face counts toward one. */
   single?: boolean;
   open: boolean;
   /** Toggles `open`. A tap elsewhere on the table closing it is the table's job. */
@@ -220,7 +221,8 @@ export function ScorePill({
 
   const hitStyle = useAnimatedStyle(() => {
     const hit = scorePillHitBox(shownOpen.value, boardProgress.value, held.value, TOUCH_TARGET_MIN);
-    return { left: hit.x, top: hit.y, width: hit.w, height: hit.h };
+    const opacity = single ? scorePillOpened(shownOpen.value, boardProgress.value) : 1;
+    return { left: hit.x, top: hit.y, width: hit.w, height: hit.h, opacity };
   });
   const pillStyle = useAnimatedStyle(() => {
     const box = scorePillBox(shownOpen.value, boardProgress.value, held.value);
@@ -242,7 +244,7 @@ export function ScorePill({
   const shadowOf = ({ offsetY, blur }: { offsetY: number; blur: number }) => ({
     boxShadow: `0px ${offsetY * u}px ${blur * u}px ${PILL_SHADOW.spread * u}px ${SHADOW}`,
   });
-  const chipStyle = useAnimatedStyle(() => ({ opacity: scorePillFades(shownOpen.value, boardProgress.value).chip }));
+  const chipStyle = useAnimatedStyle(() => ({ opacity: single ? 0 : scorePillFades(shownOpen.value, boardProgress.value).chip }));
   // Transparent is not enough: the rows would still be laid out past the pill, off the screen's right edge.
   const panelStyle = useAnimatedStyle(() => {
     const panel = scorePillFades(shownOpen.value, boardProgress.value).panel;
