@@ -26,7 +26,7 @@ export async function check(page: Page, where: string, vp: { width: number; heig
   const got = await settled(page, rects);
   const chips = drawnChips(table, locale, got.texts, exchangeName, exchangeCards);
   expect(chips, `${where}: the pills read words a scene says (${got.texts.combo} | ${got.texts.turn} | ${got.texts.note})`).toEqual({ combo: expect.anything(), turn: expect.anything(), note: got.texts.note === "" ? null : expect.anything() });
-  const solved = tableRects({ width: vp.width, height: vp.height, insets, locale, playOnLeft, state: { ...table.base, chips: { combo: chips.combo!, turn: chips.turn!, note: chips.note ?? undefined } } });
+  const solved = tableRects({ width: vp.width, height: vp.height, insets, locale, playOnLeft, state: { ...table.base, chips: { combo: chips.combo!, turn: chips.turn!, note: chips.note ?? undefined, score: got.score } } });
   expect(misfits(got, solved, rects), where).toEqual([]);
   if (keepsRules) expect(brokenRules(solved), `${where}: the solved table breaks its rules`).toEqual([]);
 }

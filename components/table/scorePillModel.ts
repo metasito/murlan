@@ -7,9 +7,14 @@ import { drawnShortEdge } from "../cardFaceModel.ts";
 import { CHIP_H } from "../seatLayout.ts";
 import type { TableFrame } from "../tableFrame.ts";
 import { MOCKUP_STAGE_H, mockupPx } from "./noticeModel.ts";
+import { FontSize, Tracking } from "../../lib/tokens.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
 const REST_W = 124;
+/** The most the row's two glyphs shrink before the pill grows for them: what the approved `rest` picture draws (ADR-0022). */
+const GLYPH_GIVE = 2.5;
+/** Added to a grown pill: react-native-web rounds each of the row's three measured words to a whole point. */
+const MEASURE_ROUNDING = 1.5;
 const OPEN_W = 236;
 /** How far `roundOpen`'s back-out takes the panel past its width, as a share of its growth, and the air it keeps at that. */
 const OPEN_OVERSHOOT = 0.1;
@@ -35,6 +40,8 @@ export const BOARD_PX = {
 export const BOARD_ACTIONS_AT = { x: BOARD_ROW.x, y: BOARD_H - BOARD_PX.btnH - 12 };
 
 export const HEADER_PX = { between: 6, chevW: 7 };
+export const CHIP_PX = { padH: 10, icon: 11, tracking: FontSize.xs * Tracking.caps, badgePadH: 4 };
+export const PILL_BORDER = 1;
 
 export const PILL_HEADER = { x: 12, y: 8, boardX: 164, boardY: 18 };
 
@@ -43,6 +50,8 @@ export interface PillAnchor {
   right: number;
   top: number;
   restH: number;
+  /** The pill's width at rest, in the mockup's px: its own, or more around longer words (`pillAround`). */
+  restW: number;
   /** The felt's centre line, which the turn chip and the board are both centred on. */
   centreX: number;
   unit: number;
@@ -61,6 +70,7 @@ export function pillAnchorFor(frame: TableFrame, windowWidth: number, scale: num
     right: windowWidth - frame.tableRight - frame.pad,
     top: frame.tableTop,
     restH: CHIP_H(scale),
+    restW: REST_W,
     centreX: (frame.tableLeft + windowWidth - frame.tableRight) / 2,
     unit: pillUnit(scale),
     rows: SEATS_MAX,
@@ -68,9 +78,23 @@ export function pillAnchorFor(frame: TableFrame, windowWidth: number, scale: num
   };
 }
 
+/** How wide the closed pill's words are drawn, in points: a score's three, or the title where the viewer holds no seat. */
+export type PillWords = Partial<Record<"you" | "total" | "place" | "title", number>>;
+
+/** The pill at rest around its words: the mockup's width until they need more. */
+export function pillAround(pill: PillAnchor, drawn: PillWords): PillAnchor {
+  const words = Object.values(drawn);
+  const { padH, icon } = CHIP_PX;
+  const { between, chevW } = HEADER_PX;
+  const rules = drawn.title === undefined ? 1 : 0;
+  const fixed = 2 * padH + icon + chevW + between * (words.length + rules + 1);
+  const need = fixed + words.reduce((a, b) => a + b, rules + 2 * PILL_BORDER) / pill.unit;
+  return need > REST_W + GLYPH_GIVE ? { ...pill, restW: need + MEASURE_ROUNDING / pill.unit } : pill;
+}
+
 /** The open panel's `fit` beside this turn chip: a tablet's and an iPhone SE's is narrower than the mockup's. */
 export function pillFit(pill: PillAnchor, turn: { left: number; w: number }): number {
-  const room = (pill.right - turn.left - turn.w) / pill.unit - OPEN_AIR + OPEN_OVERSHOOT * REST_W;
+  const room = (pill.right - turn.left - turn.w) / pill.unit - OPEN_AIR + OPEN_OVERSHOOT * pill.restW;
   return Math.min(1, room / ((1 + OPEN_OVERSHOOT) * OPEN_W));
 }
 
@@ -114,7 +138,7 @@ export function scorePillBox(open: number, board: number, a: PillAnchor): PillBo
       radius: lerp(OPEN_RADIUS, BOARD_RADIUS, board) * u,
     };
   }
-  const w = lerp(REST_W, openW, open) * u;
+  const w = lerp(a.restW, openW, open) * u;
   return {
     x: a.right - w,
     y: a.top,

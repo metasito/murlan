@@ -13,7 +13,7 @@ import { aligned, type Align } from "./flexAlign.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { sideNameInset } from "./table/legibilityRing.ts";
-import { pillAnchorFor, scorePillBox, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
+import { pillAnchorFor, pillAround, scorePillBox, voteTop, type PillAnchor, type PillWords } from "./table/scorePillModel.ts";
 import { floatAboveFoot, noticeBox, pileNoteBelowPile } from "./table/noticeModel.ts";
 import { computeTableFrame, SIDE_SEAT_GAP, sideSlotHeight, topBandHeight, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
 
@@ -268,17 +268,20 @@ function pileNote(centreX: number, pileY: number, scale: number, room: number): 
   return { centreX, top: pileY + pileNoteBelowPile(scale) - h / 2, h, room };
 }
 
-/** What the chip row's two pills measure as drawn: the widths they come to inside the rooms `chipRow` gave them. */
-export interface ChipWidths { combo: number; turn: number }
+/** What the chip row's pills measure as drawn: the widths two come to inside the rooms `chipRow` gave them, and the score pill's words. */
+export interface ChipWidths { combo: number; turn: number; score: PillWords }
 
 interface ChipRow {
+  /** The score pill at rest around its words. */
+  score: PillAnchor;
   /** Its room is the whole row left of the score pill: the combo pill is never cut for the turn chip. */
   combo: { left: number; top: number; room: number };
   /** Its room is the band between the combo pill, as wide as it is, and the score pill; its `left` centres it on the felt, or keeps it a gap clear of its neighbours. `centred` is the span, symmetric about the felt's centre line, that a chip no wider than it is centred in by alignment, so its place needs no measure; null where it is clamped. */
   turn: { left: number; top: number; room: number; w: number; centred: { left: number; width: number } | null };
 }
 
-function chipRow(frame: TableFrame, pill: PillAnchor, widths: ChipWidths): ChipRow {
+function chipRow(frame: TableFrame, at: PillAnchor, widths: ChipWidths): ChipRow {
+  const pill = pillAround(at, widths.score);
   const comboLeft = frame.tableLeft + frame.pad;
   const bandRight = scorePillBox(0, 0, pill).x - frame.pad;
   const comboW = Math.min(widths.combo, bandRight - comboLeft);
@@ -288,6 +291,7 @@ function chipRow(frame: TableFrame, pill: PillAnchor, widths: ChipWidths): ChipR
   const half = Math.min(pill.centreX - bandLeft, bandRight - pill.centreX);
   const centred = turnW <= 2 * half ? { left: pill.centreX - half, width: 2 * half } : null;
   return {
+    score: pill,
     combo: { left: comboLeft, top: frame.tableTop, room: bandRight - comboLeft },
     turn: { left, top: frame.tableTop, room: bandRight - bandLeft, w: turnW, centred },
   };
