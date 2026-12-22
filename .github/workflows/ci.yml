@@ -315,6 +315,51 @@ jobs:
             exit 1
           fi
 
+      # The browser shards' web bundle, exported once for all of them. Here because this is the one
+      # job that waits on nothing: it starts ~35 s before a shard and has the bundle up about when the
+      # shards are ready for it, where a job behind `scope` has it a whole export later. A shard that
+      # finds none builds its own, so nothing here can turn the scan red but an upload that failed twice.
+      - name: Does this change run the browser tests?
+        id: shards
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: node tools/ci/scope.mjs "${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/install
+        id: deps
+        if: fromJSON(steps.shards.outputs.jobs || '{}')['browser']
+        continue-on-error: true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.deps.outcome == 'success'
+        continue-on-error: true
+        with:
+          path: /tmp/metro-cache
+          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
+      - name: Export the browser tests' bundle
+        id: web
+        if: steps.deps.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 4
+        run: node scripts/e2e-server.mjs --export
+      - name: Upload e2e-web
+        id: up-web
+        if: steps.web.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-web
+          path: dist-e2e/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload e2e-web again after a failed attempt
+        if: ${{ !cancelled() && steps.up-web.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          overwrite: true
+          name: e2e-web
+          path: dist-e2e/
+          if-no-files-found: error
+          retention-days: 1
+
   # The three checks that need the Postgres service, and only those: jest and
   # eslint are their own jobs so this one's ~150s of tests stops standing in
   # front of their ~90s. Nothing here is gated on them, and nothing there is
@@ -782,14 +827,13 @@ jobs:
     if: fromJSON(needs.scope.outputs.jobs)['browser']
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Each shard builds its own bundle and its own disposable Postgres
-    # (scripts/e2e-server.mjs) rather than reusing another job's, which is what
-    # lets them all start at the same moment as everything else instead of
-    # waiting. That costs the same 85s of setup on every shard — measured on
-    # run 33063120496: 33s for `npm ci` and the browser, 31s for the Expo
-    # export, the rest booting. Hoisting the export into a job the shards wait
-    # on adds its own ~20s of setup ahead of every shard to save 31s inside
-    # shards already running in parallel, so it loses on wall clock.
+    permissions:
+      contents: read
+      # The secret scan's `e2e-web`, looked for while that job may still be running.
+      actions: read
+    # Each shard boots its own disposable Postgres (scripts/e2e-server.mjs), so all of them start with
+    # everything else. The bundle comes from the secret scan's job, which waits on nothing: a `needs`
+    # on it would hold every shard's own ~35 s of setup behind the export.
     strategy:
       # One shard's red must not cancel the others: the report the merge job
       # builds is only whole if every shard uploaded, and a suite that stops at
@@ -854,6 +898,23 @@ jobs:
           node scripts/dev-stack.mjs held
           node scripts/dev-stack.mjs cached | xargs docker save -o "$RUNNER_TEMP/dev-stack-images.tar"
 
+      # A minute, over the 41 s the first shards of five measured runs would have waited: a shorter
+      # wait gives up on a bundle about to arrive and then pays for an export as well.
+      - name: Wait for the web bundle
+        id: bundle
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/ci/await-artifact.mjs e2e-web "Secret scan" 60
+      - name: Take the web bundle
+        id: web
+        if: steps.bundle.outcome == 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-web
+          path: dist-e2e
+
       # The only layer that exercises react-native-web's side of every
       # Platform.OS branch, and the only one that measures a laid-out box —
       # tap targets, and whether the table renders off the side of the screen.
@@ -867,6 +928,7 @@ jobs:
         run: npm run test:e2e -- $(node tools/ci/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }})
         env:
           MURLAN_TEST_RESULTS: ${{ runner.temp }}/test-results
+          E2E_SKIP_BUILD: ${{ steps.web.outcome == 'success' && '1' || '' }}
       - name: Upload test-results-browser-${{ matrix.shard }}-${{ github.run_attempt }}
         if: ${{ !cancelled() }}
         id: up6
