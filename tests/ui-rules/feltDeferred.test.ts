@@ -118,13 +118,21 @@ function baked(g: Density, origin: readonly [number, number], shader: CK): CK {
   return child;
 }
 
+const weaves = new Map<string, CK[]>();
+
+/** The weave's planes for one tile, baked once: no felt colour and no light reaches them. Never deleted by a caller. */
 function planes(g: Density, origin: readonly [number, number]): CK[] {
-  return Array.from({ length: WEAVE_PLANES }, (_, plane) => {
+  const key = `${g} ${origin}`;
+  const kept = weaves.get(key);
+  if (kept) return kept;
+  const made = Array.from({ length: WEAVE_PLANES }, (_, plane) => {
     const shader = weave.makeShader(flat(weave, weaveUniforms(kOf(g), plane)));
     const child = baked(g, origin, shader);
     shader.delete();
     return child;
   });
+  weaves.set(key, made);
+  return made;
 }
 
 interface Gap {
@@ -140,7 +148,7 @@ function gap(stops: readonly string[], g: Density, lamp: [number, number], light
   const two = lit.makeShaderWithChildren(flat(lit, values), children);
   const want = floats(g, origin, one);
   const got = floats(g, origin, two);
-  [one, two, ...children].forEach((s) => s.delete());
+  [one, two].forEach((s) => s.delete());
   let worst = 0;
   let at = 0;
   let inside = 0;
@@ -190,7 +198,7 @@ function settledTile(stops: readonly string[], g: Density, lean: number, origin:
   const settled = rest.makeShaderWithChildren(flat(rest, { uLean: lean }), ends);
   const hand = (w: number) => (over ? handLit : handCloth).makeShaderWithChildren(flat(over ? handLit : handCloth, { ...values, uW: w }), [...weave, ...ends]);
   const rail = ck.Shader.MakeColor(ck.Color4f(...RAIL), ck.ColorSpace.SRGB);
-  const free = () => [live, settled, rail, ...weave, ...ends].forEach((s) => s.delete());
+  const free = () => [live, settled, rail, ...ends].forEach((s) => s.delete());
   return { ends, live, settled, hand, rail, free };
 }
 

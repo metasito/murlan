@@ -10,7 +10,8 @@ import { INDEX_SUIT_SIZE, INDEX_SUIT_Y, rankInset } from "../../../components/ca
 import { MIN_STRIP_PT } from "../../../components/handLayout";
 import { TOUCH_TARGET_MIN } from "../../../lib/tokens";
 import { test, expect } from "../fixtures";
-import { DEAL_SIZE, exchangeSave, openSeededGame, resumeSaved } from "./offlineSeed";
+import { DEAL_SIZE, exchangeSave, openSeededGame } from "./offlineSeed";
+import { resumeToExchangePrompt } from "./exchangePrompt";
 import { playAnyLegal } from "./bot.ts";
 import { PHONES } from "./phones";
 import { HAND_CARDS, HAND_ZONE, TABLE, TABLE_SCREEN } from "./selectors";
@@ -191,6 +192,7 @@ export function handFitTests(phones: readonly { name: string; width: number; hei
       const hand = `a ${n}-card hand at ${seats} seats`;
       test(`every card of ${hand} is readable, reachable and leaves the table seen, on turn — ${phone.name}`, async ({ page, baseURL }) => {
         test.setTimeout(120_000);
+        await page.emulateMedia({ reducedMotion: "reduce" });
         await page.setViewportSize({ width: phone.width, height: phone.height });
         await openSeededGame(page, baseURL!, seats, n, 0, true);
         await atRest(page, HAND_ZONE);
@@ -218,8 +220,7 @@ export function handFitTests(phones: readonly { name: string; width: number; hei
     test(`every card is readable and reachable mid-exchange — ${phone.name}`, async ({ page, baseURL }) => {
       test.setTimeout(120_000);
       await page.setViewportSize({ width: phone.width, height: phone.height });
-      await resumeSaved(page, baseURL!, exchangeSave({ seats: 2, hand: DEAL_SIZE[2], winner: 0, loser: 1 }));
-      await expect(page.getByTestId("exchange-prompt")).toBeVisible({ timeout: 15_000 });
+      await resumeToExchangePrompt(page, baseURL!, exchangeSave({ seats: 2, hand: DEAL_SIZE[2], winner: 0, loser: 1 }));
       await atRest(page, TABLE_SCREEN);
       await expectReadable(page, await page.locator(HAND_CARDS).count());
     });
