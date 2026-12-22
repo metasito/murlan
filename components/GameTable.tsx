@@ -1213,7 +1213,7 @@ export function GameTable({
         {/* Over the whole table rather than inside the mid band: while gated it holds
             the table as well as saying something, so the first tap is spent clearing
             it instead of playing a card; then it stays, holding nothing, until the first play. */}
-        {hand !== "covered" && (startGated || startCardDue) && whoStarts && (
+        {hand !== "covered" && !gameState.roundOver && (startGated || startCardDue) && whoStarts && (
           <WhoStartsPanel
             reason={whoStarts}
             starterName={players[whoStarts.playerIdx]?.name ?? ""}
