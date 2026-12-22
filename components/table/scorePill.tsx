@@ -459,6 +459,7 @@ function StandingRowView({
     return { transform: [{ translateX: -(1 - Math.min(counted, target) / target) * PX.bar * u }] };
   });
   const text = tableFontSize(FontSize.xs, u);
+  const bar = <View style={[styles.rowMineBar, { width: PX.meBar * u }]} />;
   return (
     <Animated.View
       {...a11yHidden()}
@@ -467,10 +468,18 @@ function StandingRowView({
         styles.row,
         { width: w, height: h, borderRadius: PX.rowRadius * u, paddingLeft: PX.rowPadL * u, paddingRight: PX.rowPadR * u, gap: PX.between * u },
         row.mine && styles.rowMine,
+        // The winner's disc glows past its row, which a clip would cut: only its bar is clipped, below.
+        !won && styles.rowClipped,
         placed,
       ]}
     >
-      {row.mine && <View style={[styles.rowMineBar, { width: PX.meBar * u }]} />}
+      {row.mine && won ? (
+        <View style={[StyleSheet.absoluteFill, styles.rowClipped, { borderRadius: PX.rowRadius * u }]} pointerEvents="none">
+          {bar}
+        </View>
+      ) : (
+        row.mine && bar
+      )}
       <TableText testID={won ? "score-pill-winner-row" : undefined} style={[styles.place, won && styles.placeWon, { width: PX.place * u, fontSize: text }]}>
         {place}
       </TableText>
@@ -557,7 +566,8 @@ const styles = StyleSheet.create({
   headSub: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
   sub: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted },
   headRule: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth },
-  row: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center", overflow: "hidden" },
+  row: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center" },
+  rowClipped: { overflow: "hidden" },
   rowMine: { backgroundColor: Colors.goldMuted },
   rowMineBar: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: Colors.gold },
   place: { fontFamily: Font.rajdhaniBold, color: Colors.textSecondary, textAlign: "center", fontVariant: ["tabular-nums"] },
