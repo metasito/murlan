@@ -1210,6 +1210,10 @@ jobs:
           EXPO_PUBLIC_DIAGNOSTICS: "1"
         run: npx expo export --platform web --output-dir dist-diag && node scripts/e2eBuildMark.mjs --present dist-diag --mark diagnostics
 
+      # Booted from here, away from the checkout's node_modules, a package the assembly missed is a red.
+      - name: Assemble what production runs
+        run: node scripts/assemble-server.mjs "$RUNNER_TEMP/app"
+
       # The bundle esbuild produces is otherwise first executed by a production
       # deploy. /health answers only once the server has booted, and its body
       # says whether Postgres answers it.
@@ -1224,7 +1228,7 @@ jobs:
         run: |
           test -f dist/index.html
           test -f server_dist/index.mjs
-          node server_dist/index.mjs &
+          (cd "$RUNNER_TEMP/app" && exec node server_dist/index.mjs) &
           server_pid=$!
           for _ in $(seq 1 30); do
             if curl -fsS "http://127.0.0.1:$PORT/health" -o health.json && grep -q '"db":"connected"' health.json && grep -q '"redis":"connected"' health.json; then break; fi
