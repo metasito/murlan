@@ -85,9 +85,8 @@ export function navigationFor(
   if (next.rejoinFailed && !prev.rejoinFailed) return atTable ? lobby : null;
 
   if (here === "room") {
-    if (!next.roomId) return lobby;
     if (next.hasGame) return { kind: "replace", to: "/(online)/game" };
-    return null;
+    return next.roomId ? null : lobby;
   }
 
   if (here === "game") {

@@ -77,7 +77,10 @@ const boot = async (from = '/') => {
     </>,
     { user: { id: userId, username: 'Ana' }, connected: true }
   );
-  const seat = (roomId: string) => view.socket().deliver('room:state', room({ roomId, hostUserId: userId }));
+  const seat = (roomId: string, at: Partial<Parameters<typeof room>[0]> = {}) =>
+    view.socket().deliver('room:state', room({ roomId, hostUserId: userId, ...at }));
+  const deal = (roomId: string, seq: number) =>
+    view.socket().deliver('game:state', wire(state(), 0, { roomId, epoch: 1, seq }), () => {});
   const sit = async (roomId: string) => {
     await seat(roomId);
     await view.socket().deliver('game:state', wire(state(), 0, { roomId }), () => {});
@@ -85,6 +88,7 @@ const boot = async (from = '/') => {
   const leave = () => act(async () => at.room!.leaveRoom());
   return {
     seat,
+    deal,
     sit,
     leave,
     openInvite: async () => {
@@ -214,6 +218,29 @@ describe('the stack after a table', () => {
     expect(asked).not.toHaveBeenCalled();
     await app.unmount();
   });
+
+  it.each([['a waiting room', false], ['the results of a match', true]])(
+    'a seat taken back from %s goes to its table and stays there',
+    async (_, results) => {
+      const app = await boot();
+      await go('/(online)');
+      await app.seat('left');
+      if (results) await app.deal('left', 1);
+      const passed: unknown[] = [];
+      for (const arrives of [
+        () => app.deal('back', 1),
+        () => app.seat('left'),
+        () => app.seat('back', { status: 'in_progress' }),
+        () => app.deal('back', 1),
+      ]) {
+        await arrives();
+        passed.push([app.stack(), at.room!.hasGame]);
+      }
+      expect(passed).toEqual(Array(4).fill([['index', ['(online)', ['index', 'game']]], true]));
+      expect(asked).not.toHaveBeenCalled();
+      await app.unmount();
+    }
+  );
 
   it('a join link tapped inside the online screens comes back to them', async () => {
     const app = await boot();

@@ -45,6 +45,9 @@ test("an update to the room already followed moves nobody", () => {
 
 test("a seated game replaces the room it started from", () => {
   assert.deepEqual(navigationFor(room(), seated(), "room", "friends"), { kind: "replace", to: "/(online)/game" });
+  // Another table's state can come before its room does.
+  const dealt: OnlineFacts = { ...NO_TABLE, hasGame: true };
+  assert.deepEqual(navigationFor(room(), dealt, "room", "friends"), { kind: "replace", to: "/(online)/game" });
 });
 
 test("a game that arrives with its room, a cold rejoin, is pushed from the lobby", () => {

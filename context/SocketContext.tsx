@@ -101,6 +101,7 @@ interface Invites {
   accepted: string | null;
   accept: (roomCode: string) => void;
   dismiss: (roomCode: string) => void;
+  /** Its join was sent: the invite leaves the list, and its row keeps the seat it holds. */
   hide: (roomCode: string) => void;
   clearPrompt: () => void;
   /** Retires `roomCode`'s acceptance only: one accepted since then is still waiting for its join. */
@@ -279,18 +280,13 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
   );
 
   const [acceptedInvite, setAcceptedInvite] = useState<string | null>(null);
-  // Answering an invite answers it for both: leaving `pendingInvite` up would
-  // reopen the code prompt over the join it just started, for the same room.
-  // Hidden, not deleted: the row is the invitee's seat hold until they are seated
-  // (`server/game/seatAllocation.ts`), and the server stops offering it then.
-  const acceptInvite = useCallback(
-    (roomCode: string) => {
-      hideGameInvite(roomCode);
-      setPendingInvite((pending) => (pending?.roomCode === roomCode ? null : pending));
-      setAcceptedInvite(roomCode);
-    },
-    [hideGameInvite]
-  );
+  // Leaving `pendingInvite` up would reopen the code prompt over the join this starts, for the same
+  // room. The list keeps the invite until that join is sent (`hide`): a player asked first whether to
+  // leave their table may still say no.
+  const acceptInvite = useCallback((roomCode: string) => {
+    setPendingInvite((pending) => (pending?.roomCode === roomCode ? null : pending));
+    setAcceptedInvite(roomCode);
+  }, []);
   const clearAcceptedInvite = useCallback(
     (roomCode: string) => setAcceptedInvite((accepted) => (accepted === roomCode ? null : accepted)),
     []
