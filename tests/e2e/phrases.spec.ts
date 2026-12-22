@@ -152,6 +152,28 @@ test("the tray opens in one tap on the smallest phone, whole and thumb-sized, an
     expect(await focused(page)).toBe(`phrase-${PHRASES[0]}`);
     await Promise.all([heard(page, words("it", PHRASES[0])), page.keyboard.press("Enter")]);
     expect(await focused(page)).toBe("reaction-trigger");
+
+    await page.keyboard.press("Enter");
+    await expect.poll(() => focused(page)).toBe("reaction-laugh");
+    for (let i = 0; i < REACTIONS.length + PHRASES.length; i++) await page.keyboard.press("Tab");
+    await expect(page.locator(TRAY), "a tray left by Tab stayed open").toHaveCount(0);
+    expect(await page.evaluate(() => document.activeElement === document.body), "focus was dropped with the tray").toBe(false);
+
+    await trigger(page).click();
+    await expect(page.locator(TRAY)).toHaveCount(1);
+    await trigger(page).click();
+    await expect(page.locator(TRAY), "the knob's second tap opened the tray again").toHaveCount(0);
+
+    await trigger(page).click();
+    await page.getByLabel(catalogs.it["gameTable.settingsA11yLabel"], { exact: true }).click();
+    await expect(page.getByTestId("settings-sheet")).toHaveCount(1);
+    await expect(page.locator(TRAY), "the sheet opened under the tray").toHaveCount(0);
+    await expect(trigger(page)).toBeDisabled();
+    await trigger(page).click({ force: true });
+    await expect(page.locator(TRAY)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("settings-sheet")).toHaveCount(0);
+    await expect(trigger(page)).toBeEnabled();
     expect(table.errors).toEqual([]);
   } finally {
     await table.close();

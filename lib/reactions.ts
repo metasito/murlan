@@ -11,13 +11,10 @@
 // Loads under `node --test` — docs/agents/checks.md, "Node's TypeScript loader".
 import { useSyncExternalStore } from "react";
 import { Reading } from "./tokens.ts";
+import type { Speaker } from "../shared/protocol.ts";
 import type { Phrase } from "../shared/reactions.ts";
 
-interface Said {
-  id: string;
-  username: string;
-  fromSeat: number;
-}
+type Said = Speaker & { id: string };
 export type TableEmoji = Said & { emoji: string; phrase?: undefined };
 export type TablePhrase = Said & { phrase: Phrase; emoji?: undefined };
 export type TableReaction = TableEmoji | TablePhrase;

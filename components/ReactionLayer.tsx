@@ -27,7 +27,8 @@ import { PHRASE_TTL_MS, useTableReactions, type TableEmoji, type TablePhrase } f
 import { PHRASES, REACTIONS, type Phrase, type Reaction } from "@/shared/reactions";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { a11yDialog, a11yHidden, A11yStatus } from "@/lib/a11y";
-import { byTestId, enterFocus, restoreFocus } from "@/lib/focus";
+import { byTestId, enterFocus, onFocusLeft, restoreFocus } from "@/lib/focus";
+import type { RailTray } from "@/components/GameTable";
 import { RailKnob } from "@/components/table/chrome";
 import { TableText } from "@/components/table/TableText";
 import { useBackToClose, useEscapeToClose } from "@/components/table/useDismissKeys";
@@ -183,11 +184,22 @@ function FloatingPhrase({ said, direction, layout, stage, watching }: { said: Ta
 }
 
 /** Reads the reaction store itself, so a reaction re-renders this and nothing else. */
-export function FloatingReactions({ viewerSeat, playerCount, ...table }: { viewerSeat: number; playerCount: number } & PhraseTable) {
+export function FloatingReactions({
+  viewerSeat,
+  playerCount,
+  blocked,
+  ...table
+}: {
+  viewerSeat: number;
+  playerCount: number;
+  /** The accounts the reader has blocked; nobody is shown while they are not known. */
+  blocked: ReadonlySet<string> | undefined;
+} & PhraseTable) {
   const reactions = useTableReactions();
+  if (!blocked) return null;
   return (
     <>
-      {reactions.map((r) => {
+      {reactions.filter((r) => !blocked.has(r.userId)).map((r) => {
         const direction = seatDirection(r.fromSeat, viewerSeat, playerCount);
         return r.phrase === undefined ? (
           <FloatingReaction key={r.id} reaction={r} direction={direction} />
@@ -200,12 +212,13 @@ export function FloatingReactions({ viewerSeat, playerCount, ...table }: { viewe
 }
 
 const TRIGGER_TESTID = "reaction-trigger";
+const PANEL_TESTID = "reaction-panel";
 const reactionTestID = (glyph: Reaction) => `reaction-${LABEL_KEYS[glyph].split(".").at(-1)}`;
 
-export function ReactionTrigger({ open, onPress, size }: { open: boolean; onPress: () => void; size: number }) {
+export function ReactionTrigger({ tray, size }: { tray: RailTray; size: number }) {
   const { t } = useTranslation();
   return (
-    <RailKnob testID={TRIGGER_TESTID} expanded={open} onPress={onPress} a11yLabel={t("reactionLayer.triggerA11yLabel")} size={size}>
+    <RailKnob testID={TRIGGER_TESTID} expanded={tray.open} disabled={tray.blocked} onPress={tray.toggle} a11yLabel={t("reactionLayer.triggerA11yLabel")} size={size}>
       <KnobGlyph name="chatbubble-ellipses-outline" knob={size} color={Colors.gold} />
     </RailKnob>
   );
@@ -247,10 +260,11 @@ export function ReactionPanel({
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
   const [walked, setWalked] = useState(false);
-  const onFocus = () => setWalked(true);
+  const walk = { onFocus: () => setWalked(true), onBlur: () => setWalked(false) };
   useIdleClose(walked, onClose);
   useEscapeToClose(onClose);
   useBackToClose(onClose);
+  useEffect(() => onFocusLeft(byTestId(PANEL_TESTID), byTestId(TRIGGER_TESTID), onClose), [onClose]);
   useEffect(() => {
     enterFocus(byTestId(reactionTestID(REACTIONS[0])));
     return () => restoreFocus([byTestId(TRIGGER_TESTID), HAND_STOP]);
@@ -261,7 +275,7 @@ export function ReactionPanel({
         <Pressable
           key={glyph}
           testID={reactionTestID(glyph)}
-          onFocus={onFocus}
+          {...walk}
           onPress={() => {
             onSelect(glyph);
             onClose();
@@ -277,7 +291,7 @@ export function ReactionPanel({
   );
   return (
     <Animated.View
-      testID="reaction-panel"
+      testID={PANEL_TESTID}
       entering={reduceMotion ? undefined : SlideInLeft.duration(Motion.duration.shift)}
       style={[styles.panel, { left, bottom }]}
       {...a11yDialog(t("reactionLayer.triggerA11yLabel"))}
@@ -290,7 +304,7 @@ export function ReactionPanel({
               <Pressable
                 key={phrase}
                 testID={`phrase-${phrase}`}
-                onFocus={onFocus}
+                {...walk}
                 onPress={() => {
                   onSay(phrase);
                   onClose();

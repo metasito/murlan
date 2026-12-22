@@ -37,6 +37,7 @@ import { MenuButton } from "@/components/MenuButton";
 import { Colors, FontSize, Spacing, Type, Layer } from "@/lib/theme";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
+import { useBlockedIds } from "@/lib/queries";
 import { useCatchUp } from "@/lib/useOwnLink";
 
 /**
@@ -91,10 +92,9 @@ export default function OnlineGameScreen() {
   const { exchangeAnnouncing, exchangeAnnounceData, giveExchangeCard, acknowledgeExchange } =
     useOnlineExchange();
 
-  const [showReactions, setShowReactions] = useState(false);
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
 
-  const closeReactions = useCallback(() => setShowReactions(false), []);
+  const blocked = useBlockedIds();
   const catchUp = useCatchUp(ownLink, gameState);
   const error = useServerError("table");
 
@@ -245,7 +245,7 @@ export default function OnlineGameScreen() {
         data: exchangeAnnounceData,
         onDismiss: acknowledgeExchange,
       }}
-      railExtra={isSpectator ? undefined : (size) => <ReactionTrigger open={showReactions} onPress={() => setShowReactions((v) => !v)} size={size} />}
+      railExtra={isSpectator ? undefined : (size, tray) => <ReactionTrigger tray={tray} size={size} />}
       error={error}
       ownLink={ownLink}
       catchUp={catchUp}
@@ -292,7 +292,7 @@ export default function OnlineGameScreen() {
             }
           : null
       }
-      overlays={(veiled, layout, stage) => (
+      overlays={(veiled, layout, stage, tray) => (
         <>
           {/* A <Modal> renders above the settings sheet rather than behind it,
               so the veil would take away the confirmation the sheet just
@@ -308,6 +308,7 @@ export default function OnlineGameScreen() {
             {...veiled}
           >
             <FloatingReactions
+              blocked={blocked}
               viewerSeat={viewerSeat}
               playerCount={gameState.players.length}
               watching={isSpectator}
@@ -315,7 +316,7 @@ export default function OnlineGameScreen() {
               stage={stage}
             />
 
-            {showReactions && (
+            {tray.open && (
               <ReactionPanel
                 left={layout.rail.width + Spacing.sm}
                 bottom={insets.bottom + Spacing.sm}
@@ -327,7 +328,7 @@ export default function OnlineGameScreen() {
                   uiFeedback("light");
                   sendPhrase(phrase);
                 }}
-                onClose={closeReactions}
+                onClose={tray.close}
               />
             )}
           </View>

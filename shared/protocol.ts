@@ -87,6 +87,13 @@ interface SeatEvent {
   seatIndex: number;
 }
 
+/** Who said a reaction or a phrase. A reader silences by `userId`: a seat changes hands and a name can be changed. */
+export interface Speaker {
+  fromSeat: number;
+  userId: string;
+  username: string;
+}
+
 /** A seat the server could not place is sent as `null`. */
 type MaybeSeated = Omit<SeatEvent, "seatIndex"> & { seatIndex: number | null };
 
@@ -132,9 +139,9 @@ export interface ServerToClientEvents {
   /** To the reclaiming player alone, once the reclaim is applied, and only when something changed; it may arrive before that table's `game:state`. */
   "game:away_summary": (summary: AwaySummary) => void;
   "game:rejoin_failed": (refusal: RejoinRefusal) => void;
-  "game:reaction": (reaction: { emoji: string; fromSeat: number; username: string }) => void;
+  "game:reaction": (reaction: { emoji: string } & Speaker) => void;
   /** Not a shape of `game:reaction`, whose `emoji` a bundle before 33 draws as it comes; those hear nothing here. */
-  "game:phrase": (said: { phrase: string; fromSeat: number; username: string }) => void;
+  "game:phrase": (said: { phrase: string } & Speaker) => void;
   "game:error": (error: ServerPayload) => void;
   "room:error": (error: ServerPayload) => void;
   "socket:error": (error: ServerPayload) => void;

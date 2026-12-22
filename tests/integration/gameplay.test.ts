@@ -179,7 +179,7 @@ describe("gameplay integrity", { skip: hasDatabase() ? false : skipMessage() }, 
     const heard = [alice, bob, watcher].map((c) => waitFor(c.socket, "game:phrase"));
     assert.deepEqual(await intent(alice.socket, "game:phrase", { phrase: "wellPlayed" }), { ok: true });
     for (const said of await Promise.all(heard)) {
-      assert.deepEqual(said, { phrase: "wellPlayed", fromSeat: 0, username: alice.user.username });
+      assert.deepEqual(said, { phrase: "wellPlayed", fromSeat: 0, userId: alice.user.id, username: alice.user.username });
     }
 
     let more = 0;

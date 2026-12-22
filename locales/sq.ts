@@ -321,7 +321,7 @@ export const sq: Record<keyof typeof en, string> = {
   "notifications.gameInviteBody": "Dhoma {{code}} – prek për t'u bashkuar",
 
   // -------------------------------------------------------- reactionLayer.*
-  "reactionLayer.triggerA11yLabel": "Dërgo një reagim",
+  "reactionLayer.triggerA11yLabel": "Dërgo një emoji ose një frazë",
   "reactionLayer.emojiA11yLabel": "Reagim: {{emoji}}",
   "reactionLayer.emoji.laugh": "e qeshur",
   "reactionLayer.emoji.fire": "zjarr",

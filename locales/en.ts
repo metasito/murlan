@@ -312,7 +312,7 @@ export const en = {
   "notifications.gameInviteBody": "Room {{code}} – tap to join",
 
   // -------------------------------------------------------- reactionLayer.*
-  "reactionLayer.triggerA11yLabel": "Send a reaction",
+  "reactionLayer.triggerA11yLabel": "Send an emoji or a phrase",
   "reactionLayer.emojiA11yLabel": "Reaction: {{emoji}}",
   // A word per glyph, because a screen reader's emoji pronunciation is the OS's, not ours.
   "reactionLayer.emoji.laugh": "laughing",

@@ -8,6 +8,7 @@ import { clearReactions, pushReaction } from '@/lib/reactions';
 import { tableLayout } from '@/components/tableLayout';
 
 const TABLE = { layout: tableLayout({ width: 844, height: 390, insets: { top: 0, bottom: 0, left: 0, right: 0 } }), stage: 'play', watching: false } as const;
+const NOBODY: ReadonlySet<string> = new Set();
 
 // A reaction lands in its own store, not in the online game context: an emoji
 // in the context value re-renders the whole online screen — the table and every
@@ -28,14 +29,14 @@ describe('a reaction re-renders the emoji layer and nothing above it', () => {
     // nothing else about reactions.
     function Table() {
       tableRenders += 1;
-      return <FloatingReactions viewerSeat={0} playerCount={4} {...TABLE} />;
+      return <FloatingReactions viewerSeat={0} playerCount={4} blocked={NOBODY} {...TABLE} />;
     }
 
     await render(<Table />);
     const afterMount = tableRenders;
 
     await act(async () => {
-      pushReaction({ emoji: '🔥', username: 'Ana', fromSeat: 1 });
+      pushReaction({ emoji: '🔥', username: 'Ana', fromSeat: 1, userId: 'u1' });
     });
 
     expect(screen.getByText('🔥')).toBeTruthy();
@@ -43,10 +44,10 @@ describe('a reaction re-renders the emoji layer and nothing above it', () => {
   });
 
   it('names the sender, and follows the store when the reaction leaves it', async () => {
-    await render(<FloatingReactions viewerSeat={0} playerCount={4} {...TABLE} />);
+    await render(<FloatingReactions viewerSeat={0} playerCount={4} blocked={NOBODY} {...TABLE} />);
 
     await act(async () => {
-      pushReaction({ emoji: '👏', username: 'Besi', fromSeat: 2 });
+      pushReaction({ emoji: '👏', username: 'Besi', fromSeat: 2, userId: 'u2' });
     });
     expect(screen.getByText('👏')).toBeTruthy();
     expect(screen.getByText('Besi')).toBeTruthy();
@@ -56,11 +57,11 @@ describe('a reaction re-renders the emoji layer and nothing above it', () => {
   });
 
   it("rises from the sender's side of the table as this viewer sees it", async () => {
-    const view = await render(<FloatingReactions viewerSeat={2} playerCount={4} {...TABLE} />);
+    const view = await render(<FloatingReactions viewerSeat={2} playerCount={4} blocked={NOBODY} {...TABLE} />);
 
     await act(async () => {
-      pushReaction({ emoji: '🔥', username: 'Ana', fromSeat: 2 });
-      pushReaction({ emoji: '👏', username: 'Besi', fromSeat: 0 });
+      pushReaction({ emoji: '🔥', username: 'Ana', fromSeat: 2, userId: 'u2' });
+      pushReaction({ emoji: '👏', username: 'Besi', fromSeat: 0, userId: 'u0' });
     });
 
     const anchorOf = (seat: number) => StyleSheet.flatten(screen.getByTestId(`reaction-from-${seat}`).props.style);

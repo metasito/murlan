@@ -19,8 +19,8 @@ import {
   subscribeToReactions,
 } from "../../lib/reactions.ts";
 
-const emoji = (n: number) => ({ emoji: "🔥", username: `p${n}`, fromSeat: n % 4 });
-const phrase = (key: Phrase, fromSeat: number) => ({ phrase: key, username: `p${fromSeat}`, fromSeat });
+const emoji = (n: number) => ({ emoji: "🔥", username: `p${n}`, userId: `u${n}`, fromSeat: n % 4 });
+const phrase = (key: Phrase, fromSeat: number) => ({ phrase: key, username: `p${fromSeat}`, userId: `u${fromSeat}`, fromSeat });
 
 /** The store is module state, so every test starts from an empty felt. */
 function fresh(t: TestContext) {

@@ -87,7 +87,7 @@ describe("a reaction", () => {
     live();
     assert.deepEqual(await applyTableAction(rt, act({ kind: "reaction", userId: "besi", emoji: "👍" })), { ok: true });
     assert.deepEqual(sent.map((e) => [e.to, e.event, e.payload]), [
-      [{ room: ROOM }, "game:reaction", { emoji: "👍", fromSeat: 1, username: "Besi" }],
+      [{ room: ROOM }, "game:reaction", { emoji: "👍", fromSeat: 1, userId: "besi", username: "Besi" }],
     ]);
   });
 
@@ -108,7 +108,7 @@ describe("a phrase", () => {
     live();
     assert.deepEqual(await applyTableAction(rt, act({ kind: "phrase", userId: "besi", phrase: "wellPlayed" })), { ok: true });
     assert.deepEqual(sent.map((e) => [e.to, e.event, e.payload]), [
-      [{ room: ROOM }, "game:phrase", { phrase: "wellPlayed", fromSeat: 1, username: "Besi" }],
+      [{ room: ROOM }, "game:phrase", { phrase: "wellPlayed", fromSeat: 1, userId: "besi", username: "Besi" }],
     ]);
   });
 

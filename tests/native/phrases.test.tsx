@@ -15,7 +15,8 @@ import { PHRASES, REACTIONS } from '@/shared/reactions';
 import { renderApp } from './harness/renderApp';
 
 const LAYOUT = tableLayout({ width: 844, height: 390, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
-const layer = <FloatingReactions viewerSeat={0} playerCount={4} layout={LAYOUT} stage="play" watching={false} />;
+const NOBODY: ReadonlySet<string> = new Set();
+const layer = <FloatingReactions viewerSeat={0} playerCount={4} blocked={NOBODY} layout={LAYOUT} stage="play" watching={false} />;
 const words = (key: (typeof PHRASES)[number], locale: 'en' | 'it' | 'sq' = 'en') => translate(locale, `reactionLayer.phrase.${key}`);
 const spoken = () => screen.queryAllByTestId('phrase-status').map((node) => node.props.accessibilityLabel);
 const advance = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
@@ -34,13 +35,13 @@ describe('a phrase on the felt', () => {
   it.each(['en', 'it', 'sq'] as const)("is worded in the reader's language: %s", async (locale) => {
     await act(async () => setLocale(locale));
     await render(layer);
-    await act(async () => pushReaction({ phrase: 'wellPlayed', username: 'Ana', fromSeat: 1 }));
+    await act(async () => pushReaction({ phrase: 'wellPlayed', username: 'Ana', fromSeat: 1, userId: 'u1' }));
     expect(screen.getByText(words('wellPlayed', locale), { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('is spoken once, from a region that was empty when it mounted', async () => {
     await render(layer);
-    await act(async () => pushReaction({ phrase: 'wellPlayed', username: 'Ana', fromSeat: 1 }));
+    await act(async () => pushReaction({ phrase: 'wellPlayed', username: 'Ana', fromSeat: 1, userId: 'u1' }));
     expect(spoken()).toEqual(['']);
     await advance(0);
     expect(spoken()).toEqual(['Ana: Well played!']);
@@ -52,7 +53,7 @@ describe('a phrase on the felt', () => {
 
   it('is spoken again when the same seat says it again', async () => {
     await render(layer);
-    const say = () => act(async () => pushReaction({ phrase: 'thanks', username: 'Ana', fromSeat: 1 }));
+    const say = () => act(async () => pushReaction({ phrase: 'thanks', username: 'Ana', fromSeat: 1, userId: 'u1' }));
     await say();
     await advance(0);
     await say();
@@ -92,6 +93,9 @@ describe('the tray', () => {
     await fireEvent(screen.getByTestId('phrase-hello'), 'focus');
     await advance(Reading.invite * 2);
     expect(byKey.close).not.toHaveBeenCalled();
+    await fireEvent(screen.getByTestId('phrase-hello'), 'blur');
+    await advance(Reading.invite);
+    expect(byKey.close).toHaveBeenCalledTimes(1);
 
     const reader = jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
     const byEar = await tray();
@@ -125,10 +129,10 @@ describe('a phrase on the wire', () => {
 
   it('is shown when this app knows it, and dropped when only a newer server does', async () => {
     const { view } = await online();
-    await view.socket().deliver('game:phrase', { phrase: 'aPhraseFromNextYear', fromSeat: 1, username: 'Ana' });
+    await view.socket().deliver('game:phrase', { phrase: 'aPhraseFromNextYear', fromSeat: 1, userId: 'ana', username: 'Ana' });
     expect(readReactions()).toEqual([]);
-    await view.socket().deliver('game:phrase', { phrase: 'hello', fromSeat: 1, username: 'Ana' });
-    expect(readReactions()).toMatchObject([{ phrase: 'hello', fromSeat: 1, username: 'Ana' }]);
+    await view.socket().deliver('game:phrase', { phrase: 'hello', fromSeat: 1, userId: 'ana', username: 'Ana' });
+    expect(readReactions()).toMatchObject([{ phrase: 'hello', fromSeat: 1, userId: 'ana', username: 'Ana' }]);
     await view.unmount();
   });
 });

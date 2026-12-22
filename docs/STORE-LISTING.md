@@ -508,7 +508,8 @@ Report and Block: on the Friends screen, tap the "..." beside any player row (a 
 result, or an incoming friend request) and choose Report (pick a reason, optionally add words) or
 Block. Every report is reviewed, and accounts that break the terms of use may be removed. A blocked
 player cannot find the blocker in search, send them friend requests or game invites, or be seated
-at the same table by quick match. Unblock is in the BLOCKED section of the Friends screen.
+at the same table by quick match; where the two share a table anyway, the blocker sees and hears
+none of their emojis or phrases. Unblock is in the BLOCKED section of the Friends screen.
 
 Contact for review questions: [OWNER FILLS IN: name, phone, email].
 ```

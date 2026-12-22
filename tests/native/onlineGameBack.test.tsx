@@ -33,8 +33,8 @@ jest.mock('@/components/GameTable', () => {
   const react = require('react') as typeof import('react');
   const rn = require('react-native') as typeof import('react-native');
   return {
-    GameTable: (props: { overlays?: (v: object, layout: object) => React.ReactNode }) =>
-      react.createElement(rn.View, null, props.overlays ? props.overlays({}, {}) : null),
+    GameTable: (props: { overlays?: (v: object, layout: object, stage: 'play', tray: { open: boolean }) => React.ReactNode }) =>
+      react.createElement(rn.View, null, props.overlays ? props.overlays({}, {}, 'play', { open: false }) : null),
   };
 });
 

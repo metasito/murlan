@@ -87,6 +87,7 @@ export function RailKnob({
   a11yLabel,
   size,
   expanded,
+  disabled,
   testID,
   children,
 }: {
@@ -95,18 +96,20 @@ export function RailKnob({
   size: number;
   /** Set on a knob that opens something beside it — the settings sheet. */
   expanded?: boolean;
+  disabled?: boolean;
   testID?: string;
   children: ReactNode;
 }) {
   return (
     <Pressable
       testID={testID}
+      disabled={disabled}
       onPress={() => {
         uiFeedback("light");
         onPress();
       }}
       accessibilityLabel={a11yLabel}
-      {...a11yState({ role: "button", expanded })}
+      {...a11yState({ role: "button", expanded, disabled })}
       style={({ pressed }) => [
         railStyles.knob,
         { width: size, height: size, borderRadius: size / 2 },

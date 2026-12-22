@@ -219,7 +219,7 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
       const seat = seatOfUser(game.playerMap, action.userId);
       if (seat === null) return { ok: false, code: "NOT_SEATED" };
       const room = rt.out.room(action.roomId);
-      const from = { fromSeat: seat, username: seatName(game, seat) };
+      const from = { fromSeat: seat, userId: action.userId, username: seatName(game, seat) };
       if (action.kind === "phrase") room.emit("game:phrase", { phrase: action.phrase, ...from });
       else room.emit("game:reaction", { emoji: action.emoji, ...from });
       return OK;

@@ -189,6 +189,15 @@ export interface ExchangeAnnouncementSlot {
  */
 export type TableHand = "faces" | "backs" | "covered";
 
+/** The tray the rail's lower knob opens. The settings sheet hangs off the same rail, and one of the two is open at most. */
+export interface RailTray {
+  open: boolean;
+  /** The sheet is up, and the tray cannot open over it. */
+  blocked: boolean;
+  toggle: () => void;
+  close: () => void;
+}
+
 export interface GameTableProps {
   /**
    * The game, from whichever authority owns it. Offline this is the local
@@ -259,8 +268,8 @@ export interface GameTableProps {
    */
   disconnectedSeats?: Record<number, { seconds: number; resetKey: string }>;
 
-  /** The rail's lower knob (online: the reactions trigger), given the size every knob on the rail is. */
-  railExtra?: (knobSize: number) => React.ReactNode;
+  /** The rail's lower knob (online: the reactions trigger), given the size every knob on the rail is and the tray it opens. */
+  railExtra?: (knobSize: number, tray: RailTray) => React.ReactNode;
   /** A row the settings sheet shows at this table only (offline: the turn clock), given the sheet's scale. */
   sheetExtra?: (scale: number) => React.ReactNode;
   /** Transient strips under the top bar (the replay's transport). */
@@ -294,9 +303,9 @@ export interface GameTableProps {
    * sheet is open is this component's own state, and a layer that renders a
    * `<Modal>` is above the veil while one that does not is behind it — which
    * only the caller knows. `layout` is the one this table drew this render, and
-   * `stage` what stands on it.
+   * `stage` what stands on it. `tray` is drawn here while it is open.
    */
-  overlays?: (veiled: AccessibilityProps, layout: TableLayout, stage: TableStage) => React.ReactNode;
+  overlays?: (veiled: AccessibilityProps, layout: TableLayout, stage: TableStage, tray: RailTray) => React.ReactNode;
 
   /**
    * A layer in `overlays` covers the table and the player may not act. It
@@ -369,7 +378,8 @@ export function GameTable({
   const deviceOffline = useDeviceOffline();
   const connectionNote = tableConnection(connection, deviceOffline, t);
 
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [offRail, setOffRail] = useState<"sheet" | "tray" | null>(null);
+  const settingsOpen = offRail === "sheet";
   const touchSpent = useRef(false);
   const [scoreOpen, setScoreOpen] = useState(false);
   const panelFit = useSharedValue(1);
@@ -408,7 +418,10 @@ export function GameTable({
     event([{ kind: "reject" }]);
     setRefusedGives((n) => n + 1);
   }, []);
-  const closeSettings = useCallback(() => setSettingsOpen(false), [setSettingsOpen]);
+  const closeSettings = useCallback(() => setOffRail(null), []);
+  const closeTray = useCallback(() => setOffRail((at) => (at === "tray" ? null : at)), []);
+  const toggleTray = useCallback(() => setOffRail((at) => (at === "sheet" ? at : at === "tray" ? null : "tray")), []);
+  const tray: RailTray = { open: offRail === "tray", blocked: settingsOpen, toggle: toggleTray, close: closeTray };
 
   const focusFadeStyle = useFocusFade(focusMode);
   const ownPill = connection?.state === "reconnecting" || connection?.state === "lost" || connection?.state === "back";
@@ -1242,7 +1255,7 @@ export function GameTable({
             foot={rail.foot}
             top={
               <RailKnob
-                onPress={() => setSettingsOpen((open) => !open)}
+                onPress={() => setOffRail((at) => (at === "sheet" ? null : "sheet"))}
                 a11yLabel={t("gameTable.settingsA11yLabel")}
                 size={knobSize}
                 expanded={settingsOpen}
@@ -1252,7 +1265,7 @@ export function GameTable({
             }
             bottom={
               <Animated.View pointerEvents={focusMode ? "none" : undefined} style={focusFadeStyle}>
-                {railExtra?.(knobSize)}
+                {railExtra?.(knobSize, tray)}
               </Animated.View>
             }
           />
@@ -1491,7 +1504,7 @@ export function GameTable({
         </Animated.View>
 
 
-        <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage)}</A11yVeil>
+        <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage, tray)}</A11yVeil>
 
         {portrait && <RotateOverlay />}
       </Animated.View>

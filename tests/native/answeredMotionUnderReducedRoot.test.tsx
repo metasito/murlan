@@ -13,6 +13,7 @@ const { getReducedMotionFromConfig } = require("react-native-reanimated/lib/modu
   getReducedMotionFromConfig: (layoutAnimation: unknown) => boolean;
 };
 const TABLE = { layout: tableLayout({ width: 844, height: 390, insets: { top: 0, bottom: 0, left: 0, right: 0 } }), stage: "play", watching: false } as const;
+const NOBODY: ReadonlySet<string> = new Set();
 const advance = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
 const underReducedRoot = (children: React.ReactNode) => (
   <>
@@ -33,8 +34,8 @@ afterEach(() => {
 describe("under the app's reduced motion, an animation that answers it plays its reduced form", () => {
 
   it("a table reaction shows, then fades, rather than its sequence skipping to the fade's end", async () => {
-    const view = await render(underReducedRoot(<FloatingReactions viewerSeat={0} playerCount={4} {...TABLE} />));
-    await act(async () => pushReaction({ emoji: "🔥", username: "Ana", fromSeat: 2 }));
+    const view = await render(underReducedRoot(<FloatingReactions viewerSeat={0} playerCount={4} blocked={NOBODY} {...TABLE} />));
+    await act(async () => pushReaction({ emoji: "🔥", username: "Ana", fromSeat: 2, userId: "u2" }));
     await advance(100);
     expect((getAnimatedStyle(screen.getByTestId("reaction-from-2")) as { opacity: number }).opacity).toBeGreaterThan(0.5);
     await act(async () => clearReactions());
@@ -42,8 +43,8 @@ describe("under the app's reduced motion, an animation that answers it plays its
   });
 
   it("a phrase stays readable to its fade, standing still", async () => {
-    const view = await render(underReducedRoot(<FloatingReactions viewerSeat={0} playerCount={4} {...TABLE} />));
-    await act(async () => pushReaction({ phrase: "goodGame", username: "Ana", fromSeat: 2 }));
+    const view = await render(underReducedRoot(<FloatingReactions viewerSeat={0} playerCount={4} blocked={NOBODY} {...TABLE} />));
+    await act(async () => pushReaction({ phrase: "goodGame", username: "Ana", fromSeat: 2, userId: "u2" }));
     const drawn = () => getAnimatedStyle(screen.getByTestId("phrase-from-2", { includeHiddenElements: true }).parent!) as { opacity: number; transform: object[] };
     for (const step of [200, PHRASE_TTL_MS / 2, PHRASE_TTL_MS / 2 - 500]) {
       await advance(step);

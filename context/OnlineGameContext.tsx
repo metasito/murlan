@@ -33,6 +33,7 @@ import {
   type ServerToClientEvents,
   type RejoinRefusal,
   type AwaySummary,
+  type Speaker,
 } from "@/shared/protocol";
 import { requireUpdate } from "@/lib/updateRequired";
 import { reportError } from "@/lib/errorReporting";
@@ -793,10 +794,9 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     const onEndMatchVoteState = (vs: RematchVoteState) =>
       setEndMatchVoteState((cur) => (cur && cur.total === vs.total && cur.votes.join() === vs.votes.join() ? cur : vs));
 
-    const onReaction = (r: { emoji: string; fromSeat: number; username: string }) =>
-      pushReaction(r);
+    const onReaction = (r: { emoji: string } & Speaker) => pushReaction(r);
 
-    const onPhrase = ({ phrase, ...from }: { phrase: string; fromSeat: number; username: string }) => {
+    const onPhrase = ({ phrase, ...from }: { phrase: string } & Speaker) => {
       if (isPhrase(phrase)) pushReaction({ phrase, ...from });
     };
 

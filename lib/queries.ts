@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery, type QueryClient, type UseQueryOptions, type UseQueryResult } from "@tanstack/react-query";
 import type { ParamsOf, QueryOf, ResOf } from "@/shared/http";
 import { api, apiPath, type Call, type RouteOf as RouteOfCall } from "./query-client";
@@ -31,6 +32,24 @@ export function useApi<P extends Read>(
   options: Omit<UseQueryOptions<Answer<P>>, "queryKey" | "queryFn"> = {}
 ): UseQueryResult<Answer<P>> {
   return useQuery<Answer<P>>({ ...options, queryKey: key, queryFn: () => api(key) });
+}
+
+/**
+ * The accounts the viewer has blocked, asked for afresh wherever it is read; undefined until the server has said,
+ * and asked again until it does.
+ */
+export function useBlockedIds(): ReadonlySet<string> | undefined {
+  const { data } = useApi(queryKey("blocks"), { refetchOnMount: "always", retry: true });
+  return useMemo(() => data && new Set(data.map((player) => player.id)), [data]);
+}
+
+/**
+ * Writes a block the server has just taken into the list, where one is held, so it holds before the list is read again.
+ * A read still out may have been answered before the block, and must not be what is kept.
+ */
+export async function markBlocked(qc: QueryClient, { id, username }: Row<"blocks">): Promise<void> {
+  await qc.cancelQueries({ queryKey: queryKey("blocks") });
+  qc.setQueryData<Row<"blocks">[]>(queryKey("blocks"), (rows) => rows && [{ id, username }, ...rows.filter((row) => row.id !== id)]);
 }
 
 export const ladderBoards = {

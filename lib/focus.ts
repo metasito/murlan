@@ -6,8 +6,16 @@ const PRESSED_BY_KEY = 'button,[role="button"]';
 
 // Until something is pressed nobody is known to need focus, and a page that opens with a ring drawn reads as a bug.
 let byPointer = true;
+let pressed: Element | null = null;
 if (inDom) {
-  document.addEventListener("pointerdown", () => (byPointer = true), true);
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      byPointer = true;
+      pressed = e.target as Element;
+    },
+    true
+  );
   document.addEventListener("keydown", () => (byPointer = false), true);
   // A key still down after its press moved focus would press whatever focus landed on: the cover that hides the next player's hand.
   document.addEventListener(
@@ -41,6 +49,25 @@ export function restoreFocus(selectors: readonly string[]): void {
 /** Puts focus in the layer a player driving by key has just opened, on `selector`. */
 export function enterFocus(selector: string): void {
   if (inDom && !byPointer) document.querySelector<HTMLElement>(selector)?.focus();
+}
+
+/**
+ * Calls `left` when focus moves out of `layer`, to another control or off the page. A pointer press in the
+ * layer or on its `opener` is left to its own click: Safari focuses no button it presses.
+ */
+export function onFocusLeft(layer: string, opener: string, left: () => void): () => void {
+  if (!inDom) return () => {};
+  const onFocusOut = (e: FocusEvent) => {
+    const from = e.target as Element;
+    const to = e.relatedTarget as Element | null;
+    if (!from.closest(layer) || to?.closest(layer)) return;
+    if (byPointer && pressed?.closest(`${layer},${opener}`)) return;
+    // A window that loses focus keeps its element, and gives focus back to it.
+    if (to === null && document.activeElement === from) return;
+    left();
+  };
+  document.addEventListener("focusout", onFocusOut);
+  return () => document.removeEventListener("focusout", onFocusOut);
 }
 
 /** One card of the hand, whichever it is. */
