@@ -209,7 +209,7 @@ async function applyPending(store: TableStore, roomId: string, game: OnlineGameS
  * the round may have moved on, and re-sending the older state would rewind the
  * player's table rather than repair it.
  */
-export function sendGameStateTo(rt: TableRuntime, uid: string, game: OnlineGameState) {
+export function sendGameStateTo(rt: TableRuntime, uid: string, game: OnlineGameState, asking?: { asked: boolean }) {
   rt.out.state(uid, (retrying) => {
     // A retry for a table that has since ended has nothing to say. `game` is
     // still in scope, but it holds the state as it was, which is exactly what
@@ -221,7 +221,7 @@ export function sendGameStateTo(rt: TableRuntime, uid: string, game: OnlineGameS
       ...sanitizeStateForPlayer(live.gameState, uid, live.playerMap, live.turnDeadlineMs, live.vacatedSeats),
       ...tableOrderOf(live),
     };
-  });
+  }, asking);
 }
 
 /** Where the table's order stands: the last `seq` a state was built under, in this owner's epoch. */

@@ -159,10 +159,11 @@ test("the runbook's restore command changes nothing when the dump fails partway,
   await onMaintenance(configuredUrl, `CREATE DATABASE "${database}"`);
   const url = urlFor(configuredUrl, database);
   const dir = mkdtempSync(path.join(tmpdir(), "murlan-runbook-"));
-  // The scratch database the restore runs against, not the test server's.
-  const pool = new pg.Pool({ connectionString: url });
+  // A client, not a pool: a pool's end() returns with sockets still closing, and the forced drop fails them.
+  const scratch = new pg.Client({ connectionString: url });
+  await scratch.connect();
   try {
-    await pool.query("CREATE TABLE kept (n int); INSERT INTO kept VALUES (1)");
+    await scratch.query("CREATE TABLE kept (n int); INSERT INTO kept VALUES (1)");
     const restore = (dump: string) => {
       const file = path.join(dir, "dump.sql");
       writeFileSync(file, dump);
@@ -173,13 +174,13 @@ test("the runbook's restore command changes nothing when the dump fails partway,
       t.skip("psql not on PATH — cannot run the restore in this environment");
       return;
     }
-    const tables = async () => (await pool.query<{ t: string }>("SELECT tablename AS t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")).rows.map((r) => r.t);
+    const tables = async () => (await scratch.query<{ t: string }>("SELECT tablename AS t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")).rows.map((r) => r.t);
     assert.notEqual(broken.status, 0, "a failed restore exited 0");
     assert.deepEqual(await tables(), ["kept"]);
     assert.equal((await restore("CREATE TABLE public.a (n int);\n")).status, 0);
     assert.deepEqual(await tables(), ["a"]);
   } finally {
-    await pool.end();
+    await scratch.end();
     rmSync(dir, { recursive: true, force: true });
     await onMaintenance(configuredUrl, `DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
   }
@@ -390,7 +391,8 @@ test("a dump restores into an empty database with matching account and rating ro
       assert.equal(restore.status, 0, restore.stderr);
 
       // Another database, which the app was never pointed at.
-      const restored = new pg.Pool({ connectionString: restoreUrl });
+      const restored = new pg.Client({ connectionString: restoreUrl });
+      await restored.connect();
       try {
         const after = {
           users: (

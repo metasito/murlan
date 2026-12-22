@@ -12,7 +12,7 @@ export type RedisClient<S extends RedisScripts = NoScripts> = ReturnType<typeof 
 
 export const instanceId = randomUUID();
 
-export const PING_INTERVAL_MS = 5_000;
+const PING_INTERVAL_MS = 5_000;
 /** The longest a blocking read may hold its connection; a `PING` queued behind it waits this out. */
 export const BLOCK_MS = 2_000;
 /** How long a command may wait unsent while the connection is down; node-redis stops timing it once written. */

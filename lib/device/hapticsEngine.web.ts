@@ -4,14 +4,14 @@ export type TapHaptic = "selection" | "light" | "medium" | "heavy" | "rigid" | "
 export type PulseStrength = "light" | "medium" | "heavy" | "rigid";
 
 const PATTERNS: Record<TapHaptic, number[]> = {
-  success: [40, 100, 40],
-  warn: [50, 100, 50],
-  error: [60, 100, 60, 100, 60],
-  light: [40],
-  medium: [50],
-  heavy: [60],
-  rigid: [45],
-  selection: [50],
+  success: [20, 80, 30],
+  warn: [30, 80, 30],
+  error: [30, 60, 30, 60, 30],
+  light: [15],
+  medium: [25],
+  heavy: [40],
+  rigid: [20],
+  selection: [10],
 };
 const gate = makeMutable(true);
 const LATE_MS = 10;

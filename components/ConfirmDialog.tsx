@@ -13,7 +13,7 @@ export interface ConfirmRequest {
   cancelLabel?: string;
   destructive?: boolean;
   onConfirm: () => void;
-  /** A second way out, below the pair: it closes nothing itself, so it may ask a question of its own. */
+  /** A second way out, beside cancel, with the confirm on a row of its own. It closes nothing itself, so it may ask a question of its own. */
   alternative?: { label: string; onPress: () => void };
 }
 
@@ -33,6 +33,19 @@ export function ConfirmDialog({
   onClose: () => void;
 }) {
   const dismissable = request?.cancelLabel !== undefined;
+  const accept = request && (
+    <MenuButton
+      testID="confirm-accept"
+      label={request.confirmLabel}
+      variant={request.destructive ? "danger" : "primary"}
+      size="sm"
+      haptic="medium"
+      onPress={() => {
+        onClose();
+        request.onConfirm();
+      }}
+    />
+  );
 
   return (
     // A notice the player can only acknowledge answers Escape and ignores it:
@@ -52,9 +65,10 @@ export function ConfirmDialog({
               {request.title}
             </Text>
             <Text style={styles.body}>{request.body}</Text>
-            <View style={styles.actions}>
+            {request.alternative && <View style={styles.apart}>{accept}</View>}
+            <View style={[styles.actions, request.alternative ? styles.wrapping : styles.apart]}>
               {request.cancelLabel !== undefined && (
-                <View style={styles.action}>
+                <View style={request.alternative ? styles.asWide : styles.action}>
                   <MenuButton
                     testID="confirm-cancel"
                     label={request.cancelLabel}
@@ -63,27 +77,19 @@ export function ConfirmDialog({
                   />
                 </View>
               )}
-              <View style={styles.action}>
-                <MenuButton
-                  testID="confirm-accept"
-                  label={request.confirmLabel}
-                  variant={request.destructive ? "danger" : "primary"}
-                  size="sm"
-                  onPress={() => {
-                    onClose();
-                    request.onConfirm();
-                  }}
-                />
+              <View style={request.alternative ? styles.asWide : styles.action}>
+                {request.alternative ? (
+                  <MenuButton
+                    testID="confirm-alternative"
+                    label={request.alternative.label}
+                    variant="ghost"
+                    onPress={request.alternative.onPress}
+                  />
+                ) : (
+                  accept
+                )}
               </View>
             </View>
-            {request.alternative && (
-              <MenuButton
-                testID="confirm-alternative"
-                label={request.alternative.label}
-                variant="ghost"
-                onPress={request.alternative.onPress}
-              />
-            )}
           </View>
         </View>
       )}
@@ -102,7 +108,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    marginTop: Spacing.sm,
   },
+  apart: { marginTop: Spacing.sm },
   action: { flex: 1 },
+  wrapping: { flexWrap: "wrap" },
+  asWide: { flexGrow: 1, maxWidth: "100%" },
 });

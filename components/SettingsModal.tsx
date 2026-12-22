@@ -252,19 +252,11 @@ export function SettingsModal({ visible, onClose }: Props) {
   }
 
   function handleSelectLocale(next: Locale) {
-    uiFeedback("selection");
     void setLocale(next);
     // The server renders a push with no client in the loop, so this device's
     // language has to be re-registered here or the next invite arrives in the
     // old one. A no-op on every platform that cannot receive a push.
     void registerForPush();
-  }
-
-  function toggleHaptics(v: boolean) {
-    // Fire on the current setting (before the flip) so the user feels the
-    // effect they're about to turn off, or confirms the one they're enabling.
-    uiFeedback("selection");
-    setHapticsEnabled(v);
   }
 
   return (
@@ -328,7 +320,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                 <SettingsRow icon="phone-portrait-outline" label={t("settings.haptics")} hint={t("settings.hapticsSubtitle")}>
                   <Toggle
                     value={hapticsEnabled}
-                    onValueChange={toggleHaptics}
+                    onValueChange={setHapticsEnabled}
                     a11yLabel={t("settings.hapticsA11yLabel")}
                     a11yHint={t("settings.hapticsA11yHint")}
                   />

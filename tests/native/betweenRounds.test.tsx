@@ -98,3 +98,66 @@ describe('between the rounds of a running match', () => {
     expect(await held()).toBe('R1');
   });
 });
+
+describe('at the results of a finished match', () => {
+  const finished = async () => {
+    const view = await mount();
+    await deal(true);
+    await live.deliver('game:round_over', roundOver(round(true), POINTS, { matchOver: true }));
+    return view;
+  };
+  /** What the server answers a rejoin at the results with. */
+  const answered = async () => {
+    await live.deliver('room:state', { ...ROOM, status: 'finished' });
+    await deal(true);
+    await live.deliver('game:round_over', roundOver(round(true), POINTS, { matchOver: true }));
+  };
+
+  it('takes the seat back on every reconnect, so a vote for another match still counts', async () => {
+    await finished();
+    for (let drop = 0; drop < 3; drop++) {
+      await reconnect();
+      expect(rejoins()).toEqual([['game:rejoin', expect.objectContaining({ roomId: 'R1' })]]);
+      await answered();
+    }
+    expect(await held()).toBeNull();
+  });
+
+  it.each(['GAME_NOT_FOUND', 'UNAUTHORIZED'])('stays on them when the table is gone: %s', async (code) => {
+    const view = await finished();
+    await reconnect();
+    await live.deliver('game:rejoin_failed', { code, message: code, roomId: 'R1' });
+    expect(view.result.current.gameState?.roundOver).toBe(true);
+    expect(view.result.current.matchState.over).toBe(true);
+    expect(view.result.current.rejoinFailed).toBe(false);
+  });
+
+  it('asks nothing for a seat the table gave to a bot', async () => {
+    await finished();
+    await answered();
+    await live.deliver('game:seat_bot_takeover', { userId: 'u1', username: 'Ana', seatIndex: 0, code: 'PLAYER_LEFT_BOT_TAKEOVER', message: 'Ana left' });
+    await reconnect();
+    expect(rejoins()).toEqual([]);
+  });
+
+  it('asks nothing for the game of a room since left for another', async () => {
+    await mount();
+    await live.deliver('game:state', wire(round(true), 0, { roomId: 'R1', epoch: 1, seq: 9 }), () => {});
+    await live.deliver('game:round_over', roundOver(round(true), POINTS, { matchOver: true }));
+    await live.deliver('room:state', { ...ROOM, roomId: 'R2', code: 'R2', status: 'waiting' });
+    await reconnect();
+    expect(rejoins()).toEqual([]);
+  });
+
+  it('sends a watcher back to watching, not to a seat', async () => {
+    const view = await renderAppHook(() => useOnlineGame(), { user: { id: 'u1', username: 'Ana' }, online: true, connected: true });
+    live = view.socket();
+    await act(async () => view.result.current.spectateRoom('ABCDEF'));
+    await live.deliver('game:state', wire(round(true), null), () => {});
+    await live.deliver('game:round_over', roundOver(round(true), POINTS, { matchOver: true }));
+    await live.deliver('room:state', { ...ROOM, status: 'finished' });
+    await reconnect();
+    expect(rejoins()).toEqual([]);
+    expect(live.sentAs('room:spectate')).toHaveLength(1);
+  });
+});

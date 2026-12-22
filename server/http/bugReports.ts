@@ -15,7 +15,7 @@ import { bugReports } from "../../shared/schema.ts";
 export const BUG_REPORT_RETENTION_DAYS = 90;
 
 /** No page of this table is unbounded; it grows with every report. */
-export const BUG_REPORT_PAGE = 50;
+const BUG_REPORT_PAGE = 50;
 
 export interface BugReportInput {
   userId: string;

@@ -86,7 +86,7 @@ export async function deletePushToken(userId: string, token: string): Promise<vo
     .where(and(eq(pushTokens.userId, userId), eq(pushTokens.token, token)));
 }
 
-export async function tokensFor(userId: string): Promise<PushDevice[]> {
+async function tokensFor(userId: string): Promise<PushDevice[]> {
   return db()
     .select({ token: pushTokens.token, locale: pushTokens.locale })
     .from(pushTokens)

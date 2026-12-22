@@ -8,7 +8,6 @@ import {
   ratedFinishers,
   seasonKey,
   seedRating,
-  START_RATING,
   type RatedSeat,
 } from "../../lib/game/rating.ts";
 import type { LeaderboardEntryDto, RatingDto } from "../../shared/http.ts";
@@ -170,5 +169,3 @@ export async function getCircleLeaderboard(userIds: string[], asOf: Date): Promi
   rows.sort((a, b) => b.rating - a.rating || (a.username < b.username ? -1 : 1));
   return rows.map((r, i) => ({ ...r, rank: i + 1 }));
 }
-
-export { PROVISIONAL_ROUNDS, START_RATING };
