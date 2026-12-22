@@ -40,25 +40,28 @@ async function say(page: Page, phrase: Phrase) {
   await expect(page.locator(TRAY)).toHaveCount(0);
 }
 
-async function drawn(page: Page) {
-  return page.evaluate(
-    ([bubble, clear]) => {
+/** The bubble saying `text`, read whole in the first frame it is on `page`: a phrase stands four seconds, which a loaded machine can spend before a second look. */
+async function heard(page: Page, text: string) {
+  const read = await page.waitForFunction(
+    ({ bubble, text, keptClear }) => {
+      const said = [...document.querySelectorAll<HTMLElement>(bubble)].find((el) => el.innerText.split("\n").at(-1) === text);
+      if (!said) return null;
       const box = (el: Element) => {
         const r = el.getBoundingClientRect();
         return { x: r.x, y: r.y, w: r.width, h: r.height };
       };
       return {
-        said: [...document.querySelectorAll<HTMLElement>(bubble)].map((el) => ({
-          seat: Number(el.dataset.testid!.split("-").at(-1)),
-          text: el.innerText,
-          box: box(el),
-          cut: [...el.querySelectorAll("*")].some((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).textOverflow !== "ellipsis"),
-        })),
-        clear: clear.flatMap((selector) => [...document.querySelectorAll(selector)].map((el) => ({ selector, box: box(el) }))),
+        seat: Number(said.dataset.testid!.split("-").at(-1)),
+        lines: said.innerText.split("\n").length,
+        box: box(said),
+        cut: [...said.querySelectorAll("*")].some((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).textOverflow !== "ellipsis"),
+        clear: keptClear.flatMap((selector) => [...document.querySelectorAll(selector)].map((el) => ({ selector, box: box(el) }))),
       };
     },
-    [BUBBLE, KEPT_CLEAR] as const
+    { bubble: BUBBLE, text, keptClear: KEPT_CLEAR },
+    { timeout: 20_000 }
   );
+  return (await read.jsonValue())!;
 }
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -77,33 +80,33 @@ test("a phrase is read by each player in their own language, by its speaker's se
       await listener.setViewportSize(size);
       await settled(listener, 5_000);
       await expect(listener.locator(BUBBLE)).toHaveCount(0);
-      const spoken: Phrase[] = ["letsPlay", "oneMore", "wellPlayed", "thanks"];
-      const voices = [albanian, english, italian, listener];
-      for (const [i, page] of voices.entries()) await say(page, spoken[i]);
-      await expect(listener.locator(BUBBLE)).toHaveCount(4);
-      await expect(listener.getByTestId("phrase-status").filter({ hasText: words("it", "letsPlay") })).toHaveText(/^.+: .+$/);
-
       const layout = tableLayout({ ...size, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
-      const { said, clear } = await drawn(listener);
-      const where = `${size.width}x${size.height}`;
-      expect(said.map((s) => s.text.split("\n").at(-1)).sort(), where).toEqual(spoken.map((p) => words("it", p)).sort());
-      const mine = said.find((s) => s.text === words("it", "thanks"));
-      expect(mine, `${where}: the viewer's own words carry a name`).toBeDefined();
-      for (const s of said) {
-        const dir = seatDirection(s.seat, mine!.seat, 4);
-        const { room } = phrasePlace(layout, dir, "play", false);
-        expect(s.cut, `${where}: ${s.text} is cut`).toBe(false);
-        expect(s.box.x, `${where}, ${dir}`).toBeGreaterThanOrEqual(room.x - 0.5);
-        expect(s.box.x + s.box.w, `${where}, ${dir}`).toBeLessThanOrEqual(room.x + room.w + 0.5);
-        expect(s.box.y, `${where}, ${dir}`).toBeGreaterThanOrEqual(room.y - 0.5);
-        expect(s.box.y + s.box.h, `${where}, ${dir}`).toBeLessThanOrEqual(room.y + room.h + 0.5);
-        expect(clear.filter((c) => over(s.box, c.box)).map((c) => c.selector), `${where}: ${s.text} covers`).toEqual([]);
+      let mySeat = -1;
+      for (const [speaker, phrase] of [[listener, "thanks"], [albanian, "letsPlay"], [english, "oneMore"], [italian, "wellPlayed"]] as const) {
+        const text = words("it", phrase);
+        const [{ box, seat, lines, cut, clear }] = await Promise.all([heard(listener, text), say(speaker, phrase)]);
+        if (speaker === listener) mySeat = seat;
+        const dir = seatDirection(seat, mySeat, 4);
+        const where = `${size.width}x${size.height}, ${dir}`;
+        const { room, named } = phrasePlace(layout, dir, "play", false);
+        expect(lines, `${where}: lines of ${text}`).toBe(named ? 2 : 1);
+        expect(cut, `${where}: ${text} is cut`).toBe(false);
+        expect(box.x, where).toBeGreaterThanOrEqual(room.x - 0.5);
+        expect(box.x + box.w, where).toBeLessThanOrEqual(room.x + room.w + 0.5);
+        expect(box.y, where).toBeGreaterThanOrEqual(room.y - 0.5);
+        expect(box.y + box.h, where).toBeLessThanOrEqual(room.y + room.h + 0.5);
+        expect(clear.length, "the scan found the table").toBeGreaterThan(20);
+        expect(clear.filter((c) => over(box, c.box)).map((c) => c.selector), `${where}: ${text} covers`).toEqual([]);
       }
-      expect(clear.length, "the scan found the table").toBeGreaterThan(20);
 
-      const heard = await drawn(english);
-      expect(heard.said.map((s) => s.text.split("\n").at(-1))).toContain(words("en", "letsPlay"));
-      expect((await drawn(albanian)).said.map((s) => s.text.split("\n").at(-1))).toContain(words("sq", "wellPlayed"));
+      const [, , , spoken] = await Promise.all([
+        heard(listener, words("it", "goodGame")),
+        heard(english, words("en", "goodGame")),
+        heard(albanian, words("sq", "goodGame")),
+        listener.waitForFunction((text) => [...document.querySelectorAll('[data-testid="phrase-status"]')].find((el) => el.textContent?.endsWith(text))?.textContent, words("it", "goodGame"), { timeout: 20_000 }),
+        say(italian, "goodGame"),
+      ]);
+      expect(await spoken.jsonValue()).toMatch(/^.+: .+$/);
       await expect(listener.locator(BUBBLE), "words that never left").toHaveCount(0, { timeout: 2 * Reading.notice });
     }
     expect(table.errors).toEqual([]);
@@ -119,6 +122,16 @@ test("the tray opens in one tap on the smallest phone, whole and thumb-sized, an
     const { page } = table;
     await expect(page.locator(TRAY)).toHaveCount(0);
     await trigger(page).click();
+    await expect(page.locator(TRAY)).toHaveCount(1);
+    expect(await focused(page), "a tap moved focus into the tray").not.toBe("reaction-laugh");
+    await Promise.all([page.waitForSelector('[data-testid^="reaction-from-"]'), page.getByTestId("reaction-applause").click()]);
+    await expect(page.locator(TRAY)).toHaveCount(0);
+
+    await page.locator(HAND_CARDS).first().press("Space");
+    await expect(page.locator(`${HAND_CARDS}[aria-pressed="true"]`)).toHaveCount(1);
+    await trigger(page).press("Enter");
+    await expect(page.locator(TRAY)).toHaveCount(1);
+    await expect.poll(() => focused(page)).toBe("reaction-laugh");
     const tray = (await page.locator(TRAY).boundingBox())!;
     expect(tray.x).toBeGreaterThanOrEqual(0);
     expect(tray.y).toBeGreaterThanOrEqual(0);
@@ -128,16 +141,6 @@ test("the tray opens in one tap on the smallest phone, whole and thumb-sized, an
     expect(tray.x + tray.width, "the tray stands over GIOCA").toBeLessThanOrEqual(gioca.x);
     expect(await page.locator(`${TRAY} [role="button"]`).count()).toBe(REACTIONS.length + PHRASES.length);
     await sweepSizes(page, "the reactions tray", [], PHRASES.map((p) => words("it", p)));
-    expect(await focused(page), "a tap moved focus into the tray").not.toBe("reaction-laugh");
-    await page.getByTestId("reaction-applause").click();
-    await expect(page.locator('[data-testid^="reaction-from-"]')).toHaveCount(1);
-    await expect(page.locator(TRAY)).toHaveCount(0);
-
-    await page.locator(HAND_CARDS).first().press("Space");
-    await expect(page.locator(`${HAND_CARDS}[aria-pressed="true"]`)).toHaveCount(1);
-    await trigger(page).press("Enter");
-    await expect(page.locator(TRAY)).toHaveCount(1);
-    await expect.poll(() => focused(page)).toBe("reaction-laugh");
     await page.keyboard.press("Escape");
     await expect(page.locator(TRAY)).toHaveCount(0);
     expect(await focused(page), "focus was dropped with the tray").toBe("reaction-trigger");
@@ -147,8 +150,7 @@ test("the tray opens in one tap on the smallest phone, whole and thumb-sized, an
     await expect.poll(() => focused(page)).toBe("reaction-laugh");
     for (let i = 0; i < REACTIONS.length; i++) await page.keyboard.press("Tab");
     expect(await focused(page)).toBe(`phrase-${PHRASES[0]}`);
-    await page.keyboard.press("Enter");
-    await expect(page.locator(BUBBLE)).toHaveText(words("it", PHRASES[0]));
+    await Promise.all([heard(page, words("it", PHRASES[0])), page.keyboard.press("Enter")]);
     expect(await focused(page)).toBe("reaction-trigger");
     expect(table.errors).toEqual([]);
   } finally {
