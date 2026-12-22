@@ -190,18 +190,18 @@ function MatchLengthControls({
   value,
   onChange,
   seats,
-  inRail,
+  oneRow,
 }: {
   value: MatchLength;
   onChange: (length: MatchLength) => void;
   seats: number;
-  inRail: boolean;
+  oneRow: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <View style={formatStyles.section}>
       <SectionLabel>{t("room.formatLabel")}</SectionLabel>
-      <MatchLengthPicker value={value} onChange={onChange} seats={seats} twoColumns={!inRail} oneColumn={inRail} />
+      <MatchLengthPicker value={value} onChange={onChange} seats={seats} twoColumns={!oneRow} oneRow={oneRow} />
     </View>
   );
 }
@@ -451,7 +451,7 @@ export default function RoomScreen() {
   const playerUserIds = room.players.map((p) => p.userId);
 
   const formatControls = isHost && !underway && !dealsItself ? (
-    <MatchLengthControls value={matchLength} onChange={setMatchLength} seats={maxSeats} inRail={isLandscape} />
+    <MatchLengthControls value={matchLength} onChange={setMatchLength} seats={maxSeats} oneRow={isLandscape} />
   ) : null;
 
   const matchmakingControls = showMatchmakingToggle ? (
@@ -597,7 +597,7 @@ export default function RoomScreen() {
           {/* LEFT: code card, mode pill, start button */}
           <View style={[styles.landscapeLeft, roomy && styles.landscapeLeftRoomy]}>
             {/* Scrolls rather than overflows: at phone-landscape heights the
-                code card, mode pill, format picker and bot controls together
+                code card, mode pill, matchmaking and bot controls together
                 exceed the column, and without this they ran underneath the
                 start button instead of being reachable. */}
             <FadingColumn style={styles.landscapeLeftScroll} contentStyle={styles.landscapeLeftScrollContent}>
@@ -606,7 +606,6 @@ export default function RoomScreen() {
 
               {modePill}
 
-              {formatControls}
               {matchmakingControls}
               {botFillControls}
             </FadingColumn>
@@ -618,18 +617,20 @@ export default function RoomScreen() {
 
           <View style={styles.landscapeDivider} />
 
-          {/* RIGHT: giocatori + invita amici */}
+          {/* RIGHT: who is here, how long the match runs, whom to ask */}
           <FadingColumn
             style={styles.landscapeRight}
             contentStyle={[styles.landscapeRightContent, { paddingBottom: Math.max(insets.bottom, Spacing.sm) }]}
             fadeTestID="room-seats-more-below"
           >
-            <View style={{ gap: Spacing.xs, marginBottom: Spacing.sm }}>
+            <View style={{ gap: Spacing.xs }}>
               <SectionLabel style={{ marginBottom: Spacing.xxs }}>
                 {t("room.playersCount", { current: room.players.length, max: maxSeats })}
               </SectionLabel>
               {seatList}
             </View>
+
+            {formatControls}
 
             {showInvitePanel && (
               <InviteFriendsPanel
@@ -764,7 +765,7 @@ const styles = StyleSheet.create({
     marginRight: Spacing.cosy,
   },
   landscapeRight: { flex: 1 },
-  landscapeRightContent: { paddingRight: Spacing.sm, paddingTop: Spacing.xs },
+  landscapeRightContent: { gap: Spacing.sm, paddingRight: Spacing.sm, paddingTop: Spacing.xs },
   landscapeFooter: {
     gap: Spacing.slim,
     paddingTop: Spacing.sm,

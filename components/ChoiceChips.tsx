@@ -48,7 +48,6 @@ export function ChoiceChips<T extends string | number>({
   lines = 1,
   iconStep = "s",
   twoColumns = false,
-  oneColumn = false,
   a11yLabel,
   scale,
 }: {
@@ -66,8 +65,6 @@ export function ChoiceChips<T extends string | number>({
   iconStep?: IconStep;
   /** Chips sized to their words share the row two to a line, a third aligned under the first. */
   twoColumns?: boolean;
-  /** Each chip a full-width row, where a column has no room for two. */
-  oneColumn?: boolean;
   /** Names the set where no visible label does. The row carries the role that makes it reachable. */
   a11yLabel?: string;
   /** The table's, inside its settings sheet, as `SettingsRow` takes it: the words are then capped like the table's. */
@@ -98,7 +95,7 @@ export function ChoiceChips<T extends string | number>({
             {...a11yRoving(choice.value === stop)}
             style={({ pressed }) => atScale([
               styles.chip,
-              fill ? styles.chipFill : twoColumns ? styles.chipHalf : oneColumn ? styles.chipWhole : styles.chipHug,
+              fill ? styles.chipFill : twoColumns ? styles.chipHalf : styles.chipHug,
               compact && styles.chipCompact,
               compact && !fill && styles.chipOneLine,
               active && styles.chipActive,
@@ -161,7 +158,6 @@ const styles = StyleSheet.create({
   chipFill: { flex: 1 },
   chipHug: { maxWidth: "100%" },
   chipHalf: { flexGrow: 1, flexBasis: "48%", maxWidth: "100%" },
-  chipWhole: { width: "100%" },
   chipCompact: { paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs },
   chipOneLine: { paddingHorizontal: Spacing.xxs },
   chipActive: Selected,

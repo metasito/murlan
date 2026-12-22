@@ -160,13 +160,30 @@ describe('the account controls', () => {
     await view.unmount();
   });
 
+  it('say a wrong current password beside the field it was typed in', async () => {
+    const refusal = { code: 'WRONG_CURRENT_PASSWORD', message: '', params: {} };
+    route('POST', '/api/auth/change-password', { status: 401, body: { ...refusal, fields: { currentPassword: refusal } } });
+    const view = await show([]);
+    await fireEvent.press(view.getByLabelText(t('profile.changePasswordAction')));
+    await fireEvent.changeText(view.getByTestId('input-current-password'), 'not-it');
+    await fireEvent.changeText(view.getByTestId('input-new-password'), 'new-secret');
+    const saves = view.getAllByLabelText(t('common.save'));
+    await fireEvent.press(saves[saves.length - 1]);
+
+    await waitFor(() =>
+      expect(view.getByTestId('current-password-error').props.children).toBe(t('server.WRONG_CURRENT_PASSWORD'))
+    );
+    expect(view.queryByTestId('change-password-error')).toBeNull();
+    await view.unmount();
+  });
+
   it('announce a rename error as a live region', async () => {
     const view = await show([]);
     await fireEvent.press(view.getByTestId('btn-rename'));
     await fireEvent.changeText(view.getByTestId('input-rename'), 'a');
     await fireEvent.press(view.getByLabelText(t('common.save')));
 
-    expect(view.getByTestId('rename-error').props.accessibilityLiveRegion).toBe('polite');
+    expect(view.getByTestId('field-error').props.accessibilityLiveRegion).toBe('polite');
     await view.unmount();
   });
 
