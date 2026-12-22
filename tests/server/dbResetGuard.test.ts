@@ -138,8 +138,10 @@ test("an armed reset empties every table the server created, session included, a
   const configuredUrl = process.env.DATABASE_URL!;
   const database = `murlan_reset_test_${Date.now()}`;
   const at = (name: string) => Object.assign(new URL(configuredUrl), { pathname: `/${name}` }).toString();
+  // Creates and drops the scratch database, which no connection to that database can.
   const maintenance = new pg.Pool({ connectionString: at("postgres") });
   await maintenance.query(`CREATE DATABASE "${database}"`);
+  // The scratch database the reset empties, never the test server's.
   const pool = new pg.Pool({ connectionString: at(database) });
   try {
     process.env.DATABASE_URL = at(database);
