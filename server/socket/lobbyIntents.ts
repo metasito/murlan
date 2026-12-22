@@ -38,6 +38,8 @@ export interface LobbyPort {
   watching: Map<string, string>;
   /** `server/socket/seating.ts` `seatSocket`, the only way a socket takes a seat; false when the socket is gone. */
   seat(roomId: string): Promise<boolean>;
+  /** `server/socket/seating.ts` `takeSeatBack`. */
+  takeSeatBack(roomId: string): Promise<Outcome>;
   /** Whether the socket can still receive anything. */
   connected(): boolean;
   /** `server/socket/socketTable.ts` `announceReleasedElsewhere`. */
@@ -151,7 +153,12 @@ async function openRoom(
 export async function joinRoomIntent(port: LobbyPort, { code }: z.infer<typeof RoomJoinSchema>): Promise<Outcome> {
   const room = await port.store.getRoomByCode(code.toUpperCase());
   if (!room) return refuse("ROOM_NOT_FOUND");
-  if (room.status !== "waiting") return refuse("GAME_ALREADY_STARTED");
+  if (room.status !== "waiting") {
+    // The way back for a player who left the match: a leave drops the client's own handle on it.
+    const back = await port.takeSeatBack(room.id);
+    if (back.ok || back.code === "SEATED_ELSEWHERE" || notAnAnswer(back.code)) return back;
+    return refuse("GAME_ALREADY_STARTED");
+  }
 
   const claim = await claimOnlySeat(port, () =>
     port.store.claimRoomSeat(room.id, port.userId, port.seatHoldMs())

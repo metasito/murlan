@@ -19,6 +19,7 @@ import { applyRoundFold } from "../../server/game/matchLedger.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import type { GameState, Player } from "../../lib/game/gameEngine.ts";
+import { refuse, type Outcome } from "../../server/shared/refusal.ts";
 import { aThreePlayed } from "../support/game.ts";
 
 const ROOM = "seat-reclaim-room";
@@ -91,11 +92,14 @@ describe("a vacated seat is reclaimable by the account that left it (#850 clause
   });
 
   test("the seat stays the bot's while its player sits at another running match, or once the table has gone", async () => {
-    const claims: [string, (typeof roomStore)["reclaimRoomSeat"]][] = [
-      ["SEATED_ELSEWHERE", async () => ({ ok: false, reason: "seated_live", room: { id: "other-room" } as never })],
-      ["NO_LIVE_GAME", async () => (activeGames.delete(ROOM), { ok: true, released: [] })],
+    const claims: [Outcome, (typeof roomStore)["reclaimRoomSeat"]][] = [
+      [
+        refuse("SEATED_ELSEWHERE", { roomId: "other-room", roomCode: "BBBBBB" }),
+        async () => ({ ok: false, reason: "seated_live", room: { id: "other-room", code: "BBBBBB" } as never }),
+      ],
+      [{ ok: false, code: "NO_LIVE_GAME" }, async () => (activeGames.delete(ROOM), { ok: true, released: [] })],
     ];
-    for (const [code, claim] of claims) {
+    for (const [refusal, claim] of claims) {
       const { rt } = recordingRuntime({ store: { rooms: { ...roomStore, reclaimRoomSeat: claim } } });
       const game = baseGame({
         gameState: midRound(),
@@ -104,7 +108,7 @@ describe("a vacated seat is reclaimable by the account that left it (#850 clause
       });
       activeGames.set(ROOM, game);
       try {
-        assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: ROOM, userId: "drita" }), { ok: false, code });
+        assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: ROOM, userId: "drita" }), refusal);
         assert.deepEqual(game.playerMap, { 0: "alice", 2: "carl", 3: "dee" });
         assert.equal(game.gameState.players[1]!.type, "bot");
       } finally {

@@ -537,7 +537,7 @@ export const en = {
   "onlineGame.quitConfirmBody": "Do you want to leave the match in progress?",
   "onlineGame.quitConfirmConfirm": "Leave",
   "onlineGame.seatElsewhereTitle": "You still have a seat",
-  "onlineGame.seatElsewhereBody": "Your match at another table is still running. Go back to it, or leave it for good before you take a new seat.",
+  "onlineGame.seatElsewhereBody": "Your match at another table is still running. Go back to it, or leave it before you take a new seat.",
   "onlineGame.seatElsewhereLeave": "Leave that match",
 
   // ----------------------------------------------------------------- replay.*

@@ -14,7 +14,7 @@
 // files: docs/ARCHITECTURE.md and docs/DISCONNECT-POLICY.md.
 import type { TableRuntime } from "./tableRuntime.ts";
 import { payload } from "../shared/payload.ts";
-import { OK, type Outcome } from "../shared/refusal.ts";
+import { OK, refuse, type Outcome } from "../shared/refusal.ts";
 import { armSeatAsking, asking, confirmedThere } from "./presenceAnswer.ts";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
@@ -55,7 +55,7 @@ async function rejoinAction(
         logger.warn({ err, roomId, userId }, "reclaimRoomSeat failed");
         return null;
       });
-      if (claim && !claim.ok) return { ok: false, code: "SEATED_ELSEWHERE" };
+      if (claim && !claim.ok) return refuse("SEATED_ELSEWHERE", { roomId: claim.room.id, roomCode: claim.room.code });
       if (claim) await announceReleasedElsewhere(rt, userId, claim.released);
       if (activeGames.get(roomId) !== game) return { ok: false, code: "NO_LIVE_GAME" };
       seat = seatOfUser(game.playerMap, userId);

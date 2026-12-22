@@ -288,8 +288,11 @@ settles it in its own transaction, under the account's row lock (`lockForOnlySea
 - A seat in a *running* match, between its rounds included, refuses the claim with
   `SEATED_ELSEWHERE`, whose `params` name that table, and so refuses `room:spectate`, which claims
   nothing. The client offers the way back or leaving
-  it for good (`SeatElsewhereDialog`), the latter a `room:leave` naming the room. The table is asked
+  it (`SeatElsewhereDialog`), the latter a `room:leave` naming the room. The table is asked
   first (`seatHeld`), so a row left behind by a match that is gone does not hold the account.
+- A seat left in a running match is taken back by joining its room again, by code, link or invite:
+  `room:join` of a room already dealt asks the table as `game:rejoin` does (`takeSeatBack`,
+  `server/socket/seating.ts`), and an account that left no seat there is told the match has started.
 - A client at a table or in a waiting room asks its player before it sends any of these
   (`takeTable`, `context/OnlineGameContext.tsx`), whatever opened the other room, and sends nothing
   on a no. A yes leaves a running match first; a waiting room is left to the server's own rule

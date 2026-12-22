@@ -1,5 +1,5 @@
 // tests/native/seatElsewhere.test.tsx — a new seat refused because the account still holds one in a
-// running match offers that table back, or leaving it for good, and never picks either by itself.
+// running match offers that table back, or leaving it, and never picks either by itself.
 import { beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
