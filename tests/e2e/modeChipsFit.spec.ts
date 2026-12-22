@@ -249,3 +249,85 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
   }
   expect(clips, "every clip across the phones and locales").toEqual([]);
 });
+
+const DESKTOP = { width: 1440, height: 900 };
+
+/** Its width, and how far its middle is from the window's. */
+async function placed(target: Locator) {
+  const box = (await target.boundingBox())!;
+  return { width: box.width, offCentre: Math.abs(box.x + box.width / 2 - DESKTOP.width / 2) };
+}
+
+test("quick match and the room keep to one centred column on a desktop window, and the host's format chips are even", async ({ page, baseURL }) => {
+  test.setTimeout(2 * 60_000);
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("desk"));
+  await page.setViewportSize(DESKTOP);
+  await page.goto(`${baseURL!}/quickmatch`);
+  const check = async (name: string, body: Locator) => {
+    await body.waitFor();
+    const { width, offCentre } = await placed(body);
+    expect(width, `${name} is wider than its cap`).toBeLessThanOrEqual(960);
+    expect(width, `${name} is narrower than a two-column body`).toBeGreaterThan(800);
+    expect(offCentre, `${name} is off centre`).toBeLessThanOrEqual(1);
+  };
+  await check("quick match", page.getByTestId("quickmatch-modes"));
+
+  await page.goto(`${baseURL!}/(online)`);
+  await page.getByRole("button", { name: it["onlineLobby.createRoom"] }).click();
+  await page.waitForURL(/\/room/);
+  const chips = MATCH_LENGTHS.map((length) => page.getByRole("radio", { name: chipName(it[MATCH_LENGTH_TITLE[length]]) }));
+  await chips[0]!.waitFor();
+  await check("the room", page.getByTestId("room-body"));
+
+  for (const size of [DESKTOP, { width: 667, height: 375 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await expect(async () => {
+      const boxes = await Promise.all(chips.map(async (chip) => (await chip.boundingBox())!));
+      const rows = new Map<number, number[]>();
+      for (const box of boxes) rows.set(Math.round(box.y), [...(rows.get(Math.round(box.y)) ?? []), box.width]);
+      const right = Math.max(...boxes.map((b) => b.x + b.width));
+      for (const [y, widths] of rows) {
+        expect(Math.max(...widths) - Math.min(...widths), `${size.width}: the chips at ${y} differ in width`).toBeLessThanOrEqual(1);
+        const row = boxes.filter((b) => Math.round(b.y) === y);
+        expect(right - Math.max(...row.map((b) => b.x + b.width)), `${size.width}: the row at ${y} ends short of the others`).toBeLessThanOrEqual(1);
+      }
+      expect(rows.size, `${size.width}: rows of chips`).toBe(size.width === 390 ? 2 : 3);
+    }).toPass({ timeout: 10_000 });
+  }
+});
+
+test("the seat-elsewhere dialog shows its three buttons whole, in en, it and sq", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      const create = /^42(\d+)\["room:create"/.exec(String(message));
+      if (!create) return server.send(message);
+      ws.send('42["room:error",{"code":"SEATED_ELSEWHERE","params":{"roomId":"R1","roomCode":"ABC234"},"message":"seated"}]');
+      ws.send(`43${create[1]}[{"ok":false,"code":"SEATED_ELSEWHERE"}]`);
+    });
+  });
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("elsewhere"));
+  const found: string[] = [];
+  for (const [name, L] of Object.entries({ en, ...LOCALES }) as [string, Catalogue][]) {
+    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+    await page.goto(`${baseURL!}/(online)`);
+    await page.getByRole("button", { name: L["onlineLobby.createRoom"] }).click();
+    await page.getByTestId("confirm-alternative").waitFor();
+    for (const size of [{ width: 568, height: 320 }, { width: 667, height: 375 }, { width: 844, height: 390 }, { width: 320, height: 568 }]) {
+      await page.setViewportSize(size);
+      const shown = [
+        page.getByRole("heading", { name: L["onlineGame.seatElsewhereTitle"] }),
+        ...["confirm-accept", "confirm-cancel", "confirm-alternative"].map((id) => page.getByTestId(id)),
+      ];
+      for (const [i, target] of shown.entries()) {
+        const where = `${name} ${size.width}x${size.height} ${["title", "return", "cancel", "leave"][i]}`;
+        if (await outsideFirstView(target)) found.push(`${where} is outside the window`);
+        if (await labelCut(target)) found.push(`${where} is cut short`);
+      }
+    }
+  }
+  expect(found).toEqual([]);
+});

@@ -24,6 +24,8 @@ const SCROLL_THROTTLE_MS = 16;
 // The app is served as a web bundle, so a 1920-wide browser is a real viewport
 // and an uncapped menu row puts its two ends a metre apart.
 const MENU_MAX_W = 800;
+/** The cap for a body laid out in two columns: just past the widest phone lying down, so no phone meets it. */
+export const MENU_WIDE_MAX_W = 960;
 
 /**
  * A style whose `paddingTop` is `base + target`, reached over `duration` rather
