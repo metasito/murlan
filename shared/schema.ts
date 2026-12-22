@@ -75,7 +75,6 @@ export const rooms = pgTable(
   },
   (t) => [
     index("rooms_host_user_id_idx").on(t.hostUserId),
-    index("rooms_status_idx").on(t.status),
     index("rooms_open_idx").on(t.visibility, t.status, t.gameMode, t.maxPlayers),
   ]
 );
@@ -348,8 +347,8 @@ export const events = pgTable("events", {
   name: text("name").notNull(),
   context: jsonb("context").notNull().default({}),
 }, (t) => [
+  // Also serves a filter on `occurred_at` alone, one search per name (`tests/integration/skipScanPlans.test.ts`).
   index("events_name_occurred_idx").on(t.name, t.occurredAt),
-  index("events_occurred_idx").on(t.occurredAt),
   index("events_user_id_idx").on(t.userId),
 ]);
 

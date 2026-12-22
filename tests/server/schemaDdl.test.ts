@@ -273,7 +273,7 @@ test("events and auth_tokens have an index the retention sweep can use", () => {
   // before #895 — server/game/retention.ts's scheduled DELETE would otherwise be
   // the same full-table seq scan the write-path prune was.
   assert.ok(
-    statements.some((s) => /"events_occurred_idx"/.test(s) && /ON "events" \("occurred_at"\)/.test(s)),
+    statements.some((s) => /"events_name_occurred_idx"/.test(s) && /ON "events" \("name", "occurred_at"\)/.test(s)),
     "events.occurred_at needs an index for the retention sweep"
   );
   assert.ok(
