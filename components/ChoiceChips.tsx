@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { Colors, Font, IconSize, type IconStep, Spacing, Radius, FontSize, Selected, Tracking, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
-import { a11yHidden, a11yState } from "@/lib/a11y";
+import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
@@ -54,6 +54,8 @@ export function ChoiceChips<T extends string | number>({
   const named = a11yLabel
     ? { accessibilityRole: "radiogroup" as const, accessibilityLabel: a11yLabel }
     : {};
+  const open = choices.filter((c) => !disabled && !c.disabled);
+  const stop = (open.find((c) => c.value === value) ?? open[0])?.value;
   return (
     <View style={[styles.row, compact && styles.rowCompact, compact && !fill && styles.rowOneLine, disabled && styles.rowDisabled]} {...named}>
       {choices.map((choice) => {
@@ -69,6 +71,7 @@ export function ChoiceChips<T extends string | number>({
             disabled={off}
             accessibilityLabel={choice.a11yLabel ?? choice.label}
             {...a11yState({ role: "radio", selected: active, disabled: off })}
+            {...a11yRoving(choice.value === stop)}
             style={({ pressed }) => [
               styles.chip,
               fill ? styles.chipFill : twoColumns ? styles.chipHalf : styles.chipHug,

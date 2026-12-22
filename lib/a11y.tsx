@@ -92,6 +92,35 @@ export function a11yGroup(label: string): AccessibilityProps {
   return isWeb ? { ...props, role: "group" } : props;
 }
 
+const ARROW_STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+function rove(e: React.KeyboardEvent<HTMLElement>) {
+  const item = e.currentTarget;
+  const step = ARROW_STEPS[e.key];
+  if (step === undefined && e.key !== " ") return;
+  e.preventDefault();
+  if (step === undefined) {
+    item.click();
+    return;
+  }
+  const role = item.getAttribute("role");
+  const set = Array.from(item.parentElement?.children ?? []).filter(
+    (el): el is HTMLElement => el instanceof HTMLElement && el.getAttribute("role") === role && el.getAttribute("aria-disabled") !== "true"
+  );
+  const next = set[(set.indexOf(item) + step + set.length) % set.length];
+  next?.focus();
+  next?.click();
+}
+
+/**
+ * The keyboard half of a set where one item is chosen (radios, tabs), for each of its items, which
+ * share one parent. The set is one tab stop, the item `stop` is true on; arrows move the choice and
+ * Space takes it. react-native-web's Pressable answers Space on a button alone. A phone needs none of it.
+ */
+export function a11yRoving(stop: boolean): object {
+  return isWeb ? { tabIndex: stop ? 0 : -1, onKeyDown: rove } : {};
+}
+
 /** Hides a decorative subtree from assistive technology on both platforms. */
 export function a11yHidden(hidden = true): AccessibilityProps {
   return {
