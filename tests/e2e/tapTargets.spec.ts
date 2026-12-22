@@ -165,6 +165,20 @@ const SIZES = [
   { name: "tablet landscape", width: 1280, height: 720 },
 ];
 
+/**
+ * Armed before the app loads, resolves once the table has said it is dealing and then that it is
+ * not. The deal starts with the table and may land before the opening notice is tapped away, so
+ * asking the table afterwards whether it is dealing can come too late.
+ */
+async function watchDeal(page: Page): Promise<() => Promise<unknown>> {
+  await page.addInitScript(({ table, dealing }) => {
+    new MutationObserver((changes) => {
+      if (changes.some((c) => c.oldValue === "true" && (c.target as Element).matches(table))) document.documentElement.dataset.dealLanded = "";
+    }).observe(document, { subtree: true, attributeFilter: [dealing], attributeOldValue: true });
+  }, { table: TABLE, dealing: TABLE_DEALING });
+  return () => page.locator("html[data-deal-landed]").waitFor({ state: "attached", timeout: 15_000 });
+}
+
 for (const size of SIZES) {
   test(`no control is buried on the menus — ${size.name}`, async ({ page, baseURL }) => {
     test.setTimeout(90_000);
@@ -213,12 +227,12 @@ for (const size of SIZES) {
     test.setTimeout(2 * 60_000);
     await page.setViewportSize({ width: size.width, height: size.height });
 
+    const dealLanded = await watchDeal(page);
     await openApp(page, baseURL!);
     await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "match" });
-    const table = page.locator(TABLE);
-    await expect(table).toHaveAttribute(TABLE_DEALING, "true");
     // The table holds still through its entry beat before the deal, long enough to pass for settled.
-    await expect(table).toHaveAttribute(TABLE_DEALING, "false", { timeout: 15_000 });
+    await dealLanded();
+    await expect(page.locator(TABLE)).toHaveAttribute(TABLE_DEALING, "false");
     await settled(page, 5000);
 
     const pill = page.getByTestId("score-pill");
