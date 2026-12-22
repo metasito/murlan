@@ -640,7 +640,7 @@ export const sq: Record<keyof typeof en, string> = {
   "ladder.emptyBody": "Duhen {{n}} raunde të klasifikuara për të dalë këtu.",
   "ladder.rowA11yLabel": "{{rank}}: {{name}}, vlerësimi {{rating}}",
   "ladder.rowSelfA11yLabel": "{{rank}}: {{name}} (ti), vlerësimi {{rating}}",
-  "ladder.rankedOnlyNote": "Vetëm online të gjithë kundër të gjithëve, pa bot-ë.",
+  "ladder.rankedOnlyNote": "Vetëm raunde online të gjithë kundër të gjithëve, me të paktën dy njerëz dhe jo më shumë bot-ë se njerëz.",
   "ladder.scopeGlobal": "Global",
   "ladder.scopeFriends": "Miqtë",
   "ladder.friendsEmptyTitle": "Ende pa miq",

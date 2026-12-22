@@ -633,7 +633,7 @@ export const it: Record<keyof typeof en, string> = {
   "ladder.emptyBody": "Servono {{n}} smazzate classificate per comparire qui.",
   "ladder.rowA11yLabel": "{{rank}}: {{name}}, punteggio {{rating}}",
   "ladder.rowSelfA11yLabel": "{{rank}}: {{name}} (tu), punteggio {{rating}}",
-  "ladder.rankedOnlyNote": "Solo partite online tutti contro tutti, senza bot.",
+  "ladder.rankedOnlyNote": "Solo smazzate online tutti contro tutti, con almeno due persone e non più bot che persone.",
   "ladder.scopeGlobal": "Globale",
   "ladder.scopeFriends": "Amici",
   "ladder.friendsEmptyTitle": "Ancora nessun amico",

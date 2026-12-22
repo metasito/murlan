@@ -639,7 +639,7 @@ export const en = {
   "ladder.emptyBody": "It takes {{n}} ranked rounds to appear here.",
   "ladder.rowA11yLabel": "{{rank}}: {{name}}, rating {{rating}}",
   "ladder.rowSelfA11yLabel": "{{rank}}: {{name}} (you), rating {{rating}}",
-  "ladder.rankedOnlyNote": "Online free-for-all only, no bots.",
+  "ladder.rankedOnlyNote": "Online free-for-all only, with at least two people and no more bots than people.",
   "ladder.scopeGlobal": "Global",
   "ladder.scopeFriends": "Friends",
   "ladder.friendsEmptyTitle": "No friends yet",
