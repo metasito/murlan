@@ -3,7 +3,7 @@
 // React Native's Modal defaults to `supportedOrientations={["portrait"]}` on
 // iOS, so one opened in landscape rotates the whole app and leaves the screen
 // underneath laid out for the old size — every tap then lands on nothing.
-import React from "react";
+import React, { useState } from "react";
 import { Modal, StyleSheet, View } from "react-native";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { a11yHidden } from "@/lib/a11y";
@@ -40,6 +40,10 @@ export function AppModal({
   children: React.ReactNode;
 }) {
   const reduceMotion = usePrefersReducedMotion();
+  // react-native-web's Modal keeps an element in the page even while closed, so one never opened is not mounted.
+  const [opened, setOpened] = useState(visible);
+  if (visible && !opened) setOpened(true);
+  if (!opened && !visible) return null;
   return (
     <Modal
       visible={visible}
