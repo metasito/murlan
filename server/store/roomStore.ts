@@ -48,21 +48,14 @@ async function lockRoom(tx: Tx, roomId: string): Promise<Room | undefined> {
 }
 
 async function upsertSeatRow(tx: Tx, roomId: string, userId: string, seatIndex: number) {
-  const [existing] = await tx
-    .select()
-    .from(roomPlayers)
-    .where(and(eq(roomPlayers.roomId, roomId), eq(roomPlayers.userId, userId)));
-
-  if (!existing) {
-    await tx.insert(roomPlayers).values({ roomId, userId, seatIndex });
-    return;
-  }
-  if (existing.seatIndex !== seatIndex) {
-    await tx
-      .update(roomPlayers)
-      .set({ seatIndex })
-      .where(eq(roomPlayers.id, existing.id));
-  }
+  await tx
+    .insert(roomPlayers)
+    .values({ roomId, userId, seatIndex })
+    .onConflictDoUpdate({
+      target: [roomPlayers.roomId, roomPlayers.userId],
+      set: { seatIndex: sql`excluded.seat_index` },
+      setWhere: sql`${roomPlayers.seatIndex} is distinct from excluded.seat_index`,
+    });
 }
 
 async function seatedUsers(tx: Tx | Database, roomId: string): Promise<SeatedUser[]> {
