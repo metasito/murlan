@@ -549,6 +549,7 @@ export const sq: Record<keyof typeof en, string> = {
   "replay.prevA11yLabel": "Lëvizja e mëparshme",
   "replay.nextA11yLabel": "Lëvizja tjetër",
   "replay.playA11yLabel": "Luaj",
+  "replay.playAgainA11yLabel": "Luaj nga fillimi",
   "replay.pauseA11yLabel": "Pauzë",
   "replay.restartA11yLabel": "Rifillo",
   "replay.loadErrorTitle": "Replay i padisponueshëm",

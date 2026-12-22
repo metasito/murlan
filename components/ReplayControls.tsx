@@ -202,6 +202,7 @@ export function ReplayTransport({
   total,
   moments,
   playing,
+  atEnd,
   speed,
   movesOpen,
   onScrub,
@@ -218,6 +219,7 @@ export function ReplayTransport({
   total: number;
   moments: ReplayMoment[];
   playing: boolean;
+  atEnd: boolean;
   speed: number;
   movesOpen: boolean;
   onScrub: (index: number) => void;
@@ -245,7 +247,7 @@ export function ReplayTransport({
         <TransportKey name="chevron-back-outline" label={t("replay.prevA11yLabel")} onPress={() => onStep(-1)} />
         <TransportKey
           name={playing ? "pause" : "play"}
-          label={playing ? t("replay.pauseA11yLabel") : t("replay.playA11yLabel")}
+          label={t(playing ? "replay.pauseA11yLabel" : atEnd ? "replay.playAgainA11yLabel" : "replay.playA11yLabel")}
           onPress={onTogglePlay}
           primary
         />

@@ -113,6 +113,11 @@ export default function ReplayScreen() {
 
   const restart = useCallback(() => scrubTo(-1), [scrubTo]);
 
+  const togglePlay = () => {
+    if (atEnd) restart();
+    setPlayRequested(!playing);
+  };
+
   // A player who deleted their account is erased from the stored seat, which
   // keeps no wording of its own (server/http/deleteAccount.ts). The label is
   // supplied here so it is in the reader's language rather than the language
@@ -186,12 +191,13 @@ export default function ReplayScreen() {
           total={total}
           moments={moments}
           playing={playing}
+          atEnd={atEnd}
           speed={speed}
           movesOpen={movesOpen}
           onScrub={scrubTo}
           onStep={step}
           onRestart={restart}
-          onTogglePlay={() => setPlayRequested((p) => !p)}
+          onTogglePlay={togglePlay}
           onCycleSpeed={() => setSpeedIndex((i) => (i + 1) % REPLAY_SPEEDS.length)}
           onJump={() => {
             const moment = nextMoment(moments, index);

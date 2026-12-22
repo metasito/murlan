@@ -548,6 +548,7 @@ export const en = {
   "replay.prevA11yLabel": "Previous move",
   "replay.nextA11yLabel": "Next move",
   "replay.playA11yLabel": "Play",
+  "replay.playAgainA11yLabel": "Play again from the start",
   "replay.pauseA11yLabel": "Pause",
   "replay.restartA11yLabel": "Restart",
   "replay.loadErrorTitle": "Replay unavailable",

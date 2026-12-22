@@ -542,6 +542,7 @@ export const it: Record<keyof typeof en, string> = {
   "replay.prevA11yLabel": "Mossa precedente",
   "replay.nextA11yLabel": "Mossa successiva",
   "replay.playA11yLabel": "Riproduci",
+  "replay.playAgainA11yLabel": "Riproduci dall'inizio",
   "replay.pauseA11yLabel": "Pausa",
   "replay.restartA11yLabel": "Ricomincia",
   "replay.loadErrorTitle": "Replay non disponibile",
