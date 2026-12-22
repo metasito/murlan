@@ -8,7 +8,7 @@ import { resumeOrphanedTables } from "../../server/game/tableLifecycle.ts";
 import type { TableWriters } from "../../server/game/tableRuntime.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { clearAllTimersForUser, clearRoomTimers } from "../../server/game/gameTimers.ts";
-import { claimRoom, closeOwnership, ownershipKey, ownsRoom, reopenOwnership } from "../../server/game/gameOwnership.ts";
+import { claimRoom, closeOwnership, ownershipKey, ownsRoom, releaseRoom, reopenOwnership } from "../../server/game/gameOwnership.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
 import { packPersistedState } from "../../shared/persistedEnvelope.ts";
@@ -119,6 +119,23 @@ describe("an action for a table no instance holds, from a player who sat at it",
     assert.equal(ownsRoom(ROOM), true);
     assert.deepEqual(lock.unlocked, []);
     assert.equal(turnDeadlines(sent), 1);
+  });
+
+  test("sends states that outrank those of the table's owner before", async (t) => {
+    scriptLock(t);
+    const { rt, sent } = useInstance(t);
+    const epochs: number[] = [];
+    for (let owner = 0; owner < 2; owner++) {
+      sent.length = 0;
+      assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: ROOM, userId: "ana" }), { ok: true });
+      const told = sent.find((e) => e.event === "game:state")?.payload as { epoch: number } | undefined;
+      assert.ok(told, "the player who came back was sent no state");
+      epochs.push(told.epoch);
+      clearRoomTimers(ROOM);
+      activeGames.delete(ROOM);
+      await releaseRoom(ROOM);
+    }
+    assert.ok(epochs[0]! > 0 && epochs[1]! > epochs[0]!, `the owners' states came at epochs ${epochs.join(", ")}`);
   });
 
   test("two at once restore it once and are both answered", async (t) => {
