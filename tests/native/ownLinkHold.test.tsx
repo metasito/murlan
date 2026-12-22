@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import { renderHook, act } from '@testing-library/react-native';
 import type { FrameInfo } from 'react-native-reanimated';
@@ -71,6 +72,27 @@ describe("the viewer's own link", () => {
     await act(async () => socket.flip(true));
     expect(result.current).toBe('back');
     await wait(Reconnect.back);
+    expect(result.current).toBe('up');
+    await unmount();
+  });
+
+  it('misses no step when the screen takes longer than the step to commit', async () => {
+    const socket = fakeSocket(true);
+    let commitMs = 0;
+    const { result, unmount } = await renderHook(() => {
+      const { link } = useOwnLink(socket);
+      useLayoutEffect(() => jest.setSystemTime(Date.now() + commitMs), [link]);
+      return link;
+    });
+    commitMs = Reconnect.pillAfter + 100;
+    await act(async () => socket.flip(false));
+    commitMs = 0;
+    await wait(1);
+    expect(result.current).toBe('reconnecting');
+    commitMs = Reconnect.back + 100;
+    await act(async () => socket.flip(true));
+    commitMs = 0;
+    await wait(1);
     expect(result.current).toBe('up');
     await unmount();
   });
