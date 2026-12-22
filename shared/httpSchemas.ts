@@ -3,6 +3,7 @@ import { SUPPORTED_LOCALES, type Locale } from "./i18n.ts";
 import { USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN, isOffensiveUsername } from "./username.ts";
 import { PASSWORD_MIN, passwordProblem } from "./password.ts";
 import { PLAYER_REPORT_DETAILS_MAX, PLAYER_REPORT_REASONS } from "./playerReport.ts";
+import { text } from "./text.ts";
 
 /**
  * Caps, in characters, on a bug report — enforced by `BugReportSchema` below rather than by the
@@ -26,23 +27,21 @@ const refusal = (code: SchemaRefusal) => ({ params: { code } });
 
 export const RegisterSchema = z
   .object({
-    username: z
-      .string()
+    username: text()
       .min(USERNAME_MIN)
       .max(USERNAME_MAX)
       .regex(USERNAME_PATTERN, { message: "Letters, numbers and underscores only" })
       .refine((name) => !isOffensiveUsername(name), refusal("USERNAME_NOT_ALLOWED")),
     // OWASP ASVS 5.0 V6.2.1. The ceiling keeps bcrypt's 72-byte input in range.
-    password: z
-      .string()
+    password: text()
       .min(PASSWORD_MIN)
       .max(100)
       .refine((password) => passwordProblem(password) !== "tooCommon", refusal("PASSWORD_TOO_COMMON")),
     // #34: required at signup. Bounded to RFC 5321's own limit, ahead of the
     // format check, so a pathological value is rejected on size before regex
     // backtracking ever sees it.
-    email: z.string().trim().min(3).max(254).pipe(z.email()),
-    locale: z.string().max(16).optional(),
+    email: text().trim().min(3).max(254).pipe(z.email()),
+    locale: text().max(16).optional(),
   })
   .refine((body) => passwordProblem(body.password, body.username) !== "matchesUsername", {
     path: ["password"],
@@ -52,7 +51,7 @@ export const RegisterSchema = z
 /** `code` is the 6-digit value mailed by replaceEmailVerifyCode — see server/http/authTokens.ts. */
 export const VerifyEmailSchema = z.object({
   email: RegisterSchema.shape.email,
-  code: z.string().regex(/^\d{6}$/, "6 digits"),
+  code: text().regex(/^\d{6}$/, "6 digits"),
 });
 
 /** Optional as a whole: a client older than the locale sends no body at all. */
@@ -71,7 +70,7 @@ export const AddEmailSchema = z.object({
 
 /** `token` is a `randomBytes(32)` base64url value — see server/http/authTokens.ts. */
 export const ResetPasswordSchema = z.object({
-  token: z.string().min(1).max(128),
+  token: text().min(1).max(128),
   newPassword: RegisterSchema.shape.password,
 });
 
@@ -84,20 +83,20 @@ export const RenameSchema = z.object({ username: RegisterSchema.shape.username }
 // Bounded like a username but not validated like one: a login says whether the
 // credentials match, never which half of them was malformed.
 export const LoginSchema = z.object({
-  username: z.string().min(1).max(USERNAME_MAX),
-  password: z.string().min(1).max(100),
+  username: text().min(1).max(USERNAME_MAX),
+  password: text().min(1).max(100),
 });
 
 // currentPassword is bounded but not shape-validated, like LoginSchema's
 // password above — a wrong current password is refused by bcrypt.compare,
 // not by this schema. newPassword takes RegisterSchema's own rule.
 export const ChangePasswordSchema = z.object({
-  currentPassword: z.string().min(1).max(100),
+  currentPassword: text().min(1).max(100),
   newPassword: RegisterSchema.shape.password,
 });
 
 export const AddFriendSchema = z.object({
-  username: z.string().min(1, "Username is required"),
+  username: text().min(1, "Username is required"),
 });
 
 export { PLAYER_REPORT_DETAILS_MAX, PLAYER_REPORT_REASONS, type PlayerReportReason } from "./playerReport.ts";
@@ -105,7 +104,7 @@ export { PLAYER_REPORT_DETAILS_MAX, PLAYER_REPORT_REASONS, type PlayerReportReas
 /** One player reporting another: a fixed reason, and in their own words only if they choose. */
 export const PlayerReportSchema = z.object({
   reason: z.enum(PLAYER_REPORT_REASONS),
-  details: z.string().trim().max(PLAYER_REPORT_DETAILS_MAX).optional(),
+  details: text().trim().max(PLAYER_REPORT_DETAILS_MAX).optional(),
 });
 
 /**
@@ -114,6 +113,9 @@ export const PlayerReportSchema = z.object({
  * Every field is bounded. A stack trace has no natural size limit, and this is
  * the one endpoint that accepts attacker-controlled text straight into the log
  * — an unbounded field here is a way to fill the disk, not a diagnostic.
+ *
+ * Bare strings, not `text()`: a crash holding a NUL is still worth having, and
+ * `telemetryText` (server/shared/telemetryBatch.ts) strips it before the write.
  */
 export const ClientErrorSchema = z.object({
   message: z.string().min(1).max(500),
@@ -133,9 +135,9 @@ export const ClientErrorSchema = z.object({
  * numbers live, so the route, the column and the test cannot disagree.
  */
 export const BugReportSchema = z.object({
-  description: z.string().trim().min(1).max(BUG_REPORT_LIMITS.description),
-  screen: z.string().max(BUG_REPORT_LIMITS.screen).optional(),
-  appVersion: z.string().max(BUG_REPORT_LIMITS.appVersion).optional(),
+  description: text().trim().min(1).max(BUG_REPORT_LIMITS.description),
+  screen: text().max(BUG_REPORT_LIMITS.screen).optional(),
+  appVersion: text().max(BUG_REPORT_LIMITS.appVersion).optional(),
   platform: z.enum(["ios", "android", "web"]).optional(),
   locale: z.enum(SUPPORTED_LOCALES as [Locale, ...Locale[]]).optional(),
 });
@@ -148,7 +150,7 @@ export const BugReportSchema = z.object({
  * would be one rejected ticket among the real ones.
  */
 export const PushTokenSchema = z.object({
-  token: z.string().min(1).max(200).regex(/^Expo(nent)?PushToken\[[^\]]+\]$/, {
+  token: text().min(1).max(200).regex(/^Expo(nent)?PushToken\[[^\]]+\]$/, {
     message: "Invalid push token",
   }),
   platform: z.enum(["ios", "android"]),
@@ -158,10 +160,10 @@ export const PushTokenSchema = z.object({
 });
 
 /** A path segment naming a row: `safeParse`d, so a malformed id is the caller's 400, not a 500. */
-export const RouteParam = z.string().min(1).max(64);
+export const RouteParam = text().min(1).max(64);
 
-export const RoomCodeParam = z.string().length(6);
+export const RoomCodeParam = text().length(6);
 
-export const UserSearchQuery = z.object({ username: z.string().min(1).max(USERNAME_MAX) });
+export const UserSearchQuery = z.object({ username: text().min(1).max(USERNAME_MAX) });
 
-export const AccountExportDownloadQuery = z.object({ token: z.string().min(1).max(128) });
+export const AccountExportDownloadQuery = z.object({ token: text().min(1).max(128) });
