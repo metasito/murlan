@@ -29,6 +29,11 @@ const ZOD_UNUSED = ["compile", "json-schema-processors", "to-json-schema", "json
   (name) => path.join(ZOD_ROOT, "v4", "core", `${name}.`)
 );
 
+// shared/zod.ts can only name the English locale as CommonJS, which loads a second, CommonJS copy of zod's
+// core beside the ES module one the schemas use, about 6 KB gzipped.
+const zodAsModule = (filePath) =>
+  filePath.startsWith(ZOD_ROOT + path.sep) && filePath.endsWith(".cjs") ? filePath.replace(/\.cjs$/, ".js") : filePath;
+
 // Reanimated runs its worklets-version check only under `__DEV__`, but imports it unconditionally, and
 // its semver code cost a production first load about 9 KB gzipped. A release build gets a check that
 // passes, so a caller that ever runs it there still gets an answer rather than a crash.
@@ -44,7 +49,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (resolved.type !== "sourceFile") return resolved;
   if (resolved.filePath.startsWith(ZOD_LOCALES) || ZOD_UNUSED.some((f) => resolved.filePath.startsWith(f))) return { type: "empty" };
   if (!context.dev && resolved.filePath.endsWith(path.sep + WORKLETS_CHECK)) return { type: "sourceFile", filePath: WORKLETS_CHECK_PASSES };
-  return resolved;
+  return { ...resolved, filePath: zodAsModule(resolved.filePath) };
 };
 
 // Metro's transform cache is machine-wide, and its key covers neither the project root nor
