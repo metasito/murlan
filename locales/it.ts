@@ -106,6 +106,7 @@ export const it: Record<keyof typeof en, string> = {
 
   // ---------------------------------------------------------------- auth.*
   "auth.subtitle": "Accedi per giocare online",
+  "auth.subtitleRegister": "Crea un account per giocare online",
   "auth.tabLogin": "Accedi",
   "auth.tabRegister": "Crea account",
   "auth.usernameLabel": "Nome utente",

@@ -115,7 +115,7 @@ export default function AuthScreen() {
 
   return (
     <MenuLayout scrollable centered={false}>
-      <ScreenHeader title={t("profile.title")} />
+      <ScreenHeader title={t(tab === "login" ? "auth.tabLogin" : "auth.tabRegister")} />
 
       <View style={[styles.contentWrapper, isLandscape && styles.contentWrapperWide]}>
         <View style={[styles.header, isLandscape && styles.headerWide]}>
@@ -125,7 +125,7 @@ export default function AuthScreen() {
               ? reason.key === "auth.joinCodeKept"
                 ? t(reason.key, reason.params)
                 : t(reason.key)
-              : t("auth.subtitle")}
+              : t(tab === "login" ? "auth.subtitle" : "auth.subtitleRegister")}
           </Text>
         </View>
 
@@ -251,16 +251,14 @@ export default function AuthScreen() {
 
             {errors.form && <FormNotice tone="error" text={errors.form} />}
 
-            <View style={isLandscape && tab === "login" ? styles.submitRow : null}>
-              <View style={isLandscape && tab === "login" ? styles.submitCell : null}>
-                <MenuButton
-                  label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
-                  onPress={handleSubmit}
-                  variant="primary"
-                  loading={loading}
-                  accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
-                />
-              </View>
+            <View>
+              <MenuButton
+                label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
+                onPress={handleSubmit}
+                variant="primary"
+                loading={loading}
+                accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
+              />
               {tab === "login" ? (
                 <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
               ) : null}
@@ -308,8 +306,6 @@ const styles = StyleSheet.create({
   subtitle: { ...Type.body, textAlign: "center" },
   form: { gap: Spacing.md },
   formCompact: { gap: Spacing.sm },
-  submitRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
-  submitCell: { flex: 1 },
   // Overlaps the input's right padding (components/FormField.tsx), so the glyph sits where the row's edge would put it.
   eyeBtn: {
     width: TOUCH_TARGET_MIN,

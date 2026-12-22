@@ -113,6 +113,7 @@ export const en = {
 
   // ---------------------------------------------------------------- auth.*
   "auth.subtitle": "Sign in to play online",
+  "auth.subtitleRegister": "Create an account to play online",
   "auth.tabLogin": "Sign in",
   "auth.tabRegister": "Create account",
   "auth.usernameLabel": "Username",

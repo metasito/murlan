@@ -122,6 +122,7 @@ export const sq: Record<keyof typeof en, string> = {
 
   // ---------------------------------------------------------------- auth.*
   "auth.subtitle": "Hyr për të luajtur online",
+  "auth.subtitleRegister": "Krijo një llogari për të luajtur online",
   "auth.tabLogin": "Hyr",
   "auth.tabRegister": "Krijo llogari",
   "auth.usernameLabel": "Emri i përdoruesit",
