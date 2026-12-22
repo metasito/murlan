@@ -33,6 +33,12 @@ export function leaveNavigation(
   return holdsTable(held) ? null : { kind: "replace", to: lobbyFor(entrySource) };
 }
 
+/** The mirror of `leaveNavigation`: back to a table already held changes no fact either, while one not yet held is followed when it arrives. */
+export function returnNavigation(held: Pick<OnlineFacts, "roomId" | "hasGame">, roomId: string): OnlinePath | null {
+  if (held.roomId !== roomId) return null;
+  return held.hasGame ? "/(online)/game" : "/(online)/room";
+}
+
 /**
  * Whether back on the room screen asks before leaving. Off wherever `navigationFor` replaces
  * away from the room: `router.replace` fires `beforeRemove` too, and a guard left on then

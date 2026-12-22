@@ -50,6 +50,7 @@ const DETACHED: Record<string, { n: number; why: string }> = {
   "server/socket/delivery.ts: tail = tail.then(async () => { const where = awa": { n: 1, why: "the delivery chain, awaited by the next flush" },
   "server/socket/delivery.ts: void sent.finally(() => { if (roomTails.get(room": { n: 1, why: "bookkeeping on a send already tracked at its call" },
   "server/socket/seating.ts: socket.join(roomId)": { n: 1, why: "the adapter's room bookkeeping for a socket the server owns; io.close() ends the sockets" },
+  "server/socket/seating.ts: socket.leave(before)": { n: 1, why: "the adapter's room bookkeeping for a socket the server owns; io.close() ends the sockets" },
   "server/socket/seating.ts: socket.leave(roomId)": { n: 1, why: "the adapter's room bookkeeping for a socket the server owns; io.close() ends the sockets" },
   "server/socket/socket.ts: callback async (socket: Socket) => { const userId = socke": { n: 1, why: "the connection handler: its presence work is tracked inside and its listeners are registered before the first await" },
   "server/socket/socket.ts: void socket.join(userRoom(userId))": { n: 1, why: "the adapter's room bookkeeping for a socket the server owns; io.close() ends the sockets" },

@@ -1,5 +1,5 @@
 // tests/integration/closedSocketSeat.test.ts — a seat granted to a socket that closed while the
-// grant waited on the store is held under the same grace a dropped seat is, and then released.
+// grant waited on the store is held under the usual disconnect grace, and then released.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { connectAs, eventually, reconnectWith } from "../helpers/client.ts";

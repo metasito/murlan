@@ -5,7 +5,8 @@ import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { renderApp } from './harness/renderApp';
-import { room } from './harness/wire';
+import { room, wire } from './harness/wire';
+import { seat, state } from '../support/game';
 import { useOnlineGame } from './onlineSurface';
 import type { FakeSocket } from './mocks/socketIo';
 import { ACTIVE_ROOM_KEY } from '@/lib/storageKeys';
@@ -77,10 +78,14 @@ describe('a seat refused for one held in a running match', () => {
     expect(screen.queryByText(en['onlineGame.seatElsewhereTitle'])).toBeNull();
   });
 
-  it('shows the table again when it is the one already held', async () => {
+  it.each([
+    ['its room until the table has arrived', false, '/(online)/room'],
+    ['its table', true, '/(online)/game'],
+  ])('already held, shows %s', async (_what, dealt, path) => {
     await refused();
     await live.deliver('room:state', room({ roomId: 'LIVE', code: 'LIVE01', status: 'in_progress' }));
+    if (dealt) await live.deliver('game:state', wire(state({ players: [seat(0), seat(1)] }), 0), () => {});
     await press('confirm-accept');
-    expect(mockNavigate).toHaveBeenCalledWith('/(online)/game');
+    expect(mockNavigate).toHaveBeenCalledWith(path);
   });
 });

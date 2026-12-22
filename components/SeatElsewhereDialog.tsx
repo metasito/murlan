@@ -2,12 +2,13 @@ import { useState } from "react";
 import { router } from "expo-router";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { useOnlineRoom } from "@/context/onlineGameHooks";
+import { returnNavigation } from "@/context/onlineRouting";
 import { useTranslation } from "@/lib/i18n";
 
 /** The server refused a new seat because the account still holds one in a running match: back to it, or out of it for good. */
 export function SeatElsewhereDialog() {
   const { t } = useTranslation();
-  const { room, seatElsewhere, returnToSeat, leaveSeatElsewhere, dismissSeatElsewhere } = useOnlineRoom();
+  const { room, hasGame, seatElsewhere, returnToSeat, leaveSeatElsewhere, dismissSeatElsewhere } = useOnlineRoom();
   const [leavingFor, setLeavingFor] = useState<string | null>(null);
 
   const leaving = seatElsewhere !== null && leavingFor === seatElsewhere;
@@ -30,8 +31,8 @@ export function SeatElsewhereDialog() {
             confirmLabel: t("home.returnToTable"),
             onConfirm: () => {
               returnToSeat();
-              // A table already held changes no fact the router follows.
-              if (room?.roomId === seatElsewhere) router.navigate("/(online)/game");
+              const back = returnNavigation({ roomId: room?.roomId ?? null, hasGame }, seatElsewhere);
+              if (back) router.navigate(back);
             },
             alternative: { label: t("onlineGame.seatElsewhereLeave"), onPress: () => setLeavingFor(seatElsewhere) },
           };

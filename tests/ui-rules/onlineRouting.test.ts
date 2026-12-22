@@ -10,6 +10,7 @@ import {
   lobbyFor,
   navigationFor,
   onlineRouteOf,
+  returnNavigation,
   type OnlineFacts,
 } from "../../context/onlineRouting.ts";
 
@@ -102,6 +103,14 @@ test("a leave owes its own way out only when it gives up nothing the router foll
   for (const held of [room(), seated(), watching]) {
     assert.equal(leaveNavigation(held, "friends"), null);
     assert.deepEqual(navigationFor(held, NO_TABLE, "game", "friends"), { kind: "replace", to: "/(online)" });
+  }
+});
+
+test("a return owes its own way in only to a table already held", () => {
+  assert.equal(returnNavigation(seated("r1"), "r1"), "/(online)/game");
+  assert.equal(returnNavigation(room("r1"), "r1"), "/(online)/room");
+  for (const held of [NO_TABLE, room("r2"), seated("r2")]) {
+    assert.equal(returnNavigation(held, "r1"), null);
   }
 });
 

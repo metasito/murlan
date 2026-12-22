@@ -228,7 +228,11 @@ single round.
   `game:player_disconnected` to the room, arms a fresh turn cycle so the table doesn't
   stall on the disconnected seat, and starts a `disconnectGraceMs()` (60s default) timer.
 - If the same `userId` reconnects and emits `game:rejoin` before the timer fires, the timer
-  is cleared and the seat is unaffected.
+  is cleared and the seat is unaffected. The room is told with `game:player_reconnected` only of a
+  player who was away: a client also asks for the table to catch up, from the socket that already
+  holds the seat (`seated` on the `rejoin` action), and that is no return.
+- A watcher holds no seat and no grace: their socket closing ends the watch, so the client repeats
+  `room:spectate` on the next connect and goes back to the lobby when that is refused.
 - If the grace period expires, `vacateSeat()` runs: the seat's player row is removed, the
   seat's `type` flips to `"bot"` so the engine's own bot plays it, and the room is told via
   `game:seat_bot_takeover` — **not** `game:player_left`, which is reserved for genuine
