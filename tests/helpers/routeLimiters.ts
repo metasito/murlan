@@ -1,16 +1,16 @@
 // The limiters every limited route names, written out once: tests/server/authRoutesLimited.test.ts
 // holds the routes to it, and tests/server/rateLimiterFactory.test.ts the limiters its scan finds.
 export const LIMITERS: Record<string, string[]> = {
-  "POST /api/auth/register": ["authLimiter", "registerEmailLimiter"],
+  "POST /api/auth/register": ["authLimiter", "verificationMailLimiter"],
   "POST /api/auth/login": ["authLimiter", "loginUsernameLimiter", "loginCeilingLimiter"],
   // Destroys the session; there is nothing here to amplify or brute-force.
   "POST /api/auth/logout": [],
   // A read of the caller's own session — cheap, and answers 401 for anyone without one.
   "GET /api/auth/me": [],
   "POST /api/auth/change-password": ["changePasswordLimiter"],
-  "POST /api/auth/add-email": ["addEmailLimiter"],
+  "POST /api/auth/add-email": ["verificationMailLimiter"],
   "POST /api/auth/verify-email": ["authLimiter"],
-  "POST /api/auth/resend-verification": ["resendVerificationLimiter"],
+  "POST /api/auth/resend-verification": ["verificationMailLimiter"],
   "POST /api/auth/request-password-reset": ["authLimiter", "passwordResetRequestLimiter"],
   "POST /api/auth/reset-password": ["resetPasswordLimiter"],
   "POST /api/auth/socket-ticket": ["ticketLimiter"],

@@ -14,7 +14,7 @@ import {
 import { createHmac } from "node:crypto";
 import { RedisStore, type RedisReply } from "rate-limit-redis";
 import { Counter } from "@prometheus-io/client";
-import type { Request, RequestHandler } from "express";
+import type { Request, RequestHandler, Response } from "express";
 import { defineScript, openRedis, redisKey, type CommandParser, type RedisClient } from "../store/redis.ts";
 import { testOnlyEnv } from "./testOnlyEnv.ts";
 
@@ -33,11 +33,12 @@ type LimiterKey = "ip" | "session" | "email" | "username" | "username+ip";
 const username = (req: Request) => (req.body as { username: string }).username.toLowerCase();
 const address = (req: Request) => ipKeyGenerator(req.ip ?? "");
 
-const KEY_GENERATORS: Record<Exclude<LimiterKey, "ip">, (req: Request) => string> = {
+const KEY_GENERATORS: Record<Exclude<LimiterKey, "ip">, (req: Request, res: Response) => string> = {
   session: (req) => req.session?.userId ?? "anonymous",
   // Case-folded to the form storage looks the account up by, so `Ana@x.com`
-  // and `ana@x.com` cannot fork one account into two budgets.
-  email: (req) => (req.body as { email: string }).email.toLowerCase(),
+  // and `ana@x.com` cannot fork one account into two budgets. `res.locals.email`
+  // is an earlier layer's, for a route whose caller submits no address.
+  email: (req, res) => ((res.locals.email ?? (req.body as { email: string }).email) as string).toLowerCase(),
   username,
   "username+ip": (req) => `${address(req)} ${username(req)}`,
 };

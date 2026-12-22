@@ -1,4 +1,4 @@
-import type { Express, Request, Response } from "express";
+import type { Express, Request, RequestHandler, Response } from "express";
 import type { User } from "../../../shared/schema.ts";
 import {
   AddEmailSchema,
@@ -162,56 +162,38 @@ export const changePasswordLimiter = routeLimiter({
 });
 
 /**
- * Per-address cap on POST /api/auth/register (#892), mirroring
- * passwordResetRequestLimiter exactly. Registration mails the address on
- * demand — see #897 — which is an amplification vector authLimiter's
- * per-IP ceiling does not close. Keying on the submitted address is not
+ * Verification mail to one address, whichever route sends it and whichever
+ * account asks: register, add-email and resend-verification spend one budget,
+ * since a budget per route or per account grows with each account an attacker
+ * registers at a victim's address. Keying on the submitted address is not
  * itself an oracle: a nonexistent address is throttled on the identical
  * schedule a real one is.
  */
-export const registerEmailLimiter = routeLimiter({
-  name: "registerEmail",
+export const verificationMailLimiter = routeLimiter({
+  name: "verificationMail",
   windowMs: 15 * 60 * 1000,
   defaultMax: 5,
-  envVar: "MURLAN_REGISTER_EMAIL_RATE_LIMIT",
+  envVar: "MURLAN_VERIFICATION_MAIL_RATE_LIMIT",
   keyBy: "email",
   message: payload("RATE_LIMITED"),
 });
 
-/**
- * Per-address cap on POST /api/auth/add-email (#894 review, finding 4),
- * mirroring registerEmailLimiter exactly. add-email's own EMAIL_ALREADY_SET
- * cap bounds any one *account* to a single verification mail, which is what
- * #892 rested its "self-limiting, no route limiter needed" call on — but
- * that call predates userStore.setEmail no longer raising EmailTakenError for
- * an address claimed-but-unverified elsewhere. Post-#897 any authenticated
- * account can mail one verification code to any address, including a
- * verified victim's, so the amplification now scales with how many accounts
- * an attacker holds rather than being capped at one mail, period.
- */
-export const addEmailLimiter = routeLimiter({
-  name: "addEmail",
-  windowMs: 15 * 60 * 1000,
-  defaultMax: 5,
-  envVar: "MURLAN_ADD_EMAIL_RATE_LIMIT",
-  keyBy: "email",
-  message: payload("RATE_LIMITED"),
-});
-
-/**
- * Per-account cap on POST /api/auth/resend-verification (#893) — it is a way
- * to make the server send mail, so it is limited the way addEmailLimiter is,
- * but keyed on the account rather than an address: the route takes no
- * address in its body, only the one already on the caller's own row.
- */
-export const resendVerificationLimiter = routeLimiter({
-  name: "resendVerification",
-  windowMs: 15 * 60 * 1000,
-  defaultMax: 5,
-  envVar: "MURLAN_RESEND_VERIFICATION_RATE_LIMIT",
-  keyBy: "session",
-  message: payload("RATE_LIMITED"),
-});
+/** Resolves the unverified address a resend would mail, for `verificationMailLimiter` to key on. */
+const findUnverifiedEmail: RequestHandler = async (req, res, next) => {
+  const user = await loadUser(res, req.session.userId as string);
+  if (!user) return;
+  if (!user.email) {
+    res.status(409).json({ ...payload("EMAIL_NOT_SET") });
+    return;
+  }
+  if (user.emailVerifiedAt) {
+    res.status(409).json({ ...payload("EMAIL_ALREADY_VERIFIED") });
+    return;
+  }
+  res.locals.email = user.email;
+  res.locals.username = user.username;
+  next();
+};
 
 // One ticket per native connection attempt, including every reconnect, so this
 // has to tolerate a flapping mobile connection while still being bounded.
@@ -257,7 +239,7 @@ export function mountAuth(app: Express): void {
   // old unconditional index has not run yet — that must fail loudly (a 500)
   // rather than degrade into a second, session-less registration outcome
   // that a client cannot tell apart from success.
-  on(app, "POST /api/auth/register", authLimiter, validate(RegisterSchema), registerEmailLimiter, async (req, res) => {
+  on(app, "POST /api/auth/register", authLimiter, validate(RegisterSchema), verificationMailLimiter, async (req, res) => {
     const { username, password, email, locale } = req.body;
 
     const existingUsername = await userStore.getUserByUsername(username);
@@ -395,7 +377,7 @@ export function mountAuth(app: Express): void {
   // the profile card that hides once it isn't) because the check and the
   // write below are not one transaction, and this is an authenticated
   // account overwriting its own row, not a public lookup.
-  onSignedIn(app, "POST /api/auth/add-email", validate(AddEmailSchema), addEmailLimiter, async (req, res, userId) => {
+  onSignedIn(app, "POST /api/auth/add-email", validate(AddEmailSchema), verificationMailLimiter, async (req, res, userId) => {
     const { email, locale } = req.body;
 
     const existing = await loadUser(res, userId);
@@ -458,23 +440,20 @@ export function mountAuth(app: Express): void {
    * keyed on the session rather than a submitted address: the address to
    * resend to is the one already on the caller's own row.
    */
-  onSignedIn(app, "POST /api/auth/resend-verification", resendVerificationLimiter, validate(ResendVerificationSchema), async (req, res, userId) => {
-    const user = await loadUser(res, userId);
-    if (!user) return;
-    if (!user.email) {
-      res.status(409).json({ ...payload("EMAIL_NOT_SET") });
-      return;
+  onSignedIn(
+    app,
+    "POST /api/auth/resend-verification",
+    validate(ResendVerificationSchema),
+    findUnverifiedEmail,
+    verificationMailLimiter,
+    async (req, res, userId) => {
+      const { email, username } = res.locals as { email: string; username: string };
+      const code = await replaceEmailVerifyCode({ userId, email, ttlMs: EMAIL_VERIFY_CODE_TTL_MS });
+      sendVerificationEmail(email, username, code, userId, mailLocale(req.body?.locale));
+      logger.info({ userId }, "Verification email resent");
+      res.json({ ok: true });
     }
-    if (user.emailVerifiedAt) {
-      res.status(409).json({ ...payload("EMAIL_ALREADY_VERIFIED") });
-      return;
-    }
-
-    const code = await replaceEmailVerifyCode({ userId, email: user.email, ttlMs: EMAIL_VERIFY_CODE_TTL_MS });
-    sendVerificationEmail(user.email, user.username, code, userId, mailLocale(req.body?.locale));
-    logger.info({ userId }, "Verification email resent");
-    res.json({ ok: true });
-  });
+  );
 
   // Enumeration-safe by design
   // (docs/adr/0007-account-recovery-email-verification-and-password-reset.md,

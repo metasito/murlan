@@ -1,0 +1,66 @@
+// Every route that mails a verification code spends one budget per address, whichever account asks:
+// a budget per route, or per account, grows with each account an attacker registers.
+import { test, before, after, describe } from "node:test";
+import assert from "node:assert/strict";
+import { startTestServer, hasDatabase, skipMessage, type TestServer } from "../helpers/testServer.ts";
+import { register as registerUser } from "../helpers/client.ts";
+
+describe("verification mail to one address is capped across routes and accounts", { skip: hasDatabase() ? false : skipMessage() }, () => {
+  let server: TestServer;
+  before(async () => { server = await startTestServer(); });
+  after(async () => { if (server) await server.stop(); });
+
+  const post = (route: string, cookie: string, body: object) =>
+    fetch(`${server.url}/api/auth/${route}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify(body),
+    });
+
+  async function register(username: string, email: string) {
+    const res = await post("register", "", { username, password: "murlan-test-pw", email });
+    await res.text();
+    return { status: res.status, cookie: res.headers.get("set-cookie") ?? "" };
+  }
+
+  /** An account from before an email was asked for at signup, the only kind add-email serves. */
+  async function withoutEmail(username: string) {
+    const { user, cookie } = await registerUser(server, username);
+    await server.query("UPDATE users SET email = NULL WHERE id = $1", [user.id]);
+    return cookie;
+  }
+
+  // MURLAN_VERIFICATION_MAIL_RATE_LIMIT is 5 (tests/helpers/testServer.ts).
+  test("register, resend and add-email spend one budget, and another address keeps its own", async () => {
+    const victim = "one_mailbox@example.test";
+    const first = await register("mailbox_a", victim);
+    const second = await register("mailbox_b", victim.toUpperCase());
+    assert.deepEqual([first.status, second.status], [202, 202]);
+    const third = await withoutEmail("mailbox_c");
+    const fourth = await withoutEmail("mailbox_d");
+
+    assert.equal((await post("add-email", third, { email: victim })).status, 200);
+    assert.equal((await post("resend-verification", first.cookie, {})).status, 200);
+    assert.equal((await post("resend-verification", second.cookie, {})).status, 200);
+
+    for (const [route, cookie, body] of [
+      ["resend-verification", second.cookie, {}],
+      ["resend-verification", first.cookie, {}],
+      ["add-email", fourth, { email: victim }],
+      ["register", "", { username: "mailbox_e", password: "murlan-test-pw", email: victim }],
+    ] as const) {
+      const res = await post(route, cookie, body);
+      assert.equal(res.status, 429, `${route} mailed the address past its budget`);
+      assert.equal(((await res.json()) as { code: string }).code, "RATE_LIMITED");
+    }
+
+    assert.equal((await register("mailbox_f", "another_mailbox@example.test")).status, 202);
+    assert.equal((await post("add-email", fourth, { email: "mailbox_d2@example.test" })).status, 200);
+  });
+
+  test("a resend that mails nothing spends nothing", async () => {
+    const { cookie } = await register("mailbox_verified", "mailbox_verified@example.test");
+    await server.query("UPDATE users SET email_verified_at = now() WHERE username = 'mailbox_verified'");
+    for (let i = 0; i < 6; i++) assert.equal((await post("resend-verification", cookie, {})).status, 409);
+  });
+});
