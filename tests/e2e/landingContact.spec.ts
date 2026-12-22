@@ -23,9 +23,9 @@ const SOUND_SPY = `(() => {
     queueMicrotask(() => (used = null));
     return used;
   };
-  // Where a listener hears the slap: the first sample at half the file's peak.
+  // Where a listener hears the slap: the first sample at half the peak of the file's opening, as a fan of cards lands louder again later.
   const slapS = (buffer) => {
-    const pcm = buffer.getChannelData(0);
+    const pcm = buffer.getChannelData(0).subarray(0, 0.15 * buffer.sampleRate);
     const peak = pcm.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
     return pcm.findIndex((v) => Math.abs(v) >= peak / 2) / buffer.sampleRate;
   };
