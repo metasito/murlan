@@ -35,10 +35,15 @@ const SENT = locale['room.inviteSentA11yLabel'].replace('{{username}}', 'Besi');
 
 const BESI = [{ id: 'f1', username: 'Besi', lastSeen: null }];
 
+const PORTRAIT = { width: 390, height: 844 };
+
 /** The host alone in their lobby, with Besi online; `friends` answers the friends list once connected. */
-async function renderRoom(friends: HttpReply | typeof unreachable | (() => Promise<HttpReply>) = { body: BESI }) {
+async function renderRoom(
+  friends: HttpReply | typeof unreachable | (() => Promise<HttpReply>) = { body: BESI },
+  { window = PORTRAIT, onlineIds = ['f1'], joined = [] as string[] } = {}
+) {
   route('GET', '/api/friends', friends);
-  await setWindow({ width: 390, height: 844 });
+  await setWindow(window);
   const view = await renderApp(
     <>
       <BannerLog />
@@ -46,8 +51,9 @@ async function renderRoom(friends: HttpReply | typeof unreachable | (() => Promi
     </>,
     { user: { id: 'host', username: 'Ana' }, online: true, connected: true }
   );
-  await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host' }));
-  await view.socket().deliver('friend:online_list', { onlineIds: ['f1'] });
+  const players = ['host', ...joined].map((userId, seatIndex) => ({ seatIndex, userId, username: userId }));
+  await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', players }));
+  await view.socket().deliver('friend:online_list', { onlineIds });
   return view;
 }
 
@@ -110,6 +116,35 @@ describe('the invite panel waits for the server', () => {
     expect(view.queryByText(locale['room.noFriendsOnline'])).toBeNull();
     expect(view.getAllByLabelText(locale['common.loading']).length).toBeGreaterThan(0);
     await act(async () => answer({ body: BESI }));
+    await view.unmount();
+  });
+});
+
+describe('who the invite panel offers', () => {
+  const EIGHT = Array.from({ length: 8 }, (_, i) => ({ id: `f${i + 1}`, username: `Miku${i + 1}`, lastSeen: null }));
+
+  it.each([
+    ['portrait', PORTRAIT],
+    ['landscape', { width: 844, height: 390 }],
+  ])('every online friend who is not in the room, in %s', async (_name, window) => {
+    const online = EIGHT.slice(0, 7).map((f) => f.id);
+    const view = await renderRoom({ body: EIGHT }, { window, onlineIds: online, joined: ['f1'] });
+    const [before, after] = locale['room.inviteA11yLabel'].split('{{username}}');
+    const offered = view.getAllByLabelText(new RegExp(`^${before}Miku.*${after}$`)).map((row) => row.props.accessibilityLabel);
+    expect(offered).toEqual(EIGHT.slice(1, 7).map((f) => `${before}${f.username}${after}`));
+    await view.unmount();
+  });
+
+  it('says the online friends are all here, not that there are none', async () => {
+    const view = await renderRoom({ body: EIGHT }, { onlineIds: ['f1', 'f2'], joined: ['f1', 'f2'] });
+    expect(view.queryByText(locale['room.noFriendsOnline'])).toBeNull();
+    expect(view.getByText(locale['room.friendsAllHere'])).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('says none is online while the only friend in the room is offline', async () => {
+    const view = await renderRoom({ body: EIGHT }, { onlineIds: [], joined: ['f1'] });
+    expect(view.getByText(locale['room.noFriendsOnline'])).toBeTruthy();
     await view.unmount();
   });
 });

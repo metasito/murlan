@@ -874,6 +874,7 @@ export const en = {
   "room.requestNotDelivered": "That request did not reach the server. Check your connection and try again.",
   "room.inviteFriendsTitle": "Invite friends",
   "room.noFriendsOnline": "No friends online",
+  "room.friendsAllHere": "Your online friends are already in the room",
   "room.invite": "Invite",
   "room.inviteA11yLabel": "Invite {{username}}",
   "room.inviteSentA11yLabel": "Invite sent to {{username}}",
