@@ -142,8 +142,8 @@ export default function OnlineGameScreen() {
     [matchIsOver, t, leaveRoom]
   );
 
-  // Off only once the table is gone: leaveRoom clears `gameState` before the router replaces away,
-  // and a guard left on during that `router.replace` would hold the player here.
+  // Off only once the table is gone: leaveRoom clears `gameState` before the router leaves,
+  // and a guard left on during that `router.dismissTo` would hold the player here.
   useBackGuard(!!gameState, requestLeave);
 
   // No state yet: the first `game:state` is either still in flight or was never
@@ -162,7 +162,7 @@ export default function OnlineGameScreen() {
             onPress={() => {
               const exit = leaveNavigation({ roomId: room?.roomId ?? null, hasGame: false }, entrySource);
               leaveRoom();
-              if (exit) router.replace(exit.to);
+              if (exit) router[exit.kind](exit.to);
             }}
           />
         </View>

@@ -191,6 +191,12 @@ export function scorePillFades(open: number, board: number): { chip: number; pan
   return { chip: 1 - clamp01(open * 3), panel: clamp01((open - 0.3) / 0.5) };
 }
 
+/** A single round's pill, which has no closed face: in view only as it opens. */
+export function scorePillOpened(open: number, board: number): number {
+  "worklet";
+  return 1 - scorePillFades(open, board).chip;
+}
+
 /** The opaque floor under the plate's contents: in step with the panel, so the winner box never shows through it, and whole once the board stands. */
 export function scorePillFloor(open: number, board: number): number {
   "worklet";

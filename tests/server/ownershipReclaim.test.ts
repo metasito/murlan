@@ -742,6 +742,24 @@ test("a write that finds another claim's row gives the room up and unlocks it", 
   assert.equal(pg.sent(/pg_advisory_unlock/).length, 1, "the lock was kept on a room given up");
 });
 
+test("a write refused under a claim since released does not end the claim made after it", async (t) => {
+  useMemoryTableStores(t, { rows: [["own-reclaimed", {}]] });
+  const pg = fakePostgres(t);
+  const lost = openOwnership(t);
+  assert.equal(await claimRoom("own-reclaimed"), true);
+  assert.equal((await enterTable("own-reclaimed")).held, true);
+  const refused = Promise.withResolvers<boolean>();
+  const writing = writeAsOwner("own-reclaimed", () => refused.promise);
+  await releaseRoom("own-reclaimed");
+  assert.equal(await claimRoom("own-reclaimed"), true);
+
+  refused.resolve(false);
+  assert.equal(await writing, false);
+  assert.equal(ownsRoom("own-reclaimed"), true);
+  assert.deepEqual(lost, []);
+  assert.equal(pg.sent(/pg_advisory_unlock/).length, 1);
+});
+
 test("an entry that failed is tried again by the next", async (t) => {
   useMemoryTableStores(t, { rows: [["own-reentered", {}]] });
   fakePostgres(t);

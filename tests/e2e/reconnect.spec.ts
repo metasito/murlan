@@ -17,7 +17,11 @@ import { createRoom, fillWithBotsAndStart, goToOnlineLobby } from "./helpers/onl
 import { setDeviceOffline } from "./helpers/deviceNetwork";
 import { stage } from "./helpers/tableStage";
 import { sweepSizes } from "./helpers/tapTargets";
+import { settled } from "./helpers/settle";
 import { Reconnect } from "../../lib/tokens";
+import { en } from "../../locales/en";
+import { it } from "../../locales/it";
+import { sq } from "../../locales/sq";
 
 const RECONNECTING = "Riconnessione…";
 const LOST = "Connessione persa";
@@ -51,6 +55,60 @@ async function expectPlate(page: Page, words: string, want: (typeof PAINT)["lost
   const { paint, shadow } = (await read.jsonValue())!;
   expect.soft(paint, "the turn pill's paint").toEqual(want);
   expect.soft(shadow, "the turn pill casts no glow").toBe("none");
+}
+
+const KEY_SIZES = [
+  { width: 568, height: 320 },
+  { width: 667, height: 375 },
+  { width: 740, height: 360 },
+  { width: 844, height: 390 },
+  { width: 1440, height: 900 },
+];
+/** The least air each side of the retry key's word, border included. */
+const KEY_AIR = 4;
+
+/** The retry key holds its words in every language, set in turn on the one key the lost link draws. */
+async function expectRetryFits(page: Page) {
+  const was = page.viewportSize()!;
+  const failures: string[] = [];
+  for (const size of KEY_SIZES) {
+    await page.setViewportSize(size);
+    await settled(page, 2_000);
+    for (const words of [en, it, sq].map((l) => l["common.retry"])) {
+      const { key, lines, broken } = await page.getByTestId("btn-retry").evaluate((el, words) => {
+        const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
+        const own = text.nodeValue;
+        text.nodeValue = words;
+        const range = document.createRange();
+        const lines: Record<number, { left: number; right: number; top: number; bottom: number }> = {};
+        const broken: string[] = [];
+        for (const { 0: word, index } of words.matchAll(/\S+/g)) {
+          range.setStart(text, index);
+          range.setEnd(text, index + word.length);
+          const rects = [...range.getClientRects()];
+          if (rects.length > 1) broken.push(word);
+          for (const { left, right, top, bottom } of rects) {
+            const line = (lines[Math.round(top)] ??= { left, right, top, bottom });
+            line.right = right;
+          }
+        }
+        text.nodeValue = own;
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        return { key: { left, right, top, bottom }, lines: Object.values(lines), broken };
+      }, words);
+      const at = `"${words}" at ${size.width}x${size.height}`;
+      if (broken.length > 0) failures.push(`${at}: breaks inside ${broken.join(", ")}`);
+      for (const line of lines) {
+        const [left, right] = [line.left - key.left, key.right - line.right];
+        if (Math.min(left, right, line.top - key.top, key.bottom - line.bottom) < KEY_AIR || Math.abs(left - right) > 2) {
+          failures.push(`${at}: ${left.toFixed(1)} px left of it, ${right.toFixed(1)} right`);
+        }
+      }
+    }
+  }
+  expect(failures).toEqual([]);
+  await page.setViewportSize(was);
+  await settled(page, 2_000);
 }
 
 test("online — a dropped connection says so, and the table comes back", async ({
@@ -165,6 +223,7 @@ test("online — a dropped connection says so, and the table comes back", async 
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "on screen").toBe(true);
     const hand = (await page.getByTestId("hand-slot").boundingBox())!;
     expect(box.x + box.width <= hand.x || box.x >= hand.x + hand.width, "beside the hand, never over it").toBe(true);
+    await expectRetryFits(page);
     await expectPlate(page, LOST, PAINT.lost, 5_000);
 
     await setDeviceOffline(context, page, true);
