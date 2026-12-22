@@ -532,6 +532,30 @@ export async function assertRenamesApplied(pool: Pick<Pool, "query">): Promise<v
   }
 }
 
+/**
+ * Refuses a database whose ids predate `uuid`. Nothing here can retype them, and a table left as it
+ * is boots, then fails the first query comparing its ids with a uuid.
+ */
+async function assertIdsAreUuid(db: Pick<Pool, "query">): Promise<void> {
+  const declared = Object.values(schema)
+    .filter((v) => is(v, PgTable))
+    .map((table) => getTableConfig(table as PgTable<any>))
+    .flatMap((cfg) => cfg.columns.filter((c) => c.getSQLType() === "uuid").map((c) => `${cfg.name}.${c.name}`));
+  const { rows } = await db.query<{ table: string; column: string }>(
+    `SELECT table_name AS "table", column_name AS "column" FROM information_schema.columns
+      WHERE table_schema = current_schema() AND data_type <> 'uuid' AND table_name || '.' || column_name = ANY($1)
+      LIMIT 1`,
+    [declared]
+  );
+  const [old] = rows;
+  if (!old) return;
+  throw new Error(
+    `Database out of date: "${old.table}"."${old.column}" is not uuid, and ensureSchema() is additive — it cannot ` +
+      `retype it. Recreate the database: \`node scripts/dev-stack.mjs down\` then \`up\` in development, or ` +
+      `docs/DEPLOY-RUNBOOK.md § "A database from before uuid ids" to keep its rows.`
+  );
+}
+
 async function readCatalog(db: Pick<Pool, "query">): Promise<SchemaCatalog> {
   const { rows } = await db.query<{ kind: "column" | "index" | "invalid_index"; name: string }>(
     `SELECT 'column' AS kind, table_name || '.' || column_name AS name
@@ -599,6 +623,7 @@ const CONCURRENT_INDEX = /^(?:CREATE (?:UNIQUE )?|DROP )INDEX CONCURRENTLY /;
 export async function applySchema(db: Pick<Pool, "query">): Promise<void> {
   await lockSchema(db);
   await assertRenamesApplied(db);
+  await assertIdsAreUuid(db);
   const statements = schemaStatements(await readCatalog(db));
   let waitingOutSnapshots = false;
   for (const statement of statements) {
