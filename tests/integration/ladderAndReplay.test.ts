@@ -142,14 +142,6 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
             "game:over announces the standing the ladder then writes"
           );
         }
-
-        // The bot seat carries a synthetic `bot:<seat>` id with no users row, so
-        // a write for it would violate the foreign key rather than fail quietly.
-        // Both human rows above have landed, so the write has had its chance.
-        const botRows = await server.query(
-          "SELECT 1 FROM user_ratings WHERE user_id LIKE 'bot:%'"
-        );
-        assert.equal(botRows.length, 0, "a bot seat must never reach the ladder");
       } finally {
         alice.socket.close();
         bob.socket.close();

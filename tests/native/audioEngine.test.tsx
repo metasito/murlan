@@ -2,9 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals
 import { AppState } from 'react-native';
 import * as nativeEngine from '@/lib/device/audioEngine';
 import * as webEngine from '@/lib/device/audioEngine.web';
-import { SOUND_FILES } from '@/lib/device/soundAssets';
+import { SOUNDS, SOUND_FILES } from '@/lib/device/soundAssets';
 import type { TrackId } from '@/lib/device/musicTracks';
-import { api, appStateHandler, ctxTime, effects, fileOf, loops, settle, soundOf, startsOf, voiceGain } from './helpers/feedback';
+import { api, appStateHandler, ctxTime, effects, fileOf, gainAt, hitAt, loops, settle, slideThenHit, soundOf, startsOf, voiceGain } from './helpers/feedback';
 
 // The app ships two tracks and keeps two decoded; eviction needs a third.
 jest.mock('@/lib/device/musicTracks', () => {
@@ -76,6 +76,68 @@ describe('the audio engine', () => {
     engine.play('select', { at: now - 100 });
     expect(startsOf('bomb')).toEqual([expect.closeTo(ctxTime(now + 300 - 8 - 2.5), 3)]);
     expect(startsOf('select')).toEqual([expect.closeTo(ctxTime(now), 3)]);
+  }));
+
+  describe('given a file whose hit is behind silence and a slide', () => {
+    const ONSET = 0.051;
+    const HIT = 0.112;
+    const play = (run: (engine: typeof nativeEngine) => Promise<void>) =>
+      isolated(async (engine) => {
+        api().pcm = () => slideThenHit(ONSET, HIT);
+        await engine.startAudio();
+        await run(engine);
+      });
+
+    it('a scheduled play lands its hit on the time given, from the start of its sound', play(async (engine) => {
+      const at = performance.now() + 300;
+      engine.play('bomb', { at, bus: 'sting' });
+      const [s] = effects();
+      expect(s.offset).toBeCloseTo(ONSET, 3);
+      expect(hitAt(s, HIT)).toBeCloseTo(ctxTime(at - 8 - 2.5), 3);
+    }));
+
+    it('one with less time than its slide starts at once, part-way in, and still lands on time', play(async (engine) => {
+      const at = performance.now() + 40;
+      engine.play('bomb', { at, bus: 'sting' });
+      const [s] = effects();
+      expect(s.startedAt).toBeCloseTo(ctxTime(performance.now()), 3);
+      expect(s.offset!).toBeGreaterThan(ONSET);
+      expect(hitAt(s, HIT)).toBeCloseTo(ctxTime(at - 8 - 2.5), 3);
+    }));
+
+    it('one timed for now starts on its hit, and one with no time plays whole from its onset', play(async (engine) => {
+      engine.play('bomb', { at: performance.now() });
+      engine.play('bomb');
+      expect(effects().map((s) => s.offset)).toEqual([expect.closeTo(HIT, 3), expect.closeTo(ONSET, 3)]);
+      expect(effects().map((s) => s.startedAt)).toEqual([0, 0].map(() => expect.closeTo(ctxTime(performance.now()), 3)));
+    }));
+
+    it("measures a sound's length from its hit", play(async (engine) => {
+      expect(engine.durationMs('bomb')).toBeCloseTo(1000 - HIT * 1000, 0);
+    }));
+  });
+
+  it('a sound that swells rather than hits is timed by its onset', isolated(async (engine) => {
+    api().pcm = () => slideThenHit(0.02, 0.4);
+    await engine.startAudio();
+    const at = performance.now() + 300;
+    engine.play('exchange', { at });
+    const [s] = effects();
+    expect(hitAt(s, 0.02)).toBeCloseTo(ctxTime(at - 8 - 2.5), 3);
+  }));
+
+  it('a play given an end fades there and stops within 300 ms of it; one that ends sooner is left alone', isolated(async (engine) => {
+    await engine.startAudio();
+    const now = performance.now();
+    engine.play('bomb', { at: now + 100, until: now + 500 });
+    engine.play('turn', { at: now + 100, until: now + 5000 });
+    const [cut, whole] = effects();
+    const end = ctxTime(now + 500 - 8 - 2.5);
+    expect(gainAt(cut.outputs[0], end - 0.01)).toBe(1);
+    expect(gainAt(cut.outputs[0], end + 0.2)).toBeLessThan(0.05);
+    expect(cut.stoppedAt! - end).toBeGreaterThan(0.2);
+    expect(cut.stoppedAt! - end).toBeLessThanOrEqual(0.3);
+    expect([whole.stoppedAt, gainAt(whole.outputs[0], end + 1)]).toEqual([undefined, 1]);
   }));
 
   it("frees a played effect's buffer and gain at the next play", isolated(async (engine) => {
@@ -183,8 +245,8 @@ describe('the audio engine', () => {
     expect(Math.max(...rates)).toBeLessThanOrEqual(1.04 + 1e-9);
     expect(new Set(rates).size).toBeGreaterThan(1);
     for (const n of rejects) {
-      expect(voiceGain(n)).toBeGreaterThanOrEqual(0.7 * 0.92 - 1e-9);
-      expect(voiceGain(n)).toBeLessThanOrEqual(0.7 * 1.08 + 1e-9);
+      expect(voiceGain(n)).toBeGreaterThanOrEqual(SOUNDS.reject.gain * 0.92 - 1e-9);
+      expect(voiceGain(n)).toBeLessThanOrEqual(SOUNDS.reject.gain * 1.08 + 1e-9);
     }
     expect(new Set(effects().filter((n) => soundOf(n) === 'bomb').map((n) => n.playbackRate.value))).toEqual(new Set([1]));
     const [deselect] = effects().filter((n) => soundOf(n) === 'deselect');
@@ -213,18 +275,18 @@ describe('the audio engine', () => {
     const t = ctxTime(performance.now());
     engine.music('hand');
     const [menu, hand] = loops();
-    expect(menu.outputs[0].gain.events.slice(2)).toEqual([
-      { kind: 'hold', value: NaN, time: expect.closeTo(t, 3) },
-      { kind: 'ramp', value: 0, time: expect.closeTo(t + 0.6, 3) },
-    ]);
+    const heard = (ms: number) => [menu, hand].map((n) => gainAt(n.outputs[0], t + ms / 1000));
+    expect(heard(0)).toEqual([expect.closeTo(1, 2), 0]);
+    const [falling, rising] = heard(100);
+    for (const g of [falling, rising]) {
+      expect(g).toBeGreaterThan(0.05);
+      expect(g).toBeLessThan(0.95);
+    }
+    expect(heard(599)).toEqual([expect.closeTo(0, 1), expect.closeTo(1, 1)]);
     expect(menu.stoppedAt).toBeCloseTo(t + 0.6, 3);
-    expect(hand.outputs[0].gain.events).toEqual([
-      { kind: 'set', value: 0, time: expect.closeTo(t, 3) },
-      { kind: 'ramp', value: 1, time: expect.closeTo(t + 0.6, 3) },
-    ]);
   }));
 
-  it('a second switch mid-fade holds the first fade where it is, and retired decks are freed once faded', isolated(async (engine) => {
+  it('a second switch mid-fade fades on from where the first had got to, and retired decks are freed once faded', isolated(async (engine) => {
     await engine.startAudio();
     engine.music('menu');
     await settle(1000);
@@ -233,15 +295,25 @@ describe('the audio engine', () => {
     const t2 = ctxTime(performance.now());
     engine.music('menu');
     const [menu, hand] = loops();
-    expect(hand.outputs[0].gain.events.slice(2)).toEqual([
-      { kind: 'hold', value: NaN, time: expect.closeTo(t2, 3) },
-      { kind: 'ramp', value: 0, time: expect.closeTo(t2 + 0.6, 3) },
-    ]);
+    const reached = gainAt(hand.outputs[0], t2);
+    expect(reached).toBeGreaterThan(0.5);
+    expect(reached).toBeLessThan(0.95);
+    expect(gainAt(hand.outputs[0], t2 + 0.01)).toBeLessThan(reached);
+    expect(gainAt(hand.outputs[0], t2 + 0.01)).toBeGreaterThan(reached * 0.8);
+    expect(gainAt(hand.outputs[0], t2 + 0.59)).toBeLessThan(0.05);
     await settle(1000);
     const [menuGain, handGain] = [menu.outputs[0], hand.outputs[0]];
     engine.music('hand');
     expect([menuGain.disconnected, handGain.disconnected]).toEqual([true, true]);
     expect([menu.buffer, hand.buffer]).toEqual([null, null]);
+  }));
+
+  it('a track replaced before it was due to start is never heard', isolated(async (engine) => {
+    await engine.startAudio();
+    const at = performance.now() + 500;
+    engine.music('menu', { at });
+    engine.music('hand', { at });
+    expect(loops().map(fileOf)).toEqual(['hand']);
   }));
 
   it('a context that does not run after the app returns is rebuilt, and the wanted track restarts in it', isolated(async (engine) => {

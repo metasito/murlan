@@ -78,6 +78,112 @@ Expected: `{"status":"ok","db":"connected","redis":"connected", ...}` from `/hea
 (`server/http/health.ts`), and the boot log shows no thrown error. `/health` answers 200 once the
 server has booted whether or not Postgres answers it, so read `db` in the body, not the status.
 
+## Moving Postgres to a new major
+
+The major is `deploy/runtime.json`'s `postgres`; every image pin, CI's client and this machine's
+`pg_dump` follow it. A dump loads into the same major or a newer one, never an older one, and
+`pg_dump` refuses a server newer than itself, so the client moves first.
+
+1 — Move the pins in one pull request: `postgres` and `postgresImage` in `deploy/runtime.json`,
+`IMAGE` in `scripts/dev-stack.mjs`, and the service image in `soak.yml` and `mutation.yml`. `ci.yml`
+reads its image and its client from the manifest. `postgresImage.test.ts` fails until all of them
+agree, and CI runs the integration suites on the new major. Read the new release's incompatibilities
+first.
+
+2 — Rehearse, days before, against a copy:
+
+```bash
+pg_dump --version                                  # the TARGET major
+DATABASE_URL="$OLD_DATABASE_URL" npm run db:backup
+psql --single-transaction -v ON_ERROR_STOP=1 -f backups/murlan-<timestamp>.sql "$NEW_DATABASE_URL"
+```
+
+Then boot the built server against the copy as § Before a destructive schema change step 5 does,
+with `DATABASE_URL="$NEW_DATABASE_URL"`: `ensureSchema()` must find nothing to change and `/health`
+must say `"db":"connected"`. Time the dump and the restore: together they are the maintenance window.
+
+3 — Check that `session` came across. The dump is the whole database, so it carries the table; it is
+absent from `shared/schema.ts`, so a dump built from a list of tables would not:
+
+```bash
+psql "$NEW_DATABASE_URL" -c "SELECT count(*) FROM session;"
+```
+
+`ensureSchema()` creates it empty when it is missing, which signs every account out. Never drop it
+under a running server.
+
+4 — The window. Announce it, then stop every instance: a write that lands after the dump is lost.
+Take the final dump, restore it into a **new, empty** database of the new major, and run
+`psql "$NEW_DATABASE_URL" -c "ANALYZE;"`, since a restored database has no planner statistics.
+
+5 — Point `DATABASE_URL` at the new database and start **one** instance. Check `/health`,
+`SELECT version()`, a login with an account that existed before, one replay, and
+`pg_connection_headroom` at 0 or above on `/metrics`. Then start the rest.
+
+6 — Keep the old database running, untouched, until the new one has served a full day. Rolling back is
+stopping every instance and pointing `DATABASE_URL` back at it: whatever was written since the move
+is lost, and no dump of the new major will load into it. A server whose code needs the new major
+(below) goes back to its previous build in the same step.
+
+**In place, with `pg_upgrade`** — a host's own upgrade button, or a server we run. Postgres 18 and
+later create clusters with data checksums on, and `pg_upgrade` refuses two clusters that disagree:
+when `SHOW data_checksums` on the old one says `off`, create the new one with
+`initdb --no-data-checksums`, or turn them on first with `pg_checksums --enable` while the old one is
+stopped. There is no old database left to go back to, so take and rehearse the dump all the same.
+
+**What needs 19:** the app and admin pools connect with `transaction_timeout`
+(`server/store/pool.ts`), which Postgres 16 and older refuse at connect. The server does not boot
+against them.
+
+## A database from before uuid ids
+
+Every id is a native `uuid`. A database created while ids were `varchar`, and any dump of one, holds
+the old column types, and `ensureSchema()` refuses to start on it: it names the first such column.
+In development nothing is worth keeping: `node scripts/dev-stack.mjs down`, then `up`.
+
+To keep the rows, move the data and not the schema. The ids are already uuids in text, so they load
+as they are. Stop every instance first.
+
+1. Create an empty database and start one instance of the new build against it, so `ensureSchema()`
+   makes the tables. Stop it once `/health` says `"db":"connected"`.
+2. Copy the rows:
+
+```bash
+pg_dump --data-only --no-owner --file=data.sql "$OLD_DATABASE_URL"
+psql --single-transaction -v ON_ERROR_STOP=1 -f data.sql "$NEW_DATABASE_URL"
+psql "$NEW_DATABASE_URL" -c "ANALYZE;"
+```
+
+3. Compare `SELECT count(*) FROM users;` on both, then point `DATABASE_URL` at the new one.
+
+Keep the old database untouched until the new one has proved itself: going back means the old build and
+the old `DATABASE_URL` together, and loses what was played since.
+
+`data.sql` holds every account: delete it afterwards. A backup taken before the change is restored the
+same way: into a scratch database first, then these steps from there.
+
+## Bloat
+
+Every move rewrites its table's `active_games` row, so dead rows are normal and autovacuum clears
+them. Look when the table is large for the few live rows it holds:
+
+```bash
+psql "$DATABASE_URL" -c "SELECT relname, n_live_tup, n_dead_tup, last_autovacuum,
+  pg_size_pretty(pg_total_relation_size(relid)) AS size
+  FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 10;"
+```
+
+When `n_dead_tup` stays far above `n_live_tup` across several autovacuums, or `size` never comes
+back down, rewrite the table while the server runs:
+
+```bash
+psql "$DATABASE_URL" -c "REPACK (CONCURRENTLY) active_games;"
+```
+
+It holds an exclusive lock only for the final swap, needs free disk for a second copy, a free
+replication slot (`max_repack_replication_slots`) and `wal_level` at `replica` or above. Never
+`VACUUM FULL` or a plain `REPACK` under a running server: both lock the table for the whole rewrite.
+
 ## Rolling back
 
 **The database** — a change applied by `npm run db:push` is *not* undone by reverting the
@@ -105,7 +211,7 @@ until they reset.
 The server refuses to boot without these (`server/http/bootEnv.ts`):
 
 - `DATABASE_URL` — in production it must carry an `sslmode` (`?sslmode=require`;
-  `sslmode=disable` is an explicit opt-out)
+  `sslmode=disable` is an explicit opt-out). The major is `deploy/runtime.json`'s `postgres`
 - `REDIS_URL` — Valkey 9.1 or newer with `maxmemory-policy noeviction` (`deploy/runtime.json`'s
   `keyValue`); `rediss://` for TLS. A host-supplied ACL user must be allowed `DELIFEQ`, `SET … IFEQ`,
   `XADD`, `INFO` and `EVALSHA`. After provisioning, record the store's `INFO server` and check

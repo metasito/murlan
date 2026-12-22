@@ -9,6 +9,7 @@ were blocked (403 / DNS). First-hand sources used instead: `hub.docker.com/v2` (
 `archive.ubuntu.com`, and `raw.githubusercontent.com` for **the PostgreSQL source tree itself**
 (`REL_19_STABLE`, `REL_18_STABLE`, `REL_17_STABLE`: release-notes SGML, `gram.y`, `pg_proc.dat`,
 `guc_parameters.dat`, `errcodes.txt`). That is the official release notes in source form, not a blog.
+Measured on the GA image afterwards: `postgres-19-measured.md`.
 Caveat: the 19 notes in the tree are headed `AS OF 2026-10-09`, so items changed after that date
 (including between RC1 and GA) are **[unverified]**.
 

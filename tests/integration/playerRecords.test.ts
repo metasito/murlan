@@ -11,6 +11,7 @@ import { placementPoints } from "../../lib/game/gameEngine.ts";
 import { PROVISIONAL_ROUNDS, START_RATING, seasonKey, seedRating } from "../../lib/game/rating.ts";
 import type { GameResult } from "../../lib/achievements.ts";
 import { now } from "../../server/http/clock.ts";
+import { idFor } from "../helpers/idFor.ts";
 
 const SEASON_DAY = new Date("2031-05-15T12:00:00Z");
 const SEASON = seasonKey(SEASON_DAY);
@@ -199,7 +200,7 @@ describe("player records read back", { skip: hasDatabase() ? false : skipMessage
 
   test("an all-bot table stores no replay", async () => {
     await recordRound([], "free_for_all", new Date(now()), {
-      roomId: "room-all-bots",
+      roomId: idFor("room-all-bots"),
       seats: [
         { seatIndex: 0, userId: null, vacatedBy: null, name: "Bot 1" },
         { seatIndex: 1, userId: null, vacatedBy: null, name: "Bot 2" },
@@ -207,14 +208,14 @@ describe("player records read back", { skip: hasDatabase() ? false : skipMessage
       moves: [{ seat: 0, combo: null, handCounts: [3, 4] }],
     });
 
-    assert.deepEqual(await server.query("SELECT 1 FROM round_replays WHERE room_id = 'room-all-bots'"), []);
+    assert.deepEqual(await server.query("SELECT 1 FROM round_replays WHERE room_id = $1", [idFor("room-all-bots")]), []);
   });
 
   test("a replay read back names its seats as they are called now", async () => {
     const player = await user("replay_before");
     const finishedAt = new Date(now());
     await recordRound([], "free_for_all", finishedAt, {
-      roomId: "room-replay-read",
+      roomId: idFor("room-replay-read"),
       seats: [
         { seatIndex: 0, userId: player, vacatedBy: null, name: "replay_before" },
         { seatIndex: 1, userId: null, vacatedBy: null, name: "Bot 2" },
@@ -223,7 +224,8 @@ describe("player records read back", { skip: hasDatabase() ? false : skipMessage
       finishingOrder: ["player_0", "player_1"],
     });
     const [{ id }] = await server.query<{ id: string }>(
-      "SELECT id FROM round_replays WHERE room_id = 'room-replay-read'"
+      "SELECT id FROM round_replays WHERE room_id = $1",
+      [idFor("room-replay-read")]
     );
     await server.query("UPDATE users SET username = 'replay_after' WHERE id = $1", [player]);
 

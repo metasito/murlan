@@ -17,11 +17,13 @@ const APP_CONNECT_TIMEOUT_MS = 5_000;
 /** The longest a query on the app pool can take before it settles: the wait for a connection, then the query. */
 export const APP_QUERY_BOUND_MS = APP_CONNECT_TIMEOUT_MS + QUERY_TIMEOUT_MS;
 
-type Settings = Omit<ClientConfig, "connectionString" | "application_name">;
+type Settings = Omit<ClientConfig, "connectionString" | "application_name" | "options">;
 
-type Profile =
+/** `transactionTimeoutMs`: the longest a whole transaction may last, statements and the gaps between them. */
+type Profile = { transactionTimeoutMs?: number } & (
   | { kind: "pool"; max: number; settings: Settings & Omit<PoolConfig, "connectionString" | "application_name" | "max"> }
-  | { kind: "client"; settings: Settings };
+  | { kind: "client"; settings: Settings }
+);
 
 /**
  * Every use this server makes of Postgres, and how its connections are configured. A profile's
@@ -32,6 +34,7 @@ const PROFILES = {
   app: {
     kind: "pool",
     max: 10,
+    transactionTimeoutMs: 15_000,
     settings: {
       connectionTimeoutMillis: APP_CONNECT_TIMEOUT_MS,
       idleTimeoutMillis: 30_000,
@@ -39,12 +42,14 @@ const PROFILES = {
       query_timeout: QUERY_TIMEOUT_MS,
     },
   },
+  // No transaction bound: its session holds the table locks for as long as the process lives.
   // Bounded, so a half-open socket fails the heartbeat rather than hanging it, and a server that
   // accepts and never answers fails the connect every claim waits on.
   ownership: { kind: "client", settings: { connectionTimeoutMillis: 3_000, query_timeout: 5_000, statement_timeout: 5_000 } },
   admin: {
     kind: "pool",
     max: 2,
+    transactionTimeoutMs: 35_000,
     settings: {
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 30_000,
@@ -52,6 +57,7 @@ const PROFILES = {
       query_timeout: 30_000,
     },
   },
+  // No transaction bound: `CREATE INDEX CONCURRENTLY` runs as long as the table is big.
   ddl: {
     kind: "client",
     settings: { connectionTimeoutMillis: 5_000, query_timeout: 0, statement_timeout: 0, lock_timeout: 3_000 },
@@ -96,6 +102,19 @@ export function connectionsPerInstance(): number {
   return Object.values(PROFILES).reduce((sum, p: Profile) => sum + (p.kind === "pool" ? p.max : 1), 0);
 }
 
+/**
+ * The URL and startup options a profile connects with. `pg` sends `transaction_timeout` only through
+ * `options`, and a URL's own `options` replaces the config's whole, so with one the bound joins it there.
+ */
+function connection(profile: ProfileName): Pick<ClientConfig, "connectionString" | "options"> {
+  const url = process.env.DATABASE_URL;
+  const { transactionTimeoutMs }: Profile = PROFILES[profile];
+  if (transactionTimeoutMs === undefined) return { connectionString: url };
+  const bound = `-c transaction_timeout=${transactionTimeoutMs}`;
+  const joined = url?.replace(/([?&]options=)/, `$1${encodeURI(bound)}%20`);
+  return joined === url ? { connectionString: url, options: bound } : { connectionString: joined };
+}
+
 const opened = new Map<Pool, string>();
 
 /** What each pool still open holds and queues, summed by pool name. */
@@ -127,7 +146,7 @@ export function createPool(
     ...settings,
     ...overrides,
     application_name: applicationName(profile),
-    connectionString: process.env.DATABASE_URL,
+    ...connection(profile),
   });
   // Every client error is logged below; this only absorbs pg-pool's re-emit for an idle one.
   pool.on("error", () => {});
@@ -145,7 +164,7 @@ export function createClient(profile: ClientProfile, onError: (err: Error) => vo
     ...EVERY_CONNECTION,
     ...PROFILES[profile].settings,
     application_name: applicationName(profile),
-    connectionString: process.env.DATABASE_URL,
+    ...connection(profile),
   });
   client.on("error", onError);
   return client;

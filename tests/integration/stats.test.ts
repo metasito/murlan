@@ -12,6 +12,7 @@ import { eventually, connectAs, waitFor, register } from "../helpers/client.ts";
 import { playRoundOut } from "../helpers/gameDriver.ts";
 import { waitForDeal } from "../helpers/table.ts";
 import { whileUserLocked } from "../helpers/userLock.ts";
+import { deleteUser } from "../../server/http/deleteAccount.ts";
 import { getRoundHistoryView } from "../../server/http/roundHistoryView.ts";
 import { getUserAchievements, MAX_HISTORY_ROWS_PER_USER } from "../../server/game/stats.ts";
 import { recordRound } from "../helpers/recordRound.ts";
@@ -78,20 +79,6 @@ describe("stats persistence (Task 8)", { skip: hasDatabase() ? false : skipMessa
           "placement must be within the seated player count"
         );
       }
-
-      // Bot seats (synthetic `bot:<seat>` ids) must never reach either
-      // table — they have no `users` row, so a write for them would violate
-      // the foreign key. No polling needed here: both humans' rows above
-      // have already landed, so the fire-and-forget write has had its chance.
-      const botStats = await server.query(
-        "SELECT 1 FROM user_stats WHERE user_id LIKE 'bot:%'"
-      );
-      assert.equal(botStats.length, 0, "no bot seat should ever appear in user_stats");
-
-      const botHistory = await server.query(
-        "SELECT 1 FROM round_history WHERE user_id LIKE 'bot:%'"
-      );
-      assert.equal(botHistory.length, 0, "no bot seat should ever appear in round_history");
     } finally {
       alice.socket.close();
       bob.socket.close();
@@ -202,7 +189,7 @@ describe("stats persistence (Task 8)", { skip: hasDatabase() ? false : skipMessa
       [user.id, JSON.stringify([gone.id])]
     );
     assert.deepEqual((await getRoundHistoryView(user.id))[0]!.participants, [{ name: gone.username, bot: false, userId: gone.id }]);
-    await server.query(`DELETE FROM users WHERE id = $1`, [gone.id]);
+    await deleteUser(gone.id);
     assert.deepEqual((await getRoundHistoryView(user.id))[0]!.participants, [{ name: null, bot: false, userId: null }]);
   });
 
@@ -408,8 +395,7 @@ describe("stats persistence (Task 8)", { skip: hasDatabase() ? false : skipMessa
     const gameMode: GameMode = "free_for_all";
 
     // A bot seat riding along in the same batch every time: skipped
-    // entirely, or this would throw a foreign-key violation (bot:0 has no
-    // users row) and the loop below would never complete.
+    // entirely, or this would throw (`bot:0` is no uuid) and the loop below would never complete.
     const botResult: GameResult = { ...result, userId: "bot:0" };
 
     // 52 separate hands for the same user — well past the 50-row cap, and
@@ -426,11 +412,6 @@ describe("stats persistence (Task 8)", { skip: hasDatabase() ? false : skipMessa
         new Date(firstFinishedAt + i * 60_000)
       );
     }
-
-    const botRows = await server.query(
-      "SELECT 1 FROM round_history WHERE user_id = 'bot:0' UNION SELECT 1 FROM user_stats WHERE user_id = 'bot:0'"
-    );
-    assert.equal(botRows.length, 0, "the bot seat riding along in the batch must never be written");
 
     const statsRes = await server.query(
       "SELECT rounds_played, rounds_won, current_streak, best_streak FROM user_stats WHERE user_id = $1",

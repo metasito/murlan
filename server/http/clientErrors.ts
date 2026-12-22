@@ -79,7 +79,7 @@ const queueClientError = telemetryBatch<ClientErrorRow>({
       (user_id, occurred_at, app_version, platform, screen, message, stack, context, fingerprint)
     SELECT u.id, t.occurred_at, t.app_version, t.platform, t.screen, t.message, t.stack, t.context, t.fingerprint
     FROM unnest(
-      $1::text[], $2::timestamptz[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::jsonb[], $9::text[]
+      $1::uuid[], $2::timestamptz[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::jsonb[], $9::text[]
     ) AS t(user_id, occurred_at, app_version, platform, screen, message, stack, context, fingerprint)
     LEFT JOIN users u ON u.id = t.user_id
     WHERE t.user_id IS NULL OR u.id IS NOT NULL`,
