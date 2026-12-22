@@ -93,6 +93,8 @@ function literalsIn(node: ts.Node, sourceFile: ts.SourceFile): string[] {
 function isZodChain(node: ts.Expression): boolean {
   let current: ts.Expression = node;
   for (;;) {
+    // `text()` is shared/text.ts's own chain root, and only when called.
+    if (ts.isCallExpression(current) && ts.isIdentifier(current.expression) && current.expression.text === "text") return true;
     if (ts.isCallExpression(current)) current = current.expression;
     else if (ts.isPropertyAccessExpression(current)) current = current.expression;
     else return ts.isIdentifier(current) && current.text === "z";

@@ -7,6 +7,7 @@ import { friendStore } from "../../store/friendStore.ts";
 import { friendRequestRow, friendRow } from "../../store/friendRows.ts";
 import { userStore } from "../../store/userStore.ts";
 import { friendships, type BlockRefusal, type FriendRequestRefusal } from "../../socket/friendships.ts";
+import { readLimiter } from "./readLimiter.ts";
 import { payload } from "../../shared/payload.ts";
 
 const BLOCK_REFUSAL_STATUS = {
@@ -50,19 +51,19 @@ function sendFriendshipResult(res: Response, result: { ok: true } | { ok: false;
 }
 
 export function mountFriends(app: Express): void {
-  onSignedIn(app, "GET /api/friends", async (_req, res, userId) => {
+  onSignedIn(app, "GET /api/friends", readLimiter, async (_req, res, userId) => {
     const friends = await friendStore.getFriends(userId);
     res.json(friends.map((f) => friendRow(f.friend)));
   });
 
-  onSignedIn(app, "GET /api/friends/requests", async (_req, res, userId) => {
+  onSignedIn(app, "GET /api/friends/requests", readLimiter, async (_req, res, userId) => {
     const requests = await friendStore.getPendingFriendRequests(userId);
     res.json(requests.map((r) => friendRequestRow(r, r.requester)));
   });
 
   // The invites a socket would have announced. This is the half that survives
   // the recipient being away — the emit and the push are both "look now".
-  onSignedIn(app, "GET /api/friends/invites", async (_req, res, userId) => {
+  onSignedIn(app, "GET /api/friends/invites", readLimiter, async (_req, res, userId) => {
     res.json(await friendStore.getGameInvites(userId));
   });
 
@@ -75,7 +76,7 @@ export function mountFriends(app: Express): void {
     res.json(await friendships.decline(userId, roomCode.data));
   });
 
-  onSignedIn(app, "GET /api/users/search", validateQuery(UserSearchQuery, "INVALID_USERNAME"), async (req, res, userId) => {
+  onSignedIn(app, "GET /api/users/search", readLimiter, validateQuery(UserSearchQuery, "INVALID_USERNAME"), async (req, res, userId) => {
     const found = await userStore.getUserByUsername(req.query.username);
     if (!found || found.id === userId || (await friendships.hidden(userId, found.id))) {
       res.status(404).json({ ...payload("USER_NOT_FOUND") });
@@ -84,7 +85,7 @@ export function mountFriends(app: Express): void {
     res.json({ id: found.id, username: found.username });
   });
 
-  onSignedIn(app, "GET /api/friends/sent", async (_req, res, userId) => {
+  onSignedIn(app, "GET /api/friends/sent", readLimiter, async (_req, res, userId) => {
     const sent = await friendStore.getSentFriendRequests(userId);
     res.json(sent.map((r) => friendRequestRow(r, r.recipient)));
   });
@@ -124,7 +125,7 @@ export function mountFriends(app: Express): void {
     res.json(await friendships.remove(userId, friendUserId));
   });
 
-  onSignedIn(app, "GET /api/blocks", async (_req, res, userId) => {
+  onSignedIn(app, "GET /api/blocks", readLimiter, async (_req, res, userId) => {
     res.json(await friendStore.getBlocked(userId));
   });
 

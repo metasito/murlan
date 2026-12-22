@@ -1,5 +1,4 @@
-import type { Express, Request, Response } from "express";
-import bcrypt from "bcryptjs";
+import type { Express, Request, RequestHandler, Response } from "express";
 import type { User } from "../../../shared/schema.ts";
 import {
   AddEmailSchema,
@@ -15,7 +14,8 @@ import { routeLimiter } from "../rateLimit.ts";
 import { on, onSignedIn } from "../mount.ts";
 import { validate } from "../validate.ts";
 import { loadUser } from "../access.ts";
-import { hashPassword, sessionUser, signIn, SignInError } from "../accountSession.ts";
+import { sessionUser, signIn, SignInError } from "../accountSession.ts";
+import { hashPassword, spendVerifyCost, verifyPassword } from "../passwordHash.ts";
 import { mailLocale, sendPasswordResetEmail, sendVerificationEmail } from "../accountMail.ts";
 import { deleteUser } from "../deleteAccount.ts";
 import { logger } from "../../shared/logger.ts";
@@ -56,44 +56,53 @@ export const authLimiter = routeLimiter({
   message: payload("AUTH_RATE_LIMITED"),
 });
 
-// Never a real user's hash — exists only so the limiter below can spend
-// bcrypt.compare's cost without a real password to check. Sync and at
-// module scope: it runs once, at startup, not on any request path.
-const LOGIN_LIMIT_DECOY_HASH = bcrypt.hashSync("murlan-rate-limit-timing-decoy", 10);
+/**
+ * What both login limiters answer on trip: byte-for-byte the wrong-password
+ * response below, including its timing. Skipping straight to a 401 would
+ * return faster than a real password check does, and that gap is itself an
+ * oracle — a request that comes back suspiciously fast is one this account's
+ * password was never checked against, which tells an attacker they've already
+ * exhausted the account's real guesses. See #41's PR description for the
+ * measurement.
+ */
+const refuseLikeWrongPassword = async (_req: Request, res: Response) => {
+  await spendVerifyCost();
+  res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
+};
 
 /**
- * Per-account login attempts (#41), on top of `authLimiter`'s per-IP ceiling
- * shared with register. Keyed on the same normalized username
- * userStore.getUserByUsername looks up by, so case doesn't fork one account
- * into two budgets.
- *
- * Judged by the larger of the cluster's count and this instance's, so it
- * holds across instances and through a deploy: see routeLimiter's store.
+ * Login attempts at one account from one address (#41), on top of
+ * `authLimiter`'s per-IP ceiling shared with register. The address is in the
+ * key so that a stranger's wrong guesses cannot lock the player out: the
+ * player's own address has its own budget.
  *
  * skipSuccessfulRequests: a correct login must never spend down the budget a
  * wrong one does — otherwise a user who logs in from several devices a day
  * could lock themselves out with no failed attempt in sight.
- *
- * The response on trip is deliberately not express-rate-limit's default: it
- * has to be byte-for-byte the wrong-password response below, including its
- * timing. Skipping straight to a 401 would return faster than a real
- * bcrypt.compare does, and that gap is itself an oracle — a request that
- * comes back suspiciously fast is one this account's password was never
- * checked against, which tells an attacker they've already exhausted the
- * account's real guesses. Paying a decoy bcrypt.compare closes that gap; see
- * #41's PR description for the measurement.
  */
 export const loginUsernameLimiter = routeLimiter({
   name: "loginUsername",
   windowMs: 15 * 60 * 1000,
   defaultMax: 10,
   envVar: "MURLAN_LOGIN_USERNAME_RATE_LIMIT",
+  keyBy: "username+ip",
+  skipSuccessfulRequests: true,
+  handler: refuseLikeWrongPassword,
+});
+
+/**
+ * What bounds guesses at one account from many addresses. Mounted after
+ * loginUsernameLimiter, so one address spends at most that limiter's budget of
+ * this one, and it takes ten of them to lock an account.
+ */
+export const loginCeilingLimiter = routeLimiter({
+  name: "loginCeiling",
+  windowMs: 15 * 60 * 1000,
+  defaultMax: 100,
+  envVar: "MURLAN_LOGIN_USERNAME_CEILING",
   keyBy: "username",
   skipSuccessfulRequests: true,
-  handler: async (_req, res) => {
-    await bcrypt.compare("x", LOGIN_LIMIT_DECOY_HASH);
-    res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
-  },
+  handler: refuseLikeWrongPassword,
 });
 
 /**
@@ -131,13 +140,13 @@ export const resetPasswordLimiter = routeLimiter({
 
 /**
  * Per-account bound on POST /api/auth/change-password (#892) — the route
- * carried no limiter at all, so an authenticated caller could spend
- * bcrypt.compare's cost (~100ms) against a wrong currentPassword without
+ * carried no limiter at all, so an authenticated caller could spend a
+ * password check's cost against a wrong currentPassword without
  * limit. skipSuccessfulRequests mirrors loginUsernameLimiter's reasoning: a
  * person legitimately changing their password twice must not spend the
  * budget a wrong currentPassword does.
  *
- * No decoy hash here, unlike loginUsernameLimiter: that one exists because a
+ * No decoy check here, unlike loginUsernameLimiter: that one exists because a
  * fast 401 tells an *anonymous* attacker they have exhausted an account's
  * guesses. This route is already authenticated as the account it is
  * guessing at, so there is no oracle to close.
@@ -153,56 +162,77 @@ export const changePasswordLimiter = routeLimiter({
 });
 
 /**
- * Per-address cap on POST /api/auth/register (#892), mirroring
- * passwordResetRequestLimiter exactly. Registration mails the address on
- * demand — see #897 — which is an amplification vector authLimiter's
- * per-IP ceiling does not close. Keying on the submitted address is not
+ * Verification mail to one address, whichever route sends it and whichever
+ * account asks: register, add-email and resend-verification spend one budget,
+ * since a budget per route or per account grows with each account an attacker
+ * registers at a victim's address. Keying on the submitted address is not
  * itself an oracle: a nonexistent address is throttled on the identical
  * schedule a real one is.
  */
-export const registerEmailLimiter = routeLimiter({
-  name: "registerEmail",
+export const verificationMailLimiter = routeLimiter({
+  name: "verificationMail",
   windowMs: 15 * 60 * 1000,
   defaultMax: 5,
-  envVar: "MURLAN_REGISTER_EMAIL_RATE_LIMIT",
+  envVar: "MURLAN_VERIFICATION_MAIL_RATE_LIMIT",
   keyBy: "email",
   message: payload("RATE_LIMITED"),
 });
 
+/** Notes the caller's account in `res.locals.codeHolderId` when the submitted address is its own. */
+const findCodeHolder: RequestHandler = async (req, res, next) => {
+  const user = req.session.userId ? await userStore.getUser(req.session.userId) : undefined;
+  if (user?.email?.toLowerCase() === req.body.email.toLowerCase()) res.locals.codeHolderId = user?.id;
+  next();
+};
+
+const heldCode = (_req: Request, res: Response) => res.locals.codeHolderId !== undefined;
+
 /**
- * Per-address cap on POST /api/auth/add-email (#894 review, finding 4),
- * mirroring registerEmailLimiter exactly. add-email's own EMAIL_ALREADY_SET
- * cap bounds any one *account* to a single verification mail, which is what
- * #892 rested its "self-limiting, no route limiter needed" call on — but
- * that call predates userStore.setEmail no longer raising EmailTakenError for
- * an address claimed-but-unverified elsewhere. Post-#897 any authenticated
- * account can mail one verification code to any address, including a
- * verified victim's, so the amplification now scales with how many accounts
- * an attacker holds rather than being capped at one mail, period.
+ * Wrong codes guessed at one address by anyone but its signed-in owner, whose
+ * own guesses MAX_CODE_ATTEMPTS bounds. The client address is in the key so
+ * that a stranger's guesses cannot lock out an owner who reads the mail on a
+ * device with no session.
  */
-export const addEmailLimiter = routeLimiter({
-  name: "addEmail",
+export const verifyCodeLimiter = routeLimiter({
+  name: "verifyCode",
   windowMs: 15 * 60 * 1000,
   defaultMax: 5,
-  envVar: "MURLAN_ADD_EMAIL_RATE_LIMIT",
-  keyBy: "email",
+  keyBy: "email+ip",
+  skipSuccessfulRequests: true,
+  skip: heldCode,
   message: payload("RATE_LIMITED"),
 });
 
 /**
- * Per-account cap on POST /api/auth/resend-verification (#893) — it is a way
- * to make the server send mail, so it is limited the way addEmailLimiter is,
- * but keyed on the account rather than an address: the route takes no
- * address in its body, only the one already on the caller's own row.
+ * The same guesses from every address together: a code is six digits, so a
+ * budget per client address alone would be bought back with more addresses.
  */
-export const resendVerificationLimiter = routeLimiter({
-  name: "resendVerification",
+export const verifyCodeCeilingLimiter = routeLimiter({
+  name: "verifyCodeCeiling",
   windowMs: 15 * 60 * 1000,
-  defaultMax: 5,
-  envVar: "MURLAN_RESEND_VERIFICATION_RATE_LIMIT",
-  keyBy: "session",
+  defaultMax: 10,
+  keyBy: "email",
+  skipSuccessfulRequests: true,
+  skip: heldCode,
   message: payload("RATE_LIMITED"),
 });
+
+/** Resolves the unverified address a resend would mail, for `verificationMailLimiter` to key on. */
+const findUnverifiedEmail: RequestHandler = async (req, res, next) => {
+  const user = await loadUser(res, req.session.userId as string);
+  if (!user) return;
+  if (!user.email) {
+    res.status(409).json({ ...payload("EMAIL_NOT_SET") });
+    return;
+  }
+  if (user.emailVerifiedAt) {
+    res.status(409).json({ ...payload("EMAIL_ALREADY_VERIFIED") });
+    return;
+  }
+  res.locals.email = user.email;
+  res.locals.username = user.username;
+  next();
+};
 
 // One ticket per native connection attempt, including every reconnect, so this
 // has to tolerate a flapping mobile connection while still being bounded.
@@ -221,13 +251,13 @@ export const ticketLimiter = routeLimiter({
 // Both failure paths call this so the rollback isn't duplicated.
 async function rollbackRegistration(req: Request, userId: string, res: Response) {
   await deleteUser(userId).catch((cleanupErr) =>
-    logger.error({ cleanupErr, userId }, "Failed to roll back orphaned registration")
+    logger.error({ err: cleanupErr, userId }, "Failed to roll back orphaned registration")
   );
   // express-session retries the save at `res.end` for as long as a session is
   // attached, and the save is what just failed.
   await new Promise<void>((resolve) =>
     req.session.destroy((destroyErr) => {
-      if (destroyErr) logger.error({ destroyErr, userId }, "Failed to drop the session after a failed registration");
+      if (destroyErr) logger.error({ err: destroyErr, userId }, "Failed to drop the session after a failed registration");
       resolve();
     })
   );
@@ -248,7 +278,7 @@ export function mountAuth(app: Express): void {
   // old unconditional index has not run yet — that must fail loudly (a 500)
   // rather than degrade into a second, session-less registration outcome
   // that a client cannot tell apart from success.
-  on(app, "POST /api/auth/register", authLimiter, validate(RegisterSchema), registerEmailLimiter, async (req, res) => {
+  on(app, "POST /api/auth/register", authLimiter, validate(RegisterSchema), verificationMailLimiter, async (req, res) => {
     const { username, password, email, locale } = req.body;
 
     const existingUsername = await userStore.getUserByUsername(username);
@@ -293,7 +323,7 @@ export function mountAuth(app: Express): void {
     );
   });
 
-  on(app, "POST /api/auth/login", authLimiter, validate(LoginSchema), loginUsernameLimiter, async (req, res) => {
+  on(app, "POST /api/auth/login", authLimiter, validate(LoginSchema), loginUsernameLimiter, loginCeilingLimiter, async (req, res) => {
     const { username, password } = req.body;
 
     const user = await userStore.getUserByUsername(username);
@@ -302,7 +332,7 @@ export function mountAuth(app: Express): void {
       return;
     }
 
-    const ok = await bcrypt.compare(password, user.password);
+    const { ok, outdated } = await verifyPassword(password, user.password);
     if (!ok) {
       res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
       return;
@@ -318,6 +348,13 @@ export function mountAuth(app: Express): void {
     }
     logger.info({ userId: user.id, username }, "User logged in");
     res.json(sessionUser(user));
+    if (outdated) {
+      void track(
+        hashPassword(password)
+          .then((hash) => userStore.upgradePasswordHash(user.id, user.password, hash))
+          .catch((err) => logger.error({ err, userId: user.id }, "Failed to upgrade a password hash"))
+      );
+    }
   });
 
   on(app, "POST /api/auth/logout", async (req, res) => {
@@ -345,7 +382,7 @@ export function mountAuth(app: Express): void {
   });
 
   // A live session alone is not proof of intent to change a credential —
-  // mirrors login's own bcrypt.compare, and answers a wrong currentPassword
+  // mirrors login's own check, and answers a wrong currentPassword
   // with the same generic code login does, so the two are indistinguishable.
   onSignedIn(app, "POST /api/auth/change-password", changePasswordLimiter, validate(ChangePasswordSchema), async (req, res, userId) => {
     const { currentPassword, newPassword } = req.body;
@@ -353,7 +390,7 @@ export function mountAuth(app: Express): void {
     const user = await loadUser(res, userId);
     if (!user) return;
 
-    const ok = await bcrypt.compare(currentPassword, user.password);
+    const { ok } = await verifyPassword(currentPassword, user.password);
     if (!ok) {
       res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
       return;
@@ -379,7 +416,7 @@ export function mountAuth(app: Express): void {
   // the profile card that hides once it isn't) because the check and the
   // write below are not one transaction, and this is an authenticated
   // account overwriting its own row, not a public lookup.
-  onSignedIn(app, "POST /api/auth/add-email", validate(AddEmailSchema), addEmailLimiter, async (req, res, userId) => {
+  onSignedIn(app, "POST /api/auth/add-email", validate(AddEmailSchema), verificationMailLimiter, async (req, res, userId) => {
     const { email, locale } = req.body;
 
     const existing = await loadUser(res, userId);
@@ -400,13 +437,11 @@ export function mountAuth(app: Express): void {
   // Public: the code plus the email it was sent to is the credential
   // (server/http/authTokens.ts), not the session — reachable signed-out, the same
   // as the redeem this replaces. A hit resolves the userId from the matched
-  // row itself, no lookup needed; a miss does look accounts up by email, to
-  // charge every pending row at that address, and an unknown address skips
-  // that write — a timing difference authLimiter's per-IP cap makes
-  // uneconomical to enumerate through.
-  on(app, "POST /api/auth/verify-email", authLimiter, validate(VerifyEmailSchema), async (req, res) => {
+  // row itself, and a signed-out miss does the same work whether or not the
+  // address has an account.
+  on(app, "POST /api/auth/verify-email", authLimiter, validate(VerifyEmailSchema), findCodeHolder, verifyCodeLimiter, verifyCodeCeilingLimiter, async (req, res) => {
     const { email, code } = req.body;
-    const userId = await redeemAuthCode({ email, purpose: "email_verify", code });
+    const userId = await redeemAuthCode({ email, purpose: "email_verify", code, holderId: res.locals.codeHolderId });
     if (!userId) {
       res.status(400).json({ ...payload("INVALID_TOKEN") });
       return;
@@ -442,23 +477,20 @@ export function mountAuth(app: Express): void {
    * keyed on the session rather than a submitted address: the address to
    * resend to is the one already on the caller's own row.
    */
-  onSignedIn(app, "POST /api/auth/resend-verification", resendVerificationLimiter, validate(ResendVerificationSchema), async (req, res, userId) => {
-    const user = await loadUser(res, userId);
-    if (!user) return;
-    if (!user.email) {
-      res.status(409).json({ ...payload("EMAIL_NOT_SET") });
-      return;
+  onSignedIn(
+    app,
+    "POST /api/auth/resend-verification",
+    validate(ResendVerificationSchema),
+    findUnverifiedEmail,
+    verificationMailLimiter,
+    async (req, res, userId) => {
+      const { email, username } = res.locals as { email: string; username: string };
+      const code = await replaceEmailVerifyCode({ userId, email, ttlMs: EMAIL_VERIFY_CODE_TTL_MS });
+      sendVerificationEmail(email, username, code, userId, mailLocale(req.body?.locale));
+      logger.info({ userId }, "Verification email resent");
+      res.json({ ok: true });
     }
-    if (user.emailVerifiedAt) {
-      res.status(409).json({ ...payload("EMAIL_ALREADY_VERIFIED") });
-      return;
-    }
-
-    const code = await replaceEmailVerifyCode({ userId, email: user.email, ttlMs: EMAIL_VERIFY_CODE_TTL_MS });
-    sendVerificationEmail(user.email, user.username, code, userId, mailLocale(req.body?.locale));
-    logger.info({ userId }, "Verification email resent");
-    res.json({ ok: true });
-  });
+  );
 
   // Enumeration-safe by design
   // (docs/adr/0007-account-recovery-email-verification-and-password-reset.md,

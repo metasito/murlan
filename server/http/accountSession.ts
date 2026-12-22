@@ -1,5 +1,4 @@
 import type { Request } from "express";
-import bcrypt from "bcryptjs";
 import type { User } from "../../shared/schema.ts";
 import type { SessionUserDto } from "../../shared/http.ts";
 import { revokeAccountSockets } from "../socket/socketRegistry.ts";
@@ -46,8 +45,4 @@ export function signIn(req: Request, userId: string): Promise<void> {
       });
     });
   });
-}
-
-export function hashPassword(plain: string): Promise<string> {
-  return bcrypt.hash(plain, 10);
 }
