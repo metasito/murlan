@@ -5,6 +5,19 @@
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
+    <meta name="description" content="The Albanian card game. Play offline against bots or online with friends." />
+    <meta name="theme-color" content="#031008" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="%WEB_TITLE%" />
+    <meta property="og:title" content="%WEB_TITLE%" />
+    <meta property="og:description" content="The Albanian card game. Play offline against bots or online with friends." />
+    <!-- server/app.ts makes this address absolute where PUBLIC_HOST is set. -->
+    <meta property="og:image" content="/share-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
@@ -89,6 +102,11 @@
           top: calc(41% - 3px);
           width: 200px;
           transform: translate(-50%, -50%);
+        }
+      }
+      @media (orientation: landscape) and (min-width: 961px) {
+        #first-paint img {
+          left: calc(50% - 297.6px);
         }
       }
       noscript {
