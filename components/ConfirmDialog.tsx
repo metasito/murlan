@@ -69,6 +69,7 @@ export function ConfirmDialog({
                   label={request.confirmLabel}
                   variant={request.destructive ? "danger" : "primary"}
                   size="sm"
+                  haptic="medium"
                   onPress={() => {
                     onClose();
                     request.onConfirm();

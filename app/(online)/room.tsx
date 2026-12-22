@@ -123,10 +123,7 @@ function BotFillControls({
           </View>
           <Toggle
             value={fillWithBots}
-            onValueChange={(value) => {
-              onToggleFillWithBots(value);
-              uiFeedback("selection");
-            }}
+            onValueChange={onToggleFillWithBots}
             a11yLabel={t("room.fillWithBotsA11yLabel")}
             a11yHint={t("room.fillWithBotsA11yHint")}
           />
@@ -172,10 +169,7 @@ function MatchmakingToggle({
         </View>
         <Toggle
           value={open}
-          onValueChange={(value) => {
-            onChange(value);
-            uiFeedback("selection");
-          }}
+          onValueChange={onChange}
           a11yLabel={t("room.fillWithMatchmakingA11yLabel")}
           a11yHint={t("room.fillWithMatchmakingA11yHint")}
           disabled={disabled}
@@ -438,7 +432,6 @@ export default function RoomScreen() {
 
   function handleStart() {
     if (!canStart) return;
-    uiFeedback("medium");
     startGame({ fillWithBots, botPersonality, matchLength });
   }
 
@@ -478,6 +471,7 @@ export default function RoomScreen() {
             : t("room.startGame")
       }
       onPress={handleStart}
+      haptic="medium"
       disabled={!canStart}
       reason={isLandscape ? undefined : notEnoughPlayers ? t("room.startNeedsPlayers") : !connected ? t("onlineLobby.connecting") : undefined}
       size={isLandscape ? "sm" : "md"}

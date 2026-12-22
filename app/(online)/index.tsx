@@ -11,7 +11,6 @@ import {
 } from "react-native";
 import { SectionLabel } from "@/components/SectionLabel";
 import { useIsLandscape } from "@/lib/device/orientation";
-import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
@@ -96,7 +95,6 @@ export default function OnlineLobbyScreen() {
   }, [pendingInvite, clearInvite]);
 
   function handleCreate() {
-    uiFeedback("medium");
     createRoom(createMode, createPlayers);
   }
 
@@ -107,14 +105,12 @@ export default function OnlineLobbyScreen() {
 
   function handleJoin() {
     if (!canJoin) return;
-    uiFeedback("medium");
     joinRoom(joinCode);
     closeJoin();
   }
 
   function handleSpectate() {
     if (!canJoin) return;
-    uiFeedback("medium");
     spectateRoom(joinCode);
     closeJoin();
   }
@@ -143,6 +139,7 @@ export default function OnlineLobbyScreen() {
           <MenuButton
             label={t("onlineLobby.createRoom")}
             onPress={handleCreate}
+            haptic="medium"
             variant="primary"
             fullWidth={true}
             style={isLandscape ? { minHeight: TOUCH_TARGET_MIN } : undefined}
@@ -294,6 +291,7 @@ export default function OnlineLobbyScreen() {
               <MenuButton
                 label={t("onlineLobby.enter")}
                 onPress={handleJoin}
+                haptic="medium"
                 disabled={!canJoin}
                 reason={t("onlineLobby.roomCodeA11yHint")}
                 size={isLandscape ? "sm" : "md"}
@@ -303,6 +301,7 @@ export default function OnlineLobbyScreen() {
                   <MenuButton
                     label={t("onlineLobby.watch")}
                     onPress={handleSpectate}
+                    haptic="medium"
                     disabled={!canJoin}
                     reason={t("onlineLobby.roomCodeA11yHint")}
                     variant="secondary"

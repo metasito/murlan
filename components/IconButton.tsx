@@ -9,6 +9,7 @@ import type { StyleProp, ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, IconSize, type IconStep, Opacity, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { a11yHidden, a11yState } from "@/lib/a11y";
+import { uiFeedback, type TapHaptic } from "@/lib/device/feedback";
 
 /**
  * `name` is a prop, and the icon subset resolver follows a prop back to its
@@ -25,6 +26,7 @@ export function IconButton({
   color = Colors.gold,
   style,
   testID,
+  haptic = "light",
 }: {
   name: React.ComponentProps<typeof Ionicons>["name"];
   /** What the control does. The glyph itself is hidden, so this is the only name it has. */
@@ -35,10 +37,14 @@ export function IconButton({
   color?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  haptic?: TapHaptic;
 }) {
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        uiFeedback(haptic);
+        onPress();
+      }}
       disabled={disabled}
       style={pressDim(styles.box, style, disabled && { opacity: Opacity.disabled })}
       accessibilityLabel={label}
