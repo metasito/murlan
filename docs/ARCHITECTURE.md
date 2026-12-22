@@ -280,9 +280,15 @@ settles it in its own transaction, under the account's row lock (`lockForOnlySea
   certain, and that room is told as for a leave (`announceReleasedElsewhere`,
   `server/socket/socketTable.ts`). A refused claim costs nothing.
 - A seat in a *running* match, between its rounds included, refuses the claim with
-  `SEATED_ELSEWHERE`, whose `params` name that table. The client offers the way back or leaving
+  `SEATED_ELSEWHERE`, whose `params` name that table, and so refuses `room:spectate`, which claims
+  nothing. The client offers the way back or leaving
   it for good (`SeatElsewhereDialog`), the latter a `room:leave` naming the room. The table is asked
   first (`seatHeld`), so a row left behind by a match that is gone does not hold the account.
+- A client at a table or in a waiting room asks its player before it sends any of these
+  (`takeTable`, `context/OnlineGameContext.tsx`), whatever opened the other room, and sends nothing
+  on a no. A yes leaves a running match first; a waiting room is left to the server's own rule
+  above, except for a watch, which claims no seat to give it up. A match that is over is not asked
+  about. An invite that arrives at a table shows its banner and nothing else; pressing it accepts it.
 
 **AFK (distinct from disconnect):** a connected-but-idle player gets a 30s-default
 (`afkTimeoutMs()`) auto-pass/auto-play timer, re-armed on every turn transition: every move,

@@ -181,6 +181,7 @@ describe('a room:error while a lobby rejoin is outstanding', () => {
     await act(async () => {
       void result.current.joinRoom('WXYZAB');
     });
+    await act(async () => result.current.leaveSeatElsewhere());
     const { error: _before, ...before } = dataOf(result.current);
 
     await live.deliver('room:error', { code: 'ROOM_FULL', message: 'Room is full' });

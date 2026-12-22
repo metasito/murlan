@@ -38,12 +38,11 @@ export default function OnlineLobbyScreen() {
   const { t } = useTranslation();
   const roomCodeHint = useA11yHint(t("onlineLobby.roomCodeA11yHint"));
   const { user } = useAuth();
-  const { createRoom, joinRoom, spectateRoom, room } = useOnlineRoom();
+  const { createRoom, joinRoom, spectateRoom, room, hasGame } = useOnlineRoom();
   const { connected, clearError } = useOnlineConnection();
   const error = useServerError("lobby");
   const { prompt: pendingInvite, clearPrompt: clearInvite, accepted: acceptedInvite } = useInvites();
   const [joinModalVisible, setJoinModalVisible] = useState(false);
-  const [joiningInvite, setJoiningInvite] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const canJoin = roomCodeOf(joinCode) !== null;
   const [createMode, setCreateMode] = useState<GameMode>("free_for_all");
@@ -51,38 +50,23 @@ export default function OnlineLobbyScreen() {
 
   const isLandscape = useIsLandscape();
 
-  const roomId = room?.roomId;
-
   // A tap on home's invite card is the player already saying yes, so asking
   // again with the code prefilled is a step that answers nothing. The join
   // itself waits for the socket in `context/useOnlineRouting.ts`; this says so
   // meanwhile, so the wait is not a dead screen.
-  // Seeded empty, not with the current value: both of these arrive as context
-  // from another screen, so they are usually already set on the first render
-  // here — which is the render that has to act on them.
-  const [answeredInvite, setAnsweredInvite] = useState<typeof acceptedInvite>(null);
-  if (acceptedInvite !== answeredInvite) {
-    setAnsweredInvite(acceptedInvite);
-    if (acceptedInvite) setJoiningInvite(true);
-  }
-
-  // Either way the join is over. Success pushes the room *on top of* this
-  // screen rather than replacing it, so back would come home to a banner still
-  // claiming a join is in flight.
-  const joinSettled = Boolean(error || roomId);
-  const [shownSettled, setShownSettled] = useState(false);
-  if (joinSettled !== shownSettled) {
-    setShownSettled(joinSettled);
-    if (joinSettled) setJoiningInvite(false);
-  }
+  const joiningInvite = acceptedInvite !== null && !room && !error;
 
   // An invite that merely arrived, on the other hand, has not been answered:
-  // it prefills the code and asks.
+  // it prefills the code and asks. Seeded empty, not with the current value: it
+  // arrives as context from another screen, so it is usually already set on the
+  // first render here — which is the render that has to act on it.
+  // This screen stays mounted under a table, and a modal of its own would cover it.
+  const asking = room || hasGame ? null : pendingInvite;
   const [promptedFor, setPromptedFor] = useState<typeof pendingInvite>(null);
-  if (pendingInvite !== promptedFor) {
-    setPromptedFor(pendingInvite);
-    if (pendingInvite) {
-      setJoinCode(pendingInvite.roomCode);
+  if (asking !== promptedFor) {
+    setPromptedFor(asking);
+    if (asking) {
+      setJoinCode(asking.roomCode);
       setJoinModalVisible(true);
     }
   }
@@ -90,8 +74,8 @@ export default function OnlineLobbyScreen() {
   // The invite belongs to SocketContext, so retiring it is that provider's
   // state and cannot be touched from this one's render.
   useEffect(() => {
-    if (pendingInvite) clearInvite();
-  }, [pendingInvite, clearInvite]);
+    if (asking) clearInvite();
+  }, [asking, clearInvite]);
 
   function handleCreate() {
     createRoom(createMode, createPlayers);
@@ -177,7 +161,7 @@ export default function OnlineLobbyScreen() {
           is still happening or has failed. Without this the player taps Join on
           home, arrives here, and watches an unchanged lobby while the socket
           connects. */}
-      {joiningInvite && !error && (
+      {joiningInvite && (
         <View style={styles.joiningBanner}>
           <A11yStatus label={t("onlineLobby.joiningInvite")} role="alert" live="polite" />
           <ActivityIndicator size="small" color={Colors.gold} {...a11yHidden()} />

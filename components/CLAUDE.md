@@ -52,7 +52,9 @@ Verify against source before changing any.
 - **`NotificationBanner` never returns null, and animates by callback chain** — parallel
   `withTiming` calls overwrite the slide-in.
 - **`OfflineBanner` flags offline only on `state.isConnected === false`**; `null` means unknown.
-- **A game invite sets `pendingInvite` before showing the banner.** Banner only, no Alert.
+- **A game invite sets `pendingInvite` before showing the banner.** Banner only, no Alert. The lobby,
+  mounted under every table, asks about it only while no table is held
+  (`tests/native/seatKept.test.tsx`).
 
 ## Design system
 

@@ -31,6 +31,7 @@ export interface LobbyPort {
     | "getRoomByCode"
     | "getRoomById"
     | "claimRoomSeat"
+    | "liveSeatElsewhere"
     | "updateRoomVisibility"
     | "findQuickMatchCandidates"
   >;
@@ -172,6 +173,13 @@ export async function spectateRoomIntent(
 ): Promise<Outcome> {
   const room = await port.store.getRoomByCode(code.toUpperCase());
   if (!room) return refuse("ROOM_NOT_FOUND");
+
+  // Before the table admits them: admission already sends its state, over the one they are playing.
+  const free = await claimOnlySeat(port, async () => {
+    const live = await port.store.liveSeatElsewhere(port.userId, room.id);
+    return live ? { ok: false as const, reason: "seated_live" as const, room: live } : { ok: true as const };
+  });
+  if (!free.ok) return refuseClaim(free);
 
   const admitted = await port.table({ kind: "spectate", roomId: room.id, userId: port.userId });
   if (!admitted.ok) {

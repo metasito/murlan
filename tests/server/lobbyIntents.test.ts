@@ -33,6 +33,7 @@ function fakePort(opts: {
   creates?: RoomOpening[];
   connected?: boolean;
   held?: { ok: boolean; code?: string };
+  live?: unknown;
 }) {
   const calls: string[] = [];
   const room = opts.room === null ? undefined : { ...ROOM, ...opts.room };
@@ -62,6 +63,7 @@ function fakePort(opts: {
         calls.push(`claimRoomSeat ${id} ${u}${claimOpts.avoidBlocked ? " avoiding blocks" : ""}`);
         return opts.claims?.[id] ?? opts.claim ?? { ok: true, seatIndex: 1, room: { ...room, id }, released: [] };
       },
+      liveSeatElsewhere: async () => opts.live,
       updateRoomVisibility: async (id: string, visibility: string) => {
         calls.push(`updateRoomVisibility ${id} ${visibility}`);
       },
@@ -181,14 +183,15 @@ describe("a claim by an account seated in another room", () => {
     ["create", (port) => createRoomIntent(port, { gameMode: "free_for_all", maxPlayers: 4 })],
     ["join", (port) => joinRoomIntent(port, { code: "ABCDEF" })],
     ["quickmatch", (port) => quickmatchIntent(port, { gameMode: "free_for_all", maxPlayers: 4 })],
+    ["watch", (port) => spectateRoomIntent(port, { code: "ABCDEF" })],
   ];
 
-  test("is refused with the live table's identity, and takes and gives up nothing", async () => {
+  test("is refused with the live table's identity, and takes, watches and gives up nothing", async () => {
     for (const [name, way] of ways) {
-      const { port, calls } = fakePort({ claim: LIVE, creates: [LIVE], waiting: ["r1", "r2"] });
+      const { port, calls } = fakePort({ claim: LIVE, creates: [LIVE], waiting: ["r1", "r2"], live: LIVE.room });
       assert.deepEqual(await way(port), REFUSED_LIVE, name);
       assert.ok(calls.includes("seatHeld live-1"), `${name} never asked the table`);
-      assert.deepEqual(calls.filter((c) => /^(seat|leaveSeat|released) |claimRoomSeat r2/.test(c)), [], name);
+      assert.deepEqual(calls.filter((c) => /^(seat|spectate|leaveSeat|released) |claimRoomSeat r2/.test(c)), [], name);
     }
   });
 

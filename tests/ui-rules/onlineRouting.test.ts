@@ -6,6 +6,7 @@ import { blankComments, blankCommentsAndStrings, scanSources, sourcesUnder } fro
 import {
   NO_TABLE,
   guardsRoomBack,
+  inviteNavigation,
   leaveNavigation,
   lobbyFor,
   navigationFor,
@@ -89,6 +90,19 @@ test("the room screen holds only an unstarted room, however the player arrived",
 test("the game screen waits for a table it never held", () => {
   assert.equal(navigationFor(NO_TABLE, NO_TABLE, "game", null), null);
   assert.equal(navigationFor(NO_TABLE, room(), "game", null), null);
+});
+
+test("a waiting room taken from a table replaces it", () => {
+  for (const held of [seated("r1"), watching]) {
+    assert.deepEqual(navigationFor(held, room("r2"), "game", "friends"), { kind: "replace", to: "/(online)/room" });
+  }
+});
+
+test("an invite is opened at a table held, and otherwise in the one lobby", () => {
+  for (const held of [room(), seated(), watching]) assert.equal(inviteNavigation(held, "lobby"), null);
+  for (const here of ["lobby", "other"] as const) {
+    assert.deepEqual(inviteNavigation(NO_TABLE, here), { kind: "push", to: "/(online)" }, here);
+  }
 });
 
 test("a spectator is never sent to a room, and a lobby the player backed into stays put", () => {

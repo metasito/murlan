@@ -74,6 +74,9 @@ interface Presence {
   refresh: () => void;
 }
 
+type InviteOpener = (roomCode: string) => void;
+const enterOnline: InviteOpener = () => router.push("/(online)");
+
 interface Invites {
   invites: PendingInvite[];
   /** The invite that just arrived, which the online hub prefills and asks about; never a move. */
@@ -95,6 +98,8 @@ interface Invites {
   clearPrompt: () => void;
   /** Retires `roomCode`'s acceptance only: one accepted since then is still waiting for its join. */
   clearAccepted: (roomCode: string) => void;
+  /** What an invite's banner does when pressed, while the online screens are up; null hands it back. */
+  openWith: (opener: InviteOpener | null) => void;
   /** `friend:invite` with its ack; false on a timeout or a refusal, and the player has been told either way. */
   send: (friendUserId: string, roomCode: string) => Promise<boolean>;
 }
@@ -276,6 +281,11 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     (roomCode: string) => setAcceptedInvite((accepted) => (accepted === roomCode ? null : accepted)),
     []
   );
+
+  const inviteOpenerRef = useRef<InviteOpener | null>(null);
+  const openInvitesWith = useCallback((opener: InviteOpener | null) => {
+    inviteOpenerRef.current = opener;
+  }, []);
 
   /**
    * Claims the account back on this device. The only way out of the replaced
@@ -497,9 +507,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         title: t("notifications.gameInviteTitle", { name: from }),
         message: t("notifications.gameInviteBody", { code: roomCode }),
         duration: Reading.invite,
-        onPress: () => {
-          router.push("/(online)");
-        },
+        onPress: () => (inviteOpenerRef.current ?? enterOnline)(roomCode),
       });
     };
 
@@ -607,6 +615,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       hide: hideGameInvite,
       clearPrompt: clearInvite,
       clearAccepted: clearAcceptedInvite,
+      openWith: openInvitesWith,
       send,
     }),
     [
@@ -618,6 +627,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       hideGameInvite,
       clearInvite,
       clearAcceptedInvite,
+      openInvitesWith,
       send,
     ]
   );

@@ -40,6 +40,11 @@ export function returnNavigation(held: Pick<OnlineFacts, "roomId" | "hasGame">, 
   return held.hasGame ? "/(online)/game" : "/(online)/room";
 }
 
+/** Where an invite's banner goes when pressed: to the lobby, which asks, or null to answer it at the table held. */
+export function inviteNavigation(held: Pick<OnlineFacts, "roomId" | "hasGame">, here: OnlineRoute): Navigation {
+  return holdsTable(held) ? null : { kind: "push", to: "/(online)" };
+}
+
 /**
  * Whether back on the room screen asks before leaving. Off wherever `navigationFor` moves
  * away from the room: `router.replace` and `router.dismissTo` fire `beforeRemove` too, and a guard
@@ -82,6 +87,7 @@ export function navigationFor(
   }
 
   if (here === "game") {
+    if (prev.hasGame && next.roomId && !next.hasGame) return { kind: "replace", to: "/(online)/room" };
     return holdsTable(prev) && !holdsTable(next) ? lobby : null;
   }
 

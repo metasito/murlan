@@ -112,6 +112,7 @@ describe("one account, one seat", { skip: hasDatabase() ? false : skipMessage() 
       ["room:create", TABLE],
       ["room:join", { code: other.code }],
       ["room:quickmatch", TABLE],
+      ["room:spectate", { code: other.code }],
     ] as const) {
       const told = waitFor(player.socket, "room:error");
       const answer = await intent(player.socket, event, body as never);

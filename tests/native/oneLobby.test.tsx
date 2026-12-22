@@ -12,9 +12,11 @@ import { useBackGuard } from '@/lib/useBackGuard';
 import JoinScreen from '@/app/join/[code]';
 import OnlineLayout from '@/app/(online)/_layout';
 import { state } from '../support/game';
+import { bannerLog } from './harness/bannerLog';
 import { renderApp } from './harness/renderApp';
 import { room, wire } from './harness/wire';
 
+const { shown, BannerLog } = bannerLog();
 const asked = jest.fn();
 const Blank = () => null;
 const at = { root: () => undefined as unknown, room: null as ReturnType<typeof useOnlineRoom> | null };
@@ -67,7 +69,13 @@ let accounts = 0;
 const boot = async (from = '/') => {
   asked.mockClear();
   const userId = `u${++accounts}`;
-  const view = await renderApp(<ExpoRoot context={TREE} location={from} />, { user: { id: userId, username: 'Ana' }, connected: true });
+  const view = await renderApp(
+    <>
+      <BannerLog />
+      <ExpoRoot context={TREE} location={from} />
+    </>,
+    { user: { id: userId, username: 'Ana' }, connected: true }
+  );
   const seat = (roomId: string) => view.socket().deliver('room:state', room({ roomId, hostUserId: userId }));
   const sit = async (roomId: string) => {
     await seat(roomId);
@@ -78,6 +86,10 @@ const boot = async (from = '/') => {
     seat,
     sit,
     leave,
+    openInvite: async () => {
+      await view.socket().deliver('friend:invite', { from: 'Besi', roomCode: 'QX7K2M' });
+      await act(async () => shown.at(-1)!.onPress!());
+    },
     unmount: view.unmount,
     stack: () => (names(at.root() as Tree)[0] as [string, Names])[1],
     playMatches: async (count: number) => {
@@ -139,6 +151,33 @@ describe('the stack after a table', () => {
     expect(app.stack()).toEqual(['index', ['(online)', ['friends', 'index']]]);
     await app.playMatches(2);
     expect(app.stack()).toEqual(['index', ['(online)', ['friends', 'index']]]);
+    await app.unmount();
+  });
+
+  it('an invite tapped at a table opens no screen over it: leaving is asked about there', async () => {
+    const app = await boot();
+    await go('/(online)');
+    await app.sit('mine');
+    await app.openInvite();
+    expect(app.stack()).toEqual(['index', ['(online)', ['index', 'game']]]);
+    expect(at.room!.seatElsewhere).toEqual({ at: 'match' });
+
+    await act(async () => at.room!.leaveSeatElsewhere());
+    await app.seat('theirs');
+    expect(app.stack()).toEqual(['index', ['(online)', ['index', 'room']]]);
+    await app.leave();
+    expect(app.stack()).toEqual(['index', ['(online)', ['index']]]);
+    expect(asked).not.toHaveBeenCalled();
+    await app.unmount();
+  });
+
+  it('a room taken from the results of a finished match stands in their place', async () => {
+    const app = await boot();
+    await go('/(online)');
+    await app.sit('over');
+    await app.seat('next');
+    expect(app.stack()).toEqual(['index', ['(online)', ['index', 'room']]]);
+    expect(asked).not.toHaveBeenCalled();
     await app.unmount();
   });
 
