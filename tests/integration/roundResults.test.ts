@@ -332,7 +332,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
   test("the room is finished by the last round it owes, and not while the next is being played", async () => {
     const ids = await users(2, "finishes");
     const game = await liveTable(ids);
-    await server.query("INSERT INTO rooms (id, code, status) VALUES ($1, $2, 'in_progress')", [game.roomId, `F${rooms}`]);
+    await server.query("INSERT INTO rooms (id, code, status) VALUES ($1, $2, 'in_progress')", [game.roomId, game.roomId.slice(0, 6)]);
     try {
       const first = roundOf(ids, Date.now());
       game.pendingResults.push(first);
