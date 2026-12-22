@@ -243,7 +243,7 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
         return { ok: false, code: "ALREADY_IN_ROOM" };
       }
       game.spectators.add(action.userId);
-      sendGameStateTo(rt, action.userId, game);
+      sendGameStateTo(rt, action.userId, game, { asked: true });
       logger.info({ roomId: action.roomId, userId: action.userId }, "Spectator joined");
       return OK;
     }

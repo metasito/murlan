@@ -179,7 +179,7 @@ export async function announceRejoin(
   await emitRoomStateTo(rt, userId, roomId, game).catch((err: unknown) =>
     logger.warn({ err, roomId, userId }, "emitRoomStateTo failed")
   );
-  sendGameStateTo(rt, userId, game);
+  sendGameStateTo(rt, userId, game, { asked: true });
   // The client reads this as the framing of a round that has just begun and
   // zeroes the match verdict along with it, so it is only right while one is
   // running — at the results screen `game:round_over` owns that.
