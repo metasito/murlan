@@ -51,6 +51,31 @@ export function seatTotal(
     : (cumulativeScores[key] ?? 0);
 }
 
+/** One line per seat, never keyed by name: two seats sharing one would collapse into a single entry. */
+export function scoreLines(
+  table: {
+    players: readonly { id: string; name: string }[];
+    playerMap: Readonly<Record<number, string>>;
+    vacatedSeats: ReadonlyMap<number, { userId: string; username: string }>;
+    cumulativeScores: Readonly<Record<string, number>>;
+  },
+  roundByKey: Readonly<Record<string, number>>
+): ScoreLine[] {
+  const { players, playerMap, vacatedSeats, cumulativeScores } = table;
+  return players.map((p, seat) => {
+    const vacated = vacatedSeats.get(seat);
+    return {
+      seatIndex: seat,
+      engineId: p.id,
+      userId: vacated?.userId ?? playerMap[seat] ?? null,
+      username: p.name,
+      points: roundByKey[scoreKeyForSeat(playerMap, seat)] ?? 0,
+      total: seatTotal(cumulativeScores, playerMap, vacatedSeats, seat),
+      vacated: vacated !== undefined,
+    };
+  });
+}
+
 /**
  * Whether the ceremony that reads `cardToLoser` is still on screen. An
  * unstamped closed phase reads as over: with no window to be inside, a seat
@@ -315,23 +340,7 @@ export function resolveRoundEnd(input: ResolveRoundEndInput): ResolveRoundEndRes
     seatScoringOf(input)
   );
 
-  // One row per seat, carrying every identity the clients index it by. It was
-  // once also sent as a name -> total map alongside; two seats sharing a name
-  // collapsed into one entry there, silently.
-  const detailed: ScoreLine[] = state.players.map((p, seat) => {
-    const key = scoreKeyForSeat(playerMap, seat);
-    const vacated = vacatedSeats.get(seat);
-    const total = seatTotal(cumulativeScores, playerMap, vacatedSeats, seat);
-    return {
-      seatIndex: seat,
-      engineId: p.id,
-      userId: vacated?.userId ?? playerMap[seat] ?? null,
-      username: p.name,
-      points: roundByKey[key] ?? 0,
-      total,
-      vacated: vacated !== undefined,
-    };
-  });
+  const detailed = scoreLines({ players: state.players, playerMap, vacatedSeats, cumulativeScores }, roundByKey);
 
   const winnerEngineIds = matchWinners
     .map((key) => detailed.find((d) => scoreKeyForSeat(playerMap, d.seatIndex) === key)?.engineId)

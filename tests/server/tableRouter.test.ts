@@ -405,6 +405,19 @@ describe("the listener for actions other instances forward", () => {
     assert.deepEqual(await ask(wire), { ok: false, code: "SERVER_ERROR" });
   });
 
+  test("applies nothing it could not answer for, and still answers a sound ask after", async () => {
+    const { ask, handlers, sent } = forwardedTo();
+    hold();
+    const sound = { kind: "table-ask", from: "asker-instance", ask: "a1", action: wire };
+    for (const broken of [{ from: undefined }, { ask: 7 }]) {
+      void handlers.get("table-ask")?.({ ...sound, ...broken });
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(reactions(sent), 0, `applied an ask with ${JSON.stringify(Object.keys(broken))} broken`);
+    }
+    assert.deepEqual(await ask(wire), { ok: true });
+    assert.equal(reactions(sent), 1);
+  });
+
   test("hands the inbox back before the action settles", async () => {
     const { handlers } = forwardedTo();
     hold();

@@ -536,6 +536,10 @@ export function GameTable({
       viewerId: sideId,
     });
   const matchOnTable = gameState.roundOver && matchOver && matchActions !== undefined;
+  // The match board fills the room under the pile and takes the keys away, so a note stands in their row.
+  const noteStrip = matchOnTable
+    ? { ...layout.result, y: layout.buttons.gioca.y, h: layout.buttons.gioca.h }
+    : { ...layout.result, h: layout.handZone.y - layout.result.y };
   const matchBoard =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({
@@ -658,7 +662,7 @@ export function GameTable({
   const timeline = useTableTimeline();
   const isTeamMode = gameState.gameMode === "teams";
   const outcome = roundOutcomeFor(players, gameState.finishingOrder, placementPoints, sideId, isTeamMode);
-  const matchOutcome = matchOutcomeFor(players, matchWinners ?? [], sideId, isTeamMode);
+  const matchOutcome = matchOutcomeFor(players, matchOver ? matchWinners : undefined, sideId, isTeamMode);
   const {
     passaFlashStyle,
     kickStyle,
@@ -677,7 +681,7 @@ export function GameTable({
     scrubbed,
     roundOver: gameState.roundOver,
     outcome: scoredOutcome(outcome, gameState.finishingOrder, placementPoints),
-    matchOutcome: matchOver ? matchOutcome : "pending",
+    matchOutcome,
     scale,
     landing: landingSignal,
     timeline,
@@ -1191,7 +1195,7 @@ export function GameTable({
           float={float}
           at={{ x: anchors.pile.x, y: layout.floatTop }}
           beside={layout.floatBeside}
-          between={{ ...layout.result, h: layout.handZone.y - layout.result.y }}
+          between={noteStrip}
           onNoteGone={noteGone}
           scale={scale}
           veiled={tableWithdrawn}

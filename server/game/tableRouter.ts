@@ -265,12 +265,11 @@ async function acceptHandOff(rt: TableRuntime, action: TableAction): Promise<boo
   const accepted = (async () => {
     if (activeGames.has(roomId)) return (await applyOnce(rt, action)).ok;
     if (!(await claimRoom(roomId))) return false;
-    const restored = await rehydrateGame(rt, roomId, null);
-    if (restored !== "restored") {
-      await releaseRoom(roomId);
-      return false;
+    try {
+      return (await rehydrateGame(rt, roomId, null)) === "restored" && (await applyOnce(rt, action)).ok;
+    } finally {
+      if (!activeGames.has(roomId)) await releaseRoom(roomId);
     }
-    return (await applyOnce(rt, action)).ok;
   })();
   accepting.set(roomId, accepted);
   try {
@@ -314,24 +313,18 @@ async function takeOverAndApply(
   mayCreate: boolean
 ): Promise<Outcome> {
   const { roomId } = action;
-  const restored = await rehydrateGame(rt, roomId, mayCreate ? null : action.userId);
-  if (restored === "newer" || restored === "lost") {
-    await releaseRoom(roomId);
-    return UNREACHABLE;
-  }
-  if (restored !== "restored" && !mayCreate) {
-    // Nothing to own, or nothing this caller may own. Holding the lock would
-    // keep the room off every other instance for the life of this process.
-    await releaseRoom(roomId);
-    if (restored === "unrestorable") return { ok: false, code: "GAME_NO_LONGER_VALID" };
-    if (restored === "not_seated") return { ok: false, code: "UNAUTHORIZED" };
-    return UNOWNED;
-  }
   try {
+    const restored = await rehydrateGame(rt, roomId, mayCreate ? null : action.userId);
+    if (restored === "newer" || restored === "lost") return UNREACHABLE;
+    if (restored !== "restored" && !mayCreate) {
+      if (restored === "unrestorable") return { ok: false, code: "GAME_NO_LONGER_VALID" };
+      if (restored === "not_seated") return { ok: false, code: "UNAUTHORIZED" };
+      return UNOWNED;
+    }
     return await applyOnce(rt, action);
   } finally {
-    // `startMatch` claims before it knows whether it will deal, and refuses for
-    // half a dozen reasons after that.
+    // Every exit without a game, a throw and a refused `startMatch` included: holding the lock
+    // would keep the room off every other instance for the life of this process.
     if (!activeGames.has(roomId)) await releaseRoom(roomId);
   }
 }
