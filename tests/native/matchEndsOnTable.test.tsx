@@ -3,7 +3,7 @@
 // winner and both actions; a tap during the ending, or reduced motion, jumps to the settled board.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { touch } from './harness/touch';
@@ -150,6 +150,8 @@ describe.each<[Screen, string]>([
     expect(router.replace).not.toHaveBeenCalled();
     expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
     expect(screen.getByTestId('score-pill-winner-row', HIDDEN)).toHaveTextContent('1');
+    const winner = screen.getAllByTestId('score-pill-row', HIDDEN).find((row) => within(row).queryByTestId('score-pill-winner-row', HIDDEN))!;
+    expect(StyleSheet.flatten(winner.props.style).overflow).not.toBe('hidden');
     expect(dim()).toBeCloseTo(0.6);
     expect(pressable('btn-home')).toBe(true);
     expect(pressable(againID)).toBe(true);
