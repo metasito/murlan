@@ -416,7 +416,7 @@ describe("broadcasts cross server instances", {
 
     const heardHere = waitFor(aSocket, "game:reaction");
     const heardThere = waitFor(bSocket, "game:reaction");
-    assert.equal((await intent(aSocket, "game:reaction", { emoji: "👍" })).ok, true, "the reaction was refused");
+    assert.equal((await intent(aSocket, "game:reaction", { emoji: "👏" })).ok, true, "the reaction was refused");
     assert.ok(await heardHere, "the player on the owning instance never heard the reaction");
     assert.ok(await heardThere, "the player on the other instance never heard the reaction");
 

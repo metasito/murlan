@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { gameModeSchema, matchLengthSchema } from "./gameStateSchema.ts";
+import { REACTIONS } from "./reactions.ts";
 import { SEATS_MAX, SEATS_MIN } from "./seats.ts";
 import { text } from "./text.ts";
 
@@ -105,8 +106,7 @@ export const GameRejoinSchema = z.object({
 });
 
 export const GameReactionSchema = z.object({
-  // Emoji only, and short: this is broadcast to the whole room.
-  emoji: text().min(1).max(8),
+  emoji: z.enum(REACTIONS),
 });
 
 export const GameExchangeGiveCardSchema = z.object({
