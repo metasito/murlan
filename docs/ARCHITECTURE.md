@@ -86,8 +86,10 @@ lib/game/gameEngine.ts (offline: called directly)   server/socket/socket.ts (onl
 User actions call context methods that call the engine directly and set new state. The
 whole match — engine state, scoreboard, and the seat setup the next
 round is dealt from — is written to AsyncStorage on every change (`lib/offlineSave.ts`),
-so a kill mid-round is resumable from the home screen. A save from another version is
-discarded rather than migrated, the same call `active_games` makes.
+so a kill mid-round is resumable from the home screen. A save from an older app version is
+resumed if its stored version is at least `OLDEST_OFFLINE_SAVE_VERSION`, read by the shape that
+version was written in; an older or newer one is discarded and the player is told. `active_games`
+rows are read on the same policy (`OLDEST_GAME_SCHEMA_VERSION`, `shared/persistedEnvelope.ts`).
 
 **Online:** `OnlineGameContext` holds a `GameState` it only ever receives from the server
 via socket events (`game:state`, `game:round_over`, …). User actions call context methods
@@ -290,11 +292,11 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
 
 ## 4. Persistence
 
-- **`active_games`** (`shared/schema.ts`): one row per room, and only three columns —
+- **`active_games`** (`shared/schema.ts`): one row per room, and four columns —
   `roomId` primary key, `updatedAt` (a column because `pruneAbandonedGames` filters on it
-  in SQL), and `gameState`, the versioned envelope `PersistedEnvelope`
-  (`shared/persistedEnvelope.ts`) specifies. Everything else rides inside that envelope: the
-  hand itself, `roundFlags`, `dealFirstSeat`, the room's six-character `joinCode` (duplicated
+  in SQL), `ownerEpoch` (§3, table ownership), and `gameState`, the versioned envelope
+  `PersistedEnvelope` (`shared/persistedEnvelope.ts`) specifies. Everything else rides inside that envelope: the
+  hand itself, `roundFlags`, `dealFirstSeat`, the room's `joinCode` (duplicated
   from `rooms.code` so a cold-start rejoin can still draw the room screen once that row is
   gone — a code cannot be invented, and an unjoinable one on screen is worse than none), and
   a `match` object holding `playerMap`
@@ -316,12 +318,11 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
 - **`round_replays`**: one row per finished round — `seats`, `moves` and `finishingOrder` as
   jsonb, plus `playerIds` for the containment filter both reads go through, so a player
   can only ever fetch a round they sat at. **No round is stored**: a move carries what was
-  played and the counts that followed, never what anyone held. The live log is memory
-  only (`OnlineGameState.moveLog`), unlike `roundFlags`, because the `game_state` envelope
-  is rewritten after every move and a round a restart interrupts has no replay either way.
-  Pruned by age (`REPLAY_RETENTION_DAYS`) inside the insert's transaction — a row belongs
-  to up to four players, so a per-player cap could not delete one alone. The write is not
-  awaited: if it fails it is logged, and the only consequence is an empty replays list.
+  played and the counts that followed, never what anyone held. The live log
+  (`OnlineGameState.moveLog`) rides the `active_games` envelope, so a round a restart
+  interrupts keeps its replay. Written with the round's other results (below). Pruned by age
+  (`REPLAY_RETENTION_DAYS`) by the periodic sweep (`server/game/retention.ts`) — a row belongs
+  to up to four players, so a per-player cap could not delete one alone.
   It is also the one user-naming table with **no** cascading foreign key — a replay
   belongs to up to four players, so `deleteUser` erases the departing player from it
   by hand (id out of `player_ids`, name blanked in `seats`) and drops replays nobody
@@ -331,8 +332,12 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   The season is `YYYY-MM` **derived from the clock**, never written by a scheduled job:
   a reset that has to run on a host that sleeps is a reset that eventually does not.
   A new season is a new row seeded from half the previous one's distance to 1000, so
-  last season stays readable. Written per round beside the stats write, on the same
-  `isContestedTable` gate, free-for-all only. Not awaited and not required to exist.
+  last season stays readable. Written per round with the stats, on the same
+  `isContestedTable` gate, free-for-all only.
+- **A finished round's results** — stats, ratings, history, achievements and the replay —
+  commit in one transaction (`server/game/roundResults.ts`), which also takes the round out of
+  its row's `pendingResults`. A round whose commit failed stays in that list, and its row is
+  not deleted until it lands (ADR-0014, decision 1).
 - **`rooms` / `room_players` / `friends` / `users`**: relational state for lobby, matchmaking
   and the friends system, unrelated to in-hand game state.
 
