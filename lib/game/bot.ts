@@ -10,6 +10,7 @@ import {
   getAllValidPlays,
   getRankStrength,
   getValidGivebackCards,
+  isBombOrRoyal,
   RANK_SLOTS,
   sortHand,
   tableDemand,
@@ -94,8 +95,6 @@ function keepingRoyals(plays: Combination[], spare: Card[], demand: TableDemand)
   if (free.length === 0) return plays;
   return [...free, ...plays.filter((p) => p.type === "royal_straight")];
 }
-
-const isBombOrRoyal = (p: Combination) => p.type === "bomb" || p.type === "royal_straight";
 
 function without(hand: Card[], play: Combination): Card[] {
   const spent = new Set(play.cards.map((c) => c.id));

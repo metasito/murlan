@@ -9,7 +9,7 @@ import { isOneWay, type ExchangeHold } from "@/lib/game/sharedGameFlow";
 import { E2E_FAST, e2e, exchangeHold } from "@/lib/e2eConfig";
 import { flushSync } from "@/lib/flushSync";
 import { turnOf } from "@/lib/game/moves";
-import { deviceIsShared, offlineTurnSeconds, thinkLeft, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
+import { deviceIsShared, offlineTurnSeconds, playingOut, thinkLeft, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
 import { roundResultDealMs } from "@/lib/timeline/roundEnding";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTableChoices } from "@/context/SettingsContext";
@@ -33,6 +33,8 @@ export interface OfflineDriver {
   onDealing: (dealing: boolean) => void;
   onMenuOpen: (open: boolean) => void;
   onRoundLanded: ((landsAt: number) => void) | undefined;
+  /** Present once every human is out: the bots play on at the schedule's quicker pace, each once the throw before it has landed. */
+  onPlayOutThrow: ((inAir: boolean) => void) | undefined;
   /** The round's result holds the table; `onContinue` deals the next round once the result has landed. */
   roundResult: { onContinue: () => void } | undefined;
   /** Absent while the player has the offline clock off. */
@@ -42,6 +44,7 @@ export interface OfflineDriver {
 
 /** What the table has shown, as the flags the screen reports it by. */
 export interface GatesSeen {
+  inAir: boolean;
   dealing: boolean;
   announcing: boolean;
   received: boolean;
@@ -50,6 +53,7 @@ export interface GatesSeen {
 
 /** Whether each gate is past; a `Record` over `Gate`, so a gate added to the schedule fails to compile until it is answered here. */
 const PAST: Record<Gate, (seen: GatesSeen) => boolean> = {
+  landing: (seen) => !seen.inAir,
   handoff: (seen) => seen.inHand,
   deal: (seen) => !seen.dealing,
   receive: (seen) => seen.received,
@@ -104,6 +108,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   // is still up, so an update that records no move cannot restart the "thinking" timer. Each gate
   // lifts on the table's own event, never on a time computed here.
   const [dealing, setDealing] = useState(false);
+  const [inAir, setInAir] = useState(false);
   const exchangeOpen = gameState?.exchangePhase?.kind === "open";
   const [exchangeReady, setExchangeReady] = useState(false);
   if (!exchangeOpen && exchangeReady) setExchangeReady(false);
@@ -126,7 +131,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
     if (handOffTo !== null) setHolder({ seat: handOffTo, roundEnded: false });
   };
 
-  const gatesObserved = !!slot && gatesPast(slot.gates, { dealing, announcing: exchangeAnnouncing, received: exchangeReady, inHand: slot.seat === holder?.seat });
+  const gatesObserved = !!slot && gatesPast(slot.gates, { inAir, dealing, announcing: exchangeAnnouncing, received: exchangeReady, inHand: slot.seat === holder?.seat });
   const menuHeld = !!slot?.menuHolds && (menuOpen || asking);
   const botTurnKey = gameState && slot?.bot && gatesObserved && !menuHeld && !e2e.suspendBot ? turnOf(gameState) : null;
   const thinkMs = E2E_FAST ? 0 : (slot?.thinkMs ?? 0);
@@ -172,6 +177,7 @@ export function useOfflineDriver(asking = false): OfflineDriver {
     onDealing: setDealing,
     onMenuOpen: setMenuOpen,
     onRoundLanded: roundEnding ? setRoundLandedAt : undefined,
+    onPlayOutThrow: gameState && playingOut(gameState, "offline", isBot) ? setInAir : undefined,
     roundResult: roundEnding ? { onContinue: continueRound } : undefined,
     // Nothing else is keeping this clock, so it can be stopped while an announcement holds the table.
     turnTimer: turnSeconds === null ? undefined : { seconds: turnSeconds, table: "offline", onExpire, held: menuHeld || handOffTo !== null },

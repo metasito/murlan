@@ -89,6 +89,7 @@ export default function GameScreen() {
       onDealing={driver.onDealing}
       onMenuOpen={driver.onMenuOpen}
       onRoundLanded={driver.onRoundLanded}
+      onPlayOutThrow={driver.onPlayOutThrow}
       roundResult={driver.roundResult}
       onQuit={() =>
         setConfirming({
