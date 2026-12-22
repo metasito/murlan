@@ -5,6 +5,7 @@ import { onSignedIn } from "../mount.ts";
 import { readParam, validate, validateQuery } from "../validate.ts";
 import { friendStore } from "../../store/friendStore.ts";
 import { friendRequestRow, friendRow } from "../../store/friendRows.ts";
+import { getRecordAgainst } from "../../game/stats.ts";
 import { userStore } from "../../store/userStore.ts";
 import { friendships, type BlockRefusal, type FriendRequestRefusal } from "../../socket/friendships.ts";
 import { readLimiter } from "./readLimiter.ts";
@@ -54,6 +55,16 @@ export function mountFriends(app: Express): void {
   onSignedIn(app, "GET /api/friends", readLimiter, async (_req, res, userId) => {
     const friends = await friendStore.getFriends(userId);
     res.json(friends.map((f) => friendRow(f.friend)));
+  });
+
+  onSignedIn(app, "GET /api/friends/:friendUserId/record", readLimiter, async (req, res, userId) => {
+    const friendUserId = readParam(res, req.params.friendUserId);
+    if (friendUserId === null) return;
+    if (!(await friendStore.areFriends(userId, friendUserId))) {
+      res.status(404).json({ ...payload("USER_NOT_FOUND") });
+      return;
+    }
+    res.json(await getRecordAgainst(userId, friendUserId));
   });
 
   onSignedIn(app, "GET /api/friends/requests", readLimiter, async (_req, res, userId) => {
