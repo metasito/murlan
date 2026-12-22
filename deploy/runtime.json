@@ -1,7 +1,7 @@
 {
   "node": 26,
-  "postgres": 16,
-  "postgresImage": "mirror.gcr.io/library/postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+  "postgres": 19,
+  "postgresImage": "mirror.gcr.io/library/postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8",
   "keyValue": { "engine": "valkey", "major": 9, "maxmemoryPolicy": "noeviction" },
   "sigtermGraceMs": 12000,
   "proxyHops": 1,

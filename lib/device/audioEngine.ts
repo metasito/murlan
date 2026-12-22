@@ -5,29 +5,17 @@ import { DIAGNOSTICS, diag } from "@/lib/diagnostics";
 import { localFiles } from "./assetFiles";
 import { SOUNDS, SOUND_FILES, type SoundFile, type SoundId } from "./soundAssets";
 import { TRACKS, type TrackId } from "./musicTracks";
+import {
+  BUSES, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, voiced,
+  type AudioState, type Bus, type Effect, type EngineStats, type PlayOptions,
+} from "./audioShared";
 
-export type Bus = "sfx" | "sting" | "music";
-export type AudioState = "running" | "suspended" | "failed";
-export interface EngineStats {
-  audioMs: number;
-  plays: number;
-  dropped: number;
-  rebuilds: number;
-  resident: number;
-}
-
-export const MUSIC_CROSSFADE_MS = 600;
 const SAMPLE_RATE = 48000;
 const RESIDENT_TRACKS = 2;
-const FALLBACK_LATE_MS = 10;
 const LEAD_TTL_MS = 1000;
 const NUDGE_MS = 2000;
-const GAIN_JITTER = 0.08;
-const PITCH_JITTER = 0.04;
-const TRIM_TAU_S = 0.05;
 const WATCHDOG_MS = 500;
 const WATCHDOG_MIN_ADVANCE_S = 0.25;
-const BUSES: Bus[] = ["sfx", "sting", "music"];
 const FILES = Object.keys(SOUND_FILES) as SoundFile[];
 const TRACK_IDS = Object.keys(TRACKS) as TrackId[];
 
@@ -58,16 +46,15 @@ let deck: Deck | null = null;
 let wanted: TrackId | null = null;
 let retired: Voice[] = [];
 let voices: Voice[] = [];
-let lead = { ms: 0, lateMs: FALLBACK_LATE_MS, at: -Infinity };
+let lead = { ms: 0, lateMs: LATE_MS, at: -Infinity };
 const trims: Record<Bus, number> = { sfx: 1, sting: 1, music: 1 };
-const effects = new Map<SoundFile, AudioBuffer>();
+const effects = new Map<SoundFile, Effect<AudioBuffer>>();
 const trackUris = new Map<TrackId, string>();
 const tracks = new Map<TrackId, AudioBuffer>();
 const decoding = new Map<TrackId, Promise<void>>();
 const lastVoice = new Map<SoundId, AudioBufferSourceNode>();
 const stats = { plays: 0, dropped: 0, rebuilds: 0 };
 
-const jitter = (spread: number) => 1 + (Math.random() * 2 - 1) * spread;
 const running = (g: Graph | null): g is Graph => g !== null && g.ctx.state === "running";
 
 function build(): Graph {
@@ -146,7 +133,7 @@ async function start(): Promise<void> {
     // A module id reaches the decoder as base64 over the bridge in an Android release; a file:// path decodes natively.
     const uris = await localFiles([...FILES.map((f) => SOUND_FILES[f]()), ...TRACK_IDS.map((t) => TRACKS[t]())]);
     const decoded = await Promise.all(uris.slice(0, FILES.length).map((uri) => decodeAudioData(uri, SAMPLE_RATE)));
-    FILES.forEach((f, i) => effects.set(f, decoded[i]));
+    FILES.forEach((f, i) => effects.set(f, effectOf(decoded[i])));
     TRACK_IDS.forEach((t, i) => trackUris.set(t, uris[FILES.length + i]));
     await Promise.all(TRACK_IDS.slice(0, RESIDENT_TRACKS).map(load));
     ready = true;
@@ -220,11 +207,7 @@ function sleep(): void {
   if (running(g)) {
     const now = g.ctx.currentTime;
     const unstarted = [...voices, ...(deck ? [deck] : [])].filter((v) => v.startsAt > now);
-    for (const v of unstarted) {
-      v.source.stop(now);
-      v.source.buffer = null;
-      v.gain.disconnect();
-    }
+    for (const v of unstarted) discard(v, now);
     voices = voices.filter((v) => !unstarted.includes(v));
     if (deck && unstarted.includes(deck)) deck = null;
     for (const bus of BUSES) {
@@ -235,11 +218,20 @@ function sleep(): void {
   void g.ctx.suspend().catch(() => {});
 }
 
+function free(v: Voice): void {
+  v.source.buffer = null;
+  v.gain.disconnect();
+}
+
+function discard(v: Voice, now: number): void {
+  v.source.stop(now);
+  free(v);
+}
+
 function sweep(now: number): void {
   const done = (v: Voice) => {
     if (v.endsAt > now) return false;
-    v.source.buffer = null;
-    v.gain.disconnect();
+    free(v);
     return true;
   };
   voices = voices.filter((v) => !done(v));
@@ -250,45 +242,54 @@ function outputLead(): { ms: number; lateMs: number } {
   const now = performance.now();
   if (now - lead.at > LEAD_TTL_MS) {
     const io = session?.ioBufferMs() ?? 0;
-    lead = { ms: (session?.outputLatencyMs() ?? 0) + io / 2, lateMs: io > 0 ? io : FALLBACK_LATE_MS, at: now };
+    lead = { ms: (session?.outputLatencyMs() ?? 0) + io / 2, lateMs: io > 0 ? io : LATE_MS, at: now };
   }
   return lead;
 }
 
 // A sample reaches the speaker one output latency, plus half an IO buffer on average, after its context time.
-function when(ctx: AudioContext, at: number | undefined): number | null {
-  if (at === undefined) return ctx.currentTime;
-  const { ms, lateMs } = outputLead();
-  const ahead = at - performance.now();
-  if (ahead < -lateMs) return null;
-  return ctx.currentTime + Math.max(0, ahead - ms) / 1000;
+function contextTime(ctx: AudioContext, at: number): number {
+  return ctx.currentTime + (at - performance.now() - outputLead().ms) / 1000;
 }
 
-export function play(id: SoundId, o: { at?: number; gain?: number; bus?: Bus } = {}): void {
+function when(ctx: AudioContext, at: number | undefined): number {
+  return at === undefined ? ctx.currentTime : Math.max(ctx.currentTime, contextTime(ctx, at));
+}
+
+const isLate = (at: number | undefined) => at !== undefined && at < performance.now() - outputLead().lateMs;
+
+export function play(id: SoundId, o: PlayOptions = {}): void {
   const g = graph;
   const spec = SOUNDS[id];
-  const buffer = effects.get(spec.file);
-  const t = running(g) && buffer ? when(g.ctx, o.at) : null;
+  const effect = effects.get(spec.file);
+  const dropped = !running(g) || !effect || isLate(o.at);
   if (DIAGNOSTICS) {
     const leadMs = o.at === undefined ? 0 : outputLead().ms;
-    diag({ k: "play", t: performance.now(), id, at: o.at ?? performance.now(), lead: leadMs, bus: o.bus ?? "sfx", dropped: t === null });
+    diag({ k: "play", t: performance.now(), id, at: o.at ?? performance.now(), lead: leadMs, bus: o.bus ?? "sfx", dropped });
   }
-  if (t === null || !g || !buffer) {
+  if (dropped) {
     stats.dropped++;
     if (!running(g)) nudge();
     return;
   }
-  sweep(g.ctx.currentTime);
+  const now = g.ctx.currentTime;
+  sweep(now);
+  const { rate, level } = voiced(spec, o.gain);
+  const { delay, offset } = cueStart(effect, rate, o.at === undefined ? null : contextTime(g.ctx, o.at) - now);
+  const t = now + delay;
   const source = g.ctx.createBufferSource();
-  source.buffer = buffer;
-  source.playbackRate.value = (spec.rate ?? 1) * (spec.vary ? jitter(PITCH_JITTER) : 1);
-  const voice = g.ctx.createGain();
-  voice.gain.value = Math.min(1, spec.gain * (o.gain ?? 1) * (spec.vary ? jitter(GAIN_JITTER) : 1));
-  source.connect(voice);
-  voice.connect(g.buses[o.bus ?? "sfx"].gain);
+  source.buffer = effect.buffer;
+  source.playbackRate.value = rate;
+  const gain = g.ctx.createGain();
+  gain.gain.value = level;
+  source.connect(gain);
+  gain.connect(g.buses[o.bus ?? "sfx"].gain);
   // No onEnded: a JS callback per effect is a bridge crossing per play; sweep() frees finished voices instead.
-  source.start(t);
-  voices.push({ source, gain: voice, startsAt: t, endsAt: t + buffer.duration / source.playbackRate.value });
+  source.start(t, offset);
+  const voice = { source, gain, startsAt: t, endsAt: t + (effect.buffer.duration - offset) / rate };
+  const until = o.until === undefined ? Infinity : when(g.ctx, o.until);
+  if (until < voice.endsAt) voice.endsAt = fadeOut(voice, Math.max(t, until));
+  voices.push(voice);
   lastVoice.set(id, source);
   stats.plays++;
 }
@@ -296,11 +297,7 @@ export function play(id: SoundId, o: { at?: number; gain?: number; bus?: Bus } =
 export function ramp(bus: Bus, gain: number, o: { at?: number; ms: number }): void {
   const g = graph;
   if (!running(g)) return;
-  const now = g.ctx.currentTime;
-  const t = Math.max(now, when(g.ctx, o.at) ?? now);
-  const param = g.buses[bus].gain.gain;
-  param.cancelAndHoldAtTime(t);
-  param.linearRampToValueAtTime(gain, t + o.ms / 1000);
+  rampTo(g.buses[bus].gain.gain, gain, when(g.ctx, o.at), o.ms);
 }
 
 export function music(track: TrackId | null, o: { crossfadeMs?: number; at?: number } = {}): void {
@@ -314,21 +311,21 @@ export function music(track: TrackId | null, o: { crossfadeMs?: number; at?: num
     return;
   }
   const now = g.ctx.currentTime;
-  const t = Math.max(now, when(g.ctx, o.at) ?? now);
+  const t = when(g.ctx, o.at);
   const fade = (o.crossfadeMs ?? MUSIC_CROSSFADE_MS) / 1000;
   sweep(now);
-  if (deck) {
-    deck.gain.gain.cancelAndHoldAtTime(t);
-    deck.gain.gain.linearRampToValueAtTime(0, t + fade);
+  // A deck yet to start has nothing to fade, and cancelling at its own start would take its silence with it.
+  if (deck && deck.startsAt >= t) discard(deck, now);
+  else if (deck) {
+    fadeToSilence(deck.gain.gain, t, fade);
     deck.source.stop(t + fade);
     retired.push({ ...deck, endsAt: t + fade });
-    deck = null;
   }
+  deck = null;
   if (track === null) return;
   void load(track);
   const gain = g.ctx.createGain();
-  gain.gain.setValueAtTime(0, t);
-  gain.gain.linearRampToValueAtTime(1, t + fade);
+  fadeIn(gain.gain, t, fade);
   gain.connect(g.buses.music.gain);
   const source = g.ctx.createBufferSource();
   source.buffer = tracks.get(track)!;
@@ -345,18 +342,17 @@ export function setBusTrim(bus: Bus, gain: number): void {
   if (running(g)) g.buses[bus].trim.gain.setTargetAtTime(gain, g.ctx.currentTime, TRIM_TAU_S);
 }
 
-export function cut(id: SoundId, at?: number): void {
+export function cut(id: SoundId): void {
   const g = graph;
   const source = lastVoice.get(id);
   if (!running(g) || !source) return;
   try {
-    source.stop(Math.max(g.ctx.currentTime, when(g.ctx, at) ?? 0));
+    source.stop(g.ctx.currentTime);
   } catch {}
 }
 
 export function durationMs(id: SoundId): number {
-  const buffer = effects.get(SOUNDS[id].file);
-  return buffer ? (buffer.duration * 1000) / (SOUNDS[id].rate ?? 1) : 0;
+  return msFromHit(effects.get(SOUNDS[id].file), SOUNDS[id]);
 }
 
 export function audioState(): AudioState {

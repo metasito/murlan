@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
 import { pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
-import { event, silence } from "@/lib/device/feedback";
+import { clockRunningOut, silence } from "@/lib/device/feedback";
 import type { PillNote } from "../exchangeModel";
 import type { ConnectionNote } from "../connectionNote";
 import { chipDrawsSeconds, urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
@@ -125,23 +125,23 @@ export function WindowTurnChip({
   const seconds = countdown.seconds;
   const timeLeft = useSecondsLeft(countdown, active);
   const runningOut = active && warns && countdown.counting && timeLeft > 0 && timeLeft <= CLOCK_RUNNING_OUT_SECONDS;
-  // The sound answers a tick into the last seconds, never a chip that mounts or resumes inside them.
-  const voice = useRef({ key: countdown.key, left: timeLeft, sounded: false, sounding: false });
+  // The sound answers a tick into the last seconds, never a chip that mounts inside them; a hold before its ticks start puts it off to the resume.
+  const voice = useRef({ key: countdown.key, left: timeLeft, sounded: false, sounding: false, putOff: false });
   useEffect(() => {
     const v = voice.current;
     const crossed = v.key === countdown.key && timeLeft < v.left;
-    if (v.key !== countdown.key) Object.assign(v, { key: countdown.key, sounded: false });
+    if (v.key !== countdown.key) Object.assign(v, { key: countdown.key, sounded: false, putOff: false });
     v.left = timeLeft;
-    if (!runningOut || !crossed || v.sounded) return;
-    Object.assign(v, { sounded: true, sounding: true });
-    event([{ kind: "clockRunningOut" }]);
-  }, [countdown.key, timeLeft, runningOut]);
+    if (!runningOut || !(v.putOff || (crossed && !v.sounded))) return;
+    Object.assign(v, { sounded: true, sounding: true, putOff: false });
+    clockRunningOut(performance.now() + countdown.seconds * 1000 - countdown.elapsedMs());
+  }, [countdown, timeLeft, runningOut]);
   useEffect(() => {
     const v = voice.current;
     return () => {
       if (!v.sounding) return;
       v.sounding = false;
-      silence("clockRunningOut");
+      v.putOff = silence("clockRunningOut");
     };
   }, [runningOut, countdown.key]);
 

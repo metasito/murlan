@@ -7,8 +7,8 @@ on #1237 and vendored as they were picked. Six are built by `node scripts/build-
 
 Copied from `origin/research/lantern-assets:mockups/the-lantern-table/audio/`. They were
 loudness-matched per action before the listening: BS.1770 integrated loudness, a sample-peak cap of
-0.89, high-passed at 80 Hz (60 Hz for the boom). They carry their level in the file, so the engine
-plays them at unity. `round_lost`, `match_lost`, `reconnected` and `select` are cut at an MP3
+0.89, high-passed at 80 Hz (60 Hz for the boom). They carry their level in the file; the gains in
+`lib/device/soundAssets.ts` only set a moment's place in the mix. `round_lost`, `match_lost`, `reconnected` and `select` are cut at an MP3
 frame boundary (`ffmpeg -c:a copy -t`, no re-encode) where their tail falls 55 dB under their own
 peak.
 
@@ -73,6 +73,9 @@ Every built output is then:
 loudness, free of a trailing silent tail, never above −1 dBFS, and that `trick_win` sits under
 `round_won`.
 
-`lib/device/audioEngine.ts` varies the pitch and gain of the effects that repeat through a round — select, play,
+A file may open on silence or on a slide: the engine measures its onset and its hit from the decoded
+samples and lands the hit on the moment (`docs/adr/0009-audio-and-haptics-libraries.md`).
+
+`lib/device/audioShared.ts` varies the pitch and gain of the effects that repeat through a round — select, play,
 combo, pass, deal and reject — so a round of them is not one clip repeated; the stings always sound
 the same, which is what keeps each recognisable.
