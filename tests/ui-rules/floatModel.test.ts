@@ -23,6 +23,10 @@ describe("nextFloat", () => {
     assert.equal(raised(null, "toast", "është radha jote").text, "Është radha jote");
   });
 
+  test("a note keeps its own first letter: it may open with a player's name", () => {
+    assert.equal(raised(null, "note", "ana_92 left the match.").text, "ana_92 left the match.");
+  });
+
   test("nothing changing returns the float standing, by identity", () => {
     const standing = raised(null, "pass", "PASSED");
     assert.equal(nextFloat(standing, quiet, LABELS), standing);
