@@ -53,6 +53,7 @@ export const it: Record<keyof typeof en, string> = {
   "server.EMAIL_ALREADY_VERIFIED": "Questa email è già verificata",
   "server.INTERNAL_SERVER_ERROR": "Errore interno del server",
   "server.INVALID_CREDENTIALS": "Nome utente o password errati",
+  "server.WRONG_CURRENT_PASSWORD": "Questa non è la tua password attuale.",
   "server.USER_NOT_FOUND": "Utente non trovato",
   "server.ACCOUNT_DELETED": "Account eliminato con successo",
   "server.ACCOUNT_DELETE_FAILED": "Eliminazione fallita",

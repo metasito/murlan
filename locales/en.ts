@@ -60,6 +60,7 @@ export const en = {
   "server.EMAIL_ALREADY_VERIFIED": "This email is already verified",
   "server.INTERNAL_SERVER_ERROR": "Internal server error",
   "server.INVALID_CREDENTIALS": "Wrong username or password",
+  "server.WRONG_CURRENT_PASSWORD": "That's not your current password.",
   "server.USER_NOT_FOUND": "User not found",
   "server.ACCOUNT_DELETED": "Account deleted successfully",
   "server.ACCOUNT_DELETE_FAILED": "Deletion failed",

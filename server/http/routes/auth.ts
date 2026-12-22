@@ -387,9 +387,8 @@ export function mountAuth(app: Express): void {
     res.json(sessionUser(user));
   });
 
-  // A live session alone is not proof of intent to change a credential —
-  // mirrors login's own check, and answers a wrong currentPassword
-  // with the same generic code login does, so the two are indistinguishable.
+  // A live session alone is not proof of intent to change a credential. Whoever asks is already
+  // signed in, so naming the wrong field gives away nothing login keeps quiet about.
   onSignedIn(app, "POST /api/auth/change-password", changePasswordLimiter, validate(ChangePasswordSchema), async (req, res, userId) => {
     const { currentPassword, newPassword } = req.body;
 
@@ -398,7 +397,7 @@ export function mountAuth(app: Express): void {
 
     const { ok } = await verifyPassword(currentPassword, user.password);
     if (!ok) {
-      res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
+      res.status(401).json({ ...fieldPayloads({ currentPassword: payload("WRONG_CURRENT_PASSWORD") }) });
       return;
     }
     if (passwordProblem(newPassword, user.username) === "matchesUsername") {

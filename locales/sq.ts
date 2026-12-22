@@ -69,6 +69,7 @@ export const sq: Record<keyof typeof en, string> = {
   "server.EMAIL_ALREADY_VERIFIED": "Ky email është verifikuar tashmë",
   "server.INTERNAL_SERVER_ERROR": "Gabim i brendshëm i serverit",
   "server.INVALID_CREDENTIALS": "Emër përdoruesi ose fjalëkalim i pasaktë",
+  "server.WRONG_CURRENT_PASSWORD": "Ky nuk është fjalëkalimi yt aktual.",
   "server.USER_NOT_FOUND": "Përdoruesi nuk u gjet",
   "server.ACCOUNT_DELETED": "Llogaria u fshi me sukses",
   "server.ACCOUNT_DELETE_FAILED": "Fshirja dështoi",

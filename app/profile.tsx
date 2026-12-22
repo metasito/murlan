@@ -41,7 +41,7 @@ import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNu
 import { HistoryRow } from "@/components/HistoryRow";
 import { serverErrorMessage } from "@/lib/apiError";
 import { useFormErrors } from "@/lib/useFormErrors";
-import { FieldError } from "@/components/FormField";
+import { FieldError, FormField, fieldStyles } from "@/components/FormField";
 import { api } from "@/lib/query-client";
 import { PASSWORD_MIN } from "@/shared/passwordLength";
 import { USERNAME_MAX } from "@/shared/username";
@@ -139,9 +139,9 @@ function UserCard({ user }: { user: { username: string } }) {
 
   return (
     <View style={styles.renameCard}>
-      <View style={styles.inputRow}>
+      <FormField label={t("auth.usernameLabel")} icon="person-outline" error={error ?? undefined}>
         <TextInput
-          style={styles.renameInput}
+          style={fieldStyles.input}
           value={draft}
           onChangeText={(v) => {
             setDraft(v);
@@ -155,16 +155,11 @@ function UserCard({ user }: { user: { username: string } }) {
           maxLength={USERNAME_MAX}
           returnKeyType="done"
           {...saveField}
-          accessibilityLabel={t("profile.renameA11yLabel")}
+          {...a11yInvalid(!!error)}
+          accessibilityLabel={t("auth.usernameLabel")}
           testID="input-rename"
         />
-      </View>
-
-      {error && (
-        <Text style={styles.renameError} accessibilityLiveRegion="polite" testID="rename-error">
-          {error}
-        </Text>
-      )}
+      </FormField>
 
       {/* `MenuButton` fills the width it is given, so two of them side by side
           need a half each to fill — sharing the row is the parent's job. */}
@@ -202,7 +197,7 @@ function ChangePasswordCard() {
   const [open, setOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const errors = useFormErrors(["newPassword"]);
+  const errors = useFormErrors(["currentPassword", "newPassword"]);
 
   const { busy: saving, submit, field: submitField } = useGuardedSubmit(async () => {
     errors.dismiss();
@@ -259,8 +254,12 @@ function ChangePasswordCard() {
               textContentType="password"
               accessibilityLabel={t("profile.changePasswordCurrentA11yLabel")}
               editable={!saving}
+              {...a11yInvalid(!!errors.fields.currentPassword)}
               testID="input-current-password"
             />
+            {errors.fields.currentPassword && (
+              <FieldError text={errors.fields.currentPassword} testID="current-password-error" />
+            )}
             <TextInput
               style={styles.modalInput}
               value={newPassword}
@@ -812,24 +811,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
     marginBottom: Spacing.xs,
   },
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: TOUCH_TARGET_MIN,
-    paddingHorizontal: Spacing.sm,
-    borderWidth: 1,
-    borderColor: Colors.goldBorder,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.bgCard,
-  },
-  renameInput: {
-    flex: 1,
-    fontFamily: Font.inter,
-    fontSize: FontSize.md,
-    color: Colors.text,
-  },
-  renameError: { ...Type.caption, color: Colors.dangerDim },
-  renameActions: { flexDirection: "row", gap: Spacing.sm },
+  renameActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   renameAction: { flex: 1 },
   stackedActions: { gap: Spacing.sm },
   username: { ...Type.heading, fontSize: FontSize.lg },
@@ -850,7 +832,7 @@ const styles = StyleSheet.create({
   },
   modalHint: { ...Type.caption, color: Colors.textMuted },
   modalError: { ...Type.caption, color: Colors.dangerDim },
-  modalActions: { flexDirection: "row", gap: Spacing.sm, marginTop: Spacing.sm },
+  modalActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.sm },
   modalAction: { flex: 1 },
 
 
