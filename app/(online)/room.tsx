@@ -40,6 +40,7 @@ import { ListDivider } from "@/components/HistoryRow";
 import { DEFAULT_MATCH_LENGTH, modeFits } from "@/lib/game/gameEngine";
 import type { MatchLength } from "@/lib/game/gameEngine";
 import { isContestedTable } from "@/lib/game/contestedTable";
+import { countsForLadder } from "@/lib/game/rating";
 import { DEFAULT_BOT_PERSONALITY, botBlurbKey } from "@/lib/game/botPersonalities";
 import type { BotPersonalityId } from "@/lib/game/botPersonalities";
 import { DifficultyLadder } from "@/components/DifficultyLadder";
@@ -398,6 +399,11 @@ export default function RoomScreen() {
   const showBotFillControls = hostIsWaiting && botsOffered;
   const dealsItself = room.autoStart === true;
   const showMatchmakingToggle = hostIsWaiting && !dealsItself;
+  const ranked = countsForLadder({
+    matchmade: dealsItself,
+    gameMode: room.gameMode,
+    bots: seatsAtStart - room.players.length,
+  });
 
   // The button's face is the only feedback there is: nothing else on the
   // screen changes when the code reaches the clipboard, and the haptic below
@@ -558,11 +564,14 @@ export default function RoomScreen() {
 
   const connectionStatus = <ConnectionStatus connected={connected} username={user?.username ?? ""} />;
 
+  const mode = modeLabel(room.gameMode, t);
   const modePill = (
     <View style={styles.modePill}>
       <ModeIcon mode={room.gameMode} size="s" color={Colors.textMuted} />
       <Text style={styles.modePillText}>
-        {t("room.modeAndPlayers", { mode: modeLabel(room.gameMode, t), n: room.maxPlayers })}
+        {ranked
+          ? t("room.rankedFormat", { mode, n: room.maxPlayers })
+          : t("room.unrankedFormat", { mode, n: room.maxPlayers })}
       </Text>
     </View>
   );

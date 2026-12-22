@@ -237,3 +237,40 @@ describe('the room screen note about an unrecorded table', () => {
     }
   });
 });
+
+describe('whether the room counts for the ranking', () => {
+  const RANKED = /· ranked$/;
+  const NOT_RANKED = /· not ranked$/;
+  const saysRanked = async (overrides: Parameters<typeof room>[0]) => {
+    const view = await renderRoom();
+    await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', ...overrides }));
+    return { view, ranked: view.queryByText(RANKED) !== null && view.queryByText(NOT_RANKED) === null };
+  };
+
+  it.each([
+    ['a room somebody made', { autoStart: false }, false],
+    ['a room whose server does not say who made it', {}, false],
+    ['a quick match', { autoStart: true }, true],
+    ['a quick match of two pairs', { autoStart: true, gameMode: 'teams', maxPlayers: 4 }, false],
+  ] as const)('says it of %s', async (_name, overrides, expected) => {
+    const { view, ranked } = await saysRanked(overrides);
+    expect(ranked).toBe(expected);
+    await view.unmount();
+  });
+
+  it('stops saying so once its host asks for bots in the empty seats', async () => {
+    jest.useFakeTimers();
+    try {
+      const { view, ranked } = await saysRanked({ autoStart: true });
+      expect(ranked).toBe(true);
+      await act(async () => {
+        jest.advanceTimersByTime(BOTS_OFFERED_AFTER_MS);
+      });
+      await fireEvent.press(view.getByRole('switch', { name: BOTS }));
+      expect(view.getByText(NOT_RANKED)).toBeTruthy();
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
