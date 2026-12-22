@@ -484,7 +484,7 @@ describe("a glossary word is keyed once, as term.*", () => {
    * Each locale's own count, exact: lower it when a repeat goes; a new one reads the key that
    * already holds the word. The key floor is the catalogue's size when this was set.
    */
-  const REPEATED_VALUES: Record<LocaleName, number> = { en: 70, it: 67, sq: 70 };
+  const REPEATED_VALUES: Record<LocaleName, number> = { en: 66, it: 64, sq: 67 };
   const KEY_FLOOR = 900;
 
   for (const name of LOCALE_NAMES) {
@@ -1156,7 +1156,7 @@ describe("Albanian card terminology", () => {
   /** Attested over "Zonja" in #29. */
   const QUEEN = {
     "cards.rankQueen": "Çupa",
-    "rules.strengthQueen": "Çupa",
+    "cards.rankQueens": "Çupa",
   } as const;
 
   test("the Queen is named Çupa, not Zonja", () => {

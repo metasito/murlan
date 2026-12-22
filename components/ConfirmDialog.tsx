@@ -27,9 +27,11 @@ export interface ConfirmRequest {
 export function ConfirmDialog({
   request,
   onClose,
+  onDismiss,
 }: {
   request: ConfirmRequest | null;
   onClose: () => void;
+  onDismiss?: () => void;
 }) {
   const dismissable = request?.cancelLabel !== undefined;
   const accept = request && (
@@ -53,6 +55,7 @@ export function ConfirmDialog({
       visible={request !== null}
       accessibilityLabel={request?.title ?? ""}
       onRequestClose={dismissable ? onClose : () => {}}
+      onDismiss={onDismiss}
       onBackdropPress={dismissable ? onClose : undefined}
     >
       {request && (

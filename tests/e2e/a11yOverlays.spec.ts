@@ -48,11 +48,11 @@ const midExchangeSave = () =>
     holding: [["4_hearts", "9_clubs", "K_spades", "2_spades"], ["5_diamonds", "J_hearts"]],
   });
 
-/** Every name focus lands on across `presses` tabs, in order. */
-async function tabTour(page: Page, presses: number): Promise<string[]> {
+/** Every name focus lands on as `keys` are pressed, in order. */
+async function focusTour(page: Page, keys: string[]): Promise<string[]> {
   const seen: string[] = [];
-  for (let i = 0; i < presses; i++) {
-    await page.keyboard.press("Tab");
+  for (const key of keys) {
+    await page.keyboard.press(key);
     seen.push(
       await page.evaluate(() => {
         const el = document.activeElement;
@@ -82,10 +82,14 @@ test("the exchange leaves reachable exactly the cards the rules allow", async ({
   // is seen. A keyboard has no way to know a card is unpickable except by being
   // told, so a King that answers Tab and then silently does nothing is the
   // defect this looks for.
-  const tour = await tabTour(page, 24);
+  const tour = await focusTour(page, Array<string>(24).fill("Tab"));
+  // The hand is one of those stops, and the arrows walk it from end to end.
+  const inHand = page.locator(`${HAND_CARDS} [role="button"]:focus`);
+  for (let i = 0; i < 24 && (await inHand.count()) === 0; i++) await page.keyboard.press("Tab");
+  tour.push(...(await focusTour(page, ["ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight"])));
   expect(
     tour.filter((stop) => UNGIVEABLE_SPOKEN.includes(stop)),
-    `an ungiveable card must not be a tab stop while the exchange is open — the tour was [${tour.join(", ")}]`
+    `an ungiveable card must take no focus while the exchange is open — the tour was [${tour.join(", ")}]`
   ).toEqual([]);
   expect(
     new Set(tour.filter((stop) => GIVEABLE_SPOKEN.includes(stop))).size,

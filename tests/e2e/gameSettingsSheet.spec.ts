@@ -350,6 +350,8 @@ test("the open sheet keeps Tab off the table behind its veil", async ({ page, ba
   const TOUR = 24;
   const tour = await tabTour(page, TOUR);
   expect(tour.filter((stop) => stop.startsWith("OUT"))).toEqual([]);
+  expect(await page.locator(VEIL).evaluate((el) => (el as HTMLElement).tabIndex), "the veil is hidden, so it takes no focus").toBe(-1);
+  await expect(page.locator('[role="main"]').locator("visible=true"), "the table is the page's one main landmark").toHaveCount(1);
 
   // The knob is the sheet's own close control and sits outside its box, so it
   // has to be one of the stops — by keyboard, not only by tap.

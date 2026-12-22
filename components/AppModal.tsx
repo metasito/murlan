@@ -3,7 +3,7 @@
 // React Native's Modal defaults to `supportedOrientations={["portrait"]}` on
 // iOS, so one opened in landscape rotates the whole app and leaves the screen
 // underneath laid out for the old size — every tap then lands on nothing.
-import React from "react";
+import React, { useState } from "react";
 import { Modal, StyleSheet, View } from "react-native";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { a11yHidden } from "@/lib/a11y";
@@ -13,6 +13,7 @@ export function AppModal({
   visible = true,
   animation = "fade",
   onRequestClose,
+  onDismiss,
   onBackdropPress,
   accessibilityLabel,
   children,
@@ -28,6 +29,8 @@ export function AppModal({
    * to close to — omitting it makes a Modal swallow both silently.
    */
   onRequestClose: () => void;
+  /** Gone from the screen, its closing animation included. */
+  onDismiss?: () => void;
   /**
    * A press outside the dialog's card. Every full-size view between this and the card is
    * `pointerEvents="box-none"`, or it takes the press. Omitted: only the card's own controls close it.
@@ -37,12 +40,17 @@ export function AppModal({
   children: React.ReactNode;
 }) {
   const reduceMotion = usePrefersReducedMotion();
+  // react-native-web's Modal keeps an element in the page even while closed, so one never opened is not mounted.
+  const [opened, setOpened] = useState(visible);
+  if (visible && !opened) setOpened(true);
+  if (!opened && !visible) return null;
   return (
     <Modal
       visible={visible}
       transparent
       animationType={reduceMotion ? "none" : animation}
       onRequestClose={onRequestClose}
+      onDismiss={onDismiss}
       statusBarTranslucent
       supportedOrientations={["portrait", "landscape"]}
       accessibilityLabel={accessibilityLabel}

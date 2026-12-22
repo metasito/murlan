@@ -320,8 +320,11 @@ export function ExchangeLegs({
 
   const nameOf = (seat: number) => (seat === announced.winnerIdx ? announced.winnerName : announced.loserName);
   const shown = (stage: LegStage) => stage !== "waiting" && stage !== "flying";
-  const giveLine = (card: Card, from: number, to: number) =>
-    t("exchangeAnnouncement.giveLine", { from: nameOf(from), card: cardSpokenName(card, t), to: nameOf(to) });
+  const giveLine = (card: Card, from: number, to: number) => {
+    const said = { from: nameOf(from), card: cardSpokenName(card, t), to: nameOf(to) };
+    if (from === viewerSeat) return t("exchange.pileYouGive", said);
+    return to === viewerSeat ? t("exchange.pileGivesYou", said) : t("exchangeAnnouncement.giveLine", said);
+  };
   const a11yLabel = jokers
     ? shown(stages.receive) ? t("exchangeAnnouncement.a11yNoExchange", { loserName: announced.loserName }) : ""
     : [

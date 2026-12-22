@@ -63,15 +63,15 @@ test("changing the exchange pick before confirming gives the last card chosen", 
   // and never both.
   // A second `role="alert"` exists for the play-sound notification banner
   // this same confirm triggers, so the exchange announcement is picked out
-  // by the leg it always states: "<winner> dà ... a <loser>".
-  const alert = page.getByRole("alert", { name: /Ana dà .+ a Luan/ });
+  // by the leg it always states: "Dai ... a <loser>".
+  const alert = page.getByRole("alert", { name: /Dai .+ a Luan/ });
   await expect(alert).toBeVisible({ timeout: 15_000 });
   const label = (await alert.getAttribute("aria-label")) ?? "";
   expect(label, "the second pick has to be the one announced as given").toContain(
-    `Ana dà ${NINE_SPOKEN} a Luan`
+    `Dai ${NINE_SPOKEN} a Luan`
   );
   expect(label, "the first pick must not be announced as given").not.toContain(
-    `Ana dà ${FIVE_SPOKEN} a Luan`
+    `Dai ${FIVE_SPOKEN} a Luan`
   );
 
   // Ground truth in the actual hand, once the announcement has cleared itself:
