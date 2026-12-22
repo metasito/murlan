@@ -88,8 +88,11 @@ order and rebuild on a resize.
 For the deal, the opener, a rule, the bot. `.github/workflows/differential.yml` runs weekly and on
 dispatch (input `baseline`), never on a pull request, and files red runs in the tracker:
 `node tests/differential/trace.ts <tree>` on a baseline and on HEAD, then
-`node tests/differential/compare.ts <baseline.jsonl> <head.jsonl> --accepted <file> --head-level transition`, once for `tests/differential/accepted.json` (the current baseline) and once for
-`tests/differential/wave-1650.json` (the #1650 wave's 19 attributed diffs against `9d0359590`).
+`node tests/differential/compare.ts <baseline.jsonl> <head.jsonl> --accepted tests/differential/accepted.json --head-level transition`.
+The three personalities take turns at every seat, so each tier's play is compared. A pull request
+that means to change how a round plays (`lib/game/bot.ts`, `lib/game/turnsLeft.ts`,
+`lib/game/autoMove.ts`, a rule in `lib/game/gameEngine.ts`) moves the baseline to its own last such
+commit in the same pull request; no pull request check asks for it, the next weekly run fails without it.
 Each entry holds where its match first differs, so a later change to that match fails as moved.
 
 Attribute a differing match by bisecting it in a second worktree (with a `node_modules` link)
