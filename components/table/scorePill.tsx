@@ -187,27 +187,22 @@ export function ScorePill({
   const mineRow = standings.rows.find((r) => r.mine);
   const glows = (mineRow?.gain ?? 0) > 0;
 
-  const counts = standings.rows.map(({ before, total, order, beforePlace, place }) => ({ before, total, order, beforePlace, place }));
-  const [countedKey, setCountedKey] = useState("");
+  const counts = standings.rows.map(({ key, before, total, order, beforePlace, place }) => ({ key, before, total, order, beforePlace, place }));
+  const [countedJson, setCountedJson] = useState("[]");
   useAnimatedReaction(
     () => {
       const e = clock.value;
       const reranked = roundRerank(e, steps) >= 0.5;
-      return counts
-        .map((r) => `${roundRowTotal(e, r, steps)}:${reranked ? r.place : r.beforePlace}`)
-        .join(",");
+      return JSON.stringify(counts.map((r) => ({ key: r.key, total: roundRowTotal(e, r, steps), place: reranked ? r.place : r.beforePlace })));
     },
-    (key, prev) => {
-      if (key !== prev) scheduleOnRN(setCountedKey, key);
+    (json, prev) => {
+      if (json !== prev) scheduleOnRN(setCountedJson, json);
     }
   );
-  const counted = countedKey.split(",").map((cell) => cell.split(":").map(Number));
-  const shownOf = (i: number) => {
-    const row = standings.rows[i];
-    const [total, place] = counted.length === standings.rows.length ? counted[i] : [row.total, row.place];
-    return { total, place };
-  };
-  const mineShown = mineRow ? shownOf(standings.rows.indexOf(mineRow)) : null;
+  const counted: Pick<PillRow, "key" | "total" | "place">[] = JSON.parse(countedJson);
+  // By key, not by position: the rows re-sort a render before the count over them reports.
+  const shownOf = (row: PillRow) => counted.find((c) => c.key === row.key) ?? row;
+  const mineShown = mineRow ? shownOf(mineRow) : null;
 
   useEffect(() => {
     progress.value = withTiming(open ? 1 : 0, {
@@ -384,7 +379,7 @@ export function ScorePill({
             <StandingRowView
               key={row.key}
               row={row}
-              shown={shownOf(pos)}
+              shown={shownOf(row)}
               name={nameOf(row)}
               initial={row.initial}
               pos={pos}
