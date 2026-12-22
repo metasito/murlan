@@ -209,3 +209,25 @@ describe('the room of a match already running', () => {
     await view.unmount();
   });
 });
+
+describe("the room's column", () => {
+  it('fades again once turned, however far the last one was scrolled', async () => {
+    await mount();
+    const more = () => screen.queryByTestId('room-more-below', { includeHiddenElements: true }) !== null;
+    const measured = async (viewport: number, content: number) => {
+      const inside = screen.getByText('ABCDEF', { includeHiddenElements: true });
+      await fireEvent(inside, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: viewport } } });
+      await fireEvent(inside, 'contentSizeChange', 300, content);
+      return inside;
+    };
+    for (const turned of [{ width: 844, height: 390 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+      const inside = await measured(600, 900);
+      expect(more()).toBe(true);
+      await fireEvent.scroll(inside, { nativeEvent: { contentOffset: { x: 0, y: 300 } } });
+      expect(more()).toBe(false);
+      await setWindow(turned);
+    }
+    await measured(600, 900);
+    expect(more()).toBe(true);
+  });
+});
