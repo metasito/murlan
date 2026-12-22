@@ -7,6 +7,7 @@ import { useOnlineRouting } from "@/context/useOnlineRouting";
 import { View, ActivityIndicator } from "react-native";
 import { Colors } from '@/lib/theme';
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
+import { SeatElsewhereDialog } from "@/components/SeatElsewhereDialog";
 
 export const ErrorBoundary = routeErrorBoundary("online");
 
@@ -43,6 +44,7 @@ export default function OnlineLayout() {
         <Stack.Screen name="history" />
         <Stack.Screen name="quickmatch" options={{ gestureEnabled: false }} />
       </Stack>
+      <SeatElsewhereDialog />
     </OnlineGameProvider>
   );
 }

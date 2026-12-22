@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { gameModeSchema, matchLengthSchema } from "./gameStateSchema.ts";
+import { REACTIONS } from "./reactions.ts";
 import { SEATS_MAX, SEATS_MIN } from "./seats.ts";
+import { text } from "./text.ts";
 
 /**
  * Runtime schemas for every inbound socket event.
@@ -11,7 +13,7 @@ import { SEATS_MAX, SEATS_MIN } from "./seats.ts";
  * taking the whole process down for every table on the server.
  */
 
-const IdSchema = z.string().min(1).max(64);
+const IdSchema = text().min(1).max(64);
 
 /** Events that carry no payload still receive `undefined` from socket.io. */
 export const NoPayloadSchema = z
@@ -24,8 +26,7 @@ export const RoomCreateSchema = z.object({
 });
 
 export const RoomJoinSchema = z.object({
-  code: z
-    .string()
+  code: text()
     .trim()
     .min(4)
     .max(10)
@@ -41,6 +42,14 @@ export const RoomSpectateSchema = RoomJoinSchema;
  * caller was already in the room and is not asking for a new seat.
  */
 export const RoomRejoinSchema = RoomJoinSchema;
+
+/**
+ * `roomId` names a seat to give up at a table this socket is not at, which `SEATED_ELSEWHERE` told
+ * the client of. A client before protocol 31 names none and leaves the room it is in.
+ */
+export const RoomLeaveSchema = z
+  .union([z.undefined(), z.null(), z.looseObject({ roomId: IdSchema.optional() })])
+  .transform((v) => ({ roomId: v?.roomId }));
 
 export const RoomSetVisibilitySchema = z.object({
   visibility: z.enum(["public", "private"]),
@@ -105,8 +114,7 @@ export const GameRejoinSchema = z.object({
 });
 
 export const GameReactionSchema = z.object({
-  // Emoji only, and short: this is broadcast to the whole room.
-  emoji: z.string().min(1).max(8),
+  emoji: z.enum(REACTIONS),
 });
 
 export const GameExchangeGiveCardSchema = z.object({

@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { applyOrForward } from "../../server/game/tableRouter.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
-import { clearRoomTimers, pending, usersInLobbyGrace } from "../../server/game/gameTimers.ts";
+import { clearRoomTimers, pending, usersInLobbyGrace, seatKey } from "../../server/game/gameTimers.ts";
 import { closeOwnership, ownershipKey, releaseRoom } from "../../server/game/gameOwnership.ts";
 import { toEnvelope } from "../../server/game/tableState.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
@@ -104,7 +104,7 @@ describe("two actions for one room in the same tick", () => {
       assert.equal(applies(roomId), 2, "an action was dropped rather than applied");
       // What makes `applies` a count of actions: the restore itself sent the
       // room nothing, because with both players online it armed no grace.
-      assert.equal(pending("disconnect", "u1") || pending("disconnect", "u2"), false, "the restore armed a grace");
+      assert.equal(pending("disconnect", seatKey(roomId, "u1")) || pending("disconnect", seatKey(roomId, "u2")), false, "the restore armed a grace");
       assert.deepEqual(usersInLobbyGrace(roomId), []);
       assert.deepEqual(
         sent.filter((e) => "room" in e.to && e.to.room === roomId).map((e) => e.event),

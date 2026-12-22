@@ -13,6 +13,7 @@ import { decideVerdict, failedLogArgs, failingTestIds, jobRowsOf, markFromAnnota
 export interface MainRun extends RunRow {
   url?: string;
   attempt?: number;
+  event?: string;
 }
 
 export interface FiledIssue {
@@ -26,6 +27,7 @@ export type MainHealth =
   | { state: "green"; why: string; runId: number; close: number[] }
   | { state: "unknown"; why: string }
   | { state: "file"; runId: number; failedStep?: string; url?: string; title: string; why: string }
+  | { state: "again"; runId: number; failedStep?: string; url?: string; title: string; why: string; issue: FiledIssue }
   | { state: "filed"; runId: number; title: string; why: string; url?: string };
 
 /**
@@ -46,11 +48,23 @@ const RUN_IN_TITLE = /\bci\.yml run (\d+)\b/;
 
 export const WINDOW = 10;
 
-/**
- * Only the *latest* ci.yml run on `main` is ever read, and run ids only climb, so the one id that
- * can come round twice is the newest — and the issue naming it is the newest this module wrote.
- * Issues ageing out of `WINDOW` name runs that can never be asked about again.
- */
+/** How many of main's newest runs are searched for one that says something: a day of merges, each skipping its suite. */
+export const RUNS_BACK = 40;
+
+/** ci.yml's jobs that a run may skip while its suite ran: the device compiles are weekly, the budget a pull request's. */
+export const DEVICE_JOBS = ["Android compiles", "iOS compiles"];
+export const OWN_TRIGGER_JOBS = [...DEVICE_JOBS, "Timing budget"];
+
+/** A merge whose pull request already passed that tree skips its suite and still concludes success: evidence of nothing. */
+const ranTheSuite = (jobs: JobRow[]) =>
+  jobs.some((j) => j.conclusion !== "skipped") && !jobs.some((j) => j.conclusion === "skipped" && !OWN_TRIGGER_JOBS.includes(j.name));
+
+/** Whether a completed run answers for main at all, green or red. */
+function speaks(run: MainRun, jobs: JobRow[]): boolean {
+  const verdict = decideVerdict(run, jobs);
+  return verdict.pass ? ranTheSuite(jobs) : !verdict.infrastructure && !verdict.waiting;
+}
+
 const runOf = (issue: FiledIssue) => Number(RUN_IN_TITLE.exec(issue.title ?? "")?.[1]);
 
 export function alreadyFiled(runId: number, issues: FiledIssue[]): FiledIssue | undefined {
@@ -73,6 +87,7 @@ export function decideMainHealth(
   issues: FiledIssue[],
 ): MainHealth {
   const verdict = decideVerdict(run, jobs);
+  if (verdict.pass && !ranTheSuite(jobs)) return { state: "unknown", why: "ci.yml passed with its suite skipped" };
   if (verdict.pass && run) {
     return { state: "green", why: verdict.reason, runId: run.databaseId, close: staleIssues(run.databaseId, issues) };
   }
@@ -83,24 +98,32 @@ export function decideMainHealth(
   const runId = verdict.runId;
   const title = titleFor(runId);
   const why = verdict.failedStep ? `${verdict.failedStep} failed` : verdict.reason;
-  const seen = alreadyFiled(runId, issues);
-  return seen
-    ? { state: "filed", runId, title, why, url: seen.url }
-    : { state: "file", runId, failedStep: verdict.failedStep, url: run.url, title, why };
+  const open = issues.find((i) => i.state === "OPEN" && runOf(i));
+  const seen = alreadyFiled(runId, issues) ?? (open && runOf(open) > runId ? open : undefined);
+  if (seen) return { state: "filed", runId, title, why, url: seen.url };
+  const red = { runId, failedStep: verdict.failedStep, url: run.url, title, why };
+  return open ? { state: "again", ...red, issue: open } : { state: "file", ...red };
 }
 
-export function bodyFor(health: Extract<MainHealth, { state: "file" }>, headSha?: string): string {
+type Red = Extract<MainHealth, { state: "file" | "again" }>;
+
+const factsOf = (health: Red, headSha?: string) => [
+  `- run: ${health.url ?? `id ${health.runId}`}`,
+  `- commit: ${headSha ?? "not reported"}`,
+  `- failing job: ${health.failedStep ?? "not reported by the API"}`,
+];
+
+export function bodyFor(health: Red, headSha?: string): string {
   return [
-    "The most recent `ci.yml` run on `main` failed.",
+    "The newest `ci.yml` run on `main` that ran its suite failed.",
     "",
-    `- run: ${health.url ?? `id ${health.runId}`}`,
-    `- commit: ${headSha ?? "not reported"}`,
-    `- failing job: ${health.failedStep ?? "not reported by the API"}`,
+    ...factsOf(health, headSha),
     "",
     "Every ticket cut from here inherits the failure and reads it as its own.",
     "",
-    "Filed by `tools/loop/mainHealth.ts`, which runs before each ticket. The run id in the title",
-    "is what stops a second issue being filed for the same run, so keep it there.",
+    "Filed by `tools/loop/mainHealth.ts`, which the loop runs before each ticket and",
+    "`.github/workflows/workflow-watch.yml` runs on a schedule. While this is open, a later red run is a",
+    "comment here and moves the run id in the title, which is what keeps one run from being told twice.",
   ].join("\n");
 }
 
@@ -115,11 +138,41 @@ function jobRows(t: Tracker, runId: number, attempt?: number): JobRow[] {
   return jobs;
 }
 
-/** Jobs are fetched only when the answer can turn on them. */
-function readMain(gh: Gh, repo: string, t: Tracker): { run?: MainRun; jobs: JobRow[] } {
+interface Reading {
+  run?: MainRun;
+  jobs: JobRow[];
+}
+
+/** Main's newest run, whatever it says. Its jobs are fetched only when the answer can turn on them. */
+function newestRun(t: Tracker): Reading {
   const [run]: MainRun[] = t.ciRuns({ branch: "main", limit: 1 });
   if (!run || run.status !== "completed" || run.conclusion === "success") return { run, jobs: [] };
   return { run, jobs: jobRows(t, run.databaseId) };
+}
+
+/** Main's newest run that speaks for it, or its newest run when none does. */
+function readMain(t: Tracker): Reading {
+  const runs: MainRun[] = t.ciRuns({ branch: "main", limit: RUNS_BACK });
+  let newest: Reading | undefined;
+  for (const [i, run] of runs.entries()) {
+    const reading = { run, jobs: run.status === "completed" ? jobRows(t, run.databaseId) : [] };
+    if (speaks(run, reading.jobs)) return run.conclusion === "success" ? (redDevice(t, reading.jobs, runs.slice(i + 1)) ?? reading) : reading;
+    newest ??= reading;
+  }
+  return newest ?? { jobs: [] };
+}
+
+/** The older run in which a device compile the green run skipped last ran, when it failed there. */
+function redDevice(t: Tracker, green: JobRow[], older: MainRun[]): Reading | undefined {
+  let skipped = green.filter((j) => DEVICE_JOBS.includes(j.name) && j.conclusion === "skipped").map((j) => j.name);
+  for (const run of older.filter((r) => r.event === "schedule" && r.status === "completed")) {
+    if (skipped.length === 0) return undefined;
+    const ran = jobRows(t, run.databaseId).filter((j) => skipped.includes(j.name) && (j.conclusion === "success" || j.conclusion === "failure" || j.timedOut));
+    const red = ran.filter((j) => j.conclusion !== "success");
+    if (red.length > 0 && speaks(run, red)) return { run, jobs: red };
+    skipped = skipped.filter((name) => !ran.some((j) => j.name === name));
+  }
+  return undefined;
 }
 
 /**
@@ -132,7 +185,7 @@ function readMain(gh: Gh, repo: string, t: Tracker): { run?: MainRun; jobs: JobR
 export function checkMain({ repo, gh = ghCli }: { repo: string; gh?: Gh }): MainHealth {
   const t = ghTracker(gh, repo);
   try {
-    const { run, jobs } = readMain(gh, repo, t);
+    const { run, jobs } = readMain(t);
     // `state: all`: a closed issue still means this run was reported. Listed, never searched: search trails its own writes.
     const health = decideMainHealth(run, jobs, t.labelled(MAIN_RED_LABEL, { state: "all", limit: WINDOW }));
     if (health.state === "green") {
@@ -143,6 +196,10 @@ export function checkMain({ repo, gh = ghCli }: { repo: string; gh?: Gh }): Main
           // A close that fails is retried by the next green read; it must not make green read as unknown.
         }
       }
+    }
+    if (health.state === "again") {
+      t.followUp(health.issue.number, { title: health.title, comment: ["Still red.", "", ...factsOf(health, run?.headSha)].join("\n") });
+      return { state: "filed", runId: health.runId, title: health.title, why: health.why, url: health.issue.url };
     }
     if (health.state !== "file") return health;
     const url = t.createIssue({ title: health.title, body: bodyFor(health, run?.headSha), labels: MAIN_RED_LABELS });
@@ -196,7 +253,7 @@ function firstAttemptFlakes(gh: Gh, repo: string, t: Tracker, green: { databaseI
 export function mainFailures(gh: Gh, repo: string): MainFailures | null {
   const t = ghTracker(gh, repo);
   try {
-    const { run, jobs } = readMain(gh, repo, t);
+    const { run, jobs } = newestRun(t);
     if (!run || run.status !== "completed") return null;
     if (run.conclusion === "success") return firstAttemptFlakes(gh, repo, t, run) ?? inheritedFlakes(gh, repo, t, run);
     const ids = failuresOf(gh, repo, run, jobs);

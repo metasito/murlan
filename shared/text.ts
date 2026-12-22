@@ -1,0 +1,4 @@
+import { z } from "zod";
+
+/** Any string a client sends: Postgres refuses a NUL in `text`, so one let through is a 500. */
+export const text = () => z.string().refine((value) => !value.includes("\0"), { message: "NUL" });

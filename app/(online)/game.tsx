@@ -261,7 +261,7 @@ export default function OnlineGameScreen() {
         data: exchangeAnnounceData,
         onDismiss: acknowledgeExchange,
       }}
-      railExtra={(size) => <ReactionTrigger onPress={toggleReactionPanel} size={size} />}
+      railExtra={isSpectator ? undefined : (size) => <ReactionTrigger onPress={toggleReactionPanel} size={size} />}
       error={error}
       ownLink={ownLink}
       catchUp={catchUp}

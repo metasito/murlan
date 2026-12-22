@@ -14,6 +14,7 @@ import {
   connectSocket as connectTo,
   eventually,
   intent,
+  leaveRooms,
   nothingArrives,
   openSocket,
   settled,
@@ -348,6 +349,7 @@ describe("broadcasts cross server instances", {
 
   /** A fresh two-seat table, both seats human, hosted from instance 1. */
   async function openTable(): Promise<{ roomId: string; code: string }> {
+    await leaveRooms([aSocket, bSocket]);
     const created = waitFor(aSocket, "room:state");
     aSocket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 2 });
     const room = await created;
@@ -416,7 +418,7 @@ describe("broadcasts cross server instances", {
 
     const heardHere = waitFor(aSocket, "game:reaction");
     const heardThere = waitFor(bSocket, "game:reaction");
-    assert.equal((await intent(aSocket, "game:reaction", { emoji: "👍" })).ok, true, "the reaction was refused");
+    assert.equal((await intent(aSocket, "game:reaction", { emoji: "👏" })).ok, true, "the reaction was refused");
     assert.ok(await heardHere, "the player on the owning instance never heard the reaction");
     assert.ok(await heardThere, "the player on the other instance never heard the reaction");
 

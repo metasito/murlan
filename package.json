@@ -6,7 +6,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "postinstall": "patch-package",
+    "postinstall": "node scripts/postinstall.mjs",
     "expo:dev": "npx expo start --tunnel",
     "expo:dev:clean": "npx expo start --tunnel --clear",
     "server:dev": "node --watch server/index.ts",
@@ -101,6 +101,7 @@
     "react-native-worklets": "0.13.0",
     "redis": "6.3.1",
     "socket.io": "^4.8.4",
+    "socket.io-adapter": "^2.5.9",
     "socket.io-client": "^4.8.4",
     "source-map": "^0.8.0",
     "zod": "^4.6.7"

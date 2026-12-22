@@ -80,9 +80,9 @@ const openIssueOf = (i) => ({
   blocked: (i.issue_dependencies_summary?.blocked_by ?? 0) > 0,
 });
 
-/** @typedef {{databaseId: number, status: string, conclusion: string|null, headSha: string, attempt: number, url: string}} CiRun */
+/** @typedef {{databaseId: number, status: string, conclusion: string|null, headSha: string, attempt: number, url: string, event: string, branch: string, createdAt: string}} CiRun */
 /** @returns {CiRun} */
-const runOf = (r) => ({ databaseId: r.id, status: r.status, conclusion: r.conclusion ?? null, headSha: r.head_sha, attempt: r.run_attempt, url: r.html_url });
+const runOf = (r) => ({ databaseId: r.id, status: r.status, conclusion: r.conclusion ?? null, headSha: r.head_sha, attempt: r.run_attempt, url: r.html_url, event: r.event, branch: r.head_branch, createdAt: r.created_at });
 
 /** @typedef {{number: number, title: string, url: string, state: string, createdAt: string}} Labelled */
 
@@ -184,11 +184,11 @@ export function ghTracker(gh = ghCli, repo = REPO) {
         .filter((i) => !i.pull_request)
         .map((i) => ({ number: i.number, title: i.title, url: i.html_url, state: upper(i.state), createdAt: i.created_at }));
     },
-    /** ci.yml's runs only — `main` carries other workflows on their own schedule — newest first. */
-    /** @type {(q: {branch?: string, commit?: string, status?: string, limit?: number}, opts?: import("./cli.mjs").RunOptions) => CiRun[]} */
-    ciRuns: ({ branch, commit, status, limit = 1 }, opts) => {
-      const query = [branch && `branch=${encodeURIComponent(branch)}`, commit && `head_sha=${commit}`, status && `status=${status}`, `per_page=${limit}`];
-      return get(`${actions}/workflows/ci.yml/runs?${query.filter(Boolean).join("&")}`, opts).workflow_runs.map(runOf);
+    /** One workflow's runs, ci.yml's unless asked — `main` carries others on their own schedule — newest first. */
+    /** @type {(q: {workflow?: string, branch?: string, commit?: string, status?: string, event?: string, limit?: number}, opts?: import("./cli.mjs").RunOptions) => CiRun[]} */
+    ciRuns: ({ workflow = "ci.yml", branch, commit, status, event, limit = 1 }, opts) => {
+      const query = [branch && `branch=${encodeURIComponent(branch)}`, commit && `head_sha=${commit}`, status && `status=${status}`, event && `event=${event}`, `per_page=${limit}`];
+      return get(`${actions}/workflows/${workflow}/runs?${query.filter(Boolean).join("&")}`, opts).workflow_runs.map(runOf);
     },
     /** @type {(id: number, o?: {attempt?: number}, opts?: import("./cli.mjs").RunOptions) => CiRun} */
     run: (id, { attempt } = {}, opts) => runOf(get(`${actions}/runs/${id}${attempt ? `/attempts/${attempt}` : ""}`, opts)),
@@ -229,13 +229,32 @@ export function ghTracker(gh = ghCli, repo = REPO) {
     /** @returns {string[]} */
     annotations: (checkRunId, opts) => get(`repos/${repo}/check-runs/${checkRunId}/annotations`, opts).map((a) => a.message),
     treeOf: (sha, opts) => get(`repos/${repo}/commits/${sha}`, opts).commit.tree.sha,
+    /** @returns {{file: string, state: string}[]} every workflow GitHub knows, by the file's basename. */
+    workflows: (opts) =>
+      JSON.parse(gh(["api", "--paginate", "--slurp", `${actions}/workflows?per_page=100`], opts))
+        .flatMap((page) => page.workflows ?? [])
+        .map((w) => ({ file: w.path.split("/").pop(), state: w.state })),
+    /**
+     * Every issue body and comment written since `since` by the repo's own automation or a trusted author.
+     * @type {(since: string, opts?: import("./cli.mjs").RunOptions) => string[]}
+     */
+    writtenSince: (since, opts) =>
+      [`${issues}?state=all&since=${since}&per_page=100`, `${issues}/comments?since=${since}&per_page=100`]
+        .flatMap((path) => all(path, opts))
+        .filter((w) => isTrusted(w) || w.user?.login === "github-actions[bot]")
+        .map((w) => w.body ?? ""),
     /** The head of the pull request `sha` was merged from, or null. */
     prHeadOf: (sha, opts) => get(`repos/${repo}/commits/${sha}/pulls`, opts)[0]?.head?.sha ?? null,
-    /** Closed as completed, with `why` as its last comment. */
     /** Closed as completed, with `why`, when given, as its last comment. */
     closeIssue: (n, why, opts) => {
       if (why) gh(["api", "-X", "POST", `${issues}/${n}/comments`, "-f", `body=${why}`], opts);
       gh(["api", "-X", "PATCH", `${issues}/${n}`, "-f", "state=closed", "-f", "state_reason=completed"], opts);
+    },
+    /** News on an open issue: `comment` posted, then its title moved, when given one. */
+    /** @type {(n: number, news: {comment: string, title?: string}, opts?: import("./cli.mjs").RunOptions) => void} */
+    followUp: (n, { comment, title }, opts) => {
+      gh(["api", "-X", "POST", `${issues}/${n}/comments`, "-f", `body=${comment}`], opts);
+      if (title) gh(["api", "-X", "PATCH", `${issues}/${n}`, "-f", `title=${title}`], opts);
     },
     updateBranch: (n, opts) => void gh(["api", "-X", "PUT", `${pulls}/${n}/update-branch`], opts),
   };
@@ -368,6 +387,10 @@ export function fakeTracker(issues = {}, { fail = [], prs = [] } = {}) {
       post(issue, why, why);
       issue.state = "CLOSED";
     }),
+    followUp: op("followUp", (issue, { comment, title }) => {
+      post(issue, comment, comment);
+      if (title) issue.title = title;
+    }),
     updateBranch: list("updateBranch", (n) => void writes.push(["updateBranch", n])),
     arm: list("arm", (n, sha) => void writes.push(["arm", n, sha])),
     disarm: list("disarm", (n) => void writes.push(["disarm", n])),
@@ -389,6 +412,8 @@ export function fakeTracker(issues = {}, { fail = [], prs = [] } = {}) {
     annotations: noCi("annotations"),
     treeOf: noCi("treeOf"),
     prHeadOf: noCi("prHeadOf"),
+    workflows: noCi("workflows"),
+    writtenSince: noCi("writtenSince"),
     landingView: noCi("landingView"),
     /** The writes with no issue to hold them, in order. */
     writes: () => [...writes],

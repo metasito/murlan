@@ -129,6 +129,14 @@ jobs:
           status=0
           node tools/ci/mutation.mjs report shards mutation-report.md "$RUN_URL" || status=$?
           [ -s mutation-report.md ] || echo "The mutation report itself failed. [Run]($RUN_URL)" > mutation-report.md
+          # Exit 3 is a shard lost from a run that measured the rest; any other failure measured nothing.
+          case "$status" in
+            0|3) ;;
+            *) bash tools/ci/report-to-tracker.sh "Mutation testing: the run measured nothing" mutation-report.md mutation needs-triage
+               exit "$status" ;;
+          esac
+          echo "Measured again. [Run]($RUN_URL)" > mutation-green.md
+          bash tools/ci/report-to-tracker.sh --close "Mutation testing: the run measured nothing" mutation-green.md mutation
           bash tools/ci/report-to-tracker.sh "Mutation testing: surviving mutants" mutation-report.md mutation
           for part in mutation-report.part-*.md; do
             [ -e "$part" ] || continue

@@ -1,6 +1,6 @@
 // Read by `shared/httpSchemas.ts`, which the app bundle imports: keep it free of zod and drizzle.
 
-export const PASSWORD_MIN = 8;
+import { PASSWORD_MAX, PASSWORD_MIN } from "./passwordLength.ts";
 
 /**
  * The most used passwords from the published breach top lists, plus Italian and Albanian ones,
@@ -53,13 +53,15 @@ const COMMON = new Set([
   "murlan2026",
 ]);
 
-export type PasswordProblem = "tooCommon" | "matchesUsername";
+export type PasswordProblem = "tooShort" | "tooLong" | "tooCommon" | "matchesUsername";
 
 /**
- * Which rule `password` breaks beyond its length, or `null`. `username` is the account's own,
+ * The first rule `password` breaks, or `null`. `username` is the account's own,
  * compared as usernames are unique: case-insensitively.
  */
 export function passwordProblem(password: string, username?: string): PasswordProblem | null {
+  if (password.length < PASSWORD_MIN) return "tooShort";
+  if (password.length > PASSWORD_MAX) return "tooLong";
   const lower = password.toLowerCase();
   if (COMMON.has(lower)) return "tooCommon";
   if (username !== undefined && lower === username.toLowerCase()) return "matchesUsername";

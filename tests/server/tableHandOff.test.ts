@@ -6,7 +6,7 @@ import { Client } from "pg";
 import { applyOrForward, inFlight, TABLE_ANSWER, TABLE_ASK } from "../../server/game/tableRouter.ts";
 import { HAND_OFF, HAND_OFF_ANSWER } from "../../server/game/tableHandOff.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
-import { clearAllTimersForUser, clearRoomTimers, pending, usersInLobbyGrace } from "../../server/game/gameTimers.ts";
+import { clearAllTimersForUser, clearRoomTimers, pending, usersInLobbyGrace, seatKey } from "../../server/game/gameTimers.ts";
 import { closeOwnership, ownershipKey, ownsRoom, reopenOwnership } from "../../server/game/gameOwnership.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { packPersistedState } from "../../shared/persistedEnvelope.ts";
@@ -233,7 +233,7 @@ describe("a table handed off at shutdown", () => {
     assert.equal(ownsRoom(room), true);
     cluster.online.delete("besi");
     assert.deepEqual(await applyOrForward(rt, { kind: "seatLost", roomId: room, userId: "besi" }), { ok: true });
-    assert.equal(pending("disconnect", "besi"), true, "the seat lost did not get the in-game grace");
+    assert.equal(pending("disconnect", seatKey(room, "besi")), true, "the seat lost did not get the in-game grace");
     assert.deepEqual(usersInLobbyGrace(room), [], "a seat at a live table was held as a lobby seat");
   });
 
