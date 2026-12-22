@@ -132,6 +132,7 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
   "components/CardView.tsx": { why: "a card's spoken hint", keys: ["cardView.selectedA11yHint"], opaque: [] },
   "lib/cardNames.ts": { why: "spoken card names", keys: ["cardView.jokerBlack", "cardView.jokerColored", "cards.nameFormat", "cards.rankNumberPlural"], opaque: ["rankSpokenName: t(key)", "rankSpokenPlural: t(key)", "suitSpokenName: t(key)"] },
   "lib/game/scorePill.ts": { why: "the score pill's rows, which are no notice kind", keys: ["lobby.team", "result.singleRoundFormat", "scorePill.race"], opaque: [] },
+  "components/table/scorePillModel.ts": { why: "the score pill's words, priced glyph by glyph; the pill is no notice kind", keys: ["scorePill.standings", "scorePill.you"], opaque: [] },
   "lib/table/playRefusal.ts": { why: "RejectFloat's words, a runtime run bounded by noticeBox", keys: ["gameTable.passLeadHint"], opaque: ['playRefusalLabel: t(key, { rank: card ? getCardDisplayRank(card.rank) : "", suit: card ? getSuitSymbol(card.suit) : "", card: card ? cardSpokenName(card, t) : "", })'] },
   "components/table/hand.tsx": { why: "the hand's spoken name and move actions", keys: ["gameTable.moveCardLeft", "gameTable.moveCardRight", "tutorial.yourHand"], opaque: [] },
   "context/NotificationContext.tsx": { why: "a notification's words, which the table note draws as a runtime run bounded by noticeBox", keys: ["common.error"], opaque: [] },
