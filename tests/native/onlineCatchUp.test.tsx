@@ -126,6 +126,19 @@ describe('after the viewer was away themselves', () => {
         <OnlineGameScreen />
       </SafeAreaProvider>
     );
+  const back = (userId: string, username: string, seatIndex: number) => ({
+    userId, username, seatIndex, code: 'NEWER_SERVER_NOTICE', message: `${username} is back.`,
+  });
+
+  it('is not told of their own return, and is of another player\'s', async () => {
+    const view = await online();
+    await view.socket().deliver('game:player_reconnected', back('alice', 'Alice', 0));
+    expect(lastTable().connection).toBeNull();
+    await view.socket().deliver('game:player_reconnected', back('carl', 'Carl', 1));
+    expect(lastTable().connection).not.toBeNull();
+    await view.unmount();
+  });
+
   const dropAndReturn = (socket: FakeSocket) =>
     act(async () => {
       socket.drop('transport close');

@@ -732,14 +732,15 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     const onPlayerReconnected = (
       payload: ServerPayload & { userId: string; seatIndex?: number | null }
     ) => {
+      clearDisconnectedSeat(payload.seatIndex);
+      // The room is told, the returner included; their own link already says it (`linkPill`).
+      if (payload.userId === userId) return;
       const notice = { payload, back: true };
       setReconnectNotice(notice);
       if (reconnectNoticeTimerRef.current) clearTimeout(reconnectNoticeTimerRef.current);
       reconnectNoticeTimerRef.current = setTimeout(() => {
         setReconnectNotice((cur) => (cur === notice ? null : cur));
       }, 3_500);
-
-      clearDisconnectedSeat(payload.seatIndex);
     };
 
     const onRejoinFailed = (data: RejoinRefusal) => {
