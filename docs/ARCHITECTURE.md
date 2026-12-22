@@ -236,6 +236,18 @@ nor the matchmaking switch. Bots and an early start stay offered, so a wait nobo
 The field is optional and came with protocol 32: an older bundle ignores it and keeps its host's
 room, and a server that sends none reads as a hosted room. The countdown to that deal lives in one
 process (`scheduleAutoStart`), so a restart loses it: the first player back at the full table arms it again.
+Quick match offers first the rooms whose match can still count for the ladder, then its other rooms,
+then the ones a player opened to anybody (`findQuickMatchCandidates`).
+
+**The server says whom a match counts for:** `rankedFor` on `room:state` and `game:match_state` lists
+the accounts the match counts for on the ladder (`server/game/ladderTerms.ts`). It is a list and not
+one answer for the room, because at one table a player whose opponents are all their friends plays for
+nothing while two strangers beside them do not. A lobby's is what a deal to the people seated now
+would count for, one player alone being still to be matched; once dealt it is the match's own terms.
+The client shows it and derives nothing: the lobby's format pill, and the line in the rating's place on
+the match board of a quick match that did not count. Only the host's choice of bots, which reaches the
+server with `room:start`, changes the pill by itself. The field came with protocol 33; without it the
+pill names the format alone.
 
 **Disconnect → grace period → bot takeover (not abandonment):**
 - On `disconnect`, unless the user has a socket back at this table (`rt.presence.isAtTable`;
@@ -371,8 +383,20 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   The season is `YYYY-MM` **derived from the clock**, never written by a scheduled job:
   a reset that has to run on a host that sleeps is a reset that eventually does not.
   A new season is a new row seeded from half the previous one's distance to 1000, so
-  last season stays readable. Written per round with the stats, on the same
-  `isContestedTable` gate, free-for-all only.
+  last season stays readable. Written per round with the stats, for a match that counts
+  (`server/game/ladderTerms.ts`): a free-for-all quick match dealt with a person in every seat, each
+  but the opener seated by matchmaking. A seat taken by code, link or invite, or by matchmaking for a
+  player the room holds an invite for, sets `rooms.joined_by_code` with the seat (`claimRoomSeat`), and
+  nothing sets it back: no match dealt in that room counts from then on, whoever has left. Taking back
+  a seat already held is no new join. Friends whom matchmaking seats together exchange no points
+  (`ratingDeltas`). What a match counts for, its
+  friendships included, is settled when it is dealt (`server/game/ladderTerms.ts`), kept in the
+  envelope and copied into each pending round, so a restore, a retry or a friendship ended meanwhile
+  rates it the same. A seat a bot takes over later changes nothing; a new match at the table is judged anew.
+- **The rounds between two friends** (`GET /api/friends/:friendUserId/record`, `getRecordAgainst` in
+  `server/game/stats.ts`) are counted from both players' `round_history` when a friend's row is
+  tapped, never per row of the list. History names no match and no team side, so they are
+  free-for-all rounds, and as far back as either history is kept.
 - **A finished round's results** — stats, ratings, history, achievements and the replay —
   commit in one transaction (`server/game/roundResults.ts`), which also takes the round out of
   its row's `pendingResults`. A round whose commit failed stays in that list, and its row is

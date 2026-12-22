@@ -12,6 +12,7 @@ import { closeTable, disposeGame, stopTables, tableWriters } from "../../server/
 import { ownsRoom } from "../../server/game/gameOwnership.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
+import { friendStore } from "../../server/store/friendStore.ts";
 import type { PersistedEnvelope } from "../../shared/persistedEnvelope.ts";
 import { startRound } from "../../lib/game/gameEngine.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
@@ -211,7 +212,7 @@ test("stopping the tables waits for the queued snapshot as well as the one in fl
   useMemoryTableStores(t, { rows: [[ROOM, {}]] });
   const order: string[] = [];
   const writes = heldWrites(t, order);
-  const store = { games: activeGameStore, rooms: roomStore };
+  const store = { games: activeGameStore, rooms: roomStore, friends: friendStore };
   recordingRuntime();
   await heldRoom(t, ROOM);
   const game = table();

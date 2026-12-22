@@ -126,6 +126,7 @@ export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGa
     round: finishedAt,
     finishedAt,
     gameMode: game.gameState.gameMode,
+    ladder: game.ladder,
     results: result.gameResults,
     outcome,
     seats: replaySeatsOf(state.players, game.playerMap, game.vacatedSeats),

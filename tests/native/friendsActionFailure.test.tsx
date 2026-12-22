@@ -86,7 +86,7 @@ describe('a refused friend action is undone and reported', () => {
     await fireEvent.press(screen.getByLabelText('More for Besi: report, remove or block'));
     await fireEvent.press(screen.getByLabelText(/remove besi/i));
     await fireEvent.press(screen.getByLabelText(/remove besi/i));
-    expect(screen.getByText('Besi')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Besi, / })).toBeTruthy();
     await waitFor(() => expect(shown).toContainEqual(expect.objectContaining({ type: 'game_error' })));
     expect(asked('DELETE', '/api/friends/f1')).toBe(1);
     await view.unmount();

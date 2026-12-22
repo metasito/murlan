@@ -60,8 +60,8 @@ function fakePort(opts: {
         calls.push(`getRoomById ${id}`);
         return room;
       },
-      claimRoomSeat: async (id: string, u: string, _holdMs: number, claimOpts: { avoidBlocked?: boolean } = {}) => {
-        calls.push(`claimRoomSeat ${id} ${u}${claimOpts.avoidBlocked ? " avoiding blocks" : ""}`);
+      claimRoomSeat: async (id: string, u: string, _holdMs: number, claimOpts: { matchmaking?: boolean } = {}) => {
+        calls.push(`claimRoomSeat ${id} ${u}${claimOpts.matchmaking ? " by matchmaking" : ""}`);
         return opts.claims?.[id] ?? opts.claim ?? { ok: true, seatIndex: 1, room: { ...room, id }, released: [] };
       },
       liveSeatElsewhere: async () => opts.live,
@@ -376,9 +376,9 @@ describe("room:quickmatch", () => {
     assert.deepEqual(calls, [
       "findQuickMatchCandidates u1 free_for_all 4",
       "candidate lost",
-      "claimRoomSeat lost u1 avoiding blocks",
+      "claimRoomSeat lost u1 by matchmaking",
       "candidate r1",
-      "claimRoomSeat r1 u1 avoiding blocks",
+      "claimRoomSeat r1 u1 by matchmaking",
       "seat r1",
       "broadcastState r1",
       "announceFilled 2",
@@ -391,7 +391,7 @@ describe("room:quickmatch", () => {
     assert.deepEqual(calls, [
       "findQuickMatchCandidates u1 free_for_all 4",
       "candidate lost",
-      "claimRoomSeat lost u1 avoiding blocks",
+      "claimRoomSeat lost u1 by matchmaking",
       "createRoom u1 free_for_all 4 public true",
       "seat room-1",
       "sendState room-1",

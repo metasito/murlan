@@ -392,6 +392,7 @@ describe("restoring a table from active_games", () => {
     roundsPlayed: 1,
     endedByVote: false,
     matchOver: false,
+    ladder: null,
     rematchVotes: [],
     ...over,
   });
@@ -567,6 +568,7 @@ describe("the sweep for tables nobody holds", () => {
         roundsPlayed: 0,
         endedByVote: false,
         matchOver,
+        ladder: null,
         rematchVotes: [],
       },
       { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] }

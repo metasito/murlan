@@ -126,6 +126,7 @@ function makeGame(overrides: Partial<OnlineGameState> = {}): OnlineGameState {
     matchLength: "match",
     roundsPlayed: 0,
     matchOver: false,
+    ladder: null,
     roundFlags: {},
     abandonedSeats: new Map(),
     botSeatsAtStart: new Set<number>(),
@@ -253,7 +254,7 @@ describe("handleRoundOver — the pending round", () => {
     const s = stubServer({}, {
       persistFinalState: async (_roomId, game) => void seen.push([...game.pendingResults]),
     });
-    const game = makeGame();
+    const game = makeGame({ ladder: { friends: [["u_alice", "u_bob"]] } });
     const before = now();
 
     await handleRoundOver(s.rt, ROOM, game);
@@ -264,6 +265,7 @@ describe("handleRoundOver — the pending round", () => {
     assert.ok(entry!.finishedAt >= before, "stamped when the round ended");
     assert.equal(entry!.round, entry!.finishedAt, "a round is named by its own end");
     assert.equal(entry!.gameMode, "free_for_all");
+    assert.deepEqual(entry!.ladder, { friends: [["u_alice", "u_bob"]] });
     assert.deepEqual(
       entry!.results.map((r) => [r.userId, r.placement]),
       [

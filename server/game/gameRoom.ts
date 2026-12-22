@@ -2,6 +2,7 @@
 // server/socket/socket.ts so that reading one does not mean importing the socket
 // server, and everything it drags in behind it.
 import type { GameState, LastMove, MatchLength } from "../../lib/game/gameEngine.ts";
+import type { LadderTerms } from "../../lib/game/rating.ts";
 import type { ReplayMove } from "../../lib/game/replay.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
 import type { PendingResult, VacatedSeat } from "../../shared/persistedEnvelope.ts";
@@ -34,6 +35,8 @@ export interface OnlineGameState {
   /** Rounds decided on this match so far. Zero on the one being dealt. */
   readonly roundsPlayed: number;
   readonly matchOver: boolean;
+  /** Settled once a match, at its deal: a friendship made or ended later, or a bot taking a seat over, changes nothing. */
+  readonly ladder: LadderTerms;
   /**
    * The match was ended by the unanimous vote, not played out. There is no
    * rematch from one (docs/GAME-RULES.md § Decisions) — the table goes back to the lobby,

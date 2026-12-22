@@ -590,9 +590,12 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     const onRoomState = (raw: unknown) => {
       const parsed = roomStateSchema.safeParse(raw);
       if (!parsed.success) return unreadable("room:state", parsed.error);
-      const data = parsed.data as unknown as RoomState;
-      if (isLeft(data.roomId)) return;
-      takeUp(data.roomId);
+      const read = parsed.data as unknown as RoomState;
+      if (isLeft(read.roomId)) return;
+      takeUp(read.roomId);
+      const before = roomRef.current;
+      // Past its lobby a room can be sent without it, and what the deal said still stands.
+      const data = read.rankedFor || before?.roomId !== read.roomId ? read : { ...read, rankedFor: before.rankedFor };
       roomRef.current = data;
       setRoom(data);
       rejoin.answered();
@@ -725,12 +728,18 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       length,
       roundsPlayed,
       scores,
+      rankedFor,
     }: {
       target: number;
       length: MatchLength;
       roundsPlayed?: number;
       scores: Record<string, number>;
+      rankedFor?: string[];
     }) => {
+      if (rankedFor && roomRef.current && rankedFor.join() !== roomRef.current.rankedFor?.join()) {
+        roomRef.current = { ...roomRef.current, rankedFor };
+        setRoom(roomRef.current);
+      }
       matchOverRef.current = false;
       setMatchState({ ...INITIAL_MATCH, target, length, roundsPlayed: roundsPlayed ?? 0 });
       setCumulativeScores(scores);

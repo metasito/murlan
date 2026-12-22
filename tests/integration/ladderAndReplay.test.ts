@@ -19,6 +19,8 @@ import {
 import { eventually, connectAs, waitFor, register } from "../helpers/client.ts";
 import { whileUserLocked } from "../helpers/userLock.ts";
 import { playRoundOut } from "../helpers/gameDriver.ts";
+import { makeClients, setUpRoom } from "../helpers/table.ts";
+import { befriend } from "../helpers/friends.ts";
 import { START_RATING, seasonKey } from "../../lib/game/rating.ts";
 import type { ReplayMove, ReplaySeat } from "../../lib/game/replay.ts";
 import type { RoundOverPayload } from "../../shared/protocol.ts";
@@ -116,61 +118,66 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
       }
     });
 
-    test("a rated round moves both humans and never creates a row for a bot", async () => {
-      const { alice, bob, over } = await playOneRound("lad");
+    /** One round of a two-seat room, and what it left the two of them on the ladder and in their history. */
+    async function playTwo(prefix: string, openedBy: "room:create" | "room:quickmatch", { friends = false } = {}) {
+      const clients = await makeClients(server, [`${prefix}_alice`, `${prefix}_bob`]);
+      const ids = clients.map((c) => c.user.id);
       try {
-        const season = seasonKey(new Date());
-
-        for (const { user } of [alice, bob]) {
-          const row = await eventually(async () => {
-            const res = await server.query(
-              "SELECT rating, rounds, season FROM user_ratings WHERE user_id = $1",
-              [user.id]
-            );
-            return res[0] ?? null;
-          });
-          assert.equal(row.season, season, "the row lands in the month it was played");
-          assert.equal(Number(row.rounds), 1);
-          assert.notEqual(
-            Number(row.rating),
-            START_RATING,
-            "a finished round must actually move the rating"
-          );
-          assert.deepEqual(
-            over.ratingsAfter[user.id],
-            { rating: Number(row.rating), rounds: Number(row.rounds) },
-            "game:over announces the standing the ladder then writes"
-          );
-        }
-      } finally {
-        alice.socket.close();
-        bob.socket.close();
-      }
-    });
-
-    test("the two humans' rating changes cancel out", async () => {
-      const { alice, bob } = await playOneRound("cons");
-      try {
-        const ratings = await eventually(async () => {
-          const res = await server.query<{ rating: number }>(
-            "SELECT user_id, rating, rounds FROM user_ratings WHERE user_id = ANY($1)",
-            [[alice.user.id, bob.user.id]]
+        if (friends) await befriend(server, clients[0]!, clients[1]!);
+        await setUpRoom(clients, 2, "free_for_all", openedBy);
+        const over = (await playRoundOut(clients.map((c) => c.socket), () => {
+          clients[0]!.socket.emit("room:start");
+        })) as RoundOverPayload;
+        const history = await eventually(async () => {
+          const res = await server.query<{ rating_delta: number | null }>(
+            "SELECT rating_delta FROM round_history WHERE user_id = ANY($1)",
+            [ids]
           );
           return res.length === 2 ? res : null;
         });
-
-        // Both accounts are brand new, so they share a K — which is the condition
-        // under which lib/game/rating.ts guarantees exact conservation.
-        const total = ratings.reduce(
-          (sum, r) => sum + (Number(r.rating) - START_RATING),
-          0
+        const ratings = await server.query<{ user_id: string; rating: number; rounds: number; season: string }>(
+          "SELECT user_id, rating, rounds, season FROM user_ratings WHERE user_id = ANY($1)",
+          [ids]
         );
-        assert.equal(total, 0, "a round between equals moves rating from one to the other, not into it");
+        const played = await server.query("SELECT 1 FROM user_stats WHERE user_id = ANY($1) AND rounds_played = 1", [ids]);
+        return { over, ratings, deltas: history.map((h) => h.rating_delta), played: played.length };
       } finally {
-        alice.socket.close();
-        bob.socket.close();
+        for (const c of clients) c.socket.close();
       }
+    }
+
+    test("a quick match between strangers moves both, one by what it moves the other", async () => {
+      const { over, ratings, deltas, played } = await playTwo("lad", "room:quickmatch");
+      assert.equal(ratings.length, 2);
+      for (const row of ratings) {
+        assert.equal(row.season, seasonKey(new Date()), "the row lands in the month it was played");
+        assert.equal(row.rounds, 1);
+        assert.notEqual(row.rating, START_RATING, "a finished round must actually move the rating");
+        assert.deepEqual(
+          over.ratingsAfter[row.user_id],
+          { rating: row.rating, rounds: row.rounds },
+          "game:over announces the standing the ladder then writes"
+        );
+      }
+      // Both accounts are new, so they share a K, under which lib/game/rating.ts conserves exactly.
+      assert.equal(ratings.reduce((sum, r) => sum + r.rating - START_RATING, 0), 0);
+      assert.equal(deltas.reduce((sum, d) => sum! + d!, 0), 0);
+      assert.equal(played, 2);
     });
+
+    for (const [name, prefix, openedBy, opts] of [
+      ["a room somebody opened", "host", "room:create", {}],
+      ["a quick match two friends met in", "pals", "room:quickmatch", { friends: true }],
+    ] as const) {
+      test(`${name} moves no rating, and keeps its history and statistics`, async () => {
+        const { over, ratings, deltas, played } = await playTwo(prefix, openedBy, opts);
+        assert.deepEqual(ratings, []);
+        assert.deepEqual([over.ratingDeltas, over.ratingsAfter], [{}, {}]);
+        assert.equal(over.recorded, true);
+        assert.deepEqual(deltas, [null, null]);
+        assert.equal(played, 2);
+      });
+    }
 
     /**
      * The cheapest exploit there once was: watch your hand, and when it is

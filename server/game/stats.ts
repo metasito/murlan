@@ -1,9 +1,9 @@
 import { now } from "../http/clock.ts";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import { db } from "../store/db.ts";
 import { userStats, roundHistory, userAchievements } from "../../shared/schema.ts";
 import type { UserStats, RoundHistory } from "../../shared/schema.ts";
-import type { AchievementStatusDto } from "../../shared/http.ts";
+import type { AchievementStatusDto, FriendRecordDto } from "../../shared/http.ts";
 import { ACHIEVEMENTS } from "../../lib/achievements.ts";
 import { dailyStreak, utcDay } from "../../lib/streak.ts";
 
@@ -73,6 +73,37 @@ export async function getRoundHistory(userId: string): Promise<RoundHistory[]> {
     orderBy: desc(roundHistory.finishedAt),
     limit: MAX_HISTORY_ROWS_PER_USER,
   });
+}
+
+/**
+ * The free-for-all rounds two players both have in their history, won by whoever placed better.
+ * A 2 vs 2 row does not say which side the other player was on.
+ *
+ * Both players' rows are read, since each keeps their own last MAX_HISTORY_ROWS_PER_USER: this is
+ * what makes the answer the same whichever of the two asks. A round is one `finishedAt`.
+ */
+export async function getRecordAgainst(userId: string, friendUserId: string): Promise<FriendRecordDto> {
+  const played = (by: string, against: string) =>
+    and(eq(roundHistory.userId, by), sql`${roundHistory.opponents} @> ${JSON.stringify([against])}::jsonb`);
+  const rows = await db()
+    .select({
+      userId: roundHistory.userId,
+      finishedAt: roundHistory.finishedAt,
+      placement: roundHistory.placement,
+      opponents: roundHistory.opponents,
+    })
+    .from(roundHistory)
+    .where(and(eq(roundHistory.gameMode, "free_for_all"), or(played(userId, friendUserId), played(friendUserId, userId))));
+
+  const wonByRound = new Map<number, boolean>();
+  for (const row of rows) {
+    const mine = row.userId === userId;
+    // `opponents` is in finishing order with its owner left out, so the first `placement - 1` finished ahead.
+    const ahead = (row.opponents as string[]).indexOf(mine ? friendUserId : userId) >= row.placement - 1;
+    wonByRound.set(row.finishedAt.getTime(), ahead === mine);
+  }
+  const won = [...wonByRound.values()].filter(Boolean).length;
+  return { won, lost: wonByRound.size - won };
 }
 
 /** The full catalogue (locked and unlocked), for a profile/achievements screen. */

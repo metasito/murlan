@@ -10,11 +10,12 @@ import { buildSeatRoster } from "./onlineGameLogic.ts";
 import { fromEnvelope, newTable } from "./tableState.ts";
 import { handleSeatRelease, retireRoomInvites, roomStatePayload, teamsSizeRefusal } from "../socket/socketTable.ts";
 import { dealRound } from "./dealRound.ts";
+import { ladderTermsOf } from "./ladderTerms.ts";
 import { emitEndMatchVoteState } from "./tableBroadcasts.ts";
 import type { TableAction } from "./tableActions.ts";
 import type { RehydrateOutcome } from "./tableRouter.ts";
 import { dealIfSeatLeftGateClosed, nextDealTallyStands, voteForNextDeal } from "./tableVotes.ts";
-import { beginDeal, endDeal, isDealing, matchStillPlayed } from "./matchLedger.ts";
+import { beginDeal, endDeal, isDealing, matchStillPlayed, settleLadder } from "./matchLedger.ts";
 import { armSeatGrace } from "./tableHandlers.ts";
 import { claimRoom, enterTable, ownsRoom, releaseRoom } from "./gameOwnership.ts";
 import { inFlight, takingOver } from "./tableRouter.ts";
@@ -213,9 +214,13 @@ export async function startMatchAction(
     activeGames.set(roomId, newGame);
     // Awaited: until a dealt-in player has left `spectators` on every instance,
     // the table they watched keeps sending its state to their user room.
-    await Promise.all(Object.values(playerMap).map((uid) => stopSpectatingEverywhere(rt, uid))).catch(
-      (err: unknown) => logger.warn({ err, roomId }, "Failed to stop a dealt-in player spectating")
-    );
+    const [ladder] = await Promise.all([
+      ladderTermsOf(rt, closed.room, newGame),
+      Promise.all(Object.values(playerMap).map((uid) => stopSpectatingEverywhere(rt, uid))).catch((err: unknown) =>
+        logger.warn({ err, roomId }, "Failed to stop a dealt-in player spectating")
+      ),
+    ]);
+    settleLadder(newGame, ladder);
 
     // The room hears that it started, before anyone is sent their cards.
     // `game:state` is addressed to one player and carries both facts at once —
@@ -224,7 +229,7 @@ export async function startMatchAction(
     // once a `room:state` says `in_progress`, and without it `game:rejoin` has
     // nothing to ask about. This is a room broadcast, so it does not depend on
     // resolving any one player.
-    rt.out.room(roomId).emit("room:state", await roomStatePayload(closed.room, players));
+    rt.out.room(roomId).emit("room:state", await roomStatePayload(closed.room, players, newGame));
 
     await dealRound(rt, newGame, newGame.gameState);
     logger.info(

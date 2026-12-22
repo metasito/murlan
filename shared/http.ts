@@ -53,6 +53,12 @@ export interface FriendInfo {
   lastSeen: string | null;
 }
 
+/** The recent free-for-all rounds two friends played at one table: `won` is where the reader placed better. */
+export interface FriendRecordDto {
+  won: number;
+  lost: number;
+}
+
 /** One pending friend request, as `/api/friends/requests` and `/api/friends/sent` serve it. */
 export interface FriendRequestInfo {
   id: string;
@@ -213,6 +219,7 @@ export const HTTP = {
   "POST /api/users/me/export/link": ep<AccountExportLinkDto>()(),
   "GET /api/users/me/export/download": ep<AccountExportDto>()({ query: S.AccountExportDownloadQuery }),
   "GET /api/friends": ep<FriendInfo[]>()(),
+  "GET /api/friends/:friendUserId/record": ep<FriendRecordDto>()(),
   "GET /api/friends/requests": ep<FriendRequestInfo[]>()(),
   "GET /api/friends/invites": ep<GameInviteDto[]>()(),
   "DELETE /api/friends/invites/:roomCode": ep<Ok>()(),
