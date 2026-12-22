@@ -15,7 +15,7 @@ import { test, expect, isExpectedNoise } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby } from "./helpers/online";
 import { setDeviceOffline } from "./helpers/deviceNetwork";
-import { stage, type Stage } from "./helpers/tableStage";
+import { stage } from "./helpers/tableStage";
 import { sweepSizes } from "./helpers/tapTargets";
 import { Reconnect } from "../../lib/tokens";
 
@@ -31,11 +31,26 @@ const PAINT = {
   lost: { edge: "rgb(208, 87, 75)", ink: "rgb(255, 207, 198)", dot: "rgb(224, 128, 111)" },
   back: { edge: "rgba(143, 191, 138, 0.7)", ink: "rgb(212, 236, 206)", dot: "rgb(143, 191, 138)" },
 };
-async function expectPlate(app: Stage, want: (typeof PAINT)["lost"]) {
-  const plate = (await app.plate(TURN))!;
-  const dot = await app.page.locator(`${TURN} [data-testid="turn-chip-dot"]`).evaluate((n) => getComputedStyle(n).backgroundColor);
-  expect.soft({ edge: plate.edge, ink: plate.ink, dot }, "the turn pill's paint").toEqual(want);
-  expect.soft(plate.glow, "the turn pill casts no glow").toBeNull();
+/**
+ * The turn pill's paint, read whole in the first frame it says `words`: an own turn takes the pill
+ * over as soon as the link is back, so a second read may find another pill.
+ */
+async function expectPlate(page: Page, words: string, want: (typeof PAINT)["lost"], timeout: number) {
+  const read = await page.waitForFunction(
+    ([pill, words]) => {
+      const plate = document.querySelector(pill);
+      const dot = plate?.querySelector('[data-testid="turn-chip-dot"]');
+      const run = [...(plate?.querySelectorAll("*") ?? [])].find((n) => n.childElementCount === 0 && n.textContent === words);
+      if (!plate || !dot || !run?.checkVisibility()) return null;
+      const { borderTopColor: edge, boxShadow: shadow } = getComputedStyle(plate);
+      return { shadow, paint: { edge, ink: getComputedStyle(run).color, dot: getComputedStyle(dot).backgroundColor } };
+    },
+    [TURN, words] as const,
+    { timeout }
+  );
+  const { paint, shadow } = (await read.jsonValue())!;
+  expect.soft(paint, "the turn pill's paint").toEqual(want);
+  expect.soft(shadow, "the turn pill casts no glow").toBe("none");
 }
 
 test("online — a dropped connection says so, and the table comes back", async ({
@@ -136,12 +151,11 @@ test("online — a dropped connection says so, and the table comes back", async 
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "on screen").toBe(true);
     const hand = (await page.getByTestId("hand-slot").boundingBox())!;
     expect(box.x + box.width <= hand.x || box.x >= hand.x + hand.width, "beside the hand, never over it").toBe(true);
-    const app = stage(page);
-    await expectPlate(app, PAINT.lost);
+    await expectPlate(page, LOST, PAINT.lost, 5_000);
 
     await setDeviceOffline(context, page, true);
     await expect(page.getByTestId("notice-turn").getByText(OFFLINE), "the device offline outranks the reconnect").toBeVisible();
-    const offTable = await app.plate('[data-testid="notice-offline"]');
+    const offTable = await stage(page).plate('[data-testid="notice-offline"]');
     expect(offTable?.opacity, "the pill off the table yields to the table").toBe(0);
     // The app keeps its own retry going under the give-up, one every 5 s at
     // most, and the network coming back starts one at once, which can bring the
@@ -157,10 +171,11 @@ test("online — a dropped connection says so, and the table comes back", async 
     // table says so, lets go of the grey and is the same table.
     await expect.poll(() => held.length, { message: "the app's own attempt, held", timeout: 10_000 }).toBe(1);
     pressed = true;
-    await retry.click();
-    await expect.poll(() => held.length, "Riprova opens a socket of its own").toBe(2);
-    await expect(page.getByTestId("notice-turn").getByText(BACK)).toBeVisible({ timeout: 30_000 });
-    await expectPlate(app, PAINT.back);
+    await Promise.all([
+      // Watched from before the press: the pill may say it for a few frames only.
+      expectPlate(page, BACK, PAINT.back, 30_000),
+      retry.click().then(() => expect.poll(() => held.length, "Riprova opens a socket of its own").toBe(2)),
+    ]);
     await expect(page.getByTestId("notice-turn").getByText(BACK)).toBeHidden({ timeout: 10_000 });
     await expect(page.getByTestId("btn-retry"), "Riprova goes with the lost link").toHaveCount(0);
     await expect(page.getByTestId("btn-gioca"), "GIOCA returns with the link").toBeVisible();
