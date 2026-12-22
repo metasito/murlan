@@ -2,6 +2,10 @@ import { AccessibilityInfo, Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
 import { readStoredSettings } from '@/lib/storedSettings';
 
+/** Web on a mouse or trackpad, which is where a keyboard is likely to be. */
+export const hasFinePointer = (): boolean =>
+  Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches === true;
+
 /**
  * Whether animation is reduced. "system" follows the OS (or browser) setting;
  * the other two override it, because a player who finds the table too busy

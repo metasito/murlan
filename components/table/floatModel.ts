@@ -23,11 +23,14 @@ export type FloatInput = {
   withdrew?: boolean;
 };
 
-/** A refusal's words are written lowercase to sit inside a longer label; alone in the float they open a sentence. */
+/**
+ * A refusal's words are written lowercase to sit inside a longer label; alone in the float they open a
+ * sentence. A note is a sentence already, and may open with a player's name as they spell it.
+ */
 export const raised = (standing: Float | null, kind: Float["kind"], text: string, live = true): Float => ({
   id: (standing?.id ?? 0) + 1,
   kind,
-  text: text.charAt(0).toLocaleUpperCase() + text.slice(1),
+  text: kind === "note" ? text : text.charAt(0).toLocaleUpperCase() + text.slice(1),
   live,
 });
 

@@ -17,7 +17,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import { TableText } from "./TableText";
-import { a11yHidden, a11yState } from "@/lib/a11y";
+import { a11yHidden, a11yShortcuts, a11yState } from "@/lib/a11y";
+import { KEY_SHORTCUTS } from "./tableKeys";
 import { useTranslation } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
@@ -128,6 +129,7 @@ export function GiocaButton({
         onPressOut={() => setPress(false)}
         style={[styles.actionBtnInner, styles.playBtnFront]}
         accessibilityLabel={a11yLabel}
+        {...a11yShortcuts(KEY_SHORTCUTS.play)}
         // No `disabled` state, on either platform: an illegal play is answered
         // with the shake and the spoken reason rather than ignored, so the
         // control is operable and its name is what carries the refusal.
@@ -254,6 +256,7 @@ export function PassaButton({
         disabled={!turn}
         style={[styles.actionBtnInner, { borderRadius: Radius.key * scale, overflow: "hidden" }]}
         accessibilityLabel={a11yLabel}
+        {...a11yShortcuts(KEY_SHORTCUTS.pass)}
         // Operable on the viewer's turn even when leading: the press is answered with the
         // shake and the reason, which the name carries.
         {...a11yState({ role: "button", disabled: !turn })}

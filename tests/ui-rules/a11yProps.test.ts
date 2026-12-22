@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import ts from "typescript";
 import { sourcesUnder } from "../helpers/sourceScan.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -148,7 +149,7 @@ const A11Y_HELPERS = helperNames(readFileSync(path.join(repoRoot, "lib/a11y.tsx"
 test("every prop helper lib/a11y exports is in the scanned set", () => {
   assert.deepEqual(
     [...A11Y_HELPERS].sort(),
-    ["a11yDialog", "a11yGroup", "a11yHidden", "a11yInvalid", "a11yRoving", "a11yState", "a11yValue", "a11yVeiled"]
+    ["a11yDialog", "a11yGroup", "a11yHidden", "a11yInvalid", "a11yRoving", "a11yShortcuts", "a11yState", "a11yTabStop", "a11yToolbar", "a11yValue", "a11yVeiled"]
   );
 });
 
@@ -197,6 +198,36 @@ test("no screen spreads an a11y helper without calling it", () => {
     `spread of the function rather than its result, which contributes no props: ` +
       `${offenders.join(" | ")}. Call it: {...a11yHidden()}.`
   );
+});
+
+/** Every Pressable the tree hides whole, and those of them Tab still stops on. */
+function hiddenPresses(rel: string, text: string): { read: number; stops: string[] } {
+  const source = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let read = 0;
+  const stops: string[] = [];
+  const visit = (n: ts.Node): void => {
+    if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && n.tagName.getText(source).endsWith("Pressable")) {
+      const spreads = n.attributes.properties.filter(ts.isJsxSpreadAttribute).map((s) => s.expression.getText(source));
+      if (spreads.includes("a11yHidden()")) {
+        read++;
+        if (!spreads.includes("a11yTabStop(false)")) stops.push(`${rel}:${source.getLineAndCharacterOfPosition(n.getStart(source)).line + 1}`);
+      }
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(source);
+  return { read, stops };
+}
+
+test("the hidden-press scan tells a tab stop from a press Tab passes over", () => {
+  assert.equal(hiddenPresses("a.tsx", "<Pressable onPress={f} {...a11yHidden()} />").stops.length, 1);
+  assert.deepEqual(hiddenPresses("a.tsx", "<Pressable onPress={f} {...a11yHidden()} {...a11yTabStop(false)} />"), { read: 1, stops: [] });
+});
+
+test("a press surface hidden from a screen reader is not a tab stop either", () => {
+  const found = screens().map(([rel, source]) => hiddenPresses(rel, source));
+  assert.ok(found.reduce((n, f) => n + f.read, 0) >= 2, "the scan reads the sheet's veil and the start gate");
+  assert.deepEqual(found.flatMap((f) => f.stops), []);
 });
 
 // The scan matches the helper's own name, so an alias would walk straight past

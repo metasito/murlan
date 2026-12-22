@@ -224,6 +224,7 @@ const a11yFirst: TableA11yStrings = {
   emptyTable: "",
   youPlayed: () => "",
   playerPlayed: () => "",
+  playerPassed: () => "",
   opponentCardCount: () => "",
   yourCardCount: () => "",
   exchangeGiveCard: (name) => `a11y.give(${name})`,

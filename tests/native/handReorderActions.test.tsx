@@ -33,6 +33,15 @@ describe('a hand card carries the drag as two discrete actions', () => {
     expect(node.props.onAccessibilityAction).toBeUndefined();
   });
 
+  it('is a named picture, not a control that cannot be used, while nothing can be done to it', async () => {
+    await render(<CardView card={CARD} testID="card" />);
+    const node = screen.getByTestId('card');
+    expect(node.props.accessible).toBe(true);
+    expect(node.props.accessibilityRole).toBe('image');
+    expect(node.props.accessibilityLabel).toBeTruthy();
+    expect(node.props.accessibilityState?.disabled).toBeUndefined();
+  });
+
   it('offers both directions, each with a name of its own', async () => {
     await render(
       <CardView card={CARD} testID="card" a11yActions={ACTIONS} onA11yAction={() => {}} />

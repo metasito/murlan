@@ -12,6 +12,7 @@ import { sweepSizes } from "./helpers/tapTargets";
 // the felt and the replay only exist after one.
 test("no control is undersized after an online hand — phone landscape", async ({ page, baseURL }) => {
   test.setTimeout(8 * 60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 844, height: 390 });
 
   await openApp(page, baseURL!);

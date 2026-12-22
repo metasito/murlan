@@ -81,11 +81,11 @@ const YOUR_TURN = locale['gameTable.a11yYourTurn'];
 const spokenNodes = (pattern: RegExp) =>
   screen.queryAllByLabelText(pattern).filter((n) => n.props.accessible === true);
 
-// Two nodes say whose turn it is: the description announces it, and the turn
-// chip is named with it. `spokenNodes` cannot tell them apart; the live region
-// can.
+// Three nodes say whose turn it is: the live region announces it, the turn chip
+// is named with it, and the summary, which nothing announces, opens with it.
 const describedTable = (pattern: RegExp) => spokenNodes(pattern).filter(isLiveRegion);
-const chipNames = (pattern: RegExp) => spokenNodes(pattern).filter((n) => !isLiveRegion(n));
+const isSummary = (n: { props: { testID?: string } }) => n.props.testID === 'table-summary';
+const chipNames = (pattern: RegExp) => spokenNodes(pattern).filter((n) => !isLiveRegion(n) && !isSummary(n));
 
 const HIDDEN_TOO = { includeHiddenElements: true };
 
@@ -102,6 +102,17 @@ describe('the table description reaches a screen reader', () => {
     const r = await render(table(state(0)));
     const [node] = describedTable(new RegExp(YOUR_TURN));
     expect(node.props.accessibilityLiveRegion).toBe('polite');
+    await r.unmount();
+  });
+
+  it('announces a play and the next turn, and leaves the counts to the summary, which announces nothing', async () => {
+    const r = await render(table(state(1)));
+    await r.rerender(table({ ...led(1), lastMove: { seq: 1, kind: 'play', seat: 1 } }));
+    const said = screen.getByTestId('table-status').props.accessibilityLabel;
+    expect(said).toMatch(/^Besi played .*Cimi's turn\.$/);
+    const summary = screen.getByTestId('table-summary').props;
+    expect(summary.accessibilityLiveRegion).toBe('none');
+    expect(summary.accessibilityLabel).toMatch(/Drin has 2 cards left/);
     await r.unmount();
   });
 
@@ -249,13 +260,13 @@ describe('an exchange asks the player, never the watcher', () => {
 
   it('still tells the player whose seat it is they are waiting', async () => {
     const r = await render(table(awaiting()));
-    expect(spokenNodes(new RegExp(EXCHANGE_WAIT))).toHaveLength(1);
+    expect(describedTable(new RegExp(EXCHANGE_WAIT))).toHaveLength(1);
     await r.unmount();
   });
 
   it('still asks the player whose seat it is to hand one over', async () => {
     const r = await render(table(owing()));
-    expect(spokenNodes(new RegExp(EXCHANGE_GIVE))).toHaveLength(1);
+    expect(describedTable(new RegExp(EXCHANGE_GIVE))).toHaveLength(1);
     await r.unmount();
   });
 });

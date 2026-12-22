@@ -402,6 +402,7 @@ for (const size of SIZES.filter((s) => s.width > s.height)) {
 
   test(`no control is undersized on the result board — ${size.name}`, async ({ page, baseURL }) => {
     test.setTimeout(4 * 60_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: size.width, height: size.height });
 
     await resumeSaved(page, baseURL!, offlineSave({ seats: 4, hand: SHORT_HAND, length: "single" }));

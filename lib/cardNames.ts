@@ -19,6 +19,13 @@ const RANK_SPOKEN_KEYS: Record<string, TranslationKey> = {
   K: "cards.rankKing",
 };
 
+const RANK_PLURAL_KEYS: Record<string, TranslationKey> = {
+  A: "cards.rankAces",
+  J: "cards.rankJacks",
+  Q: "cards.rankQueens",
+  K: "cards.rankKings",
+};
+
 const SUIT_SPOKEN_KEYS: Record<string, TranslationKey> = {
   hearts: "cards.suitHearts",
   diamonds: "cards.suitDiamonds",
@@ -30,6 +37,12 @@ const SUIT_SPOKEN_KEYS: Record<string, TranslationKey> = {
 export function rankSpokenName(rank: string, t: TFn): string {
   const key = RANK_SPOKEN_KEYS[rank];
   return key ? t(key) : rank;
+}
+
+/** The rank as several cards of it are named: "Jacks", "8s". */
+export function rankSpokenPlural(rank: string, t: TFn): string {
+  const key = RANK_PLURAL_KEYS[rank];
+  return key ? t(key) : t("cards.rankNumberPlural", { rank });
 }
 
 /** "" for a suitless card, so it can be interpolated without a guard at each call site. */

@@ -46,6 +46,19 @@ describe('the exchange ceremony states both legs', () => {
     await view.unmount();
   });
 
+  it.each([
+    ['winner', 2, /Bea gives you/, /You give .* to Bea|You give Bea/],
+    ['loser', 1, /You give .* to Ana|You give Ana/, /Ana gives you/],
+  ] as const)('speaks to the %s as "you", in both directions', async (_who, viewerSeat, received, gave) => {
+    const view = await render(
+      <Legs announced={announced({ winnerIdx: 2, loserIdx: 1, winnerName: WINNER, loserName: LOSER, cardReceived: TAKEN, cardGiven: RETURNED })} viewerSeat={viewerSeat} />
+    );
+    await frames(BOTH_LANDED);
+    expect(spoken(view)).toMatch(received);
+    expect(spoken(view)).toMatch(gave);
+    await view.unmount();
+  });
+
   it('says nothing of a leg before its card rests on the pile', async () => {
     const view = await legs({ cardReceived: TAKEN });
     await frames(X.beat + LEG.rest - 48);

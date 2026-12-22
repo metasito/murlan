@@ -13,6 +13,7 @@ const SMALL_PHONE = { width: 667, height: 375 };
 
 test("the next-round vote is a full touch target, on screen under the round's headline — phone landscape, 844 and 667", async ({ page, baseURL }) => {
   test.setTimeout(6 * 60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize(PHONE);
 
   await openApp(page, baseURL!);

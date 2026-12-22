@@ -51,7 +51,7 @@ export function HandRow({
   };
   /** The round's latest move, for the mark on the received card. */
   moves: { seq: number; ownPlay: boolean };
-  selection: { store: SettledSelection; ui: HandSelection; onActivate: (id: string) => void; onRefused?: () => void };
+  selection: { store: SettledSelection; ui: HandSelection; onActivate: (id: string) => void; onClear: () => void; onRefused?: () => void };
 }) {
   const { t } = useTranslation();
   const spectating = viewerSeat === null;
@@ -99,6 +99,7 @@ export function HandRow({
         store={selection.store}
         selection={selection.ui}
         onActivate={selection.onActivate}
+        onClear={selection.onClear}
         disabled={facts.isFinished || spectating}
         giveableIds={exchange.giveableIds}
         giveHint={t("exchange.cardA11yHint")}

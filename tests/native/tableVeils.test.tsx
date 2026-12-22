@@ -137,6 +137,7 @@ const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
   'start-reason-gate': 'silent',
   'notice-errorToast': 'silent',
   'table-status': 'table',
+  'table-summary': 'table',
   'game-top-bar': 'table',
   'score-pill-layer': 'table',
   'end-match-vote': 'table',
