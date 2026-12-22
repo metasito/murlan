@@ -29,10 +29,6 @@ and the server and tests read it.
   `session` came to exist on one database and nowhere else.
 - **`session` table**: `createTableIfMissing: false`, absent from `shared/schema.ts`, excluded from
   drizzle-kit by `tablesFilter`. Clear its rows; never drop it while the server runs.
-- **An id is a `uuid` column**, so Postgres raises `22P02` on anything else: one from a client is
-  parsed with `rowId()` (`shared/text.ts`), and a `bot:<seat>` key or an erased opponent (`""`) never
-  reaches a query. `uuidv7()` never goes on `users`, `rooms` or `friends`: it discloses when the row
-  was made.
 - **Before a schema change** — `pg_dump` first, and read `db:push`'s rename-or-drop prompt
   (`docs/DEPLOY-RUNBOOK.md`) rather than accepting it. Until there are real accounts, a reshape
   loses nothing — reject a design for losing data only once there is data; the habit is built

@@ -244,7 +244,7 @@ function declaredColumns(): Map<string, string> {
 
 test("every id and foreign key is a uuid", () => {
   const columns = declaredColumns();
-  // A name in lib/game/achievements.ts, not a row.
+  // A name in lib/achievements.ts, not a row.
   columns.delete("user_achievements.achievement_id");
   const ids = [...columns].filter(([name, definition]) => /\.id$|_id$/.test(name) || /REFERENCES/.test(definition));
   assert.ok(ids.length > 30, `read only ${ids.length} id columns`);
