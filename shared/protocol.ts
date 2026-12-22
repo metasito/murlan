@@ -9,7 +9,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 32;
+export const PROTOCOL_VERSION = 33;
 export const MIN_PROTOCOL_VERSION = 27;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -133,6 +133,8 @@ export interface ServerToClientEvents {
   "game:away_summary": (summary: AwaySummary) => void;
   "game:rejoin_failed": (refusal: RejoinRefusal) => void;
   "game:reaction": (reaction: { emoji: string; fromSeat: number; username: string }) => void;
+  /** Not a shape of `game:reaction`, whose `emoji` a bundle before 33 draws as it comes; those hear nothing here. */
+  "game:phrase": (said: { phrase: string; fromSeat: number; username: string }) => void;
   "game:error": (error: ServerPayload) => void;
   "room:error": (error: ServerPayload) => void;
   "socket:error": (error: ServerPayload) => void;
@@ -171,6 +173,7 @@ export interface IntentSchemas {
   "game:end_match_vote": typeof Inbound.GameVoteSchema;
   "game:rejoin": typeof Inbound.GameRejoinSchema;
   "game:reaction": typeof Inbound.GameReactionSchema;
+  "game:phrase": typeof Inbound.GamePhraseSchema;
   "game:exchange_give_card": typeof Inbound.GameExchangeGiveCardSchema;
 }
 

@@ -168,6 +168,45 @@ describe("gameplay integrity", { skip: hasDatabase() ? false : skipMessage() }, 
     assert.ok(state.roomId, "room:create must still succeed after malformed payloads");
   });
 
+  test("a phrase reaches the whole table as its key, a watcher sends none, and no words of a sender's own pass", async () => {
+    const [alice, bob, watcher] = await makeClients(["phrase_alice", "phrase_bob", "phrase_watcher"]);
+    const room = await setUpRoom([alice, bob], 2);
+    await startGame([alice, bob]);
+    const watched = waitFor(watcher.socket, "game:state");
+    assert.equal((await intent(watcher.socket, "room:spectate", { code: room.code })).ok, true);
+    await watched;
+
+    const heard = [alice, bob, watcher].map((c) => waitFor(c.socket, "game:phrase"));
+    assert.deepEqual(await intent(alice.socket, "game:phrase", { phrase: "wellPlayed" }), { ok: true });
+    for (const said of await Promise.all(heard)) {
+      assert.deepEqual(said, { phrase: "wellPlayed", fromSeat: 0, username: alice.user.username });
+    }
+
+    let more = 0;
+    for (const c of [alice, bob, watcher]) c.socket.on("game:phrase", () => (more += 1));
+    assert.deepEqual(await intent(watcher.socket, "game:phrase", { phrase: "hello" }), { ok: false, code: "NOT_AT_A_TABLE" });
+    const refused = waitFor(bob.socket, "game:error");
+    emitUnchecked(bob.socket, "game:phrase", { phrase: "you play badly" });
+    assert.equal((await refused).code, "INVALID_PAYLOAD");
+    const fence = waitFor(watcher.socket, "game:reaction");
+    assert.equal((await intent(bob.socket, "game:reaction", { emoji: "👏" })).ok, true);
+    await fence;
+    assert.equal(more, 0, "a refused phrase was told to the table");
+  });
+
+  test("phrases and emojis share one allowance of eight in ten seconds", async () => {
+    const [alice, bob] = await makeClients(["phrase_limit_alice", "phrase_limit_bob"]);
+    await setUpRoom([alice, bob], 2);
+    await startGame([alice, bob]);
+    for (let i = 0; i < 4; i++) {
+      assert.equal((await intent(alice.socket, "game:reaction", { emoji: "🔥" })).ok, true, `emoji ${i}`);
+      assert.equal((await intent(alice.socket, "game:phrase", { phrase: "thanks" })).ok, true, `phrase ${i}`);
+    }
+    assert.equal((await intent(alice.socket, "game:phrase", { phrase: "thanks" })).code, "RATE_LIMITED");
+    assert.equal((await intent(alice.socket, "game:reaction", { emoji: "🔥" })).code, "RATE_LIMITED");
+    assert.equal((await intent(bob.socket, "game:phrase", { phrase: "thanks" })).ok, true, "one player's allowance is another's");
+  });
+
   // ── Test 4 ──────────────────────────────────────────────────────────────
 
   test("a vacated seat does not deadlock the table", async () => {

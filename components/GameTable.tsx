@@ -39,7 +39,7 @@ import {
 import { handCountOf, vacatedOf, type ViewedGameState } from "@/shared/protocol";
 import type { CardFrom } from "@/components/flightPose";
 import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
-import { tableLayout, type ChipWidths, type Seating, type TableLayout } from "@/components/tableLayout";
+import { tableLayout, type ChipWidths, type Seating, type TableLayout, type TableStage } from "@/components/tableLayout";
 import { useTableExchange } from "@/components/table/useTableExchange";
 import { FloatSlot, GivePrompt } from "@/components/table/notices/floats";
 import { useTableFloat } from "@/components/table/useTableFloat";
@@ -293,9 +293,10 @@ export interface GameTableProps {
    * Takes the veil rather than returning plain nodes: whether the settings
    * sheet is open is this component's own state, and a layer that renders a
    * `<Modal>` is above the veil while one that does not is behind it — which
-   * only the caller knows. `layout` is the one this table drew this render.
+   * only the caller knows. `layout` is the one this table drew this render, and
+   * `stage` what stands on it.
    */
-  overlays?: (veiled: AccessibilityProps, layout: TableLayout) => React.ReactNode;
+  overlays?: (veiled: AccessibilityProps, layout: TableLayout, stage: TableStage) => React.ReactNode;
 
   /**
    * A layer in `overlays` covers the table and the player may not act. It
@@ -538,7 +539,8 @@ export function GameTable({
   const matchOnTable = gameState.roundOver && matchOver && matchActions !== undefined;
   const roundPlace = sideId && gameState.roundOver && !matchOver ? gameState.finishingOrder.indexOf(sideId) + 1 : 0;
   const resultOnTable = !leftTable && (roundVote !== null || (roundResult !== undefined && roundPlace > 0));
-  const noteRoom = layout.noteRoom[matchOnTable ? "board" : resultOnTable ? "result" : "play"];
+  const stage: TableStage = matchOnTable ? "board" : resultOnTable ? "result" : "play";
+  const noteRoom = layout.noteRoom[stage];
   const matchBoard =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({
@@ -1488,7 +1490,7 @@ export function GameTable({
         </Animated.View>
 
 
-        <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout)}</A11yVeil>
+        <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage)}</A11yVeil>
 
         {portrait && <RotateOverlay />}
       </Animated.View>

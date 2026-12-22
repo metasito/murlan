@@ -38,6 +38,11 @@ export function restoreFocus(selectors: readonly string[]): void {
   }
 }
 
+/** Puts focus in the layer a player driving by key has just opened, on `selector`. */
+export function enterFocus(selector: string): void {
+  if (inDom && !byPointer) document.querySelector<HTMLElement>(selector)?.focus();
+}
+
 /** One card of the hand, whichever it is. */
 export const HAND_CARD = '[data-testid^="hand-card-"]';
 export const byTestId = (id: string) => `[data-testid="${id}"]`;

@@ -331,6 +331,15 @@ export const sq: Record<keyof typeof en, string> = {
   "reactionLayer.emoji.clown": "klloun",
   "reactionLayer.emoji.bomb": "bombë",
   "reactionLayer.emoji.crown": "kurorë",
+  "reactionLayer.phrase.hello": "Ç'kemi!",
+  "reactionLayer.phrase.goodLuck": "Fat të mbarë!",
+  "reactionLayer.phrase.wellPlayed": "Të lumtë dora!",
+  "reactionLayer.phrase.thanks": "Faleminderit!",
+  "reactionLayer.phrase.letsPlay": "Hajde të luajmë!",
+  "reactionLayer.phrase.oneMoment": "Një moment!",
+  "reactionLayer.phrase.goodGame": "Lojë e bukur!",
+  "reactionLayer.phrase.oneMore": "Edhe një ndeshje?",
+  "reactionLayer.phraseSpoken": "{{name}}: {{phrase}}",
 
   // ----------------------------------------------------------------- exchange.*
   "exchange.chipTitle": "Shkëmbim",

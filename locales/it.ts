@@ -316,6 +316,15 @@ export const it: Record<keyof typeof en, string> = {
   "reactionLayer.emoji.clown": "pagliaccio",
   "reactionLayer.emoji.bomb": "bomba",
   "reactionLayer.emoji.crown": "corona",
+  "reactionLayer.phrase.hello": "Ciao a tutti!",
+  "reactionLayer.phrase.goodLuck": "Buona fortuna!",
+  "reactionLayer.phrase.wellPlayed": "Bella giocata!",
+  "reactionLayer.phrase.thanks": "Grazie!",
+  "reactionLayer.phrase.letsPlay": "Dai, giochiamo!",
+  "reactionLayer.phrase.oneMoment": "Un attimo!",
+  "reactionLayer.phrase.goodGame": "Bella partita!",
+  "reactionLayer.phrase.oneMore": "Un'altra partita?",
+  "reactionLayer.phraseSpoken": "{{name}}: {{phrase}}",
 
   // ----------------------------------------------------------------- exchange.*
   "exchange.chipTitle": "Scambio",

@@ -8,7 +8,10 @@
 // fire into the next one.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { Reading } from "../../lib/tokens.ts";
+import type { Phrase } from "../../shared/reactions.ts";
 import {
+  PHRASE_TTL_MS,
   REACTION_TTL_MS,
   clearReactions,
   pushReaction,
@@ -17,6 +20,7 @@ import {
 } from "../../lib/reactions.ts";
 
 const emoji = (n: number) => ({ emoji: "🔥", username: `p${n}`, fromSeat: n % 4 });
+const phrase = (key: Phrase, fromSeat: number) => ({ phrase: key, username: `p${fromSeat}`, fromSeat });
 
 /** The store is module state, so every test starts from an empty felt. */
 function fresh(t: TestContext) {
@@ -99,4 +103,42 @@ test("subscribers are told about a push and about its removal", (t) => {
   unsubscribe();
   pushReaction(emoji(2));
   assert.equal(notifications, 2, "an unsubscribed listener was still called");
+});
+
+test("a phrase stays long enough to read, and longer than an emoji", (t) => {
+  fresh(t);
+  pushReaction(phrase("wellPlayed", 1));
+  assert.ok(PHRASE_TTL_MS >= Reading.notice, "gone before a notice of its length would be");
+  assert.ok(PHRASE_TTL_MS > REACTION_TTL_MS);
+  t.mock.timers.tick(PHRASE_TTL_MS - 1);
+  assert.equal(readReactions().length, 1, "removed early");
+  t.mock.timers.tick(1);
+  assert.equal(readReactions().length, 0);
+});
+
+test("a seat's new phrase replaces its last, and touches no other seat's words nor its own emoji", (t) => {
+  fresh(t);
+  pushReaction(phrase("hello", 1));
+  pushReaction(phrase("thanks", 2));
+  pushReaction(emoji(1));
+  t.mock.timers.tick(PHRASE_TTL_MS / 4);
+  pushReaction(phrase("goodGame", 1));
+  assert.deepEqual(readReactions().map((r) => r.phrase ?? r.emoji), ["thanks", "🔥", "goodGame"]);
+
+  let notifications = 0;
+  const unsubscribe = subscribeToReactions(() => {
+    notifications++;
+  });
+  t.mock.timers.tick(PHRASE_TTL_MS);
+  unsubscribe();
+  assert.equal(readReactions().length, 0);
+  assert.equal(notifications, 3, "the replaced phrase's removal still fired");
+});
+
+test("phrases and emojis roll off one list, the oldest first", (t) => {
+  fresh(t);
+  pushReaction(phrase("hello", 0));
+  for (let i = 0; i < 10; i++) pushReaction(emoji(i));
+  assert.equal(readReactions().length, 10);
+  assert.ok(readReactions().every((r) => r.phrase === undefined), "the phrase was the oldest");
 });
