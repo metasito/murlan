@@ -70,10 +70,10 @@ describe('going out mid-round', () => {
 
   it.each(['off', 'on'] as const)("the viewer's own: its sound, then medium and light pulses (reduced motion %s)", async (motion) => {
     await setMotion(motion);
-    expect(await goOut(0)).toEqual({ sounds: ['goingOut'], haptics: ['impactMedium', 'impactLight'] });
+    expect(await goOut(0)).toEqual({ sounds: ['goingOut', 'goingOutCard'], haptics: ['impactMedium', 'impactLight'] });
   });
 
   it("another seat's: its sound, and nothing in the hand", async () => {
-    expect(await goOut(2)).toEqual({ sounds: ['goingOut'], haptics: [] });
+    expect(await goOut(2)).toEqual({ sounds: ['goingOut', 'goingOutCard'], haptics: [] });
   });
 });

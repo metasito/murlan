@@ -114,8 +114,8 @@ export function useDeal({
     dealing: deal !== null,
     key: last?.key ?? 0,
     clock,
-    startMs: deal?.offsetMs ?? 0,
-    endMs: deal ? dealEndMs(deal.counts, deal.offsetMs) : 0,
+    startMs: last?.offsetMs ?? 0,
+    endMs: last ? dealEndMs(last.counts, last.offsetMs) : 0,
     onLanded,
   };
 }

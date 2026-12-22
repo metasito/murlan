@@ -276,7 +276,7 @@ describe('the keys’ countdown', () => {
     const r = await render(tableAfter({ by: 1, combo: PAIR, turn: 0, turnSeconds: HUMAN_TURN_SECONDS }));
     await at(urgentAt, 0);
     const before = haptics().length;
-    await settle(HUMAN_TURN_SECONDS * 1000 - 100 - urgentAt);
+    for (let ms = urgentAt; ms < HUMAN_TURN_SECONDS * 1000 - 100; ms += 1000) await settle(1000);
     const cues = haptics().slice(before);
     expect(cues).toEqual(['impactMedium']);
     expect(sounds().filter((s) => s === 'clockRunningOut')).toHaveLength(1);

@@ -151,8 +151,8 @@ describe("the bomb's beat keeps everything that hits (#1263)", () => {
     expect(Math.abs(pulses[0].at - contact)).toBeLessThanOrEqual(16);
     expect(pulses.map((p) => [p.type, p.at - pulses[0].at])).toEqual([
       ['rigid', 0],
-      ['impactHeavy', 256],
-      ['impactLight', 416],
+      ['impactHeavy', 194],
+      ['impactLight', 354],
     ]);
     await r.unmount();
   });
