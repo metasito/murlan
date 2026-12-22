@@ -728,6 +728,115 @@ test("a table is not written before its claim has entered the row", async (t) =>
   assert.deepEqual(lost, []);
 });
 
+test("a write that finds another claim's row gives the room up and unlocks it", async (t) => {
+  useMemoryTableStores(t, { rows: [["own-outwritten", {}]] });
+  const pg = fakePostgres(t);
+  const lost = openOwnership(t);
+  assert.equal(await claimRoom("own-outwritten"), true);
+  assert.equal((await enterTable("own-outwritten")).held, true);
+
+  assert.equal(await writeAsOwner("own-outwritten", async () => false), false);
+
+  assert.deepEqual(lost, ["own-outwritten"]);
+  assert.equal(ownsRoom("own-outwritten"), false);
+  assert.equal(pg.sent(/pg_advisory_unlock/).length, 1, "the lock was kept on a room given up");
+});
+
+test("an entry that failed is tried again by the next", async (t) => {
+  useMemoryTableStores(t, { rows: [["own-reentered", {}]] });
+  fakePostgres(t);
+  openOwnership(t);
+  assert.equal(await claimRoom("own-reentered"), true);
+  t.mock.method(
+    activeGameStore,
+    "claim",
+    async () => {
+      throw new Error("pool down");
+    },
+    { times: 1 }
+  );
+
+  await assert.rejects(enterTable("own-reentered"), /pool down/);
+  assert.equal((await enterTable("own-reentered")).held, true);
+});
+
+test("a reclaim keeps a table whose row is gone, and a room claimed but not entered", async (t) => {
+  const { rows } = useMemoryTableStores(t, { rows: [["own-rowless", {}], ["own-probed", {}]] });
+  const pg = fakePostgres(t);
+  const lost = openOwnership(t);
+  assert.equal(await claimRoom("own-rowless"), true);
+  assert.equal((await enterTable("own-rowless")).held, true);
+  assert.equal(await claimRoom("own-probed"), true);
+  rows.delete("own-rowless");
+
+  pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+  await settle();
+
+  assert.equal(pg.sent(/pg_try_advisory_lock/).length, 4, "the reclaim did not ask for both locks");
+  assert.deepEqual(lost, []);
+});
+
+test("a session lost while a reclaim walks the rooms has every lock taken again on the next", async (t) => {
+  const pg = fakePostgres(t);
+  openOwnership(t);
+  assert.equal(await claimRoom("own-walk-a"), true);
+  assert.equal(await claimRoom("own-walk-b"), true);
+  const [a, b] = pg.sent(/pg_try_advisory_lock/).map((q) => q.params?.[0]);
+  pg.lockAnswer = (key) => {
+    if (key === b && pg.clients.length === 2) pg.clients[1].emit("error", new Error("Connection terminated unexpectedly"));
+    return true;
+  };
+
+  pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+  await settle();
+
+  const onThird = pg.sent(/pg_try_advisory_lock/).filter((q) => q.client === pg.clients[2]);
+  assert.deepEqual(onThird.map((q) => q.params?.[0]).sort(), [a, b].sort(), "a room is played with its lock on a dead session");
+});
+
+test("a room released while a reclaim walks the rooms is not locked again", async (t) => {
+  const pg = fakePostgres(t);
+  openOwnership(t);
+  assert.equal(await claimRoom("own-walk-kept"), true);
+  assert.equal(await claimRoom("own-walk-released"), true);
+  const released = pg.sent(/pg_try_advisory_lock/)[1].params?.[0];
+  pg.lockAnswer = () => {
+    void releaseRoom("own-walk-released");
+    return true;
+  };
+
+  pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+  await settle();
+
+  assert.equal(ownsRoom("own-walk-kept"), true);
+  assert.equal(pg.sent(/pg_try_advisory_lock/).filter((q) => q.params?.[0] === released).length, 1, "nothing is left to unlock it");
+});
+
+test("a room is not handed off before it is entered, while its row is being deleted, or during a reclaim", async (t) => {
+  useMemoryTableStores(t, { rows: [["own-offered", {}]] });
+  const pg = fakePostgres(t);
+  openOwnership(t);
+  assert.equal(await claimRoom("own-offered"), true);
+  assert.equal(await releaseForHandOff("own-offered"), null, "not entered");
+
+  assert.equal((await enterTable("own-offered")).held, true);
+  let reclaiming!: Promise<unknown>;
+  pg.lockAnswer = () => {
+    reclaiming = releaseForHandOff("own-offered");
+    return true;
+  };
+  pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+  await settle();
+  assert.equal(await reclaiming, null, "during a reclaim");
+
+  let deleted!: () => void;
+  const released = releaseRoomAfter("own-offered", new Promise<void>((resolve) => (deleted = resolve)));
+  assert.equal(await releaseForHandOff("own-offered"), null, "while its row is being deleted");
+  assert.equal(pg.sent(/pg_advisory_unlock/).length, 0);
+  deleted();
+  await released;
+});
+
 for (const [answer, fail, asks] of [
   ["fails", /pg_advisory_unlock/, 0],
   ["finds no lock to release", null, 1],
