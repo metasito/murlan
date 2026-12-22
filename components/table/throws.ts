@@ -3,6 +3,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { Card, Combination } from "@/lib/game/gameEngine";
+import { isBombOrRoyal } from "../../lib/game/gameEngine.ts";
 import { handCountOf } from "../../shared/protocol.ts";
 import { fanPoint } from "../fanGeometry.ts";
 import type { CardFrom } from "../flightPose.ts";
@@ -44,7 +45,7 @@ export function readThrownPlay(
   return {
     dir,
     cards: combo.cards,
-    heavy: combo.type === "bomb" || combo.type === "royal_straight",
+    heavy: isBombOrRoyal(combo),
     emptiedHand: !!thrower && handCountOf(thrower) === 0,
     from,
     pile: layout.anchors.pile,

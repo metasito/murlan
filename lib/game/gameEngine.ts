@@ -406,6 +406,9 @@ export function buildCombination(cards: Card[]): Combination | null {
   return combo;
 }
 
+/** A play that beats more than its own type. */
+export const isBombOrRoyal = ({ type }: Combination): boolean => type === "bomb" || type === "royal_straight";
+
 /** Why the table refuses a combination: what it fails to beat. */
 export type BeatRefusal = "royalUnbeatable" | "bombOnly" | "wrongType" | "wrongLength" | "tooLow";
 
