@@ -12,6 +12,8 @@ export interface AudioLevel {
   restore: number;
 }
 
+export const DEFAULT_MUSIC_VOLUME = 0.5;
+
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 export function volumeText(t: TFn, v: number): string {

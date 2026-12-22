@@ -2,6 +2,7 @@ import { makeMutable } from "react-native-reanimated";
 import { scheduleOnUI } from "react-native-worklets";
 import { readStoredSettings } from "@/lib/storedSettings";
 import { LATE_SOUND_MS } from "@/lib/tokens";
+import { DEFAULT_MUSIC_VOLUME } from "@/lib/audioLevel";
 import { E2E_FAST } from "@/lib/e2eConfig";
 import { traceOnset } from "@/lib/e2eTrace";
 import { audioState, cut, durationMs, engineStats, music, play, ramp, setBusTrim, startAudio } from "./audioEngine";
@@ -19,7 +20,8 @@ export type UiFeedbackKind = TapHaptic | "seatFill" | "roomFull";
 const STING_DUCK_GAIN = 0.355;
 const STING_DUCK_IN_MS = 60;
 const STING_DUCK_OUT_MS = 400;
-const DEFAULT_MUSIC_VOLUME = 0.5;
+/** The loops are mastered about 10 LU over the card sounds: this brings them under without costing the slider its range. */
+const MUSIC_HEADROOM = 0.5;
 const UI_SOUNDS = { seatFill: "seat_fill", roomFull: "room_full" } as const;
 
 let soundVolume = 1;
@@ -30,7 +32,8 @@ let stingEndsAt = 0;
 let played: Played[] = [];
 let pending: { moments: Moment[]; at?: number; sentAt: number }[] = [];
 const generation = makeMutable(0);
-setBusTrim("music", musicVolume);
+const trimMusic = () => setBusTrim("music", musicVolume * MUSIC_HEADROOM);
+trimMusic();
 
 // Read before SettingsProvider mounts, so a stored "off" holds from the first tap (CONTEXT.md, Feedback master state).
 void readStoredSettings().then((stored) => {
@@ -84,9 +87,11 @@ function fire(moments: Moment[], placed: number | undefined, now: number): void 
   const lead = Math.max(0, ...out.haptics.map((h) => -h.atMs));
   const t0 = lead > 0 ? Math.max(at ?? now, now + lead) : at;
   if (out.sound && soundVolume > 0) {
-    play(out.sound.id, { at: t0, bus: out.sound.bus });
-    trace("sound", out.sound.id, t0 ?? now, now);
-    if (out.sound.bus === "sting") duck(out.sound.id, t0 ?? now);
+    const { id, bus, gain, under, endsAt } = out.sound;
+    play(id, { at: t0, bus, gain, until: endsAt });
+    if (under) play(under, { at: t0, bus });
+    trace("sound", id, t0 ?? now, now);
+    if (bus === "sting") duck(id, t0 ?? now);
   }
   if (!hapticsOn) return;
   for (const h of out.haptics) {
@@ -97,10 +102,10 @@ function fire(moments: Moment[], placed: number | undefined, now: number): void 
 }
 
 function duck(id: SoundId, at: number): void {
-  const end = at + durationMs(id);
+  // The last sting to end lifts the duck: the ramp down takes back every later one, an earlier sting's return with it.
+  stingEndsAt = Math.max(stingEndsAt, at + durationMs(id));
   ramp("music", STING_DUCK_GAIN, { at, ms: STING_DUCK_IN_MS });
-  ramp("music", 1, { at: end, ms: STING_DUCK_OUT_MS });
-  stingEndsAt = Math.max(stingEndsAt, end);
+  ramp("music", 1, { at: stingEndsAt, ms: STING_DUCK_OUT_MS });
 }
 
 export function runLandingPulses(steps: readonly PulseStep[]): void {
@@ -140,8 +145,28 @@ export function uiFeedback(kind: UiFeedbackKind): void {
   traceOnset("haptic", kind);
 }
 
-export function silence(id: "clockRunningOut"): void {
+/** The turn clock's last seconds, to a `deadline` in `performance.now()` ms: felt now, and ticking so as to end on it. */
+export function clockRunningOut(deadline: number): void {
+  const now = performance.now();
+  const at = deadline - durationMs("clockRunningOut");
+  if (at < now) uiFeedback("medium");
+  else event([{ kind: "clockRunningOut", leadMs: at - now }], at);
+}
+
+const waiting = (id: SoundId, now: number) => played.some((p) => p.id === id && p.at > now);
+
+// A cue taken back leaves the record too, or it would mask whatever sounds at the time it had.
+function takeBack(id: SoundId, now: number): void {
+  played = played.filter((p) => !(p.id === id && p.at > now));
   cut(id);
+}
+
+/** Stops the ticks; true if they had yet to start. */
+export function silence(id: "clockRunningOut"): boolean {
+  const now = performance.now();
+  const early = waiting(id, now);
+  takeBack(id, now);
+  return early;
 }
 
 /** Takes back a cue sent ahead for `kind` that has yet to start; one already sounding plays out. Its haptics cannot be taken back. */
@@ -150,9 +175,7 @@ export function withdraw(kind: "exchange" | "deal"): void {
   const ahead = (at: number | undefined) => at !== undefined && at > now;
   pending = pending.filter((p) => !(ahead(p.at) && p.moments.every((m) => m.kind === kind)));
   const id = cueFor({ kind }).sound;
-  if (!id || !played.some((p) => p.id === id && ahead(p.at))) return;
-  played = played.filter((p) => !(p.id === id && ahead(p.at)));
-  cut(id);
+  if (id && waiting(id, now)) takeBack(id, now);
 }
 
 export function backgroundMusic(next: TrackId): void {
@@ -169,7 +192,7 @@ export function setSoundVolume(v: number): void {
 export function setMusicVolume(v: number): void {
   const was = musicVolume;
   musicVolume = Math.max(0, Math.min(1, v));
-  setBusTrim("music", musicVolume);
+  trimMusic();
   if (musicVolume === 0) music(null);
   else if (was === 0 && track) music(track);
 }
@@ -191,5 +214,5 @@ export function resetFeedback(): void {
   setHapticsEnabled(true);
   setSoundVolume(1);
   musicVolume = DEFAULT_MUSIC_VOLUME;
-  setBusTrim("music", musicVolume);
+  trimMusic();
 }

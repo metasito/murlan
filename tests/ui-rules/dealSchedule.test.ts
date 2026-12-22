@@ -11,7 +11,7 @@ import { dealSlotOf } from "../../components/table/dealSlots.ts";
 import { sourcesUnder } from "../helpers/sourceScan.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const PLACED_BY = new Set(["DEAL_GATE_OFFSET_MS", "deal.offsetMs"]);
+const PLACED_BY = new Set(["DEAL_GATE_OFFSET_MS", "deal.offsetMs", "last.offsetMs"]);
 
 /** The offset every `dealEndMs` call outside its own module passes, as `[file, argument]`. */
 function dealEndOffsets(sources: [string, string][]): [string, string][] {
