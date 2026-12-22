@@ -11,8 +11,6 @@ import { FontSize, Tracking } from "../../lib/tokens.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
 const REST_W = 124;
-/** The most the row's two glyphs shrink before the pill grows for them: what the approved `rest` picture draws (ADR-0022). */
-const GLYPH_GIVE = 2.5;
 /** Added to a grown pill: react-native-web rounds each of the row's three measured words to a whole point. */
 const MEASURE_ROUNDING = 1.5;
 const OPEN_W = 236;
@@ -89,7 +87,7 @@ export function pillAround(pill: PillAnchor, drawn: PillWords): PillAnchor {
   const rules = drawn.title === undefined ? 1 : 0;
   const fixed = 2 * padH + icon + chevW + between * (words.length + rules + 1);
   const need = fixed + words.reduce((a, b) => a + b, rules + 2 * PILL_BORDER) / pill.unit;
-  return need > REST_W + GLYPH_GIVE ? { ...pill, restW: need + MEASURE_ROUNDING / pill.unit } : pill;
+  return need > REST_W ? { ...pill, restW: need + MEASURE_ROUNDING / pill.unit } : pill;
 }
 
 /** The open panel's `fit` beside this turn chip: a tablet's and an iPhone SE's is narrower than the mockup's. */
