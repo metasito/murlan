@@ -9,6 +9,7 @@ import type { Align } from "./flexAlign.ts";
 import type { FlyDirection } from "./seatLayout.ts";
 import type { Rect, TableLayout, TableStage } from "./tableLayout.ts";
 import { markAt, noticeBox } from "./table/noticeModel.ts";
+import { scorePillBox } from "./table/scorePillModel.ts";
 import { Spacing } from "../lib/tokens.ts";
 
 export interface PhrasePlace {
@@ -35,13 +36,15 @@ export function phraseSet(scale: number): { fontSize: number; lineHeight: number
 const BOARD_ORDER: readonly FlyDirection[] = ["bottom", "left", "top", "right"];
 
 export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: TableStage, watching: boolean): PhrasePlace {
-  const { scale, window, frame, anchors, handWindow, noteRoom, rail } = layout;
+  const { scale, window, frame, anchors, handWindow, rail } = layout;
   const gap = Spacing.xs;
 
   if (stage === "board") {
-    const { x, y, w, h } = noteRoom.board;
-    const column = w / BOARD_ORDER.length;
-    return { room: { x: x + BOARD_ORDER.indexOf(dir) * column, y, w: column, h }, across: "center", down: "center", named: true };
+    const board = scorePillBox(0, 1, layout.pill);
+    const x = rail.foot.x + rail.foot.w + gap;
+    const y = board.y + board.h + gap;
+    const column = (window.width - frame.rightPad - gap - x) / BOARD_ORDER.length;
+    return { room: { x: x + BOARD_ORDER.indexOf(dir) * column, y, w: column, h: window.height - frame.bottomPad - y }, across: "center", down: "center", named: true };
   }
 
   const passedH = noticeBox("passed", scale).height ?? 0;
@@ -72,7 +75,7 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
 
   const { sideH, sideReach } = drawnFanBounds(scale);
   const markFoot = anchors[dir].y + markAt("side", scale).y + passedH;
-  const y = Math.max(anchors[dir].y + sideH / 2, markFoot) + gap;
+  const y = Math.max(anchors[dir].y + sideH / 2, markFoot) + (stage === "result" ? Spacing.xxs : gap);
   const left = dir === "left";
   // The result's row crosses under the seats with one line's room above it, and by then the pile beside that line is gone.
   if (stage === "result") {

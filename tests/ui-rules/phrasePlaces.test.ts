@@ -8,6 +8,7 @@ import { aligned } from "../../components/flexAlign.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
 import { markAt, noticeBox, panelLine } from "../../components/table/noticeModel.ts";
+import { scorePillBox } from "../../components/table/scorePillModel.ts";
 import { faceWordsWidth, noticeWidth, roundRowScale, roundRowWidth } from "../../components/table/noticeWidth.ts";
 import { intersects, tableRects, type Rect, type RectName, type TableState } from "../../components/tableRects.ts";
 import { tableLayout, type TableStage } from "../../components/tableLayout.ts";
@@ -55,12 +56,12 @@ function bubble(c: Case, dir: FlyDirection, stage: TableStage, words: string, te
     if (width(next) <= inner || !lines.at(-1)) lines[lines.length - 1] = next;
     else lines.push(word);
   }
-  const w = Math.max(...lines.map(width)) + 2 * set.padX;
+  const w = Math.max(...lines.map((line) => width(line))) + 2 * set.padX;
   const h = (lines.length + (named ? 1 : 0)) * set.lineHeight * grown + 2 * set.padY;
   return { box: { x: aligned(across, room.x, room.w, w), y: aligned(down, room.y, room.h, h), w, h }, lines: lines.length, room, breaksAWord: w > room.w + 1e-6 };
 }
 
-const bubbles = (c: Case, dir: FlyDirection, stage: TableStage) => PHRASES.map((p) => bubble(c, dir, stage, translate(c.locale, `reactionLayer.phrase.${p}`)));
+const bubbles = (c: Case, dir: FlyDirection, stage: TableStage, text: "drawn" | "largest") => PHRASES.map((p) => bubble(c, dir, stage, translate(c.locale, `reactionLayer.phrase.${p}`), text));
 
 /** The table at its fullest, and what `tableRects` does not name: the pass marks, and the band a chosen card rises through. */
 function covered(c: Case, stage: TableStage): [string, Rect][] {
@@ -99,13 +100,13 @@ describe("a phrase on the table", () => {
     let looked = 0;
     const broken: string[] = [];
     for (const c of cases())
-      for (const stage of ["play", "result"] as const) {
+      for (const [stage, text] of [["play", "drawn"], ["result", "drawn"], ["result", "largest"]] as const) {
         const things = covered(c, stage);
-        const said = DIRECTIONS.map((dir) => [dir, bubbles(c, dir, stage)] as const);
+        const said = DIRECTIONS.map((dir) => [dir, bubbles(c, dir, stage, text)] as const);
         for (const [dir, all] of said)
           for (const { box, lines, room } of all) {
             looked++;
-            const say = (what: string) => broken.push(`${c.label}, ${stage}, ${dir}: ${what}`);
+            const say = (what: string) => broken.push(`${c.label}, ${stage}, ${text}, ${dir}: ${what}`);
             for (const [name, r] of things) if (intersects(box, r)) say(`covers ${name}`);
             if (box.x < c.insets.left || box.x + box.w > c.width - c.insets.right || box.y < 0 || box.y + box.h > c.height) say("leaves the safe glass");
             if (lines > 2 || box.h > room.h + 1e-6) say(`${lines} lines in ${room.h}`);
@@ -129,15 +130,36 @@ describe("a phrase on the table", () => {
     assert.deepEqual(broken.slice(0, SHOWN), [], `${broken.length} broken`);
   });
 
-  test("over the match board the four seats share the keys' row, each with its name, none over another", () => {
+  test("a phrase is no taller than its room, at the largest text the table allows either", () => {
+    let looked = 0;
+    const broken: string[] = [];
+    for (const c of cases())
+      for (const stage of ["play", "result", "board"] as const)
+        for (const dir of DIRECTIONS)
+          for (const key of PHRASES)
+            for (const text of ["drawn", "largest"] as const) {
+              looked++;
+              const { box, room, lines } = bubble(c, dir, stage, translate(c.locale, `reactionLayer.phrase.${key}`), text);
+              if (box.h > room.h + 1e-6) broken.push(`${c.label}, ${stage}, ${dir}, ${key}, ${text}: ${lines} lines, ${box.h.toFixed(1)} in ${room.h.toFixed(1)}`);
+            }
+    assert.ok(looked > 50_000, `only ${looked} bubbles`);
+    assert.deepEqual(broken.slice(0, SHOWN), [], `${broken.length} broken`);
+  });
+
+  test("under the match board the four seats share one row, each with its name, clear of the board, the rail and the glass's edge", () => {
+    const broken: string[] = [];
     for (const c of cases()) {
       const layout = tableLayout(c);
       const places = DIRECTIONS.map((dir) => phrasePlace(layout, dir, "board", false));
       assert.ok(places.every((p) => p.named), c.label);
       const rooms = places.map((p) => p.room);
       rooms.forEach((a, i) => rooms.slice(i + 1).forEach((b) => assert.equal(intersects(a, b), false, c.label)));
-      for (const r of rooms) assert.ok(r.y >= layout.buttons.passa.y && r.y + r.h <= layout.buttons.passa.y + layout.buttons.passa.h, c.label);
+      for (const r of rooms) {
+        for (const [name, rect] of [["board", scorePillBox(0, 1, layout.pill)], ["knob", layout.rail.foot]] as const) if (intersects(r, rect)) broken.push(`${c.label}: ${name}`);
+        if (r.x < c.insets.left || r.x + r.w > c.width - c.insets.right || r.y + r.h > c.height - c.insets.bottom) broken.push(`${c.label}: the glass`);
+      }
     }
+    assert.deepEqual(broken.slice(0, SHOWN), [], `${broken.length} broken`);
   });
 
   test("the seat a watcher sits over says its name, and a seat with its name beside it does not", () => {
