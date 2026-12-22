@@ -40,6 +40,17 @@ const zodAsModule = (filePath) =>
 const WORKLETS_CHECK = path.join("react-native-reanimated", "scripts", "validate-worklets-version.js");
 const WORKLETS_CHECK_PASSES = path.resolve(__dirname, "scripts", "metro", "workletsVersionOk.js");
 
+// What a web bundle carries for nothing: Metro cannot shake expo-router's index, so its bottom tabs ship
+// with no tab in the app (tests/tooling/webBundleStubs.test.ts), and Reanimated reaches react-native-web's
+// style helpers through its CommonJS build, a second copy of what the app already loads.
+const ROUTER_BUILD = path.join(path.dirname(require.resolve("expo-router/package.json")), "build");
+const ROUTER_TABS = path.join(ROUTER_BUILD, "layouts", "Tabs.js");
+// The router's own error screens read this one context from the tabs' index, and nothing else.
+const BOTTOM_TABS = path.join(ROUTER_BUILD, "react-navigation", "bottom-tabs", "index.js");
+const TAB_BAR_HEIGHT = path.join(ROUTER_BUILD, "react-navigation", "bottom-tabs", "utils", "BottomTabBarHeightContext.js");
+const RNW_DIST = path.join(path.dirname(require.resolve("react-native-web/package.json")), "dist") + path.sep;
+const RNW_COMMONJS = RNW_DIST + "cjs" + path.sep;
+
 const defaultResolve = config.resolver.resolveRequest;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
@@ -48,6 +59,11 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   const resolved = (defaultResolve ?? context.resolveRequest)(context, moduleName, platform);
   if (resolved.type !== "sourceFile") return resolved;
   if (resolved.filePath.startsWith(ZOD_LOCALES) || ZOD_UNUSED.some((f) => resolved.filePath.startsWith(f))) return { type: "empty" };
+  if (platform === "web" && resolved.filePath === ROUTER_TABS) return { type: "empty" };
+  if (platform === "web" && resolved.filePath === BOTTOM_TABS) return { type: "sourceFile", filePath: TAB_BAR_HEIGHT };
+  if (platform === "web" && resolved.filePath.startsWith(RNW_COMMONJS)) {
+    return { type: "sourceFile", filePath: RNW_DIST + resolved.filePath.slice(RNW_COMMONJS.length) };
+  }
   if (!context.dev && resolved.filePath.endsWith(path.sep + WORKLETS_CHECK)) return { type: "sourceFile", filePath: WORKLETS_CHECK_PASSES };
   return { ...resolved, filePath: zodAsModule(resolved.filePath) };
 };
