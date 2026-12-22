@@ -84,7 +84,7 @@ export function useTableExchange(input: {
 
   // The winner picks from their own hand rather than from a filtered row in a
   // dialog, so the legality the engine enforces has to be readable in the fan:
-  // `getValidGivebackCards` is the same call `processExchangeChoice` validates
+  // `getValidGivebackCards` is the same call `applyMove` validates
   // against, asked here only to decide which cards light up.
   const giveable = useMemo(
     () => (exchangeIsMine && exchange.open ? getValidGivebackCards(sortedHand, exchange.cardFromLoser.id) : undefined),
