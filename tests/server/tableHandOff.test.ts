@@ -300,6 +300,18 @@ describe("a table handed off at shutdown", () => {
     assert.deepEqual(await applyOrForward(rt, { kind: "seatLost", roomId: room, userId: "besi" }), { ok: false, code: "TABLE_UNREACHABLE" });
   });
 
+  test("that throws half-way costs the shutdown nothing, and reads as unreachable, never as no game", async (t) => {
+    scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const { rt } = await owningWith(["live-peer"], () => "claims");
+    rt.peers.offer = () => {
+      throw new Error("not a promise");
+    };
+
+    await rt.handOffTables(2_000);
+    assert.deepEqual(await applyOrForward(rt, { kind: "seatLost", roomId: room, userId: "besi" }), { ok: false, code: "TABLE_UNREACHABLE" });
+  });
+
   test("is kept, and its lock taken back, when the ownership connection is down", async (t) => {
     const { unlocked, state } = scriptLock(t);
     useMemoryTableStores(t, { rows: [[room, row()]] });

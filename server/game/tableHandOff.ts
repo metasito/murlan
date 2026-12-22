@@ -145,7 +145,10 @@ export async function handOffTables(rt: TableRuntime, budgetMs: number): Promise
   await Promise.all(
     games.map(([roomId, game]) => {
       if (activeGames.get(roomId) !== game) return;
-      const handed = handOff(rt, roomId, game, peers, deadline);
+      const handed = handOff(rt, roomId, game, peers, deadline).catch((err: unknown): HandedOff => {
+        logger.error({ err, roomId }, "Table hand-off failed");
+        return activeGames.get(roomId) === game ? "kept" : { to: null };
+      });
       handOffs.set(roomId, handed);
       return handed.then((outcome) => {
         if (outcome === "kept") handOffs.delete(roomId);
