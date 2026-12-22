@@ -65,6 +65,8 @@ export interface WireRoomState {
   gameMode: "free_for_all" | "teams";
   visibility: "public" | "private";
   maxPlayers: number;
+  /** The table deals itself once full; a server that sends none leaves it to the host. */
+  autoStart?: boolean;
   players: { seatIndex: number; userId: string; username: string }[];
   /** Remaining, never a deadline: the client's clock is not the server's. */
   seatHolds?: { seatIndex: number; username: string; expiresInMs: number }[];

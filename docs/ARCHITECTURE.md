@@ -222,6 +222,15 @@ room screen already offers bot-fill and the match-length picker together, so a s
 against bots plays a complete match to the target, the same as a full human table — not a
 single round.
 
+**A matchmade room says so:** `room:state` carries `autoStart`, the room's own `rooms.auto_start`
+(`docs/GAME-RULES.md` § Decisions, "Who starts a matchmade table"), true for a room quick match
+opened and false for one a host did. The client reads it, and never `visibility`, which a host may
+rewrite: every seat of such a room is told that players are being looked for and that the match
+starts by itself, and its host is offered neither the format, since the table deals the default,
+nor the matchmaking switch. Bots and an early start stay offered, so a wait nobody joins still ends in a match.
+The field is optional and came with protocol 31: an older bundle ignores it and keeps its host's
+room, and a server that sends none reads as a hosted room.
+
 **Disconnect → grace period → bot takeover (not abandonment):**
 - On `disconnect`, unless the user has a socket back at this table (`rt.presence.isAtTable`;
   being online in the lobby or another room does not count), the server emits
