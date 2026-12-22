@@ -8,8 +8,10 @@ import { isShuttingDown, socketRoomMap, spectatorRoomMap, userRoom } from "../ga
 import { roomStore } from "../store/roomStore.ts";
 import { armLobbyGrace } from "./socketTable.ts";
 import { logger } from "../shared/logger.ts";
+import type { Outcome } from "../shared/refusal.ts";
 import { seatPresence, unseatPresence } from "../store/presence.ts";
 import { track } from "../shared/inFlight.ts";
+import { countRejoin } from "../shared/metrics.ts";
 
 export async function stopSpectating(rt: TableRuntime, socket: Socket, userId: string): Promise<void> {
   const roomId = spectatorRoomMap.get(socket.id);
@@ -43,6 +45,19 @@ export async function seatSocket(
   seatPresence(socket.id, roomId);
   await unspectated;
   return true;
+}
+
+/** Back to a seat at a table already dealt, held still or given up in this match: the table decides whose it is. */
+export async function takeSeatBack(rt: TableRuntime, socket: Socket, userId: string, roomId: string): Promise<Outcome> {
+  const seated = socketRoomMap.get(socket.id) === roomId;
+  const outcome = await rt.route({ kind: "rejoin", roomId, userId, connectedAt: socket.handshake.issued, seated });
+  // Only once the table has accepted them: a socket joined to a room it
+  // holds no seat at would receive every broadcast for that table.
+  if (outcome.ok) {
+    countRejoin("OK");
+    await seatSocket(rt, socket, userId, roomId);
+  }
+  return outcome;
 }
 
 /**

@@ -539,7 +539,7 @@ export const sq: Record<keyof typeof en, string> = {
   "onlineGame.quitConfirmBody": "Do të largohesh vërtet nga ndeshja në vazhdim?",
   "onlineGame.quitConfirmConfirm": "Largohu",
   "onlineGame.seatElsewhereTitle": "Ke ende një vend",
-  "onlineGame.seatElsewhereBody": "Ndeshja jote në një tavolinë tjetër vazhdon ende. Kthehu te ajo, ose largohu përfundimisht para se të zësh një vend të ri.",
+  "onlineGame.seatElsewhereBody": "Ndeshja jote në një tavolinë tjetër vazhdon ende. Kthehu te ajo, ose largohu para se të zësh një vend të ri.",
   "onlineGame.seatElsewhereLeave": "Largohu nga ajo ndeshje",
 
   // ----------------------------------------------------------------- replay.*

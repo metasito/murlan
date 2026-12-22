@@ -4,6 +4,7 @@ import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { connectAs, eventually, intent, nothingArrives, reconnectWith, waitFor, waitForWhere } from "../helpers/client.ts";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
+import { scraped } from "../helpers/scrape.ts";
 import { uniqueUsername } from "../helpers/uniqueUsername.ts";
 import { holdRowLock, whileUserLocked } from "../helpers/userLock.ts";
 import { setUpRoom, startGame, type Client } from "../helpers/table.ts";
@@ -112,6 +113,7 @@ describe("one account, one seat", { skip: hasDatabase() ? false : skipMessage() 
       ["room:create", TABLE],
       ["room:join", { code: other.code }],
       ["room:quickmatch", TABLE],
+      ["room:spectate", { code: other.code }],
     ] as const) {
       const told = waitFor(player.socket, "room:error");
       const answer = await intent(player.socket, event, body as never);
@@ -140,6 +142,27 @@ describe("one account, one seat", { skip: hasDatabase() ? false : skipMessage() 
     for (const c of [player, x, y]) await intent(c.socket, "room:leave");
   });
 
+  test("a player who left a running match comes back to their seat by its code, and a stranger does not", async () => {
+    const [player, w, x, stranger] = await fresh();
+    const room = await setUpRoom([player, w, x], 3);
+    await startGame([player, w, x]);
+    const vacated = waitFor(w.socket, "game:seat_bot_takeover");
+    await intent(player.socket, "room:leave");
+    await vacated;
+
+    const refused = await intent(stranger.socket, "room:join", { code: room.code });
+    assert.deepEqual([refused.ok, refused.code], [false, "GAME_ALREADY_STARTED"]);
+    const dealt = waitForWhere(player.socket, "game:state", (s) => s.roomId === room.roomId && s.viewerSeatIndex !== null);
+    const told = waitFor(w.socket, "game:player_reconnected");
+    const counted = await scraped("rejoins_total", { code: "OK" });
+    assert.equal((await intent(player.socket, "room:join", { code: room.code })).ok, true);
+    assert.equal((await scraped("rejoins_total", { code: "OK" })) - counted, 1);
+    assert.ok((await dealt).players[(await dealt).viewerSeatIndex!]!.hand.length > 0);
+    assert.equal((await told).userId, player.user.id);
+    assert.deepEqual(await seatsOf(player.user.id), [room.roomId]);
+    for (const c of [player, w, x]) await intent(c.socket, "room:leave");
+  });
+
   test("a seat vacated in one match is not taken back while another match runs", async () => {
     const [player, w, x, y, z] = await fresh();
     const one = await setUpRoom([player, w, x], 3);
@@ -150,6 +173,9 @@ describe("one account, one seat", { skip: hasDatabase() ? false : skipMessage() 
     await roomWritesLanded(two.roomId);
     const answer = await intent(player.socket, "game:rejoin", { roomId: one.roomId });
     assert.deepEqual([answer.ok, "code" in answer && answer.code], [false, "SEATED_ELSEWHERE"]);
+    const refused = waitFor(player.socket, "room:error");
+    await intent(player.socket, "room:join", { code: one.code });
+    assert.deepEqual((await refused).params, { roomId: two.roomId, roomCode: two.code });
     assert.deepEqual(await seatsOf(player.user.id), [two.roomId]);
     for (const c of [player, w, x, y, z]) await intent(c.socket, "room:leave");
   });

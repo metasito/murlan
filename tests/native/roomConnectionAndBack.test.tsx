@@ -149,6 +149,13 @@ describe('back on the waiting room', () => {
     await gone.unmount();
   });
 
+  it('asks nothing once the session moved to another device', async () => {
+    const view = await mount();
+    await view.socket().deliver('socket:error', { code: 'SESSION_REPLACED', message: 'x' });
+    expect([mockGuard.prevent, mockBrowserBack.active]).toEqual([false, false]);
+    await view.unmount();
+  });
+
   it('answers the Android back button with the same question', async () => {
     const listeners: Parameters<typeof BackHandler.addEventListener>[1][] = [];
     const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
