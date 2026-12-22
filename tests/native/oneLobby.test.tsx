@@ -177,6 +177,20 @@ describe('the stack after a table', () => {
     await app.unmount();
   });
 
+  it.each<[string, string[]]>([
+    ['alone', ['/(online)/quickmatch']],
+    ['over the lobby', ['/(online)', '/(online)/quickmatch']],
+  ])('an invite opened from quick match, %s, leaves one lobby', async (_, screens) => {
+    const app = await boot();
+    for (const screen of screens) await go(screen);
+    await app.openInvite();
+    expect(app.stack()).toEqual(['index', ['(online)', ['index']]]);
+    await app.seat('theirs');
+    await app.leave();
+    expect(app.stack()).toEqual(['index', ['(online)', ['index']]]);
+    await app.unmount();
+  });
+
   it('a session opened elsewhere goes back to the menu alone, and the online screens connect again', async () => {
     const app = await boot();
     await go('/(online)');

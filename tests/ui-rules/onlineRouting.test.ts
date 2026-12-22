@@ -103,6 +103,7 @@ test("an invite is opened at a table held, and otherwise in the one lobby", () =
   for (const here of ["lobby", "other"] as const) {
     assert.deepEqual(inviteNavigation(NO_TABLE, here), { kind: "push", to: "/(online)" }, here);
   }
+  assert.deepEqual(inviteNavigation(NO_TABLE, "quickmatch"), { kind: "dismissTo", to: "/(online)" });
 });
 
 test("a spectator is never sent to a room, and a lobby the player backed into stays put", () => {

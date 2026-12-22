@@ -40,9 +40,13 @@ export function returnNavigation(held: Pick<OnlineFacts, "roomId" | "hasGame">, 
   return held.hasGame ? "/(online)/game" : "/(online)/room";
 }
 
-/** Where an invite's banner goes when pressed: to the lobby, which asks, or null to answer it at the table held. */
+/**
+ * Where an invite's banner goes when pressed: to the lobby, which asks, or null to answer it at the
+ * table held. Quick match is a lobby too, so the other one takes its place.
+ */
 export function inviteNavigation(held: Pick<OnlineFacts, "roomId" | "hasGame">, here: OnlineRoute): Navigation {
-  return holdsTable(held) ? null : { kind: "push", to: "/(online)" };
+  if (holdsTable(held)) return null;
+  return here === "quickmatch" ? { kind: "dismissTo", to: "/(online)" } : { kind: "push", to: "/(online)" };
 }
 
 /**
