@@ -8,6 +8,9 @@ import { EVENT_RETENTION_DAYS as retentionDays } from "../../server/shared/event
 import { CLIENT_ERROR_RETENTION_DAYS } from "../../server/http/clientErrors.ts";
 import { SERVER_ERROR_RETENTION_DAYS } from "../../server/http/serverErrors.ts";
 import { BUG_REPORT_RETENTION_DAYS } from "../../server/http/bugReports.ts";
+import { PLAYER_REPORT_RETENTION_DAYS } from "../../server/store/playerReports.ts";
+import { db } from "../../server/store/db.ts";
+import { logger } from "../../server/shared/logger.ts";
 import { events } from "../../shared/schema.ts";
 import { eq } from "drizzle-orm";
 
@@ -54,7 +57,7 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
     assert.equal(await count("retention.capped"), 0);
   });
 
-  test("aged client errors, server errors and bug reports are pruned by the sweep, and fresh ones stay", async () => {
+  test("aged client errors, server errors, bug reports and player reports are pruned by the sweep, and fresh ones stay", async () => {
     const [{ id: reporter }] = await server.query<{ id: string }>(
       `INSERT INTO users (username, password, friend_code) VALUES ('retention_reporter', 'x', 'RETBUG') RETURNING id`
     );
@@ -69,6 +72,10 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
       `INSERT INTO bug_reports (user_id, description, created_at) VALUES ($1, 'retention-aged', ${aged(BUG_REPORT_RETENTION_DAYS)}), ($1, 'retention-fresh', now())`,
       [reporter]
     );
+    await server.query(
+      `INSERT INTO player_reports (reporter_id, reported_username, reason, created_at) VALUES ($1, 'retention-aged', 'cheating', ${aged(PLAYER_REPORT_RETENTION_DAYS)}), ($1, 'retention-fresh', 'cheating', now())`,
+      [reporter]
+    );
 
     await sweepRetention();
 
@@ -77,6 +84,24 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
     assert.deepEqual(await left("client_errors", "message"), ["retention-fresh"]);
     assert.deepEqual(await left("server_errors", "message"), ["retention-fresh"]);
     assert.deepEqual(await left("bug_reports", "description"), ["retention-fresh"]);
+    assert.deepEqual(await left("player_reports", "reported_username"), ["retention-fresh"]);
+  });
+
+  test("a table that cannot be pruned is reported by name, and the rest are still swept", async (t) => {
+    t.mock.method(db(), "execute", async () => {
+      throw new Error("canceling statement due to statement timeout");
+    });
+    const error = t.mock.method(logger, "error", () => undefined);
+
+    await sweepRetention();
+
+    assert.deepEqual(
+      error.mock.calls.map((c) => (c.arguments[0] as unknown as { table: string }).table).sort(),
+      [
+        "active_games", "auth_tokens", "bug_reports", "client_errors", "events",
+        "player_reports", "rooms", "round_replays", "server_errors", "socket_ticket_nonces",
+      ]
+    );
   });
 
   test("expired socket-ticket nonces are pruned by the sweep", async () => {
