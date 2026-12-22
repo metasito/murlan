@@ -12,6 +12,7 @@ export function AppModal({
   visible = true,
   animation = "fade",
   onRequestClose,
+  onDismiss,
   accessibilityLabel,
   children,
 }: {
@@ -26,6 +27,8 @@ export function AppModal({
    * to close to — omitting it makes a Modal swallow both silently.
    */
   onRequestClose: () => void;
+  /** Gone from the screen, its closing animation included. */
+  onDismiss?: () => void;
   accessibilityLabel?: string;
   children: React.ReactNode;
 }) {
@@ -36,6 +39,7 @@ export function AppModal({
       transparent
       animationType={reduceMotion ? "none" : animation}
       onRequestClose={onRequestClose}
+      onDismiss={onDismiss}
       statusBarTranslucent
       supportedOrientations={["portrait", "landscape"]}
       accessibilityLabel={accessibilityLabel}

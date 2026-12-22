@@ -357,7 +357,8 @@ collapsed:
   and pile note;
   `turnTimerUi` whether passing is open and the turn clock; `lib/table/stagedPlay.ts` the play-button
   label, which is the engine's `SelectionRefusal` or `"play"`; `tableFrame` the
-  safe-area/rail arithmetic; `tableA11y` the screen-reader description. `table/throws`
+  safe-area/rail arithmetic; `tableA11y` the screen-reader description and
+  what each move announces; `table/tableKeys` what each key does. `table/throws`
   takes `seatDirection` from `seatLayout`; the reverse must never happen.
 - **`components/GameTable.tsx`** — the one presentational table. It takes a `GameState`, a
   `viewerSeat`, and a small set of slots (`turnTimer`, `exchangeAnnouncement`,

@@ -4,7 +4,7 @@ import { isOneWay } from "./sharedGameFlow.ts";
 export type TableKind = "online" | "offline";
 
 /** What the table shows before the seat on move may act, in the order it shows them. */
-export const GATES = ["deal", "receive", "ceremony", "oneWay", "opening"] as const;
+export const GATES = ["handoff", "deal", "receive", "ceremony", "oneWay", "opening"] as const;
 export type Gate = (typeof GATES)[number];
 
 export type TurnAction = "give" | "lead" | "follow";
@@ -86,6 +86,12 @@ export function thinkLeft(thinkMs: number, spentMs: number): number {
 
 const NO_GATES: readonly Gate[] = [];
 
+function humanGates(state: GameState, table: TableKind, isBot: (seat: number) => boolean): readonly Gate[] {
+  const opening: readonly Gate[] = openingIsPending(state) ? ["opening"] : NO_GATES;
+  const shared = table === "offline" && state.players.filter((_, seat) => !isBot(seat)).length > 1;
+  return shared ? ["handoff", ...opening] : opening;
+}
+
 function tableGates(state: GameState): readonly Gate[] {
   switch (state.lastMove.kind) {
     case "deal":
@@ -107,8 +113,9 @@ export function turnAction(facts: { exchangeOpen: boolean; leading: boolean }): 
 
 /**
  * Who acts next, after which gates, and whether against a deadline; null once the round is over.
- * A human's gates are only the opening notice: its own client holds it there, out of the server's
- * sight, while every other gate runs inside the human's own window. `offlineClock` is the offline
+ * A human's gates are the opening notice, which its own client holds out of the server's sight, and,
+ * where several humans share one device, that device reaching the seat; every other gate runs inside
+ * the human's own window. `offlineClock` is the offline
  * player's setting, which an offline caller must name.
  */
 export function turnSchedule(state: GameState, table: "online", isBot: (seat: number) => boolean): TurnSlot | null;
@@ -123,7 +130,7 @@ export function turnSchedule(state: GameState, table: TableKind, isBot: (seat: n
     seat,
     bot,
     action,
-    gates: bot ? tableGates(state) : openingIsPending(state) ? ["opening"] : NO_GATES,
+    gates: bot ? tableGates(state) : humanGates(state, table, isBot),
     timed: underDeadline(table, action, bot) && (table === "online" || (offlineClock !== undefined && offlineTurnSeconds(offlineClock) !== null)),
     thinkMs: bot && policy.thinks ? BOT_THINK_MS : 0,
     menuHolds: MENU_HOLDS[table],

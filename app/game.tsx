@@ -15,6 +15,7 @@ import {
 import { useOfflineDriver } from "@/context/offlineDriver";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { GameTable } from "@/components/GameTable";
+import { returnFocusToHand } from "@/components/table/useTableKeys";
 import { TurnClockRow } from "@/components/TurnClockRow";
 import { e2e } from "@/lib/e2eConfig";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -45,6 +46,13 @@ export default function GameScreen() {
 
   if (!gameState) return null;
 
+  const next = driver.handOff && { name: gameState.players[driver.handOff.to].name };
+  const handOff: ConfirmRequest | null = driver.handOff && next && {
+    title: t("offlineGame.handOffTitle", next),
+    body: t("offlineGame.handOffBody", next),
+    confirmLabel: t("offlineGame.handOffReveal"),
+    onConfirm: driver.handOff.onReveal,
+  };
   const rounds = match.rounds ?? [];
   const lastPlacementPoints = rounds[rounds.length - 1]?.pointsAwarded ?? {};
 
@@ -72,6 +80,8 @@ export default function GameScreen() {
         },
       }}
       viewerSeat={driver.viewerSeat}
+      hand={driver.hand}
+      tableCovered={driver.hand === "covered"}
       onPlay={playCards}
       onPass={passTurn}
       onExchangeGive={chooseExchangeCard}
@@ -102,7 +112,12 @@ export default function GameScreen() {
         onDismiss: acknowledgeExchange,
         holdMsOverride: driver.exchangeHold,
       }}
-      overlays={() => <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />}
+      overlays={() => (
+        <>
+          <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} onDismiss={returnFocusToHand} />
+          <ConfirmDialog request={handOff} onClose={() => {}} onDismiss={returnFocusToHand} />
+        </>
+      )}
     />
   );
 }

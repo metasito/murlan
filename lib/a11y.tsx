@@ -76,6 +76,22 @@ export function a11yDialog(label: string): AccessibilityProps {
   return { role: "dialog", "aria-label": label } as AccessibilityProps;
 }
 
+/** Names a row of controls that one tab stop reaches and the arrow keys walk. Web only: a phone has no Tab. */
+export function a11yToolbar(label: string): AccessibilityProps {
+  if (!isWeb) return {};
+  return { role: "toolbar", "aria-label": label, "aria-orientation": "horizontal" } as AccessibilityProps;
+}
+
+/** The keys that stand in for a control, told to a screen reader on the web. */
+export function a11yShortcuts(keys: string): AccessibilityProps {
+  return isWeb ? ({ "aria-keyshortcuts": keys } as AccessibilityProps) : {};
+}
+
+/** Whether Tab stops on a control one of whose siblings holds the stop; undefined leaves it to react-native-web. */
+export function a11yTabStop(stop: boolean | undefined): AccessibilityProps {
+  return isWeb && stop !== undefined ? ({ tabIndex: stop ? 0 : -1 } as AccessibilityProps) : {};
+}
+
 /**
  * Names a container and makes it one node on both platforms. Its contents are
  * hidden at the call site, which `tests/ui-rules/a11yOneNode.test.ts` enforces.
@@ -233,8 +249,9 @@ export function A11yStatus({
   /** `alert` for a layer that arrives unbidden rather than a running commentary. */
   role?: "text" | "alert";
   /** Whether it waits for a pause. Separate from `role`, because `alert`'s
-   *  implicit assertiveness is not always what a layer wants. */
-  live?: "polite" | "assertive";
+   *  implicit assertiveness is not always what a layer wants. `off` is text to be read when
+   *  it is found, and never announced. */
+  live?: "polite" | "assertive" | "off";
 }) {
   const veiledAbove = useContext(VeilContext);
   const hidden = veiled || veiledAbove;
@@ -267,7 +284,7 @@ export function A11yStatus({
           // would leave the sentence on a role-less node — `generic`, for which
           // a name is prohibited. `status` is the live region's own role.
           { role: role === "alert" ? "alert" : "status", "aria-live": live }
-        : { accessibilityLiveRegion: live })}
+        : { accessibilityLiveRegion: live === "off" ? "none" : live })}
       {...a11yVeiled(veiled)}
       style={styles.srOnly}
     >

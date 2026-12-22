@@ -74,7 +74,7 @@ interface Row {
 const row = (name: string, state: () => GameState, action: TurnAction, bot: Gate[], human: Gate[], offlineTimed: boolean, thinks = true): Row[] =>
   (["online", "offline"] as const).flatMap((table) => [
     { name, state, table, bot: true, action, gates: bot, timed: false, think: thinks },
-    { name, state, table, bot: false, action, gates: human, timed: table === "online" || offlineTimed, think: false },
+    { name, state, table, bot: false, action, gates: table === "offline" ? ["handoff", ...human] : human, timed: table === "online" || offlineTimed, think: false },
   ]);
 
 const ROWS: Row[] = [
@@ -100,6 +100,15 @@ for (const r of ROWS) {
     );
   });
 }
+
+test("a device is handed over only between humans who share it", () => {
+  const table = played();
+  const human = (...seats: number[]) => turnSchedule(table, "offline", (seat) => !seats.includes(seat), "standard");
+  const onMove = table.currentTurnIndex;
+  assert.deepEqual(human(onMove)?.gates, []);
+  assert.deepEqual(human(onMove, (onMove + 1) % SEATS.length)?.gates, ["handoff"]);
+  assert.equal(human((onMove + 1) % SEATS.length, (onMove + 2) % SEATS.length)?.gates.includes("handoff"), false);
+});
 
 test("every lastMove kind has a row", () => {
   const kinds = new Set(ROWS.map((r) => r.state().lastMove.kind));

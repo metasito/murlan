@@ -21,7 +21,7 @@ import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { CardView } from "@/components/CardView";
 import { CARD_H } from "@/components/cardFaceModel";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { hasFinePointer, usePrefersReducedMotion } from "@/lib/accessibility";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { dealCards, targetsFor, type Card, type CombinationType, type Rank, type Suit } from "@/lib/game/gameEngine";
@@ -136,10 +136,10 @@ export default function RulesScreen() {
     { card: card("joker_colored", null), label: t("rules.strengthJokerColored") },
     { card: card("joker_bw", null), label: t("rules.strengthJokerBlack") },
     { card: card("2", "hearts"), label: t("rules.strengthTwo") },
-    { card: card("A", "spades"), label: t("rules.strengthAce") },
-    { card: card("K", "diamonds"), label: t("rules.strengthKing") },
-    { card: card("Q", "clubs"), label: t("rules.strengthQueen") },
-    { card: card("J", "hearts"), label: t("rules.strengthJack") },
+    { card: card("A", "spades"), label: t("cards.rankAce") },
+    { card: card("K", "diamonds"), label: t("cards.rankKing") },
+    { card: card("Q", "clubs"), label: t("cards.rankQueen") },
+    { card: card("J", "hearts"), label: t("cards.rankJack") },
     { card: card("10", "spades"), label: t("rules.strengthTen") },
   ];
   const weakest = { card: card("3", "clubs"), label: t("rules.strengthThree") };
@@ -197,6 +197,12 @@ export default function RulesScreen() {
             </View>
           ))}
         </MenuCard>
+
+        {hasFinePointer() && (
+          <MenuCard title={t("rules.keyboardTitle")} padding="sm" style={styles.section}>
+            <Text testID="rules-keyboard" style={styles.keyboardHelp}>{t("rules.keyboardBody")}</Text>
+          </MenuCard>
+        )}
 
         <MenuCard title={t("rules.faqSectionLabel")} padding="sm" style={styles.section}>
           {faqs.map((item, i) => (
@@ -290,6 +296,8 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   comboDesc: { ...Type.body, lineHeight: FAQ_LINE },
+
+  keyboardHelp: { ...Type.body, lineHeight: FAQ_LINE, padding: Spacing.sm },
 
   faqItem: {
     borderBottomWidth: 1,
