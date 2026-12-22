@@ -25,8 +25,8 @@ import {
 
 const NAME = "murlan-dev-pg";
 // Docker Hub's anonymous pull limit and ECR Public's anonymous data cap both reddened CI; Google's
-// mirror of the Docker Official Images serves the same digest with neither. Every workflow's
-// Postgres service repeats this (tests/tooling/postgresImage.test.ts).
+// mirror of the Docker Official Images serves the same digest with neither. This is
+// deploy/runtime.json's `postgresImage` (tests/tooling/postgresImage.test.ts).
 const IMAGE = "mirror.gcr.io/library/postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea";
 const VALKEY_NAME = "murlan-dev-valkey";
 // The Redis 7 container this stack ran before Valkey; left running it holds REDIS_BASE_PORT.

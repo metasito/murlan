@@ -105,6 +105,18 @@ test("that refusal is conditional on DATABASE_URL being absent", async () => {
   );
 });
 
+test("with no pg_dump on PATH it names the manifest's Postgres major", async () => {
+  const { postgres } = JSON.parse(readFileSync(path.join(repoRoot, "deploy", "runtime.json"), "utf8"));
+  const empty = mkdtempSync(path.join(tmpdir(), "murlan-nopath-"));
+  try {
+    const { status, stderr } = await run({ DATABASE_URL: "postgresql://nobody@127.0.0.1:1/nowhere", PATH: empty });
+    assert.equal(status, 1);
+    assert.match(stderr, new RegExp(`Install a Postgres ${postgres} client`));
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
+});
+
 /** The script run with a `pg_dump` that notes its arguments and password, writes part of a dump, then exits with `code`. */
 async function runWithStub(code: number, databaseUrl: string, writes = true) {
   const dir = mkdtempSync(path.join(tmpdir(), "murlan-stub-"));

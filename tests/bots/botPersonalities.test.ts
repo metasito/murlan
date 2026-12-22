@@ -154,16 +154,16 @@ test("the hard tier's near-finish shortcut sorts on length, not on dump value", 
 });
 
 // Six cards with a four-of-a-kind: `near3` holds the bomb alone, so the tier
-// opens with it. The plain plays left are singles, a pair and a triple, so the
-// answer also says which of them a lead takes — the longest, not the weakest.
-test("the hard tier leads its longest plain play rather than open with a bomb", () => {
+// opens with it. The floor trades it for a plain play, and the bomb's own cards are
+// not among those: K-K-K would leave a K to lead where the bomb would have won a trick.
+test("the hard tier leads a card outside its bomb rather than open with it or break it", () => {
   const hand = [c("K", "clubs"), c("K", "hearts"), c("K", "spades"),
     c("K", "diamonds"), c("3", "clubs"), c("4", "diamonds")];
   for (const personality of ["gent"] as BotPersonalityId[]) {
     for (const roll of [0, 0.5, 0.99]) {
       const choice = botChoosePlay(viewOf(makePlayer(0, hand, { type: "bot", personality }), { opponentHandCounts: [9, 9, 9] }), fixedRng([roll]));
       assert.deepEqual(
-        choice?.cards.map((x) => x.rank), ["K", "K", "K"],
+        choice?.cards.map((x) => x.rank), ["3"],
         `${personality} at rng ${roll} led ${choice?.type}`
       );
     }

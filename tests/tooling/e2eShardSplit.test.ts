@@ -22,6 +22,7 @@ import {
   UNMEASURED_SECONDS,
 } from "../../tools/ci/e2e-shard.mjs";
 import { NIGHTLY, PERF } from "../e2e/tiers.mjs";
+import { committersIn, gateProblems, timingsCommitters, WEEKLY_REPORT } from "../helpers/timingsCommit.ts";
 import { loadWorkflow, needsOf, type Job } from "../helpers/workflow.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -80,19 +81,13 @@ describe("every browser spec reaches exactly one shard", () => {
   });
 
   test("the weekly timings commit passes this file before it lands, as its bot push runs no CI", () => {
-    const step = /- name: Commit the regenerated timings[\s\S]*?\n\n/.exec(ciYml)?.[0] ?? "";
-
-    assert.match(step, /node tools\/ci\/e2e-shard\.mjs judge tests\/e2e\/timings\.json \|\| ! node --test tests\/tooling\/e2eShardSplit\.test\.ts; then\n\s+echo[^\n]*\n\s+exit 1\n[\s\S]*git commit /);
+    for (const { file, step } of timingsCommitters()) {
+      assert.match(step.run ?? "", /node tools\/ci\/e2e-shard\.mjs judge tests\/e2e\/timings\.json \|\| ! node --test tests\/tooling\/e2eShardSplit\.test\.ts; then\n\s+echo[^\n]*\n\s+exit 1\n[\s\S]*git commit /, file);
+    }
   });
 
-  test("the weekly timings commit installs the packages this file imports, under the commit's own gate", () => {
-    const steps = loadWorkflow("ci.yml").jobs["browser-report"].steps ?? [];
-    const commit = steps.findIndex((s) => s.name === "Commit the regenerated timings, if main's copy is stale");
-    const install = steps.findIndex((s) => s.uses === "./.github/actions/install");
-    assert.ok(commit > 0, "browser-report has no timings commit step");
-    assert.ok(install >= 0 && install < commit, "the commit runs this file, which imports `yaml`, with no node_modules");
-    assert.equal(steps[install].id, "install");
-    assert.equal(steps[commit].if, "${{ !cancelled() && steps.install.outcome == 'success' }}", "the commit would run its gate with no node_modules");
+  test("the weekly timings commit runs on a green weekly run's measurements only, with the packages this file imports", () => {
+    assert.deepEqual(timingsCommitters().flatMap(gateProblems), []);
   });
 
   test("a spec in a subdirectory is placed, as Playwright would run it", () => {
@@ -163,7 +158,8 @@ describe("the split is stable and even", () => {
   });
 
   test("every run's split is judged on this run's measurements, and fails the run without stopping its suite", () => {
-    const report = loadWorkflow("ci.yml").jobs["browser-report"];
+    const ci = loadWorkflow("ci.yml");
+    const report = ci.jobs["browser-report"];
     const steps = report.steps ?? [];
     const checkAt = steps.findIndex((s) => s.name === "The split was measured, even and within the target");
     const check = steps[checkAt];
@@ -186,13 +182,18 @@ describe("the split is stable and even", () => {
     assert.match(ciYml, /stable: \$\{\{ steps\.plan\.outputs\.stable \}\}/);
     assert.match(ciYml, /node tools\/ci\/e2e-shard\.mjs plan "\$\{layers\[0\]\}" "\$\{layers\[1\]\}"\n/);
     assert.ok(checkAt > steps.findIndex((s) => s.id === "regen"), "the check would read the plan's prices, not this run's");
-    const uploads = steps.flatMap((s, i) => ((s.with as { name?: string } | undefined)?.name === "e2e-timings" ? [i] : []));
-    const install = steps.findIndex((s) => s.id === "install");
-    const commit = steps.findIndex((s) => s.name === "Commit the regenerated timings, if main's copy is stale");
-    assert.ok(uploads.length === 2 && install >= 0 && commit > install, "the timings uploads or the weekly commit moved");
+    const uploadsOf = (name: string) => steps.flatMap((s, i) => (s.with?.name === name ? [i] : []));
+    const uploads = uploadsOf("e2e-timings");
+    assert.equal(uploads.length, 2, "the timings uploads moved");
     assert.ok(checkAt > Math.max(...uploads), "a red split would stop this run's timings from reaching the next run");
-    assert.ok(checkAt < install, "the weekly commit can reset to a newer main before the check reads this run's split");
-    assert.equal(steps[install].if, "${{ !cancelled() && steps.regen.outcome == 'success' && env.COMMIT_TIMINGS == 'true' }}", "a red split would keep the prices that made it");
+    const [commit] = committersIn("ci.yml", ci);
+    if (commit) {
+      const install = steps.findIndex((s) => s.id === "install");
+      assert.ok(checkAt < install && install < steps.indexOf(commit.step), "the weekly commit can reset to a newer main before the check reads this run's split");
+    } else {
+      const weekly = uploadsOf(WEEKLY_REPORT);
+      assert.ok(weekly.length > 0 && checkAt > Math.max(...weekly), "a red split would keep the prices that made it");
+    }
     assert.equal(steps.find((s) => s.id === "regen")?.name, "Regenerate tests/e2e/timings.json");
   });
 
