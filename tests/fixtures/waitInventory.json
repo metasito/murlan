@@ -60,6 +60,10 @@
       "n": 1,
       "why": "the connect notice's friend read is held for the stated time, the window stop() has to outwait"
     },
+    "tests/integration/transactionTimeout.test.ts": {
+      "n": 1,
+      "why": "Postgres's own clock ends a transaction that idles past its bound: real time is the subject"
+    },
     "tests/server/adminConcurrency.test.ts": {
       "n": 1,
       "why": "staggered task durations are the stimulus that interleaves completions against the limit"

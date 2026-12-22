@@ -3,7 +3,7 @@ import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameTable } from '@/components/GameTable';
 import type { GameState } from '@/lib/game/gameEngine';
-import { bootFeedback, effects } from './helpers/feedback';
+import { bootFeedback, effects, soundOf } from './helpers/feedback';
 import { playBotRound } from './helpers/botRound';
 
 const METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
@@ -36,7 +36,8 @@ describe('one table state change sounds one thing', () => {
 
   it('a whole bot round never starts two effects within 50 ms', async () => {
     const r = await playBotRound(table);
-    const starts = effects().map((n) => n.startedAt!);
+    // The going-out's own card is a layer of its cue, not a second cue.
+    const starts = effects().filter((n) => soundOf(n) !== 'goingOutCard').map((n) => n.startedAt!);
     expect(starts.length).toBeGreaterThanOrEqual(6);
     expect(pileUps(starts, 0.05)).toEqual([]);
     await r.unmount();

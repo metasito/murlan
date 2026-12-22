@@ -2,6 +2,7 @@
 // the same to both, and told to nobody else.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { hasDatabase, skipMessage, startTestServer, type TestServer } from "../helpers/testServer.ts";
 import { register } from "../helpers/client.ts";
 import { befriend } from "../helpers/friends.ts";
@@ -96,7 +97,7 @@ describe("the record against a friend", { skip: hasDatabase() ? false : skipMess
     const NOT_FOUND = [404, "USER_NOT_FOUND"];
     assert.deepEqual(await refused(stranger, ana.user.id), NOT_FOUND, "a stranger's record");
     assert.deepEqual(await refused(me, me.user.id), NOT_FOUND, "one's own");
-    assert.deepEqual(await refused(me, "nobody"), NOT_FOUND, "no such player");
+    assert.deepEqual(await refused(me, randomUUID()), NOT_FOUND, "no such player");
 
     const asked = await fetch(`${server.url}/api/friends/add`, {
       method: "POST",

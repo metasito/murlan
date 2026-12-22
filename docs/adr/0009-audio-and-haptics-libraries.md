@@ -26,10 +26,23 @@ is `.playing` at that instant. expo-haptics creates a new generator on main per 
    queued plays at resume); a watchdog recreating a context that fails to resume (upstream
    #1230); no call from a worklet (its host objects are unsafe off the JS runtime); no `onEnded`
    on effects (#1285); the session never activated per play.
-4. **A landing sound is scheduled at the throw** for the contact time, `ctx.currentTime + (landsAt
-   − now)`; its error is one IO buffer plus output latency, held by a device gate.
+4. **A landing sound is scheduled at the throw so that its hit is heard at the contact.** `at` is when
+   the player hears the hit: the engine starts the file early by the output latency and by the lead
+   from the file's onset to its hit, both measured (`effectOf` in `lib/device/audioShared.ts`), never
+   tabled, so a replaced file needs no numbers. With less time than that it starts at once, part of the
+   way in. The error is held by a device gate.
 5. **Adoption is gated** on CI release builds for iOS and Android and a 30-minute soak on each
    (memory slope, underruns; upstream #1263, #1231) before any caller moves.
+
+6. **The web engine is the browser's Web Audio** behind the same surface
+   (`lib/device/audioEngine.web.ts`); what the two must agree on lives once, in
+   `lib/device/audioShared.ts`.
+7. **Music sits under the effects by a fixed headroom** (`MUSIC_HEADROOM` in
+   `lib/device/feedback.ts`), so the volume slider keeps its whole range. There is no limiter: the
+   library has no dynamics node, and one engine must not sound unlike the other.
+8. **Fades are `setTargetAtTime`**, which starts from whatever the gain is, or from a zero set at the
+   same time for a fade-in; a held value and a linear
+   ramp is not used, because a hold with nothing in progress anchors nothing.
 
 The design is #1259's, §1.
 
@@ -37,9 +50,8 @@ The design is #1259's, §1.
 
 - Effects play on the audio thread from resident buffers: no seek, no cold start, no per-play
   work on main. A music switch is a crossfade and cannot kill the output.
-- The landing sound's placement is as good as the library's clock, about 10–21 ms, below what a
-  player hears. If the device gate shows otherwise, the next step is reading the output latency
-  into the offset.
+- The landing sound's placement is as good as the library's clock and the output latency the device
+  reports, about 10–21 ms, below what a player hears.
 - Music ships as FLAC, because the library cannot decode WebM on Android.
 - Two libraries with small maintainer bases carry the app's feel. The pins, the importer test and
   the soak are what make an upgrade a deliberate, checked change.

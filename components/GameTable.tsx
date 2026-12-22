@@ -860,7 +860,8 @@ export function GameTable({
     installInputStyles();
   }, []);
   useLandscapeLock();
-  const dealCue = useCallback((at: number) => event([{ kind: "deal" }], Math.max(performance.now(), at)), []);
+  const dealMs = deal.endMs - deal.startMs;
+  const dealCue = useCallback((at: number) => event([{ kind: "deal", endsAt: at + dealMs }], Math.max(performance.now(), at)), [dealMs]);
   // Under reduced motion no deal flies to start the cue, and sound is not motion.
   useEffect(() => {
     if (dealFresh && reduceMotion) dealCue(performance.now());

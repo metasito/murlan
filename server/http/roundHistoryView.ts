@@ -80,9 +80,7 @@ export async function getRoundHistoryView(userId: string): Promise<RoundHistoryR
           )
         )
       ),
-    namesOf(
-      rows.flatMap((r) => (r.opponents as string[]).filter((id) => !isBotSeatKey(id)))
-    ),
+    namesOf(rows.flatMap((r) => r.opponents as string[])),
   ]);
 
   const byInstant = replaysByInstant(replays);

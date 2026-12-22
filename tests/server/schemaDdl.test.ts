@@ -75,7 +75,7 @@ function rebuiltIndexFor(list: string[], index: number): string | undefined {
   return rebuilt ? dropped : undefined;
 }
 
-const invalid = new Set(["friends_accepted_uq", "events_occurred_idx"]);
+const invalid = new Set(["friends_accepted_uq", "client_errors_occurred_idx"]);
 const booted = catalogOf(statements);
 const rebuilding = schemaStatements({
   columns: booted.columns,
@@ -88,14 +88,14 @@ test("an INVALID index is dropped right before it is built again, and nothing el
   assert.equal(rebuiltIndexFor([`DROP INDEX CONCURRENTLY IF EXISTS "x";`, `CREATE INDEX CONCURRENTLY IF NOT EXISTS "y" ON "t" ("c");`], 0), undefined);
   for (const list of [rebuilding, rebuildingFromEmpty]) {
     const dropped = list.flatMap((_, i) => rebuiltIndexFor(list, i) ?? []);
-    assert.deepEqual(dropped.sort(), ['"events_occurred_idx"', '"friends_accepted_uq"']);
+    assert.deepEqual(dropped.sort(), ['"client_errors_occurred_idx"', '"friends_accepted_uq"']);
     assert.deepEqual(list.filter((s) => /^DROP INDEX/.test(s)).length, 2);
   }
   assert.deepEqual(
     rebuilding.filter((s) => /INDEX/.test(s)).map((s) => s.split(" (")[0]),
     [
-      `DROP INDEX CONCURRENTLY IF EXISTS "events_occurred_idx";`,
-      `CREATE INDEX CONCURRENTLY IF NOT EXISTS "events_occurred_idx" ON "events"`,
+      `DROP INDEX CONCURRENTLY IF EXISTS "client_errors_occurred_idx";`,
+      `CREATE INDEX CONCURRENTLY IF NOT EXISTS "client_errors_occurred_idx" ON "client_errors"`,
       `DROP INDEX CONCURRENTLY IF EXISTS "friends_accepted_uq";`,
       `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "friends_accepted_uq" ON "friends"`,
     ]
@@ -231,12 +231,49 @@ test("getUserByEmail's unconditional lookup has an index it can use (#894 review
   assert.match(create, /ON "users" \(\(lower\("email"\)\)\)/);
 });
 
+/** `table.column` to the rest of its line in CREATE TABLE. */
+function declaredColumns(): Map<string, string> {
+  const columns = new Map<string, string>();
+  for (const s of statements) {
+    const table = /^CREATE TABLE IF NOT EXISTS "([^"]+)"/.exec(s)?.[1];
+    if (!table || table === "session") continue;
+    for (const [, column, definition] of s.matchAll(/^ {2}"([^"]+)" (.*?),?$/gm)) columns.set(`${table}.${column}`, definition);
+  }
+  return columns;
+}
+
+test("every id and foreign key is a uuid", () => {
+  const columns = declaredColumns();
+  // A name in lib/achievements.ts, not a row.
+  columns.delete("user_achievements.achievement_id");
+  const ids = [...columns].filter(([name, definition]) => /\.id$|_id$/.test(name) || /REFERENCES/.test(definition));
+  assert.ok(ids.length > 30, `read only ${ids.length} id columns`);
+  assert.deepEqual(ids.filter(([, definition]) => !/^uuid\b/.test(definition)), []);
+});
+
+test("only a table that grows by appending takes the time-ordered default, which discloses when a row was made", () => {
+  const byDefault = (generator: string) =>
+    [...declaredColumns()].filter(([, definition]) => definition.includes(`DEFAULT ${generator}()`)).map(([name]) => name).sort();
+  assert.deepEqual(byDefault("uuidv7"), [
+    "auth_tokens.id",
+    "bug_reports.id",
+    "client_errors.id",
+    "events.id",
+    "game_invites.id",
+    "room_players.id",
+    "round_history.id",
+    "round_replays.id",
+    "server_errors.id",
+  ]);
+  assert.deepEqual(byDefault("gen_random_uuid"), ["friends.id", "player_reports.id", "rooms.id", "users.id"]);
+});
+
 test("events and auth_tokens have an index the retention sweep can use", () => {
   // Both predicates (events.occurredAt, auth_tokens.expiresAt) had no index
   // before #895 — server/game/retention.ts's scheduled DELETE would otherwise be
   // the same full-table seq scan the write-path prune was.
   assert.ok(
-    statements.some((s) => /"events_occurred_idx"/.test(s) && /ON "events" \("occurred_at"\)/.test(s)),
+    statements.some((s) => /"events_name_occurred_idx"/.test(s) && /ON "events" \("name", "occurred_at"\)/.test(s)),
     "events.occurred_at needs an index for the retention sweep"
   );
   assert.ok(

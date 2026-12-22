@@ -23,6 +23,7 @@ import { roomStore } from "../../server/store/roomStore.ts";
 import type { PendingResult } from "../../shared/persistedEnvelope.ts";
 import type { GameResult } from "../../lib/achievements.ts";
 import type { RoundOverWriters } from "../../server/game/roundOver.ts";
+import { randomUUID } from "node:crypto";
 
 process.env.MURLAN_AFK_TIMEOUT_MS = "300";
 process.env.MURLAN_DISCONNECT_GRACE_MS = "500";
@@ -41,7 +42,6 @@ const A_MOVE = { seat: 0, combo: null, handCounts: [3, 4] };
 
 describe("a finished round's results", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
-  let rooms = 0;
 
   before(async () => {
     server = await startTestServer();
@@ -82,7 +82,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
 
   /** A table this process owns, holding `entry` pending in its row: claimed, entered, as the table writers expect. */
   async function ownedTable(entry: ReturnType<typeof pendingEntry>): Promise<OnlineGameState> {
-    const roomId = `results-room-${++rooms}`;
+    const roomId = randomUUID();
     await pendingRow(roomId, [entry]);
     assert.equal(await claimRoom(roomId), true);
     assert.equal((await enterTable(roomId)).held, true);
@@ -123,7 +123,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
 
   /** A whole table for two of `ids`, claimed and entered with no row yet, as `startMatch` leaves one. */
   async function liveTable(ids: string[]): Promise<OnlineGameState> {
-    const roomId = `results-live-${++rooms}`;
+    const roomId = randomUUID();
     const game = newTable(
       { id: roomId, code: "ABCDEF", gameMode: "free_for_all", maxPlayers: 2 },
       ids.map((userId, seatIndex) => ({ seatIndex, userId, username: `p${seatIndex}`, isBot: false }))
@@ -241,8 +241,8 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
 
   test("purging a room keeps a table row that still owes its round's results", async () => {
     const ids = await users(2, "purged");
-    const roomId = `results-purged-${++rooms}`;
-    const settled = `results-purged-settled-${rooms}`;
+    const roomId = randomUUID();
+    const settled = randomUUID();
     await pendingRow(roomId, [roundOf(ids, Date.now())]);
     await pendingRow(settled, []);
     await transaction((tx) => roomStore.purgeRooms(tx, [roomId, settled]));
@@ -284,7 +284,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
 
   test("a commit under an epoch the table has moved on from rolls back and applies nothing", async () => {
     const ids = await users(2, "stale");
-    const roomId = `results-stale-${++rooms}`;
+    const roomId = randomUUID();
     const entry = pendingEntry([seat(ids[0]!, 1), seat(ids[1]!, 2)], "free_for_all", new Date(), {
       seats: ids.map((userId, seatIndex) => ({ seatIndex, userId, vacatedBy: null, name: `p${seatIndex}` })),
       moves: [A_MOVE],
@@ -332,7 +332,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
   test("the room is finished by the last round it owes, and not while the next is being played", async () => {
     const ids = await users(2, "finishes");
     const game = await liveTable(ids);
-    await server.query("INSERT INTO rooms (id, code, status) VALUES ($1, $2, 'in_progress')", [game.roomId, `F${rooms}`]);
+    await server.query("INSERT INTO rooms (id, code, status) VALUES ($1, $2, 'in_progress')", [game.roomId, game.roomId.slice(0, 6)]);
     try {
       const first = roundOf(ids, Date.now());
       game.pendingResults.push(first);
@@ -380,7 +380,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
   test("the commit's statement count does not grow with the seats", async (t) => {
     const statementsFor = async (n: number) => {
       const ids = await users(n, `count${n}`);
-      const roomId = `results-count-${++rooms}`;
+      const roomId = randomUUID();
       const entry = pendingEntry(
         ids.map((id, i) => ({ ...seat(id, i + 1, n), playedJoker: true })),
         "free_for_all",

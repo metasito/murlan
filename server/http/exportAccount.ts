@@ -84,8 +84,7 @@ function seatRows(userId: string): Promise<Rows> {
 /** A bot is "bot"; an account deleted since, or a seat erased by a deletion, is null. */
 async function historyRows(userId: string): Promise<Rows> {
   const rows = await own(roundHistory, roundHistory.userId, "id", "userId")(userId);
-  const ids = rows.flatMap((r) => (r.opponents as string[]).filter((id) => id !== "" && !isBotSeatKey(id)));
-  const names = await namesOf(ids);
+  const names = await namesOf(rows.flatMap((r) => r.opponents as string[]));
   return rows.map((r) => ({
     ...r,
     opponents: (r.opponents as string[]).map((id) => (isBotSeatKey(id) ? "bot" : (names.get(id) ?? null))),

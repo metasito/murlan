@@ -10,6 +10,7 @@ import { friendStore } from "../../server/store/friendStore.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { GAME_SCHEMA_VERSION, OLDEST_GAME_SCHEMA_VERSION } from "../../shared/persistedEnvelope.ts";
+import { idFor } from "../helpers/idFor.ts";
 
 async function collect(ids: AsyncIterable<string>, max = Infinity): Promise<string[]> {
   const out: string[] = [];
@@ -224,15 +225,16 @@ describe("store reads select only what their callers use", { skip: hasDatabase()
     ];
     for (const [roomId, state] of rows) {
       await server.query("INSERT INTO active_games (room_id, game_state) VALUES ($1, $2::jsonb)", [
-        roomId,
+        idFor(roomId),
         JSON.stringify(state),
       ]);
     }
 
+    const named = new Map(rows.map(([name]) => [idFor(name), name]));
     const { sql, result } = await sqlOf(() => activeGameStore.listResumable());
     assert.doesNotMatch(sql, /"game_state"\s*(,|from\b)/i, `the sweep's read projects whole envelopes: ${sql}`);
     assert.deepEqual(
-      [...result].sort((a, b) => (a.roomId < b.roomId ? -1 : 1)),
+      result.map((r) => ({ ...r, roomId: named.get(r.roomId) })).sort((a, b) => (a.roomId! < b.roomId! ? -1 : 1)),
       [
         { roomId: "between-rounds", userIds: ["ana"], matchOver: false, pending: false },
         { roomId: "between-rounds-owed", userIds: ["gent"], matchOver: false, pending: true },

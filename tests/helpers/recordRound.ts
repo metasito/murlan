@@ -60,7 +60,7 @@ export async function recordRound(
   finishedAt: Date,
   input: RoundInput = {}
 ): Promise<ResultsCommit> {
-  const roomId = input.roomId ?? `recorded-${randomUUID()}`;
+  const roomId = input.roomId ?? randomUUID();
   const entry = pendingEntry(results, gameMode, finishedAt, input);
   const epoch = await pendingRow(roomId, [entry]);
   try {

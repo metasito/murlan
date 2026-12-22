@@ -11,6 +11,7 @@ import { userStore } from "../../server/store/userStore.ts";
 import { mintAuthToken } from "../../server/http/authTokens.ts";
 import { sweepRetention } from "../../server/game/retention.ts";
 import { PLAYER_REPORT_RETENTION_DAYS } from "../../server/store/playerReports.ts";
+import { randomUUID } from "node:crypto";
 
 type Account = Awaited<ReturnType<typeof register>>;
 
@@ -100,7 +101,7 @@ describe("blocking and reporting a player", { skip: hasDatabase() ? false : skip
     const self = await call(dora, "POST", `/api/blocks/${dora.user.id}`);
     assert.equal(self.status, 400);
     assert.equal(((await self.json()) as { code: string }).code, "CANNOT_BLOCK_SELF");
-    const ghost = await call(dora, "POST", "/api/blocks/no-such-user");
+    const ghost = await call(dora, "POST", `/api/blocks/${randomUUID()}`);
     assert.equal(ghost.status, 404);
     const rows = await db().select().from(userBlocks).where(eq(userBlocks.blockerId, dora.user.id));
     assert.deepEqual(rows, []);
@@ -135,7 +136,7 @@ describe("blocking and reporting a player", { skip: hasDatabase() ? false : skip
     const self = await call(reporter, "POST", `/api/player-reports/${reporter.user.id}`, { reason: "cheating" });
     assert.equal(self.status, 404);
     assert.equal(((await self.json()) as { code: string }).code, "USER_NOT_FOUND");
-    assert.equal((await call(reporter, "POST", "/api/player-reports/nobody", { reason: "cheating" })).status, 404);
+    assert.equal((await call(reporter, "POST", `/api/player-reports/${randomUUID()}`, { reason: "cheating" })).status, 404);
     const odd = await call(reporter, "POST", `/api/player-reports/${reported.user.id}`, { reason: "bad_vibes" });
     assert.equal(odd.status, 400);
     assert.equal((await call(null, "POST", `/api/player-reports/${reported.user.id}`, { reason: "other" })).status, 401);

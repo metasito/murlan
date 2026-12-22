@@ -32,7 +32,7 @@ class FakeAudioContext {
   }
   decodeAudioData() {
     decodeCalls += 1;
-    return Promise.resolve({} as AudioBuffer);
+    return Promise.resolve({ duration: 1, sampleRate: 48000, getChannelData: () => new Float32Array([1]) } as unknown as AudioBuffer);
   }
   createGain() {
     return node();
@@ -61,7 +61,7 @@ beforeEach(() => {
   (globalThis as Record<string, unknown>).document = {
     addEventListener: (event: string, fn: Handler) => handlers.set(event, fn),
   };
-  stubFetch(jest.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) })));
+  stubFetch(jest.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })));
 });
 
 afterEach(() => {

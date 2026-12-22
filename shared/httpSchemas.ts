@@ -5,7 +5,7 @@ import { passwordProblem, type PasswordProblem } from "./password.ts";
 import { PASSWORD_MAX, PASSWORD_MIN } from "./passwordLength.ts";
 import { PLAYER_REPORT_DETAILS_MAX, PLAYER_REPORT_REASONS } from "./playerReport.ts";
 import { ROOM_CODE_LENGTH } from "./roomCode.ts";
-import { text } from "./text.ts";
+import { rowId, text } from "./text.ts";
 
 /**
  * Caps, in characters, on a bug report — enforced by `BugReportSchema` below rather than by the
@@ -195,7 +195,7 @@ export const PushTokenSchema = z.object({
 });
 
 /** A path segment naming a row: `safeParse`d, so a malformed id is the caller's 400, not a 500. */
-export const RouteParam = text().min(1).max(64);
+export const RouteParam = rowId();
 
 export const RoomCodeParam = text().length(ROOM_CODE_LENGTH);
 
