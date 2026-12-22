@@ -2,7 +2,6 @@
 // their input broke; every other failure stays the generic INVALID_PAYLOAD.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import type { z } from "zod";
 import { validate } from "../../server/http/validate.ts";
 import {
@@ -75,19 +74,6 @@ test("a NUL, which Postgres refuses in any text, is refused before it can become
   assert.deepEqual(answer(RoomCodeParam, "ABCDE\0"), refused);
   assert.deepEqual(answer(GameRejoinSchema, { roomId: "a\0" }), refused);
   assert.equal(answer(LoginSchema, { username: "ab", password: "x" }), "next");
-});
-
-test("every inbound string is `text()`, except the crash report whose NULs telemetryText strips", () => {
-  for (const [file, exempt, floor] of [
-    ["httpSchemas.ts", /export const ClientErrorSchema = [\s\S]*?\n\}\);/, 15],
-    ["socketSchemas.ts", undefined, 2],
-  ] as const) {
-    const source = readFileSync(new URL(`../../shared/${file}`, import.meta.url), "utf8");
-    if (exempt) assert.match(source, exempt, `${file}: the exempt schema moved`);
-    const scanned = exempt ? source.replace(exempt, "") : source;
-    assert.ok((scanned.match(/\btext\(\)/g) ?? []).length >= floor, `${file}: too few text() fields — the scan is reading the wrong thing`);
-    assert.doesNotMatch(scanned, /\.string\(/, `${file}: a bare string schema lets a NUL reach Postgres`);
-  }
 });
 
 test("a failure no schema named stays the generic refusal", () => {

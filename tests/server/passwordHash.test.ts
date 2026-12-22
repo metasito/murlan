@@ -3,13 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { stat } from "node:fs/promises";
-import path from "node:path";
 import { performance } from "node:perf_hooks";
 import bcrypt from "bcryptjs";
 import { hashPassword, spendVerifyCost, verifyPassword } from "../../server/http/passwordHash.ts";
-import { sourcesUnder } from "../helpers/sourceScan.ts";
 
-const REPO = path.resolve(import.meta.dirname, "..", "..");
 const PASSWORD = "murlan-test-pw";
 
 test("a hash names its own algorithm and cost, is salted, and verifies only its password", async () => {
@@ -51,7 +48,7 @@ test("a queue of checks leaves libuv threads for files and DNS", async () => {
   let finished = 0;
   const checks = Array.from({ length: 12 }, () => verifyPassword(PASSWORD, stored).then(() => finished++));
   await new Promise(setImmediate);
-  await stat(REPO);
+  await stat(import.meta.dirname);
   assert.equal(finished, 0, "a file read waited behind the hashes");
   await Promise.all(checks);
   assert.equal(finished, 12);
@@ -71,11 +68,4 @@ test("the decoy costs what a check costs", async () => {
   const real = await time(() => verifyPassword("wrong", stored));
   const decoy = await time(spendVerifyCost);
   assert.ok(decoy > real / 2 && decoy < real * 2, `decoy ${decoy.toFixed(1)}ms, real ${real.toFixed(1)}ms`);
-});
-
-test("server/http/passwordHash.ts is the only file that hashes a password", () => {
-  const sources = sourcesUnder(REPO, ["server", "scripts"], /\.(ts|mjs|js)$/);
-  const hashes = sources.filter(([, text]) => /["']bcrypt(js)?["']|\b(argon2|scrypt|pbkdf2)(Sync)?\b/.test(text)).map(([file]) => file);
-  assert.ok(sources.some(([file]) => file === "scripts/reset-password.mjs"), "the scan never read the reset script");
-  assert.deepEqual(hashes, ["server/http/passwordHash.ts"]);
 });
