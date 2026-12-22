@@ -10,11 +10,14 @@ import {
   enterTable,
   forgetOwnerRecords,
   recordsToRenew,
+  ownerEpochOf,
   ownsRoom,
+  releaseForHandOff,
   releaseRoom,
   releaseRoomAfter,
   reopenOwnership,
   unclaimedRooms,
+  writeAsOwner,
 } from "../../server/game/gameOwnership.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { eventually } from "../helpers/client.ts";
@@ -651,6 +654,215 @@ test("a server that refuses to end the dropped session is reported once, as such
   assert.equal(refusals.length, 1, "the refusal was not reported, or reported on every attempt");
   assert.deepEqual(lost, []);
 });
+
+test("a room is kept while the session that may hold its lock cannot be ended", async (t) => {
+  const pg = fakePostgres(t);
+  t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+  const lost = openOwnership(t);
+  assert.equal(await claimRoom("own-unended"), true);
+  pg.lockAnswer = () => false;
+  pg.fail = /pg_terminate_backend/;
+
+  pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+  await settle();
+  assert.deepEqual(lost, [], "a lock the dropped session may hold was read as held elsewhere");
+  assert.equal(ownsRoom("own-unended"), true);
+
+  pg.fail = null;
+  t.mock.timers.tick(1_000);
+  await settle();
+  assert.deepEqual(lost, ["own-unended"]);
+});
+
+test("a reclaim that cannot read the row's epoch keeps the room, and reads it again in a second", async (t) => {
+  const { epochs } = useMemoryTableStores(t, { rows: [["own-unread", {}]] });
+  const pg = fakePostgres(t);
+  t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+  const lost = openOwnership(t);
+  assert.equal(await claimRoom("own-unread"), true);
+  assert.equal((await enterTable("own-unread")).held, true);
+  epochs.set("own-unread", 99);
+  t.mock.method(
+    activeGameStore,
+    "epochOf",
+    async () => {
+      throw new Error("pool down");
+    },
+    { times: 1 }
+  );
+
+  pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+  await settle();
+  assert.deepEqual(lost, []);
+  assert.equal(ownsRoom("own-unread"), true);
+
+  t.mock.timers.tick(1_000);
+  await settle();
+  assert.deepEqual(lost, ["own-unread"], "the table another claim entered was never given up");
+});
+
+test("a room released while its row is being entered is not held, whatever the entry answers", async (t) => {
+  useMemoryTableStores(t, { rows: [["own-left", {}]] });
+  fakePostgres(t);
+  openOwnership(t);
+  assert.equal(await claimRoom("own-left"), true);
+
+  const entering = enterTable("own-left");
+  await releaseRoom("own-left");
+  assert.deepEqual(await entering, { held: false });
+
+  assert.equal(await claimRoom("own-left"), true);
+  assert.equal(ownerEpochOf("own-left"), null, "a later claim took the epoch of the one released");
+});
+
+test("a table is not written before its claim has entered the row", async (t) => {
+  fakePostgres(t);
+  const lost = openOwnership(t);
+  assert.equal(await claimRoom("own-unentered"), true);
+
+  let writes = 0;
+  const wrote = await writeAsOwner("own-unentered", async () => ++writes > 0);
+
+  assert.equal(wrote, false);
+  assert.equal(writes, 0);
+  assert.deepEqual(lost, []);
+});
+
+test("a write that finds another claim's row gives the room up and unlocks it", async (t) => {
+  useMemoryTableStores(t, { rows: [["own-outwritten", {}]] });
+  const pg = fakePostgres(t);
+  const lost = openOwnership(t);
+  assert.equal(await claimRoom("own-outwritten"), true);
+  assert.equal((await enterTable("own-outwritten")).held, true);
+
+  assert.equal(await writeAsOwner("own-outwritten", async () => false), false);
+
+  assert.deepEqual(lost, ["own-outwritten"]);
+  assert.equal(ownsRoom("own-outwritten"), false);
+  assert.equal(pg.sent(/pg_advisory_unlock/).length, 1, "the lock was kept on a room given up");
+});
+
+test("an entry that failed is tried again by the next", async (t) => {
+  useMemoryTableStores(t, { rows: [["own-reentered", {}]] });
+  fakePostgres(t);
+  openOwnership(t);
+  assert.equal(await claimRoom("own-reentered"), true);
+  t.mock.method(
+    activeGameStore,
+    "claim",
+    async () => {
+      throw new Error("pool down");
+    },
+    { times: 1 }
+  );
+
+  await assert.rejects(enterTable("own-reentered"), /pool down/);
+  assert.equal((await enterTable("own-reentered")).held, true);
+});
+
+test("a reclaim keeps a table whose row is gone, and a room claimed but not entered", async (t) => {
+  const { rows } = useMemoryTableStores(t, { rows: [["own-rowless", {}], ["own-probed", {}]] });
+  const pg = fakePostgres(t);
+  const lost = openOwnership(t);
+  assert.equal(await claimRoom("own-rowless"), true);
+  assert.equal((await enterTable("own-rowless")).held, true);
+  assert.equal(await claimRoom("own-probed"), true);
+  rows.delete("own-rowless");
+
+  pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+  await settle();
+
+  assert.equal(pg.sent(/pg_try_advisory_lock/).length, 4, "the reclaim did not ask for both locks");
+  assert.deepEqual(lost, []);
+});
+
+test("a session lost while a reclaim walks the rooms has every lock taken again on the next", async (t) => {
+  const pg = fakePostgres(t);
+  openOwnership(t);
+  assert.equal(await claimRoom("own-walk-a"), true);
+  assert.equal(await claimRoom("own-walk-b"), true);
+  const [a, b] = pg.sent(/pg_try_advisory_lock/).map((q) => q.params?.[0]);
+  pg.lockAnswer = (key) => {
+    if (key === b && pg.clients.length === 2) pg.clients[1].emit("error", new Error("Connection terminated unexpectedly"));
+    return true;
+  };
+
+  pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+  await settle();
+
+  const onThird = pg.sent(/pg_try_advisory_lock/).filter((q) => q.client === pg.clients[2]);
+  assert.deepEqual(onThird.map((q) => q.params?.[0]).sort(), [a, b].sort(), "a room is played with its lock on a dead session");
+});
+
+test("a room released while a reclaim walks the rooms is not locked again", async (t) => {
+  const pg = fakePostgres(t);
+  openOwnership(t);
+  assert.equal(await claimRoom("own-walk-kept"), true);
+  assert.equal(await claimRoom("own-walk-released"), true);
+  const released = pg.sent(/pg_try_advisory_lock/)[1].params?.[0];
+  pg.lockAnswer = () => {
+    void releaseRoom("own-walk-released");
+    return true;
+  };
+
+  pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+  await settle();
+
+  assert.equal(ownsRoom("own-walk-kept"), true);
+  assert.equal(pg.sent(/pg_try_advisory_lock/).filter((q) => q.params?.[0] === released).length, 1, "nothing is left to unlock it");
+});
+
+test("a room is not handed off before it is entered, while its row is being deleted, or during a reclaim", async (t) => {
+  useMemoryTableStores(t, { rows: [["own-offered", {}]] });
+  const pg = fakePostgres(t);
+  openOwnership(t);
+  assert.equal(await claimRoom("own-offered"), true);
+  assert.equal(await releaseForHandOff("own-offered"), null, "not entered");
+
+  assert.equal((await enterTable("own-offered")).held, true);
+  const offers: Promise<unknown>[] = [];
+  pg.lockAnswer = () => {
+    offers.push(releaseForHandOff("own-offered"));
+    return true;
+  };
+  const epochOf = activeGameStore.epochOf;
+  t.mock.method(activeGameStore, "epochOf", (roomId: string) => {
+    offers.push(releaseForHandOff("own-offered"));
+    return epochOf(roomId);
+  }, { times: 1 });
+  pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+  await settle();
+  assert.deepEqual(await Promise.all(offers), [null, null], "while its lock is retaken, and while its epoch is read after");
+
+  let deleted!: () => void;
+  const released = releaseRoomAfter("own-offered", new Promise<void>((resolve) => (deleted = resolve)));
+  assert.equal(await releaseForHandOff("own-offered"), null, "while its row is being deleted");
+  assert.equal(pg.sent(/pg_advisory_unlock/).length, 0);
+  deleted();
+  await released;
+});
+
+for (const [answer, fail, asks] of [
+  ["fails", /pg_advisory_unlock/, 0],
+  ["finds no lock to release", null, 1],
+] as const) {
+  test(`a hand-off whose unlock ${answer} keeps the room`, async (t) => {
+    useMemoryTableStores(t, { rows: [["own-unhanded", {}]] });
+    const pg = fakePostgres(t);
+    const lost = openOwnership(t);
+    assert.equal(await claimRoom("own-unhanded"), true);
+    assert.equal((await enterTable("own-unhanded")).held, true);
+    const asked = pg.sent(/pg_try_advisory_lock/).length;
+
+    pg.fail = fail;
+    assert.equal(await releaseForHandOff("own-unhanded"), null, "a room whose lock may not be free was offered");
+    await settle();
+
+    assert.equal(ownsRoom("own-unhanded"), true);
+    assert.deepEqual(lost, []);
+    assert.equal(pg.sent(/pg_try_advisory_lock/).length - asked, asks);
+  });
+}
 
 test("a heartbeat renews only records of rooms locked on its own session, and none once they are forgotten", async (t) => {
   useMemoryTableStores(t, { rows: [["own-renewed", {}]] });

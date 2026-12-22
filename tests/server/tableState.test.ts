@@ -339,6 +339,20 @@ describe("a new match at a standing table", () => {
     assert.equal(exchangePhase?.loserIdx, 1);
   });
 
+  test("opens with the exchange when the loser sits in the first seat", () => {
+    const { exchangePhase } = newTable(room, reseated(seated), finished()).gameState;
+    assert.equal(exchangePhase?.winnerIdx, 1);
+    assert.equal(exchangePhase?.loserIdx, 0);
+  });
+
+  test("keeps the last match's uncommitted rounds, in the collections its commit removes them from, and its send order", () => {
+    const previous = { ...finished(), pendingResults: [{ round: 7 } as never], landedResults: new Set([7]), seq: 41 };
+    const next = newTable(room, reseated(seated), previous);
+    assert.equal(next.pendingResults, previous.pendingResults);
+    assert.equal(next.landedResults, previous.landedResults);
+    assert.equal(next.seq, 41);
+  });
+
   test("deals the 3♠ opening when the winner left the table", () => {
     const dan = { seatIndex: 2, userId: "dan", username: "Dan", isBot: false };
     const { gameState } = newTable(room, reseated([seated[0], seated[2], dan]), finished());

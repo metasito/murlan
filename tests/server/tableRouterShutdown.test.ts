@@ -61,6 +61,16 @@ describe("a process on its way out", () => {
     assert.deepEqual(await applyOrForward(rt, startMatch), { ok: false, code: "TABLE_UNREACHABLE" });
   });
 
+  test("does not read a free lock as no game while the owner is up but silent, or its inbox could not be reached", async (t) => {
+    scriptLock(t, false);
+    const silent = ownedElsewhere(() => "silent").peers;
+    const unreachable = { ...silent, send: async () => Promise.reject(new Error("inbox gone")) };
+    beginShutdown();
+    for (const peers of [silent, unreachable]) {
+      assert.deepEqual(await applyOrForward(recordingRuntime({ peers }).rt, reaction), { ok: false, code: "TABLE_UNREACHABLE" });
+    }
+  });
+
   test("does not read a missing owner record as nobody holding the table", async (t) => {
     scriptLock(t, true);
     const { rt } = recordingRuntime();
