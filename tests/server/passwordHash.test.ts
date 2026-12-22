@@ -1,8 +1,9 @@
 // server/http/passwordHash.ts: what a stored password is, what still verifies, and that checking one
 // never holds the event loop every table on the instance runs on.
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { stat } from "node:fs/promises";
+import crypto from "node:crypto";
+import { syncBuiltinESMExports } from "node:module";
 import { performance } from "node:perf_hooks";
 import bcrypt from "bcryptjs";
 import { hashPassword, spendVerifyCost, verifyPassword } from "../../server/http/passwordHash.ts";
@@ -43,29 +44,42 @@ test("ten checks at once leave the event loop idle", async () => {
   assert.ok(utilization < 0.5, `hashing kept the loop ${(utilization * 100).toFixed(0)}% busy`);
 });
 
-test("a queue of checks leaves libuv threads for files and DNS", async () => {
+/** What `work` asks of Node's argon2: each call's cost, and the most calls running at once. */
+async function argon2Calls(t: TestContext, work: () => Promise<unknown>) {
+  const real = crypto.argon2;
+  const costs: Record<string, unknown>[] = [];
+  let running = 0;
+  let peak = 0;
+  t.mock.method(crypto, "argon2", ((algorithm, { message, nonce, ...cost }, done) => {
+    costs.push({ algorithm, saltBytes: (nonce as Buffer).length, ...cost });
+    peak = Math.max(peak, ++running);
+    real(algorithm, { message, nonce, ...cost }, (err, tag) => {
+      running--;
+      done(err, tag);
+    });
+  }) as typeof crypto.argon2);
+  syncBuiltinESMExports();
+  try {
+    await work();
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  return { costs, peak };
+}
+
+test("a queue of checks leaves libuv threads for files and DNS", async (t) => {
   const stored = await hashPassword(PASSWORD);
-  let finished = 0;
-  const checks = Array.from({ length: 12 }, () => verifyPassword(PASSWORD, stored).then(() => finished++));
-  await new Promise(setImmediate);
-  await stat(import.meta.dirname);
-  assert.equal(finished, 0, "a file read waited behind the hashes");
-  await Promise.all(checks);
-  assert.equal(finished, 12);
+  const { costs, peak } = await argon2Calls(t, () =>
+    Promise.all(Array.from({ length: 12 }, () => verifyPassword(PASSWORD, stored))));
+  assert.equal(costs.length, 12);
+  assert.equal(peak, 2, "of libuv's four threads");
 });
 
-test("the decoy costs what a check costs", async () => {
+test("the decoy costs what a check costs", async (t) => {
   const stored = await hashPassword(PASSWORD);
-  const time = async (work: () => Promise<unknown>) => {
-    const samples: number[] = [];
-    for (let i = 0; i < 7; i++) {
-      const from = performance.now();
-      await work();
-      samples.push(performance.now() - from);
-    }
-    return samples.sort((a, b) => a - b)[3]!;
-  };
-  const real = await time(() => verifyPassword("wrong", stored));
-  const decoy = await time(spendVerifyCost);
-  assert.ok(decoy > real / 2 && decoy < real * 2, `decoy ${decoy.toFixed(1)}ms, real ${real.toFixed(1)}ms`);
+  const check = await argon2Calls(t, () => verifyPassword("wrong", stored));
+  const decoy = await argon2Calls(t, spendVerifyCost);
+  assert.equal(check.costs.length, 1);
+  assert.deepEqual(decoy.costs, check.costs);
 });
