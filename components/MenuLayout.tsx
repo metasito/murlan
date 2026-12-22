@@ -123,7 +123,7 @@ export function MenuLayout({
   ];
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} role="main">
       {/* A faint green cast rising from the bottom edge: the same felt the
           table is made of, read as a glow behind the menu rather than as a
           surface. A flat fill at this size reads as an empty canvas. */}

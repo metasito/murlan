@@ -2,6 +2,7 @@
 // nothing the bundle ships reads `z.locales`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -44,6 +45,18 @@ test("Metro resolves zod's locale index, and only it, to an empty module", () =>
   }
   const en = path.join(zodRoot, "v4", "locales", "en.js");
   assert.deepEqual(at(en), { type: "sourceFile", filePath: en });
+});
+
+test("the English locale comes from the copy of zod the schemas use, not a CommonJS one beside it", () => {
+  const { resolver } = require(path.join(repoRoot, "metro.config.js"));
+  const at = (filePath: string) =>
+    resolver.resolveRequest({ resolveRequest: () => ({ type: "sourceFile", filePath }) }, "x", "web");
+  const named = require.resolve("zod/v4/locales/en.cjs");
+  const { filePath } = at(named);
+  assert.equal(filePath, named.replace(/\.cjs$/, ".js"));
+  assert.ok(existsSync(filePath), "zod ships no ES module twin of the file shared/zod.ts names");
+  const elsewhere = require.resolve("typescript/package.json").replace("package.json", "x.cjs");
+  assert.equal(at(elsewhere).filePath, elsewhere);
 });
 
 test("the client's schemas still run with every zod file Metro stubs out removed", async () => {

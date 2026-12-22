@@ -68,13 +68,13 @@ beforeEach(async () => {
 });
 
 describe('deleting the account', () => {
-  it('forgets the session locally without asking the server to log out', async () => {
+  it('says it is done, and forgets the session without asking the server to log out', async () => {
     await mountSignedIn();
     await confirmDelete();
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/auth'));
     expect(httpRequests().filter((r) => r.method === 'POST' && r.path === '/api/auth/logout')).toEqual([]);
-    expect(screen.getByTestId('banner').props.children).toBe('none');
+    await waitFor(() => expect(screen.getByTestId('banner').props.children).toBe(locale['settings.deletedTitle']));
     expect(screen.getByTestId('user').props.children).toBe('signed-out');
     expect(await AsyncStorage.getItem(AUTH_USER_KEY)).toBeNull();
   });

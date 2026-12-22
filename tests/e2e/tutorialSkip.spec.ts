@@ -7,11 +7,15 @@
 // doing, the browser's answer has to be on record first: it is the difference
 // between a defect and a platform difference.
 
+import type { Locator } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { settled } from "./helpers/settle";
 import { TUTORIAL_SEEN_KEY as SEEN_KEY } from "../../lib/storageKeys";
+import { it as copy } from "../../locales/it";
 
 // iPhone 12, the handset the layout suite runs on.
 const VIEWPORT = { width: 390, height: 844 };
+const SETTLE_CEILING_MS = 2_000;
 
 test("skipping the first-run tutorial lands on the home screen", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
@@ -56,4 +60,110 @@ test("a tutorial card is tapped by role and name and selects", async ({ page, ba
   await card.click();
 
   await expect(play).toBeEnabled();
+});
+
+type Step = { select: string[]; act: string; oneIsRefused?: true } | { next: string };
+const PLAY = copy["tutorial.playCombination"];
+/** Each beat's answer, in the order the lesson gives them. */
+const STEPS: Step[] = [
+  { next: copy["tutorial.beat.welcome.cta"] },
+  { select: ["3_spades"], act: PLAY },
+  { select: ["9_clubs"], act: PLAY },
+  { select: [], act: copy["tutorial.pass"] },
+  { next: copy["tutorial.beat.clock.cta"] },
+  { select: ["8_hearts", "8_diamonds"], act: PLAY },
+  { select: ["9_diamonds", "9_spades"], act: PLAY },
+  { select: ["J_clubs", "J_diamonds", "J_hearts"], act: PLAY },
+  { select: ["5_spades", "6_diamonds", "7_clubs", "8_clubs", "9_diamonds"], act: PLAY, oneIsRefused: true },
+  { select: ["K_spades", "K_hearts", "K_diamonds", "K_clubs"], act: PLAY },
+  { select: ["8_spades", "9_spades", "10_spades", "J_spades", "Q_spades"], act: PLAY, oneIsRefused: true },
+  { select: ["3_hearts"], act: copy["tutorial.giveback"] },
+];
+
+type Clear = { width: number; height: number; side: number; bottom: number };
+/** The tightest phone lying down that shows every button at once: tighter both ways than the notched ones, insets taken off. */
+const TIGHT: Clear = { width: 667, height: 375, side: 0, bottom: 0 };
+/** Too short for that: there the column scrolls, and only a refusal has to be in view. */
+const SHORTEST: Clear = { width: 568, height: 320, side: 0, bottom: 0 };
+/** What an island and a home bar leave clear. */
+const NOTCHED: Clear = { width: 874, height: 402, side: 62, bottom: 21 };
+
+async function outsideWindow(targets: Locator[], { width, height, side, bottom }: Clear): Promise<string[]> {
+  const out: string[] = [];
+  for (const target of targets) {
+    const b = (await target.boundingBox())!;
+    if (b.x < side || b.y < 0 || b.x + b.width > width - side || b.y + b.height > height - bottom) {
+      out.push(`${(await target.getAttribute("aria-label")) ?? "?"}: y ${Math.round(b.y)}–${Math.round(b.y + b.height)}`);
+    }
+  }
+  return out;
+}
+
+test("lying down, every step's hand, buttons and answer are on screen, and the keyboard keeps its place", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await page.setViewportSize(TIGHT);
+  await page.goto(baseURL!);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const failures: string[] = [];
+  const onScreen = async (step: number, what: string, targets: Locator[], size = TIGHT) => {
+    for (const miss of await outsideWindow(targets, size)) failures.push(`step ${step}, ${what}: ${miss}`);
+  };
+
+  for (const [i, step] of STEPS.entries()) {
+    const at = page.getByText(copy["tutorial.progressText"].replace("{{current}}", String(i + 1)).replace("{{total}}", "13"));
+    await at.waitFor({ timeout: 30_000 });
+    let next = "next" in step ? step.next : step.act;
+    await button(next).waitFor();
+    await settled(page, SETTLE_CEILING_MS);
+    if (i > 0 && (await page.evaluate(() => document.activeElement === document.body))) {
+      failures.push(`step ${i + 1}: the keyboard's place fell back to the page`);
+    }
+    if ("act" in step) {
+      const act = button(step.act);
+      const cards = await page.locator('[data-testid^="tutorial-card-"]').all();
+      expect(cards.length, `step ${i + 1} draws its hand`).toBeGreaterThan(2);
+      await onScreen(i + 1, "asked", [...cards, act]);
+      const answer = page.getByTestId("tutorial-answer");
+      if (step.oneIsRefused) {
+        const first = page.getByTestId(`tutorial-card-${step.select[0]}`);
+        await first.click();
+        await act.click();
+        await answer.waitFor();
+        await onScreen(i + 1, "refused", [answer, act]);
+        await page.setViewportSize(SHORTEST);
+        await settled(page, SETTLE_CEILING_MS);
+        await onScreen(i + 1, "refused on the shortest", [answer], SHORTEST);
+        await page.setViewportSize(TIGHT);
+        await first.click();
+      }
+      for (const id of step.select) await page.getByTestId(`tutorial-card-${id}`).click();
+      await act.click();
+      next = copy["tutorial.continue"];
+      await button(next).waitFor();
+      await onScreen(i + 1, "answered", [answer]);
+    }
+    await onScreen(i + 1, "way on", [button(next)]);
+    await button(next).focus();
+    await page.keyboard.press("Enter");
+  }
+  expect(failures).toEqual([]);
+});
+
+test("lying down, a step keeps clear of the island and the home bar", async ({ page, baseURL }) => {
+  await page.setViewportSize(NOTCHED);
+  await page.addInitScript(({ side, bottom }) => {
+    document.addEventListener("DOMContentLoaded", () => {
+      const style = document.createElement("style");
+      style.textContent = `div[style*="safe-area-inset-left"] { padding: 0 ${side}px ${bottom}px !important; }`;
+      document.head.appendChild(style);
+    });
+  }, NOTCHED);
+  await page.goto(baseURL!);
+  await page.getByRole("button", { name: copy["tutorial.beat.welcome.cta"], exact: true }).click({ timeout: 30_000 });
+  const act = page.getByRole("button", { name: PLAY, exact: true });
+  await act.waitFor();
+  await settled(page, SETTLE_CEILING_MS);
+  const cards = await page.locator('[data-testid^="tutorial-card-"]').all();
+  expect(cards.length).toBeGreaterThan(2);
+  expect(await outsideWindow([...cards, act], NOTCHED)).toEqual([]);
 });

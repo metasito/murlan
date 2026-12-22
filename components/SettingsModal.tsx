@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -143,6 +143,7 @@ export function SettingsModal({ visible, onClose }: Props) {
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
+  const accountDeleted = useRef(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const { t, locale, setLocale, locales, localeLabels } = useTranslation();
   // "0%" reads as a level, not as off.
@@ -210,9 +211,18 @@ export function SettingsModal({ visible, onClose }: Props) {
       return;
     }
     onClose();
+    accountDeleted.current = true;
     await forgetSession();
-    router.replace("/auth");
   }
+
+  // Once the account is gone from the app, not once the request answers: NotificationProvider empties
+  // its queue when the account changes, and takes a banner shown before that with it.
+  useEffect(() => {
+    if (user || !accountDeleted.current) return;
+    accountDeleted.current = false;
+    showNotification({ type: "game_info", title: t("settings.deletedTitle"), message: t("settings.deletedBody") });
+    router.replace("/auth");
+  }, [user, showNotification, router, t]);
 
   async function handleExport() {
     setExporting(true);
@@ -260,15 +270,10 @@ export function SettingsModal({ visible, onClose }: Props) {
   }
 
   return (
-    <AppModal visible={visible} onRequestClose={onClose}>
+    <AppModal visible={visible} onRequestClose={onClose} onBackdropPress={onClose} accessibilityLabel={t("settings.title")}>
       {/* A Modal renders in its own native window, outside the root view the
           gesture handler attaches to, so the volume sliders need their own. */}
-      <GestureHandlerRootView style={styles.backdrop}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-          {...a11yHidden()}
-        />
+      <GestureHandlerRootView style={styles.backdrop} pointerEvents="box-none">
         <View style={styles.card} accessibilityViewIsModal accessibilityRole="none">
           <View style={styles.header}>
             <Text style={styles.title} accessibilityRole="header">

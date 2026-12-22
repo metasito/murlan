@@ -7,6 +7,8 @@
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { openSeededGame } from "./helpers/offlineSeed";
+import { Spacing } from "../../lib/tokens";
+import { it as copy } from "../../locales/it";
 
 const BOOLEAN = /^(true|false)$/;
 
@@ -40,6 +42,32 @@ test.describe("the aria twins reach the DOM", () => {
     }
   });
 
+  test("a row of radios is one tab stop that Space and the arrows work", async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openApp(page, baseURL!);
+    await page.goto(`${baseURL}/lobby?mode=bot`);
+    const seats = (n: number) => page.getByRole("radio", { name: `${n} giocatori`, exact: true });
+    await expect(seats(2)).toHaveAttribute("tabindex", "0");
+    await expect(seats(4)).toHaveAttribute("tabindex", "-1");
+    await seats(2).focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(seats(4)).toBeChecked();
+    await expect(seats(4)).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(seats(2)).toBeChecked();
+    await seats(3).focus();
+    await page.keyboard.press("Space");
+    await expect(seats(3)).toBeChecked();
+  });
+
+  test("a menu screen is one main landmark", async ({ page, baseURL }) => {
+    await openApp(page, baseURL!);
+    for (const path of ["/", "/rules"]) {
+      await page.goto(`${baseURL}${path}`);
+      await expect(page.getByRole("main"), path).toHaveCount(1);
+    }
+  });
+
   test("the settings hints do not truncate on the narrowest phone", async ({ page, baseURL }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 320, height: 568 });
@@ -59,6 +87,11 @@ test.describe("the aria twins reach the DOM", () => {
     });
     expect(clipped.total, "no single-line text found, so this checks nothing").toBeGreaterThan(0);
     expect(clipped.clipped, "a settings label or hint is cut off at 320pt").toEqual([]);
+
+    const row = page.getByTestId(`settings-row-${copy["settings.turnClock"]}`);
+    const words = (await row.getByText(copy["settings.turnClockSubtitle"]).boundingBox())!;
+    const chip = (await row.getByRole("radio").first().boundingBox())!;
+    expect(chip.y - (words.y + words.height), "the chips stand clear of the words above them").toBeGreaterThanOrEqual(Spacing.sm);
   });
 
   test("a control that stays operable is not announced as disabled", async ({ page, baseURL }) => {

@@ -34,6 +34,7 @@ import { getLocale, useTranslation } from "@/lib/i18n";
 import { relativeTime } from "@/lib/relativeTime";
 import type { TranslationKey } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import { RatingSummary } from "@/components/RatingSummary";
 import { a11yGroup, a11yHidden, a11yInvalid } from "@/lib/a11y";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
@@ -62,6 +63,15 @@ const FORM_VALUE_W = 28;
 const MODAL_MAX_W = 360;
 const MODAL_INPUT_H = 52;
 
+
+/** The eight stats fill whole rows either way: two across on a phone standing up, four where there is room. */
+const STATS_PER_ROW = 2;
+const STATS_PER_ROW_WIDE = 4;
+const STATS_WIDE_MIN_W = 600;
+
+function inRows<T>(items: T[], perRow: number): T[][] {
+  return Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, (r + 1) * perRow));
+}
 
 function StatTile({ icon, value, label }: { icon: IconName; value: string; label: string }) {
   return (
@@ -229,14 +239,8 @@ function ChangePasswordCard() {
         />
       </MenuCard>
 
-      <AppModal visible={open} onRequestClose={close}>
-        <View style={styles.modalBackdrop}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={close}
-            disabled={saving}
-            {...a11yHidden()}
-          />
+      <AppModal visible={open} onRequestClose={close} onBackdropPress={close} accessibilityLabel={t("profile.changePasswordModalTitle")}>
+        <View style={styles.modalBackdrop} pointerEvents="box-none">
           <View style={styles.modalCard} accessibilityViewIsModal accessibilityRole="none">
             <Text style={styles.modalTitle} accessibilityRole="header">
               {t("profile.changePasswordModalTitle")}
@@ -353,14 +357,8 @@ function AddEmailCard() {
         />
       </MenuCard>
 
-      <AppModal visible={open} onRequestClose={close}>
-        <View style={styles.modalBackdrop}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={close}
-            disabled={saving}
-            {...a11yHidden()}
-          />
+      <AppModal visible={open} onRequestClose={close} onBackdropPress={close} accessibilityLabel={t("profile.addEmailModalTitle")}>
+        <View style={styles.modalBackdrop} pointerEvents="box-none">
           <View style={styles.modalCard} accessibilityViewIsModal accessibilityRole="none">
             <Text style={styles.modalTitle} accessibilityRole="header">
               {t("profile.addEmailModalTitle")}
@@ -503,6 +501,7 @@ export default function ProfileScreen() {
   const ratingQuery = useApi(queryKey("ratings/me"), { enabled: signedIn });
 
   const stats = statsQuery.data;
+  const { width: windowWidth } = useOrientedWindow();
   const history = historyQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
   const rating = ratingQuery.data;
@@ -570,15 +569,19 @@ export default function ProfileScreen() {
                 />
               )}
               {stats && stats.roundsPlayed > 0 && (
-                <View style={styles.statsGrid}>
-                  <StatTile icon="game-controller-outline" value={String(stats.roundsPlayed)} label={t("profile.statRoundsPlayed")} />
-                  <StatTile icon="trophy-outline" value={String(stats.roundsWon)} label={t("profile.statRoundsWon")} />
-                  <StatTile icon="stats-chart-outline" value={`${winRate}%`} label={t("profile.statWinRate")} />
-                  <StatTile icon="ribbon-outline" value={String(stats.matchesWon)} label={t("profile.statMatchesWon")} />
-                  <StatTile icon="flame-outline" value={String(stats.currentStreak)} label={t("profile.statCurrentStreak")} />
-                  <StatTile icon="flash-outline" value={String(stats.bestStreak)} label={t("profile.statBestStreak")} />
-                  <StatTile icon="rocket-outline" value={String(stats.bombsPlayed)} label={t("profile.statBombsPlayed")} />
-                  <StatTile icon="calendar-outline" value={String(stats.dailyStreak)} label={t("profile.statDailyStreak")} />
+                <View testID="profile-stats" style={styles.statsGrid}>
+                  {inRows([
+                    <StatTile key="RoundsPlayed" icon="game-controller-outline" value={String(stats.roundsPlayed)} label={t("profile.statRoundsPlayed")} />,
+                    <StatTile key="RoundsWon" icon="trophy-outline" value={String(stats.roundsWon)} label={t("profile.statRoundsWon")} />,
+                    <StatTile key="WinRate" icon="stats-chart-outline" value={`${winRate}%`} label={t("profile.statWinRate")} />,
+                    <StatTile key="MatchesWon" icon="ribbon-outline" value={String(stats.matchesWon)} label={t("profile.statMatchesWon")} />,
+                    <StatTile key="CurrentStreak" icon="flame-outline" value={String(stats.currentStreak)} label={t("profile.statCurrentStreak")} />,
+                    <StatTile key="BestStreak" icon="flash-outline" value={String(stats.bestStreak)} label={t("profile.statBestStreak")} />,
+                    <StatTile key="BombsPlayed" icon="rocket-outline" value={String(stats.bombsPlayed)} label={t("profile.statBombsPlayed")} />,
+                    <StatTile key="DailyStreak" icon="calendar-outline" value={String(stats.dailyStreak)} label={t("profile.statDailyStreak")} />,
+                  ], windowWidth >= STATS_WIDE_MIN_W ? STATS_PER_ROW_WIDE : STATS_PER_ROW).map((row, i) => (
+                    <View key={i} style={styles.statsRow}>{row}</View>
+                  ))}
                 </View>
               )}
             </MenuCard>
@@ -851,9 +854,10 @@ const styles = StyleSheet.create({
   modalAction: { flex: 1 },
 
 
-  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
+  statsGrid: { gap: Spacing.sm },
+  statsRow: { flexDirection: "row", gap: Spacing.sm },
   statTile: {
-    width: "31%",
+    flex: 1,
     minHeight: READABLE_ROW_H,
     backgroundColor: Colors.bgSurface,
     borderRadius: Radius.md,

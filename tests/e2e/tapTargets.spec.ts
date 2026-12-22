@@ -20,7 +20,7 @@
 // the opposite of the fix other specs in this directory needed, and the reason
 // it is written down: a sweep that scopes them all is making this one worse.
 import type { Page } from "@playwright/test";
-import { test, expect } from "./fixtures";
+import { NO_SUCH_SCREEN, test, expect } from "./fixtures";
 import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
 import { createRoom, goToOnlineLobby } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
@@ -360,6 +360,12 @@ for (const size of SIZES) {
       await otherPage.getByRole("button", { name: dismiss }).scrollIntoViewIfNeeded({ timeout: 15_000 });
       await settled(otherPage, 2500);
       await sweepSizes(otherPage, "friends, a game invite", [], [dismiss]);
+
+      await otherPage.getByRole("button", { name: copy["common.back"] }).locator("visible=true").first().click();
+      const invite = otherPage.getByText(copy["home.inviteWaiting"].replace("{{name}}", sender)).locator("visible=true");
+      await invite.waitFor();
+      const over = await invite.evaluate((el) => Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight));
+      expect(over, "home's invitation is cut short").toBeLessThanOrEqual(1);
     } finally {
       await other.close();
     }
@@ -444,7 +450,7 @@ test("every menu screen stays capped at 1920 wide", async ({ page, baseURL }) =>
   };
 
   await openApp(page, baseURL!);
-  await page.goto(`${baseURL!}/this-route-does-not-exist`);
+  await page.goto(`${baseURL!}${NO_SUCH_SCREEN}`);
   await assertCapped("not-found");
 
   await openApp(page, baseURL!);

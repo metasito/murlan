@@ -249,6 +249,8 @@ export const en = {
   "settings.deleteConfirmBody": "All data, friends and matches will be permanently deleted. This action is irreversible.",
   "settings.deleteFailedTitle": "Error",
   "settings.deleteFailedBody": "Account deletion failed. Please try again later.",
+  "settings.deletedTitle": "Account deleted",
+  "settings.deletedBody": "Your account and its data are gone.",
   "settings.exportData": "Download my data",
   "settings.exportDataA11yHint": "Saves a copy of everything Murlan Royale keeps about your account",
   "settings.exporting": "Preparing your data…",
@@ -694,7 +696,7 @@ export const en = {
   "rules.faqSectionLabel": "Frequently asked questions",
 
   "rules.faq.q1": "What's the goal of the game?",
-  "rules.faq.a1": "Be the first player (or team) to run out of cards. The round continues until every player but the last has finished their cards.",
+  "rules.faq.a1": "Be the first player to run out of cards. In teams, the two partners' placement points added together decide the round. The round continues until every player but the last has finished their cards.",
   "rules.faq.q2": "Who goes first?",
   "rules.faq.a2": "The first round at a new table:\nWhoever holds the 3♠ opens the round, and the first play must include that card. At 3 and 4 players the entire deck is dealt, so the 3♠ is always in someone's hand. At 2 players it can land among the {{undealt}} undealt cards instead – when that happens, whoever holds the lowest dealt card opens (if several share the lowest rank, the lowest suit opens: ♣ < ♦ < ♥ < ♠), and the first play must include that card instead.\n\nLater rounds (after the card exchange):\n• Whoever lost the previous round opens the next one.\n• If the winner won without an exchange taking place (the two-Jokers exception), the winner opens the next round themselves.\n\nPlay always proceeds clockwise.",
   "rules.faq.q3": "What's the card strength order?",
@@ -708,9 +710,9 @@ export const en = {
   "rules.faq.q7": "When is a trick won?",
   "rules.faq.a7": "When every player passes consecutively (except one), whoever played the last combination wins the trick. That player leads the next trick with any combination they choose.",
   "rules.faq.q8": "How are points calculated?",
-  "rules.faq.a8": "In a match with N players, each round awards points by finishing order:\n• 1st place: N-1 points\n• 2nd place: N-2 points\n• …\n• Last place: 0 points\n\nExamples:\n▸ 2 players: 1st = 1pt, 2nd = 0pt\n▸ 3 players: 1st = 2pt, 2nd = 1pt, 3rd = 0pt\n▸ 4 players: 1st = 3pt, 2nd = 2pt, 3rd = 1pt, 4th = 0pt\n\nPoints add up across the rounds of a match. The match target scales with the number of players, so a match takes about the same number of rounds at every table size:\n▸ 2 players: {{match2}}\n▸ 3 players: {{match3}}\n▸ 4 players: {{match4}}\n\nA table can instead choose a short match:\n▸ 2 players: {{short2}}\n▸ 3 players: {{short3}}\n▸ 4 players: {{short4}}\n\nYou win the match by being the first to reach the target. If more than one player reaches it in the same round, the target rises to the next one: if the tie still persists at the last one, the match ends in a draw.",
+  "rules.faq.a8": "In a match with N players, each round awards points by finishing order:\n• 1st place: N-1 points\n• 2nd place: N-2 points\n• …\n• Last place: 0 points\n\nExamples:\n▸ 2 players: 1st = 1pt, 2nd = 0pt\n▸ 3 players: 1st = 2pt, 2nd = 1pt, 3rd = 0pt\n▸ 4 players: 1st = 3pt, 2nd = 2pt, 3rd = 1pt, 4th = 0pt\n\nPoints add up across the rounds of a match. The match target scales with the number of players, so a match takes about the same number of rounds at every table size:\n▸ 2 players: {{match2}}\n▸ 3 players: {{match3}}\n▸ 4 players: {{match4}}\n\nA table can instead choose a short match:\n▸ 2 players: {{short2}}\n▸ 3 players: {{short3}}\n▸ 4 players: {{short4}}\n\nYou win the match by being the first to reach the target. If more than one player reaches it in the same round, the target rises to the next one. At the last target the highest score wins, and only equal top scores end the match in a draw.",
   "rules.faq.q9": "What modes are there?",
-  "rules.faq.a9": "Murlan Royale has two modes:\n\n• Free-for-all – 2 to 4 players, every seat for itself\n• Teams – four players in two teams of two, partners seated opposite each other. The round is played out to the end: it doesn't end when a player, or even a whole team, runs out of cards, but only when a single player still holds cards. The two partners' placement points are added together: the team with the higher total wins, and equal totals are a draw.\n\nQuick match offers 1 vs 1, 3 players, 4 players and 2 vs 2. With friends or offline, you choose the number of players and the mode yourself.",
+  "rules.faq.a9": "Murlan Royale has two modes:\n\n• Free-for-all – 2 to 4 players, every seat for itself\n• Teams – four players in two teams of two, partners seated opposite each other. The round is played out to the end: it doesn't end when a player, or even a whole team, runs out of cards, but only when a single player still holds cards. The two partners' placement points are added together: the team with the higher total wins, and equal totals are a draw.\n\nPlay online offers 1 vs 1, 3 players, 4 players and 2 vs 2. With friends or offline, you choose the number of players and the mode yourself.",
   "rules.faq.q10": "How does the card exchange work?",
   "rules.faq.a10": "After every round (once everyone has finished their cards), an exchange takes place:\n\n1. The loser (last place) automatically gives their strongest card to the winner (first place).\n2. The winner chooses a card ranked 3 to 10 to give back to the loser – never the card just received. Holding none, they give nothing back and the exchange is one-way.\n3. The loser then opens the next round.\n\nTwo-Joker exception: if the loser holds both Jokers (red and black), the exchange does not happen. The winner opens the next round themselves.",
   "rules.faq.q11": "What are the Jokers?",
@@ -781,7 +783,7 @@ export const en = {
   "tutorial.beat.welcome.cta": "Start",
 
   "tutorial.beat.open.title": "The first play",
-  "tutorial.beat.open.instruction": "The very first round of any match always starts with whoever holds the 3 of Spades (3♠), and that card must be part of the play. Select it and play.",
+  "tutorial.beat.open.instruction": "The first round at a new table starts with whoever holds the 3 of Spades (3♠), and that card must be part of the play. Select it and play.",
   "tutorial.beat.open.successNarrative": "Perfect! Dea has no interest in answering this early with a strong card: she passes. You've won the trick.",
 
   "tutorial.beat.respond.title": "Answering a card",
@@ -791,7 +793,7 @@ export const en = {
   "tutorial.beat.respond.successNarrative": "Great! You answered with a higher card. You've won the trick.",
 
   "tutorial.beat.pair.title": "Pairs",
-  "tutorial.beat.pair.instruction": "You won the last trick: now you lead, with any combination. Try a pair: two cards of the same rank.",
+  "tutorial.beat.pair.instruction": "Now you lead, with any combination. Try a pair: two cards of the same rank.",
   "tutorial.beat.pair.successNarrative": "Pair of 8s! Dea passes: she doesn't have a higher pair ready.",
 
   "tutorial.beat.triple.title": "Triple",
@@ -812,7 +814,7 @@ export const en = {
   "tutorial.beat.royal.instruction": "Dea comes back with a bomb of 5s: it looks unstoppable. There's only one thing in the world that beats it.",
   "tutorial.beat.royal.tip": "The royal straight – a straight with every card of the same suit – beats even the strongest bomb. It's the most powerful combination in the game (a non-traditional rule, adopted in this version).",
   "tutorial.beat.royal.opponentLabel": "Dea played: Bomb of 5s",
-  "tutorial.beat.royal.successNarrative": "Royal straight of Spades! Nothing can beat it. Trick won in grand style.",
+  "tutorial.beat.royal.successNarrative": "Royal straight of Spades! Only a higher royal straight with the same number of cards beats it. Trick won in grand style.",
 
   "tutorial.beat.exchange.title": "The card exchange",
   "tutorial.beat.exchange.instruction": "After every round, the winner and the loser exchange a card. You won the last round: the loser has already automatically given you their strongest card, the Red Joker. Now you choose a card to give back to them, ranked between 3 and 10.",
@@ -1095,11 +1097,11 @@ export const en = {
   "profile.statCurrentStreak": "Current streak",
   "profile.statDailyStreak": "Day streak",
   "profile.statBestStreak": "Best streak",
-  "profile.statBombsPlayed": "Bombs played",
+  "profile.statBombsPlayed": "Rounds with a bomb",
 
   "profile.formTitle": "Form",
-  "profile.formSampleNote_one": "From your last match.",
-  "profile.formSampleNote_other": "From your last {{count}} matches.",
+  "profile.formSampleNote_one": "From your last round.",
+  "profile.formSampleNote_other": "From your last {{count}} rounds.",
   "profile.formRecentLabel": "Recent results",
   "profile.formRecentA11yLabel": "Recent results, newest first: {{results}}",
   "profile.formDistributionLabel": "Where you finish",

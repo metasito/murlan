@@ -4,14 +4,16 @@
 // iOS, so one opened in landscape rotates the whole app and leaves the screen
 // underneath laid out for the old size — every tap then lands on nothing.
 import React from "react";
-import { Modal } from "react-native";
+import { Modal, StyleSheet, View } from "react-native";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { a11yHidden } from "@/lib/a11y";
 import { OrientationProvider } from "@/lib/device/orientation";
 
 export function AppModal({
   visible = true,
   animation = "fade",
   onRequestClose,
+  onBackdropPress,
   accessibilityLabel,
   children,
 }: {
@@ -26,7 +28,12 @@ export function AppModal({
    * to close to — omitting it makes a Modal swallow both silently.
    */
   onRequestClose: () => void;
-  accessibilityLabel?: string;
+  /**
+   * A press outside the dialog's card. Every full-size view between this and the card is
+   * `pointerEvents="box-none"`, or it takes the press. Omitted: only the card's own controls close it.
+   */
+  onBackdropPress?: () => void;
+  accessibilityLabel: string;
   children: React.ReactNode;
 }) {
   const reduceMotion = usePrefersReducedMotion();
@@ -40,7 +47,20 @@ export function AppModal({
       supportedOrientations={["portrait", "landscape"]}
       accessibilityLabel={accessibilityLabel}
     >
-      <OrientationProvider testID="modal-orientation-root">{children}</OrientationProvider>
+      <OrientationProvider testID="modal-orientation-root">
+        {/* A responder rather than a Pressable: react-native-web gives a Pressable a tab index, and
+            its modal focuses the first element that takes focus, which would be this hidden one. */}
+        {onBackdropPress && (
+          <View
+            testID="modal-backdrop"
+            style={StyleSheet.absoluteFill}
+            onStartShouldSetResponder={() => true}
+            onResponderRelease={onBackdropPress}
+            {...a11yHidden()}
+          />
+        )}
+        {children}
+      </OrientationProvider>
     </Modal>
   );
 }

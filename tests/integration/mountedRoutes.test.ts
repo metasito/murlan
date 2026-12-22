@@ -23,6 +23,7 @@ const NON_API = new Set([
   // configureWebBuild mounts one or the other, as dist/ exists or not.
   "GET *path",
   "GET /",
+  "GET /index.html",
 ]);
 
 /** Every `app.use` middleware createApp mounts, by function name; each passes a request on or answers only its own concern. */
