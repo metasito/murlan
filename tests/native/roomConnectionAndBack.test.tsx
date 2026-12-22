@@ -3,7 +3,7 @@
 // intents, so neither is live without a connection, and the screen says why.
 // Back by any route asks the same question as the header's back button; the
 // guard steps aside once the room is gone or a game exists, since the router
-// replaces away from the room then and a held guard would trap the player.
+// moves away from the room then and a held guard would trap the player.
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
 import { BackHandler, Platform } from 'react-native';
