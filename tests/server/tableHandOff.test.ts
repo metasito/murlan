@@ -4,11 +4,12 @@ import { test, describe, beforeEach, afterEach, type TestContext } from "node:te
 import assert from "node:assert/strict";
 import { Client } from "pg";
 import { applyOrForward, inFlight, TABLE_ANSWER, TABLE_ASK } from "../../server/game/tableRouter.ts";
-import { HAND_OFF, HAND_OFF_ANSWER, noteApplying } from "../../server/game/tableHandOff.ts";
+import { HAND_OFF, HAND_OFF_ANSWER } from "../../server/game/tableHandOff.ts";
 import { activeGames, __resetShutdown, beginShutdown } from "../../server/game/gameRoom.ts";
 import { queueBarrier } from "../../server/game/roomWriteChain.ts";
 import { clearAllTimersForUser, clearRoomTimers, pending, usersInLobbyGrace, seatKey } from "../../server/game/gameTimers.ts";
 import { closeOwnership, ownershipKey, ownsRoom, reopenOwnership } from "../../server/game/gameOwnership.ts";
+import { roomStore } from "../../server/store/roomStore.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { packPersistedState } from "../../shared/persistedEnvelope.ts";
 import type { TableAction } from "../../server/game/tableActions.ts";
@@ -263,26 +264,31 @@ describe("a table handed off at shutdown", () => {
     assert.deepEqual(asks.map((a) => [a.to, a.action.kind]), [["deaf-peer", "rejoin"]]);
   });
 
-  test("is offered only once the move being applied and every write it queues have landed", async (t) => {
+  test("is offered only once the intent being applied and every write it queues have landed", async (t) => {
     scriptLock(t);
     useMemoryTableStores(t, { rows: [[room, row()]] });
     const { rt, offers } = await owningWith(["live-peer"], () => "claims");
     const step = () => Promise.withResolvers<void>();
     const [applied, written, writtenLate] = [step(), step(), step()];
-    noteApplying(room, applied.promise.then(() => void queueBarrier(room, () => written.promise)));
+    t.mock.method(roomStore, "upsertRoomPlayer", async () => {
+      await applied.promise;
+      void queueBarrier(room, () => written.promise);
+    });
+    const rejoined = applyOrForward(rt, { kind: "rejoin", roomId: room, userId: "ana" });
 
     const handing = rt.handOffTables(5_000);
     await settled();
-    assert.deepEqual(offers, [], "offered while a move was being applied");
+    assert.deepEqual(offers, [], "offered while an intent was being applied");
     applied.resolve();
     await settled();
-    assert.deepEqual(offers, [], "offered before the move was written");
+    assert.deepEqual(offers, [], "offered before what it changed was written");
     void queueBarrier(room, () => writtenLate.promise);
     written.resolve();
     await settled();
     assert.deepEqual(offers, [], "offered before a write queued during the wait");
     writtenLate.resolve();
     await handing;
+    assert.deepEqual(await rejoined, { ok: true });
     assert.deepEqual(offers, ["live-peer"]);
   });
 
