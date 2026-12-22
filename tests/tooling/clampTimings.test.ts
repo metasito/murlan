@@ -5,7 +5,6 @@ import path from "node:path";
 
 import { clampTimings } from "../../tools/ci/clamp-timings.mjs";
 import { RATIO } from "../../tools/ci/e2e-budget.mjs";
-import { loadWorkflow, stepIn } from "../helpers/workflow.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 
@@ -24,8 +23,8 @@ test("a faster spec and a spec with no committed time take the measurement", () 
 
 test("the weekly commit clamps against the committed file, and again after re-deriving on a moved main", () => {
   const ci = readFileSync(path.join(repoRoot, ".github/workflows/ci.yml"), "utf8");
-  const step = stepIn(loadWorkflow("e2e-timings.yml"), "Commit the regenerated timings, if main's copy is stale").step.run ?? "";
-  assert.match(step, /for attempt in [^\n]*; do\n\s+node tools\/ci\/e2e-timings\.mjs "\$RUNNER_TEMP\/report\/merged-report\.json"\n\s+node tools\/ci\/clamp-timings\.mjs\n\s+if git diff --quiet/);
-  assert.match(step, /git reset --hard [^\n]*\n\s*done/);
-  assert.equal(ci.match(/clamp-timings\.mjs/g), null, "only the weekly commit clamps; the e2e-timings artefact keeps the measurements");
+  const step = /- name: Commit the regenerated timings[\s\S]*?\n\n/.exec(ci)?.[0] ?? "";
+  assert.match(step, /for attempt in [^\n]*; do\n\s+node tools\/ci\/clamp-timings\.mjs\n\s+if git diff --quiet/);
+  assert.match(step, /git reset --hard [^\n]*\n\s+node tools\/ci\/e2e-timings\.mjs merged-report\.json\n\s+done/);
+  assert.equal(ci.match(/clamp-timings\.mjs/g)?.length, 1, "only the weekly commit clamps; the e2e-timings artefact keeps the measurements");
 });

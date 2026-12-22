@@ -1,4 +1,4 @@
-// Run by the weekly cron's timings commit only (e2e-timings.yml). A spec measured past `RATIO` times its committed
+// Run by the weekly cron's timings commit only (ci.yml). A spec measured past `RATIO` times its committed
 // time keeps the committed time: committed, the slowdown would become the baseline its budget is computed
 // from, with nobody reviewing it. The per-run `e2e-timings` artefact keeps the real measurement for shard balance.
 
