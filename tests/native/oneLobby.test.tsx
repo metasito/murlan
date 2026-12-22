@@ -3,14 +3,15 @@
 // driving. A mocked `router` cannot see this: every call it counts is a right one.
 import { describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { act } from '@testing-library/react-native';
+import { act, fireEvent } from '@testing-library/react-native';
 import { ExpoRoot, router, Stack, useNavigationContainerRef } from 'expo-router';
 import { inMemoryContext } from 'expo-router/build/testing-library/context-stubs';
 import { guardsRoomBack } from '@/context/onlineRouting';
 import { useOnlineConnection, useOnlineRoom } from '@/context/onlineGameHooks';
-import { useBackGuard } from '@/lib/useBackGuard';
+import { useSeatBackGuard } from '@/context/useSeatBackGuard';
 import JoinScreen from '@/app/join/[code]';
 import OnlineLayout from '@/app/(online)/_layout';
+import { en } from '@/locales/en';
 import { state } from '../support/game';
 import { bannerLog } from './harness/bannerLog';
 import { renderApp } from './harness/renderApp';
@@ -39,11 +40,11 @@ function Hub() {
 function Room() {
   const { room: held, hasGame, isSpectator } = useOnlineRoom();
   const { rejoinFailed } = useOnlineConnection();
-  useBackGuard(guardsRoomBack({ roomId: held?.roomId ?? null, hasGame, isSpectator, rejoinFailed }), asked);
+  useSeatBackGuard(guardsRoomBack({ roomId: held?.roomId ?? null, hasGame, isSpectator, rejoinFailed }), asked);
   return null;
 }
 function Game() {
-  useBackGuard(useOnlineRoom().hasGame, asked);
+  useSeatBackGuard(useOnlineRoom().hasGame, asked);
   return null;
 }
 const TREE = inMemoryContext({
@@ -90,6 +91,11 @@ const boot = async (from = '/') => {
       await view.socket().deliver('friend:invite', { from: 'Besi', roomCode: 'QX7K2M' });
       await act(async () => shown.at(-1)!.onPress!());
     },
+    backToMenu: async () => {
+      await view.socket().deliver('socket:error', { code: 'SESSION_REPLACED', message: 'x' });
+      await fireEvent.press(view.getByLabelText(en['common.backToMenu']));
+    },
+    connects: () => view.socket().connect.mock.calls.length,
     unmount: view.unmount,
     stack: () => (names(at.root() as Tree)[0] as [string, Names])[1],
     playMatches: async (count: number) => {
@@ -168,6 +174,20 @@ describe('the stack after a table', () => {
     await app.leave();
     expect(app.stack()).toEqual(['index', ['(online)', ['index']]]);
     expect(asked).not.toHaveBeenCalled();
+    await app.unmount();
+  });
+
+  it('a session opened elsewhere goes back to the menu alone, and the online screens connect again', async () => {
+    const app = await boot();
+    await go('/(online)');
+    await app.sit('mine');
+    await app.backToMenu();
+    expect(app.stack()).toEqual(['index']);
+    expect(asked).not.toHaveBeenCalled();
+    expect(app.connects()).toBe(0);
+
+    await go('/(online)');
+    expect(app.connects()).toBe(1);
     await app.unmount();
   });
 

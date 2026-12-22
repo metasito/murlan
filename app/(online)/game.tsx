@@ -6,7 +6,7 @@
 // states (reconnect notice, a player leaving, a failed rejoin).
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useBackGuard } from "@/lib/useBackGuard";
+import { useSeatBackGuard } from "@/context/useSeatBackGuard";
 import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
 import { leaveNavigation } from "@/context/onlineRouting";
@@ -144,7 +144,7 @@ export default function OnlineGameScreen() {
 
   // Off only once the table is gone: leaveRoom clears `gameState` before the router leaves,
   // and a guard left on during that `router.dismissTo` would hold the player here.
-  useBackGuard(!!gameState, requestLeave);
+  useSeatBackGuard(!!gameState, requestLeave);
 
   // No state yet: the first `game:state` is either still in flight or was never
   // coming, because the request that would have produced it was refused. The

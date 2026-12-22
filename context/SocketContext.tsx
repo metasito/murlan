@@ -74,6 +74,13 @@ interface Presence {
   refresh: () => void;
 }
 
+interface ReplacedSession {
+  /** The account is open on another device, and has not been taken back here. */
+  replaced: boolean;
+  /** How the menu is reached from the replaced notice, while the online screens are up; null hands it back. */
+  leaveWith: (leave: (() => void) | null) => void;
+}
+
 type InviteOpener = (roomCode: string) => void;
 const enterOnline: InviteOpener = () => router.push("/(online)");
 
@@ -128,9 +135,10 @@ const NO_HIDDEN_INVITES: ReadonlySet<string> = new Set();
 const NO_INVITE_ROWS: GameInviteDto[] = [];
 const NO_PROVIDER = Symbol("no SocketProvider");
 
-// Three contexts over one provider, so a friend coming online wakes only the
+// Separate contexts over one provider, so a friend coming online wakes only the
 // presence readers, and the account-switch reset below stays in one place.
 const ConnectionContext = createContext<Socket | null | typeof NO_PROVIDER>(NO_PROVIDER);
+const ReplacedContext = createContext<ReplacedSession>({ replaced: false, leaveWith: () => {} });
 const PresenceContext = createContext<Presence | null>(null);
 const InvitesContext = createContext<Invites | null>(null);
 
@@ -150,6 +158,10 @@ export function useResumeOnline(): void {
   useEffect(() => {
     if (socket && isHalted(socket)) reopenSocket(socket);
   }, [socket]);
+}
+
+export function useSessionReplaced(): ReplacedSession {
+  return useContext(ReplacedContext);
 }
 
 export function usePresence(): Presence {
@@ -219,7 +231,9 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         .map((row) => ({ from: row.fromUsername, roomCode: row.roomCode })),
     [inviteRows, hiddenInvites]
   );
-  const [sessionReplaced, setSessionReplaced] = useState<ServerPayload | null>(null);
+  // Outlasts its notice, until the account is taken back here: the router leaves the table a render
+  // after the press that closes the notice, and the table's guard reads this then.
+  const [sessionReplaced, setSessionReplaced] = useState<{ payload: ServerPayload; noticeOpen: boolean } | null>(null);
   const socketRef = useRef<Socket | null>(null);
   // The socket's auth is a ticket-minting callback now, so the connected user
   // id has to be tracked here to tear the singleton down on logout.
@@ -299,10 +313,17 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     reopenSocket(socket);
   }, []);
 
-  const leaveReplaced = useCallback(() => {
-    setSessionReplaced(null);
-    router.replace("/");
+  const leaveOnlineRef = useRef<(() => void) | null>(null);
+  const leaveWith = useCallback((leave: (() => void) | null) => {
+    leaveOnlineRef.current = leave;
   }, []);
+  const leaveReplaced = useCallback(() => {
+    setSessionReplaced((cur) => cur && { ...cur, noticeOpen: false });
+    if (leaveOnlineRef.current) leaveOnlineRef.current();
+    else router.replace("/");
+  }, []);
+  const replaced = sessionReplaced !== null;
+  const replacedSession = useMemo(() => ({ replaced, leaveWith }), [replaced, leaveWith]);
 
   // Everything below describes one account's connection, so the account
   // changing — signing out, or signing in as someone else — retires all of it in
@@ -539,7 +560,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     const onSocketError = (payload: ServerPayload) => {
       if (payload.code === SESSION_REPLACED) {
         halt();
-        setSessionReplaced(payload);
+        setSessionReplaced({ payload, noticeOpen: true });
         return;
       }
       notifyServerError(payload);
@@ -636,9 +657,9 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     <ConnectionContext.Provider value={socket}>
       <PresenceContext.Provider value={presence}>
         <InvitesContext.Provider value={invites}>
-          {children}
-          {sessionReplaced ? (
-            <SessionReplacedNotice payload={sessionReplaced} onReconnect={reconnectHere} onLeave={leaveReplaced} />
+          <ReplacedContext.Provider value={replacedSession}>{children}</ReplacedContext.Provider>
+          {sessionReplaced?.noticeOpen ? (
+            <SessionReplacedNotice payload={sessionReplaced.payload} onReconnect={reconnectHere} onLeave={leaveReplaced} />
           ) : null}
         </InvitesContext.Provider>
       </PresenceContext.Provider>

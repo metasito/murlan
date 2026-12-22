@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { SectionLabel } from "@/components/SectionLabel";
 import { guardsRoomBack } from "@/context/onlineRouting";
-import { useBackGuard } from "@/lib/useBackGuard";
+import { useSeatBackGuard } from "@/context/useSeatBackGuard";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { useIsLandscape, useOrientedWindow } from "@/lib/device/orientation";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -375,7 +375,7 @@ export default function RoomScreen() {
   }, [t, leaveRoom, underway]);
 
   const guardsBack = guardsRoomBack({ roomId: room?.roomId ?? null, hasGame, isSpectator, rejoinFailed });
-  useBackGuard(guardsBack, handleLeave);
+  useSeatBackGuard(guardsBack, handleLeave);
 
   if (!room) return null;
 

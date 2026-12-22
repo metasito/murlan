@@ -138,7 +138,10 @@ rather than the two coexisting. The older socket receives `SESSION_REPLACED` ove
 `socket:error` path and disconnects itself — `SocketProvider`'s retry loop
 (`context/SocketContext.tsx`) would otherwise reconnect it and evict the new connection
 right back. The evicted tab renders a terminal "opened elsewhere" state with a manual
-reconnect action; it does not go silently dead, and it does not reconnect on its own.
+reconnect action; it does not go silently dead, and it does not reconnect on its own. Going back to
+the menu from it takes the online screens off the stack without the leave question
+(`context/useSeatBackGuard.ts`): the other session holds the seat. Entering them again takes the
+account back (`useResumeOnline`).
 
 **Table ownership and forwarding (`server/game/gameOwnership.ts`, `server/game/tableRouter.ts`):** a live
 game lives in one process's `activeGames` map, and more than one process may be running. A room
