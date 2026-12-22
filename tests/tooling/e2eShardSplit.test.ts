@@ -22,7 +22,7 @@ import {
   UNMEASURED_SECONDS,
 } from "../../tools/ci/e2e-shard.mjs";
 import { NIGHTLY, PERF } from "../e2e/tiers.mjs";
-import { loadWorkflow, needsOf, type Job } from "../helpers/workflow.ts";
+import { loadWorkflow, needsOf, stepIn, type Job } from "../helpers/workflow.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const E2E_DIR = path.join(repoRoot, "tests", "e2e");
@@ -80,19 +80,18 @@ describe("every browser spec reaches exactly one shard", () => {
   });
 
   test("the weekly timings commit passes this file before it lands, as its bot push runs no CI", () => {
-    const step = /- name: Commit the regenerated timings[\s\S]*?\n\n/.exec(ciYml)?.[0] ?? "";
+    const step = stepIn(loadWorkflow("e2e-timings.yml"), "Commit the regenerated timings, if main's copy is stale").step.run ?? "";
 
     assert.match(step, /node tools\/ci\/e2e-shard\.mjs judge tests\/e2e\/timings\.json \|\| ! node --test tests\/tooling\/e2eShardSplit\.test\.ts; then\n\s+echo[^\n]*\n\s+exit 1\n[\s\S]*git commit /);
   });
 
   test("the weekly timings commit installs the packages this file imports, under the commit's own gate", () => {
-    const steps = loadWorkflow("ci.yml").jobs["browser-report"].steps ?? [];
-    const commit = steps.findIndex((s) => s.name === "Commit the regenerated timings, if main's copy is stale");
+    const { job, step } = stepIn(loadWorkflow("e2e-timings.yml"), "Commit the regenerated timings, if main's copy is stale");
+    const steps = job.steps ?? [];
+    const commit = steps.indexOf(step);
     const install = steps.findIndex((s) => s.uses === "./.github/actions/install");
-    assert.ok(commit > 0, "browser-report has no timings commit step");
     assert.ok(install >= 0 && install < commit, "the commit runs this file, which imports `yaml`, with no node_modules");
-    assert.equal(steps[install].id, "install");
-    assert.equal(steps[commit].if, "${{ !cancelled() && steps.install.outcome == 'success' }}", "the commit would run its gate with no node_modules");
+    assert.equal(steps[install].if, step.if, "the commit would run its gate with no node_modules");
   });
 
   test("a spec in a subdirectory is placed, as Playwright would run it", () => {
@@ -186,13 +185,15 @@ describe("the split is stable and even", () => {
     assert.match(ciYml, /stable: \$\{\{ steps\.plan\.outputs\.stable \}\}/);
     assert.match(ciYml, /node tools\/ci\/e2e-shard\.mjs plan "\$\{layers\[0\]\}" "\$\{layers\[1\]\}"\n/);
     assert.ok(checkAt > steps.findIndex((s) => s.id === "regen"), "the check would read the plan's prices, not this run's");
-    const uploads = steps.flatMap((s, i) => ((s.with as { name?: string } | undefined)?.name === "e2e-timings" ? [i] : []));
-    const install = steps.findIndex((s) => s.id === "install");
-    const commit = steps.findIndex((s) => s.name === "Commit the regenerated timings, if main's copy is stale");
-    assert.ok(uploads.length === 2 && install >= 0 && commit > install, "the timings uploads or the weekly commit moved");
+    const uploadsOf = (name: string) => steps.flatMap((s, i) => (s.with?.name === name ? [i] : []));
+    const uploads = uploadsOf("e2e-timings");
+    const weekly = uploadsOf("weekly-e2e-report");
+    assert.ok(uploads.length === 2 && weekly.length === 2, "the timings uploads or the weekly report's moved");
     assert.ok(checkAt > Math.max(...uploads), "a red split would stop this run's timings from reaching the next run");
-    assert.ok(checkAt < install, "the weekly commit can reset to a newer main before the check reads this run's split");
-    assert.equal(steps[install].if, "${{ !cancelled() && steps.regen.outcome == 'success' && env.COMMIT_TIMINGS == 'true' }}", "a red split would keep the prices that made it");
+    assert.ok(checkAt > Math.max(...weekly), "a red split would keep the prices that made it");
+    assert.equal(steps[weekly[0]].if, "${{ env.KEEP_REPORT == 'true' }}");
+    assert.equal(report.env?.KEEP_REPORT, "${{ github.event.schedule == '17 4 * * 1' && needs.browser.result == 'success' }}", "a red run's durations are not a measurement");
+    assert.match(JSON.stringify(loadWorkflow("e2e-timings.yml")), /artifacts\?name=weekly-e2e-report\W.*gh run download \W+\$RUN\W+ --name weekly-e2e-report /, "the commit reads another artifact than the one kept for it");
     assert.equal(steps.find((s) => s.id === "regen")?.name, "Regenerate tests/e2e/timings.json");
   });
 

@@ -15,8 +15,8 @@ on:
         description: Also compile for Android and iOS
         type: boolean
         default: false
-  # Weekly runs the two device compiles (`android-build`, `ios-build`) and commits the
-  # timings; a change to native dependencies and `-f native=true` above run the compiles
+  # Weekly runs the two device compiles (`android-build`, `ios-build`) and keeps the report
+  # e2e-timings.yml commits the timings from; a change to native dependencies and `-f native=true` above run the compiles
   # too. Daily runs the whole suite on main, which a merge skips when its pull request
   # already passed that tree.
   schedule:
@@ -955,21 +955,18 @@ jobs:
     if: ${{ !cancelled() && needs.browser.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # For the `git push` below. A token is scoped per job, not per step, so this
-    # job's pull request runs carry a write token they never reach a use for —
-    # the only step that commits is gated on the weekly cron.
     permissions:
-      contents: write
+      contents: read
       actions: read
     env:
-      COMMIT_TIMINGS: ${{ github.event.schedule == '17 4 * * 1' && needs.browser.result == 'success' }}
+      KEEP_REPORT: ${{ github.event.schedule == '17 4 * * 1' && needs.browser.result == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           package-manager-cache: false
           node-version-file: .node-version
-      # Short of the weekly commit, this job's scripts import only `node:` modules; the one package
+      # This job's scripts import only `node:` modules; the one package
       # they run is Playwright's CLI, pinned to the lockfile's version because a blob report is read
       # by the version that wrote it.
       - name: Playwright's CLI
@@ -1070,6 +1067,27 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      # What e2e-timings.yml commits main's timings from.
+      - name: Keep the merged report for the weekly timings commit
+        if: ${{ env.KEEP_REPORT == 'true' }}
+        id: up12
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: weekly-e2e-report
+          path: merged-report.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload weekly-e2e-report again after a failed attempt
+        if: ${{ !cancelled() && steps.up12.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          overwrite: true
+          name: weekly-e2e-report
+          path: merged-report.json
+          if-no-files-found: error
+          retention-days: 7
+
       # At this run's prices for the specs the pull request touched, main's for the rest
       # (tools/ci/e2e-shard.mjs judgedPrices); the guess is scope's plan's, which split by it.
       - name: The split was measured, even and within the target
@@ -1090,61 +1108,6 @@ jobs:
             fi
           fi
           node tools/ci/e2e-shard.mjs check "$PROBLEMS" "$RUNNER_TEMP/stable.json" tests/e2e/timings.json "$BASE" "$changed"
-
-      # The commit's gate, e2eShardSplit.test.ts, imports `yaml` and lists the suite with the
-      # lockfile's Playwright: the one step here that needs node_modules.
-      # Past a red split check: refreshed prices are how a split priced from stale ones gets even again.
-      - name: Dependencies for the timings commit
-        id: install
-        if: ${{ !cancelled() && steps.regen.outcome == 'success' && env.COMMIT_TIMINGS == 'true' }}
-        uses: ./.github/actions/install
-
-      # On the weekly schedule only, never per-merge. `main` has no branch
-      # protection blocking a direct push, and a push authored with the default
-      # GITHUB_TOKEN does not trigger a new workflow run, so this cannot loop.
-      #
-      # A red run is not a measurement: `merge-reports` exits 0 for a report
-      # full of failures, and a test that fails at its timeout prices its spec
-      # at the timeout while one that fails on its first assertion prices it at
-      # seconds. Either number is indistinguishable from a real duration once
-      # committed, and lands as a lopsided split every later run splits by —
-      # which is the defect this job exists to end.
-      #
-      # Regenerating on every green main push moved `main` under every open
-      # pull request, which cost each one a branch update and a full extra run
-      # — and moved the tree out from under `scope`'s skip, so the next main
-      # push ran the whole suite and regenerated again. Nine such commits on
-      # 2026-09-11. A spec merged in between is priced once a green main run
-      # has measured it; a merge that skips the browser shards measures nothing,
-      # and until main's next one the spec is a guess on every pull request.
-      - name: Commit the regenerated timings, if main's copy is stale
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          # `main` moves while the browser shards run: the concurrency group
-          # serializes this workflow's runs, not the merges that queue behind
-          # them, so a second merge landing during this run leaves the push
-          # non-fast-forward. Re-derive against the new tip rather than rebase
-          # — both sides rewrote the whole file.
-          for attempt in 1 2 3; do
-            node tools/ci/clamp-timings.mjs
-            if git diff --quiet -- tests/e2e/timings.json; then
-              echo "tests/e2e/timings.json already matches this run's measurements."
-              exit 0
-            fi
-            if ! node tools/ci/e2e-shard.mjs judge tests/e2e/timings.json || ! node --test tests/tooling/e2eShardSplit.test.ts; then
-              echo "::error::The measured timings split badly or fail tests/tooling/e2eShardSplit.test.ts; committed, they would red every pull request."
-              exit 1
-            fi
-            git commit -q -m "Regenerate tests/e2e/timings.json from measured durations" -- tests/e2e/timings.json
-            if git push; then exit 0; fi
-            git fetch --force origin main:refs/remotes/origin/main
-            git reset --hard refs/remotes/origin/main
-            node tools/ci/e2e-timings.mjs merged-report.json
-          done
-          echo "::error::main moved under each of three attempts to commit the regenerated timings."
-          exit 1
 
   build:
     name: Build and boot
