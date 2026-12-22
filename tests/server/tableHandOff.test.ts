@@ -109,11 +109,11 @@ const row = () =>
 
 /**
  * This instance owning the room, with `live` peers: each claims an offered table as `claims` says
- * (`gone` refuses the offer, `silent` never answers), and answers every intent forwarded to it ok.
+ * (`gone` refuses the offer, `refuses` answers that it did not claim, `silent` never answers), and answers every intent forwarded to it ok.
  */
 async function owningWith(
   live: string[],
-  claims: (peer: string) => "claims" | "gone" | "silent",
+  claims: (peer: string) => "claims" | "gone" | "refuses" | "silent",
   claimAfterMs = 0,
   peers: Partial<Peers> = {}
 ) {
@@ -130,7 +130,8 @@ async function owningWith(
         offers.push(to);
         const answer = claims(to);
         if (answer === "gone") return false;
-        if (answer === "claims") setTimeout(() => reply(HAND_OFF_ANSWER, { kind: HAND_OFF_ANSWER, ask: message.ask, claimed: true }), claimAfterMs);
+        const claimed = answer === "claims";
+        if (answer !== "silent") setTimeout(() => reply(HAND_OFF_ANSWER, { kind: HAND_OFF_ANSWER, ask: message.ask, claimed }), claimAfterMs);
         return true;
       },
       send: async (to, message) => {
@@ -167,6 +168,22 @@ describe("a table handed off at shutdown", () => {
     assert.deepEqual(await applyOrForward(rt, { kind: "reaction", roomId: room, userId: "ana", emoji: "👍" }), { ok: true });
     assert.deepEqual(asks.map((a) => [a.to, a.action.kind]), [["live-peer", "reaction"]]);
     assert.equal(sent.filter((e) => e.event === "game:reaction").length, 0, "the reaction was applied here too");
+  });
+
+  test("goes to the next peer when the first answers that it did not claim it", async (t) => {
+    scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, row()]] });
+    let refused = false;
+    const { rt, offers, asks } = await owningWith(["one-peer", "other-peer"], () => {
+      if (refused) return "claims";
+      refused = true;
+      return "refuses";
+    });
+
+    await rt.handOffTables(2_000);
+    assert.equal(offers.length, 2);
+    assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: room, userId: "besi" }), { ok: true });
+    assert.deepEqual(asks.map((a) => a.to), [offers[1]]);
   });
 
   test("holds an intent sent while the peer claims, and has the peer answer it", async (t) => {

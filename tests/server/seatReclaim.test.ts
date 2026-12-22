@@ -114,6 +114,24 @@ describe("a vacated seat is reclaimable by the account that left it (#850 clause
     }
   });
 
+  test("a store that fails to record the seat does not cost the player it", async () => {
+    const reclaimRoomSeat = async () => Promise.reject(new Error("db down"));
+    const { rt } = recordingRuntime({ store: { rooms: { ...roomStore, reclaimRoomSeat, upsertRoomPlayer: reclaimRoomSeat } } });
+    const game = baseGame({
+      gameState: midRound(),
+      playerMap: { 0: "alice", 2: "carl", 3: "dee" },
+      vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
+    });
+    activeGames.set(ROOM, game);
+    try {
+      assert.deepEqual(await applyOrForward(rt, { kind: "rejoin", roomId: ROOM, userId: "drita" }), { ok: true });
+      assert.equal(game.playerMap[1], "drita");
+    } finally {
+      clearRoomTimers(ROOM);
+      activeGames.delete(ROOM);
+    }
+  });
+
   test("SEAT_RELEASED still answers once the seat itself is not reclaimable", async () => {
     const { rt } = stubIo();
     const game = baseGame({
