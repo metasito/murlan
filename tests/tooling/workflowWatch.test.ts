@@ -181,6 +181,21 @@ describe("the watcher cannot pass by not looking", () => {
     assert.deepEqual(h.writes, ["file main went red: ci.yml run 11"]);
   });
 
+  test("what was filed while nobody could tell of ci.yml closes once main-red's answer is back, green or red", () => {
+    const dir = tree({ "ci.yml": "on: { schedule: [{ cron: '1 1 * * *' }] }\n" });
+    const lost = [{ name: "work", conclusion: "cancelled", steps: 2 }];
+    for (const [conclusion, jobs] of [["success", passed], ["failure", failed]] as const) {
+      const h = hub({ "ci.yml": Array.from({ length: STUCK }, (_, i): Row => ({ id: 20 - i, conclusion: "cancelled", jobs: lost })) });
+      watch(h, dir);
+      assert.deepEqual(h.writes, [`file ${titleOf("ci.yml")}`]);
+      h.runs["ci.yml"].unshift({ id: 30, conclusion, jobs });
+      watch(h, dir);
+      watch(h, dir);
+      assert.equal(h.issues.find((i) => i.title === titleOf("ci.yml"))?.state, "closed", conclusion);
+      assert.equal(h.writes.filter((w) => w === "close 100").length, 1);
+    }
+  });
+
   test("no scheduled workflow, in the tree or on GitHub, is an error", () => {
     assert.throws(() => watch(hub({ "guard.yml": [] }), tree({ "guard.yml": "on: push\n" })), /looking in the wrong place/);
     assert.throws(() => watch(hub({ "guard.yml": [] })), /none of the tree's scheduled workflows/);

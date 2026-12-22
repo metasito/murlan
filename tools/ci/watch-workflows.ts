@@ -120,6 +120,8 @@ export function watchWorkflows({ gh, repo, dir = WORKFLOWS }: { gh: Gh; repo: st
     try {
       const main = file === MAIN_CI ? checkMain({ gh, repo }) : undefined;
       if (main && main.state !== "unknown") {
+        const issue = open.find((i) => i.title === titleOf(file));
+        if (issue) t.closeIssue(issue.number, `Superseded: ${main.state === "green" ? "`main` is green" : "its red is filed as `main-red`"} (${main.why}).`);
         lines.push(`${file}: ${main.state}, ${main.why}`);
         continue;
       }
