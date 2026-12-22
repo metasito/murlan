@@ -5,6 +5,7 @@ import { startMatchAction, resumeOrphanedTables } from "../../server/game/tableL
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { arm, clearAllTimersForUser, clearRoomTimers, pending, seatKey, usersInLobbyGrace } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
+import { logger } from "../../server/shared/logger.ts";
 import { refuse } from "../../server/shared/refusal.ts";
 import { rematchVoteAction, endMatchVoteAction } from "../../server/game/tableVotes.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
@@ -421,6 +422,19 @@ describe("restoring a table from active_games", () => {
     assert.equal(await rehydrateClaimed(t, rt, ROOM, "ana"), "restored");
     activeGames.delete(ROOM);
     assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
+  });
+
+  test("a finished round in the row that cannot be read is reported", async (t) => {
+    const error = t.mock.method(logger, "error", () => undefined);
+    const { rt } = recordingRuntime({ presence: { tablePresence: async () => null } });
+    const { rows } = useMemoryTableStores(t, { rows: [[ROOM, row(midRound())]] });
+    assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
+    assert.equal(error.mock.callCount(), 0);
+
+    activeGames.delete(ROOM);
+    rows.set(ROOM, { ...row(midRound()), pendingResults: [{ round: "not a round" }] });
+    assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
+    assert.deepEqual(error.mock.calls.map((c) => c.arguments[0]), [{ roomId: ROOM, count: 1 }]);
   });
 
   test("keeps it out of memory for an account that never sat there", async (t) => {

@@ -271,7 +271,7 @@ describe("the next-round vote at a table between rounds", () => {
 
   test("a round with fewer than two seats refuses the deal and keeps the votes", async (t) => {
     useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt, sent } = recordingRuntime();
+    const { rt, sent, writes } = recordingRuntime();
     const game = overTable({
       playerMap: { 0: "ana" },
       gameState: { ...startRound(SEATS.slice(0, 1), "free_for_all"), roundOver: true, finishingOrder: ["player_0"] },
@@ -280,6 +280,8 @@ describe("the next-round vote at a table between rounds", () => {
     assert.equal(started(sent).length, 0);
     assert.equal(game.gameState.roundOver, true);
     assert.deepEqual([...game.rematchVotes], ["ana"]);
+    assert.deepEqual(voteStates(sent).at(-1), { votes: ["ana"], total: 1 });
+    assert.equal(writes("persistGameState").length, 1, "the standing votes were not written");
   });
 
   test("a gate closed by a seat leaving that cannot deal answers without a notice for anyone", async (t) => {
