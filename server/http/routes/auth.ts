@@ -57,38 +57,52 @@ export const authLimiter = routeLimiter({
 });
 
 /**
- * Per-account login attempts (#41), on top of `authLimiter`'s per-IP ceiling
- * shared with register. Keyed on the same normalized username
- * userStore.getUserByUsername looks up by, so case doesn't fork one account
- * into two budgets.
- *
- * Judged by the larger of the cluster's count and this instance's, so it
- * holds across instances and through a deploy: see routeLimiter's store.
+ * What both login limiters answer on trip: byte-for-byte the wrong-password
+ * response below, including its timing. Skipping straight to a 401 would
+ * return faster than a real password check does, and that gap is itself an
+ * oracle — a request that comes back suspiciously fast is one this account's
+ * password was never checked against, which tells an attacker they've already
+ * exhausted the account's real guesses. See #41's PR description for the
+ * measurement.
+ */
+const refuseLikeWrongPassword = async (_req: Request, res: Response) => {
+  await spendVerifyCost();
+  res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
+};
+
+/**
+ * Login attempts at one account from one address (#41), on top of
+ * `authLimiter`'s per-IP ceiling shared with register. The address is in the
+ * key so that a stranger's wrong guesses cannot lock the player out: the
+ * player's own address has its own budget.
  *
  * skipSuccessfulRequests: a correct login must never spend down the budget a
  * wrong one does — otherwise a user who logs in from several devices a day
  * could lock themselves out with no failed attempt in sight.
- *
- * The response on trip is deliberately not express-rate-limit's default: it
- * has to be byte-for-byte the wrong-password response below, including its
- * timing. Skipping straight to a 401 would return faster than a real
- * password check does, and that gap is itself an oracle — a request that
- * comes back suspiciously fast is one this account's password was never
- * checked against, which tells an attacker they've already exhausted the
- * account's real guesses. `spendVerifyCost` closes that gap; see
- * #41's PR description for the measurement.
  */
 export const loginUsernameLimiter = routeLimiter({
   name: "loginUsername",
   windowMs: 15 * 60 * 1000,
   defaultMax: 10,
   envVar: "MURLAN_LOGIN_USERNAME_RATE_LIMIT",
+  keyBy: "username+ip",
+  skipSuccessfulRequests: true,
+  handler: refuseLikeWrongPassword,
+});
+
+/**
+ * What bounds guesses at one account from many addresses. Mounted after
+ * loginUsernameLimiter, so one address spends at most that limiter's budget of
+ * this one, and it takes ten of them to lock an account.
+ */
+export const loginCeilingLimiter = routeLimiter({
+  name: "loginCeiling",
+  windowMs: 15 * 60 * 1000,
+  defaultMax: 100,
+  envVar: "MURLAN_LOGIN_USERNAME_CEILING",
   keyBy: "username",
   skipSuccessfulRequests: true,
-  handler: async (_req, res) => {
-    await spendVerifyCost();
-    res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
-  },
+  handler: refuseLikeWrongPassword,
 });
 
 /**
@@ -288,7 +302,7 @@ export function mountAuth(app: Express): void {
     );
   });
 
-  on(app, "POST /api/auth/login", authLimiter, validate(LoginSchema), loginUsernameLimiter, async (req, res) => {
+  on(app, "POST /api/auth/login", authLimiter, validate(LoginSchema), loginUsernameLimiter, loginCeilingLimiter, async (req, res) => {
     const { username, password } = req.body;
 
     const user = await userStore.getUserByUsername(username);

@@ -3,6 +3,7 @@
 // rateLimit() under server/.
 import {
   MemoryStore,
+  ipKeyGenerator,
   rateLimit,
   type ClientRateLimitInfo,
   type IncrementResponse,
@@ -27,14 +28,18 @@ import { testOnlyEnv } from "./testOnlyEnv.ts";
  * behind requireAuth, so that bucket is only ever reached by a request that
  * was going to be refused anyway.
  */
-type LimiterKey = "ip" | "session" | "email" | "username";
+type LimiterKey = "ip" | "session" | "email" | "username" | "username+ip";
+
+const username = (req: Request) => (req.body as { username: string }).username.toLowerCase();
+const address = (req: Request) => ipKeyGenerator(req.ip ?? "");
 
 const KEY_GENERATORS: Record<Exclude<LimiterKey, "ip">, (req: Request) => string> = {
   session: (req) => req.session?.userId ?? "anonymous",
   // Case-folded to the form storage looks the account up by, so `Ana@x.com`
   // and `ana@x.com` cannot fork one account into two budgets.
   email: (req) => (req.body as { email: string }).email.toLowerCase(),
-  username: (req) => (req.body as { username: string }).username.toLowerCase(),
+  username,
+  "username+ip": (req) => `${address(req)} ${username(req)}`,
 };
 
 type LimiterSpec = {

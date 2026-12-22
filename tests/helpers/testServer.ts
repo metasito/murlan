@@ -37,7 +37,7 @@ process.env.MURLAN_PG_POOL_MAX ??= "4";
 process.env.MURLAN_AUTH_RATE_LIMIT ??= "200";
 
 /**
- * The per-username login limiter (#41) defaults to 10 in production. A test
+ * The per-username-and-address login limiter (#41) defaults to 10 in production. A test
  * proving it trips has to make that many failed attempts against one
  * account first; lowered here so that loop stays short. Safe to lower: it's
  * keyed per-username and skips successful logins, so no other test in the

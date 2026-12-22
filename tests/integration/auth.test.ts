@@ -300,6 +300,38 @@ describe("login rate limiting", { skip: hasDatabase() ? false : skipMessage() },
     });
   });
 
+  test("wrong guesses from one address do not lock the player out of another, until the username's own ceiling", async () => {
+    const username = "ratelimit_two_addresses";
+    await register(server, username);
+    const from = (address: string, password: string) =>
+      fetch(`${server.url}/api/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": address },
+        body: JSON.stringify({ username, password }),
+      });
+    const ceiling = process.env.MURLAN_LOGIN_USERNAME_CEILING;
+    server.app.set("trust proxy", 1);
+    try {
+      for (let i = 0; i < 6; i++) await from("203.0.113.7", "definitely-wrong");
+      assert.equal((await from("203.0.113.7", "murlan-test-pw")).status, 401, "the guessing address was not limited");
+      const home = await from("198.51.100.4", "murlan-test-pw");
+      assert.equal(home.status, 200, await home.text());
+
+      // Five guesses reached the ceiling's count; the ones the pair already refused did not.
+      process.env.MURLAN_LOGIN_USERNAME_CEILING = "7";
+      for (let i = 0; i < 2; i++) await from(`203.0.113.${20 + i}`, "definitely-wrong");
+      const capped = await from("198.51.100.4", "murlan-test-pw");
+      const cappedBody = await capped.text();
+      assert.equal(capped.status, 401, "many addresses guessed one account without bound");
+      const wrong = await from("198.51.100.5", "definitely-wrong");
+      assert.equal(cappedBody, await wrong.text(), "the ceiling answers differently from a wrong password");
+    } finally {
+      server.app.set("trust proxy", false);
+      if (ceiling === undefined) delete process.env.MURLAN_LOGIN_USERNAME_CEILING;
+      else process.env.MURLAN_LOGIN_USERNAME_CEILING = ceiling;
+    }
+  });
+
   test("an account hashed with bcrypt logs in, and its hash is upgraded to the current one", async () => {
     const { user } = await register(server, "legacy_hash");
     const legacy = await bcrypt.hash("murlan-test-pw", 4);

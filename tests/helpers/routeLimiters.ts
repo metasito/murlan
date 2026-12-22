@@ -2,7 +2,7 @@
 // holds the routes to it, and tests/server/rateLimiterFactory.test.ts the limiters its scan finds.
 export const LIMITERS: Record<string, string[]> = {
   "POST /api/auth/register": ["authLimiter", "registerEmailLimiter"],
-  "POST /api/auth/login": ["authLimiter", "loginUsernameLimiter"],
+  "POST /api/auth/login": ["authLimiter", "loginUsernameLimiter", "loginCeilingLimiter"],
   // Destroys the session; there is nothing here to amplify or brute-force.
   "POST /api/auth/logout": [],
   // A read of the caller's own session — cheap, and answers 401 for anyone without one.
