@@ -82,8 +82,8 @@ export const LANDING_PULSES: Record<LandingKind, readonly PulseStep[]> = {
   ],
   bomb: [
     { strength: "rigid", offsetMs: 0 },
-    { strength: "heavy", offsetMs: 256 },
-    { strength: "light", offsetMs: 416 },
+    { strength: "heavy", offsetMs: 194 },
+    { strength: "light", offsetMs: 354 },
   ],
 };
 

@@ -53,13 +53,13 @@ describe("every moment maps", () => {
     }
   });
 
-  test("a bomb from any seat is a sting, rigid on impact, heavy at 256 ms, light at 416 ms", () => {
+  test("a bomb from any seat is a sting, rigid on impact, heavy at 194 ms, light at 354 ms", () => {
     for (const mine of [true, false]) {
       assert.deepEqual(cueFor(land(4, true, mine)), { sound: "bomb", bus: "sting", haptics: [] });
       assert.deepEqual(landingPulsesFor({ cards: 4, bomb: true, mine }), [
         { strength: "rigid", offsetMs: 0 },
-        { strength: "heavy", offsetMs: 256 },
-        { strength: "light", offsetMs: 416 },
+        { strength: "heavy", offsetMs: 194 },
+        { strength: "light", offsetMs: 354 },
       ]);
     }
   });

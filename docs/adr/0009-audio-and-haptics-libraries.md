@@ -40,7 +40,8 @@ is `.playing` at that instant. expo-haptics creates a new generator on main per 
 7. **Music sits under the effects by a fixed headroom** (`MUSIC_HEADROOM` in
    `lib/device/feedback.ts`), so the volume slider keeps its whole range. There is no limiter: the
    library has no dynamics node, and one engine must not sound unlike the other.
-8. **Fades are `setTargetAtTime`**, which starts from whatever the gain is; a held value and a linear
+8. **Fades are `setTargetAtTime`**, which starts from whatever the gain is, or from a zero set at the
+   same time for a fade-in; a held value and a linear
    ramp is not used, because a hold with nothing in progress anchors nothing.
 
 The design is #1259's, §1.

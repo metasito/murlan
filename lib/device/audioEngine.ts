@@ -6,7 +6,7 @@ import { localFiles } from "./assetFiles";
 import { SOUNDS, SOUND_FILES, type SoundFile, type SoundId } from "./soundAssets";
 import { TRACKS, type TrackId } from "./musicTracks";
 import {
-  BUSES, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeTo, msFromHit, rampTo, voiced,
+  BUSES, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, voiced,
   type AudioState, type Bus, type Effect, type EngineStats, type PlayOptions,
 } from "./audioShared";
 
@@ -317,7 +317,7 @@ export function music(track: TrackId | null, o: { crossfadeMs?: number; at?: num
   // A deck yet to start has nothing to fade, and cancelling at its own start would take its silence with it.
   if (deck && deck.startsAt >= t) discard(deck, now);
   else if (deck) {
-    fadeTo(deck.gain.gain, 0, t, fade);
+    fadeToSilence(deck.gain.gain, t, fade);
     deck.source.stop(t + fade);
     retired.push({ ...deck, endsAt: t + fade });
   }
@@ -325,8 +325,7 @@ export function music(track: TrackId | null, o: { crossfadeMs?: number; at?: num
   if (track === null) return;
   void load(track);
   const gain = g.ctx.createGain();
-  gain.gain.value = 0;
-  fadeTo(gain.gain, 1, t, fade);
+  fadeIn(gain.gain, t, fade);
   gain.connect(g.buses.music.gain);
   const source = g.ctx.createBufferSource();
   source.buffer = tracks.get(track)!;

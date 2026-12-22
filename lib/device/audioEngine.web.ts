@@ -1,7 +1,7 @@
 import { SOUNDS, SOUND_FILES, type SoundFile, type SoundId } from "./soundAssets";
 import { TRACKS, type TrackId } from "./musicTracks";
 import {
-  BUSES, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeTo, msFromHit, rampTo, voiced,
+  BUSES, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, voiced,
   type AudioState, type Bus, type Effect, type EngineStats, type PlayOptions,
 } from "./audioShared";
 
@@ -158,7 +158,7 @@ function retire(d: Deck, t: number, fade: number): void {
   if (d.startsAt >= t) d.gain.disconnect();
   else {
     d.pump?.(t + fade);
-    fadeTo(d.gain.gain, 0, t, fade);
+    fadeToSilence(d.gain.gain, t, fade);
   }
   for (const s of d.sources) s.stop(t + fade);
 }
@@ -174,7 +174,6 @@ export function music(track: TrackId | null, o: { crossfadeMs?: number; at?: num
   deck = null;
   if (track === null) return;
   const gain = c.createGain();
-  gain.gain.value = 0;
   gain.connect(nodes.music.gain);
   const d: Deck = { track, gain, sources: [], startsAt: Infinity, next: 0 };
   deck = d;
@@ -186,7 +185,7 @@ export function music(track: TrackId | null, o: { crossfadeMs?: number; at?: num
       return;
     }
     d.startsAt = d.next = Math.max(t, c.currentTime + START_MARGIN_S);
-    fadeTo(gain.gain, 1, d.startsAt, fade);
+    fadeIn(gain.gain, d.startsAt, fade);
     // Successive one-shots at computed times, not `loop = true` (#96): a timer only queues, never times.
     const pump = (until: number) => {
       while (d.next < until) {

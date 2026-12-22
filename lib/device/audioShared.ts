@@ -32,7 +32,7 @@ const UNTIL_TAU_S = 0.05;
 const ONSET_DB = -40;
 const HIT_DB = -14;
 /** A sound that takes longer than this to reach its hit swells rather than hits, and is timed by its onset. */
-const MAX_HIT_LEAD_S = 0.08;
+export const MAX_HIT_LEAD_S = 0.07;
 const PEAK_STRIDE = 4;
 
 interface Pcm {
@@ -49,14 +49,14 @@ export interface Effect<B extends Pcm> {
 }
 
 // Measured, never tabled: how much of an MP3's encoder delay a decoder trims differs by platform.
-export function effectOf<B extends Pcm>(buffer: B): Effect<B> {
+export function rawLead(buffer: Pcm): { onset: number; hit: number } {
   const pcm = buffer.getChannelData(0);
   let peak = 0;
   for (let i = 0; i < pcm.length; i += PEAK_STRIDE) {
     const v = Math.abs(pcm[i]);
     if (v > peak) peak = v;
   }
-  if (peak === 0) return { buffer, onset: 0, hit: 0 };
+  if (peak === 0) return { onset: 0, hit: 0 };
   const firstOver = (db: number, from: number) => {
     const floor = peak * 10 ** (db / 20);
     let i = from;
@@ -64,9 +64,12 @@ export function effectOf<B extends Pcm>(buffer: B): Effect<B> {
     return i;
   };
   const onset = firstOver(ONSET_DB, 0);
-  const hit = firstOver(HIT_DB, onset);
-  const { sampleRate } = buffer;
-  return { buffer, onset: onset / sampleRate, hit: ((hit - onset) / sampleRate <= MAX_HIT_LEAD_S ? hit : onset) / sampleRate };
+  return { onset: onset / buffer.sampleRate, hit: firstOver(HIT_DB, onset) / buffer.sampleRate };
+}
+
+export function effectOf<B extends Pcm>(buffer: B): Effect<B> {
+  const { onset, hit } = rawLead(buffer);
+  return { buffer, onset, hit: hit - onset <= MAX_HIT_LEAD_S ? hit : onset };
 }
 
 /**
@@ -95,6 +98,8 @@ export function voiced(spec: SoundSpec, gain = 1): { rate: number; level: number
 }
 
 interface Param {
+  value: number;
+  setValueAtTime(value: number, t: number): unknown;
   cancelScheduledValues(t: number): unknown;
   setTargetAtTime(value: number, t: number, tau: number): unknown;
 }
@@ -110,8 +115,18 @@ export function rampTo(param: Param, to: number, t: number, ms: number): void {
   glide(param, to, t, ms / 1000 / RAMP_TAUS);
 }
 
-export function fadeTo(param: Param, to: 0 | 1, t: number, fadeS: number): void {
-  glide(param, to, t, fadeS / FADE_TAUS);
+export function fadeToSilence(param: Param, t: number, fadeS: number): void {
+  glide(param, 0, t, fadeS / FADE_TAUS);
+}
+
+/**
+ * Opens a gain that has yet to sound, at `t`. Nothing is cancelled: natively `value` is itself an event,
+ * and a cancel at its own time would leave the fade to start from the gain's default of 1.
+ */
+export function fadeIn(param: Param, t: number, fadeS: number): void {
+  param.value = 0;
+  param.setValueAtTime(0, t);
+  param.setTargetAtTime(1, t, fadeS / FADE_TAUS);
 }
 
 interface Voice {
