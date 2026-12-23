@@ -200,11 +200,11 @@ function namesFrom(file: string, target: string): string[] {
   });
 }
 
-test("the fan's shape sits above the seats, and the bands reach it only through drawnFanBounds", () => {
+test("the fan's shape sits above the seats, and the bands reach it only through fanRoom", () => {
   assert.ok(imports(PROBE, FAN, `import { heldFan } from "../../components/fanGeometry.ts";`), "the layering check is blind");
   assert.ok(imports(FAN, SEATS), "fanGeometry.ts no longer reads seatLayout.ts, so the direction this pins is gone");
   assert.equal(imports(SEATS, FAN), false, "seatLayout.ts imports fanGeometry.ts: the fan's shape is above the seats");
-  assert.deepEqual(namesFrom(FRAME, FAN), ["drawnFanBounds"]);
+  assert.deepEqual(namesFrom(FRAME, FAN), ["fanRoom"]);
 });
 
 test("a planted count is flagged wherever it hides, and a count-free place is not", () => {
@@ -251,7 +251,7 @@ test("no seat, band or pile place takes a card count, or reaches the fan's shape
     ...["seatGap", "seatDirection"].map((name) => key(SEATS, name)),
   ];
   for (const name of seen) assert.ok(found.has(name), `${name} is no longer seen, so this scan checks less than it did`);
-  assert.ok(found.get(key(LAYOUT, "tableLayout"))!.fans.includes("drawnFanBounds"), "the scan no longer follows a place into the fan");
+  assert.ok(found.get(key(LAYOUT, "tableLayout"))!.fans.includes("fanRoom"), "the scan no longer follows a place into the fan");
   assert.deepEqual(Object.fromEntries([...found].filter(([, f]) => f.where.length > 0).map(([n, f]) => [n, f.where])), {});
 });
 

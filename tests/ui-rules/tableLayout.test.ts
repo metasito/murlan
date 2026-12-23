@@ -6,7 +6,7 @@ import path from "node:path";
 import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize } from "../../components/cardFaceModel.ts";
 import { chosenLift, layoutHandRow } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
-import { drawnFanBounds, fanCorners, fanPoint } from "../../components/fanGeometry.ts";
+import { drawnFanBounds, fanCorners, fanPoint, fanRoom } from "../../components/fanGeometry.ts";
 import type { CardFrom } from "../../components/flightPose.ts";
 import { FAN_CARD_SCALE } from "../../components/impact.ts";
 import {
@@ -70,12 +70,12 @@ describe("anchors", () => {
     assert.equal(base.seatPoint("top").dy, 75.5 - pileY(base));
   });
 
-  test("the top band is the label, and the ring or the hand reaching past it toward the pile", () => {
-    assert.equal(topBandHeight(1), seatLabelH(1) + SEAT_DISC / 2 + Math.max(SEAT_DISC / 2, drawnFanBounds(1).topReach));
+  test("the top band is the label, and the ring and the hand's room below it", () => {
+    assert.equal(topBandHeight(1), seatLabelH(1) + SEAT_DISC / 2 + fanRoom(1).topReach);
   });
 
   test("left/right: the side ring centres in its fixed slot at the top of the band", () => {
-    assert.equal(sideSlotHeight(1), Math.max(SEAT_DISC, drawnFanBounds(1).sideH));
+    assert.equal(sideSlotHeight(1), Math.max(SEAT_DISC, fanRoom(1).sideH));
     const dy = midTop(base) + sideSlotHeight(1) / 2 - pileY(base);
     assert.ok(dy < 0, `a raised seat throws downward into the pile: ${dy}`);
     assert.equal(base.seatPoint("left").dy, dy);

@@ -3,7 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { drawnDisc, type OpponentSide } from "./seatLayout.ts";
+import { drawnDisc, seatGap, type OpponentSide } from "./seatLayout.ts";
 
 /** The mockup's "Copy settings" object, its keys and meaning unchanged. */
 export interface FanSettings {
@@ -231,7 +231,23 @@ export function drawnFanBounds(scale: number): FanBounds {
   return out;
 }
 
+/** Per point of scale, the room the seats, names, phrases and lanterns are placed around. */
+const ROOM = { topH: 46.62715725433054, topW: 78.49511865808196, sideH: 60.33710766629942, sideReach: 66.14076512658735 };
+
+/**
+ * The room the table gives a seat's hand, from its ring's centre; everything around a seat is placed
+ * from this, never from the hand, which must fit inside it (`tests/ui-rules/fanSize.test.ts`).
+ */
+export function fanRoom(scale: number): FanBounds {
+  return {
+    topReach: drawnDisc(scale) / 2 + seatGap(scale) + ROOM.topH * scale,
+    topW: ROOM.topW * scale,
+    sideH: ROOM.sideH * scale,
+    sideReach: ROOM.sideReach * scale,
+  };
+}
+
 /** How far a side seat's hand stands above its ring's top, which its name and badges must clear; the top seat's hand hangs below. */
 export function seatLabelRise(side: OpponentSide, scale: number): number {
-  return side === "top" ? 0 : Math.max(0, (drawnFanBounds(scale).sideH - drawnDisc(scale)) / 2);
+  return side === "top" ? 0 : Math.max(0, (fanRoom(scale).sideH - drawnDisc(scale)) / 2);
 }

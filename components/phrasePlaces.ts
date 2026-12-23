@@ -4,7 +4,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { tableFontSize } from "./cardFaceModel.ts";
-import { drawnFanBounds } from "./fanGeometry.ts";
+import { fanRoom } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
 import type { FlyDirection } from "./seatLayout.ts";
 import type { Rect, TableLayout, TableStage } from "./tableLayout.ts";
@@ -73,7 +73,7 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
     return { room: { x: x0, y: layout.result.y, w: x1 - x0, h: foot - layout.result.y }, across: onLeft ? "flex-start" : "flex-end", down: "flex-end", named: watching };
   }
 
-  const { sideH, sideReach } = drawnFanBounds(scale);
+  const { sideH, sideReach } = fanRoom(scale);
   const markFoot = anchors[dir].y + markAt("side", scale).y + passedH;
   const y = Math.max(anchors[dir].y + sideH / 2, markFoot) + (stage === "result" ? Spacing.xxs : gap);
   const left = dir === "left";

@@ -10,7 +10,7 @@ import { pileReachBelow, type CardFrom } from "./flightPose.ts";
 import { actionBtnSize, CHIP_H, drawnDisc, handRowHeadroom, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, SIDE_SECTION_W, seatGap, seatLabelH, seatLabelW } from "./seatLayout.ts";
 import type { FlyDirection, OpponentArrangement, OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
-import { drawnFanBounds } from "./fanGeometry.ts";
+import { fanRoom } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { sideNameInset } from "./table/legibilityRing.ts";
 import { pillAnchorFor, pillAround, scorePillBox, voteTop, type PillAnchor, type PillWords } from "./table/scorePillModel.ts";
@@ -203,7 +203,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     left: sideNameInset("left", anchors.left.x, ring, width),
     right: sideNameInset("right", anchors.right.x, ring, width),
   };
-  const { sideReach, sideH, topW } = drawnFanBounds(scale);
+  const { sideReach, sideH, topW } = fanRoom(scale);
   const pill = pillAnchorFor(frame, width, scale);
   const fansApart = Math.min(anchors.pile.x - (anchors.left.x + sideReach), anchors.right.x - sideReach - anchors.pile.x) - frame.pad;
   const lostW = Math.min(noticeBox("leftTable", scale).width ?? Infinity, 2 * fansApart);

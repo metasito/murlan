@@ -173,15 +173,15 @@ describe("computeTableFrame", () => {
 
   // Numbers, not the formula again: restating the bound passes whatever either
   // term holds, which is how a column twice the prototype's width sat here
-  // unnoticed. Even on the small phone the seats' columns leave the field more
-  // than its share.
-  test("the share caps the field on the smallest phone, inside what the seats' columns leave", () => {
+  // unnoticed. The small phone is where the seats' own columns bind rather than
+  // the share.
+  test("the seats' columns are what caps the field on the smallest phone", () => {
     const noInsets = { top: 0, bottom: 0, left: 0, right: 0 };
     const small = computeTableFrame({ width: 568, height: 320, insets: noInsets, scale: tableScale({ width: 568, height: 320 }) });
     const tableW = 568 - small.tableLeft - small.tableRight;
-    assert.equal(Math.round(tableW), 452);
-    assert.equal(Math.round(small.fieldRoomW), 312);
-    assert.equal(small.fieldRoomW, 568 * 0.55);
+    assert.equal(Math.round(tableW - small.fieldRoomW), 152);
+    assert.ok(small.fieldRoomW < 568 * 0.55, "the share is meant to be the looser of the two bounds here");
+    assert.equal(Math.round(small.fieldRoomW), 300);
   });
 
 });
