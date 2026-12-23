@@ -8,6 +8,7 @@ import React, {
   ReactNode,
 } from "react";
 import { t, translateServerPayload, type ServerPayload } from "@/lib/i18n";
+import { useZoom } from "@/lib/device/orientation";
 import { Reading } from "@/lib/theme";
 
 export type NotificationType =
@@ -107,7 +108,7 @@ export function useBanner(): BannerValue {
 }
 
 /**
- * How far down a visible banner reaches, for a layout that has to make room.
+ * How far down a visible banner reaches in the caller's own points, for a layout that has to make room.
  *
  * Answers 0 rather than throwing when there is no provider: the banner lives
  * inside the provider too, so no provider means no banner, and a shared layout
@@ -115,7 +116,8 @@ export function useBanner(): BannerValue {
  * harness and every component test do exactly that.
  */
 export function useBannerBottom(): number {
-  return useContext(BannerContext)?.bannerBottom ?? 0;
+  const zoom = useZoom();
+  return (useContext(BannerContext)?.bannerBottom ?? 0) / zoom;
 }
 
 type TableValue = {

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Platform, View, StyleSheet, useWindowDimensions, type LayoutChangeEvent } from "react-native";
+import { Platform, View, StyleSheet, useWindowDimensions, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import * as ScreenOrientation from "expo-screen-orientation";
 import type { NativeStackNavigationProp } from "expo-router";
 import { NavigationContext, type ParamListBase } from "expo-router/react-navigation";
@@ -161,7 +161,46 @@ export function OrientationProvider({ children, testID = "orientation-root" }: {
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({ fill: { flex: 1 }, zoomed: { flex: 1, pointerEvents: "box-none" } });
+
+/** The window a menu is designed for at most: past it on both sides, a browser draws the menu larger rather than emptier. Web only: a tablet app is held as near as a phone. */
+const MENU_WINDOW: WindowSize = { width: 1152, height: 720 };
+const MAX_ZOOM = 2;
+
+export function windowZoom({ width, height }: WindowSize): number {
+  if (Platform.OS !== "web") return 1;
+  return Math.min(MAX_ZOOM, Math.max(1, Math.min(width / MENU_WINDOW.width, height / MENU_WINDOW.height)));
+}
+
+const ZoomContext = createContext(1);
+
+/** `zoom` is a browser's, and no React Native type names it. */
+export const zoomed = (zoom: number): ViewStyle | undefined => (zoom === 1 ? undefined : ({ zoom } as ViewStyle));
+
+/** How many of the window's points one point here is drawn over: what a drag measured in the window's is divided by. */
+export const useZoom = (): number => useContext(ZoomContext);
+
+/** Draws what it holds larger in a window past `MENU_WINDOW`, and tells it the window is that much smaller. */
+export function WindowZoom({ children }: { children: ReactNode }) {
+  const window = useOrientedWindow();
+  if (Platform.OS !== "web") return children;
+  const zoom = windowZoom(window);
+  return (
+    <ZoomContext.Provider value={zoom}>
+      <OrientationContext.Provider value={{ width: window.width / zoom, height: window.height / zoom }}>
+        <View style={[styles.zoomed, zoomed(zoom)]}>{children}</View>
+      </OrientationContext.Provider>
+    </ZoomContext.Provider>
+  );
+}
+
+/** Screens that size themselves to the window, or hold a navigator whose screens do. */
+const OWN_SIZE = new Set(["(online)", "game", "replay", "capture", "bench"]);
+
+/** A navigator's `screenLayout`: every menu through `WindowZoom`. */
+export function zoomedScreen({ route, children }: { route: { name: string }; children: ReactNode }) {
+  return OWN_SIZE.has(route.name) ? <>{children}</> : <WindowZoom>{children}</WindowZoom>;
+}
 
 /**
  * The window's own size — the provider's measured value once mounted, the

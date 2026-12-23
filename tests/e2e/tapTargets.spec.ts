@@ -24,7 +24,8 @@ import { NO_SUCH_SCREEN, test, expect } from "./fixtures";
 import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
 import { createRoom, goToOnlineLobby } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
-import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
+import { oneCardFromFinishing, resumeSaved } from "./helpers/offlineSeed";
+import { card } from "../support/game.ts";
 import { settled } from "./helpers/settle";
 import { TABLE, TABLE_DEALING } from "./helpers/selectors";
 import { sweepSizes } from "./helpers/tapTargets";
@@ -32,7 +33,8 @@ import { Reading } from "../../lib/tokens";
 import { it as copy } from "../../locales/it";
 import { USERNAME_MAX } from "../../shared/username";
 
-const SHORT_HAND = 5;
+test.use({ reducedMotion: "reduce" });
+
 const BANNER = '[data-testid="notification-banner"]';
 
 interface Blocked {
@@ -227,6 +229,7 @@ for (const size of SIZES) {
     test.setTimeout(2 * 60_000);
     await page.setViewportSize({ width: size.width, height: size.height });
 
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     const dealLanded = await watchDeal(page);
     await openApp(page, baseURL!);
     await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "match" });
@@ -391,7 +394,7 @@ for (const size of SIZES.filter((s) => s.width > s.height)) {
     test.setTimeout(2 * 60_000);
     await page.setViewportSize({ width: size.width, height: size.height });
 
-    await resumeSaved(page, baseURL!, offlineSave({ seats: 4, hand: SHORT_HAND, length: "single" }));
+    await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 4, length: "single", last: card("5", "hearts") }));
     await settled(page, 2500);
 
     await page.getByRole("button", { name: "Impostazioni" }).click();
@@ -402,10 +405,9 @@ for (const size of SIZES.filter((s) => s.width > s.height)) {
 
   test(`no control is undersized on the result board — ${size.name}`, async ({ page, baseURL }) => {
     test.setTimeout(4 * 60_000);
-    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: size.width, height: size.height });
 
-    await resumeSaved(page, baseURL!, offlineSave({ seats: 4, hand: SHORT_HAND, length: "single" }));
+    await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 4, length: "single", last: card("5", "hearts") }));
     await driveGameToCompletion(page, { isFinished: (p) => p.getByTestId("btn-home").isVisible() });
     await expect(page.getByTestId("btn-new-match")).toBeVisible({ timeout: 15_000 });
     await settled(page, 2500);
@@ -459,9 +461,9 @@ test("every menu screen stays capped at 1920 wide", async ({ page, baseURL }) =>
     // the visible one is the current screen's.
     const content = page.getByTestId("menu-content").locator("visible=true").last();
     await expect(content, where).toBeVisible();
-    const box = await content.boundingBox();
-    expect(box, where).not.toBeNull();
-    expect(box!.width, `${where}: ${box!.width}px wide`).toBeLessThanOrEqual(840);
+    // In the menu's own points: a wide browser window draws them larger (`windowZoom`).
+    const width = await content.evaluate((el) => (el as HTMLElement).offsetWidth);
+    expect(width, `${where}: ${width} points wide`).toBeLessThanOrEqual(840);
   };
 
   await openApp(page, baseURL!);
