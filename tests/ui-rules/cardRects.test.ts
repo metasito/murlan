@@ -106,13 +106,13 @@ test("the hand clamps its pan in one place: the row's shift, every card's rectan
   assert.equal(src.match(/panShown\((panNow|pan\.value|heldPlace\.pan\.value|pan\.get\(\))/g)?.length, 5);
 });
 
-test("a held back's rect is the middle of its drawn corners, its edges' mean lengths and its top edge's turn", () => {
+test("a held back's rect is the middle of its drawn corners, and the span between its opposite edges' middles", () => {
   const back = { corners: [[-10, -20], [10, -20], [12, 0], [-12, 0]] as [number, number][] };
   const [r] = fanBacks(PILE, { backs: [back as never] });
   close(r.cx, PILE.x, "cx");
   close(r.cy, PILE.y - 10, "cy");
   close(r.w, 22, "w");
-  close(r.h, Math.hypot(2, 20), "h");
+  close(r.h, 20, "h");
   close(r.rot, 0, "rot");
 });
 

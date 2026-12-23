@@ -43,7 +43,7 @@ async function sample(page: Page, ms: number, until?: string): Promise<Worst> {
         const ownerOf = (key: string) =>
           (key.startsWith("hand:") && document.querySelector(`[data-testid="hand-card-${key.slice(5)}"]`)) || document.getElementById(`card-${key}`);
         const boxOf = (owner: Element) =>
-          [...owner.querySelectorAll('[data-testid="card-box"], [data-testid="card-box-back"]')].find(shown) as HTMLElement | undefined;
+          (owner.matches('[data-testid="seat-back"]') ? owner : [...owner.querySelectorAll('[data-testid="card-box"], [data-testid="card-box-back"]')].find(shown)) as HTMLElement | undefined;
         const corners = (box: HTMLElement) => {
           const b = box as HTMLElement & { probes?: HTMLElement[] };
           const s = getComputedStyle(b);

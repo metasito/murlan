@@ -52,7 +52,7 @@ function placed(back: HeldBack): ViewStyle {
 }
 
 /** Web: one element per back, its art and every light in its stacked backgrounds, the highlight screened over the rest. */
-function WebBack({ back, art, mirrored, zIndex }: { back: HeldBack; art: string; mirrored: boolean; zIndex: number }) {
+function WebBack({ id, back, art, mirrored, zIndex }: { id: string; back: HeldBack; art: string; mirrored: boolean; zIndex: number }) {
   const s = back.h / UNIT_H;
   const style = {
     ...placed(back),
@@ -65,15 +65,15 @@ function WebBack({ back, art, mirrored, zIndex }: { back: HeldBack; art: string;
     backgroundBlendMode: "screen, normal, normal, normal, normal",
     boxShadow: `${cast(back.h, mirrored)}, ${insetRims(s)}`,
   } as ViewStyle;
-  return <View testID="seat-back" style={style} />;
+  return <View testID="seat-back" nativeID={`card-${id}`} style={style} />;
 }
 
 /** Native: the art, and one overlay carrying the light; React Native's gradients take no image layer. */
-function NativeBack({ back, art, mirrored, zIndex }: { back: HeldBack; art: number; mirrored: boolean; zIndex: number }) {
+function NativeBack({ id, back, art, mirrored, zIndex }: { id: string; back: HeldBack; art: number; mirrored: boolean; zIndex: number }) {
   const s = back.h / UNIT_H;
   const round = { borderRadius: RADIUS * s };
   return (
-    <View testID="seat-back" style={[placed(back), round, { zIndex, backgroundColor: BACK_FILL, boxShadow: cast(back.h, mirrored) }]}>
+    <View testID="seat-back" nativeID={`card-${id}`} style={[placed(back), round, { zIndex, backgroundColor: BACK_FILL, boxShadow: cast(back.h, mirrored) }]}>
       <Image source={art} style={[StyleSheet.absoluteFill, round]} resizeMode="stretch" {...a11yHidden()} />
       <View style={[StyleSheet.absoluteFill, round, { backgroundImage: layers(back.light, s, mirrored).join(", "), boxShadow: insetRims(s) } as ViewStyle]} />
     </View>
@@ -105,7 +105,7 @@ export const HeldHand = memo(function HeldHand({ count, side, scale }: { count: 
         />
       )}
       {fan.backs.map((back, i) =>
-        typeof art === "string" ? <WebBack key={i} back={back} art={art} mirrored={fan.mirrored} zIndex={i} /> : <NativeBack key={i} back={back} art={art} mirrored={fan.mirrored} zIndex={i} />
+        typeof art === "string" ? <WebBack key={i} id={`fan:${side}:${i}`} back={back} art={art} mirrored={fan.mirrored} zIndex={i} /> : <NativeBack key={i} id={`fan:${side}:${i}`} back={back} art={art} mirrored={fan.mirrored} zIndex={i} />
       )}
     </View>
   );
