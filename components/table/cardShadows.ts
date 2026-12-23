@@ -133,12 +133,6 @@ export function shadowCardId(path: ShadowPath, rects: CardRects, felt: Pick<Felt
   return `${path}|${felt.sx},${felt.sy},${felt.s},${midX}|${shadowShape(rects, [key])}`;
 }
 
-/** A hand card's `zIndex` in its row: its index, or lifted past the row's while the exchange marks it giveable, always under the held card. */
-export function handCardZ(i: number, count: number, giveable: boolean | undefined): number {
-  "worklet";
-  return giveable === true ? Math.min(count + i, Layer.held - 1) : i;
-}
-
 const ROLE_RANK: Record<PlayRole, number> = { buried: 0, beaten: 1, top: 2 };
 const SWEPT_Z = Layer.sheet;
 

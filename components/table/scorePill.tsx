@@ -88,6 +88,8 @@ const SHADOW = withAlpha(Colors.shadow, PILL_SHADOW.alpha);
 const GLOW = withAlpha(Colors.goldLit, 0.55);
 const GLOW_BLUR = 18;
 const GAIN_FROM_SCALE = 0.5;
+/** No window's centre line: the open panel has seen its window change. */
+const MOVED = -1;
 const DISC_GLOW = withAlpha(Colors.goldLit, 0.6);
 
 // The mockup's px, multiplied by `anchor.unit`.
@@ -163,13 +165,14 @@ export function ScorePill({
   const boarding = match !== null;
   const boardProgress = useDerivedValue(() => (boarding ? matchBoard(clock.value) : 0));
   const shownOpen = useDerivedValue(() => Math.max(progress.value, roundOpen(clock.value, steps)));
-  // A window that changed since the panel opened measures the chip afresh, so the fit follows it.
+  // A window that changed since the panel opened measures the chip afresh, so the fit follows it, back in the first window too.
   const openedIn = useSharedValue(anchor.centreX);
   const windowAt = anchor.centreX;
   useAnimatedReaction(
     () => ({ up: shownOpen.value > 0 || boardProgress.value > 0, now: liveFit }),
     ({ up, now }) => {
       if (!up) openedIn.set(windowAt);
+      else if (openedIn.value !== windowAt) openedIn.set(MOVED);
       if (!up || openedIn.value !== windowAt) fit.set(now);
     }
   );

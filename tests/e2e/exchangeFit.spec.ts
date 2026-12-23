@@ -18,7 +18,7 @@ import { test, expect } from "./fixtures";
 import { exchangeSave, DEAL_SIZE } from "./helpers/offlineSeed";
 import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens";
-import { HAND_CARDS, TABLE, TABLE_SCREEN } from "./helpers/selectors.ts";
+import { HAND_CARD_BOXES, HAND_CARDS, TABLE, TABLE_SCREEN } from "./helpers/selectors.ts";
 import { atRest } from "./helpers/settle";
 
 // tests/e2e/tableFit.spec.ts's own phone fixtures, which are the windows this
@@ -60,6 +60,19 @@ for (const vp of VIEWPORTS) {
     expect.soft(Math.round(promptBox.y + promptBox.height)).toBeLessThanOrEqual(vp.height);
     expect.soft(Math.round(promptBox.x)).toBeGreaterThanOrEqual(0);
     expect.soft(Math.round(promptBox.x + promptBox.width)).toBeLessThanOrEqual(vp.width);
+
+    const stacking = await page.locator(HAND_CARD_BOXES).evaluateAll((els) =>
+      els
+        .map((el) => {
+          let slot: Element = el;
+          while (slot.parentElement && !els.some((other) => other !== el && slot.parentElement!.contains(other))) slot = slot.parentElement;
+          return { x: el.getBoundingClientRect().left, z: Number(getComputedStyle(slot).zIndex) };
+        })
+        .sort((a, b) => a.x - b.x)
+        .map((card) => card.z)
+    );
+    expect.soft(stacking.length, "the dealt hand and the card received").toBe(DEAL_SIZE[2] + 1);
+    expect.soft(stacking.every((z, i) => i === 0 || z > stacking[i - 1]), `a card hides the next one's index: ${stacking}`).toBe(true);
 
     // At least one card in the fan is giveable, and it is reachable.
     const giveable = page.locator(`${TABLE} button[aria-label]:not([aria-disabled="true"])`);
