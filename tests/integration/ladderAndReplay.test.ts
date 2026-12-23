@@ -169,7 +169,7 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
           assert.notEqual(row.rating, START_RATING, "a finished round must actually move the rating");
           assert.deepEqual(
             over.ratingsAfter[row.user_id],
-            { rating: row.rating, rounds: row.rounds },
+            { rating: row.rating, rounds: row.rounds, matchDelta: row.rating - START_RATING },
             "game:over announces the standing the ladder then writes"
           );
         }
