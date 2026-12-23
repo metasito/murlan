@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -7,6 +7,7 @@ import { Colors, Font, FontSize, Gradient, IconSize, PressedFace, Radius, Shadow
 import type { MatchRating } from "@/lib/game/scorePill";
 import { tn, useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
+import { byTestId, restoreFocus } from "@/lib/focus";
 import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { useVoteTallyCues } from "./useVoteTallyCues";
@@ -23,7 +24,7 @@ export interface MatchWinner {
   draw: boolean;
   /** The sole winner's total, the only score the box carries; the race is the header's. */
   total?: number;
-  /** Online only: what the match did to the viewer's rating, or that the round went unrecorded. */
+  /** Online only: what the match did to the viewer's rating, or why it did nothing. */
   rating?: MatchRating;
   finish?: { place: number; of: number };
 }
@@ -44,6 +45,7 @@ const PX = {
   labelTracking: FontSize.xs * Tracking.caps,
   nameTracking: Tracking.title,
   nameGlow: 14,
+  nameAround: 6,
   btnH: BOARD_PX.btnH,
   btnPadH: BOARD_PX.btnPadH,
   btnBorder: BOARD_PX.btnBorder,
@@ -66,14 +68,19 @@ function finishLine({ finish }: MatchWinner, t: ReturnType<typeof useTranslation
 
 const signed = (delta: number) => (delta < 0 ? `−${-delta}` : `+${delta}`);
 
+const noRatingNote = (rating: Exclude<MatchRating, { delta: number | undefined }>, t: ReturnType<typeof useTranslation>["t"]): string =>
+  "notRecorded" in rating ? t("room.botsUnrecordedNote") : t("matchBoard.notRanked");
+
 function ratingSpoken(rating: MatchRating | undefined, t: ReturnType<typeof useTranslation>["t"]): string[] {
   if (!rating) return [];
-  if ("notRecorded" in rating) return [t("room.botsUnrecordedNote")];
+  if (!("delta" in rating)) return [noRatingNote(rating, t)];
   return [
     t("matchBoard.ratingLabel"),
-    rating.rating === undefined
-      ? signed(rating.delta)
-      : t("matchBoard.ratingSpoken", { delta: signed(rating.delta), rating: rating.rating }),
+    rating.delta === undefined
+      ? `${rating.rating ?? ""}`
+      : rating.rating === undefined
+        ? signed(rating.delta)
+        : t("matchBoard.ratingSpoken", { delta: signed(rating.delta), rating: rating.rating }),
     rating.provisionalLeft ? tn("matchBoard.provisional", rating.provisionalLeft) : "",
   ];
 }
@@ -89,16 +96,18 @@ function MatchRatingSlot({ rating, unit: u }: { rating: MatchRating; unit: numbe
         { width: PX.rating * u, gap: PX.ratingGap * u, marginTop: (PX.ratingAround - PX.between) * u, paddingTop: PX.ratingAround * u },
       ]}
     >
-      {"notRecorded" in rating ? (
-        <TableText style={[styles.label, small]}>{t("room.botsUnrecordedNote")}</TableText>
+      {!("delta" in rating) ? (
+        <TableText style={[styles.label, small]}>{noRatingNote(rating, t)}</TableText>
       ) : (
         <>
           <TableText style={[styles.label, small]}>{t("matchBoard.ratingLabel")}</TableText>
           <TableText testID="match-rating" style={[styles.ratingLine, { fontSize: tableFontSize(FontSize.md, u) }]}>
-            <TableText testID="match-rating-delta" style={rating.delta < 0 ? styles.ratingLoss : styles.ratingGain}>
-              {signed(rating.delta)}
-            </TableText>
-            {rating.rating === undefined ? null : ` → ${rating.rating}`}
+            {rating.delta === undefined ? null : (
+              <TableText testID="match-rating-delta" style={rating.delta < 0 ? styles.ratingLoss : styles.ratingGain}>
+                {signed(rating.delta)}
+              </TableText>
+            )}
+            {rating.rating === undefined ? null : `${rating.delta === undefined ? "" : " → "}${rating.rating}`}
           </TableText>
           {rating.provisionalLeft ? (
             <TableText style={[styles.label, small]}>{tn("matchBoard.provisional", rating.provisionalLeft)}</TableText>
@@ -125,13 +134,14 @@ const NAME_SLOT = "\u0001";
 /** "Besnik wins": the name gives way to an ellipsis, the words around it never do. */
 function WinnerLine({ name, unit: u }: { name: string; unit: number }) {
   const { t } = useTranslation();
-  const [before, after] = winsText(t, NAME_SLOT).split(NAME_SLOT);
+  // A run's own edge space is dropped on web; a no-break one is drawn.
+  const [before, after] = winsText(t, NAME_SLOT).replace(/ /g, "\u00A0").split(NAME_SLOT);
   const text = { fontSize: tableFontSize(FontSize.lg, u), letterSpacing: PX.nameTracking * u };
   return (
-    <View testID="match-winner-name" style={styles.winnerLine}>
-      {before ? <TableText style={[styles.name, text]}>{before}</TableText> : null}
+    <View testID="match-winner-name" style={[styles.winnerLine, { paddingHorizontal: PX.nameAround * u }]}>
+      {before ? <TableText style={[styles.name, styles.winsWord, text]}>{before}</TableText> : null}
       <TableText numberOfLines={1} style={[styles.name, styles.winnerName, text]}>{name}</TableText>
-      {after ? <TableText style={[styles.name, text]}>{after}</TableText> : null}
+      {after ? <TableText style={[styles.name, styles.winsWord, text]}>{after}</TableText> : null}
     </View>
   );
 }
@@ -187,16 +197,22 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
   );
 }
 
+const HOME = "btn-home";
+
 export function MatchBoardButtons({ actions, unit: u, live }: { actions: MatchBoardActions; unit: number; live: boolean }) {
   const { t } = useTranslation();
   const tally = actions.again?.tally;
   useVoteTallyCues(tally);
+  const first = actions.again?.testID ?? HOME;
+  useEffect(() => {
+    if (live) restoreFocus([byTestId(first), byTestId(HOME)]);
+  }, [live, first]);
   const waiting = tally?.voted
     ? t("roundOverOverlay.nextRoundWaiting", { count: tally.votes, total: tally.total })
     : null;
   return (
     <View style={[styles.actions, { width: PX.actionsW * u, gap: PX.btnGap * u }]} pointerEvents={live ? "box-none" : "none"}>
-      <BoardButton testID="btn-home" label={t("result.home")} onPress={actions.onHome} unit={u} live={live} />
+      <BoardButton testID={HOME} label={t("result.home")} onPress={actions.onHome} unit={u} live={live} />
       {actions.again ? (
         <BoardButton
           primary
@@ -308,6 +324,7 @@ const styles = StyleSheet.create({
   label: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted, textAlign: "center" },
   winnerLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", maxWidth: "100%" },
   winnerName: { flexShrink: 1 },
+  winsWord: { flexShrink: 0 },
   name: { fontFamily: Font.rajdhaniBold, color: Colors.text, textAlign: "center" },
   nameMine: { color: Colors.goldLit, textShadowColor: withAlpha(Colors.goldLit, 0.5) },
   rating: { alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.goldSoft },

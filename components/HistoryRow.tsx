@@ -20,7 +20,7 @@ import type { RoundHistoryDto } from "@/shared/http";
  */
 export const LIST_ROW_MIN_H = 56;
 /** The leading mark of a list row — an avatar's or a placing's — so names start on one line. */
-export const LIST_ROW_LEAD = 36;
+const LIST_ROW_LEAD = 36;
 
 export function ListDivider() {
   return <View style={styles.divider} {...a11yHidden()} />;
@@ -59,7 +59,7 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
         <Text style={[styles.posBadgeText, won && styles.posBadgeTextWinner]}>{posText}</Text>
       </View>
       <View style={styles.rowInfo} {...a11yHidden()}>
-        <Text style={styles.rowName} numberOfLines={1}>{modeText}</Text>
+        <Text testID="history-mode" style={styles.rowName}>{modeText}</Text>
         <Text style={styles.rowSub} numberOfLines={1}>
           {withText === "" ? playersText : `${playersText} · ${withText}`}
         </Text>
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     minHeight: LIST_ROW_MIN_H,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.xs,
-    gap: Spacing.cosy,
+    gap: Spacing.sm,
     borderRadius: Radius.md,
   },
   rowPressed: { backgroundColor: Highlight.soft },

@@ -11,7 +11,10 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { MPEGDecoder } from "mpg123-decoder";
+import { PLAYING_OUT_THINK_MS } from "../../lib/game/turnSchedule.ts";
 import { moduleEdges } from "../helpers/moduleEdges.ts";
+import { MAX_HIT_LEAD_S, effectOf, rawLead } from "../../lib/device/audioShared.ts";
+import { LANDING_PULSES } from "../../lib/device/moments.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const soundsDir = path.join(repoRoot, "assets", "sounds");
@@ -32,6 +35,12 @@ interface Decoded {
   seconds: number;
   peak: number;
   lufs: number;
+  /** From the first audible sample to the hit, as the engine measures it. */
+  hitLead: number;
+  /** The same before the cutoff that sorts a hit from a swell. */
+  rawHitLead: number;
+  hit: number;
+  pcm: Float32Array;
   /** Last moment the signal is still above SILENCE_FLOOR_DB of its own peak. */
   soundEndsAt: number;
 }
@@ -86,7 +95,14 @@ async function decodeMp3(file: string): Promise<Decoded> {
     for (let i = start; i < stop; i++) sum += square[i];
     if (Math.sqrt(sum / (stop - start)) > floor) soundEnd = stop;
   }
+  const buffer = { duration: n / result.sampleRate, sampleRate: result.sampleRate, getChannelData: () => pcm };
+  const { onset, hit } = effectOf(buffer);
+  const raw = rawLead(buffer);
   return {
+    hitLead: hit - onset,
+    rawHitLead: raw.hit - raw.onset,
+    hit,
+    pcm,
     soundEndsAt: soundEnd / result.sampleRate,
     sampleRate: result.sampleRate,
     samples: n,
@@ -192,6 +208,24 @@ const WINDOW_SECONDS = 0.01;
 // 0.060-0.088s across the effect files.
 const MAX_TRAILING_SILENCE = 0.11;
 
+/** Where the low end comes in to stay: the slam's four cards have none that lasts 50 ms. */
+function boomStart(pcm: Float32Array, sampleRate: number): number {
+  const k = 1 - Math.exp((-2 * Math.PI * 150) / sampleRate);
+  const win = Math.round(WINDOW_SECONDS * sampleRate);
+  const rms: number[] = [];
+  let low = 0;
+  for (let start = 0; start + win <= pcm.length; start += win) {
+    let sum = 0;
+    for (let i = start; i < start + win; i++) {
+      low += k * (pcm[i] - low);
+      sum += low * low;
+    }
+    rms.push(Math.sqrt(sum / win));
+  }
+  const floor = Math.max(...rms) / 5;
+  return rms.findIndex((_, i) => i + 5 <= rms.length && rms.slice(i, i + 5).every((v) => v > floor)) * WINDOW_SECONDS;
+}
+
 describe("sound assets", () => {
   test("lib/device/soundAssets.ts requires exactly the files that exist on disk", () => {
     const required = requiredFiles().sort();
@@ -237,6 +271,30 @@ describe("sound assets", () => {
     }
   });
 
+  test("a landing is timed by its slap, past the slide, and a shuffle or an exchange by its onset", async () => {
+    const leads: Record<string, number> = { "play.mp3": 0.061, "combo.mp3": 0.044, "bomb.mp3": 0.059, "deal.mp3": 0, "exchange.mp3": 0 };
+    for (const [file, lead] of Object.entries(leads)) {
+      const { hitLead } = await readMp3(file);
+      assert.ok(Math.abs(hitLead - lead) <= 0.005, `${file} hits ${(hitLead * 1000).toFixed(0)} ms after its onset, expected ${lead * 1000}`);
+    }
+  });
+
+  // A lead on the cutoff would be a hit at one device's sample rate and a swell at another's.
+  test("no file's lead is within 5 ms of the cutoff between a hit and a swell", async () => {
+    for (const file of requiredFiles()) {
+      const { rawHitLead } = await readMp3(file);
+      assert.ok(Math.abs(rawHitLead - MAX_HIT_LEAD_S) > 0.005, `${file} takes ${(rawHitLead * 1000).toFixed(1)} ms to its hit, on the ${MAX_HIT_LEAD_S * 1000} ms cutoff`);
+    }
+  });
+
+  test("the bomb's heavy pulse falls on its boom, as heard after the slam", async () => {
+    const { pcm, hit, sampleRate } = await readMp3("bomb.mp3");
+    const boom = boomStart(pcm, sampleRate);
+    const heavy = LANDING_PULSES.bomb.find((p) => p.strength === "heavy")!.offsetMs;
+    assert.ok(boom > 0.15, `no boom found after the slam: ${boom}`);
+    assert.ok(Math.abs(heavy - (boom - hit) * 1000) <= 15, `heavy at ${heavy} ms, the boom at ${((boom - hit) * 1000).toFixed(0)} ms after the slam`);
+  });
+
   test("a trick won sits under the round won", async () => {
     const trick = await readMp3("trick_win.mp3");
     const round = await readMp3("round_won.mp3");
@@ -244,6 +302,11 @@ describe("sound assets", () => {
       trick.lufs < round.lufs,
       `trick_win at ${trick.lufs.toFixed(1)} LUFS is not under round_won at ${round.lufs.toFixed(1)}`
     );
+  });
+
+  test("a trick won is heard out before its winner leads, bots playing a round out at the quick pace", async () => {
+    const { seconds } = await readMp3("trick_win.mp3");
+    assert.ok(seconds * 1000 < PLAYING_OUT_THINK_MS.trickClosed, `trick_win runs ${seconds.toFixed(3)}s, past the lead ${PLAYING_OUT_THINK_MS.trickClosed} ms after it`);
   });
 
   test("a drawn round's sting sits well under both verdicts (D6)", async () => {

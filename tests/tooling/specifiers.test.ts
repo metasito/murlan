@@ -35,6 +35,7 @@ const ALLOWED: { file: string; text: string; sites: number; why: string }[] = [
   { file: "tests/helpers/timeoutHeadroomReporter.mjs", text: 'startsWith(".")', sites: 1, why: "relative-only by design: it lifts a snippet's relative imports into a one-off node script, where a mapped path would not resolve" },
   { file: "tools/ci/target-freeze.mjs", text: "the pattern /(?:from|import)\\s*[\"'](\\.[^\"']+)[\"']/g", sites: 1, why: "relative-only by design: it copies the head's own relative imports into a sandbox, and node in the sandbox maps no alias" },
   { file: "tests/tooling/libGameBoundary.test.ts", text: 'startsWith(".")', sites: 1, why: "relative-only by design: the server runs under node's type stripping, which maps no alias, so a mapped import is an offender" },
+  { file: "scripts/assemble-server.mjs", text: String.raw`the pattern /createRequire\(import\.meta\.url\)\.resolve\("([^"]+)"\)/g`, sites: 1, why: "package-only by design: it reads esbuild's output, where every import is already in the metafile and only a resolve by name is left as text" },
 ];
 const PREFIXES: string[] = ALIASES.map(([prefix]) => prefix);
 const QUOTE = String.raw`(?:\[["']+\]|["'])`;

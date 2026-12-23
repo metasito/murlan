@@ -10,13 +10,15 @@ import { buildSeatRoster } from "./onlineGameLogic.ts";
 import { fromEnvelope, newTable } from "./tableState.ts";
 import { handleSeatRelease, retireRoomInvites, roomStatePayload, teamsSizeRefusal } from "../socket/socketTable.ts";
 import { dealRound } from "./dealRound.ts";
+import { ladderTermsOf } from "./ladderTerms.ts";
+import { emitEndMatchVoteState } from "./tableBroadcasts.ts";
 import type { TableAction } from "./tableActions.ts";
 import type { RehydrateOutcome } from "./tableRouter.ts";
 import { dealIfSeatLeftGateClosed, nextDealTallyStands, voteForNextDeal } from "./tableVotes.ts";
-import { beginDeal, endDeal, isDealing, matchStillPlayed } from "./matchLedger.ts";
+import { beginDeal, endDeal, isDealing, matchStillPlayed, settleLadder } from "./matchLedger.ts";
 import { armSeatGrace } from "./tableHandlers.ts";
 import { claimRoom, enterTable, ownsRoom, releaseRoom } from "./gameOwnership.ts";
-import { inFlight } from "./tableRouter.ts";
+import { inFlight, takingOver } from "./tableRouter.ts";
 import { track } from "../shared/inFlight.ts";
 import { tableTakeovers } from "../shared/metrics.ts";
 
@@ -79,6 +81,8 @@ export async function rehydrateGame(
     await settleRoundResults(rt, game);
   }
   activeGames.set(roomId, game);
+  // The last owner may have died between a vote changing here and the room hearing of it.
+  emitEndMatchVoteState(rt.out.room(roomId), game);
   tableTakeovers.inc();
   logger.info({ roomId }, "Took over a table from active_games");
   if (game.gameState.roundOver) {
@@ -210,9 +214,11 @@ export async function startMatchAction(
     activeGames.set(roomId, newGame);
     // Awaited: until a dealt-in player has left `spectators` on every instance,
     // the table they watched keeps sending its state to their user room.
-    await Promise.all(Object.values(playerMap).map((uid) => stopSpectatingEverywhere(rt, uid))).catch(
-      (err: unknown) => logger.warn({ err, roomId }, "Failed to stop a dealt-in player spectating")
+    await Promise.all(Object.values(playerMap).map((uid) => stopSpectatingEverywhere(rt, uid))).catch((err: unknown) =>
+      logger.warn({ err, roomId }, "Failed to stop a dealt-in player spectating")
     );
+    // Last: a seat that goes to a bot during any wait before the deal must be seen.
+    settleLadder(newGame, await ladderTermsOf(rt, closed.room, newGame));
 
     // The room hears that it started, before anyone is sent their cards.
     // `game:state` is addressed to one player and carries both facts at once —
@@ -221,7 +227,7 @@ export async function startMatchAction(
     // once a `room:state` says `in_progress`, and without it `game:rejoin` has
     // nothing to ask about. This is a room broadcast, so it does not depend on
     // resolving any one player.
-    rt.out.room(roomId).emit("room:state", await roomStatePayload(closed.room, players));
+    rt.out.room(roomId).emit("room:state", await roomStatePayload(closed.room, players, newGame));
 
     await dealRound(rt, newGame, newGame.gameState);
     logger.info(
@@ -250,7 +256,7 @@ export async function resumeOrphanedTables(rt: TableRuntime): Promise<boolean> {
   if (isShuttingDown()) return true;
   const rows = await rt.store.games.listResumable();
   for (const row of rows) {
-    if (!row.pending || activeGames.has(row.roomId) || ownsRoom(row.roomId) || inFlight.has(row.roomId)) continue;
+    if (!row.pending || activeGames.has(row.roomId) || ownsRoom(row.roomId) || takingOver(row.roomId)) continue;
     if (isShuttingDown()) return true;
     await settleOrphanedResults(rt, row.roomId);
   }

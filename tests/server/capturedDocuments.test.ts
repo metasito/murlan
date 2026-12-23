@@ -62,7 +62,7 @@ describe("a row this revision writes", () => {
     seq: 0,
     seats: { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] },
   };
-  const matchFallbacks = { playerMap: {}, roundsPlayed: 0, endedByVote: false, rematchVotes: [] };
+  const matchFallbacks = { playerMap: {}, roundsPlayed: 0, endedByVote: false, rematchVotes: [], ladder: null };
   const rows = {
     "absent": {
       ...without(row, ...Object.keys(fallbacks)),
@@ -71,12 +71,12 @@ describe("a row this revision writes", () => {
     "malformed": {
       ...row,
       moveLog: "x", replayOpening: 5, pendingResults: "x", seq: -1, seats: 3,
-      match: { ...row.match, playerMap: 4, roundsPlayed: "x", endedByVote: 1, rematchVotes: "x" },
+      match: { ...row.match, playerMap: 4, roundsPlayed: "x", endedByVote: 1, rematchVotes: "x", ladder: { friends: [["ana"]] } },
     },
     "null": {
       ...row,
       moveLog: null, replayOpening: null, pendingResults: null, seq: null, seats: null,
-      match: { ...row.match, playerMap: null, roundsPlayed: null, endedByVote: null, rematchVotes: null },
+      match: { ...row.match, playerMap: null, roundsPlayed: null, endedByVote: null, rematchVotes: null, ladder: null },
     },
   };
   for (const [name, doc] of Object.entries(rows)) {

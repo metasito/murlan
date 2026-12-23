@@ -4,10 +4,14 @@
 // table as traffic from somewhere else.
 import type { GameSocket as Socket } from "./socketTypes.ts";
 import type { TableRuntime } from "../game/tableRuntime.ts";
-import { socketRoomMap, spectatorRoomMap, userRoom } from "../game/gameRoom.ts";
+import { isShuttingDown, socketRoomMap, spectatorRoomMap, userRoom } from "../game/gameRoom.ts";
+import { roomStore } from "../store/roomStore.ts";
+import { armLobbyGrace } from "./socketTable.ts";
 import { logger } from "../shared/logger.ts";
+import type { Outcome } from "../shared/refusal.ts";
 import { seatPresence, unseatPresence } from "../store/presence.ts";
 import { track } from "../shared/inFlight.ts";
+import { countRejoin } from "../shared/metrics.ts";
 
 export async function stopSpectating(rt: TableRuntime, socket: Socket, userId: string): Promise<void> {
   const roomId = spectatorRoomMap.get(socket.id);
@@ -17,19 +21,72 @@ export async function stopSpectating(rt: TableRuntime, socket: Socket, userId: s
   await rt.route({ kind: "unspectate", roomId, userId });
 }
 
+/**
+ * Resolves false when the socket closed before the seat reached it. Its disconnect has run by then
+ * and found no room, so the seat is dropped here, under the grace that disconnect would have armed.
+ */
 export async function seatSocket(
   rt: TableRuntime,
   socket: Socket,
   userId: string,
   roomId: string
-): Promise<void> {
+): Promise<boolean> {
+  if (socket.disconnected) {
+    await seatDropped(rt, roomId, userId, socket.handshake.issued);
+    return false;
+  }
   // Left before joining: a watcher sitting down at the table it watched would
   // otherwise leave the room it has just joined.
   const unspectated = stopSpectating(rt, socket, userId);
+  const before = socketRoomMap.get(socket.id);
+  if (before !== undefined && before !== roomId) socket.leave(before);
   socket.join(roomId);
   socketRoomMap.set(socket.id, roomId);
   seatPresence(socket.id, roomId);
   await unspectated;
+  return true;
+}
+
+/** Back to a seat at a table already dealt, held still or given up in this match: the table decides whose it is. */
+export async function takeSeatBack(rt: TableRuntime, socket: Socket, userId: string, roomId: string): Promise<Outcome> {
+  const seated = socketRoomMap.get(socket.id) === roomId;
+  const outcome = await rt.route({ kind: "rejoin", roomId, userId, connectedAt: socket.handshake.issued, seated });
+  // Only once the table has accepted them: a socket joined to a room it
+  // holds no seat at would receive every broadcast for that table.
+  if (outcome.ok) {
+    countRejoin("OK");
+    await seatSocket(rt, socket, userId, roomId);
+  }
+  return outcome;
+}
+
+/**
+ * A seated socket is gone, or may be: seen by its own instance's disconnect, or by the sweep of an
+ * instance whose liveness lapsed, dead or only stalled. The seat is held under the grace its
+ * table's state calls for, whose expiry asks the cluster again. `connectedAt` is the handshake on
+ * the socket's own clock, or from a sweep the store's stamp of its connect: `seatLostAction`
+ * orders it against a rejoin's handshake across that skew, as it does between instances.
+ */
+export async function seatDropped(rt: TableRuntime, roomId: string, userId: string, connectedAt: number | undefined): Promise<void> {
+  // Whether this is a round in progress, a finished table or a waiting
+  // lobby is a question about the game, which lives in one instance's
+  // memory — and not necessarily this one. Reading `activeGames` here
+  // read every table held elsewhere as a lobby and released the seat.
+  // A lobby has no game anywhere, so a process on its way out need not
+  // spend its last seconds asking.
+  const lobby = isShuttingDown() && (await roomStore.getRoomById(roomId))?.status === "waiting";
+  const seat = lobby ? { ok: false, code: "NO_LIVE_GAME" } : await rt.route({ kind: "seatLost", roomId, userId, connectedAt });
+  // Only "no game anywhere" is a lobby. `NOT_SEATED` is the owner
+  // saying the table is live and this account holds no seat at it, and
+  // `TABLE_UNREACHABLE` is nobody having answered — releasing a seat on
+  // either would be acting on a question that was never answered.
+  if (seat.code !== "NO_LIVE_GAME") return;
+
+  // No instance holds a game for this room. Nobody is mid-turn, but the
+  // seat is still theirs: releasing it on the disconnect itself made a
+  // two-second hiccup cost a player their place in a room they were
+  // waiting in.
+  await armLobbyGrace(rt, roomId, userId);
 }
 
 /** The room the socket was seated in, which it no longer is. */

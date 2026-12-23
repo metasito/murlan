@@ -34,7 +34,7 @@ export const KEY_BORDER = 1;
 /** A comfortable thumb, in physical points — never `48 * scale`. */
 export const ACTION_BTN_FLOOR = 48;
 /** The least air under PASSA and GIOCA, in physical points: on a phone with no bottom inset they would sit on the glass. */
-export const KEY_EDGE_FLOOR = Spacing.sm;
+const KEY_EDGE_FLOOR = Spacing.sm;
 /** How far above the window's foot the keys stand: the safe line, or the floor where the device reports none. */
 export function keyFoot(bottomPad: number): number {
   return Math.max(bottomPad, KEY_EDGE_FLOOR);
@@ -146,9 +146,9 @@ export function exchangeArrivalRise(
 
 /**
  * The hand's share. The span the hand fills and then compresses inside, so it
- * is the same width whether the player holds five cards or eighteen. Only
- * the finger floor (`MIN_READABLE_STEP`, components/handLayout.ts) can push a
- * hand past it, and past `handAvailW` the row scrolls.
+ * is the same width whether the player holds five cards or eighteen. A hand
+ * whose step would fall under a finger's width reaches past it, up to
+ * `handAvailW` (`computeHandLayout`, components/handLayout.ts).
  */
 export const HAND_WIDTH_SHARE = 0.56;
 /**
@@ -244,8 +244,8 @@ export const SEAT_NAME_LINE = 17;
  * marks are the shorter `.passo`: shrinking it would lift the top ring, which
  * the mockup specs measure.
  */
-export const SEAT_LABEL_GAP = Spacing.xxs;
-export const SEAT_LABEL_PAD = Spacing.xs;
+const SEAT_LABEL_GAP = Spacing.xxs;
+const SEAT_LABEL_PAD = Spacing.xs;
 export function seatLabelH(scale: number): number {
   return (SEAT_NAME_LINE + SEAT_LABEL_GAP + SEAT_LABEL_PAD) * scale + CHIP_H(scale);
 }

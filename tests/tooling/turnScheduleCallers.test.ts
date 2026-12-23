@@ -18,6 +18,7 @@ const READERS: Record<string, string[]> = {
   BOT_THINK_MS: [at("server", "game", "gameTimers.ts")],
   offlineTurnSeconds: [at("components", "TurnClockRow.tsx"), at("context", "offlineDriver.ts")],
   OFFLINE_CLOCKS: [at("components", "TurnClockRow.tsx")],
+  playingOut: [at("context", "offlineDriver.ts")],
   isOfflineClock: [at("context", "SettingsContext.tsx")],
   longestTurnSeconds: [at("components", "table", "lampRig.ts")],
 };

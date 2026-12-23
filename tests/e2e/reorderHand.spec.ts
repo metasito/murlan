@@ -137,9 +137,9 @@ test.describe("arranging your own hand", () => {
 
   // WCAG 2.5.7's alternative, on the surface where it is the *only* one.
   // `accessibilityActions` is the native half and react-native-web forwards it
-  // nowhere, so on web the arrow keys are the whole of it — and a drag with no
+  // nowhere, so on web Shift with an arrow key is the whole of it — and a drag with no
   // single-pointer equivalent fails the criterion outright.
-  test("arrow keys move the focused card, with no drag at all", async ({ page, baseURL }) => {
+  test("Shift with an arrow key moves the focused card, with no drag at all", async ({ page, baseURL }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(VIEWPORT);
     await openSeededGame(page, baseURL!, 2);
@@ -151,14 +151,14 @@ test.describe("arranging your own hand", () => {
 
     const target = before[0].label;
     await page.locator(`${HAND_CARDS}[aria-label="${target}"]`).focus();
-    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Shift+ArrowRight");
     await rowAtRest(page, before.length);
 
     const after = labels(await handRow(page));
     expect(after, "a card was lost or duplicated").toHaveLength(before.length);
     expect(
       after.indexOf(target),
-      `ArrowRight on ${target} left the hand as ${after.join(", ")} — on web this is the only ` +
+      `Shift+ArrowRight on ${target} left the hand as ${after.join(", ")} — on web this is the only ` +
         "way to arrange a hand without dragging"
     ).toBe(1);
   });

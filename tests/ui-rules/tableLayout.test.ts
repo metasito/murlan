@@ -23,7 +23,7 @@ import {
 import { readExchangeLegs } from "../../components/table/exchangeModel.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { sideSlotHeight, topBandHeight } from "../../components/tableFrame.ts";
-import { noticeBox } from "../../components/table/noticeModel.ts";
+import { noticeBox, tableNoteKind } from "../../components/table/noticeModel.ts";
 import { transportPlan, MIN_SCRUB_W } from "../../components/replayDock.ts";
 import { pileSlots } from "../../components/flightPose.ts";
 import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
@@ -495,4 +495,23 @@ describe("the middle band, the hand zone and the hand window", () => {
     }
     assert.ok(scrolled > 0, "some table scrolls its widest hand");
   });
+});
+
+test("at every table, a note at the round's result has room for its own height between the side fans and the result", () => {
+  let tables = 0;
+  for (const { width, height } of WINDOWS)
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = tableLayout({ width, height, insets });
+      const { y, h } = l.noteRoom.result;
+      const at = `${width}x${height} ${name}`;
+      const kind = tableNoteKind(h, l.scale);
+      const box = noticeBox(kind, l.scale);
+      const lines = kind === "tableNote" ? 1 + box.lines : 1;
+      const drawn = 2 * box.padY + lines * (box.lineHeight ?? box.fontSize);
+      assert.ok(drawn <= h, `${at}: a ${kind} ${drawn} high in ${h}`);
+      assert.ok(y >= l.anchors.left.y + drawnFanBounds(l.scale).sideH / 2 - 0.01, `${at}: the note's room starts over a side fan`);
+      assert.ok(y + h <= l.result.y + 0.01, `${at}: the note's room runs into the result`);
+      tables++;
+    }
+  assert.ok(tables > 20);
 });

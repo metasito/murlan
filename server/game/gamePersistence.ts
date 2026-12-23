@@ -25,6 +25,7 @@ import {
   visibleExchangePhase,
   markExchangeSettled,
 } from "./onlineGameLogic.ts";
+import { emitEndMatchVoteState } from "./tableBroadcasts.ts";
 import { toEnvelope } from "./tableState.ts";
 import type { GameState, Card } from "../../lib/game/gameEngine.ts";
 import { turnOf } from "../../lib/game/moves.ts";
@@ -209,7 +210,7 @@ async function applyPending(store: TableStore, roomId: string, game: OnlineGameS
  * the round may have moved on, and re-sending the older state would rewind the
  * player's table rather than repair it.
  */
-export function sendGameStateTo(rt: TableRuntime, uid: string, game: OnlineGameState) {
+export function sendGameStateTo(rt: TableRuntime, uid: string, game: OnlineGameState, asking?: { asked: boolean }) {
   rt.out.state(uid, (retrying) => {
     // A retry for a table that has since ended has nothing to say. `game` is
     // still in scope, but it holds the state as it was, which is exactly what
@@ -221,7 +222,7 @@ export function sendGameStateTo(rt: TableRuntime, uid: string, game: OnlineGameS
       ...sanitizeStateForPlayer(live.gameState, uid, live.playerMap, live.turnDeadlineMs, live.vacatedSeats),
       ...tableOrderOf(live),
     };
-  });
+  }, asking);
 }
 
 /** Where the table's order stands: the last `seq` a state was built under, in this owner's epoch. */
@@ -245,6 +246,10 @@ export function serveState(rt: TableRuntime, game: OnlineGameState): void {
   const at = now();
   markExchangeSettled(game.gameState.exchangePhase, at);
   if (game.gameState.lastMove.kind === "deal") game.gameState.dealtAt ??= at;
+  // With every state, never by the caller that emptied it: the seat ledger clears it on any change of
+  // roster, on a deal and on the match's end. A seat gone between rounds publishes nothing, and the
+  // tally waits for the deal: no client offers the vote until then.
+  emitEndMatchVoteState(rt.out.room(game.roomId), game);
   // Spectators go through the same sanitiser. seatOfUser returns null for
   // a userId that holds no seat, and every hand is blanked on that basis, so a
   // spectator cannot be sent a card without the seated path breaking first.

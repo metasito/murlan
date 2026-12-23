@@ -19,10 +19,25 @@ describe("every moment maps", () => {
   test("your single card lands light, any combo of yours medium, with the matching sound and no haptic in the cue", () => {
     assert.deepEqual(cueFor(land(1, false, true)), { sound: "play", bus: "sfx", haptics: [] });
     for (const cards of [2, 3, 5]) {
-      assert.deepEqual(cueFor(land(cards, false, true)), { sound: "combo", bus: "sfx", haptics: [] });
+      const { gain, ...cue } = cueFor(land(cards, false, true));
+      assert.deepEqual(cue, { sound: "combo", bus: "sfx", haptics: [] });
+      assert.ok(gain! > 0 && gain! <= 1);
     }
     assert.deepEqual(LANDING_PULSES.play, [{ strength: "light", offsetMs: 0 }]);
     assert.deepEqual(LANDING_PULSES.combo, [{ strength: "medium", offsetMs: 0 }]);
+  });
+
+  test("a combo lands louder the more cards it has, from 0.85 for a pair to full at five", () => {
+    const gains = [2, 3, 4, 5, 8].map((cards) => cueFor(land(cards, false, true)).gain!);
+    assert.deepEqual(gains.map((g) => Math.round(g * 100)), [85, 90, 95, 100, 100]);
+    assert.equal(mix([land(2, false, true)], 0, []).sound?.gain, gains[0]);
+  });
+
+  test("a deal's end reaches the engine, and a withdrawn going-out takes its card with it", () => {
+    assert.equal(mix([{ kind: "deal", endsAt: 900 }], 0, []).sound?.endsAt, 900);
+    const waiting = mix([{ ...land(1, false, true), goingOut: true } as Moment], 1000, [], 700);
+    assert.deepEqual(waiting.sound, { id: "goingOut", bus: "sfx", gain: undefined, under: "goingOutCard", endsAt: undefined });
+    assert.deepEqual(mix([{ kind: "trickWon", mine: true }], 1050, waiting.played, 700).withdrawn, ["goingOut", "goingOutCard"]);
   });
 
   test("someone else's cards land silent in the hand", () => {
@@ -38,13 +53,13 @@ describe("every moment maps", () => {
     }
   });
 
-  test("a bomb from any seat is a sting, rigid on impact, heavy at 256 ms, light at 416 ms", () => {
+  test("a bomb from any seat is a sting, rigid on impact, heavy at 194 ms, light at 354 ms", () => {
     for (const mine of [true, false]) {
       assert.deepEqual(cueFor(land(4, true, mine)), { sound: "bomb", bus: "sting", haptics: [] });
       assert.deepEqual(landingPulsesFor({ cards: 4, bomb: true, mine }), [
         { strength: "rigid", offsetMs: 0 },
-        { strength: "heavy", offsetMs: 256 },
-        { strength: "light", offsetMs: 416 },
+        { strength: "heavy", offsetMs: 194 },
+        { strength: "light", offsetMs: 354 },
       ]);
     }
   });
@@ -52,7 +67,7 @@ describe("every moment maps", () => {
   test("a hand emptied mid-round has its own sound from any seat, and its own two pulses in the viewer's", () => {
     for (const cards of [1, 3]) {
       for (const mine of [true, false]) {
-        assert.deepEqual(cueFor({ ...land(cards, false, mine), goingOut: true } as Moment), { sound: "goingOut", bus: "sfx", haptics: [] });
+        assert.deepEqual(cueFor({ ...land(cards, false, mine), goingOut: true } as Moment), { sound: "goingOut", under: "goingOutCard", bus: "sfx", haptics: [] });
       }
       assert.deepEqual(landingPulsesFor({ cards, bomb: false, mine: true, goingOut: true }), [
         { strength: "medium", offsetMs: 0 },
@@ -119,6 +134,7 @@ describe("every moment maps", () => {
 
   test("the clock running out is felt as well as heard, and never as the auto-pass's warn", () => {
     assert.deepEqual(cueFor({ kind: "clockRunningOut" }), { sound: "clockRunningOut", bus: "sfx", haptics: [tapAt("medium")] });
+    assert.deepEqual(cueFor({ kind: "clockRunningOut", leadMs: 2400 }).haptics, [tapAt("medium", -2400)]);
   });
 });
 

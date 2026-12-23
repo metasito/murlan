@@ -20,6 +20,7 @@ import { befriend } from "../helpers/friends.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { db } from "../../server/store/db.ts";
 import { sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 
 
 describe("room visibility", { skip: hasDatabase() ? false : skipMessage() }, () => {
@@ -108,7 +109,7 @@ describe("room visibility", { skip: hasDatabase() ? false : skipMessage() }, () 
     host.socket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 3 });
     const privateRoom = await made;
     const ids: string[] = [];
-    for await (const id of roomStore.findQuickMatchCandidates({ userId: "nobody", gameMode: "free_for_all", maxPlayers: 3 })) {
+    for await (const id of roomStore.findQuickMatchCandidates({ userId: randomUUID(), gameMode: "free_for_all", maxPlayers: 3 })) {
       ids.push(id);
     }
 
@@ -142,7 +143,7 @@ describe("room visibility", { skip: hasDatabase() ? false : skipMessage() }, () 
     host.socket.emit("room:start");
     await started;
     const open: string[] = [];
-    for await (const id of roomStore.findQuickMatchCandidates({ userId: "nobody", gameMode: "free_for_all", maxPlayers: 2 })) {
+    for await (const id of roomStore.findQuickMatchCandidates({ userId: randomUUID(), gameMode: "free_for_all", maxPlayers: 2 })) {
       open.push(id);
     }
     assert.ok(

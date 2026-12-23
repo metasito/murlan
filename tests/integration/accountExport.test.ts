@@ -42,12 +42,12 @@ describe("a player's data export", { skip: hasDatabase() ? false : skipMessage()
       { seatIndex: 0, userId: me.id, vacatedBy: null, name: me.username },
       { seatIndex: 1, userId: other.id, vacatedBy: null, name: other.username },
     ];
-    await recordRound([], "free_for_all", new Date(), { roomId: "export-room", seats, moves: [{ seat: 0, combo: null, handCounts: [1, 1] }] });
+    await recordRound([], "free_for_all", new Date(), { seats, moves: [{ seat: 0, combo: null, handCounts: [1, 1] }] });
     const left: ReplaySeat[] = [
       { seatIndex: 0, userId: null, vacatedBy: me.id, name: me.username },
       { seatIndex: 1, userId: other.id, vacatedBy: null, name: other.username },
     ];
-    await recordRound([], "free_for_all", new Date(), { roomId: "export-left", seats: left, moves: [{ seat: 1, combo: null, handCounts: [1, 1] }] });
+    await recordRound([], "free_for_all", new Date(), { seats: left, moves: [{ seat: 1, combo: null, handCounts: [1, 1] }] });
 
     const { status, body } = await exportOf(cookie);
     assert.equal(status, 200);

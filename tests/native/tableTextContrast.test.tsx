@@ -489,6 +489,9 @@ const SHEET = sourceArray("SHEET_GRADIENT");
 const SCORE_PILL = { gradient: [Colors.scorePillTop, Colors.scorePillFoot] };
 const SCORE_ROW = { ...SCORE_PILL, plate: "styles.rowMine" };
 const ON_TABLE: Record<string, Backdrop> = {
+  "components/ReactionLayer.tsx:styles.phraseName": { plate: "styles.phrase" },
+  "components/ReactionLayer.tsx:styles.phraseWords": { plate: "styles.phrase" },
+  "components/ReactionLayer.tsx:styles.phraseBtnText": { plate: ["styles.panel", "styles.phraseBtn", "styles.emojiBtnPressed"] },
   "components/table/actions.tsx:styles.playBtnLabel": { gradient: GIOCA },
   "components/table/actions.tsx:styles.playBtnSub": { gradient: GIOCA },
   // PASSA's dim fill is a sibling of its label, not an ancestor; both buttons draw the same one.

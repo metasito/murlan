@@ -2,6 +2,7 @@
 // without importing the server.
 import { z } from "zod";
 import type { GameMode, GameState, LastMove } from "../lib/game/gameEngine.ts";
+import type { LadderTerms } from "../lib/game/rating.ts";
 import { MAX_REPLAY_MOVES, type ReplayMove, type ReplaySeat } from "../lib/game/replay.ts";
 import { roundOverSchema, type RoundOverPayload } from "./protocol.ts";
 import {
@@ -129,7 +130,7 @@ function readPersistedSeats(stored: unknown): PersistedSeats {
  * `OLDEST_GAME_SCHEMA_VERSION` on are restored, each held to the current parse.
  * Held to the stored shape by tests/server/storedShapeVersions.test.ts.
  */
-export const GAME_SCHEMA_VERSION = 16;
+export const GAME_SCHEMA_VERSION = 17;
 
 /**
  * The oldest row still restored. Raise it to GAME_SCHEMA_VERSION when a bump changes what a
@@ -140,6 +141,13 @@ export const OLDEST_GAME_SCHEMA_VERSION = 5;
 
 /** The version each later stored shape began at (`storedShapeAt`). */
 export const SHAPES_SINCE: ShapesSince = { exchangeFlags: 7, current: 8 };
+
+/** A row that does not say, or says it unreadably, counts for nothing. */
+const ladderTerms = z
+  .object({ friends: z.array(z.tuple([z.string(), z.string()])) })
+  .nullable()
+  .catch(null)
+  .default(null) satisfies z.ZodType<LadderTerms>;
 
 export type RoundFlags = Record<number, { bomb: boolean; joker: boolean }>;
 
@@ -167,6 +175,7 @@ export const persistedMatchSchema = z.object({
   endedByVote: z.boolean().catch(false).default(false),
   matchOver: z.boolean({ error: "match verdict missing" }),
   rematchVotes: z.unknown().optional().transform(readStrings),
+  ladder: ladderTerms,
 }, { error: "no match state" });
 
 export type PersistedMatch = z.infer<typeof persistedMatchSchema>;
@@ -231,6 +240,8 @@ export interface PendingResult {
   round: number;
   finishedAt: number;
   gameMode: GameMode;
+  /** The match's terms, carried with the round so a retry rates it as the first try would have. */
+  ladder: LadderTerms;
   results: StoredGameResult[];
   outcome: RoundOutcome;
   seats: ReplaySeat[];
@@ -278,6 +289,7 @@ const pendingResult = z.object({
   round: z.number().int().positive(),
   finishedAt: z.number().int().positive(),
   gameMode: gameModeSchema,
+  ladder: ladderTerms,
   results: z.array(gameResult),
   outcome: z.object(roundOverSchema.shape).omit({ ratingDeltas: true, ratingsAfter: true }),
   seats: z.array(

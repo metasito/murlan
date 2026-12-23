@@ -13,9 +13,8 @@
 // socket, in the handler families. The play and disconnect chains through these
 // files: docs/ARCHITECTURE.md and docs/DISCONNECT-POLICY.md.
 import type { TableRuntime } from "./tableRuntime.ts";
-import { emitEndMatchVoteState } from "./tableBroadcasts.ts";
 import { payload } from "../shared/payload.ts";
-import { OK, type Outcome } from "../shared/refusal.ts";
+import { OK, refuse, type Outcome } from "../shared/refusal.ts";
 import { armSeatAsking, asking, confirmedThere } from "./presenceAnswer.ts";
 import { logger } from "../shared/logger.ts";
 import { track } from "../shared/inFlight.ts";
@@ -25,10 +24,10 @@ import { activeGames, isShuttingDown, seatName } from "./gameRoom.ts";
 import type { OnlineGameState } from "./gameRoom.ts";
 import { publishState, sendGameStateTo } from "./gamePersistence.ts";
 import { armTurnIfIdle, vacateSeat } from "./gameTurn.ts";
-import { disconnectGraceMs, clearDisconnectGrace, clearLobbyGrace, pending } from "./gameTimers.ts";
+import { disconnectGraceMs, clearDisconnectGrace, clearLobbyGrace, pending, seatKey } from "./gameTimers.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
-import { reclaim } from "./seatLedger.ts";
-import { announceRejoin, armLobbyGrace } from "../socket/socketTable.ts";
+import { reclaim, vacatedSeatOf } from "./seatLedger.ts";
+import { announceRejoin, announceReleasedElsewhere, armLobbyGrace } from "../socket/socketTable.ts";
 import type { TableAction } from "./tableActions.ts";
 import type { AwaySummary } from "../../shared/protocol.ts";
 import { UNKNOWN_ACTION } from "./tableRouter.ts";
@@ -47,6 +46,21 @@ async function rejoinAction(
   const { roomId, userId } = action;
   let seat = seatOfUser(game.playerMap, userId);
   let away: AwaySummary | null = null;
+  let returned = !action.seated;
+  if (seat === null) {
+    const vacated = vacatedSeatOf(game, userId);
+    if (vacated !== null) {
+      // A store that failed costs the record, as below, and not the seat.
+      const claim = await rt.store.rooms.reclaimRoomSeat(roomId, userId, vacated).catch((err: unknown) => {
+        logger.warn({ err, roomId, userId }, "reclaimRoomSeat failed");
+        return null;
+      });
+      if (claim && !claim.ok) return refuse("SEATED_ELSEWHERE", { roomId: claim.room.id, roomCode: claim.room.code });
+      if (claim) await announceReleasedElsewhere(rt, userId, claim.released);
+      if (activeGames.get(roomId) !== game) return { ok: false, code: "NO_LIVE_GAME" };
+      seat = seatOfUser(game.playerMap, userId);
+    }
+  }
   if (seat === null) {
     const reclaimed = reclaim(game, userId);
     if (reclaimed === null) {
@@ -56,15 +70,12 @@ async function rejoinAction(
       return { ok: false, code };
     }
     ({ seat, away } = reclaimed);
+    returned = true;
     // Every viewer's own `vacated` flag for this seat must flip false, and
     // the returning player's hand — still theirs; `vacateSeat` never touched
     // it — has to reach them. A normal reconnect skips this: the seat was
     // never vacated on the wire in the first place.
     void track(publishState(rt, game));
-    // reclaim clears the (now-stale) end-match tally; every seat still
-    // holding a vote for it has to be told, or its banner keeps counting a
-    // vote the server no longer has.
-    emitEndMatchVoteState(rt.out.room(roomId), game);
   }
 
   // The grace timer lives on whichever instance saw the socket go, and the
@@ -75,7 +86,7 @@ async function rejoinAction(
     sockets.set(userId, Math.max(sockets.get(userId) ?? action.connectedAt, action.connectedAt));
     rejoinedWith.set(game, sockets);
   }
-  clearDisconnectGrace(userId);
+  if (clearDisconnectGrace(roomId, userId)) returned = true;
   clearLobbyGrace(roomId, userId);
 
   // Idempotent — an INSERT on every reconnect would pile up duplicate
@@ -84,7 +95,7 @@ async function rejoinAction(
     .upsertRoomPlayer(roomId, userId, seat)
     .catch((err: unknown) => logger.warn({ err, roomId, userId }, "upsertRoomPlayer failed"));
 
-  await announceRejoin(rt, userId, roomId, game);
+  await announceRejoin(rt, userId, roomId, game, { returned });
   if (away) rt.out.user(userId).emit("game:away_summary", away);
   logger.info({ userId, roomId }, "Player rejoined game");
   return OK;
@@ -122,7 +133,7 @@ async function seatLostAction(
   if (seat === null) return { ok: false, code: "NOT_SEATED" };
 
   // A restore that found the seat empty armed it already, and the sweep's loss that woke it follows.
-  if (!game.gameState.roundOver && pending("disconnect", userId) && !asking("disconnect", userId)) return OK;
+  if (!game.gameState.roundOver && pending("disconnect", seatKey(roomId, userId)) && !asking("disconnect", seatKey(roomId, userId))) return OK;
   if (!game.gameState.roundOver) {
     // Distinct from losing: the hand was still running when they went.
     trackEvent("game.abandoned", userId, {
@@ -167,7 +178,7 @@ export function armSeatGrace(
   // Asked of the cluster, not of this process: the instance that owns a
   // table need not be the one holding the player's socket. Back at this
   // table, not merely online: a socket in the lobby cannot play the seat.
-  armSeatAsking("disconnect", userId, disconnectGraceMs(), () => rt.presence.isAtTable(userId, roomId), {
+  armSeatAsking("disconnect", seatKey(roomId, userId), disconnectGraceMs(), () => rt.presence.isAtTable(userId, roomId), {
     back: async () => {
       // The banner this grace raised comes down only as a rejoin's does.
       const kept = activeGames.get(roomId);
@@ -203,14 +214,14 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
   switch (action.kind) {
     case "move":
       return moveAction(rt, game, action);
-    case "reaction": {
+    case "reaction":
+    case "phrase": {
       const seat = seatOfUser(game.playerMap, action.userId);
       if (seat === null) return { ok: false, code: "NOT_SEATED" };
-      rt.out.room(action.roomId).emit("game:reaction", {
-        emoji: action.emoji,
-        fromSeat: seat,
-        username: seatName(game, seat),
-      });
+      const room = rt.out.room(action.roomId);
+      const from = { fromSeat: seat, userId: action.userId, username: seatName(game, seat) };
+      if (action.kind === "phrase") room.emit("game:phrase", { phrase: action.phrase, ...from });
+      else room.emit("game:reaction", { emoji: action.emoji, ...from });
       return OK;
     }
     case "rematchVote":
@@ -227,7 +238,7 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
         return { ok: false, code: "ALREADY_IN_ROOM" };
       }
       game.spectators.add(action.userId);
-      sendGameStateTo(rt, action.userId, game);
+      sendGameStateTo(rt, action.userId, game, { asked: true });
       logger.info({ roomId: action.roomId, userId: action.userId }, "Spectator joined");
       return OK;
     }
@@ -236,6 +247,10 @@ export async function applyTableAction(rt: TableRuntime, action: TableAction): P
       return OK;
     case "seatLost":
       return seatLostAction(rt, game, action);
+    case "seatHeld":
+      // Asking may have restored the table, and nothing else would start its clock.
+      armTurnIfIdle(rt, action.roomId);
+      return seatOfUser(game.playerMap, action.userId) === null ? { ok: false, code: "NOT_SEATED" } : OK;
     case "resume":
       armTurnIfIdle(rt, action.roomId);
       return OK;

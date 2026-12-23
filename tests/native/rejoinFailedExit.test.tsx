@@ -13,11 +13,17 @@ import { ACTIVE_ROOM_KEY } from '@/lib/storageKeys';
 import { renderApp } from './harness/renderApp';
 
 const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 const mockPush = jest.fn();
 let mockSegments = ['(online)', 'game'];
 
 jest.mock('expo-router', () => ({
-  router: { replace: (...a: unknown[]) => mockReplace(...a), push: (...a: unknown[]) => mockPush(...a), back: jest.fn() },
+  router: {
+    replace: (...a: unknown[]) => mockReplace(...a),
+    dismissTo: (...a: unknown[]) => mockDismissTo(...a),
+    push: (...a: unknown[]) => mockPush(...a),
+    back: jest.fn(),
+  },
   useSegments: () => mockSegments,
 }));
 
@@ -39,6 +45,7 @@ async function refusedRejoin() {
   await act(async () => view.socket().open());
   expect(view.socket().sentAs('game:rejoin').at(-1)).toMatchObject({ roomId: 'R1' });
   mockReplace.mockClear();
+  mockDismissTo.mockClear();
   mockPush.mockClear();
   view.socket().reset();
   flags = [];
@@ -56,8 +63,9 @@ describe('a refused rejoin', () => {
   it('returns to the lobby without releasing the seat', async () => {
     const view = await refusedRejoin();
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(online)'));
-    expect(mockReplace).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/(online)'));
+    expect(mockDismissTo).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
     expect(view.socket().sentAs('room:leave')).toHaveLength(0);
 
     await view.unmount();
@@ -80,6 +88,7 @@ describe('a refused rejoin', () => {
 
     await waitFor(() => expect(consumed()).toBe(true));
     expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
     expect(mockPush).not.toHaveBeenCalled();
 
     await view.unmount();

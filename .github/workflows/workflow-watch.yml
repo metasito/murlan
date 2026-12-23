@@ -1,0 +1,50 @@
+# Files every scheduled workflow that went red on main, and any workflow GitHub no longer starts
+# (tools/ci/watch-workflows.ts). From outside them, because a run that never starts reports nothing,
+# and because a new scheduled workflow is then covered without a step of its own.
+name: Workflow watch
+
+on:
+  schedule:
+    # Twice a day: GitHub dispatches the nightly runs anywhere from minutes to twenty hours late.
+    - cron: "43 9,21 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: workflow-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+  # A job stopped by its own timeout says so only in its check run's annotation.
+  checks: read
+  issues: write
+
+jobs:
+  watch:
+    name: File the red workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/install
+      - name: Create the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh label create workflow-red --color B60205 --description "A workflow red on main that nobody opened" 2>/dev/null || true
+      - name: File the red workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/ci/watch-workflows.ts
+
+      # The next run closes this issue like any other's: the title and label are the watcher's own.
+      - name: Report the failure to the tracker
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          echo "\`workflow-watch.yml\` could not read every workflow, so a red one may be unfiled. [Run]($RUN_URL)" > watch-failure.md
+          bash tools/ci/report-to-tracker.sh "Workflow red on main: workflow-watch.yml" watch-failure.md workflow-red needs-triage

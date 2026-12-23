@@ -14,7 +14,7 @@ export interface GlossTracks {
   rest: SharedValue<GlossLight>;
   /** The light a back drawn live reads while the lamp moves, posed from the rig's lamp by `follow`. */
   light: LightReader;
-  /** The felt's `EndsProps.side`: while it shows an end of a rested lamp, the rig may stop stepping it (`endsCarry`). */
+  /** The felt's `EndsProps.side`: while it shows an end of a rested lamp, the rig may stop stepping it (`endsCarry`). A fallback felt that stays, which draws no sway, holds it off 0 too. */
   ends: SharedValue<number>;
   /** The rig's lamp as it is now (`LampRig.now`), which the tracks are baked and steered from. */
   rig: LampNow;
@@ -45,11 +45,14 @@ export function createGlossTracks(rig: LampNow, { rest, light, ends }: { rest: S
   let halted = false;
   const haltListeners = new Set<() => void>();
   const tell = () => {
-    taken = structuredClone(rig.now());
     for (const listener of listeners) listener();
+  };
+  const take = () => {
+    taken = structuredClone(rig.now());
   };
   const update = (rested: boolean) => {
     live = !rested;
+    if (rested) take();
     tell();
     if (rested) rest.value = restLight(taken);
   };
@@ -69,7 +72,10 @@ export function createGlossTracks(rig: LampNow, { rest, light, ends }: { rest: S
       return () => void listeners.delete(listener);
     },
     live: () => live,
-    rebake: tell,
+    rebake: () => {
+      take();
+      tell();
+    },
     follow: (lamp) => {
       const rested = glossRested(lamp);
       if (rested === live || (rested && !sameAim(aim, lamp))) {

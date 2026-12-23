@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { RoomStartSchema } from "../../shared/socketSchemas.ts";
+import { PHRASES, REACTIONS } from "../../shared/reactions.ts";
+import { GamePhraseSchema, GameReactionSchema, RoomStartSchema } from "../../shared/socketSchemas.ts";
 import { getBotPersonality } from "../../lib/game/botPersonalities.ts";
 import { MATCH_LENGTHS } from "../../lib/game/gameEngine.ts";
 
@@ -12,6 +13,23 @@ import { MATCH_LENGTHS } from "../../lib/game/gameEngine.ts";
 // there. "shpresa" never existed as a personality id, so it stands for any
 // such id without this test depending on which ones happen to be current.
 const UNKNOWN_ID = "shpresa";
+
+test("a reaction is one of the picker's glyphs, never text of the sender's own", () => {
+  assert.ok(REACTIONS.length >= 8);
+  for (const emoji of REACTIONS) assert.deepEqual(GameReactionSchema.parse({ emoji }), { emoji });
+  for (const emoji of ["IDIOTA!!", "x", "", "👍", `${REACTIONS[0]}${REACTIONS[0]}`, `${REACTIONS[0]} `]) {
+    assert.equal(GameReactionSchema.safeParse({ emoji }).success, false, JSON.stringify(emoji));
+  }
+});
+
+test("a phrase is one of the picker's keys, never its words or the sender's own", () => {
+  assert.equal(PHRASES.length, 8);
+  for (const phrase of PHRASES) assert.deepEqual(GamePhraseSchema.parse({ phrase }), { phrase });
+  for (const phrase of ["IDIOTA!!", "Well played!", "", "WELLPLAYED", " wellPlayed", "constructor", "👏", 7, null, ["wellPlayed"]]) {
+    assert.equal(GamePhraseSchema.safeParse({ phrase }).success, false, JSON.stringify(phrase));
+  }
+  assert.deepEqual(GamePhraseSchema.parse({ phrase: "thanks", text: "IDIOTA!!" }), { phrase: "thanks" }, "a sender's extra words travel on");
+});
 
 describe("room:start's match length", () => {
   test("takes every length a table may choose", () => {

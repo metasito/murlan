@@ -1,11 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { globSync, readFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { Instrumenter } from "@stryker-mutator/instrumenter";
 import { loadWorkflow, stepIn } from "../helpers/workflow.ts";
 import { DATABASE_BACKED_DIR, SHARD_MUTANTS, SLOW_SHARD_MUTANTS, budgetOf, continuationOf, shards, summarize } from "../../tools/ci/mutation.mjs";
-import { MUTATE } from "../../stryker.config.mjs";
+import { MUTATE, nodeArgs } from "../../stryker.config.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 
@@ -140,6 +144,17 @@ test("a shard that holds mutants but tested none is an error, though the rest of
   assert.doesNotMatch(markdown, new RegExp(`\`${movesFile}:1-19\`: `));
 });
 
+test("a shard whose report holds no mutant is an error: no shard is started empty", () => {
+  for (const files of [{}, { [rulesFile]: { mutants: [] } }]) {
+    const { markdown, ok } = summarize(
+      [reportOf("a", movesFile, [mutant("Killed", 4)]), { slug: "b", report: { files } }],
+      [shard(movesFile, 1, 19, "a"), shard(rulesFile, 1, 40, "b")],
+    );
+    assert.equal(ok, false);
+    assert.match(markdown, new RegExp(`\`${rulesFile}:1-40\`: 0 mutants, none tested`));
+  }
+});
+
 test("a shard with no report fails the run and is named", () => {
   const { markdown, ok } = summarize([reportOf("a", movesFile, [mutant("Killed", 4)])], [shard(movesFile, 1, 10, "a"), shard(movesFile, 11, 19, "b")]);
   assert.equal(ok, false);
@@ -171,6 +186,71 @@ test("a report that fits is one comment, and continuation files are named in ord
   assert.ok(continuationOf("r.md", 2) < continuationOf("r.md", 10));
 });
 
+test("a red test file reads as red to the tap runner, and one holding a handle open still ends", { timeout: 60_000 }, async () => {
+  const runner = path.dirname(createRequire(path.join(repoRoot, "package.json")).resolve("@stryker-mutator/tap-runner/package.json"));
+  const load = (file: string) => import(pathToFileURL(path.join(runner, "dist", "src", file)).href);
+  const { buildArguments, captureTapResult } = await load("tap-helper.js");
+  const dir = mkdtempSync(path.join(tmpdir(), "mutation-tap-"));
+  try {
+    const read = async (body: string) => {
+      const file = path.join(dir, "case.test.mjs");
+      writeFileSync(file, `import { test } from "node:test";\nimport assert from "node:assert/strict";\nsetInterval(() => {}, 1000);\n${body}\n`);
+      const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+      const { result, failedTests } = await captureTapResult(spawn(process.execPath, buildArguments(nodeArgs, path.join(runner, "dist", "src", "setup", "hook.cjs"), file), { cwd: dir, env }), false);
+      return { ok: result.ok, count: result.count, failed: failedTests.map((t: { name: string }) => t.name) };
+    };
+    assert.deepEqual(await read('test("holds", () => {});\ntest("breaks", () => assert.equal(1, 2));'), { ok: false, count: 2, failed: ["breaks"] });
+    assert.deepEqual(await read('test("holds", () => {});'), { ok: true, count: 1, failed: [] });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the report's exit tells a lost shard from a run that measured nothing", () => {
+  const out = mkdtempSync(path.join(tmpdir(), "mutation-report-"));
+  const dir = path.join(out, "shards");
+  try {
+    const report = (statuses: string[]) => {
+      for (const [i, status] of statuses.entries()) {
+        mkdirSync(path.join(dir, `mutation-s${i}`), { recursive: true });
+        writeFileSync(path.join(dir, `mutation-s${i}`, "mutation.json"), JSON.stringify(reportOf(`s${i}`, movesFile, [mutant(status, 4)]).report));
+      }
+      const env = { ...process.env, MUTATION_SHARDS: JSON.stringify(statuses.map((_, i) => shard(movesFile, i + 1, i + 1, `s${i}`))) };
+      return spawnSync(process.execPath, [path.join(repoRoot, "tools", "ci", "mutation.mjs"), "report", dir, path.join(out, "out.md")], { env, encoding: "utf8" }).status;
+    };
+    assert.equal(report(["Killed", "Killed"]), 0);
+    assert.equal(report(["Killed", "RuntimeError"]), 3);
+    assert.equal(report(["RuntimeError", "RuntimeError"]), 1);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("a shard that tested none of its mutants fails its own job, and one that tested any does not", () => {
+  const out = mkdtempSync(path.join(tmpdir(), "mutation-measured-"));
+  try {
+    const file = path.join(out, "mutation.json");
+    const measured = (...statuses: string[]) => {
+      writeFileSync(file, JSON.stringify(reportOf("a", movesFile, statuses.map((status) => mutant(status, 4))).report));
+      return spawnSync(process.execPath, [path.join(repoRoot, "tools", "ci", "mutation.mjs"), "measured", file], { encoding: "utf8" });
+    };
+    assert.equal(measured("NoCoverage", "Survived").status, 0);
+    assert.equal(measured("NoCoverage", "Killed").status, 0);
+    const empty = measured("NoCoverage", "NoCoverage", "RuntimeError");
+    assert.equal(empty.status, 1);
+    assert.match(empty.stderr, /3 mutants, none tested/);
+    assert.equal(measured().status, 1);
+    writeFileSync(file, JSON.stringify({ files: {} }));
+    assert.equal(spawnSync(process.execPath, [path.join(repoRoot, "tools", "ci", "mutation.mjs"), "measured", file]).status, 1);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+  const steps = loadWorkflow("mutation.yml").jobs.mutate.steps ?? [];
+  const mutate = steps.findIndex((s) => s.name === "Mutate");
+  assert.equal(steps[mutate + 1]?.run, "node tools/ci/mutation.mjs measured reports/mutation/mutation.json");
+  assert.equal(steps[mutate + 1]?.if, undefined);
+});
+
 test("mutation.yml runs weekly or on demand, never on a push or a pull request", () => {
   const on = loadWorkflow("mutation.yml").on as Record<string, unknown>;
   assert.deepEqual(Object.keys(on).sort(), ["schedule", "workflow_dispatch"]);
@@ -195,6 +275,8 @@ test("mutation.yml files every run on the one issue, after every shard", () => {
   assert.deepEqual(job.needs, ["shards", "mutate"]);
   assert.equal(job.permissions?.issues, "write");
   assert.match(step.run ?? "", /bash tools\/ci\/report-to-tracker\.sh "Mutation testing: surviving mutants" mutation-report\.md mutation\n/);
+  assert.match(step.run ?? "", /0\|3\) ;;\s+\*\) bash tools\/ci\/report-to-tracker\.sh "Mutation testing: the run measured nothing" mutation-report\.md mutation[^\n]*\n\s+exit "\$status"/, "a run that measured nothing must not be filed as a list of survivors");
+  assert.match(step.run ?? "", /report-to-tracker\.sh --close "Mutation testing: the run measured nothing"/);
   assert.match(step.run ?? "", /for part in mutation-report\.part-\*\.md; do[\s\S]*report-to-tracker\.sh "Mutation testing: surviving mutants" "\$part" mutation[\s\S]*done\n/, "the continuation comments must be filed too");
   assert.match(step.run ?? "", /exit "\$status"\s*$/, "a failed report must fail the run");
   assert.equal(job.steps?.at(-1), step);

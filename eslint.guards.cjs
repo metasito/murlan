@@ -934,8 +934,8 @@ const GUARDS = [
     selector: [
       "CallExpression[callee.property.name=/^(removeQueries|resetQueries)$/]",
       // A Set or Map its module owns, by name: lastVoice (lib/device/audioEngine.ts),
-      // reportedSignatures (lib/errorReporting.ts), timers (lib/reactions.ts).
-      'CallExpression[callee.property.name="clear"][arguments.length=0]:not([callee.object.name=/^(lastVoice|reportedSignatures|timers)$/])',
+      // reportedSignatures (lib/errorReporting.ts).
+      'CallExpression[callee.property.name="clear"][arguments.length=0]:not([callee.object.name=/^(lastVoice|reportedSignatures)$/])',
     ].join(", "),
     files: SCREENS,
     ignores: [{ glob: "context/SocketContext.tsx", reason: "the sign-out, which empties the query cache" }],
@@ -1555,6 +1555,21 @@ const GUARDS = [
       "const d = <View style={styles.row} />;",
       "const f = <Pressable onPress={go} onPressIn={() => setDown(true)} style={styles.row} />;",
     ].map((code) => ({ file: "components/Plant.tsx", code }))),
+  },
+  {
+    id: "box-pointer-events-need-a-sheet",
+    why: "react-native-web turns `box-none` and `box-only` into CSS only in a StyleSheet.create style or the `pointerEvents` prop; in any other style the browser drops the word and keeps the last valid one. Use the prop, as components/NotificationBanner.tsx does.",
+    selector: 'Property[key.name="pointerEvents"]:has(Literal[value=/^box-/]):not(CallExpression[callee.object.name="StyleSheet"][callee.property.name="create"] Property)',
+    files: DRAWN,
+    plant: [
+      { file: "components/Plant.tsx", code: 'const a = <View style={[s.a, { pointerEvents: up ? ("box-none" as const) : "none" }]} />;', hits: 1 },
+      { file: "app/Plant.tsx", code: 'const style = { pointerEvents: "box-only" as const };', hits: 1 },
+    ],
+    spare: [
+      'const s = StyleSheet.create({ rail: { position: "absolute", pointerEvents: "box-none" } });',
+      'const a = <View pointerEvents={up ? "box-none" : "none"} />;',
+      'const a = <View style={{ pointerEvents: "none" }} />;',
+    ].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {
     id: "one-bake-context",

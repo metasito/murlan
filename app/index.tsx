@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Pressable,
   ScrollView,
+  type ViewStyle,
 } from "react-native";
 import { useIsLandscape, useOrientedWindow } from "@/lib/device/orientation";
 import { router, useIsFocused } from "expo-router";
@@ -63,12 +64,12 @@ import {
 import { useTranslation } from "@/lib/i18n";
 import { MenuButton } from "@/components/MenuButton";
 import { MenuCard } from "@/components/MenuCard";
-import { useEasedPadTop } from "@/components/MenuLayout";
+import { MENU_WIDE_MAX_W, useEasedPadTop } from "@/components/MenuLayout";
 import { SLIDE_DURATION, TOP_GAP } from "@/components/NotificationBanner";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { SettingsModal } from "@/components/SettingsModal";
 import { LOGO_ASPECT, Wordmark } from "@/components/Wordmark";
-import { A11yStatus, a11yHidden, a11yState } from "@/lib/a11y";
+import { A11yStatus, a11yHidden, a11yState, a11yVeiled } from "@/lib/a11y";
 import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
 
 
@@ -213,12 +214,15 @@ type IconName = React.ComponentProps<typeof Ionicons>["name"];
 function HomeHero({
   label,
   sublabel,
+  holdsLine,
   icon,
   onPress,
   step,
 }: {
   label: string;
   sublabel?: string;
+  /** Keeps the sublabel's line though there is nothing to say on it. */
+  holdsLine: boolean;
   icon: IconName;
   onPress: () => void;
   step: number;
@@ -231,23 +235,45 @@ function HomeHero({
         testID="home-hero"
         label={label}
         size="lg"
-        onPress={() => {
-          uiFeedback("light");
-          onPress();
-        }}
+        onPress={onPress}
         accessibilityLabel={sublabel ? `${label}. ${sublabel}` : label}
         icon={<Ionicons name={icon} size={IconSize.l} color={Colors.bg} />}
       />
-      {sublabel ? (
+      {sublabel || holdsLine ? (
         <Text style={styles.heroSublabel} numberOfLines={1} {...a11yHidden()}>
-          {sublabel}
+          {sublabel ?? "\u00A0"}
         </Text>
       ) : null}
     </Animated.View>
   );
 }
 
+/** How long an unanswered home stands before the player has taken in where things are. */
+const SEEN_AFTER_MS = 500;
+
+/**
+ * Who is playing, as home draws it. `unknown` until the server has answered for a session this
+ * device has no copy of: home is then laid out signed out and says neither. An answer of "signed
+ * in" that comes once that home has been seen is `held` to the same layout, so nothing moves.
+ */
+function useHomeSession() {
+  const { user, loading } = useAuth();
+  const unknown = loading && !user;
+  const [seen, setSeen] = useState(false);
+  if (seen && !unknown && !user) setSeen(false);
+  useEffect(() => {
+    if (!unknown) return;
+    const timer = setTimeout(() => setSeen(true), SEEN_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [unknown]);
+  return { user, loading, unknown, held: seen && !!user };
+}
+
 const TILE_DISC = 48;
+/** The narrowest phone sets a name of three words one to a line. */
+const TILE_LABEL_LINES = 3;
+/** Lying down, the clear width under which four tiles on one line are too narrow for their names. */
+const TILES_ONE_LINE_MIN_W = 740;
 const TILE_MIN_H = 104;
 // A window this short has no room for full tiles beside a raised banner: the tiles are what gives.
 const COMPACT_BELOW_H = 480;
@@ -319,7 +345,7 @@ function HomeModeTile({
           <Text
             {...a11yHidden()}
             style={[styles.tileLabel, locked && styles.tileLabelLocked]}
-            numberOfLines={2}
+            numberOfLines={TILE_LABEL_LINES}
           >
             {label}
           </Text>
@@ -389,8 +415,7 @@ function HomeNavItem({
  * the profile there is none of: the same screen, which carries the card back
  * and the felt, local and needing no account (#98).
  */
-function HomeNav({ onSettings, step }: { onSettings: () => void; step: number }) {
-  const { user } = useAuth();
+function HomeNav({ customize, onSettings, step }: { customize: boolean; onSettings: () => void; step: number }) {
   const { t } = useTranslation();
   const entrance = useEntrance(step);
 
@@ -402,14 +427,14 @@ function HomeNav({ onSettings, step }: { onSettings: () => void; step: number })
         icon={<Ionicons name="book-outline" size={IconSize.m} color={Colors.textSecondary} />}
         onPress={() => router.push("/rules")}
       />
-      {user ? null : (
+      {customize ? (
         <HomeNavItem
           label={t("home.customize")}
           testID="home-account-profile"
           icon={<Ionicons name="color-palette-outline" size={IconSize.m} color={Colors.textSecondary} />}
           onPress={goProfile}
         />
-      )}
+      ) : null}
       <HomeNavItem
         label={t("home.settingsA11yLabel")}
         testID="home-account-settings"
@@ -440,26 +465,30 @@ const goFriends = () => router.push("/(online)/friends");
 const goRanking = () => router.push("/(online)/leaderboard");
 const goSignIn = () => router.push("/auth");
 
-/** Signed out, the one account action there is, named in words. */
-function HomeSignIn() {
+/** Signed out, the one account action there is, named in words. `veiled`, it only keeps its room. */
+function HomeSignIn({ veiled = false }: { veiled?: boolean }) {
   const { t } = useTranslation();
-  return (
+  const button = (
     <MenuButton
       label={t("auth.tabLogin")}
       variant="secondary"
       size="sm"
       fullWidth={false}
-      onPress={() => {
-        uiFeedback("light");
-        goSignIn();
-      }}
+      onPress={goSignIn}
+      disabled={veiled}
       icon={<Ionicons name="log-in-outline" size={IconSize.m} color={Colors.gold} />}
     />
+  );
+  if (!veiled) return button;
+  return (
+    <View style={styles.veiled} pointerEvents="none" {...a11yVeiled(true)}>
+      {button}
+    </View>
   );
 }
 
 /** Portrait: who you are, with the sign-in or the profile it leads to. */
-function HomeTopBar() {
+function HomeTopBar({ unknown, held }: { unknown: boolean; held: boolean }) {
   const { user } = useAuth();
   const { t } = useTranslation();
   const entrance = useEntrance(0);
@@ -467,7 +496,7 @@ function HomeTopBar() {
   if (!user) {
     return (
       <Animated.View style={[styles.topBar, styles.topBarEnd, entrance]}>
-        <HomeSignIn />
+        <HomeSignIn veiled={unknown} />
       </Animated.View>
     );
   }
@@ -489,17 +518,18 @@ function HomeTopBar() {
           {user.username}
         </Text>
       </Pressable>
+      {held && <HomeSignIn veiled />}
     </Animated.View>
   );
 }
 
 /** Friends and Ranking, both about other people, named in words beside their icons. */
-function HomePeople({ testID }: { testID: string }) {
+function HomePeople({ testID, style }: { testID: string; style?: ViewStyle }) {
   const { t, tn } = useTranslation();
   const requests = useFriendRequestCount();
   const offlineReason = useDeviceOffline() ? t("offlineBanner.text") : undefined;
   return (
-    <View style={styles.pillPair} testID={testID}>
+    <View style={[styles.pillPair, style]} testID={testID}>
       <HomePill
         label={requests > 0 ? tn("home.friendsA11yLabel", requests) : t("home.friendsLabel")}
         text={t("home.friendsLabel")}
@@ -524,7 +554,7 @@ function HomePeople({ testID }: { testID: string }) {
  * along one line. Friends and Ranking are both about other people and read as
  * a pair under the player they belong to.
  */
-function HomePlayerUnit() {
+function HomePlayerUnit({ unknown, held }: { unknown: boolean; held: boolean }) {
   const { user } = useAuth();
   const { t } = useTranslation();
   const entrance = useEntrance(1);
@@ -532,30 +562,33 @@ function HomePlayerUnit() {
   if (!user) {
     return (
       <Animated.View style={[styles.playerUnit, entrance]}>
-        <HomeSignIn />
+        <HomeSignIn veiled={unknown} />
       </Animated.View>
     );
   }
 
   return (
     <Animated.View style={[styles.playerUnit, entrance]}>
-      <Pressable
-        onPress={() => {
-          uiFeedback("light");
-          goProfile();
-        }}
-        accessibilityLabel={`${user.username}, ${t("profile.title")}`}
-        {...a11yState({ role: "button" })}
-        style={pressDim(styles.avatarBtn)}
-        testID="home-account-avatar"
-      >
-        <Avatar name={user.username} size="lg" ring />
-        <Text {...a11yHidden()} style={styles.playerName} numberOfLines={1}>
-          {user.username}
-        </Text>
-      </Pressable>
+      {held && <HomeSignIn veiled />}
+      <View style={held ? styles.playerHung : styles.player}>
+        <Pressable
+          onPress={() => {
+            uiFeedback("light");
+            goProfile();
+          }}
+          accessibilityLabel={`${user.username}, ${t("profile.title")}`}
+          {...a11yState({ role: "button" })}
+          style={pressDim(styles.avatarBtn)}
+          testID="home-account-avatar"
+        >
+          <Avatar name={user.username} size="lg" ring />
+          <Text {...a11yHidden()} style={styles.playerName} numberOfLines={1}>
+            {user.username}
+          </Text>
+        </Pressable>
 
-      <HomePeople testID="home-account-pair" />
+        <HomePeople testID="home-account-pair" />
+      </View>
     </Animated.View>
   );
 }
@@ -626,7 +659,7 @@ function HomeInviteCard({
   return (
     <Animated.View style={[styles.inviteCard, entrance]}>
       <Ionicons name="mail-unread-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
-      <Text style={styles.inviteText} numberOfLines={1}>
+      <Text style={styles.inviteText} numberOfLines={2}>
         {t("home.inviteWaiting", { name: from })}
       </Text>
       <MenuButton
@@ -635,8 +668,8 @@ function HomeInviteCard({
         variant="secondary"
         size="sm"
         fullWidth={false}
+        haptic="medium"
         onPress={() => {
-          uiFeedback("light");
           acceptInvite(roomCode);
           router.push("/(online)");
         }}
@@ -658,11 +691,11 @@ const TILE_ICONS: Record<HomeAction, IconName> = {
  * Explicit rows, not `flexWrap`: Yoga's line-breaking for a `flexWrap` row
  * combining a percentage `flexBasis` with `gap` has gone stale mid-session on
  * device and dropped every tile to its own line. A row the code builds itself
- * never depends on that wrap decision. Four tiles make a square in portrait
- * and one line in landscape; otherwise rows hold three.
+ * never depends on that wrap decision. Four tiles make one line where there is
+ * room for it and a square elsewhere; otherwise rows hold three.
  */
-function tileRows(tiles: HomeTile[], landscape: boolean): HomeTile[][] {
-  const perRow = tiles.length === 4 ? (landscape ? 4 : 2) : 3;
+function tileRows(tiles: HomeTile[], oneLine: boolean): HomeTile[][] {
+  const perRow = tiles.length === 4 ? (oneLine ? 4 : 2) : 3;
   const rows: HomeTile[][] = [];
   for (let i = 0; i < tiles.length; i += perRow) rows.push(tiles.slice(i, i + perRow));
   return rows;
@@ -670,7 +703,7 @@ function tileRows(tiles: HomeTile[], landscape: boolean): HomeTile[][] {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, unknown, held } = useHomeSession();
   const tutorialDecided = useRef(false);
   const { hasSavedGame, resumeGame, resetGame } = useLocalSession();
   const { showNotification } = useNotification();
@@ -763,7 +796,7 @@ export default function HomeScreen() {
   const leftPad = isLandscape ? insets.left : 0;
   const rightPad = isLandscape ? insets.right : 0;
 
-  const menu = homeMenu({ savedGame: hasSavedGame, account: !!user, activeRoom, offline });
+  const menu = homeMenu({ savedGame: hasSavedGame, account: !!user || unknown, activeRoom, offline });
   // The most recent, because an invitation that has just arrived is the one
   // the player is looking for. `SocketContext` appends.
   const invite = gameInvites.at(-1) ?? null;
@@ -811,6 +844,7 @@ export default function HomeScreen() {
             ? t("home.returnToTableSublabel")
             : undefined
       }
+      holdsLine={menu.hero === "online" && (unknown || held)}
       icon={TILE_ICONS[menu.hero]}
       onPress={
         menu.heroNeedsAccount
@@ -821,7 +855,7 @@ export default function HomeScreen() {
     />
   );
 
-  const rows = tileRows(menu.tiles, isLandscape);
+  const rows = tileRows(menu.tiles, isLandscape && windowWidth - leftPad - rightPad >= TILES_ONE_LINE_MIN_W);
   const tiles = (
     <View style={styles.tileGrid}>
       {rows.map((row, r) => (
@@ -842,7 +876,7 @@ export default function HomeScreen() {
     </View>
   );
 
-  const nav = <HomeNav onSettings={openSettings} step={STEP_TILES + menu.tiles.length} />;
+  const nav = <HomeNav customize={!user || held} onSettings={openSettings} step={STEP_TILES + menu.tiles.length} />;
 
   const portraitRoom = bodyH > 0 && blockH > 0 ? (bodyH - blockH - Spacing.lg) * LOGO_ASPECT : Infinity;
   const portraitWordmarkW = Math.max(WORDMARK_W_MIN, Math.min(WORDMARK_W, windowWidth - 2 * Spacing.xl, portraitRoom));
@@ -872,6 +906,7 @@ export default function HomeScreen() {
   if (isLandscape) {
     return (
       <Animated.View
+        role="main"
         style={[
           styles.container,
           { paddingBottom: bottomPad, paddingLeft: leftPad, paddingRight: rightPad },
@@ -880,18 +915,19 @@ export default function HomeScreen() {
       >
         {backdrop}
         <View style={styles.landscapeRow}>
-          <View style={styles.brandColumn}>
+          <View testID="home-brand" style={styles.brandColumn}>
             {wordmark}
-            <HomePlayerUnit />
+            <HomePlayerUnit unknown={unknown} held={held} />
           </View>
 
           <ScrollView
+            testID="home-play"
             style={styles.playColumn}
             contentContainerStyle={styles.playColumnContent}
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.playGroup}>
-                      {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
+              {invite && <HomeInviteCard from={invite.from} roomCode={invite.roomCode} step={STEP_INVITE} />}
               {hero}
               {offline && <HomeOfflineBanner />}
               {tiles}
@@ -905,9 +941,9 @@ export default function HomeScreen() {
   }
 
   return (
-    <Animated.View style={[styles.container, { paddingBottom: bottomPad }, padTopStyle]}>
+    <Animated.View role="main" style={[styles.container, { paddingBottom: bottomPad }, padTopStyle]}>
       {backdrop}
-      <HomeTopBar />
+      <HomeTopBar unknown={unknown} held={held} />
 
       {/* Logo and play are one group, centred in what the bars leave: the
           slack falls above the logo and below the tiles, never between. */}
@@ -923,7 +959,7 @@ export default function HomeScreen() {
           {hero}
           {offline && <HomeOfflineBanner />}
           {tiles}
-          {user ? <HomePeople testID="home-people-pair" /> : null}
+          {user ? <HomePeople testID="home-people-pair" style={held ? styles.peopleHeld : undefined} /> : null}
         </View>
       </ScrollView>
 
@@ -1072,14 +1108,14 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     paddingLeft: Spacing.md,
     paddingRight: Spacing.sm,
-    borderRadius: Radius.full,
+    borderRadius: Radius.lg,
     backgroundColor: Colors.bgSurface,
     borderWidth: HAIRLINE,
     borderColor: Colors.goldBorder,
   },
   inviteText: { ...Type.bodyStrong, flex: 1 },
 
-  landscapeRow: { flex: 1, flexDirection: "row" },
+  landscapeRow: { flex: 1, flexDirection: "row", width: "100%", maxWidth: MENU_WIDE_MAX_W, alignSelf: "center" },
   brandColumn: {
     width: "38%",
     alignItems: "center",
@@ -1095,11 +1131,17 @@ const styles = StyleSheet.create({
   },
   playGroup: { flexGrow: 1, justifyContent: "center", gap: Spacing.cosy },
 
-  playerUnit: { alignItems: "center", gap: Spacing.cosy, alignSelf: "stretch" },
+  veiled: { opacity: 0 },
+  playerUnit: { alignItems: "center", alignSelf: "stretch" },
+  player: { alignItems: "center", gap: Spacing.cosy, alignSelf: "stretch" },
+  /** Hung from the sign-in's place, so the logo stays put; drawn tight, for the shortest phone. */
+  playerHung: { position: "absolute", top: -Spacing.sm, left: 0, right: 0, alignItems: "center", gap: Spacing.xs },
   avatarBtn: { alignItems: "center", gap: Spacing.xs, minHeight: TOUCH_TARGET_MIN },
   playerName: { ...Type.bodyStrong, maxWidth: "100%" },
 
   pillPair: { flexDirection: "row", gap: Spacing.sm, alignSelf: "stretch" },
+  /** Gives back its height and the gap above it, so it hangs under the tiles and moves none of them. */
+  peopleHeld: { marginBottom: -(TOUCH_TARGET_MIN + Spacing.cosy) },
   pill: {
     flex: 1,
     minHeight: TOUCH_TARGET_MIN,

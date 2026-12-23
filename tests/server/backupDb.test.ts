@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { execFile, type ExecFileException, type ExecFileOptions } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { mkdtempSync, writeFileSync, readdirSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import pg from "pg";
 import {
@@ -103,6 +103,99 @@ test("that refusal is conditional on DATABASE_URL being absent", async () => {
     /DATABASE_URL is not set/,
     "the guard fired with DATABASE_URL set, so it is not testing what it claims to"
   );
+});
+
+test("with no pg_dump on PATH it names the manifest's Postgres major", async () => {
+  const { postgres } = JSON.parse(readFileSync(path.join(repoRoot, "deploy", "runtime.json"), "utf8"));
+  const empty = mkdtempSync(path.join(tmpdir(), "murlan-nopath-"));
+  try {
+    const { status, stderr } = await run({ DATABASE_URL: "postgresql://nobody@127.0.0.1:1/nowhere", PATH: empty });
+    assert.equal(status, 1);
+    assert.match(stderr, new RegExp(`Install a Postgres ${postgres} client`));
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
+});
+
+/** The script run with a `pg_dump` that notes its arguments and password, writes part of a dump, then exits with `code`. */
+async function runWithStub(code: number, databaseUrl: string, writes = true) {
+  const dir = mkdtempSync(path.join(tmpdir(), "murlan-stub-"));
+  const stub = path.join(dir, "pg_dump");
+  writeFileSync(
+    stub,
+    `#!/usr/bin/env bash\necho "$PGPASSWORD $*" > "${dir}/seen.txt"\nwhile [ "$1" != -f ]; do shift; done\n${writes ? 'echo "CREATE TABLE users (" > "$2"' : ""}\nexit ${code}\n`
+  );
+  chmodSync(stub, 0o755);
+  try {
+    const { status } = await spawn(process.execPath, [script], { cwd: dir, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, DATABASE_URL: databaseUrl } });
+    return { status, files: readdirSync(path.join(dir, "backups")), seen: readFileSync(path.join(dir, "seen.txt"), "utf8") };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const POSIX_ONLY = process.platform === "win32" && "the stub is a shell script";
+
+test("a dump that fails partway leaves no file, so none is taken for the newest good one", { skip: POSIX_ONLY }, async () => {
+  const url = "postgres://u@127.0.0.1:1/x";
+  assert.deepEqual(await runWithStub(1, url).then(({ status, files }) => ({ status, files })), { status: 1, files: [] });
+  assert.deepEqual(await runWithStub(0, url, false).then(({ status, files }) => ({ status, files })), { status: 1, files: [] });
+  const whole = await runWithStub(0, url);
+  assert.equal(whole.status, 0);
+  assert.equal(whole.files.length, 1);
+  assert.match(whole.files[0], DUMP_NAME);
+});
+
+test("the password reaches pg_dump through its environment, never its arguments", { skip: POSIX_ONLY }, async () => {
+  const options = "sslmode=require&options=-c%20search_path%3Dx";
+  for (const url of [`postgres://u:p%40ss@h.test/db?${options}`, `postgres://u@h.test/db?password=p%40ss&${options}`]) {
+    const { seen } = await runWithStub(0, url);
+    assert.match(seen, /^p@ss --no-owner /);
+    assert.ok(seen.trim().endsWith(`postgres://u@h.test/db?${options}`), seen);
+  }
+});
+
+// docs/DEPLOY-RUNBOOK.md drops the schema and restores in one command: half of it applied is a database lost.
+test("the runbook's restore command changes nothing when the dump fails partway, and restores a whole one", { skip: POSIX_ONLY }, async (t) => {
+  if (!hasDatabase()) {
+    t.skip(skipMessage());
+    return;
+  }
+  const runbook = readFileSync(path.join(repoRoot, "docs", "DEPLOY-RUNBOOK.md"), "utf8");
+  const command = /^psql (?:[^\n]*\\\n)*[^\n]*backups\/murlan-<timestamp>\.sql$/m.exec(runbook)?.[0];
+  assert.ok(command, "the runbook names no restore command");
+  assert.equal(runbook.match(/DROP SCHEMA public/g)?.length, 1, "a second restore recipe is one this test does not run");
+
+  const configuredUrl = process.env.DATABASE_URL!;
+  const database = `murlan_runbook_test_${Date.now()}`;
+  await onMaintenance(configuredUrl, `CREATE DATABASE "${database}"`);
+  const url = urlFor(configuredUrl, database);
+  const dir = mkdtempSync(path.join(tmpdir(), "murlan-runbook-"));
+  // A client, not a pool: a pool's end() returns with sockets still closing, and the forced drop fails them.
+  const scratch = new pg.Client({ connectionString: url });
+  await scratch.connect();
+  try {
+    await scratch.query("CREATE TABLE kept (n int); INSERT INTO kept VALUES (1)");
+    const restore = (dump: string) => {
+      const file = path.join(dir, "dump.sql");
+      writeFileSync(file, dump);
+      return spawn("bash", ["-c", command.replace("backups/murlan-<timestamp>.sql", file)], { env: { ...process.env, DATABASE_URL: url } });
+    };
+    const broken = await restore("CREATE TABLE public.a (n int);\nCREATE TABLE public.b (nonsense;\nCREATE TABLE public.c (n int);\n");
+    if (broken.status === 127) {
+      t.skip("psql not on PATH — cannot run the restore in this environment");
+      return;
+    }
+    const tables = async () => (await scratch.query<{ t: string }>("SELECT tablename AS t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")).rows.map((r) => r.t);
+    assert.notEqual(broken.status, 0, "a failed restore exited 0");
+    assert.deepEqual(await tables(), ["kept"]);
+    assert.equal((await restore("CREATE TABLE public.a (n int);\n")).status, 0);
+    assert.deepEqual(await tables(), ["a"]);
+  } finally {
+    await scratch.end();
+    rmSync(dir, { recursive: true, force: true });
+    await onMaintenance(configuredUrl, `DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
+  }
 });
 
 // scripts/prune-backups.mjs — retention, exercised against a scratch directory
@@ -310,7 +403,8 @@ test("a dump restores into an empty database with matching account and rating ro
       assert.equal(restore.status, 0, restore.stderr);
 
       // Another database, which the app was never pointed at.
-      const restored = new pg.Pool({ connectionString: restoreUrl });
+      const restored = new pg.Client({ connectionString: restoreUrl });
+      await restored.connect();
       try {
         const after = {
           users: (

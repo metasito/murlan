@@ -200,7 +200,7 @@ export function countSocketClose(reason: string): void {
 
 const rejoins = new Counter({
   name: "rejoins_total",
-  help: "game:rejoin attempts answered, by the code the client was told; a client retries, so one return can count more than once",
+  help: "Seats taken back at a dealt table, by game:rejoin or room:join, as OK, and game:rejoin refusals by the code the client was told; a client retries, so one return can count more than once",
   labelNames: ["code"],
 });
 

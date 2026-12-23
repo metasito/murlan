@@ -94,7 +94,7 @@ export function RoundVote({ scale, voted, votes, total, onPress }: RoundVoteNote
 }
 
 /** G2's vote: the button's words, the tally as a count, lit once the viewer has voted. */
-export function EndMatchVote({ scale, voted, votes, total, onPress }: EndMatchVoteNote & { scale: number }) {
+export function EndMatchVote({ scale, voted, votes, total, onPress, room }: EndMatchVoteNote & { scale: number; room?: number }) {
   const { t } = useTranslation();
   const hint = useA11yHint(t("game.endMatchVoteHint"));
   const tally = votes === 0 ? "" : t(voted ? "game.endMatchVoteTallyVoted" : "game.endMatchVoteTally", { votes, total });
@@ -109,9 +109,9 @@ export function EndMatchVote({ scale, voted, votes, total, onPress }: EndMatchVo
         onPress={onPress}
       >
         <View {...a11yHidden()}>
-          <TableNotice kind="endMatchVote" tone={voted ? "lit" : "neutral"} scale={scale}>
+          <TableNotice kind="endMatchVote" tone={voted ? "lit" : "neutral"} scale={scale} room={room}>
             <NoticeGlyph name={voted ? "flag" : "flag-outline"} step="s" />
-            <NoticeText>{t("game.endMatchVoteButton")}</NoticeText>
+            <NoticeText>{t("game.endMatchVoteShort")}</NoticeText>
             {votes > 0 && <NoticeBadge>{`${votes}/${total}`}</NoticeBadge>}
           </TableNotice>
         </View>

@@ -1,7 +1,7 @@
 // What a screen reader is told the table currently shows.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { describeTableForA11y, type TableA11yStrings } from "../../components/tableA11y.ts";
+import { announceTable, describeTableForA11y, type TableA11yStrings, type TableNews } from "../../components/tableA11y.ts";
 
 
 // Stand-in for the strings GameTable.tsx would build via t()/tn() — every
@@ -13,6 +13,7 @@ const a11yStrings: TableA11yStrings = {
   emptyTable: "EMPTY_TABLE",
   youPlayed: (label) => `YOU_PLAYED(${label})`,
   playerPlayed: (name, label) => `PLAYED(${name},${label})`,
+  playerPassed: (name) => `PASSED(${name})`,
   opponentCardCount: (name, count) => `OPP(${name}=${count})`,
   yourCardCount: (count) => `YOU=${count}`,
   exchangeGiveCard: (loserName) => `EXCHANGE_GIVE(${loserName})`,
@@ -213,5 +214,47 @@ describe("describeTableForA11y", () => {
     );
     assert.match(text, /^TURN_OF\(Ana\)/);
     assert.doesNotMatch(text, /EXCHANGE/);
+  });
+});
+
+describe("announceTable", () => {
+  const you = { name: "Me", isViewer: true, cardCount: 9 };
+  const ana = (cardCount = 9) => ({ name: "Ana", isViewer: false, cardCount });
+  const played = (label: string, byViewer = false) => ({ label, byViewer, byName: byViewer ? "Me" : "Ana" });
+  const at = (over: Partial<TableNews>): TableNews => ({
+    isMyTurn: false,
+    currentTurnName: "Besi",
+    myCardCount: 9,
+    lastPlay: played("8s"),
+    opponents: [{ name: "Ana", cardCount: 9 }, { name: "Besi", cardCount: 9 }],
+    move: { seq: 4, kind: "play", seat: 1 },
+    viewerSeat: 0,
+    mover: ana(),
+    ...over,
+  });
+  const before = at({ move: { seq: 3, kind: "play", seat: 0 }, mover: you, currentTurnName: "Ana", lastPlay: played("6s", true) });
+
+  const moves: [string, TableNews, string][] = [
+    ["an opponent's play, and who is next", at({}), "PLAYED(Ana,8s) TURN_OF(Besi)"],
+    ["their count once it is low", at({ mover: ana(2) }), "PLAYED(Ana,8s) OPP(Ana=2) TURN_OF(Besi)"],
+    ["no count for a hand just emptied", at({ mover: ana(0) }), "PLAYED(Ana,8s) TURN_OF(Besi)"],
+    ["your own play", at({ mover: you, lastPlay: played("8s", true) }), "YOU_PLAYED(8s) TURN_OF(Besi)"],
+    ["a pass, without repeating the pile", at({ move: { seq: 4, kind: "pass", seat: 1, closedTrick: false }, lastPlay: before.lastPlay }), "PASSED(Ana) TURN_OF(Besi)"],
+    ["the pass that clears the table", at({ move: { seq: 4, kind: "pass", seat: 1, closedTrick: true }, lastPlay: null, isMyTurn: true }), "PASSED(Ana) EMPTY_TABLE YOUR_TURN"],
+    ["your own pass by the turn alone: the float says it", at({ move: { seq: 4, kind: "pass", seat: 0, closedTrick: false }, mover: you, lastPlay: before.lastPlay }), "TURN_OF(Besi)"],
+    ["the play that ends the round", at({ roundOver: true }), "PLAYED(Ana,8s) ROUND_OVER"],
+    ["nothing when nothing changed", { ...before }, ""],
+    ["only the turn when only the turn changed", { ...before, isMyTurn: true }, "YOUR_TURN"],
+    ["where the table stands after a catch-up", at({ move: { seq: 9, kind: "play", seat: 1 } }), "TURN_OF(Besi) PLAYED(Ana,8s)"],
+    ["where the table stands after a rewind", at({ move: { seq: 1, kind: "play", seat: 1 } }), "TURN_OF(Besi) PLAYED(Ana,8s)"],
+    ["where the table stands for the player who takes the device", { ...before, viewerSeat: 1, isMyTurn: true }, "YOUR_TURN YOU_PLAYED(6s)"],
+  ];
+  for (const [what, next, said] of moves) {
+    test(`says ${what}`, () => assert.equal(announceTable(before, next, a11yStrings), said));
+  }
+
+  test("says where the table stands on arrival", () => {
+    assert.equal(announceTable(null, at({}), a11yStrings), "TURN_OF(Besi) PLAYED(Ana,8s)");
+    assert.equal(announceTable(null, at({ lastPlay: null, isMyTurn: true }), a11yStrings), "YOUR_TURN");
   });
 });

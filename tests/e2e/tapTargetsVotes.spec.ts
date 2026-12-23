@@ -5,7 +5,7 @@ import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigatio
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
 import { settled } from "./helpers/settle";
-import { sweepSizes, UNDERSIZED_BY_DESIGN } from "./helpers/tapTargets";
+import { sweepSizes } from "./helpers/tapTargets";
 import { it as copy } from "../../locales/it";
 
 const PHONE = { width: 844, height: 390 };
@@ -13,6 +13,7 @@ const SMALL_PHONE = { width: 667, height: 375 };
 
 test("the next-round vote is a full touch target, on screen under the round's headline — phone landscape, 844 and 667", async ({ page, baseURL }) => {
   test.setTimeout(6 * 60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize(PHONE);
 
   await openApp(page, baseURL!);
@@ -23,7 +24,7 @@ test("the next-round vote is a full touch target, on screen under the round's he
   const vote = page.getByRole("button", { name: copy["roundOverOverlay.nextRoundA11yLabel"], exact: true });
   await driveGameToCompletion(page, { isFinished: () => vote.isVisible() });
   await settled(page, 2500);
-  await sweepSizes(page, "next-round vote", UNDERSIZED_BY_DESIGN, [
+  await sweepSizes(page, "next-round vote", [], [
     copy["roundOverOverlay.nextRoundA11yLabel"],
     copy["reactionLayer.triggerA11yLabel"],
   ]);
@@ -42,7 +43,7 @@ test("the next-round vote is a full touch target, on screen under the round's he
     return hit !== null && el.contains(hit);
   });
   expect(reached, "nothing covers the vote's centre").toBe(true);
-  await sweepSizes(page, "next-round vote, 667", UNDERSIZED_BY_DESIGN, [copy["roundOverOverlay.nextRoundA11yLabel"]]);
+  await sweepSizes(page, "next-round vote, 667", [], [copy["roundOverOverlay.nextRoundA11yLabel"]]);
 });
 
 // Three people, since one walking out on a table of two leaves nobody to vote: the match ends.
@@ -74,7 +75,24 @@ test("the end-match vote is a full touch target — phone landscape", async ({ p
 
     await expect(page.getByRole("button", { name: copy["game.endMatchVoteButton"] })).toBeVisible({ timeout: 15_000 });
     await settled(page, 2500);
-    await sweepSizes(page, "end-match vote", UNDERSIZED_BY_DESIGN, [copy["game.endMatchVoteButton"]]);
+    await sweepSizes(page, "end-match vote", [], [copy["game.endMatchVoteButton"]]);
+
+    await page.getByRole("button", { name: copy["game.endMatchVoteButton"] }).click();
+    await page.getByRole("button", { name: copy["game.endMatchConfirmAction"] }).click();
+    await expect(page.getByTestId("notice-endMatchVote")).toContainText("1/2");
+    for (const size of [PHONE, SMALL_PHONE]) {
+      await page.setViewportSize(size);
+      await settled(page, 2500);
+      const vote = await page.getByTestId("notice-endMatchVote").boundingBox();
+      if (!vote) throw new Error("the vote is not laid out");
+      for (const name of await page.getByTestId("seat-name").all()) {
+        const seat = (await name.boundingBox())!;
+        const apart = vote.x >= seat.x + seat.width || seat.x >= vote.x + vote.width || vote.y >= seat.y + seat.height || seat.y >= vote.y + vote.height;
+        expect(apart, `at ${size.width}: the vote ${JSON.stringify(vote)} covers a name ${JSON.stringify(seat)}`).toBe(true);
+      }
+      const words = page.getByTestId("notice-endMatchVote").getByText(copy["game.endMatchVoteShort"], { exact: true });
+      expect(await words.evaluate((el) => el.scrollWidth - el.clientWidth), `at ${size.width}: the vote's words are whole`).toBeLessThanOrEqual(0);
+    }
   } finally {
     await Promise.all(others.map((c) => c.close()));
   }

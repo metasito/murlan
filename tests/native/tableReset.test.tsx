@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act } from '@testing-library/react-native';
 
 import { aThreePlayed, seat, state } from '../support/game';
-import { ACTIVE_ROOM_KEY } from '@/lib/storageKeys';
+import { ACTIVE_ROOM_KEY, WAITING_ROOM_KEY } from '@/lib/storageKeys';
 import { renderAppHook } from './harness/renderApp';
 import { room, roundOver, wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
@@ -37,7 +37,7 @@ function dataOf(value: OnlineGameContextValue) {
 /** A table played through a round: every field the table owns holds something. */
 async function playARound() {
   const dealt = state({ players: [seat(0, [], { id: 'player_0', name: 'Ana' }), seat(1, [], { id: 'player_1', name: 'Besi' })], openingCard: null, playedRanks: aThreePlayed() });
-  await live.deliver('room:state', room({ roomId: 'R1', code: 'ABCD', hostUserId: userId, status: 'in_progress', maxPlayers: 2, players: seated() }));
+  await live.deliver('room:state', room({ roomId: 'R1', code: 'ABCDEF', hostUserId: userId, status: 'in_progress', maxPlayers: 2, players: seated() }));
   await live.deliver('game:state', wire(dealt, 0, { turnDeadlineMs: 1000, turnRemainingMs: 30_000 }), () => {});
   await live.deliver('game:notification', {
     type: 'afk',
@@ -50,9 +50,6 @@ async function playARound() {
     'game:round_over',
     roundOver({ ...dealt, finishingOrder: ['player_0', 'player_1'] }, { player_0: 3 }, {
       totals: { player_0: 8 },
-      matchOver: true,
-      matchContinues: false,
-      matchWinnerIds: ['player_0'],
       ratingDeltas: { [userId]: 14 },
       ratingsAfter: { [userId]: { rating: 1014, rounds: 3 } },
     })
@@ -114,15 +111,15 @@ describe('a room code', () => {
     const { result, unmount } = await mount();
 
     await act(async () => {
-      result.current.joinRoom(' abcd ');
-      result.current.spectateRoom('xy9z');
+      result.current.joinRoom(' abcdef ');
+      result.current.spectateRoom('xy9zab');
       result.current.joinRoom('ab');
       result.current.spectateRoom('no way!');
     });
 
     expect(emitted().filter((e) => e.event === 'room:join' || e.event === 'room:spectate')).toEqual([
-      { event: 'room:join', payload: expect.objectContaining({ code: 'ABCD' }) },
-      { event: 'room:spectate', payload: expect.objectContaining({ code: 'XY9Z' }) },
+      { event: 'room:join', payload: expect.objectContaining({ code: 'ABCDEF' }) },
+      { event: 'room:spectate', payload: expect.objectContaining({ code: 'XY9ZAB' }) },
     ]);
     await unmount();
   });
@@ -133,10 +130,10 @@ describe('the listener effect', () => {
     const { result, unmount } = await mount();
 
     await playARound();
-    await act(async () => result.current.spectateRoom('ABCD'));
+    await act(async () => result.current.spectateRoom('ABCDEF'));
     await act(async () => result.current.leaveRoom());
     await act(async () => {
-      void result.current.joinRoom('ABCD');
+      void result.current.joinRoom('ABCDEF');
     });
     await live.deliver('game:rejoin_failed', { roomId: 'R1', code: 'GAME_NOT_FOUND', message: 'Game not found' });
 
@@ -151,15 +148,28 @@ describe('the listener effect', () => {
   });
 });
 
+it('keeps the end-match tally a state repeats, so a move wakes none of its readers', async () => {
+  const { result, unmount } = await mount();
+  const tally = async (votes: string[], total: number) => {
+    await live.deliver('game:end_match_vote_state', { votes, total });
+    return result.current.endMatchVoteState;
+  };
+  const first = await tally(['u1'], 3);
+  expect(await tally(['u1'], 3)).toBe(first);
+  expect(await tally(['u1'], 2)).toEqual({ votes: ['u1'], total: 2 });
+  expect(await tally([], 2)).toEqual({ votes: [], total: 2 });
+  await unmount();
+});
+
 describe('a room:error while a lobby rejoin is outstanding', () => {
   async function inALobbyRejoining(result: { current: OnlineGameContextValue }) {
-    await live.deliver('room:state', room({ roomId: 'R1', code: 'ABCD', hostUserId: userId, maxPlayers: 2, players: seated() }));
+    await live.deliver('room:state', room({ roomId: 'R1', code: 'ABCDEF', hostUserId: userId, maxPlayers: 2, players: seated() }));
     await live.deliver('game:match_state', { target: 41, length: 'match', roundsPlayed: 1, scores: { player_0: 5 } });
     await act(async () => {
       live.drop('transport close');
       live.open();
     });
-    expect(emitted()).toContainEqual({ event: 'room:rejoin', payload: expect.objectContaining({ code: 'ABCD' }) });
+    expect(emitted()).toContainEqual({ event: 'room:rejoin', payload: expect.objectContaining({ code: 'ABCDEF' }) });
     expect(result.current.matchState.target).toBe(41);
   }
 
@@ -178,12 +188,28 @@ describe('a room:error while a lobby rejoin is outstanding', () => {
     await unmount();
   });
 
+  it.each([
+    ['NOT_IN_ROOM', false],
+    ['ROOM_NOT_FOUND', false],
+    ['GAME_ALREADY_STARTED', true],
+  ])('of a room only the last visit held, refused %s: told %s', async (code, told) => {
+    await AsyncStorage.setItem(WAITING_ROOM_KEY, 'ABCDEF');
+    const { result, unmount } = await mount();
+    expect(emitted()).toContainEqual({ event: 'room:rejoin', payload: expect.objectContaining({ code: 'ABCDEF' }) });
+
+    await live.deliver('room:error', { code, message: code });
+    expect(result.current.error !== null).toBe(told);
+    expect(await AsyncStorage.getItem(WAITING_ROOM_KEY)).toBeNull();
+    await unmount();
+  });
+
   it('answers a join sent since, which cancelled the rejoin, and resets nothing', async () => {
     const { result, unmount } = await mount();
     await inALobbyRejoining(result);
     await act(async () => {
-      void result.current.joinRoom('WXYZ');
+      void result.current.joinRoom('WXYZAB');
     });
+    await act(async () => result.current.leaveSeatElsewhere());
     const { error: _before, ...before } = dataOf(result.current);
 
     await live.deliver('room:error', { code: 'ROOM_FULL', message: 'Room is full' });

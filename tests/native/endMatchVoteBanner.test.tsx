@@ -57,14 +57,14 @@ jest.mock('@/components/GameTable', () => {
   return {
     GameTable: (props: {
       endMatchVote?: import('@/components/table/notices/netNotes').EndMatchVoteNote | null;
-      overlays?: (v: object, layout: import('@/components/tableLayout').TableLayout) => React.ReactNode;
+      overlays?: (v: object, layout: import('@/components/tableLayout').TableLayout, stage: 'play', tray: { open: boolean }) => React.ReactNode;
     }) =>
       react.createElement(rn.View, null, [
         props.endMatchVote ? react.createElement(EndMatchVote, { key: 'vote', ...props.endMatchVote, scale: 1 }) : null,
         react.createElement(
           rn.View,
           { key: 'overlays' },
-          props.overlays ? props.overlays({}, tableLayout({ ...rn.Dimensions.get('window'), insets: { top: 0, bottom: 0, left: 0, right: 0 } })) : null
+          props.overlays ? props.overlays({}, tableLayout({ ...rn.Dimensions.get('window'), insets: { top: 0, bottom: 0, left: 0, right: 0 } }), 'play', { open: false }) : null
         ),
       ]),
   };
@@ -171,7 +171,7 @@ describe('the end-match vote banner, a seat vacated', () => {
     const view = await mount(screenUnderTest(), { votes: [], total: 2 });
 
     expect(
-      view.getByText(locale['game.endMatchVoteButton'], { includeHiddenElements: true })
+      view.getByText(locale['game.endMatchVoteShort'], { includeHiddenElements: true })
     ).toBeTruthy();
     expect(view.getByRole('button', { name: locale['game.endMatchVoteButton'] })).toBeTruthy();
     expect(view.queryByRole('button', { name: locale['game.endMatchWithdrawButton'] })).toBeNull();

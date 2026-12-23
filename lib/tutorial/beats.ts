@@ -320,7 +320,7 @@ export function buildBeats(t: TFn): Beat[] {
   ];
 }
 
-export function stageBeat(beat: PlayBeat, selectedIds: Set<string>): StagedPlay {
+function stageBeat(beat: PlayBeat, selectedIds: Set<string>): StagedPlay {
   return readStagedPlay({
     hand: beat.handCards,
     selectedIds: [...selectedIds],

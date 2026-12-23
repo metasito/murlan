@@ -33,8 +33,10 @@ afterEach(() => {
   delete (globalThis as Record<string, unknown>).document;
 });
 
+const ends = makeMutable(0);
 const mount = async () => {
-  const rig = { lamp: makeMutable(restingLamp(TABLE_CENTRE, 0.75)), sx: 1, sy: 1 } as unknown as LampRig;
+  ends.value = 0;
+  const rig = { lamp: makeMutable(restingLamp(TABLE_CENTRE, 0.75)), tracks: { ends }, sx: 1, sy: 1 } as unknown as LampRig;
   return render(<Felt rig={rig} stops={FeltGradients.verde} pool={TABLE_CENTRE} ready={false} onReady={() => {}} cards={{} as CardTable} />);
 };
 
@@ -43,6 +45,8 @@ describe('the web felt on a GPU device', () => {
     const view = await mount();
     expect(screen.getByTestId('felt-fallback')).toBeTruthy();
     expect(screen.queryByTestId('felt-flat')).toBeNull();
+    await act(() => new Promise<void>((frame) => requestAnimationFrame(() => frame())));
+    expect(ends.value).toBe(0);
     await view.unmount();
   });
 
@@ -58,7 +62,9 @@ describe('the web felt on a GPU device', () => {
   it('brings the fallback back when the load fails after the table mounted warm', async () => {
     setCanvasKitStatus('loaded');
     const view = await mount();
+    expect(ends.value).toBe(0);
     await act(async () => setCanvasKitStatus('failed'));
+    expect(ends.value).not.toBe(0);
     expect(screen.getByTestId('felt-fallback')).toBeTruthy();
     expect(screen.queryByTestId('felt-flat')).toBeNull();
     await view.unmount();

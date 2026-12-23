@@ -9,7 +9,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 29;
+export const PROTOCOL_VERSION = 35;
 export const MIN_PROTOCOL_VERSION = 27;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -65,6 +65,10 @@ export interface WireRoomState {
   gameMode: "free_for_all" | "teams";
   visibility: "public" | "private";
   maxPlayers: number;
+  /** The table deals itself once full; a server that sends none leaves it to the host. */
+  autoStart?: boolean;
+  /** The accounts the match counts for on the ladder, or would, dealt to the people here now. A server before 34 sends none. */
+  rankedFor?: string[];
   players: { seatIndex: number; userId: string; username: string }[];
   /** Remaining, never a deadline: the client's clock is not the server's. */
   seatHolds?: { seatIndex: number; username: string; expiresInMs: number }[];
@@ -83,6 +87,13 @@ interface SeatEvent {
   userId: string;
   username: string;
   seatIndex: number;
+}
+
+/** Who said a reaction or a phrase. A reader silences by `userId`: a seat changes hands and a name can be changed. */
+export interface Speaker {
+  fromSeat: number;
+  userId: string;
+  username: string;
 }
 
 /** A seat the server could not place is sent as `null`. */
@@ -117,7 +128,7 @@ export interface ServerToClientEvents {
   "game:round_over": (payload: RoundOverPayload) => void;
   "room:state": (room: WireRoomState) => void;
   "game:started": () => void;
-  "game:match_state": (match: { target: number; length: MatchLength; roundsPlayed: number; scores: Record<string, number> }) => void;
+  "game:match_state": (match: { target: number; length: MatchLength; roundsPlayed: number; scores: Record<string, number>; rankedFor?: string[] }) => void;
   "game:vote_state": (votes: VoteState) => void;
   "game:end_match_vote_state": (votes: VoteState) => void;
   /** Ordered as the last state built for the table: a state at or below it was built before it. */
@@ -130,7 +141,9 @@ export interface ServerToClientEvents {
   /** To the reclaiming player alone, once the reclaim is applied, and only when something changed; it may arrive before that table's `game:state`. */
   "game:away_summary": (summary: AwaySummary) => void;
   "game:rejoin_failed": (refusal: RejoinRefusal) => void;
-  "game:reaction": (reaction: { emoji: string; fromSeat: number; username: string }) => void;
+  "game:reaction": (reaction: { emoji: string } & Speaker) => void;
+  /** Not a shape of `game:reaction`, whose `emoji` a bundle before 33 draws as it comes; those hear nothing here. */
+  "game:phrase": (said: { phrase: string } & Speaker) => void;
   "game:error": (error: ServerPayload) => void;
   "room:error": (error: ServerPayload) => void;
   "socket:error": (error: ServerPayload) => void;
@@ -159,7 +172,7 @@ export interface IntentSchemas {
   "room:spectate": typeof Inbound.RoomSpectateSchema;
   "room:rejoin": typeof Inbound.RoomRejoinSchema;
   "room:unspectate": typeof Inbound.NoPayloadSchema;
-  "room:leave": typeof Inbound.NoPayloadSchema;
+  "room:leave": typeof Inbound.RoomLeaveSchema;
   "room:setVisibility": typeof Inbound.RoomSetVisibilitySchema;
   "room:quickmatch": typeof Inbound.RoomQuickmatchSchema;
   "room:start": typeof Inbound.RoomStartSchema;
@@ -169,6 +182,7 @@ export interface IntentSchemas {
   "game:end_match_vote": typeof Inbound.GameVoteSchema;
   "game:rejoin": typeof Inbound.GameRejoinSchema;
   "game:reaction": typeof Inbound.GameReactionSchema;
+  "game:phrase": typeof Inbound.GamePhraseSchema;
   "game:exchange_give_card": typeof Inbound.GameExchangeGiveCardSchema;
 }
 
@@ -234,7 +248,12 @@ const scoreLine = z.object({
   vacated: z.boolean(),
 });
 
-const ratingAfter = z.object({ rating: z.number(), rounds: z.number() });
+const ratingAfter = z.object({
+  rating: z.number(),
+  rounds: z.number(),
+  /** What the whole match has done to the rating so far; absent where a restart lost the count, and from a server before 35. */
+  matchDelta: z.optional(z.number()),
+});
 
 /**
  * `game:round_over`, as the server states it and the client reads it: every field required, so a

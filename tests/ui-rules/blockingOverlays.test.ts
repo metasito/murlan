@@ -25,13 +25,13 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
  * — an `<AppModal>` somewhere else in the same file says nothing about this one.
  */
 const BLOCKING_OVERLAYS: [string, string][] = [
-  ["components/ConfirmDialog.tsx", "StyleSheet.absoluteFill"],
-  ["components/PlayerMenu.tsx", "StyleSheet.absoluteFill"],
-  ["components/SettingsModal.tsx", "StyleSheet.absoluteFill"],
+  ["components/ConfirmDialog.tsx", "onBackdropPress="],
+  ["components/PlayerMenu.tsx", "onBackdropPress="],
+  ["components/SettingsModal.tsx", "onBackdropPress="],
   ["components/ErrorFallback.tsx", "styles.modalOverlay"],
   ["components/SessionReplacedNotice.tsx", "<TerminalNotice"],
-  ["app/(online)/index.tsx", "StyleSheet.absoluteFill"],
-  ["app/profile.tsx", "StyleSheet.absoluteFill"],
+  ["app/(online)/index.tsx", "onBackdropPress="],
+  ["app/profile.tsx", "onBackdropPress="],
 ];
 
 /**

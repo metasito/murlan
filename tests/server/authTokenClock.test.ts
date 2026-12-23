@@ -10,7 +10,6 @@ import { db, openDatabase } from "../../server/store/db.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { redeemAuthCode, redeemAuthToken } from "../../server/http/authTokens.ts";
 import { sweepRetention } from "../../server/game/retention.ts";
-import { userStore } from "../../server/store/userStore.ts";
 import { skewedClock } from "../helpers/fakeClock.ts";
 
 openDatabase();
@@ -54,8 +53,7 @@ describe("auth token expiry is judged on the server clock", () => {
       seen.push(q);
       return { rows: [] };
     });
-    t.mock.method(userStore, "getUserIdsByEmail", async () => ["u1"]);
-    await redeemAuthCode({ email: "a@b.c", purpose: "email_verify", code: "123456" });
+    await redeemAuthCode({ email: "a@b.c", purpose: "email_verify", code: "123456", holderId: "u1" });
     assert.equal(seen.length, 2);
     for (const q of seen) judgesOnTheClock(q, clock.now(), "redeemAuthCode");
   });

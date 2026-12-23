@@ -12,7 +12,7 @@ import { act, waitFor } from '@testing-library/react-native';
 
 import { seat, state } from '../support/game';
 import { renderAppHook } from './harness/renderApp';
-import { wire } from './harness/wire';
+import { room, wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
 import { useOnlineGame } from './onlineSurface';
 
@@ -25,7 +25,7 @@ async function mountProvider() {
 const sentEvents = () => live.sent.map((e) => e.event);
 
 /** A sanitized seatless view — what a spectate the server accepted answers with. */
-const spectatorState = () => wire(state({ players: [seat(0), seat(1)] }), null);
+const spectatorState = () => wire(state({ players: [seat(0), seat(1)] }), null, { roomId: 'WATCHED' });
 
 describe('a refused spectate', () => {
   beforeEach(async () => {
@@ -68,6 +68,73 @@ describe('a refused spectate', () => {
     expect(sentEvents()).not.toContain('room:unspectate');
 
     await unmount();
+  });
+
+  const watching = async () => {
+    const view = await mountProvider();
+    await act(async () => view.result.current.spectateRoom('ABCDEF'));
+    await live.deliver('game:state', spectatorState(), () => {});
+    return view;
+  };
+  const reconnect = async () => {
+    live.reset();
+    await act(async () => {
+      live.drop('transport close');
+      live.open();
+    });
+  };
+  const spectates = () => live.sentAs('room:spectate');
+
+  it('is asked for again on a reconnect, as the server forgot the watcher with the socket', async () => {
+    const { result, unmount } = await watching();
+    await reconnect();
+    expect(spectates()).toEqual([expect.objectContaining({ code: 'ABCDEF' })]);
+    expect(result.current.isSpectator).toBe(true);
+    await unmount();
+  });
+
+  it('refused on a reconnect, leaves no table standing and says why', async () => {
+    const { result, unmount } = await watching();
+    await reconnect();
+    await live.deliver('room:error', { code: 'GAME_NOT_FOUND', message: 'Game not found' });
+    expect(result.current.hasGame).toBe(false);
+    expect(result.current.isSpectator).toBe(false);
+    expect(result.current.error).toMatchObject({ surface: 'lobby', payload: { code: 'GAME_NOT_FOUND' } });
+    await reconnect();
+    expect(spectates()).toEqual([]);
+    await unmount();
+  });
+
+  it('keeps the table through a refusal that is asked again, and lets it go when the last is refused too', async () => {
+    const { result, unmount } = await watching();
+    await reconnect();
+    const unreachable = { code: 'TABLE_UNREACHABLE', message: 'unreachable' };
+    const refuseAsk = async () => {
+      await act(async () => live.acks.at(-1)!.answer({ ok: false, code: 'TABLE_UNREACHABLE' }));
+      await live.deliver('room:error', unreachable);
+    };
+    for (const asked of [1, 2]) {
+      expect(spectates()).toHaveLength(asked);
+      await refuseAsk();
+      expect(result.current).toMatchObject({ hasGame: true, isSpectator: true });
+      // Any answer to a rejoin ends the wait before the next ask.
+      await live.deliver('game:state', spectatorState(), () => {});
+    }
+    expect(spectates()).toHaveLength(3);
+    await refuseAsk();
+    expect(result.current).toMatchObject({ hasGame: false, isSpectator: false });
+    await unmount();
+  });
+
+  it('is not asked for again once the table is left, or a seat is taken', async () => {
+    for (const end of ['leaveRoom', 'joinRoom'] as const) {
+      const { result, unmount } = await watching();
+      await act(async () => void (end === 'leaveRoom' ? result.current.leaveRoom() : result.current.joinRoom('FEDCBA')));
+      if (end === 'joinRoom') await live.deliver('room:state', room({ code: 'FEDCBA' }));
+      await reconnect();
+      expect(spectates()).toEqual([]);
+      await unmount();
+    }
   });
 
   // The flag still has to do its job for someone who really is watching —

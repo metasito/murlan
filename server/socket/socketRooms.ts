@@ -15,9 +15,11 @@ import {
   handleSeatRelease,
   roomStatePayload,
   announceIfFilled,
+  scheduleAutoStart,
+  announceReleasedElsewhere,
   announceRoomChanged,
 } from "./socketTable.ts";
-import { seatSocket, stopSpectating, unseatSocket } from "./seating.ts";
+import { seatSocket, stopSpectating, takeSeatBack, unseatSocket } from "./seating.ts";
 import { REJOIN_LIMIT } from "../../shared/rejoin.ts";
 import {
   type LobbyPort,
@@ -32,6 +34,7 @@ import {
   NoPayloadSchema,
   RoomCreateSchema,
   RoomJoinSchema,
+  RoomLeaveSchema,
   RoomRejoinSchema,
   RoomSpectateSchema,
   RoomQuickmatchSchema,
@@ -47,6 +50,10 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
       store: roomStore,
       watching: spectatorRoomMap,
       seat: (roomId) => seatSocket(rt, socket, userId, roomId),
+      takeSeatBack: (roomId) => takeSeatBack(rt, socket, userId, roomId),
+      connected: () => socket.connected,
+      releasedElsewhere: (released) => announceReleasedElsewhere(rt, userId, released),
+      leaveSeat: (roomId) => handleSeatRelease(rt, roomId, userId, { socket, source: "leave" }),
       sendState: (state) => socket.emit("room:state", state),
       broadcastState: (roomId, state) => rt.out.room(roomId).emit("room:state", state),
       join: (roomId) => socket.join(roomId),
@@ -54,6 +61,7 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
       roomState: roomStatePayload,
       table: (draft) => rt.route(draft),
       announceFilled: (room, seated) => announceIfFilled(rt, room, seated),
+      armAutoStart: (room, seated) => scheduleAutoStart(rt, room, seated),
       announceChanged: (roomId) => announceRoomChanged(rt, roomId),
       clearLobbyGrace,
       seatHoldMs,
@@ -100,10 +108,14 @@ export function registerRoomHandlers({ rt, socket, userId }: HandlerContext) {
     onEvent(
       socket,
       "room:leave",
-      NoPayloadSchema,
-      async () => {
-        const leavingRoomId = unseatSocket(socket.id);
+      RoomLeaveSchema,
+      async ({ roomId }) => {
+        const here = socketRoomMap.get(socket.id);
+        const leavingRoomId = roomId ?? here;
         if (!leavingRoomId) return OK;
+        if (leavingRoomId === here) unseatSocket(socket.id);
+        // A named room is the client's word: only a seat this account holds is released.
+        else if (!(await roomStore.getRoomPlayers(leavingRoomId)).some((p) => p.userId === userId)) return OK;
 
         await handleSeatRelease(rt, leavingRoomId, userId, { socket, source: "leave" });
         return OK;

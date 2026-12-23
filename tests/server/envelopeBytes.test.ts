@@ -34,7 +34,7 @@ function envelopesOfMatch(seed: number): { moves: PersistedEnvelope[]; rounds: n
           {},
           0,
           "ABC123",
-          { playerMap: {}, scores: { 0: 0, 1: 0, 2: 0, 3: 0 }, gameMode: "free_for_all", matchLength: "match", matchTarget: 7, maxPlayers: 4, roundsPlayed: rounds - 1, endedByVote: false, matchOver: false, rematchVotes: [] },
+          { playerMap: {}, scores: { 0: 0, 1: 0, 2: 0, 3: 0 }, gameMode: "free_for_all", matchLength: "match", matchTarget: 7, maxPlayers: 4, roundsPlayed: rounds - 1, endedByVote: false, matchOver: false, rematchVotes: [], ladder: null },
           { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] },
           { moveLog: replay.moveLog && [...replay.moveLog], replayOpening: replay.replayOpening ?? null },
           [],

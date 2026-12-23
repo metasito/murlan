@@ -1,6 +1,6 @@
 // server/socket/socketGameplay.ts — everything a player does at a live table: playing
 // and passing, the exchange a round winner owes, rejoining a round in progress,
-// reactions, and voting for another round.
+// reactions and phrases, and voting for another round.
 //
 // Every handler here resolves the room and hands the intent to
 // `applyOrForward`, which runs it on the instance that owns the table. None of
@@ -16,7 +16,7 @@ import { onEvent, type EventContext } from "./socketSafety.ts";
 import { socketRoomMap } from "../game/gameRoom.ts";
 import type { TableActionDraft } from "../game/tableActions.ts";
 import type { Outcome } from "../shared/refusal.ts";
-import { seatSocket } from "./seating.ts";
+import { takeSeatBack } from "./seating.ts";
 import { rejoinFailure } from "./rejoinFailure.ts";
 import { REJOIN_LIMIT } from "../../shared/rejoin.ts";
 import { countRejoin } from "../shared/metrics.ts";
@@ -25,11 +25,14 @@ import {
   GamePassSchema,
   GameRejoinSchema,
   GameReactionSchema,
+  GamePhraseSchema,
   GameExchangeGiveCardSchema,
   GameVoteSchema,
 } from "../../shared/socketSchemas.ts";
 
 const GAME_ACTION_RATE_LIMIT = 60;
+/** One allowance for emojis and phrases together. */
+const SAID_LIMIT = { limit: 8, windowMs: 10_000, bucket: "game:reaction" } as const;
 
 type DraftBody = TableActionDraft extends infer T
   ? T extends TableActionDraft
@@ -65,15 +68,7 @@ export function registerGameplayHandlers({ rt, socket, userId }: HandlerContext)
       socket,
       "game:rejoin",
       GameRejoinSchema,
-      async ({ roomId }) => {
-        const outcome = await rt.route({ kind: "rejoin", roomId, userId, connectedAt: socket.handshake.issued });
-        if (!outcome.ok) return outcome;
-        // Only once the table has accepted them: a socket joined to a room it
-        // holds no seat at would receive every broadcast for that table.
-        await seatSocket(rt, socket, userId, roomId);
-        countRejoin("OK");
-        return outcome;
-      },
+      ({ roomId }) => takeSeatBack(rt, socket, userId, roomId),
       {
         ...REJOIN_LIMIT,
         // Every failure, a thrown handler's SERVER_ERROR included, resolves on
@@ -82,7 +77,9 @@ export function registerGameplayHandlers({ rt, socket, userId }: HandlerContext)
       }
     );
 
-    onEvent(socket, "game:reaction", GameReactionSchema, atTable(({ emoji }) => ({ kind: "reaction", emoji })), { limit: 8, windowMs: 10_000 });
+    onEvent(socket, "game:reaction", GameReactionSchema, atTable(({ emoji }) => ({ kind: "reaction", emoji })), SAID_LIMIT);
+
+    onEvent(socket, "game:phrase", GamePhraseSchema, atTable(({ phrase }) => ({ kind: "phrase", phrase })), SAID_LIMIT);
 
     onEvent(socket, "game:exchange_give_card", GameExchangeGiveCardSchema, atTable(({ cardId, turn }) => ({ kind: "move", move: { kind: "giveback", cardId }, turn })), { limit: 30, windowMs: 60_000 });
 }

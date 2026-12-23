@@ -41,6 +41,7 @@ import { resumeOrphanedTables } from "../game/tableLifecycle.ts";
 import { createTableRuntime } from "../game/tableRuntime.ts";
 import { activeGameStore } from "../store/activeGameStore.ts";
 import { roomStore } from "../store/roomStore.ts";
+import { friendStore } from "../store/friendStore.ts";
 import { registerStopSpectating } from "./seating.ts";
 import { storePresence } from "./socketOutbox.ts";
 import { deliveryOutbox } from "./delivery.ts";
@@ -125,7 +126,7 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
   // Before the first connection: a table action forwarded from another
   // instance arrives in this instance's inbox, not on a socket, and one that
   // lands before the runtime's listener exists is answered by nobody.
-  const store = { games: activeGameStore, rooms: roomStore };
+  const store = { games: activeGameStore, rooms: roomStore, friends: friendStore };
   const rt = createTableRuntime({
     out: deliveryOutbox(io),
     presence: storePresence(),

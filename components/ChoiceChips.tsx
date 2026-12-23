@@ -1,7 +1,8 @@
 import React from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
-import { Colors, Font, IconSize, type IconStep, Spacing, Radius, FontSize, Selected, Tracking, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
-import { a11yHidden, a11yState } from "@/lib/a11y";
+import { View, Text, Pressable, StyleSheet, type StyleProp, type TextStyle } from "react-native";
+import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
+import { Colors, Font, IconSize, type IconStep, Spacing, Radius, FontSize, Selected, TABLE_FONT_SCALE_MAX, Tracking, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
@@ -21,6 +22,21 @@ export interface Choice<T> {
 /** How much the label weighs: a bare count reads bigger than a sentence. */
 type Weight = "caption" | "label" | "title" | "digit";
 
+const LENGTHS = ["gap", "paddingVertical", "paddingHorizontal", "borderRadius", "letterSpacing"] as const;
+
+/** `style` as the table's sheet draws it at `scale`; a menu passes none and keeps it as it is. */
+function atScale(style: StyleProp<TextStyle>, scale: number | undefined): StyleProp<TextStyle> {
+  if (scale === undefined) return style;
+  const at: { -readonly [K in keyof TextStyle]: TextStyle[K] } = { ...StyleSheet.flatten(style) };
+  for (const key of LENGTHS) {
+    const length = at[key];
+    if (typeof length === "number") at[key] = length * scale;
+  }
+  if (at.fontSize !== undefined) at.fontSize = tableFontSize(at.fontSize, scale);
+  if (at.minHeight !== undefined) at.minWidth = at.minHeight = physicalTouchTarget(scale);
+  return at;
+}
+
 export function ChoiceChips<T extends string | number>({
   choices,
   value,
@@ -33,6 +49,7 @@ export function ChoiceChips<T extends string | number>({
   iconStep = "s",
   twoColumns = false,
   a11yLabel,
+  scale,
 }: {
   choices: Choice<T>[];
   value: T;
@@ -50,12 +67,18 @@ export function ChoiceChips<T extends string | number>({
   twoColumns?: boolean;
   /** Names the set where no visible label does. The row carries the role that makes it reachable. */
   a11yLabel?: string;
+  /** The table's, inside its settings sheet, as `SettingsRow` takes it: the words are then capped like the table's. */
+  scale?: number;
 }) {
   const named = a11yLabel
     ? { accessibilityRole: "radiogroup" as const, accessibilityLabel: a11yLabel }
     : {};
+  const s = scale ?? 1;
+  const cap = scale === undefined ? undefined : TABLE_FONT_SCALE_MAX;
+  const open = choices.filter((c) => !disabled && !c.disabled);
+  const stop = (open.find((c) => c.value === value) ?? open[0])?.value;
   return (
-    <View style={[styles.row, compact && styles.rowCompact, compact && !fill && styles.rowOneLine, disabled && styles.rowDisabled]} {...named}>
+    <View style={atScale([styles.row, compact && styles.rowCompact, compact && !fill && styles.rowOneLine, disabled && styles.rowDisabled], scale)} {...named}>
       {choices.map((choice) => {
         const active = choice.value === value && !choice.disabled;
         const off = disabled || !!choice.disabled;
@@ -69,7 +92,8 @@ export function ChoiceChips<T extends string | number>({
             disabled={off}
             accessibilityLabel={choice.a11yLabel ?? choice.label}
             {...a11yState({ role: "radio", selected: active, disabled: off })}
-            style={({ pressed }) => [
+            {...a11yRoving(choice.value === stop)}
+            style={({ pressed }) => atScale([
               styles.chip,
               fill ? styles.chipFill : twoColumns ? styles.chipHalf : styles.chipHug,
               compact && styles.chipCompact,
@@ -77,28 +101,29 @@ export function ChoiceChips<T extends string | number>({
               active && styles.chipActive,
               choice.disabled && styles.chipDisabled,
               pressed && styles.chipPressed,
-            ]}
+            ], scale)}
           >
             {choice.disabled ? (
-              <Ionicons name="lock-closed" size={IconSize[iconStep]} color={Colors.textMuted} {...a11yHidden()} />
+              <Ionicons name="lock-closed" size={tableFontSize(IconSize[iconStep], s)} color={Colors.textMuted} {...a11yHidden()} />
             ) : (
               choice.icon?.(active)
             )}
             <Text
+              maxFontSizeMultiplier={cap}
               {...a11yHidden()}
               numberOfLines={lines}
-              style={[
+              style={atScale([
                 lines > 1 && styles.labelWrapping,
                 weightStyles[weight],
                 compact && weight === "digit" && styles.digitCompact,
                 active && styles.labelActive,
                 choice.disabled && styles.labelDisabled,
-              ]}
+              ], scale)}
             >
               {choice.label}
             </Text>
             {choice.detail ? (
-              <Text {...a11yHidden()} style={[styles.detail, active && styles.detailActive]}>
+              <Text maxFontSizeMultiplier={cap} {...a11yHidden()} style={atScale([styles.detail, active && styles.detailActive], scale)}>
                 {choice.detail}
               </Text>
             ) : null}

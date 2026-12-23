@@ -5,7 +5,7 @@ import { SETTINGS_KEY as STORAGE_KEY } from "@/lib/storageKeys";
 import { isMotionPreference, setMotionPreference, type MotionPreference } from "@/lib/accessibility";
 import { readStoredSettings } from "@/lib/storedSettings";
 import { setScreenShakeEnabled } from "@/lib/screenShake";
-import { migrateAudio, withVolume, type AudioLevel } from "@/lib/audioLevel";
+import { DEFAULT_MUSIC_VOLUME, migrateAudio, withVolume, type AudioLevel } from "@/lib/audioLevel";
 import { isOfflineClock, type OfflineClock } from "@/lib/game/turnSchedule";
 import {
   DEFAULT_CARD_BACK,
@@ -56,7 +56,6 @@ interface SettingsContextValue extends Settings {
 }
 
 const DEFAULT_SOUND_VOLUME = 1;
-const DEFAULT_MUSIC_VOLUME = 0.5;
 
 const defaults: Settings = {
   soundVolume: DEFAULT_SOUND_VOLUME,
@@ -169,8 +168,11 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setSettings((s) => withSound(s, withVolume(soundLevel(s), v))), []);
   const setMusicVolume = useCallback((v: number) =>
     setSettings((s) => withMusic(s, withVolume(musicLevel(s), v))), []);
-  const setHapticsEnabled = useCallback((v: boolean) =>
-    setSettings((s) => ({ ...s, hapticsEnabled: v })), []);
+  // Turned on, the gate opens before the state settles, so the switch's own tap is the first one felt.
+  const setHapticsEnabled = useCallback((v: boolean) => {
+    if (v) feedback.setHapticsEnabled(true);
+    setSettings((s) => ({ ...s, hapticsEnabled: v }));
+  }, []);
   const setScreenShake = useCallback((v: boolean) =>
     setSettings((s) => ({ ...s, screenShake: v })), []);
   const setMotion = useCallback((v: MotionPreference) =>

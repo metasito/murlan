@@ -6,6 +6,7 @@ import type { SQL } from "drizzle-orm";
 import { db, openDatabase } from "../../server/store/db.ts";
 import { startSweeper, wakeOrphans, WAKE_RETRY_MS } from "../../server/game/gamePersistence.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
+import { logger } from "../../server/shared/logger.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { startRound } from "../../lib/game/gameEngine.ts";
@@ -59,6 +60,46 @@ test("a wake whose pass leaves a table stranded passes again on its backoff, unt
   t.mock.timers.tick(WAKE_RETRY_MS.reduce((a, b) => a + b));
   await settle();
   assert.equal(passes.length, 3, "a wake passed again after one settled");
+});
+
+test("a wake whose pass fails passes again, as one that left a table stranded does", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(db(), "execute", async (_q: SQL) => ({ rows: [], rowCount: 0 }));
+  t.mock.method(logger, "error", () => undefined);
+  passes.length = 0;
+  let failed = false;
+  settles = () => {
+    if (failed) return true;
+    failed = true;
+    throw new Error("the store was not ready");
+  };
+
+  wakeOrphans();
+  await settle();
+  t.mock.timers.tick(WAKE_RETRY_MS[0]!);
+  await settle();
+  assert.deepEqual(passes, [true]);
+});
+
+test("a wake during a pass runs one of its own after it, and two wakes waiting share one backoff", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(db(), "execute", async (_q: SQL) => ({ rows: [], rowCount: 0 }));
+  passes.length = 0;
+  settles = (pass) => pass >= 3;
+
+  wakeOrphans();
+  wakeOrphans();
+  await settle();
+  assert.equal(passes.length, 2, "a table stranded after the first pass began waited for the next sweep");
+
+  wakeOrphans();
+  await settle();
+  assert.equal(passes.length, 3);
+  for (const delay of WAKE_RETRY_MS) {
+    t.mock.timers.tick(delay);
+    await settle();
+  }
+  assert.equal(passes.length, 4, "an earlier wake's retry ran beside the later one's");
 });
 
 test("a wake that never settles stops after its last backoff, leaving the table to the periodic pass", async (t) => {

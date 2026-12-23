@@ -12,5 +12,5 @@ test("a room created with teams chosen opens as a teams room", async ({ page, ba
   await goToOnlineLobby(page);
   const code = await createRoom(page, { playerCount: 4, gameMode: "teams" });
   expect(code).toMatch(/^[A-Z0-9]{6}$/);
-  await expect(page.getByText(new RegExp(`^${it["term.mode.teams"]} · 4`))).toBeVisible();
+  await expect(page.getByText(it["room.unrankedFormat"].replace("{{mode}}", it["term.mode.teams"]), { exact: true })).toBeVisible();
 });

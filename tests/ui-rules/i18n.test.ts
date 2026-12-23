@@ -93,6 +93,8 @@ function literalsIn(node: ts.Node, sourceFile: ts.SourceFile): string[] {
 function isZodChain(node: ts.Expression): boolean {
   let current: ts.Expression = node;
   for (;;) {
+    // `text()` is shared/text.ts's own chain root, and only when called.
+    if (ts.isCallExpression(current) && ts.isIdentifier(current.expression) && current.expression.text === "text") return true;
     if (ts.isCallExpression(current)) current = current.expression;
     else if (ts.isPropertyAccessExpression(current)) current = current.expression;
     else return ts.isIdentifier(current) && current.text === "z";
@@ -482,7 +484,7 @@ describe("a glossary word is keyed once, as term.*", () => {
    * Each locale's own count, exact: lower it when a repeat goes; a new one reads the key that
    * already holds the word. The key floor is the catalogue's size when this was set.
    */
-  const REPEATED_VALUES: Record<LocaleName, number> = { en: 70, it: 67, sq: 70 };
+  const REPEATED_VALUES: Record<LocaleName, number> = { en: 66, it: 64, sq: 67 };
   const KEY_FLOOR = 900;
 
   for (const name of LOCALE_NAMES) {
@@ -599,8 +601,8 @@ describe("translate() produces the expected output per locale", () => {
   });
 
   test("a key with two params interpolates both", () => {
-    const out = translate("en", "room.modeAndPlayers", { mode: "Teams", n: 4 });
-    assert.equal(out, "Teams · 4 players");
+    const out = translate("en", "friendRecord.openA11yLabel", { username: "Ana", status: "Online" });
+    assert.equal(out, "Ana, Online. See your rounds together");
   });
 
   test("renders an unknown key as itself rather than blank", () => {
@@ -620,7 +622,7 @@ describe("translate() produces the expected output per locale", () => {
     const codes = new Set(entries.map((m) => m[1]));
     assert.deepEqual(
       [...codes].sort(),
-      ["GAME_NOT_FOUND", "GAME_NO_LONGER_VALID", "INVALID_PAYLOAD", "RATE_LIMITED", "SEAT_RELEASED", "SERVER_ERROR", "TABLE_UNREACHABLE", "UNAUTHORIZED"]
+      ["GAME_NOT_FOUND", "GAME_NO_LONGER_VALID", "INVALID_PAYLOAD", "RATE_LIMITED", "SEATED_ELSEWHERE", "SEAT_RELEASED", "SERVER_ERROR", "TABLE_UNREACHABLE", "UNAUTHORIZED"]
     );
     for (const locale of ["it", "en", "sq"] as const) {
       const rendered = [...codes].map((code) =>
@@ -1154,7 +1156,7 @@ describe("Albanian card terminology", () => {
   /** Attested over "Zonja" in #29. */
   const QUEEN = {
     "cards.rankQueen": "Çupa",
-    "rules.strengthQueen": "Çupa",
+    "cards.rankQueens": "Çupa",
   } as const;
 
   test("the Queen is named Çupa, not Zonja", () => {
@@ -1180,27 +1182,10 @@ describe("Albanian card terminology", () => {
   });
 
   /**
-   * "mund" is a modal clitic here, not the bare verb "beats" — the literal
-   * calque ("… mund gjithçka") is ungrammatical Albanian.
-   * Fixed to "i mund të gjitha" / "nuk mund t'i përgjigjesh" per #29.
+   * "mund" takes its object clitic to mean "beats": bare, it is the modal "can" (#29).
    */
-  test("the royal-straight-is-unbeatable strings use the fixed mund clitic", () => {
-    assert.match(
-      sq["gameTable.playA11ySpokenRoyalUnbeatable"],
-      /\bi mund të gjitha\b/,
-      "gameTable.playA11ySpokenRoyalUnbeatable",
-    );
-    assert.match(
-      sq["gameTable.playA11ySpokenRoyalUnbeatable"],
-      /nuk mund t'i përgjigjesh\b/,
-      "gameTable.playA11ySpokenRoyalUnbeatable",
-    );
-    assert.match(sq["tutorial.errRoyalBeatsAll"], /\bi mund të gjitha\b/, "tutorial.errRoyalBeatsAll");
-    assert.match(
-      sq["tutorial.errRoyalBeatsAll"],
-      /nuk mund t'i përgjigjesh\b/,
-      "tutorial.errRoyalBeatsAll",
-    );
+  test("the strings refusing an answer to a royal straight keep mund's clitic", () => {
+    for (const key of ["gameTable.playA11ySpokenRoyalUnbeatable", "tutorial.errRoyalBeatsAll"] as const) assert.match(sq[key], /\be mund\b/i, key);
   });
 });
 
@@ -1225,7 +1210,6 @@ describe("a count is never interpolated into a noun", () => {
     "ladder.roundsLabel": "shown only from PROVISIONAL_ROUNDS (5) rounds",
     "ladder.emptyBody": "the constant PROVISIONAL_ROUNDS (5)",
     "lobby.playerCountOptionA11yLabel": "SEAT_COUNTS is 2, 3, 4",
-    "room.modeAndPlayers": "a room seats at least 2",
     "lobby.seatsNeedModeA11yLabel": "TEAMS_PLAYER_COUNT is 4",
     "lobby.modeNeedsSeatsA11yLabel": "TEAMS_PLAYER_COUNT is 4",
     "gameShared.comboMultiplier": "printed only for combinations of more than 2 cards",

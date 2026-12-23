@@ -2,11 +2,11 @@
 //
 // Everything visual lives in components/GameTable.tsx. What is left here is
 // exactly what is true online and nowhere else: server acknowledgement of a
-// play, reactions, the end-of-match board's rematch vote, and the connection-loss
+// play, reactions and phrases, the end-of-match board's rematch vote, and the connection-loss
 // states (reconnect notice, a player leaving, a failed rejoin).
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useBackGuard } from "@/lib/useBackGuard";
+import React, { useCallback, useState } from "react";
+import { useSeatBackGuard } from "@/context/useSeatBackGuard";
 import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
 import { leaveNavigation } from "@/context/onlineRouting";
@@ -23,6 +23,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { GameTable } from "@/components/GameTable";
+import { returnFocusToHand } from "@/components/table/useTableKeys";
 import { linkNote } from "@/components/table/connectionNote";
 import type { MatchRating } from "@/components/table/matchBoard";
 import { provisionalLeft } from "@/lib/game/rating";
@@ -33,9 +34,10 @@ import {
   ReactionTrigger,
 } from "@/components/ReactionLayer";
 import { MenuButton } from "@/components/MenuButton";
-import { Colors, FontSize, Reading, Spacing, Type, Layer } from "@/lib/theme";
+import { Colors, FontSize, Spacing, Type, Layer } from "@/lib/theme";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
+import { useBlockedIds } from "@/lib/queries";
 import { useCatchUp } from "@/lib/useOwnLink";
 
 /**
@@ -57,6 +59,7 @@ export default function OnlineGameScreen() {
     playCards,
     pass,
     sendReaction,
+    sendPhrase,
     disconnectedSeats,
     autoPassed,
     leftTable,
@@ -89,21 +92,13 @@ export default function OnlineGameScreen() {
   const { exchangeAnnouncing, exchangeAnnounceData, giveExchangeCard, acknowledgeExchange } =
     useOnlineExchange();
 
-  const [showReactions, setShowReactions] = useState(false);
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
 
-  const reactionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const blocked = useBlockedIds();
   const catchUp = useCatchUp(ownLink, gameState);
   const error = useServerError("table");
 
   // Every hook must run unconditionally, before the `if (!gameState)` guard below.
-
-  useEffect(
-    () => () => {
-      if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
-    },
-    []
-  );
 
   // Another player abandoned the table — there is no match left to play, so
   // this one has no way out but the acknowledgement.
@@ -141,9 +136,9 @@ export default function OnlineGameScreen() {
     [matchIsOver, t, leaveRoom]
   );
 
-  // Off only once the table is gone: leaveRoom clears `gameState` before the router replaces away,
-  // and a guard left on during that `router.replace` would hold the player here.
-  useBackGuard(!!gameState, requestLeave);
+  // Off only once the table is gone: leaveRoom clears `gameState` before the router leaves,
+  // and a guard left on during that `router.dismissTo` would hold the player here.
+  useSeatBackGuard(!!gameState, requestLeave);
 
   // No state yet: the first `game:state` is either still in flight or was never
   // coming, because the request that would have produced it was refused. The
@@ -161,7 +156,7 @@ export default function OnlineGameScreen() {
             onPress={() => {
               const exit = leaveNavigation({ roomId: room?.roomId ?? null, hasGame: false }, entrySource);
               leaveRoom();
-              if (exit) router.replace(exit.to);
+              if (exit) router[exit.kind](exit.to);
             }}
           />
         </View>
@@ -177,33 +172,25 @@ export default function OnlineGameScreen() {
   const myUserId = user?.id ?? "";
   const hasVotedToEndMatch = endMatchVoteState?.votes.includes(myUserId) ?? false;
 
-  const toggleReactionPanel = () => {
-    setShowReactions((v) => !v);
-    if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
-    if (!showReactions) {
-      reactionTimerRef.current = setTimeout(
-        () => setShowReactions(false),
-        Reading.notice
-      );
-    }
-  };
-
   const viewerSeat = isSpectator ? 0 : mySeatIndex;
   const roundOnTable = gameState.roundOver && placementPointsCurrent && !matchState.over;
   const myDelta = isSpectator ? undefined : ratingDeltas[myUserId];
   const myRating = ratingsAfter[myUserId];
   // `continues` is false for a match the server closed unscored, which is unrecorded for a
   // reason other than bots.
+  const matchDelta = myRating?.matchDelta ?? (matchState.roundsPlayed === 1 ? myDelta : undefined);
   const matchRating: MatchRating | undefined =
-    myDelta !== undefined
+    matchDelta !== undefined || (myDelta !== undefined && myRating)
       ? {
-          delta: myDelta,
+          delta: matchDelta,
           rating: myRating?.rating,
           provisionalLeft: myRating && provisionalLeft(myRating),
         }
       : !isSpectator && !roundRecorded && matchState.continues
         ? { notRecorded: true }
-        : undefined;
+        : !isSpectator && room?.autoStart && room.rankedFor?.includes(myUserId) === false
+          ? { notRanked: true }
+          : undefined;
   const nextRoundVotes = rematchVoteState?.votes ?? [];
   const voteLeftMs = rematchVoteState?.remainingMs;
   const votedNext = nextRoundVotes.includes(myUserId);
@@ -261,7 +248,7 @@ export default function OnlineGameScreen() {
         data: exchangeAnnounceData,
         onDismiss: acknowledgeExchange,
       }}
-      railExtra={(size) => <ReactionTrigger onPress={toggleReactionPanel} size={size} />}
+      railExtra={isSpectator ? undefined : (size, tray) => <ReactionTrigger tray={tray} size={size} />}
       error={error}
       ownLink={ownLink}
       catchUp={catchUp}
@@ -308,12 +295,12 @@ export default function OnlineGameScreen() {
             }
           : null
       }
-      overlays={(veiled, { rail }) => (
+      overlays={(veiled, layout, stage, tray) => (
         <>
           {/* A <Modal> renders above the settings sheet rather than behind it,
               so the veil would take away the confirmation the sheet just
               asked for. */}
-          <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
+          <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} onDismiss={returnFocusToHand} />
 
           {/* One veil for the whole slot: these are siblings of the table, and
               a layer added here later is behind the sheet by construction
@@ -323,17 +310,28 @@ export default function OnlineGameScreen() {
             pointerEvents="box-none"
             {...veiled}
           >
-              <FloatingReactions viewerSeat={viewerSeat} playerCount={gameState.players.length} />
+            <FloatingReactions
+              blocked={blocked}
+              viewerSeat={viewerSeat}
+              playerCount={gameState.players.length}
+              watching={isSpectator}
+              layout={layout}
+              stage={stage}
+            />
 
-            {showReactions && (
+            {tray.open && (
               <ReactionPanel
-                left={rail.width + Spacing.sm}
+                left={layout.rail.width + Spacing.sm}
                 bottom={insets.bottom + Spacing.sm}
                 onSelect={(emoji) => {
                   uiFeedback("light");
                   sendReaction(emoji);
                 }}
-                onClose={() => setShowReactions(false)}
+                onSay={(phrase) => {
+                  uiFeedback("light");
+                  sendPhrase(phrase);
+                }}
+                onClose={tray.close}
               />
             )}
           </View>

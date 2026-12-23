@@ -17,9 +17,10 @@ import { installServerErrorRecorder } from "./http/serverErrors.ts";
 import { mountApi } from "./http/routes/index.ts";
 import { connectRateLimits } from "./http/rateLimit.ts";
 import { ensureSchema } from "./store/schemaDdl.ts";
-import { ALLOWED_METHODS, allowedOrigins, isAllowedOrigin, trustProxySetting } from "./http/cors.ts";
+import { ALLOWED_METHODS, allowedOrigins, isAllowedOrigin, publicOrigin, trustProxySetting } from "./http/cors.ts";
 import { checkMailConfigOnBoot } from "./http/mail.ts";
 import { ANSWERED_BY_SHELL, CONTENT_HASHED } from "./http/staticPaths.ts";
+import { isClientRoute } from "./http/clientRoutes.ts";
 import { servePrecompressed } from "./http/precompressed.ts";
 import { testOnlyEnv } from "./http/testOnlyEnv.ts";
 import { registerAppLinks } from "./http/appLinks.ts";
@@ -28,12 +29,6 @@ import { mountCanvasKit } from "./http/canvasKit.ts";
 import { createHash } from "node:crypto";
 import * as fs from "fs";
 import * as path from "path";
-
-declare module "http" {
-  interface IncomingMessage {
-    rawBody: unknown;
-  }
-}
 
 // Against this module, not the working directory: app.ts sits one folder below the repository
 // root exactly as the bundle `server_dist/index.mjs` does, so one relative path finds docs/
@@ -108,9 +103,7 @@ function setupCors(app: express.Application) {
 }
 
 function setupBodyParsing(app: express.Application) {
-  app.use(
-    express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } })
-  );
+  app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
 }
 
@@ -127,6 +120,16 @@ function setDistCacheControl(res: Response, filePath: string) {
       ? "public, max-age=31536000, immutable"
       : "no-cache"
   );
+}
+
+/**
+ * The built page, with the share card's address made absolute: a crawler does not resolve
+ * `og:image` against the page. Left relative where no public host is configured.
+ */
+function shellHtml(webIndexPath: string): string {
+  const html = fs.readFileSync(webIndexPath, "utf-8");
+  const origin = publicOrigin();
+  return origin ? html.replaceAll('content="/share-card.png"', `content="${origin}/share-card.png"`) : html;
 }
 
 function configureWebBuild(app: express.Application) {
@@ -156,25 +159,23 @@ function configureWebBuild(app: express.Application) {
   if (hasWebBuild) {
     app.use(servePrecompressed(distPath));
     // dist/ is a mix, so the header is decided per file rather than per mount:
-    // most of it is content-hashed, three files (index.html, favicon.ico,
-    // metadata.json) are not.
-    app.use(express.static(distPath, { setHeaders: setDistCacheControl }));
-    // Catch-all: any non-API path not matched by static files gets index.html (SPA routing)
+    // most of it is content-hashed, and the files whose URL is a fixed name are not.
+    const shell = shellHtml(webIndexPath);
+    const sendShell = (res: Response) => res.set("Cache-Control", "no-cache").type("html").send(shell);
+    app.get("/index.html", (_req: Request, res: Response) => void sendShell(res));
+    app.use(express.static(distPath, { index: false, setHeaders: setDistCacheControl }));
+    // Catch-all: any non-API path not matched by static files gets the shell, whose router draws
+    // the screen or its own not-found page; only a path with a screen is a 200.
     app.get("*path", (req: Request, res: Response, next: NextFunction) => {
       // /admin is server-rendered and owner-only, and mountApi runs
       // after this mount — without the exclusion the SPA shell answers it, so
       // every visitor gets a 200 and the owner never sees the dashboard.
       if (req.path.startsWith("/api") || req.path === "/admin") return next();
       // Read by `loggedRequest`: the shell answering a request shaped like a
-      // build file is how a deploy that lost one looks from the outside, and
-      // it is a 200 like any other.
+      // build file is how a deploy that lost one looks from the outside.
       (req as Request & { [ANSWERED_BY_SHELL]?: true })[ANSWERED_BY_SHELL] = true;
-      res.set("Cache-Control", "no-cache");
-      // `root` here, rather than folding it into an absolute path: without
-      // it `send` dotfile-checks every segment of the *filesystem* path, so
-      // a checkout under a dot directory (a worktree under `.claude/`, say)
-      // 404s every client-side route instead of serving the SPA shell.
-      res.sendFile("index.html", { root: distPath });
+      if (!isClientRoute(req.path)) res.status(404);
+      sendShell(res);
     });
     logger.info("Serving Expo web build from dist/");
   } else {

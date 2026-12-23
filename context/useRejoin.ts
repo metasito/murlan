@@ -11,8 +11,13 @@ const ANY_CODE_ANSWERS =(): boolean => false;
 
 export type RejoinVerdict = "stale" | "retrying" | "ended" | "exhausted";
 
-/** What a `room:error` is to the lobby rejoin: its end, a refusal already shown in this run, or news. */
-export type RoomErrorReading = "ends" | "told" | "tell";
+/**
+ * What a `room:error` is to the lobby rejoin: its end, `gone` where that end is nothing the player was
+ * looking at, a refusal already shown in this run, or news.
+ */
+export type RoomErrorReading = "ends" | "gone" | "told" | "tell";
+
+const ROOM_GONE = new Set(["ROOM_NOT_FOUND", "NOT_IN_ROOM"]);
 
 /** The schedule ran out: on `cause`, the last refusal, or with every ask unanswered when it is null. */
 export type RejoinSpent = { cause: ServerPayload | null };
@@ -38,7 +43,8 @@ export interface Rejoin {
    */
   failed(refusal: RejoinRefusal, onNothingSent: () => void): RejoinVerdict;
   /**
-   * `ends` when a `room:error` with `code` refuses the outstanding `room:rejoin` for good; `told` when
+   * `ends` when a `room:error` with `code` refuses the outstanding `room:rejoin` for good, `gone` when
+   * it does and only a handle stored by an earlier visit had asked for that room; `told` when
    * it is a refusal that run asks again on, and the same one was already shown since the last room
    * intent. Sound only because every new room request calls `cancelLobby` first and every room intent
    * `roomIntentSent`: `room:error` carries no tag.
@@ -134,12 +140,17 @@ export function useRejoin(
       // between the rounds of a running match.
       const seatLoss = seatLossRef.current;
       if (seatLoss === "vacated") return false;
-      const playing = currentRoom?.status === "in_progress" || seatLoss === "reclaiming";
+      const stored = handlesRef.current;
+      // The results of a finished match hold a seat too, which a rematch vote needs, and by then the
+      // room reads `finished` and no handle is stored.
+      const seatedHere =
+        typeof currentGame?.viewerSeatIndex === "number" && (currentGame.roomId ?? currentRoom?.roomId) === currentRoom?.roomId;
+      const playing =
+        currentRoom?.status === "in_progress" || seatLoss === "reclaiming" || stored.roomId === currentRoom?.roomId || seatedHere;
       if (currentRoom && ((currentGame && !currentGame.roundOver) || playing)) {
         requestedRoomIdRef.current = currentRoom.roomId;
         return asked(send(socket, "game:rejoin", { roomId: currentRoom.roomId }, { retry: false }));
       }
-      const stored = handlesRef.current;
       if (!currentRoom && stored.roomId) {
         requestedRoomIdRef.current = stored.roomId;
         return asked(send(socket, "game:rejoin", { roomId: stored.roomId }, { retry: false }));
@@ -215,13 +226,13 @@ export function useRejoin(
     if (!rejoiningCodeRef.current) return "tell";
     if (rejoinEnds(code)) {
       rejoiningCodeRef.current = null;
-      return "ends";
+      return !roomRef.current && ROOM_GONE.has(code!) ? "gone" : "ends";
     }
     if (!code || !notAnAnswer(code)) return "tell";
     if (toldCodesRef.current.has(code)) return "told";
     toldCodesRef.current.add(code);
     return "tell";
-  }, []);
+  }, [roomRef]);
 
   const roomIntentSent = useCallback(() => {
     toldCodesRef.current = new Set();

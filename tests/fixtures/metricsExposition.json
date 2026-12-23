@@ -184,7 +184,7 @@
   },
   "rejoins_total": {
     "type": "counter",
-    "help": "game:rejoin attempts answered, by the code the client was told; a client retries, so one return can count more than once",
+    "help": "Seats taken back at a dealt table, by game:rejoin or room:join, as OK, and game:rejoin refusals by the code the client was told; a client retries, so one return can count more than once",
     "samples": {
       "rejoins_total": [
         "code"

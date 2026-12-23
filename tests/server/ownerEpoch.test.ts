@@ -73,7 +73,10 @@ test("a claim with no row cannot write over the row a later claim of that room i
 });
 
 test("a write the row refuses ends the table once, and nothing more is written", async (t) => {
-  const { rows, epochs } = useMemoryTableStores(t, { rows: [[ROOM, { before: true }]] });
+  const { rooms, rows, epochs } = useMemoryTableStores(t, {
+    rooms: [[ROOM, { status: "in_progress" }]],
+    rows: [[ROOM, { before: true }]],
+  });
   const { rt, journal } = recordingRuntime({ persist: "real" });
   await claimedRoom(t, ROOM);
   await enterTable(ROOM);
@@ -85,7 +88,9 @@ test("a write the row refuses ends the table once, and nothing more is written",
   assert.equal(ownsRoom(ROOM), false);
   await rt.writers.discardGame(ROOM);
   await rt.writers.persistGameState(ROOM, game);
+  await rt.writers.updateRoomStatus(ROOM, "finished");
 
+  assert.equal(rooms.get(ROOM)?.status, "in_progress", "the room its new owner is playing in was marked finished");
   assert.deepEqual(rows.get(ROOM), { before: true });
   assert.equal(epochs.get(ROOM), 99);
   const landed = journal.filter((e) => e.kind === "store").map((e) => e.name);

@@ -23,6 +23,7 @@ import { roomStore } from "../../server/store/roomStore.ts";
 import type { PendingResult } from "../../shared/persistedEnvelope.ts";
 import type { GameResult } from "../../lib/achievements.ts";
 import type { RoundOverWriters } from "../../server/game/roundOver.ts";
+import { randomUUID } from "node:crypto";
 
 process.env.MURLAN_AFK_TIMEOUT_MS = "300";
 process.env.MURLAN_DISCONNECT_GRACE_MS = "500";
@@ -41,7 +42,6 @@ const A_MOVE = { seat: 0, combo: null, handCounts: [3, 4] };
 
 describe("a finished round's results", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
-  let rooms = 0;
 
   before(async () => {
     server = await startTestServer();
@@ -82,7 +82,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
 
   /** A table this process owns, holding `entry` pending in its row: claimed, entered, as the table writers expect. */
   async function ownedTable(entry: ReturnType<typeof pendingEntry>): Promise<OnlineGameState> {
-    const roomId = `results-room-${++rooms}`;
+    const roomId = randomUUID();
     await pendingRow(roomId, [entry]);
     assert.equal(await claimRoom(roomId), true);
     assert.equal((await enterTable(roomId)).held, true);
@@ -123,7 +123,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
 
   /** A whole table for two of `ids`, claimed and entered with no row yet, as `startMatch` leaves one. */
   async function liveTable(ids: string[]): Promise<OnlineGameState> {
-    const roomId = `results-live-${++rooms}`;
+    const roomId = randomUUID();
     const game = newTable(
       { id: roomId, code: "ABCDEF", gameMode: "free_for_all", maxPlayers: 2 },
       ids.map((userId, seatIndex) => ({ seatIndex, userId, username: `p${seatIndex}`, isBot: false }))
@@ -241,8 +241,8 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
 
   test("purging a room keeps a table row that still owes its round's results", async () => {
     const ids = await users(2, "purged");
-    const roomId = `results-purged-${++rooms}`;
-    const settled = `results-purged-settled-${rooms}`;
+    const roomId = randomUUID();
+    const settled = randomUUID();
     await pendingRow(roomId, [roundOf(ids, Date.now())]);
     await pendingRow(settled, []);
     await transaction((tx) => roomStore.purgeRooms(tx, [roomId, settled]));
@@ -265,9 +265,26 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
     assert.deepEqual(await recorded([ids[1]!]), { stats: 0, history: 0, ratings: 0, replays: 0 });
   });
 
+  test("a first round starts a streak for its winner alone, and one nobody moved in leaves no replay", async () => {
+    const ids = await users(2, "first");
+    await recordRound([seat(ids[0]!, 1), seat(ids[1]!, 2)], "free_for_all", new Date(), {
+      seats: ids.map((userId, seatIndex) => ({ seatIndex, userId, vacatedBy: null, name: `p${seatIndex}` })),
+      moves: [],
+    });
+    const streaks = await server.query<{ user_id: string; current_streak: number; best_streak: number }>(
+      "SELECT user_id, current_streak, best_streak FROM user_stats WHERE user_id = ANY($1)",
+      [ids]
+    );
+    assert.deepEqual(
+      ids.map((id) => streaks.find((s) => s.user_id === id)).map((s) => [s?.current_streak, s?.best_streak]),
+      [[1, 1], [0, 0]]
+    );
+    assert.equal((await recorded(ids)).replays, 0);
+  });
+
   test("a commit under an epoch the table has moved on from rolls back and applies nothing", async () => {
     const ids = await users(2, "stale");
-    const roomId = `results-stale-${++rooms}`;
+    const roomId = randomUUID();
     const entry = pendingEntry([seat(ids[0]!, 1), seat(ids[1]!, 2)], "free_for_all", new Date(), {
       seats: ids.map((userId, seatIndex) => ({ seatIndex, userId, vacatedBy: null, name: `p${seatIndex}` })),
       moves: [A_MOVE],
@@ -287,6 +304,66 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
     }
   });
 
+  for (const [when, known] of [["known to be in the row", true], ["not yet known to be in the row", false]] as const) {
+    test(`a round ${when}, at a table another claim has entered, is left to that claim`, async () => {
+      const ids = await users(2, known ? "moved" : "movednew");
+      const entry = roundOf(ids, Date.now());
+      const game = await liveTable(ids);
+      game.pendingResults.push(entry);
+      await server.rt.writers.persistFinalState(game.roomId, game);
+      if (!known) game.landedResults.clear();
+      await activeGameStore.claim(game.roomId);
+      try {
+        assert.deepEqual(await server.rt.writers.applyPendingResults(game.roomId, game), { applied: [], held: false });
+        assert.equal(ownsRoom(game.roomId), false, "the table was not given up");
+        assert.deepEqual(game.pendingResults, [entry]);
+        assert.deepEqual(await rowRounds(game.roomId), [entry.round], "the round's new owner has nothing to commit");
+        assert.deepEqual(await recorded(ids), { stats: 0, history: 0, ratings: 0, replays: 0 });
+      } finally {
+        await releaseRoom(game.roomId);
+        await server.query("DELETE FROM active_games WHERE room_id = $1", [game.roomId]);
+      }
+    });
+  }
+
+  const roomStatus = async (roomId: string) =>
+    (await server.query<{ status: string }>("SELECT status FROM rooms WHERE id = $1", [roomId]))[0]?.status;
+
+  test("the room is finished by the last round it owes, and not while the next is being played", async () => {
+    const ids = await users(2, "finishes");
+    const game = await liveTable(ids);
+    await server.query("INSERT INTO rooms (id, code, status) VALUES ($1, $2, 'in_progress')", [game.roomId, game.roomId.slice(0, 6)]);
+    try {
+      const first = roundOf(ids, Date.now());
+      game.pendingResults.push(first);
+      game.gameState = { ...game.gameState, roundOver: false };
+      await server.rt.writers.applyPendingResults(game.roomId, game);
+      assert.equal(await roomStatus(game.roomId), "in_progress", "a room was finished under the round being played");
+
+      const second = roundOf(ids, first.round + 1);
+      const unwritable: PendingResult = { ...roundOf(ids, first.round + 2), gameMode: null as never };
+      game.pendingResults.push(second, unwritable);
+      game.gameState = { ...game.gameState, roundOver: true };
+      const stopped = await server.rt.writers.applyPendingResults(game.roomId, game);
+      assert.ok(stopped.failure instanceof Error);
+      assert.equal(stopped.held, true, "a commit that failed was read as a lost table");
+      assert.deepEqual(stopped.applied.map((a) => a.entry), [second], "the round that committed was not reported");
+      assert.deepEqual(game.pendingResults, [unwritable]);
+      assert.deepEqual([...game.landedResults], [unwritable.round], "a retry would write back a round whose commit answer was lost");
+      assert.equal(await roomStatus(game.roomId), "in_progress", "a room was finished by a round that is not its last");
+
+      const last = roundOf(ids, first.round + 3);
+      game.pendingResults.splice(0, 1, last);
+      assert.equal((await server.rt.writers.applyPendingResults(game.roomId, game)).failure, undefined);
+      assert.equal(await roomStatus(game.roomId), "finished");
+      assert.deepEqual(await recorded(ids), { stats: 6, history: 6, ratings: 6, replays: 3 });
+    } finally {
+      await releaseRoom(game.roomId);
+      await server.query("DELETE FROM active_games WHERE room_id = $1", [game.roomId]);
+      await server.query("DELETE FROM rooms WHERE id = $1", [game.roomId]);
+    }
+  });
+
   test("a round that ends at a month's end and commits after midnight is rated in the month it ended", async () => {
     const ids = await users(2, "season");
     const finishedAt = new Date("2031-01-31T23:59:59.500Z");
@@ -303,7 +380,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
   test("the commit's statement count does not grow with the seats", async (t) => {
     const statementsFor = async (n: number) => {
       const ids = await users(n, `count${n}`);
-      const roomId = `results-count-${++rooms}`;
+      const roomId = randomUUID();
       const entry = pendingEntry(
         ids.map((id, i) => ({ ...seat(id, i + 1, n), playedJoker: true })),
         "free_for_all",
@@ -333,7 +410,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
   /** Plays a 2-human round whose commit never runs, then drops the table as a crashed process would. */
   async function crashBeforeTheCommit(tag: string) {
     const clients = await makeClients(server, [`${tag}_a`, `${tag}_b`]);
-    const room = await setUpRoom(clients, 2);
+    const room = await setUpRoom(clients, 2, "free_for_all", "room:quickmatch");
     const writers = server.rt.writers;
     const real = writers.applyPendingResults;
     writers.applyPendingResults = () => new Promise<never>(() => {});
@@ -365,7 +442,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
 
   test("a snapshot queued while the commit runs does not write the committed round back", async () => {
     const clients = await makeClients(server, ["snapshot_a", "snapshot_b"]);
-    const room = await setUpRoom(clients, 2);
+    const room = await setUpRoom(clients, 2, "free_for_all", "room:quickmatch");
     const ids = clients.map((c) => c.user.id);
     const lock = await lockSeats(ids);
     try {

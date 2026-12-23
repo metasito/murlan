@@ -7,7 +7,7 @@
 import { now } from "../http/clock.ts";
 import type { TableRuntime } from "../game/tableRuntime.ts";
 import { friendStore } from "../store/friendStore.ts";
-import { roomStore } from "../store/roomStore.ts";
+import { roomStore, type ReleasedSeat } from "../store/roomStore.ts";
 import { logger } from "../shared/logger.ts";
 import { isShuttingDown, seatName } from "../game/gameRoom.ts";
 import { seatOfUser } from "../game/onlineGameLogic.ts";
@@ -24,6 +24,8 @@ import {
   seatHoldMs,
 } from "../game/gameTimers.ts";
 import { sendGameStateTo } from "../game/gamePersistence.ts";
+import { roundOverToResend } from "../game/roundOver.ts";
+import { rankedInLobby, rankedInMatch } from "../game/ladderTerms.ts";
 import { emitEndMatchVoteState, emitMatchState, emitVoteState } from "../game/tableBroadcasts.ts";
 import { armTurnIfIdle } from "../game/gameTurn.ts";
 import { payload } from "../shared/payload.ts";
@@ -40,6 +42,9 @@ import { gracesExpired } from "../shared/metrics.ts";
  * every broadcast carries them, so no path can seat a player into a lobby that
  * has forgotten which seats are spoken for. A failed read costs the holds and
  * not the roster.
+ *
+ * `game` is the match dealt at it, where the caller holds one: whom that counts for was settled
+ * at its deal. A room past its lobby with no game in hand says nothing of it.
  */
 export async function roomStatePayload(
   room: {
@@ -50,16 +55,22 @@ export async function roomStatePayload(
     gameMode: WireRoomState["gameMode"];
     maxPlayers: number;
     visibility: WireRoomState["visibility"];
+    autoStart: boolean;
+    joinedByCode: boolean;
   },
-  players: { seatIndex: number; userId: string; user: { username: string } }[]
+  players: { seatIndex: number; userId: string; user: { username: string } }[],
+  game?: OnlineGameState
 ): Promise<WireRoomState> {
-  const holds =
-    room.status === "waiting"
-      ? await roomStore.getRoomSeatHolds(room, players, seatHoldMs()).catch((err: unknown) => {
+  const waiting = room.status === "waiting";
+  const [holds, rankedFor] = await Promise.all([
+    waiting
+      ? roomStore.getRoomSeatHolds(room, players, seatHoldMs()).catch((err: unknown) => {
           logger.warn({ err, roomId: room.id }, "seat holds read failed; the lobby shows none");
           return [];
         })
-      : [];
+      : [],
+    game ? rankedInMatch(game) : waiting ? rankedInLobby(friendStore, room, players.map((p) => p.userId)) : undefined,
+  ]);
   const at = now();
   return {
     roomId: room.id,
@@ -69,6 +80,8 @@ export async function roomStatePayload(
     gameMode: room.gameMode,
     maxPlayers: room.maxPlayers,
     visibility: room.visibility,
+    autoStart: room.autoStart,
+    rankedFor,
     players: players.map((p) => ({
       seatIndex: p.seatIndex,
       userId: p.userId,
@@ -109,6 +122,8 @@ function roomOf(game: OnlineGameState) {
     // Reached only when the rooms row could not be read, and a running game
     // takes nobody either way. Private is the answer that cannot mislead.
     visibility: "private",
+    autoStart: false,
+    joinedByCode: false,
   } as const;
 }
 
@@ -149,7 +164,8 @@ export async function emitRoomStateTo(
   // rows being gone rather than the table being empty.
   const payload = await roomStatePayload(
     room ?? roomOf(game),
-    players.length > 0 ? players : seatedHumansOf(game)
+    players.length > 0 ? players : seatedHumansOf(game),
+    game
   );
   rt.out.user(userId).emit("room:state", payload);
 }
@@ -168,7 +184,9 @@ export async function announceRejoin(
   rt: TableRuntime,
   userId: string,
   roomId: string,
-  game: OnlineGameState
+  game: OnlineGameState,
+  /** False for a client that only asked for the table again: the room is not told of a return. */
+  { returned }: { returned: boolean } = { returned: true }
 ) {
   const seatIndex = seatOfUser(game.playerMap, userId);
   const username = seatName(game, seatIndex);
@@ -177,7 +195,7 @@ export async function announceRejoin(
   await emitRoomStateTo(rt, userId, roomId, game).catch((err: unknown) =>
     logger.warn({ err, roomId, userId }, "emitRoomStateTo failed")
   );
-  sendGameStateTo(rt, userId, game);
+  sendGameStateTo(rt, userId, game, { asked: true });
   // The client reads this as the framing of a round that has just begun and
   // zeroes the match verdict along with it, so it is only right while one is
   // running — at the results screen `game:round_over` owns that.
@@ -188,14 +206,15 @@ export async function announceRejoin(
     // `game:round_over` when the round ended, but this socket was not one of them.
     // Re-sent to this account only, so a client that never left is not told
     // its own round twice.
-    if (game.lastRoundOverPayload) rt.out.user(userId).emit("game:round_over", game.lastRoundOverPayload);
+    const over = roundOverToResend(game);
+    if (over) rt.out.user(userId).emit("game:round_over", over);
     // Even without one: a restart restores no votes, and the client keeps its
     // tally across a finished table re-sent.
     emitVoteState(rt.out.user(userId), game);
   }
   emitEndMatchVoteState(rt.out.user(userId), game);
   for (const other of Object.values(game.playerMap)) {
-    const deadline = timerDeadline("disconnect", other);
+    const deadline = timerDeadline("disconnect", seatKey(roomId, other));
     if (other === userId || deadline === undefined) continue;
     const otherSeat = seatOfUser(game.playerMap, other);
     const otherName = seatName(game, otherSeat);
@@ -207,12 +226,14 @@ export async function announceRejoin(
       ...payload("PLAYER_DISCONNECTED_GRACE", { username: otherName, seconds }),
     });
   }
-  rt.out.room(roomId).emit("game:player_reconnected", {
-    userId,
-    username,
-    seatIndex,
-    ...payload("PLAYER_RECONNECTED", { username }),
-  });
+  if (returned) {
+    rt.out.room(roomId).emit("game:player_reconnected", {
+      userId,
+      username,
+      seatIndex,
+      ...payload("PLAYER_RECONNECTED", { username }),
+    });
+  }
   armTurnIfIdle(rt, roomId);
 }
 
@@ -337,7 +358,7 @@ export async function announceIfFilled(
 ): Promise<void> {
   if (seated < room.maxPlayers) return;
   await announceRoomJoinable(rt, room.id, room.code, false);
-  scheduleAutoStart(rt, room);
+  scheduleAutoStart(rt, room, seated);
 }
 
 /**
@@ -351,12 +372,16 @@ export async function announceIfFilled(
  * The room is read again when the timer fires rather than trusted from the
  * moment it was armed: a seat can empty in between, and dealing then would
  * start a match the table no longer has.
+ *
+ * The countdown dies with its process while the seats stay full, so a player back
+ * in the lobby arms it as well as the one who fills it.
  */
-function scheduleAutoStart(
+export function scheduleAutoStart(
   rt: TableRuntime,
-  room: { id: string; hostUserId: string | null; autoStart: boolean }
+  room: { id: string; maxPlayers: number; autoStart: boolean },
+  seated: number
 ): void {
-  if (!room.autoStart || pending("autoStart", room.id)) return;
+  if (!room.autoStart || seated < room.maxPlayers || pending("autoStart", room.id)) return;
 
   arm("autoStart", room.id, autoStartDelayMs(), () => {
     void track((async () => {
@@ -418,8 +443,31 @@ export async function handleSeatRelease(
     await rt.route({ kind: "vacate", roomId, userId });
     return;
   }
-  const { room, remaining, emptied } = released;
+  await announceRelease(rt, userId, released);
+}
 
+/**
+ * The seats a claim elsewhere gave up in its own transaction (`roomStore` `lockForOnlySeat`), for
+ * the rest of what `handleSeatRelease` does for a leave.
+ */
+export async function announceReleasedElsewhere(
+  rt: TableRuntime,
+  userId: string,
+  released: readonly ReleasedSeat[]
+): Promise<void> {
+  for (const { room } of released) {
+    clearAllTimersForUser(userId, room.id);
+    clearAutoStart(room.id);
+  }
+  for (const seat of released) {
+    await announceRelease(rt, userId, seat).catch((err: unknown) =>
+      logger.warn({ err, roomId: seat.room.id, userId }, "Could not tell a room its player took a seat elsewhere")
+    );
+  }
+}
+
+async function announceRelease(rt: TableRuntime, userId: string, { room, remaining, emptied }: ReleasedSeat): Promise<void> {
+  const roomId = room.id;
   if (emptied) {
     await retireRoomInvites(rt, roomId, room.code);
   } else if (room.status === "waiting") {

@@ -7,6 +7,7 @@ import {
   seatAssignmentsFromRoster,
   type SeatEntry,
 } from "./onlineGameLogic.ts";
+import { unratedYet } from "./matchLedger.ts";
 import { botSeatKey } from "../../lib/game/botSeat.ts";
 import {
   packPersistedState,
@@ -23,6 +24,7 @@ const MEMORY_ONLY_START = {
   turnDeadlineMs: () => undefined,
   spectators: () => new Set<string>(),
   lastRoundOverPayload: () => undefined,
+  matchRatings: () => undefined,
 } satisfies { [K in keyof OnlineGameState]?: () => OnlineGameState[K] };
 
 type MemoryOnlyField = keyof typeof MEMORY_ONLY_START;
@@ -45,6 +47,7 @@ const PERSISTED_FIELDS: { [K in Exclude<keyof OnlineGameState, MemoryOnlyField>]
   matchLength: true,
   roundsPlayed: true,
   matchOver: true,
+  ladder: true,
   endedByVote: true,
   roundFlags: true,
   abandonedSeats: true,
@@ -140,6 +143,7 @@ export function newTable(
     matchLength: length,
     roundsPlayed: previous?.roundsPlayed ?? 0,
     matchOver: previous?.matchOver ?? false,
+    ladder: null,
     roundFlags: {},
     abandonedSeats: new Map(),
     botSeatsAtStart,
@@ -157,6 +161,7 @@ export function newTable(
     // entry from these, and a copy would write it back.
     pendingResults: previous?.pendingResults ?? [],
     landedResults: previous?.landedResults ?? new Set(),
+    matchRatings: unratedYet(previous?.pendingResults ?? []),
     // Carried: the table keeps its epoch across matches, and a client holding the last match's seq drops anything lower.
     seq: previous?.seq ?? 0,
   };
@@ -174,6 +179,7 @@ export function toEnvelope(game: OnlineGameState): PersistedEnvelope {
     endedByVote: !!game.endedByVote,
     matchOver: game.matchOver,
     rematchVotes: [...game.rematchVotes],
+    ladder: game.ladder,
   }, {
     vacatedSeats: [...game.vacatedSeats],
     releasedSeats: [...game.releasedSeats],
@@ -198,7 +204,7 @@ export function fromEnvelope(row: { roomId: string; gameState: unknown }): Table
   const restored = unpackPersistedState(row.gameState);
   if (!restored.ok) return restored;
 
-  const { playerMap, scores, matchLength, matchTarget, maxPlayers, roundsPlayed, endedByVote, matchOver, rematchVotes } =
+  const { playerMap, scores, matchLength, matchTarget, maxPlayers, roundsPlayed, endedByVote, matchOver, rematchVotes, ladder } =
     restored.match;
   const gameState = restored.gameState;
   const vacatedSeats = new Map(restored.seats.vacatedSeats);
@@ -217,6 +223,7 @@ export function fromEnvelope(row: { roomId: string; gameState: unknown }): Table
       roundsPlayed,
       endedByVote,
       matchOver,
+      ladder,
       roundFlags: restored.roundFlags,
       abandonedSeats: new Map(restored.seats.abandonedSeats),
       botSeatsAtStart: botSeatsFromPersonality(gameState.players),
@@ -232,6 +239,7 @@ export function fromEnvelope(row: { roomId: string; gameState: unknown }): Table
       seq: restored.seq,
       ...freshMemory(),
       landedResults: new Set(restored.pendingResults.map((r) => r.round)),
+      ...(roundsPlayed === 0 ? { matchRatings: unratedYet(restored.pendingResults) } : {}),
     },
   };
 }

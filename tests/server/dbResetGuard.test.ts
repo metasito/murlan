@@ -4,8 +4,8 @@
 // DATABASE_URL points at (production). These tests pin the guard
 // AND the fact that no npm script wraps it.
 //
-// Every case here exits before the script ever opens a pg connection, so no
-// database is required — DATABASE_URL is set to a value that would fail to
+// Every guard case exits before the script ever opens a pg connection, so none
+// needs a database — DATABASE_URL is set to a value that would fail to
 // connect precisely so a regression that reaches the query shows up as a
 // failure rather than a silent pass.
 import { test, describe } from "node:test";
@@ -14,6 +14,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import pg from "pg";
+import { hasDatabase, skipMessage } from "../helpers/testServer.ts";
+import { ensureSchema } from "../../server/store/schemaDdl.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = path.join(repoRoot, "scripts", "reset-db.mjs");
@@ -101,4 +104,74 @@ describe("db reset guard", () => {
     const wrapping = Object.entries(pkg.scripts).filter(([, cmd]) => cmd.includes("reset-db"));
     assert.deepEqual(wrapping, []);
   });
+});
+
+/** A row in each table, whatever its columns: with triggers off, a row need satisfy no foreign key. */
+async function seedEvery(client: pg.Client, tables: string[]): Promise<void> {
+  await client.query("SET session_replication_role = replica");
+  for (const table of tables) {
+    const { rows } = await client.query<{ name: string; type: string; label: string | null }>(
+      `SELECT a.attname AS name, format_type(a.atttypid, a.atttypmod) AS type,
+              (SELECT enumlabel FROM pg_enum WHERE enumtypid = a.atttypid LIMIT 1) AS label
+       FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+       WHERE a.attrelid = $1::regclass AND a.attnum > 0 AND a.attnotnull AND d.oid IS NULL AND a.attidentity = ''`,
+      [table]
+    );
+    const values = rows.map(({ type, label }) => {
+      if (label) return label;
+      if (type.startsWith("time")) return "2026-01-01";
+      if (type.startsWith("json")) return "{}";
+      if (type === "uuid") return "00000000-0000-0000-0000-000000000000";
+      return type === "boolean" ? "true" : "1";
+    });
+    const names = rows.map((c) => `"${c.name}"`).join(", ");
+    const holes = rows.map((_, i) => `$${i + 1}`).join(", ");
+    await client.query(rows.length ? `INSERT INTO "${table}" (${names}) VALUES (${holes})` : `INSERT INTO "${table}" DEFAULT VALUES`, values);
+  }
+}
+
+test("an armed reset empties every table the server created, session included, and drops none", async (t) => {
+  if (!hasDatabase()) {
+    t.skip(skipMessage());
+    return;
+  }
+  const configuredUrl = process.env.DATABASE_URL!;
+  const database = `murlan_reset_test_${Date.now()}`;
+  const at = (name: string) => Object.assign(new URL(configuredUrl), { pathname: `/${name}` }).toString();
+  // Creates and drops the scratch database, which no connection to that database can.
+  const maintenance = new pg.Pool({ connectionString: at("postgres") });
+  await maintenance.query(`CREATE DATABASE "${database}"`);
+  // A client, not a pool: a pool's end() returns with sockets still closing, and the forced drop fails them.
+  const reader = new pg.Client({ connectionString: at(database) });
+  await reader.connect();
+  try {
+    process.env.DATABASE_URL = at(database);
+    await ensureSchema();
+    const { rows } = await reader.query<{ name: string }>("SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY 1");
+    const tables = rows.map((r) => r.name);
+    assert.ok(tables.length >= 15 && tables.includes("session"), `the server created ${tables.join(", ")}`);
+
+    const seeder = new pg.Client({ connectionString: at(database) });
+    await seeder.connect();
+    try {
+      await seedEvery(seeder, tables);
+    } finally {
+      await seeder.end();
+    }
+    const filled = async () => {
+      const rowsIn: string[] = [];
+      for (const table of tables) if ((await reader.query(`SELECT 1 FROM "${table}" LIMIT 1`)).rowCount) rowsIn.push(table);
+      return rowsIn;
+    };
+    assert.deepEqual(await filled(), tables, "the seed must reach every table, or an empty one proves nothing");
+
+    const { code, stderr } = run({ ALLOW_DESTRUCTIVE: "1", ALLOW_REMOTE_RESET: "1", DATABASE_URL: at(database) }, ["--yes"]);
+    assert.equal(code, 0, stderr);
+    assert.deepEqual(await filled(), []);
+  } finally {
+    process.env.DATABASE_URL = configuredUrl;
+    await reader.end();
+    await maintenance.query(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
+    await maintenance.end();
+  }
 });

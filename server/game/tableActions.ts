@@ -27,6 +27,7 @@ export type TableAction =
   /** The only kind that carries a game move; the socket's three move events each build one. */
   | (TableActionBase & { kind: "move"; move: Move; turn: string })
   | (TableActionBase & { kind: "reaction"; emoji: string })
+  | (TableActionBase & { kind: "phrase"; phrase: string })
   | (TableActionBase & { kind: "rematchVote"; wants: boolean })
   /** A vote to end the match outright, once a seat has been vacated — or its withdrawal. */
   | (TableActionBase & { kind: "endMatchVote"; wants: boolean })
@@ -34,7 +35,12 @@ export type TableAction =
    * The half of `game:rejoin` that needs the game. The socket's own half —
    * `socket.join`, `socketRoomMap` — stays where the socket is.
    */
-  | (TableActionBase & { kind: "rejoin"; connectedAt?: number })
+  | (TableActionBase & {
+      kind: "rejoin";
+      connectedAt?: number;
+      /** The asking socket already held the seat, so its player has not been away. Absent from an older instance. */
+      seated?: boolean;
+    })
   | (TableActionBase & { kind: "spectate" })
   | (TableActionBase & { kind: "unspectate" })
   | (TableActionBase & {
@@ -52,6 +58,8 @@ export type TableAction =
   | (TableActionBase & { kind: "seatLost"; connectedAt?: number })
   /** The seat is given up for good: a leave, an expired grace, a deleted account. */
   | (TableActionBase & { kind: "vacate" })
+  /** Whether `userId` still sits at the table, asked before a seat row is taken for stale. */
+  | (TableActionBase & { kind: "seatHeld" })
   /** A sweep found the table ownerless while `userId`, one of its seats, is online. */
   | (TableActionBase & { kind: "resume" });
 
@@ -94,7 +102,9 @@ export const TAKEOVER = {
   endMatchVote: "restore",
   rejoin: "restore",
   resume: "restore",
+  seatHeld: "restore",
   reaction: "forward",
+  phrase: "forward",
   spectate: "forward",
   unspectate: "forward",
   seatLost: "forward",

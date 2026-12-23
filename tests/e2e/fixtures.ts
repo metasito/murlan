@@ -28,6 +28,7 @@ export function isExpectedNoise(text: string, url: string): boolean {
     (text === "Failed to load resource: net::ERR_FAILED" && !!URL.parse(url)?.pathname.startsWith(CANVASKIT_URL)) ||
     CANVASKIT_UNREACHABLE.has(text) ||
     READBACK_NOISE.test(text) ||
+    (NOT_FOUND.test(text) && url.endsWith(NO_SUCH_SCREEN)) ||
     text === OFFLINE_RESOURCE ||
     OFFLINE_SOCKET.test(text)
   );
@@ -35,6 +36,10 @@ export function isExpectedNoise(text: string, url: string): boolean {
 
 // The crash report is account-only by design (server/http/routes/reports.ts); the error it reports is caught on its own.
 const UNAUTHORIZED = "Failed to load resource: the server responded with a status of 401 (Unauthorized)";
+
+/** The one address a spec opens for the app's not-found screen; the server answers it 404, and Chrome logs that. */
+export const NO_SUCH_SCREEN = "/no-such-screen";
+const NOT_FOUND = /^Failed to load resource: the server responded with a status of 404/;
 
 // Emscripten's own, only when CanvasKit's wasm cannot be fetched: skiaFallback.nightly.spec.ts blocks it on purpose.
 const CANVASKIT_UNREACHABLE = new Set([

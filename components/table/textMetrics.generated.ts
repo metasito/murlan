@@ -918,12 +918,12 @@ export const TEXT_METRICS = {
         }
       },
       "endMatchVote": {
-        "text:game.endMatchVoteButton": {
+        "text:game.endMatchVoteShort": {
           "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 11791,
-          "chars": 29,
+          "units": 7758,
+          "chars": 18,
           "fallback": [],
           "slots": []
         }
@@ -1559,12 +1559,12 @@ export const TEXT_METRICS = {
         }
       },
       "endMatchVote": {
-        "text:game.endMatchVoteButton": {
+        "text:game.endMatchVoteShort": {
           "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 7530,
-          "chars": 17,
+          "units": 4720,
+          "chars": 11,
           "fallback": [],
           "slots": []
         }
@@ -2200,12 +2200,12 @@ export const TEXT_METRICS = {
         }
       },
       "endMatchVote": {
-        "text:game.endMatchVoteButton": {
+        "text:game.endMatchVoteShort": {
           "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 13334,
-          "chars": 31,
+          "units": 8697,
+          "chars": 20,
           "fallback": [],
           "slots": []
         }

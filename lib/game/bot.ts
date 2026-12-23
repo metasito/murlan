@@ -10,17 +10,20 @@ import {
   getAllValidPlays,
   getRankStrength,
   getValidGivebackCards,
+  isBombOrRoyal,
   RANK_SLOTS,
   sortHand,
   tableDemand,
   teamForSeat,
 } from "./gameEngine.ts";
+import { turnsLeft } from "./turnsLeft.ts";
 import type {
   BotDifficulty,
   Card,
   Combination,
   ExchangePhase,
   GameState,
+  TableDemand,
 } from "./gameEngine.ts";
 
 /**
@@ -65,29 +68,73 @@ export function bombPossible(played: number[], myHand: Card[]): boolean {
   return out.some((n, i) => DECK_BY_STRENGTH[i] === 4 && n === 4);
 }
 
+/** The hand without the cards of any royal straight it holds; the hand itself when it holds none. */
+function outsideRoyals(hand: Card[], legalLead: Combination[] | null): Card[] {
+  const royals = (legalLead ?? getAllValidPlays(hand, { toBeat: null, mustInclude: null })).filter(
+    (p) => p.type === "royal_straight"
+  );
+  if (royals.length === 0) return hand;
+  const held = new Set(royals.flatMap((r) => r.cards.map((c) => c.id)));
+  return hand.filter((c) => !held.has(c.id));
+}
+
 /**
  * Drops every play that spends a card of a held royal straight without being one
- * (`docs/GAME-RULES.md` §7.3); the royals themselves stay candidates. The royals come
- * from the engine, so the suit and sequence test lives in one place.
+ * (`docs/GAME-RULES.md` §7.3); the royals themselves stay candidates.
  *
- * Whether to filter is decided on the royal-free plays alone. The royal is nearly always
+ * The rest are enumerated from `spare`, never filtered out of `plays`: `getAllValidPlays` returns
+ * one play per strength, and the copy it returns may be the royal's.
+ *
+ * Whether to drop is decided on the royal-free plays alone. The royal is nearly always
  * legal, so counting it would make "nothing else left" never true and turn every forced
  * split into spending the whole royal. When no royal-free play exists (including an
  * opening whose mandatory 3♠ is in the royal) every play stays.
  */
-function keepingRoyals(plays: Combination[], hand: Card[], legalLead: Combination[] | null): Combination[] {
-  const royals = (legalLead ?? getAllValidPlays(hand, { toBeat: null, mustInclude: null })).filter(
-    (p) => p.type === "royal_straight"
-  );
-  if (royals.length === 0) return plays;
-  const held = new Set(royals.flatMap((r) => r.cards.map((c) => c.id)));
-  const free = plays.filter((p) => !p.cards.some((c) => held.has(c.id)));
+function keepingRoyals(plays: Combination[], spare: Card[], demand: TableDemand): Combination[] {
+  const free = getAllValidPlays(spare, demand);
   if (free.length === 0) return plays;
   return [...free, ...plays.filter((p) => p.type === "royal_straight")];
 }
 
+function without(hand: Card[], play: Combination): Card[] {
+  const spent = new Set(play.cards.map((c) => c.id));
+  return hand.filter((c) => !spent.has(c.id));
+}
+
+/** A straight may run through a held bomb when the hand empties in at least this many plays fewer for it. */
+const BOMB_WORTH_TURNS = 2;
+
+/**
+ * Drops every play that spends part of a held bomb, but for a straight that saves enough plays to be
+ * worth one; `plays` itself when a lead would be left with bombs alone.
+ */
+function keepingBombs(plays: Combination[], hand: Card[], spare: Card[], isNewTrick: boolean): Combination[] {
+  const tally = emptyRankTally();
+  for (const card of spare) tally[getRankStrength(card.rank)] += 1;
+  const bombs = tally.filter((n) => n === 4).length;
+  if (bombs === 0) return plays;
+  const inBomb = (c: Card) => tally[getRankStrength(c.rank)] === 4;
+  const turnsWhole = bombs + turnsLeft(hand.filter((c) => !inBomb(c)));
+  const worthIt = (p: Combination) =>
+    p.type === "straight" && 1 + turnsLeft(without(hand, p)) + BOMB_WORTH_TURNS <= turnsWhole;
+  const whole = plays.filter((p) => isBombOrRoyal(p) || !p.cards.some(inBomb) || worthIt(p));
+  return whole.length === 0 || (isNewTrick && whole.every(isBombOrRoyal)) ? plays : whole;
+}
+
+/** What one more play to empty the hand costs, in steps of card strength. */
+const TURN_COST = 8;
+
+/** The answer that leaves the hand closest to empty, a lower card breaking near ties. */
+function cheapestForTheHand(plays: Combination[], hand: Card[]): Combination {
+  const cost = (play: Combination) => TURN_COST * turnsLeft(without(hand, play)) + play.strength;
+  return plays.map((play) => ({ play, cost: cost(play) })).reduce((a, b) => (b.cost < a.cost ? b : a)).play;
+}
+
 /** The round is young while every opponent still holds this share of the dealt hand: a royal is kept, not spent on a lone answer. */
 export const EARLY_ROUND_HAND_SHARE = 0.75;
+
+/** The hard tier lets a trick go rather than bomb it while every opponent holds more cards than this. */
+export const BOMB_HELD_ABOVE = 6;
 
 function scorePlayForDump(play: Combination): number {
   const cardCount = play.cards.length;
@@ -101,13 +148,14 @@ function byBombRank(a: Combination, b: Combination): number {
   return Number(a.type === "royal_straight") - Number(b.type === "royal_straight") || a.strength - b.strength;
 }
 
+/** Longest first, then weakest: the plain way to lead a set. */
+function byLength(a: Combination, b: Combination): number {
+  return b.cards.length - a.cards.length || a.strength - b.strength;
+}
+
 /** Spends a card worth hoarding: a 2, a joker, or a whole bomb. */
 function isPremiumPlay(play: Combination): boolean {
-  return (
-    play.type === "bomb" ||
-    play.type === "royal_straight" ||
-    play.cards.some((c) => c.rank === "2" || c.isJoker)
-  );
+  return isBombOrRoyal(play) || play.cards.some((c) => c.rank === "2" || c.isJoker);
 }
 
 /**
@@ -118,11 +166,7 @@ function isPremiumPlay(play: Combination): boolean {
 function cheapestPlain(plays: Combination[], isNewTrick: boolean): Combination | null {
   const plain = plays.filter((p) => !isPremiumPlay(p));
   if (plain.length === 0) return null;
-  return [...plain].sort(
-    isNewTrick
-      ? (a, b) => b.cards.length - a.cards.length || a.strength - b.strength
-      : (a, b) => a.strength - b.strength
-  )[0];
+  return [...plain].sort(isNewTrick ? byLength : (a, b) => a.strength - b.strength)[0];
 }
 
 /**
@@ -145,7 +189,7 @@ export function applyPersonality(
     if (!isNewTrick && rng() < traits.aggression) {
       // Strength only compares within a shape, so answer in kind before
       // reaching for a bomb — the tier's emergency branch owns those.
-      const inKind = plays.filter((p) => p.type !== "bomb" && p.type !== "royal_straight");
+      const inKind = plays.filter((p) => !isBombOrRoyal(p));
       const pool = inKind.length > 0 ? inKind : plays;
       const plain = pool.filter((p) => !isPremiumPlay(p));
       result = [...(plain.length > 0 ? plain : pool)].sort(byBombRank)[0] ?? null;
@@ -291,7 +335,8 @@ export function pickGivebackCard(hand: Card[], excludeCardId?: string): Card | u
 export function botChoosePlay(view: BotView, rng: () => number = Math.random): Combination | null {
   const { hand, toBeat: lastPlayed, mustInclude: requireCard, partnerHoldsTop, playedRanks, knownOpponentCard } = view;
   const isNewTrick = lastPlayed === null;
-  const legalPlays = getAllValidPlays(hand, { toBeat: lastPlayed, mustInclude: requireCard ?? null });
+  const demand: TableDemand = { toBeat: lastPlayed, mustInclude: requireCard ?? null };
+  const legalPlays = getAllValidPlays(hand, demand);
   if (legalPlays.length === 0) return null;
 
   // Universal: if this play empties the hand, always do it. No personality
@@ -301,7 +346,8 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
     return finishingPlays[0];
   }
 
-  const plays = keepingRoyals(legalPlays, hand, lastPlayed === null && !requireCard ? legalPlays : null);
+  const spare = outsideRoyals(hand, isNewTrick && !requireCard ? legalPlays : null);
+  const plays = spare === hand ? legalPlays : keepingRoyals(legalPlays, spare, demand);
 
   const personality = getBotPersonality(view.personality);
   const diff = personality.difficulty;
@@ -321,7 +367,9 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
   // a lead without that problem is legal. Only bears on a lead: a response
   // is not "leading into" anything.
   const safeLeads = knownCard && isNewTrick ? plays.filter((p) => !losesLeadToExchangeCard(p, knownCard)) : [];
-  const leadPlays = isNewTrick && safeLeads.length > 0 ? safeLeads : plays;
+  const safePlays = isNewTrick && safeLeads.length > 0 ? safeLeads : plays;
+  // After the safe leads: taken first, a hand whose only safe leads are the bomb's own cards would open with the bomb.
+  const leadPlays = diff === "hard" ? keepingBombs(safePlays, hand, spare, isNewTrick) : safePlays;
 
   /**
    * Whether leading this card takes the trick on everything a tally can see:
@@ -355,6 +403,15 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
     return withPersonality([...leadPlays].sort(byBombRank)[0]);
   }
 
+  // An opponent on one card can answer a single and nothing else, and wins the moment it does. Above
+  // the certain lead, which spends a top single while a set would have been as safe.
+  const lastCardDuel = diff === "hard" && view.opponentHandCounts.length === 1 && minOpponent === 1;
+  if (lastCardDuel && isNewTrick) {
+    const sets = leadPlays.filter((p) => p.cards.length > 1);
+    if (sets.length > 0) return sets.sort((a, b) => Number(isBombOrRoyal(a)) - Number(isBombOrRoyal(b)) || byLength(a, b))[0];
+    return leadPlays.sort((a, b) => b.strength - a.strength)[0];
+  }
+
   // A lead nothing left can answer takes the trick for free, so holding it back
   // wins nothing and costs the lead. Cheapest such card first — the point is to
   // take the trick, not to spend the best card doing it. Above the knobs
@@ -367,21 +424,15 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
     }
   }
 
-  const bombs = leadPlays.filter(
-    (p) => p.type === "bomb" || p.type === "royal_straight"
-  );
-  const normal = leadPlays.filter(
-    (p) => p.type !== "bomb" && p.type !== "royal_straight"
-  );
+  const bombs = leadPlays.filter(isBombOrRoyal);
+  const normal = leadPlays.filter((p) => !isBombOrRoyal(p));
 
   if (diff === "medium") {
     const pool = normal.length > 0 ? normal : bombs;
     if (isNewTrick && myCards > 8 && normal.length > 0) {
       const multi = normal.filter((p) => p.cards.length >= 2);
       if (multi.length > 0)
-        return withPersonality(
-          multi.sort((a, b) => b.cards.length - a.cards.length || a.strength - b.strength)[0]
-        );
+        return withPersonality(multi.sort(byLength)[0]);
     }
     return withPersonality(pool.sort(byBombRank)[0]);
   }
@@ -409,13 +460,15 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
     return withPersonality(candidates.sort((a, b) => scorePlayForDump(b) - scorePlayForDump(a))[0]);
   }
 
-  if (myCards <= 4 && normal.length > 0) {
-    return withPersonality(normal.sort((a, b) => a.strength - b.strength)[0]);
+  if (lastCardDuel && lastPlayed.type === "single" && normal.length > 0) {
+    return normal.sort((a, b) => b.strength - a.strength)[0];
   }
 
   if (conservative.length > 0) {
-    return withPersonality(conservative.sort((a, b) => a.strength - b.strength)[0]);
+    return withPersonality(cheapestForTheHand(conservative, hand));
   }
+
+  if (normal.length === 0 && minOpponent > BOMB_HELD_ABOVE) return null;
 
   if ((myCards <= 6 || minOpponent <= 3) && withHighCards.length > 0) {
     return withPersonality(withHighCards.sort((a, b) => a.strength - b.strength)[0]);

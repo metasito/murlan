@@ -1,26 +1,27 @@
 import React, { useState } from "react";
-import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View, Pressable } from "react-native";
+import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
 import { ChoiceChips, type Choice } from "@/components/ChoiceChips";
+import { FriendRecord } from "@/components/FriendRecord";
 import { IconButton } from "@/components/IconButton";
 import { MenuButton } from "@/components/MenuButton";
 import { useNotification } from "@/context/NotificationContext";
-import { serverErrorMessage } from "@/lib/apiError";
 import { a11yHidden } from "@/lib/a11y";
+import { serverErrorMessage } from "@/lib/apiError";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation } from "@/lib/i18n";
-import { markStale, stale } from "@/lib/queries";
+import { markBlocked, markStale, stale } from "@/lib/queries";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, Font, FontSize, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Tracking, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, pressDim, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Tracking, Type } from "@/lib/theme";
 import {
   PLAYER_REPORT_DETAILS_MAX,
   PLAYER_REPORT_REASONS,
   type PlayerReportReason,
 } from "@/shared/playerReport";
 
-type Step = "menu" | "report" | "block" | "remove";
+type Step = "menu" | "record" | "report" | "block" | "remove";
 
 const REASON_LABEL = {
   offensive_username: "playerMenu.reasonOffensiveUsername",
@@ -30,6 +31,8 @@ const REASON_LABEL = {
 } as const satisfies Record<PlayerReportReason, string>;
 
 const CARD_MAX_W = 340;
+/** Lying down there is width to spare and no height: the reasons take one row and the buttons one line. */
+const REPORT_MAX_W = 480;
 const DETAILS_LINES = 3;
 
 /**
@@ -41,11 +44,14 @@ export function PlayerMenu({
   player,
   onBlocked,
   onRemoveFriend,
+  friendRow,
 }: {
   player: { id: string; username: string };
   onBlocked?: () => void;
   /** Offered only on a friend's row: removing is confirmed here, in the menu's own modal. */
   onRemoveFriend?: () => void;
+  /** A friend's row, drawn beside the glyph: pressing it opens the rounds the two played together. */
+  friendRow?: { a11yLabel: string; face: React.ReactNode };
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -64,6 +70,7 @@ export function PlayerMenu({
       return;
     }
     close();
+    await markBlocked(qc, player);
     markStale(qc, stale.afterBlock);
     showNotification({
       type: "game_info",
@@ -98,6 +105,17 @@ export function PlayerMenu({
 
   return (
     <>
+      {friendRow && (
+        <Pressable
+          onPress={() => setStep("record")}
+          style={pressDim(styles.friendRow)}
+          accessibilityRole="button"
+          accessibilityLabel={friendRow.a11yLabel}
+          testID="friend-row"
+        >
+          <View style={styles.friendFace} {...a11yHidden()}>{friendRow.face}</View>
+        </Pressable>
+      )}
       <IconButton
         name="ellipsis-horizontal-outline"
         label={t("playerMenu.openA11yLabel", { username })}
@@ -105,10 +123,9 @@ export function PlayerMenu({
         color={Colors.textMuted}
         testID="player-menu"
       />
-      <AppModal visible={step !== null} onRequestClose={close}>
-        <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.backdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={close} {...a11yHidden()} />
-          <View style={styles.card} accessibilityViewIsModal accessibilityRole="none">
+      <AppModal visible={step !== null} onRequestClose={close} onBackdropPress={close} accessibilityLabel={username}>
+        <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.backdrop} pointerEvents="box-none">
+          <View style={[styles.card, step === "report" && styles.reportCard]} accessibilityViewIsModal accessibilityRole="none">
             {step === "menu" && (
               <>
                 <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
@@ -135,6 +152,16 @@ export function PlayerMenu({
                   onPress={() => setStep("block")}
                 />
                 <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} />
+              </>
+            )}
+
+            {step === "record" && (
+              <>
+                <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+                  {t("friendRecord.title", { username })}
+                </Text>
+                <FriendRecord friend={player} />
+                <MenuButton label={t("common.close")} variant="ghost" onPress={close} />
               </>
             )}
 
@@ -197,7 +224,7 @@ export function PlayerMenu({
                   value={reason}
                   onChange={setReason}
                   weight="caption"
-                  lines={2}
+                  fill={false}
                   a11yLabel={t("playerMenu.reportReasonLabel")}
                 />
                 <TextInput
@@ -234,6 +261,8 @@ export function PlayerMenu({
 }
 
 const styles = StyleSheet.create({
+  friendRow: { flex: 1, alignSelf: "stretch", minHeight: TOUCH_TARGET_MIN, justifyContent: "center" },
+  friendFace: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   backdrop: {
     flex: 1,
     backgroundColor: Colors.overlay,
@@ -252,6 +281,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     ...Shadow.overlay,
   },
+  reportCard: { maxWidth: REPORT_MAX_W },
   title: {
     ...Type.heading,
     color: Colors.gold,
@@ -271,6 +301,6 @@ const styles = StyleSheet.create({
     padding: Spacing.cosy,
     textAlignVertical: "top",
   },
-  actions: { flexDirection: "row", gap: Spacing.sm, marginTop: Spacing.xs },
+  actions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.xs },
   action: { flex: 1 },
 });

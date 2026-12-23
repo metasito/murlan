@@ -274,10 +274,16 @@ function idle(rows) {
   return { pass: coveredMs >= IDLE_MIN_MS, metrics: { frames: f.length, coveredMs, hz: meanHz(rows) } };
 }
 
+// A landing's cards slide before they slap, so its first onset is ahead of the contact; the loudest is the slap.
+function loudestOnset(rows, start, windowMs) {
+  const heard = rows.filter((r) => r.k === "onset" && r.source === "app" && r.t >= start && r.t < start + windowMs);
+  return heard.length === 0 ? null : heard.reduce((a, b) => (b.db > a.db ? b : a)).t;
+}
+
 function landingSync(rows) {
   const lead = median(rows.filter((r) => r.k === "play" && !r.dropped).map((r) => r.lead));
   const contacts = times(rows, "trigger", "flightContact");
-  const heard = matchOnsets(contacts.map((c) => c - lead - 150), onsetsOf(rows, "app"), 300);
+  const heard = contacts.map((c) => loudestOnset(rows, c - lead - 150, 300));
   const offsets = contacts.flatMap((c, i) => (heard[i] === null ? [] : [heard[i] + lead - c]));
   const misses = contacts.length - offsets.length;
   const absP90 = p90(offsets.map(Math.abs));

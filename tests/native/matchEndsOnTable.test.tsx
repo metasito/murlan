@@ -3,7 +3,7 @@
 // winner and both actions; a tap during the ending, or reduced motion, jumps to the settled board.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { touch } from './harness/touch';
@@ -11,15 +11,16 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setMotionPreference } from '@/lib/accessibility';
 import { SETTINGS_KEY } from '@/lib/storageKeys';
-import type { GameState, Player } from '@/lib/game/gameEngine';
+import type { GameState, MatchLength, Player } from '@/lib/game/gameEngine';
 import { matchEndingOnsets } from '@/lib/timeline/matchEnding';
-import { t } from '@/lib/i18n';
+import { t, tn } from '@/lib/i18n';
+import { positionLabel } from '@/lib/placement';
 import { Layer } from '@/lib/theme';
 import { StyleSheet } from 'react-native';
 import { aThreePlayed, state } from '../support/game';
 import { useGameTable } from '@/context/GameContext';
 import { offlineSave, renderAppHook } from './harness/renderApp';
-import { roundOver, wire } from './harness/wire';
+import { room, roundOver, wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
 
 const seat = (i: number): Player => ({ id: `player_${i}`, name: ['Ana', 'Luan', 'Erion', 'Besa'][i], hand: [], type: i === 0 ? 'human' : 'bot' });
@@ -56,7 +57,7 @@ const ENDING: GameState = state({
 });
 
 /** The server's word on the last round, which `over` sets for the viewer `alice`. */
-const lastRound = (over: { ratingDeltas?: Record<string, number>; ratingsAfter?: Record<string, { rating: number; rounds: number }>; recorded?: boolean; matchContinues?: boolean } = {}) =>
+const lastRound = (over: { ratingDeltas?: Record<string, number>; ratingsAfter?: Record<string, { rating: number; rounds: number; matchDelta?: number }>; roundsPlayed?: number; recorded?: boolean; matchContinues?: boolean } = {}) =>
   roundOver(ENDED, ROUND, {
     totals: SCORES,
     roundsPlayed: 6,
@@ -91,14 +92,14 @@ let live: FakeSocket;
  */
 const mount = async (
   where: Screen,
-  { round = lastRound(), scored = true, served = where === 'online' }: { round?: ReturnType<typeof lastRound>; scored?: boolean; served?: boolean } = {}
+  { round = lastRound(), scored = true, served = where === 'online', table = ENDED, length = 'match' }: { round?: ReturnType<typeof lastRound>; scored?: boolean; served?: boolean; table?: GameState; length?: MatchLength } = {}
 ) => {
   const Screen = where === 'offline' ? OfflineGameScreen : OnlineGameScreen;
   const view = await renderAppHook(useGameTable, {
     user: { id: 'alice', username: 'Alice' },
     online: served,
     connected: served,
-    offline: where === 'offline' ? offlineSave(ENDING, { length: 'match', target: 21, scores: { player_0: 11, player_1: 20, player_2: 6, player_3: 3 } }) : undefined,
+    offline: where === 'offline' ? offlineSave(ENDING, { length, target: 21, scores: { player_0: 11, player_1: 20, player_2: 6, player_3: 3 } }) : undefined,
     wrap: (probe) => (
       <SafeAreaProvider initialMetrics={METRICS}>
         {probe}
@@ -114,7 +115,7 @@ const mount = async (
   if (served) {
     live = view.socket();
     live.reset();
-    await live.deliver('game:state', wire(ENDED, 0), () => {});
+    await live.deliver('game:state', wire(table, 0), () => {});
     if (scored) await live.deliver('game:round_over', round);
   }
   return view;
@@ -150,6 +151,8 @@ describe.each<[Screen, string]>([
     expect(router.replace).not.toHaveBeenCalled();
     expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
     expect(screen.getByTestId('score-pill-winner-row', HIDDEN)).toHaveTextContent('1');
+    const winner = screen.getAllByTestId('score-pill-row', HIDDEN).find((row) => within(row).queryByTestId('score-pill-winner-row', HIDDEN))!;
+    expect(StyleSheet.flatten(winner.props.style).overflow).not.toBe('hidden');
     expect(dim()).toBeCloseTo(0.6);
     expect(pressable('btn-home')).toBe(true);
     expect(pressable(againID)).toBe(true);
@@ -175,6 +178,38 @@ describe.each<[Screen, string]>([
     expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
     await view.unmount();
   });
+});
+
+describe('the pill between the last card and the board', () => {
+  /** How visible `testID` is, every ancestor's fade counted. */
+  const seen = (testID: string) => {
+    let opacity = 1;
+    for (let node: ReturnType<typeof screen.getByTestId> | null = screen.getByTestId(testID, HIDDEN); node; node = node.parent) {
+      opacity *= Number(getAnimatedStyle(node).opacity ?? 1);
+    }
+    return opacity;
+  };
+
+  it.each<[MatchLength, boolean]>([['match', true], ['single', false]])(
+    'a %s shows its points against a target: %s',
+    async (length, shows) => {
+      const view = await mount('offline', { length });
+      let most = 0;
+      let first: number | undefined;
+      for (let at = 0; at < settled + 100; at += 16) {
+        if (screen.queryByTestId('score-pill-total', HIDDEN)) {
+          most = Math.max(most, seen('score-pill-total'));
+          first ??= seen('score-pill-plate');
+        }
+        await advance(16);
+      }
+      expect(most > 0).toBe(shows);
+      expect(seen('score-pill-race')).toBe(1);
+      expect(first).toBe(shows ? 1 : 0);
+      expect(seen('score-pill-plate')).toBe(1);
+      await view.unmount();
+    }
+  );
 });
 
 describe('New match on the board', () => {
@@ -238,6 +273,40 @@ describe('New match on the board', () => {
   });
 });
 
+describe('a match the table agreed to end', () => {
+  const STANDING = { player_0: 7, player_1: 9, player_2: 4, player_3: 2 };
+  const closed = () =>
+    roundOver({ ...ENDED, finishingOrder: [] }, {}, {
+      totals: STANDING,
+      matchOver: true,
+      matchContinues: false,
+      recorded: false,
+    });
+  const litSeats = () =>
+    screen.getAllByTestId('seat-ring', HIDDEN).filter((ring) => ring.props.dataSet?.seatLit === 'true').length;
+
+  it.each([
+    ['with nobody out', 0, 1],
+    ['after two seats went out', 2, 3],
+  ])('shows the board as the last round left it, %s, with nobody on move and Home', async (_, out, turn) => {
+    const finishingOrder = ENDING.finishingOrder.slice(0, out);
+    const view = await mount('online', { scored: false, table: state({ ...ENDING, finishingOrder, currentTurnIndex: turn, roundOver: true }) });
+    await live.deliver('game:round_over', closed());
+    await advance(settled + 100);
+
+    expect(screen.getByTestId('score-pill-panel', HIDDEN).props.accessibilityLabel).toContain(t('result.matchOverTitle'));
+    expect(screen.queryByTestId('match-winner-name', HIDDEN)).toBeNull();
+    expect(screen.getAllByTestId('score-pill-row', HIDDEN).length).toBe(4);
+    expect(screen.getByTestId('score-pill-panel', HIDDEN).props.accessibilityLabel).toContain(
+      tn('scorePill.a11yRow', 9, { position: positionLabel(1, t), name: 'Luan' })
+    );
+    expect(litSeats()).toBe(0);
+    expect(screen.getByText(t('result.tableStops'), HIDDEN)).toBeTruthy();
+    expect(pressable('btn-home')).toBe(true);
+    await view.unmount();
+  });
+});
+
 describe('the viewer rating under the winner', () => {
   const settle = async (where: Screen, round?: ReturnType<typeof lastRound>, served?: boolean) => {
     const view = await mount(where, { round, served });
@@ -252,20 +321,31 @@ describe('the viewer rating under the winner', () => {
       'online',
       lastRound({
         ratingDeltas: { alice: -8, luan: 14 },
-        ratingsAfter: { alice: { rating: 1192, rounds: 3 }, luan: { rating: 1214, rounds: 9 } },
+        ratingsAfter: { alice: { rating: 1192, rounds: 3, matchDelta: -31 }, luan: { rating: 1214, rounds: 9 } },
       })
     );
     expect(screen.getByText(t('matchBoard.ratingLabel'), HIDDEN)).toBeTruthy();
-    expect(screen.getByTestId('match-rating-delta', HIDDEN)).toHaveTextContent('−8');
+    expect(screen.getByTestId('match-rating-delta', HIDDEN)).toHaveTextContent('−31');
     expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('1192', { exact: false });
     expect(screen.getByText(t('matchBoard.provisional_other', { count: 2 }), HIDDEN)).toBeTruthy();
     expect(screen.queryByText(t('room.botsUnrecordedNote'), HIDDEN)).toBeNull();
-    expect(spoken()).toContain(t('matchBoard.ratingSpoken', { delta: '−8', rating: 1192 }));
+    expect(spoken()).toContain(t('matchBoard.ratingSpoken', { delta: '−31', rating: 1192 }));
     await view.unmount();
   });
 
-  it('shows the delta alone, signed, when no rating came with it', async () => {
-    const view = await settle('online', lastRound({ ratingDeltas: { alice: 14 } }));
+  it('shows the new rating alone when only the last round of several is known', async () => {
+    const view = await settle(
+      'online',
+      lastRound({ ratingDeltas: { alice: -8 }, ratingsAfter: { alice: { rating: 1192, rounds: 9 } } })
+    );
+    expect(screen.queryByTestId('match-rating-delta', HIDDEN)).toBeNull();
+    expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('1192');
+    expect(spoken()).toContain('1192');
+    await view.unmount();
+  });
+
+  it('shows a one-round match its own delta, signed, when no rating came with it', async () => {
+    const view = await settle('online', lastRound({ roundsPlayed: 1, ratingDeltas: { alice: 14 } }));
     expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('+14');
     expect(screen.queryByText(/provvisorio|provisional/i, HIDDEN)).toBeNull();
     await view.unmount();
@@ -279,6 +359,27 @@ describe('the viewer rating under the winner', () => {
     await view.unmount();
   });
 
+  it.each([
+    ['a quick match that does not count for them', { autoStart: true }, ['luan'], lastRound({}), 'matchBoard.notRanked'],
+    ['one that counts, its results still to be written', { autoStart: true }, ['alice', 'luan'], lastRound({}), null],
+    ['one whose server does not say', { autoStart: true }, undefined, lastRound({}), null],
+    ['a room a player opened', { autoStart: false }, [], lastRound({}), null],
+    ['one that does not count and was not recorded either', { autoStart: true }, [], lastRound({ recorded: false }), 'room.botsUnrecordedNote'],
+  ] as const)('says of %s only what holds', async (_, over, rankedFor, round, key) => {
+    const view = await mount('online', { scored: false });
+    // The lobby promised otherwise: what the match was dealt on is what stands.
+    await live.deliver('room:state', room({ status: 'in_progress', rankedFor: rankedFor && ['alice', 'luan'], ...over }));
+    await live.deliver('game:match_state', { target: 21, length: 'match', roundsPlayed: 0, scores: {}, rankedFor: rankedFor && [...rankedFor] });
+    await live.deliver('room:state', room({ status: 'in_progress', ...over }));
+    await live.deliver('game:round_over', round);
+    await advance(board + settled);
+    const notes = ['matchBoard.notRanked', 'room.botsUnrecordedNote'] as const;
+    expect(notes.filter((note) => screen.queryByText(t(note), HIDDEN))).toEqual(key ? [key] : []);
+    expect(notes.filter((note) => spoken().includes(t(note)))).toEqual(key ? [key] : []);
+    expect(screen.queryByTestId('match-rating-delta', HIDDEN)).toBeNull();
+    await view.unmount();
+  });
+
   it('says nothing about a match the server closed unscored', async () => {
     const view = await settle('online', lastRound({ recorded: false, matchContinues: false }));
     expect(screen.queryByText(t('room.botsUnrecordedNote'), HIDDEN)).toBeNull();
@@ -286,7 +387,7 @@ describe('the viewer rating under the winner', () => {
   });
 
   it.each([
-    ['a rated', lastRound({ ratingDeltas: { alice: 14 } })],
+    ['a rated', lastRound({ ratingDeltas: { alice: 14 }, ratingsAfter: { alice: { rating: 1014, rounds: 9, matchDelta: 14 } } })],
     ['an unrecorded', lastRound({ recorded: false })],
   ])('shows neither on an offline table, with %s online round standing', async (_, round) => {
     const view = await settle('offline', round, true);

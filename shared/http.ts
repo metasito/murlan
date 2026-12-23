@@ -5,7 +5,11 @@ import type { z } from "zod";
 import type { RouteParameters } from "express-serve-static-core";
 import type { GameMode } from "../lib/game/gameEngine.ts";
 import type { ReplayDto, ReplaySummary } from "../lib/game/replay.ts";
+import type { ServerPayload } from "./protocol.ts";
 import * as S from "./httpSchemas.ts";
+
+/** A refusal about what was typed: the first refused field's own, with each one by its request-body key. */
+export type FieldRefusals = ServerPayload & { fields?: Record<string, ServerPayload> };
 
 export interface UserStatsDto {
   userId: string;
@@ -47,6 +51,12 @@ export interface FriendInfo {
   id: string;
   username: string;
   lastSeen: string | null;
+}
+
+/** The recent free-for-all rounds two friends played at one table: `won` is where the reader placed better. */
+export interface FriendRecordDto {
+  won: number;
+  lost: number;
 }
 
 /** One pending friend request, as `/api/friends/requests` and `/api/friends/sent` serve it. */
@@ -209,6 +219,7 @@ export const HTTP = {
   "POST /api/users/me/export/link": ep<AccountExportLinkDto>()(),
   "GET /api/users/me/export/download": ep<AccountExportDto>()({ query: S.AccountExportDownloadQuery }),
   "GET /api/friends": ep<FriendInfo[]>()(),
+  "GET /api/friends/:friendUserId/record": ep<FriendRecordDto>()(),
   "GET /api/friends/requests": ep<FriendRequestInfo[]>()(),
   "GET /api/friends/invites": ep<GameInviteDto[]>()(),
   "DELETE /api/friends/invites/:roomCode": ep<Ok>()(),

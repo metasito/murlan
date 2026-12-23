@@ -148,6 +148,9 @@ export function matchFieldWrites(game: OnlineGameState) {
   game.endedByVote = true;
   // @ts-expect-error delete
   delete game.endedByVote;
+
+  // @ts-expect-error direct
+  game.ladder = null;
 }
 
 const COLLECTION = ["direct", "collection method", "destructured", "aliased"];
@@ -164,6 +167,7 @@ const PINS: Record<string, string[]> = {
   roundsPlayed: ["direct", "compound"],
   matchOver: ["direct"],
   endedByVote: ["direct", "delete"],
+  ladder: ["direct"],
 };
 
 function pinsByField(): Map<string, Set<string>> {
@@ -179,7 +183,7 @@ function pinsByField(): Map<string, Set<string>> {
 
 test("every ledger field is pinned for every kind of write", () => {
   const pins = pinsByField();
-  assert.equal(Object.keys(PINS).length, 12);
+  assert.equal(Object.keys(PINS).length, 13);
   for (const [field, kinds] of Object.entries(PINS)) {
     for (const kind of kinds) assert.ok(pins.get(field)?.has(kind), `${field} has no ${kind} pin`);
   }

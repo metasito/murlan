@@ -47,6 +47,19 @@ test("a response never splits a held royal either", () => {
   }
 });
 
+for (const [rest, answer] of [
+  [[c("7", "hearts"), c("K", "spades")], "7_hearts"],
+  [[c("7", "hearts"), c("3", "spades"), c("4", "diamonds")], "7_hearts"],
+] as const) {
+  const hand = [...(["5", "6", "7", "8", "9"] as const).map((rank) => c(rank, "clubs")), ...rest];
+  for (const personality of BOT_PERSONALITIES) {
+    test(`${personality.id} answers with the card outside the royal when the royal holds its equal, ${hand.length} cards`, () => {
+      const choice = choose(hand, personality.id, 0.5, { toBeat: buildCombination([c("6", "hearts")])! });
+      assert.deepEqual(choice?.cards.map((x) => x.id), [answer]);
+    });
+  }
+}
+
 test("a hand-emptying play that uses royal cards is still chosen", () => {
   const hand = [...royalSpades, c("8", "hearts")];
   for (const personality of BOT_PERSONALITIES) {

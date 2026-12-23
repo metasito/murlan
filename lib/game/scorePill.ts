@@ -108,7 +108,8 @@ export function scorePillStandings({
   return { teams, rows, mine: mine ? { total: mine.total, place: mine.place } : null };
 }
 
-export type MatchRating = { delta: number; rating?: number; provisionalLeft?: number } | { notRecorded: true };
+/** `delta` is undefined where only the last round's change is known, which is not the match's. */
+export type MatchRating = { delta: number | undefined; rating?: number; provisionalLeft?: number } | { notRecorded: true } | { notRanked: true };
 
 /** What the pill shows once it becomes the match's board; the actions and the rating pass through untouched. */
 export interface MatchBoard<Actions, Rating> {

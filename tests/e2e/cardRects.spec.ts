@@ -212,7 +212,7 @@ for (const vp of VIEWPORTS) {
   });
 }
 
-test("on a 4:3 tablet, Tab onto a card the scrolled hand clips pans the row to it, and its rect follows", async ({ page, baseURL }) => {
+test("on a 4:3 tablet, the arrow keys onto a card the scrolled hand clips pans the row to it, and its rect follows", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
   await page.setViewportSize(SCROLLING_TABLET);
   await resumeSaved(page, baseURL!, offlineSave({ seats: 3, hand: DEAL_SIZE[3] }), HELD);
@@ -240,7 +240,7 @@ test("on a 4:3 tablet, Tab onto a card the scrolled hand clips pans the row to i
   expect(before.length, "a full hand overflows its window here").toBeGreaterThan(1);
   const reached: string[] = [];
   for (let i = 0; i < 60; i++) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowRight");
     const { focused } = await hand();
     if (!focused && reached.length > 0) break;
     if (!focused || !before.includes(focused) || reached.includes(focused)) continue;
@@ -248,7 +248,7 @@ test("on a 4:3 tablet, Tab onto a card the scrolled hand clips pans the row to i
     await expect.poll(async () => (await hand()).focusedOut, { message: `${focused} is still outside its window by`, timeout: 2_000 }).toBeLessThanOrEqual(1);
     expectOnTheCards(await sample(page, 200), ["fan", "hand"]);
   }
-  expect(reached, "Tab reached every card the window hid, at both ends").toEqual(before);
+  expect(reached, "the arrows reached every card the window hid, at both ends").toEqual(before);
 });
 
 test("on a 4:3 tablet, a mouse press on the scrolled hand's clipped edge card leaves the row where it is", async ({ page, baseURL }) => {

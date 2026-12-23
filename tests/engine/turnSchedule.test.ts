@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applyMove, buildCombination, createDeck, startRound, TURN_TIMEOUT_MS, type GameState } from "../../lib/game/gameEngine.ts";
-import { BOT_THINK_MS, isOfflineClock, OFFLINE_CLOCKS, offlineTurnSeconds, turnSchedule, type Gate, type TableKind, type TurnAction } from "../../lib/game/turnSchedule.ts";
+import { BOT_THINK_MS, isOfflineClock, OFFLINE_CLOCKS, offlineTurnSeconds, playingOut, turnSchedule, type Gate, type TableKind, type TurnAction } from "../../lib/game/turnSchedule.ts";
 import { aThreePlayed } from "../support/game.ts";
 
 const SEATS = [0, 1, 2, 3].map((i) => ({ name: `S${i}`, type: "human" as const, id: `player_${i}` }));
@@ -74,7 +74,7 @@ interface Row {
 const row = (name: string, state: () => GameState, action: TurnAction, bot: Gate[], human: Gate[], offlineTimed: boolean, thinks = true): Row[] =>
   (["online", "offline"] as const).flatMap((table) => [
     { name, state, table, bot: true, action, gates: bot, timed: false, think: thinks },
-    { name, state, table, bot: false, action, gates: human, timed: table === "online" || offlineTimed, think: false },
+    { name, state, table, bot: false, action, gates: table === "offline" ? ["handoff", ...human] : human, timed: table === "online" || offlineTimed, think: false },
   ]);
 
 const ROWS: Row[] = [
@@ -100,6 +100,15 @@ for (const r of ROWS) {
     );
   });
 }
+
+test("a device is handed over only between humans who share it", () => {
+  const table = played();
+  const human = (...seats: number[]) => turnSchedule(table, "offline", (seat) => !seats.includes(seat), "standard");
+  const onMove = table.currentTurnIndex;
+  assert.deepEqual(human(onMove)?.gates, []);
+  assert.deepEqual(human(onMove, (onMove + 1) % SEATS.length)?.gates, ["handoff"]);
+  assert.equal(human((onMove + 1) % SEATS.length, (onMove + 2) % SEATS.length)?.gates.includes("handoff"), false);
+});
 
 test("every lastMove kind has a row", () => {
   const kinds = new Set(ROWS.map((r) => r.state().lastMove.kind));
@@ -149,4 +158,63 @@ test("an offline caller cannot leave its clock out, nor an online one pass one",
 test("a stored offline clock is one of the three, or it is ignored", () => {
   for (const clock of OFFLINE_CLOCKS) assert.equal(isOfflineClock(clock), true);
   for (const junk of ["Relaxed", "", 2, null, undefined, {}]) assert.equal(isOfflineClock(junk), false, String(junk));
+});
+
+/** Seat 1, a bot, on move over seat 2's card; seat 0, the human, still in. */
+const botAnswers = (): GameState => ({ ...played(), currentTurnIndex: 1, lastPlayedBy: 2, lastMove: { seq: 1, kind: "play", seat: 2 } });
+const handsEmptied = (state: GameState, ...seats: number[]): GameState => ({ ...state, players: state.players.map((p, i) => (seats.includes(i) ? { ...p, hand: [] } : p)) });
+const humans = (...seats: number[]) => (seat: number) => !seats.includes(seat);
+const pace = (state: GameState, isBot: (seat: number) => boolean, table: TableKind = "offline") => {
+  const slot = table === "online" ? turnSchedule(state, "online", isBot) : turnSchedule(state, "offline", isBot, "standard");
+  assert.ok(slot?.bot, "a bot is on move");
+  return { gates: [...slot.gates], thinkMs: slot.thinkMs };
+};
+const PASSED = { seq: 2, kind: "pass", seat: 3, closedTrick: false } as const;
+
+test("once every human is out, an offline bot waits for the thrown card to land and then thinks under half as long", () => {
+  const out = handsEmptied(botAnswers(), 0);
+  const answer = pace(out, humans(0));
+  assert.deepEqual(answer.gates, ["landing"]);
+  assert.ok(answer.thinkMs > 0 && answer.thinkMs < BOT_THINK_MS / 2, `${answer.thinkMs} ms`);
+  const afterPass = pace({ ...out, lastMove: PASSED }, humans(0));
+  assert.deepEqual(afterPass.gates, []);
+  assert.ok(afterPass.thinkMs > 0 && afterPass.thinkMs < BOT_THINK_MS / 2, `${afterPass.thinkMs} ms`);
+});
+
+test("while any human holds a card, and at an online table, a bot thinks as long as ever", () => {
+  const unhurried = { gates: [], thinkMs: BOT_THINK_MS };
+  const out = handsEmptied(botAnswers(), 0);
+  assert.deepEqual(pace(botAnswers(), humans(0)), unhurried);
+  assert.deepEqual(pace(out, humans(0, 3)), unhurried, "one of two at a shared device is still in");
+  assert.deepEqual(pace(out, humans(0), "online"), unhurried);
+  assert.deepEqual(pace(out, humans()), unhurried, "a table with no human has nobody to go out");
+});
+
+test("a shared device plays out only once every human at it is out", () => {
+  const out = handsEmptied(botAnswers(), 0);
+  assert.equal(playingOut(out, "offline", humans(0, 3)), false);
+  assert.equal(playingOut(handsEmptied(out, 3), "offline", humans(0, 3)), true);
+  assert.deepEqual(pace(handsEmptied(out, 3), humans(0, 3)).gates, ["landing"]);
+});
+
+test("a round is still being played out at its last card, and the next deal is not", () => {
+  assert.equal(playingOut({ ...handsEmptied(botAnswers(), 0), roundOver: true }, "offline", humans(0)), true);
+  assert.equal(playingOut(dealt(), "offline", humans(0)), false);
+});
+
+test("a trick's winner, a bomb, a royal straight and an emptied hand are given longer than an ordinary move", () => {
+  const out = handsEmptied(botAnswers(), 0);
+  const ordinary = pace(out, humans(0)).thinkMs;
+  const cards = (test: (c: GameState["players"][number]["hand"][number]) => boolean) => createDeck().filter(test);
+  const over = (hand: ReturnType<typeof createDeck>) => ({ ...out, lastPlayedCombination: buildCombination(hand) });
+  const moments = {
+    closed: { ...out, lastPlayedCombination: null, lastMove: { ...PASSED, closedTrick: true } },
+    bomb: over(cards((c) => c.rank === "9")),
+    royal: over(cards((c) => c.suit === "hearts" && ["5", "6", "7", "8", "9"].includes(c.rank))),
+    emptied: handsEmptied(out, 2),
+  };
+  for (const [what, state] of Object.entries(moments)) {
+    const { thinkMs } = pace(state, humans(0));
+    assert.ok(thinkMs >= 1.5 * ordinary && thinkMs < BOT_THINK_MS, `${what}: ${thinkMs} ms against ${ordinary}`);
+  }
 });

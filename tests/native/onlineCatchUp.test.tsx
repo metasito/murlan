@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { aThreePlayed, state } from '../support/game';
 import { Reconnect } from '@/lib/tokens';
+import { useOnlineRoom } from '@/context/onlineGameHooks';
 import { renderApp } from './harness/renderApp';
 import { roundOver, wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
@@ -115,6 +116,70 @@ describe('the online table under a reconnect notice', () => {
     expect(Object.keys(away)).toEqual(['2']);
     await view.unmount();
   });
+});
+
+describe('after the viewer was away themselves', () => {
+  const carlAway = { userId: 'carl', username: 'Carl', seatIndex: 1, code: 'NEWER_SERVER_NOTICE', message: 'Carl disconnected', params: { seconds: 30 } };
+  const awaySeats = () => Object.keys((lastTable() as unknown as { disconnectedSeats: object }).disconnectedSeats);
+  const online = () =>
+    mount(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <OnlineGameScreen />
+      </SafeAreaProvider>
+    );
+  const back = (userId: string, username: string, seatIndex: number) => ({
+    userId, username, seatIndex, code: 'NEWER_SERVER_NOTICE', message: `${username} is back.`,
+  });
+
+  it('is not told of their own return, and is of another player\'s', async () => {
+    const view = await online();
+    await view.socket().deliver('game:player_reconnected', back('alice', 'Alice', 0));
+    expect(lastTable().connection).toBeNull();
+    await view.socket().deliver('game:player_reconnected', back('carl', 'Carl', 1));
+    expect(lastTable().connection).not.toBeNull();
+    await view.unmount();
+  });
+
+  const dropAndReturn = (socket: FakeSocket) =>
+    act(async () => {
+      socket.drop('transport close');
+      socket.open();
+    });
+
+  it('a seat is away only if the server says so again', async () => {
+    const view = await online();
+    await view.socket().deliver('game:player_disconnected', carlAway);
+    expect(awaySeats()).toEqual(['1']);
+    await dropAndReturn(view.socket());
+    expect(awaySeats()).toEqual([]);
+    await view.socket().deliver('game:player_disconnected', carlAway);
+    expect(awaySeats()).toEqual(['1']);
+    await view.unmount();
+  });
+});
+
+it('offers reactions to a player and not to a watcher, whose seatless socket may send none', async () => {
+  const rail = () => (lastTable() as unknown as { railExtra?: unknown }).railExtra;
+  let online!: ReturnType<typeof useOnlineRoom>;
+  function Room() {
+    const value = useOnlineRoom();
+    React.useEffect(() => {
+      online = value;
+    }, [value]);
+    return null;
+  }
+  const view = await mount(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <Room />
+      <OnlineGameScreen />
+    </SafeAreaProvider>
+  );
+  expect(rail()).toBeDefined();
+  await act(async () => online.leaveRoom());
+  await act(async () => online.spectateRoom('ABCDEF'));
+  await view.socket().deliver('game:state', wire(midRound, null), () => {});
+  expect(rail()).toBeUndefined();
+  await view.unmount();
 });
 
 /** The socket down for as long as the table waits before it stops waiting. */

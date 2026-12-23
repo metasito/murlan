@@ -8,9 +8,10 @@ import { endMatchByAgreement } from "./roundOver.ts";
 import { vacateSeat } from "./gameTurn.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
 import { castEndMatchVote } from "./seatLedger.ts";
-import { castRematchVote, clearRematchVotes, isDealing, withdrawRematchVote } from "./matchLedger.ts";
+import { castRematchVote, clearRematchVotes, isDealing, settleLadder, withdrawRematchVote } from "./matchLedger.ts";
 import { dealFirstSeatFor, openingAfter, seatsOf, startRound } from "../../lib/game/gameEngine.ts";
 import { dealRound } from "./dealRound.ts";
+import { ladderTermsOf } from "./ladderTerms.ts";
 import type { TableAction } from "./tableActions.ts";
 import { track } from "../shared/inFlight.ts";
 
@@ -91,7 +92,8 @@ async function dealVotedRound(
   // humans only, so a roster rebuilt from it drops every bot seat and
   // renumbers whatever is left.
   const room = await rt.store.rooms.getRoomById(roomId);
-  // Every gate-closer reaches the read above, so the first one back deals and
+  const ladder = room && game.matchOver ? await ladderTermsOf(rt, room, game) : game.ladder;
+  // Every gate-closer reaches the reads above, so the first one back deals and
   // the rest find the votes it cleared.
   if (!game.gameState.roundOver || !rematchAnswered(game)) return OK;
   if (!room) return decline("ROOM_NOT_FOUND");
@@ -103,6 +105,7 @@ async function dealVotedRound(
   // on the way out of a bail-out can never be retried: the overlay would sit
   // below its own threshold with nothing left to press.
   clearRematchVotes(game);
+  settleLadder(game, ladder);
 
   // `game.matchOver` still holds the just-ended round's own verdict here —
   // `dealRound` below is what flips it back via `rollMatchForward`.

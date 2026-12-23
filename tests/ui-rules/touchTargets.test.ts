@@ -50,6 +50,7 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
   ["components/HistoryRow.tsx", 1, "a history row, the list's full width", "profile, after a round"],
   ["components/MenuButton.tsx", 1, "a `fullWidth={false}` button, its label plus padding: Forgot password", "sign-in"],
   ["components/NotificationBanner.tsx", 1, "the banner body, the banner's full width", "notification banner"],
+  ["components/PlayerMenu.tsx", 1, "a friend's row, the list's width up to its menu", "friends, a friend"],
   ["components/ReplayControls.tsx", 1, "a move row, the move list's full width", "replay"],
   ["components/SegmentedControl.tsx", 1, "a segment, `flex: 1` in the track", "leaderboard"],
   ["components/SettingsModal.tsx", 4, "rows filling the modal's width", "settings"],
@@ -219,7 +220,7 @@ test("every control's touch size has been ruled on", () => {
 test("every control whose width comes from layout is measured by a named sweep", () => {
   const specs = ["tests/e2e/tapTargets.spec.ts", "tests/e2e/tapTargetsOnlineRound.spec.ts", "tests/e2e/reconnect.spec.ts"];
   const spec = specs.map((f) => blankComments(read(f))).join("\n");
-  const swept = new Set([...spec.matchAll(/\bsweepSizes\(\s*page\s*,\s*"([^"]+)"/g)].map((m) => m[1]));
+  const swept = new Set([...spec.matchAll(/\bsweepSizes\(\s*(?:page|otherPage)\s*,\s*"([^"]+)"/g)].map((m) => m[1]));
   const unswept = WIDTH_FROM_LAYOUT.filter(([, , , screen]) => !swept.has(screen)).map(
     ([file, , , screen]) => `${file}: no sweepSizes(page, "${screen}", …) in ${specs.join(" or ")}`
   );
@@ -284,7 +285,7 @@ const MOVED_TO_MENU_BUTTON: [string, string, number][] = [
   ["app/index.tsx", "HomeSignIn", 1],
   ["app/index.tsx", "HomeInviteCard", 1],
   ["components/FormField.tsx", "FormLink", 1],
-  ["components/ConfirmDialog.tsx", "ConfirmDialog", 2],
+  ["components/ConfirmDialog.tsx", "ConfirmDialog", 3],
 ];
 
 /** The source of `name`, from its declaration to the next top-level function. */
@@ -466,9 +467,7 @@ test("the votes grow their own box to the floor rather than borrow hitSlop", () 
 test("an invite row is a touch target in both orientations", () => {
   const source = read("app/(online)/room.tsx");
   assert.match(source, /const ROW_H = TOUCH_TARGET_MIN;/);
-  // The list does not scroll, so landscape buys the taller row by showing one fewer.
-  assert.match(source, /const maxVisible = isLandscape \? 2 : 3;/);
-  assert.match(source, /scrollEnabled=\{false\}/);
+  assert.match(source, /inviteStyles\.row,\s*\{ height: ROW_H \}/);
 });
 
 // The settings sheet's exit, the rail's knobs and PASSA and GIOCA are rendered at their model's

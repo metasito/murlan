@@ -40,7 +40,7 @@ export interface DiagRows {
   gallery: { kinds: number; fixtures: number };
   shown: { kind: string; fixture: number; reduced: boolean };
   orientation: { rn: { w: number; h: number }; native: Record<string, unknown> | null; error?: string };
-  gate: { name: "deal" | "exchangeReady" | "exchangeDone" };
+  gate: { name: "deal" | "landing" | "exchangeReady" | "exchangeDone" };
   /** Draws of the felt over a window at rest, and the frames the rig stepped, `rested` of them at rest. */
   atRest: { id: string; ms: number; felt: number; frames: number; rested: number };
   /** The same over a window of bots playing, `plays` cards thrown. */

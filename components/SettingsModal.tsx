@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -143,6 +143,7 @@ export function SettingsModal({ visible, onClose }: Props) {
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
+  const accountDeleted = useRef(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const { t, locale, setLocale, locales, localeLabels } = useTranslation();
   // "0%" reads as a level, not as off.
@@ -210,9 +211,18 @@ export function SettingsModal({ visible, onClose }: Props) {
       return;
     }
     onClose();
+    accountDeleted.current = true;
     await forgetSession();
-    router.replace("/auth");
   }
+
+  // Once the account is gone from the app, not once the request answers: NotificationProvider empties
+  // its queue when the account changes, and takes a banner shown before that with it.
+  useEffect(() => {
+    if (user || !accountDeleted.current) return;
+    accountDeleted.current = false;
+    showNotification({ type: "game_info", title: t("settings.deletedTitle"), message: t("settings.deletedBody") });
+    router.replace("/auth");
+  }, [user, showNotification, router, t]);
 
   async function handleExport() {
     setExporting(true);
@@ -252,7 +262,6 @@ export function SettingsModal({ visible, onClose }: Props) {
   }
 
   function handleSelectLocale(next: Locale) {
-    uiFeedback("selection");
     void setLocale(next);
     // The server renders a push with no client in the loop, so this device's
     // language has to be re-registered here or the next invite arrives in the
@@ -260,23 +269,11 @@ export function SettingsModal({ visible, onClose }: Props) {
     void registerForPush();
   }
 
-  function toggleHaptics(v: boolean) {
-    // Fire on the current setting (before the flip) so the user feels the
-    // effect they're about to turn off, or confirms the one they're enabling.
-    uiFeedback("selection");
-    setHapticsEnabled(v);
-  }
-
   return (
-    <AppModal visible={visible} onRequestClose={onClose}>
+    <AppModal visible={visible} onRequestClose={onClose} onBackdropPress={onClose} accessibilityLabel={t("settings.title")}>
       {/* A Modal renders in its own native window, outside the root view the
           gesture handler attaches to, so the volume sliders need their own. */}
-      <GestureHandlerRootView style={styles.backdrop}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-          {...a11yHidden()}
-        />
+      <GestureHandlerRootView style={styles.backdrop} pointerEvents="box-none">
         <View style={styles.card} accessibilityViewIsModal accessibilityRole="none">
           <View style={styles.header}>
             <Text style={styles.title} accessibilityRole="header">
@@ -328,7 +325,7 @@ export function SettingsModal({ visible, onClose }: Props) {
                 <SettingsRow icon="phone-portrait-outline" label={t("settings.haptics")} hint={t("settings.hapticsSubtitle")}>
                   <Toggle
                     value={hapticsEnabled}
-                    onValueChange={toggleHaptics}
+                    onValueChange={setHapticsEnabled}
                     a11yLabel={t("settings.hapticsA11yLabel")}
                     a11yHint={t("settings.hapticsA11yHint")}
                   />

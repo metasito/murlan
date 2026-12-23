@@ -7,13 +7,13 @@
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, CARD_W, chipScale, FIELD_SCALE, HAND_SCALE, handCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
 import { pileReachBelow, type CardFrom } from "./flightPose.ts";
-import { actionBtnSize, CHIP_H, drawnDisc, handRowHeadroom, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, SIDE_SECTION_W, seatGap, seatLabelH } from "./seatLayout.ts";
+import { actionBtnSize, CHIP_H, drawnDisc, handRowHeadroom, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, SIDE_SECTION_W, seatGap, seatLabelH, seatLabelW } from "./seatLayout.ts";
 import type { FlyDirection, OpponentArrangement, OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { sideNameInset } from "./table/legibilityRing.ts";
-import { pillAnchorFor, scorePillBox, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
+import { pillAnchorFor, pillAround, scorePillBox, voteTop, type PillAnchor, type PillWords } from "./table/scorePillModel.ts";
 import { floatAboveFoot, noticeBox, pileNoteBelowPile } from "./table/noticeModel.ts";
 import { computeTableFrame, SIDE_SEAT_GAP, sideSlotHeight, topBandHeight, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
 
@@ -46,6 +46,9 @@ function placeIn(outer: Rect, inner: Rect, x: Span, y: Span): Placed & PlacedY {
   return { ...across, ...down };
 }
 
+/** What stands on the table: a round being played, a round's result, or the match board, which takes the keys away and covers the seats. */
+export type TableStage = "play" | "result" | "board";
+
 export interface TableLayout {
   scale: number;
   window: { width: number; height: number };
@@ -66,10 +69,12 @@ export interface TableLayout {
   chipsBottom: number;
   /** The banner band's sides, a pad inside the table's, as distances from the window's edges; its top is `chipsBottom`. */
   bannerBand: { left: number; right: number };
-  /** A vote's corner under the score pill at rest: `right` from the window's right edge, `top` from its top. */
-  votes: { right: number; top: number };
+  /** A vote's corner under the score pill at rest: `right` from the window's right edge, `top` from its top; `room` is its width before it meets the top seat's name. */
+  votes: { right: number; top: number; room: number };
   /** The round's result and the vote beside it: the strip between the pile and the hand, its content at the foot. */
   result: Rect;
+  /** The room a note no seat says stands in: over the pile's foot in play, clear above the round's `result`, and in the keys' row under the match board, which takes the keys away. */
+  noteRoom: Record<TableStage, Rect>;
   /** The panel of a viewer whose seat was given away, centred on the pile, clear of every seat. */
   seatLost: Rect;
   /** The middle of the felt the table is drawn on, between the rail and the far margin and inside the surplus. */
@@ -198,12 +203,18 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     left: sideNameInset("left", anchors.left.x, ring, width),
     right: sideNameInset("right", anchors.right.x, ring, width),
   };
-  const { sideReach, topW } = drawnFanBounds(scale);
+  const { sideReach, sideH, topW } = drawnFanBounds(scale);
   const pill = pillAnchorFor(frame, width, scale);
   const fansApart = Math.min(anchors.pile.x - (anchors.left.x + sideReach), anchors.right.x - sideReach - anchors.pile.x) - frame.pad;
   const lostW = Math.min(noticeBox("leftTable", scale).width ?? Infinity, 2 * fansApart);
   const seatLost = { x: anchors.pile.x - lostW / 2, y: pileBand.y, w: lostW, h: pileBand.h };
   const result = { x: frame.tableLeft + frame.pad, y: pileFoot, w: tableW - 2 * frame.pad, h: handZone.y + handRowHeadroom(handCardH) - handGap - pileFoot };
+  const sidesFoot = sideY + sideH / 2;
+  const noteRoom = {
+    play: { ...result, h: handZone.y - result.y },
+    result: { ...result, y: sidesFoot, h: result.y - sidesFoot },
+    board: { ...result, y: gioca.y, h: gioca.h },
+  };
   const [fanLeft, fanRight] = [anchors.top.x - topW / 2, anchors.top.x + topW / 2];
   const badgeRoom = {
     top: Infinity,
@@ -223,8 +234,13 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     floatBeside: { giocaTopFromBottom: height - gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: playOnLeft },
     chipsBottom,
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
-    votes: { right: width - pill.right, top: voteTop(pill, scale) },
+    votes: {
+      right: width - pill.right,
+      top: voteTop(pill, scale),
+      room: pill.right - (anchors.top.x + seatLabelW("centre", scale) / 2 + frame.pad),
+    },
     result,
+    noteRoom,
     seatLost,
     tableCentre: { x: (frame.tableLeft + width - frame.tableRight) / 2, y: (frame.tableTop + height - frame.surplus) / 2 },
     chips,
@@ -268,17 +284,20 @@ function pileNote(centreX: number, pileY: number, scale: number, room: number): 
   return { centreX, top: pileY + pileNoteBelowPile(scale) - h / 2, h, room };
 }
 
-/** What the chip row's two pills measure as drawn: the widths they come to inside the rooms `chipRow` gave them. */
-export interface ChipWidths { combo: number; turn: number }
+/** What the chip row's pills measure as drawn: the widths two come to inside the rooms `chipRow` gave them, and the score pill's words. */
+export interface ChipWidths { combo: number; turn: number; score: PillWords }
 
 interface ChipRow {
+  /** The score pill at rest around its words. */
+  score: PillAnchor;
   /** Its room is the whole row left of the score pill: the combo pill is never cut for the turn chip. */
   combo: { left: number; top: number; room: number };
   /** Its room is the band between the combo pill, as wide as it is, and the score pill; its `left` centres it on the felt, or keeps it a gap clear of its neighbours. `centred` is the span, symmetric about the felt's centre line, that a chip no wider than it is centred in by alignment, so its place needs no measure; null where it is clamped. */
   turn: { left: number; top: number; room: number; w: number; centred: { left: number; width: number } | null };
 }
 
-function chipRow(frame: TableFrame, pill: PillAnchor, widths: ChipWidths): ChipRow {
+function chipRow(frame: TableFrame, at: PillAnchor, widths: ChipWidths): ChipRow {
+  const pill = pillAround(at, widths.score);
   const comboLeft = frame.tableLeft + frame.pad;
   const bandRight = scorePillBox(0, 0, pill).x - frame.pad;
   const comboW = Math.min(widths.combo, bandRight - comboLeft);
@@ -288,6 +307,7 @@ function chipRow(frame: TableFrame, pill: PillAnchor, widths: ChipWidths): ChipR
   const half = Math.min(pill.centreX - bandLeft, bandRight - pill.centreX);
   const centred = turnW <= 2 * half ? { left: pill.centreX - half, width: 2 * half } : null;
   return {
+    score: pill,
     combo: { left: comboLeft, top: frame.tableTop, room: bandRight - comboLeft },
     turn: { left, top: frame.tableTop, room: bandRight - bandLeft, w: turnW, centred },
   };

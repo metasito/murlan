@@ -33,21 +33,17 @@ import type { TableMotion } from "@/components/table/cardRects";
 const BTN_REJECT_TRAVEL = 3;
 const BTN_REJECT_LEG_MS = 40;
 
-// The bomb's "kick": the whole table jolting off the impact, verbatim off the
-// prototype's own `kick` keyframe — a punch-in scale held briefly, then a
-// decaying series of jolts back to rest. `x`/`y` are `* scale`; `ms` never is.
-const KICK_MS = 1600;
+// The bomb's "kick": the whole table jolting off the impact, the prototype's own
+// `kick` keyframe — a punch-in scale held briefly, then a decaying series of
+// jolts back to rest — with its settle cut short so the first jolt is on the boom,
+// which is heard this long after the slam (tests/tooling/soundAssets.test.ts). `x`/`y` are `* scale`; `ms` never is.
+const KICK_MS = 1538;
 const KICK_EASING = Easing.bezier(0.33, 0.09, 0.2, 0.98);
 const KICK_PUNCH_MS = 144;
-const KICK_SETTLE_MS = 112;
+const KICK_SETTLE_MS = 50;
 const KICK_SCALE_PEAK = 1.012;
 const KICK_SCALE_SETTLE = 1.006;
-/**
- * Each jolt's stop and how long the table takes to reach it — the gaps between
- * the keyframe's own percents (0, 9, 16, 26, 36, 48, 60, 74, 100 of KICK_MS).
- * The first covers two of them: the table holds square through the punch-in,
- * so the jolt only starts once the scale has settled.
- */
+/** Each jolt's stop and how long the table takes to reach it: the first with the scale's settle, the rest at the keyframe's own gaps. */
 export const KICK_JOLTS = [
   { x: -9, y: 5, ms: KICK_PUNCH_MS + KICK_SETTLE_MS },
   { x: 9, y: -5, ms: 160 },

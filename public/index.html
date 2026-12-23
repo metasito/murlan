@@ -2,9 +2,16 @@
 <html lang="%LANG_ISO_CODE%">
   <head>
     <meta charset="utf-8" />
-    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
+    <meta name="description" content="The Albanian card game. Play offline against bots or online with friends." />
+    <meta name="theme-color" content="#031008" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:title" content="%WEB_TITLE%" />
+    <!-- server/app.ts makes this address absolute where PUBLIC_HOST is set. -->
+    <meta property="og:image" content="/share-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
@@ -22,13 +29,11 @@
         height: 100%;
         flex: 1;
       }
-    </style>
-    <!-- The six weights the app draws with. `@expo-google-fonts/*` ships TTF
+      /* The six weights the app draws with. `@expo-google-fonts/*` ships TTF
          only and all six of it is 2.1 MB, against 99 KB for these subsets, so
          the web build loads them here instead of through `useFonts` — see
          scripts/build-fonts.mjs and lib/device/fonts.web.ts. `swap` paints text in
-         the fallback face immediately and replaces it when the subset lands. -->
-    <style id="murlan-fonts">
+         the fallback face immediately and replaces it when the subset lands. */
       @font-face {
         font-family: "Rajdhani_600SemiBold";
         src: url("/fonts/Rajdhani_600SemiBold.woff2") format("woff2");
@@ -66,9 +71,11 @@
     </script>
     <!-- What a slow phone sees while the bundle loads: the home screen's backdrop
          (app/index.tsx) and its logo, in markup and CSS alone. It is a sibling of
-         #root, so React never hydrates over it, and the rule below hides it the
-         moment React's first render puts anything in #root. No animation, so there
-         is nothing for prefers-reduced-motion to switch off. -->
+         #root, so React never hydrates over it, and the last rules below hide it
+         once React has drawn a screen: the first commit is one empty wrapper, while
+         the stored language is read. A browser without :has() hides it at that
+         wrapper. No animation, so there is nothing for prefers-reduced-motion to
+         switch off. -->
     <style id="first-paint-style">
       #first-paint {
         position: fixed;
@@ -91,6 +98,11 @@
           transform: translate(-50%, -50%);
         }
       }
+      @media (orientation: landscape) and (min-width: 961px) {
+        #first-paint img {
+          left: calc(50% - 297.6px);
+        }
+      }
       noscript {
         position: fixed;
         z-index: 1;
@@ -103,6 +115,11 @@
       #root:not(:empty) ~ #first-paint {
         display: none;
       }
+      @supports selector(:has(*)) {
+        #root:not(:empty):not(:has(> * > *)) ~ #first-paint {
+          display: block;
+        }
+      }
     </style>
   </head>
 
@@ -113,6 +130,6 @@
     </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
-    <div id="first-paint" aria-hidden="true"><img src="/first-paint-logo.png" alt="" width="900" height="507" /></div>
+    <div id="first-paint" aria-hidden="true"><img src="/logo.webp" alt="" width="900" height="507" /></div>
   </body>
 </html>

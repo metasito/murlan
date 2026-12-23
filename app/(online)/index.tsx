@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   TextInput,
   ScrollView,
   KeyboardAvoidingView,
@@ -11,7 +10,6 @@ import {
 } from "react-native";
 import { SectionLabel } from "@/components/SectionLabel";
 import { useIsLandscape } from "@/lib/device/orientation";
-import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
@@ -34,17 +32,17 @@ import { A11yStatus, a11yHidden, useA11yHint } from "@/lib/a11y";
 import { AppModal } from "@/components/AppModal";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { joinCode as roomCodeOf } from "@/lib/deepLink";
+import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 
 export default function OnlineLobbyScreen() {
   const { t } = useTranslation();
   const roomCodeHint = useA11yHint(t("onlineLobby.roomCodeA11yHint"));
   const { user } = useAuth();
-  const { createRoom, joinRoom, spectateRoom, room } = useOnlineRoom();
+  const { createRoom, joinRoom, spectateRoom, room, hasGame } = useOnlineRoom();
   const { connected, clearError } = useOnlineConnection();
   const error = useServerError("lobby");
   const { prompt: pendingInvite, clearPrompt: clearInvite, accepted: acceptedInvite } = useInvites();
   const [joinModalVisible, setJoinModalVisible] = useState(false);
-  const [joiningInvite, setJoiningInvite] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const canJoin = roomCodeOf(joinCode) !== null;
   const [createMode, setCreateMode] = useState<GameMode>("free_for_all");
@@ -52,38 +50,23 @@ export default function OnlineLobbyScreen() {
 
   const isLandscape = useIsLandscape();
 
-  const roomId = room?.roomId;
-
   // A tap on home's invite card is the player already saying yes, so asking
   // again with the code prefilled is a step that answers nothing. The join
   // itself waits for the socket in `context/useOnlineRouting.ts`; this says so
   // meanwhile, so the wait is not a dead screen.
-  // Seeded empty, not with the current value: both of these arrive as context
-  // from another screen, so they are usually already set on the first render
-  // here — which is the render that has to act on them.
-  const [answeredInvite, setAnsweredInvite] = useState<typeof acceptedInvite>(null);
-  if (acceptedInvite !== answeredInvite) {
-    setAnsweredInvite(acceptedInvite);
-    if (acceptedInvite) setJoiningInvite(true);
-  }
-
-  // Either way the join is over. Success pushes the room *on top of* this
-  // screen rather than replacing it, so back would come home to a banner still
-  // claiming a join is in flight.
-  const joinSettled = Boolean(error || roomId);
-  const [shownSettled, setShownSettled] = useState(false);
-  if (joinSettled !== shownSettled) {
-    setShownSettled(joinSettled);
-    if (joinSettled) setJoiningInvite(false);
-  }
+  const joiningInvite = acceptedInvite !== null && !room && !error;
 
   // An invite that merely arrived, on the other hand, has not been answered:
-  // it prefills the code and asks.
+  // it prefills the code and asks. Seeded empty, not with the current value: it
+  // arrives as context from another screen, so it is usually already set on the
+  // first render here — which is the render that has to act on it.
+  // This screen stays mounted under a table, and a modal of its own would cover it.
+  const asking = room || hasGame ? null : pendingInvite;
   const [promptedFor, setPromptedFor] = useState<typeof pendingInvite>(null);
-  if (pendingInvite !== promptedFor) {
-    setPromptedFor(pendingInvite);
-    if (pendingInvite) {
-      setJoinCode(pendingInvite.roomCode);
+  if (asking !== promptedFor) {
+    setPromptedFor(asking);
+    if (asking) {
+      setJoinCode(asking.roomCode);
       setJoinModalVisible(true);
     }
   }
@@ -91,11 +74,10 @@ export default function OnlineLobbyScreen() {
   // The invite belongs to SocketContext, so retiring it is that provider's
   // state and cannot be touched from this one's render.
   useEffect(() => {
-    if (pendingInvite) clearInvite();
-  }, [pendingInvite, clearInvite]);
+    if (asking) clearInvite();
+  }, [asking, clearInvite]);
 
   function handleCreate() {
-    uiFeedback("medium");
     createRoom(createMode, createPlayers);
   }
 
@@ -106,14 +88,12 @@ export default function OnlineLobbyScreen() {
 
   function handleJoin() {
     if (!canJoin) return;
-    uiFeedback("medium");
     joinRoom(joinCode);
     closeJoin();
   }
 
   function handleSpectate() {
     if (!canJoin) return;
-    uiFeedback("medium");
     spectateRoom(joinCode);
     closeJoin();
   }
@@ -142,6 +122,7 @@ export default function OnlineLobbyScreen() {
           <MenuButton
             label={t("onlineLobby.createRoom")}
             onPress={handleCreate}
+            haptic="medium"
             variant="primary"
             fullWidth={true}
             style={isLandscape ? { minHeight: TOUCH_TARGET_MIN } : undefined}
@@ -180,7 +161,7 @@ export default function OnlineLobbyScreen() {
           is still happening or has failed. Without this the player taps Join on
           home, arrives here, and watches an unchanged lobby while the socket
           connects. */}
-      {joiningInvite && !error && (
+      {joiningInvite && (
         <View style={styles.joiningBanner}>
           <A11yStatus label={t("onlineLobby.joiningInvite")} role="alert" live="polite" />
           <ActivityIndicator size="small" color={Colors.gold} {...a11yHidden()} />
@@ -254,14 +235,16 @@ export default function OnlineLobbyScreen() {
       <AppModal
         visible={joinModalVisible}
         onRequestClose={closeJoin}
+        onBackdropPress={closeJoin}
         accessibilityLabel={t("onlineLobby.joinModalTitle")}
       >
         <KeyboardAvoidingView
           behavior={keyboardBehavior({ contentAdjustsInsets: false })}
           style={styles.modalOverlay}
+          pointerEvents="box-none"
         >
-          <Pressable style={StyleSheet.absoluteFill} onPress={closeJoin} {...a11yHidden()} />
           <ScrollView
+            pointerEvents="box-none"
             contentContainerStyle={styles.modalScroll}
             bounces={false}
             keyboardShouldPersistTaps="handled"
@@ -281,12 +264,11 @@ export default function OnlineLobbyScreen() {
               <TextInput
                 style={[styles.codeInput, isLandscape && styles.codeInputLandscape]}
                 value={joinCode}
-                onChangeText={(v) => setJoinCode(v.toUpperCase())}
+                onChangeText={(v) => setJoinCode(v.trim().toUpperCase().slice(0, ROOM_CODE_LENGTH))}
                 placeholder={t("onlineLobby.roomCodePlaceholder")}
                 placeholderTextColor={Colors.textMuted}
                 autoCapitalize="characters"
                 autoFocus={true}
-                maxLength={8}
                 accessibilityLabel={t("onlineLobby.roomCodeA11yLabel")}
                 {...roomCodeHint.props}
               />
@@ -294,6 +276,7 @@ export default function OnlineLobbyScreen() {
               <MenuButton
                 label={t("onlineLobby.enter")}
                 onPress={handleJoin}
+                haptic="medium"
                 disabled={!canJoin}
                 reason={t("onlineLobby.roomCodeA11yHint")}
                 size={isLandscape ? "sm" : "md"}
@@ -303,11 +286,11 @@ export default function OnlineLobbyScreen() {
                   <MenuButton
                     label={t("onlineLobby.watch")}
                     onPress={handleSpectate}
+                    haptic="medium"
                     disabled={!canJoin}
-                    reason={t("onlineLobby.roomCodeA11yHint")}
                     variant="secondary"
                     size="sm"
-                    hint={t("onlineLobby.watchA11yHint")}
+                    hint={canJoin ? t("onlineLobby.watchA11yHint") : t("onlineLobby.roomCodeA11yHint")}
                   />
                 </View>
                 <View style={styles.modalCell}>
@@ -379,6 +362,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.overlay,
   },
   modalScroll: { 
+    pointerEvents: 'box-none',
     flexGrow: 1, 
     justifyContent: 'center', 
     alignItems: 'center', 

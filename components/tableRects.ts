@@ -13,7 +13,7 @@ import type { OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
 import { faceWordsWidth, noticeWidth, vacatedName, widestDigits, type NoticeContent, type NoticeLocale, type Pricing } from "./table/noticeWidth.ts";
 import { seatBadgeH } from "./table/noticeModel.ts";
-import { scorePillBox } from "./table/scorePillModel.ts";
+import { scorePillBox, type PillWords } from "./table/scorePillModel.ts";
 import type { EdgeInsets } from "./tableFrame.ts";
 import { tableLayout, type Rect, type TableLayout } from "./tableLayout.ts";
 
@@ -54,7 +54,7 @@ export interface TableState {
   hand: { cards: number; onTurn: boolean; faceDown: boolean };
   /** Cards in the combination on top of the pile; 0 on an empty table. */
   pile: number;
-  chips: { combo: NoticeContent; turn: NoticeContent; /** The exchange's note under the pile, while it has one. */ note?: NoticeContent };
+  chips: { combo: NoticeContent; turn: NoticeContent; /** The exchange's note under the pile, while it has one. */ note?: NoticeContent; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
 }
 
 /** The badge under a seat's name: its player has left, or is reconnecting with `seconds` of grace shown. */
@@ -119,12 +119,13 @@ export function tableRects(input: {
   const layout = tableLayout({ width, height, insets, playOnLeft });
   const { scale, frame, anchors, chips, rail, handZone, buttons } = layout;
 
-  const comboRoom = layout.chipRow({ combo: 0, turn: 0 }).combo.room;
+  const score = state.chips.score ?? {};
+  const comboRoom = layout.chipRow({ combo: 0, turn: 0, score }).combo.room;
   const comboShown = state.chips.combo.length > 0;
   const comboW = comboShown ? noticeWidth("hudCombo", locale, chips, state.chips.combo, "snapped", comboRoom) : 0;
-  const turnRoom = layout.chipRow({ combo: comboW, turn: 0 }).turn.room;
+  const turnRoom = layout.chipRow({ combo: comboW, turn: 0, score }).turn.room;
   const turnW = noticeWidth("turn", locale, chips, state.chips.turn, "snapped", turnRoom);
-  const hud = layout.chipRow({ combo: comboW, turn: turnW });
+  const hud = layout.chipRow({ combo: comboW, turn: turnW, score });
   const overcount: TableRects["overcount"] = {
     hudCombo: comboShown ? comboW - noticeWidth("hudCombo", locale, chips, state.chips.combo, "linear", comboRoom) : 0,
     hudTurn: turnW - noticeWidth("turn", locale, chips, state.chips.turn, "linear", turnRoom),
@@ -148,7 +149,7 @@ export function tableRects(input: {
     pileNote: note !== undefined && whole(note) && capped.pileNote,
     hudTurn: isExchangeWords(state.chips.turn) && capped.hudTurn,
   };
-  const pill = scorePillBox(0, 0, layout.pill);
+  const pill = scorePillBox(0, 0, hud.score);
   const chipH = CHIP_H(chips);
 
   const ring = drawnDisc(scale);
@@ -319,7 +320,7 @@ export function intersects(a: Rect, b: Rect): boolean {
 }
 
 /** Two convex cards touch unless an edge of one has the other wholly on its far side. */
-export function cardsTouch(a: Card, b: Card): boolean {
+function cardsTouch(a: Card, b: Card): boolean {
   for (const poly of [a, b])
     for (let i = 0; i < poly.length; i++) {
       const [x0, y0] = poly[i];

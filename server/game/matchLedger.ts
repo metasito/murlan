@@ -1,9 +1,10 @@
 import type { OnlineGameState } from "./gameRoom.ts";
 import type { ResolveRoundEndResult } from "./onlineGameLogic.ts";
+import type { LadderTerms } from "../../lib/game/rating.ts";
 
 /**
  * The only writer of a table's match fields — `rematchVotes`, `cumulativeScores`,
- * `matchTarget`, `roundsPlayed`, `matchOver` and `endedByVote`, read-only
+ * `matchTarget`, `roundsPlayed`, `matchOver`, `endedByVote`, `ladder` and `matchRatings`, read-only
  * everywhere else (`tests/server/ledgerFields.types.test.ts`). It mutates state
  * and nothing else: emits, timers and persistence stay with the callers.
  */
@@ -14,6 +15,8 @@ interface MatchFields {
   roundsPlayed: number;
   matchOver: boolean;
   endedByVote?: boolean;
+  ladder: LadderTerms;
+  matchRatings?: OnlineGameState["matchRatings"];
 }
 
 function match(game: OnlineGameState): MatchFields {
@@ -81,6 +84,25 @@ export function rollForward(game: OnlineGameState, firstTarget: number): void {
   fields.matchTarget = firstTarget;
   fields.roundsPlayed = 0;
   fields.matchOver = false;
+  fields.matchRatings = unratedYet(game.pendingResults);
+}
+
+/** A match with no round rated, at a table still holding `pending` from the one before. */
+export function unratedYet(pending: readonly { round: number }[]): NonNullable<OnlineGameState["matchRatings"]> {
+  return { after: pending.at(-1)?.round ?? 0, deltas: {} };
+}
+
+export function foldRatings(game: OnlineGameState, round: number, ratingDeltas: Readonly<Record<string, number>>): void {
+  const fields = match(game);
+  const held = fields.matchRatings;
+  if (!held || round <= held.after) return;
+  const deltas = { ...held.deltas };
+  for (const [userId, delta] of Object.entries(ratingDeltas)) deltas[userId] = (deltas[userId] ?? 0) + delta;
+  fields.matchRatings = { after: held.after, deltas };
+}
+
+export function settleLadder(game: OnlineGameState, ladder: LadderTerms): void {
+  match(game).ladder = ladder;
 }
 
 export function carrySeatScore(game: OnlineGameState, fromKey: string, toUserId: string): number {

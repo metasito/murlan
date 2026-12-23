@@ -224,6 +224,7 @@ const a11yFirst: TableA11yStrings = {
   emptyTable: "",
   youPlayed: () => "",
   playerPlayed: () => "",
+  playerPassed: () => "",
   opponentCardCount: () => "",
   yourCardCount: () => "",
   exchangeGiveCard: (name) => `a11y.give(${name})`,
@@ -295,9 +296,9 @@ describe("the turn chip and its clocks", () => {
     });
   }
 
-  test("a viewer gone out is not on move, and the count is drawn while the deal flies", () => {
+  test("a viewer gone out keeps the turn until the table hands it on, with no count, and the count is drawn while the deal flies", () => {
     const out = turnPresentation({ ...base, shownTurnIsMine: true, isFinished: true });
-    assert.deepEqual([out.chip.text, out.chip.lit, out.clock.revealed], ["gameShared.turnOf(Ana)", false, false]);
+    assert.deepEqual([out.chip.text, out.chip.lit, out.clock.revealed], ["gameShared.yourTurn", true, false]);
     const dealing = turnPresentation({ ...base, shownTurnIsMine: true, dealing: true });
     assert.deepEqual([dealing.chip.text, dealing.chip.lit, dealing.clock.revealed], ["gameShared.dealing", false, true]);
   });

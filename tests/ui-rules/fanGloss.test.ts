@@ -72,6 +72,28 @@ describe("the gloss is the felt's while the lamp rests", () => {
     assert.equal(taken, 1, "taken once for the move, not every frame of it");
   });
 
+  test("a lamp that leaves its rest tells the fans and changes nothing they bake from; its settle does", () => {
+    const s = restingLamp([200, 300, 1]);
+    const value = <T,>(v: T) => ({ value: v, get: () => v }) as never;
+    const tracks = createGlossTracks({ now: () => s, clock: () => s.t }, { rest: value(restLight(s)), light: value(restLight(s)), ends: value(0) }, s);
+    let told = 0;
+    tracks.subscribe(() => void (told += 1));
+    const rested = tracks.get();
+    lampControls.setTarget(s, [700, 120, 1], false);
+    stepLamp(s, FRAME, false);
+    tracks.follow(s);
+    assert.equal(tracks.live(), true);
+    assert.equal(told, 1, "told that the backs draw their own");
+    assert.equal(tracks.get(), rested, "a gloss no one sees is not baked again");
+    for (let n = 0; n < 60 * 25; n++) {
+      stepLamp(s, FRAME, false);
+      tracks.follow(s);
+    }
+    assert.equal(told, 2);
+    assert.notEqual(tracks.get(), rested);
+    assert.equal(tracks.get().tx, 700, "baked where the lamp settled");
+  });
+
   test("the step the gloss holds still for is no more than the 2 pt the fan glide spec checks", () => {
     assert.ok(GLOSS_POINT_STEP <= 2);
   });

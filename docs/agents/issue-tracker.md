@@ -25,13 +25,14 @@ every `tools/loop/brief.mjs` brief keep only those authors' (`tests/tooling/issu
 | `blocked` | Ready and approved, but waiting on something external — a dead CI, an unreleased dependency | skipped |
 | `size:XS` … `size:XL` | A promise about the diff; the supervisor sets the session's turn budget from it | — |
 | `loop` | The loop's own machinery: `tools/loop`, the supervisor, its guards | — |
-| `main-red` | Filed by the supervisor when main's CI is red (`tools/loop/mainHealth.ts`); closed by the same module once a later `ci.yml` run on main is green | ranked first |
+| `main-red` | main's CI is red: one open issue, kept by `tools/loop/mainHealth.ts` | ranked first; owner when a workflow filed it |
+| `workflow-red` | A scheduled workflow red on main, or one GitHub no longer starts (`tools/ci/watch-workflows.ts`): one open per workflow, closed by its first green run | owner |
 | `ci-flake` | A test that fails CI intermittently; the owner's to add, never a loop session's (`tools/loop/guard-bash.mjs` refuses it). The supervisor never reruns a red (rule 53) | ranked with `main-red` |
-| `soak` | Filed by the nightly soak (`.github/workflows/soak.yml`), one open per title (`tools/ci/report-to-tracker.sh`) | — |
-| `device-run` | Filed by a red scheduled `ios.yml` or `maestro.yml` run (`tools/ci/report-to-tracker.sh`), one open per workflow; closed by hand once diagnosed | — |
-| `mutation` | Filed by the weekly mutation run (`.github/workflows/mutation.yml`): one open issue, "Mutation testing: surviving mutants", commented on each week with every file's score and every survivor (`tools/ci/report-to-tracker.sh`) | owner |
+| `soak` | The nightly soak (`.github/workflows/soak.yml`), one open per title | — |
+| `device-run` | A red scheduled `ios.yml` or `maestro.yml` run, one open per workflow; closed by hand once diagnosed | — |
+| `mutation` | The weekly mutation run (`.github/workflows/mutation.yml`): one open issue of every survivor, another while a run measures nothing | owner |
 | `gauntlet` | A piece in a gauntlet round, critiqued blind against a named bar | — |
-| `parity` | Filed by a red nightly pixel-spec run (`.github/workflows/parity-nightly.yml`), one open issue, commented on each red night | owner |
+| `parity` | A red nightly pixel-spec run (`.github/workflows/parity-nightly.yml`), one open issue, commented on each red night | owner |
 | `noticed` | One open issue collecting the small defects a session saw outside its ticket, one comment each; the owner promotes what matters | owner |
 
 The **Launch** milestone holds what v1 needs, and only the owner adds to it. The picker takes its

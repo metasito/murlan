@@ -105,6 +105,10 @@ export function useMemoryTableStores(t: TestContext, seed: MemoryTableSeed = {})
       const seat = { roomId, userId, seatIndex, user: { id: userId } } as Seat;
       seats.set(roomId, [...others, seat]);
     },
+    reclaimRoomSeat: async (roomId, userId, seatIndex) => {
+      await port.upsertRoomPlayer(roomId, userId, seatIndex);
+      return { ok: true, released: [] };
+    },
     releaseSeat: async (roomId, userId) => {
       const room = rooms.get(roomId);
       if (!room) return null;

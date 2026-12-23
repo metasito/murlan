@@ -57,6 +57,7 @@ import type { CardRects } from "./cardRects";
 import type { CardTable } from "./useCardRects";
 import { cardContacts, useCardShadowsOn } from "./feltReady";
 import { DISPOSE_PATHS, disposeAfterReactions } from "./skiaDispose";
+import { useDrawnImages, useTree } from "./drawnImages";
 import { bakeSurface } from "./bakeSurface";
 import { webDeps } from "@/lib/platform";
 
@@ -490,12 +491,14 @@ function bakeSettled(aim: Pool, base: ClothUniforms, planes: SkImage[] | null, g
   return null;
 }
 
-// CanvasKit frees nothing itself.
-const free = (image: SkImage) => (DISPOSE_PATHS ? disposeAfterReactions(() => image.dispose()) : image.dispose());
-
 /** The most recently used cloths, so a lamp that returns to a target it has lit already redraws nothing. */
 class ClothCache {
   private images = new Map<string, SkImage>();
+  private readonly free: (image: SkImage) => void;
+
+  constructor(free: (image: SkImage) => void) {
+    this.free = free;
+  }
 
   get(key: string, bake: () => SkImage | null): SkImage | null {
     const hit = this.images.get(key) ?? bake();
@@ -505,7 +508,7 @@ class ClothCache {
     for (const [oldest, image] of this.images) {
       if (this.images.size <= CACHED_CLOTHS) break;
       this.images.delete(oldest);
-      free(image);
+      this.free(image);
     }
     return hit;
   }
@@ -513,7 +516,7 @@ class ClothCache {
   dispose() {
     const all = [...this.images.values()];
     for (const key of [...this.images.keys()]) this.images.delete(key);
-    all.forEach(free);
+    all.forEach(this.free);
   }
 }
 
@@ -528,11 +531,6 @@ function endCloth(weave: Weave, aim: string, stops: FeltStops, base: ClothUnifor
   const target = aim.split(",").map(Number) as unknown as Pool;
   return weave.cloths.get(`${aim}|${stops.join()}|${lean}`, () => bakeSettled(target, base, weave.planes, gx, gy, lean));
 }
-
-const freeWeave = ({ planes, cloths }: Weave) => {
-  planes?.forEach(free);
-  cloths.dispose();
-};
 
 /** How long a window has to hold one size before the felt bakes for it. A one-off: a debounce on the bake, not a motion the player sees. */
 const SIZE_SETTLES_MS = 200;
@@ -597,9 +595,18 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
   useTraceSource("feltK", useCallback(() => k, [k]));
   const gx = dpr * sx;
   const gy = dpr * sy;
+  const images = useDrawnImages();
+  const { free } = images;
   const rail = useMemo(() => bakeRail(k), [k]);
-  useEffect(() => () => void (rail && free(rail)), [rail]);
-  const makeWeave = useCallback((): Weave => ({ planes: bakeWeave(k, gx, gy), cloths: new ClothCache() }), [k, gx, gy]);
+  useEffect(() => () => void (rail && free(rail)), [rail, free]);
+  const makeWeave = useCallback((): Weave => ({ planes: bakeWeave(k, gx, gy), cloths: new ClothCache(free) }), [k, gx, gy, free]);
+  const freeWeave = useCallback(
+    ({ planes, cloths }: Weave) => {
+      planes?.forEach(free);
+      cloths.dispose();
+    },
+    [free]
+  );
   const owned = useOwned(makeWeave, freeWeave);
   const weave = owned.current ? owned.held : null;
   const planes = weave?.planes ?? null;
@@ -635,6 +642,8 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
     const cancels = CLOTH_ENDS.map((lean, i) => afterFrames(i + 1, () => endCloth(weave, target, stops, base, gx, gy, lean)));
     return () => cancels.forEach((cancel) => cancel());
   }, [weave, target, gx, gy, stops, base]);
+  const tree = useMemo(() => [rail, ...(planes ?? []), rest?.left, rest?.right].filter((image) => !!image), [rail, planes, rest]);
+  const committed = useTree(images, tree);
   const reduceMotion = usePrefersReducedMotion();
   useEffect(() => {
     if (!rest) return void settle.set(1);
@@ -797,6 +806,7 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
         )}
         <Rect x={0} y={0} width={width} height={height} color="black" opacity={shade} />
       </Group>
+      {committed}
     </Canvas>
   );
   if (!withEnds) return drawn;

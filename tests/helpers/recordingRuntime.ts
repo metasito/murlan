@@ -191,7 +191,7 @@ export function recordingRuntime(options: RecordingOptions = {}) {
   };
   const statusFake = options.persist === "real" ? options.writers?.updateRoomStatus : undefined;
   const rooms = statusFake ? { ...roomStore, updateRoomStatus: statusFake } : roomStore;
-  const store: TableStore = { games, rooms, ...options.store };
+  const store: TableStore = { games, rooms, friends: { pairsAmong: async () => [] }, ...options.store };
 
   const record =
     <A extends unknown[], R>(name: string, answer: (...args: A) => R) =>

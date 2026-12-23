@@ -6,6 +6,23 @@ import { isBotSeatKey } from "./botSeat.ts";
 // Every constant here carries its own reasoning; the two that are conventions
 // rather than measurements (SEASON_CARRY, the K tiers) say so.
 
+/** Two accounts that are friends, in either order. */
+export type FriendPair = [string, string];
+
+/** What a match's results count for on the ladder, settled when it is dealt; null where it counts for nothing. */
+export type LadderTerms = { friends: FriendPair[] } | null;
+
+function strangersOf<S extends { userId: string }>(userId: string, seats: readonly S[], friends: readonly FriendPair[]): S[] {
+  const befriended = (id: string) => friends.some(([a, b]) => (a === userId && b === id) || (b === userId && a === id));
+  return seats.filter((other) => other.userId !== userId && !befriended(other.userId));
+}
+
+/** Those of `userIds` with a stranger to play, the only ones `ratingDeltas` rates. */
+export function rankedAmong(userIds: readonly string[], friends: readonly FriendPair[]): string[] {
+  const seats = userIds.map((userId) => ({ userId }));
+  return userIds.filter((userId) => strangersOf(userId, seats, friends).length > 0);
+}
+
 /** Where an unrated player starts, and the centre a season's soft reset pulls toward. */
 export const START_RATING = 1000;
 
@@ -116,23 +133,24 @@ export interface RatedSeat {
  * zero, and the rounding below is what keeps that exact. Mixed K — a
  * provisional account among veterans — cannot sum to zero, which is what a
  * provisional period is. Both pinned by tests/engine/rating.test.ts.
+ *
+ * A pair in `friends` exchanges nothing and every other pair keeps its weight. A seat with only
+ * friends to play is absent from the answer: it is not rated.
  */
-export function ratingDeltas(seats: RatedSeat[]): Map<string, number> {
+export function ratingDeltas(seats: RatedSeat[], friends: readonly FriendPair[] = []): Map<string, number> {
   const out = new Map<string, number>();
   const n = seats.length;
   if (n < 2) return out;
 
   const pairs = (n * (n - 1)) / 2;
 
-  const exact = seats.map((seat) => {
-    const actual = (n - seat.placement) / pairs;
-    let expected = 0;
-    for (const other of seats) {
-      if (other.userId === seat.userId) continue;
-      expected += expectedScore(seat.rating, other.rating);
-    }
+  const exact = seats.flatMap((seat) => {
+    const strangers = strangersOf(seat.userId, seats, friends);
+    if (strangers.length === 0) return [];
+    const actual = strangers.filter((other) => other.placement > seat.placement).length / pairs;
+    const expected = strangers.reduce((total, other) => total + expectedScore(seat.rating, other.rating), 0);
     const value = kFactor(seat.rounds) * (n - 1) * (actual - expected / pairs);
-    return { userId: seat.userId, value, whole: Math.floor(value), frac: value - Math.floor(value) };
+    return [{ userId: seat.userId, value, whole: Math.floor(value), frac: value - Math.floor(value) }];
   });
 
   // Rounding each delta on its own would move the table's total, so a round

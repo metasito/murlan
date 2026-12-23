@@ -1,18 +1,35 @@
-import { Stack, Redirect, useGlobalSearchParams, useSegments } from "expo-router";
+import { useEffect } from "react";
+import { Stack, Redirect, useGlobalSearchParams, useNavigation, useSegments } from "expo-router";
+import { StackActions } from "expo-router/react-navigation";
 import { useAuth } from "@/context/AuthContext";
 import { returnPathFor } from "@/lib/authRedirect";
 import { OnlineGameProvider } from "@/context/OnlineGameContext";
-import { useResumeOnline } from "@/context/SocketContext";
+import { useResumeOnline, useSessionReplaced } from "@/context/SocketContext";
 import { useOnlineRouting } from "@/context/useOnlineRouting";
 import { View, ActivityIndicator } from "react-native";
 import { Colors } from '@/lib/theme';
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
+import { SeatElsewhereDialog } from "@/components/SeatElsewhereDialog";
 
 export const ErrorBoundary = routeErrorBoundary("online");
+
+/**
+ * From a replaced session the menu is the stack above's `index`: a href of "/" names this group's own
+ * lobby from inside it, and `useResumeOnline` reopens the socket only as the group mounts again.
+ */
+function useMenuFromReplaced() {
+  const navigation = useNavigation();
+  const { leaveWith } = useSessionReplaced();
+  useEffect(() => {
+    leaveWith(() => navigation.dispatch(StackActions.popTo("index")));
+    return () => leaveWith(null);
+  }, [navigation, leaveWith]);
+}
 
 function FollowTable() {
   useOnlineRouting();
   useResumeOnline();
+  useMenuFromReplaced();
   return null;
 }
 
@@ -34,7 +51,8 @@ export default function OnlineLayout() {
     <OnlineGameProvider userId={user.id}>
       <FollowTable />
       <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
-        <Stack.Screen name="index" />
+        {/* An invite opened from any screen brings the one lobby forward, never a second. */}
+        <Stack.Screen name="index" dangerouslySingular />
         <Stack.Screen name="room" />
         <Stack.Screen name="game" options={{ animation: "slide_from_bottom" }} />
         <Stack.Screen name="friends" />
@@ -43,6 +61,7 @@ export default function OnlineLayout() {
         <Stack.Screen name="history" />
         <Stack.Screen name="quickmatch" options={{ gestureEnabled: false }} />
       </Stack>
+      <SeatElsewhereDialog />
     </OnlineGameProvider>
   );
 }

@@ -8,7 +8,6 @@ import {
   ratedFinishers,
   seasonKey,
   seedRating,
-  START_RATING,
   type RatedSeat,
 } from "../../lib/game/rating.ts";
 import type { LeaderboardEntryDto, RatingDto } from "../../shared/http.ts";
@@ -74,11 +73,9 @@ async function currentRow(tx: Reader, userId: string, season: string): Promise<S
 export async function ratedSeatsOf(
   tx: Tx,
   seatResults: { userId: string; placement: number }[],
-  gameMode: string,
   season: string,
   live: ReadonlySet<string>
 ): Promise<RatedSeat[]> {
-  if (gameMode !== "free_for_all") return [];
   // Re-run rather than filter in place: the deltas read placement as a rank out
   // of the seats present, so dropping one has to close the gap it leaves.
   const finishers = ratedFinishers(ratedFinishers(seatResults).filter((f) => live.has(f.userId)));
@@ -170,5 +167,3 @@ export async function getCircleLeaderboard(userIds: string[], asOf: Date): Promi
   rows.sort((a, b) => b.rating - a.rating || (a.username < b.username ? -1 : 1));
   return rows.map((r, i) => ({ ...r, rank: i + 1 }));
 }
-
-export { PROVISIONAL_ROUNDS, START_RATING };

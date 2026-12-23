@@ -18,6 +18,7 @@ const PENDING: PendingResult = {
   round: 1_790_000_000_000,
   finishedAt: 1_790_000_000_000,
   gameMode: "free_for_all",
+  ladder: { friends: [["alice", "bob"]] },
   results: [
     { userId: "alice", placement: 1, playerCount: 2, playedBomb: false, playedJoker: true, matchWon: false, opponentsFinished: 0 },
     { userId: "bob", placement: 2, playerCount: 2, playedBomb: false, playedJoker: false, matchWon: false, opponentsFinished: 0, abandoned: true },
@@ -70,6 +71,7 @@ function midMatch(): OnlineGameState {
     matchLength: "single",
     roundsPlayed: 2,
     matchOver: true,
+    ladder: { friends: [["alice", "carl"]] },
     endedByVote: true,
     roundFlags: { 0: { bomb: true, joker: false } },
     abandonedSeats: new Map([[1, "bob"]]),
@@ -85,6 +87,7 @@ function midMatch(): OnlineGameState {
     replayOpening: { seq: 1, kind: "giveback", seat: 0 },
     turnDeadlineMs: 123,
     lastRoundOverPayload: {} as RoundOverPayload,
+    matchRatings: { after: 0, deltas: { alice: 12 } },
     pendingResults: [PENDING],
     landedResults: new Set([PENDING.round]),
     roundOverDue: PENDING.round,
@@ -192,6 +195,7 @@ describe("a table's round trip through active_games", () => {
         endedByVote: true,
         matchOver: true,
         rematchVotes: ["alice"],
+        ladder: { friends: [["alice", "carl"]] },
       },
       seats: {
         vacatedSeats: [[1, { userId: "bob", username: "Bob", away: { rounds: 1, moves: 1 } }]],
@@ -337,6 +341,20 @@ describe("a new match at a standing table", () => {
     const { exchangePhase } = newTable(room, reseated([seated[1], seated[0], seated[2]]), finished()).gameState;
     assert.equal(exchangePhase?.winnerIdx, 0);
     assert.equal(exchangePhase?.loserIdx, 1);
+  });
+
+  test("opens with the exchange when the loser sits in the first seat", () => {
+    const { exchangePhase } = newTable(room, reseated(seated), finished()).gameState;
+    assert.equal(exchangePhase?.winnerIdx, 1);
+    assert.equal(exchangePhase?.loserIdx, 0);
+  });
+
+  test("keeps the last match's uncommitted rounds, in the collections its commit removes them from, and its send order", () => {
+    const previous = { ...finished(), pendingResults: [{ round: 7 } as never], landedResults: new Set([7]), seq: 41 };
+    const next = newTable(room, reseated(seated), previous);
+    assert.equal(next.pendingResults, previous.pendingResults);
+    assert.equal(next.landedResults, previous.landedResults);
+    assert.equal(next.seq, 41);
   });
 
   test("deals the 3♠ opening when the winner left the table", () => {

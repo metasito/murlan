@@ -17,9 +17,12 @@ Answer under `## Blocking`, `## Nits` and `## Pre-existing`. Blocking is only: a
 input or sequence that makes it go wrong; a Definition-of-done box left unmet, quoted; a regression
 or red CI run this change causes; a security or data-loss risk; a breach of rule 47, 48 or 49
 (`docs/agents/RULES.md`) in what this change adds or edits, naming the owner's file:line (47), both copies'
-file:line (48), or the planted defect or emptied input the check passes on (49). Any other rule
+file:line (48), or the planted defect or emptied input the check passes on (49). How rare its
+sequence is never makes a bug a Nit: a sequence the code allows is Blocking. A finding that
+contradicts a Definition-of-done line is Blocking, quoted, even when the box is ticked. Any other rule
 breach, a name, a comment, an untested branch or a style preference is a Nit. A defect this change did not introduce is
-Pre-existing. Every finding names a file:line.
+Pre-existing. Every finding names a file:line. Before posting, move to Blocking every Nit or
+Pre-existing item that names an input or sequence this change introduced.
 
 Do not spawn any subagent. Report findings only — what checked out is not reported. Every finding
 names a file:line and either the rule number it breaks, a quoted line of the issue, or the input

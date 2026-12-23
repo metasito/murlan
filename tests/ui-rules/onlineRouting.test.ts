@@ -6,10 +6,12 @@ import { blankComments, blankCommentsAndStrings, scanSources, sourcesUnder } fro
 import {
   NO_TABLE,
   guardsRoomBack,
+  inviteNavigation,
   leaveNavigation,
   lobbyFor,
   navigationFor,
   onlineRouteOf,
+  returnNavigation,
   type OnlineFacts,
 } from "../../context/onlineRouting.ts";
 
@@ -43,6 +45,9 @@ test("an update to the room already followed moves nobody", () => {
 
 test("a seated game replaces the room it started from", () => {
   assert.deepEqual(navigationFor(room(), seated(), "room", "friends"), { kind: "replace", to: "/(online)/game" });
+  // Another table's state can come before its room does.
+  const dealt: OnlineFacts = { ...NO_TABLE, hasGame: true };
+  assert.deepEqual(navigationFor(room(), dealt, "room", "friends"), { kind: "replace", to: "/(online)/game" });
 });
 
 test("a game that arrives with its room, a cold rejoin, is pushed from the lobby", () => {
@@ -60,19 +65,19 @@ test("a table that is gone leaves the room or the game for the lobby it came fro
     [seated(), "game"],
     [watching, "game"],
   ] as const) {
-    assert.deepEqual(navigationFor(prev, NO_TABLE, here, "friends"), { kind: "replace", to: "/(online)" }, here);
+    assert.deepEqual(navigationFor(prev, NO_TABLE, here, "friends"), { kind: "dismissTo", to: "/(online)" }, here);
     assert.deepEqual(
       navigationFor(prev, NO_TABLE, here, "quickmatch"),
-      { kind: "replace", to: "/(online)/quickmatch" },
+      { kind: "dismissTo", to: "/(online)/quickmatch" },
       here
     );
   }
 });
 
 test("a refused rejoin leaves the table for the lobby, and moves nobody anywhere else", () => {
-  assert.deepEqual(navigationFor(seated(), refused, "game", null), { kind: "replace", to: "/(online)" });
+  assert.deepEqual(navigationFor(seated(), refused, "game", null), { kind: "dismissTo", to: "/(online)" });
   assert.deepEqual(navigationFor(room(), refused, "room", "quickmatch"), {
-    kind: "replace",
+    kind: "dismissTo",
     to: "/(online)/quickmatch",
   });
   for (const here of ["lobby", "quickmatch", "other"] as const) {
@@ -81,13 +86,27 @@ test("a refused rejoin leaves the table for the lobby, and moves nobody anywhere
 });
 
 test("the room screen holds only an unstarted room, however the player arrived", () => {
-  assert.deepEqual(navigationFor(NO_TABLE, NO_TABLE, "room", "friends"), { kind: "replace", to: "/(online)" });
+  assert.deepEqual(navigationFor(NO_TABLE, NO_TABLE, "room", "friends"), { kind: "dismissTo", to: "/(online)" });
   assert.deepEqual(navigationFor(seated(), seated(), "room", "friends"), { kind: "replace", to: "/(online)/game" });
 });
 
 test("the game screen waits for a table it never held", () => {
   assert.equal(navigationFor(NO_TABLE, NO_TABLE, "game", null), null);
   assert.equal(navigationFor(NO_TABLE, room(), "game", null), null);
+});
+
+test("a waiting room taken from a table replaces it", () => {
+  for (const held of [seated("r1"), watching]) {
+    assert.deepEqual(navigationFor(held, room("r2"), "game", "friends"), { kind: "replace", to: "/(online)/room" });
+  }
+});
+
+test("an invite is opened at a table held, and otherwise in the one lobby", () => {
+  for (const held of [room(), seated(), watching]) assert.equal(inviteNavigation(held, "lobby"), null);
+  for (const here of ["lobby", "other"] as const) {
+    assert.deepEqual(inviteNavigation(NO_TABLE, here), { kind: "push", to: "/(online)" }, here);
+  }
+  assert.deepEqual(inviteNavigation(NO_TABLE, "quickmatch"), { kind: "dismissTo", to: "/(online)" });
 });
 
 test("a spectator is never sent to a room, and a lobby the player backed into stays put", () => {
@@ -97,11 +116,19 @@ test("a spectator is never sent to a room, and a lobby the player backed into st
 });
 
 test("a leave owes its own way out only when it gives up nothing the router follows", () => {
-  assert.deepEqual(leaveNavigation(NO_TABLE, "quickmatch"), { kind: "replace", to: "/(online)/quickmatch" });
-  assert.deepEqual(leaveNavigation(NO_TABLE, null), { kind: "replace", to: "/(online)" });
+  assert.deepEqual(leaveNavigation(NO_TABLE, "quickmatch"), { kind: "dismissTo", to: "/(online)/quickmatch" });
+  assert.deepEqual(leaveNavigation(NO_TABLE, null), { kind: "dismissTo", to: "/(online)" });
   for (const held of [room(), seated(), watching]) {
     assert.equal(leaveNavigation(held, "friends"), null);
-    assert.deepEqual(navigationFor(held, NO_TABLE, "game", "friends"), { kind: "replace", to: "/(online)" });
+    assert.deepEqual(navigationFor(held, NO_TABLE, "game", "friends"), { kind: "dismissTo", to: "/(online)" });
+  }
+});
+
+test("a return owes its own way in only to a table already held", () => {
+  assert.equal(returnNavigation(seated("r1"), "r1"), "/(online)/game");
+  assert.equal(returnNavigation(room("r1"), "r1"), "/(online)/room");
+  for (const held of [NO_TABLE, room("r2"), seated("r2")]) {
+    assert.equal(returnNavigation(held, "r1"), null);
   }
 });
 

@@ -232,8 +232,8 @@ test("a clock that runs out in the tick the turn moved on passes nobody", async 
 });
 
 test("every gate the schedule names holds a bot until the table has observed it", () => {
-  const open = { dealing: true, announcing: true, received: false };
-  const clear = { dealing: false, announcing: false, received: true };
+  const open = { inAir: true, dealing: true, announcing: true, received: false, inHand: false };
+  const clear = { inAir: false, dealing: false, announcing: false, received: true, inHand: true };
   for (const gate of GATES) {
     expect(gatesPast([gate], clear)).toBe(true);
     if (gate !== "opening") expect(gatesPast([gate], open)).toBe(false);

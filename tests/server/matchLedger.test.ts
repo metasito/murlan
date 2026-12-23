@@ -6,6 +6,7 @@ import {
   clearRematchVotes,
   closeMatch,
   applyRoundFold,
+  foldRatings,
   rollForward,
   withdrawRematchVote,
 } from "../../server/game/matchLedger.ts";
@@ -52,6 +53,28 @@ describe("match ledger", () => {
     assert.equal(game.matchTarget, 21);
     assert.equal(game.roundsPlayed, 0);
     assert.equal(game.matchOver, false);
+  });
+
+  test("a match's ratings add up its own rounds, and none a pending round of the last match earns", () => {
+    const pending = (round: number) => ({ round }) as (typeof game.pendingResults)[number];
+    const game = table();
+    game.pendingResults.push(pending(7));
+    rollForward(game, 21);
+
+    foldRatings(game, 7, { "u-alice": 90 });
+    foldRatings(game, 8, { "u-alice": 14, "u-drita": -14 });
+    foldRatings(game, 9, { "u-alice": -4 });
+    assert.deepEqual(game.matchRatings?.deltas, { "u-alice": 10, "u-drita": -14 });
+
+    rollForward(game, 21);
+    assert.deepEqual(game.matchRatings?.deltas, {});
+  });
+
+  test("a match whose earlier rounds nobody here saw commit claims no total", () => {
+    const game = table();
+    delete (game as { matchRatings?: unknown }).matchRatings;
+    foldRatings(game, 8, { "u-alice": 14 });
+    assert.equal(game.matchRatings, undefined);
   });
 
   test("carrying a seat's score moves it onto the account's own key", () => {

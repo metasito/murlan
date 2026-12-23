@@ -15,6 +15,7 @@ import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
 import type { TranslationKey, TranslationParams } from '@/shared/i18n';
 import * as i18n from '@/lib/i18n';
+import { PASSWORD_MIN } from '@/shared/passwordLength';
 
 import type { AuthUser } from '@/context/AuthContext';
 import { bannerLog } from './harness/bannerLog';
@@ -137,13 +138,52 @@ describe('the account controls', () => {
     await view.unmount();
   });
 
+  it('state the new password rule, and put a refusal of it in its place', async () => {
+    const refusal = { code: 'PASSWORD_TOO_SHORT', message: '', params: { min: PASSWORD_MIN } };
+    route('POST', '/api/auth/change-password', { status: 400, body: { ...refusal, fields: { newPassword: refusal } } });
+    const rule = t('auth.passwordRule', { min: PASSWORD_MIN });
+    const view = await show([]);
+    await fireEvent.press(view.getByLabelText(t('profile.changePasswordAction')));
+    expect(view.getByText(rule)).toBeTruthy();
+    await fireEvent.changeText(view.getByTestId('input-current-password'), 'old-secret');
+    await fireEvent.changeText(view.getByTestId('input-new-password'), 'abc');
+    const saves = view.getAllByLabelText(t('common.save'));
+    await fireEvent.press(saves[saves.length - 1]);
+
+    await waitFor(() =>
+      expect(view.getByTestId('change-password-field-error').props.children).toBe(
+        t('server.PASSWORD_TOO_SHORT', { min: PASSWORD_MIN })
+      )
+    );
+    expect(view.queryByText(rule)).toBeNull();
+    expect(view.queryByTestId('change-password-error')).toBeNull();
+    await view.unmount();
+  });
+
+  it('say a wrong current password beside the field it was typed in', async () => {
+    const refusal = { code: 'WRONG_CURRENT_PASSWORD', message: '', params: {} };
+    route('POST', '/api/auth/change-password', { status: 401, body: { ...refusal, fields: { currentPassword: refusal } } });
+    const view = await show([]);
+    await fireEvent.press(view.getByLabelText(t('profile.changePasswordAction')));
+    await fireEvent.changeText(view.getByTestId('input-current-password'), 'not-it');
+    await fireEvent.changeText(view.getByTestId('input-new-password'), 'new-secret');
+    const saves = view.getAllByLabelText(t('common.save'));
+    await fireEvent.press(saves[saves.length - 1]);
+
+    await waitFor(() =>
+      expect(view.getByTestId('current-password-error').props.children).toBe(t('server.WRONG_CURRENT_PASSWORD'))
+    );
+    expect(view.queryByTestId('change-password-error')).toBeNull();
+    await view.unmount();
+  });
+
   it('announce a rename error as a live region', async () => {
     const view = await show([]);
     await fireEvent.press(view.getByTestId('btn-rename'));
     await fireEvent.changeText(view.getByTestId('input-rename'), 'a');
     await fireEvent.press(view.getByLabelText(t('common.save')));
 
-    expect(view.getByTestId('rename-error').props.accessibilityLiveRegion).toBe('polite');
+    expect(view.getByTestId('field-error').props.accessibilityLiveRegion).toBe('polite');
     await view.unmount();
   });
 

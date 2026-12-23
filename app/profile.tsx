@@ -34,13 +34,17 @@ import { getLocale, useTranslation } from "@/lib/i18n";
 import { relativeTime } from "@/lib/relativeTime";
 import type { TranslationKey } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import { RatingSummary } from "@/components/RatingSummary";
-import { a11yGroup, a11yHidden } from "@/lib/a11y";
+import { a11yGroup, a11yHidden, a11yInvalid } from "@/lib/a11y";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { HistoryRow } from "@/components/HistoryRow";
 import { serverErrorMessage } from "@/lib/apiError";
+import { useFormErrors } from "@/lib/useFormErrors";
+import { FieldError, FormField, fieldStyles } from "@/components/FormField";
 import { api } from "@/lib/query-client";
-import { USERNAME_MAX, USERNAME_MIN, usernameProblem } from "@/shared/username";
+import { PASSWORD_MIN } from "@/shared/passwordLength";
+import { USERNAME_MAX } from "@/shared/username";
 import { placementColor, positionLabel } from "@/lib/placement";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 
@@ -60,6 +64,15 @@ const MODAL_MAX_W = 360;
 const MODAL_INPUT_H = 52;
 
 
+/** The eight stats fill whole rows either way: two across on a phone standing up, four where there is room. */
+const STATS_PER_ROW = 2;
+const STATS_PER_ROW_WIDE = 4;
+const STATS_WIDE_MIN_W = 600;
+
+function inRows<T>(items: T[], perRow: number): T[][] {
+  return Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, (r + 1) * perRow));
+}
+
 function StatTile({ icon, value, label }: { icon: IconName; value: string; label: string }) {
   return (
     <View style={styles.statTile} {...a11yGroup(`${label}: ${value}`)}>
@@ -70,13 +83,7 @@ function StatTile({ icon, value, label }: { icon: IconName; value: string; label
   );
 }
 
-/**
- * The signed-in player, and the one control that changes who they are.
- *
- * `usernameProblem` runs before the request so "too short" and "invalid
- * characters" can be told apart: the server answers both with `INVALID_PAYLOAD`,
- * and it is one rule read twice rather than two rules (`shared/username.ts`).
- */
+/** The signed-in player, and the one control that changes who they are. */
 function UserCard({ user }: { user: { username: string } }) {
   const { t } = useTranslation();
   const { rename } = useAuth();
@@ -91,22 +98,10 @@ function UserCard({ user }: { user: { username: string } }) {
     setEditing(true);
   };
 
-  const problemKey: Record<NonNullable<ReturnType<typeof usernameProblem>>, TranslationKey> = {
-    tooShort: "profile.renameTooShort",
-    tooLong: "profile.renameTooLong",
-    invalidChars: "profile.renameInvalidChars",
-    notAllowed: "server.USERNAME_NOT_ALLOWED",
-  };
-
   const { busy: saving, submit: save, field: saveField } = useGuardedSubmit(async () => {
     const name = draft.trim();
     if (name === user.username) {
       setEditing(false);
-      return;
-    }
-    const problem = usernameProblem(name);
-    if (problem) {
-      setError(t(problemKey[problem], { min: USERNAME_MIN, max: USERNAME_MAX }));
       return;
     }
     setError(null);
@@ -144,9 +139,9 @@ function UserCard({ user }: { user: { username: string } }) {
 
   return (
     <View style={styles.renameCard}>
-      <View style={styles.inputRow}>
+      <FormField label={t("auth.usernameLabel")} icon="person-outline" error={error ?? undefined}>
         <TextInput
-          style={styles.renameInput}
+          style={fieldStyles.input}
           value={draft}
           onChangeText={(v) => {
             setDraft(v);
@@ -160,16 +155,11 @@ function UserCard({ user }: { user: { username: string } }) {
           maxLength={USERNAME_MAX}
           returnKeyType="done"
           {...saveField}
-          accessibilityLabel={t("profile.renameA11yLabel")}
+          {...a11yInvalid(!!error)}
+          accessibilityLabel={t("auth.usernameLabel")}
           testID="input-rename"
         />
-      </View>
-
-      {error && (
-        <Text style={styles.renameError} accessibilityLiveRegion="polite" testID="rename-error">
-          {error}
-        </Text>
-      )}
+      </FormField>
 
       {/* `MenuButton` fills the width it is given, so two of them side by side
           need a half each to fill — sharing the row is the parent's job. */}
@@ -207,10 +197,10 @@ function ChangePasswordCard() {
   const [open, setOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const errors = useFormErrors(["currentPassword", "newPassword"]);
 
   const { busy: saving, submit, field: submitField } = useGuardedSubmit(async () => {
-    setError(null);
+    errors.dismiss();
     try {
       await changePassword(currentPassword, newPassword);
       setOpen(false);
@@ -222,7 +212,7 @@ function ChangePasswordCard() {
         message: t("profile.passwordChangedBody"),
       });
     } catch (e: unknown) {
-      setError(serverErrorMessage(e, t("profile.changePasswordFailed")));
+      errors.refuse(e, t("profile.changePasswordFailed"));
     }
   });
 
@@ -231,7 +221,7 @@ function ChangePasswordCard() {
     setOpen(false);
     setCurrentPassword("");
     setNewPassword("");
-    setError(null);
+    errors.dismiss();
   }
 
   return (
@@ -244,14 +234,8 @@ function ChangePasswordCard() {
         />
       </MenuCard>
 
-      <AppModal visible={open} onRequestClose={close}>
-        <View style={styles.modalBackdrop}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={close}
-            disabled={saving}
-            {...a11yHidden()}
-          />
+      <AppModal visible={open} onRequestClose={close} onBackdropPress={close} accessibilityLabel={t("profile.changePasswordModalTitle")}>
+        <View style={styles.modalBackdrop} pointerEvents="box-none">
           <View style={styles.modalCard} accessibilityViewIsModal accessibilityRole="none">
             <Text style={styles.modalTitle} accessibilityRole="header">
               {t("profile.changePasswordModalTitle")}
@@ -260,7 +244,7 @@ function ChangePasswordCard() {
             <TextInput
               style={styles.modalInput}
               value={currentPassword}
-              onChangeText={(v) => { setCurrentPassword(v); setError(null); }}
+              onChangeText={(v) => { setCurrentPassword(v); errors.dismiss(); }}
               placeholder={t("profile.changePasswordCurrentPlaceholder")}
               placeholderTextColor={Colors.textMuted}
               secureTextEntry
@@ -270,12 +254,16 @@ function ChangePasswordCard() {
               textContentType="password"
               accessibilityLabel={t("profile.changePasswordCurrentA11yLabel")}
               editable={!saving}
+              {...a11yInvalid(!!errors.fields.currentPassword)}
               testID="input-current-password"
             />
+            {errors.fields.currentPassword && (
+              <FieldError text={errors.fields.currentPassword} testID="current-password-error" />
+            )}
             <TextInput
               style={styles.modalInput}
               value={newPassword}
-              onChangeText={(v) => { setNewPassword(v); setError(null); }}
+              onChangeText={(v) => { setNewPassword(v); errors.dismiss(); }}
               placeholder={t("profile.changePasswordNewPlaceholder")}
               placeholderTextColor={Colors.textMuted}
               secureTextEntry
@@ -286,13 +274,18 @@ function ChangePasswordCard() {
               returnKeyType="done"
               accessibilityLabel={t("profile.changePasswordNewA11yLabel")}
               {...submitField}
+              {...a11yInvalid(!!errors.fields.newPassword)}
               testID="input-new-password"
             />
-            <Text style={styles.modalHint}>{t("profile.changePasswordHint")}</Text>
+            {errors.fields.newPassword ? (
+              <FieldError text={errors.fields.newPassword} testID="change-password-field-error" />
+            ) : (
+              <Text style={styles.modalHint}>{t("auth.passwordRule", { min: PASSWORD_MIN })}</Text>
+            )}
 
-            {error && (
+            {errors.form && (
               <Text style={styles.modalError} accessibilityLiveRegion="polite" testID="change-password-error">
-                {error}
+                {errors.form}
               </Text>
             )}
 
@@ -363,14 +356,8 @@ function AddEmailCard() {
         />
       </MenuCard>
 
-      <AppModal visible={open} onRequestClose={close}>
-        <View style={styles.modalBackdrop}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={close}
-            disabled={saving}
-            {...a11yHidden()}
-          />
+      <AppModal visible={open} onRequestClose={close} onBackdropPress={close} accessibilityLabel={t("profile.addEmailModalTitle")}>
+        <View style={styles.modalBackdrop} pointerEvents="box-none">
           <View style={styles.modalCard} accessibilityViewIsModal accessibilityRole="none">
             <Text style={styles.modalTitle} accessibilityRole="header">
               {t("profile.addEmailModalTitle")}
@@ -513,6 +500,7 @@ export default function ProfileScreen() {
   const ratingQuery = useApi(queryKey("ratings/me"), { enabled: signedIn });
 
   const stats = statsQuery.data;
+  const { width: windowWidth } = useOrientedWindow();
   const history = historyQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
   const rating = ratingQuery.data;
@@ -580,15 +568,19 @@ export default function ProfileScreen() {
                 />
               )}
               {stats && stats.roundsPlayed > 0 && (
-                <View style={styles.statsGrid}>
-                  <StatTile icon="game-controller-outline" value={String(stats.roundsPlayed)} label={t("profile.statRoundsPlayed")} />
-                  <StatTile icon="trophy-outline" value={String(stats.roundsWon)} label={t("profile.statRoundsWon")} />
-                  <StatTile icon="stats-chart-outline" value={`${winRate}%`} label={t("profile.statWinRate")} />
-                  <StatTile icon="ribbon-outline" value={String(stats.matchesWon)} label={t("profile.statMatchesWon")} />
-                  <StatTile icon="flame-outline" value={String(stats.currentStreak)} label={t("profile.statCurrentStreak")} />
-                  <StatTile icon="flash-outline" value={String(stats.bestStreak)} label={t("profile.statBestStreak")} />
-                  <StatTile icon="rocket-outline" value={String(stats.bombsPlayed)} label={t("profile.statBombsPlayed")} />
-                  <StatTile icon="calendar-outline" value={String(stats.dailyStreak)} label={t("profile.statDailyStreak")} />
+                <View testID="profile-stats" style={styles.statsGrid}>
+                  {inRows([
+                    <StatTile key="RoundsPlayed" icon="game-controller-outline" value={String(stats.roundsPlayed)} label={t("profile.statRoundsPlayed")} />,
+                    <StatTile key="RoundsWon" icon="trophy-outline" value={String(stats.roundsWon)} label={t("profile.statRoundsWon")} />,
+                    <StatTile key="WinRate" icon="stats-chart-outline" value={`${winRate}%`} label={t("profile.statWinRate")} />,
+                    <StatTile key="MatchesWon" icon="ribbon-outline" value={String(stats.matchesWon)} label={t("profile.statMatchesWon")} />,
+                    <StatTile key="CurrentStreak" icon="flame-outline" value={String(stats.currentStreak)} label={t("profile.statCurrentStreak")} />,
+                    <StatTile key="BestStreak" icon="flash-outline" value={String(stats.bestStreak)} label={t("profile.statBestStreak")} />,
+                    <StatTile key="BombsPlayed" icon="rocket-outline" value={String(stats.bombsPlayed)} label={t("profile.statBombsPlayed")} />,
+                    <StatTile key="DailyStreak" icon="calendar-outline" value={String(stats.dailyStreak)} label={t("profile.statDailyStreak")} />,
+                  ], windowWidth >= STATS_WIDE_MIN_W ? STATS_PER_ROW_WIDE : STATS_PER_ROW).map((row, i) => (
+                    <View key={i} style={styles.statsRow}>{row}</View>
+                  ))}
                 </View>
               )}
             </MenuCard>
@@ -819,24 +811,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
     marginBottom: Spacing.xs,
   },
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: TOUCH_TARGET_MIN,
-    paddingHorizontal: Spacing.sm,
-    borderWidth: 1,
-    borderColor: Colors.goldBorder,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.bgCard,
-  },
-  renameInput: {
-    flex: 1,
-    fontFamily: Font.inter,
-    fontSize: FontSize.md,
-    color: Colors.text,
-  },
-  renameError: { ...Type.caption, color: Colors.dangerDim },
-  renameActions: { flexDirection: "row", gap: Spacing.sm },
+  renameActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   renameAction: { flex: 1 },
   stackedActions: { gap: Spacing.sm },
   username: { ...Type.heading, fontSize: FontSize.lg },
@@ -857,13 +832,14 @@ const styles = StyleSheet.create({
   },
   modalHint: { ...Type.caption, color: Colors.textMuted },
   modalError: { ...Type.caption, color: Colors.dangerDim },
-  modalActions: { flexDirection: "row", gap: Spacing.sm, marginTop: Spacing.sm },
+  modalActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.sm },
   modalAction: { flex: 1 },
 
 
-  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
+  statsGrid: { gap: Spacing.sm },
+  statsRow: { flexDirection: "row", gap: Spacing.sm },
   statTile: {
-    width: "31%",
+    flex: 1,
     minHeight: READABLE_ROW_H,
     backgroundColor: Colors.bgSurface,
     borderRadius: Radius.md,

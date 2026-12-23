@@ -114,7 +114,7 @@ export function cardStrength(card: Card): number {
   return getRankStrength(card.rank);
 }
 
-function getStraightFaceValue(rank: Rank, aceAsHigh: boolean): number | null {
+export function getStraightFaceValue(rank: Rank, aceAsHigh: boolean): number | null {
   if (rank === "joker_bw" || rank === "joker_colored") return null;
   if (rank === "A") return aceAsHigh ? 14 : 1;
   const map: Partial<Record<Rank, number>> = {
@@ -126,8 +126,8 @@ function getStraightFaceValue(rank: Rank, aceAsHigh: boolean): number | null {
 
 // A straight is 5..13 cards. The rules impose no maximum beyond the 13
 // distinct straight positions available (the Ace picks one end, never both).
-const STRAIGHT_MIN_LEN = 5;
-const STRAIGHT_MAX_LEN = 13;
+export const STRAIGHT_MIN_LEN = 5;
+export const STRAIGHT_MAX_LEN = 13;
 
 // Jokers are never part of a straight, so there is no joker substitution here:
 // the face values must be exactly `totalLen` strictly consecutive integers.
@@ -406,21 +406,21 @@ export function buildCombination(cards: Card[]): Combination | null {
   return combo;
 }
 
+/** A play that beats more than its own type. */
+export const isBombOrRoyal = ({ type }: Combination): boolean => type === "bomb" || type === "royal_straight";
+
 /** Why the table refuses a combination: what it fails to beat. */
 export type BeatRefusal = "royalUnbeatable" | "bombOnly" | "wrongType" | "wrongLength" | "tooLow";
 
 /** Why a play is refused, in the order `checkPlay` asks. */
 export type PlayRefusal =
-  | "exchangeOpen"
   | "notHeld"
   | "notACombination"
   | "needsStartCard"
   | BeatRefusal;
 
 /** The refusals a selection itself earns: cards drawn from the hand are always held. */
-export type SelectionRefusal = Exclude<PlayRefusal, "exchangeOpen" | "notHeld">;
-
-export type PassRefusal = "exchangeOpen" | "mustLead";
+export type SelectionRefusal = Exclude<PlayRefusal, "notHeld">;
 
 function beatRefusal(candidate: Combination, lastPlayed: Combination | null): BeatRefusal | null {
   if (!lastPlayed) return null;
@@ -460,11 +460,11 @@ function checkPlay(
   seat: number,
   cardIds: string[]
 ): PlayCheck {
-  if (state.exchangePhase?.kind === "open") return { ok: false, code: "exchangeOpen" };
   const hand = state.players[seat]?.hand ?? [];
   const wanted = new Set(cardIds);
   const cards = hand.filter((card) => wanted.has(card.id));
-  if (cards.length !== wanted.size) return { ok: false, code: "notHeld" };
+  const held = new Set(cards.map((card) => card.id));
+  if (held.size !== wanted.size || cards.length !== wanted.size) return { ok: false, code: "notHeld" };
   return checkSelection(cards, tableDemand(state));
 }
 
@@ -499,8 +499,7 @@ export function checkSelection(cards: Card[], demand: TableDemand): SelectionChe
 }
 
 /** Whether the seat on move may pass now. Turn ownership is `applyMove`'s, as in `checkPlay`. */
-function checkPass(state: GameState): { ok: true } | { ok: false; code: PassRefusal } {
-  if (state.exchangePhase?.kind === "open") return { ok: false, code: "exchangeOpen" };
+function checkPass(state: GameState): { ok: true } | { ok: false; code: "mustLead" } {
   if (state.lastPlayedCombination === null) return { ok: false, code: "mustLead" };
   return { ok: true };
 }
@@ -541,39 +540,35 @@ export function actingSeat(state: GameState): number {
 export function applyMove(state: GameState, seat: number, move: Move): MoveResult {
   if (state.roundOver) return { ok: false, code: "roundOver" };
   const exchange = state.exchangePhase?.kind === "open" ? state.exchangePhase : null;
+  const nextSeq = () => state.lastMove.seq + 1;
   if (move.kind === "giveback") {
     if (!exchange) return { ok: false, code: "noExchange" };
     if (seat !== exchange.winnerIdx) return { ok: false, code: "notExchangeWinner" };
-  } else if (exchange) {
-    return { ok: false, code: "exchangeOpen" };
+    const hand = state.players[seat]?.hand ?? [];
+    const card = hand.find((held) => held.id === move.cardId);
+    if (!card) return { ok: false, code: "notHeld" };
+    if (!getValidGivebackCards(hand, exchange.cardFromLoser.id).includes(card)) return { ok: false, code: "notGiveable" };
+    const next = processExchangeChoice(state, exchange, card);
+    next.lastMove = { seq: nextSeq(), kind: "giveback", seat };
+    return { ok: true, state: next, move: { kind: "giveback", seat, card } };
   }
+  if (exchange) return { ok: false, code: "exchangeOpen" };
   if (seat !== actingSeat(state)) return { ok: false, code: "notYourTurn" };
 
-  const seq = state.lastMove.seq + 1;
   switch (move.kind) {
     case "play": {
       const check = checkPlay(state, seat, move.cardIds);
       if (!check.ok) return check;
       const next = processPlay(state, check.combo);
-      next.lastMove = { seq, kind: "play", seat };
+      next.lastMove = { seq: nextSeq(), kind: "play", seat };
       return { ok: true, state: next, move: { kind: "play", seat, combo: check.combo } };
     }
     case "pass": {
       const check = checkPass(state);
       if (!check.ok) return check;
       const next = processPass(state);
-      next.lastMove = { seq, kind: "pass", seat, closedTrick: next.lastPlayedCombination === null };
+      next.lastMove = { seq: nextSeq(), kind: "pass", seat, closedTrick: next.lastPlayedCombination === null };
       return { ok: true, state: next, move: { kind: "pass", seat } };
-    }
-    case "giveback": {
-      const hand = state.players[seat]?.hand ?? [];
-      const card = hand.find((held) => held.id === move.cardId);
-      if (!card) return { ok: false, code: "notHeld" };
-      const offered = getValidGivebackCards(hand, exchange?.cardFromLoser.id);
-      if (!offered.some((c) => c.id === card.id)) return { ok: false, code: "notGiveable" };
-      const next = processExchangeChoice(state, card.id);
-      next.lastMove = { seq, kind: "giveback", seat };
-      return { ok: true, state: next, move: { kind: "giveback", seat, card } };
     }
   }
 }
@@ -744,69 +739,8 @@ function placeLastSeat(state: GameState): void {
   state.finishingOrder.push(last.id);
 }
 
-/**
- * The engine's own floor under a play. Every caller gates as well — the server
- * by seat, the offline context before it commits, and a bot play is legal by
- * construction — but a caller that forgot would otherwise strip cards a hand
- * never held and leave the state quietly wrong rather than loudly refused.
- *
- * Turn ownership is `applyMove`'s, which checks the transport's claim of the
- * acting seat against `actingSeat`. What this checks is what `checkPlay` checks
- * for the seat on move, and that the shape it claims is the shape its own cards
- * actually form.
- *
- * `combination.type`/`.strength` are re-derived from `.cards` rather than
- * trusted as given: a caller could otherwise claim any shape for any cards,
- * and `canPlay` compares only the claim.
- */
-function assertPlayable(state: GameState, combination: Combination): void {
-  const player = state.players[state.currentTurnIndex];
-  if (!player) {
-    throw new Error(`no player on seat ${state.currentTurnIndex}`);
-  }
-  if (combination.cards.length === 0) {
-    throw new Error(`${player.name} played nothing`);
-  }
-  const played = combination.cards.map((c) => c.id);
-  // Membership alone passes `[7s,7s,7s,7s]` as a bomb: every id is held, once.
-  if (new Set(played).size !== played.length) {
-    throw new Error(`${player.name} played ${played.join(", ")}, which repeats a card`);
-  }
-  const check = checkPlay(state, state.currentTurnIndex, played);
-  if (!check.ok) {
-    throw new Error(refusalMessage(check.code, player, combination, state));
-  }
-  if (check.combo.type !== combination.type || check.combo.strength !== combination.strength) {
-    throw new Error(`${played.join(", ")} is not a ${combination.type}`);
-  }
-}
-
-function refusalMessage(
-  code: PlayRefusal,
-  player: Player,
-  combination: Combination,
-  state: GameState
-): string {
-  const played = combination.cards.map((c) => c.id);
-  switch (code) {
-    case "exchangeOpen":
-      return `${player.name} cannot play while the exchange is open`;
-    case "notHeld": {
-      const held = new Set(player.hand.map((c) => c.id));
-      return `${player.name} does not hold ${played.filter((id) => !held.has(id)).join(", ")}`;
-    }
-    case "notACombination":
-      return `${played.join(", ")} is not a ${combination.type}`;
-    case "needsStartCard":
-      return `${player.name} must open with ${state.openingCard!.id}`;
-    default:
-      return `${combination.type} of ${combination.cards.length} does not beat the table`;
-  }
-}
-
+/** `combination` is `checkPlay`'s own, for the seat on move. */
 function processPlay(state: GameState, combination: Combination): GameState {
-  assertPlayable(state, combination);
-
   const newState = structuredClone(state);
   const player = newState.players[newState.currentTurnIndex];
 
@@ -853,12 +787,8 @@ export function passesToCloseTrick(activeCount: number, lastPlayerStillActive: b
   return Math.max(1, lastPlayerStillActive ? activeCount - 1 : activeCount);
 }
 
+/** A pass `checkPass` allowed. */
 function processPass(state: GameState): GameState {
-  // A player leading a new trick must play something — passing is not a legal
-  // move for them. The engine is the server-authoritative path, so it refuses
-  // here rather than relying on the UI. State is returned untouched.
-  if (!checkPass(state).ok) return state;
-
   const newState = structuredClone(state);
   newState.passCount += 1;
 
@@ -919,21 +849,11 @@ export function getSuitSymbol(suit: Suit | null): string {
 
 const EXCHANGE_VALID_RANKS: Rank[] = ["3","4","5","6","7","8","9","10"];
 
-function processExchangeChoice(state: GameState, cardId: string): GameState {
-  const phase = state.exchangePhase;
-  if (phase?.kind !== "open") return state;
-  const { winnerIdx, loserIdx, cardFromLoser } = phase;
+/** `card` is one of `getValidGivebackCards`, from the winner's own hand. */
+function processExchangeChoice(state: GameState, exchange: Extract<ExchangePhase, { kind: "open" }>, card: Card): GameState {
+  const { winnerIdx, loserIdx, cardFromLoser } = exchange;
   const newState = structuredClone(state);
-  const winnerHand = newState.players[winnerIdx].hand;
-  const cardIdx = winnerHand.findIndex((c) => c.id === cardId);
-  if (cardIdx < 0) return state;
-  const card = winnerHand[cardIdx];
-  const offered = getValidGivebackCards(winnerHand, cardFromLoser.id);
-  if (!offered.some((c) => c.id === card.id)) {
-    return state;
-  }
-
-  newState.players[winnerIdx].hand = winnerHand.filter((_, i) => i !== cardIdx);
+  newState.players[winnerIdx].hand = newState.players[winnerIdx].hand.filter((c) => c.id !== card.id);
   newState.players[loserIdx].hand = sortHand([...newState.players[loserIdx].hand, card]);
   newState.currentTurnIndex = loserIdx;
   newState.lastPlayedBy = loserIdx;

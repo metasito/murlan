@@ -100,14 +100,14 @@ ticket below.
      - Dropping the stable `--experimental-strip-types` flag.
      - `@types/node` declared at the production Node's major, so typecheck refuses a builtin
        production lacks.
+     - `crypto.argon2` hashes passwords, off the event loop (`server/http/passwordHash.ts`).
+       `bcryptjs` stays only to check a hash stored before it, which the next login replaces.
    - *Rejected:*
      - Running `.ts` in production: the esbuild bundle is the artefact CI boots.
      - zstd: still experimental in Node.
      - The permission model, `node:sqlite` and `diagnostics_channel`.
      - `node --run`: it skips the `pre` hooks the test scripts rely on.
    - *Later:*
-     - `crypto.argon2` replacing `bcryptjs`, which needs rehash-on-login and is an auth change of
-       its own.
      - `using` in the transaction helper, whose release and cause-chaining are not a plain
        dispose.
      - Brotli pre-compression of the web export.

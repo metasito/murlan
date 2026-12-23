@@ -35,6 +35,7 @@ const SIGNED_IN = [
   "GET /api/users/me/export",
   "POST /api/users/me/export/link",
   "GET /api/friends",
+  "GET /api/friends/:friendUserId/record",
   "GET /api/friends/requests",
   "GET /api/friends/invites",
   "DELETE /api/friends/invites/:roomCode",

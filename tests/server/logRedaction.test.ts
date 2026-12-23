@@ -21,7 +21,7 @@ import http from "node:http";
 import express from "express";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
-import { Writable } from "node:stream";
+import { Readable, Writable } from "node:stream";
 import { createLogger, setErrorRecorder } from "../../server/shared/logger.ts";
 import { createRequestLogger } from "../../server/http/logger.ts";
 import { errorHandler } from "../../server/http/errorHandler.ts";
@@ -415,6 +415,61 @@ describe("what an error leaves beyond the log line", () => {
       assert.notEqual(failure.reqId, undefined, "two concurrent 500s cannot be told apart");
     } finally {
       server.close();
+    }
+  });
+
+  const TYPED = "Hunter2-SECRET";
+  for (const [name, contentType, body] of [
+    ["malformed JSON", "application/json", `{"username":"victim","password":"${TYPED}",}`],
+    ["JSON cut short", "application/json", `{"password":"${TYPED}`],
+    ["a body that is only the secret", "application/json", TYPED],
+  ] as const) {
+    test(`a refused request records nothing and quotes none of its body: ${name}`, async () => {
+      const { sink, written } = captureSink();
+      const recorded: unknown[] = [];
+      setErrorRecorder((entry) => recorded.push(entry));
+      const app = express();
+      app.use(createRequestLogger(createLogger(sink)));
+      app.use(express.json());
+      app.use(errorHandler);
+      const server = http.createServer(app);
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      try {
+        const { port } = server.address() as AddressInfo;
+        const res = await fetch(`http://127.0.0.1:${port}/`, { method: "POST", headers: { "content-type": contentType }, body });
+        assert.equal(res.status, 400);
+        assert.equal(((await res.json()) as { code: string }).code, "INVALID_PAYLOAD");
+        assert.deepEqual(recorded, [], "a 4xx wrote an error row");
+        const lines = written().trim().split("\n").map((l) => JSON.parse(l));
+        const refusal = lines.find((l) => l.msg === "Request refused");
+        assert.equal(refusal?.type, "entity.parse.failed", written());
+        assert.equal(refusal.status, 400);
+        assert.equal(written().includes("Hunter2"), false, written());
+      } finally {
+        setErrorRecorder(undefined);
+        server.close();
+      }
+    });
+  }
+
+  test("an error carrying a request body keeps neither it nor the message quoting it, at any level", async () => {
+    const parse = express.json();
+    const req = Object.assign(Readable.from(["Hunter2-SECRET"]), {
+      headers: { "content-type": "application/json", "transfer-encoding": "chunked" },
+    });
+    const err = await new Promise<Error & { body?: string }>((resolve) =>
+      parse(req as unknown as http.IncomingMessage, {} as http.ServerResponse, resolve as (err?: unknown) => void)
+    );
+    assert.match(String(err.body), /Hunter2/, "body-parser no longer hangs the body on its error");
+    assert.match(err.message, /SECRET/, "the parser no longer quotes the body in its message");
+    for (const thrown of [err, new Error("outer", { cause: err }), new AggregateError([err], "many")]) {
+      const { sink, written } = captureSink();
+      const log = createLogger(sink);
+      log.warn({ err: thrown }, "warned");
+      log.error({ err: thrown }, "failed");
+      assert.equal(written().trim().split("\n").length, 2);
+      assert.equal(/Hunter2|SECRET/.test(written()), false, written());
     }
   });
 

@@ -8,13 +8,16 @@ import type * as feltSkia from "./feltSkia";
 import * as feltSkiaWeb from "./feltSkia.web";
 import type * as particleLayer from "./particleLayer";
 import * as particleLayerWeb from "./particleLayer.web";
+import type * as ReplaySlot from "../ReplaySlot";
+import * as ReplaySlotWeb from "../ReplaySlot.web";
 import type * as warmFelt from "./warmFelt";
 import * as warmFeltWeb from "./warmFelt.web";
 
-export const twins: [typeof bakeSurface, typeof FoilGlint, typeof feltSkia, typeof particleLayer, typeof warmFelt] = [
+export const twins: [typeof bakeSurface, typeof FoilGlint, typeof feltSkia, typeof particleLayer, typeof ReplaySlot, typeof warmFelt] = [
   bakeSurfaceWeb,
   FoilGlintWeb,
   feltSkiaWeb,
   particleLayerWeb,
+  ReplaySlotWeb,
   warmFeltWeb,
 ];

@@ -1,6 +1,7 @@
 # Mutates lib/game and server/game (stryker.config.mjs) and files every mutant no node test notices.
 # A measurement, never a gate: for the same reason as soak.yml's header, it runs weekly and on
-# demand, never on push or pull_request. Survivors never fail the run; a Stryker error does.
+# demand, never on push or pull_request. Survivors never fail the run; a Stryker
+# error does, and so does a shard that tested none of its mutants.
 name: Mutation
 
 on:
@@ -42,7 +43,7 @@ jobs:
     # replays.ts and the table glue unmeasured.
     services:
       postgres:
-        image: mirror.gcr.io/library/postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+        image: mirror.gcr.io/library/postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -84,6 +85,9 @@ jobs:
         env:
           MUTATE: ${{ matrix.mutate }}
         run: npx stryker run --mutate "$MUTATE" --incremental
+
+      - name: Fail a shard that tested nothing
+        run: node tools/ci/mutation.mjs measured reports/mutation/mutation.json
 
       - name: Keep the results for next week
         if: always()
@@ -129,6 +133,14 @@ jobs:
           status=0
           node tools/ci/mutation.mjs report shards mutation-report.md "$RUN_URL" || status=$?
           [ -s mutation-report.md ] || echo "The mutation report itself failed. [Run]($RUN_URL)" > mutation-report.md
+          # Exit 3 is a shard lost from a run that measured the rest; any other failure measured nothing.
+          case "$status" in
+            0|3) ;;
+            *) bash tools/ci/report-to-tracker.sh "Mutation testing: the run measured nothing" mutation-report.md mutation needs-triage
+               exit "$status" ;;
+          esac
+          echo "Measured again. [Run]($RUN_URL)" > mutation-green.md
+          bash tools/ci/report-to-tracker.sh --close "Mutation testing: the run measured nothing" mutation-green.md mutation
           bash tools/ci/report-to-tracker.sh "Mutation testing: surviving mutants" mutation-report.md mutation
           for part in mutation-report.part-*.md; do
             [ -e "$part" ] || continue

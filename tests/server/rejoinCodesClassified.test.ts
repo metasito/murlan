@@ -117,7 +117,7 @@ test("the scan reads what it guards", () => {
     assert.ok(union.has(c), `${c} is not found in the producers`);
   }
   const rejoin = produced(PRODUCERS.find((p) => p.within === "rejoinAction")!);
-  assert.deepEqual(rejoin.toSorted(), ["SEAT_RELEASED", "UNAUTHORIZED"]);
+  assert.deepEqual(rejoin.toSorted(), ["NO_LIVE_GAME", "SEATED_ELSEWHERE", "SEAT_RELEASED", "UNAUTHORIZED"]);
 });
 
 test("a code bound in a ternary and returned by shorthand is read, and only inside the scoped function", () => {

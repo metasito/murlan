@@ -78,7 +78,7 @@ export const TABLE_TEXT = {
   waitingOthers: { text: ["gameTable.waitingOthers"] },
   emptyHand: { text: ["gameShared.emptyHand"] },
   roundVote: { text: ["result.nextRound", "roundOverOverlay.nextRoundWaiting"] },
-  endMatchVote: { text: ["game.endMatchVoteButton"] },
+  endMatchVote: { text: ["game.endMatchVoteShort"] },
 };
 
 // Browsers drop optional ligatures from a letter-spaced run, and every notice is letter-spaced.

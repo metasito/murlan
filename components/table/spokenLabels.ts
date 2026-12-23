@@ -10,7 +10,7 @@ import {
   type Combination,
   type SelectionRefusal,
 } from "../../lib/game/gameEngine.ts";
-import { rankSpokenName, cardSpokenName, suitSpokenName } from "../../lib/cardNames.ts";
+import { rankSpokenName, rankSpokenPlural, cardSpokenName, suitSpokenName } from "../../lib/cardNames.ts";
 import {
   translateServerPayload,
   type ServerPayload,
@@ -32,11 +32,11 @@ export function lastPlayLabel(combo: Combination, t: TFn): string {
     case "single":
       return cardSpokenName(combo.cards[0], t);
     case "pair":
-      return t("gameTable.a11yLastPlayPair", { rank: rankSpokenName(combo.cards[0].rank, t) });
+      return t("gameTable.a11yLastPlayPair", { rank: rankSpokenPlural(combo.cards[0].rank, t) });
     case "triple":
-      return t("gameTable.a11yLastPlayTriple", { rank: rankSpokenName(combo.cards[0].rank, t) });
+      return t("gameTable.a11yLastPlayTriple", { rank: rankSpokenPlural(combo.cards[0].rank, t) });
     case "bomb":
-      return t("gameTable.a11yLastPlayBomb", { rank: rankSpokenName(combo.cards[0].rank, t) });
+      return t("gameTable.a11yLastPlayBomb", { rank: rankSpokenPlural(combo.cards[0].rank, t) });
     case "straight":
       return t("gameTable.a11yLastPlayStraight", {
         count: combo.cards.length,
@@ -59,6 +59,7 @@ export function tableStrings(t: TFn, tn: TnFn): TableA11yStrings {
     emptyTable: t("gameTable.a11yEmptyTable"),
     youPlayed: (label) => t("gameTable.a11yYouPlayed", { label }),
     playerPlayed: (name, label) => t("gameTable.a11yPlayerPlayed", { name, label }),
+    playerPassed: (name) => t("gameTable.a11yPlayerPassed", { name }),
     opponentCardCount: (name, count) => tn("gameTable.a11yOpponentCards", count, { name }),
     yourCardCount: (count) => tn("gameTable.a11yYourCards", count),
     exchangeGiveCard: (loserName) => t("gameTable.a11yExchangeGive", { name: loserName }),

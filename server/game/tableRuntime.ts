@@ -3,6 +3,7 @@
 // here (`tests/server/tableRuntimeScan.test.ts`).
 import type { SocketServer } from "../socket/socketTypes.ts";
 import type { ServerToClientEvents, OrderedGameState } from "../../shared/protocol.ts";
+import type { friendStore } from "../store/friendStore.ts";
 import type { activeGameStore, TableRoomPort } from "../store/activeGameStore.ts";
 import type { Outcome } from "../shared/refusal.ts";
 import type { TableActionDraft } from "./tableActions.ts";
@@ -29,9 +30,10 @@ export interface TableOutbox {
   /**
    * `game:state` to one account. If the ack does not come, `render(true)` is
    * called once more and its result sent; `null` sends nothing. A newer state
-   * for the same table replaces one still waiting to go.
+   * for the same table replaces one still waiting to go. `asked`: the client asked for the table,
+   * so the state leaves at once, over an unacknowledged one too.
    */
-  state(userId: string, render: (retrying: boolean) => OrderedGameState | null): void;
+  state(userId: string, render: (retrying: boolean) => OrderedGameState | null, asking?: { asked: boolean }): void;
 }
 
 /**
@@ -93,12 +95,14 @@ export interface TableWriters extends RoundOverWriters {
 export interface TableStore {
   games: typeof activeGameStore;
   rooms: TableRoomPort;
+  friends: Pick<typeof friendStore, "pairsAmong">;
 }
 
 /** What a table reads, and the seat rows it keeps; every other write is `writers`'. */
 export interface TableReads {
   games: Pick<typeof activeGameStore, "listResumable">;
   rooms: Omit<TableRoomPort, "updateRoomStatus">;
+  friends: TableStore["friends"];
 }
 
 export interface TablePorts {

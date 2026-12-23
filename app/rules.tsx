@@ -21,7 +21,7 @@ import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { CardView } from "@/components/CardView";
 import { CARD_H } from "@/components/cardFaceModel";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { hasFinePointer, usePrefersReducedMotion } from "@/lib/accessibility";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { dealCards, targetsFor, type Card, type CombinationType, type Rank, type Suit } from "@/lib/game/gameEngine";
@@ -34,7 +34,7 @@ interface FAQ {
   answer: string;
 }
 
-const FAQ_COUNT = 18;
+const FAQ_COUNT = 19;
 
 /** What the heads-up deal leaves face down, from the deal itself rather than a
  *  number in the copy that a change to `HEADS_UP_HAND` would leave behind. */
@@ -60,17 +60,28 @@ const FAQ_LINE = 20;
 
 function useFaqs(): FAQ[] {
   const { t } = useTranslation();
-  return React.useMemo(
-    () =>
-      Array.from({ length: FAQ_COUNT }, (_, i) => {
-        const n = i + 1;
-        return {
-          question: t(`rules.faq.q${n}` as TranslationKey),
-          answer: t(`rules.faq.a${n}` as TranslationKey, { undealt: HEADS_UP_UNDEALT, ...LADDERS }),
-        };
-      }),
-    [t]
-  );
+  return React.useMemo(() => {
+    const params = {
+      undealt: HEADS_UP_UNDEALT,
+      ...LADDERS,
+      playOnline: t("quickmatch.title"),
+      mode1v1: t("quickmatch.mode2Label"),
+      modeTrio: t("quickmatch.modeTrioLabel"),
+      mode4Free: t("quickmatch.mode4FreeLabel"),
+      mode2v2: t("quickmatch.mode2v2Label"),
+      nextRound: t("result.nextRound"),
+      newMatch: t("result.newMatch"),
+      ready: t("roundOverOverlay.nextRoundWaiting", { count: 2, total: 4 }),
+      menu: t("result.home"),
+      easy: t("bot.difficultyEasy"),
+      normal: t("bot.difficultyNormal"),
+      hard: t("bot.difficultyHard"),
+    };
+    return Array.from({ length: FAQ_COUNT }, (_, i) => {
+      const n = i + 1;
+      return { question: t(`rules.faq.q${n}` as TranslationKey), answer: t(`rules.faq.a${n}` as TranslationKey, params) };
+    });
+  }, [t]);
 }
 
 function FAQItem({ item, isLast, index }: { item: FAQ; isLast: boolean; index: number }) {
@@ -136,10 +147,10 @@ export default function RulesScreen() {
     { card: card("joker_colored", null), label: t("rules.strengthJokerColored") },
     { card: card("joker_bw", null), label: t("rules.strengthJokerBlack") },
     { card: card("2", "hearts"), label: t("rules.strengthTwo") },
-    { card: card("A", "spades"), label: t("rules.strengthAce") },
-    { card: card("K", "diamonds"), label: t("rules.strengthKing") },
-    { card: card("Q", "clubs"), label: t("rules.strengthQueen") },
-    { card: card("J", "hearts"), label: t("rules.strengthJack") },
+    { card: card("A", "spades"), label: t("cards.rankAce") },
+    { card: card("K", "diamonds"), label: t("cards.rankKing") },
+    { card: card("Q", "clubs"), label: t("cards.rankQueen") },
+    { card: card("J", "hearts"), label: t("cards.rankJack") },
     { card: card("10", "spades"), label: t("rules.strengthTen") },
   ];
   const weakest = { card: card("3", "clubs"), label: t("rules.strengthThree") };
@@ -197,6 +208,12 @@ export default function RulesScreen() {
             </View>
           ))}
         </MenuCard>
+
+        {hasFinePointer() && (
+          <MenuCard title={t("rules.keyboardTitle")} padding="sm" style={styles.section}>
+            <Text testID="rules-keyboard" style={styles.keyboardHelp}>{t("rules.keyboardBody")}</Text>
+          </MenuCard>
+        )}
 
         <MenuCard title={t("rules.faqSectionLabel")} padding="sm" style={styles.section}>
           {faqs.map((item, i) => (
@@ -290,6 +307,8 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   comboDesc: { ...Type.body, lineHeight: FAQ_LINE },
+
+  keyboardHelp: { ...Type.body, lineHeight: FAQ_LINE, padding: Spacing.sm },
 
   faqItem: {
     borderBottomWidth: 1,

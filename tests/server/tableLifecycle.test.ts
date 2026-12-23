@@ -5,7 +5,8 @@ import { startMatchAction, resumeOrphanedTables } from "../../server/game/tableL
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { arm, clearAllTimersForUser, clearRoomTimers, pending, seatKey, usersInLobbyGrace } from "../../server/game/gameTimers.ts";
 import { installClock } from "../../server/http/clock.ts";
-import { refuse } from "../../server/shared/refusal.ts";
+import { logger } from "../../server/shared/logger.ts";
+import { refuse, type Outcome } from "../../server/shared/refusal.ts";
 import { rematchVoteAction, endMatchVoteAction } from "../../server/game/tableVotes.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
@@ -17,6 +18,7 @@ import { fakeClock } from "../helpers/fakeClock.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { rehydrateClaimed } from "../helpers/heldRoom.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
+import { pendingEntry } from "../helpers/recordRound.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { aThreePlayed } from "../support/game.ts";
 
@@ -390,6 +392,7 @@ describe("restoring a table from active_games", () => {
     roundsPlayed: 1,
     endedByVote: false,
     matchOver: false,
+    ladder: null,
     rematchVotes: [],
     ...over,
   });
@@ -421,6 +424,33 @@ describe("restoring a table from active_games", () => {
     assert.equal(await rehydrateClaimed(t, rt, ROOM, "ana"), "restored");
     activeGames.delete(ROOM);
     assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
+  });
+
+  for (const [where, state, announced] of [
+    ["announced at the table still standing on it", () => overHand(players(), ["player_0", "player_1", "player_2"]), 1],
+    ["not announced at a table a round further on", midRound, 0],
+  ] as const) {
+    test(`a round still owed is committed, and ${where}`, async (t) => {
+      const owed = pendingEntry([], "free_for_all", new Date());
+      useMemoryTableStores(t, { rows: [[ROOM, { ...row(state()), pendingResults: [owed] }]] });
+      const { rt, writes, events } = recordingRuntime({ presence: { tablePresence: async () => null } });
+      assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
+      assert.equal(writes("applyPendingResults").length, 1);
+      assert.equal(events("game:round_over").length, announced);
+    });
+  }
+
+  test("a finished round in the row that cannot be read is reported", async (t) => {
+    const error = t.mock.method(logger, "error", () => undefined);
+    const { rt } = recordingRuntime({ presence: { tablePresence: async () => null } });
+    const { rows } = useMemoryTableStores(t, { rows: [[ROOM, row(midRound())]] });
+    assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
+    assert.equal(error.mock.callCount(), 0);
+
+    activeGames.delete(ROOM);
+    rows.set(ROOM, { ...row(midRound()), pendingResults: [{ round: "not a round" }] });
+    assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
+    assert.deepEqual(error.mock.calls.map((c) => c.arguments[0]), [{ roomId: ROOM, count: 1 }]);
   });
 
   test("keeps it out of memory for an account that never sat there", async (t) => {
@@ -463,9 +493,9 @@ describe("restoring a table from active_games", () => {
 
     const held = sent.filter((e) => e.event === "game:player_disconnected").map((e) => (e.payload as { userId: string }).userId);
     assert.deepEqual(held, ["carl"], "ana is acting, besi is online");
-    assert.equal(pending("disconnect", "carl"), true);
-    assert.equal(pending("disconnect", "ana"), false);
-    assert.equal(pending("disconnect", "besi"), false);
+    assert.equal(pending("disconnect", seatKey(ROOM, "carl")), true);
+    assert.equal(pending("disconnect", seatKey(ROOM, "ana")), false);
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
   });
 
   test("a table between rounds counts presence at that table: a player online elsewhere is still holding a lobby grace", async (t) => {
@@ -486,8 +516,8 @@ describe("restoring a table from active_games", () => {
     for (const userId of ["besi", "carl"]) cluster.online.add(userId);
     cluster.unconfirmed.add("carl");
     await rehydrateClaimed(t, rt, ROOM, "ana");
-    assert.equal(pending("disconnect", "carl"), true, "carl's seat is auto-passed with no grace to end it");
-    assert.equal(pending("disconnect", "besi"), false);
+    assert.equal(pending("disconnect", seatKey(ROOM, "carl")), true, "carl's seat is auto-passed with no grace to end it");
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
   });
 
   test("between rounds, a player at the table through a peer not confirmed up is held by a lobby grace", async (t) => {
@@ -508,8 +538,8 @@ describe("restoring a table from active_games", () => {
     const { rt, cluster, sent } = recordingRuntime();
     cluster.down = true;
     assert.equal(await rehydrateClaimed(t, rt, ROOM, "ana"), "restored");
-    assert.deepEqual(sent, []);
-    assert.equal(pending("disconnect", "besi"), false);
+    assert.deepEqual(sent.map((e) => e.event), ["game:end_match_vote_state"]);
+    assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false);
   });
 
   test("a row that cannot be restored is deleted, and the claim on it is left alone", async (t) => {
@@ -538,6 +568,7 @@ describe("the sweep for tables nobody holds", () => {
         roundsPlayed: 0,
         endedByVote: false,
         matchOver,
+        ladder: null,
         rematchVotes: [],
       },
       { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] }
@@ -548,7 +579,7 @@ describe("the sweep for tables nobody holds", () => {
     const { rt, cluster } = recordingRuntime();
     if (online === null) cluster.down = true;
     else for (const u of online) cluster.online.add(u);
-    return { rt, routed: t.mock.method(rt, "route", async () => ({ ok: true as const })) };
+    return { rt, cluster, routed: t.mock.method(rt, "route", async (): Promise<Outcome> => ({ ok: true })) };
   }
 
   async function sweep({ rt, routed }: ReturnType<typeof useCluster>) {
@@ -584,6 +615,24 @@ describe("the sweep for tables nobody holds", () => {
 
   test("does nothing when the cluster cannot say who is online", async (t) => {
     assert.deepEqual(await sweep(useCluster(t, [["r1", live("r1")]], null)), []);
+  });
+
+  test("answers whether it may have left a table stranded, so it is asked again", async (t) => {
+    const { rt, routed, cluster } = useCluster(t, [["r1", live("r1")]], []);
+    const stranded = async (online: string[] | null, unconfirmed: string[] = [], answer: Outcome = { ok: true }) => {
+      cluster.down = online === null;
+      cluster.online.clear();
+      cluster.unconfirmed.clear();
+      for (const u of online ?? []) cluster.online.add(u);
+      for (const u of unconfirmed) cluster.unconfirmed.add(u);
+      routed.mock.mockImplementation(async () => answer);
+      return !(await resumeOrphanedTables(rt));
+    };
+    assert.equal(await stranded(["besi"]), false, "woken");
+    assert.equal(await stranded([]), false, "everyone known to be away");
+    assert.equal(await stranded(null), true, "presence did not answer");
+    assert.equal(await stranded(["besi"], ["besi"]), true, "one player may be there");
+    assert.equal(await stranded(["besi"], [], refuse("TABLE_UNREACHABLE")), true, "the resume was refused");
   });
 
   test("goes through every table, not only the first", async (t) => {

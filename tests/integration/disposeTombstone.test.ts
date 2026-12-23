@@ -12,6 +12,7 @@ import { disposeGame } from "../../server/game/gamePersistence.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { claimRoom, enterTable, ownershipKey } from "../../server/game/gameOwnership.ts";
 import { eventually } from "../helpers/client.ts";
+import { randomUUID } from "node:crypto";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const player = (id: string, name: string): Player => ({ id, name, hand: [], type: "human" });
@@ -41,6 +42,7 @@ function liveGame(roomId: string): OnlineGameState {
     matchLength: "match",
     roundsPlayed: 0,
     matchOver: false,
+    ladder: null,
     roundFlags: {},
     abandonedSeats: new Map(),
     botSeatsAtStart: new Set(),
@@ -74,7 +76,7 @@ describe("a disposed table", { skip: hasDatabase() ? false : skipMessage() }, ()
 
   test("stays disposed: its row is deleted before the lock goes, and never written again", async () => {
     const { persistGameState } = server.rt.writers;
-    const roomId = `tombstone-${Date.now()}`;
+    const roomId = randomUUID();
     const key = ownershipKey(roomId);
     const rowExists = async () =>
       (await observer.query("SELECT 1 FROM active_games WHERE room_id = $1", [roomId])).rowCount === 1;

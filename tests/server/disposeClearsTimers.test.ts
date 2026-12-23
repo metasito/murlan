@@ -31,7 +31,7 @@ function seatOneUser() {
 /** How each kind is keyed; a kind missing here fails to compile. */
 const KEY_OF: Record<TimerKind, string> = {
   afk: seatKey(ROOM, SEATED),
-  disconnect: SEATED,
+  disconnect: seatKey(ROOM, SEATED),
   lobbyGrace: seatKey(ROOM, SEATED),
   bot: ROOM,
   autoStart: ROOM,

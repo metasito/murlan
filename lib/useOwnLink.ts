@@ -60,14 +60,19 @@ export function useOwnLink(socket: LinkSocket | null): { link: OwnLink; connecte
   );
   const [now, setNow] = useState(() => Date.now());
 
-  useEffect(() => {
-    const wait = nextLinkChangeIn(edges, Date.now());
-    if (wait === null) return;
-    const id = setTimeout(() => setNow(Date.now()), wait);
-    return () => clearTimeout(id);
-  }, [edges, now]);
+  const shownAt = Math.max(now, edges.downAt ?? edges.upAt ?? 0);
 
-  const link = ownLinkAt(edges, Math.max(now, edges.downAt ?? edges.upAt ?? 0));
+  // Counted from the moment on screen, not from this effect's: a commit slower than the step would
+  // otherwise take the step for shown and sleep through to the one after it.
+  useEffect(() => {
+    const wait = nextLinkChangeIn(edges, shownAt);
+    if (wait === null) return;
+    const due = shownAt + wait;
+    const id = setTimeout(() => setNow(Math.max(due, Date.now())), Math.max(0, due - Date.now()));
+    return () => clearTimeout(id);
+  }, [edges, shownAt]);
+
+  const link = ownLinkAt(edges, shownAt);
   const connected = edges.everUp && edges.downAt === null;
   return useMemo(() => ({ link, connected }), [link, connected]);
 }

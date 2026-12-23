@@ -33,8 +33,8 @@ jest.mock('@/components/GameTable', () => {
   const react = require('react') as typeof import('react');
   const rn = require('react-native') as typeof import('react-native');
   return {
-    GameTable: (props: { overlays?: (v: object, layout: object) => React.ReactNode }) =>
-      react.createElement(rn.View, null, props.overlays ? props.overlays({}, {}) : null),
+    GameTable: (props: { overlays?: (v: object, layout: object, stage: 'play', tray: { open: boolean }) => React.ReactNode }) =>
+      react.createElement(rn.View, null, props.overlays ? props.overlays({}, {}, 'play', { open: false }) : null),
   };
 });
 
@@ -67,6 +67,18 @@ describe('back on the live online table', () => {
 
     await fireEvent.press(view.getByTestId('confirm-accept'));
     expect(view.socket().sentAs('room:leave')).toHaveLength(1);
+    await view.unmount();
+  });
+
+  it('asks nothing once the session moved to another device, which holds the seat, and asks again back here', async () => {
+    const view = await mount();
+    await view.socket().deliver('game:state', wire(live, 0), () => {});
+    await view.socket().deliver('socket:error', { code: 'SESSION_REPLACED', message: 'x' });
+    expect(mockGuard.prevent).toBe(false);
+
+    await fireEvent.press(view.getByLabelText(locale['sessionReplaced.reconnect']));
+    expect(mockGuard.prevent).toBe(true);
+    expect(view.socket().sentAs('room:leave')).toHaveLength(0);
     await view.unmount();
   });
 

@@ -17,6 +17,7 @@ import {
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { a11yState } from "@/lib/a11y";
+import { uiFeedback } from "@/lib/device/feedback";
 import { RAIL_KNOB_ALIGN, type Rect } from "@/components/tableLayout";
 import type { Channel } from "@/lib/harnessChannels";
 import { scheduleOnRN } from "react-native-worklets";
@@ -86,6 +87,7 @@ export function RailKnob({
   a11yLabel,
   size,
   expanded,
+  disabled,
   testID,
   children,
 }: {
@@ -94,15 +96,20 @@ export function RailKnob({
   size: number;
   /** Set on a knob that opens something beside it — the settings sheet. */
   expanded?: boolean;
+  disabled?: boolean;
   testID?: string;
   children: ReactNode;
 }) {
   return (
     <Pressable
       testID={testID}
-      onPress={onPress}
+      disabled={disabled}
+      onPress={() => {
+        uiFeedback("light");
+        onPress();
+      }}
       accessibilityLabel={a11yLabel}
-      {...a11yState({ role: "button", expanded })}
+      {...a11yState({ role: "button", expanded, disabled })}
       style={({ pressed }) => [
         railStyles.knob,
         { width: size, height: size, borderRadius: size / 2 },

@@ -81,8 +81,8 @@ export function ErrorToast({ text, scale }: { text: string; scale: number }) {
 }
 
 /**
- * A notification the table says itself, between its pile and the hand where no seat is: its type's glyph, its
- * title, its words. `strip` is the room between the two, which picks title over words or one row.
+ * A notification the table says itself, where no seat is: its type's glyph, its title, its words. `strip` is
+ * the room it is given, which picks title over words or one row.
  */
 export function TableNoteFloat({
   note,
@@ -137,7 +137,7 @@ export function FloatSlot({
   float: Float | null;
   at: { x: number; y: number };
   beside: BesideGioca;
-  /** The room between the pile's foot and the hand's top edge, which a note centres in. */
+  /** The room a note centres in: `TableLayout.noteRoom`. */
   between: { x: number; y: number; w: number; h: number };
   /** The note has faded out, so the notification it says is done with. */
   onNoteGone?: () => void;

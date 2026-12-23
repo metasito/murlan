@@ -24,7 +24,7 @@ import Animated, {
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { pileBursts } from "@/components/impact";
-import { BombFx, Layer, makeShadow, withAlpha, Motion, Scrim } from "@/lib/theme";
+import { BombFx, Layer, withAlpha, Motion, Scrim } from "@/lib/theme";
 import { useLandingReaction } from "@/components/table/useLandingReaction";
 import { useBombBeat } from "@/components/table/useBombBeat";
 import type { Rect } from "@/components/tableLayout";
@@ -41,10 +41,10 @@ import type { LandingSignal } from "@/components/table/useFlightClock";
 // ancestor view — a bug this codebase has already paid for twice, and one no
 // device access this session can re-verify a variant of. It animates a
 // plain `Animated.View`'s own `opacity`/`transform` instead, the shape
-// `Wave` already uses, with a static blurred `glow` (`makeShadow`)
-// on web for the outer halo; native draws it as one more circle.
+// `Wave` already uses, over one static radial fade on web;
+// native draws that as a stack of flat circles.
 // Native composites a blended layer through an offscreen pass on every frame it moves, and the flare grows to
-// seven times its size: it fades by opacity there instead, over the dark felt.
+// seven times its size there: it fades by opacity instead, over the dark felt.
 const NATIVE = Platform.OS !== "web";
 const SCREEN_BLEND: ViewStyle | null = NATIVE ? null : { mixBlendMode: "screen" };
 const FLARE_GLOW = "#FFC966";
@@ -62,6 +62,7 @@ const WAVE_STROKE = "rgba(255,236,180,.9)";
 interface GradientLayer {
   /** This layer's own diameter, as a fraction of the parent's `size`. */
   diameterFactor: number;
+  /** A colour, or on web a `radial-gradient` that dies away to nothing at the rim. */
   fill: string;
 }
 
@@ -80,7 +81,7 @@ function GradientLayers({ size, layers }: { size: number; layers: readonly Gradi
               left: (size - d) / 2,
               top: (size - d) / 2,
               borderRadius: d / 2,
-              backgroundColor: layer.fill,
+              ...(layer.fill.startsWith("radial-gradient") ? ({ backgroundImage: layer.fill } as ViewStyle) : { backgroundColor: layer.fill }),
             }}
           />
         );
@@ -107,20 +108,25 @@ const FLARE_LAYER_CORE_COLOR = "#FFFAE8";
 
 const FLARE_HALO_DIAMETER = 1;
 const FLARE_HALO_ALPHA = 0.07;
+const FLARE_BLOOM_DIAMETER = 1.4;
+const FLARE_BLOOM_CORE = `${withAlpha(FLARE_LAYER_CORE_COLOR, FLARE_LAYER_CORE_ALPHA)} 0%`;
+const FLARE_BLOOM_MID = `${withAlpha(FLARE_LAYER_MID_COLOR, 0.5)} 20%`;
+const FLARE_BLOOM_OUTER = `${withAlpha(FLARE_GLOW, 0.2)} 50%`;
 
-// Web paints the halo as a blurred shadow; a shadow scaled 7x is rasterised again every frame on native, so
-// there it is one more circle, drawn once and only ever scaled and faded with the rest.
-const FLARE_LAYERS: readonly GradientLayer[] = [
-  ...(NATIVE ? [{ diameterFactor: FLARE_HALO_DIAMETER, fill: withAlpha(FLARE_GLOW, FLARE_HALO_ALPHA) }] : []),
-  { diameterFactor: FLARE_LAYER_OUTER_DIAMETER, fill: withAlpha(FLARE_GLOW, FLARE_LAYER_OUTER_ALPHA) },
-  { diameterFactor: FLARE_LAYER_MID_DIAMETER, fill: withAlpha(FLARE_LAYER_MID_COLOR, FLARE_LAYER_MID_ALPHA) },
-  { diameterFactor: FLARE_LAYER_CORE_DIAMETER, fill: withAlpha(FLARE_LAYER_CORE_COLOR, FLARE_LAYER_CORE_ALPHA) },
-];
-
+const FLARE_LAYERS: readonly GradientLayer[] = NATIVE
+  ? [
+      { diameterFactor: FLARE_HALO_DIAMETER, fill: withAlpha(FLARE_GLOW, FLARE_HALO_ALPHA) },
+      { diameterFactor: FLARE_LAYER_OUTER_DIAMETER, fill: withAlpha(FLARE_GLOW, FLARE_LAYER_OUTER_ALPHA) },
+      { diameterFactor: FLARE_LAYER_MID_DIAMETER, fill: withAlpha(FLARE_LAYER_MID_COLOR, FLARE_LAYER_MID_ALPHA) },
+      { diameterFactor: FLARE_LAYER_CORE_DIAMETER, fill: withAlpha(FLARE_LAYER_CORE_COLOR, FLARE_LAYER_CORE_ALPHA) },
+    ]
+  : [{ diameterFactor: FLARE_BLOOM_DIAMETER, fill: `radial-gradient(closest-side, ${FLARE_BLOOM_CORE}, ${FLARE_BLOOM_MID}, ${FLARE_BLOOM_OUTER}, transparent)` }];
 
 // ─── Flare ──────────────────────────────────────────────────────────────────
 
 const FLARE_SIZE = 150;
+/** On web the fade ends about where the burst's clip does: grown past it, the light is cut along a straight edge. */
+const FLARE_GROWN = NATIVE ? 7 : 2;
 /** Brief, because the surprise is over the instant it lands. */
 const FLARE_MS = NATIVE ? Motion.nativeBurst.flare : 1500;
 const FLARE_EASING = Easing.bezier(0.12, 0.72, 0.28, 1);
@@ -154,7 +160,7 @@ function Flare({ landing, scale }: { landing: SharedValue<LandingSignal>; scale:
       withSequence(
         withTiming(0.9, { duration: FLARE_MS * 0.06, easing: e }),
         withTiming(1.05, { duration: FLARE_MS * 0.06, easing: e }),
-        withTiming(7, { duration: FLARE_MS * 0.88, easing: e })
+        withTiming(FLARE_GROWN, { duration: FLARE_MS * 0.88, easing: e })
       )
     );
   });
@@ -165,9 +171,6 @@ function Flare({ landing, scale }: { landing: SharedValue<LandingSignal>; scale:
   }));
 
   const size = FLARE_SIZE * scale;
-  // Static — a shadow outside `useAnimatedStyle` never touches the per-frame
-  // animated path the `animate-compositor-props` guard in eslint.guards.cjs checks.
-  const glow = NATIVE ? null : makeShadow(FLARE_GLOW, 0, 0, 1, size * 0.55, 10);
   return (
     <Animated.View
       pointerEvents="none"
@@ -175,7 +178,6 @@ function Flare({ landing, scale }: { landing: SharedValue<LandingSignal>; scale:
       style={[
         momentStyles.centered,
         { width: size, height: size, left: -size / 2, top: -size / 2, zIndex: FLARE_Z },
-        glow,
         SCREEN_BLEND,
         aStyle,
       ]}

@@ -164,7 +164,8 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
   return (
     <Animated.View
       testID="notification-banner"
-      style={[styles.container, { top: topOffset + TOP_GAP, pointerEvents: notification ? "box-none" as const : "none" as const }, animStyle]}
+      pointerEvents={notification ? "box-none" : "none"}
+      style={[styles.container, { top: topOffset + TOP_GAP }, animStyle]}
       // Height only. `onLayout` is a ResizeObserver on web, which reports a
       // change of size and not one of position, so the `y` it carries is
       // whatever `topOffset` was when the box was last resized — stale from

@@ -26,6 +26,7 @@ const REFUSALS = {
   GAME_ALREADY_STARTED: "verdict",
   ROOM_FULL: "verdict",
   SEAT_HELD: "verdict",
+  SEATED_ELSEWHERE: "verdict",
 } as const satisfies Record<string, "transient" | "repeatable" | "verdict">;
 
 export type RefusalKind = (typeof REFUSALS)[keyof typeof REFUSALS];

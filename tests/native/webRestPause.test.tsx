@@ -21,7 +21,7 @@ const frames = (n: number) => act(async () => void jest.advanceTimersByTime(n * 
 const SECOND = Math.round(1000 / FRAME_MS);
 
 const held: { rig?: LampRig } = {};
-/** `endB` false is the fallback felt, or an end B given up: the rig steps the sway itself and never holds. */
+/** `endB` false is a felt whose Skia is still loading, or an end B given up: the rig steps the sway itself and never holds. */
 function Table({ pool = TABLE_CENTRE, endB = true }: { pool?: Pool; endB?: boolean } = {}) {
   const rig = useLampRig({ pool, deal: undefined, width: 874, height: 402, landing: useSharedValue(NO_LANDING) });
   useEffect(() => {
