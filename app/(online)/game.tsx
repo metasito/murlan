@@ -2,10 +2,10 @@
 //
 // Everything visual lives in components/GameTable.tsx. What is left here is
 // exactly what is true online and nowhere else: server acknowledgement of a
-// play, reactions, the end-of-match board's rematch vote, and the connection-loss
+// play, reactions and phrases, the end-of-match board's rematch vote, and the connection-loss
 // states (reconnect notice, a player leaving, a failed rejoin).
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { useSeatBackGuard } from "@/context/useSeatBackGuard";
 import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
@@ -34,9 +34,10 @@ import {
   ReactionTrigger,
 } from "@/components/ReactionLayer";
 import { MenuButton } from "@/components/MenuButton";
-import { Colors, FontSize, Reading, Spacing, Type, Layer } from "@/lib/theme";
+import { Colors, FontSize, Spacing, Type, Layer } from "@/lib/theme";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
+import { useBlockedIds } from "@/lib/queries";
 import { useCatchUp } from "@/lib/useOwnLink";
 
 /**
@@ -58,6 +59,7 @@ export default function OnlineGameScreen() {
     playCards,
     pass,
     sendReaction,
+    sendPhrase,
     disconnectedSeats,
     autoPassed,
     leftTable,
@@ -90,21 +92,13 @@ export default function OnlineGameScreen() {
   const { exchangeAnnouncing, exchangeAnnounceData, giveExchangeCard, acknowledgeExchange } =
     useOnlineExchange();
 
-  const [showReactions, setShowReactions] = useState(false);
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
 
-  const reactionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const blocked = useBlockedIds();
   const catchUp = useCatchUp(ownLink, gameState);
   const error = useServerError("table");
 
   // Every hook must run unconditionally, before the `if (!gameState)` guard below.
-
-  useEffect(
-    () => () => {
-      if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
-    },
-    []
-  );
 
   // Another player abandoned the table — there is no match left to play, so
   // this one has no way out but the acknowledgement.
@@ -177,17 +171,6 @@ export default function OnlineGameScreen() {
 
   const myUserId = user?.id ?? "";
   const hasVotedToEndMatch = endMatchVoteState?.votes.includes(myUserId) ?? false;
-
-  const toggleReactionPanel = () => {
-    setShowReactions((v) => !v);
-    if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
-    if (!showReactions) {
-      reactionTimerRef.current = setTimeout(
-        () => setShowReactions(false),
-        Reading.notice
-      );
-    }
-  };
 
   const viewerSeat = isSpectator ? 0 : mySeatIndex;
   const roundOnTable = gameState.roundOver && placementPointsCurrent && !matchState.over;
@@ -262,7 +245,7 @@ export default function OnlineGameScreen() {
         data: exchangeAnnounceData,
         onDismiss: acknowledgeExchange,
       }}
-      railExtra={isSpectator ? undefined : (size) => <ReactionTrigger onPress={toggleReactionPanel} size={size} />}
+      railExtra={isSpectator ? undefined : (size, tray) => <ReactionTrigger tray={tray} size={size} />}
       error={error}
       ownLink={ownLink}
       catchUp={catchUp}
@@ -309,7 +292,7 @@ export default function OnlineGameScreen() {
             }
           : null
       }
-      overlays={(veiled, { rail }) => (
+      overlays={(veiled, layout, stage, tray) => (
         <>
           {/* A <Modal> renders above the settings sheet rather than behind it,
               so the veil would take away the confirmation the sheet just
@@ -324,17 +307,28 @@ export default function OnlineGameScreen() {
             pointerEvents="box-none"
             {...veiled}
           >
-              <FloatingReactions viewerSeat={viewerSeat} playerCount={gameState.players.length} />
+            <FloatingReactions
+              blocked={blocked}
+              viewerSeat={viewerSeat}
+              playerCount={gameState.players.length}
+              watching={isSpectator}
+              layout={layout}
+              stage={stage}
+            />
 
-            {showReactions && (
+            {tray.open && (
               <ReactionPanel
-                left={rail.width + Spacing.sm}
+                left={layout.rail.width + Spacing.sm}
                 bottom={insets.bottom + Spacing.sm}
                 onSelect={(emoji) => {
                   uiFeedback("light");
                   sendReaction(emoji);
                 }}
-                onClose={() => setShowReactions(false)}
+                onSay={(phrase) => {
+                  uiFeedback("light");
+                  sendPhrase(phrase);
+                }}
+                onClose={tray.close}
               />
             )}
           </View>

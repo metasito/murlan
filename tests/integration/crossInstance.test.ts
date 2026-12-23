@@ -427,6 +427,30 @@ describe("broadcasts cross server instances", {
     assert.equal(after[0] - before[0], 0, "a recipient on the owning instance was reached through an inbox");
   });
 
+  test("a phrase is heard once on both instances, whichever one its speaker is on", async () => {
+    await openTable();
+    const dealt = waitFor(bSocket, "game:state", 15_000);
+    aSocket.emit("room:start", {});
+    assert.ok(await dealt, "the game never started");
+    await settled(bSocket);
+    await settled(aSocket);
+    const ids = await Promise.all([userIdOf(aCookie), userIdOf(bCookie)]);
+    const [aInstance, bInstance] = await Promise.all(ids.map(instanceOf));
+    assert.notEqual(aInstance, bInstance, "the two players are not on two instances");
+
+    const heard: { by: string; phrase: string; userId: string }[] = [];
+    aSocket.on("game:phrase", ({ phrase, userId }) => heard.push({ by: "a", phrase, userId }));
+    bSocket.on("game:phrase", ({ phrase, userId }) => heard.push({ by: "b", phrase, userId }));
+    for (const [from, phrase, userId] of [[aSocket, "wellPlayed", ids[0]], [bSocket, "thanks", ids[1]]] as const) {
+      heard.length = 0;
+      const both = [waitFor(aSocket, "game:phrase"), waitFor(bSocket, "game:phrase")];
+      assert.equal((await intent(from, "game:phrase", { phrase })).ok, true, `${phrase} was refused`);
+      assert.ok((await Promise.all(both)).every(Boolean), `${phrase} did not reach both instances`);
+      await Promise.all([settled(aSocket), settled(bSocket)]);
+      assert.deepEqual(heard.sort((x, y) => x.by.localeCompare(y.by)), [{ by: "a", phrase, userId }, { by: "b", phrase, userId }]);
+    }
+  });
+
   test("a friend with no presence entry costs no message", async () => {
     const offlineName = uniqueUsername("xo");
     const offlineCookie = await register(PORTS[0], offlineName);

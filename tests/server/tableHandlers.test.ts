@@ -70,7 +70,7 @@ const between = () => round({ roundOver: true, finishingOrder: ["p0", "p1", "p2"
 describe("an action for a room with no live game", () => {
   test("is refused, whatever the kind", async () => {
     const { rt, sent } = recordingRuntime();
-    for (const kind of ["reaction", "rejoin", "spectate", "unspectate", "seatLost", "resume", "vacate"]) {
+    for (const kind of ["reaction", "phrase", "rejoin", "spectate", "unspectate", "seatLost", "resume", "vacate"]) {
       assert.deepEqual(
         await applyTableAction(rt, act({ kind, userId: "ana", emoji: "x" })),
         { ok: false, code: "NO_LIVE_GAME" },
@@ -87,7 +87,7 @@ describe("a reaction", () => {
     live();
     assert.deepEqual(await applyTableAction(rt, act({ kind: "reaction", userId: "besi", emoji: "👍" })), { ok: true });
     assert.deepEqual(sent.map((e) => [e.to, e.event, e.payload]), [
-      [{ room: ROOM }, "game:reaction", { emoji: "👍", fromSeat: 1, username: "Besi" }],
+      [{ room: ROOM }, "game:reaction", { emoji: "👍", fromSeat: 1, userId: "besi", username: "Besi" }],
     ]);
   });
 
@@ -98,6 +98,26 @@ describe("a reaction", () => {
       ok: false,
       code: "NOT_SEATED",
     });
+    assert.deepEqual(sent, []);
+  });
+});
+
+describe("a phrase", () => {
+  test("reaches the room as its key, from the seat it was sent from, on an event of its own", async () => {
+    const { rt, sent } = recordingRuntime();
+    live();
+    assert.deepEqual(await applyTableAction(rt, act({ kind: "phrase", userId: "besi", phrase: "wellPlayed" })), { ok: true });
+    assert.deepEqual(sent.map((e) => [e.to, e.event, e.payload]), [
+      [{ room: ROOM }, "game:phrase", { phrase: "wellPlayed", fromSeat: 1, userId: "besi", username: "Besi" }],
+    ]);
+  });
+
+  test("from a watcher or a stranger is refused and sent to nobody", async () => {
+    const { rt, sent } = recordingRuntime();
+    live({ spectators: new Set(["guest"]) });
+    for (const userId of ["guest", "stranger"]) {
+      assert.deepEqual(await applyTableAction(rt, act({ kind: "phrase", userId, phrase: "wellPlayed" })), { ok: false, code: "NOT_SEATED" }, userId);
+    }
     assert.deepEqual(sent, []);
   });
 });

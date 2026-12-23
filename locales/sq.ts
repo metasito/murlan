@@ -321,7 +321,7 @@ export const sq: Record<keyof typeof en, string> = {
   "notifications.gameInviteBody": "Dhoma {{code}} – prek për t'u bashkuar",
 
   // -------------------------------------------------------- reactionLayer.*
-  "reactionLayer.triggerA11yLabel": "Dërgo një reagim",
+  "reactionLayer.triggerA11yLabel": "Dërgo një emoji ose një frazë",
   "reactionLayer.emojiA11yLabel": "Reagim: {{emoji}}",
   "reactionLayer.emoji.laugh": "e qeshur",
   "reactionLayer.emoji.fire": "zjarr",
@@ -331,6 +331,15 @@ export const sq: Record<keyof typeof en, string> = {
   "reactionLayer.emoji.clown": "klloun",
   "reactionLayer.emoji.bomb": "bombë",
   "reactionLayer.emoji.crown": "kurorë",
+  "reactionLayer.phrase.hello": "Ç'kemi!",
+  "reactionLayer.phrase.goodLuck": "Fat të mbarë!",
+  "reactionLayer.phrase.wellPlayed": "Të lumtë dora!",
+  "reactionLayer.phrase.thanks": "Faleminderit!",
+  "reactionLayer.phrase.letsPlay": "Hajde të luajmë!",
+  "reactionLayer.phrase.oneMoment": "Një moment!",
+  "reactionLayer.phrase.goodGame": "Lojë e bukur!",
+  "reactionLayer.phrase.oneMore": "Edhe një ndeshje?",
+  "reactionLayer.phraseSpoken": "{{name}}: {{phrase}}",
 
   // ----------------------------------------------------------------- exchange.*
   "exchange.chipTitle": "Shkëmbim",
