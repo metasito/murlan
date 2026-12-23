@@ -146,38 +146,42 @@ describe("ladder and replay writes", { skip: hasDatabase() ? false : skipMessage
       }
     }
 
-    test("a quick match between strangers moves both, one by what it moves the other", async () => {
-      const { over, ratings, deltas, played } = await playTwo("lad", "room:quickmatch");
-      assert.equal(ratings.length, 2);
-      for (const row of ratings) {
-        assert.equal(row.season, seasonKey(new Date()), "the row lands in the month it was played");
-        assert.equal(row.rounds, 1);
-        assert.notEqual(row.rating, START_RATING, "a finished round must actually move the rating");
-        assert.deepEqual(
-          over.ratingsAfter[row.user_id],
-          { rating: row.rating, rounds: row.rounds },
-          "game:over announces the standing the ladder then writes"
-        );
-      }
-      // Both accounts are new, so they share a K, under which lib/game/rating.ts conserves exactly.
-      assert.equal(ratings.reduce((sum, r) => sum + r.rating - START_RATING, 0), 0);
-      assert.equal(deltas.reduce((sum, d) => sum! + d!, 0), 0);
+    async function movesNothing(...round: Parameters<typeof playTwo>) {
+      const { over, ratings, deltas, played } = await playTwo(...round);
+      assert.deepEqual(ratings, []);
+      assert.deepEqual([over.ratingDeltas, over.ratingsAfter], [{}, {}]);
+      assert.equal(over.recorded, true);
+      assert.deepEqual(deltas, [null, null]);
       assert.equal(played, 2);
-    });
+    }
 
-    for (const [name, prefix, openedBy, opts] of [
-      ["a room somebody opened", "host", "room:create", {}],
-      ["a quick match two friends met in", "pals", "room:quickmatch", { friends: true }],
-    ] as const) {
-      test(`${name} moves no rating, and keeps its history and statistics`, async () => {
-        const { over, ratings, deltas, played } = await playTwo(prefix, openedBy, opts);
-        assert.deepEqual(ratings, []);
-        assert.deepEqual([over.ratingDeltas, over.ratingsAfter], [{}, {}]);
-        assert.equal(over.recorded, true);
-        assert.deepEqual(deltas, [null, null]);
+    test("a room somebody opened moves no rating, and keeps its history and statistics", () =>
+      movesNothing("host", "room:create"));
+
+    // In turn: two at once ask for the same table, and matchmaking seats one's player at the other's.
+    describe("a quick match", { concurrency: false }, () => {
+      test("between strangers moves both, one by what it moves the other", async () => {
+        const { over, ratings, deltas, played } = await playTwo("lad", "room:quickmatch");
+        assert.equal(ratings.length, 2);
+        for (const row of ratings) {
+          assert.equal(row.season, seasonKey(new Date()), "the row lands in the month it was played");
+          assert.equal(row.rounds, 1);
+          assert.notEqual(row.rating, START_RATING, "a finished round must actually move the rating");
+          assert.deepEqual(
+            over.ratingsAfter[row.user_id],
+            { rating: row.rating, rounds: row.rounds },
+            "game:over announces the standing the ladder then writes"
+          );
+        }
+        // Both accounts are new, so they share a K, under which lib/game/rating.ts conserves exactly.
+        assert.equal(ratings.reduce((sum, r) => sum + r.rating - START_RATING, 0), 0);
+        assert.equal(deltas.reduce((sum, d) => sum! + d!, 0), 0);
         assert.equal(played, 2);
       });
-    }
+
+      test("two friends met in moves no rating, and keeps its history and statistics", () =>
+        movesNothing("pals", "room:quickmatch", { friends: true }));
+    });
 
     /**
      * The cheapest exploit there once was: watch your hand, and when it is

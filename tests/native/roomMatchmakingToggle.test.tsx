@@ -239,10 +239,11 @@ describe('the room screen note about an unrecorded table', () => {
 });
 
 describe('whether the room counts for the ranking', () => {
-  const RANKED = /· ranked$/;
-  const NOT_RANKED = /· not ranked$/;
+  const mode = locale['term.mode.freeForAll'];
+  const RANKED = locale['room.rankedFormat'].replace('{{mode}}', mode);
+  const NOT_RANKED = locale['room.unrankedFormat'].replace('{{mode}}', mode);
   const says = (view: Awaited<ReturnType<typeof renderRoom>>) =>
-    view.queryByText(RANKED) ? 'ranked' : view.queryByText(NOT_RANKED) ? 'not ranked' : 'nothing';
+    view.queryByText(RANKED) ? 'ranked' : view.queryByText(NOT_RANKED) ? 'not ranked' : view.queryByText(mode) ? 'nothing' : 'no format';
   const saysRanked = async (overrides: Parameters<typeof room>[0]) => {
     const view = await renderRoom();
     await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', ...overrides }));
@@ -258,7 +259,6 @@ describe('whether the room counts for the ranking', () => {
   ] as const)('a room that %s', async (_name, overrides, expected) => {
     const view = await saysRanked({ ...overrides, rankedFor: 'rankedFor' in overrides ? [...overrides.rankedFor] : undefined });
     expect(says(view)).toBe(expected);
-    expect(view.getByText(new RegExp(`^${locale['term.mode.freeForAll']}`))).toBeTruthy();
     await view.unmount();
   });
 
