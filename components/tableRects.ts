@@ -4,9 +4,9 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { BACK_SCALE, CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "./cardFaceModel.ts";
+import { CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "./cardFaceModel.ts";
 import { pileSlots } from "./flightPose.ts";
-import { fanCorners, fanPoint, seatLabelRise } from "./fanGeometry.ts";
+import { fanCorners, seatLabelRise } from "./fanGeometry.ts";
 import { layoutHandRow } from "./handLayout.ts";
 import { CHIP_H, drawnDisc, SEAT_LABEL_ALIGN, SEAT_NAME_LINE, seatAnchor, seatLabelLeft, seatBadgeSlot, seatLabelW, seatNameRise, seatNameSet } from "./seatLayout.ts";
 import type { OpponentSide } from "./seatLayout.ts";
@@ -156,8 +156,7 @@ export function tableRects(input: {
   const fan = (dir: OpponentSide): Card[] => {
     const count = state.seats[dir]?.cards ?? 0;
     if (count === 0) return [];
-    const at = fanPoint(layout.seatPoint(dir), dir, scale, count);
-    return fanCorners({ x: anchors.pile.x + at.x, y: anchors.pile.y + at.y }, dir, count, scale * BACK_SCALE);
+    return fanCorners(layout.seatPoint(dir), dir, count, scale).map((card) => card.map(([x, y]): [number, number] => [anchors.pile.x + x, anchors.pile.y + y]));
   };
   const fans = { top: fan("top"), left: fan("left"), right: fan("right") };
   const { face, ...nameSet } = seatNameSet(scale);

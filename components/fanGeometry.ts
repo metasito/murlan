@@ -1,109 +1,230 @@
-// A seat's fan of backs: its shape, and where it sits beside the seat's ring.
+// A seat's hand of backs, held like a real fan: pinched at one grip at its foot, opening at the top,
+// tilted back, curled round and lit by the lamp. Every number here is the owner's mockup's (#2192).
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { CARD_BACK_H, CARD_BACK_W, BACK_SCALE } from "./cardFaceModel.ts";
-import { arcBounds, solveArc, SEAT_ARC } from "./tableArc.ts";
-import { drawnDisc, FAN_DRAWN_CARDS, seatGap, type OpponentSide } from "./seatLayout.ts";
+import { drawnDisc, type OpponentSide } from "./seatLayout.ts";
 
-/** A quarter turn per side, so one construction serves all three seats. */
+/** The mockup's "Copy settings" object, its keys and meaning unchanged. */
+export interface FanSettings {
+  v: 3;
+  cards: number;
+  rotateX: number;
+  rotateY: number;
+  rotateZ: number;
+  spread: number;
+  wrap: number;
+  distance: number;
+  cardH: number;
+  arc: number;
+  perspective: number;
+  stagger: boolean;
+  seatCam: boolean;
+  mirror: boolean;
+  shadow: boolean;
+  light: boolean;
+  back: string;
+  shape: "game" | "poker";
+}
+
+/**
+ * The owner's fan, pasted from the mockup's "Copy settings" box: a new set from the owner replaces
+ * this object and nothing else. `cards`, `stagger` and `back` set the mockup's demo table only: a seat
+ * draws its real count, in the back its player chose.
+ */
+export const FAN: FanSettings = {"v":3,"cards":13,"rotateX":61,"rotateY":0,"rotateZ":0,"spread":66,"wrap":-40,"distance":50,"cardH":48,"arc":30,"perspective":570,"stagger":true,"seatCam":true,"mirror":true,"shadow":true,"light":true,"back":"zaffiro","shape":"game"};
+
+// The mockup's own table, in its points (a scale-1 table's): where the camera and the grip are measured from.
+const PILE = { x: 422, y: 176 };
+const RING: Record<OpponentSide, { x: number; y: number }> = { top: { x: 422, y: 64 }, left: { x: 112, y: 168 }, right: { x: 732, y: 168 } };
+const SHAPES = { game: 27 / 48, poker: 0.71 };
+/** Where the hand pinches the cards, as a share of a card's height up from its foot. */
+const GRIP = 0.13;
+/** The count a full hand opens to `spread` at, and how far past its share of it a short hand's cards may open. */
+const FULL = 13;
+const OPEN = 1.5;
+
+/** A quarter turn per side, so one hand serves all three seats; left and right are mirrored by `FAN.mirror`. */
 export const FAN_TURN: Record<OpponentSide, number> = { top: 0, left: -90, right: 90 };
 
-/**
- * How far the fan leans away from the viewer, in its own frame — so a side
- * player leans sideways from the same line of code as the top player leaning
- * back. The perspective is what turns the lean into depth rather than a squash.
- */
-export const FAN_LEAN_DEG = -17;
-export const FAN_PERSPECTIVE = 560;
+type Vec3 = [number, number, number];
+const norm = (v: Vec3): Vec3 => {
+  const l = Math.hypot(...v);
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+/** The lamp above the pile and its half-vector to a camera overhead, in a seat's own frame. */
+const LAMP = norm([0, 0.55, 1]);
+const HALF = norm([0, 0.55, 2]);
 
-/** How many backs a `CardFan` draws: the count leaves at the throw (ADR-0008), and never more than `cap`. */
-export function fanCounts(count: number, cap: number): number {
-  return Math.min(count, cap);
+// ─── 4×4 matrices, column-major as CSS `matrix3d` and React Native's `matrix` ──
+
+type M4 = number[];
+const rad = (d: number) => (d * Math.PI) / 180;
+const IDENTITY: M4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+function mul(a: M4, b: M4): M4 {
+  const out = new Array<number>(16);
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 4; r++) out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+  return out;
+}
+const chain = (...ms: M4[]): M4 => ms.reduce(mul, IDENTITY);
+const translate = (x: number, y: number, z = 0): M4 => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+const perspective = (d: number): M4 => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1 / d, 0, 0, 0, 1];
+function rotateX(deg: number): M4 {
+  const [c, s] = [Math.cos(rad(deg)), Math.sin(rad(deg))];
+  return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1];
+}
+function rotateY(deg: number): M4 {
+  const [c, s] = [Math.cos(rad(deg)), Math.sin(rad(deg))];
+  return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1];
+}
+function rotateZ(deg: number): M4 {
+  const [c, s] = [Math.cos(rad(deg)), Math.sin(rad(deg))];
+  return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+}
+function project(m: M4, x: number, y: number): [number, number] {
+  const w = m[3] * x + m[7] * y + m[15];
+  return [(m[0] * x + m[4] * y + m[12]) / w, (m[1] * x + m[5] * y + m[13]) / w];
+}
+
+// ─── The hand ─────────────────────────────────────────────────────────────────
+
+/** The angle between neighbours: a short hand opens wider per card, never past `OPEN` times its share of a full hand. */
+function cardStep(n: number): number {
+  return n < 2 ? 0 : Math.min((FAN.spread / (FULL - 1)) * OPEN, FAN.spread / (n - 1));
+}
+
+/** Toward the pile from a seat's ring on the mockup's table: the line its grip stands out along, and how far the pile is. */
+function towardPile(side: OpponentSide): { x: number; y: number; to: number } {
+  const r = RING[side];
+  const [dx, dy] = [PILE.x - r.x, PILE.y - r.y];
+  const to = Math.hypot(dx, dy);
+  return { x: dx / to, y: dy / to, to };
+}
+
+/** The lamp on one back: how dark it falls, its highlight's strength, the highlight's angle (deg) and where across the back it crosses (%). */
+export interface BackLight {
+  dark: number;
+  spec: number;
+  angle: number;
+  at: number;
+}
+
+/** One back as drawn, in paint order: `matrix` turns its `w` × `h` box about `origin`, its grip, which stands on the hand's grip. */
+export interface HeldBack {
+  w: number;
+  h: number;
+  origin: { x: number; y: number };
+  matrix: number[];
+  /** Its four corners as the page draws them, from the hand's grip, clockwise from the top left. */
+  corners: [number, number][];
+  light: BackLight | null;
+}
+
+export interface HeldFan {
+  /** From the seat's ring centre to the hand's grip. */
+  grip: { x: number; y: number };
+  backs: HeldBack[];
+  /** The right seat's hand is the left's in a mirror: its edge light and cast fall the other way. */
+  mirrored: boolean;
+  /** The shadow under the grip, an ellipse this wide and tall; null where `FAN.shadow` is off. */
+  contact: { w: number; h: number } | null;
 }
 
 /**
- * A seat's own fan of `count` backs at `backScale` — the one solve `CardFan`
- * (components/table/seats.tsx) performs for its wrapper box, and that
- * `drawnFanBounds` performs for the bands, so none can disagree with what the fan actually draws.
+ * A seat's hand of `count` backs at the table's `scale`. Each back carries its whole chain, the
+ * camera, the hand's hold and its own place in the hand, because React Native has no `preserve-3d`:
+ * a back is a flat view with one 3D transform, and backs are painted in the hand's own order.
  */
-export function seatFanArc(count: number, backScale: number) {
-  const backW = CARD_BACK_W(backScale);
-  const backH = CARD_BACK_H(backScale);
-  const { cards, box } = solveArc(count, {
-    budget: SEAT_ARC,
-    cardW: backW,
-    cardH: backH,
-    scale: backScale,
-    room: Infinity,
-    flip: true,
+export function heldFan(side: OpponentSide, count: number, scale: number): HeldFan {
+  const mirrored = FAN.mirror && side === "right";
+  const sign = mirrored ? -1 : 1;
+  const way = towardPile(side);
+  const distance = FAN.distance * scale;
+  const h = FAN.cardH * scale;
+  const w = h * SHAPES[FAN.shape];
+  const g = h * GRIP;
+  const camera = ((FAN.seatCam ? towardPile("top").to : way.to) - FAN.distance) * scale;
+  const raise = (FAN.cardH * GRIP * Math.sin(rad(FAN.rotateX)) + 0.5) * scale;
+  const hold = chain(rotateX(-FAN.rotateX), rotateY(sign * FAN.rotateY), rotateZ(sign * FAN.rotateZ));
+  const view = chain(rotateZ(FAN_TURN[side]), translate(0, camera), perspective(FAN.perspective * scale), translate(0, -camera), translate(0, 0, raise), hold);
+  const n = Math.max(0, count);
+  const step = cardStep(n);
+  const half = ((n - 1) / 2) * step || 1;
+  const box: [number, number][] = [[-w / 2, -(h - g)], [w / 2, -(h - g)], [w / 2, g], [-w / 2, g]];
+  const backs = Array.from({ length: n }, (_, i): HeldBack => {
+    const t = (i - (n - 1) / 2) * step;
+    const phi = -FAN.wrap * (t / Math.max(half, step * 6));
+    const gx = FAN.arc * scale * Math.sin(rad(t));
+    const gy = FAN.arc * scale * (1 - Math.cos(rad(t)));
+    const gz = -Math.abs(gx) * Math.sin(rad(phi)) * Math.sign(t);
+    const turn = chain(rotateY(phi), rotateZ(t));
+    const matrix = chain(view, translate(gx, gy, gz), turn);
+    const depth = n < 2 ? 0 : (mirrored ? i : n - 1 - i) / (n - 1);
+    return { w, h, origin: { x: w / 2, y: h - g }, matrix, corners: box.map(([x, y]) => project(matrix, x, y)), light: FAN.light ? lit(mul(hold, turn), t, depth) : null };
   });
-  return { cards, box, bounds: arcBounds(cards, box, backW, backH) };
+  if (mirrored) backs.reverse();
+  return { grip: { x: way.x * distance, y: way.y * distance }, backs, mirrored, contact: FAN.shadow ? { w: w * 1.3, h: w * 0.7 } : null };
 }
+
+/** The mockup's lamp: shaded by the angle the back faces, one highlight across the hand set in the seat's frame. */
+function lit(turned: M4, t: number, depth: number): BackLight {
+  const n: Vec3 = [turned[8], turned[9], turned[10]];
+  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const diffuse = Math.max(0, dot(n, LAMP));
+  const spec = Math.max(0, dot(n, HALF)) ** 12;
+  return { dark: 0.2 * (1 - diffuse) + 0.1 * depth, spec: 0.1 + 0.4 * spec, angle: 115 - t, at: 46 + 60 * n[0] };
+}
+
+/** Each back's four corners as the page draws them, from the pile, for a seat whose ring stands at `ring` from it. */
+export function fanCorners(ring: { dx: number; dy: number }, side: OpponentSide, count: number, scale: number): [number, number][][] {
+  const fan = heldFan(side, count, scale);
+  const [x, y] = [ring.dx + fan.grip.x, ring.dy + fan.grip.y];
+  return fan.backs.map((back) => back.corners.map(([cx, cy]): [number, number] => [x + cx, y + cy]));
+}
+
+/** The middle of what a seat's hand draws, from the pile: where a card it plays or gives leaves from. */
+export function fanPoint(ring: { dx: number; dy: number }, dir: OpponentSide, scale: number, count: number): { x: number; y: number; rot: number } {
+  const all = fanCorners(ring, dir, Math.max(1, count), scale).flat();
+  const xs = all.map(([x]) => x);
+  const ys = all.map(([, y]) => y);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, rot: FAN_TURN[dir] };
+}
+
+export interface FanBounds {
+  topReach: number;
+  topW: number;
+  sideH: number;
+  sideReach: number;
+}
+const known = new Map<number, FanBounds>();
+const CURVE = 133;
 
 /**
- * The top fan's height and width, a side fan's vertical extent, and how far a side fan reaches inboard of its
- * ring's centre, each at its drawn cap.
+ * The most any count's hand takes, from its ring's centre: how far the top hand reaches toward the
+ * pile and how wide it is, a side hand's height about its ring and how far it reaches inboard. From
+ * `FULL` cards on, a hand only draws more points of one curve, which `CURVE` backs sample to within
+ * a hundredth of a point.
  */
-export function drawnFanBounds(scale: number): { topH: number; topW: number; sideH: number; sideReach: number } {
-  const backScale = scale * BACK_SCALE;
-  const count = FAN_DRAWN_CARDS.left;
-  const at = fanPoint({ dx: 0, dy: 0 }, "left", scale, count);
-  return {
-    topH: seatFanArc(FAN_DRAWN_CARDS.top, backScale).bounds.h,
-    topW: seatFanArc(FAN_DRAWN_CARDS.top, backScale).bounds.w,
-    sideH: seatFanArc(Math.max(FAN_DRAWN_CARDS.left, FAN_DRAWN_CARDS.right), backScale).bounds.w,
-    sideReach: Math.max(...fanCorners(at, "left", count, backScale).flat().map(([x]) => x)),
+export function drawnFanBounds(scale: number): FanBounds {
+  const cached = known.get(scale);
+  if (cached) return cached;
+  const counts = [...Array.from({ length: FULL }, (_, i) => i + 1), CURVE];
+  const at = (side: OpponentSide) => counts.flatMap((n) => fanCorners({ dx: 0, dy: 0 }, side, n, scale).flat());
+  const top = at("top");
+  const left = at("left");
+  const out = {
+    topReach: Math.max(...top.map(([, y]) => y)),
+    topW: Math.max(...top.map(([x]) => x)) - Math.min(...top.map(([x]) => x)),
+    sideH: 2 * Math.max(...left.map(([, y]) => Math.abs(y))),
+    sideReach: Math.max(...left.map(([x]) => x)),
   };
+  known.set(scale, out);
+  return out;
 }
 
-/** How far a side seat's fan stands above its ring's top, which its name and badges must clear; the top seat's fan hangs below. */
+/** How far a side seat's hand stands above its ring's top, which its name and badges must clear; the top seat's hand hangs below. */
 export function seatLabelRise(side: OpponentSide, scale: number): number {
   return side === "top" ? 0 : Math.max(0, (drawnFanBounds(scale).sideH - drawnDisc(scale)) / 2);
-}
-
-/** The fan's centre, from the pile, given its ring's (`seatPoint`), and the angle it is drawn at. */
-export function fanPoint(
-  ring: { dx: number; dy: number },
-  dir: OpponentSide,
-  scale: number,
-  count: number
-): { x: number; y: number; rot: number } {
-  const drawn = fanCounts(count, FAN_DRAWN_CARDS[dir]);
-  const across = drawn > 0 ? seatFanArc(drawn, scale * BACK_SCALE).bounds.h : 0;
-  const along = drawnDisc(scale) / 2 + seatGap(scale) + across / 2;
-  if (dir === "top") return { x: ring.dx, y: ring.dy + along, rot: FAN_TURN.top };
-  return { x: ring.dx + (dir === "left" ? along : -along), y: ring.dy, rot: FAN_TURN[dir] };
-}
-
-/**
- * `CardFan`'s box turned and leaned about the fan's middle under its perspective: each back's middle
- * in that box, measured from the middle, and `project`, which takes such a point to where the page
- * draws it from the fan's centre, with `f` its foreshortening there.
- */
-export function fanProjection(side: OpponentSide, count: number, backScale: number, leanDeg = FAN_LEAN_DEG, perspective = FAN_PERSPECTIVE) {
-  const { cards, box, bounds } = seatFanArc(fanCounts(count, FAN_DRAWN_CARDS[side]), backScale);
-  const w = CARD_BACK_W(backScale);
-  const h = CARD_BACK_H(backScale);
-  const lean = (leanDeg * Math.PI) / 180;
-  const turn = (FAN_TURN[side] * Math.PI) / 180;
-  const depth = perspective * backScale;
-  const project = (qx: number, qy: number) => {
-    const f = depth / (depth - qy * Math.sin(lean));
-    const y = qy * Math.cos(lean);
-    return { x: (qx * Math.cos(turn) - y * Math.sin(turn)) * f, y: (qx * Math.sin(turn) + y * Math.cos(turn)) * f, f };
-  };
-  return { w, h, lean, cards: cards.map((at) => ({ x: box.w / 2 + at.x + w / 2 - bounds.cx, y: at.y + h / 2 - bounds.cy, rot: at.rot })), project };
-}
-
-/** Each back's four corners as the page draws them, in the coordinates of `centre` (`fanPoint`'s). */
-export function fanCorners(centre: { x: number; y: number }, side: OpponentSide, count: number, backScale: number): [number, number][][] {
-  const { w, h, cards, project } = fanProjection(side, count, backScale);
-  return cards.map((at) => {
-    const r = (at.rot * Math.PI) / 180;
-    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]): [number, number] => {
-      const p = project(at.x + ((sx * w) / 2) * Math.cos(r) - ((sy * h) / 2) * Math.sin(r), at.y + ((sx * w) / 2) * Math.sin(r) + ((sy * h) / 2) * Math.cos(r));
-      return [centre.x + p.x, centre.y + p.y];
-    });
-  });
 }

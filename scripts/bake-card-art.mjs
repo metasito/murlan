@@ -183,7 +183,7 @@ function drawGlossSpot(canvas, w) {
   canvas.drawRect(CK.XYWHRect(0, 0, w, w), p);
 }
 
-// A back's foil glint as native draws it (`FoilGlint`, `FanGlossSlot`): the glint colour screened over the back's own pixels, through its foil.
+// A back's foil glint as native draws it (`FoilGlint`): the glint colour screened over the back's own pixels, through its foil.
 // Drawn plainly at an opacity, it is exactly that screen at that alpha, with no mask view or blend at draw time.
 function glint(spec) {
   return (w, h) => {

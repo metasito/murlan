@@ -3,22 +3,20 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { BACK_SCALE, CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize } from "../../components/cardFaceModel.ts";
+import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize } from "../../components/cardFaceModel.ts";
 import { chosenLift, layoutHandRow } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
-import { drawnFanBounds, fanPoint, seatFanArc } from "../../components/fanGeometry.ts";
+import { drawnFanBounds, fanCorners, fanPoint } from "../../components/fanGeometry.ts";
 import type { CardFrom } from "../../components/flightPose.ts";
 import { FAN_CARD_SCALE } from "../../components/impact.ts";
 import {
   arrangeOpponents,
   CHIP_H,
   drawnDisc,
-  FAN_DRAWN_CARDS,
   HAND_ZONE_GAP,
   HAND_ZONE_H,
   handVisibleH,
   SEAT_DISC,
-  seatGap,
   seatLabelH,
   type FlyDirection,
 } from "../../components/seatLayout.ts";
@@ -72,33 +70,28 @@ describe("anchors", () => {
     assert.equal(base.seatPoint("top").dy, 75.5 - pileY(base));
   });
 
-  test("the top band is the label, the ring, the gap and the fan at its drawn cap", () => {
-    const fanH = seatFanArc(FAN_DRAWN_CARDS.top, BACK_SCALE).bounds.h;
-    assert.equal(topBandHeight(1), seatLabelH(1) + SEAT_DISC + seatGap(1) + fanH);
+  test("the top band is the label, and the ring or the hand reaching past it toward the pile", () => {
+    assert.equal(topBandHeight(1), seatLabelH(1) + SEAT_DISC / 2 + Math.max(SEAT_DISC / 2, drawnFanBounds(1).topReach));
   });
 
   test("left/right: the side ring centres in its fixed slot at the top of the band", () => {
-    const fanW = seatFanArc(FAN_DRAWN_CARDS.left, BACK_SCALE).bounds.w;
-    assert.equal(sideSlotHeight(1), Math.max(SEAT_DISC, fanW));
+    assert.equal(sideSlotHeight(1), Math.max(SEAT_DISC, drawnFanBounds(1).sideH));
     const dy = midTop(base) + sideSlotHeight(1) / 2 - pileY(base);
     assert.ok(dy < 0, `a raised seat throws downward into the pile: ${dy}`);
     assert.equal(base.seatPoint("left").dy, dy);
     assert.equal(base.seatPoint("right").dy, dy);
   });
 
-  test("the bands hold every fan they draw", () => {
+  test("the bands hold every hand they draw, of any count", () => {
     for (const scale of [0.6, 1, 1.4, 2.1]) {
-      const backScale = scale * BACK_SCALE;
-      const fixedTop = topBandHeight(scale) - seatLabelH(scale) - SEAT_DISC * scale - seatGap(scale);
-      assert.ok(Math.abs(fixedTop - drawnFanBounds(scale).topH) < 1e-9, `scale ${scale}: the top band is not the cap's`);
-      for (let n = 1; n <= FAN_DRAWN_CARDS.top; n++) {
-        const h = seatFanArc(n, backScale).bounds.h;
-        assert.ok(h <= fixedTop + 1e-9, `scale ${scale}: ${n} top backs stand ${h} in a band of ${fixedTop}`);
-      }
-      for (const side of ["left", "right"] as const) {
-        for (let n = 1; n <= FAN_DRAWN_CARDS[side]; n++) {
-          const w = seatFanArc(n, backScale).bounds.w;
-          assert.ok(w <= sideSlotHeight(scale) + 1e-9, `scale ${scale}: ${n} ${side} backs span ${w} in a slot of ${sideSlotHeight(scale)}`);
+      const below = topBandHeight(scale) - seatLabelH(scale) - (SEAT_DISC * scale) / 2;
+      for (const n of [1, 2, 5, 9, 13, 20, 52]) {
+        const top = fanCorners({ dx: 0, dy: 0 }, "top", n, scale).flat();
+        const reach = Math.max(...top.map(([, y]) => y));
+        assert.ok(reach <= below + 0.01, `scale ${scale}: ${n} top backs reach ${reach} below the ring in a band of ${below}`);
+        for (const side of ["left", "right"] as const) {
+          const ys = fanCorners({ dx: 0, dy: 0 }, side, n, scale).flat().map(([, y]) => Math.abs(y));
+          assert.ok(2 * Math.max(...ys) <= sideSlotHeight(scale) + 0.01, `scale ${scale}: ${n} ${side} backs span ${2 * Math.max(...ys)} in a slot of ${sideSlotHeight(scale)}`);
         }
       }
     }
@@ -141,11 +134,10 @@ describe("anchors", () => {
     assert.notDeepEqual(base.seatPoint("left"), base.seatPoint("top"));
   });
 
-  test("SEAT_DISC and FAN_DRAWN_CARDS.top are the numbers a throw's origin is measured against", () => {
-    // Pinned so a change to either is a deliberate edit here too, not a
+  test("SEAT_DISC is the number a throw's origin is measured against", () => {
+    // Pinned so a change is a deliberate edit here too, not a
     // silent drift between the seat's own rendering and the throw's origin.
     assert.equal(SEAT_DISC, 33);
-    assert.equal(FAN_DRAWN_CARDS.top, 7);
   });
 
   // A copy of SEAT_DISC also holds the pinned value above, so that assertion

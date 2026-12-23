@@ -11,12 +11,11 @@ import { useGlossLight, useCardTable, type CardTable, type OwnedRects } from "./
 
 /**
  * A back's foil glint from its baked sprite (`GLINT_ART`): the sprite is the glint already screened over the back
- * through its foil, so drawn plainly at an opacity it is that blend, with no mask view and no blend mode. A back
- * in a fan has its glint drawn by the fan (`FanGlossSlot`).
+ * through its foil, so drawn plainly at an opacity it is that blend, with no mask view and no blend mode.
  */
 export function FoilGlint({ backKey, ...props }: GlossProps & { backKey: CardBackId }) {
   const table = useCardTable();
-  if (!table || !props.rectKey || !props.rects || props.tracked) return null;
+  if (!table || !props.rectKey || !props.rects) return null;
   return (
     <View testID="card-foil-glint" pointerEvents="none" style={StyleSheet.absoluteFill} {...a11yHidden()}>
       <Glint table={table} rectKey={props.rectKey} rects={props.rects} width={props.width} height={props.height} art={GLINT_ART[backKey]()} />

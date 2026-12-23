@@ -35,16 +35,16 @@ const options = ts.getParsedCommandLineOfConfigFile(path.join(root, "tsconfig.js
 })!.options;
 
 const PLANTED = `import type { Card } from "../../lib/game/gameEngine.ts";
-  import { drawnFanBounds, seatFanArc } from "../../components/fanGeometry.ts";
+  import { drawnFanBounds, heldFan } from "../../components/fanGeometry.ts";
   export function plantedN(scale: number, n: number) { return scale * n; }
   export function plantedCards(input: { scale: number; cards: number }) { return input.scale * input.cards; }
   export function plantedHand(input: { scale: number; hand: readonly Card[] }) { return input.scale; }
   export const plantedNested = (input: { at: { sideDisplayedCounts: { left: number } } }) => input.at;
   export function plantedMap(scale: number, counts: ReadonlyMap<string, number>) { return scale; }
-  export function plantedFan(scale: number) { return seatFanArc(3, scale).bounds.h; }
-  const viaHelper = (scale: number) => seatFanArc(2, scale).bounds.w;
+  export function plantedFan(scale: number) { return heldFan("top", 3, scale).grip.y; }
+  const viaHelper = (scale: number) => heldFan("left", 2, scale).grip.x;
   export function plantedViaHelper(scale: number) { return viaHelper(scale); }
-  export function plantedBand(scale: number) { return drawnFanBounds(scale).topH; }
+  export function plantedBand(scale: number) { return drawnFanBounds(scale).topReach; }
   export function plantedScale(scale: number) { return scale; }
   export function plantedGeneric<T>(scale: number, n: T) { return scale; }
   export function plantedBounded<T extends number>(scale: number, n: T) { return scale * n; }
@@ -201,7 +201,7 @@ function namesFrom(file: string, target: string): string[] {
 }
 
 test("the fan's shape sits above the seats, and the bands reach it only through drawnFanBounds", () => {
-  assert.ok(imports(PROBE, FAN, `import { seatFanArc } from "../../components/fanGeometry.ts";`), "the layering check is blind");
+  assert.ok(imports(PROBE, FAN, `import { heldFan } from "../../components/fanGeometry.ts";`), "the layering check is blind");
   assert.ok(imports(FAN, SEATS), "fanGeometry.ts no longer reads seatLayout.ts, so the direction this pins is gone");
   assert.equal(imports(SEATS, FAN), false, "seatLayout.ts imports fanGeometry.ts: the fan's shape is above the seats");
   assert.deepEqual(namesFrom(FRAME, FAN), ["drawnFanBounds"]);
@@ -217,8 +217,8 @@ test("a planted count is flagged wherever it hides, and a count-free place is no
     "seatLayoutProbe.ts:plantedHand": { where: ["input.hand"], fans: [] },
     "seatLayoutProbe.ts:plantedNested": { where: ["input.at.sideDisplayedCounts.left"], fans: [] },
     "seatLayoutProbe.ts:plantedMap": { where: ["counts[]"], fans: [] },
-    "seatLayoutProbe.ts:plantedFan": { where: ["seatFanArc(count)"], fans: ["seatFanArc"] },
-    "seatLayoutProbe.ts:plantedViaHelper": { where: ["seatFanArc(count)"], fans: ["seatFanArc"] },
+    "seatLayoutProbe.ts:plantedFan": { where: ["heldFan(count)"], fans: ["heldFan"] },
+    "seatLayoutProbe.ts:plantedViaHelper": { where: ["heldFan(count)"], fans: ["heldFan"] },
     "seatLayoutProbe.ts:plantedBand": { where: [], fans: ["drawnFanBounds"] },
     "seatLayoutProbe.ts:plantedScale": { where: [], fans: [] },
     "seatLayoutProbe.ts:plantedGeneric": { where: ["n"], fans: [] },
@@ -248,7 +248,7 @@ test("no seat, band or pile place takes a card count, or reaches the fan's shape
   const seen = [
     ...POSITIONS.map((name) => key(LAYOUT, name)),
     ...["topBandHeight", "sideSlotHeight", "computeTableFrame"].map((name) => key(FRAME, name)),
-    ...["seatGap", "seatDirection", "FAN_DRAWN_CARDS"].map((name) => key(SEATS, name)),
+    ...["seatGap", "seatDirection"].map((name) => key(SEATS, name)),
   ];
   for (const name of seen) assert.ok(found.has(name), `${name} is no longer seen, so this scan checks less than it did`);
   assert.ok(found.get(key(LAYOUT, "tableLayout"))!.fans.includes("drawnFanBounds"), "the scan no longer follows a place into the fan");

@@ -236,7 +236,7 @@ interface TypeCount {
 }
 
 /** Types a played four-seat table always draws: a census that finds none of one has gone blind. */
-const ROUND_TYPES = ["card-box", "card-box-back", "card-gloss", "card-gloss@fan", "air-mote"] as const;
+const ROUND_TYPES = ["card-box", "card-box-back", "card-gloss", "seat-back", "air-mote"] as const;
 
 /** One count of the document by type, run in the page. */
 const CENSUS = (): { ms: number; types: Record<string, TypeCount> } => {
@@ -318,7 +318,7 @@ async function sampleCensus(
  * (docs/WEB-PERF.md § What a round's time is spent on, with the design's untested biases).
  */
 const HIDEABLE = {
-  fanGloss: '[data-testid="card-gloss"]:not([data-testid^="card-box"] *)',
+  fans: '[data-testid="seat-back"]',
   cardGloss: '[data-testid^="card-box"] [data-testid="card-gloss"]',
   motes: '[data-testid="air-mote"]',
   /** Hides nothing: what the alternation reads with no suspect in it. */

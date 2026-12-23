@@ -24,7 +24,7 @@ export interface CardTable {
   glossLight: SharedValue<GlossLight>;
   /** The lamp's pose without its sway, which an opponent's back reads where there are no `tracks` (`glossLightFor`). */
   stillLight: SharedValue<GlossLight>;
-  /** On web, what the fans' gloss plays off the compositor (`FanGloss`); native's fan gloss reads `stillLight` (`FanGlossSlot`). */
+  /** On web, the lamp's rest the felt's end B plays off the compositor, and the light a back in flight reads through a glide. */
   tracks?: GlossTracks;
   /** The lamp's level alone, which a card's shade reads (`LevelShade`). */
   shadeLevel: SharedValue<number>;

@@ -3,8 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { FAN_TURN, fanProjection } from "../fanGeometry.ts";
-import type { OpponentSide } from "../seatLayout.ts";
+import type { HeldFan } from "../fanGeometry.ts";
 
 /**
  * `x`/`y`: the centre in the felt's design space (874 × 402), window point / `Felt.sx` and `/ Felt.sy`.
@@ -149,15 +148,21 @@ export function legCard(pile: Point, pose: { x: number; y: number; rot: number; 
 }
 
 /**
- * A seat's fan of backs, each turned in the fan's box and the box leaned back under its perspective
- * (`CardFan`, seats.tsx): the centre is projected exactly, the size foreshortened at it.
+ * A seat's hand of backs as the felt's shadow pass sees them (`HeldHand`), each from its four drawn
+ * corners about the hand's `grip`: the middle of them, the mean length of its opposite edges and its top edge's turn.
  */
-export function fanBacks(centre: Point, fan: { side: OpponentSide; count: number; backScale: number; leanDeg: number; perspective: number }): DrawnCard[] {
-  const { w, h, lean, cards, project } = fanProjection(fan.side, fan.count, fan.backScale, fan.leanDeg, fan.perspective);
-  return cards.map((at) => {
-    const on = project(at.x, at.y);
-    const r = (at.rot * Math.PI) / 180;
-    const leaned = (Math.atan2(Math.sin(r) * Math.cos(lean), Math.cos(r)) * 180) / Math.PI;
-    return { cx: centre.x + on.x, cy: centre.y + on.y, w: w * on.f, h: h * Math.cos(lean) * on.f, rot: FAN_TURN[fan.side] + leaned, back: true, lift: 0, glow: 0 };
+export function fanBacks(grip: Point, fan: Pick<HeldFan, "backs">): DrawnCard[] {
+  return fan.backs.map(({ corners: [a, b, c, d] }) => {
+    const len = (p: [number, number], q: [number, number]) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return {
+      cx: grip.x + (a[0] + b[0] + c[0] + d[0]) / 4,
+      cy: grip.y + (a[1] + b[1] + c[1] + d[1]) / 4,
+      w: (len(a, b) + len(d, c)) / 2,
+      h: (len(a, d) + len(b, c)) / 2,
+      rot: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI,
+      back: true,
+      lift: 0,
+      glow: 0,
+    };
   });
 }

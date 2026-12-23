@@ -208,7 +208,7 @@ function CourtArt({ card, w, h }: { card: Card; w: number; h: number }) {
 //
 // Baked by scripts/bake-card-art.mjs; tests/tooling/cardArt.test.ts fails on a stale one.
 
-const BACK_ART: Record<CardBackId, () => number> = {
+export const BACK_ART: Record<CardBackId, () => number> = {
   smeraldo:   () => require("../assets/images/cards/back_smeraldo.webp") as number,
   oro:        () => require("../assets/images/cards/back_oro.webp") as number,
   rubino:     () => require("../assets/images/cards/back_rubino.webp") as number,
@@ -284,8 +284,6 @@ interface CardViewProps {
   /** The key this view is drawn as in `rects`, its publisher's own: the lamp's gloss reads its centre there. */
   rectKey?: string;
   rects?: OwnedRects;
-  /** The fan it is in lights this back as one (`FanGlossSlot`). */
-  tracked?: boolean;
   /**
    * Discrete equivalents of a gesture this card also answers, for assistive
    * technology only (WCAG 2.5.7). They cost no pixels and appear to nobody
@@ -336,7 +334,6 @@ function CardViewBase({
   decorative = false,
   rectKey,
   rects,
-  tracked,
   hitWidth,
   testID,
   hint,
@@ -379,10 +376,10 @@ function CardViewBase({
           style={[styles.card, { width: w, height: h }, styles.cardBack, backStyle]}
         >
           <Image source={BACK_ART[backKey]()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
-          <LampGloss rectKey={rectKey} rects={rects} width={w} height={h} tracked={tracked} />
-          <FoilGlint backKey={backKey} rectKey={rectKey} rects={rects} width={w} height={h} tracked={tracked} />
+          <LampGloss rectKey={rectKey} rects={rects} width={w} height={h} />
+          <FoilGlint backKey={backKey} rectKey={rectKey} rects={rects} width={w} height={h} />
         </View>
-        <LevelShade rectKey={rectKey} rects={rects} width={w} height={h} tracked={tracked} />
+        <LevelShade rectKey={rectKey} rects={rects} width={w} height={h} />
       </View>
     );
   }

@@ -29,7 +29,7 @@ export interface LampRig extends LampNow {
   glossLight: SharedValue<GlossLight>;
   /** The same light without the sway: where the lamp points, written when its target or level moves (`nextStillLight`). */
   stillLight: SharedValue<GlossLight>;
-  /** Web only: the track the fans' gloss plays, baked where the lamp rests (`FanGloss`). Native draws every back live. */
+  /** Web only: the track the felt's end B plays, baked where the lamp rests. Native draws every back live. */
   tracks?: GlossTracks;
   /** The lamp's level alone, in the steps the card shades follow: written when the level moves, never for the sway (`nextShadeLevel`). */
   shadeLevel: SharedValue<number>;

@@ -1,12 +1,12 @@
 import React from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useDerivedValue } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import { Asset } from "expo-asset";
 import { CardBacks, CardGloss, withAlpha } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 import type { CardBackId } from "@/lib/cosmetics";
-import { bandBox, foilGlint, foilGlintColor, type GlossLight } from "./cardGloss";
+import { bandBox, foilGlint, foilGlintColor } from "./cardGloss";
 import { FOIL_ART, type GlossProps } from "./LampGloss";
 import { useGlossLight, useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
 
@@ -16,16 +16,14 @@ export function FoilGlint({ backKey, ...props }: GlossProps & { backKey: CardBac
   if (!table || !props.rectKey || !props.rects) return null;
   return (
     <View testID="card-foil-glint" pointerEvents="none" style={[StyleSheet.absoluteFill, cssMask(FOIL_ART[backKey]())]} {...a11yHidden()}>
-      <Glint table={table} rectKey={props.rectKey} rects={props.rects} width={props.width} height={props.height} at={table.tracks && props.tracked ? table.tracks.rest : undefined} color={foilGlintColor(CardBacks[backKey].ink)} />
+      <Glint table={table} rectKey={props.rectKey} rects={props.rects} width={props.width} height={props.height} color={foilGlintColor(CardBacks[backKey].ink)} />
     </View>
   );
 }
 
-/** `at`: where the lamp rests, for a back whose gloss the fan draws as one: its glint then stands still. */
-function Glint({ table, rectKey, rects, width, height, color, at }: Omit<GlossProps, "rectKey" | "rects"> & { table: CardTable; rectKey: string; rects: OwnedRects; color: string; at?: SharedValue<GlossLight> }) {
+function Glint({ table, rectKey, rects, width, height, color }: Omit<GlossProps, "rectKey" | "rects"> & { table: CardTable; rectKey: string; rects: OwnedRects; color: string }) {
   const { felt } = table;
-  const lit = useGlossLight(table, rectKey);
-  const light = at ?? lit;
+  const light = useGlossLight(table, rectKey);
   const s = felt.s;
   const { w: bandW, h: bandH } = bandBox(width, height, CardGloss.foil.width);
 

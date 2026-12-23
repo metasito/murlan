@@ -1,6 +1,5 @@
-// tests/native/fanGlossHandover.test.tsx — where the table has tracks (web), a fan back draws no gloss of its own
-// while the fan's picture does, and draws it live, from the light the tracks pose, when it has no `placed` (a glide, or
-// the picture not yet drawn); with no tracks it reads the still light, as native does.
+// tests/native/fanGlossHandover.test.tsx — where the table has tracks (web), a back draws its gloss live, from the still
+// light at rest and from the light the tracks pose through a glide.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React from 'react';
 import { act, render, screen } from '@testing-library/react-native';
@@ -8,7 +7,6 @@ import { getAnimatedStyle } from './harness/animatedStyle';
 import { makeMutable, useSharedValue } from 'react-native-reanimated';
 
 import { CardView } from '@/components/CardView';
-import { LampGloss } from '@/components/table/LampGloss';
 import { TABLE_AT_REST, type CardRect, type CardRects } from '@/components/table/cardRects';
 import type { GlossLight } from '@/components/table/cardGloss';
 import { createGlossTracks, type GlossTracks } from '@/components/table/glossTrackStore';
@@ -53,19 +51,9 @@ function Table({ tracks, live, children }: { tracks: boolean; live?: boolean; ch
 const spots = () => screen.queryAllByTestId('card-gloss-spot', { includeHiddenElements: true }).length;
 
 describe('an opponent\'s back on a table with tracks', () => {
-  it('draws no gloss of its own once the fan\'s picture is drawn', async () => {
-    await render(<Table tracks><LampGloss rectKey="fan:top:0" rects={fan()} width={40} height={58} tracked /></Table>);
-    expect(spots()).toBe(0);
-  });
-
   it('draws it live while it has no place to be tracked from', async () => {
     await render(<Table tracks><CardView card={card} faceDown rectKey="fan:top:0" rects={fan()} /></Table>);
     expect(spots()).toBe(1);
-  });
-
-  it('draws none of its own without tracks either, which native draws for the fan', async () => {
-    await render(<Table tracks={false}><CardView card={card} faceDown rectKey="fan:top:0" rects={fan()} tracked /></Table>);
-    expect(spots()).toBe(0);
   });
 
   it('draws it live from the still light at rest, and from the light the tracks pose through a glide', async () => {

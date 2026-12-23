@@ -1,5 +1,5 @@
 import React from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import { CardGloss, Layer, Scrim, withAlpha } from "@/lib/theme";
@@ -21,15 +21,12 @@ export interface GlossProps {
   rects: OwnedRects | undefined;
   width: number;
   height: number;
-  /** The fan it is in lights this back as one (`FanGlossSlot`). */
-  tracked?: boolean;
 }
 
 /** The lamp's spot and streak on one card, read from its own rect and the lamp on the UI thread: the card never re-renders for it. */
-export function LampGloss({ rectKey, rects, width, height, tracked }: GlossProps) {
+export function LampGloss({ rectKey, rects, width, height }: GlossProps) {
   const table = useCardTable();
   if (!table || !rectKey || !rects) return null;
-  if (tracked) return null;
   return <Lit table={table} rectKey={rectKey} rects={rects} width={width} height={height} />;
 }
 
@@ -88,11 +85,9 @@ export const GLINT_ART: Record<CardBackId, () => number> = {
 const LIT_SCOPES: readonly CardScope[] = ["hand", "fan", "pile"];
 
 /** The lamp's level over a hand, fan or pile card, a play still flying to the pile included; a deal or exchange flight (`deal`, `leg`) stays bright, as the mockup's `#fly` above its `#shade`. */
-export function LevelShade({ rectKey, rects, width, height, tracked }: GlossProps) {
+export function LevelShade({ rectKey, rects, width, height }: GlossProps) {
   const table = useCardTable();
   if (!table || !rectKey || !rects || !LIT_SCOPES.includes(scopeOf(rectKey))) return null;
-  // Native's fan draws its backs' shade with their gloss (`FanGlossSlot`); web's leaves it to them.
-  if (tracked && Platform.OS !== "web") return null;
   return <Shade level={table.shadeLevel} width={width} height={height} />;
 }
 

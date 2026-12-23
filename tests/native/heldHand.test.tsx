@@ -1,5 +1,5 @@
-// tests/native/fanGlossNative.test.tsx — on iOS and Android an opponent's fan is lit by one gloss drawn for the
-// whole fan, as web's `FanGloss`, and no back's foil glint goes through a mask view or a blend (plan Q6).
+// tests/native/heldHand.test.tsx — on iOS and Android an opponent's hand draws every back it holds, each one flat view
+// with its whole 3D transform baked into one `matrix`, and no back goes through a mask view or a blend (plan Q6).
 import { describe, it, expect } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
@@ -30,19 +30,21 @@ const masked = (n: TestInstance) => n.queryAll((c) => c.props.maskElement !== un
 const blended = (n: TestInstance) => n.queryAll((c) => StyleSheet.flatten(c.props.style)?.mixBlendMode !== undefined);
 const light = () => makeMutable<GlossLight>({ lx: 437, ly: 140, level: 0.75, r: 1, t: 0 });
 
-describe("an opponent's fan on native", () => {
-  it.each(['top', 'left', 'right'] as const)('lights its %s backs with one gloss for the fan, and none of its own on any back', async (side) => {
-    const view = await render(
-      <Table light={light()}>
-        <OpponentSeat place={side} player={player} isActive={false} cardCount={13} />
-      </Table>
-    );
-    const backs = screen.getAllByTestId('seat-back', opts);
-    expect(backs.length).toBeGreaterThan(1);
-    const perBack = backs.flatMap((b) => b.queryAll((c) => typeof c.props.testID === 'string' && PER_BACK_GLOSS.test(c.props.testID)));
-    expect({ fanGloss: screen.queryAllByTestId('fan-gloss', opts).length, perBack: perBack.length }).toEqual({ fanGloss: 1, perBack: 0 });
-    expect(masked(screen.root as TestInstance)).toHaveLength(0);
-    await view.unmount();
+describe("an opponent's hand on native", () => {
+  it.each(['top', 'left', 'right'] as const)('draws all of its %s backs, each one baked matrix and no gloss of its own', async (side) => {
+    for (const count of [1, 13, 18]) {
+      const view = await render(
+        <Table light={light()}>
+          <OpponentSeat place={side} player={player} isActive={false} cardCount={count} />
+        </Table>
+      );
+      const backs = screen.getAllByTestId('seat-back', opts);
+      const matrices = backs.map((b) => StyleSheet.flatten(b.props.style)?.transform?.[0]?.matrix as number[] | undefined);
+      const perBack = backs.flatMap((b) => b.queryAll((c) => typeof c.props.testID === 'string' && PER_BACK_GLOSS.test(c.props.testID)));
+      expect({ backs: backs.length, baked: matrices.filter((m) => m?.length === 16 && m.every(Number.isFinite)).length, perBack: perBack.length }).toEqual({ backs: count, baked: count, perBack: 0 });
+      expect([...masked(screen.root as TestInstance), ...blended(screen.root as TestInstance)]).toHaveLength(0);
+      await view.unmount();
+    }
   });
 
   it('glints a back in flight from its baked sprite, through no mask view and no blend', async () => {
