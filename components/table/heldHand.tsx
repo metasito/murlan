@@ -2,7 +2,7 @@ import { memo, useMemo } from "react";
 import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import { Asset } from "expo-asset";
 import { BACK_ART } from "@/components/CardView";
-import { heldFan, type BackLight, type HeldBack } from "@/components/fanGeometry";
+import { heldFan, type HeldBack } from "@/components/fanGeometry";
 import { drawnDisc, type OpponentSide } from "@/components/seatLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { useCardBackId, type CardBackId } from "@/lib/cosmetics";
@@ -16,14 +16,17 @@ const RIM = "rgba(255,250,240,.24)";
 const RIM_TOP = "rgba(255,250,240,.30)";
 const SPEC_INK = "255,244,222";
 const SHADE_INK = "4,8,16";
-const CAST = "rgba(0,0,0,.5)";
 const CONTACT = "rgba(0,0,0,.55)";
 const UNIT_H = 42;
 const RADIUS = 2.4;
 const SPEC_HALF = 16;
 
-/** A back's paint layers, top first: the lamp's highlight, the free edge's light, the top-lit wash, the lamp's shade. */
-function layers(light: BackLight | null, s: number, mirrored: boolean): string[] {
+/**
+ * A back's paint layers, top first: the lamp's highlight, the rims, the free edge's light, the top-lit wash, the lamp's
+ * shade. The rims are gradients, not inset shadows or a border: a card on the felt carries no shadow of its own (the felt
+ * casts every card's, `tests/native/tableCards.test.tsx`), and a border reads as a second frame (`tests/e2e/cardScale.spec.ts`).
+ */
+function layers({ light, w, h }: HeldBack, s: number, mirrored: boolean): string[] {
   const edge = `linear-gradient(${mirrored ? "to left" : "to right"}, rgba(${EDGE_INK},.75), rgba(${EDGE_INK},.75) ${0.55 * s}px, rgba(${EDGE_INK},.10) ${1.1 * s}px, rgba(${EDGE_INK},0) ${3 * s}px)`;
   const wash = "linear-gradient(to bottom, rgba(255,238,205,.16), rgba(255,238,205,0) 30%, rgba(0,0,0,0) 62%, rgba(0,0,0,.28))";
   const dark = light?.dark ?? 0;
@@ -31,11 +34,11 @@ function layers(light: BackLight | null, s: number, mirrored: boolean): string[]
   const spec = light ? light.spec : 0;
   const at = light ? light.at : 50;
   const highlight = `linear-gradient(${light ? light.angle : 115}deg, rgba(255,255,255,0) ${(at - SPEC_HALF).toFixed(1)}%, rgba(${SPEC_INK},${spec.toFixed(3)}) ${at.toFixed(1)}%, rgba(255,255,255,0) ${(at + SPEC_HALF).toFixed(1)}%)`;
-  return [highlight, edge, wash, shade];
+  const [x, y, top] = [(40 * s) / w, (40 * s) / h, (80 * s) / h];
+  const sides = `linear-gradient(to right, ${RIM} ${x}%, rgba(0,0,0,0) ${x}%, rgba(0,0,0,0) ${100 - x}%, ${RIM} ${100 - x}%)`;
+  const ends = `linear-gradient(to bottom, ${RIM_TOP} ${top}%, rgba(0,0,0,0) ${top}%, rgba(0,0,0,0) ${100 - y}%, ${RIM} ${100 - y}%)`;
+  return [highlight, sides, ends, edge, wash, shade];
 }
-
-const insetRims = (s: number) => `inset 0 0 0 ${0.4 * s}px ${RIM}, inset 0 ${0.8 * s}px 0 ${RIM_TOP}`;
-const cast = (h: number, mirrored: boolean) => `${mirrored ? 0.8 : -0.8}px 0.3px ${(h / 14).toFixed(1)}px ${CAST}`;
 
 /** Where a back stands: its box on the hand's grip, turned there by its whole baked chain. */
 function placed(back: HeldBack): ViewStyle {
@@ -54,16 +57,16 @@ function placed(back: HeldBack): ViewStyle {
 /** Web: one element per back, its art and every light in its stacked backgrounds, the highlight screened over the rest. */
 function WebBack({ id, back, art, mirrored, zIndex }: { id: string; back: HeldBack; art: string; mirrored: boolean; zIndex: number }) {
   const s = back.h / UNIT_H;
+  const paint = [...layers(back, s, mirrored), `url(${art})`];
   const style = {
     ...placed(back),
     zIndex,
     borderRadius: RADIUS * s,
     backgroundColor: BACK_FILL,
-    backgroundImage: [...layers(back.light, s, mirrored), `url(${art})`].join(", "),
+    backgroundImage: paint.join(", "),
     backgroundSize: "100% 100%",
     backgroundRepeat: "no-repeat",
-    backgroundBlendMode: "screen, normal, normal, normal, normal",
-    boxShadow: `${cast(back.h, mirrored)}, ${insetRims(s)}`,
+    backgroundBlendMode: paint.map((_, i) => (i === 0 ? "screen" : "normal")).join(", "),
   } as ViewStyle;
   return <View testID="seat-back" nativeID={`card-${id}`} style={style} />;
 }
@@ -73,9 +76,9 @@ function NativeBack({ id, back, art, mirrored, zIndex }: { id: string; back: Hel
   const s = back.h / UNIT_H;
   const round = { borderRadius: RADIUS * s };
   return (
-    <View testID="seat-back" nativeID={`card-${id}`} style={[placed(back), round, { zIndex, backgroundColor: BACK_FILL, boxShadow: cast(back.h, mirrored) }]}>
+    <View testID="seat-back" nativeID={`card-${id}`} style={[placed(back), round, { zIndex, backgroundColor: BACK_FILL }]}>
       <Image source={art} style={[StyleSheet.absoluteFill, round]} resizeMode="stretch" {...a11yHidden()} />
-      <View style={[StyleSheet.absoluteFill, round, { backgroundImage: layers(back.light, s, mirrored).join(", "), boxShadow: insetRims(s) } as ViewStyle]} />
+      <View style={[StyleSheet.absoluteFill, round, { backgroundImage: layers(back, s, mirrored).join(", ") } as ViewStyle]} />
     </View>
   );
 }

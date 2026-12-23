@@ -82,13 +82,13 @@ test("a card is bounded by its cut edge alone, face and back", async ({ page, ba
   await page.setViewportSize(LARGE);
   // A full deal, so every rank is on the table — the jokers included, whose
   // court panel is exactly the interior stroke this must not mistake for a
-  // frame. The opponents' fans are the only backs a table shows.
+  // frame. The opponents' held hands are the only backs a table shows.
   await openSeededGame(page, baseURL!, 4, DEAL_SIZE[4]);
   await page.waitForTimeout(1_500);
 
   const cards = await page.evaluate((span: number) => {
     const out: { kind: string; card: string; frames: number }[] = [];
-    for (const box of Array.from(document.querySelectorAll('[data-testid^="card-box"]'))) {
+    for (const box of Array.from(document.querySelectorAll('[data-testid^="card-box"], [data-testid="seat-back"]'))) {
       const card = box.getBoundingClientRect();
       if (card.width === 0) continue;
       let frames = 0;
@@ -120,7 +120,7 @@ test("a card is bounded by its cut edge alone, face and back", async ({ page, ba
     "no card face on the table to measure"
   ).toBeGreaterThan(0);
   expect(
-    cards.filter((c) => c.kind === "card-box-back").length,
+    cards.filter((c) => c.kind === "card-box-back" || c.kind === "seat-back").length,
     "no card back on the table to measure"
   ).toBeGreaterThan(0);
 
