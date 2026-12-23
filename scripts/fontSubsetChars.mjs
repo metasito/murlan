@@ -16,6 +16,16 @@ export const WEB_FONTS = [
   { pkg: "@expo-google-fonts/inter", weight: "600SemiBold", family: "Inter_600SemiBold" },
 ];
 
+/** From google/fonts, ofl/specialgothic; its licence, which reserves no font name, is SpecialGothic.OFL.txt beside it. */
+export const DECK_SOURCE = "assets/fonts/SpecialGothic.variable.ttf";
+
+export const DECK_FONTS = [
+  { family: "SpecialGothic_Title", axes: { wght: 700, wdth: 108 } },
+  { family: "SpecialGothic_Name", axes: { wght: 700, wdth: 95 } },
+  { family: "SpecialGothic_Text", axes: { wght: 500, wdth: 100 } },
+  { family: "SpecialGothic_Small", axes: { wght: 600, wdth: 88 } },
+];
+
 /**
  * Where user-visible text can come from. The three catalogues are where nearly
  * all of it lives; the screens are scanned too because a literal outside `t()`

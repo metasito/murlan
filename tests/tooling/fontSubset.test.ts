@@ -14,7 +14,8 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import subsetFont from "subset-font";
-import { subsetCharacters, WEB_FONTS } from "../../scripts/fontSubsetChars.mjs";
+import { loadFont, shapeRun } from "../../scripts/build-text-metrics.mjs";
+import { DECK_FONTS, DECK_SOURCE, subsetCharacters, WEB_FONTS } from "../../scripts/fontSubsetChars.mjs";
 import { cmapCodepoints } from "../helpers/cmap.ts";
 import { SUIT_GLYPHS } from "../../components/cardFaceModel.ts";
 import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
@@ -24,28 +25,34 @@ const fontsDir = path.join(repoRoot, "public", "fonts");
 
 const require = createRequire(import.meta.url);
 const fonts = WEB_FONTS as { pkg: string; weight: string; family: string }[];
+const sourceOf = (font: (typeof fonts)[number]) => readFileSync(require.resolve(`${font.pkg}/${font.weight}/${font.family}.ttf`));
+
+const deckSource = readFileSync(path.join(repoRoot, DECK_SOURCE));
+const deckFiles = DECK_FONTS.flatMap(({ family }) => [`public/fonts/${family}.woff2`, `assets/fonts/${family}.ttf`]);
+
+const shippedFaces = [
+  ...fonts.map((font) => ({ file: `public/fonts/${font.family}.woff2`, source: sourceOf(font) })),
+  ...deckFiles.map((file) => ({ file, source: deckSource })),
+];
 
 const manifest: { characters: string; files: string[] } = JSON.parse(
   readFileSync(path.join(repoRoot, "scripts", "font-subset.json"), "utf8")
 );
 
 /**
- * What a needed character the source face draws but `woff2` does not: those render as tofu, or in
+ * What a needed character the source face draws but `shipped` does not: those render as tofu, or in
  * the fallback face. A character the source face lacks falls back whatever the subset holds.
  */
-async function tofu(font: (typeof fonts)[number], woff2: Buffer, needed: string): Promise<string[]> {
-  const [source, shipped] = await Promise.all([
-    cmapCodepoints(readFileSync(require.resolve(`${font.pkg}/${font.weight}/${font.family}.ttf`))),
-    cmapCodepoints(woff2),
-  ]);
-  return [...needed].filter((ch) => source.has(ch.codePointAt(0)!) && !shipped.has(ch.codePointAt(0)!));
+async function tofu(source: Buffer, shipped: Buffer, needed: string): Promise<string[]> {
+  const [drawable, drawn] = await Promise.all([cmapCodepoints(source), cmapCodepoints(shipped)]);
+  return [...needed].filter((ch) => drawable.has(ch.codePointAt(0)!) && !drawn.has(ch.codePointAt(0)!));
 }
 
 test("each shipped face draws every character the app can render that its source face draws", async () => {
   const needed = subsetCharacters(repoRoot) as string;
-  for (const font of fonts) {
-    const missing = await tofu(font, readFileSync(path.join(fontsDir, `${font.family}.woff2`)), needed);
-    assert.deepEqual(missing, [], `run \`node scripts/build-fonts.mjs\` — ${font.family}.woff2 has no glyph for ${JSON.stringify(missing.join(""))}`);
+  for (const { file, source } of shippedFaces) {
+    const missing = await tofu(source, readFileSync(path.join(repoRoot, file)), needed);
+    assert.deepEqual(missing, [], `run \`node scripts/build-fonts.mjs\` — ${file} has no glyph for ${JSON.stringify(missing.join(""))}`);
   }
 });
 
@@ -56,9 +63,26 @@ test("each shipped face draws every catalogue string in the case the app draws i
       for (const cased of [text, text.toLocaleUpperCase(locale), text.toLocaleLowerCase(locale)]) for (const ch of cased) drawn.add(ch);
   assert.ok(drawn.has("Ò"), "no catalogue string upper-cases to Ò any more: the check has stopped seeing runtime case forms");
   const needed = [...drawn].filter((ch) => !/\s/u.test(ch)).join("");
-  for (const font of fonts) {
-    const missing = await tofu(font, readFileSync(path.join(fontsDir, `${font.family}.woff2`)), needed);
-    assert.deepEqual(missing, [], `run \`node scripts/build-fonts.mjs\` — ${font.family}.woff2 has no glyph for ${JSON.stringify(missing.join(""))}`);
+  for (const { file, source } of shippedFaces) {
+    const missing = await tofu(source, readFileSync(path.join(repoRoot, file)), needed);
+    assert.deepEqual(missing, [], `run \`node scripts/build-fonts.mjs\` — ${file} has no glyph for ${JSON.stringify(missing.join(""))}`);
+  }
+});
+
+test("the deck family draws every letter, digit and punctuation mark the app can render", async () => {
+  const drawable = await cmapCodepoints(deckSource);
+  const missing = [...subsetCharacters(repoRoot)].filter((ch) => /[\p{L}\p{N}\p{P}]/u.test(ch) && !drawable.has(ch.codePointAt(0)!));
+  assert.deepEqual(missing, []);
+});
+
+test("each deck face keeps tabular figures and a PostScript name of its own", async () => {
+  assert.ok(DECK_FONTS.length > 0, "no deck face is listed: the check is not looking");
+  for (const file of deckFiles) {
+    const { face, font } = await loadFont(readFileSync(path.join(repoRoot, file)));
+    const widths = (tabular: boolean) => new Set(shapeRun(font, "0123456789", tabular).map((g) => g.advance)).size;
+    assert.ok(widths(false) > 1, `${file}: the default figures are already of one width`);
+    assert.equal(widths(true), 1, `${file}: tnum does not give the figures one width`);
+    assert.equal(face.getName(6, "en"), path.parse(file).name.replace("_", "-"), file);
   }
 });
 
@@ -113,10 +137,10 @@ test("a face subset without one needed glyph is caught", async () => {
   assert.ok(needed.includes(dropped), `the app no longer renders ${dropped}; plant another character`);
   const dir = mkdtempSync(path.join(tmpdir(), "font-subset-"));
   try {
-    const ttf = readFileSync(require.resolve(`${font.pkg}/${font.weight}/${font.family}.ttf`));
+    const ttf = sourceOf(font);
     const planted = path.join(dir, `${font.family}.woff2`);
     writeFileSync(planted, await subsetFont(ttf, needed.replace(dropped, ""), { targetFormat: "woff2" }));
-    assert.deepEqual(await tofu(font, readFileSync(planted), needed), [dropped]);
+    assert.deepEqual(await tofu(ttf, readFileSync(planted), needed), [dropped]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
