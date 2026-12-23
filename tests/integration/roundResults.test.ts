@@ -410,7 +410,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
   /** Plays a 2-human round whose commit never runs, then drops the table as a crashed process would. */
   async function crashBeforeTheCommit(tag: string) {
     const clients = await makeClients(server, [`${tag}_a`, `${tag}_b`]);
-    const room = await setUpRoom(clients, 2);
+    const room = await setUpRoom(clients, 2, "free_for_all", "room:quickmatch");
     const writers = server.rt.writers;
     const real = writers.applyPendingResults;
     writers.applyPendingResults = () => new Promise<never>(() => {});
@@ -442,7 +442,7 @@ describe("a finished round's results", { skip: hasDatabase() ? false : skipMessa
 
   test("a snapshot queued while the commit runs does not write the committed round back", async () => {
     const clients = await makeClients(server, ["snapshot_a", "snapshot_b"]);
-    const room = await setUpRoom(clients, 2);
+    const room = await setUpRoom(clients, 2, "free_for_all", "room:quickmatch");
     const ids = clients.map((c) => c.user.id);
     const lock = await lockSeats(ids);
     try {

@@ -117,6 +117,7 @@ const row = (over: Partial<GameState> = {}) =>
       roundsPlayed: 0,
       endedByVote: false,
       matchOver: false,
+      ladder: null,
       rematchVotes: [],
     },
     { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] }

@@ -91,7 +91,7 @@ export default function LeaderboardScreen() {
               <EmptyBlock
                 icon="trophy-outline"
                 title={t("ladder.emptyTitle")}
-                body={t("ladder.emptyBody", { n: PROVISIONAL_ROUNDS })}
+                body={t("ladder.emptyBody", { n: PROVISIONAL_ROUNDS, playOnline: t("quickmatch.title") })}
               />
             )}
 
@@ -159,7 +159,9 @@ export default function LeaderboardScreen() {
         </MenuCard>
       </View>
 
-      <Text style={styles.note}>{t("ladder.rankedOnlyNote")}</Text>
+      <Text style={styles.note}>
+        {t("ladder.rankedOnlyNote", { playOnline: t("quickmatch.title"), mode2v2: t("quickmatch.mode2v2Label") })}
+      </Text>
     </MenuLayout>
   );
 }

@@ -391,24 +391,31 @@ export default function FriendsScreen() {
             {friends.map((item, i) => {
               const isOnline = onlineIds.has(item.id);
               const statusText = isOnline ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(item.lastSeen, t, tn) });
-              // Not grouped: the row holds a control of its own, and
-              // `accessible` would make it a leaf on iOS with that control
-              // sealed inside.
               return (
                 <React.Fragment key={item.id}>
                   {i > 0 && <ListDivider />}
                   <View style={styles.row}>
-                    <Avatar name={item.username} online={isOnline} />
-                    <View style={styles.rowInfo}>
-                      <Text style={styles.rowName} numberOfLines={1}>{item.username}</Text>
-                      <View style={styles.rowStatus}>
-                        {isOnline && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
-                        <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={1}>
-                          {statusText}
-                        </Text>
-                      </View>
-                    </View>
-                    <PlayerMenu player={item} onRemoveFriend={() => removeMutation.mutate(item.id)} />
+                    <PlayerMenu
+                      player={item}
+                      onRemoveFriend={() => removeMutation.mutate(item.id)}
+                      friendRow={{
+                        a11yLabel: t("friendRecord.openA11yLabel", { username: item.username, status: statusText }),
+                        face: (
+                          <>
+                            <Avatar name={item.username} online={isOnline} />
+                            <View style={styles.rowInfo}>
+                              <Text style={styles.rowName} numberOfLines={1}>{item.username}</Text>
+                              <View style={styles.rowStatus}>
+                                {isOnline && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
+                                <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={1}>
+                                  {statusText}
+                                </Text>
+                              </View>
+                            </View>
+                          </>
+                        ),
+                      }}
+                    />
                   </View>
                 </React.Fragment>
               );

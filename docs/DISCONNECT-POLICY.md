@@ -46,7 +46,7 @@ One further row is adjacent and load-bearing:
 > rather than voting no.
 
 **So, as of 2026-09-02, the Decisions table decided exactly three things about a player who leaves:** the round they left is a
-last-place finish that costs rating and streak; their seat can never be announced as the
+last-place finish that costs the streak, and rating where the match counts for the ranking; their seat can never be announced as the
 winner of a single round; and their vacated seat abstains from the rematch gate.
 
 **It decided none of these**, though they were often attributed to it (the adopted §6 clauses were later recorded in that table, so it decides the grace, the takeover, scoring, reclaim and the vote):
@@ -465,7 +465,7 @@ match with a departed seat — because a scoreboard that silently fails to add u
    there is no longer an anomaly to explain.
 8. **The seat is reclaimable by the same account for the life of the match.** `SEAT_RELEASED`
    survives only for a restored row that kept `releasedSeats` but lost its `vacatedSeats` entry; a finished or gone table answers `GAME_NOT_FOUND` or `GAME_NO_LONGER_VALID`.
-9. **The abandonment already recorded stands** — last place, rating, streak (Decisions table unchanged) —
+9. **The abandonment already recorded stands** — last place, streak, and rating where the match counts for the ranking —
    and returning does not undo it.
 10. **Once a seat has been vacated mid-match, any remaining player may call a unanimous vote to
     end the match**, penalty-free for everyone still present.

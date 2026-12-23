@@ -158,7 +158,7 @@ export default function QuickmatchScreen() {
 
         <View style={styles.selectBody}>
           <Text style={styles.lead}>
-            {isLandscape ? t("quickmatch.subtitleShort") : t("quickmatch.subtitle")}
+            {t("quickmatch.subtitle", { mode2v2: t("quickmatch.mode2v2Label") })}
           </Text>
 
           <View testID="quickmatch-modes" style={[styles.modeCardsRow, isLandscape && styles.modeCardsRowLandscape]}>

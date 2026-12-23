@@ -72,6 +72,9 @@ export const rooms = pgTable(
     // strangers a deal, a room its host opened to strangers does not.
     // `visibility` cannot answer it — `room:setVisibility` rewrites that.
     autoStart: boolean("auto_start").default(false).notNull(),
+    // Somebody took a seat by its code, a link or an invite. Never set back: no match dealt here
+    // counts for the ladder from then on, whoever is still seated.
+    joinedByCode: boolean("joined_by_code").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow(),
   },
   (t) => [

@@ -161,6 +161,21 @@ describe("player records read back", { skip: hasDatabase() ? false : skipMessage
     assert.deepEqual(rows, [{ rating_delta: null }]);
   });
 
+  test("a player with only friends at the table gets no rating row, and the strangers there do", async () => {
+    const [hub, one, two] = [await user("ladder_hub"), await user("ladder_one"), await user("ladder_two")];
+    const commit = await recordRound(
+      [result(hub, { placement: 1 }), result(one, { placement: 2 }), result(two, { placement: 3 })],
+      "free_for_all",
+      new Date(now()),
+      { ladder: { friends: [[hub, one], [two, hub]] } }
+    );
+    const deltas = commit.kind === "committed" ? commit.ratings.ratingDeltas : {};
+    assert.deepEqual(Object.keys(deltas).sort(), [one, two].sort());
+    assert.ok(deltas[one]! > 0 && deltas[one] === -deltas[two]!);
+    const rows = await server.query<{ user_id: string }>("SELECT user_id FROM user_ratings WHERE user_id = ANY($1)", [[hub, one, two]]);
+    assert.deepEqual(rows.map((r) => r.user_id).sort(), [one, two].sort());
+  });
+
   test("stats read back the player's own row, played today, and zeroes for a player who never finished", async () => {
     const played = await user("stats_played");
     const other = await user("stats_other");

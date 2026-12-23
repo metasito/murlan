@@ -45,11 +45,11 @@ describe(
       const bob = await connectAs(server, "del_stay_bekim");
       try {
         const created = waitFor(leaver.socket, "room:state");
-        leaver.socket.emit("room:create", { gameMode: "free_for_all", maxPlayers: 3 });
-        const room = await created;
+        leaver.socket.emit("room:quickmatch", { gameMode: "free_for_all", maxPlayers: 3 });
+        await created;
         for (const guest of [alice, bob]) {
           const joined = waitFor(guest.socket, "room:state");
-          guest.socket.emit("room:join", { code: room.code });
+          guest.socket.emit("room:quickmatch", { gameMode: "free_for_all", maxPlayers: 3 });
           await joined;
         }
 

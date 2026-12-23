@@ -237,3 +237,44 @@ describe('the room screen note about an unrecorded table', () => {
     }
   });
 });
+
+describe('whether the room counts for the ranking', () => {
+  const mode = locale['term.mode.freeForAll'];
+  const RANKED = locale['room.rankedFormat'].replace('{{mode}}', mode);
+  const NOT_RANKED = locale['room.unrankedFormat'].replace('{{mode}}', mode);
+  const says = (view: Awaited<ReturnType<typeof renderRoom>>) =>
+    view.queryByText(RANKED) ? 'ranked' : view.queryByText(NOT_RANKED) ? 'not ranked' : view.queryByText(mode) ? 'nothing' : 'no format';
+  const saysRanked = async (overrides: Parameters<typeof room>[0]) => {
+    const view = await renderRoom();
+    await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', ...overrides }));
+    return view;
+  };
+
+  it.each([
+    ['counts for its host', { autoStart: true, rankedFor: ['host', 'p2'] }, 'ranked'],
+    ['counts for a guest', { autoStart: true, hostUserId: 'p2', rankedFor: ['p2', 'host'] }, 'ranked'],
+    ['counts for the others and not for the viewer', { autoStart: true, rankedFor: ['p2', 'p3'] }, 'not ranked'],
+    ['counts for nobody', { autoStart: true, rankedFor: [] }, 'not ranked'],
+    ['counts by a server that does not say', { autoStart: true }, 'nothing'],
+  ] as const)('a room that %s', async (_name, overrides, expected) => {
+    const view = await saysRanked({ ...overrides, rankedFor: 'rankedFor' in overrides ? [...overrides.rankedFor] : undefined });
+    expect(says(view)).toBe(expected);
+    await view.unmount();
+  });
+
+  it('stops saying so once its host asks for bots in the empty seats', async () => {
+    jest.useFakeTimers();
+    try {
+      const view = await saysRanked({ autoStart: true, rankedFor: ['host'] });
+      expect(says(view)).toBe('ranked');
+      await act(async () => {
+        jest.advanceTimersByTime(BOTS_OFFERED_AFTER_MS);
+      });
+      await fireEvent.press(view.getByRole('switch', { name: BOTS }));
+      expect(view.getByText(NOT_RANKED)).toBeTruthy();
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
