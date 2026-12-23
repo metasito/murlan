@@ -34,6 +34,12 @@ export interface FanSettings {
  */
 export const FAN: FanSettings = {"v":3,"cards":13,"rotateX":61,"rotateY":0,"rotateZ":0,"spread":66,"wrap":-40,"distance":50,"cardH":48,"arc":30,"perspective":570,"stagger":true,"seatCam":true,"mirror":true,"shadow":true,"light":true,"back":"zaffiro","shape":"game"};
 
+/**
+ * Every seat's cards at this share of `FAN`'s size, held as far out and lit and turned the same: the largest that leaves
+ * the round's result note its room under the side hands on every phone (`tests/ui-rules/fanSize.test.ts`).
+ */
+export const FAN_SIZE = 0.85;
+
 // The mockup's own table, in its points (a scale-1 table's): where the camera and the grip are measured from.
 const PILE = { x: 422, y: 176 };
 const RING: Record<OpponentSide, { x: number; y: number }> = { top: { x: 422, y: 64 }, left: { x: 112, y: 168 }, right: { x: 732, y: 168 } };
@@ -138,17 +144,18 @@ export interface HeldFan {
  * a back is a flat view with one 3D transform, and backs are painted in the hand's own order.
  */
 export function heldFan(side: OpponentSide, count: number, scale: number): HeldFan {
+  const [table, size] = [scale, scale * FAN_SIZE];
   const mirrored = FAN.mirror && side === "right";
   const sign = mirrored ? -1 : 1;
   const way = towardPile(side);
-  const distance = FAN.distance * scale;
-  const h = FAN.cardH * scale;
+  const distance = FAN.distance * table;
+  const h = FAN.cardH * size;
   const w = h * SHAPES[FAN.shape];
   const g = h * GRIP;
-  const camera = ((FAN.seatCam ? towardPile("top").to : way.to) - FAN.distance) * scale;
-  const raise = (FAN.cardH * GRIP * Math.sin(rad(FAN.rotateX)) + 0.5) * scale;
+  const camera = ((FAN.seatCam ? towardPile("top").to : way.to) - FAN.distance) * table;
+  const raise = FAN.cardH * GRIP * Math.sin(rad(FAN.rotateX)) * size + 0.5 * table;
   const hold = chain(rotateX(-FAN.rotateX), rotateY(sign * FAN.rotateY), rotateZ(sign * FAN.rotateZ));
-  const view = chain(rotateZ(FAN_TURN[side]), translate(0, camera), perspective(FAN.perspective * scale), translate(0, -camera), translate(0, 0, raise), hold);
+  const view = chain(rotateZ(FAN_TURN[side]), translate(0, camera), perspective(FAN.perspective * size), translate(0, -camera), translate(0, 0, raise), hold);
   const n = Math.max(0, count);
   const step = cardStep(n);
   const half = ((n - 1) / 2) * step || 1;
@@ -156,8 +163,8 @@ export function heldFan(side: OpponentSide, count: number, scale: number): HeldF
   const backs = Array.from({ length: n }, (_, i): HeldBack => {
     const t = (i - (n - 1) / 2) * step;
     const phi = -FAN.wrap * (t / Math.max(half, step * 6));
-    const gx = FAN.arc * scale * Math.sin(rad(t));
-    const gy = FAN.arc * scale * (1 - Math.cos(rad(t)));
+    const gx = FAN.arc * size * Math.sin(rad(t));
+    const gy = FAN.arc * size * (1 - Math.cos(rad(t)));
     const gz = -Math.abs(gx) * Math.sin(rad(phi)) * Math.sign(t);
     const turn = chain(rotateY(phi), rotateZ(t));
     const matrix = chain(view, translate(gx, gy, gz), turn);

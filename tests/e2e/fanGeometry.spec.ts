@@ -1,8 +1,8 @@
 // tests/e2e/fanGeometry.spec.ts — the owner's mockup (#2192) draws a hand with a chain of CSS transforms the browser
 // composes; `heldFan` bakes that chain into one matrix a back. The browser lays out the mockup's own chain here, and
-// every back's box must stand where `heldFan`'s corners put it.
+// every back's box must stand where `heldFan`'s corners put it, the cards at `FAN_SIZE` of the owner's size.
 import { test, expect } from "./fixtures";
-import { FAN, heldFan } from "../../components/fanGeometry";
+import { FAN, FAN_SIZE, heldFan } from "../../components/fanGeometry";
 
 const RING = { top: { x: 422, y: 64 }, left: { x: 112, y: 168 }, right: { x: 732, y: 168 } };
 
@@ -57,7 +57,7 @@ test("each back of every seat's hand stands where the mockup's own CSS chain put
           }
           return mirrored ? out.reverse() : out;
         },
-        [FAN, side, n] as const
+        [{ ...FAN, cardH: FAN.cardH * FAN_SIZE, arc: FAN.arc * FAN_SIZE, perspective: FAN.perspective * FAN_SIZE }, side, n] as const
       );
       const fan = heldFan(side, n, 1);
       fan.backs.forEach((back, i) => {

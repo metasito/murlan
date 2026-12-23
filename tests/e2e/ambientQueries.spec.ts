@@ -1,5 +1,5 @@
 // tests/e2e/ambientQueries.spec.ts — a table at rest asks the page for its running animations only when one starts (rule 51):
-// `getAnimations()` flushes style, and the gloss and felt end B drift checks used to ask it four times a second each.
+// `getAnimations()` flushes style, and the felt end B's drift check used to ask it four times a second.
 import { test, expect } from "./fixtures";
 import { openSeededGame } from "./helpers/offlineSeed";
 import { TABLE } from "./helpers/selectors";
@@ -30,14 +30,11 @@ test("a resting table asks the page for its animations only when one starts", as
   await page.waitForFunction(RESTED, undefined, { timeout: 60_000 });
   await expect(page.locator('[data-testid="felt-end-b"]')).toHaveCount(1);
 
-  const glosses = await page.locator('[data-testid="card-gloss"]').count();
-  expect(glosses, "the table shows the cards' gloss").toBeGreaterThan(0);
-
   const asked = () => page.evaluate(() => (window as unknown as { __animationQueries: number }).__animationQueries);
   const before = await asked();
   // fixed wait on purpose: counting queries over elapsed time
   await page.waitForTimeout(WINDOW_MS);
   const delta = (await asked()) - before;
-  test.info().annotations.push({ type: "queries", description: `${delta} getAnimations calls over ${WINDOW_MS} ms, ${glosses} glosses` });
-  expect(delta).toBeLessThan(4 * glosses);
+  test.info().annotations.push({ type: "queries", description: `${delta} getAnimations calls over ${WINDOW_MS} ms` });
+  expect(delta).toBeLessThan(4);
 });
