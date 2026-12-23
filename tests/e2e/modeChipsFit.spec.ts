@@ -208,14 +208,18 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
       L["term.mode.teams"],
       ...MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]),
     ];
-    for (const [orientation, size] of PHONES.flatMap((p) => [
-      ["landscape", { width: p.width, height: p.height }] as const,
-      ["portrait", { width: p.height, height: p.width }] as const,
-    ])) {
+    let opened = "";
+    for (const [orientation, size] of [
+      ...PHONES.map((p) => ["landscape", { width: p.width, height: p.height }] as const),
+      ...PHONES.map((p) => ["portrait", { width: p.height, height: p.width }] as const),
+    ]) {
       await page.setViewportSize(size);
-      await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
-      await page.goto(baseURL!);
-      await page.getByRole("button", { name: L["lobby.titleVsBot"], exact: true }).click();
+      if (opened !== orientation) {
+        opened = orientation;
+        await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+        await page.goto(baseURL!);
+        await page.getByRole("button", { name: L["lobby.titleVsBot"], exact: true }).click();
+      }
       for (const word of words) await page.getByRole("radio", { name: chipName(word) }).waitFor();
       // Nothing is scrolled to. A 320 pt-high landscape window cannot hold the config, the player list and the start bar at
       // once (the lists scroll by design, with a visible bar), so there only the width is held.

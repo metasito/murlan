@@ -138,6 +138,7 @@ test("lying down, every step's hand, buttons and answer are on screen, and the k
         await settled(page, SETTLE_CEILING_MS);
         await onScreen(i + 1, "refused on the shortest", [answer], SHORTEST);
         await page.setViewportSize(TIGHT);
+        await settled(page, SETTLE_CEILING_MS);
         await first.click();
       }
       for (const id of step.select) await page.getByTestId(`tutorial-card-${id}`).click();
