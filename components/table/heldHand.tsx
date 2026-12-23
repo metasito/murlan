@@ -35,8 +35,10 @@ function layers({ light, w, h }: HeldBack, s: number, mirrored: boolean): string
   const at = light ? light.at : 50;
   const highlight = `linear-gradient(${light ? light.angle : 115}deg, rgba(255,255,255,0) ${(at - SPEC_HALF).toFixed(1)}%, rgba(${SPEC_INK},${spec.toFixed(3)}) ${at.toFixed(1)}%, rgba(255,255,255,0) ${(at + SPEC_HALF).toFixed(1)}%)`;
   const [x, y, top] = [(40 * s) / w, (40 * s) / h, (80 * s) / h];
-  const sides = `linear-gradient(to right, ${RIM} ${x}%, rgba(0,0,0,0) ${x}%, rgba(0,0,0,0) ${100 - x}%, ${RIM} ${100 - x}%)`;
-  const ends = `linear-gradient(to bottom, ${RIM_TOP} ${top}%, rgba(0,0,0,0) ${top}%, rgba(0,0,0,0) ${100 - y}%, ${RIM} ${100 - y}%)`;
+  // Each rim fades over twice its width rather than stopping hard: a hard stop under a point wide lands on whole device
+  // pixels differently at DPR 2 and 3 (`tests/e2e/tableDpr3.spec.ts`); the fade carries the same light.
+  const sides = `linear-gradient(to right, ${RIM}, rgba(0,0,0,0) ${2 * x}%, rgba(0,0,0,0) ${100 - 2 * x}%, ${RIM})`;
+  const ends = `linear-gradient(to bottom, ${RIM_TOP}, rgba(0,0,0,0) ${2 * top}%, rgba(0,0,0,0) ${100 - 2 * y}%, ${RIM})`;
   return [highlight, sides, ends, edge, wash, shade];
 }
 
