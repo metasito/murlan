@@ -13,11 +13,11 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'r1' }),
 }));
 
-// Missing first, so the one asked for as the app starts fails too; a chunk that is in stays in.
-let mockMissing = true;
+// Missing at first, for the one asked for as the module loads, ahead of this line; a chunk that is in stays in.
+let mockArrives: boolean | undefined;
 jest.mock('@/components/replayChunk', () => ({
   replayChunk: async () => {
-    if (mockMissing) throw new Error('Loading chunk failed');
+    if (!mockArrives) throw new Error('Loading chunk failed');
     const { Text } = require('react-native') as typeof import('react-native');
     return { ReplayView: () => <Text>the replay</Text> };
   },
@@ -36,7 +36,7 @@ it('says a chunk that failed to load could not be loaded, and its retry loads th
 });
 
 it('shows the replay once its chunk is in', async () => {
-  mockMissing = false;
+  mockArrives = true;
   const view = await renderApp(<ReplaySlot />);
   await act(async () => {});
   expect(view.getByText('the replay')).toBeTruthy();
