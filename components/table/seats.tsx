@@ -656,7 +656,7 @@ function SeatWho({
   const slot = seatBadgeSlot(place, scale, nameInset, badgeH, rise, badgeRoom);
   return (
     <View style={seatStyles.who}>
-      {hand > 0 && <HeldHand count={hand} side={place} scale={scale} />}
+      {hand > 0 && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
       {!focusMode && (
         <View style={[seatStyles.whoLabel, { width: labelW, left: labelLeft, bottom: disc + seatNameRise(place, scale, badgeH, rise), alignItems: SEAT_LABEL_ALIGN[anchor] }]} pointerEvents="none">
           <TableText

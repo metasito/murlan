@@ -1,9 +1,10 @@
 // tests/native/heldHand.test.tsx — on iOS and Android an opponent's hand draws every back it holds, each one flat view
-// with its whole 3D transform baked into one `matrix`, and no back goes through a mask view or a blend (plan Q6).
-import { describe, it, expect } from '@jest/globals';
+// with its whole 3D transform baked into one `matrix`, and no back goes through a mask view or a blend (plan Q6). The hand
+// moves as one, on every platform: each beat ends where it began, and reduced motion plays none.
+import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
 import { makeMutable, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
@@ -12,7 +13,9 @@ import { TABLE_AT_REST, type CardRect, type CardRects } from '@/components/table
 import type { GlossLight } from '@/components/table/cardGloss';
 import { OpponentSeat } from '@/components/table/seats';
 import { CardTableProvider, useCardTableValue, type OwnedRects } from '@/components/table/useCardRects';
+import { setMotionPreference } from '@/lib/accessibility';
 import type { Card, Player } from '@/lib/game/gameEngine';
+import { getAnimatedStyle } from './harness/animatedStyle';
 
 const at = { x: 0, y: 0 };
 const places = { felt: { sx: 1, sy: 1, s: 1, kickAt: at, shakeAt: at }, pile: at, hand: at, handWindow: { x: 0, w: 0 }, seats: { top: { x: 437, y: 40 }, left: { x: 60, y: 200 }, right: { x: 814, y: 200 } } };
@@ -57,5 +60,44 @@ describe("an opponent's hand on native", () => {
     const glint = screen.getByTestId('card-foil-glint', opts);
     expect({ masked: masked(glint).length, blended: blended(glint).length }).toEqual({ masked: 0, blended: 0 });
     await view.unmount();
+  });
+});
+
+describe("an opponent's hand as things happen to its seat", () => {
+  beforeEach(() => void jest.useFakeTimers());
+  afterEach(async () => {
+    await act(async () => setMotionPreference('system'));
+    jest.useRealTimers();
+  });
+
+  const seat = (props: { isActive?: boolean; passed?: boolean; cardCount?: number }) => (
+    <Table light={light()}>
+      <OpponentSeat place="top" player={player} isActive={false} cardCount={9} {...props} />
+    </Table>
+  );
+  const pose = () => JSON.stringify((getAnimatedStyle(screen.getByTestId('seat-hand', opts)) as { transform: object[] }).transform);
+  const wait = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+  const REST = '[{"translateX":0},{"translateY":0},{"scaleX":1},{"scaleY":1}]';
+  const EVENTS = [['its turn', { isActive: true }], ['a pass', { passed: true }], ['a play', { cardCount: 6 }]] as const;
+
+  it.each(EVENTS)('moves for %s and settles exactly where it began', async (_name, change) => {
+    const view = await render(seat({}));
+    await wait(1000);
+    expect(pose()).toBe(REST);
+    await view.rerender(seat(change));
+    await wait(100);
+    expect(pose()).not.toBe(REST);
+    await wait(2000);
+    expect(pose()).toBe(REST);
+  });
+
+  it.each(EVENTS)('stays still for %s under reduced motion', async (_name, change) => {
+    setMotionPreference('on');
+    const view = await render(seat({}));
+    await view.rerender(seat(change));
+    for (let t = 0; t < 1000; t += 50) {
+      await wait(50);
+      expect(pose()).toBe(REST);
+    }
   });
 });
