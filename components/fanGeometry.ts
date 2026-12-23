@@ -35,8 +35,8 @@ export interface FanSettings {
 export const FAN: FanSettings = {"v":3,"cards":13,"rotateX":48,"rotateY":0,"rotateZ":0,"spread":92,"wrap":-30,"distance":48,"cardH":48,"arc":14,"perspective":570,"stagger":true,"seatCam":true,"mirror":true,"shadow":true,"light":true,"back":"zaffiro","shape":"game"};
 
 /**
- * Every seat's cards at this share of `FAN`'s size, held as far out and lit and turned the same: the largest that leaves the
- * round's result note its room under the side hands on every phone (`tests/ui-rules/fanSize.test.ts`).
+ * Every seat's cards at this share of `FAN`'s size, held as far out and lit and turned the same. The round's result note,
+ * which needs its room under the side hands on every phone, caps it just above this (`tests/ui-rules/fanSize.test.ts`).
  */
 export const FAN_SIZE = 0.85;
 
@@ -185,7 +185,7 @@ export function heldFan(side: OpponentSide, count: number, scale: number): HeldF
     return { w, h, origin: { x: w / 2, y: h - g }, matrix, corners: box.map(([x, y]) => project(matrix, x, y)), light: FAN.light ? lit(mul(hold, turn), t, depth) : null, cast: (mirrored ? i === 0 : i === n - 1) ? null : { ...cast, angle: mirrored ? 360 - cast.angle : cast.angle } };
   });
   if (mirrored) backs.reverse();
-  return { grip: { x: way.x * distance, y: way.y * distance }, backs, mirrored, contact: FAN.shadow ? { w: w * 1.1, h: w * 0.4 } : null };
+  return { grip: { x: way.x * distance, y: way.y * distance }, backs, mirrored, contact: FAN.shadow ? side === "top" ? { w: w * 1.2, h: w } : { w: w * 1.1, h: w * 0.4 } : null };
 }
 
 /** How far a back's shade on the one under it takes to deepen, as a share of a card's height. */

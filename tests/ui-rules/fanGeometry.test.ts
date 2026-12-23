@@ -52,6 +52,14 @@ test("drawnFanBounds is the most of every count's", () => {
   near(drawnFanBounds(2).topW, 2 * drawnFanBounds(1).topW, "the bounds scale with the table");
 });
 
+test("every back but the front one lies in the next one's shade, mirrored on the right", () => {
+  for (const n of [1, 2, 7, 13]) {
+    const [left, right] = [heldFan("left", n, 1).backs, heldFan("right", n, 1).backs];
+    for (const backs of [left, right]) assert.deepEqual(backs.map((b) => b.cast === null), backs.map((_, i) => i === n - 1), `${n} backs`);
+    for (const [i, b] of left.entries()) if (b.cast) near(right[i]!.cast!.angle, 360 - b.cast.angle, `${n} backs, back ${i}`);
+  }
+});
+
 test("the lamp darkens the backs away from the viewer and the lit side is brighter", () => {
   const backs = heldFan("top", 13, 1).backs;
   for (const b of backs) assert.ok(b.light && b.light.dark >= 0 && b.light.dark <= 0.31 && b.light.spec >= 0.1 && b.light.spec <= 0.5);
