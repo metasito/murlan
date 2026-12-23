@@ -172,7 +172,7 @@ export function heldFan(side: OpponentSide, count: number, scale: number): HeldF
   const way = towardPile(side);
   const distance = FAN.distance * table;
   const h = FAN.cardH * size;
-  const w = (h * CARD_BACK_W(1)) / CARD_BACK_H(1);
+  const w = h * (CARD_BACK_W(1) / CARD_BACK_H(1));
   const g = h * GRIP;
   const camera = ((FAN.seatCam ? towardPile("top").to : way.to) - FAN.distance) * table;
   const raise = FAN.cardH * GRIP * Math.sin(rad(FAN.rotateX)) * size + 0.5 * table;

@@ -36,7 +36,21 @@ export interface TableMotion { kx: number; ky: number; ks: number; shx: number; 
 export const TABLE_AT_REST: TableMotion = { kx: 0, ky: 0, ks: 1, shx: 0, shy: 0, shr: 0 };
 
 /** A card as laid out inside the shaken table, in window points: its centre, its box after every scale, its turn. */
-export interface DrawnCard { cx: number; cy: number; w: number; h: number; rot: number; back: boolean; lift: number; glow: number; seen?: number }
+export interface DrawnCard {
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+  rot: number;
+  back: boolean;
+  lift: number;
+  glow: number;
+  seen?: number;
+  /** Held off the felt, so it throws no contact shadow. */
+  aloft?: boolean;
+}
+
+const NO_SHADOW = { x: 0, y: 0, w: 0, h: 0, rot: 0 };
 
 function turned(x: number, y: number, deg: number): Point {
   "worklet";
@@ -65,6 +79,7 @@ export function designRect(d: DrawnCard, felt: Felt, m: TableMotion): CardRect {
     lift: unit(d.lift),
     glow: unit(d.glow),
     seen: unit(d.seen ?? 1),
+    ...(d.aloft && { shadow: NO_SHADOW }),
   };
 }
 
@@ -151,7 +166,7 @@ export function legCard(pile: Point, pose: { x: number; y: number; rot: number; 
  * A seat's hand of backs as the felt's shadow pass sees them (`HeldHand`), each from its four corners
  * about the hand's `grip`, drawn where `stretch` puts them: the middle of them, and the span and turn between its opposite edges' middles.
  */
-export function fanBacks(grip: Point, backs: readonly Pick<HeldFan["backs"][number], "corners">[], stretch: HandStretch): DrawnCard[] {
+export function fanBacks(grip: Point, backs: readonly Pick<HeldFan["backs"][number], "corners">[], stretch: HandStretch, aloft = false): DrawnCard[] {
   "worklet";
   return backs.map(({ corners }) => {
     const [a, b, c, d] = corners.map((corner) => stretched(corner, stretch));
@@ -166,6 +181,7 @@ export function fanBacks(grip: Point, backs: readonly Pick<HeldFan["backs"][numb
       back: true,
       lift: 0,
       glow: 0,
+      aloft,
     };
   });
 }

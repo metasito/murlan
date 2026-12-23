@@ -55,7 +55,10 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
   useEffect(() => void poses?.set(side, () => ({ lift: lift.get(), open: open.get() })), [poses, side, lift, open]);
   useCardGroupRects(table, `fan:${side}:`, [lift, open], () => {
     "worklet";
-    return ring && contact ? fanBacks({ x: ring.x + grip.x, y: ring.y + grip.y }, backs, handStretch(side, { lift: lift.value, open: open.value })) : [];
+    if (!ring || !contact) return [];
+    // Mid-beat it touches the felt nowhere: its contact is a hair wide, and following the cards would redraw the felt every frame.
+    const aloft = lift.value !== REST.lift || open.value !== REST.open;
+    return fanBacks({ x: ring.x + grip.x, y: ring.y + grip.y }, backs, handStretch(side, { lift: lift.value, open: open.value }), aloft);
   });
   const posed = useAnimatedStyle(() => {
     const { sx, sy } = handStretch(side, { lift: lift.value, open: open.value });
