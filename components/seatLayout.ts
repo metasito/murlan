@@ -243,9 +243,9 @@ export const SEAT_NAME_LINE = 17;
 
 /** The count badge's own diameter at scale 1. */
 export const SEAT_COUNT = 18;
-/** How far a seat's count badge, `badge` across, stands above its disc's foot: on the foot's outer corner at a side seat, on the rim halfway up at the top one, whose hand hangs from the foot. */
-export function seatCountRise(place: OpponentSide, scale: number, badge: number): number {
-  return place === "top" ? (drawnDisc(scale) - badge) / 2 : -badge / 2;
+/** How far a seat's count badge, `height` tall, stands above its disc's foot: on the foot's outer corner at a side seat, on the rim halfway up at the top one, whose hand hangs from the foot. */
+export function seatCountRise(place: OpponentSide, scale: number, height: number): number {
+  return place === "top" ? (drawnDisc(scale) - height) / 2 : -height / 2;
 }
 
 /**
