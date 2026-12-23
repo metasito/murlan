@@ -1282,9 +1282,9 @@ describe("a player downloads only the catalogue they use", () => {
         ["shared/b.ts", 'import { SUPPORTED_LOCALES } from "./i18n.ts";'],
         ["app/c.tsx", 'const load = () => import("../locales/sq.ts");'],
         ["shared/d.ts", 'import type { Locale } from "./i18n.ts";'],
-        ["lib/e.ts", 'export * from "../shared/i18n.ts";'],
+        ["shared/e.ts", 'export * from "../shared/i18n.ts";'],
       ]),
-      ["app/a.tsx -> locales/it", "shared/b.ts -> shared/i18n", "lib/e.ts -> shared/i18n"]
+      ["app/a.tsx -> locales/it", "shared/b.ts -> shared/i18n", "shared/e.ts -> shared/i18n"]
     );
   });
 
