@@ -1159,7 +1159,7 @@ export function GameTable({
             ]}
           >
             <A11yVeil veil={behindVeil}>
-              <EndMatchVote {...endMatchVote} scale={scale} room={layout.votes.room} />
+              <EndMatchVote {...endMatchVote} scale={chips} room={layout.votes.room} />
             </A11yVeil>
           </View>
         )}
@@ -1289,8 +1289,8 @@ export function GameTable({
             rail={frame.rail}
             topPad={frame.tableTop}
             bottomPad={frame.tableBottom}
-            scale={scale}
-            extra={sheetExtra?.(scale)}
+            scale={keyScale(scale)}
+            extra={sheetExtra?.(keyScale(scale))}
             onClose={closeSettings}
             onExit={() => {
               closeSettings();
@@ -1517,7 +1517,7 @@ export function GameTable({
 
         <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage, tray)}</A11yVeil>
 
-        {portrait && <RotateOverlay />}
+        <RotateOverlay up={portrait} />
       </Animated.View>
       <BombFlash landing={landingSignal} />
     </View>

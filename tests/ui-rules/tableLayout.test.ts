@@ -175,7 +175,7 @@ describe("the table's box and its chip row", () => {
           [l.tableBox.left, l.tableBox.top, l.tableBox.right],
           [l.frame.tableLeft, l.frame.tableTop, l.frame.tableRight]
         );
-        assert.equal(l.chipsBottom, l.frame.tableTop + CHIP_H(l.scale) + l.frame.pad);
+        assert.equal(l.chipsBottom, l.frame.tableTop + CHIP_H(l.chips) + l.frame.pad);
       });
     }
   }

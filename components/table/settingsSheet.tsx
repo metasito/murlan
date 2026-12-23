@@ -10,6 +10,7 @@ import Animated, { SlideInLeft } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { RAIL_TESTID } from "./chrome";
 import { useBackToClose, useEscapeToClose } from "./useDismissKeys";
+import { pastPhone } from "@/components/seatLayout";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
@@ -113,7 +114,7 @@ export function GameSettingsSheet({
   );
   const volume = (key: string, icon: ComponentProps<typeof SettingsRow>["icon"], label: string, a11yLabel: string, value: number, onChange: (v: number) => void) => (
     <SettingsRow key={key} testID={`settings-row-${label}`} icon={icon} label={label} scale={scale} stacked>
-      <Slider value={value} onValueChange={onChange} a11yLabel={a11yLabel} valueText={volumeText(t, value)} />
+      <Slider scale={pastPhone(scale)} value={value} onValueChange={onChange} a11yLabel={a11yLabel} valueText={volumeText(t, value)} />
     </SettingsRow>
   );
 

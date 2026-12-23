@@ -171,7 +171,9 @@ describe("the rules see what they are for", () => {
   });
 
   test("a hand that bleeds past its crop goes red", () => {
-    const t = solved();
+    const [phone] = PHONES;
+    const t = tableRects({ ...tablet, width: phone.width, height: phone.height, state });
+    assert.deepEqual(brokenRules(t), []);
     const hand = t.rects.hand!;
     t.rects.hand = { ...hand, h: hand.h + 20 };
     assert.ok(brokenRules(t).includes("hand leaves the window"));

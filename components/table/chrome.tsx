@@ -149,7 +149,7 @@ const railStyles = StyleSheet.create({
 export const portraitOverlayStyles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: Colors.overlayOpaque,
+    backgroundColor: Colors.bg,
     alignItems: "center",
     justifyContent: "center",
     zIndex: Layer.held,
@@ -168,10 +168,8 @@ export const portraitOverlayStyles = StyleSheet.create({
   },
   sub: {
     fontFamily: Font.inter,
-    fontSize: FontSize.sm,
     color: Colors.textSecondary,
     textAlign: "center",
-    lineHeight: 22,
   },
 });
 
