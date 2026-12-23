@@ -5,10 +5,10 @@
 import type { Card, Combination } from "@/lib/game/gameEngine";
 import { isBombOrRoyal } from "../../lib/game/gameEngine.ts";
 import { handCountOf } from "../../shared/protocol.ts";
-import { fanPoint } from "../fanGeometry.ts";
+import { fanPoint, type HandPose } from "../fanGeometry.ts";
 import type { CardFrom } from "../flightPose.ts";
 import { FAN_CARD_SCALE } from "../impact.ts";
-import { seatDirection, type FlyDirection } from "../seatLayout.ts";
+import { seatDirection, type FlyDirection, type OpponentSide } from "../seatLayout.ts";
 import { ownSlotFrom, type Point, type Seating, type TableLayout } from "../tableLayout.ts";
 
 interface ThrownPlay {
@@ -28,7 +28,8 @@ export function readThrownPlay(
   play: { combo: Combination; playedBy: number },
   layout: TableLayout,
   seating: Seating,
-  handOrigins?: ReadonlyMap<string, CardFrom>
+  handOrigins?: ReadonlyMap<string, CardFrom>,
+  poses?: ReadonlyMap<OpponentSide, () => HandPose>
 ): ThrownPlay {
   const { combo, playedBy } = play;
   const { players } = seating;
@@ -39,7 +40,7 @@ export function readThrownPlay(
   if (dir === "bottom") {
     from = combo.cards.map((card) => ownSlotFrom(origin, handOrigins?.get(card.id)));
   } else {
-    const fan = fanPoint(origin, dir, layout.scale, thrower ? handCountOf(thrower) : 0);
+    const fan = fanPoint(origin, dir, layout.scale, thrower ? handCountOf(thrower) : 0, poses?.get(dir)?.());
     from = combo.cards.map(() => ({ ...fan, scale: FAN_CARD_SCALE }));
   }
   return {

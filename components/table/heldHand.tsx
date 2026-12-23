@@ -3,7 +3,7 @@ import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native"
 import { Asset } from "expo-asset";
 import Animated, { Easing, useAnimatedStyle, withSequence, withTiming } from "react-native-reanimated";
 import { BACK_ART } from "@/components/CardView";
-import { heldFan, type HeldBack, type HeldFan } from "@/components/fanGeometry";
+import { handShift, heldFan, REST, type HeldBack, type HeldFan } from "@/components/fanGeometry";
 import { drawnDisc, type OpponentSide } from "@/components/seatLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -11,8 +11,8 @@ import { cardBackField, useCardBackId, type CardBackId } from "@/lib/cosmetics";
 import { useOwnedValue } from "@/lib/motion";
 import { motionMs } from "@/lib/theme";
 import { fanBacks } from "./cardRects";
-import { beatFor, poseTransform, REST, type HandState } from "./handBeats";
-import { useCardTable, useStaticCardRects } from "./useCardRects";
+import { beatFor, type HandState } from "./handBeats";
+import { useCardGroupRects, useCardTable } from "./useCardRects";
 
 // Lengths are in the mockup's units (#2192): px of a 42-point-tall back, scaled by `s`.
 const EDGE_INK = "255,246,228";
@@ -128,8 +128,8 @@ const Backs = memo(function Backs({ fan, side }: { fan: HeldFan; side: OpponentS
   );
 });
 
-/** Plays the seat's beats on the whole hand about its grip, each from wherever the last one stands, and always back to rest. */
-function useHandBeats(side: OpponentSide, scale: number, { held, dealing, onTurn, passed }: HandState) {
+/** The seat's beats as the hand's live pose, each from wherever the last one stands, and always back to rest. */
+function useHandBeats({ held, dealing, onTurn, passed }: HandState) {
   const lift = useOwnedValue(REST.lift);
   const open = useOwnedValue(REST.open);
   const reduceMotion = usePrefersReducedMotion();
@@ -145,7 +145,7 @@ function useHandBeats(side: OpponentSide, scale: number, { held, dealing, onTurn
     lift.set(withSequence(withTiming(beat.lift, out), withTiming(REST.lift, back)));
     open.set(withSequence(withTiming(beat.open, out), withTiming(REST.open, back)));
   }, [held, dealing, onTurn, passed, reduceMotion, lift, open]);
-  return useAnimatedStyle(() => ({ transform: poseTransform(side, { lift: lift.value, open: open.value }, scale) }));
+  return { lift, open };
 }
 
 /** A seat's hand of `count` backs, laid out in its ring's own box and drawn from the ring's centre, pinched at its grip. */
@@ -153,14 +153,31 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
   const fan = useMemo(() => heldFan(side, count, scale), [side, count, scale]);
   const table = useCardTable();
   const ring = table?.seats[side];
-  const drawn = useMemo(() => (ring && fan.contact ? fanBacks({ x: ring.x + fan.grip.x, y: ring.y + fan.grip.y }, fan) : []), [ring, fan]);
-  useStaticCardRects(table, `fan:${side}:`, drawn);
-  const beat = useHandBeats(side, scale, state);
+  const { lift, open } = useHandBeats(state);
+  // Drawn, published to the felt and thrown from by one pose, so no shadow or card in flight parts from the hand.
+  const poses = table?.poses;
+  useEffect(() => {
+    if (!poses) return;
+    const now = () => ({ lift: lift.get(), open: open.get() });
+    poses.set(side, now);
+    return () => {
+      if (poses.get(side) === now) poses.delete(side);
+    };
+  }, [poses, side, lift, open]);
+  const { grip, contact, backs } = fan;
+  useCardGroupRects(table, `fan:${side}:`, [lift, open], () => {
+    "worklet";
+    return ring && contact ? fanBacks({ x: ring.x + grip.x, y: ring.y + grip.y }, backs, handShift(side, { lift: lift.value, open: open.value }, scale)) : [];
+  });
+  const posed = useAnimatedStyle(() => {
+    const { x, y, sx, sy } = handShift(side, { lift: lift.value, open: open.value }, scale);
+    return { transform: [{ translateX: x }, { translateY: y }, { scaleX: sx }, { scaleY: sy }] };
+  });
   return (
     <Animated.View
       testID="seat-hand"
       pointerEvents="none"
-      style={[styles.grip, { left: drawnDisc(scale) / 2 + fan.grip.x, top: drawnDisc(scale) / 2 + fan.grip.y }, beat]}
+      style={[styles.grip, { left: drawnDisc(scale) / 2 + grip.x, top: drawnDisc(scale) / 2 + grip.y }, posed]}
       {...a11yHidden()}
     >
       <Backs fan={fan} side={side} />

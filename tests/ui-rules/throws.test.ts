@@ -64,6 +64,15 @@ describe("readThrownPlay", () => {
     assert.equal(read(table(2, 1), 2).emptiedHand, false, "one card is not none");
   });
 
+  test("an opponent's throw leaves its hand where the hand stands, mid-lift too", () => {
+    const players = table(1);
+    const from = (lift: number) =>
+      readThrownPlay({ combo: PAIR, playedBy: 1 }, layout, { viewerSeat: 0, players, opponents: arrangeOpponents(players, 0) }, undefined, new Map([["right", () => ({ lift, open: 1 })]])).from[0]!;
+    assert.deepEqual(from(0), read(players, 1).from[0]);
+    assert.ok(from(1).x < from(0).x - 4, "the lifted hand is nearer the pile");
+    assert.equal(from(1).y, from(0).y);
+  });
+
   const ringFromPile = (thrown: ReturnType<typeof read>, count: number) => {
     const fan = fanPoint({ dx: 0, dy: 0 }, thrown.dir as "top" | "left" | "right", 1, count);
     return { x: thrown.from[0]!.x - fan.x, y: thrown.from[0]!.y - fan.y };

@@ -41,7 +41,7 @@ import { useLandingReaction } from "./useLandingReaction";
 import { useBombBeat } from "./useBombBeat";
 import type { TableTimeline } from "./tableTimeline";
 import { designRect, pileCard, type GroupPose, type WobblePose } from "./cardRects";
-import { useCardRect, useCardTable } from "./useCardRects";
+import { useCardRect, useCardTable, type HandPoses } from "./useCardRects";
 import { pileGroupZ } from "./cardShadows";
 
 /**
@@ -553,6 +553,7 @@ export interface PileFlightInput {
   playTrickStart: () => void;
   /** The viewer's hand cards as last drawn (`StraightHand`'s `onOrigins`), from the hand zone's centre. */
   handOrigins: { readonly current: ReadonlyMap<string, CardFrom> };
+  handPoses: HandPoses;
   /** The width share the field's cards may take — see FIELD_WIDTH_SHARE. */
   roomW: number;
   /** A reconnect is replaying the table, so the throw is the mockup's shorter catch-up. */
@@ -585,6 +586,7 @@ export function usePileFlight({
   onClock,
   playTrickStart,
   handOrigins,
+  handPoses,
   roomW,
   catchUp,
   playingOut = false,
@@ -724,7 +726,7 @@ export function usePileFlight({
     }
     prevComboKeyRef.current = key;
 
-    const thrown = readThrownPlay({ combo, playedBy: lastPlayedBy }, layout, seating, handOrigins.current);
+    const thrown = readThrownPlay({ combo, playedBy: lastPlayedBy }, layout, seating, handOrigins.current, handPoses);
     const to = pileSlots(thrown.cards.length, CARD_W(layout.scale * FIELD_SCALE), roomW, CARD_H(layout.scale * FIELD_SCALE));
     const play: TrickPlay = { key, combo, playedBy: lastPlayedBy, spec: flightSpec(key, thrown.from, to, catchUp || (playingOut && thrown.dir !== "bottom"), reduceMotion, Platform.OS !== "web") };
     if (atRest) {
@@ -771,6 +773,7 @@ export function usePileFlight({
     layout,
     seating,
     handOrigins,
+    handPoses,
     roomW,
     catchUp,
     playingOut,

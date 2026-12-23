@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { makeMutable, startMapper, stopMapper, useSharedValue, type SharedValue } from "react-native-reanimated";
+import type { HandPose } from "@/components/fanGeometry";
 import type { OpponentSide } from "@/components/seatLayout";
 import { E2E_FAST } from "@/lib/e2eConfig";
 import { designRect, sameRect, scopeOf, type CardRect, type CardRects, type DrawnCard, type Felt, type Point, type TableMotion } from "./cardRects";
@@ -21,6 +22,8 @@ export interface CardTable {
   /** The span a scrolled hand row shows through, in window points. */
   handWindow: { x: number; w: number };
   seats: Record<OpponentSide, Point>;
+  /** Where each seat's hand reports the pose it is drawn in, for a throw to leave from. */
+  poses?: HandPoses;
   glossLight: SharedValue<GlossLight>;
   /** The lamp's pose without its sway, which an opponent's back reads where there are no `tracks` (`glossLightFor`). */
   stillLight: SharedValue<GlossLight>;
@@ -29,6 +32,9 @@ export interface CardTable {
   /** The lamp's level alone, which a card's shade reads (`LevelShade`). */
   shadeLevel: SharedValue<number>;
 }
+
+/** Each seat's hand as it stands now, read on JS; a seat drawing none has no entry. */
+export type HandPoses = Map<OpponentSide, () => HandPose>;
 
 /** One publisher's own cards, mirrored from the registry: a reader of these re-runs on its owner's writes alone. */
 export type OwnedRects = SharedValue<CardRects> & { readonly __owned: true };
@@ -52,7 +58,7 @@ export function useGlossLight(table: CardTable, rectKey: string): LightReader {
 
 type Places = Pick<CardTable, "pile" | "hand" | "handWindow" | "seats" | "felt">;
 
-export function useCardTableValue(places: Places, motion: SharedValue<TableMotion>, glossLight: SharedValue<GlossLight>, stillLight: SharedValue<GlossLight>, shadeLevel: SharedValue<number>, tracks?: GlossTracks): CardTable {
+export function useCardTableValue(places: Places, motion: SharedValue<TableMotion>, glossLight: SharedValue<GlossLight>, stillLight: SharedValue<GlossLight>, shadeLevel: SharedValue<number>, tracks?: GlossTracks, poses?: HandPoses): CardTable {
   const rects = useSharedValue<CardRects>({});
   const key = JSON.stringify(places);
   useEffect(() => {
@@ -70,7 +76,7 @@ export function useCardTableValue(places: Places, motion: SharedValue<TableMotio
       if (e2e.murlanCardPile === pile) delete e2e.murlanCardPile;
     };
   }, [rects, key]);
-  return useMemo(() => ({ ...(JSON.parse(key) as Places), rects, motion, glossLight, stillLight, tracks, shadeLevel }), [key, rects, motion, glossLight, stillLight, tracks, shadeLevel]);
+  return useMemo(() => ({ ...(JSON.parse(key) as Places), poses, rects, motion, glossLight, stillLight, tracks, shadeLevel }), [key, poses, rects, motion, glossLight, stillLight, tracks, shadeLevel]);
 }
 
 function forget(rects: SharedValue<CardRects>, key: string, prefix: boolean) {
@@ -131,8 +137,11 @@ export function useCardRect(
   return own;
 }
 
-/** Publishes cards laid out by a render, all under `prefix`: replaced in the commit that draws them, moved with the table. */
-export function useStaticCardRects(table: CardTable | null, prefix: string, cards: readonly DrawnCard[]): OwnedRects {
+/**
+ * Publishes a group's cards, all under `prefix`: replaced in the commit that draws them, moved with the table and with
+ * `inputs`, which hold every shared value `read` reaches, as `useCardRect`'s do.
+ */
+export function useCardGroupRects(table: CardTable | null, prefix: string, inputs: readonly unknown[], read: () => readonly DrawnCard[]): OwnedRects {
   const rects = table?.rects;
   const felt = table?.felt;
   const motion = table?.motion;
@@ -147,7 +156,7 @@ export function useStaticCardRects(table: CardTable | null, prefix: string, card
         if (!alive.value) return r;
         for (const k of Object.keys(r)) if (k.startsWith(prefix)) delete r[k];
         const mine: CardRects = {};
-        cards.forEach((c, i) => {
+        read().forEach((c, i) => {
           mine[`${prefix}${i}`] = designRect(c, felt, motion.value);
         });
         own.value = mine;
@@ -155,13 +164,13 @@ export function useStaticCardRects(table: CardTable | null, prefix: string, card
       });
     };
     publish();
-    const mapper = startMapper(publish, [motion]);
+    const mapper = startMapper(publish, [motion, ...inputs]);
     return () => {
       alive.value = false;
       stopMapper(mapper);
       own.value = {};
       forget(rects, prefix, true);
     };
-  }, [rects, own, felt, motion, prefix, cards]);
+  }, [rects, own, felt, motion, prefix, inputs, read]);
   return own;
 }

@@ -184,16 +184,48 @@ function lit(turned: M4, t: number, depth: number): BackLight {
   return { dark: 0.2 * (1 - diffuse) + 0.1 * depth, spec: 0.1 + 0.4 * spec, angle: 115 - t, at: 46 + 60 * n[0] };
 }
 
+/** `lift`: 1 raised toward the pile, below 0 drawn back to the player. `open`: the share of its spread the hand stands open. */
+export interface HandPose { lift: number; open: number }
+export const REST: HandPose = { lift: 0, open: 1 };
+
+/** How far a raised hand moves toward the pile at scale 1, and how much longer its cards draw, nearer the eye. */
+const LIFT = 8;
+const NEARER = 0.05;
+
+/** What a pose does to a hand about its grip: scaled along each axis, then moved. */
+export interface HandShift { x: number; y: number; sx: number; sy: number }
+
+/**
+ * A hand slides along the line to the pile and opens across it. Never wider than at rest: a side hand has under a point to
+ * spare between its name and the seat's foot on the narrowest phones.
+ */
+export function handShift(side: OpponentSide, { lift, open }: HandPose, scale: number): HandShift {
+  "worklet";
+  const slide = (side === "right" ? -1 : 1) * LIFT * scale * lift;
+  const near = 1 + NEARER * Math.max(0, lift);
+  return side === "top" ? { x: 0, y: slide, sx: open, sy: near } : { x: slide, y: 0, sx: near, sy: open };
+}
+
+/** A point of a hand, from its grip, where `shift` draws it. */
+export function shifted([x, y]: readonly [number, number], shift: HandShift): [number, number] {
+  "worklet";
+  return [shift.x + x * shift.sx, shift.y + y * shift.sy];
+}
+
 /** Each back's four corners as the page draws them, from the pile, for a seat whose ring stands at `ring` from it. */
-export function fanCorners(ring: { dx: number; dy: number }, side: OpponentSide, count: number, scale: number): [number, number][][] {
+export function fanCorners(ring: { dx: number; dy: number }, side: OpponentSide, count: number, scale: number, pose: HandPose = REST): [number, number][][] {
   const fan = heldFan(side, count, scale);
   const [x, y] = [ring.dx + fan.grip.x, ring.dy + fan.grip.y];
-  return fan.backs.map((back) => back.corners.map(([cx, cy]): [number, number] => [x + cx, y + cy]));
+  const shift = handShift(side, pose, scale);
+  return fan.backs.map((back) => back.corners.map((corner): [number, number] => {
+    const [cx, cy] = shifted(corner, shift);
+    return [x + cx, y + cy];
+  }));
 }
 
 /** The middle of what a seat's hand draws, from the pile: where a card it plays or gives leaves from. */
-export function fanPoint(ring: { dx: number; dy: number }, dir: OpponentSide, scale: number, count: number): { x: number; y: number; rot: number } {
-  const all = fanCorners(ring, dir, Math.max(1, count), scale).flat();
+export function fanPoint(ring: { dx: number; dy: number }, dir: OpponentSide, scale: number, count: number, pose?: HandPose): { x: number; y: number; rot: number } {
+  const all = fanCorners(ring, dir, Math.max(1, count), scale, pose).flat();
   const xs = all.map(([x]) => x);
   const ys = all.map(([, y]) => y);
   return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, rot: FAN_TURN[dir] };
