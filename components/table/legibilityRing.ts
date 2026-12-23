@@ -4,7 +4,7 @@
 
 import type { Pixels, Ring } from "../../lib/diagnostics/lampLegibility.ts";
 import { tableScale } from "../cardFaceModel.ts";
-import { drawnDisc } from "../seatLayout.ts";
+import { drawnDisc, pastPhone } from "../seatLayout.ts";
 import { designScale } from "./lampRig.ts";
 import { RAIL_BAND, ringRect } from "./rail.ts";
 
@@ -54,7 +54,7 @@ export function feltOnly(pixels: Pixels, viewport: Viewport): Pixels {
   return { width, height, data };
 }
 
-/** Clear air between a side seat's name and the rail's lit line, in points. */
+/** Clear air between a side seat's name and the rail's lit line, in a phone's points. */
 const NAME_CLEAR = 3;
 
 /**
@@ -62,8 +62,9 @@ const NAME_CLEAR = 3;
  * felt: the felt is stretched to the window while the frame is not, so on a wide window the rail's
  * lit line crosses the name (seatNameContrast).
  */
-export function sideNameInset(side: "left" | "right", discCentreX: number, disc: number, windowWidth: number): number {
+export function sideNameInset(side: "left" | "right", discCentreX: number, disc: number, windowWidth: number, scale: number): number {
+  const clear = NAME_CLEAR * pastPhone(scale);
   const { x, w } = ringRect(RAIL_BAND);
   const { sx } = designScale(windowWidth, 1);
-  return Math.max(0, side === "left" ? x * sx + NAME_CLEAR - (discCentreX - disc / 2) : discCentreX + disc / 2 - ((x + w) * sx - NAME_CLEAR));
+  return Math.max(0, side === "left" ? x * sx + clear - (discCentreX - disc / 2) : discCentreX + disc / 2 - ((x + w) * sx - clear));
 }

@@ -7,7 +7,7 @@
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, CARD_W, chipScale, FIELD_SCALE, HAND_SCALE, handCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
 import { pileReachBelow, type CardFrom } from "./flightPose.ts";
-import { actionBtnSize, CHIP_H, drawnDisc, handRowHeadroom, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, SIDE_SECTION_W, seatGap, seatLabelH, seatLabelW } from "./seatLayout.ts";
+import { actionBtnSize, CHIP_H, drawnDisc, handRowHeadroom, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, keyScale, SIDE_SECTION_W, seatGap, seatLabelH, seatLabelW } from "./seatLayout.ts";
 import type { FlyDirection, OpponentArrangement, OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
@@ -15,7 +15,7 @@ import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { sideNameInset } from "./table/legibilityRing.ts";
 import { pillAnchorFor, pillAround, scorePillBox, voteTop, type PillAnchor, type PillWords } from "./table/scorePillModel.ts";
 import { floatAboveFoot, noticeBox, pileNoteBelowPile } from "./table/noticeModel.ts";
-import { computeTableFrame, SIDE_SEAT_GAP, sideSlotHeight, topBandHeight, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
+import { computeTableFrame, sideSeatGap, sideSlotHeight, topBandHeight, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
 
 /** Where the rail holds each knob across its width: `rail`'s slots and `ControlRail` both read it. */
 export const RAIL_KNOB_ALIGN: Align = "center";
@@ -153,10 +153,11 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const handZone = { x: frame.tableLeft, y: tableFloor - handZoneH, w: tableW, h: handZoneH };
   const topBand = { x: frame.tableLeft, y: frame.tableTop, w: tableW, h: topH };
   const midBand = { x: frame.tableLeft, y: midTop, w: tableW, h: midH };
-  const slotW = SIDE_SECTION_W - 2 * SIDE_SEAT_GAP;
+  const seatEdge = sideSeatGap(scale);
+  const slotW = SIDE_SECTION_W - 2 * seatEdge;
   const seatSlots = {
-    left: { x: frame.tableLeft + SIDE_SEAT_GAP, y: midTop, w: slotW, h: sideSlotHeight(scale) },
-    right: { x: width - frame.tableRight - SIDE_SECTION_W + SIDE_SEAT_GAP, y: midTop, w: slotW, h: sideSlotHeight(scale) },
+    left: { x: frame.tableLeft + seatEdge, y: midTop, w: slotW, h: sideSlotHeight(scale) },
+    right: { x: width - frame.tableRight - SIDE_SECTION_W + seatEdge, y: midTop, w: slotW, h: sideSlotHeight(scale) },
   };
   const handWindow = { x: x - frame.handAvailW / 2, y: handZone.y, w: frame.handAvailW, h: handZone.h - frame.bottomPad };
   const lifted = handCardSize(scale, true, false);
@@ -180,9 +181,9 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const table = { x: tableBox.left, y: tableBox.top, w: width - tableBox.left - tableBox.right, h: height - tableBox.top - tableBox.bottom };
   const btn = actionBtnSize(scale);
   const btnY = aligned(HAND_ZONE_ALIGN, handZone.y, handZone.h - keyFoot(frame.bottomPad), btn);
-  const knob = physicalTouchTarget(scale);
+  const knob = physicalTouchTarget(keyScale(scale));
   const chips = chipScale(scale, width);
-  const chipsBottom = frame.tableTop + CHIP_H(scale) + frame.pad;
+  const chipsBottom = frame.tableTop + CHIP_H(chips) + frame.pad;
   const leftBtn = { x: frame.tableLeft, y: btnY, w: btn, h: btn };
   const rightBtn = { x: width - frame.tableRight - btn, y: btnY, w: btn, h: btn };
   const [passa, gioca] = playOnLeft ? [rightBtn, leftBtn] : [leftBtn, rightBtn];
@@ -200,11 +201,11 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const note = pileNote(x, anchors.pile.y, scale, frame.fieldRoomW);
   const nameInset = {
     top: 0,
-    left: sideNameInset("left", anchors.left.x, ring, width),
-    right: sideNameInset("right", anchors.right.x, ring, width),
+    left: sideNameInset("left", anchors.left.x, ring, width, scale),
+    right: sideNameInset("right", anchors.right.x, ring, width, scale),
   };
   const { sideReach, sideH, topW } = drawnFanBounds(scale);
-  const pill = pillAnchorFor(frame, width, scale);
+  const pill = pillAnchorFor(frame, width, chips);
   const fansApart = Math.min(anchors.pile.x - (anchors.left.x + sideReach), anchors.right.x - sideReach - anchors.pile.x) - frame.pad;
   const lostW = Math.min(noticeBox("leftTable", scale).width ?? Infinity, 2 * fansApart);
   const seatLost = { x: anchors.pile.x - lostW / 2, y: pileBand.y, w: lostW, h: pileBand.h };
@@ -236,7 +237,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
     votes: {
       right: width - pill.right,
-      top: voteTop(pill, scale),
+      top: voteTop(pill, chips),
       room: pill.right - (anchors.top.x + seatLabelW("centre", scale) / 2 + frame.pad),
     },
     result,

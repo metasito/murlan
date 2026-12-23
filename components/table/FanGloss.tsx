@@ -105,7 +105,7 @@ export const FanGloss = React.memo(function FanGloss({ tracks, felt, drawn, card
         </Animated.View>
       ))}
       <View pointerEvents="none" style={tilt}>
-        <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: boxW, height: boxH, ...maskOf(shapes, boxW, boxH) }}>
+        <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: boxW, height: boxH, overflow: "hidden", ...maskOf(shapes, boxW, boxH) }}>
           <Animated.View ref={spotNode} pointerEvents="none" style={[{ position: "absolute", left: spot.x - radius, top: spot.y - radius, width: side, height: side, opacity: spot.alpha }, blob, motion[2]]} />
         </View>
       </View>

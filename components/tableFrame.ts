@@ -10,6 +10,8 @@ import {
   HAND_ZONE_GAP,
   actionBtnSize,
   drawnDisc,
+  keyScale,
+  pastPhone,
   seatGap,
   seatLabelH,
 } from "./seatLayout.ts";
@@ -41,9 +43,8 @@ export interface EdgeInsets {
 /**
  * Height the table is given but was not scaled for.
  *
- * `cardScale` caps at `MAX_SHORT_EDGE`, so on a window taller than that the
- * contents are drawn for the cap while the window keeps its own height. Zero
- * everywhere below the cap, which is every phone.
+ * `tableScale` stops at `MAX_SHORT_EDGE`, and follows the width of a window squarer than
+ * `MIN_ASPECT`, so there the contents are drawn for less than the window's height. Zero on every phone.
  */
 export function surplusHeight(width: number, height: number, scale: number): number {
   // Portrait is not a state the table lays out in, and there the height is the
@@ -80,7 +81,7 @@ const RAIL_CUTOUT_CLEARANCE = 12;
  * rail is already wider than the cutout, so the cutout appearing moves nothing.
  */
 export function railWidth(leftInset: number, scale: number): number {
-  return Math.max(RAIL_FLOOR, RAIL_SCALED * scale, leftInset + RAIL_CUTOUT_CLEARANCE);
+  return Math.max(RAIL_FLOOR, RAIL_SCALED * keyScale(scale), leftInset + RAIL_CUTOUT_CLEARANCE);
 }
 
 export interface TableFrame extends ScreenPads {
@@ -93,8 +94,8 @@ export interface TableFrame extends ScreenPads {
   tableRight: number;
   tableBottom: number;
   /**
-   * Half of `surplusHeight` — the height at each end of a window taller than
-   * the scale cap that the contents were never sized for. It is already inside
+   * Half of `surplusHeight` — the height at each end of a window that the
+   * contents were never sized for. It is already inside
    * `tableTop`; anything measuring from the *bottom* edge has to subtract it
    * itself, because the hand deliberately runs past `tableBottom` to the
    * device's own edge and so cannot use that as its floor.
@@ -109,11 +110,13 @@ export interface TableFrame extends ScreenPads {
 }
 
 /** Air between a side seat's ring and its table edge. */
-export const SIDE_SEAT_GAP = Spacing.sm;
+export function sideSeatGap(scale: number): number {
+  return Spacing.sm * pastPhone(scale);
+}
 
 /** What a side seat takes from its table edge: its ring and the fan leaning in from it. */
 function sideColumnW(scale: number): number {
-  return SIDE_SEAT_GAP + drawnDisc(scale) / 2 + drawnFanBounds(scale).sideReach;
+  return sideSeatGap(scale) + drawnDisc(scale) / 2 + drawnFanBounds(scale).sideReach;
 }
 
 /**
@@ -152,7 +155,7 @@ export function computeTableFrame(opts: {
   const tableBottom = Math.max(PAD_BOTTOM * opts.scale, bottomPad) + surplus;
   const tableRight = Math.max(PAD_AWAY * opts.scale, rightPad, tableLeft);
   const tableW = opts.width - tableLeft - tableRight;
-  const handAvailW = tableW - (actionBtnSize(opts.scale) + HAND_ZONE_GAP * opts.scale) * 2;
+  const handAvailW = tableW - (actionBtnSize(opts.scale) + HAND_ZONE_GAP * keyScale(opts.scale)) * 2;
 
   return {
     topPad,

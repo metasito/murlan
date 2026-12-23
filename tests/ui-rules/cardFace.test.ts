@@ -172,9 +172,24 @@ describe("cardScale", () => {
   });
 
   test("stops growing past a maximized desktop window's short edge", () => {
-    const atCap = cardScale(900);
-    assert.equal(cardScale(1200), atCap);
+    const atCap = cardScale(1440);
+    assert.ok(atCap > cardScale(1080), "a 1440p monitor is drawn larger than a 1080p one");
+    assert.equal(cardScale(2160), atCap);
     assert.equal(cardScale(4000), atCap);
+  });
+});
+
+describe("tableScale", () => {
+  test("a phone, a laptop and a monitor are scaled by their height", () => {
+    for (const [w, h] of [[568, 320], [667, 375], [844, 390], [932, 430], [1440, 900], [1920, 1080]])
+      assert.equal(tableScale({ width: w, height: h }), cardScale(h), `${w}x${h}`);
+  });
+
+  test("a squarer window is scaled by its width, whatever height it adds", () => {
+    for (const [w, h] of [[1024, 768], [1104, 884], [1180, 820], [1366, 1024]]) {
+      assert.ok(tableScale({ width: w, height: h }) < cardScale(h), `${w}x${h}`);
+      assert.equal(tableScale({ width: w, height: h }), tableScale({ width: w, height: h - 10 }), `${w}x${h}`);
+    }
   });
 });
 

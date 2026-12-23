@@ -64,8 +64,8 @@ const NON_MODAL_OVERLAYS: [string, number, string, string, [string, RegExp][]][]
     "a presented Modal held back the layout that would have lifted it, and the table stayed covered (#1378); " +
       "the table veils itself behind the cover (`tests/native/tableRelocksAfterEntry.test.tsx`)",
     [
-      ["hides its siblings from VoiceOver", /portraitOverlayStyles\.overlay\} accessibilityViewIsModal/],
-      ["names itself", /a11yGroup\(t\(/],
+      ["hides its siblings from VoiceOver", /portraitOverlayStyles\.overlay\b[^>]* accessibilityViewIsModal=\{up\}/],
+      ["names itself", /a11yGroup\(`\$\{title\}/],
     ],
   ],
   [

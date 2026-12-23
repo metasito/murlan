@@ -2,50 +2,180 @@
 // the very layout that would have lifted it (#1378). The table veils itself behind
 // the cover, and on iOS the cover hides its siblings from VoiceOver.
 
-import { View } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
-import Animated, { type CSSAnimationKeyframes } from "react-native-reanimated";
+import { useLayoutEffect, useState } from "react";
+import { StyleSheet, View, type ViewStyle } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, withTiming, type CSSAnimationKeyframes } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import { CardView } from "@/components/CardView";
+import { MenuButton } from "@/components/MenuButton";
+import { tableScale } from "@/components/cardFaceModel";
+import { keyScale } from "@/components/seatLayout";
 import { TableText } from "./TableText";
 import { portraitOverlayStyles } from "./chrome";
 import { ROTATE_SETTLED, ROTATE_UPRIGHT, rotateGlyphAngle } from "./rotateGlyph";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
-import { SINE_EASE, useAmbient } from "@/lib/motion";
-import { useTranslation } from "@/lib/i18n";
-import { Colors, IconOversized, Motion } from "@/lib/theme";
+import { landscapeHelp, turnToLandscape, useOrientedWindow, type LandscapeHelp } from "@/lib/device/orientation";
+import type { Card } from "@/lib/game/gameEngine";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { SINE_EASE, useAmbient, useOwnedValue } from "@/lib/motion";
+import { useTranslation, type TranslationKey } from "@/lib/i18n";
+import { Colors, FeltGradient, FontSize, Gradient, Motion, motionMs, Radius, Spacing } from "@/lib/theme";
 
+const BODY_LEADING = 1.45;
+const PHONE = { w: 184, h: 92, bezel: 5 };
+const CARD_SCALE = 0.44;
+const HAND: Card[] = [
+  { id: "9_spades", rank: "9", suit: "spades", isJoker: false },
+  { id: "J_diamonds", rank: "J", suit: "diamonds", isJoker: false },
+  { id: "K_clubs", rank: "K", suit: "clubs", isJoker: false },
+  { id: "A_hearts", rank: "A", suit: "hearts", isJoker: false },
+  { id: "2_spades", rank: "2", suit: "spades", isJoker: false },
+];
+const FAN_STEP = 25;
+const FAN_TILT = 7;
+const FAN_SAG = 2.5;
+
+const HOLD_UPRIGHT = Motion.duration.reveal;
 const TURN_MS = Motion.duration.reveal;
+const FAN_MS = Motion.duration.travel;
 /** Long enough to read as an instruction rather than as a spinner. */
-const HOLD_SETTLED = Motion.duration.dwell;
-const HOLD_UPRIGHT = Motion.duration.travel;
-const PERIOD = HOLD_UPRIGHT + TURN_MS + HOLD_SETTLED + TURN_MS;
-const turned = (turn: number) => ({ transform: [{ rotate: `${rotateGlyphAngle(turn)}deg` }] });
-const RESTING = turned(ROTATE_SETTLED);
-const at = (ms: number) => `${(100 * ms) / PERIOD}%`;
-const TURNING: CSSAnimationKeyframes = {
-  "0%": { ...turned(ROTATE_UPRIGHT), animationTimingFunction: SINE_EASE },
-  [at(HOLD_UPRIGHT)]: { ...turned(ROTATE_UPRIGHT), animationTimingFunction: SINE_EASE },
-  [at(HOLD_UPRIGHT + TURN_MS)]: { ...turned(ROTATE_SETTLED), animationTimingFunction: SINE_EASE },
-  [at(HOLD_UPRIGHT + TURN_MS + HOLD_SETTLED)]: { ...turned(ROTATE_SETTLED), animationTimingFunction: SINE_EASE },
-  "100%": turned(ROTATE_UPRIGHT),
+const HOLD_SETTLED = 2 * Motion.duration.dwell;
+const LANDED = HOLD_UPRIGHT + TURN_MS;
+const GATHER = LANDED + FAN_MS + HOLD_SETTLED;
+const PERIOD = GATHER + FAN_MS + TURN_MS;
+
+/** A pose held, moved out of and back into, each at its moment of the loop. */
+const outAndBack = (from: ViewStyle, to: ViewStyle, [leaves, arrives, returns, home]: readonly [number, number, number, number]): CSSAnimationKeyframes => {
+  const at = (ms: number) => `${(100 * ms) / PERIOD}%`;
+  const eased = (style: ViewStyle) => ({ ...style, animationTimingFunction: SINE_EASE });
+  return { "0%": eased(from), [at(leaves)]: eased(from), [at(arrives)]: eased(to), [at(returns)]: eased(to), [at(home)]: from, "100%": from };
 };
 
-export function RotateOverlay() {
-  const { t } = useTranslation();
-  const glyphStyle = useAmbient({ keyframes: TURNING, duration: PERIOD, delay: -(HOLD_UPRIGHT + TURN_MS + HOLD_SETTLED) });
+const turned = (turn: number): ViewStyle => ({ transform: [{ rotate: `${rotateGlyphAngle(turn)}deg` }] });
+const LYING = turned(ROTATE_SETTLED);
+const TURNING = outAndBack(turned(ROTATE_UPRIGHT), LYING, [HOLD_UPRIGHT, LANDED, GATHER + FAN_MS, PERIOD]);
 
+const cardPose = (offset: number): ViewStyle => ({
+  transform: [{ translateX: offset * FAN_STEP }, { translateY: offset * offset * FAN_SAG }, { rotate: `${offset * FAN_TILT}deg` }],
+});
+const FAN = HAND.map((card, i) => {
+  const spread = cardPose(i - (HAND.length - 1) / 2);
+  return { card, spread, keyframes: outAndBack(cardPose(0), spread, [LANDED, LANDED + FAN_MS, GATHER, GATHER + FAN_MS]) };
+});
+
+function FannedCard({ card, spread, keyframes, moving }: (typeof FAN)[number] & { moving: boolean }) {
+  const motion = useAmbient(moving ? { keyframes, duration: PERIOD } : null);
   return (
-    <View testID="rotate-overlay" style={portraitOverlayStyles.overlay} accessibilityViewIsModal>
-      <View style={portraitOverlayStyles.card} {...a11yGroup(t("gameTable.rotateA11yLabel"))}>
-        <Animated.View style={[RESTING, glyphStyle]} {...a11yHidden()}>
-          <Ionicons name="phone-landscape-outline" size={IconOversized.rotate} color={Colors.gold} {...a11yHidden()} />
+    <Animated.View style={[styles.card, spread, motion]}>
+      <CardView card={card} scale={CARD_SCALE} compact decorative />
+    </Animated.View>
+  );
+}
+
+/** The table in the player's hand, turning the way they are asked to turn it; lying still for a window, which nobody turns. */
+function TurningTable({ turns, unit }: { turns: boolean; unit: number }) {
+  const turning = useAmbient(turns ? { keyframes: TURNING, duration: PERIOD } : null);
+  return (
+    <View style={{ width: PHONE.w * unit, height: (turns ? PHONE.w : PHONE.h) * unit, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ transform: [{ scale: unit }] }}>
+        <Animated.View style={[styles.phone, LYING, turning]}>
+          <LinearGradient colors={FeltGradient} style={styles.felt}>
+            {FAN.map((held) => (
+              <FannedCard key={held.card.id} {...held} moving={turns} />
+            ))}
+          </LinearGradient>
         </Animated.View>
-        <TableText style={portraitOverlayStyles.title} {...a11yHidden()}>
-          {t("gameTable.rotateTitle")}
-        </TableText>
-        <TableText style={portraitOverlayStyles.sub} {...a11yHidden()}>
-          {t("gameTable.rotateBody")}
-        </TableText>
       </View>
     </View>
   );
 }
+
+const WORDS: Record<LandscapeHelp, { title: TranslationKey; body: TranslationKey }> = {
+  wait: { title: "gameTable.rotateTitle", body: "gameTable.rotateBody" },
+  turn: { title: "gameTable.rotateTitle", body: "gameTable.rotateBody" },
+  unlock: { title: "gameTable.rotateTitle", body: "gameTable.rotateUnlockBody" },
+  widen: { title: "gameTable.widenTitle", body: "gameTable.rotateBody" },
+};
+
+function RotatePrompt({ up }: { up: boolean }) {
+  const { t } = useTranslation();
+  const { width, height } = useOrientedWindow();
+  const reduceMotion = usePrefersReducedMotion();
+  const [help, setHelp] = useState(landscapeHelp);
+  const unit = Math.max(1, keyScale(tableScale({ width, height })));
+  const title = t(WORDS[help].title);
+  const body = t(WORDS[help].body);
+
+  return (
+    // The native apps turn themselves: the words wait out that turn, so entering a table shows a beat of felt and no order to do it.
+    <Animated.View
+      entering={FadeIn.duration(motionMs("shift", reduceMotion)).delay(help === "wait" ? Motion.duration.reveal : 0).reduceMotion(ReduceMotion.Never)}
+      style={[portraitOverlayStyles.card, { gap: Spacing.xl * unit }]}
+    >
+      <View style={{ alignItems: "center", gap: Spacing.sm * unit }} {...(up ? a11yGroup(`${title}. ${body}`) : a11yHidden())}>
+        <View style={{ marginBottom: Spacing.lg * unit }} {...a11yHidden()}>
+          <TurningTable turns={help !== "widen"} unit={unit} />
+        </View>
+        <TableText style={[portraitOverlayStyles.title, { fontSize: FontSize.xl * unit }]} {...a11yHidden()}>
+          {title}
+        </TableText>
+        <TableText style={[portraitOverlayStyles.sub, { fontSize: FontSize.md * unit, lineHeight: FontSize.md * unit * BODY_LEADING }]} {...a11yHidden()}>
+          {body}
+        </TableText>
+      </View>
+      {help === "turn" && (
+        <MenuButton
+          testID="turn-screen"
+          label={t("gameTable.turnScreen")}
+          size={unit > 1.2 ? "lg" : "md"}
+          fullWidth={false}
+          onPress={() => {
+            void turnToLandscape().then((turnedIt) => {
+              if (!turnedIt) setHelp("unlock");
+            });
+          }}
+        />
+      )}
+    </Animated.View>
+  );
+}
+
+/** Covers the table while `up`, and clears off it in one fade once the window has turned. */
+export function RotateOverlay({ up }: { up: boolean }) {
+  const [drawn, setDrawn] = useState(up);
+  if (up && !drawn) setDrawn(true);
+  const cover = useOwnedValue(1);
+  const duration = motionMs("travel", usePrefersReducedMotion());
+
+  useLayoutEffect(() => {
+    const cleared = (finished?: boolean) => {
+      "worklet";
+      if (finished) scheduleOnRN(setDrawn, false);
+    };
+    cover.set(up ? 1 : withTiming(0, { duration, reduceMotion: ReduceMotion.Never }, cleared));
+  }, [up, cover, duration]);
+  const fading = useAnimatedStyle(() => ({ opacity: cover.value }));
+
+  if (!drawn) return null;
+  return (
+    <Animated.View testID={up ? "rotate-overlay" : undefined} style={[portraitOverlayStyles.overlay, { pointerEvents: up ? "auto" : "none" }, fading]} accessibilityViewIsModal={up}>
+      <LinearGradient colors={Gradient.portraitCover} style={StyleSheet.absoluteFill} />
+      <RotatePrompt up={up} />
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  phone: {
+    width: PHONE.w,
+    height: PHONE.h,
+    padding: PHONE.bezel,
+    borderRadius: Radius.lg,
+    borderWidth: 2,
+    borderColor: Colors.gold,
+    backgroundColor: Colors.bg,
+  },
+  felt: { flex: 1, borderRadius: Radius.md, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  card: { position: "absolute" },
+});

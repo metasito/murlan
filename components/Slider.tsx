@@ -45,6 +45,7 @@ export function Slider({
   a11yLabel,
   valueText,
   disabled = false,
+  scale = 1,
 }: {
   value: number;
   onValueChange: (next: number) => void;
@@ -52,7 +53,10 @@ export function Slider({
   /** Announced by VoiceOver/TalkBack as the control's current value. */
   valueText: string;
   disabled?: boolean;
+  /** Draws the track, the disc and the target larger, for a row whose words are. */
+  scale?: number;
 }) {
+  const thumb = THUMB * scale;
   const reduceMotion = usePrefersReducedMotion();
   // The usable travel: the container's own width, minus the thumb, so the
   // thumb's centre never leaves it.
@@ -69,7 +73,7 @@ export function Slider({
   const emitted = useSharedValue(value);
 
   function onLayout(e: LayoutChangeEvent) {
-    travel.value = Math.max(0, e.nativeEvent.layout.width - THUMB);
+    travel.value = Math.max(0, e.nativeEvent.layout.width - thumb);
   }
 
   const step = useCallback(
@@ -120,8 +124,8 @@ export function Slider({
   // The fill ends under the thumb's centre, and the thumb's travel is the
   // container's width short of its own diameter.
   const fillStyle = useAnimatedStyle(() => {
-    const width = travel.value + THUMB;
-    const filled = displayProgress.value * travel.value + THUMB / 2;
+    const width = travel.value + thumb;
+    const filled = displayProgress.value * travel.value + thumb / 2;
     return { transform: [{ scaleX: Math.max(filled / width, 0.001) }] };
   });
 
@@ -144,7 +148,7 @@ export function Slider({
     <GestureDetector gesture={pan}>
       <View
         onLayout={onLayout}
-        style={[styles.container, disabled && styles.disabled]}
+        style={[styles.container, { minHeight: TOUCH_TARGET_MIN * scale }, disabled && styles.disabled]}
         // The children are hidden, so without this iOS has no element here at
         // all: `accessible` is what sets `isAccessibilityElement` on a View.
         accessible
@@ -158,10 +162,10 @@ export function Slider({
         }}
         {...webKeyProps}
       >
-        <View style={styles.track} {...a11yHidden()}>
+        <View style={[styles.track, { height: TRACK_H * scale }]} {...a11yHidden()}>
           <Animated.View style={[styles.fill, fillStyle]} />
         </View>
-        <Animated.View style={[styles.thumb, thumbStyle]} {...a11yHidden()} />
+        <Animated.View style={[styles.thumb, { width: thumb, height: thumb }, thumbStyle]} {...a11yHidden()} />
       </View>
     </GestureDetector>
   );
@@ -169,12 +173,10 @@ export function Slider({
 
 const styles = StyleSheet.create({
   container: {
-    minHeight: TOUCH_TARGET_MIN,
     justifyContent: "center",
   },
   disabled: { opacity: DISABLED_OPACITY },
   track: {
-    height: TRACK_H,
     borderRadius: Radius.full,
     backgroundColor: Colors.bgElevated,
     overflow: "hidden",
@@ -187,8 +189,6 @@ const styles = StyleSheet.create({
   },
   thumb: {
     position: "absolute",
-    width: THUMB,
-    height: THUMB,
     borderRadius: Radius.full,
     backgroundColor: Colors.goldLit,
     borderWidth: THUMB_RING,

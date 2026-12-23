@@ -9,7 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { GameTable } from '@/components/GameTable';
 import { tableLayout } from '@/components/tableLayout';
-import { actionBtnSize } from '@/components/seatLayout';
+import { actionBtnSize, keyScale } from '@/components/seatLayout';
 import { physicalTouchTarget } from '@/components/cardFaceModel';
 import { TOUCH_TARGET_MIN } from '@/lib/tokens';
 import { t } from '@/lib/i18n';
@@ -102,7 +102,7 @@ describe.each(SCREENS)('on $name', (screenSize) => {
     const { scale } = await mount(screenSize);
 
     const knob = styleOf(screen.getByLabelText(t('gameTable.settingsA11yLabel')));
-    expect([knob.width, knob.height]).toEqual([physicalTouchTarget(scale), physicalTouchTarget(scale)]);
+    expect([knob.width, knob.height]).toEqual([physicalTouchTarget(keyScale(scale)), physicalTouchTarget(keyScale(scale))]);
 
     for (const id of ['btn-passa-box', 'btn-gioca-box']) {
       const box = styleOf(byTestId(id));
@@ -111,7 +111,7 @@ describe.each(SCREENS)('on $name', (screenSize) => {
 
     await fireEvent.press(screen.getByLabelText(t('gameTable.settingsA11yLabel')));
     const exit = subtree(byTestId('settings-exit')).map(styleOf).find((s) => s.minHeight !== undefined);
-    expect(exit?.minHeight).toBe(physicalTouchTarget(scale));
+    expect(exit?.minHeight).toBe(physicalTouchTarget(keyScale(scale)));
   });
 });
 
