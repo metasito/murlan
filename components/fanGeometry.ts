@@ -3,7 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { drawnDisc, seatGap, type OpponentSide } from "./seatLayout.ts";
+import { drawnDisc, type OpponentSide } from "./seatLayout.ts";
 
 /** The mockup's "Copy settings" object, its keys and meaning unchanged. */
 export interface FanSettings {
@@ -35,8 +35,8 @@ export interface FanSettings {
 export const FAN: FanSettings = {"v":3,"cards":13,"rotateX":61,"rotateY":0,"rotateZ":0,"spread":66,"wrap":-40,"distance":50,"cardH":48,"arc":30,"perspective":570,"stagger":true,"seatCam":true,"mirror":true,"shadow":true,"light":true,"back":"zaffiro","shape":"game"};
 
 /**
- * Every seat's cards at this share of `FAN`'s size, held as far out and lit and turned the same: the largest that leaves
- * the round's result note its room under the side hands on every phone (`tests/ui-rules/fanSize.test.ts`).
+ * Every seat's cards at this share of `FAN`'s size, held as far out and lit and turned the same: the largest that leaves the
+ * round's result note its room under the side hands on every phone (`tests/ui-rules/fanSize.test.ts`).
  */
 export const FAN_SIZE = 0.85;
 
@@ -231,20 +231,18 @@ export function drawnFanBounds(scale: number): FanBounds {
   return out;
 }
 
-/** Per point of scale, the room the seats, names, phrases and lanterns are placed around. */
-const ROOM = { topH: 46.62715725433054, topW: 78.49511865808196, sideH: 60.33710766629942, sideReach: 66.14076512658735 };
+/** Per point of scale: how far below the top ring the side rings stand, and how far inboard of a side ring the pile's row may reach. */
+const SIDE_DROP = 99.29571108748024;
+const SIDE_REACH = 66.14076512658735;
 
 /**
- * The room the table gives a seat's hand, from its ring's centre; everything around a seat is placed
- * from this, never from the hand, which must fit inside it (`tests/ui-rules/fanSize.test.ts`).
+ * The room the table gives a seat's hand, from its ring's centre; everything around a seat is placed from this. The side
+ * rings keep their places whatever the hands' size: a taller side hand takes its room from the top band's, which holds more
+ * than the top hand reaches (`tests/ui-rules/fanSize.test.ts`).
  */
 export function fanRoom(scale: number): FanBounds {
-  return {
-    topReach: drawnDisc(scale) / 2 + seatGap(scale) + ROOM.topH * scale,
-    topW: ROOM.topW * scale,
-    sideH: ROOM.sideH * scale,
-    sideReach: ROOM.sideReach * scale,
-  };
+  const { topW, sideH } = drawnFanBounds(scale);
+  return { topReach: SIDE_DROP * scale - sideH / 2, topW, sideH, sideReach: SIDE_REACH * scale };
 }
 
 /** How far a side seat's hand stands above its ring's top, which its name and badges must clear; the top seat's hand hangs below. */

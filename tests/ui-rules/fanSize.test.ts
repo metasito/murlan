@@ -3,13 +3,14 @@
 // A larger share is the first thing to break it: every place it fails is named at once.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawnFanBounds, FAN_SIZE, heldFan } from "../../components/fanGeometry.ts";
+import { drawnFanBounds, FAN_SIZE, fanCorners, heldFan } from "../../components/fanGeometry.ts";
+import { drawnDisc, SEAT_COUNT, seatCountRise } from "../../components/seatLayout.ts";
 import { noticeBox, tableNoteKind } from "../../components/table/noticeModel.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 
-test("every seat's hand is the same share of the owner's size, and no more than it", () => {
-  assert.ok(FAN_SIZE > 0 && FAN_SIZE <= 1);
+test("every seat's hand is the same share of the owner's size, three quarters of it at the least", () => {
+  assert.ok(FAN_SIZE >= 0.75 && FAN_SIZE <= 1);
   const h = (side: "top" | "left" | "right") => heldFan(side, 1, 1).backs[0]!.h;
   assert.deepEqual([h("top"), h("left"), h("right")], [48 * FAN_SIZE, 48 * FAN_SIZE, 48 * FAN_SIZE]);
 });
@@ -27,4 +28,12 @@ test("at FAN_SIZE the result note fits under the side hands at every window and 
       if (drawn > h || !clear) short.push(`${width}x${height} ${name}: ${drawn.toFixed(1)} in ${h.toFixed(1)}`);
     }
   assert.deepEqual(short, []);
+});
+
+test("the top seat's count badge stands clear of its hand, at any count", () => {
+  for (const n of [2, 3, 5, 9, 13, 18]) {
+    const hand = Math.min(...fanCorners({ dx: 0, dy: 0 }, "top", n, 1).flat().map(([, y]) => y));
+    const badgeFoot = drawnDisc(1) / 2 - seatCountRise("top", 1, SEAT_COUNT);
+    assert.ok(badgeFoot < hand - 1, `${n} cards: the badge reaches ${badgeFoot}, the hand starts at ${hand}`);
+  }
 });

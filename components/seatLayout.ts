@@ -241,6 +241,13 @@ export function seatGap(scale: number): number {
 }
 export const SEAT_NAME_LINE = 17;
 
+/** The count badge's own diameter at scale 1. */
+export const SEAT_COUNT = 18;
+/** How far a seat's count badge, `badge` across, stands above its disc's foot: on the foot's outer corner at a side seat, on the rim halfway up at the top one, whose hand hangs from the foot. */
+export function seatCountRise(place: OpponentSide, scale: number, badge: number): number {
+  return place === "top" ? (drawnDisc(scale) - badge) / 2 : -badge / 2;
+}
+
 /**
  * The band a seat's floating label needs above its ring: the name's own line,
  * the gap under it and the badge row, all four of `whoLabel`'s own lengths
@@ -272,12 +279,12 @@ export function seatNameRise(place: OpponentSide, scale: number, height: number,
  * The strip a seat's badge row is laid out in: `left` off the disc's left edge, `top` off the disc's
  * top edge (negative above it), `width` wider than any badge so the badge is never cut, and `align`
  * where in the strip it holds. `width` is the most the table leaves it inboard (`badgeRoom`), at most the strip. A side seat's runs inward from the disc under its name; the top
- * seat's stands to the disc's right, centred on its height.
+ * seat's stands to the disc's right, past its count badge, centred on its height.
  */
 export function seatBadgeSlot(place: OpponentSide, scale: number, inset: number, height: number, rise: number, width: number): { left: number; top: number; width: number; align: Align } {
   const disc = drawnDisc(scale);
   const strip = Math.min(SEAT_BADGE_SLOT_W * scale, width);
-  if (place === "top") return { left: disc + seatGap(scale), top: (disc - height) / 2, width: strip, align: "flex-start" };
+  if (place === "top") return { left: disc + (SEAT_COUNT / 2) * scale + seatGap(scale), top: (disc - height) / 2, width: strip, align: "flex-start" };
   const anchor = seatAnchor(place);
   return { left: stripLeft(anchor, scale, inset, strip), top: -(SEAT_LABEL_PAD * scale + rise + height), width: strip, align: SEAT_LABEL_ALIGN[anchor] };
 }

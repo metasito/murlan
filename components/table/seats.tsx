@@ -8,6 +8,8 @@ import {
   seatGap,
   seatLabelH,
   seatBadgeSlot,
+  SEAT_COUNT,
+  seatCountRise,
   seatNameRise,
   SEAT_LABEL_ALIGN,
   seatAnchor,
@@ -361,7 +363,7 @@ function SeatRing({
   const { t } = useTranslation();
   const size = drawnDisc(scale);
   const lastCard = finishPos === undefined && held === 1;
-  const badge = SEAT_BADGE * (lastCard ? LAST_CARD_BADGE : 1) * scale;
+  const badge = SEAT_COUNT * (lastCard ? LAST_CARD_BADGE : 1) * scale;
   const metal = finishPos === undefined ? null : placementMetal(finishPos, seats);
   const showCount = !metal && (finishPos !== undefined || (!focusMode && cardCount > 0));
   const outer = side === "left" ? { left: -badge / 2 } : { right: -badge / 2 };
@@ -444,7 +446,7 @@ function SeatRing({
             seatStyles.countBubble,
             finishPos !== undefined && seatStyles.countBubbleFinished,
             lastCard && seatStyles.countBubbleLast,
-            { minWidth: badge, height: badge, borderRadius: badge / 2, bottom: -badge / 2 },
+            { minWidth: badge, height: badge, borderRadius: badge / 2, bottom: seatCountRise(side, scale, badge) },
             outer,
             lastCard && makeShadow(LastCard.glow, 0, 0, LAST_CARD_GLOW.opacity, mockupPx(LAST_CARD_GLOW.blur, scale) * LAST_CARD_BADGE, 0),
           ]}
@@ -707,8 +709,7 @@ function SeatWho({
 
 /** How far a seat recedes while its player is reconnecting. */
 const SEAT_DIM_OPACITY = 0.62;
-/** The count badge's own diameter, and the digit inside it, at scale 1. */
-const SEAT_BADGE = 18;
+/** The digit inside the count badge, at scale 1. */
 const SEAT_BADGE_FS = 11;
 const LAST_CARD_BADGE = 1.25;
 /** `.badge.last`'s glow in mockup px, before the badge's own growth. */
