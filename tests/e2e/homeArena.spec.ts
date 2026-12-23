@@ -20,6 +20,8 @@ import { offlineSave, seedSave } from "./helpers/offlineSeed";
 // and fails naming a string nobody changed.
 import { it as copy } from "../../locales/it";
 
+test.use({ reducedMotion: "reduce" });
+
 const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
 

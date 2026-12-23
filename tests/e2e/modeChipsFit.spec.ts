@@ -7,6 +7,7 @@ import { test, expect } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 import { chipName, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { PHONES } from "./helpers/phones";
+import { resized } from "./helpers/resized";
 import { settled } from "./helpers/settle";
 import { offlineSave, seedSave } from "./helpers/offlineSeed";
 import { en } from "../../locales/en.ts";
@@ -359,11 +360,11 @@ test("the landscape host sees every match length without scrolling, whatever kin
   // The shortest phone has room for the choice's head alone, running into the fade.
   const read = async (L: Catalogue, where: string) => {
     for (const [width, height] of [[667, 375], [844, 390], [568, 320]] as const) {
-      await page.setViewportSize({ width, height });
+      await resized(page, width, height);
       await page.getByTestId("room-body").waitFor();
       const chips = MATCH_LENGTHS.map((length) => page.getByRole("radio", { name: chipName(L[MATCH_LENGTH_TITLE[length]]) }));
       const fade = page.getByTestId("room-seats-more-below");
-      await settled(page, 3_000, '[data-testid="room-body"]');
+      if (width === 667) await settled(page, 3_000, '[data-testid="room-body"]');
       if (height === 320) await expect(fade, `${where} ${width}: no fade over what is below`).toBeVisible();
       const veil = (await fade.count()) ? (await fade.boundingBox())!.y : height;
       for (const [i, chip] of chips.entries()) {

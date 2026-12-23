@@ -33,6 +33,8 @@ import { Reading } from "../../lib/tokens";
 import { it as copy } from "../../locales/it";
 import { USERNAME_MAX } from "../../shared/username";
 
+test.use({ reducedMotion: "reduce" });
+
 const BANNER = '[data-testid="notification-banner"]';
 
 interface Blocked {
@@ -182,7 +184,6 @@ async function watchDeal(page: Page): Promise<() => Promise<unknown>> {
 for (const size of SIZES) {
   test(`no control is buried on the menus — ${size.name}`, async ({ page, baseURL }) => {
     test.setTimeout(90_000);
-    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: size.width, height: size.height });
 
     await openApp(page, baseURL!);
@@ -228,6 +229,7 @@ for (const size of SIZES) {
     test.setTimeout(2 * 60_000);
     await page.setViewportSize({ width: size.width, height: size.height });
 
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     const dealLanded = await watchDeal(page);
     await openApp(page, baseURL!);
     await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all", format: "match" });
@@ -256,7 +258,6 @@ for (const size of SIZES) {
 for (const size of SIZES) {
   test(`no control is buried on the online lobby — ${size.name}`, async ({ page, baseURL }) => {
     test.setTimeout(2 * 60_000);
-    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: size.width, height: size.height });
 
     await openApp(page, baseURL!);
@@ -300,7 +301,6 @@ for (const size of SIZES) {
 
   test(`no control is buried on the profile and ladder — ${size.name}`, async ({ page, baseURL }) => {
     test.setTimeout(2 * 60_000);
-    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: size.width, height: size.height });
 
     await openApp(page, baseURL!);
@@ -323,7 +323,6 @@ for (const size of SIZES) {
     baseURL,
   }) => {
     test.setTimeout(4 * 60_000);
-    await page.emulateMedia({ reducedMotion: "reduce" });
     const other = await browser.newContext({ locale: "it-IT" });
     try {
       const target = uniqueUsername("tapft");
@@ -406,7 +405,6 @@ for (const size of SIZES.filter((s) => s.width > s.height)) {
 
   test(`no control is undersized on the result board — ${size.name}`, async ({ page, baseURL }) => {
     test.setTimeout(4 * 60_000);
-    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: size.width, height: size.height });
 
     await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 4, length: "single", last: card("5", "hearts") }));

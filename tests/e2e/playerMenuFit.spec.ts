@@ -2,6 +2,7 @@
 // a step's Cancel sits level with its other button, in en, it and sq.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { resized } from "./helpers/resized";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
@@ -11,13 +12,6 @@ import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 
 const FRIEND = { id: "f0", username: "Miku", lastSeen: null };
 const SIZES = [[568, 320], [667, 375], [844, 390], [390, 844], [320, 568], [1440, 900]] as const;
-
-/** The window at its new size, and the frame in which the layout answers it drawn. */
-async function resized(page: Page, width: number, height: number) {
-  await page.setViewportSize({ width, height });
-  await page.waitForFunction((width) => window.innerWidth === width, width);
-  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
-}
 
 /** Every place a word inside `selector` is split over two lines, and every text cut short. */
 const brokenWords = (page: Page, selector: string) =>

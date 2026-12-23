@@ -13,6 +13,8 @@ import { tapPoint } from "./helpers/press";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
 
+test.use({ reducedMotion: "reduce" });
+
 // The handset comes from the one list that holds them; the iPad has no entry
 // there because that file is the phones the *table* is laid out for.
 const PHONE_LANDSCAPE = PHONES.find((p) => p.name === "iPhone 12")!;
