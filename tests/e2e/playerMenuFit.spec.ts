@@ -2,7 +2,6 @@
 // a step's Cancel sits level with its other button, in en, it and sq.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { settled } from "./helpers/settle";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
@@ -12,6 +11,13 @@ import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 
 const FRIEND = { id: "f0", username: "Miku", lastSeen: null };
 const SIZES = [[568, 320], [667, 375], [844, 390], [390, 844], [320, 568], [1440, 900]] as const;
+
+/** The window at its new size, and the frame in which the layout answers it drawn. */
+async function resized(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.waitForFunction((width) => window.innerWidth === width, width);
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
+}
 
 /** Every place a word inside `selector` is split over two lines, and every text cut short. */
 const brokenWords = (page: Page, selector: string) =>
@@ -35,6 +41,7 @@ const brokenWords = (page: Page, selector: string) =>
 
 test("the report's reasons are whole words in a dialog inside the window, and Cancel sits level", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route(/\/api\/friends(\?|$)/, (route) => route.fulfill({ json: [FRIEND] }));
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("report"));
@@ -42,19 +49,18 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
   for (const [locale, L] of Object.entries({ en, it, sq })) {
     const named = (key: keyof typeof en) => L[key].replace("{{username}}", FRIEND.username);
     await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale] as const);
+    await page.goto(`${baseURL!}/friends`);
     for (const [step, open, go] of [
       ["report", named("playerMenu.reportTitle"), named("playerMenu.reportSendA11yLabel")],
       ["block", named("playerMenu.blockA11yLabel"), named("playerMenu.blockConfirmA11yLabel")],
     ] as const) {
-      await page.goto(`${baseURL!}/friends`);
       await page.getByTestId("player-menu").click();
       await page.getByRole("button", { name: open, exact: true }).click();
       const act = page.getByRole("button", { name: go, exact: true });
       const cancel = page.getByRole("button", { name: L["common.cancel"], exact: true });
       for (const [width, height] of SIZES) {
         const where = `${locale} ${step} ${width}x${height}`;
-        await page.setViewportSize({ width, height });
-        await settled(page, 1500);
+        await resized(page, width, height);
         const [a, c] = [(await act.boundingBox())!, (await cancel.boundingBox())!];
         if (Math.abs(a.y + a.height / 2 - c.y - c.height / 2) > 1) found.push(`${where}: Cancel is off its row`);
         const title = (await page.getByRole("heading", { name: FRIEND.username }).last().boundingBox())!;
@@ -67,6 +73,9 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
           if (box.height < TOUCH_TARGET_MIN) found.push(`${where}: a reason ${box.height} high`);
         }
       }
+      await cancel.click();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
     }
   }
   expect(found).toEqual([]);
@@ -74,6 +83,7 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
 
 test("the rounds against a friend fit the window whole, whatever there is to show", async ({ page, baseURL, browserErrors }) => {
   test.setTimeout(2 * 60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const friend = { ...FRIEND, username: "Wwwwwwwwwwwwwwwwwwww" };
   let answer: { status?: number; json: unknown } = { json: {} };
   await page.route(/\/api\/friends(\?|$)/, (route) => route.fulfill({ json: [friend] }));
@@ -98,8 +108,7 @@ test("the rounds against a friend fit the window whole, whatever there is to sho
       const close = dialog.getByRole("button", { name: L["common.close"], exact: true });
       for (const [width, height] of SIZES) {
         const where = `${locale} ${state} ${width}x${height}`;
-        await page.setViewportSize({ width, height });
-        await settled(page, 1500);
+        await resized(page, width, height);
         const title = (await dialog.getByRole("heading").boundingBox())!;
         const last = (await close.boundingBox())!;
         if (title.y < 0 || last.y + last.height > height) found.push(`${where}: the dialog runs from ${Math.round(title.y)} to ${Math.round(last.y + last.height)}`);

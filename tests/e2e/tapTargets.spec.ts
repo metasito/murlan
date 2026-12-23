@@ -24,7 +24,8 @@ import { NO_SUCH_SCREEN, test, expect } from "./fixtures";
 import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
 import { createRoom, goToOnlineLobby } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
-import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
+import { oneCardFromFinishing, resumeSaved } from "./helpers/offlineSeed";
+import { card } from "../support/game.ts";
 import { settled } from "./helpers/settle";
 import { TABLE, TABLE_DEALING } from "./helpers/selectors";
 import { sweepSizes } from "./helpers/tapTargets";
@@ -32,7 +33,6 @@ import { Reading } from "../../lib/tokens";
 import { it as copy } from "../../locales/it";
 import { USERNAME_MAX } from "../../shared/username";
 
-const SHORT_HAND = 5;
 const BANNER = '[data-testid="notification-banner"]';
 
 interface Blocked {
@@ -182,6 +182,7 @@ async function watchDeal(page: Page): Promise<() => Promise<unknown>> {
 for (const size of SIZES) {
   test(`no control is buried on the menus — ${size.name}`, async ({ page, baseURL }) => {
     test.setTimeout(90_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: size.width, height: size.height });
 
     await openApp(page, baseURL!);
@@ -255,6 +256,7 @@ for (const size of SIZES) {
 for (const size of SIZES) {
   test(`no control is buried on the online lobby — ${size.name}`, async ({ page, baseURL }) => {
     test.setTimeout(2 * 60_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: size.width, height: size.height });
 
     await openApp(page, baseURL!);
@@ -298,6 +300,7 @@ for (const size of SIZES) {
 
   test(`no control is buried on the profile and ladder — ${size.name}`, async ({ page, baseURL }) => {
     test.setTimeout(2 * 60_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: size.width, height: size.height });
 
     await openApp(page, baseURL!);
@@ -320,6 +323,7 @@ for (const size of SIZES) {
     baseURL,
   }) => {
     test.setTimeout(4 * 60_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     const other = await browser.newContext({ locale: "it-IT" });
     try {
       const target = uniqueUsername("tapft");
@@ -391,7 +395,7 @@ for (const size of SIZES.filter((s) => s.width > s.height)) {
     test.setTimeout(2 * 60_000);
     await page.setViewportSize({ width: size.width, height: size.height });
 
-    await resumeSaved(page, baseURL!, offlineSave({ seats: 4, hand: SHORT_HAND, length: "single" }));
+    await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 4, length: "single", last: card("5", "hearts") }));
     await settled(page, 2500);
 
     await page.getByRole("button", { name: "Impostazioni" }).click();
@@ -405,7 +409,7 @@ for (const size of SIZES.filter((s) => s.width > s.height)) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: size.width, height: size.height });
 
-    await resumeSaved(page, baseURL!, offlineSave({ seats: 4, hand: SHORT_HAND, length: "single" }));
+    await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 4, length: "single", last: card("5", "hearts") }));
     await driveGameToCompletion(page, { isFinished: (p) => p.getByTestId("btn-home").isVisible() });
     await expect(page.getByTestId("btn-new-match")).toBeVisible({ timeout: 15_000 });
     await settled(page, 2500);

@@ -18,6 +18,8 @@ import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { MATCH_LENGTHS } from "../../lib/game/gameEngine.ts";
 import { MATCH_LENGTH_TITLE } from "../../lib/matchLengthLabel.ts";
 
+test.use({ reducedMotion: "reduce" });
+
 const SMALLEST = PHONES.reduce((a, b) => (a.width * a.height <= b.width * b.height ? a : b));
 const ORIENTATIONS = {
   landscape: { width: SMALLEST.width, height: SMALLEST.height },
