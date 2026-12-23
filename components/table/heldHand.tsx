@@ -7,58 +7,43 @@ import { handShift, heldFan, REST, type HeldBack, type HeldFan } from "@/compone
 import { drawnDisc, type OpponentSide } from "@/components/seatLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { cardBackField, useCardBackId, type CardBackId } from "@/lib/cosmetics";
+import { getCardBack, useCardBackId, type CardBackId } from "@/lib/cosmetics";
 import { useOwnedValue } from "@/lib/motion";
-import { motionMs } from "@/lib/theme";
+import { motionMs, withAlpha } from "@/lib/theme";
 import { fanBacks } from "./cardRects";
 import { beatFor, type HandState } from "./handBeats";
 import { useCardGroupRects, useCardTable } from "./useCardRects";
 
 // Lengths are in the mockup's units (#2192): px of a 42-point-tall back, scaled by `s`.
-const EDGE_INK = "255,246,228";
-const SHADE_INK = "4,8,16";
-const CAST_INK = "2,5,10";
+const LAMP_INK = "255,240,214";
+const CONTACT = "rgba(0,0,0,.5)";
 const CLEAR = "linear-gradient(transparent, transparent)";
 /** How wide the light on a card's long edge is at its top; it narrows to nothing at the grip. */
 const HAIRLINE = 1.2;
-const CONTACT = "rgba(0,0,0,.5)";
 const UNIT_H = 42;
 const RADIUS = 1.7;
 
 const WEB = Platform.OS === "web";
-/** The lamp on a back, from its dimmest to its brightest, and how far across the back it falls off. */
-const GLOW = WEB ? { least: 0.42, spec: 1.1, most: 0.64 } : { least: 0.2, spec: 1, most: 0.6 };
-const GLOW_HALF = 45;
-const LAMP = [255, 240, 214];
 
 /**
- * The lamp's colour at a strength. The web dodges it over the art, which raises ink and field together as light does.
- * React Native blends no gradient, so native lays the back's own colour on thinly: a white light there greys it.
+ * A back's paint layers, top first, over its art. A card is a third of a millimetre thick, so between two of them is only a
+ * hairline of the back's own ink on the upper one's edge and its short shade on the lower, both gone by the grip: either carried
+ * down to the pinch stacks thirteen deep there and reads as a block. Laid on plainly, with no blend mode: one that brightens
+ * the art turns it another colour, and React Native has none for a gradient. All gradients, none stopping hard: a card on the
+ * felt carries no shadow of its own (`tests/native/tableCards.test.tsx`), a border reads as a second frame
+ * (`tests/e2e/cardScale.spec.ts`), and a hard stop under a point wide lands on different device pixels at DPR 2 and 3
+ * (`tests/e2e/tableDpr3.spec.ts`).
  */
-const lamp = (level: number, field: string) => {
-  const of = WEB ? LAMP.map((c) => Math.round(c * level)) : [1, 3, 5].map((i) => parseInt(field.slice(i, i + 2), 16));
-  return `rgba(${of.join(",")},${WEB ? 1 : level.toFixed(3)})`;
-};
-
-/**
- * A back's paint layers, top first, the lamp last. A card is a third of a millimetre thick, so between two of them is only a
- * hairline of light on the upper one's edge and its short shade on the lower, both gone by the grip: either carried down to
- * the pinch stacks thirteen deep there and reads as a block. All gradients, none stopping hard: a card on the felt carries no
- * shadow of its own (`tests/native/tableCards.test.tsx`), a border reads as a second frame (`tests/e2e/cardScale.spec.ts`),
- * and a hard stop under a point wide lands on different device pixels at DPR 2 and 3 (`tests/e2e/tableDpr3.spec.ts`).
- */
-function layers({ light, cast, h, origin }: HeldBack, front: boolean, mirrored: boolean, field: string): string[] {
+function layers({ light, cast, h, origin }: HeldBack, mirrored: boolean, ink: string): string[] {
   const s = h / UNIT_H;
-  const { dark, spec, angle, at: across } = light ?? { dark: 0, spec: 0, angle: 115, at: 50 };
+  const { lit, top, foot } = light ?? { lit: 0, top: 0, foot: 0 };
   const lean = 90 + (Math.atan((HAIRLINE * s) / origin.y) * 180) / Math.PI;
-  const shade = `rgba(${SHADE_INK},${dark.toFixed(3)})`;
-  const dim = lamp(GLOW.least, field);
   return [
-    cast ? `linear-gradient(${cast.angle}deg, rgba(${CAST_INK},0) ${cast.from}px, rgba(${CAST_INK},.4) ${cast.to}px)` : CLEAR,
-    `linear-gradient(${mirrored ? 360 - lean : lean}deg, rgba(${EDGE_INK},${front ? 0.6 : 0.5}), rgba(${EDGE_INK},0) ${HAIRLINE * s}px)`,
-    `linear-gradient(to bottom, rgba(${EDGE_INK},.4), rgba(${EDGE_INK},0) ${s}px)`,
-    `linear-gradient(${shade}, ${shade})`,
-    `linear-gradient(${angle}deg, ${dim} ${(across - GLOW_HALF).toFixed(1)}%, ${lamp(Math.min(GLOW.most, GLOW.least + GLOW.spec * spec), field)} ${across.toFixed(1)}%, ${dim} ${(across + GLOW_HALF).toFixed(1)}%)`,
+    cast ? `linear-gradient(${cast.angle}deg, rgba(0,0,0,0) ${cast.from}px, rgba(0,0,0,.4) ${cast.to}px)` : CLEAR,
+    `linear-gradient(${mirrored ? 360 - lean : lean}deg, ${withAlpha(ink, cast ? 0.5 : 0.65)}, ${withAlpha(ink, 0)} ${HAIRLINE * s}px)`,
+    `linear-gradient(to bottom, ${withAlpha(ink, 0.5)}, ${withAlpha(ink, 0)} ${s}px)`,
+    `linear-gradient(to bottom, rgba(${LAMP_INK},${lit.toFixed(3)}), rgba(${LAMP_INK},0) 60%)`,
+    `linear-gradient(to bottom, rgba(0,0,0,${top.toFixed(3)}), rgba(0,0,0,${foot.toFixed(3)}))`,
   ];
 }
 
@@ -81,7 +66,7 @@ function placed(back: HeldBack): ViewStyle {
 
 interface BackProps { id: string; back: HeldBack; paint: string[]; fill: string; zIndex: number }
 
-/** Web: one element per back, its art and every light in its stacked backgrounds, the lamp dodged over the art. */
+/** Web: one element per back, its art and every light in its stacked backgrounds. */
 function WebBack({ id, back, paint, fill, art, zIndex }: BackProps & { art: string }) {
   const style = {
     ...placed(back),
@@ -91,7 +76,6 @@ function WebBack({ id, back, paint, fill, art, zIndex }: BackProps & { art: stri
     backgroundImage: [...paint, `url(${art})`].join(", "),
     backgroundSize: sizes(back, paint.length + 1),
     backgroundRepeat: "no-repeat",
-    backgroundBlendMode: [...paint.map((_, i) => (i === paint.length - 1 ? "color-dodge" : "normal")), "normal"].join(", "),
   } as ViewStyle;
   return <View testID="seat-back" nativeID={`card-${id}`} style={style} />;
 }
@@ -112,9 +96,8 @@ const webArt = (id: CardBackId) => `"${Asset.fromModule(BACK_ART[id]()).uri}"`;
 /** The backs and the shadow under the grip: every back's transform and light is decided once per count (`heldFan`). */
 const Backs = memo(function Backs({ fan, side }: { fan: HeldFan; side: OpponentSide }) {
   const backId = useCardBackId();
-  const { art, field } = useMemo(() => {
-    return { art: WEB ? webArt(backId) : BACK_ART[backId](), field: cardBackField(backId) };
-  }, [backId]);
+  const art = useMemo(() => (WEB ? webArt(backId) : BACK_ART[backId]()), [backId]);
+  const { field, ink } = getCardBack(backId);
   const { contact, backs, mirrored } = fan;
   return (
     <>
@@ -125,7 +108,7 @@ const Backs = memo(function Backs({ fan, side }: { fan: HeldFan; side: OpponentS
         />
       )}
       {backs.map((back, i) => {
-        const props = { id: `fan:${side}:${i}`, back, paint: layers(back, i === backs.length - 1, mirrored, field[0]), fill: field[2], zIndex: i };
+        const props = { id: `fan:${side}:${i}`, back, paint: layers(back, mirrored, ink), fill: field[2], zIndex: i };
         return typeof art === "string" ? <WebBack key={i} {...props} art={art} /> : <NativeBack key={i} {...props} art={art} />;
       })}
     </>

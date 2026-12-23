@@ -58,9 +58,8 @@ const norm = (v: Vec3): Vec3 => {
   const l = Math.hypot(...v);
   return [v[0] / l, v[1] / l, v[2] / l];
 };
-/** The lamp above the pile and its half-vector to a camera overhead, in a seat's own frame. */
+/** The lamp above the pile, in a seat's own frame. */
 const LAMP = norm([0, 0.55, 1]);
-const HALF = norm([0, 0.55, 2]);
 
 // ─── 4×4 matrices, column-major as CSS `matrix3d` and React Native's `matrix` ──
 
@@ -109,12 +108,11 @@ function towardPile(side: OpponentSide): { x: number; y: number; to: number } {
   return { x: dx / to, y: dy / to, to };
 }
 
-/** The lamp on one back: how dark it falls, its highlight's strength, the highlight's angle (deg) and where across the back it crosses (%). */
+/** The lamp on one back, as strengths laid over its art: its light at the top, and how dark it falls at the top and at the foot. */
 export interface BackLight {
-  dark: number;
-  spec: number;
-  angle: number;
-  at: number;
+  lit: number;
+  top: number;
+  foot: number;
 }
 
 /**
@@ -182,7 +180,7 @@ export function heldFan(side: OpponentSide, count: number, scale: number): HeldF
     const turn = chain(rotateY(phi), rotateZ(t));
     const matrix = chain(view, translate(gx, gy, gz), turn);
     const depth = n < 2 ? 0 : (mirrored ? i : n - 1 - i) / (n - 1);
-    return { w, h, origin: { x: w / 2, y: h - g }, matrix, corners: box.map(([x, y]) => project(matrix, x, y)), light: FAN.light ? lit(mul(hold, turn), t, depth) : null, cast: (mirrored ? i === 0 : i === n - 1) ? null : { ...cast, angle: mirrored ? 360 - cast.angle : cast.angle } };
+    return { w, h, origin: { x: w / 2, y: h - g }, matrix, corners: box.map(([x, y]) => project(matrix, x, y)), light: FAN.light ? lit(mul(hold, turn), depth) : null, cast: (mirrored ? i === 0 : i === n - 1) ? null : { ...cast, angle: mirrored ? 360 - cast.angle : cast.angle } };
   });
   if (mirrored) backs.reverse();
   return { grip: { x: way.x * distance, y: way.y * distance }, backs, mirrored, contact: FAN.shadow ? side === "top" ? { w: w * 1.2, h: w } : { w: w * 1.1, h: w * 0.4 } : null };
@@ -203,13 +201,14 @@ function castOn(w: number, h: number, step: number, arc: number): BackCast {
   return { angle: 90 + step - (Math.atan(soft / up) * 180) / Math.PI, from, to: from + soft };
 }
 
-/** The mockup's lamp: shaded by the angle the back faces, one highlight across the hand set in the seat's frame. */
-function lit(turned: M4, t: number, depth: number): BackLight {
-  const n: Vec3 = [turned[8], turned[9], turned[10]];
-  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const diffuse = Math.max(0, dot(n, LAMP));
-  const spec = Math.max(0, dot(n, HALF)) ** 12;
-  return { dark: 0.2 * (1 - diffuse) + 0.1 * depth, spec: 0.1 + 0.4 * spec, angle: 115 - t, at: 46 + 60 * n[0] };
+/**
+ * The lamp above the pile, on a back facing it by `diffuse` and `depth` (0 the front, 1 the last) into the hand. It mostly takes light
+ * away: a back is its own art where the lamp reaches it, and brighter than that is another colour.
+ */
+function lit(turned: M4, depth: number): BackLight {
+  const diffuse = Math.max(0, turned[8] * LAMP[0] + turned[9] * LAMP[1] + turned[10] * LAMP[2]);
+  const top = 0.1 * (1 - diffuse) + 0.13 * depth;
+  return { lit: 0.06 * diffuse * (1 - depth), top, foot: top + 0.05 + 0.11 * depth };
 }
 
 /** `lift`: 1 raised toward the pile, below 0 drawn back to the player. `open`: the share of its spread the hand stands open. */

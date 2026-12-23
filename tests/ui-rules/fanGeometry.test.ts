@@ -60,8 +60,8 @@ test("every back but the front one lies in the next one's shade, mirrored on the
   }
 });
 
-test("the lamp darkens the backs away from the viewer and the lit side is brighter", () => {
-  const backs = heldFan("top", 13, 1).backs;
-  for (const b of backs) assert.ok(b.light && b.light.dark >= 0 && b.light.dark <= 0.31 && b.light.spec >= 0.1 && b.light.spec <= 0.5);
-  assert.ok(backs[0]!.light!.dark > backs.at(-1)!.light!.dark, "the back of the pile is the darker");
+test("the lamp mostly takes light away: least from the front back, more from each behind it, and more at every foot", () => {
+  const lights = heldFan("top", 13, 1).backs.map((b) => b.light!);
+  for (const l of lights) assert.ok(l.lit <= 0.06 && l.top >= 0 && l.foot > l.top && l.foot <= 0.5, JSON.stringify(l));
+  for (let i = 1; i < lights.length; i++) assert.ok(lights[i]!.top < lights[i - 1]!.top && lights[i]!.lit >= lights[i - 1]!.lit, `back ${i}`);
 });
