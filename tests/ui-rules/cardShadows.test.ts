@@ -4,10 +4,10 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { cardOutline, castOffset, glowOutlines, handCardZ, inFlight, pileGroupZ, restingCast, feltContactPaths, inPath, shadowFall, shadowKind, shadowPaint, shadowRect, shadowShape, shadowCardId, shadowTransform, SHADOW_PATHS, viewContact, contactPose } from "../../components/table/cardShadows.ts";
+import { cardOutline, castOffset, glowOutlines, inFlight, pileGroupZ, restingCast, feltContactPaths, inPath, shadowFall, shadowKind, shadowPaint, shadowRect, shadowShape, shadowCardId, shadowTransform, SHADOW_PATHS, viewContact, contactPose } from "../../components/table/cardShadows.ts";
 import type { CardRect } from "../../components/table/cardRects.ts";
 import { LIGHT_ABOVE } from "../../components/table/lampRig.ts";
-import { CardGlow, CardShadow, Colors, Layer as Layers } from "../../lib/tokens.ts";
+import { CardGlow, CardShadow, Colors } from "../../lib/tokens.ts";
 
 // The owner's ruling of 2026-11-03 (#1966) overrides the mockup's shadow values: cards lie skin to skin.
 describe("the card shadows are the owner's ruling, not the mockup's", () => {
@@ -100,12 +100,6 @@ describe("the shadow paths", () => {
     assert.ok(pileGroupZ(false, false, "beaten") < pileGroupZ(false, false, "top"));
     assert.ok(pileGroupZ(false, false, "top") < pileGroupZ(false, true, "buried"));
     assert.ok(pileGroupZ(false, true, "top") < pileGroupZ(true, false, "top"));
-  });
-
-  test("the hand paints in its cards' zIndex order: a giveable card over its neighbours, the held card over all", () => {
-    assert.deepEqual(handCardZ(2, 5, undefined), 2);
-    assert.deepEqual(handCardZ(2, 5, true), 7);
-    assert.ok(handCardZ(200, 500, true) < Layers.held, "a giveable lift stays under the held card");
   });
 
   test("are rebuilt for a change of any field they read, and not for a lift or glow alone", () => {

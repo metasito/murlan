@@ -60,6 +60,14 @@ test("the open standings keep the closed pill's right edge and top, and stop sho
     const [chip] = await boxes(page, '[data-testid="notice-turn"]');
     expect(panel.x, `${vp.width}×${vp.height}: the standings reach the turn chip`).toBeGreaterThan(chip.x + chip.width);
     inPlace(panel, rest, `${vp.width}×${vp.height}`);
+    if (vp.width === 1180) {
+      await page.setViewportSize(PHONES[1]);
+      await atRest(page, '[data-testid="score-pill-plate"]');
+      await page.setViewportSize(vp);
+      await expect
+        .poll(async () => Math.abs((await boxes(page, '[data-testid="score-pill-plate"]'))[0].width - panel.width), "the open standings' width after the window left and came back")
+        .toBeLessThanOrEqual(TOLERANCE);
+    }
     await page.getByTestId("score-pill").click();
     await atRest(page, '[data-testid="score-pill-plate"]');
   }

@@ -58,7 +58,6 @@ import { useSameCards } from "@/components/useSameCards";
 import type { ExchangeAnnounceData } from "@/lib/game/sharedGameFlow";
 import { designRect, handCard, panShown, type Felt, type HandPlace, type TableMotion } from "./cardRects";
 import { useCardRect, useCardTable, type CardTable } from "./useCardRects";
-import { handCardZ } from "./cardShadows";
 
 /**
  * The viewer's hand as the table draws it while a exchanged card is on its way in or out.
@@ -100,7 +99,8 @@ const RESIZE_EASING = Easing.inOut(Easing.quad);
 // luminance and survives a monochrome screen, while the giveable one glows,
 // which is light against none.
 //
-// Neither of them *moves*. An earlier mockup's option A
+// Neither of them *moves*, and neither leaves the fan's own order: a giveable
+// card lifted over its neighbour hides that neighbour's index. An earlier mockup's option A
 // lifted the giveable card, and a lift reads well on a mockup of six evenly
 // spaced ones. In the fan it splits the row into a high half and a low half
 // with a step between them, and a hand that is not level reads as broken rather
@@ -160,10 +160,7 @@ const GIVEABLE_HALO_Z = Layer.felt;
 const GIVEABLE_HALO_PAD = 2;
 
 /**
- * Past every card's own `zIndex`, which is its index in a hand of at most 18,
- * or that index lifted by the row's count while the exchange marks it
- * giveable — clamped short of this, so the bound holds for any hand size
- * rather than resting on one never being dealt.
+ * Past every card's own `zIndex`, which is its index in a hand of at most 18.
  */
 const HELD_Z = Layer.held;
 
@@ -499,7 +496,8 @@ function CardItemBase({
           pointerEvents="none"
           style={[
             handStyles.giveableHalo,
-            { borderRadius: cardRadius(cardW) + GIVEABLE_HALO_PAD },
+            // No wider than the card is seen: past that the rim would edge the next card, which may not be giveable.
+            { borderRadius: cardRadius(cardW) + GIVEABLE_HALO_PAD, right: Math.max(-GIVEABLE_HALO_PAD, cardW - hitW - cardRadius(cardW)) },
             giveableStyle,
           ]}
         />
@@ -1265,14 +1263,7 @@ export const StraightHand = React.memo(function StraightHand({
           giveable={giveable}
           hint={giveable === undefined ? undefined : giveable ? giveHint : refuseHint}
           faceDown={faceDown}
-          // A giveable card draws over every neighbour regardless of the fan's
-          // own order, so the eye lands on what can be chosen rather than on
-          // whichever illegal card the draw order happened to put on top. The
-          // lift is the row's own count — past every index it hands out —
-          // clamped short of `HELD_Z`, which has to stay above both bands: a
-          // hand this row could ever be handed is what makes the ceiling hold,
-          // not an assumption about how big one gets.
-          zIndex={handCardZ(i, rest.length, giveable)}
+          zIndex={i}
           isStartCard={card.id === startCardId}
         />
         );
