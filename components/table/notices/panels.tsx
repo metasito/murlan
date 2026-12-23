@@ -178,6 +178,7 @@ function ResultPoints({ row, ending }: { row: ResultRow; ending: SharedValue<num
 }
 
 const CONTINUE = "round-result-continue";
+const FOCUS_SHOWN = [byTestId(CONTINUE)];
 
 /** Where the viewer finished the round and what it paid, between the pile and the hand; where the viewer moves the table on, a press continues. */
 export function RoundResultNote({
@@ -208,7 +209,7 @@ export function RoundResultNote({
   useAnimatedReaction(
     () => roundNoteShown(ending.value) >= 1,
     (shown, was) => {
-      if (shown && !was) scheduleOnRN(restoreFocus, [byTestId(CONTINUE)]);
+      if (shown && !was) scheduleOnRN(restoreFocus, FOCUS_SHOWN);
     }
   );
   const row = rows?.find((r) => r.mine);
