@@ -3,11 +3,12 @@ import { createElement, useEffect, useState, type ComponentType } from "react";
 import { reloadAppAsync } from "expo";
 import { ReplayShell } from "@/components/ReplayShell";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
+import { replayChunk } from "@/components/replayChunk";
 import { useTranslation } from "@/lib/i18n";
 
 let loaded: ComponentType | null = null;
 const load = async () => {
-  loaded = (await import("./ReplayView")).ReplayView;
+  loaded = (await replayChunk()).ReplayView;
 };
 
 // Asked for as the app starts, once its first load has run: a tapped round finds the chunk waiting.

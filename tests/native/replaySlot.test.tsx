@@ -15,17 +15,13 @@ jest.mock('expo-router', () => ({
 
 // Missing first, so the one asked for as the app starts fails too; a chunk that is in stays in.
 let mockMissing = true;
-jest.mock('@/components/ReplayView', () => {
-  const { Text } = require('react-native') as typeof import('react-native');
-  const View = () => <Text>the replay</Text>;
-  return {
-    __esModule: true,
-    get ReplayView() {
-      if (mockMissing) throw new Error('Loading chunk failed');
-      return View;
-    },
-  };
-});
+jest.mock('@/components/replayChunk', () => ({
+  replayChunk: async () => {
+    if (mockMissing) throw new Error('Loading chunk failed');
+    const { Text } = require('react-native') as typeof import('react-native');
+    return { ReplayView: () => <Text>the replay</Text> };
+  },
+}));
 
 import { ReplaySlot } from '@/components/ReplaySlot.web';
 
