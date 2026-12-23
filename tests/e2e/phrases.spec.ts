@@ -165,7 +165,7 @@ test("the tray opens in one tap on the smallest phone, whole and thumb-sized, an
     await expect(page.locator(TRAY), "the knob's second tap opened the tray again").toHaveCount(0);
 
     await trigger(page).click();
-    await page.getByLabel(catalogs.it["gameTable.settingsA11yLabel"], { exact: true }).click();
+    await page.getByRole("button", { name: catalogs.it["gameTable.settingsA11yLabel"] }).click();
     await expect(page.getByTestId("settings-sheet")).toHaveCount(1);
     await expect(page.locator(TRAY), "the sheet opened under the tray").toHaveCount(0);
     await expect(trigger(page)).toBeDisabled();
