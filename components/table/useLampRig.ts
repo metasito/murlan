@@ -8,7 +8,7 @@ import { AppState, Platform } from "react-native";
 import { flareKindFor } from "@/components/impact";
 import { createLampHold, designScale, GLIDE, lampControls, lampMoved, lampSettled, restingLamp, resumeLamp, stepLamp, untilFeltStep, untilRestPause, steppedLamp, type Lamp, type LampHold, type LampNow, type LampTarget, type LevelOwner, type Oval, type Pool } from "./lampRig";
 import { createGlossTracks, type GlossTracks } from "./glossTrackStore";
-import { endsCarry, isRested, restLight } from "./restEnds";
+import { endsCarry, isRested } from "./restEnds";
 import { glossLightOf, nextGlossLight, nextShadeLevel, nextStillLight, type GlossLight } from "./cardGloss";
 import { useLandingReaction } from "./useLandingReaction";
 import { useBombBeat } from "./useBombBeat";
@@ -29,7 +29,7 @@ export interface LampRig extends LampNow {
   glossLight: SharedValue<GlossLight>;
   /** The same light without the sway: where the lamp points, written when its target or level moves (`nextStillLight`). */
   stillLight: SharedValue<GlossLight>;
-  /** Web only: the track the felt's end B plays, baked where the lamp rests. Native draws every back live. */
+  /** Web only: the track the felt's end B plays, baked where the lamp rests. */
   tracks?: GlossTracks;
   /** The lamp's level alone, in the steps the card shades follow: written when the level moves, never for the sway (`nextShadeLevel`). */
   shadeLevel: SharedValue<number>;
@@ -91,10 +91,9 @@ function lampStepper(lamp: SharedValue<Lamp>, glossLight: SharedValue<GlossLight
     if (gloss) glossLight.value = gloss;
     const still = nextStillLight(stillLight.value, s);
     if (still) stillLight.value = still;
-    // Called as the page, not scheduled onto it: on web a worklet runs on the JS thread, and `tracks` and `hold` are undefined on native, which never gets here.
-    tracks?.follow(s);
     const level = nextShadeLevel(shadeLevel.value, s);
     if (level !== null) shadeLevel.value = level;
+    // Called as the page, not scheduled onto it: on web a worklet runs on the JS thread, and `tracks` and `hold` are undefined on native, which never gets here.
     if (hold && tracks && endsCarry(s, tracks.ends.value, reduced.value)) {
       hold.hold();
       web?.onHold();
@@ -194,12 +193,10 @@ export function useLampRig({
   const stillLight = useSharedValue<GlossLight>(glossLightOf(resting));
   const shadeLevel = useSharedValue(resting.level);
   const [px, py, reach] = pool;
-  const rest = useSharedValue<GlossLight>(restLight(resting));
-  const fanLight = useSharedValue<GlossLight>(glossLightOf(resting));
   const ends = useSharedValue(0);
   const [hold] = useState(() => (Platform.OS === "web" ? createLampHold(lamp, reduced) : undefined));
   const [reader] = useState(() => hold ?? steppedLamp(lamp));
-  const [tracks] = useState(() => (Platform.OS === "web" ? createGlossTracks(reader, { rest, light: fanLight, ends }, resting) : undefined));
+  const [tracks] = useState(() => (Platform.OS === "web" ? createGlossTracks(reader, ends) : undefined));
 
   // The compiler drops a `useCallback` around a worklet, and `useFrameCallback` re-registers
   // on every new identity, stepping one frame with dt 0 each render.

@@ -2,7 +2,8 @@
 // pile, and the bands' bounds hold any count. The matrices against the mockup's own CSS are tests/e2e/fanGeometry.spec.ts's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawnFanBounds, fanCorners, heldFan } from "../../components/fanGeometry.ts";
+import { CARD_BACK_H, CARD_BACK_W } from "../../components/cardFaceModel.ts";
+import { drawnFanBounds, FAN_SIZE, fanCorners, flattened, heldFan } from "../../components/fanGeometry.ts";
 
 const COUNTS = [1, 2, 3, 7, 13, 20];
 const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
@@ -50,6 +51,28 @@ test("drawnFanBounds is the most of every count's", () => {
     assert.ok(2 * Math.max(...left.map(([, y]) => Math.abs(y))) <= b.sideH + 0.01, `side height at ${n}`);
   }
   near(drawnFanBounds(2).topW, 2 * drawnFanBounds(1).topW, "the bounds scale with the table");
+});
+
+test("a flattened back is drawn exactly where it was, on the one plane every other back lies on", () => {
+  const at = (m: number[], x: number, y: number) => [0, 1, 2, 3].map((r) => m[r]! * x + m[4 + r]! * y + m[12 + r]!);
+  for (const side of ["top", "left", "right"] as const)
+    for (const { matrix, w, h } of heldFan(side, 13, 1).backs) {
+      const flat = flattened(matrix);
+      assert.deepEqual([2, 6, 10, 14].map((i) => flat[i]), [0, 0, 1, 0], side);
+      const sheared = flat[0]! * (flat[5]! * flat[15]! - flat[13]! * flat[7]!) - flat[4]! * (flat[1]! * flat[15]! - flat[13]! * flat[3]!) + flat[12]! * (flat[1]! * flat[7]! - flat[5]! * flat[3]!);
+      assert.ok(Math.abs(sheared) > 0.01, `${side}: a matrix with no inverse draws nothing`);
+      for (const [x, y] of [[-w / 2, -h], [w / 2, -h], [w / 2, 5], [-w / 2, 5]] as const) {
+        const [drawn, was] = [at(flat, x, y), at(matrix, x, y)];
+        assert.deepEqual([drawn[0], drawn[1], drawn[3]], [was[0], was[1], was[3]], side);
+        assert.equal(drawn[2], 0, `${side}: off the plane`);
+      }
+    }
+});
+
+test("a back is the game's own card back, at the hand's size", () => {
+  const { w, h } = heldFan("top", 13, 1).backs[0]!;
+  near(w, CARD_BACK_W(FAN_SIZE), "width");
+  near(h, CARD_BACK_H(FAN_SIZE), "height");
 });
 
 test("every back but the front one lies in the next one's shade, mirrored on the right", () => {

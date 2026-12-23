@@ -7,7 +7,7 @@ import type { CardBackId } from "@/lib/cosmetics";
 import { bandBox, foilGlint } from "./cardGloss";
 import { GLINT_STEPS, stepOpacity } from "./glintSteps";
 import { GLINT_ART, type GlossProps } from "./LampGloss";
-import { useGlossLight, useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
+import { useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
 
 /**
  * A back's foil glint from its baked sprite (`GLINT_ART`): the sprite is the glint already screened over the back
@@ -24,7 +24,7 @@ export function FoilGlint({ backKey, ...props }: GlossProps & { backKey: CardBac
 }
 
 function Glint({ table, rectKey, rects, width, height, art }: { table: CardTable; rectKey: string; rects: OwnedRects; width: number; height: number; art: number }) {
-  const light = useGlossLight(table, rectKey);
+  const light = table.glossLight;
   const s = table.felt.s;
   const band = bandBox(width, height, CardGloss.foil.width);
   const bandW = band.w;

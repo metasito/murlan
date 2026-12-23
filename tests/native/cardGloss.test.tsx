@@ -81,14 +81,14 @@ const rectAt = (x: number, y: number): CardRect => ({ x, y, w: 58, h: 84, rot: 0
 
 const lightAt = (lx: number, ly: number, level = 1): GlossLight => ({ lx, ly, level, r: 1, t: 0 });
 
-function Table({ light, still, children }: { light: SharedValue<GlossLight>; still?: SharedValue<GlossLight>; children: React.ReactNode }) {
-  const value = useCardTableValue(places, useSharedValue(TABLE_AT_REST), light, still ?? light, useSharedValue(1));
+function Table({ light, children }: { light: SharedValue<GlossLight>; children: React.ReactNode }) {
+  const value = useCardTableValue(places, useSharedValue(TABLE_AT_REST), light, useSharedValue(1));
   return <CardTableProvider value={value}>{children}</CardTableProvider>;
 }
 
 function RiggedTable({ pool, children }: { pool: Pool; children: React.ReactNode }) {
   const rig = useLampRig({ pool, deal: undefined, width: 874, height: 402, landing: useSharedValue(NO_LANDING) });
-  return <Table light={rig.glossLight} still={rig.stillLight}>{children}</Table>;
+  return <Table light={rig.glossLight}>{children}</Table>;
 }
 
 function Published({ id, x, faceDown }: { id: string; x: SharedValue<number>; faceDown?: boolean }) {
@@ -123,39 +123,16 @@ describe('another card moving', () => {
   });
 });
 
-describe('an opponent\'s card back', () => {
+describe('a card back in flight', () => {
   it('mounts the gloss, streak and foil layers', async () => {
     await render(
       <Table light={makeMutable(lightAt(437, 140))}>
-        <CardView card={card('3_spades')} faceDown rectKey="fan:top:0" rects={makeMutable<CardRects>({ 'fan:top:0': { ...rectAt(437, 40), w: 40, h: 58, back: true } }) as unknown as OwnedRects} />
+        <CardView card={card('3_spades')} faceDown rectKey="deal:0" rects={makeMutable<CardRects>({ 'deal:0': { ...rectAt(437, 40), w: 40, h: 58, back: true } }) as unknown as OwnedRects} />
       </Table>
     );
     for (const id of ['card-gloss', 'card-gloss-spot', 'card-gloss-streak', 'card-foil-ink', 'card-foil-band']) {
       expect(screen.queryAllByTestId(id, { includeHiddenElements: true }).length).toBeGreaterThan(0);
     }
-  });
-
-  it('reads the still light, not the swaying one', async () => {
-    const sway = makeMutable(lightAt(437, 140));
-    const still = makeMutable(lightAt(300, 140));
-    const fan = makeMutable<CardRects>({ 'fan:top:0': { ...rectAt(437, 40), w: 40, h: 58, back: true } }) as unknown as OwnedRects;
-    await render(
-      <Table light={sway} still={still}>
-        <CardView card={card('3_spades')} faceDown rectKey="fan:top:0" rects={fan} />
-      </Table>
-    );
-    const streak = () => JSON.stringify(pose(screen.getAllByTestId('card-gloss-streak', { includeHiddenElements: true })[0]));
-    const at = streak();
-    await act(async () => {
-      sway.value = lightAt(457, 140);
-      jest.advanceTimersByTime(16);
-    });
-    expect(streak()).toBe(at);
-    await act(async () => {
-      still.value = lightAt(320, 140);
-      jest.advanceTimersByTime(16);
-    });
-    expect(streak()).not.toBe(at);
   });
 });
 
@@ -192,7 +169,7 @@ describe('moving the lamp', () => {
   const threeCards = (
     <>
       <CardView card={card('7_clubs')} faceDown rectKey="hand:7_clubs" rects={owned('hand:7_clubs', rectAt(437, 330))} />
-      <CardView card={card('3_spades')} faceDown rectKey="fan:top:0" rects={owned('fan:top:0', { ...rectAt(437, 40), w: 40, h: 58, back: true })} />
+      <CardView card={card('3_spades')} faceDown rectKey="deal:0" rects={owned('deal:0', { ...rectAt(437, 40), w: 40, h: 58, back: true })} />
       <CardView card={card('9_hearts')} faceDown rectKey="pile:9_hearts" rects={owned('pile:9_hearts', { ...rectAt(437, 201), w: 52, h: 76, rot: 8 })} />
     </>
   );

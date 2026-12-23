@@ -3,7 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { shifted, type HandShift, type HeldFan } from "../fanGeometry.ts";
+import { stretched, type HandStretch, type HeldFan } from "../fanGeometry.ts";
 
 /**
  * `x`/`y`: the centre in the felt's design space (874 × 402), window point / `Felt.sx` and `/ Felt.sy`.
@@ -149,12 +149,12 @@ export function legCard(pile: Point, pose: { x: number; y: number; rot: number; 
 
 /**
  * A seat's hand of backs as the felt's shadow pass sees them (`HeldHand`), each from its four corners
- * about the hand's `grip`, drawn where `shift` puts them: the middle of them, and the span and turn between its opposite edges' middles.
+ * about the hand's `grip`, drawn where `stretch` puts them: the middle of them, and the span and turn between its opposite edges' middles.
  */
-export function fanBacks(grip: Point, backs: readonly Pick<HeldFan["backs"][number], "corners">[], shift: HandShift): DrawnCard[] {
+export function fanBacks(grip: Point, backs: readonly Pick<HeldFan["backs"][number], "corners">[], stretch: HandStretch): DrawnCard[] {
   "worklet";
   return backs.map(({ corners }) => {
-    const [a, b, c, d] = corners.map((corner) => shifted(corner, shift));
+    const [a, b, c, d] = corners.map((corner) => stretched(corner, stretch));
     const mid = (p: [number, number], q: [number, number]) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     const [left, right, top, bottom] = [mid(a, d), mid(b, c), mid(a, b), mid(d, c)];
     return {

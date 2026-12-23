@@ -2,7 +2,7 @@
 // table's rules (TABLE_RULES) as it does at rest: off every name, badge, note and pile, on every phone and safe area.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fanCorners, handShift, REST, type HandPose } from "../../components/fanGeometry.ts";
+import { fanCorners, handStretch, heldFan, REST, stretched, type HandPose } from "../../components/fanGeometry.ts";
 import { drawnDisc, SEAT_COUNT, seatCountRise, type OpponentSide } from "../../components/seatLayout.ts";
 import { beatFor, type HandState } from "../../components/table/handBeats.ts";
 import { brokenRules, tableRects, type RectName, type TableState } from "../../components/tableRects.ts";
@@ -30,11 +30,26 @@ test("a play recoils over the turn it ends, harder the more cards leave, up to f
 });
 
 test("at rest a hand's pose is no transform at all", () => {
-  for (const [side] of SIDES)
-    assert.deepEqual(Object.values(handShift(side, REST, 0.8)).map((v) => v + 0), [0, 0, 1, 1]);
+  for (const [side] of SIDES) assert.deepEqual(handStretch(side, REST), { sx: 1, sy: 1 });
 });
 
 const PEAKS: HandPose[] = [to({}, { dealing: true })!, to({ onTurn: true })!, to({ passed: true })!, to({ held: 8 })!, to({ held: 4 })!];
+
+test("the pinch stays put through every beat, while the cards' tops move", () => {
+  for (const [side] of SIDES)
+    for (const pose of PEAKS) {
+      const { grip, backs } = heldFan(side, 9, 1);
+      const moved = fanCorners({ dx: 0, dy: 0 }, side, 9, 1, pose);
+      const rest = fanCorners({ dx: 0, dy: 0 }, side, 9, 1);
+      const stretch = handStretch(side, pose);
+      assert.deepEqual(stretched([0, 0], stretch), [0, 0]);
+      const top = backs.length - 1;
+      const [a, b] = [moved[top]![0]!, rest[top]![0]!];
+      assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.5, `${side}, lift ${pose.lift}: its top stands still`);
+      const out = (p: [number, number]) => (side === "top" ? grip.y - p[1] : Math.abs(grip.x - p[0]));
+      assert.equal(Math.sign(out(a) - out(b)), Math.sign(pose.lift), `${side}, lift ${pose.lift}: a lift raises its top, a draw back lowers it`);
+    }
+});
 
 test("at the peak of every beat a hand keeps the table's rules", () => {
   const broken = new Set<string>();

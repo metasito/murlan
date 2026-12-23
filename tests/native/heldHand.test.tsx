@@ -1,9 +1,9 @@
 // tests/native/heldHand.test.tsx — on iOS and Android an opponent's hand draws every back it holds, each one flat view
-// with its whole 3D transform baked into one `matrix`, and no back goes through a mask view or a blend (plan Q6). The hand
+// with its whole 3D transform baked into one `matrix` and flat on one plane, as iOS cuts tilted views through each other, and no back goes through a mask view or a blend (plan Q6). The hand
 // moves as one, on every platform: each beat ends where it began, and reduced motion plays none.
 import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
 import { makeMutable, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -12,7 +12,7 @@ import { CardView } from '@/components/CardView';
 import { TABLE_AT_REST, type CardRect, type CardRects } from '@/components/table/cardRects';
 import type { GlossLight } from '@/components/table/cardGloss';
 import { OpponentSeat } from '@/components/table/seats';
-import { CardTableProvider, useCardTableValue, type OwnedRects } from '@/components/table/useCardRects';
+import { CardTableProvider, useCardTableValue, type HandPoses, type OwnedRects } from '@/components/table/useCardRects';
 import { setMotionPreference } from '@/lib/accessibility';
 import type { Card, Player } from '@/lib/game/gameEngine';
 import { getAnimatedStyle } from './harness/animatedStyle';
@@ -20,12 +20,13 @@ import { getAnimatedStyle } from './harness/animatedStyle';
 const at = { x: 0, y: 0 };
 const places = { felt: { sx: 1, sy: 1, s: 1, kickAt: at, shakeAt: at }, pile: at, hand: at, handWindow: { x: 0, w: 0 }, seats: { top: { x: 437, y: 40 }, left: { x: 60, y: 200 }, right: { x: 814, y: 200 } } };
 const opts = { includeHiddenElements: true };
-const PER_BACK_GLOSS = /^card-(gloss|foil|level-shade)/;
+const PER_BACK_GLOSS = /^card-(gloss|foil)/;
 const player: Player = { id: 'player_1', name: 'Besi', hand: [], type: 'bot' };
 const CARD: Card = { id: '3_spades', rank: '3', suit: 'spades', isJoker: false };
 
+const poses: HandPoses = new Map();
 function Table({ light, children }: { light: SharedValue<GlossLight>; children: React.ReactNode }) {
-  const value = useCardTableValue(places, useSharedValue(TABLE_AT_REST), light, light, useSharedValue(0.75));
+  const value = useCardTableValue(places, useSharedValue(TABLE_AT_REST), light, useSharedValue(0.75), poses);
   return <CardTableProvider value={value}>{children}</CardTableProvider>;
 }
 
@@ -44,7 +45,7 @@ describe("an opponent's hand on native", () => {
       const backs = screen.getAllByTestId('seat-back', opts);
       const matrices = backs.map((b) => StyleSheet.flatten(b.props.style)?.transform?.[0]?.matrix as number[] | undefined);
       const perBack = backs.flatMap((b) => b.queryAll((c) => typeof c.props.testID === 'string' && PER_BACK_GLOSS.test(c.props.testID)));
-      expect({ backs: backs.length, baked: matrices.filter((m) => m?.length === 16 && m.every(Number.isFinite)).length, perBack: perBack.length }).toEqual({ backs: count, baked: count, perBack: 0 });
+      expect({ backs: backs.length, baked: matrices.filter((m) => m?.length === 16 && m.every(Number.isFinite) && ([m[2], m[6], m[10], m[14]].join() === '0,0,1,0') === (Platform.OS === 'ios')).length, perBack: perBack.length }).toEqual({ backs: count, baked: count, perBack: 0 });
       expect([...masked(screen.root as TestInstance), ...blended(screen.root as TestInstance)]).toHaveLength(0);
       await view.unmount();
     }
@@ -77,7 +78,7 @@ describe("an opponent's hand as things happen to its seat", () => {
   );
   const pose = () => JSON.stringify((getAnimatedStyle(screen.getByTestId('seat-hand', opts)) as { transform: object[] }).transform);
   const wait = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
-  const REST = '[{"translateX":0},{"translateY":0},{"scaleX":1},{"scaleY":1}]';
+  const REST = '[{"scaleX":1},{"scaleY":1}]';
   const EVENTS = [['its turn', { isActive: true }], ['a pass', { passed: true }], ['a play', { cardCount: 6 }]] as const;
 
   it.each(EVENTS)('moves for %s and settles exactly where it began', async (_name, change) => {
@@ -89,6 +90,37 @@ describe("an opponent's hand as things happen to its seat", () => {
     expect(pose()).not.toBe(REST);
     await wait(2000);
     expect(pose()).toBe(REST);
+  });
+
+  it('settles exactly where it began when a play and then a pass cut its turn\'s beat short', async () => {
+    const view = await render(seat({}));
+    await wait(1000);
+    await view.rerender(seat({ isActive: true }));
+    await wait(100);
+    const raised = pose();
+    await view.rerender(seat({ cardCount: 4 }));
+    await wait(16);
+    expect(pose()).not.toBe(REST);
+    await wait(60);
+    expect(pose()).not.toBe(raised);
+    await view.rerender(seat({ cardCount: 4, passed: true }));
+    await wait(3000);
+    expect(pose()).toBe(REST);
+    await view.rerender(seat({ cardCount: 4, isActive: true }));
+    await wait(100);
+    expect(pose()).not.toBe(REST);
+  });
+
+  it('leaves the throw that empties it the pose it was thrown from', async () => {
+    const view = await render(seat({ cardCount: 1 }));
+    await wait(1000);
+    await view.rerender(seat({ cardCount: 1, isActive: true }));
+    await wait(100);
+    const raised = poses.get('top')!();
+    expect(raised.lift).toBeGreaterThan(0);
+    await view.rerender(seat({ cardCount: 0 }));
+    expect(screen.queryAllByTestId('seat-hand', opts)).toHaveLength(0);
+    expect(poses.get('top')!()).toEqual(raised);
   });
 
   it.each(EVENTS)('stays still for %s under reduced motion', async (_name, change) => {

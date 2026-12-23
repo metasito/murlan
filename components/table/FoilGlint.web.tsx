@@ -8,7 +8,7 @@ import { a11yHidden } from "@/lib/a11y";
 import type { CardBackId } from "@/lib/cosmetics";
 import { bandBox, foilGlint, foilGlintColor } from "./cardGloss";
 import { FOIL_ART, type GlossProps } from "./LampGloss";
-import { useGlossLight, useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
+import { useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
 
 /** A back's foil glint: the lamp's band over the back's foil ink alone. */
 export function FoilGlint({ backKey, ...props }: GlossProps & { backKey: CardBackId }) {
@@ -23,7 +23,7 @@ export function FoilGlint({ backKey, ...props }: GlossProps & { backKey: CardBac
 
 function Glint({ table, rectKey, rects, width, height, color }: Omit<GlossProps, "rectKey" | "rects"> & { table: CardTable; rectKey: string; rects: OwnedRects; color: string }) {
   const { felt } = table;
-  const light = useGlossLight(table, rectKey);
+  const light = table.glossLight;
   const s = felt.s;
   const { w: bandW, h: bandH } = bandBox(width, height, CardGloss.foil.width);
 

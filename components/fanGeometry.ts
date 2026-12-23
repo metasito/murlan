@@ -3,6 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
+import { CARD_BACK_H, CARD_BACK_W } from "./cardFaceModel.ts";
 import { drawnDisc, type OpponentSide } from "./seatLayout.ts";
 
 /** The mockup's "Copy settings" object, its keys and meaning unchanged. */
@@ -28,9 +29,10 @@ export interface FanSettings {
 }
 
 /**
- * The owner's fan: a new set from the owner replaces this object and nothing else. A small `arc` is what makes the
- * cards look thin: their feet meet in one pinch, where feet spread along an arc read as a thick stack. `cards`, `stagger` and `back` set the mockup's demo table only: a seat
- * draws its real count, in the back its player chose.
+ * The owner's fan, as the mockup copies it out. A small `arc` is what makes the cards look thin: their feet meet in one
+ * pinch, where feet spread along an arc read as a thick stack. `distance` follows from that pinch, so a new set may need it
+ * worked out again (`tests/ui-rules/fanSize.test.ts`). `cards`, `stagger`, `back` and `shape` set the mockup's demo table
+ * only: a seat draws its real count, as the game's own card back (`cardFaceModel.ts`), in the art its player chose.
  */
 export const FAN: FanSettings = {"v":3,"cards":13,"rotateX":48,"rotateY":0,"rotateZ":0,"spread":92,"wrap":-30,"distance":48,"cardH":48,"arc":14,"perspective":570,"stagger":true,"seatCam":true,"mirror":true,"shadow":true,"light":true,"back":"zaffiro","shape":"game"};
 
@@ -43,7 +45,6 @@ export const FAN_SIZE = 0.85;
 // The mockup's own table, in its points (a scale-1 table's): where the camera and the grip are measured from.
 const PILE = { x: 422, y: 176 };
 const RING: Record<OpponentSide, { x: number; y: number }> = { top: { x: 422, y: 64 }, left: { x: 112, y: 168 }, right: { x: 732, y: 168 } };
-const SHAPES = { game: 27 / 48, poker: 0.71 };
 /** Where the hand pinches the cards, as a share of a card's height up from its foot. */
 const GRIP = 0.13;
 /** The count a full hand opens to `spread` at, and how far past its share of it a short hand's cards may open. */
@@ -91,6 +92,17 @@ function rotateZ(deg: number): M4 {
 function project(m: M4, x: number, y: number): [number, number] {
   const w = m[3] * x + m[7] * y + m[15];
   return [(m[0] * x + m[4] * y + m[12]) / w, (m[1] * x + m[5] * y + m[13]) / w];
+}
+
+/**
+ * `matrix` with every point of the back at one depth, drawn exactly where it was: the page never uses a flat view's output
+ * depth but to sort. Safari and iOS split overlapping views where their depths cross, so tilted backs cut through each other;
+ * on one plane they are painted in order. Not for Android, which draws in order and reads that row back as the view's tilt.
+ */
+export function flattened(matrix: readonly number[]): M4 {
+  const flat = [...matrix];
+  [flat[2], flat[6], flat[10], flat[14]] = [0, 0, 1, 0];
+  return flat;
 }
 
 // ─── The hand ─────────────────────────────────────────────────────────────────
@@ -160,7 +172,7 @@ export function heldFan(side: OpponentSide, count: number, scale: number): HeldF
   const way = towardPile(side);
   const distance = FAN.distance * table;
   const h = FAN.cardH * size;
-  const w = h * SHAPES[FAN.shape];
+  const w = (h * CARD_BACK_W(1)) / CARD_BACK_H(1);
   const g = h * GRIP;
   const camera = ((FAN.seatCam ? towardPile("top").to : way.to) - FAN.distance) * table;
   const raise = FAN.cardH * GRIP * Math.sin(rad(FAN.rotateX)) * size + 0.5 * table;
@@ -211,41 +223,39 @@ function lit(turned: M4, depth: number): BackLight {
   return { lit: 0.06 * diffuse * (1 - depth), top, foot: top + 0.05 + 0.11 * depth };
 }
 
-/** `lift`: 1 raised toward the pile, below 0 drawn back to the player. `open`: the share of its spread the hand stands open. */
+/** `lift`: 1 the cards stood up toward the eye, below 0 laid back. `open`: the share of its spread the hand stands open. */
 export interface HandPose { lift: number; open: number }
 export const REST: HandPose = { lift: 0, open: 1 };
 
-/** How far a raised hand moves toward the pile at scale 1, and how much longer its cards draw, nearer the eye. */
-const LIFT = 8;
-const NEARER = 0.05;
+/** How much longer a hand stood all the way up draws. */
+const TALLER = 0.12;
 
-/** What a pose does to a hand about its grip: scaled along each axis, then moved. */
-export interface HandShift { x: number; y: number; sx: number; sy: number }
+/** What a pose does to a hand: scaled along each axis about its grip, which never moves. */
+export interface HandStretch { sx: number; sy: number }
 
 /**
- * A hand slides along the line to the pile and opens across it. Never wider than at rest: a side hand has under a point to
- * spare between its name and the seat's foot on the narrowest phones.
+ * A hand stands up along the line to the pile and opens across it, from the pinch that holds it. Never wider than at rest: a
+ * side hand has under a point to spare between its name and the seat's foot on the narrowest phones.
  */
-export function handShift(side: OpponentSide, { lift, open }: HandPose, scale: number): HandShift {
+export function handStretch(side: OpponentSide, { lift, open }: HandPose): HandStretch {
   "worklet";
-  const slide = (side === "right" ? -1 : 1) * LIFT * scale * lift;
-  const near = 1 + NEARER * Math.max(0, lift);
-  return side === "top" ? { x: 0, y: slide, sx: open, sy: near } : { x: slide, y: 0, sx: near, sy: open };
+  const tall = 1 + TALLER * lift;
+  return side === "top" ? { sx: open, sy: tall } : { sx: tall, sy: open };
 }
 
-/** A point of a hand, from its grip, where `shift` draws it. */
-export function shifted([x, y]: readonly [number, number], shift: HandShift): [number, number] {
+/** A point of a hand, from its grip, where `stretch` draws it. */
+export function stretched([x, y]: readonly [number, number], stretch: HandStretch): [number, number] {
   "worklet";
-  return [shift.x + x * shift.sx, shift.y + y * shift.sy];
+  return [x * stretch.sx, y * stretch.sy];
 }
 
 /** Each back's four corners as the page draws them, from the pile, for a seat whose ring stands at `ring` from it. */
 export function fanCorners(ring: { dx: number; dy: number }, side: OpponentSide, count: number, scale: number, pose: HandPose = REST): [number, number][][] {
   const fan = heldFan(side, count, scale);
   const [x, y] = [ring.dx + fan.grip.x, ring.dy + fan.grip.y];
-  const shift = handShift(side, pose, scale);
+  const stretch = handStretch(side, pose);
   return fan.backs.map((back) => back.corners.map((corner): [number, number] => {
-    const [cx, cy] = shifted(corner, shift);
+    const [cx, cy] = stretched(corner, stretch);
     return [x + cx, y + cy];
   }));
 }

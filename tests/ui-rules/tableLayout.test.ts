@@ -340,6 +340,17 @@ describe("throws and exchange legs start from the layout's seat points", () => {
     assert.deepEqual(legs.give.to, fanFrom("top", 2));
   });
 
+  test("a throw and an exchange leg leave from the same live pose, and a leg lands at rest", () => {
+    const pair = { type: "pair", cards: [card("x")], strength: 5 } as Combination;
+    const poses = new Map([["top", () => ({ lift: 1, open: 0.8 })]] as const);
+    const announced = { winnerName: "", loserName: "", winnerIdx: 0, loserIdx: 2, twoJokers: false, oneWay: false, cardReceived: card("t"), cardGiven: card("x") };
+    const legs = readExchangeLegs(announced, odd, seating, own, poses);
+    const live = readThrownPlay({ combo: pair, playedBy: 2 }, odd, seating, own, poses).from[0];
+    assert.notDeepEqual(live, fanFrom("top", 2));
+    assert.deepEqual(legs.receive.from, live);
+    assert.deepEqual(legs.give.to, fanFrom("top", 2));
+  });
+
   test("the pile a throw lands on is the layout's", () => {
     const pair = { type: "pair", cards: [card("x")], strength: 5 } as Combination;
     assert.equal(readThrownPlay({ combo: pair, playedBy: 2 }, odd, seating).pile, real.anchors.pile);

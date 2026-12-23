@@ -1,119 +1,18 @@
-import { memo, useEffect, useMemo, useRef } from "react";
-import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native";
-import { Asset } from "expo-asset";
+import { useEffect, useMemo, useRef } from "react";
+import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withSequence, withTiming } from "react-native-reanimated";
-import { BACK_ART } from "@/components/CardView";
-import { handShift, heldFan, REST, type HeldBack, type HeldFan } from "@/components/fanGeometry";
+import { handStretch, heldFan, REST } from "@/components/fanGeometry";
 import { drawnDisc, type OpponentSide } from "@/components/seatLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { getCardBack, useCardBackId, type CardBackId } from "@/lib/cosmetics";
+import { useCardBackId } from "@/lib/cosmetics";
 import { useOwnedValue } from "@/lib/motion";
-import { motionMs, withAlpha } from "@/lib/theme";
+import { Layer, motionMs } from "@/lib/theme";
 import { fanBacks } from "./cardRects";
 import { beatFor, type HandState } from "./handBeats";
+import { useLevelShade } from "./LampGloss";
+import { SeatBack } from "./seatBack";
 import { useCardGroupRects, useCardTable } from "./useCardRects";
-
-// Lengths are in the mockup's units (#2192): px of a 42-point-tall back, scaled by `s`.
-const LAMP_INK = "255,240,214";
-const CONTACT = "rgba(0,0,0,.5)";
-const CLEAR = "linear-gradient(transparent, transparent)";
-/** How wide the light on a card's long edge is at its top; it narrows to nothing at the grip. */
-const HAIRLINE = 1.2;
-const UNIT_H = 42;
-const RADIUS = 1.7;
-
-const WEB = Platform.OS === "web";
-
-/**
- * A back's paint layers, top first, over its art. A card is a third of a millimetre thick, so between two of them is only a
- * hairline of the back's own ink on the upper one's edge and its short shade on the lower, both gone by the grip: either carried
- * down to the pinch stacks thirteen deep there and reads as a block. Laid on plainly, with no blend mode: one that brightens
- * the art turns it another colour, and React Native has none for a gradient. All gradients, none stopping hard: a card on the
- * felt carries no shadow of its own (`tests/native/tableCards.test.tsx`), a border reads as a second frame
- * (`tests/e2e/cardScale.spec.ts`), and a hard stop under a point wide lands on different device pixels at DPR 2 and 3
- * (`tests/e2e/tableDpr3.spec.ts`).
- */
-function layers({ light, cast, h, origin }: HeldBack, mirrored: boolean, ink: string): string[] {
-  const s = h / UNIT_H;
-  const { lit, top, foot } = light ?? { lit: 0, top: 0, foot: 0 };
-  const lean = 90 + (Math.atan((HAIRLINE * s) / origin.y) * 180) / Math.PI;
-  return [
-    cast ? `linear-gradient(${cast.angle}deg, rgba(0,0,0,0) ${cast.from}px, rgba(0,0,0,.4) ${cast.to}px)` : CLEAR,
-    `linear-gradient(${mirrored ? 360 - lean : lean}deg, ${withAlpha(ink, cast ? 0.5 : 0.65)}, ${withAlpha(ink, 0)} ${HAIRLINE * s}px)`,
-    `linear-gradient(to bottom, ${withAlpha(ink, 0.5)}, ${withAlpha(ink, 0)} ${s}px)`,
-    `linear-gradient(to bottom, rgba(${LAMP_INK},${lit.toFixed(3)}), rgba(${LAMP_INK},0) 60%)`,
-    `linear-gradient(to bottom, rgba(0,0,0,${top.toFixed(3)}), rgba(0,0,0,${foot.toFixed(3)}))`,
-  ];
-}
-
-/** Each layer over the whole back but the first, the next back's shade, which ends at the grip: below it that back's foot no longer covers it. */
-const sizes = ({ h, origin }: HeldBack, count: number) => [`100% ${origin.y}px`, ...Array<string>(count - 1).fill("100% 100%")].join(", ");
-
-/** Where a back stands: its box on the hand's grip, turned there by its whole baked chain. */
-function placed(back: HeldBack): ViewStyle {
-  return {
-    position: "absolute",
-    left: -back.origin.x,
-    top: -back.origin.y,
-    width: back.w,
-    height: back.h,
-    transformOrigin: [back.origin.x, back.origin.y, 0],
-    // React Native Web writes `matrix` as a 2D `matrix()`; the 16 numbers are CSS's `matrix3d`.
-    transform: [WEB ? ({ matrix3d: back.matrix } as never) : { matrix: back.matrix }],
-  } as ViewStyle;
-}
-
-interface BackProps { id: string; back: HeldBack; paint: string[]; fill: string; zIndex: number }
-
-/** Web: one element per back, its art and every light in its stacked backgrounds. */
-function WebBack({ id, back, paint, fill, art, zIndex }: BackProps & { art: string }) {
-  const style = {
-    ...placed(back),
-    zIndex,
-    borderRadius: (RADIUS * back.h) / UNIT_H,
-    backgroundColor: fill,
-    backgroundImage: [...paint, `url(${art})`].join(", "),
-    backgroundSize: sizes(back, paint.length + 1),
-    backgroundRepeat: "no-repeat",
-  } as ViewStyle;
-  return <View testID="seat-back" nativeID={`card-${id}`} style={style} />;
-}
-
-/** Native: the art, and one overlay carrying the light; React Native's gradients take no image layer. */
-function NativeBack({ id, back, paint, fill, art, zIndex }: BackProps & { art: number }) {
-  const round = { borderRadius: (RADIUS * back.h) / UNIT_H };
-  return (
-    <View testID="seat-back" nativeID={`card-${id}`} style={[placed(back), round, { zIndex, backgroundColor: fill }]}>
-      <Image source={art} style={[StyleSheet.absoluteFill, round]} resizeMode="stretch" {...a11yHidden()} />
-      <View style={[StyleSheet.absoluteFill, round, { backgroundImage: paint.join(", "), backgroundSize: sizes(back, paint.length), backgroundRepeat: "no-repeat" } as ViewStyle]} />
-    </View>
-  );
-}
-
-const webArt = (id: CardBackId) => `"${Asset.fromModule(BACK_ART[id]()).uri}"`;
-
-/** The backs and the shadow under the grip: every back's transform and light is decided once per count (`heldFan`). */
-const Backs = memo(function Backs({ fan, side }: { fan: HeldFan; side: OpponentSide }) {
-  const backId = useCardBackId();
-  const art = useMemo(() => (WEB ? webArt(backId) : BACK_ART[backId]()), [backId]);
-  const { field, ink } = getCardBack(backId);
-  const { contact, backs, mirrored } = fan;
-  return (
-    <>
-      {contact && (
-        <View
-          testID="seat-fan-contact"
-          style={{ position: "absolute", left: -contact.w / 2, top: -contact.h / 2, width: contact.w, height: contact.h, backgroundImage: `radial-gradient(closest-side, ${CONTACT}, transparent)` } as ViewStyle}
-        />
-      )}
-      {backs.map((back, i) => {
-        const props = { id: `fan:${side}:${i}`, back, paint: layers(back, mirrored, ink), fill: field[2], zIndex: i };
-        return typeof art === "string" ? <WebBack key={i} {...props} art={art} /> : <NativeBack key={i} {...props} art={art} />;
-      })}
-    </>
-  );
-});
 
 /** The seat's beats as the hand's live pose, each from wherever the last one stands, and always back to rest. */
 function useHandBeats({ held, dealing, onTurn, passed }: HandState) {
@@ -135,30 +34,32 @@ function useHandBeats({ held, dealing, onTurn, passed }: HandState) {
   return { lift, open };
 }
 
-/** A seat's hand of `count` backs, laid out in its ring's own box and drawn from the ring's centre, pinched at its grip. */
+/**
+ * The first `count` backs of a seat's hand, laid out in its ring's own box and drawn from the ring's centre, pinched at its
+ * grip. While it is dealt every back lands where the whole hand will hold it, so a landing draws that back and the one it
+ * covers, and moves no other.
+ */
 export function HeldHand({ count, side, scale, ...state }: HandState & { count: number; side: OpponentSide; scale: number }) {
-  const fan = useMemo(() => heldFan(side, count, scale), [side, count, scale]);
+  const cards = state.dealing ? state.held : count;
+  const fan = useMemo(() => heldFan(side, cards, scale), [side, cards, scale]);
+  const { grip, contact, mirrored } = fan;
+  const backs = useMemo(() => fan.backs.slice(0, count), [fan, count]);
+  const backId = useCardBackId();
   const table = useCardTable();
+  const dim = useLevelShade(table?.shadeLevel);
   const ring = table?.seats[side];
   const { lift, open } = useHandBeats(state);
-  // Drawn, published to the felt and thrown from by one pose, so no shadow or card in flight parts from the hand.
+  // Drawn, published to the felt and thrown from by one pose, so no shadow or card in flight parts from the hand. Left in place
+  // on unmount: the play that empties a hand unmounts it before the throw reads where it stood.
   const poses = table?.poses;
-  useEffect(() => {
-    if (!poses) return;
-    const now = () => ({ lift: lift.get(), open: open.get() });
-    poses.set(side, now);
-    return () => {
-      if (poses.get(side) === now) poses.delete(side);
-    };
-  }, [poses, side, lift, open]);
-  const { grip, contact, backs } = fan;
+  useEffect(() => void poses?.set(side, () => ({ lift: lift.get(), open: open.get() })), [poses, side, lift, open]);
   useCardGroupRects(table, `fan:${side}:`, [lift, open], () => {
     "worklet";
-    return ring && contact ? fanBacks({ x: ring.x + grip.x, y: ring.y + grip.y }, backs, handShift(side, { lift: lift.value, open: open.value }, scale)) : [];
+    return ring && contact ? fanBacks({ x: ring.x + grip.x, y: ring.y + grip.y }, backs, handStretch(side, { lift: lift.value, open: open.value })) : [];
   });
   const posed = useAnimatedStyle(() => {
-    const { x, y, sx, sy } = handShift(side, { lift: lift.value, open: open.value }, scale);
-    return { transform: [{ translateX: x }, { translateY: y }, { scaleX: sx }, { scaleY: sy }] };
+    const { sx, sy } = handStretch(side, { lift: lift.value, open: open.value });
+    return { transform: [{ scaleX: sx }, { scaleY: sy }] };
   });
   return (
     <Animated.View
@@ -167,9 +68,16 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
       style={[styles.grip, { left: drawnDisc(scale) / 2 + grip.x, top: drawnDisc(scale) / 2 + grip.y }, posed]}
       {...a11yHidden()}
     >
-      <Backs fan={fan} side={side} />
+      {contact && <View testID="seat-fan-contact" style={[styles.contact, { left: -contact.w / 2, top: -contact.h / 2, width: contact.w, height: contact.h }]} />}
+      {backs.map((back, i) => (
+        <SeatBack key={i} id={`fan:${side}:${i}`} back={back} front={i === count - 1} mirrored={mirrored} backId={backId} dim={dim} zIndex={i} />
+      ))}
     </Animated.View>
   );
 }
 
-const styles = StyleSheet.create({ grip: { position: "absolute", width: 0, height: 0 } });
+const styles = StyleSheet.create({
+  grip: { position: "absolute", width: 0, height: 0, zIndex: Layer.seatHand },
+  /** The shadow under the pinch. */
+  contact: { position: "absolute", backgroundImage: "radial-gradient(closest-side, rgba(0,0,0,.5), transparent)" } as ViewStyle,
+});

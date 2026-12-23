@@ -5,7 +5,6 @@ import { PassedMark, ReconnectingMark, VacatedMark } from "./notices/seatMarks";
 import { mockupPx, NOTICE_FACES, seatBadgeH, type SeatBadge } from "./noticeModel";
 import {
   drawnDisc,
-  seatGap,
   seatLabelH,
   seatBadgeSlot,
   SEAT_COUNT,
@@ -534,7 +533,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   vacated?: boolean;
   /** The seat's own disconnect countdown, for the whole grace. */
   reconnecting?: { seconds: number; resetKey: string };
-  /** The table's own scale — the seat's fan draws its backs at `scale * BACK_SCALE`. */
+  /** The table's own scale. */
   scale?: number;
   /** The turn window, given to the seat on the clock only, which sweeps its own rim. */
   countdown?: SeatCountdown;
@@ -560,7 +559,6 @@ export const OpponentSeat = memo(function OpponentSeat({
         top
           ? [seatStyles.topOppSlot, { paddingTop: seatLabelH(scale) }]
           : [seatStyles.sideOppSlot, place === "left" ? seatStyles.sideLeft : seatStyles.sideRight],
-        { gap: seatGap(scale) },
         !!reconnecting && seatStyles.seatDim,
       ]}
     >
@@ -734,10 +732,6 @@ const SEAT_DISC_FILL = [Colors.seatDisc, Colors.seatDiscDeep] as const;
 const TEAM_RING_INSET = 2.5;
 
 const seatStyles = StyleSheet.create({
-  // The fan sits between the player and the table, never above them: the top
-  // seat stacks avatar-then-fan down the screen, and each side seat is the
-  // same construction turned a quarter. The gap is one number for all three,
-  // and it rides the table's scale, so it is passed in rather than set here.
   topOppSlot: {
     alignItems: "center",
     justifyContent: "flex-start",

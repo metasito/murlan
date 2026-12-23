@@ -27,8 +27,6 @@ export const GLOSS_POINT_STEP = 2;
 const GLOSS_LIGHT_STEP = 1 / 256;
 /** Under a 60 Hz frame, so its jitter never skips one: a faster display, or jest's 1 ms frames, poses a gloss no oftener. */
 export const GLOSS_FRAME_S = 0.012;
-/** How often an opponent's back drawn live re-poses its gloss while the table moves: between three and four 60 Hz frames and between seven and eight 120 Hz ones, clear of each by more than a frame's jitter, so either display poses it evenly, 15 times a second. */
-export const FAN_GLOSS_FRAME_S = 0.062;
 
 export function glossLightOf(lamp: GlossLight): GlossLight {
   "worklet";
@@ -57,13 +55,7 @@ export function nextGlossLight(shown: GlossLight, lamp: GlossLight): GlossLight 
   return posedEvery(GLOSS_FRAME_S, shown, lamp.lx, lamp);
 }
 
-/** `nextGlossLight` for an opponent's back drawn live, at its own cadence (`FAN_GLOSS_FRAME_S`). */
-export function nextFanLight(shown: GlossLight, lamp: GlossLight): GlossLight | null {
-  "worklet";
-  return posedEvery(FAN_GLOSS_FRAME_S, shown, lamp.lx, lamp);
-}
-
-/** The light an opponent's back reads: the lamp where it points, unswayed (`x`, not `lx`), so it moves with a target or a level and never with the sway. */
+/** The light the motes read: the lamp where it points, unswayed (`x`, not `lx`), so it moves with a target or a level and never with the sway. */
 export function nextStillLight(shown: GlossLight, lamp: Pick<Lamp, "x" | "ly" | "level" | "r" | "t">): GlossLight | null {
   "worklet";
   return posedEvery(GLOSS_FRAME_S, shown, lamp.x, lamp);

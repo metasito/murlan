@@ -207,6 +207,7 @@ export function ExchangeLegs({
   holdMsOverride?: ExchangeHold;
 }) {
   const { t } = useTranslation();
+  const poses = useCardTable()?.poses;
   const reduceMotion = usePrefersReducedMotion();
   const jokers = announced.twoJokers;
   const oneWay = announced.oneWay;
@@ -292,7 +293,7 @@ export function ExchangeLegs({
   }, [chosen, choiceAt]);
   // Read after commit: the hand publishes where it drew each card then. A leg keeps the points it left with.
   useEffect(() => {
-    const next = readExchangeLegs(announced, layout, seating, handOrigins.current);
+    const next = readExchangeLegs(announced, layout, seating, handOrigins.current, poses);
     const cur = pointsValue.get();
     const fresh = (stage: LegStage) => stage === "waiting";
     pointsValue.set([

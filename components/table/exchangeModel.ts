@@ -7,12 +7,12 @@ import type { ExchangeAnnounceData } from "@/lib/game/sharedGameFlow";
 import type { TFn } from "@/lib/i18n";
 import { cardText } from "../../lib/cardNames.ts";
 import { restPoint, type LegPoints, type LegStage } from "../../lib/timeline/exchangeTimeline.ts";
-import { handCountOf, type ViewedGameState } from "../../shared/protocol.ts";
-import { fanPoint } from "../fanGeometry.ts";
+import type { ViewedGameState } from "../../shared/protocol.ts";
 import type { CardFrom } from "../flightPose.ts";
-import { FAN_CARD_SCALE } from "../impact.ts";
 import { seatDirection, viewerOwnsSeat } from "../seatLayout.ts";
 import { ownSlotFrom, type Seating, type TableLayout } from "../tableLayout.ts";
+import { fanCard } from "./throws.ts";
+import type { HandPoses } from "./useCardRects";
 
 export type ExchangeView =
   | { open: false; viewerIsWinner: false; viewerIsLoser: false; winner: null; loser: null }
@@ -181,18 +181,17 @@ export function readExchangeLegs(
   announced: ExchangeAnnounceData,
   layout: TableLayout,
   seating: Seating,
-  handOrigins?: ReadonlyMap<string, CardFrom>
+  handOrigins?: ReadonlyMap<string, CardFrom>,
+  poses?: HandPoses
 ): { receive: LegPoints; give: LegPoints; jokers: LegPoints[] } {
-  const end = (seat: number, card?: Card) => {
+  const end = (seat: number, card?: Card, live?: HandPoses) => {
     const dir = seatDirection(seat, seating.viewerSeat, seating.players.length);
-    const origin = layout.seatPoint(dir);
-    if (dir === "bottom") return { at: ownSlotFrom(origin, card && handOrigins?.get(card.id)), face: true };
-    const player = seating.players[seat];
-    return { at: { ...fanPoint(origin, dir, layout.scale, player ? handCountOf(player) : 0), scale: FAN_CARD_SCALE }, face: false };
+    if (dir === "bottom") return { at: ownSlotFrom(layout.seatPoint(dir), card && handOrigins?.get(card.id)), face: true };
+    return { at: fanCard(dir, seat, layout, seating, live), face: false };
   };
   // The receiving hand draws no slot for the card until it lands, so it arrives at the row's centre and descends from there.
   const leg = (giver: number, receiver: number, card: Card | undefined, rest = restPoint()): LegPoints => {
-    const from = end(giver, card);
+    const from = end(giver, card, poses);
     const to = end(receiver, receiver === giver ? card : undefined);
     return { from: from.at, fromFace: from.face, rest, to: to.at, toFace: to.face };
   };

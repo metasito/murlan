@@ -13,8 +13,6 @@ export interface AmbientTrackCalls {
   onGiveUp(): void;
   /** The animation exists and stands where the rig is; called each time a track starts. */
   onStart?(): void;
-  /** True while the drift check should leave the animation alone: the gloss is drawn by the backs while the lamp is live. */
-  holdsOff?(): boolean;
 }
 
 /**
@@ -57,7 +55,7 @@ export function useAmbientTrack(elements: () => Element[], track: EndTrack | nul
     // The rig steps at most `MAX_DT` a frame, so a page that stalls runs it behind the clock the animation keeps: hold them together.
     const check = setInterval(() => {
       const first = elementsNow()[0];
-      if (!started || !first || latest.current.calls.holdsOff?.() || tracks.halted()) return;
+      if (!started || !first || tracks.halted()) return;
       const next = steering(track, ambientPlace(first), tracks.rig.clock());
       if (next.kind === "rebake") latest.current.calls.onRebake();
       else if (next.kind === "steer") steer({ place: next.place });

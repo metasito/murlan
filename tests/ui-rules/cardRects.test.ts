@@ -108,7 +108,7 @@ test("the hand clamps its pan in one place: the row's shift, every card's rectan
 
 test("a held back's rect is the middle of its drawn corners, and the span between its opposite edges' middles", () => {
   const back = { corners: [[-10, -20], [10, -20], [12, 0], [-12, 0]] as [number, number][] };
-  const [r] = fanBacks(PILE, [back], { x: 0, y: 0, sx: 1, sy: 1 });
+  const [r] = fanBacks(PILE, [back], { sx: 1, sy: 1 });
   close(r.cx, PILE.x, "cx");
   close(r.cy, PILE.y - 10, "cy");
   close(r.w, 22, "w");

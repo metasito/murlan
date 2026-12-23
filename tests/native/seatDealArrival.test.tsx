@@ -9,6 +9,15 @@ jest.mock('@/components/table/dealSlots', () => {
   return { ...actual, __esModule: true, dealSlots: jest.fn(actual.dealSlots) };
 });
 
+const mockBackRenders: Record<string, number> = {};
+jest.mock('@/components/table/seatBack', () => {
+  const { renderCounts } = jest.requireActual<typeof import('./helpers/renderCounts')>('./helpers/renderCounts');
+  return renderCounts('@/components/table/seatBack', ['SeatBack'], (_name, props) => {
+    const seat = (props as { id: string }).id.split(':')[1];
+    mockBackRenders[seat] = (mockBackRenders[seat] ?? 0) + 1;
+  });
+});
+
 import { dealSlots } from '@/components/table/dealSlots';
 import { busiest } from './helpers/dealSweep';
 import { along, freshDeal, frame, handPoses, table, type Pose } from './helpers/dealTable';
@@ -61,6 +70,19 @@ describe("an opponent's hand arrives with the deal", () => {
 
     expect(sawCount).toBe(true);
     for (const id of SEATS) expect(counted(id)).toBe(13);
+    await r.unmount();
+  });
+
+  it('draws a landing card and the one it covers, and no other back of the hand', async () => {
+    const seats: [string, string][] = [['top-seat', 'top'], ['side-seat-left', 'left'], ['side-seat-right', 'right']];
+    for (const [, seat] of seats) mockBackRenders[seat] = 0;
+    const r = await render(table());
+    let frames = 0;
+    while (screen.queryAllByTestId('dealt-back').length > 0 && frames++ < 2000) await frame();
+    for (const [id, seat] of seats) {
+      expect(counted(id)).toBe(13);
+      expect(mockBackRenders[seat]).toBeLessThanOrEqual(2 * 13);
+    }
     await r.unmount();
   });
 
