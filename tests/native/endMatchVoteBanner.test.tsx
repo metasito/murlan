@@ -171,7 +171,7 @@ describe('the end-match vote banner, a seat vacated', () => {
     const view = await mount(screenUnderTest(), { votes: [], total: 2 });
 
     expect(
-      view.getByText(locale['game.endMatchVoteButton'], { includeHiddenElements: true })
+      view.getByText(locale['game.endMatchVoteShort'], { includeHiddenElements: true })
     ).toBeTruthy();
     expect(view.getByRole('button', { name: locale['game.endMatchVoteButton'] })).toBeTruthy();
     expect(view.queryByRole('button', { name: locale['game.endMatchWithdrawButton'] })).toBeNull();

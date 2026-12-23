@@ -9,7 +9,7 @@ import type { FriendRequestAccepted, FriendRequestIncoming } from "./http.ts";
 import type * as Inbound from "./socketSchemas.ts";
 import type { TranslationParams } from "./i18n.ts";
 
-export const PROTOCOL_VERSION = 34;
+export const PROTOCOL_VERSION = 35;
 export const MIN_PROTOCOL_VERSION = 27;
 
 /** The handshake's refusal for a bundle older than MIN_PROTOCOL_VERSION. */
@@ -248,7 +248,12 @@ const scoreLine = z.object({
   vacated: z.boolean(),
 });
 
-const ratingAfter = z.object({ rating: z.number(), rounds: z.number() });
+const ratingAfter = z.object({
+  rating: z.number(),
+  rounds: z.number(),
+  /** What the whole match has done to the rating so far; absent where a restart lost the count, and from a server before 35. */
+  matchDelta: z.optional(z.number()),
+});
 
 /**
  * `game:round_over`, as the server states it and the client reads it: every field required, so a

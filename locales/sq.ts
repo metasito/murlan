@@ -418,6 +418,7 @@ export const sq: Record<keyof typeof en, string> = {
   "game.autoPassTitle": "Kalim automatik",
   "game.seatLeft": "{{username}} – u largua",
   "game.endMatchVoteButton": "Voto për të përfunduar ndeshjen",
+  "game.endMatchVoteShort": "Voto për përfundimin",
   "game.endMatchWithdrawButton": "Tërhiq votën për të përfunduar ndeshjen",
   "game.endMatchConfirmTitle": "Të përfundojë ndeshja?",
   "game.endMatchConfirmAction": "Përfundo ndeshjen",

@@ -209,6 +209,16 @@ describe("handleRoundOver — the broadcast", () => {
     assert.deepEqual(payload.ratingsAfter, ratings.ratingsAfter);
   });
 
+  test("game:over tells each rated seat what the whole match did to its rating", async () => {
+    const ratings = { ratingDeltas: { u_alice: 14 }, ratingsAfter: { u_alice: { rating: 1050, rounds: 3 } } };
+    const s = stubServer({}, { applyPendingResults: committing(ratings) });
+
+    await handleRoundOver(s.rt, ROOM, makeGame({ matchRatings: { after: 0, deltas: { u_alice: 36 } } }));
+
+    const payload = s.emitted[0].payload as Record<string, unknown>;
+    assert.deepEqual(payload.ratingsAfter, { u_alice: { rating: 1050, rounds: 3, matchDelta: 50 } });
+  });
+
   test("game:over waits for the commit, however long it takes", async () => {
     let land!: () => void;
     const landed = new Promise<void>((resolve) => (land = resolve));

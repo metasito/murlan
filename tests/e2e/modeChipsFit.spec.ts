@@ -13,6 +13,7 @@ import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
 import { sq } from "../../locales/sq.ts";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
+import { CARD_BACK_IDS, TABLE_FELT_IDS, cardBackNameKey, tableFeltNameKey } from "../../lib/cosmetics.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { MATCH_LENGTHS } from "../../lib/game/gameEngine.ts";
 import { MATCH_LENGTH_TITLE } from "../../lib/matchLengthLabel.ts";
@@ -466,4 +467,41 @@ test("the keyboard reaches every online friend in the room, each row whole, at e
     }
   }
   expect(found).toEqual([]);
+});
+
+test("the offline lobby's format chips stand level and equal on a phone on its side, in en, it and sq", async ({ page, baseURL }) => {
+  for (const [name, L] of Object.entries({ en, ...LOCALES }) as [string, Catalogue][]) {
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+    await page.setViewportSize({ width: 667, height: 375 });
+    await openApp(page, baseURL!);
+    await page.getByRole("button", { name: L["lobby.titleVsBot"], exact: true }).click();
+    const formats = MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]);
+    await expect(async () => {
+      const boxes = await Promise.all(formats.map((word) => page.getByRole("radio", { name: chipName(word) }).boundingBox()));
+      expect(new Set(boxes.map((b) => Math.round(b!.y))).size, `${name}: one row`).toBe(1);
+      expect(Math.max(...boxes.map((b) => b!.width)) - Math.min(...boxes.map((b) => b!.width)), `${name}: equal shares`).toBeLessThan(1);
+      for (const chip of await chipFit(page, formats)) expect(chip.cut, `${name}: "${chip.word}" is cut short`).toBe(false);
+    }).toPass({ timeout: 10_000 });
+  }
+});
+
+test("every card back and felt shows its whole name on a phone, in en, it and sq", async ({ page, baseURL }) => {
+  for (const [name, L] of Object.entries({ en, ...LOCALES }) as [string, Catalogue][]) {
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await openApp(page, baseURL!);
+    await page.locator('[data-testid="home-account-profile"] >> visible=true').first().click();
+    const words = [...CARD_BACK_IDS.map((id) => L[cardBackNameKey(id)]), ...TABLE_FELT_IDS.map((id) => L[tableFeltNameKey(id)])];
+    await expect(async () => {
+      for (const word of words) {
+        // To the fraction of a pixel: `scrollWidth` rounds, and a word half a pixel too wide is already drawn cut.
+        const spare = await page.getByRole("radio", { name: word, exact: true }).getByText(word, { exact: true }).evaluate((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return el.getBoundingClientRect().width - words.getBoundingClientRect().width;
+        });
+        expect(spare, `${name}: "${word}" is cut short`).toBeGreaterThanOrEqual(0);
+      }
+    }).toPass({ timeout: 10_000 });
+  }
 });

@@ -45,6 +45,7 @@ const PX = {
   labelTracking: FontSize.xs * Tracking.caps,
   nameTracking: Tracking.title,
   nameGlow: 14,
+  nameAround: 6,
   btnH: BOARD_PX.btnH,
   btnPadH: BOARD_PX.btnPadH,
   btnBorder: BOARD_PX.btnBorder,
@@ -67,7 +68,7 @@ function finishLine({ finish }: MatchWinner, t: ReturnType<typeof useTranslation
 
 const signed = (delta: number) => (delta < 0 ? `−${-delta}` : `+${delta}`);
 
-const noRatingNote = (rating: Exclude<MatchRating, { delta: number }>, t: ReturnType<typeof useTranslation>["t"]): string =>
+const noRatingNote = (rating: Exclude<MatchRating, { delta: number | undefined }>, t: ReturnType<typeof useTranslation>["t"]): string =>
   "notRecorded" in rating ? t("room.botsUnrecordedNote") : t("matchBoard.notRanked");
 
 function ratingSpoken(rating: MatchRating | undefined, t: ReturnType<typeof useTranslation>["t"]): string[] {
@@ -75,9 +76,11 @@ function ratingSpoken(rating: MatchRating | undefined, t: ReturnType<typeof useT
   if (!("delta" in rating)) return [noRatingNote(rating, t)];
   return [
     t("matchBoard.ratingLabel"),
-    rating.rating === undefined
-      ? signed(rating.delta)
-      : t("matchBoard.ratingSpoken", { delta: signed(rating.delta), rating: rating.rating }),
+    rating.delta === undefined
+      ? `${rating.rating ?? ""}`
+      : rating.rating === undefined
+        ? signed(rating.delta)
+        : t("matchBoard.ratingSpoken", { delta: signed(rating.delta), rating: rating.rating }),
     rating.provisionalLeft ? tn("matchBoard.provisional", rating.provisionalLeft) : "",
   ];
 }
@@ -99,10 +102,12 @@ function MatchRatingSlot({ rating, unit: u }: { rating: MatchRating; unit: numbe
         <>
           <TableText style={[styles.label, small]}>{t("matchBoard.ratingLabel")}</TableText>
           <TableText testID="match-rating" style={[styles.ratingLine, { fontSize: tableFontSize(FontSize.md, u) }]}>
-            <TableText testID="match-rating-delta" style={rating.delta < 0 ? styles.ratingLoss : styles.ratingGain}>
-              {signed(rating.delta)}
-            </TableText>
-            {rating.rating === undefined ? null : ` → ${rating.rating}`}
+            {rating.delta === undefined ? null : (
+              <TableText testID="match-rating-delta" style={rating.delta < 0 ? styles.ratingLoss : styles.ratingGain}>
+                {signed(rating.delta)}
+              </TableText>
+            )}
+            {rating.rating === undefined ? null : `${rating.delta === undefined ? "" : " → "}${rating.rating}`}
           </TableText>
           {rating.provisionalLeft ? (
             <TableText style={[styles.label, small]}>{tn("matchBoard.provisional", rating.provisionalLeft)}</TableText>
@@ -129,13 +134,14 @@ const NAME_SLOT = "\u0001";
 /** "Besnik wins": the name gives way to an ellipsis, the words around it never do. */
 function WinnerLine({ name, unit: u }: { name: string; unit: number }) {
   const { t } = useTranslation();
-  const [before, after] = winsText(t, NAME_SLOT).split(NAME_SLOT);
+  // A run's own edge space is dropped on web; a no-break one is drawn.
+  const [before, after] = winsText(t, NAME_SLOT).replace(/ /g, "\u00A0").split(NAME_SLOT);
   const text = { fontSize: tableFontSize(FontSize.lg, u), letterSpacing: PX.nameTracking * u };
   return (
-    <View testID="match-winner-name" style={styles.winnerLine}>
-      {before ? <TableText style={[styles.name, text]}>{before}</TableText> : null}
+    <View testID="match-winner-name" style={[styles.winnerLine, { paddingHorizontal: PX.nameAround * u }]}>
+      {before ? <TableText style={[styles.name, styles.winsWord, text]}>{before}</TableText> : null}
       <TableText numberOfLines={1} style={[styles.name, styles.winnerName, text]}>{name}</TableText>
-      {after ? <TableText style={[styles.name, text]}>{after}</TableText> : null}
+      {after ? <TableText style={[styles.name, styles.winsWord, text]}>{after}</TableText> : null}
     </View>
   );
 }
@@ -318,6 +324,7 @@ const styles = StyleSheet.create({
   label: { fontFamily: Font.rajdhaniSemiBold, color: Colors.textMuted, textAlign: "center" },
   winnerLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", maxWidth: "100%" },
   winnerName: { flexShrink: 1 },
+  winsWord: { flexShrink: 0 },
   name: { fontFamily: Font.rajdhaniBold, color: Colors.text, textAlign: "center" },
   nameMine: { color: Colors.goldLit, textShadowColor: withAlpha(Colors.goldLit, 0.5) },
   rating: { alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.goldSoft },

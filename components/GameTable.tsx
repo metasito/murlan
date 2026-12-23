@@ -1159,7 +1159,7 @@ export function GameTable({
             ]}
           >
             <A11yVeil veil={behindVeil}>
-              <EndMatchVote {...endMatchVote} scale={scale} />
+              <EndMatchVote {...endMatchVote} scale={scale} room={layout.votes.room} />
             </A11yVeil>
           </View>
         )}

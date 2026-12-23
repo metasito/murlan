@@ -33,7 +33,7 @@ type LobbyMode = "bot" | "local";
 const NAME_MIN = 96;
 const LADDER_MIN = 220;
 /** From this landscape width the config column holds the three format chips as equal shares of one row. */
-const FORMAT_ONE_ROW_MIN_W = 800;
+const FORMAT_ONE_ROW_MIN_W = 640;
 
 interface PlayerRowProps {
   config: PlayerSetupConfig;
@@ -206,7 +206,7 @@ export default function LobbyScreen() {
   const formatSection = (
     <View style={styles.section}>
       <SectionLabel>{t("lobby.formatLabel")}</SectionLabel>
-      <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} twoColumns={!isLandscape} oneRow={formatOnOneRow} />
+      <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} twoColumns={!formatOnOneRow} oneRow={formatOnOneRow} />
     </View>
   );
 

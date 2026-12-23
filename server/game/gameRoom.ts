@@ -153,6 +153,12 @@ export interface OnlineGameState {
    * a restart, like the other memory-only fields above.
    */
   lastRoundOverPayload?: RoundOverPayload;
+  /**
+   * What the match's committed rounds did to each rating, counting only rounds later than `after`,
+   * the last match's newest. Undefined on a match restored part-way, whose earlier rounds nobody
+   * here saw commit.
+   */
+  readonly matchRatings?: { readonly after: number; readonly deltas: Readonly<Record<string, number>> };
   /** The last `seq` a state of this table was sent under; every state built to send takes the next. */
   seq: number;
 }

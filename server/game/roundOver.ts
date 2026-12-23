@@ -5,7 +5,7 @@ import { arm, clearRoomTimers, clearRoomDisconnectTimers, voteDeadlineMs } from 
 import { voteStateOf, type OnlineGameState } from "./gameRoom.ts";
 import { resolveRoundEnd, scoreLines } from "./onlineGameLogic.ts";
 import { serveState } from "./gamePersistence.ts";
-import { closeMatch, applyRoundFold, rollForward } from "./matchLedger.ts";
+import { closeMatch, applyRoundFold, foldRatings, rollForward } from "./matchLedger.ts";
 import { clearEndMatchVotes, restartAway } from "./seatLedger.ts";
 import { replaySeatsOf } from "./replayShape.ts";
 import { firstTargetFor } from "../../lib/game/gameEngine.ts";
@@ -154,6 +154,7 @@ export async function settleRoundResults(rt: TableRuntime, game: OnlineGameState
   const { roomId } = game;
   const { applied, held, failure } = await rt.writers.applyPendingResults(roomId, game);
   for (const { entry, ratings } of applied) {
+    if (ratings) foldRatings(game, entry.round, ratings.ratingDeltas);
     if (game.roundOverDue === entry.round) announce(rt, game, entry.outcome, ratings);
   }
   if (!held) return;
@@ -217,7 +218,11 @@ export function roundResultsFailureCount(): number {
 
 function announce(rt: TableRuntime, game: OnlineGameState, outcome: RoundOutcome, ratings: CommittedRatings | null): void {
   game.roundOverDue = undefined;
-  const over: RoundOverPayload = { ...outcome, ratingDeltas: ratings?.ratingDeltas ?? {}, ratingsAfter: ratings?.ratingsAfter ?? {} };
+  const matchDeltas = game.matchRatings?.deltas;
+  const ratingsAfter = Object.fromEntries(
+    Object.entries(ratings?.ratingsAfter ?? {}).map(([userId, after]) => [userId, matchDeltas ? { ...after, matchDelta: matchDeltas[userId] } : after])
+  );
+  const over: RoundOverPayload = { ...outcome, ratingDeltas: ratings?.ratingDeltas ?? {}, ratingsAfter };
   rt.out.room(game.roomId).emit("game:round_over", over);
   if (!outcome.matchOver) rt.out.room(game.roomId).emit("game:vote_state", voteStateOf(game));
   // Kept so `announceRejoin` can hand this round's scores to a client that
