@@ -541,7 +541,7 @@ const styles = StyleSheet.create({
     ...edgeAntialiased,
   },
   cardBack: {
-    backgroundColor: Colors.felt,
+    backgroundColor: Colors.cardBack,
     borderWidth: 1,
     zIndex: Layer.table,
   },
@@ -555,7 +555,7 @@ const styles = StyleSheet.create({
   },
   rankText: {
     position: "absolute",
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     letterSpacing: LETTER_SPACING,
     textAlign: "center",
   },

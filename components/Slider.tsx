@@ -180,21 +180,21 @@ const styles = StyleSheet.create({
   disabled: { opacity: DISABLED_OPACITY },
   track: {
     borderRadius: Radius.full,
-    backgroundColor: Colors.bgElevated,
+    backgroundColor: Colors.controlTrack,
     overflow: "hidden",
   },
   fill: {
     flex: 1,
     borderRadius: Radius.full,
-    backgroundColor: Colors.gold,
+    backgroundColor: Colors.chosen,
     transformOrigin: "left",
   },
   thumb: {
     position: "absolute",
     borderRadius: Radius.full,
-    backgroundColor: Colors.goldLit,
+    backgroundColor: Colors.knob,
     borderWidth: THUMB_RING,
-    borderColor: Colors.gold,
+    borderColor: Colors.chosen,
     ...Shadow.raised,
   },
 });

@@ -83,7 +83,7 @@ export function ModePicker({
             <ModeIcon
               mode={mode}
               size={step}
-              color={active ? Colors.gold : Colors.textSecondary}
+              color={active ? Colors.chosenInk : Colors.textSecondary}
             />
           ),
         };

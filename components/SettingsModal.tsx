@@ -551,7 +551,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.cosy,
   },
   actionLabel: { ...Type.subheading, color: Colors.text, flex: 1 },
-  rowPressed: { backgroundColor: Colors.goldGhost },
+  rowPressed: { backgroundColor: Colors.fill },
   rowBusy: { opacity: Opacity.disabled },
   bugForm: { gap: Spacing.sm, paddingBottom: Spacing.cosy },
   version: { ...Type.caption, textAlign: "center", marginTop: Spacing.xs },
@@ -571,6 +571,6 @@ const styles = StyleSheet.create({
   // Leaving is reversible and deleting is not, so only one of the two is
   // allowed to read as an alarm.
   logoutLabel: { ...Type.subheading, color: Colors.text, flex: 1 },
-  deletePressed: { backgroundColor: Colors.redMuted },
+  deletePressed: { backgroundColor: Colors.dangerFill },
   deleteLabel: { ...Type.subheading, color: Colors.dangerDim, flex: 1 },
 });

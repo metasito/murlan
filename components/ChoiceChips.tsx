@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Colors.border,
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Colors.control,
   },
   chipFill: { flex: 1 },
   chipHug: { maxWidth: "100%" },
@@ -164,23 +164,23 @@ const styles = StyleSheet.create({
   chipPressed: { opacity: 0.8 },
   chipDisabled: { backgroundColor: Colors.bgClear },
   digitCompact: { fontSize: FontSize.lg },
-  labelActive: { color: Colors.gold },
+  labelActive: { color: Colors.chosenInk },
   labelDisabled: { color: Colors.textMuted },
   labelWrapping: { textAlign: "center", flexShrink: 1 },
   detail: { ...Type.caption, textAlign: "center", width: "100%" },
-  detailActive: { color: Colors.goldLight },
+  detailActive: { color: Colors.chosenInkBright },
 });
 
 const weightStyles = StyleSheet.create({
   caption: { ...Type.caption, color: Colors.textMuted },
-  label: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.sm, color: Colors.textSecondary },
+  label: { fontFamily: Font.name, fontSize: FontSize.sm, color: Colors.textSecondary },
   title: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     fontSize: FontSize.md,
     color: Colors.textSecondary,
     letterSpacing: Tracking.title,
     width: "100%",
     textAlign: "center",
   },
-  digit: { fontFamily: Font.rajdhaniBold, fontSize: FontSize.xl, color: Colors.textSecondary },
+  digit: { fontFamily: Font.title, fontSize: FontSize.xl, color: Colors.textSecondary },
 });

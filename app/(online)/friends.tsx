@@ -276,7 +276,7 @@ export default function FriendsScreen() {
       {acceptedInvite !== null && (
         <View style={styles.joiningBanner}>
           <A11yStatus label={t("onlineLobby.joiningInvite")} role="alert" live="polite" />
-          <ActivityIndicator size="small" color={Colors.gold} {...a11yHidden()} />
+          <ActivityIndicator size="small" color={Colors.accentText} {...a11yHidden()} />
           <Text style={styles.joiningBannerText} numberOfLines={1} {...a11yHidden()}>
             {t("onlineLobby.joiningInvite")}
           </Text>
@@ -320,9 +320,9 @@ export default function FriendsScreen() {
                 {...a11yState({ role: "button", disabled: searchLoading || searchEmpty })}
               >
                 {searchLoading ? (
-                  <ActivityIndicator color={Colors.bg} size="small" />
+                  <ActivityIndicator color={Colors.actionInk} size="small" />
                 ) : (
-                  <Ionicons name="search" size={IconSize.m} color={searchEmpty ? Colors.textMuted : Colors.bg} {...a11yHidden()} />
+                  <Ionicons name="search" size={IconSize.m} color={searchEmpty ? Colors.textMuted : Colors.actionInk} {...a11yHidden()} />
                 )}
               </Pressable>
             </View>
@@ -353,9 +353,9 @@ export default function FriendsScreen() {
                 >
                   <View style={[styles.disc, styles.discGold]}>
                     {addLoading ? (
-                      <ActivityIndicator color={Colors.bg} size="small" />
+                      <ActivityIndicator color={Colors.actionInk} size="small" />
                     ) : (
-                      <Ionicons name="person-add" size={IconSize.m} color={Colors.bg} {...a11yHidden()} />
+                      <Ionicons name="person-add" size={IconSize.m} color={Colors.actionInk} {...a11yHidden()} />
                     )}
                   </View>
                 </Pressable>
@@ -611,7 +611,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    backgroundColor: Colors.goldGhost,
+    backgroundColor: Colors.fill,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
@@ -619,7 +619,7 @@ const styles = StyleSheet.create({
   },
   joiningBannerText: {
     ...Type.body,
-    color: Colors.gold,
+    color: Colors.accentText,
     flex: 1,
   },
   contentWrapper: {
@@ -638,15 +638,15 @@ const styles = StyleSheet.create({
   badge: {
     minWidth: COUNT_MIN_W,
     alignItems: "center",
-    backgroundColor: Colors.goldMuted,
+    backgroundColor: Colors.fillStrong,
     borderRadius: Radius.full,
     paddingHorizontal: Spacing.slim,
     paddingVertical: Spacing.xxs,
   },
   badgeText: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     fontSize: FontSize.xs,
-    color: Colors.gold,
+    color: Colors.accentText,
     fontVariant: ["tabular-nums"],
   },
   groupLabel: {
@@ -682,7 +682,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  discGold: { backgroundColor: Colors.gold, borderColor: Colors.gold },
+  discGold: { backgroundColor: Colors.action, borderColor: Colors.action },
 
   searchBody: { gap: Spacing.sm },
   inputRow: { flexDirection: "row", alignItems: "flex-end", gap: Spacing.sm },
@@ -693,7 +693,7 @@ const styles = StyleSheet.create({
     height: TOUCH_TARGET_MIN,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.gold,
+    backgroundColor: Colors.action,
     borderRadius: Radius.full,
   },
   searchBtnIdle: {
@@ -702,10 +702,10 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderStrong,
   },
   searchResult: {
-    backgroundColor: Colors.goldGhost,
+    backgroundColor: Colors.fill,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.edge,
     paddingLeft: Spacing.sm,
   },
   searchErrorRow: {

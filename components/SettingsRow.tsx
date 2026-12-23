@@ -119,10 +119,10 @@ export function SettingsHairline({ scale = 1 }: { scale?: number }) {
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   stackedMenu: { gap: Spacing.sm },
-  pressed: { backgroundColor: Colors.goldGhost },
+  pressed: { backgroundColor: Colors.fill },
   left: { flex: 1, flexDirection: "row", alignItems: "center" },
   labels: { flexShrink: 1 },
-  label: { fontFamily: Font.rajdhaniSemiBold, color: Colors.text },
-  hint: { fontFamily: Font.inter, color: Colors.textMuted },
+  label: { fontFamily: Font.name, color: Colors.text },
+  hint: { fontFamily: Font.text, color: Colors.textMuted },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.borderStrong },
 });

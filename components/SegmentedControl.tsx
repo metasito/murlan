@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xxs,
     padding: Spacing.xxs,
     borderRadius: Radius.md,
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Colors.control,
     borderWidth: 1,
     borderColor: Colors.border,
   },
@@ -66,5 +66,5 @@ const styles = StyleSheet.create({
   },
   segmentActive: Selected,
   label: { ...Type.label, color: Colors.textSecondary },
-  labelActive: { color: Colors.gold },
+  labelActive: { color: Colors.chosenInk },
 });

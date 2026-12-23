@@ -15,7 +15,7 @@ import { BackdropFade } from '@/components/BackdropFade';
 import { SLIDE_DURATION, TOP_GAP } from '@/components/NotificationBanner';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
-const BACKDROP = [Colors.bg, Colors.bg, Colors.feltDark] as const;
+const BACKDROP = [Colors.bg, Colors.bg, Colors.backdropFoot] as const;
 
 const CONTENT_H_PAD = 20;
 // Tall enough to read as the page continuing rather than as a shadow, short

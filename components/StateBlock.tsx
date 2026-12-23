@@ -29,7 +29,7 @@ function StateDisc({ alert = false, children }: { alert?: boolean; children: Rea
 export function LoadingBlock({ label }: { label: string }) {
   return (
     <View style={[styles.block, styles.loading]}>
-      <ActivityIndicator color={Colors.gold} accessibilityLabel={label} />
+      <ActivityIndicator color={Colors.accentText} accessibilityLabel={label} />
     </View>
   );
 }
@@ -82,7 +82,7 @@ export function ErrorBlock({
         size="sm"
         fullWidth={false}
         accessibilityLabel={retry.a11yLabel}
-        icon={<Ionicons name="refresh-outline" size={IconSize.m} color={Colors.gold} />}
+        icon={<Ionicons name="refresh-outline" size={IconSize.m} color={Colors.controlInk} />}
       />
     </View>
   );
@@ -117,7 +117,7 @@ export function EmptyBlock({
   return (
     <View style={styles.block} {...a11yGroup(body ? `${title}. ${body}` : title)}>
       <StateDisc>
-        <Ionicons name={icon} size={IconSize.l} color={Colors.gold} {...a11yHidden()} />
+        <Ionicons name={icon} size={IconSize.l} color={Colors.accentText} {...a11yHidden()} />
       </StateDisc>
       <Text style={styles.title} {...a11yHidden()}>
         {title}
@@ -139,14 +139,14 @@ const styles = StyleSheet.create({
     width: STATE_DISC,
     height: STATE_DISC,
     borderRadius: Radius.full,
-    backgroundColor: Colors.goldGhost,
+    backgroundColor: Colors.fill,
     borderWidth: 1,
-    borderColor: Colors.goldSoft,
+    borderColor: Colors.edgeSoft,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing.xs,
   },
-  discAlert: { backgroundColor: Colors.redMuted, borderColor: Colors.dangerDim },
+  discAlert: { backgroundColor: Colors.dangerFill, borderColor: Colors.dangerDim },
   title: { ...Type.subheading, fontSize: FontSize.lg, color: Colors.text, textAlign: "center", maxWidth: BODY_MAX_W },
   body: { ...Type.body, textAlign: "center", lineHeight: BODY_LINE_H, maxWidth: BODY_MAX_W },
 });

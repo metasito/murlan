@@ -76,7 +76,7 @@ function inRows<T>(items: T[], perRow: number): T[][] {
 function StatTile({ icon, value, label }: { icon: IconName; value: string; label: string }) {
   return (
     <View style={styles.statTile} {...a11yGroup(`${label}: ${value}`)}>
-      <Ionicons name={icon} size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
+      <Ionicons name={icon} size={IconSize.m} color={Colors.accentText} {...a11yHidden()} />
       <Text style={styles.statValue} {...a11yHidden()}>{value}</Text>
       <Text style={styles.statLabel} {...a11yHidden()}>{label}</Text>
     </View>
@@ -544,7 +544,7 @@ export default function ProfileScreen() {
                 variant="secondary"
                 size="sm"
                 accessibilityLabel={t("ladder.open")}
-                icon={<Ionicons name="trophy-outline" size={IconSize.m} color={Colors.gold} />}
+                icon={<Ionicons name="trophy-outline" size={IconSize.m} color={Colors.controlInk} />}
               />
             </MenuCard>
           </Animated.View>
@@ -708,7 +708,7 @@ export default function ProfileScreen() {
                       <Ionicons
                         name="chevron-forward-outline"
                         size={IconSize.m}
-                        color={Colors.gold}
+                        color={Colors.accentText}
                         {...a11yHidden()}
                       />
                     </Pressable>
@@ -751,7 +751,7 @@ export default function ProfileScreen() {
                           <Ionicons
                             name={a.unlocked ? "trophy-outline" : "lock-closed-outline"}
                             size={IconSize.m}
-                            color={a.unlocked ? Colors.bgCard : Colors.textMuted}
+                            color={a.unlocked ? Colors.iconInk : Colors.textMuted}
                             {...a11yHidden()}
                           />
                         </View>
@@ -826,7 +826,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderStrong,
     borderRadius: Radius.md,
     backgroundColor: Colors.bgSurface,
-    fontFamily: Font.inter,
+    fontFamily: Font.text,
     fontSize: FontSize.md,
     color: Colors.text,
   },
@@ -849,7 +849,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.xxs,
   },
-  statValue: { fontFamily: Font.rajdhaniBold, fontSize: FontSize.lg, color: Colors.text },
+  statValue: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text },
   statLabel: { ...Type.caption, textAlign: "center" },
 
   formNote: {
@@ -858,7 +858,7 @@ const styles = StyleSheet.create({
   },
   formLabel: {
     ...Type.caption,
-    color: Colors.gold,
+    color: Colors.headingText,
     marginTop: Spacing.sm,
     marginBottom: Spacing.xs,
   },
@@ -919,7 +919,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
     minHeight: TOUCH_TARGET_MIN,
   },
-  doorText: { ...Type.label, color: Colors.gold },
+  doorText: { ...Type.label, color: Colors.accentText },
 
   rowInfo: { flex: 1, gap: Spacing.xxs },
 
@@ -929,7 +929,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bgSurface,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.edge,
     padding: Spacing.sm,
     gap: Spacing.sm,
     minHeight: READABLE_ROW_H,
@@ -943,9 +943,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  achievementIconUnlocked: { backgroundColor: Colors.gold },
+  achievementIconUnlocked: { backgroundColor: Colors.mark },
   achievementName: { ...Type.bodyStrong },
   achievementNameLocked: { color: Colors.textSecondary },
   achievementDesc: { ...Type.caption, lineHeight: 16, marginTop: Spacing.xxs },
-  achievementUnlockedText: { ...Type.caption, color: Colors.gold, marginTop: Spacing.xxs },
+  achievementUnlockedText: { ...Type.caption, color: Colors.accentText, marginTop: Spacing.xxs },
 });

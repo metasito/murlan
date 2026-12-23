@@ -30,10 +30,10 @@ const VALUE_SIZE = FontSize.hero + FontSize.sm;
 const styles = StyleSheet.create({
   block: { alignItems: "center", gap: Spacing.xxs, paddingBottom: Spacing.md },
   value: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     fontSize: VALUE_SIZE,
     lineHeight: VALUE_SIZE,
-    color: Colors.gold,
+    color: Colors.accentText,
     fontVariant: ["tabular-nums"],
   },
   season: { ...Type.label, color: Colors.text },

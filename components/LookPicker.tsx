@@ -62,7 +62,7 @@ function Option({
         {children}
         {selected && (
           <View style={styles.check}>
-            <Ionicons name="checkmark-circle-outline" size={IconSize.m} color={Colors.goldLight} {...a11yHidden()} />
+            <Ionicons name="checkmark-circle-outline" size={IconSize.m} color={Colors.accentTextBright} {...a11yHidden()} />
           </View>
         )}
       </View>
@@ -190,10 +190,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   optionLabel: {
-    fontFamily: Font.rajdhaniSemiBold,
+    fontFamily: Font.name,
     fontSize: FontSize.sm,
     color: Colors.textSecondary,
     textAlign: "center",
   },
-  optionLabelSelected: { color: Colors.goldLight },
+  optionLabelSelected: { color: Colors.accentTextBright },
 });

@@ -8,7 +8,7 @@
 //
 // Imports lib/tokens — the same palette — not lib/theme, whose Shadow helper pulls
 // react-native in; that and the extension — docs/agents/checks.md, "Node's TypeScript loader".
-import { Colors, Garnet, Gradient, FeltGradients, NoticePalette } from "../../lib/tokens.ts";
+import { Colors, Garnet, Gradient, FeltGradients, NoticePalette, Selected } from "../../lib/tokens.ts";
 import { contrastRatio, relativeLuminance } from "../../lib/contrast.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -34,6 +34,7 @@ const SURFACES = {
   bg: Colors.bg,
   bgCard: Colors.bgCard,
   felt: Colors.felt,
+  panel: Colors.panel,
 } as const;
 
 test("the notice palette holds every shape, each with a tone", () => {
@@ -83,11 +84,16 @@ const BODY_TEXT_COLORS: Record<string, string> = {
   goldLight: Colors.goldLight,
   goldLit: Colors.goldLit,
   copper: Colors.copper,
+  accentText: Colors.accentText,
+  accentTextBright: Colors.accentTextBright,
+  headingText: Colors.headingText,
+  controlInk: Colors.controlInk,
+  loss: Colors.loss,
   success: Colors.success,
 };
 
 for (const [name, color] of Object.entries(BODY_TEXT_COLORS)) {
-  test(`Colors.${name} passes body text contrast (>=${BODY_MIN}:1) on bg, bgCard, and felt`, () => {
+  test(`Colors.${name} passes body text contrast (>=${BODY_MIN}:1) on every surface`, () => {
     const ratios = ratioAgainstAllSurfaces(color);
     for (const [surface, ratio] of Object.entries(ratios)) {
       assert.ok(
@@ -111,14 +117,14 @@ const LARGE_ONLY_TEXT_COLORS: Record<string, string> = {
   danger: Colors.danger,
 };
 
-/** Tokens never drawn as text on the felt, so that surface does not apply. */
+/** Tokens never drawn as text on the felt or a panel, so those surfaces do not apply. */
 const NOT_ON_FELT = new Set(["danger"]);
 
 for (const [name, color] of Object.entries(LARGE_ONLY_TEXT_COLORS)) {
-  test(`Colors.${name} clears large-text contrast (>=${LARGE_MIN}:1) on bg, bgCard, and felt`, () => {
+  test(`Colors.${name} clears large-text contrast (>=${LARGE_MIN}:1) on every surface`, () => {
     const ratios = ratioAgainstAllSurfaces(color);
     for (const [surface, ratio] of Object.entries(ratios)) {
-      if (surface === "felt" && NOT_ON_FELT.has(name)) continue;
+      if ((surface === "felt" || surface === "panel") && NOT_ON_FELT.has(name)) continue;
       assert.ok(
         ratio >= LARGE_MIN,
         `Colors.${name} vs ${surface} is only ${ratio.toFixed(2)}:1, needs >=${LARGE_MIN}:1 even for large text`
@@ -141,13 +147,27 @@ test("Colors.textMuted clears body text contrast on felt (the previously-failing
   assert.ok(ratio >= BODY_MIN, `textMuted vs felt: ${ratio.toFixed(2)}:1`);
 });
 
-// --- white-on-danger button label ------------------------------------------
+// --- Each ink on the flat fill it is drawn on ------------------------------
 
-test("Colors.white on Colors.danger clears body text contrast (button labels at every size)", () => {
-  // components/MenuButton.tsx renders white Rajdhani_700Bold on a Colors.danger fill, down to
+for (const [name, ink, fill] of [
+  ["actionInk on action", Colors.actionInk, Colors.action],
+  ["chosenInk on Selected", Colors.chosenInk, Selected.backgroundColor],
+  ["chosenInkBright on Selected", Colors.chosenInkBright, Selected.backgroundColor],
+  ["controlInk on control", Colors.controlInk, Colors.control],
+  ["markInk on mark", Colors.markInk, Colors.mark],
+  ["avatarInk on avatar", Colors.avatarInk, Colors.avatar],
+] as const) {
+  test(`${name} clears body text contrast`, () => {
+    const ratio = contrastRatio(ink, fill);
+    assert.ok(ratio >= BODY_MIN, `${name}: ${ratio.toFixed(2)}:1`);
+  });
+}
+
+test("Colors.dangerInk on Colors.danger clears body text contrast (button labels at every size)", () => {
+  // components/MenuButton.tsx renders dangerInk in Font.title on a Colors.danger fill, down to
   // FontSize.md at size sm, under the 19px bold large-text bar.
-  const ratio = contrastRatio(Colors.white, Colors.danger);
-  assert.ok(ratio >= BODY_MIN, `white vs danger: ${ratio.toFixed(2)}:1`);
+  const ratio = contrastRatio(Colors.dangerInk, Colors.danger);
+  assert.ok(ratio >= BODY_MIN, `dangerInk vs danger: ${ratio.toFixed(2)}:1`);
 });
 
 // --- The table's two keys: GIOCA and PASSA (components/table/actions.tsx) --
@@ -188,8 +208,8 @@ const MENU_BUTTON_GRADIENT_STOPS = [
 ];
 
 for (const stop of MENU_BUTTON_GRADIENT_STOPS) {
-  test(`MenuButton's primary label (Colors.bg) clears body text contrast on gradient stop ${stop}`, () => {
-    const ratio = contrastRatio(Colors.bg, stop);
-    assert.ok(ratio >= BODY_MIN, `bg vs ${stop}: ${ratio.toFixed(2)}:1`);
+  test(`MenuButton's primary label (Colors.actionInk) clears body text contrast on gradient stop ${stop}`, () => {
+    const ratio = contrastRatio(Colors.actionInk, stop);
+    assert.ok(ratio >= BODY_MIN, `actionInk vs ${stop}: ${ratio.toFixed(2)}:1`);
   });
 }
