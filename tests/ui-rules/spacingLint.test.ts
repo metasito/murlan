@@ -235,13 +235,13 @@ describe("a face or a tracking comes from Font and Tracking", () => {
     "const s = { fontFamily: `Rajdhani_700Bold` };",
     `const s = { letterSpacing: big ? 1 : Tracking.title };`,
     `const s = { letterSpacing: big ? Tracking.title : -0.2 };`,
-    `const s = { fontFamily: bold ? "Rajdhani_700Bold" : Font.inter };`,
+    `const s = { fontFamily: bold ? "Rajdhani_700Bold" : Font.text };`,
   ]) {
     test(`flags ${code}`, () => assert.ok(typeFlagged(code)));
   }
 
   for (const code of [
-    `const s = { fontFamily: Font.rajdhaniBold };`,
+    `const s = { fontFamily: Font.title };`,
     `const s = { letterSpacing: Tracking.title };`,
     `const s = { letterSpacing: FontSize.sm * Tracking.caps * u };`,
     `const Font = { inter: "Inter_400Regular" };`,

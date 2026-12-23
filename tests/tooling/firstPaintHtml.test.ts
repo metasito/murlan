@@ -18,7 +18,7 @@ test("the page carries a placeholder with its own inline style", () => {
 });
 
 test("the felt is the home screen's own backdrop colours", () => {
-  for (const colour of [Colors.bg, Colors.bgCard, Colors.feltDark]) {
+  for (const colour of [Colors.bg, Colors.bgCard, Colors.backdropFoot]) {
     assert.ok(style.toLowerCase().includes(colour.toLowerCase()), `${colour} missing`);
   }
 });

@@ -49,15 +49,15 @@ test("every screen showing a team reads TeamColor", () => {
 test("info blue is a notice's alone, and no screen keeps its own team or accent colour", () => {
   assert.ok(sources.length > 100, `only ${sources.length} files scanned`);
   const found = sources.flatMap((file) =>
-    [...read(file).matchAll(/Colors\.info\b|Colors\.accent\w*|TEAM_COLORS/g)]
+    [...read(file).matchAll(/Colors\.info\b|Colors\.accent(?!Text(?:Bright)?\b)\w*|TEAM_COLORS/g)]
       .filter((m) => !(m[0] === "Colors.info" && file === "components/NotificationBanner.tsx"))
       .map((m) => `${file}: ${m[0]}`)
   );
   assert.deepEqual(found, []);
 });
 
-test("the selected state is an opaque gold-lit surface", () => {
-  assert.equal(Selected.borderColor, Colors.gold);
+test("the selected state is an opaque surface edged in the chosen colour", () => {
+  assert.equal(Selected.borderColor, Colors.chosen);
   assert.match(Selected.backgroundColor, /^#[0-9A-F]{6}$/i);
 });
 

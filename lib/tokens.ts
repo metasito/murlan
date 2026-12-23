@@ -40,7 +40,8 @@ const DANGER = '#C62828';
 /** The gold scale's chip step, which the selected state lays over an opaque surface. */
 const GOLD_MUTED_ALPHA = 0.15;
 
-export const Colors = {
+// The gold, felt and copper names are the table's alone: every other call site takes a role from `Colors`.
+const Palette = {
   bg:           '#031008',
   // `bg` at zero alpha, for the clear end of a fade over it. Spelt out rather
   // than 'transparent': a gradient blends its stops non-premultiplied, so a
@@ -108,7 +109,6 @@ export const Colors = {
 
   cardBg:       '#FAFAF8',
   cardBorder:   'rgba(255,255,255,0.08)',
-  cardBack:     '#1A1A2E',
   // Printed-stock face: warm white in the light, cooling toward the edge.
   cardPaper:    '#FFFDF7',
   cardPaperMid: '#F7F4EA',
@@ -167,6 +167,77 @@ export const Colors = {
   podiumBronze: '#CD7F32',
 };
 
+const PANEL_LIT = '#0F4A30';
+
+export const Colors = {
+  ...Palette,
+
+  // The screen's main action, and what is drawn on it.
+  action:       Palette.gold,
+  actionLit:    Palette.goldLight,
+  actionSide:   Palette.goldDark,
+  actionDeep:   Palette.goldDim,
+  actionInk:    Palette.bg,
+  iconInk:      Palette.bgCard, // two icons drawn a shade off the ink beside them, on the action and on a mark
+
+  // What is chosen or switched on.
+  chosen:       Palette.gold,
+  chosenInk:    Palette.gold,
+  chosenInkBright: Palette.goldLight,
+  chosenInkFaint: Palette.goldBorder,
+  chosenKnob:   Palette.white,
+  knob:         Palette.goldLit,   // a slider's
+  scrubKnob:    Palette.goldLight, // the replay's
+
+  // Anything else that is pressed. A secondary button is only an outline.
+  control:      SURFACE,
+  controlWash:  Palette.goldGhost,
+  controlTint:  Palette.goldMuted,
+  controlTrack: Palette.bgElevated,
+  controlInk:   Palette.gold,
+  controlOutline: Palette.gold,
+  controlOutlinePressed: Palette.goldLight,
+  controlEdge:  Palette.goldBorder,
+  controlEdgeSoft: Palette.goldSoft,
+  controlEdgePressed: Palette.goldStrong,
+  focusRing:    Palette.gold,
+
+  // Words, numbers and glyphs on a screen or a panel, never on a control or a chosen fill.
+  accentText:   Palette.gold,
+  accentTextBright: Palette.goldLight,
+  headingText:  Palette.gold,
+  loss:         Palette.copper,
+
+  // A solid spot that is neither an action nor a choice: a count, a win, progress.
+  mark:         Palette.gold,
+  markInk:      Palette.bg,
+
+  fill:         Palette.goldGhost,
+  fillStrong:   Palette.goldMuted,
+  edgeFaint:    Palette.goldMuted,
+  edgeSoft:     Palette.goldSoft,
+  edge:         Palette.goldBorder,
+  edgeStrong:   Palette.goldStrong,
+
+  dangerInk:    Palette.white,
+  dangerFill:   Palette.redMuted,
+
+  panelLit:     PANEL_LIT,
+  panel:        Palette.felt,
+  panelFoot:    Palette.feltDark,
+  backdropFoot: Palette.feltDark,
+  backdropFootClear: withAlpha(Palette.feltDark, 0),
+
+  avatar:       Palette.felt,
+  avatarInk:    Palette.gold,
+
+  // A card back where no art is drawn: under the art while it loads, and the home screen's cards.
+  cardBackLit:  PANEL_LIT,
+  cardBack:     Palette.felt,
+  cardBackInk:  Palette.gold,
+  cardBackEdge: Palette.goldDark,
+};
+
 export const Pewter = PEWTER;
 
 /** A podium medal's metal, struck round its `podium*` colour: the lit edge, the shade, the bezel's foot and the engraved trophy. */
@@ -188,8 +259,8 @@ export const TEAM_RING = 1.5;
  */
 export const Selected = {
   borderWidth: 1,
-  borderColor: Colors.gold,
-  backgroundColor: over(SURFACE, GOLD, GOLD_MUTED_ALPHA),
+  borderColor: Colors.chosen,
+  backgroundColor: over(Colors.control, Colors.chosen, GOLD_MUTED_ALPHA),
 } as const satisfies ViewStyle;
 
 // Black washes for depth and modal backdrops.
@@ -407,20 +478,20 @@ export const Garnet = {
  * table's is the brighter of the two because it sits on felt, not on a menu.
  */
 export const Gradient = {
-  menuButton: [Colors.goldLight, Colors.gold, Colors.goldDark],
-  menuButtonPressed: [Colors.gold, Colors.goldDark, Colors.goldDim],
+  menuButton: [Colors.actionLit, Colors.action, Colors.actionSide],
+  menuButtonPressed: [Colors.action, Colors.actionSide, Colors.actionDeep],
   playButton: [Colors.goldLit, Colors.gold, Colors.goldDark],
-  menuCard: [Colors.feltLight, Colors.felt, Colors.feltDark],
+  menuCard: [Colors.panelLit, Colors.panel, Colors.panelFoot],
   portraitCover: [Colors.feltDark, Colors.bg],
   garnet: [Garnet.lip, Garnet.face, Garnet.deep, Garnet.base],
 } as const;
 
 /** A button face while a finger is down, by variant: the menu's buttons and the match board's keys. */
 export const PressedFace = {
-  primary: { backgroundColor: Colors.goldDark },
-  secondary: { backgroundColor: Colors.goldMuted, borderColor: Colors.goldLight },
+  primary: { backgroundColor: Colors.actionSide },
+  secondary: { backgroundColor: Colors.controlTint, borderColor: Colors.controlOutlinePressed },
   danger: { backgroundColor: Colors.dangerDim },
-  ghost: { backgroundColor: Colors.goldGhost },
+  ghost: { backgroundColor: Colors.fill },
 } as const;
 
 
@@ -571,12 +642,22 @@ export const IconOversized = { replay: 28, globe: 56, globeSmall: 34 } as const;
 
 // Weight comes from fontFamily, never fontWeight: the app bundles static font files,
 // so iOS would otherwise synthesise the weight. Loaded faces are in app/_layout.tsx.
-export const Font = {
+const Face = {
   inter:           'Inter_400Regular',
   interMedium:     'Inter_500Medium',
   interSemiBold:   'Inter_600SemiBold',
   rajdhaniSemiBold:'Rajdhani_600SemiBold',
   rajdhaniBold:    'Rajdhani_700Bold',
+} as const;
+
+/** `Face`'s own names are the table's alone, like the palette's gold. */
+export const Font = {
+  ...Face,
+  title:           Face.rajdhaniBold,
+  name:            Face.rajdhaniSemiBold,
+  text:            Face.inter,
+  textStrong:      'Inter_500Medium',
+  small:           'Inter_600SemiBold',
 } as const;
 
 /** Letter spacing in points, except `caps`, which is a share of the font size. */
@@ -593,17 +674,17 @@ export const Tracking = {
 } as const;
 
 export const Type = {
-  display:    { fontFamily: Font.rajdhaniBold,     fontSize: FontSize.hero, color: Colors.text },
-  title:      { fontFamily: Font.rajdhaniBold,     fontSize: FontSize.xxl,  color: Colors.text },
-  heading:    { fontFamily: Font.rajdhaniBold,     fontSize: FontSize.xl,   color: Colors.text },
-  subheading: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.md,   color: Colors.textSecondary },
-  body:       { fontFamily: Font.inter,            fontSize: FontSize.sm,   color: Colors.textSecondary },
-  bodyStrong: { fontFamily: Font.interMedium,      fontSize: FontSize.sm,   color: Colors.text },
-  label:      { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.sm,   color: Colors.textSecondary },
-  caption:    { fontFamily: Font.inter,            fontSize: FontSize.xs,   color: Colors.textMuted },
-  sectionLabel: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.sm, color: Colors.gold, letterSpacing: Tracking.label },
+  display:    { fontFamily: Font.title,      fontSize: FontSize.hero, color: Colors.text },
+  title:      { fontFamily: Font.title,      fontSize: FontSize.xxl,  color: Colors.text },
+  heading:    { fontFamily: Font.title,      fontSize: FontSize.xl,   color: Colors.text },
+  subheading: { fontFamily: Font.name,       fontSize: FontSize.md,   color: Colors.textSecondary },
+  body:       { fontFamily: Font.text,       fontSize: FontSize.sm,   color: Colors.textSecondary },
+  bodyStrong: { fontFamily: Font.textStrong, fontSize: FontSize.sm,   color: Colors.text },
+  label:      { fontFamily: Font.name,       fontSize: FontSize.sm,   color: Colors.textSecondary },
+  caption:    { fontFamily: Font.text,       fontSize: FontSize.xs,   color: Colors.textMuted },
+  sectionLabel: { fontFamily: Font.name, fontSize: FontSize.sm, color: Colors.headingText, letterSpacing: Tracking.label },
   /** A felt key and a match-board button. The table sets the size and `Tracking.caps` against its scale. */
-  key:        { fontFamily: Font.rajdhaniBold,     textTransform: 'uppercase' },
+  key:        { fontFamily: Font.title,      textTransform: 'uppercase' },
 } as const satisfies Record<string, TextStyle>;
 
 
