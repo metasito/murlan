@@ -104,6 +104,13 @@ The owner can overrule it in a pull request that touches only the targets.
    (786 and 1006), about 3% `transformed` (134 and 200). The floors, set at about 90% of those
    counts, stay.
 
+   **Floors lowered (2026-12-23, #2192).** Each opponent holds its cards as one hand, a single
+   lit element a back, in place of a fan of whole card views and its gloss. On that change the
+   gate read rest 598 and 120, turn 713 and 147: under three of the four floors above. The floors
+   went to about 90% of those, in a pull request of their own before the change (rule 52): rest
+   538 and 108, turn 642 and 132. The budgets stay where they were until the change has landed,
+   then come down to the new counts.
+
    - **The `domNodes` headroom is under one card.** A face card is 15 elements and a back is 17
      (`docs/WEB-PERF.md` § What a card costs in the document). Ten over the measured count fails
      any added card, or a wrapper on every card.
