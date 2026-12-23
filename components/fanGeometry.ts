@@ -1,5 +1,5 @@
 // A seat's hand of backs, held like a real fan: pinched at one grip at its foot, opening at the top,
-// tilted back, curled round and lit by the lamp. Every number here is the owner's mockup's (#2192).
+// tilted back, curled round and lit by the lamp. The settings are the owner's, in the terms of their mockup (#2192).
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
@@ -28,11 +28,11 @@ export interface FanSettings {
 }
 
 /**
- * The owner's fan, pasted from the mockup's "Copy settings" box: a new set from the owner replaces
- * this object and nothing else. `cards`, `stagger` and `back` set the mockup's demo table only: a seat
+ * The owner's fan: a new set from the owner replaces this object and nothing else. A small `arc` is what makes the
+ * cards look thin: their feet meet in one pinch, where feet spread along an arc read as a thick stack. `cards`, `stagger` and `back` set the mockup's demo table only: a seat
  * draws its real count, in the back its player chose.
  */
-export const FAN: FanSettings = {"v":3,"cards":13,"rotateX":61,"rotateY":0,"rotateZ":0,"spread":66,"wrap":-40,"distance":50,"cardH":48,"arc":30,"perspective":570,"stagger":true,"seatCam":true,"mirror":true,"shadow":true,"light":true,"back":"zaffiro","shape":"game"};
+export const FAN: FanSettings = {"v":3,"cards":13,"rotateX":48,"rotateY":0,"rotateZ":0,"spread":92,"wrap":-30,"distance":48,"cardH":48,"arc":14,"perspective":570,"stagger":true,"seatCam":true,"mirror":true,"shadow":true,"light":true,"back":"zaffiro","shape":"game"};
 
 /**
  * Every seat's cards at this share of `FAN`'s size, held as far out and lit and turned the same: the largest that leaves the
@@ -117,6 +117,16 @@ export interface BackLight {
   at: number;
 }
 
+/**
+ * The next back's shade on this one, in the box above the grip: a gradient at `angle` (deg), clear until `from` and
+ * full at `to`. Clear at the grip and deepest at the top, as the gap between two thin cards pinched together opens.
+ */
+export interface BackCast {
+  angle: number;
+  from: number;
+  to: number;
+}
+
 /** One back as drawn, in paint order: `matrix` turns its `w` × `h` box about `origin`, its grip, which stands on the hand's grip. */
 export interface HeldBack {
   w: number;
@@ -126,6 +136,8 @@ export interface HeldBack {
   /** Its four corners as the page draws them, from the hand's grip, clockwise from the top left. */
   corners: [number, number][];
   light: BackLight | null;
+  /** Null on the front back, which nothing lies over. */
+  cast: BackCast | null;
 }
 
 export interface HeldFan {
@@ -160,6 +172,7 @@ export function heldFan(side: OpponentSide, count: number, scale: number): HeldF
   const step = cardStep(n);
   const half = ((n - 1) / 2) * step || 1;
   const box: [number, number][] = [[-w / 2, -(h - g)], [w / 2, -(h - g)], [w / 2, g], [-w / 2, g]];
+  const cast = castOn(w, h, step, FAN.arc * size);
   const backs = Array.from({ length: n }, (_, i): HeldBack => {
     const t = (i - (n - 1) / 2) * step;
     const phi = -FAN.wrap * (t / Math.max(half, step * 6));
@@ -169,10 +182,25 @@ export function heldFan(side: OpponentSide, count: number, scale: number): HeldF
     const turn = chain(rotateY(phi), rotateZ(t));
     const matrix = chain(view, translate(gx, gy, gz), turn);
     const depth = n < 2 ? 0 : (mirrored ? i : n - 1 - i) / (n - 1);
-    return { w, h, origin: { x: w / 2, y: h - g }, matrix, corners: box.map(([x, y]) => project(matrix, x, y)), light: FAN.light ? lit(mul(hold, turn), t, depth) : null };
+    return { w, h, origin: { x: w / 2, y: h - g }, matrix, corners: box.map(([x, y]) => project(matrix, x, y)), light: FAN.light ? lit(mul(hold, turn), t, depth) : null, cast: (mirrored ? i === 0 : i === n - 1) ? null : { ...cast, angle: mirrored ? 360 - cast.angle : cast.angle } };
   });
   if (mirrored) backs.reverse();
-  return { grip: { x: way.x * distance, y: way.y * distance }, backs, mirrored, contact: FAN.shadow ? { w: w * 1.3, h: w * 0.7 } : null };
+  return { grip: { x: way.x * distance, y: way.y * distance }, backs, mirrored, contact: FAN.shadow ? { w: w * 1.1, h: w * 0.4 } : null };
+}
+
+/** How far a back's shade on the one under it takes to deepen, as a share of a card's height. */
+const CAST = 0.11;
+
+/** The shade of a back's free edge, `step` degrees on, over the back under it: leaning off that edge by just enough to be clear at the grip. */
+function castOn(w: number, h: number, step: number, arc: number): BackCast {
+  const [up, soft] = [h * (1 - GRIP), h * CAST];
+  const lean = rad(step) - Math.atan(soft / up);
+  const [dx, dy] = [Math.cos(lean), Math.sin(lean)];
+  // Where the next back's edge crosses the grip's height, from the middle of this back's box above the grip.
+  const x = -(w / 2) * Math.cos(rad(step)) + arc * Math.sin(rad(step));
+  const y = -(w / 2) * Math.sin(rad(step)) - arc * Math.cos(rad(step)) + arc + up / 2;
+  const from = (Math.abs(w * dx) + Math.abs(up * dy)) / 2 + x * dx + y * dy;
+  return { angle: 90 + step - (Math.atan(soft / up) * 180) / Math.PI, from, to: from + soft };
 }
 
 /** The mockup's lamp: shaded by the angle the back faces, one highlight across the hand set in the seat's frame. */

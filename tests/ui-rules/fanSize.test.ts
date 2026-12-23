@@ -3,7 +3,7 @@
 // A larger share is the first thing to break it: every place it fails is named at once.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawnFanBounds, FAN_SIZE, fanCorners, heldFan } from "../../components/fanGeometry.ts";
+import { drawnFanBounds, FAN_SIZE, fanCorners, fanRoom, heldFan } from "../../components/fanGeometry.ts";
 import { drawnDisc, SEAT_COUNT, seatCountRise } from "../../components/seatLayout.ts";
 import { noticeBox, tableNoteKind } from "../../components/table/noticeModel.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
@@ -28,6 +28,12 @@ test("at FAN_SIZE the result note fits under the side hands at every window and 
       if (drawn > h || !clear) short.push(`${width}x${height} ${name}: ${drawn.toFixed(1)} in ${h.toFixed(1)}`);
     }
   assert.deepEqual(short, []);
+});
+
+test("a hand draws inside the room the table gives it", () => {
+  const [drawn, room] = [drawnFanBounds(1), fanRoom(1)];
+  assert.ok(drawn.topReach <= room.topReach, `the top hand reaches ${drawn.topReach}, its room ends at ${room.topReach}`);
+  assert.ok(drawn.sideReach <= room.sideReach, `a side hand reaches ${drawn.sideReach}, its room ends at ${room.sideReach}`);
 });
 
 test("the top seat's count badge stands clear of its hand, at any count", () => {

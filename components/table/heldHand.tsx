@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef } from "react";
 import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import { Asset } from "expo-asset";
-import Animated, { Easing, useAnimatedStyle, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, withSequence, withTiming } from "react-native-reanimated";
 import { BACK_ART } from "@/components/CardView";
 import { handShift, heldFan, REST, type HeldBack, type HeldFan } from "@/components/fanGeometry";
 import { drawnDisc, type OpponentSide } from "@/components/seatLayout";
@@ -17,10 +17,13 @@ import { useCardGroupRects, useCardTable } from "./useCardRects";
 // Lengths are in the mockup's units (#2192): px of a 42-point-tall back, scaled by `s`.
 const EDGE_INK = "255,246,228";
 const SHADE_INK = "4,8,16";
-const SEAM_INK = "2,5,10";
-const CONTACT = "rgba(0,0,0,.55)";
+const CAST_INK = "2,5,10";
+const CLEAR = "linear-gradient(transparent, transparent)";
+/** How wide the light on a card's long edge is at its top; it narrows to nothing at the grip. */
+const HAIRLINE = 1.2;
+const CONTACT = "rgba(0,0,0,.5)";
 const UNIT_H = 42;
-const RADIUS = 2.4;
+const RADIUS = 1.7;
 
 const WEB = Platform.OS === "web";
 /** The lamp on a back, from its dimmest to its brightest, and how far across the back it falls off. */
@@ -38,27 +41,29 @@ const lamp = (level: number, field: string) => {
 };
 
 /**
- * A back's paint layers, top first, the lamp last. Only the hand's two outer edges and the cards' tops catch a crisp light:
- * between neighbours is a dark seam, since thirteen lit edges read as wire and hide the art. All gradients, none stopping hard:
- * a card on the felt carries no shadow of its own (`tests/native/tableCards.test.tsx`), a border reads as a second frame
- * (`tests/e2e/cardScale.spec.ts`), and a hard stop under a point wide lands on different device pixels at DPR 2 and 3
- * (`tests/e2e/tableDpr3.spec.ts`).
+ * A back's paint layers, top first, the lamp last. A card is a third of a millimetre thick, so between two of them is only a
+ * hairline of light on the upper one's edge and its short shade on the lower, both gone by the grip: either carried down to
+ * the pinch stacks thirteen deep there and reads as a block. All gradients, none stopping hard: a card on the felt carries no
+ * shadow of its own (`tests/native/tableCards.test.tsx`), a border reads as a second frame (`tests/e2e/cardScale.spec.ts`),
+ * and a hard stop under a point wide lands on different device pixels at DPR 2 and 3 (`tests/e2e/tableDpr3.spec.ts`).
  */
-function layers({ light, h }: HeldBack, at: "back" | "between" | "front", mirrored: boolean, field: string): string[] {
+function layers({ light, cast, h, origin }: HeldBack, front: boolean, mirrored: boolean, field: string): string[] {
   const s = h / UNIT_H;
   const { dark, spec, angle, at: across } = light ?? { dark: 0, spec: 0, angle: 115, at: 50 };
-  const from = (to: string, ink: string, alpha: number, wide: number) => `linear-gradient(${to}, rgba(${ink},${alpha}), rgba(${ink},0) ${wide * s}px)`;
-  const free = mirrored ? "to left" : "to right";
+  const lean = 90 + (Math.atan((HAIRLINE * s) / origin.y) * 180) / Math.PI;
   const shade = `rgba(${SHADE_INK},${dark.toFixed(3)})`;
   const dim = lamp(GLOW.least, field);
   return [
-    at === "between" ? from(free, SEAM_INK, 0.95, 1.5) : from(free, EDGE_INK, at === "front" ? 0.9 : 0.6, 1.3),
-    from("to bottom", EDGE_INK, 0.6, 1),
-    "linear-gradient(to bottom, rgba(0,0,0,0) 40%, rgba(0,0,0,.5))",
+    cast ? `linear-gradient(${cast.angle}deg, rgba(${CAST_INK},0) ${cast.from}px, rgba(${CAST_INK},.4) ${cast.to}px)` : CLEAR,
+    `linear-gradient(${mirrored ? 360 - lean : lean}deg, rgba(${EDGE_INK},${front ? 0.6 : 0.5}), rgba(${EDGE_INK},0) ${HAIRLINE * s}px)`,
+    `linear-gradient(to bottom, rgba(${EDGE_INK},.4), rgba(${EDGE_INK},0) ${s}px)`,
     `linear-gradient(${shade}, ${shade})`,
     `linear-gradient(${angle}deg, ${dim} ${(across - GLOW_HALF).toFixed(1)}%, ${lamp(Math.min(GLOW.most, GLOW.least + GLOW.spec * spec), field)} ${across.toFixed(1)}%, ${dim} ${(across + GLOW_HALF).toFixed(1)}%)`,
   ];
 }
+
+/** Each layer over the whole back but the first, the next back's shade, which ends at the grip: below it that back's foot no longer covers it. */
+const sizes = ({ h, origin }: HeldBack, count: number) => [`100% ${origin.y}px`, ...Array<string>(count - 1).fill("100% 100%")].join(", ");
 
 /** Where a back stands: its box on the hand's grip, turned there by its whole baked chain. */
 function placed(back: HeldBack): ViewStyle {
@@ -84,7 +89,7 @@ function WebBack({ id, back, paint, fill, art, zIndex }: BackProps & { art: stri
     borderRadius: (RADIUS * back.h) / UNIT_H,
     backgroundColor: fill,
     backgroundImage: [...paint, `url(${art})`].join(", "),
-    backgroundSize: "100% 100%",
+    backgroundSize: sizes(back, paint.length + 1),
     backgroundRepeat: "no-repeat",
     backgroundBlendMode: [...paint.map((_, i) => (i === paint.length - 1 ? "color-dodge" : "normal")), "normal"].join(", "),
   } as ViewStyle;
@@ -97,7 +102,7 @@ function NativeBack({ id, back, paint, fill, art, zIndex }: BackProps & { art: n
   return (
     <View testID="seat-back" nativeID={`card-${id}`} style={[placed(back), round, { zIndex, backgroundColor: fill }]}>
       <Image source={art} style={[StyleSheet.absoluteFill, round]} resizeMode="stretch" {...a11yHidden()} />
-      <View style={[StyleSheet.absoluteFill, round, { backgroundImage: paint.join(", ") } as ViewStyle]} />
+      <View style={[StyleSheet.absoluteFill, round, { backgroundImage: paint.join(", "), backgroundSize: sizes(back, paint.length), backgroundRepeat: "no-repeat" } as ViewStyle]} />
     </View>
   );
 }
@@ -120,8 +125,7 @@ const Backs = memo(function Backs({ fan, side }: { fan: HeldFan; side: OpponentS
         />
       )}
       {backs.map((back, i) => {
-        const at = i === backs.length - 1 ? "front" : i === 0 ? "back" : "between";
-        const props = { id: `fan:${side}:${i}`, back, paint: layers(back, at, mirrored, field[0]), fill: field[2], zIndex: i };
+        const props = { id: `fan:${side}:${i}`, back, paint: layers(back, i === backs.length - 1, mirrored, field[0]), fill: field[2], zIndex: i };
         return typeof art === "string" ? <WebBack key={i} {...props} art={art} /> : <NativeBack key={i} {...props} art={art} />;
       })}
     </>
@@ -140,8 +144,8 @@ function useHandBeats({ held, dealing, onTurn, passed }: HandState) {
     last.current = now;
     const beat = was && !reduceMotion ? beatFor(was, now) : null;
     if (!beat) return;
-    const out = { duration: motionMs(beat.out, reduceMotion), easing: Easing.out(Easing.cubic) };
-    const back = { duration: motionMs(beat.back, reduceMotion), easing: Easing.inOut(Easing.cubic) };
+    const out = { duration: motionMs(beat.out, reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never };
+    const back = { duration: motionMs(beat.back, reduceMotion), easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.Never };
     lift.set(withSequence(withTiming(beat.lift, out), withTiming(REST.lift, back)));
     open.set(withSequence(withTiming(beat.open, out), withTiming(REST.open, back)));
   }, [held, dealing, onTurn, passed, reduceMotion, lift, open]);
