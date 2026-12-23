@@ -262,11 +262,11 @@ export function SettingsModal({ visible, onClose }: Props) {
   }
 
   function handleSelectLocale(next: Locale) {
-    void setLocale(next);
     // The server renders a push with no client in the loop, so this device's
     // language has to be re-registered here or the next invite arrives in the
-    // old one. A no-op on every platform that cannot receive a push.
-    void registerForPush();
+    // old one. After the switch, which waits for the catalogue. A no-op on
+    // every platform that cannot receive a push.
+    void setLocale(next).then(registerForPush);
   }
 
   return (
