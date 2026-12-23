@@ -87,6 +87,7 @@ function midMatch(): OnlineGameState {
     replayOpening: { seq: 1, kind: "giveback", seat: 0 },
     turnDeadlineMs: 123,
     lastRoundOverPayload: {} as RoundOverPayload,
+    matchRatings: { after: 0, deltas: { alice: 12 } },
     pendingResults: [PENDING],
     landedResults: new Set([PENDING.round]),
     roundOverDue: PENDING.round,

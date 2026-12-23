@@ -178,10 +178,11 @@ export default function OnlineGameScreen() {
   const myRating = ratingsAfter[myUserId];
   // `continues` is false for a match the server closed unscored, which is unrecorded for a
   // reason other than bots.
+  const matchDelta = myRating?.matchDelta ?? (matchState.roundsPlayed === 1 ? myDelta : undefined);
   const matchRating: MatchRating | undefined =
-    myDelta !== undefined
+    matchDelta !== undefined || (myDelta !== undefined && myRating)
       ? {
-          delta: myDelta,
+          delta: matchDelta,
           rating: myRating?.rating,
           provisionalLeft: myRating && provisionalLeft(myRating),
         }

@@ -418,6 +418,7 @@ export const en = {
   "game.autoPassTitle": "Auto-pass",
   "game.seatLeft": "{{username}} – left",
   "game.endMatchVoteButton": "Vote to end match",
+  "game.endMatchVoteShort": "Vote to end",
   "game.endMatchWithdrawButton": "Withdraw vote to end match",
   "game.endMatchConfirmTitle": "End the match?",
   "game.endMatchConfirmAction": "End match",

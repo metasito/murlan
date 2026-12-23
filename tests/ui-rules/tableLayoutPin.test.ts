@@ -9,6 +9,7 @@ import path from "node:path";
 import { cardScale } from "../../components/cardFaceModel.ts";
 import { voteTop } from "../../components/table/scorePillModel.ts";
 import { bannerTop, type EdgeInsets } from "../../components/tableFrame.ts";
+import { seatLabelW } from "../../components/seatLayout.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { TABLETS } from "../helpers/tableScenes.ts";
 
@@ -67,7 +68,11 @@ function derived(c: { viewport: string; insets: string }) {
       tableCentre: layout.tableCentre,
     },
     expected: {
-      votes: { right: at.width - pill.right, top: voteTop(pill, at.scale) },
+      votes: {
+        right: at.width - pill.right,
+        top: voteTop(pill, at.scale),
+        room: pill.right - (layout.anchors.top.x + seatLabelW("centre", at.scale) / 2 + frame.pad),
+      },
       floatBeside: { giocaTopFromBottom: at.height - buttons.gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: false },
       bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
       tableCentre: { x: (frame.tableLeft + at.width - frame.tableRight) / 2, y: (frame.tableTop + at.height - frame.surplus) / 2 },

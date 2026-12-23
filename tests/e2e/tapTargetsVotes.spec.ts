@@ -76,6 +76,23 @@ test("the end-match vote is a full touch target — phone landscape", async ({ p
     await expect(page.getByRole("button", { name: copy["game.endMatchVoteButton"] })).toBeVisible({ timeout: 15_000 });
     await settled(page, 2500);
     await sweepSizes(page, "end-match vote", [], [copy["game.endMatchVoteButton"]]);
+
+    await page.getByRole("button", { name: copy["game.endMatchVoteButton"] }).click();
+    await page.getByRole("button", { name: copy["game.endMatchConfirmAction"] }).click();
+    await expect(page.getByTestId("notice-endMatchVote")).toContainText("1/2");
+    for (const size of [PHONE, SMALL_PHONE]) {
+      await page.setViewportSize(size);
+      await settled(page, 2500);
+      const vote = await page.getByTestId("notice-endMatchVote").boundingBox();
+      if (!vote) throw new Error("the vote is not laid out");
+      for (const name of await page.getByTestId("seat-name").all()) {
+        const seat = (await name.boundingBox())!;
+        const apart = vote.x >= seat.x + seat.width || seat.x >= vote.x + vote.width || vote.y >= seat.y + seat.height || seat.y >= vote.y + vote.height;
+        expect(apart, `at ${size.width}: the vote ${JSON.stringify(vote)} covers a name ${JSON.stringify(seat)}`).toBe(true);
+      }
+      const words = page.getByTestId("notice-endMatchVote").getByText(copy["game.endMatchVoteShort"], { exact: true });
+      expect(await words.evaluate((el) => el.scrollWidth - el.clientWidth), `at ${size.width}: the vote's words are whole`).toBeLessThanOrEqual(0);
+    }
   } finally {
     await Promise.all(others.map((c) => c.close()));
   }

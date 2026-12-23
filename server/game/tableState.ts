@@ -7,6 +7,7 @@ import {
   seatAssignmentsFromRoster,
   type SeatEntry,
 } from "./onlineGameLogic.ts";
+import { unratedYet } from "./matchLedger.ts";
 import { botSeatKey } from "../../lib/game/botSeat.ts";
 import {
   packPersistedState,
@@ -23,6 +24,7 @@ const MEMORY_ONLY_START = {
   turnDeadlineMs: () => undefined,
   spectators: () => new Set<string>(),
   lastRoundOverPayload: () => undefined,
+  matchRatings: () => undefined,
 } satisfies { [K in keyof OnlineGameState]?: () => OnlineGameState[K] };
 
 type MemoryOnlyField = keyof typeof MEMORY_ONLY_START;
@@ -159,6 +161,7 @@ export function newTable(
     // entry from these, and a copy would write it back.
     pendingResults: previous?.pendingResults ?? [],
     landedResults: previous?.landedResults ?? new Set(),
+    matchRatings: unratedYet(previous?.pendingResults ?? []),
     // Carried: the table keeps its epoch across matches, and a client holding the last match's seq drops anything lower.
     seq: previous?.seq ?? 0,
   };
@@ -236,6 +239,7 @@ export function fromEnvelope(row: { roomId: string; gameState: unknown }): Table
       seq: restored.seq,
       ...freshMemory(),
       landedResults: new Set(restored.pendingResults.map((r) => r.round)),
+      ...(roundsPlayed === 0 ? { matchRatings: unratedYet(restored.pendingResults) } : {}),
     },
   };
 }

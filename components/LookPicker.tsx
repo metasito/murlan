@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
     paddingLeft: Spacing.xs,
   },
-  row: { flexDirection: "row", justifyContent: "center", gap: Spacing.sm },
+  row: { flexDirection: "row", justifyContent: "center", gap: Spacing.xs },
   option: {
     flex: 1,
     minWidth: TOUCH_TARGET_MIN,

@@ -318,6 +318,16 @@ test.describe("a bomb's landing never moves the felt off the window (#101)", () 
       landing.flareOpacity,
       `the flare stayed at ${landing.flareOpacity.toFixed(3)} opacity across ${landing.frames} frames of a bomb's landing`
     ).toBeGreaterThan(0.8);
+
+    // A box's shadow is never painted under the box itself, so one here is a square hole in the light.
+    const square = await page.getByTestId("bomb-flare").evaluate((el) =>
+      [el, ...el.children].filter((n) => {
+        const { boxShadow, borderRadius, backgroundColor, backgroundImage } = getComputedStyle(n);
+        const drawn = boxShadow !== "none" || backgroundImage !== "none" || !/, 0\)$/.test(backgroundColor);
+        return boxShadow !== "none" || (drawn && parseFloat(borderRadius) < (n as HTMLElement).offsetWidth / 2 - 1);
+      }).length
+    );
+    expect(square, "every light in the flare is round and unshadowed").toBe(0);
   });
 
   /**
