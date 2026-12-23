@@ -77,7 +77,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
             { top: insets.top + Spacing.md, opacity: pressed ? 0.7 : 1 },
           ]}
         >
-          <Ionicons name="alert-circle-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name="alert-circle-outline" size={IconSize.m} color={Colors.controlInk} {...a11yHidden()} />
         </Pressable>
       ) : null}
 
@@ -89,7 +89,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
           label: restarting ? t("errorFallback.restarting") : t("errorFallback.restart"),
           onPress: handleRestart,
           loading: restarting,
-          icon: <Ionicons name="refresh" size={IconSize.m} color={Colors.bg} {...a11yHidden()} />,
+          icon: <Ionicons name="refresh" size={IconSize.m} color={Colors.actionInk} {...a11yHidden()} />,
           hint: t("errorFallback.restartA11yHint"),
         }}
         secondary={{
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     width: TOUCH_TARGET_MIN,
     height: TOUCH_TARGET_MIN,
     borderRadius: Radius.sm,
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Colors.control,
     borderWidth: 1,
     borderColor: Colors.border,
     flexDirection: "row",
@@ -197,9 +197,9 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.border,
   },
   modalTitle: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     fontSize: FontSize.xl,
-    color: Colors.gold,
+    color: Colors.headingText,
   },
   closeButton: {
     width: TOUCH_TARGET_MIN,

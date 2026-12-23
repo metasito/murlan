@@ -40,12 +40,12 @@ interface Props {
 
 
 const COLOR_MAP: Record<NotificationType, string> = {
-  friend_request: Colors.gold,
+  friend_request: Colors.accentText,
   friend_accepted: Colors.success,
   game_invite: Colors.info,
   game_info: Colors.textSecondary,
   game_error: Colors.danger,
-  afk: Colors.gold,
+  afk: Colors.accentText,
   connection: Colors.success,
 };
 
@@ -156,7 +156,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
   }));
 
   // Always render — animation controls visibility, never unmount
-  const color = notification ? COLOR_MAP[notification.type] : Colors.gold;
+  const color = notification ? COLOR_MAP[notification.type] : Colors.accentText;
 
   const a11yLabel = notification
     ? `${notification.title}. ${notification.message}`

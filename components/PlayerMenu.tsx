@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   reportCard: { maxWidth: REPORT_MAX_W },
   title: {
     ...Type.heading,
-    color: Colors.gold,
+    color: Colors.headingText,
     letterSpacing: Tracking.title,
     marginBottom: Spacing.xs,
   },
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     color: Colors.text,
-    fontFamily: Font.inter,
+    fontFamily: Font.text,
     fontSize: FontSize.md,
     minHeight: TOUCH_TARGET_MIN * 2,
     padding: Spacing.cosy,

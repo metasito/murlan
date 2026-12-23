@@ -46,7 +46,7 @@ export function TerminalNotice({
     >
       <View style={styles.content}>
         <View style={styles.disc}>
-          <Ionicons name={icon} size={IconSize.xl} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name={icon} size={IconSize.xl} color={Colors.accentText} {...a11yHidden()} />
         </View>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.body}>{body}</Text>
@@ -97,13 +97,13 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     backgroundColor: Colors.bgSurface,
     borderWidth: 1.5,
-    borderColor: Colors.goldMuted,
+    borderColor: Colors.edgeFaint,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing.xs,
     ...Shadow.button,
   },
-  title: { ...Type.title, color: Colors.gold, textAlign: "center" },
+  title: { ...Type.title, color: Colors.headingText, textAlign: "center" },
   body: { ...Type.body, color: Colors.textSecondary, textAlign: "center", lineHeight: 22 },
   actions: { width: "100%", marginTop: Spacing.md, gap: Spacing.xs },
 });

@@ -32,5 +32,5 @@ export function ConnectionStatus({
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   dot: { width: DOT, height: DOT, borderRadius: Radius.full },
-  text: { flexShrink: 1, fontFamily: Font.inter, fontSize: FontSize.sm, color: Colors.textMuted },
+  text: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, color: Colors.textMuted },
 });

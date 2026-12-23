@@ -70,7 +70,7 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
       </View>
       {/* Held open on a row with no replay too, so every row's points share one right edge. */}
       <View style={styles.trail} {...a11yHidden()}>
-        {hand.replayId !== null && <Ionicons name="play-circle-outline" size={IconOversized.replay} color={Colors.gold} {...a11yHidden()} />}
+        {hand.replayId !== null && <Ionicons name="play-circle-outline" size={IconOversized.replay} color={Colors.accentText} {...a11yHidden()} />}
       </View>
     </>
   );
@@ -119,20 +119,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  posBadgeWinner: { borderColor: Colors.gold, backgroundColor: Colors.goldMuted },
-  posBadgeText: { fontFamily: Font.rajdhaniBold, fontSize: FontSize.md, color: Colors.textSecondary },
-  posBadgeTextWinner: { color: Colors.gold },
+  posBadgeWinner: { borderColor: Colors.mark, backgroundColor: Colors.fillStrong },
+  posBadgeText: { fontFamily: Font.title, fontSize: FontSize.md, color: Colors.textSecondary },
+  posBadgeTextWinner: { color: Colors.accentText },
   rowInfo: { flex: 1, gap: Spacing.xxs },
   rowName: { ...Type.bodyStrong, fontSize: FontSize.md },
   rowSub: { ...Type.caption },
   tally: { alignItems: "flex-end", minWidth: POINTS_MIN_W, gap: Spacing.xxs },
   rowPoints: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     fontSize: FontSize.lg,
     color: Colors.textSecondary,
     fontVariant: ["tabular-nums"],
   },
-  pointsUp: { color: Colors.gold },
-  pointsDown: { color: Colors.copper },
+  pointsUp: { color: Colors.accentText },
+  pointsDown: { color: Colors.loss },
   trail: { width: IconOversized.replay, alignItems: "center" },
 });

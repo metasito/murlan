@@ -41,6 +41,6 @@ describe('the ghost tier is a text link', () => {
   it('is gold Inter 600', async () => {
     const styles = await renderedStyles('ghost');
     const label = styles.find((s) => typeof s.fontFamily === 'string');
-    expect(label).toMatchObject({ fontFamily: 'Inter_600SemiBold', color: Colors.gold });
+    expect(label).toMatchObject({ fontFamily: 'Inter_600SemiBold', color: Colors.accentText });
   });
 });

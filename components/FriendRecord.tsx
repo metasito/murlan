@@ -64,11 +64,11 @@ const styles = StyleSheet.create({
   side: { flex: 1, alignItems: "center", gap: Spacing.xxs },
   name: { ...Type.bodyStrong },
   rounds: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     fontSize: FontSize.hero,
     color: Colors.textSecondary,
     fontVariant: ["tabular-nums"],
   },
-  ahead: { color: Colors.gold },
+  ahead: { color: Colors.accentText },
   note: { ...Type.caption, textAlign: "center" },
 });

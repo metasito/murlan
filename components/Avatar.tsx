@@ -75,7 +75,7 @@ export function Avatar({
       )}
       {bot ? (
         <View style={[styles.badge, { width: badge, height: badge }]}>
-          <Ionicons name="sparkles-outline" size={Math.round(badge * BADGE_GLYPH_RATIO)} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name="sparkles-outline" size={Math.round(badge * BADGE_GLYPH_RATIO)} color={Colors.accentText} {...a11yHidden()} />
         </View>
       ) : online !== undefined && (
         <PresenceDot size={dot} online={online} style={styles.dot} />
@@ -87,15 +87,15 @@ export function Avatar({
 const styles = StyleSheet.create({
   circle: {
     borderRadius: Radius.full,
-    backgroundColor: Colors.felt,
+    backgroundColor: Colors.avatar,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
   },
   vacant: { backgroundColor: Colors.bgCard },
-  bot: { backgroundColor: Colors.bgElevated, borderWidth: RING, borderColor: Colors.goldSoft },
-  ring: { borderWidth: RING, borderColor: Colors.gold },
-  initial: { fontFamily: Font.rajdhaniBold, color: Colors.gold },
+  bot: { backgroundColor: Colors.bgElevated, borderWidth: RING, borderColor: Colors.edgeSoft },
+  ring: { borderWidth: RING, borderColor: Colors.mark },
+  initial: { fontFamily: Font.title, color: Colors.avatarInk },
   botInitial: { color: Colors.text },
   badge: {
     position: "absolute",
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     backgroundColor: Colors.bgCard,
     borderWidth: RING,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.edge,
     alignItems: "center",
     justifyContent: "center",
   },

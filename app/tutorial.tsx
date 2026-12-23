@@ -47,7 +47,7 @@ function BeatTitle({ title }: { title: string }) {
 function Tip({ text, apart = false }: { text: string; apart?: boolean }) {
   return (
     <View style={[styles.tipBox, apart && styles.tipApart]}>
-      <Ionicons name="information-circle-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
+      <Ionicons name="information-circle-outline" size={IconSize.m} color={Colors.accentText} {...a11yHidden()} />
       <Text style={styles.tipText}>{text}</Text>
     </View>
   );
@@ -266,7 +266,7 @@ export default function TutorialScreen() {
       <MenuButton
         label={t("tutorial.continue")}
         onPress={goNext}
-        icon={<Ionicons name="arrow-forward" size={IconSize.m} color={Colors.bg} />}
+        icon={<Ionicons name="arrow-forward" size={IconSize.m} color={Colors.actionInk} />}
       />
     );
 
@@ -319,7 +319,7 @@ export default function TutorialScreen() {
                 variant="secondary"
                 onPress={() => submitPass(beat)}
                 haptic={null}
-                icon={<Ionicons name="hand-left-outline" size={IconSize.m} color={Colors.gold} />}
+                icon={<Ionicons name="hand-left-outline" size={IconSize.m} color={Colors.controlInk} />}
               />
             </View>
           )}
@@ -329,7 +329,7 @@ export default function TutorialScreen() {
               onPress={() => submitPlay(beat)}
               haptic={null}
               disabled={!canPlay}
-              icon={<Ionicons name="play" size={IconSize.m} color={Colors.bg} />}
+              icon={<Ionicons name="play" size={IconSize.m} color={Colors.actionInk} />}
             />
           </View>
         </View>
@@ -373,7 +373,7 @@ export default function TutorialScreen() {
           onPress={() => submitExchange(beat)}
           haptic={null}
           disabled={selectedIds.size === 0}
-          icon={<Ionicons name="swap-horizontal" size={IconSize.m} color={Colors.bg} />}
+          icon={<Ionicons name="swap-horizontal" size={IconSize.m} color={Colors.actionInk} />}
         />
       )
     );
@@ -412,7 +412,7 @@ export default function TutorialScreen() {
               label={beat.cta}
               onPress={goNext}
               haptic={isLast ? "success" : "light"}
-              icon={<Ionicons name={beat.kind === "complete" ? "game-controller" : "arrow-forward"} size={IconSize.m} color={Colors.bg} />}
+              icon={<Ionicons name={beat.kind === "complete" ? "game-controller" : "arrow-forward"} size={IconSize.m} color={Colors.actionInk} />}
             />
           )}
 
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
   progressFill: {
     height: "100%",
     borderRadius: Radius.full,
-    backgroundColor: Colors.gold,
+    backgroundColor: Colors.mark,
   },
   progressText: Type.caption,
   body: { width: "100%", maxWidth: 560, alignSelf: "center", gap: 0 },
@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
   tipBox: {
     flexDirection: "row",
     gap: Spacing.sm,
-    backgroundColor: Colors.goldMuted,
+    backgroundColor: Colors.fillStrong,
     borderRadius: Radius.md,
     padding: Spacing.sm,
     marginTop: Spacing.sm,
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
 
   highlightRing: {
     borderWidth: 2,
-    borderColor: Colors.gold,
+    borderColor: Colors.mark,
     borderRadius: Radius.md,
     padding: Spacing.xxs,
   },
@@ -501,7 +501,7 @@ const styles = StyleSheet.create({
   },
   feedbackTight: { padding: Spacing.sm },
   feedbackOk: { backgroundColor: Colors.successMuted, borderColor: Colors.success },
-  feedbackError: { backgroundColor: Colors.redMuted, borderColor: Colors.dangerDim },
+  feedbackError: { backgroundColor: Colors.dangerFill, borderColor: Colors.dangerDim },
   feedbackText: { ...Type.body, flex: 1, lineHeight: 18 },
 
   postCompleteRow: { gap: Spacing.xs, marginTop: Spacing.sm },

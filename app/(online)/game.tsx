@@ -147,7 +147,7 @@ export default function OnlineGameScreen() {
   if (!gameState) {
     return (
       <View style={[styles.connecting, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <ActivityIndicator color={Colors.gold} />
+        <ActivityIndicator color={Colors.accentText} />
         <Text style={styles.connectingText}>{t("onlineGame.connecting")}</Text>
         <View style={styles.connectingAction}>
           <MenuButton

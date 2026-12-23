@@ -23,7 +23,7 @@ export function IconButton({
   onPress,
   disabled = false,
   size = "l",
-  color = Colors.gold,
+  color = Colors.accentText,
   style,
   testID,
   haptic = "light",
