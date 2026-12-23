@@ -2,7 +2,7 @@ import { memo } from "react";
 import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import { Asset } from "expo-asset";
 import { BACK_ART } from "@/components/CardView";
-import { cardRadius } from "@/components/cardFaceModel";
+import { ART_FILL, cardRadius } from "@/components/cardFaceModel";
 import { flattened, type HeldBack } from "@/components/fanGeometry";
 import { a11yHidden } from "@/lib/a11y";
 import { getCardBack, type CardBackId } from "@/lib/cosmetics";
@@ -84,7 +84,7 @@ export const SeatBack = memo(function SeatBack({ id, back, front, mirrored, back
   const round = { borderRadius: cardRadius(back.w) };
   return (
     <View testID="seat-back" nativeID={`card-${id}`} style={[placed(back), { zIndex, backgroundColor: field[2] }, WEB && painted]}>
-      {!WEB && <Image source={art} style={[StyleSheet.absoluteFill, round]} resizeMode="stretch" {...a11yHidden()} />}
+      {!WEB && <Image source={art} style={[ART_FILL, round]} resizeMode="stretch" {...a11yHidden()} />}
       {!WEB && <View style={[StyleSheet.absoluteFill, round, painted]} />}
       <ShadeBox dim={dim} width={back.w} height={back.h} />
     </View>

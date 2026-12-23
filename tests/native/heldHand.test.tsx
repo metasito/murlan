@@ -11,6 +11,7 @@ import { makeMutable, useSharedValue, type SharedValue } from 'react-native-rean
 import { CardView } from '@/components/CardView';
 import { TABLE_AT_REST, type CardRect, type CardRects } from '@/components/table/cardRects';
 import type { GlossLight } from '@/components/table/cardGloss';
+import { heldFan } from '@/components/fanGeometry';
 import { OpponentSeat } from '@/components/table/seats';
 import { CardTableProvider, useCardTableValue, type HandPoses, type OwnedRects } from '@/components/table/useCardRects';
 import { setMotionPreference } from '@/lib/accessibility';
@@ -32,6 +33,23 @@ function Table({ light, children }: { light: SharedValue<GlossLight>; children: 
 
 const masked = (n: TestInstance) => n.queryAll((c) => c.props.maskElement !== undefined || (typeof c.type === 'string' && /mask/i.test(c.type)));
 const blended = (n: TestInstance) => n.queryAll((c) => StyleSheet.flatten(c.props.style)?.mixBlendMode !== undefined);
+/** `card_back` art's size in points. React Native lays a static image out at this wherever its style names none, before any inset (`Image.ios.js`, `Image.android.js`). */
+const ART = { width: 54, height: 96 };
+type Length = number | `${number}%`;
+/** The corners a native platform draws of a back's art: its laid-out box through the back's own matrix, about its origin. */
+function artCorners(back: TestInstance): [number, number][] {
+  const box = StyleSheet.flatten(back.props.style) as unknown as { width: number; height: number; transform: [{ matrix: number[] }]; transformOrigin: [number, number, number] };
+  const [image] = back.queryAll((c) => c.type === 'Image');
+  const style = { ...ART, ...(StyleSheet.flatten(image.props.style) as { left: number; top: number; width?: Length; height?: Length }) };
+  const long = (v: Length, whole: number) => (typeof v === 'number' ? v : (parseFloat(v) / 100) * whole);
+  const [w, h] = [long(style.width, box.width), long(style.height, box.height)];
+  const [m, [ox, oy]] = [box.transform[0].matrix, box.transformOrigin];
+  return [[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]): [number, number] => {
+    const [px, py] = [style.left + x - ox, style.top + y - oy];
+    const d = m[3] * px + m[7] * py + m[15];
+    return [(m[0] * px + m[4] * py + m[12]) / d, (m[1] * px + m[5] * py + m[13]) / d];
+  });
+}
 const light = () => makeMutable<GlossLight>({ lx: 437, ly: 140, level: 0.75, r: 1, t: 0 });
 
 describe("an opponent's hand on native", () => {
@@ -49,6 +67,20 @@ describe("an opponent's hand on native", () => {
       expect([...masked(screen.root as TestInstance), ...blended(screen.root as TestInstance)]).toHaveLength(0);
       await view.unmount();
     }
+  });
+
+  it.each(['top', 'left', 'right'] as const)("draws each %s back's art on the corners the web draws it at", async (side) => {
+    const view = await render(
+      <Table light={light()}>
+        <OpponentSeat place={side} player={player} isActive={false} cardCount={13} />
+      </Table>
+    );
+    const backs = screen.getAllByTestId('seat-back', opts);
+    const scale = (StyleSheet.flatten(backs[0].props.style) as { width: number }).width / heldFan(side, 13, 1).backs[0].w;
+    const fan = heldFan(side, 13, scale);
+    expect(backs).toHaveLength(13);
+    backs.forEach((back, i) => artCorners(back).flat().forEach((v, k) => expect(v).toBeCloseTo(fan.backs[i].corners.flat()[k], 3)));
+    await view.unmount();
   });
 
   it('glints a back in flight from its baked sprite, through no mask view and no blend', async () => {
