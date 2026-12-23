@@ -185,10 +185,10 @@ const styles = StyleSheet.create({
   },
   slotInfo: { flex: 1, gap: Spacing.xxs },
   slotName: { ...Type.bodyStrong, fontSize: FontSize.md },
-  hostBadge: { ...Type.caption, color: Colors.gold },
+  hostBadge: { ...Type.caption, color: Colors.accentText },
   hostBadgeCompact: { fontSize: FontSize.xxs },
   slotWaiting: { ...Type.body, flex: 1, color: Colors.textMuted },
-  slotHeld: { ...Type.body, flex: 1, color: Colors.goldLight },
+  slotHeld: { ...Type.body, flex: 1, color: Colors.accentTextBright },
   teamChip: {
     minWidth: TEAM_CHIP,
     height: TEAM_CHIP,
@@ -197,5 +197,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  teamBadge: { fontFamily: Font.rajdhaniBold, fontSize: FontSize.sm },
+  teamBadge: { fontFamily: Font.title, fontSize: FontSize.sm },
 });

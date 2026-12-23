@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     overflow: 'hidden',
   },
-  cardLit: { backgroundColor: Colors.felt, ...Shadow.dark },
+  cardLit: { backgroundColor: Colors.panel, ...Shadow.dark },
   cardMuted: { backgroundColor: Colors.bgCard },
   topHighlight: {
     position: 'absolute',

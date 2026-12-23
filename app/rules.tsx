@@ -122,7 +122,7 @@ function FAQItem({ item, isLast, index }: { item: FAQ; isLast: boolean; index: n
         <Ionicons
           name={open ? "chevron-up-outline" : "chevron-down-outline"}
           size={IconSize.m}
-          color={Colors.gold}
+          color={Colors.accentText}
           {...a11yHidden()}
         />
       </Pressable>
@@ -179,7 +179,7 @@ export default function RulesScreen() {
               label={t("rules.startTutorial")}
               onPress={() => router.push("/tutorial")}
               accessibilityLabel={t("rules.startTutorialA11yLabel")}
-              icon={<Ionicons name="school" size={IconSize.m} color={Colors.bg} />}
+              icon={<Ionicons name="school" size={IconSize.m} color={Colors.actionInk} />}
             />
             <Text style={styles.heroCtaNote}>{t("rules.startTutorialSubtitle")}</Text>
           </View>
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
   fanOverlap: { marginLeft: FAN_OVERLAP },
   comboCopy: { flex: 1, gap: Spacing.xxs },
   comboName: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     fontSize: FontSize.lg,
     color: Colors.text,
   },
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
   },
   faqQuestionText: {
     flex: 1,
-    fontFamily: Font.rajdhaniSemiBold,
+    fontFamily: Font.name,
     fontSize: FontSize.md,
     color: Colors.text,
     lineHeight: 20,
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
     right: 0,
   },
   faqAnswer: {
-    fontFamily: Font.inter,
+    fontFamily: Font.text,
     fontSize: FontSize.sm,
     color: Colors.textSecondary,
     lineHeight: 20,

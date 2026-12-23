@@ -187,7 +187,7 @@ export default function QuickmatchScreen() {
                 <View pointerEvents="none" style={styles.modeCardLight} />
                 <View style={styles.modeIconRow} {...a11yHidden()}>
                   <View style={[styles.modeIconBg, isLandscape && styles.modeIconBgSmall]}>
-                    <Ionicons name={mode.icon} size={isLandscape ? IconSize.m : IconSize.l} color={Colors.gold} {...a11yHidden()} />
+                    <Ionicons name={mode.icon} size={isLandscape ? IconSize.m : IconSize.l} color={Colors.accentText} {...a11yHidden()} />
                   </View>
                   <View style={styles.playerBadge}>
                     <Text style={styles.playerBadgeText}>{mode.playerLabel}</Text>
@@ -209,7 +209,7 @@ export default function QuickmatchScreen() {
         <Animated.View style={[styles.globeWrapper, pulseAnim]}>
           <View style={[styles.globeHalo, isLandscape && styles.globeHaloSmall]}>
             <View style={[styles.globeCircle, isLandscape && styles.globeCircleSmall]}>
-              <Ionicons name="earth-outline" size={isLandscape ? IconOversized.globeSmall : IconOversized.globe} color={Colors.gold} {...a11yHidden()} />
+              <Ionicons name="earth-outline" size={isLandscape ? IconOversized.globeSmall : IconOversized.globe} color={Colors.accentText} {...a11yHidden()} />
             </View>
           </View>
         </Animated.View>
@@ -218,7 +218,7 @@ export default function QuickmatchScreen() {
           <View style={styles.searchCardBody}>
             {selectedMode && (
               <View style={styles.selectedModeTag}>
-                <Ionicons name={selectedMode.icon} size={IconSize.s} color={Colors.gold} {...a11yHidden()} />
+                <Ionicons name={selectedMode.icon} size={IconSize.s} color={Colors.accentText} {...a11yHidden()} />
                 <Text style={styles.selectedModeText}>{selectedMode.label}</Text>
               </View>
             )}
@@ -230,7 +230,7 @@ export default function QuickmatchScreen() {
               </>
             ) : (
               <>
-                <ActivityIndicator color={Colors.gold} size="small" />
+                <ActivityIndicator color={Colors.accentText} size="small" />
                 <Text style={styles.searchingLabel}>
                   {t("quickmatch.searching")}<Text style={styles.dots}>{dots}</Text>
                 </Text>
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
   },
   modeCardsRowLandscape: { flexWrap: "nowrap" },
   modeCard: {
-    backgroundColor: Colors.felt,
+    backgroundColor: Colors.panel,
     borderRadius: Radius.lg,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     ...Shadow.dark,
   },
   modeCardLandscape: { flex: 1, paddingVertical: Spacing.md, paddingHorizontal: Spacing.snug, gap: Spacing.xs },
-  modeCardPressed: { borderColor: Colors.goldStrong },
+  modeCardPressed: { borderColor: Colors.edgeStrong },
   modeCardLight: { ...TopEdgeLight },
   modeIconRow: {
     alignItems: "center",
@@ -303,9 +303,9 @@ const styles = StyleSheet.create({
     width: MODE_DISC,
     height: MODE_DISC,
     borderRadius: Radius.full,
-    backgroundColor: Colors.goldMuted,
+    backgroundColor: Colors.fillStrong,
     borderWidth: 1,
-    borderColor: Colors.goldSoft,
+    borderColor: Colors.edgeSoft,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: BADGE_OFFSET,
     right: BADGE_OFFSET * 2,
-    backgroundColor: Colors.gold,
+    backgroundColor: Colors.mark,
     borderRadius: Radius.full,
     minWidth: BADGE_SIZE,
     height: BADGE_SIZE,
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
   },
   playerBadgeText: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     fontSize: FontSize.sm,
     color: Colors.badgeInk,
     fontVariant: ["tabular-nums"],
@@ -346,17 +346,17 @@ const styles = StyleSheet.create({
     padding: GLOBE_HALO / 2,
     borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: Colors.goldSoft,
-    backgroundColor: Colors.goldGhost,
+    borderColor: Colors.edgeSoft,
+    backgroundColor: Colors.fill,
   },
   globeHaloSmall: { padding: Spacing.slim },
   globeCircle: {
     width: GLOBE,
     height: GLOBE,
     borderRadius: Radius.full,
-    backgroundColor: Colors.felt,
+    backgroundColor: Colors.panel,
     borderWidth: 2,
-    borderColor: Colors.gold,
+    borderColor: Colors.mark,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -367,20 +367,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.slim,
-    backgroundColor: Colors.goldMuted,
+    backgroundColor: Colors.fillStrong,
     borderRadius: Radius.full,
     paddingHorizontal: Spacing.cosy,
     paddingVertical: Spacing.xs,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.edge,
   },
   selectedModeText: {
-    fontFamily: Font.rajdhaniSemiBold,
-    color: Colors.gold,
+    fontFamily: Font.name,
+    color: Colors.accentText,
     fontSize: FontSize.sm,
   },
   searchingLabel: { ...Type.heading, textAlign: "center" },
-  dots: { color: Colors.gold },
+  dots: { color: Colors.accentText },
   subtitle: { ...Type.body, textAlign: "center" },
   errorText: { ...Type.body, fontSize: FontSize.md, color: Colors.dangerDim, textAlign: "center" },
 });

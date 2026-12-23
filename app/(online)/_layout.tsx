@@ -41,7 +41,7 @@ export default function OnlineLayout() {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: Colors.bg, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator color={Colors.gold} />
+        <ActivityIndicator color={Colors.accentText} />
       </View>
     );
   }

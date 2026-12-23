@@ -62,7 +62,8 @@ Verify against source before changing any.
 - **Timing is a `Motion` step only when it is motion.** How long a banner stays readable is
   `Reading`. The reduced-motion form comes from `Motion.reduced` via `motionMs()`, never from the
   call site.
-- **Gold is a five-step alpha scale** (`goldGhost` … `goldStrong`): pick by role, add no sixth.
+- **Off the table, pick colours and fonts by role** (`*Ink` on fills); add no sixth
+  gold step.
 - **Reach for the shared piece before writing one**: `ScreenHeader`, `StateBlock`, `IconButton`,
   `Avatar`, `AppModal`, `useIsLandscape()`. A local component never takes a shared
   one's name.

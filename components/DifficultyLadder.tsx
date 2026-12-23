@@ -25,8 +25,8 @@ function Marks({ difficulty, active }: { difficulty: BotDifficulty; active: bool
             styles.bar,
             { height },
             i < LIT[difficulty]
-              ? { backgroundColor: active ? Colors.gold : Colors.textSecondary }
-              : { backgroundColor: active ? Colors.goldBorder : Colors.border },
+              ? { backgroundColor: active ? Colors.chosenInk : Colors.textSecondary }
+              : { backgroundColor: active ? Colors.chosenInkFaint : Colors.border },
           ]}
         />
       ))}

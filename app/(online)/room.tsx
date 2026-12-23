@@ -503,7 +503,7 @@ export default function RoomScreen() {
       disabled={!canStart}
       reason={isLandscape ? undefined : notEnoughPlayers ? t("room.startNeedsPlayers") : !connected ? t("onlineLobby.connecting") : undefined}
       size={isLandscape ? "sm" : "md"}
-      icon={<Ionicons name="play-circle" size={IconSize.l} color={canStart ? Colors.bgCard : Colors.textMuted} />}
+      icon={<Ionicons name="play-circle" size={IconSize.l} color={canStart ? Colors.iconInk : Colors.textMuted} />}
     />
   ) : null;
 
@@ -544,7 +544,7 @@ export default function RoomScreen() {
           accessibilityLabel={t("common.copy")}
           hitSlop={Spacing.sm}
         >
-          <Ionicons name="copy-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name="copy-outline" size={IconSize.m} color={Colors.controlInk} {...a11yHidden()} />
           <Text style={styles.codeBtnText} {...a11yHidden()}>{copyFace}</Text>
         </Pressable>
         <A11yStatus label={copied ? t("common.copied") : ""} />
@@ -555,7 +555,7 @@ export default function RoomScreen() {
           accessibilityLabel={t("room.share")}
           hitSlop={Spacing.sm}
         >
-          <Ionicons name="share-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
+          <Ionicons name="share-outline" size={IconSize.m} color={Colors.controlInk} {...a11yHidden()} />
           <Text style={styles.codeBtnText} {...a11yHidden()}>{t("room.share")}</Text>
         </Pressable>
       </View>
@@ -708,7 +708,7 @@ const botFillStyles = StyleSheet.create({
   rowText: { flex: 1, gap: Spacing.xxs },
   label: { ...Type.subheading, color: Colors.text },
   sublabel: { ...Type.caption },
-  note: { ...Type.caption, color: Colors.gold },
+  note: { ...Type.caption, color: Colors.accentText },
 });
 
 const inviteStyles = StyleSheet.create({
@@ -738,14 +738,14 @@ const inviteStyles = StyleSheet.create({
   },
   friendName: { ...Type.bodyStrong, fontSize: FontSize.md, flex: 1 },
   inviteBtn: {
-    backgroundColor: Colors.goldMuted,
+    backgroundColor: Colors.controlTint,
     borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.controlEdge,
     paddingHorizontal: Spacing.cosy,
     paddingVertical: Spacing.xs,
   },
-  inviteBtnText: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.sm, color: Colors.gold },
+  inviteBtnText: { fontFamily: Font.name, fontSize: FontSize.sm, color: Colors.controlInk },
 });
 
 const styles = StyleSheet.create({
@@ -782,10 +782,10 @@ const styles = StyleSheet.create({
   },
 
   codeSection: {
-    backgroundColor: Colors.felt,
+    backgroundColor: Colors.panel,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.edge,
     overflow: "hidden",
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.roomy,
@@ -800,15 +800,15 @@ const styles = StyleSheet.create({
   codeLight: { ...TopEdgeLight },
   codeLabel: { ...Type.sectionLabel, color: Colors.textSecondary },
   codeText: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     fontSize: FontSize.hero,
-    color: Colors.gold,
+    color: Colors.accentText,
     letterSpacing: Tracking.codeLarge,
   },
   codeTextCompact: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     fontSize: FontSize.xl,
-    color: Colors.gold,
+    color: Colors.accentText,
     letterSpacing: Tracking.code,
   },
   codeActions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: Spacing.sm, marginTop: Spacing.xxs },
@@ -821,12 +821,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
-    backgroundColor: Colors.goldGhost,
+    borderColor: Colors.controlEdge,
+    backgroundColor: Colors.controlWash,
   },
   codeBtnCompact: { paddingHorizontal: Spacing.sm },
-  codeBtnPressed: { backgroundColor: Highlight.soft, borderColor: Colors.goldStrong },
-  codeBtnText: { fontFamily: Font.rajdhaniSemiBold, fontSize: FontSize.md, color: Colors.gold },
+  codeBtnPressed: { backgroundColor: Highlight.soft, borderColor: Colors.controlEdgePressed },
+  codeBtnText: { fontFamily: Font.name, fontSize: FontSize.md, color: Colors.controlInk },
   modePill: {
     flexDirection: "row",
     alignItems: "center",

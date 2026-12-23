@@ -180,7 +180,7 @@ export default function LobbyScreen() {
       disabled={!bootSettled}
       variant="primary"
       size={isLandscape ? "md" : "lg"}
-      icon={<Ionicons name="play" size={IconSize.m} color={Colors.bg} />}
+      icon={<Ionicons name="play" size={IconSize.m} color={Colors.actionInk} />}
       accessibilityLabel={t("lobby.start")}
     />
   );
@@ -340,12 +340,12 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   playerName: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     fontSize: FontSize.lg,
     color: Colors.text,
   },
   teamTag: {
-    fontFamily: Font.interSemiBold,
+    fontFamily: Font.small,
     fontSize: FontSize.xs,
     letterSpacing: Tracking.title,
   },

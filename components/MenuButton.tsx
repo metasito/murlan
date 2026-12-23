@@ -105,7 +105,7 @@ export function MenuButton({
         )}
         {variant !== 'ghost' && !dead && <View pointerEvents="none" style={styles.topHighlight} {...a11yHidden()} />}
         {loading ? (
-          <ActivityIndicator color={variant === 'primary' ? Colors.bg : Colors.gold} />
+          <ActivityIndicator color={variant === 'primary' ? Colors.actionInk : Colors.controlInk} />
         ) : (
           <>
             {/* The caller builds the icon, so the hide goes on a wrapper. */}
@@ -132,7 +132,7 @@ export function MenuButton({
 }
 
 // A solid gold pill reads as a flat swatch. Raking the light across it — bright
-// at the top-left corner, dropping to goldDark at the bottom-right — is what
+// at the top-left corner, dropping to actionSide at the bottom-right — is what
 // makes it read as a struck metal surface instead.
 const PRIMARY_GRADIENT = Gradient.menuButton;
 
@@ -153,15 +153,15 @@ const styles = StyleSheet.create({
   label: { flexShrink: 1, textAlign: 'center' },
   topHighlight: TopEdgeLight,
 
-  primary: { backgroundColor: Colors.gold },
-  secondary: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.gold },
+  primary: { backgroundColor: Colors.action },
+  secondary: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.controlOutline },
   danger: { backgroundColor: Colors.danger },
   ghost: { backgroundColor: 'transparent' },
   ghostSize: { minHeight: TOUCH_TARGET_MIN, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md },
 
   loading: { opacity: Opacity.disabled },
   // A flat, hairlined plate with muted ink: dimming the variant's own fill turns gold into olive.
-  dead: { backgroundColor: Colors.bgSurface, borderWidth: 1, borderColor: Colors.border },
+  dead: { backgroundColor: Colors.control, borderWidth: 1, borderColor: Colors.border },
   deadLabel: { color: Colors.textMuted },
   reason: { ...Type.caption, textAlign: 'center', marginTop: Spacing.xxs },
 });
@@ -187,9 +187,9 @@ const sizeLabelStyles = StyleSheet.create({
 });
 
 const labelStyles = StyleSheet.create({
-  primary: { color: Colors.bg, fontFamily: Font.rajdhaniBold },
-  secondary: { color: Colors.gold, fontFamily: Font.rajdhaniSemiBold },
-  danger: { color: Colors.white, fontFamily: Font.rajdhaniBold },
-  ghost: { color: Colors.gold, fontFamily: Font.interSemiBold, fontSize: FontSize.md },
+  primary: { color: Colors.actionInk, fontFamily: Font.title },
+  secondary: { color: Colors.controlInk, fontFamily: Font.name },
+  danger: { color: Colors.dangerInk, fontFamily: Font.title },
+  ghost: { color: Colors.accentText, fontFamily: Font.small, fontSize: FontSize.md },
 });
 

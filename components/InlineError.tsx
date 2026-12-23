@@ -25,7 +25,7 @@ export function InlineError({
   const { t } = useTranslation();
   return (
     <View style={styles.banner} accessibilityRole="alert" accessibilityLiveRegion="polite" testID={testID}>
-      <Ionicons name="alert-circle-outline" size={IconSize.m} color={Colors.white} {...a11yHidden()} />
+      <Ionicons name="alert-circle-outline" size={IconSize.m} color={Colors.dangerInk} {...a11yHidden()} />
       <Text style={styles.text} numberOfLines={lines}>
         {message ?? t("common.inlineError")}
       </Text>
@@ -36,7 +36,7 @@ export function InlineError({
           accessibilityRole="button"
           accessibilityLabel={t("common.close")}
         >
-          <Ionicons name="close-outline" size={IconSize.m} color={Colors.white} {...a11yHidden()} />
+          <Ionicons name="close-outline" size={IconSize.m} color={Colors.dangerInk} {...a11yHidden()} />
         </Pressable>
       )}
     </View>
@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
   },
-  text: { flex: 1, color: Colors.white, fontFamily: Font.inter, fontSize: FontSize.sm },
+  text: { flex: 1, color: Colors.dangerInk, fontFamily: Font.text, fontSize: FontSize.sm },
   close: {
     width: TOUCH_TARGET_MIN,
     height: TOUCH_TARGET_MIN,

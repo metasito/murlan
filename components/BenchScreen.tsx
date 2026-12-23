@@ -294,6 +294,6 @@ export function BenchScreen() {
 const styles = StyleSheet.create({
   page: { padding: Spacing.lg, gap: Spacing.md, backgroundColor: Colors.bg },
   stage: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", zIndex: Layer.alert },
-  button: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, padding: Spacing.md, backgroundColor: Colors.bgSurface },
+  button: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, padding: Spacing.md, backgroundColor: Colors.control },
   text: { ...Type.bodyStrong, fontSize: FontSize.sm },
 });

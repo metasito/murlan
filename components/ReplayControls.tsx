@@ -138,7 +138,7 @@ function ScrubBar({
             {...a11yHidden()}
           >
             {moment.kind !== "end" && (
-              <Ionicons name="flame" size={IconSize.s} color={Colors.gold} style={styles.markerFlame} {...a11yHidden()} />
+              <Ionicons name="flame" size={IconSize.s} color={Colors.accentText} style={styles.markerFlame} {...a11yHidden()} />
             )}
           </View>
         ))}
@@ -191,7 +191,7 @@ function TransportKey({
       onPress={onPress}
       haptic="selection"
       size="m"
-      color={primary ? Colors.bg : Colors.gold}
+      color={primary ? Colors.actionInk : Colors.controlInk}
       style={[styles.button, primary && styles.buttonPrimary]}
     />
   );
@@ -342,7 +342,7 @@ export function ReplayMoveList({
                 <Ionicons
                   name={row.mark === "bomb" ? "flame" : "star"}
                   size={IconSize.s}
-                  color={Colors.gold}
+                  color={Colors.accentText}
                   {...a11yHidden()}
                 />
               )}
@@ -372,14 +372,14 @@ const styles = StyleSheet.create({
     borderRadius: Radius.key,
     backgroundColor: Colors.chipFill,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.controlEdge,
   },
   transportCompact: { gap: Spacing.xs },
-  buttonPrimary: { backgroundColor: Colors.gold, borderColor: Colors.gold },
+  buttonPrimary: { backgroundColor: Colors.action, borderColor: Colors.action },
   buttonText: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.title,
     fontSize: FontSize.sm,
-    color: Colors.gold,
+    color: Colors.controlInk,
     paddingHorizontal: Spacing.sm,
     fontVariant: ["tabular-nums"],
   },
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   scrubFill: {
     height: SCRUB_TRACK_H,
     borderRadius: Radius.full,
-    backgroundColor: Colors.gold,
+    backgroundColor: Colors.chosen,
   },
   marker: {
     position: "absolute",
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
     bottom: -SCRUB_TRACK_H,
     borderRadius: Radius.full,
   },
-  markerBomb: { backgroundColor: Colors.gold },
+  markerBomb: { backgroundColor: Colors.mark },
   markerFlame: { position: "absolute", top: -IconSize.s, left: -(IconSize.s - MARKER_W) / 2 },
   markerEnd: { backgroundColor: Colors.textMuted },
   thumb: {
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
     width: SCRUB_THUMB,
     height: SCRUB_THUMB,
     borderRadius: Radius.full,
-    backgroundColor: Colors.goldLight,
+    backgroundColor: Colors.scrubKnob,
     borderWidth: SCRUB_THUMB_RING,
     borderColor: Colors.bg,
     marginLeft: -SCRUB_THUMB / 2,
@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
     width: MOVE_PANEL_W,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.edge,
     backgroundColor: Colors.overlayStrong,
     padding: Spacing.sm,
     ...Shadow.overlay,
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
   },
   moveRowCurrent: {
-    backgroundColor: Colors.goldMuted,
+    backgroundColor: Colors.fillStrong,
   },
   moveNum: {
     ...Type.caption,
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
   },
   moveAction: {
     ...Type.caption,
-    color: Colors.gold,
+    color: Colors.accentText,
     flexShrink: 1,
   },
   moveEmpty: {

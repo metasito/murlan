@@ -34,7 +34,7 @@ export function SwitchVisual({ on, scale = 1 }: { on: boolean; scale?: number })
         style={[
           styles.thumb,
           { width: thumb, height: thumb, borderRadius: Radius.full, top: inset },
-          on ? { right: inset, backgroundColor: Colors.white } : { left: inset, backgroundColor: Colors.textMuted },
+          on ? { right: inset, backgroundColor: Colors.chosenKnob } : { left: inset, backgroundColor: Colors.textMuted },
         ]}
       />
     </View>
@@ -42,7 +42,7 @@ export function SwitchVisual({ on, scale = 1 }: { on: boolean; scale?: number })
 }
 
 const styles = StyleSheet.create({
-  track: { justifyContent: "center", backgroundColor: Colors.bgElevated, borderWidth: TRACK_EDGE, borderColor: Colors.borderStrong },
-  trackOn: { backgroundColor: Colors.gold, borderColor: Colors.gold },
+  track: { justifyContent: "center", backgroundColor: Colors.controlTrack, borderWidth: TRACK_EDGE, borderColor: Colors.borderStrong },
+  trackOn: { backgroundColor: Colors.chosen, borderColor: Colors.chosen },
   thumb: { position: "absolute" },
 });

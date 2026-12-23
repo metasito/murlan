@@ -154,11 +154,11 @@ function FloatingCard({ spec, covered }: { spec: FloatingCardSpec; covered: bool
       {/* The shadow is cast by the view above, which does not clip: iOS reads
           `overflow: hidden` as masksToBounds, and a masked layer casts none. */}
       <View style={styles.floatingCardFace}>
-        <LinearGradient colors={[Colors.feltLight, Colors.felt]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={[Colors.cardBackLit, Colors.cardBack]} style={StyleSheet.absoluteFill} />
         <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
           <Path
             d={getLattice(width, height, LATTICE_SPACING)}
-            stroke={Colors.gold}
+            stroke={Colors.cardBackInk}
             strokeOpacity={LATTICE_INK}
             strokeWidth={LATTICE_STROKE}
             fill="none"
@@ -237,7 +237,7 @@ function HomeHero({
         size="lg"
         onPress={onPress}
         accessibilityLabel={sublabel ? `${label}. ${sublabel}` : label}
-        icon={<Ionicons name={icon} size={IconSize.l} color={Colors.bg} />}
+        icon={<Ionicons name={icon} size={IconSize.l} color={Colors.actionInk} />}
       />
       {sublabel || holdsLine ? (
         <Text style={styles.heroSublabel} numberOfLines={1} {...a11yHidden()}>
@@ -338,7 +338,7 @@ function HomeModeTile({
             <Ionicons
               name={icon}
               size={IconSize.l}
-              color={locked ? Colors.textMuted : Colors.gold}
+              color={locked ? Colors.textMuted : Colors.accentText}
               {...a11yHidden()}
             />
           </View>
@@ -476,7 +476,7 @@ function HomeSignIn({ veiled = false }: { veiled?: boolean }) {
       fullWidth={false}
       onPress={goSignIn}
       disabled={veiled}
-      icon={<Ionicons name="log-in-outline" size={IconSize.m} color={Colors.gold} />}
+      icon={<Ionicons name="log-in-outline" size={IconSize.m} color={Colors.controlInk} />}
     />
   );
   if (!veiled) return button;
@@ -533,7 +533,7 @@ function HomePeople({ testID, style }: { testID: string; style?: ViewStyle }) {
       <HomePill
         label={requests > 0 ? tn("home.friendsA11yLabel", requests) : t("home.friendsLabel")}
         text={t("home.friendsLabel")}
-        icon={<Ionicons name="people-outline" size={IconSize.m} color={Colors.gold} />}
+        icon={<Ionicons name="people-outline" size={IconSize.m} color={Colors.controlInk} />}
         badge={requests}
         offlineReason={offlineReason}
         onPress={goFriends}
@@ -541,7 +541,7 @@ function HomePeople({ testID, style }: { testID: string; style?: ViewStyle }) {
       <HomePill
         label={t("ladder.title")}
         text={t("ladder.title")}
-        icon={<Ionicons name="podium-outline" size={IconSize.m} color={Colors.gold} />}
+        icon={<Ionicons name="podium-outline" size={IconSize.m} color={Colors.controlInk} />}
         offlineReason={offlineReason}
         onPress={goRanking}
       />
@@ -658,7 +658,7 @@ function HomeInviteCard({
 
   return (
     <Animated.View style={[styles.inviteCard, entrance]}>
-      <Ionicons name="mail-unread-outline" size={IconSize.m} color={Colors.gold} {...a11yHidden()} />
+      <Ionicons name="mail-unread-outline" size={IconSize.m} color={Colors.accentText} {...a11yHidden()} />
       <Text style={styles.inviteText} numberOfLines={2}>
         {t("home.inviteWaiting", { name: from })}
       </Text>
@@ -895,7 +895,7 @@ export default function HomeScreen() {
   const backdrop = (
     <>
       <LinearGradient
-        colors={[Colors.bg, Colors.bgCard, Colors.feltDark]}
+        colors={[Colors.bg, Colors.bgCard, Colors.backdropFoot]}
         locations={GRADIENT_STOPS}
         style={StyleSheet.absoluteFill}
       />
@@ -1004,9 +1004,9 @@ const styles = StyleSheet.create({
     paddingLeft: Spacing.xs,
     paddingRight: Spacing.md,
     borderRadius: Radius.full,
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Colors.control,
     borderWidth: HAIRLINE,
-    borderColor: Colors.goldSoft,
+    borderColor: Colors.controlEdgeSoft,
   },
   profileName: { ...Type.bodyStrong, maxWidth: PROFILE_NAME_MAX },
   wordmarkRow: { alignSelf: "center" },
@@ -1020,9 +1020,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xxs,
   },
   devBadgeText: {
-    fontFamily: Font.interSemiBold,
+    fontFamily: Font.small,
     fontSize: FontSize.xxs,
-    color: Colors.white,
+    color: Colors.dangerInk,
     letterSpacing: Tracking.label,
   },
 
@@ -1040,12 +1040,12 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.snug,
     paddingHorizontal: Spacing.wide,
     borderRadius: Radius.md,
-    backgroundColor: Colors.redMuted,
+    backgroundColor: Colors.dangerFill,
     borderWidth: HAIRLINE,
     borderColor: Colors.dangerDim,
   },
   offlineText: { ...Type.caption, flex: 1, color: Colors.textSecondary },
-  offlineTitle: { fontFamily: Font.rajdhaniBold, fontSize: FontSize.md, color: Colors.text },
+  offlineTitle: { fontFamily: Font.title, fontSize: FontSize.md, color: Colors.text },
 
   tileGrid: { gap: Spacing.cosy },
   tileRow: { flexDirection: "row", gap: Spacing.cosy },
@@ -1070,13 +1070,13 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.goldGhost,
+    backgroundColor: Colors.fill,
     borderWidth: HAIRLINE,
-    borderColor: Colors.goldSoft,
+    borderColor: Colors.edgeSoft,
   },
   tileDiscLocked: { backgroundColor: "transparent", borderColor: Colors.border },
   tileLabel: {
-    fontFamily: Font.rajdhaniSemiBold,
+    fontFamily: Font.name,
     fontSize: FontSize.md,
     color: Colors.text,
     textAlign: "center",
@@ -1111,7 +1111,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     backgroundColor: Colors.bgSurface,
     borderWidth: HAIRLINE,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.edge,
   },
   inviteText: { ...Type.bodyStrong, flex: 1 },
 
@@ -1151,9 +1151,9 @@ const styles = StyleSheet.create({
     gap: Spacing.slim,
     paddingHorizontal: Spacing.snug,
     borderRadius: Radius.full,
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Colors.control,
     borderWidth: HAIRLINE,
-    borderColor: Colors.goldSoft,
+    borderColor: Colors.controlEdgeSoft,
   },
   tileReason: { ...Type.caption, color: Colors.textMuted, textAlign: "center" },
   pillDead: { opacity: Opacity.disabled },
@@ -1162,16 +1162,16 @@ const styles = StyleSheet.create({
     minWidth: BADGE_SIZE,
     height: BADGE_SIZE,
     borderRadius: Radius.full,
-    backgroundColor: Colors.gold,
+    backgroundColor: Colors.mark,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: Spacing.xs,
   },
 
   badgeText: {
-    fontFamily: Font.interSemiBold,
+    fontFamily: Font.small,
     fontSize: FontSize.xxs,
-    color: Colors.bg,
+    color: Colors.markInk,
   },
 
   // The field clips, never a card: a card past the edge widens the page into a sideways scroll.
@@ -1179,14 +1179,14 @@ const styles = StyleSheet.create({
   floatingCard: {
     position: "absolute",
     borderRadius: Radius.sm,
-    backgroundColor: Colors.felt,
+    backgroundColor: Colors.cardBack,
   },
   floatingCardFace: {
     ...StyleSheet.absoluteFill,
     borderRadius: Radius.sm,
     overflow: "hidden",
     borderWidth: CARD_EDGE,
-    borderColor: Colors.goldDark,
+    borderColor: Colors.cardBackEdge,
   },
   floatingCardPattern: {
     position: "absolute",
@@ -1196,6 +1196,6 @@ const styles = StyleSheet.create({
     bottom: Spacing.xs,
     borderRadius: Radius.sm,
     borderWidth: HAIRLINE,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.edge,
   },
 });

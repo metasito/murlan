@@ -4,9 +4,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '@/lib/theme';
 import { a11yHidden } from '@/lib/a11y';
 
-const FADE = [Colors.feltDarkClear, Colors.feltDark, Colors.feltDark] as const;
+const FADE = [Colors.backdropFootClear, Colors.backdropFoot, Colors.backdropFoot] as const;
 
-/** Fades scrolled content into the foot of `MenuLayout`'s backdrop, whose bottom colour is `feltDark`. */
+/** Fades scrolled content into the foot of `MenuLayout`'s backdrop, whose bottom colour is `backdropFoot`. */
 export function BackdropFade({
   testID,
   style,

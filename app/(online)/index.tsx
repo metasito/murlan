@@ -126,7 +126,7 @@ export default function OnlineLobbyScreen() {
             variant="primary"
             fullWidth={true}
             style={isLandscape ? { minHeight: TOUCH_TARGET_MIN } : undefined}
-            icon={<Ionicons name="add-circle-outline" size={IconSize.m} color={Colors.bg} />}
+            icon={<Ionicons name="add-circle-outline" size={IconSize.m} color={Colors.actionInk} />}
           />
         </View>
       </MenuCard>
@@ -143,7 +143,7 @@ export default function OnlineLobbyScreen() {
             variant="secondary"
             fullWidth={true}
             style={isLandscape ? { minHeight: TOUCH_TARGET_MIN } : undefined}
-            icon={<Ionicons name="enter-outline" size={IconSize.m} color={Colors.gold} />}
+            icon={<Ionicons name="enter-outline" size={IconSize.m} color={Colors.controlInk} />}
           />
         </View>
       </MenuCard>
@@ -164,7 +164,7 @@ export default function OnlineLobbyScreen() {
       {joiningInvite && (
         <View style={styles.joiningBanner}>
           <A11yStatus label={t("onlineLobby.joiningInvite")} role="alert" live="polite" />
-          <ActivityIndicator size="small" color={Colors.gold} {...a11yHidden()} />
+          <ActivityIndicator size="small" color={Colors.accentText} {...a11yHidden()} />
           <Text style={styles.joiningBannerText} numberOfLines={1} {...a11yHidden()}>
             {t("onlineLobby.joiningInvite")}
           </Text>
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    backgroundColor: Colors.goldGhost,
+    backgroundColor: Colors.fill,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
   },
   joiningBannerText: {
     ...Type.body,
-    color: Colors.gold,
+    color: Colors.accentText,
     flex: 1,
   },
   body: { gap: Spacing.lg },
@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
   sectionFlex: { flex: 1 },
   divider: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   divLine: { flex: 1, height: 1, backgroundColor: Colors.border },
-  divText: { fontFamily: Font.inter, fontSize: FontSize.xs, color: Colors.textMuted },
+  divText: { fontFamily: Font.text, fontSize: FontSize.xs, color: Colors.textMuted },
   modalOverlay: {
     flex: 1,
     backgroundColor: Colors.overlay,
@@ -390,9 +390,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bgSurface,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
-    color: Colors.gold,
-    fontFamily: Font.rajdhaniBold,
+    borderColor: Colors.edge,
+    color: Colors.accentText,
+    fontFamily: Font.title,
     fontSize: FontSize.xxl,
     textAlign: "center",
     letterSpacing: Tracking.code,

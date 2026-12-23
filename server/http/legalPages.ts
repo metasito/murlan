@@ -12,7 +12,7 @@ import { markdownToHtml } from "./markdownHtml.ts";
 const SOURCES: Record<LegalPage, string> = { privacy: "PRIVACY", terms: "TERMS" };
 const BRAND = "Murlan Royale";
 
-const FACES = [Font.rajdhaniSemiBold, Font.rajdhaniBold, Font.inter, Font.interMedium, Font.interSemiBold]
+const FACES = [Font.name, Font.title, Font.text, Font.textStrong, Font.small]
   .map((face) => `@font-face { font-family: "${face}"; src: url("/fonts/${face}.woff2") format("woff2"); font-display: swap; }`)
   .join("\n  ");
 
@@ -20,23 +20,23 @@ const CSS = `
   ${FACES}
   :root { color-scheme: dark; }
   body { margin: 0; background: ${Colors.bg}; color: ${Colors.text}; }
-  main { font: 16px/1.6 "${Font.inter}", system-ui, sans-serif; overflow-wrap: anywhere;
+  main { font: 16px/1.6 "${Font.text}", system-ui, sans-serif; overflow-wrap: anywhere;
     max-width: 44rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-  h1, h2, h3 { font-family: "${Font.rajdhaniBold}", system-ui, sans-serif; line-height: 1.2; }
+  h1, h2, h3 { font-family: "${Font.title}", system-ui, sans-serif; line-height: 1.2; }
   h1 { font-size: 2rem; margin: 1.25rem 0 0.5rem; }
-  h2 { font-size: 1.4rem; margin: 2rem 0 0.5rem; color: ${Colors.gold}; }
+  h2 { font-size: 1.4rem; margin: 2rem 0 0.5rem; color: ${Colors.headingText}; }
   h3 { font-size: 1.15rem; margin: 1.5rem 0 0.25rem; }
-  strong { font-family: "${Font.interSemiBold}", system-ui, sans-serif; font-weight: normal; }
-  a { color: ${Colors.goldLight}; }
-  a.back { display: inline-block; padding: 0.75rem 0; font-family: "${Font.interMedium}", system-ui, sans-serif; }
+  strong { font-family: "${Font.small}", system-ui, sans-serif; font-weight: normal; }
+  a { color: ${Colors.accentTextBright}; }
+  a.back { display: inline-block; padding: 0.75rem 0; font-family: "${Font.textStrong}", system-ui, sans-serif; }
   ul, ol { padding-left: 1.4rem; }
   li { margin: 0.25rem 0; }
-  blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 3px solid ${Colors.goldBorder}; background: ${Colors.goldGhost}; }
+  blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 3px solid ${Colors.edge}; background: ${Colors.fill}; }
   code { background: ${Colors.bgSurface}; padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em; }
-  hr { border: 0; border-top: 1px solid ${Colors.goldSoft}; margin: 2rem 0; }
+  hr { border: 0; border-top: 1px solid ${Colors.edgeSoft}; margin: 2rem 0; }
   table { display: block; overflow-x: auto; border-collapse: collapse; margin: 1rem 0; }
-  th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.75rem; border-bottom: 1px solid ${Colors.goldSoft}; }
-  th { font-family: "${Font.rajdhaniSemiBold}", system-ui, sans-serif; color: ${Colors.gold}; }
+  th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.75rem; border-bottom: 1px solid ${Colors.edgeSoft}; }
+  th { font-family: "${Font.name}", system-ui, sans-serif; color: ${Colors.headingText}; }
 `;
 
 export function renderLegalPage(markdown: string, locale: Locale = DEFAULT_LOCALE): string {

@@ -219,7 +219,7 @@ export function ReactionTrigger({ tray, size }: { tray: RailTray; size: number }
   const { t } = useTranslation();
   return (
     <RailKnob testID={TRIGGER_TESTID} expanded={tray.open} disabled={tray.blocked} onPress={tray.toggle} a11yLabel={t("reactionLayer.triggerA11yLabel")} size={size}>
-      <KnobGlyph name="chatbubble-ellipses-outline" knob={size} color={Colors.gold} />
+      <KnobGlyph name="chatbubble-ellipses-outline" knob={size} color={Colors.controlInk} />
     </RailKnob>
   );
 }
@@ -347,9 +347,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: Radius.sm,
-    backgroundColor: Colors.goldGhost,
+    backgroundColor: Colors.controlWash,
   },
-  phraseBtnText: { fontFamily: Font.rajdhaniBold, fontSize: FontSize.sm, color: Colors.text, textAlign: "center" },
+  phraseBtnText: { fontFamily: Font.title, fontSize: FontSize.sm, color: Colors.text, textAlign: "center" },
   emojiBtn: {
     width: TOUCH_TARGET_MIN,
     height: TOUCH_TARGET_MIN,
@@ -358,19 +358,19 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
   },
   // Colour, not scale: the "glyph" here is text, and scaling it resamples it.
-  emojiBtnPressed: { backgroundColor: Colors.goldMuted },
+  emojiBtnPressed: { backgroundColor: Colors.fillStrong },
   emojiBtnText: { fontSize: FontSize.xl },
 
   phraseRoom: { position: "absolute", zIndex: PHRASE_Z },
   phrase: {
     maxWidth: "100%",
     backgroundColor: Colors.bgSurface,
-    borderColor: Colors.goldSoft,
+    borderColor: Colors.edgeSoft,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: Radius.sm,
   },
-  phraseName: { fontFamily: Font.rajdhaniSemiBold, color: Colors.gold },
-  phraseWords: { fontFamily: Font.rajdhaniBold, color: Colors.text },
+  phraseName: { fontFamily: Font.name, color: Colors.accentText },
+  phraseWords: { fontFamily: Font.title, color: Colors.text },
 
   floatingEmoji: {
     position: "absolute",
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
   },
   floatingEmojiText: { fontSize: FontSize.hero },
   floatingEmojiName: {
-    fontFamily: Font.inter,
+    fontFamily: Font.text,
     fontSize: FontSize.xs,
     color: Colors.textMuted,
     backgroundColor: Scrim.heavy,
