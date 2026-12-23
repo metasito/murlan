@@ -102,7 +102,7 @@ import { Felt } from "@/components/table/feltSkia";
 import { useLampRig } from "@/components/table/useLampRig";
 import { useLinkHold } from "@/components/table/useLinkHold";
 import type { OwnLink } from "@/lib/ownLink";
-import { CardTableProvider, useCardTableValue } from "@/components/table/useCardRects";
+import { CardTableProvider, useCardTableValue, type HandPoses } from "@/components/table/useCardRects";
 import { lampOval, lampPools } from "@/components/table/lampRig";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import { usePlayOutGate } from "@/components/table/usePlayOutGate";
@@ -713,6 +713,7 @@ export function GameTable({
 
   // Merged, never replaced: by the throw's commit the hand has already redrawn without the thrown cards.
   const handOrigins = useRef(new Map<string, CardFrom>());
+  const [handPoses] = useState<HandPoses>(() => new Map());
   const onHandOrigins = useCallback((drawn: ReadonlyMap<string, CardFrom>) => {
     drawn.forEach((from, id) => handOrigins.current.set(id, from));
   }, []);
@@ -741,6 +742,7 @@ export function GameTable({
     timeline,
     playTrickStart: trickStart,
     handOrigins,
+    handPoses,
     roomW: frame.fieldRoomW,
     catchUp,
     playingOut: onPlayOutThrow !== undefined,
@@ -870,9 +872,8 @@ export function GameTable({
     },
     tableMotion,
     rig.glossLight,
-    rig.stillLight,
     rig.shadeLevel,
-    rig.tracks
+    handPoses
   );
   const [feltReady, onFeltReady] = useFeltReady();
   const [cardCast, tableRoot] = useCardCast(feltReady, restingCast(cardTable.pile, lampAim, cardTable.felt));

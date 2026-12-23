@@ -11,8 +11,8 @@ import type { NoticeRun } from "./table/noticeModel.ts";
 //
 // Both game screens are laid out around these, and changing one without the
 // other silently breaks a screen — `tests/ui-rules/layoutConstantsPinned.test.ts` is what
-// pins their values, except `SEAT_DISC` and `FAN_DRAWN_CARDS`, which
-// `tests/ui-rules/tableLayout.test.ts` pins against the throw origin they also decide.
+// pins their values, except `SEAT_DISC`, which
+// `tests/ui-rules/tableLayout.test.ts` pins against the throw origin it also decides.
 // The card dimensions belong to cardFaceModel.ts, which draws the
 // card; the rest are defined here rather than in the components/table/ files
 // that read them, so one module owns the number and the frame maths in
@@ -170,21 +170,6 @@ export type FlyDirection = "top" | "bottom" | "left" | "right";
 export type OpponentSide = "top" | "left" | "right";
 
 /**
- * Backs drawn in an opponent's fan. Not legibility: the step barely moves with
- * the count, because `fitSpread` takes the smaller of its width and rise
- * bounds and the width one keeps growing until about nineteen backs. What each
- * extra back past this many is, is another third-of-a-card sliver of the same
- * block carrying its own SVG subtree, re-rendered on every `game:state` — and
- * the seat's count badge is what carries the number.
- *
- * Here rather than beside the fan that draws it: `tests/e2e/seatFans.spec.ts`
- * is what proves the cap, and it cannot import the fan, which pulls in
- * react-native. A second copy in the spec would hold the same number and never
- * disagree with it.
- */
-export const FAN_DRAWN_CARDS: Record<OpponentSide, number> = { top: 7, left: 5, right: 5 };
-
-/**
  * Which side of the table an opponent sits on, given how many seats clockwise
  * they are from the viewer and how many opponents there are in total.
  */
@@ -256,6 +241,13 @@ export function seatGap(scale: number): number {
 }
 export const SEAT_NAME_LINE = 17;
 
+/** The count badge's own diameter at scale 1. */
+export const SEAT_COUNT = 18;
+/** How far a seat's count badge, `height` tall, stands above its disc's foot: on the foot's outer corner at a side seat, on the rim halfway up at the top one, whose hand hangs from the foot. */
+export function seatCountRise(place: OpponentSide, scale: number, height: number): number {
+  return place === "top" ? (drawnDisc(scale) - height) / 2 : -height / 2;
+}
+
 /**
  * The band a seat's floating label needs above its ring: the name's own line,
  * the gap under it and the badge row, all four of `whoLabel`'s own lengths
@@ -287,12 +279,12 @@ export function seatNameRise(place: OpponentSide, scale: number, height: number,
  * The strip a seat's badge row is laid out in: `left` off the disc's left edge, `top` off the disc's
  * top edge (negative above it), `width` wider than any badge so the badge is never cut, and `align`
  * where in the strip it holds. `width` is the most the table leaves it inboard (`badgeRoom`), at most the strip. A side seat's runs inward from the disc under its name; the top
- * seat's stands to the disc's right, centred on its height.
+ * seat's stands to the disc's right, past its count badge, centred on its height.
  */
 export function seatBadgeSlot(place: OpponentSide, scale: number, inset: number, height: number, rise: number, width: number): { left: number; top: number; width: number; align: Align } {
   const disc = drawnDisc(scale);
   const strip = Math.min(SEAT_BADGE_SLOT_W * scale, width);
-  if (place === "top") return { left: disc + seatGap(scale), top: (disc - height) / 2, width: strip, align: "flex-start" };
+  if (place === "top") return { left: disc + (SEAT_COUNT / 2) * scale + seatGap(scale), top: (disc - height) / 2, width: strip, align: "flex-start" };
   const anchor = seatAnchor(place);
   return { left: stripLeft(anchor, scale, inset, strip), top: -(SEAT_LABEL_PAD * scale + rise + height), width: strip, align: SEAT_LABEL_ALIGN[anchor] };
 }

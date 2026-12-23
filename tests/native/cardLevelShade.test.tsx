@@ -9,11 +9,12 @@ import { CardView } from '@/components/CardView';
 import { TABLE_AT_REST, type CardRect, type CardRects } from '@/components/table/cardRects';
 import type { GlossLight } from '@/components/table/cardGloss';
 import { levelShade } from '@/components/table/rail';
+import { OpponentSeat } from '@/components/table/seats';
 import { CardTableProvider, useCardTableValue, type OwnedRects } from '@/components/table/useCardRects';
 import { TABLE_CENTRE } from '@/components/table/lampRig';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import { useLampRig, type LampRig } from '@/components/table/useLampRig';
-import type { Card } from '@/lib/game/gameEngine';
+import type { Card, Player } from '@/lib/game/gameEngine';
 import { Reconnect } from '@/lib/tokens';
 import { flightOf, pileOf } from './helpers/landing';
 
@@ -30,6 +31,7 @@ jest.mock('@/components/table/rail', () => {
   };
 });
 
+const player: Player = { id: 'player_1', name: 'Besi', hand: [], type: 'bot' };
 const at = { x: 0, y: 0 };
 const places = { felt: { sx: 1, sy: 1, s: 1, kickAt: at, shakeAt: at }, pile: at, hand: at, handWindow: { x: 0, w: 0 }, seats: { top: at, left: at, right: at } };
 const card = (id: string): Card => ({ id, rank: id.split('_')[0] as Card['rank'], suit: id.split('_')[1] as Card['suit'], isJoker: false });
@@ -38,7 +40,7 @@ const owned = (id: string) => makeMutable<CardRects>({ [id]: rect }) as unknown 
 
 function Table({ light, level, children }: { light: SharedValue<GlossLight>; level?: SharedValue<number>; children: React.ReactNode }) {
   const own = useSharedValue(light.value.level);
-  const value = useCardTableValue(places, useSharedValue(TABLE_AT_REST), light, light, level ?? own);
+  const value = useCardTableValue(places, useSharedValue(TABLE_AT_REST), light, level ?? own);
   return <CardTableProvider value={value}>{children}</CardTableProvider>;
 }
 
@@ -60,13 +62,15 @@ describe('the lamp level on the cards', () => {
       <Table light={light}>
         {shaded('hand', 'hand:7_clubs')}
         {shaded('pile', 'pile:7_clubs')}
-        {shaded('fan', 'fan:top:0', true)}
+        <View testID="seat">
+          <OpponentSeat place="top" player={player} isActive={false} cardCount={3} />
+        </View>
         {shaded('deal', 'deal:0', true)}
         {shaded('leg', 'leg:0')}
       </Table>
     );
-    const opacities = Object.fromEntries(['hand', 'pile', 'fan', 'deal', 'leg'].map((id) => [id, shadeOf(id)]));
-    expect(opacities).toEqual({ hand: [levelShade(0.75)], pile: [levelShade(0.75)], fan: [levelShade(0.75)], deal: [], leg: [] });
+    const opacities = Object.fromEntries(['hand', 'pile', 'seat', 'deal', 'leg'].map((id) => [id, shadeOf(id)]));
+    expect(opacities).toEqual({ hand: [levelShade(0.75)], pile: [levelShade(0.75)], seat: Array(3).fill(levelShade(0.75)), deal: [], leg: [] });
     const box = (testID: string, inner: string) =>
       StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).queryAll((n) => n.props.testID === inner && typeof n.type === 'string')[0].props.style);
     const face = box('hand', 'card-box');

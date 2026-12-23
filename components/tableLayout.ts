@@ -10,7 +10,7 @@ import { pileReachBelow, type CardFrom } from "./flightPose.ts";
 import { actionBtnSize, CHIP_H, drawnDisc, handRowHeadroom, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, keyScale, SIDE_SECTION_W, seatGap, seatLabelH, seatLabelW } from "./seatLayout.ts";
 import type { FlyDirection, OpponentArrangement, OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
-import { drawnFanBounds } from "./fanGeometry.ts";
+import { fanRoom } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { sideNameInset } from "./table/legibilityRing.ts";
 import { pillAnchorFor, pillAround, scorePillBox, voteTop, type PillAnchor, type PillWords } from "./table/scorePillModel.ts";
@@ -24,6 +24,8 @@ export const RAIL_KNOB_ALIGN: Align = "center";
 export const PILE_MIN_H = 80;
 /** The least air between the pile's foot and a lifted hand card, at scale 1. */
 export const PILE_HAND_GAP = 6;
+/** Per point of scale, how far above the side rings the pile's own band starts: the pile keeps its place whatever the side hands' size. */
+const PILE_BAND_ABOVE_SIDES = 30.16855383314971;
 /** The widest hand a table deals, which the pile stands high enough above for a chosen card to rise its whole lift (3 seats: 54 cards split three ways). */
 export const WIDEST_DEAL = 18;
 
@@ -172,10 +174,11 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const pileHalfH = CARD_H(scale * FIELD_SCALE) / 2;
   const handGap = PILE_HAND_GAP * scale;
   const handFloor = handWindow.y + handWindow.h;
-  const pileY = Math.max(
-    midTop + Math.max(PILE_MIN_H, 2 * pileHalfH) / 2,
-    Math.min(midTop + midH / 2, handFloor - handReach - chosenLift(lifted.h, Infinity) - handGap - pileHalfH)
-  );
+  const sideY = seatSlots.left.y + seatSlots.left.h / 2;
+  const pileTop = sideY - PILE_BAND_ABOVE_SIDES * scale;
+  const liftClear = handFloor - handReach - chosenLift(lifted.h, Infinity) - handGap - pileHalfH;
+  const pileUnder = (bandTop: number) => Math.max(bandTop + Math.max(PILE_MIN_H, 2 * pileHalfH) / 2, Math.min((pileTop + handZone.y) / 2, liftClear));
+  const pileY = pileUnder(midTop);
   const pileBand = { x: frame.tableLeft + SIDE_SECTION_W, y: midTop, w: tableW - 2 * SIDE_SECTION_W, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };
   const table = { x: tableBox.left, y: tableBox.top, w: width - tableBox.left - tableBox.right, h: height - tableBox.top - tableBox.bottom };
@@ -188,7 +191,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const rightBtn = { x: width - frame.tableRight - btn, y: btnY, w: btn, h: btn };
   const [passa, gioca] = playOnLeft ? [rightBtn, leftBtn] : [leftBtn, rightBtn];
   const [passaSide, giocaSide]: Span[] = playOnLeft ? ["end", "start"] : ["start", "end"];
-  const sideY = seatSlots.left.y + seatSlots.left.h / 2;
   const anchors: Record<FlyDirection | "pile", Point> = {
     pile: { x, y: pileY },
     top: { x, y: frame.tableTop + seatLabelH(scale) + ring / 2 },
@@ -198,18 +200,20 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   };
   const pile = { x: pileBand.x, y: pileY - PILE_MIN_H / 2, w: pileBand.w, h: PILE_MIN_H };
   const pileFoot = pileY + pileHalfH + handGap;
+  // The pile may rise past its own band for a chosen card's lift; the result's strip does not follow it into the note's room.
+  const resultTop = pileUnder(pileTop) + pileHalfH + handGap;
   const note = pileNote(x, anchors.pile.y, scale, frame.fieldRoomW);
   const nameInset = {
     top: 0,
     left: sideNameInset("left", anchors.left.x, ring, width, scale),
     right: sideNameInset("right", anchors.right.x, ring, width, scale),
   };
-  const { sideReach, sideH, topW } = drawnFanBounds(scale);
+  const { sideReach, sideH, topW } = fanRoom(scale);
   const pill = pillAnchorFor(frame, width, chips);
   const fansApart = Math.min(anchors.pile.x - (anchors.left.x + sideReach), anchors.right.x - sideReach - anchors.pile.x) - frame.pad;
   const lostW = Math.min(noticeBox("leftTable", scale).width ?? Infinity, 2 * fansApart);
   const seatLost = { x: anchors.pile.x - lostW / 2, y: pileBand.y, w: lostW, h: pileBand.h };
-  const result = { x: frame.tableLeft + frame.pad, y: pileFoot, w: tableW - 2 * frame.pad, h: handZone.y + handRowHeadroom(handCardH) - handGap - pileFoot };
+  const result = { x: frame.tableLeft + frame.pad, y: resultTop, w: tableW - 2 * frame.pad, h: handZone.y + handRowHeadroom(handCardH) - handGap - resultTop };
   const sidesFoot = sideY + sideH / 2;
   const noteRoom = {
     play: { ...result, h: handZone.y - result.y },

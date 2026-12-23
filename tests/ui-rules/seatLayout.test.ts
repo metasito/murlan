@@ -10,7 +10,6 @@ import {
   arrangeOpponents,
   viewerOwnsSeat,
 } from "../../components/seatLayout.ts";
-import { fanCounts } from "../../components/fanGeometry.ts";
 import { handCountOf, vacatedOf } from "../../shared/protocol.ts";
 
 describe("getOpponentPosition", () => {
@@ -129,12 +128,6 @@ describe("vacatedOf (#850 clause 2)", () => {
   test("online: the sanitizer's boolean travels through as-is", () => {
     assert.equal(vacatedOf({ hand: [], vacated: true } as any), true);
     assert.equal(vacatedOf({ hand: [], vacated: false } as any), false);
-  });
-});
-
-describe("fanCounts", () => {
-  test("a fan never draws more backs than its cap", () => {
-    assert.equal(fanCounts(10, 5), 5);
   });
 });
 

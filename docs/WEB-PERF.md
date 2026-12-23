@@ -207,7 +207,7 @@ rounds ran back to back.
 
 **What the table holds while it is played.** `counts a round's table by element type at phone
 speed` plays its own round, so its counting never lands in `round-4x`'s windows. It counts the
-document every 10 s by element type (the nearest `testID`; the fans' gloss is `card-gloss@fan`, a
+document every 10 s by element type (the nearest `testID`; a seat's hand is `seat-back`, a
 card's own gloss `card-gloss`), keeps each type's highest count, and prints `round-4x-types`. It
 fails if a type in `ROUND_TYPES` reads nothing; with the typing planted blind it went red on that
 floor. Two rounds, where they differ:
@@ -220,7 +220,8 @@ floor. Two rounds, where they differ:
 | `card-gloss-spot`, `-streak`, `card-foil-band`, `seat-back` | 51, 34, 34, 34 | `div`, `img` | 17 each | 0 |
 | `air-mote` (#2038) | 29, 33 | `div` | all | all |
 
-The fans' gloss is 309 SVG elements: one SVG per fan per end, whose rects and groups carry the
+These rounds predate #2192, whose held hands replaced the fans and their gloss with one lit
+`seat-back` element per card (`PERF_HIDE=fans` hides them). The fans' gloss was 309 SVG elements: one SVG per fan per end, whose rects and groups carry the
 transforms. Its 162 transformed elements are not compositor layers. A census takes 58 to 75 ms of
 the page at 4x.
 

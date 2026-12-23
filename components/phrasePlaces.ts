@@ -4,11 +4,11 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { tableFontSize } from "./cardFaceModel.ts";
-import { drawnFanBounds } from "./fanGeometry.ts";
+import { fanRoom, seatLabelRise } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
-import type { FlyDirection } from "./seatLayout.ts";
+import { drawnDisc, SEAT_NAME_LINE, seatNameRise, type FlyDirection } from "./seatLayout.ts";
 import type { Rect, TableLayout, TableStage } from "./tableLayout.ts";
-import { markAt, noticeBox } from "./table/noticeModel.ts";
+import { markAt, noticeBox, seatBadgeH } from "./table/noticeModel.ts";
 import { scorePillBox } from "./table/scorePillModel.ts";
 import { Spacing } from "../lib/tokens.ts";
 
@@ -53,8 +53,11 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
     const mark = markAt("top", scale);
     const right = anchors.top.x + mark.x - PASS_MARK_HALF_W * scale - gap;
     const x = frame.tableLeft + frame.pad;
-    const y = layout.chipsBottom + gap;
-    return { room: { x, y, w: right - x, h: 2 * (anchors.top.y + mark.y + passedH / 2 - y) }, across: "flex-end", down: "center", named: true };
+    const y = layout.chipsBottom - frame.pad + gap;
+    // Level with the pass mark, or higher where the left seat's name, lifted by its badge, would meet the bubble.
+    const nameTop = anchors.left.y - drawnDisc(scale) / 2 - seatNameRise("left", scale, seatBadgeH("reconnecting", scale), seatLabelRise("left", scale)) - SEAT_NAME_LINE * scale;
+    const foot = Math.min(2 * (anchors.top.y + mark.y + passedH / 2) - y, nameTop);
+    return { room: { x, y, w: right - x, h: foot - y }, across: "flex-end", down: "center", named: true };
   }
 
   const edges = { left: frame.leftPad + gap, right: window.width - frame.rightPad - gap };
@@ -73,7 +76,7 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
     return { room: { x: x0, y: layout.result.y, w: x1 - x0, h: foot - layout.result.y }, across: onLeft ? "flex-start" : "flex-end", down: "flex-end", named: watching };
   }
 
-  const { sideH, sideReach } = drawnFanBounds(scale);
+  const { sideH, sideReach } = fanRoom(scale);
   const markFoot = anchors[dir].y + markAt("side", scale).y + passedH;
   const y = Math.max(anchors[dir].y + sideH / 2, markFoot) + (stage === "result" ? Spacing.xxs : gap);
   const left = dir === "left";

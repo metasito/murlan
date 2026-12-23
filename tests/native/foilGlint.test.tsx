@@ -42,8 +42,8 @@ const backAt = (x: number, y: number, rot = 0): CardRect => ({ x, y, w: 40, h: 5
 const lightAt = (lx: number, ly: number, level = 1): GlossLight => ({ lx, ly, level, r: 1, t: 0 });
 const owned = (id: string, r: CardRect) => makeMutable<CardRects>({ [id]: r }) as unknown as OwnedRects;
 
-function Table({ light, still, children }: { light: SharedValue<GlossLight>; still?: SharedValue<GlossLight>; children: React.ReactNode }) {
-  const value = useCardTableValue(places, useSharedValue(TABLE_AT_REST), light, still ?? light, useSharedValue(1));
+function Table({ light, children }: { light: SharedValue<GlossLight>; children: React.ReactNode }) {
+  const value = useCardTableValue(places, useSharedValue(TABLE_AT_REST), light, useSharedValue(1));
   return <CardTableProvider value={value}>{children}</CardTableProvider>;
 }
 
@@ -56,7 +56,7 @@ describe('the foil glint', () => {
   it.each(CARD_BACK_IDS)('glints the %s back from its own baked sprite, with no blend', async (id) => {
     await render(
       <Table light={makeMutable(lightAt(437, 140))}>
-        <CardView card={CARD} faceDown backId={id} rectKey="fan:top:0" rects={owned('fan:top:0', backAt(437, 300))} />
+        <CardView card={CARD} faceDown backId={id} rectKey="deal:0" rects={owned('deal:0', backAt(437, 300))} />
       </Table>
     );
     const glint = screen.getByTestId('card-foil-glint', opts);
@@ -73,7 +73,7 @@ describe('the foil glint', () => {
   it('costs a back no more host views than its sprite, band and each fade step with its sprite need', async () => {
     await render(
       <Table light={makeMutable(lightAt(437, 140))}>
-        <CardView card={CARD} faceDown rectKey="fan:top:0" rects={owned('fan:top:0', backAt(437, 300))} />
+        <CardView card={CARD} faceDown rectKey="deal:0" rects={owned('deal:0', backAt(437, 300))} />
       </Table>
     );
     const glint = screen.getByTestId('card-foil-glint', opts);
@@ -95,8 +95,8 @@ describe('the foil glint', () => {
     const light = makeMutable(lightAt(437, 140));
     await render(
       <Table light={light}>
-        <CardView card={CARD} faceDown rectKey="fan:top:0" rects={owned('fan:top:0', backAt(437, 40))} />
-        <CardView card={CARD} faceDown rectKey="fan:left:0" rects={owned('fan:left:0', backAt(120, 200, 90))} />
+        <CardView card={CARD} faceDown rectKey="deal:0" rects={owned('deal:0', backAt(437, 40))} />
+        <CardView card={CARD} faceDown rectKey="deal:1" rects={owned('deal:1', backAt(120, 200, 90))} />
       </Table>
     );
     const bandPoses = () => screen.getAllByTestId('card-foil-band', opts).map((n) => JSON.stringify(pose(n)));

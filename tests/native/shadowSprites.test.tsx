@@ -65,7 +65,40 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+const at = { x: 0, y: 0 };
+const feltAt = (s: number) => ({ sx: 1, sy: 1, s, kickAt: at, shakeAt: at });
+const tableOf = (rects: CardTable['rects'], s = 1) =>
+  ({ rects, felt: feltAt(s), motion: makeMutable(TABLE_AT_REST), pile: at, hand: { x: 437, y: 0 }, seats: {} }) as unknown as CardTable;
+
 describe('the felt card shadows and glow', () => {
+  it('redraw nothing for a hand moving off the felt while another card glows, and redraw the glow when it changes', async () => {
+    const aloft = (x: number) => rect({ x, y: 60, w: 40, h: 56, back: true, shadow: { x: 0, y: 0, w: 0, h: 0, rot: 0 } });
+    const rects = makeMutable<CardRects>({ 'hand:a': rect({ y: 330, glow: 1 }), 'fan:top:0': aloft(400) });
+    const lamp = makeMutable(restingLamp(TABLE_CENTRE));
+    const now = steppedLamp(lamp).now;
+    const felt = (s: number) => <FeltCanvas lamp={lamp} now={now} sx={1} sy={1} stops={FeltGradient} cards={tableOf(rects, s)} />;
+    const drawnOver = async (change: () => unknown, ms = 64) => {
+      mockSkia.felt.length = 0;
+      await change();
+      await frames(ms);
+      const drawn = mockSkia.felt.filter(({ op }) => op === 'drawAtlas');
+      return { all: drawn.length, glow: drawn.filter(({ args }) => args[5]).length };
+    };
+    const view = await render(felt(1));
+    expect((await drawnOver(() => {})).glow).toBeGreaterThan(0);
+
+    let beat = 0;
+    const moved = await drawnOver(() => frames(160, () => void (rects.value = { ...rects.value, 'fan:top:0': aloft(400 + ++beat) })));
+    expect(beat).toBeGreaterThan(0);
+    expect(moved.all).toBe(0);
+
+    for (const change of [{ glow: 0.5 }, { glow: 1, x: 210 }]) {
+      expect((await drawnOver(() => void (rects.value = { ...rects.value, 'hand:a': rect({ y: 330, ...change }) }))).glow).toBe(1);
+    }
+    expect((await drawnOver(() => view.rerender(felt(2)))).glow).toBe(1);
+    await view.unmount();
+  });
+
   it('blur nothing while cards move, and draw each pass in one Atlas call over all its cards', async () => {
     const cards: CardRects = {
       'pile:a': rect({ glow: 1 }),
@@ -76,10 +109,8 @@ describe('the felt card shadows and glow', () => {
       'fan:top:1': rect({ x: 420, y: 60, w: 40, h: 56, back: true }),
     };
     const rects = makeMutable<CardRects>(cards);
-    const at = { x: 0, y: 0 };
-    const table = { rects, felt: { sx: 1, sy: 1, s: 1, kickAt: at, shakeAt: at }, motion: makeMutable(TABLE_AT_REST), pile: at, hand: { x: 437, y: 0 }, seats: {} } as unknown as CardTable;
     const lamp = makeMutable(restingLamp(TABLE_CENTRE));
-    const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
+    const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={tableOf(rects)} />);
     await frames(48);
 
     const blursAtRest = mockSkia.blurs;

@@ -4,11 +4,11 @@ import { TableText } from "./TableText";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./notices/seatMarks";
 import { mockupPx, NOTICE_FACES, seatBadgeH, type SeatBadge } from "./noticeModel";
 import {
-  FAN_DRAWN_CARDS,
   drawnDisc,
-  seatGap,
   seatLabelH,
   seatBadgeSlot,
+  SEAT_COUNT,
+  seatCountRise,
   seatNameRise,
   SEAT_LABEL_ALIGN,
   seatAnchor,
@@ -18,10 +18,8 @@ import {
   OPP_LABEL_MAX_W,
   type OpponentSide,
 } from "@/components/seatLayout";
-import { FAN_LEAN_DEG, FAN_PERSPECTIVE, FAN_TURN, fanCounts, fanPoint, seatFanArc, seatLabelRise } from "@/components/fanGeometry";
-import { fanBacks } from "./cardRects";
-import { FanGlossSlot } from "./FanGlossSlot";
-import { useCardTable, useStaticCardRects, type OwnedRects } from "./useCardRects";
+import { seatLabelRise } from "@/components/fanGeometry";
+import { HeldHand } from "./heldHand";
 import { passedSeats } from "@/components/passes";
 import { handCountOf } from "@/shared/protocol";
 import Animated, {
@@ -43,9 +41,7 @@ import type { CountdownClock } from "./countdown";
 import type { RingFlash } from "./ExchangeLegs";
 import Svg, { Path } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
-import { CardView } from "@/components/CardView";
-import type { ArcCard } from "@/components/tableArc";
-import { BACK_SCALE, tableFontSize } from "@/components/cardFaceModel";
+import { tableFontSize } from "@/components/cardFaceModel";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { Colors, Font, LastCard, makeShadow, Motion, motionMs, Spacing, TEAM_RING, TeamColor, Tracking, withAlpha, type Team } from "@/lib/theme";
@@ -93,113 +89,6 @@ export function usePassedSeats(
     [currentTurnIndex, lastPlayedBy, lastPlayedCombination, players]
   );
 }
-
-// ─── CardFan ──────────────────────────────────────────────────────────────────
-//
-// Three opponents around a table, each seat the same construction rotated a
-// quarter turn. The arc opens toward its own player — a bowl, not a dome — by
-// flipping its own offsets; the container is never rotated for it, because the
-// arc deliberately overflows its box and rotating the box would leave half of
-// it empty and open a phantom gap between the avatar and the cards.
-
-function FanBack({ id, rects, tracked, at, boxW, backScale, zIndex }: {
-  id: string;
-  rects: OwnedRects;
-  tracked: boolean;
-  at: ArcCard;
-  boxW: number;
-  backScale: number;
-  zIndex: number;
-}) {
-  return (
-    <View
-      testID="seat-back"
-      nativeID={`card-${id}`}
-      style={{
-        position: "absolute",
-        zIndex,
-        transform: [{ translateX: boxW / 2 + at.x }, { translateY: at.y }, { rotate: `${at.rot}deg` }],
-      }}
-    >
-      <CardView
-        card={{ id: "bk", suit: null, rank: "3", isJoker: false }}
-        faceDown
-        scale={backScale}
-        rectKey={id}
-        rects={rects}
-        tracked={tracked}
-      />
-    </View>
-  );
-}
-
-const CardFan = memo(function CardFan({
-  count: seated,
-  side,
-  scale = 1,
-}: {
-  /** The seat's count; the thrown cards left it at the throw (ADR-0008). */
-  count: number;
-  side: OpponentSide;
-  /** The table's own scale — the fan draws its backs at `scale * BACK_SCALE`. */
-  scale?: number;
-}) {
-  const count = fanCounts(seated, FAN_DRAWN_CARDS[side]);
-  const table = useCardTable();
-  const drawn = useMemo(
-    () =>
-      table && count > 0
-        ? fanBacks(fanPoint({ dx: table.seats[side].x, dy: table.seats[side].y }, side, scale, count), {
-            side,
-            count,
-            backScale: scale * BACK_SCALE,
-            leanDeg: FAN_LEAN_DEG,
-            perspective: FAN_PERSPECTIVE,
-          })
-        : [],
-    [table, side, count, scale]
-  );
-  const fanRects = useStaticCardRects(table, `fan:${side}:`, drawn);
-  // Until the fan's gloss is drawn, and while the lamp glides, kicks or dims, each back draws its own.
-  const [covered, setCovered] = useState(false);
-  const ids = useMemo(() => Array.from({ length: count }, (_, i) => `fan:${side}:${i}`), [count, side]);
-  if (count === 0) return null;
-
-  const backScale = scale * BACK_SCALE;
-  // A fan is never width-budgeted: the seat's own column bounds it, and it is the rise that binds.
-  const full = seatFanArc(count, backScale);
-  const bounds = full.bounds;
-
-  // The wrapper is what the cards occupy once turned, so the seat's own row or
-  // column reserves exactly that and the ring-to-fan gap is one number on all
-  // three seats.
-  const turn = FAN_TURN[side];
-  const wrapW = turn === 0 ? bounds.w : bounds.h;
-  const wrapH = turn === 0 ? bounds.h : bounds.w;
-
-  const tilt = {
-    position: "absolute" as const,
-    width: full.box.w,
-    height: full.box.h,
-    left: wrapW / 2 - bounds.cx,
-    top: wrapH / 2 - bounds.cy,
-    transformOrigin: [bounds.cx, bounds.cy, 0],
-    transform: [{ perspective: FAN_PERSPECTIVE * backScale }, { rotate: `${turn}deg` }, { rotateX: `${FAN_LEAN_DEG}deg` }],
-  };
-
-  return (
-    <View style={{ width: wrapW, height: wrapH }}>
-      <View style={tilt as never}>
-        {full.cards.map((card, i) => (
-          <FanBack key={i} id={`fan:${side}:${i}`} rects={fanRects} tracked={covered} at={card} boxW={full.box.w} backScale={backScale} zIndex={i} />
-        ))}
-      </View>
-      {table ? (
-        <FanGlossSlot tracks={table.tracks} felt={table.felt} drawn={drawn} cards={full.cards} box={full.box} backScale={backScale} tilt={tilt as never} onCover={setCovered} rects={fanRects} ids={ids} />
-      ) : null}
-    </View>
-  );
-}, (a, b) => a.side === b.side && a.scale === b.scale && fanCounts(a.count, FAN_DRAWN_CARDS[a.side]) === fanCounts(b.count, FAN_DRAWN_CARDS[b.side]));
 
 /**
  * The seat's place if it emptied its hand. The round's end also places the
@@ -473,7 +362,7 @@ function SeatRing({
   const { t } = useTranslation();
   const size = drawnDisc(scale);
   const lastCard = finishPos === undefined && held === 1;
-  const badge = SEAT_BADGE * (lastCard ? LAST_CARD_BADGE : 1) * scale;
+  const badge = SEAT_COUNT * (lastCard ? LAST_CARD_BADGE : 1) * scale;
   const metal = finishPos === undefined ? null : placementMetal(finishPos, seats);
   const showCount = !metal && (finishPos !== undefined || (!focusMode && cardCount > 0));
   const outer = side === "left" ? { left: -badge / 2 } : { right: -badge / 2 };
@@ -556,7 +445,7 @@ function SeatRing({
             seatStyles.countBubble,
             finishPos !== undefined && seatStyles.countBubbleFinished,
             lastCard && seatStyles.countBubbleLast,
-            { minWidth: badge, height: badge, borderRadius: badge / 2, bottom: -badge / 2 },
+            { minWidth: badge, height: badge, borderRadius: badge / 2, bottom: seatCountRise(side, scale, badge) },
             outer,
             lastCard && makeShadow(LastCard.glow, 0, 0, LAST_CARD_GLOW.opacity, mockupPx(LAST_CARD_GLOW.blur, scale) * LAST_CARD_BADGE, 0),
           ]}
@@ -644,7 +533,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   vacated?: boolean;
   /** The seat's own disconnect countdown, for the whole grace. */
   reconnecting?: { seconds: number; resetKey: string };
-  /** The table's own scale — the seat's fan draws its backs at `scale * BACK_SCALE`. */
+  /** The table's own scale. */
   scale?: number;
   /** The turn window, given to the seat on the clock only, which sweeps its own rim. */
   countdown?: SeatCountdown;
@@ -670,7 +559,6 @@ export const OpponentSeat = memo(function OpponentSeat({
         top
           ? [seatStyles.topOppSlot, { paddingTop: seatLabelH(scale) }]
           : [seatStyles.sideOppSlot, place === "left" ? seatStyles.sideLeft : seatStyles.sideRight],
-        { gap: seatGap(scale) },
         !!reconnecting && seatStyles.seatDim,
       ]}
     >
@@ -693,8 +581,8 @@ export const OpponentSeat = memo(function OpponentSeat({
         mark={mark}
         ending={ending}
         seats={seats}
+        hand={wentOut === undefined && displayed > 0 ? displayed : 0}
       />
-      {wentOut === undefined && displayed > 0 && <CardFan count={displayed} side={place} scale={scale} />}
     </View>
   );
 });
@@ -727,9 +615,12 @@ function SeatWho({
   mark,
   ending,
   seats,
+  hand,
 }: {
   ending?: SharedValue<number>;
   seats: number;
+  /** The backs the seat's hand draws, from the ring's centre. */
+  hand: number;
   name: string;
   team?: Team;
   isActive: boolean;
@@ -763,6 +654,7 @@ function SeatWho({
   const slot = seatBadgeSlot(place, scale, nameInset, badgeH, rise, badgeRoom);
   return (
     <View style={seatStyles.who}>
+      {hand > 0 && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
       {!focusMode && (
         <View style={[seatStyles.whoLabel, { width: labelW, left: labelLeft, bottom: disc + seatNameRise(place, scale, badgeH, rise), alignItems: SEAT_LABEL_ALIGN[anchor] }]} pointerEvents="none">
           <TableText
@@ -815,8 +707,7 @@ function SeatWho({
 
 /** How far a seat recedes while its player is reconnecting. */
 const SEAT_DIM_OPACITY = 0.62;
-/** The count badge's own diameter, and the digit inside it, at scale 1. */
-const SEAT_BADGE = 18;
+/** The digit inside the count badge, at scale 1. */
 const SEAT_BADGE_FS = 11;
 const LAST_CARD_BADGE = 1.25;
 /** `.badge.last`'s glow in mockup px, before the badge's own growth. */
@@ -841,10 +732,6 @@ const SEAT_DISC_FILL = [Colors.seatDisc, Colors.seatDiscDeep] as const;
 const TEAM_RING_INSET = 2.5;
 
 const seatStyles = StyleSheet.create({
-  // The fan sits between the player and the table, never above them: the top
-  // seat stacks avatar-then-fan down the screen, and each side seat is the
-  // same construction turned a quarter. The gap is one number for all three,
-  // and it rides the table's scale, so it is passed in rather than set here.
   topOppSlot: {
     alignItems: "center",
     justifyContent: "flex-start",

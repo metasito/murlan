@@ -7,16 +7,15 @@ import type { CardBackId } from "@/lib/cosmetics";
 import { bandBox, foilGlint } from "./cardGloss";
 import { GLINT_STEPS, stepOpacity } from "./glintSteps";
 import { GLINT_ART, type GlossProps } from "./LampGloss";
-import { useGlossLight, useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
+import { useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
 
 /**
  * A back's foil glint from its baked sprite (`GLINT_ART`): the sprite is the glint already screened over the back
- * through its foil, so drawn plainly at an opacity it is that blend, with no mask view and no blend mode. A back
- * in a fan has its glint drawn by the fan (`FanGlossSlot`).
+ * through its foil, so drawn plainly at an opacity it is that blend, with no mask view and no blend mode.
  */
 export function FoilGlint({ backKey, ...props }: GlossProps & { backKey: CardBackId }) {
   const table = useCardTable();
-  if (!table || !props.rectKey || !props.rects || props.tracked) return null;
+  if (!table || !props.rectKey || !props.rects) return null;
   return (
     <View testID="card-foil-glint" pointerEvents="none" style={StyleSheet.absoluteFill} {...a11yHidden()}>
       <Glint table={table} rectKey={props.rectKey} rects={props.rects} width={props.width} height={props.height} art={GLINT_ART[backKey]()} />
@@ -25,7 +24,7 @@ export function FoilGlint({ backKey, ...props }: GlossProps & { backKey: CardBac
 }
 
 function Glint({ table, rectKey, rects, width, height, art }: { table: CardTable; rectKey: string; rects: OwnedRects; width: number; height: number; art: number }) {
-  const light = useGlossLight(table, rectKey);
+  const light = table.glossLight;
   const s = table.felt.s;
   const band = bandBox(width, height, CardGloss.foil.width);
   const bandW = band.w;

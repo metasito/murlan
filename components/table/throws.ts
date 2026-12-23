@@ -8,8 +8,15 @@ import { handCountOf } from "../../shared/protocol.ts";
 import { fanPoint } from "../fanGeometry.ts";
 import type { CardFrom } from "../flightPose.ts";
 import { FAN_CARD_SCALE } from "../impact.ts";
-import { seatDirection, type FlyDirection } from "../seatLayout.ts";
+import { seatDirection, type FlyDirection, type OpponentSide } from "../seatLayout.ts";
 import { ownSlotFrom, type Point, type Seating, type TableLayout } from "../tableLayout.ts";
+import type { HandPoses } from "./useCardRects";
+
+/** Where a card leaves or joins a seat's hand, from the pile. */
+export function fanCard(dir: OpponentSide, seat: number, layout: TableLayout, { players }: Seating, poses?: HandPoses): CardFrom {
+  const player = players[seat];
+  return { ...fanPoint(layout.seatPoint(dir), dir, layout.scale, player ? handCountOf(player) : 0, poses?.get(dir)?.()), scale: FAN_CARD_SCALE };
+}
 
 interface ThrownPlay {
   dir: FlyDirection;
@@ -28,20 +35,16 @@ export function readThrownPlay(
   play: { combo: Combination; playedBy: number },
   layout: TableLayout,
   seating: Seating,
-  handOrigins?: ReadonlyMap<string, CardFrom>
+  handOrigins?: ReadonlyMap<string, CardFrom>,
+  poses?: HandPoses
 ): ThrownPlay {
   const { combo, playedBy } = play;
   const { players } = seating;
   const dir = seatDirection(playedBy, seating.viewerSeat, players.length);
-  const origin = layout.seatPoint(dir);
   const thrower = players[playedBy];
-  let from: CardFrom[];
-  if (dir === "bottom") {
-    from = combo.cards.map((card) => ownSlotFrom(origin, handOrigins?.get(card.id)));
-  } else {
-    const fan = fanPoint(origin, dir, layout.scale, thrower ? handCountOf(thrower) : 0);
-    from = combo.cards.map(() => ({ ...fan, scale: FAN_CARD_SCALE }));
-  }
+  const from = combo.cards.map((card) =>
+    dir === "bottom" ? ownSlotFrom(layout.seatPoint(dir), handOrigins?.get(card.id)) : fanCard(dir, playedBy, layout, seating, poses)
+  );
   return {
     dir,
     cards: combo.cards,

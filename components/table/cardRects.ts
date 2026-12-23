@@ -3,8 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { FAN_TURN, fanProjection } from "../fanGeometry.ts";
-import type { OpponentSide } from "../seatLayout.ts";
+import { stretched, type HandStretch, type HeldFan } from "../fanGeometry.ts";
 
 /**
  * `x`/`y`: the centre in the felt's design space (874 × 402), window point / `Felt.sx` and `/ Felt.sy`.
@@ -37,7 +36,21 @@ export interface TableMotion { kx: number; ky: number; ks: number; shx: number; 
 export const TABLE_AT_REST: TableMotion = { kx: 0, ky: 0, ks: 1, shx: 0, shy: 0, shr: 0 };
 
 /** A card as laid out inside the shaken table, in window points: its centre, its box after every scale, its turn. */
-export interface DrawnCard { cx: number; cy: number; w: number; h: number; rot: number; back: boolean; lift: number; glow: number; seen?: number }
+export interface DrawnCard {
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+  rot: number;
+  back: boolean;
+  lift: number;
+  glow: number;
+  seen?: number;
+  /** Held off the felt, so it throws no contact shadow. */
+  aloft?: boolean;
+}
+
+const NO_SHADOW = { x: 0, y: 0, w: 0, h: 0, rot: 0 };
 
 function turned(x: number, y: number, deg: number): Point {
   "worklet";
@@ -66,6 +79,7 @@ export function designRect(d: DrawnCard, felt: Felt, m: TableMotion): CardRect {
     lift: unit(d.lift),
     glow: unit(d.glow),
     seen: unit(d.seen ?? 1),
+    ...(d.aloft && { shadow: NO_SHADOW }),
   };
 }
 
@@ -149,15 +163,25 @@ export function legCard(pile: Point, pose: { x: number; y: number; rot: number; 
 }
 
 /**
- * A seat's fan of backs, each turned in the fan's box and the box leaned back under its perspective
- * (`CardFan`, seats.tsx): the centre is projected exactly, the size foreshortened at it.
+ * A seat's hand of backs as the felt's shadow pass sees them (`HeldHand`), each from its four corners
+ * about the hand's `grip`, drawn where `stretch` puts them: the middle of them, and the span and turn between its opposite edges' middles.
  */
-export function fanBacks(centre: Point, fan: { side: OpponentSide; count: number; backScale: number; leanDeg: number; perspective: number }): DrawnCard[] {
-  const { w, h, lean, cards, project } = fanProjection(fan.side, fan.count, fan.backScale, fan.leanDeg, fan.perspective);
-  return cards.map((at) => {
-    const on = project(at.x, at.y);
-    const r = (at.rot * Math.PI) / 180;
-    const leaned = (Math.atan2(Math.sin(r) * Math.cos(lean), Math.cos(r)) * 180) / Math.PI;
-    return { cx: centre.x + on.x, cy: centre.y + on.y, w: w * on.f, h: h * Math.cos(lean) * on.f, rot: FAN_TURN[fan.side] + leaned, back: true, lift: 0, glow: 0 };
+export function fanBacks(grip: Point, backs: readonly Pick<HeldFan["backs"][number], "corners">[], stretch: HandStretch, aloft = false): DrawnCard[] {
+  "worklet";
+  return backs.map(({ corners }) => {
+    const [a, b, c, d] = corners.map((corner) => stretched(corner, stretch));
+    const mid = (p: [number, number], q: [number, number]) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const [left, right, top, bottom] = [mid(a, d), mid(b, c), mid(a, b), mid(d, c)];
+    return {
+      cx: grip.x + (a[0] + b[0] + c[0] + d[0]) / 4,
+      cy: grip.y + (a[1] + b[1] + c[1] + d[1]) / 4,
+      w: Math.hypot(right[0] - left[0], right[1] - left[1]),
+      h: Math.hypot(bottom[0] - top[0], bottom[1] - top[1]),
+      rot: (Math.atan2(right[1] - left[1], right[0] - left[0]) * 180) / Math.PI,
+      back: true,
+      lift: 0,
+      glow: 0,
+      aloft,
+    };
   });
 }

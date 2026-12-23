@@ -4,7 +4,7 @@ import { test, expect } from "./fixtures";
 import { openCaptureState } from "./helpers/offlineSeed";
 import { PHONES } from "./helpers/phones";
 import { CAPTURE_VIEWER_SEAT, SEAT_COUNT_STATES, captureGameState, type CaptureState } from "../../lib/captureStates";
-import { FAN_DRAWN_CARDS, seatDirection, type OpponentSide } from "../../components/seatLayout";
+import { seatDirection, type OpponentSide } from "../../components/seatLayout";
 
 const TOLERANCE_PT = 0.5;
 const SEATS: readonly (readonly [OpponentSide, string])[] = [
@@ -23,7 +23,7 @@ function seeded(state: CaptureState): Record<OpponentSide, { backs: number; out:
     const dir = seatDirection(seat, CAPTURE_VIEWER_SEAT, game.players.length);
     if (dir === "bottom") return;
     const done = p.finishPosition !== undefined && p.hand.length === 0;
-    out[dir] = { backs: done ? 0 : Math.min(p.hand.length, FAN_DRAWN_CARDS[dir]), out: done };
+    out[dir] = { backs: done ? 0 : p.hand.length, out: done };
   });
   return out;
 }

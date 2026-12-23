@@ -51,7 +51,7 @@ import type { GlossTracks } from "./glossTrackStore";
 import { useGreyLayer } from "./greyLayer";
 import { CLOTH_SKSL, clothUniforms, flareShare, HAND_CLOTH_SKSL, HAND_LIT_SKSL, LIT_SKSL, opaquePlane, REST_SKSL, settledDraws, WEAVE_PLANES, WEAVE_SKSL, weaveUniforms, type ClothUniforms } from "./feltShader";
 import { levelShade, paintRail, RAIL_BAND, RAIL_LIGHT, ringRect, ROOM } from "./rail";
-import { cardOutline, glowOutlines, inFlight, inPath, shadowCardId, shadowFall, shadowKind, shadowRect, shadowShape, shadowPaint, shadowTransform, type ShadowPath } from "./cardShadows";
+import { cardOutline, glowOutlines, glowShape, inFlight, inPath, shadowCardId, shadowFall, shadowKind, shadowRect, shadowShape, shadowPaint, shadowTransform, type ShadowPath } from "./cardShadows";
 import { cellSize, EMPTY_SHELF, pack, placeSprite, spriteDensity, type Cell, type CellSize, type Placed, type Shelf } from "./shadowSprites";
 import type { CardRects } from "./cardRects";
 import type { CardTable } from "./useCardRects";
@@ -255,11 +255,12 @@ function drawSprites(canvas: SkCanvas, sheet: SpriteSheet, wanted: readonly Want
   canvas.drawAtlas(sheet.image, sprites, transforms, paint, BlendMode.Modulate, colors, LINEAR);
 }
 
-/** Each moves on when the outline of a card in its paths does, and not when only its lift or glow does. */
-function useShadowShapes(contacts: readonly ShadowPath[], rects: SharedValue<CardRects>): { cast: SharedValue<number>; contact: SharedValue<number> } {
+/** Each moves on when what its pass draws does: a shadow with the outline of a card in its paths, not with a lift or a glow; the glow with a glowing card's outline or strength. */
+function usePassShapes(contacts: readonly ShadowPath[], rects: SharedValue<CardRects>): Record<"cast" | "contact" | "glow", SharedValue<number>> {
   const cast = useSharedValue(0);
   const contact = useSharedValue(0);
-  const last = useSharedValue({ cast: "", contact: "" });
+  const glow = useSharedValue(0);
+  const last = useSharedValue({ cast: "", contact: "", glow: "" });
   useAnimatedReaction(
     () => rects.value,
     (all) => {
@@ -270,13 +271,14 @@ function useShadowShapes(contacts: readonly ShadowPath[], rects: SharedValue<Car
         if (inPath("cast", kind)) castKeys.push(key);
         if (contacts.some((path) => inPath(path, kind))) contactKeys.push(key);
       }
-      const shapes = { cast: shadowShape(all, castKeys), contact: shadowShape(all, contactKeys) };
+      const shapes = { cast: shadowShape(all, castKeys), contact: shadowShape(all, contactKeys), glow: glowShape(all) };
       if (shapes.cast !== last.value.cast) cast.value += 1;
       if (shapes.contact !== last.value.contact) contact.value += 1;
+      if (shapes.glow !== last.value.glow) glow.value += 1;
       last.value = shapes;
     }
   );
-  return { cast, contact };
+  return { cast, contact, glow };
 }
 
 const CAST: readonly ShadowPath[] = ["cast"];
@@ -354,7 +356,7 @@ function glowWants(inks: readonly Ink[], all: CardRects, felt: CardTable["felt"]
   return { wanted, colors };
 }
 
-function useGlow(rects: SharedValue<CardRects>, felt: CardTable["felt"], midX: number, dpr: number): SharedValue<SkPicture> {
+function useGlow(shape: SharedValue<number>, rects: SharedValue<CardRects>, felt: CardTable["felt"], midX: number, dpr: number): SharedValue<SkPicture> {
   const { recorder, plain, empty } = useRecorder();
   const drawn = useSharedValue<SkPicture>(empty);
   const sheet = useSharedValue<SpriteSheet>(NO_SHEET);
@@ -363,8 +365,9 @@ function useGlow(rects: SharedValue<CardRects>, felt: CardTable["felt"], midX: n
   const lit = useSharedValue(false);
   const e2e = E2E_FAST;
   useAnimatedReaction(
-    () => rects.value,
-    (all) => {
+    () => shape.value,
+    () => {
+      const all = rects.value;
       const any = Object.keys(all).some((k) => all[k].glow > 0);
       if (!any && !lit.value) return;
       lit.value = any;
@@ -385,7 +388,7 @@ function useGlow(rects: SharedValue<CardRects>, felt: CardTable["felt"], midX: n
       if (last.picture !== empty) last.picture.dispose();
       dropSheet(last.sheet, sheet.value);
     },
-    webDeps([recorder, plain, inks, empty, felt, midX, dpr, sheet, e2e])
+    webDeps([recorder, plain, inks, rects, empty, felt, midX, dpr, sheet, e2e])
   );
   useEffect(() => () => freePass({ recorder, plain, empty }, drawn, sheet), [recorder, plain, empty, drawn, sheet]);
   return drawn;
@@ -694,10 +697,10 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
 
   const { rects, felt } = cards;
   const contactPaths = useMemo(() => cardContacts().felt, []);
-  const shapes = useShadowShapes(contactPaths, rects);
+  const shapes = usePassShapes(contactPaths, rects);
   const cast = useShadowPicture(CAST, shapes.cast, rects, felt, cards.hand.x, dpr);
   const contacts = useShadowPicture(contactPaths, shapes.contact, rects, felt, cards.hand.x, dpr);
-  const glow = useGlow(rects, felt, cards.hand.x, dpr);
+  const glow = useGlow(shapes.glow, rects, felt, cards.hand.x, dpr);
   const pile = { x: cards.pile.x / sx, y: cards.pile.y / sy };
   const fall = useDerivedValue(() => shadowTransform(shadowFall("cast", pile, { x: view.value.lx, y: view.value.ly }), felt));
   const contact = shadowTransform(shadowFall("fan", pile, pile), felt);

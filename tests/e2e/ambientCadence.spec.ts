@@ -11,7 +11,7 @@ const VIEWPORT = { width: 874, height: 402 };
 const RESTED = () => (window as unknown as { murlanTrace: { frames: { lamp?: { rested: boolean } }[] } }).murlanTrace.frames.at(-1)?.lamp?.rested === true;
 /** The moth's anchors, present while a flight plays: nothing else in the air is an unnamed child of a child. */
 const MOTH = '[data-testid="air"] > div > div:not([data-testid])';
-/** The floor on frames drawn of frames begun, at 60 Hz with the recorder's own frame callback stopped (it would draw them all): without holds every one draws (1.00). Held at the 0.25 pt band, end B changes about 44 times a second and the motes 30, so about nine in ten draw (0.89 measured). 0.95 sits between the two and is only a backstop with that margin; the guard that catches one track losing its hold is the per-track test, which reads end B, every gloss track and every mote. */
+/** The floor on frames drawn of frames begun, at 60 Hz with the recorder's own frame callback stopped (it would draw them all): without holds every one draws (1.00). Held at the 0.25 pt band, end B changes about 44 times a second and the motes 30, so about nine in ten draw (0.89 measured). 0.95 sits between the two and is only a backstop with that margin; the guard that catches one track losing its hold is the per-track test, which reads end B and every mote. */
 const DRAWN_OF_BEGUN = 0.95;
 /** A whole swing of the lamp (6.3 to 9 s, 7.3 at the middle): end B changes on every frame as the lamp passes the centre and hardly at all at the turn, so a shorter window reads the phase it lands on. */
 const SWING_MS = 7_500;
@@ -65,15 +65,13 @@ test("every ambient animation runs on the compositor", async ({ page, baseURL })
   expect(seen.failed, `animations Chrome kept off the compositor: ${JSON.stringify(seen.failed)}`).toEqual([]);
 });
 
-test("end B, the gloss and the motes hold their value between steps", async ({ page, baseURL }) => {
+test("end B and the motes hold their value between steps", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await restedTable(page, baseURL!);
 
   const endB = await tables(page, '[data-testid="felt-end-b"]', true);
   expect(endB, "end B's track").toHaveLength(1);
-  const glosses = await tables(page, '[data-testid="card-gloss"] *');
-  expect(glosses.length, "gloss tracks").toBeGreaterThanOrEqual(3);
-  for (const track of [...endB, ...glosses]) {
+  for (const track of endB) {
     expect(track.steps, "steps a track holds").toBeGreaterThan(100);
     expect({ ...track, steps: 0 }, "a track of two keyframes whose table never slopes").toEqual({ keyframes: 2, steps: 0, slopes: 0, unplaced: 0 });
   }

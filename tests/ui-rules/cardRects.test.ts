@@ -16,9 +16,7 @@ import {
   type CardRect,
   type DrawnCard,
 } from "../../components/table/cardRects.ts";
-import { seatFanArc } from "../../components/fanGeometry.ts";
-import { CARD_BACK_H, CARD_BACK_W } from "../../components/cardFaceModel.ts";
-import { FAN_DRAWN_CARDS } from "../../components/seatLayout.ts";
+import { cardOutline, shadowRect, shadowShape } from "../../components/table/cardShadows.ts";
 
 const FELT = { sx: 2, sy: 0.5, s: 1.25, kickAt: { x: 500, y: 200 }, shakeAt: { x: 480, y: 190 } };
 const PILE = { x: 400, y: 200 };
@@ -109,42 +107,24 @@ test("the hand clamps its pan in one place: the row's shift, every card's rectan
   assert.equal(src.match(/panShown\((panNow|pan\.value|heldPlace\.pan\.value|pan\.get\(\))/g)?.length, 5);
 });
 
-/** The box a turned card covers, the way `arcBounds` measures one. */
-function extent(cards: DrawnCard[]) {
-  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
-  for (const c of cards) {
-    const rad = (c.rot * Math.PI) / 180;
-    const hx = (c.w * Math.abs(Math.cos(rad)) + c.h * Math.abs(Math.sin(rad))) / 2;
-    const hy = (c.w * Math.abs(Math.sin(rad)) + c.h * Math.abs(Math.cos(rad))) / 2;
-    [x0, x1, y0, y1] = [Math.min(x0, c.cx - hx), Math.max(x1, c.cx + hx), Math.min(y0, c.cy - hy), Math.max(y1, c.cy + hy)];
-  }
-  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
-}
-
-test("an unleaned fan covers exactly the box `CardFan` reserves for it, centred on its point", () => {
-  const backScale = 0.9;
-  const flat = { count: 12, backScale, leanDeg: 0, perspective: 560 };
-  const { bounds } = seatFanArc(FAN_DRAWN_CARDS.top, backScale);
-  const top = fanBacks(PILE, { side: "top", ...flat });
-  assert.equal(top.length, FAN_DRAWN_CARDS.top, "drawn at the cap, never the count");
-  const e = extent(top);
-  close(e.cx, PILE.x, "cx");
-  close(e.cy, PILE.y, "cy");
-  close(e.w, bounds.w, "w");
-  close(e.h, bounds.h, "h");
-  const side = extent(fanBacks(PILE, { side: "left", ...flat, count: 3 }));
-  const three = seatFanArc(3, backScale).bounds;
-  close(side.w, three.h, "a side fan is turned a quarter");
-  close(side.h, three.w, "a side fan is turned a quarter");
+test("a held back's rect is the middle of its drawn corners, and the span between its opposite edges' middles", () => {
+  const back = { corners: [[-10, -20], [10, -20], [12, 0], [-12, 0]] as [number, number][] };
+  const [r] = fanBacks(PILE, [back], { sx: 1, sy: 1 });
+  close(r.cx, PILE.x, "cx");
+  close(r.cy, PILE.y - 10, "cy");
+  close(r.w, 22, "w");
+  close(r.h, 20, "h");
+  close(r.rot, 0, "rot");
 });
 
-test("a leaned fan foreshortens along the lean and shrinks what recedes", () => {
-  const fan = { side: "top" as const, count: 1, backScale: 1, perspective: 560 };
-  const [flat] = fanBacks(PILE, { ...fan, leanDeg: 0 });
-  const [leaned] = fanBacks(PILE, { ...fan, leanDeg: -17 });
-  close(flat.w, CARD_BACK_W(1), "flat w");
-  close(flat.h, CARD_BACK_H(1), "flat h");
-  close(leaned.h / leaned.w, (CARD_BACK_H(1) * Math.cos((17 * Math.PI) / 180)) / CARD_BACK_W(1), "leaned aspect");
+test("a hand in the air is published where it is drawn and touches the felt nowhere, so no frame of its beat redraws a shadow", () => {
+  const back = { corners: [[-10, -20], [10, -20], [12, 0], [-12, 0]] as [number, number][] };
+  const at = (open: number, aloft: boolean) => fanBacks(PILE, [back], { sx: open, sy: 1.1 }, aloft).map((c) => designRect(c, FELT, TABLE_AT_REST))[0]!;
+  const shape = (r: CardRect) => shadowShape({ "fan:top:0": r });
+  assert.notEqual(at(0.9, true).w, at(0.8, true).w);
+  assert.equal(shape(at(0.9, true)), shape(at(0.8, true)));
+  assert.equal(cardOutline(shadowRect(at(0.9, true)), FELT, 0), null);
+  assert.ok(cardOutline(shadowRect(at(1, false)), FELT, 0), "a hand at rest does");
 });
 
 test("a rect republishes when only its shadow pose moves, comes or goes", () => {

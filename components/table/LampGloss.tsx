@@ -1,5 +1,5 @@
 import React from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import { CardGloss, Layer, Scrim, withAlpha } from "@/lib/theme";
@@ -9,33 +9,29 @@ import { cardRadius } from "@/components/cardFaceModel";
 import { bandBox, cardGloss, glossSpot } from "./cardGloss";
 import { scopeOf, type CardScope } from "./cardRects";
 import { levelShade } from "./rail";
-import { useGlossLight, useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
+import { useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
 
 export const GLOSS_SPOT_ART = () => require("../../assets/images/cards/gloss_spot.webp") as number;
 
 const STREAK = [withAlpha(CardGloss.streak.color, 0), CardGloss.streak.color, withAlpha(CardGloss.streak.color, 0)] as const;
 
 export interface GlossProps {
-  /** The card's key in its publisher's own rects (`useCardRect`, `useStaticCardRects`); either missing draws nothing, as off the table. */
+  /** The card's key in its publisher's own rects (`useCardRect`); either missing draws nothing, as off the table. */
   rectKey: string | undefined;
   rects: OwnedRects | undefined;
   width: number;
   height: number;
-  /** The fan it is in lights this back as one (`FanGlossSlot`). */
-  tracked?: boolean;
 }
 
 /** The lamp's spot and streak on one card, read from its own rect and the lamp on the UI thread: the card never re-renders for it. */
-export function LampGloss({ rectKey, rects, width, height, tracked }: GlossProps) {
+export function LampGloss({ rectKey, rects, width, height }: GlossProps) {
   const table = useCardTable();
   if (!table || !rectKey || !rects) return null;
-  if (tracked) return null;
   return <Lit table={table} rectKey={rectKey} rects={rects} width={width} height={height} />;
 }
 
 function Lit({ table, rectKey, rects, width, height }: GlossProps & { table: CardTable; rectKey: string; rects: OwnedRects }) {
-  const { felt } = table;
-  const light = useGlossLight(table, rectKey);
+  const { felt, glossLight: light } = table;
   const s = felt.s;
   const radius = CardGloss.spot.radius * s;
   const { w: bandW, h: bandH } = bandBox(width, height, CardGloss.streak.width);
@@ -85,30 +81,30 @@ export const GLINT_ART: Record<CardBackId, () => number> = {
   inchiostro: () => require("../../assets/images/cards/glint_inchiostro.webp") as number,
 };
 
-const LIT_SCOPES: readonly CardScope[] = ["hand", "fan", "pile"];
+const LIT_SCOPES: readonly CardScope[] = ["hand", "pile"];
 
-/** The lamp's level over a hand, fan or pile card, a play still flying to the pile included; a deal or exchange flight (`deal`, `leg`) stays bright, as the mockup's `#fly` above its `#shade`. */
-export function LevelShade({ rectKey, rects, width, height, tracked }: GlossProps) {
+/** The lamp's level over a hand or pile card, a play still flying to the pile included; a deal or exchange flight (`deal`, `leg`) stays bright, as the mockup's `#fly` above its `#shade`. */
+export function LevelShade({ rectKey, rects, width, height }: GlossProps) {
   const table = useCardTable();
   if (!table || !rectKey || !rects || !LIT_SCOPES.includes(scopeOf(rectKey))) return null;
-  // Native's fan draws its backs' shade with their gloss (`FanGlossSlot`); web's leaves it to them.
-  if (tracked && Platform.OS !== "web") return null;
   return <Shade level={table.shadeLevel} width={width} height={height} />;
 }
 
 function Shade({ level, width, height }: { level: SharedValue<number>; width: number; height: number }) {
-  const style = useAnimatedStyle(() => {
-    const opacity = levelShade(level.value);
+  return <ShadeBox dim={useLevelShade(level)} width={width} height={height} />;
+}
+
+/** The lamp's level as black over a card: one style serves every card shaded alike. */
+export function useLevelShade(level: SharedValue<number> | undefined) {
+  return useAnimatedStyle(() => {
+    const opacity = levelShade(level?.value ?? 1);
     return { opacity, display: opacity > 0 ? "flex" : "none" };
   });
-  return (
-    <Animated.View
-      testID="card-level-shade"
-      pointerEvents="none"
-      style={[styles.shade, { width, height, borderRadius: cardRadius(width) }, style]}
-      {...a11yHidden()}
-    />
-  );
+}
+export type ShadeStyle = ReturnType<typeof useLevelShade>;
+
+export function ShadeBox({ dim, width, height }: { dim: ShadeStyle; width: number; height: number }) {
+  return <Animated.View testID="card-level-shade" pointerEvents="none" style={[styles.shade, { width, height, borderRadius: cardRadius(width) }, dim]} {...a11yHidden()} />;
 }
 
 const styles = StyleSheet.create({

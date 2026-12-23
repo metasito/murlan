@@ -12,10 +12,9 @@ import {
   drawnDisc,
   keyScale,
   pastPhone,
-  seatGap,
   seatLabelH,
 } from "./seatLayout.ts";
-import { drawnFanBounds } from "./fanGeometry.ts";
+import { fanRoom } from "./fanGeometry.ts";
 import type { TableLayout } from "./tableLayout.ts";
 
 // ─── The table's own pads ─────────────────────────────────────────────────────
@@ -116,7 +115,7 @@ export function sideSeatGap(scale: number): number {
 
 /** What a side seat takes from its table edge: its ring and the fan leaning in from it. */
 function sideColumnW(scale: number): number {
-  return sideSeatGap(scale) + drawnDisc(scale) / 2 + drawnFanBounds(scale).sideReach;
+  return sideSeatGap(scale) + drawnDisc(scale) / 2 + fanRoom(scale).sideReach;
 }
 
 /**
@@ -190,15 +189,15 @@ export function bannerTop(layout: Pick<TableLayout, "chipsBottom"> | null, topPa
 
 // ─── Seat bands ───────────────────────────────────────────────────────────────
 //
-// Sized for the drawn cap, never for a count: a seat's place, and the pile's between them, must
+// Sized for the hand's room (`fanRoom`), never for a count: a seat's place, and the pile's between them, must
 // not move as a hand shrinks or a seat goes out.
 
-/** The top seat's column: its label, ring and fan (components/table/seats.tsx `OpponentSeat`). */
+/** The top seat's column: its label, and its ring or the hand reaching past it toward the pile (components/table/seats.tsx `OpponentSeat`). */
 export function topBandHeight(scale: number): number {
-  return seatLabelH(scale) + drawnDisc(scale) + seatGap(scale) + drawnFanBounds(scale).topH;
+  return seatLabelH(scale) + drawnDisc(scale) / 2 + Math.max(drawnDisc(scale) / 2, fanRoom(scale).topReach);
 }
 
 /** A side seat's slot: its ring, or its turned fan when that is taller; the ring centres in it. */
 export function sideSlotHeight(scale: number): number {
-  return Math.max(drawnDisc(scale), drawnFanBounds(scale).sideH);
+  return Math.max(drawnDisc(scale), fanRoom(scale).sideH);
 }

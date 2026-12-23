@@ -580,11 +580,13 @@ export const pressDim =
  * views at the same number are deliberately peers.
  */
 export const Layer = {
+  /** A seat's held hand, under its own disc, name, badges and pass mark. */
+  seatHand: -1,
   felt: 0,
   /** Dims the felt before a bomb lands, under every card. */
   feltScrim: 1,
   table: 2,
-  /** The lamp's level over one hand, fan or pile card, face or back, and a face's lip, as the mockup's `#shade` over `#lit`. */
+  /** The lamp's level over one hand, seat or pile card, face or back, and a face's lip, as the mockup's `#shade` over `#lit`. */
   levelShade: 3,
   /** The bomb's sparks and embers, the deal's specks and the win's motes: over every card, under the HUD, as the mockup's `#fx` over `#lit`. */
   particles: 6,

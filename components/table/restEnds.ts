@@ -7,7 +7,6 @@
 
 import type { CSSAnimationKeyframes } from "react-native-reanimated";
 import { bakeSway, TRACK_SECONDS, TRACK_STEP, trackAt } from "../../lib/swayTable.ts";
-import { GLOSS_POINT_STEP, type GlossLight } from "./cardGloss.ts";
 import { FLARE_SEEN } from "./feltShader.ts";
 import { FELT_STEP, lightX, lightY, SWAY, SWAY_KICKED, type Lamp } from "./lampRig.ts";
 
@@ -60,12 +59,6 @@ const restedWithin = (s: Lamp, atTarget: number) => {
 export function isRested(s: Lamp): boolean {
   "worklet";
   return s.next === null && restedWithin(s, AT_TARGET);
-}
-
-/** `isRested` as a gloss sees it: a glide's tail under the step no gloss shows is at rest, drawn by a gloss baked at the target. */
-export function glossRested(s: Lamp): boolean {
-  "worklet";
-  return restedWithin(s, GLOSS_POINT_STEP);
 }
 
 /** Whether the felt draws an end of the lamp's sway, not the lamp as it is: `side` names one, and the lamp has rested. */
@@ -138,13 +131,6 @@ export interface EndTrack {
   duration: number;
   /** The rig's clock when the track starts: a track `s` seconds in is the light at rig time `t + s`. */
   t: number;
-}
-
-/** Where the light of a lamp at rest is, as a gloss reads it: the centre of its sway. */
-export function restLight(s: Lamp): GlossLight {
-  "worklet";
-  const e = endLamp(s, 0);
-  return { lx: e.lx, ly: e.ly, level: e.level, r: e.r, t: s.t };
 }
 
 /** End B's weight at a sway of `v`, -1 to 1: end A's is the rest. */

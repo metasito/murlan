@@ -102,12 +102,11 @@ describe("layout constants (pinned here; this test is the authority)", () => {
     assert.deepEqual(scan(FAN_CONSTANT_DECL), []);
   });
 
-  test("only tableArc.ts declares an arc's budget, and it declares exactly two", () => {
-    // The hand and a seat's backs. A third would be a third arc
+  test("only tableArc.ts declares an arc's budget, and it declares exactly one", () => {
+    // The hand's; a seat's hand is fanGeometry.ts's. A second would be a second arc
     // nobody asked for; one declared anywhere else is a copy that goes stale.
     assert.deepEqual(scan(ARC_BUDGET_DECL), [
       `${ARC_SOURCE}: const HAND_ARC: ArcBudget`,
-      `${ARC_SOURCE}: const SEAT_ARC: ArcBudget`,
     ]);
   });
 
