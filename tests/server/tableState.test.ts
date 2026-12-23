@@ -18,6 +18,7 @@ const PENDING: PendingResult = {
   round: 1_790_000_000_000,
   finishedAt: 1_790_000_000_000,
   gameMode: "free_for_all",
+  ladder: { friends: [["alice", "bob"]] },
   results: [
     { userId: "alice", placement: 1, playerCount: 2, playedBomb: false, playedJoker: true, matchWon: false, opponentsFinished: 0 },
     { userId: "bob", placement: 2, playerCount: 2, playedBomb: false, playedJoker: false, matchWon: false, opponentsFinished: 0, abandoned: true },
@@ -70,6 +71,7 @@ function midMatch(): OnlineGameState {
     matchLength: "single",
     roundsPlayed: 2,
     matchOver: true,
+    ladder: { friends: [["alice", "carl"]] },
     endedByVote: true,
     roundFlags: { 0: { bomb: true, joker: false } },
     abandonedSeats: new Map([[1, "bob"]]),
@@ -192,6 +194,7 @@ describe("a table's round trip through active_games", () => {
         endedByVote: true,
         matchOver: true,
         rematchVotes: ["alice"],
+        ladder: { friends: [["alice", "carl"]] },
       },
       seats: {
         vacatedSeats: [[1, { userId: "bob", username: "Bob", away: { rounds: 1, moves: 1 } }]],

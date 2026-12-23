@@ -213,6 +213,7 @@ describe("visibleExchangePhase", () => {
           scores: { u: 0 },
           endedByVote: false,
           matchOver: false,
+          ladder: null,
           gameMode: "free_for_all",
           matchLength: "match",
           roundsPlayed: 0,

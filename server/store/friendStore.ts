@@ -206,6 +206,26 @@ export const friendStore = {
     return !!row;
   },
 
+  /** Every accepted friendship within `userIds`, each pair once. */
+  async pairsAmong(userIds: readonly string[]): Promise<[string, string][]> {
+    const rows = await db()
+      .select({ a: friends.userId, b: friends.friendUserId })
+      .from(friends)
+      .where(
+        and(
+          inArray(friends.userId, [...userIds]),
+          inArray(friends.friendUserId, [...userIds]),
+          eq(friends.status, "accepted")
+        )
+      );
+    const pairs = new Map<string, [string, string]>();
+    for (const { a, b } of rows) {
+      const pair: [string, string] = a < b ? [a, b] : [b, a];
+      pairs.set(pair.join(), pair);
+    }
+    return [...pairs.values()];
+  },
+
   /**
    * Records that one player asked another to join a room, and returns whether
    * the invite is new. Re-inviting the same person to the same room refreshes

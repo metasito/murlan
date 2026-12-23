@@ -49,7 +49,7 @@ const MEASURED = [
   "scorePill.standings", "scorePill.race", "result.singleRoundFormat", "matchBoard.youWon", "matchBoard.winsName",
   "result.matchOverTitle", "result.matchDrawTitle", "matchBoard.finished", "result.position1", "result.position2", "result.position3", "result.position4",
   "result.home", "result.newMatch", "result.tableStops", "roundOverOverlay.nextRoundWaiting",
-  "room.botsUnrecordedNote", "matchBoard.ratingLabel", "matchBoard.provisional",
+  "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.ratingLabel", "matchBoard.provisional",
 ];
 /** Drawn, and held by a length check rather than a width one: the resting pill's chip. */
 const LENGTH_CHECKED = ["scorePill.you"];
@@ -99,14 +99,15 @@ const SMALL_PHONE_UNIT = pillUnit(tableScale({ width: 667, height: 375 }));
 /** The air kept above and below the stack, in mockup px. */
 const AIR_FLOOR = 10;
 
-/** The winner box's stack, lost with a rating: the longest of the two notes a rated board can end on. */
+/** The winner box's stack, lost with a rating: the longest of the notes a rated board can end on. */
 function ratedStack(locale: Locale, u: number): number {
   const t = says(locale);
   const slot = BOARD_PX.ratingSlot * u;
-  const notes = [t("room.botsUnrecordedNote"), translate(locale, "matchBoard.provisional_other", { count: 12 })];
+  const alone = [t("room.botsUnrecordedNote"), t("matchBoard.notRanked")];
+  const notes = [...alone, translate(locale, "matchBoard.provisional_other", { count: 12 })];
   const rating = Math.max(
     ...notes.map((note, i) => {
-      const lines = i === 0 ? [wrapped(note, slot, u) * lineHeight("semi", FontSize.xs, u)] : [
+      const lines = i < alone.length ? [wrapped(note, slot, u) * lineHeight("semi", FontSize.xs, u)] : [
         lineHeight("semi", FontSize.xs, u),
         lineHeight("bold", FontSize.md, u),
         wrapped(note, slot, u) * lineHeight("semi", FontSize.xs, u),

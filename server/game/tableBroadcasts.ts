@@ -1,6 +1,7 @@
 import type { Emitter } from "./tableRuntime.ts";
 import { seatedVoters, voteStateOf, type OnlineGameState } from "./gameRoom.ts";
 import { seatTotal } from "./onlineGameLogic.ts";
+import { rankedInMatch } from "./ladderTerms.ts";
 
 /**
  * Cumulative match points keyed by engine player id — the identity `finishingOrder`,
@@ -22,6 +23,7 @@ export function emitMatchState(to: Emitter, game: OnlineGameState) {
     length: game.matchLength,
     roundsPlayed: game.roundsPlayed,
     scores: scoresByEngineId(game),
+    rankedFor: rankedInMatch(game),
   });
 }
 

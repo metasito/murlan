@@ -36,6 +36,7 @@ const match: PersistedMatch = {
   endedByVote: true,
   matchOver: true,
   rematchVotes: ["alice"],
+  ladder: { friends: [["alice", "dan"]] },
 };
 
 const seats: PersistedSeats = {
@@ -211,7 +212,7 @@ describe("a row an older revision wrote, through the same gate", () => {
     assert.equal(raw.schemaVersion, 13);
     assert.ok(OLDEST_GAME_SCHEMA_VERSION <= 13 && 13 < GAME_SCHEMA_VERSION);
     const back = restore(raw);
-    assert.deepEqual(back.match, { ...raw.match, rematchVotes: [] });
+    assert.deepEqual(back.match, { ...raw.match, rematchVotes: [], ladder: null });
     assert.deepEqual(back.seats, { ...unmarked(raw.seats), endMatchVotes: [] });
   });
 
@@ -220,7 +221,7 @@ describe("a row an older revision wrote, through the same gate", () => {
     assert.equal(raw.schemaVersion, 14);
     assert.ok(OLDEST_GAME_SCHEMA_VERSION <= 14 && 14 < GAME_SCHEMA_VERSION);
     const back = restore(raw);
-    assert.deepEqual(back.match, raw.match);
+    assert.deepEqual(back.match, { ...raw.match, ladder: null });
     assert.deepEqual(back.seats, unmarked(raw.seats));
   });
 
@@ -229,8 +230,18 @@ describe("a row an older revision wrote, through the same gate", () => {
     assert.equal(raw.schemaVersion, 15);
     assert.ok(OLDEST_GAME_SCHEMA_VERSION <= 15 && 15 < GAME_SCHEMA_VERSION);
     const back = restore(raw);
-    assert.deepEqual(back.match, raw.match);
+    assert.deepEqual(back.match, { ...raw.match, ladder: null });
     assert.deepEqual(back.seats, unmarked(raw.seats));
+  });
+
+  test("a version-16 row, written before a match said what it counts for, restores whole and unranked", () => {
+    const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v16.json", import.meta.url), "utf8"));
+    assert.equal(raw.schemaVersion, 16);
+    assert.ok(OLDEST_GAME_SCHEMA_VERSION <= 16 && 16 < GAME_SCHEMA_VERSION);
+    const back = restore(raw);
+    assert.deepEqual(back.match, { ...raw.match, ladder: null });
+    assert.ok(raw.pendingResults.length > 0);
+    assert.deepEqual(back.pendingResults, raw.pendingResults.map((entry: object) => ({ ...entry, ladder: null })));
   });
 
   test("a row of this version in the older shape is refused, not read as one", () => {

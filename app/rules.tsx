@@ -34,7 +34,7 @@ interface FAQ {
   answer: string;
 }
 
-const FAQ_COUNT = 18;
+const FAQ_COUNT = 19;
 
 /** What the heads-up deal leaves face down, from the deal itself rather than a
  *  number in the copy that a change to `HEADS_UP_HAND` would leave behind. */

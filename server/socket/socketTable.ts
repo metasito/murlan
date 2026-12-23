@@ -25,6 +25,7 @@ import {
 } from "../game/gameTimers.ts";
 import { sendGameStateTo } from "../game/gamePersistence.ts";
 import { roundOverToResend } from "../game/roundOver.ts";
+import { rankedInLobby, rankedInMatch } from "../game/ladderTerms.ts";
 import { emitEndMatchVoteState, emitMatchState, emitVoteState } from "../game/tableBroadcasts.ts";
 import { armTurnIfIdle } from "../game/gameTurn.ts";
 import { payload } from "../shared/payload.ts";
@@ -41,6 +42,9 @@ import { gracesExpired } from "../shared/metrics.ts";
  * every broadcast carries them, so no path can seat a player into a lobby that
  * has forgotten which seats are spoken for. A failed read costs the holds and
  * not the roster.
+ *
+ * `game` is the match dealt at it, where the caller holds one: whom that counts for was settled
+ * at its deal. A room past its lobby with no game in hand says nothing of it.
  */
 export async function roomStatePayload(
   room: {
@@ -52,16 +56,21 @@ export async function roomStatePayload(
     maxPlayers: number;
     visibility: WireRoomState["visibility"];
     autoStart: boolean;
+    joinedByCode: boolean;
   },
-  players: { seatIndex: number; userId: string; user: { username: string } }[]
+  players: { seatIndex: number; userId: string; user: { username: string } }[],
+  game?: OnlineGameState
 ): Promise<WireRoomState> {
-  const holds =
-    room.status === "waiting"
-      ? await roomStore.getRoomSeatHolds(room, players, seatHoldMs()).catch((err: unknown) => {
+  const waiting = room.status === "waiting";
+  const [holds, rankedFor] = await Promise.all([
+    waiting
+      ? roomStore.getRoomSeatHolds(room, players, seatHoldMs()).catch((err: unknown) => {
           logger.warn({ err, roomId: room.id }, "seat holds read failed; the lobby shows none");
           return [];
         })
-      : [];
+      : [],
+    game ? rankedInMatch(game) : waiting ? rankedInLobby(friendStore, room, players.map((p) => p.userId)) : undefined,
+  ]);
   const at = now();
   return {
     roomId: room.id,
@@ -72,6 +81,7 @@ export async function roomStatePayload(
     maxPlayers: room.maxPlayers,
     visibility: room.visibility,
     autoStart: room.autoStart,
+    rankedFor,
     players: players.map((p) => ({
       seatIndex: p.seatIndex,
       userId: p.userId,
@@ -113,6 +123,7 @@ function roomOf(game: OnlineGameState) {
     // takes nobody either way. Private is the answer that cannot mislead.
     visibility: "private",
     autoStart: false,
+    joinedByCode: false,
   } as const;
 }
 
@@ -153,7 +164,8 @@ export async function emitRoomStateTo(
   // rows being gone rather than the table being empty.
   const payload = await roomStatePayload(
     room ?? roomOf(game),
-    players.length > 0 ? players : seatedHumansOf(game)
+    players.length > 0 ? players : seatedHumansOf(game),
+    game
   );
   rt.out.user(userId).emit("room:state", payload);
 }

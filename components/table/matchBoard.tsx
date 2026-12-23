@@ -24,7 +24,7 @@ export interface MatchWinner {
   draw: boolean;
   /** The sole winner's total, the only score the box carries; the race is the header's. */
   total?: number;
-  /** Online only: what the match did to the viewer's rating, or that the round went unrecorded. */
+  /** Online only: what the match did to the viewer's rating, or why it did nothing. */
   rating?: MatchRating;
   finish?: { place: number; of: number };
 }
@@ -67,9 +67,12 @@ function finishLine({ finish }: MatchWinner, t: ReturnType<typeof useTranslation
 
 const signed = (delta: number) => (delta < 0 ? `−${-delta}` : `+${delta}`);
 
+const noRatingNote = (rating: Exclude<MatchRating, { delta: number }>, t: ReturnType<typeof useTranslation>["t"]): string =>
+  "notRecorded" in rating ? t("room.botsUnrecordedNote") : t("matchBoard.notRanked");
+
 function ratingSpoken(rating: MatchRating | undefined, t: ReturnType<typeof useTranslation>["t"]): string[] {
   if (!rating) return [];
-  if ("notRecorded" in rating) return [t("room.botsUnrecordedNote")];
+  if (!("delta" in rating)) return [noRatingNote(rating, t)];
   return [
     t("matchBoard.ratingLabel"),
     rating.rating === undefined
@@ -90,8 +93,8 @@ function MatchRatingSlot({ rating, unit: u }: { rating: MatchRating; unit: numbe
         { width: PX.rating * u, gap: PX.ratingGap * u, marginTop: (PX.ratingAround - PX.between) * u, paddingTop: PX.ratingAround * u },
       ]}
     >
-      {"notRecorded" in rating ? (
-        <TableText style={[styles.label, small]}>{t("room.botsUnrecordedNote")}</TableText>
+      {!("delta" in rating) ? (
+        <TableText style={[styles.label, small]}>{noRatingNote(rating, t)}</TableText>
       ) : (
         <>
           <TableText style={[styles.label, small]}>{t("matchBoard.ratingLabel")}</TableText>

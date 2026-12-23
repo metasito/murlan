@@ -90,6 +90,7 @@ const unpackedMatch = () => ({
   roundsPlayed: 1,
   endedByVote: false,
   matchOver: false,
+  ladder: null,
   rematchVotes: [],
 });
 const noSeats = { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] };

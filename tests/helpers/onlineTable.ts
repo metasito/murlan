@@ -17,6 +17,7 @@ export function onlineTable(
     matchLength: "match",
     roundsPlayed: 0,
     matchOver: false,
+    ladder: null,
     roundFlags: {},
     abandonedSeats: new Map(),
     botSeatsAtStart: new Set(),

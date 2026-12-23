@@ -187,7 +187,9 @@ export default function OnlineGameScreen() {
         }
       : !isSpectator && !roundRecorded && matchState.continues
         ? { notRecorded: true }
-        : undefined;
+        : !isSpectator && room?.autoStart && room.rankedFor?.includes(myUserId) === false
+          ? { notRanked: true }
+          : undefined;
   const nextRoundVotes = rematchVoteState?.votes ?? [];
   const voteLeftMs = rematchVoteState?.remainingMs;
   const votedNext = nextRoundVotes.includes(myUserId);
