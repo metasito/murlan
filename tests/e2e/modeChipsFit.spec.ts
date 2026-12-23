@@ -259,10 +259,11 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
 
 const DESKTOP = { width: 1440, height: 900 };
 
-/** Its width, and how far its middle is from the window's. */
+/** Its width in the menu's own points, which a wide window draws larger (`windowZoom`), and how far its middle is from the window's. */
 async function placed(target: Locator) {
   const box = (await target.boundingBox())!;
-  return { width: box.width, offCentre: Math.abs(box.x + box.width / 2 - DESKTOP.width / 2) };
+  const width = await target.evaluate((el) => (el as HTMLElement).offsetWidth);
+  return { width, offCentre: Math.abs(box.x + box.width / 2 - DESKTOP.width / 2) };
 }
 
 test("quick match and the room keep to one centred column on a desktop window, and the host's format chips are even", async ({ page, baseURL }) => {

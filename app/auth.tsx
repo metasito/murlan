@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     gap: Spacing.md,
   },
-  contentWrapperWide: { maxWidth: WIDE_MAX_W, flexDirection: "row", alignItems: "flex-start", gap: Spacing.xl },
+  contentWrapperWide: { maxWidth: WIDE_MAX_W, marginVertical: "auto", flexDirection: "row", alignItems: "flex-start", gap: Spacing.xl },
   card: { marginBottom: 0 },
   cardWide: { flex: 1, marginBottom: 0 },
   header: { alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.sm, marginTop: Spacing.xs },

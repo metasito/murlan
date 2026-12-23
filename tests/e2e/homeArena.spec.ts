@@ -264,7 +264,9 @@ test("on a wide window home and the bots lobby keep a centred body, no wider tha
   const span = async (left: Locator, right: Locator) => {
     const a = (await left.boundingBox())!;
     const b = (await right.boundingBox())!;
-    return { width: b.x + b.width - a.x, offCentre: Math.abs((a.x + b.x + b.width) / 2 - WIDE.width / 2) };
+    // In the menu's own points: a wide browser window draws them larger (`windowZoom`).
+    const zoom = b.width / (await right.evaluate((el) => (el as HTMLElement).offsetWidth));
+    return { width: (b.x + b.width - a.x) / zoom, offCentre: Math.abs((a.x + b.x + b.width) / 2 - WIDE.width / 2) };
   };
   await atRest(page, HERO);
   const home = await span(page.getByTestId("home-brand"), page.getByTestId("home-play"));

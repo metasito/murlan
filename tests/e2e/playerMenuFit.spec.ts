@@ -2,6 +2,7 @@
 // a step's Cancel sits level with its other button, in en, it and sq.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { settled } from "./helpers/settle";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
@@ -53,7 +54,7 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
       for (const [width, height] of SIZES) {
         const where = `${locale} ${step} ${width}x${height}`;
         await page.setViewportSize({ width, height });
-        await act.waitFor();
+        await settled(page, 1500);
         const [a, c] = [(await act.boundingBox())!, (await cancel.boundingBox())!];
         if (Math.abs(a.y + a.height / 2 - c.y - c.height / 2) > 1) found.push(`${where}: Cancel is off its row`);
         const title = (await page.getByRole("heading", { name: FRIEND.username }).last().boundingBox())!;
@@ -98,6 +99,7 @@ test("the rounds against a friend fit the window whole, whatever there is to sho
       for (const [width, height] of SIZES) {
         const where = `${locale} ${state} ${width}x${height}`;
         await page.setViewportSize({ width, height });
+        await settled(page, 1500);
         const title = (await dialog.getByRole("heading").boundingBox())!;
         const last = (await close.boundingBox())!;
         if (title.y < 0 || last.y + last.height > height) found.push(`${where}: the dialog runs from ${Math.round(title.y)} to ${Math.round(last.y + last.height)}`);

@@ -22,7 +22,7 @@ test("every lazily loaded component is rendered inside the boundary", () => {
   );
   assert.deepEqual(
     lazy.map(([file]) => file).sort(),
-    ["components/table/FanGlossSlot.web.tsx", "components/table/feltSkia.web.tsx", "components/table/particleLayer.web.tsx"],
+    ["components/CaptureSlot.web.tsx", "components/table/FanGlossSlot.web.tsx", "components/table/feltSkia.web.tsx", "components/table/particleLayer.web.tsx"],
     "a new lazy chunk is listed here once its failure has been thought about"
   );
   assert.deepEqual(lazy.flatMap(([file, src]) => unguarded(src).map((name) => `${file}: ${name}`)), []);

@@ -459,9 +459,9 @@ test("every menu screen stays capped at 1920 wide", async ({ page, baseURL }) =>
     // the visible one is the current screen's.
     const content = page.getByTestId("menu-content").locator("visible=true").last();
     await expect(content, where).toBeVisible();
-    const box = await content.boundingBox();
-    expect(box, where).not.toBeNull();
-    expect(box!.width, `${where}: ${box!.width}px wide`).toBeLessThanOrEqual(840);
+    // In the menu's own points: a wide browser window draws them larger (`windowZoom`).
+    const width = await content.evaluate((el) => (el as HTMLElement).offsetWidth);
+    expect(width, `${where}: ${width} points wide`).toBeLessThanOrEqual(840);
   };
 
   await openApp(page, baseURL!);

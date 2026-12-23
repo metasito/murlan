@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { IconButton } from "@/components/IconButton";
-import { useOrientedWindow } from "@/lib/device/orientation";
+import { MENU_WIDE_MAX_W } from "@/components/MenuLayout";
+import { useOrientedWindow, windowZoom, zoomed } from "@/lib/device/orientation";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -176,7 +177,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
       // answers for the pointer alone.
       {...a11yVeiled(!notification)}
     >
-      <View style={[styles.banner, pressed && styles.bannerPressed]}>
+      <View style={[styles.banner, pressed && styles.bannerPressed, zoomed(windowZoom({ width, height }))]}>
         {/* The body's copy is a button's face and is hidden as one, so the
             region would have nothing left to announce. */}
         <A11yStatus label={a11yLabel ?? ""} veiled={!notification} role="alert" />
@@ -219,6 +220,9 @@ const styles = StyleSheet.create({
     zIndex: Layer.banner,
   },
   banner: {
+    width: "100%",
+    maxWidth: MENU_WIDE_MAX_W,
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: Colors.bgSurface,

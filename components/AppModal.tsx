@@ -7,7 +7,7 @@ import React, { useState } from "react";
 import { Modal, StyleSheet, View } from "react-native";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { a11yHidden } from "@/lib/a11y";
-import { OrientationProvider } from "@/lib/device/orientation";
+import { OrientationProvider, WindowZoom } from "@/lib/device/orientation";
 
 export function AppModal({
   visible = true,
@@ -69,7 +69,7 @@ export function AppModal({
             {...a11yHidden()}
           />
         )}
-        {children}
+        <WindowZoom>{children}</WindowZoom>
       </OrientationProvider>
     </Modal>
   );
