@@ -81,6 +81,7 @@ describe("an opponent's hand arrives with the deal", () => {
     while (screen.queryAllByTestId('dealt-back').length > 0 && frames++ < 2000) await frame();
     for (const [id, seat] of seats) {
       expect(counted(id)).toBe(13);
+      expect(mockBackRenders[seat]).toBeGreaterThanOrEqual(13);
       expect(mockBackRenders[seat]).toBeLessThanOrEqual(2 * 13);
     }
     await r.unmount();

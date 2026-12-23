@@ -16,6 +16,8 @@ const FRONT = { lighter: 0.02, darker: 0.03 };
 /** The last of thirteen lies deepest in shade, and is never lighter than the front one. */
 const LAST_DARKER = 0.12;
 const CHROMA_UP = 0.003;
+/** The front back's; a grey wash at the art's own lightness passes every other bound. */
+const CHROMA_DOWN = 0.005;
 const HUE = 4;
 /** Below this chroma a colour is a grey, and its hue is noise. */
 const GREY = 0.02;
@@ -82,6 +84,7 @@ for (const id of CARD_BACK_IDS)
     expect(art.L - front.L, `front lightness, ${told}`).toBeLessThanOrEqual(FRONT.darker);
     expect(last.L, `last lightness, ${told}`).toBeLessThan(front.L);
     expect(art.L - last.L, `last lightness, ${told}`).toBeLessThanOrEqual(LAST_DARKER);
+    expect(art.C - front.C, `front chroma, ${told}`).toBeLessThanOrEqual(CHROMA_DOWN);
     for (const back of [front, last]) {
       expect(back.C - art.C, `chroma, ${told}`).toBeLessThanOrEqual(CHROMA_UP);
       if (art.C >= GREY) expect(Math.abs(((back.h - art.h + 540) % 360) - 180), `hue, ${told}`).toBeLessThanOrEqual(HUE);

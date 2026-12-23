@@ -116,14 +116,17 @@ export function shadowRect(r: CardRect): CardRect {
   return r.shadow ? { ...r, ...r.shadow } : r;
 }
 
-/** Every field `buildShadow` reads, per card: equal for two registries whose shadow paths are equal. */
+/** Every field `cardOutline` reads of the card `key` at `r`. */
+function cardShape(key: string, r: CardRect): string {
+  "worklet";
+  return `${key}:${r.x},${r.y},${r.w},${r.h},${r.rot},${r.back},${r.seen};`;
+}
+
+/** Every field a shadow path reads, per card: equal for two registries whose shadow paths are equal. */
 export function shadowShape(rects: CardRects, keys: readonly string[] = Object.keys(rects)): string {
   "worklet";
   let shape = "";
-  for (const key of keys) {
-    const r = shadowRect(rects[key]);
-    shape += `${key}:${r.x},${r.y},${r.w},${r.h},${r.rot},${r.back},${r.seen};`;
-  }
+  for (const key of keys) shape += cardShape(key, shadowRect(rects[key]));
   return shape;
 }
 
@@ -139,6 +142,14 @@ const SWEPT_Z = Layer.sheet;
 /** A pile play's `zIndex`: resting by its role, the sweep over the moments, a flight over the sweep. */
 export function pileGroupZ(flying: boolean, sweep: boolean, role: PlayRole): number {
   return flying ? SWEPT_Z + ROLE_RANK.top + 1 : (sweep ? SWEPT_Z : Layer.table) + ROLE_RANK[role];
+}
+
+/** Every field `glowOutlines` reads, per glowing card; empty where none glows. */
+export function glowShape(rects: CardRects): string {
+  "worklet";
+  let shape = "";
+  for (const key of Object.keys(rects)) if (rects[key].glow > 0) shape += `${cardShape(key, rects[key])}${rects[key].glow};`;
+  return shape;
 }
 
 /** Each glowing card's outline at its own strength, so one card fades while another stays lit; a glow stays on its card through a landing. */

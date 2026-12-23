@@ -4,7 +4,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { cardOutline, castOffset, glowOutlines, inFlight, pileGroupZ, restingCast, feltContactPaths, inPath, shadowFall, shadowKind, shadowPaint, shadowRect, shadowShape, shadowCardId, shadowTransform, SHADOW_PATHS, viewContact, contactPose } from "../../components/table/cardShadows.ts";
+import { cardOutline, castOffset, glowOutlines, glowShape, inFlight, pileGroupZ, restingCast, feltContactPaths, inPath, shadowFall, shadowKind, shadowPaint, shadowRect, shadowShape, shadowCardId, shadowTransform, SHADOW_PATHS, viewContact, contactPose } from "../../components/table/cardShadows.ts";
 import type { CardRect } from "../../components/table/cardRects.ts";
 import { LIGHT_ABOVE } from "../../components/table/lampRig.ts";
 import { CardGlow, CardShadow, Colors } from "../../lib/tokens.ts";
@@ -107,6 +107,15 @@ describe("the shadow paths", () => {
     assert.equal(shape({ lift: 1, glow: 0.5 }), shape({}));
     const moved = [{ x: 101 }, { y: 51 }, { w: 65 }, { h: 91 }, { rot: 1 }, { back: true }, { seen: 0.5 }].map((o) => shape(o));
     assert.equal(new Set([shape({}), shape({}, "fan:top:0"), ...moved]).size, moved.length + 2);
+  });
+
+  test("a glow is rebuilt for its strength and any field its outline reads, where the card is and not its shadow, and for no card that does not glow", () => {
+    const lit = (over: Partial<CardRect>) => glowShape({ "hand:a": rect({ glow: 1, ...over }), "fan:top:0": rect({ back: true }) });
+    assert.equal(glowShape({ "hand:a": rect(), "fan:top:0": rect({ x: 7 }) }), "");
+    assert.equal(glowShape({ "hand:a": rect({ glow: 1 }), "fan:top:0": rect({ x: 7 }) }), lit({}));
+    assert.equal(lit({ lift: 1, shadow: { x: 1, y: 1, w: 1, h: 1, rot: 1 } }), lit({}));
+    const moved = [{ x: 101 }, { y: 51 }, { w: 65 }, { h: 91 }, { rot: 1 }, { seen: 0.5 }, { glow: 0.5 }].map((o) => lit(o));
+    assert.equal(new Set([lit({}), ...moved]).size, moved.length + 1);
   });
 
   test("a card's shadow is placed anew for its own kind, felt or shape, and for no other card's", () => {

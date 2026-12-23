@@ -45,6 +45,15 @@ async function hands(page: Page): Promise<{ pile: { x: number; y: number }; hand
   }, SIDES);
 }
 
+/** The depth row of every back's drawn matrix: elements 2, 6, 10 and 14 of its `matrix3d`. */
+const depthRows = (page: Page) =>
+  page.locator('[data-testid="seat-back"]').evaluateAll((backs) =>
+    backs.map((el) => {
+      const matrix = /^matrix3d\((.*)\)$/.exec(getComputedStyle(el).transform)?.[1]?.split(",").map(Number) ?? [];
+      return [2, 6, 10, 14].map((i) => matrix[i]);
+    })
+  );
+
 const centre = (b: Hand["box"]) => ({ x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2 });
 
 test.describe("the opponents' hands", () => {
@@ -57,6 +66,8 @@ test.describe("the opponents' hands", () => {
       const { hands: seen } = await hands(page);
       expect(seen.map((h) => h.side).sort()).toEqual(seats === 2 ? ["top"] : ["left", "right", "top"]);
       for (const hand of seen) expect({ side: hand.side, drawn: hand.drawn, badge: hand.badge }).toEqual({ side: hand.side, drawn: count, badge: String(count) });
+      // Safari sorts tilted siblings by depth over their paint order; Chromium draws both alike, so only the matrix tells.
+      expect(await depthRows(page), "every back lies in the page's plane").toEqual(Array(count * (seats - 1)).fill([0, 0, 1, 0]));
     });
   }
 
