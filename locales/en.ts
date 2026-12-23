@@ -411,7 +411,7 @@ export const en = {
   "gameShared.turnOf": "{{name}}'s turn",
   "gameShared.roundOver": "Round over",
   "gameShared.matchOver": "Match over",
-  "gameShared.passedLabel": "PASSED",
+  "gameShared.passedLabel": "Passed",
 
   // -------------------------------------------------------------- game.*
   "game.moveNotDelivered": "Your move did not reach the table. Check your connection and try again.",
@@ -434,11 +434,11 @@ export const en = {
   "gameTable.widenTitle": "Make the window wider",
   "gameTable.turnScreen": "Turn it for me",
   "gameTable.settingsA11yLabel": "Settings",
-  "gameTable.passLabel": "PASS",
+  "gameTable.passLabel": "Pass",
   "gameTable.passA11yLabel": "Pass the turn",
   "gameTable.passA11yLead": "Pass – unavailable: you lead, play a card",
   "gameTable.passLeadHint": "You lead – play a card",
-  "gameTable.playLabelGioca": "PLAY",
+  "gameTable.playLabelGioca": "Play",
   "gameTable.playA11ySpokenInvalid": "invalid combination",
   "gameTable.playA11ySpokenTooLow": "card too low",
   "gameTable.playA11ySpokenStartCard": "the first play must include the {{card}}",

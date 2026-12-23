@@ -402,7 +402,7 @@ export const it: Record<keyof typeof en, string> = {
   // Sul posto di un avversario: quel posto ha già risposto al giro in corso.
   // È la dichiarazione del giocatore, non il pulsante ("PASSA") che il
   // giocatore preme, e non concorda con il genere di chi la pronuncia.
-  "gameShared.passedLabel": "PASSO",
+  "gameShared.passedLabel": "Passo",
 
   // -------------------------------------------------------------- game.*
   // Shared by both modes: offline the client enforces the response deadline,
@@ -427,11 +427,11 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.widenTitle": "Allarga la finestra",
   "gameTable.turnScreen": "Giralo per me",
   "gameTable.settingsA11yLabel": "Impostazioni",
-  "gameTable.passLabel": "PASSA",
+  "gameTable.passLabel": "Passa",
   "gameTable.passA11yLabel": "Passa il turno",
   "gameTable.passA11yLead": "Passa – non disponibile: apri tu, gioca una carta",
   "gameTable.passLeadHint": "Apri tu – gioca una carta",
-  "gameTable.playLabelGioca": "GIOCA",
+  "gameTable.playLabelGioca": "Gioca",
   "gameTable.playA11ySpokenInvalid": "combinazione non valida",
   "gameTable.playA11ySpokenTooLow": "carta troppo bassa",
   "gameTable.playA11ySpokenStartCard": "la prima giocata deve includere {{card}}",

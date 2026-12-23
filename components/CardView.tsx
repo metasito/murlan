@@ -555,7 +555,7 @@ const styles = StyleSheet.create({
   },
   rankText: {
     position: "absolute",
-    fontFamily: Font.title,
+    fontFamily: Font.rank,
     letterSpacing: LETTER_SPACING,
     textAlign: "center",
   },

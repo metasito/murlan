@@ -42,7 +42,7 @@ function usePressScale(enabled: boolean) {
   const scale = useDerivedValue(() => 1 - press.value * (1 - BTN_PRESS_SCALE));
   return { pressed, setPress, scale };
 }
-const BTN_LABEL_FS = 15;
+const BTN_LABEL_FS = 17;
 const BTN_TRACKING = BTN_LABEL_FS * Tracking.caps;
 const BTN_GLOW = 26;
 /** Smaller than the one-word keys' and untracked: the retry's words are the longest a key carries. */
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   // native shadow is clipped by its own view's bounds. Corner-clipping the
   // gradient happens one level in, on the face.
   actionBtn: { ...Shadow.dark },
-  passBtnSurface: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" },
+  passBtnSurface: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden", borderTopWidth: 1, borderBottomWidth: 5, borderTopColor: 'rgba(255,255,255,0.35)', borderBottomColor: '#5E0812' },
   passBtnOnlyMove: { borderWidth: 2, borderColor: Colors.goldStrong },
   // Off the viewer's turn a key is dark rather than a faded version of its lit
   // self: muted ink on an opaque surface, the pair held to 3:1 by
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
   // The surface, not an edge, keeps it a key on the black beside the felt: a
   // rounded hairline there lands on the screen's bottom edge and renders
   // differently per pixel density.
-  btnDimFace: { backgroundColor: Colors.bgSurface },
+  btnDimFace: { backgroundColor: '#1B1E24', borderTopWidth: 1, borderBottomWidth: 5, borderTopColor: 'rgba(255,255,255,0.12)', borderBottomColor: '#0C0E11' },
   btnDimLabel: { color: Colors.textMuted },
   actionBtnInner: { flex: 1 },
   actionBtnFace: {
@@ -454,7 +454,7 @@ const styles = StyleSheet.create({
     zIndex: Layer.felt,
   },
   // The one lit object on the table, and only on the player's own turn.
-  playBtnFace: { borderWidth: KEY_BORDER, borderColor: Colors.goldLit },
+  playBtnFace: { borderTopWidth: 1, borderBottomWidth: 5, borderTopColor: 'rgba(255,255,255,0.55)', borderBottomColor: '#B98600' },
   // Over the glow, which fills this button and paints.
   playBtnFront: { zIndex: Layer.table },
   // Colors.bg, not bgCard: the pressed gradient's darkest stop (goldDim)
@@ -465,13 +465,12 @@ const styles = StyleSheet.create({
   playBtnSub: {
     fontFamily: Font.rajdhaniSemiBold,
     color: Colors.bg,
-    textTransform: "uppercase",
     textAlign: "center",
     fontVariant: ["tabular-nums"],
   },
   // A tap here would be refused: the key keeps its gold in the ink and a hairline, and gives up the
   // lit face and the glow that say a play is ready.
-  softFace: { borderWidth: KEY_BORDER, borderColor: Colors.goldStrong },
+  softFace: { },
   softWash: { backgroundColor: Colors.goldMuted },
   softWashPressed: { backgroundColor: Colors.goldSoft },
   softLabel: { color: Colors.goldLight },

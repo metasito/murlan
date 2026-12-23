@@ -5,12 +5,12 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 export const RAIL = {
-  wood: { w: 13, c: ["#4a2f1c", "#3a2415", "#5e3d25"], grain: 0.6 },
-  line: { w: 1, c: "#b8923f" },
+  wood: { w: 12, c: ["#3b4048", "#2c3036", "#4c525c"], grain: 0.6 },
+  line: { w: 2, c: "#b9bec8" },
 } as const;
 
 /** The dark the table stands in, outside the rail. */
-export const ROOM = "#040605";
+export const ROOM = "#0A0C10";
 
 /** How dark the lamp's level takes the table at level 0: the mockup's `#shade`. */
 export const SHADE_MAX = 0.85;
@@ -48,26 +48,28 @@ const RING_STEP = 0.3;
 
 const hexRgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
+/** The rim's cross-section, 0 at its outer edge: a padded body rolling away from the lamp. */
+function bodyAt(t: number): number {
+  const roll = Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
+  return 0.3 + 0.75 * roll + 0.95 * Math.exp(-(((t - 0.6) / 0.12) ** 2));
+}
+
 export function paintRail(p: RingPainter): void {
   const r = rng(GRAIN_SEED);
   const { wood, line } = RAIL;
-  const cols = wood.c.map(hexRgb);
+  const base = hexRgb(wood.c[0]);
   for (let d = 0; d < wood.w - 0.01; d += RING_STEP) {
-    const a = r();
-    const alt = a < 0.5 ? cols[1] : cols[2];
-    const m = Math.abs(a - 0.5) * 2 * wood.grain * 1.6;
-    const c = cols[0].map((x, i) => Math.round(x + (alt[i] - x) * Math.min(1, m)));
-    p.ring(d + RING_STEP / 2, RING_STEP + 0.08, `rgb(${c.join(",")})`);
+    const m = bodyAt((d + RING_STEP / 2) / wood.w) * (0.97 + 0.06 * r());
+    p.ring(d + RING_STEP / 2, RING_STEP + 0.08, `rgb(${base.map((x) => Math.round(Math.min(255, x * m * 1.35))).join(",")})`);
   }
-  for (let d = 0.2; d < wood.w; d += 0.8) {
-    const intervals: number[] = [];
-    for (let i = 0; i < 6; i++) intervals.push(4 + r() * 40, 6 + r() * 60);
-    const phase = r() * 300;
-    p.ring(d, 0.35, `rgba(0,0,0,${0.1 + 0.3 * wood.grain * r()})`, { intervals, phase });
+  p.ring(0.3, 0.6, "rgba(190,200,215,0.5)");
+  p.ring(wood.w - 0.5, 1, "rgba(0,0,0,0.6)");
+  const steps = 8;
+  for (let i = 0; i < steps; i++) {
+    const t = (i + 0.5) / steps;
+    const v = 0.45 + 0.75 * Math.exp(-(((t - 0.35) / 0.22) ** 2));
+    p.ring(wood.w + t * line.w, line.w / steps + 0.06, `rgb(${hexRgb(line.c).map((x) => Math.round(Math.min(255, x * v))).join(",")})`);
   }
-  p.ring(0.3, 0.6, "rgba(0,0,0,0.45)");
-  p.ring(wood.w - 0.3, 0.6, "rgba(0,0,0,0.5)");
-  p.ring(wood.w + line.w / 2, line.w, line.c);
 }
 
 /** `lightRail`'s two passes, as the colours a frame with flare `f` draws them in. */

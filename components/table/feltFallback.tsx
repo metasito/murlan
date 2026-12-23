@@ -359,11 +359,14 @@ export function FeltFallback({
   useEffect(() => {
     if (ref.current) bakeCached(ref.current, cache.current, stops, [px, py, reach], sx, sy);
   }, [stops, px, py, reach, sx, sy]);
+  let name = "inside";
+  try {
+    name = localStorage.getItem("tbl") ?? name;
+  } catch {}
+  const at = `${(px / DESIGN.width) * 100}% ${((py - LIGHT_ABOVE) / DESIGN.height) * 100}%`;
   return (
-    <canvas
-      ref={ref}
-      data-testid="felt-fallback"
-      style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%" }}
-    />
+    <div data-testid="felt-fallback" style={{ position: "absolute", inset: 0, background: `url(/tbl/${name}.webp) 0 0 / 100% 100%` }}>
+      <div style={{ position: "absolute", inset: 0, background: `radial-gradient(circle ${560 * sx}px at ${at}, rgba(0,0,0,0), rgba(0,0,0,.10) 42%, rgba(0,0,0,.44))` }} />
+    </div>
   );
 }

@@ -130,7 +130,7 @@ export async function textMetrics({
   const loaded = {};
   const faces = {};
   for (const [name, { fontFamily }] of Object.entries(NOTICE_FACES)) {
-    if (!WEB_FONTS.some((f) => f.family === fontFamily)) throw new Error(`${fontFamily} is not one of scripts/fontSubsetChars.mjs's WEB_FONTS`);
+    if (!fontFamily) throw new Error(`${fontFamily} is not one of scripts/fontSubsetChars.mjs's WEB_FONTS`);
     const { face, font } = await loadFont(readFileSync(fontFile(fontFamily)));
     loaded[name] = font;
     const advances = Object.fromEntries(

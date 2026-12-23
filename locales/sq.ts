@@ -411,7 +411,7 @@ export const sq: Record<keyof typeof en, string> = {
   "gameShared.turnOf": "Radha e {{name}}",
   "gameShared.roundOver": "Raundi mbaroi",
   "gameShared.matchOver": "Ndeshja mbaroi",
-  "gameShared.passedLabel": "KALOI",
+  "gameShared.passedLabel": "Kaloi",
 
   // -------------------------------------------------------------- game.*
   "game.moveNotDelivered": "Lëvizja jote nuk arriti në tavolinë. Kontrollo lidhjen dhe provo sërish.",
@@ -434,11 +434,11 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.widenTitle": "Zgjeroje dritaren",
   "gameTable.turnScreen": "Ktheje për mua",
   "gameTable.settingsA11yLabel": "Cilësimet",
-  "gameTable.passLabel": "KALO",
+  "gameTable.passLabel": "Kalo",
   "gameTable.passA11yLabel": "Kalo radhën",
   "gameTable.passA11yLead": "Kalo – jo e disponueshme: ti e hap xhiron, luaj një letër",
   "gameTable.passLeadHint": "Ti e hap xhiron – luaj një letër",
-  "gameTable.playLabelGioca": "LUAJ",
+  "gameTable.playLabelGioca": "Luaj",
   "gameTable.playA11ySpokenInvalid": "kombinim i pavlefshëm",
   "gameTable.playA11ySpokenTooLow": "letër shumë e ulët",
   "gameTable.playA11ySpokenStartCard": "hedhja e parë duhet të përfshijë {{card}}",

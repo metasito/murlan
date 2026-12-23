@@ -581,6 +581,20 @@ async function snapshotPixels(canvas: CanvasRef | null): Promise<Pixels | null> 
   return data instanceof Uint8Array ? { width, height, data } : null;
 }
 
+const OLD = typeof localStorage !== "undefined" && localStorage.getItem("tbl") === "old";
+function useStage(): SkImage | null {
+  const [stage, setStage] = useState<SkImage | null>(null);
+  useEffect(() => {
+    let name = "inside";
+    try {
+      name = localStorage.getItem("tbl") ?? name;
+    } catch {}
+    if (name === "old") return;
+    void Skia.Data.fromURI(`/tbl/${name}.webp`).then((data) => setStage(Skia.Image.MakeImageFromEncoded(data)));
+  }, []);
+  return stage;
+}
+
 export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tracks, Ends: given }: FeltCanvasProps) {
   const withEnds = useMemo(() => (tracks && given ? { Ends: given, tracks } : null), [tracks, given]);
   const greyLayer = useGreyLayer(grey);
@@ -597,6 +611,7 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
   const gy = dpr * sy;
   const images = useDrawnImages();
   const { free } = images;
+  const stage = useStage();
   const rail = useMemo(() => bakeRail(k), [k]);
   useEffect(() => () => void (rail && free(rail)), [rail, free]);
   const makeWeave = useCallback((): Weave => ({ planes: bakeWeave(k, gx, gy), cloths: new ClothCache(free) }), [k, gx, gy, free]);
@@ -722,7 +737,7 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
   );
   useEffect(() => {
     content.set(content.get() + 1);
-  }, [content, rail, rest, shadows, glows, stops, sx, sy, pile.x, pile.y]);
+  }, [content, stage, rail, rest, shadows, glows, stops, sx, sy, pile.x, pile.y]);
 
   useEffect(() => {
     if (!onReady) return;
@@ -738,6 +753,12 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
     <Canvas ref={canvas} opaque={opaque} style={StyleSheet.absoluteFill} testID="felt-skia" pointerEvents="none">
       <Group transform={[{ scaleX: sx }, { scaleY: sy }]} layer={greyLayer}>
         <Rect x={0} y={0} width={width} height={height} color={ROOM} />
+        {stage ? (<>
+        <Image image={stage} fit="fill" x={0} y={0} width={width} height={height} />
+        <Rect x={0} y={0} width={width} height={height} blendMode="multiply">
+          <RadialGradient c={light} r={560} colors={["#FFFFFF", "#E6E6EA", "#8E8E98"]} positions={[0, 0.42, 1]} />
+        </Rect>
+        </>) : OLD ? (<>
         {rail && <Image image={rail} fit="fill" x={0} y={0} width={width} height={height} />}
         <Group clip={OUTER}>
           <Group clip={FELT_EDGE} invertClip>
@@ -789,6 +810,7 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
             </Rect>
           )
         )}
+        </>) : null}
         {glows && (
           <Group transform={flat}>
             <Picture picture={glow} />

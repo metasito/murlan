@@ -35,6 +35,26 @@
          scripts/build-fonts.mjs and lib/device/fonts.web.ts. `swap` paints text in
          the fallback face immediately and replaces it when the subset lands. */
       @font-face {
+        font-family: "SpecialGothic_Title";
+        src: url("/fonts/SpecialGothic_Title.woff2") format("woff2");
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "SpecialGothic_Name";
+        src: url("/fonts/SpecialGothic_Name.woff2") format("woff2");
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "SpecialGothic_Text";
+        src: url("/fonts/SpecialGothic_Text.woff2") format("woff2");
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "SpecialGothic_Small";
+        src: url("/fonts/SpecialGothic_Small.woff2") format("woff2");
+        font-display: swap;
+      }
+      @font-face {
         font-family: "Rajdhani_600SemiBold";
         src: url("/fonts/Rajdhani_600SemiBold.woff2") format("woff2");
         font-display: swap;
@@ -65,7 +85,7 @@
          reflows. `useFonts` asked for all of them at app start, which is what
          this restores — no gate and no blocking, so PERF-02 step 2 stands. -->
     <script>
-      ["Rajdhani_600SemiBold","Rajdhani_700Bold","Inter_400Regular","Inter_500Medium","Inter_600SemiBold"].forEach(function (family) {
+      ["SpecialGothic_Title","SpecialGothic_Name","SpecialGothic_Text","SpecialGothic_Small","Rajdhani_600SemiBold","Rajdhani_700Bold","Inter_400Regular","Inter_500Medium","Inter_600SemiBold"].forEach(function (family) {
         document.fonts.load('1em "' + family + '"');
       });
     </script>

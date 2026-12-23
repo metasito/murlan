@@ -378,7 +378,7 @@ function SeatRing({
         pointerEvents="none"
         style={[
           seatStyles.ringPing,
-          { width: size, height: size, borderRadius: size / 2, borderWidth: RING_STROKE * scale },
+          { width: size, height: size, borderRadius: size * 0.3, borderWidth: RING_STROKE * scale },
           pingStyle,
         ]}
       />
@@ -386,7 +386,7 @@ function SeatRing({
         testID="seat-ring-breathe"
         pointerEvents="none"
         style={[
-          { position: "absolute", width: size, height: size, borderRadius: size / 2 },
+          { position: "absolute", width: size, height: size, borderRadius: size * 0.3 },
           makeShadow(Colors.goldLit, 0, 0, 0.6, BREATHE_GLOW * scale, 0),
           breathing ? BREATHE_RESTING : BREATHE_OFF,
           breatheStyle,
@@ -401,7 +401,7 @@ function SeatRing({
         style={[
           seatStyles.disc,
           lit && seatStyles.discActive,
-          { width: size, height: size, borderRadius: size / 2 },
+          { width: size, height: size, borderRadius: size * 0.3 },
           lit
             ? makeShadow(Colors.goldLit, 0, 0, SEAT_GLOW.opacity, mockupPx(SEAT_GLOW.blur, scale), 0)
             : makeShadow(Colors.shadow, 0, SEAT_SHADOW_Y * scale, 0.62, SEAT_SHADOW * scale, 0),
@@ -719,16 +719,16 @@ const LAST_CARD_GLOW = { blur: 10, opacity: 0.6 } as const;
 const HALO_BLUR = 4;
 const HALO_ALPHA = 0.6;
 const HALO_LAYERS = 8;
-const SEAT_NAME_HALO: TextStyle =
+export const SEAT_NAME_HALO: TextStyle =
   Platform.OS === "web"
     ? ({ textShadow: Array(HALO_LAYERS).fill(`0 0 ${HALO_BLUR}px ${withAlpha(Colors.shadow, HALO_ALPHA)}`).join(", ") } as TextStyle)
     : { textShadowColor: withAlpha(Colors.shadow, HALO_ALPHA), textShadowOffset: { width: 0, height: 0 }, textShadowRadius: HALO_BLUR };
 /** The disc's seated shadow, and the glow that replaces it on the seat on move. */
 const SEAT_SHADOW = 9;
 const SEAT_SHADOW_Y = 3;
-const SEAT_GLOW = { blur: 14, opacity: 0.35 } as const;
+const SEAT_GLOW = { blur: 20, opacity: 0.75 } as const;
 /** The initial in the middle of the disc. */
-const SEAT_INITIAL_FS = 13;
+const SEAT_INITIAL_FS = 16;
 const SEAT_DISC_FILL = [Colors.seatDisc, Colors.seatDiscDeep] as const;
 /** The team ring, inside the disc's rim so the gold rim and the turn's sweep outside it stay the turn's alone. */
 const TEAM_RING_INSET = 2.5;
@@ -760,21 +760,24 @@ const seatStyles = StyleSheet.create({
   // Bare on the felt, as the mockup's `.nm`: unlit, its ink is held to 4.5:1 over
   // the felt behind it by tests/e2e/seatNameContrast.spec.ts.
   oppName: {
-    color: withAlpha(Colors.text, 0.75),
+    color: "rgba(255,255,255,0.92)",
     maxWidth: OPP_LABEL_MAX_W,
     textAlign: "center",
   },
-  oppNameActive: { color: Colors.goldLit, ...SEAT_NAME_HALO },
+  oppNameActive: { color: '#FFD21F' },
 
   seatBadgeRow: { flexDirection: "row" },
 
   disc: {
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: Colors.goldSoft,
+    borderWidth: 2.5,
+    borderTopColor: '#C3CAD8',
+    borderLeftColor: '#9AA2B2',
+    borderRightColor: '#6B7282',
+    borderBottomColor: '#4A505E',
   },
-  discActive: { borderColor: Colors.goldLitDisc },
+  discActive: { borderTopColor: '#FFE88A', borderLeftColor: '#FFD21F', borderRightColor: '#FFD21F', borderBottomColor: '#D9A000' },
   teamRing: { position: "absolute" },
   discInitials: {
     fontFamily: Font.rajdhaniBold,
@@ -795,7 +798,7 @@ const seatStyles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: Spacing.xxs,
     borderWidth: 1,
-    borderColor: Colors.goldStrong,
+    borderColor: 'rgba(255,255,255,0.28)',
   },
   countBubbleFinished: {
     backgroundColor: Colors.goldMuted,
@@ -803,7 +806,7 @@ const seatStyles = StyleSheet.create({
   },
   countBubbleText: {
     fontFamily: Font.rajdhaniBold,
-    color: Colors.gold,
+    color: '#FFFFFF',
     fontVariant: ["tabular-nums"],
   },
   countBubbleLast: {

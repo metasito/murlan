@@ -139,7 +139,7 @@ const railStyles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: Colors.chipFill,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    borderColor: 'rgba(255,255,255,0.14)',
   },
   knobPressed: { borderColor: Colors.goldStrong, backgroundColor: Colors.goldMuted },
 });

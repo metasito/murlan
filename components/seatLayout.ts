@@ -293,11 +293,11 @@ export function seatBadgeSlot(place: OpponentSide, scale: number, inset: number,
 export const SEAT_BADGE_SLOT_W = 169;
 
 /** A seat name's size at scale 1, before `tableFontSize`'s floor. */
-const SEAT_NAME_FS = 11;
+const SEAT_NAME_FS = 12;
 
 /** How a seat's name is set: the face, size, letter-spacing in points and case the label draws it in. */
 export function seatNameSet(scale: number): { face: NoticeRun["face"]; size: number; tracking: number; upper: false } {
-  return { face: "regular", size: tableFontSize(SEAT_NAME_FS, scale), tracking: 1.5, upper: false };
+  return { face: "regular", size: tableFontSize(SEAT_NAME_FS, scale), tracking: 0.1, upper: false };
 }
 
 /**

@@ -42,11 +42,11 @@ const GOLD_MUTED_ALPHA = 0.15;
 
 // The gold, felt and copper names are the table's alone: every other call site takes a role from `Colors`.
 const Palette = {
-  bg:           '#031008',
+  bg:           '#0A0C10',
   // `bg` at zero alpha, for the clear end of a fade over it. Spelt out rather
   // than 'transparent': a gradient blends its stops non-premultiplied, so a
   // stop of another hue reads as grey at half strength (see `clear`, below).
-  bgClear:      'rgba(3,16,8,0)',
+  bgClear:      'rgba(10,12,16,0)',
   bgCard:       '#0A1F18',
   bgSurface:    SURFACE,
   bgElevated:   '#142E24',
@@ -136,19 +136,19 @@ const Palette = {
   // sheerer fill drops the chip's own label under 4.5:1 on the felt's lit
   // stop (tests/ui-rules/contrast.test.ts). The extra opacity buys back what the blur
   // was doing.
-  chipFill:     'rgba(3,14,9,0.72)',
-  scorePillTop: 'rgba(18,36,26,0.95)',
-  scorePillFoot:'rgba(3,14,9,0.93)',
+  chipFill:     'rgba(13,15,19,0.9)',
+  scorePillTop: 'rgba(32,35,42,0.96)',
+  scorePillFoot:'rgba(13,15,19,0.94)',
   track:        'rgba(240,234,214,0.08)', // an empty progress line
   badgeInk:     '#241A06',                // text on a gold badge
   // A seat is a chip on the cloth, and its own dark disc rather than a patch of
   // the felt behind it — a seat that took the felt's colour disappeared into it
   // wherever the lamp happened to be standing. Lit corner first.
-  seatDisc:     '#12402A',
-  seatDiscDeep: '#061C12',
+  seatDisc:     '#3A3F48',
+  seatDiscDeep: '#111317',
   // The count badge on the disc's foot: darker than any felt, so the digit
   // reads the same wherever the lamp is.
-  seatBadge:    '#03110A',
+  seatBadge:    '#0D0F13',
   overlay:      'rgba(6,20,16,0.85)',
   overlayStrong:'rgba(3,16,8,0.90)',
 
@@ -417,7 +417,7 @@ export const CardGlow = { color: '#FFD27A', alpha: 0.7, blur: 18 } as const;
 // its one reader). Edges map the mockup's onto the gold scale (#1259 Q4); the lit edge is `goldLitEdge`.
 export const NoticePalette = {
   pill: {
-    neutral: { fill: Colors.chipFill, edge: Colors.goldBorder, ink: Colors.textSecondary, strong: Colors.gold, warn: Colors.dangerDim, dot: { color: Colors.gold } },
+    neutral: { fill: Colors.chipFill, edge: 'rgba(255,255,255,0.14)', ink: 'rgba(255,255,255,0.86)', strong: '#FFD84A', warn: Colors.dangerDim, dot: { color: Colors.gold } },
     lit: {
       fill: Colors.chipFill,
       edge: Colors.goldLitEdge,
@@ -442,7 +442,7 @@ export const NoticePalette = {
     gold: { fill: Colors.chipFill, edge: Colors.goldStrong, ink: Colors.goldLit, strong: Colors.goldLit },
   },
   chip: {
-    neutral: { fill: 'rgba(3,14,9,0.85)', edge: Colors.goldBorder, ink: Colors.textSecondary, strong: Colors.textSecondary },
+    neutral: { fill: 'rgba(13,15,19,0.9)', edge: 'rgba(255,255,255,0.14)', ink: 'rgba(255,255,255,0.86)', strong: 'rgba(255,255,255,0.86)' },
     lit: { fill: Scrim.heavy, edge: Colors.goldStrong, ink: Colors.gold, strong: Colors.gold },
   },
   float: {
@@ -450,7 +450,7 @@ export const NoticePalette = {
     bad: { fill: Colors.chipFill, edge: Colors.offlineEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
   },
   panel: {
-    neutral: { fill: Colors.scorePillFoot, top: Colors.scorePillTop, edge: Colors.goldStrong, ink: Colors.text, strong: Colors.goldLit, quiet: Colors.textMuted, hairline: 'rgba(243,224,166,0.1)' },
+    neutral: { fill: Colors.scorePillFoot, top: Colors.scorePillTop, edge: 'rgba(255,255,255,0.16)', ink: Colors.text, strong: Colors.goldLit, quiet: Colors.textMuted, hairline: 'rgba(243,224,166,0.1)' },
   },
 } as const;
 
@@ -460,11 +460,11 @@ export const NoticePalette = {
 // the player's own turn, which is the whole reason red can sit beside it
 // without shouting.
 export const Garnet = {
-  lip:   '#A03B41',
-  face:  '#7C2029',
-  deep:  '#5A141C',
-  base:  '#370A11',
-  label: '#F4D5D0',
+  lip:   '#E2343F',
+  face:  '#C81F2E',
+  deep:  '#A81522',
+  base:  '#8E0F1B',
+  label: '#FFFFFF',
 } as const;
 
 /**
@@ -475,7 +475,7 @@ export const Garnet = {
 export const Gradient = {
   menuButton: [Colors.actionLit, Colors.action, Colors.actionSide],
   menuButtonPressed: [Colors.action, Colors.actionSide, Colors.actionDeep],
-  playButton: [Colors.goldLit, Colors.gold, Colors.goldDark],
+  playButton: ['#FFE164', '#FFD21F', '#F2BC0A'],
   menuCard: [Colors.panelLit, Colors.panel, Colors.panelFoot],
   portraitCover: [Colors.feltDark, Colors.bg],
   garnet: [Garnet.lip, Garnet.face, Garnet.deep, Garnet.base],
@@ -516,7 +516,7 @@ export const FeltGradient = FeltGradients.verde;
 export const CardBacks = {
   // The prototype's own back, and the default: a green field, so an opponent's
   // fan still reads as cards on the far side of the table.
-  smeraldo:   { field: ['#1E6544', '#19583B', '#144B32', '#0F3E29', '#0A3120'], ink: Colors.gold, lattice: 7, starPoints: 8 },
+  smeraldo:   { field: ['#4A505E', '#3B404C', '#2D313B', '#22252D', '#181A20'], ink: '#EDF1F8', lattice: 5, starPoints: 4, emboss: true },
   oro:        { field: ['#7A5528', '#654520', '#503718', '#3B2811', '#271A0A'], ink: '#E2BE62',   lattice: 7, starPoints: 8 },
   rubino:     { field: ['#5E1B28', '#4C1520', '#3A1018', '#2A0B11', '#1A060A'], ink: Colors.gold, lattice: 7, starPoints: 8 },
   zaffiro:    { field: ['#1C3B63', '#172F50', '#12243E', '#0C192C', '#07101C'], ink: Pewter,      lattice: 9, starPoints: 6 },
@@ -638,27 +638,28 @@ export const IconOversized = { replay: 28, globe: 56, globeSmall: 34 } as const;
 // Weight comes from fontFamily, never fontWeight: the app bundles static font files,
 // so iOS would otherwise synthesise the weight. Loaded faces are in app/_layout.tsx.
 const Face = {
-  inter:           'Inter_400Regular',
-  rajdhaniSemiBold:'Rajdhani_600SemiBold',
-  rajdhaniBold:    'Rajdhani_700Bold',
+  inter:           'SpecialGothic_Text',
+  rajdhaniSemiBold:'SpecialGothic_Small',
+  rajdhaniBold:    'SpecialGothic_Name',
 } as const;
 
 /** `Face`'s own names are the table's alone, like the palette's gold. */
 export const Font = {
   ...Face,
-  title:           Face.rajdhaniBold,
+  title:           'SpecialGothic_Title',
+  rank:            'SpecialGothic_Name',
   name:            Face.rajdhaniSemiBold,
   text:            Face.inter,
-  textStrong:      'Inter_500Medium',
-  small:           'Inter_600SemiBold',
+  textStrong:      'SpecialGothic_Text',
+  small:           'SpecialGothic_Small',
 } as const;
 
 /** Letter spacing in points, except `caps`, which is a share of the font size. */
 export const Tracking = {
   /** Caps on the felt: the keys, the board, the score pill. Multiply by the font size. */
-  caps: 0.14,
-  label: 1.5,
-  title: 0.5,
+  caps: 0.01,
+  label: 0.2,
+  title: 0,
   /** A room code, and the room's own large one. */
   code: 6,
   codeLarge: 10,
@@ -677,7 +678,7 @@ export const Type = {
   caption:    { fontFamily: Font.text,       fontSize: FontSize.xs,   color: Colors.textMuted },
   sectionLabel: { fontFamily: Font.name, fontSize: FontSize.sm, color: Colors.headingText, letterSpacing: Tracking.label },
   /** A felt key and a match-board button. The table sets the size and `Tracking.caps` against its scale. */
-  key:        { fontFamily: Font.title,      textTransform: 'uppercase' },
+  key:        { fontFamily: Font.title,      textTransform: 'none' },
 } as const satisfies Record<string, TextStyle>;
 
 

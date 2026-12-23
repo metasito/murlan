@@ -14,9 +14,9 @@ export type NoticeTone = "neutral" | "lit" | "urgent" | "ok" | "bad" | "solid" |
 type ToneOf<S extends NoticeShape> = keyof (typeof NoticePalette)[S] & NoticeTone;
 
 const FULL = "full";
-const CHIP = { height: FULL, padX: 12, gapX: 6, radius: FULL, font: 10, weight: 600, tracking: 1.55 } as const;
+const CHIP = { height: FULL, padX: 12, gapX: 6, radius: FULL, font: 11, weight: 600, tracking: 0.1 } as const;
 const EXTRA_PILL = { ...CHIP, gapX: 7 } as const;
-const REJECT = { minHeight: FULL, padX: 12, padY: 5, gapX: 7, radius: 12, font: 11, weight: 600, tracking: 0.5, leading: 1.25, maxWidth: 260, lines: 2 } as const;
+const REJECT = { minHeight: FULL, padX: 12, padY: 5, gapX: 7, radius: 12, font: 11, weight: 600, tracking: 0.1, leading: 1.25, maxWidth: 260, lines: 2 } as const;
 const TOAST = { ...EXTRA_PILL, maxWidth: 420 } as const;
 
 const MOCKUP = {
@@ -24,8 +24,8 @@ const MOCKUP = {
   "#turn": { ...CHIP, padX: 13, gapX: 7, strongFont: 12 },
   ".floatchip": CHIP,
   // content-box: 15 px and its two 1 px edges
-  ".passo": { height: 17, padX: 7, gapX: 0, radius: 8, font: 8, weight: 700, tracking: 1.28 },
-  ".cchip": { height: 15, padX: 9, gapX: 0, radius: FULL, font: 9, weight: 700, tracking: 1.5 },
+  ".passo": { height: 17, padX: 7, gapX: 0, radius: 8, font: 9.5, weight: 700, tracking: 0.1 },
+  ".cchip": { height: 15, padX: 9, gapX: 0, radius: FULL, font: 10, weight: 700, tracking: 0.1 },
   "#score": { padX: 10, gapX: 6, radius: 12, font: 9.5, weight: 700, tracking: 2 },
   "#panel": { padX: 10, padY: 10, gapX: 6, radius: 12, font: 15, weight: 700, tracking: 0.3, width: 280 },
   "#n-offline": EXTRA_PILL,
@@ -41,7 +41,7 @@ const MOCKUP = {
 export type NoticeSelector = keyof typeof MOCKUP;
 
 /** The HUD combination pill's box before plan 5, in points at scale 1, until its task moves it to the mockup. */
-const TABLE_CHIP = { padX: 11, gapX: 7, font: 9, tracking: 1.5, strongTracking: 0.6 } as const;
+const TABLE_CHIP = { padX: 11, gapX: 7, font: 10.5, tracking: 0.1, strongTracking: 0 } as const;
 
 /** The turn pill's Riprova key, `#turn u` in the mockup's px. */
 export const NOTICE_KEY = { padX: 7, padY: 3, radius: 8, tracking: 1 } as const;
@@ -260,7 +260,7 @@ export function floatAboveFoot(scale: number): number {
 const PANEL_LINES = {
   main: { font: 15, weight: 700, tracking: 0.3 },
   sub: { font: 11, weight: 600, tracking: 0.4 },
-  hint: { font: 10, weight: 600, tracking: 1.5 },
+  hint: { font: 10, weight: 600, tracking: 0.1 },
 } as const;
 export type PanelLine = keyof typeof PANEL_LINES;
 
