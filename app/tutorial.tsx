@@ -399,7 +399,7 @@ export default function TutorialScreen() {
   return (
     <MenuLayout scrollable centered={false} scrollRef={scroller} maxWidth={isLandscape ? MENU_WIDE_MAX_W : undefined}>
       {header}
-      <View ref={stepBox} tabIndex={-1}>
+      <View ref={stepBox} tabIndex={-1} style={isLandscape && styles.midway}>
         <Animated.View
           key={stepIndex}
           entering={reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel)}
@@ -445,6 +445,7 @@ const styles = StyleSheet.create({
   progressText: Type.caption,
   body: { width: "100%", maxWidth: 560, alignSelf: "center", gap: 0 },
   bodyWide: { maxWidth: MENU_WIDE_MAX_W },
+  midway: { marginVertical: "auto" },
   columns: { flexDirection: "row", gap: Spacing.cosy },
   saysColumn: { flex: 2 },
   asksColumn: { flex: 3 },

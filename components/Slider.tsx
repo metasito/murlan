@@ -8,6 +8,7 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useZoom } from "@/lib/device/orientation";
 import { a11yHidden, a11yState, a11yValue } from "@/lib/a11y";
 import { Colors, Motion, Radius, Shadow, TOUCH_TARGET_MIN } from "@/lib/theme";
 
@@ -58,6 +59,7 @@ export function Slider({
 }) {
   const thumb = THUMB * scale;
   const reduceMotion = usePrefersReducedMotion();
+  const zoom = useZoom();
   // The usable travel: the container's own width, minus the thumb, so the
   // thumb's centre never leaves it.
   const travel = useSharedValue(0);
@@ -98,7 +100,7 @@ export function Slider({
     },
     onUpdate: (e) => {
       if (travel.value <= 0) return;
-      const next = clamp(dragStart.value + (e.translationX - dragStartX.value) / travel.value);
+      const next = clamp(dragStart.value + (e.translationX - dragStartX.value) / zoom / travel.value);
       dragProgress.value = next;
       // Every settled value is written to storage (context/SettingsContext.tsx),
       // so the drag emits per visible step rather than per frame.

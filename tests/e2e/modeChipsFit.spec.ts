@@ -7,6 +7,7 @@ import { test, expect } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 import { chipName, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { PHONES } from "./helpers/phones";
+import { resized } from "./helpers/resized";
 import { settled } from "./helpers/settle";
 import { offlineSave, seedSave } from "./helpers/offlineSeed";
 import { en } from "../../locales/en.ts";
@@ -17,6 +18,8 @@ import { CARD_BACK_IDS, TABLE_FELT_IDS, cardBackNameKey, tableFeltNameKey } from
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { MATCH_LENGTHS } from "../../lib/game/gameEngine.ts";
 import { MATCH_LENGTH_TITLE } from "../../lib/matchLengthLabel.ts";
+
+test.use({ reducedMotion: "reduce" });
 
 const SMALLEST = PHONES.reduce((a, b) => (a.width * a.height <= b.width * b.height ? a : b));
 const ORIENTATIONS = {
@@ -208,14 +211,18 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
       L["term.mode.teams"],
       ...MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]),
     ];
-    for (const [orientation, size] of PHONES.flatMap((p) => [
-      ["landscape", { width: p.width, height: p.height }] as const,
-      ["portrait", { width: p.height, height: p.width }] as const,
-    ])) {
+    let opened = "";
+    for (const [orientation, size] of [
+      ...PHONES.map((p) => ["landscape", { width: p.width, height: p.height }] as const),
+      ...PHONES.map((p) => ["portrait", { width: p.height, height: p.width }] as const),
+    ]) {
       await page.setViewportSize(size);
-      await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
-      await page.goto(baseURL!);
-      await page.getByRole("button", { name: L["lobby.titleVsBot"], exact: true }).click();
+      if (opened !== orientation) {
+        opened = orientation;
+        await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
+        await page.goto(baseURL!);
+        await page.getByRole("button", { name: L["lobby.titleVsBot"], exact: true }).click();
+      }
       for (const word of words) await page.getByRole("radio", { name: chipName(word) }).waitFor();
       // Nothing is scrolled to. A 320 pt-high landscape window cannot hold the config, the player list and the start bar at
       // once (the lists scroll by design, with a visible bar), so there only the width is held.
@@ -259,10 +266,11 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
 
 const DESKTOP = { width: 1440, height: 900 };
 
-/** Its width, and how far its middle is from the window's. */
+/** Its width in the menu's own points, which a wide window draws larger (`windowZoom`), and how far its middle is from the window's. */
 async function placed(target: Locator) {
   const box = (await target.boundingBox())!;
-  return { width: box.width, offCentre: Math.abs(box.x + box.width / 2 - DESKTOP.width / 2) };
+  const width = await target.evaluate((el) => (el as HTMLElement).offsetWidth);
+  return { width, offCentre: Math.abs(box.x + box.width / 2 - DESKTOP.width / 2) };
 }
 
 test("quick match and the room keep to one centred column on a desktop window, and the host's format chips are even", async ({ page, baseURL }) => {
@@ -352,11 +360,11 @@ test("the landscape host sees every match length without scrolling, whatever kin
   // The shortest phone has room for the choice's head alone, running into the fade.
   const read = async (L: Catalogue, where: string) => {
     for (const [width, height] of [[667, 375], [844, 390], [568, 320]] as const) {
-      await page.setViewportSize({ width, height });
+      await resized(page, width, height);
       await page.getByTestId("room-body").waitFor();
       const chips = MATCH_LENGTHS.map((length) => page.getByRole("radio", { name: chipName(L[MATCH_LENGTH_TITLE[length]]) }));
       const fade = page.getByTestId("room-seats-more-below");
-      await settled(page, 3_000, '[data-testid="room-body"]');
+      if (width === 667) await settled(page, 3_000, '[data-testid="room-body"]');
       if (height === 320) await expect(fade, `${where} ${width}: no fade over what is below`).toBeVisible();
       const veil = (await fade.count()) ? (await fade.boundingBox())!.y : height;
       for (const [i, chip] of chips.entries()) {

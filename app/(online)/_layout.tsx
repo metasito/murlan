@@ -7,6 +7,7 @@ import { OnlineGameProvider } from "@/context/OnlineGameContext";
 import { useResumeOnline, useSessionReplaced } from "@/context/SocketContext";
 import { useOnlineRouting } from "@/context/useOnlineRouting";
 import { View, ActivityIndicator } from "react-native";
+import { zoomedScreen } from "@/lib/device/orientation";
 import { Colors } from '@/lib/theme';
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
 import { SeatElsewhereDialog } from "@/components/SeatElsewhereDialog";
@@ -50,7 +51,7 @@ export default function OnlineLayout() {
   return (
     <OnlineGameProvider userId={user.id}>
       <FollowTable />
-      <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
+      <Stack screenOptions={{ headerShown: false, animation: "fade" }} screenLayout={zoomedScreen}>
         {/* An invite opened from any screen brings the one lobby forward, never a second. */}
         <Stack.Screen name="index" dangerouslySingular />
         <Stack.Screen name="room" />

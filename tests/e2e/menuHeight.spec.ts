@@ -9,8 +9,11 @@ import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { goToOnlineLobby, createRoom } from "./helpers/online";
+import { tapPoint } from "./helpers/press";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
+
+test.use({ reducedMotion: "reduce" });
 
 // The handset comes from the one list that holds them; the iPad has no entry
 // there because that file is the phones the *table* is laid out for.
@@ -212,4 +215,38 @@ test("/leaderboard sizes its board to its content on a tall portrait window", as
   await settled(page, SETTLE_CEILING_MS);
   const board = (await page.getByTestId("ladder-board").boundingBox())!;
   expect(board.y + board.height).toBeLessThan(1100);
+});
+
+const HD = { width: 1920, height: 1080 };
+/** Under both sides of the window `lib/device/orientation.tsx` stops growing a menu's layout at. */
+const DESIGNED = { width: 1152, height: 720 };
+
+test("a menu and its dialog are drawn larger on a desktop, and a drag still follows the pointer", async ({ page, baseURL }) => {
+  await page.setViewportSize(DESIGNED);
+  await openApp(page, baseURL!);
+  const play = page.getByRole("button", { name: "Gioca contro i bot" });
+  const small = (await play.boundingBox())!;
+  await page.setViewportSize(HD);
+  await settled(page, SETTLE_CEILING_MS);
+  const large = (await play.boundingBox())!;
+  expect(large.height / small.height).toBeCloseTo(HD.height / DESIGNED.height, 1);
+  expect(large.width / small.width).toBeCloseTo(HD.height / DESIGNED.height, 1);
+  const reach = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
+  expect(reach, "the enlarged menu reaches past its window").toEqual([HD.width, HD.height]);
+
+  await page.getByRole("button", { name: "Impostazioni" }).click();
+  const slider = page.getByRole("slider").first();
+  await expect(slider).toHaveAttribute("aria-valuenow", "100");
+  await settled(page, SETTLE_CEILING_MS);
+  const track = (await slider.boundingBox())!;
+  const y = track.y + track.height / 2;
+  await page.mouse.move(track.x + track.width - 12, y);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width / 2, y, { steps: 12 });
+  await page.mouse.up();
+  const now = Number(await slider.getAttribute("aria-valuenow"));
+  expect(Math.abs(now - 50), `the knob stopped at ${now}% under a pointer at half`).toBeLessThan(8);
+
+  await tapPoint(page, 8, HD.height / 2);
+  await expect(slider, "a press beside the dialog did not close it").toBeHidden();
 });

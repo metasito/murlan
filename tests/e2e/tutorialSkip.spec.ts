@@ -103,6 +103,7 @@ async function outsideWindow(targets: Locator[], { width, height, side, bottom }
 
 test("lying down, every step's hand, buttons and answer are on screen, and the keyboard keeps its place", async ({ page, baseURL }) => {
   test.setTimeout(3 * 60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize(TIGHT);
   await page.goto(baseURL!);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -138,6 +139,7 @@ test("lying down, every step's hand, buttons and answer are on screen, and the k
         await settled(page, SETTLE_CEILING_MS);
         await onScreen(i + 1, "refused on the shortest", [answer], SHORTEST);
         await page.setViewportSize(TIGHT);
+        await settled(page, SETTLE_CEILING_MS);
         await first.click();
       }
       for (const id of step.select) await page.getByTestId(`tutorial-card-${id}`).click();
