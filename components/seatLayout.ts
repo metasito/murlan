@@ -25,8 +25,9 @@ export const SIDE_SECTION_W = 96;
 // PASSA and GIOCA are square: they read as two keys either side of the hand
 // rather than as two columns of it, which is what a card-height button was.
 const ACTION_BTN = 64;
-/** The scale past which a key stops growing: the largest phone's, so a tablet's keys leave the hand the room its cards scaled with. */
-const ACTION_BTN_MAX_SCALE = 1.2;
+/** Just past the largest phone's scale: from here on a control grows slower than the cards, which need the width. */
+const CONTROL_FULL_SCALE = 1.2;
+const CONTROL_GROWTH_PAST = 0.5;
 /** GIOCA's sub-label, under its word: two lines at most. */
 export const KEY_SUB_FS = 10;
 /** The hairline round a lit or soft key's face. */
@@ -55,9 +56,14 @@ export function handRaised(i: { turnShown: boolean; isFinished: boolean; exchang
  */
 export const HAND_ZONE_ALIGN: Align = "flex-end";
 
-/** The scale a key's own face is drawn at: its box, label, radius and ring all follow it, so none outgrows the box. */
+/** The scale PASSA, GIOCA and the rail's knobs are drawn at: box, label, radius and ring all follow it, so none outgrows the box. */
 export function keyScale(scale: number): number {
-  return Math.min(scale, ACTION_BTN_MAX_SCALE);
+  return scale <= CONTROL_FULL_SCALE ? scale : CONTROL_FULL_SCALE + (scale - CONTROL_FULL_SCALE) * CONTROL_GROWTH_PAST;
+}
+
+/** What a length held flat on every phone grows by on a larger table. */
+export function pastPhone(scale: number): number {
+  return Math.max(1, scale / CONTROL_FULL_SCALE);
 }
 
 export function actionBtnSize(scale: number): number {
@@ -295,9 +301,7 @@ export function seatNameSet(scale: number): { face: NoticeRun["face"]; size: num
  */
 export const OPP_LABEL_MAX_W = 104 + Spacing.xs * 2;
 /**
- * …and what a side seat gets, in points rather than a multiple of the scale: a
- * label measured in scaled points outgrows its fixed column on a big screen and
- * is drawn off the edge of it, which is what tests/e2e/tableFit.spec.ts caught.
+ * …and what a side seat gets, in points on every phone and grown by `pastPhone` on a larger table.
  *
  * Wider than `SIDE_SECTION_W`, and not derived from it. The plate leans inward
  * over the felt the way the fan does (`SEAT_LABEL_ALIGN`), so the column is not its
@@ -317,7 +321,7 @@ export const SEAT_LABEL_ALIGN: Record<SeatAnchor, Align> = { centre: "center", l
 
 /** The width of a seat's floating label, which caps its name. */
 export function seatLabelW(anchor: SeatAnchor, scale: number): number {
-  return anchor === "centre" ? OPP_LABEL_MAX_W * scale : SIDE_LABEL_MAX_W;
+  return anchor === "centre" ? OPP_LABEL_MAX_W * scale : SIDE_LABEL_MAX_W * pastPhone(scale);
 }
 
 /** The label's left edge from its disc's: centred on the disc, or flush with the edge `anchor` names and `inset` in from it. */

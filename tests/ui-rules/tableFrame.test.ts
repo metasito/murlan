@@ -138,9 +138,11 @@ describe("computeTableFrame", () => {
     assert.equal(actionBtnSize(0.1), 48);
   });
 
-  test("a tablet's keys stay a phone's size, so the hand keeps most of its table", () => {
-    assert.equal(actionBtnSize(2.14), actionBtnSize(1.2));
-    const f = frameOf({ width: 1112, scale: 2.14 });
+  test("a tablet's keys outgrow a phone's by less than its cards do, so the hand keeps most of its table", () => {
+    const scale = tableScale({ width: 1112, height: 834 });
+    assert.ok(actionBtnSize(scale) > actionBtnSize(1.2) * 1.2);
+    assert.ok(actionBtnSize(scale) / actionBtnSize(1.2) < scale / 1.2);
+    const f = frameOf({ width: 1112, scale });
     assert.ok(f.handAvailW / (1112 - f.tableLeft - f.tableRight) > 0.6);
   });
 

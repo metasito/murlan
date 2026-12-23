@@ -18,7 +18,7 @@ Verify against source before changing any.
 - **Derive every landing consequence from the flight's contact**: pixels react to the
   `LandingSignal` on the contact frame, sounds and state read `landsAt` (`tableTimeline.ts`).
   `tests/ui-rules/oneClock.test.ts` refuses a timer that waits out a motion token.
-- **The table's scale comes from the window's own short edge**, never that minus the safe-area
+- **The table's scale comes from the window** (`tableScale`), never that minus the safe-area
   insets. The safe area is the layout's job — the rail absorbs the cutout, the hand zone carries
   the home indicator.
 - **The lamp aims at laid-out places**, not a design constant

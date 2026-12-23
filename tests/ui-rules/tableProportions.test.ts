@@ -15,9 +15,9 @@
 // browser is the most expensive possible way to check.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { HAND_ZONE_H } from "../../components/seatLayout.ts";
+import { actionBtnSize, HAND_ZONE_H, keyScale } from "../../components/seatLayout.ts";
 import { computeTableFrame, surplusHeight, topBandHeight } from "../../components/tableFrame.ts";
-import { CARD_H, HAND_SCALE, tableScale } from "../../components/cardFaceModel.ts";
+import { CARD_H, CARD_W, HAND_SCALE, HAND_SCALE_ON_TURN, INDEX_TEXT_W, tableScale } from "../../components/cardFaceModel.ts";
 import { TABLETS } from "../helpers/tableScenes.ts";
 
 /** The ticket's own list: two phones, a large phone, and two tablets. */
@@ -82,15 +82,15 @@ describe("the table keeps its proportions from phone to tablet", () => {
     }
   });
 
-  // `cardScale` caps at MAX_SHORT_EDGE, so past it the window keeps growing and
-  // the contents do not. That height has to be accounted for somewhere; left to
+  // The contents stop following the height at MIN_ASPECT and at MAX_SHORT_EDGE while the
+  // window keeps growing. That height has to be accounted for somewhere; left to
   // itself it all went to the band, which is what made the largest tablet the
   // worst of the five.
-  test("height the scale cap leaves over becomes pad, not band", () => {
+  test("height the contents are not scaled for becomes pad, not band", () => {
     const pro = VIEWPORTS[4];
     const scale = tableScale(pro);
     const over = surplusHeight(pro.width, pro.height, scale);
-    assert.ok(over > 0, "the iPad Pro is past the scale cap, or this test checks nothing");
+    assert.ok(over > 0, "the iPad Pro is squarer than the table is scaled for, or this test checks nothing");
 
     const frame = computeTableFrame({
       width: pro.width,
@@ -128,7 +128,7 @@ describe("the width the table does not use", () => {
   // sized to hold a knob that scales with the table — so it is holding
   // something. This pins that it stays that way: a rail that grew past what it
   // carries would be the defect the ticket suspected.
-  const KNOB = (scale: number) => Math.max(44, 44 * scale);
+  const KNOB = (scale: number) => Math.max(44, 44 * keyScale(scale));
 
   test("the rail is wide enough for its knob, and not much wider, at every size", () => {
     for (const vp of VIEWPORTS) {
@@ -145,6 +145,30 @@ describe("the width the table does not use", () => {
         rail <= knob * 1.4,
         `${vp.name}: rail ${rail} is more than a knob (${knob}) plus air — it is margin pretending to be chrome`
       );
+    }
+  });
+
+  /** What people open the game on: phones, a foldable, tablets, laptops and monitors. */
+  const COMMON: readonly (readonly [number, number])[] = [
+    [667, 375], [800, 360], [844, 390], [932, 430], [1104, 884], [1024, 768], [1180, 820],
+    [1366, 1024], [1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440],
+  ];
+
+  test("PASSA and GIOCA are the largest controls and hold their share of every common screen", () => {
+    for (const [width, height] of COMMON) {
+      const key = actionBtnSize(tableScale({ width, height }));
+      assert.ok(key > KNOB(tableScale({ width, height })) * 1.25, `${width}x${height}: a ${key} key beside the menu knob`);
+      assert.ok(key / width > 0.06, `${width}x${height}: a key is ${((100 * key) / width).toFixed(1)}% of the width`);
+    }
+  });
+
+  test("a full hand on its turn fits between the keys on every common screen", () => {
+    for (const [width, height] of COMMON) {
+      const scale = tableScale({ width, height });
+      const { handAvailW } = computeTableFrame({ width, height, insets: NO_INSETS, scale });
+      const card = CARD_W(scale * HAND_SCALE_ON_TURN);
+      const need = card * (1 + 13 * INDEX_TEXT_W);
+      assert.ok(need <= handAvailW, `${width}x${height}: 14 cards need ${need.toFixed(0)}, the row has ${handAvailW.toFixed(0)}`);
     }
   });
 });

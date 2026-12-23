@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { cardScale } from "../../components/cardFaceModel.ts";
+import { cardScale, chipScale } from "../../components/cardFaceModel.ts";
 import { voteTop } from "../../components/table/scorePillModel.ts";
 import { bannerTop, type EdgeInsets } from "../../components/tableFrame.ts";
 import { seatLabelW } from "../../components/seatLayout.ts";
@@ -38,7 +38,7 @@ function cases() {
 function place(c: { viewport: string; insets: string }) {
   const { width, height } = VIEWPORTS.find((vp) => vp.name === c.viewport)!;
   const insets = INSETS[c.insets];
-  return { width, height, insets, scale: cardScale(Math.min(width, height)) };
+  return { width, height, insets, scale: cardScale(Math.min(height, width / 1.5)) };
 }
 
 function current(c: { viewport: string; insets: string }) {
@@ -70,7 +70,7 @@ function derived(c: { viewport: string; insets: string }) {
     expected: {
       votes: {
         right: at.width - pill.right,
-        top: voteTop(pill, at.scale),
+        top: voteTop(pill, chipScale(at.scale, at.width)),
         room: pill.right - (layout.anchors.top.x + seatLabelW("centre", at.scale) / 2 + frame.pad),
       },
       floatBeside: { giocaTopFromBottom: at.height - buttons.gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: false },

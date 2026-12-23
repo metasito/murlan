@@ -156,7 +156,7 @@ describe("a portrait lock that lands after the table's own (#1378)", () => {
     fireEvent(screen.getByTestId('orientation-root'), 'layout', {
       nativeEvent: { layout: { x: 0, y: 0, width, height } },
     });
-  const covered = () => screen.queryAllByLabelText(locale['gameTable.rotateA11yLabel']).length > 0;
+  const covered = () => screen.queryAllByLabelText(`${locale['gameTable.rotateTitle']}. ${locale['gameTable.rotateBody']}`).length > 0;
   const tableReachable = () => screen.queryAllByText('Ana').length > 0;
 
   it('asks for landscape again, and drops the cover once the window measures landscape', async () => {

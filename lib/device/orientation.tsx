@@ -14,6 +14,40 @@ const lockLandscape = () => {
 };
 
 /**
+ * What stands between a player holding the table upright and a landscape one: nothing, the system
+ * is already turning it (`wait`); one tap, which a browser demands before it lets a page turn the
+ * screen (`turn`); their own hands, in a browser that never does (`unlock`); or a window to widen.
+ */
+export type LandscapeHelp = "wait" | "turn" | "unlock" | "widen";
+
+export function landscapeHelp(): LandscapeHelp {
+  if (Platform.OS !== "web") return "wait";
+  if (!window.matchMedia("(pointer: coarse)").matches) return "widen";
+  return document.fullscreenEnabled && "lock" in (window.screen.orientation ?? {}) ? "turn" : "unlock";
+}
+
+let tookFullscreen = false;
+
+const leaveFullscreen = () => {
+  if (!tookFullscreen) return;
+  tookFullscreen = false;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+};
+
+/** Turns the screen from a tap on web, where only a fullscreen page may; false where the browser refused. */
+export async function turnToLandscape(): Promise<boolean> {
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+    tookFullscreen = true;
+    await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
+    return true;
+  } catch {
+    leaveFullscreen();
+    return false;
+  }
+}
+
+/**
  * Holds the screen in landscape while mounted, and lets go on unmount. Read from the navigator
  * above it, if any; a rejected lock or release is swallowed, since fast game -> menu -> game
  * navigation makes them cancel each other and an unhandled rejection is fatal on device.
@@ -26,6 +60,7 @@ export function useLandscapeLock(): void {
     () => () => {
       ScreenOrientation.unlockAsync().catch(() => {});
       nativeOrientation?.release().catch(() => {});
+      leaveFullscreen();
     },
     []
   );

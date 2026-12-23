@@ -2,34 +2,113 @@
 // player meets while holding the device the wrong way, so what it announces is
 // all a screen reader has. It carries a picture and two lines of text, which is
 // three nodes unless each is hidden behind the one label that names the cover.
-import { describe, it, expect } from '@jest/globals';
+import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { Platform } from 'react-native';
+import * as ScreenOrientation from 'expo-screen-orientation';
 
 import { RotateOverlay } from '@/components/table/rotateOverlay';
+import { Motion } from '@/lib/theme';
 import { en as locale } from '@/locales/en';
 
-const ANNOUNCEMENT = locale['gameTable.rotateA11yLabel'];
+const ANNOUNCEMENT = `${locale['gameTable.rotateTitle']}. ${locale['gameTable.rotateBody']}`;
 
 describe('the portrait cover', () => {
   it('announces itself as one node', async () => {
-    const view = await render(<RotateOverlay />);
+    const view = await render(<RotateOverlay up />);
     expect(
       view.queryAllByLabelText(ANNOUNCEMENT, { includeHiddenElements: false })
     ).toHaveLength(1);
   });
 
   it('does not repeat its own words as separate nodes', async () => {
-    const view = await render(<RotateOverlay />);
+    const view = await render(<RotateOverlay up />);
     for (const line of [locale['gameTable.rotateTitle'], locale['gameTable.rotateBody']]) {
       expect(view.queryAllByText(line, { includeHiddenElements: false })).toHaveLength(0);
     }
   });
 
   it('still draws both lines', async () => {
-    const view = await render(<RotateOverlay />);
+    const view = await render(<RotateOverlay up />);
     for (const line of [locale['gameTable.rotateTitle'], locale['gameTable.rotateBody']]) {
       expect(view.queryAllByText(line, { includeHiddenElements: true }).length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('the cover once the window has turned', () => {
+  beforeEach(() => void jest.useFakeTimers());
+  afterEach(() => void jest.useRealTimers());
+
+  it('stops speaking and blocking at once, and is gone when its fade is', async () => {
+    const view = await render(<RotateOverlay up />);
+    await view.rerender(<RotateOverlay up={false} />);
+    expect(view.queryAllByLabelText(ANNOUNCEMENT, { includeHiddenElements: true })).toHaveLength(0);
+    expect(view.queryByTestId('rotate-overlay')).toBeNull();
+    expect(view.toJSON()).toHaveStyle({ pointerEvents: 'none' });
+    await act(async () => jest.advanceTimersByTime(2 * Motion.duration.travel));
+    expect(view.toJSON()).toBeNull();
+  });
+
+  it('is never drawn for a table entered sideways', async () => {
+    const view = await render(<RotateOverlay up={false} />);
+    expect(view.toJSON()).toBeNull();
+  });
+});
+
+describe('what a browser player is told', () => {
+  const os = Platform.OS;
+  const real = { window: globalThis.window, document: globalThis.document };
+  const requestFullscreen = jest.fn<() => Promise<void>>();
+  const browser = ({ touch, canLock }: { touch: boolean; canLock: boolean }) => {
+    Platform.OS = 'web';
+    Object.assign(globalThis, {
+      window: { matchMedia: () => ({ matches: touch, addEventListener: () => {}, removeEventListener: () => {} }), screen: { orientation: canLock ? { lock: () => {} } : {} } },
+      document: { fullscreenEnabled: canLock, fullscreenElement: null, documentElement: { requestFullscreen } },
+    });
+  };
+  const says = (view: Awaited<ReturnType<typeof render>>, key: keyof typeof locale) =>
+    view.queryAllByText(locale[key], { includeHiddenElements: true }).length > 0;
+
+  beforeEach(() => {
+    requestFullscreen.mockReset().mockResolvedValue(undefined);
+  });
+  afterEach(() => {
+    Platform.OS = os;
+    Object.assign(globalThis, real);
+    jest.restoreAllMocks();
+  });
+
+  it('offers to turn the screen where the browser may', async () => {
+    browser({ touch: true, canLock: true });
+    const lock = jest.spyOn(ScreenOrientation, 'lockAsync').mockResolvedValue(undefined);
+    const view = await render(<RotateOverlay up />);
+    await fireEvent.press(view.getByTestId('turn-screen'));
+    expect(requestFullscreen).toHaveBeenCalled();
+    expect(lock).toHaveBeenCalledWith(ScreenOrientation.OrientationLock.LANDSCAPE);
+  });
+
+  it('falls back to the rotation lock hint when the browser refuses', async () => {
+    browser({ touch: true, canLock: true });
+    requestFullscreen.mockRejectedValue(new Error('refused'));
+    const view = await render(<RotateOverlay up />);
+    await fireEvent.press(view.getByTestId('turn-screen'));
+    expect(view.queryByTestId('turn-screen')).toBeNull();
+    expect(says(view, 'gameTable.rotateUnlockBody')).toBe(true);
+  });
+
+  it('names the rotation lock where no page can turn the screen', async () => {
+    browser({ touch: true, canLock: false });
+    const view = await render(<RotateOverlay up />);
+    expect(view.queryByTestId('turn-screen')).toBeNull();
+    expect(says(view, 'gameTable.rotateUnlockBody')).toBe(true);
+  });
+
+  it('asks a mouse for a wider window', async () => {
+    browser({ touch: false, canLock: true });
+    const view = await render(<RotateOverlay up />);
+    expect(view.queryByTestId('turn-screen')).toBeNull();
+    expect(says(view, 'gameTable.widenTitle')).toBe(true);
   });
 });

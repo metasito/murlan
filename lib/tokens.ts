@@ -156,7 +156,6 @@ export const Colors = {
   seatBadge:    '#03110A',
   overlay:      'rgba(6,20,16,0.85)',
   overlayStrong:'rgba(3,16,8,0.90)',
-  overlayOpaque:'rgba(3,16,8,0.97)',
 
   // Bomb and royal-straight emphasis. Deliberately outside the danger family:
   // these mark a dramatic play, not an error.
@@ -412,6 +411,7 @@ export const Gradient = {
   menuButtonPressed: [Colors.gold, Colors.goldDark, Colors.goldDim],
   playButton: [Colors.goldLit, Colors.gold, Colors.goldDark],
   menuCard: [Colors.feltLight, Colors.felt, Colors.feltDark],
+  portraitCover: [Colors.feltDark, Colors.bg],
   garnet: [Garnet.lip, Garnet.face, Garnet.deep, Garnet.base],
 } as const;
 
@@ -567,7 +567,7 @@ export const FontSize = {
 export const IconSize = { s: 14, m: 18, l: 24, xl: 40 } as const;
 export type IconStep = keyof typeof IconSize;
 // Illustrations the owner kept off the scale (#2243); the guard `icon-size-scale` accepts only these and IconSize.
-export const IconOversized = { replay: 28, globe: 56, globeSmall: 34, rotate: 56 } as const;
+export const IconOversized = { replay: 28, globe: 56, globeSmall: 34 } as const;
 
 // Weight comes from fontFamily, never fontWeight: the app bundles static font files,
 // so iOS would otherwise synthesise the weight. Loaded faces are in app/_layout.tsx.
