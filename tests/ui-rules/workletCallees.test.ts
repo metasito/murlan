@@ -3,8 +3,8 @@
 // On the UI runtime a synchronous call to a plain JS function throws, and in a release build that ends
 // the app. Web and Jest run worklets on the JS thread, so no other check sees it: only the device does.
 // The worklets are the ones the build's own plugin makes, callbacks with no directive included, and
-// each function one calls by name is followed to its definition, through imports. A method call
-// (`rig.resume()`) is not followed.
+// each function one calls by name is followed to its definition, through imports. Not followed:
+// a method call (`rig.resume()`), and a function handed to something that calls it (`ids.map(byTestId)`).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
@@ -25,8 +25,9 @@ const UI_CODE = /worklet|react-native-(reanimated|gesture-handler)/;
 
 const LIBRARY = "a worklet in the library's source";
 const CALLERS = "a parameter: every caller passes a worklet";
+const RANDOM = "a parameter: on native, the worklets that call this pass the UI thread's own `Math.random`";
 
-/** Why a call the scan cannot clear is safe on the UI thread, by `file: callee`, or by `package: callee` where it is safe anywhere. */
+/** Why a call the scan cannot clear is safe on the UI thread, by `file: callee`, by `package: callee` where it is safe anywhere, or by `file: plain callee` for a function known to be plain. */
 const EXCUSED: Record<string, string> = {
   "react-native-reanimated: cancelAnimation": LIBRARY,
   "react-native-reanimated: defineAnimation": LIBRARY,
@@ -39,6 +40,10 @@ const EXCUSED: Record<string, string> = {
   "@shopify/react-native-skia: rect": LIBRARY,
   "react-native-turbo-haptics: triggerHaptics": "a native host function, which its docs allow in a worklet",
   "components/table/skiaDispose.ts: scheduleOnUI": "runs on web only, behind DISPOSE_PATHS",
+  "components/table/air.ts: rng": RANDOM,
+  "components/table/coneRain.ts: rng": RANDOM,
+  "components/table/ember.ts: rng": RANDOM,
+  "components/table/particles.ts: rng": RANDOM,
   "components/table/feltCanvas.tsx: now": "a prop: the rig's `now`, a worklet in `steppedLamp`; `createLampHold`'s plain one is made on web only",
   "components/table/hand.tsx: tapSelection": "`useSelection`'s `tap`, a worklet",
   "components/table/moments.tsx: fire": CALLERS,
@@ -50,16 +55,17 @@ const EXCUSED: Record<string, string> = {
   "components/table/useBombBeat.ts: react": CALLERS,
   "components/table/useCardRects.ts: read": CALLERS,
   "components/table/useLampRig.ts: apply": CALLERS,
+  "components/table/useLampRig.ts: then": "an optional parameter no caller passes",
   "components/table/useLampRig.ts: wake": "the worklet `useDuring` returns",
   "components/table/useLandingReaction.ts: react": CALLERS,
-  "lib/motion.ts: arm": "called only where `isRNRuntime()`, on the JS thread",
+  "lib/motion.ts: plain arm": "called only where `isRNRuntime()`, on the JS thread",
   "lib/motion.ts: step": CALLERS,
 };
 
 /** `is` says what the callee is: "plain", "package x", or undefined where it cannot be followed to a definition. */
 type Call = { file: string; line: number; name: string; is: string | undefined };
 
-const keys = ({ file, name, is }: Call) => [`${file}: ${name}`, `${is?.replace("package ", "")}: ${name}`];
+const keys = ({ file, name, is }: Call) => (is === "plain" ? [`${file}: plain ${name}`] : [`${file}: ${name}`, `${is?.replace("package ", "")}: ${name}`]);
 const unexcused = (call: Call) => !keys(call).some((k) => k in EXCUSED);
 const said =({ file, line, name, is }: Call) => `${file}:${line} calls ${name}, ${is === "plain" ? "a plain function" : (is ?? "which leads to no definition")}`;
 
@@ -160,8 +166,12 @@ function scanner(read: (file: string) => string | undefined) {
         if (!call.isCallExpression() && !call.isOptionalCallExpression() && !call.isNewExpression()) return;
         if (isWorklet(call.node)) worklets++;
         const { callee, loc } = call.node;
-        const binding = callee.type === "Identifier" ? call.scope.getBinding(callee.name) : undefined;
-        if (callee.type !== "Identifier" || binding?.kind !== "param" || !isWorklet(binding.scope.path.parent)) return;
+        const def = callee.type === "Identifier" ? call.scope.getBinding(callee.name)?.path : undefined;
+        const caller = within(call);
+        if (callee.type !== "Identifier" || !def || !caller) return;
+        // A function the calling worklet defines is made on the UI thread.
+        const made = def.isVariableDeclarator() ? (def.get("init") as NodePath) : def;
+        if (made.isFunction() && within(made) === caller) return;
         const is = named(file, callee.name, call);
         if (is !== "worklet") calls.push({ file, line: loc!.start.line, name: callee.name, is });
       },
@@ -169,6 +179,9 @@ function scanner(read: (file: string) => string | undefined) {
     return { worklets, calls };
   };
 }
+
+/** The innermost worklet `at` stands in. */
+const within = (at: NodePath) => at.findParent((p) => isWorklet(p.node))?.node;
 
 /** The first argument of a call to `hook`. */
 function argumentOf(call: NodePath, hook: string): NodePath | undefined {
@@ -196,7 +209,7 @@ test("no worklet calls a plain function", { timeout: 120_000 }, () => {
 function probe(source: string, helper = "(id: string) => id"): string[] {
   const files: Record<string, string> = {
     "components/probe.tsx": source,
-    "lib/probeFocus.ts": `export const byTestId = ${helper};\nexport function restoreFocus(ids: string[]) {}`,
+    "components/probeFocus.ts":`export const byTestId = ${helper};\nexport function restoreFocus(ids: string[]) {}`,
   };
   return scanner((file) => files[file])("components/probe.tsx").calls.filter(unexcused).map(said);
 }
@@ -204,7 +217,7 @@ function probe(source: string, helper = "(id: string) => id"): string[] {
 const reaction = (body: string, setup = "") =>
   [
     'import { useAnimatedReaction } from "react-native-reanimated"; import { scheduleOnRN } from "react-native-worklets";',
-    'import { byTestId, restoreFocus } from "@/lib/probeFocus";',
+    'import { byTestId, restoreFocus } from "@/components/probeFocus";',
     `export function Probe({ sv, given }: any) {${setup}`,
     `  useAnimatedReaction(() => sv.value, (now) => { ${body} });`,
     "}",
@@ -225,4 +238,17 @@ test("the scan flags a plain function of the same file or component, however dee
 
 test("the scan reports a callee it cannot follow", () => {
   assert.deepEqual(probe(reaction("given();")), ["components/probe.tsx:4 calls given, which leads to no definition"]);
+  assert.deepEqual(probe(reaction("const { go } = given; go();")), ["components/probe.tsx:4 calls go, which leads to no definition"]);
+  assert.deepEqual(probe('export function f(then?: () => void) { "worklet"; then?.(); }'), ["components/probe.tsx:1 calls then, which leads to no definition"]);
+});
+
+test("the scan follows a name the worklet itself declares, and passes a function it defines", () => {
+  assert.deepEqual(probe(reaction("const f = byTestId; f(now);")), ["components/probe.tsx:4 calls f, a plain function"]);
+  assert.deepEqual(probe(reaction("const f = () => now; function g() { return f(); } g();")), []);
+});
+
+test("an excuse for a callee the scan cannot follow does not cover a plain function of that name", () => {
+  const wake = { file: "components/table/useLampRig.ts", line: 1, name: "wake" };
+  assert.equal(unexcused({ ...wake, is: undefined }), false);
+  assert.equal(unexcused({ ...wake, is: "plain" }), true);
 });
