@@ -242,7 +242,6 @@ export const TableLook = {
   gold: '#FFD21E',
   goldSide: '#B98600',
   red: '#EE2A1F',
-  redSide: '#8C0F0A',
   /** Words beside the main ones: a pass, the points' target. */
   quiet: '#C9D4F5',
   track: { dark: 'rgba(255,255,255,0.14)', gold: 'rgba(12,12,16,0.2)' },

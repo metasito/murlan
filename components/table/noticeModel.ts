@@ -182,7 +182,7 @@ export function tableNoteKind(stripH: number, scale: number): "tableNote" | "tab
 /** The least height a table note is drawn in: its one row. */
 export function tableNoteRowH(scale: number): number {
   const box = noticeBox("tableNoteRow", scale);
-  return 2 * box.padY + (box.lineHeight ?? box.fontSize);
+  return 2 * (box.padY + 1) + (box.lineHeight ?? box.fontSize);
 }
 
 const RESULT_LINE = 1.3;

@@ -13,13 +13,12 @@ import { openApp, startOfflineGame } from "./helpers/navigation";
 import { openSeededGame, offlineSave, resumeSaved, DEAL_SIZE } from "./helpers/offlineSeed";
 import type { OfflineSave } from "../../lib/offlineSave";
 import { openOnlineTable } from "./helpers/onlineTable";
-import { buildCombination } from "../../lib/game/gameEngine";
 import { OTHERS_PLAY, YOUR_TURN_PREFIX } from "./helpers/labels";
 import { playAnyLegal } from "./helpers/bot.ts";
 import { TABLE_SCREEN, TABLE_STATE } from "./helpers/selectors.ts";
 import { atRest } from "./helpers/settle";
 
-const TOP_BAR = '[data-testid="game-top-bar"]';
+const TURN_CHIP = '[data-testid="notice-turn"]';
 
 const VIEWPORTS = [
   { name: "small phone landscape", width: 667, height: 375 },
@@ -97,19 +96,16 @@ test.describe("the top-left chip's player name", () => {
   const LONG_NAME_A = "Konstantinopolitanosovicka Maximilliana Alexandreea";
   const LONG_NAME_B = LONG_NAME_A + " " + LONG_NAME_A;
 
-  /** A 2-seat offline save with `name`'s play already on the felt. */
+  /** A 2-seat offline save with `name` on the move. */
   function nameSave(name: string): OfflineSave {
-    const save = offlineSave({ seats: 2, hand: DEAL_SIZE[2], names: ["Ana", name], personalities: [undefined, "luan"] });
-    const pileCard = save.gameState.players[1].hand.shift()!;
-    save.gameState.lastPlayedCombination = buildCombination([pileCard]);
-    save.gameState.lastPlayedBy = 1;
-    return save;
+    return offlineSave({ seats: 2, turn: 1, hand: DEAL_SIZE[2], names: ["Ana", name], personalities: [undefined, "luan"] });
   }
 
-  async function topBar(page: Page, baseURL: string, name: string) {
-    await resumeSaved(page, baseURL, nameSave(name));
-    await atRest(page, TOP_BAR);
-    return page.locator(TOP_BAR);
+  async function turnChip(page: Page, baseURL: string, name: string) {
+    await resumeSaved(page, baseURL, nameSave(name), { holdTurn: true });
+    await atRest(page, TURN_CHIP);
+    await expect(page.locator(TURN_CHIP), "the chip names who is on the move").toContainText(name);
+    return page.locator(TURN_CHIP);
   }
 
   for (const vp of VIEWPORTS) {
@@ -120,14 +116,14 @@ test.describe("the top-left chip's player name", () => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
-      const boxA = await (await topBar(page, baseURL!, LONG_NAME_A)).boundingBox();
-      const chipB = await topBar(page, baseURL!, LONG_NAME_B);
+      const boxA = await (await turnChip(page, baseURL!, LONG_NAME_A)).boundingBox();
+      const chipB = await turnChip(page, baseURL!, LONG_NAME_B);
       const boxB = await chipB.boundingBox();
-      if (!boxA || !boxB) throw new Error("the top bar never rendered");
+      if (!boxA || !boxB) throw new Error("the turn chip never rendered");
 
       // The floor: a chip that laid out as an empty box would satisfy the
       // equality below having drawn nothing on both runs.
-      expect(boxA.width, "the top bar has no width at all").toBeGreaterThan(0);
+      expect(boxA.width, "the turn chip has no width at all").toBeGreaterThan(0);
       expect(
         boxB.width,
         `the chip is ${Math.round(boxA.width)}px wide for one long username and ` +

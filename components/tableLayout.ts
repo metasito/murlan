@@ -238,10 +238,10 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const result = { ...strip, y: handTop - handGap - resultH, h: resultH };
   const noteH = tableNoteRowH(scale);
   const noteTop = Math.max(pileFoot, sidesFoot + Math.ceil(noteH));
-  const overResult = Math.min(pileFoot, result.y - Math.ceil(noteH));
+  const overResult = Math.min(pileFoot, result.y - handGap - Math.ceil(noteH));
   const noteRoom = {
     play: { ...strip, y: noteTop, h: handZone.y - noteTop },
-    result: { ...strip, y: overResult, h: result.y - overResult },
+    result: { ...strip, y: overResult, h: result.y - handGap - overResult },
     board: { ...strip, y: gioca.y, h: gioca.h },
   };
   const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
