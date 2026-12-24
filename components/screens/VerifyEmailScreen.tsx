@@ -4,10 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { leaveScreen } from "@/lib/goHome";
 import { MenuLayout } from "@/components/MenuLayout";
-import { useAside } from "@/components/pageFrame";
-import { FRAME_TALL } from "@/components/parts/Frame";
-import { JESTER } from "@/components/parts/figureModel";
-import { Portrait } from "@/components/parts/Portrait";
+import { PageFace } from "@/components/PageFace";
 import { MenuButton } from "@/components/MenuButton";
 import { EmptyBlock } from "@/components/StateBlock";
 import { FormField, FormRow, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
@@ -29,7 +26,6 @@ import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
  */
 export function VerifyEmailScreen() {
   const { t } = useTranslation();
-  const { lying, h: asideH } = useAside();
   const { user, refreshUser } = useAuth();
   const params = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(params.email || user?.email || "");
@@ -87,7 +83,7 @@ export function VerifyEmailScreen() {
   });
 
   return (
-    <MenuLayout header={<ScreenHeader title={t("verifyEmail.title")} />} aside={lying ? <View style={styles.face}><Portrait name={user?.username ?? JESTER} w={Math.min(FACE_W, asideH / FRAME_TALL)} /></View> : undefined}>
+    <MenuLayout header={<ScreenHeader title={t("verifyEmail.title")} />} aside={(page) => page.spare && <PageFace page={page} name={user?.username} />}>
           {verified ? (
             <View style={styles.form}>
               <EmptyBlock
@@ -106,8 +102,6 @@ export function VerifyEmailScreen() {
                     style={fieldStyles.input}
                     value={email}
                     onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
-                    placeholder={t("auth.emailPlaceholder")}
-                    placeholderTextColor={Colors.textMuted}
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="email-address"
@@ -162,9 +156,6 @@ export function VerifyEmailScreen() {
   );
 }
 
-const FACE_W = 184;
-
 const styles = StyleSheet.create({
-  face: { alignItems: "center", paddingTop: Spacing.sm },
   form: { gap: Spacing.cosy },
 });

@@ -12,6 +12,7 @@ import { OrientationProvider, WindowZoom } from "@/lib/device/orientation";
 export function AppModal({
   visible = true,
   animation = "fade",
+  page = false,
   onRequestClose,
   onDismiss,
   onBackdropPress,
@@ -24,6 +25,8 @@ export function AppModal({
    * that arrives from an edge; everything else fades.
    */
   animation?: "fade" | "slide" | "none";
+  /** Holds a whole page (components/MenuLayout.tsx) rather than a card over one. */
+  page?: boolean;
   /**
    * Escape and the Android back gesture. Pass a no-op where there is nothing
    * to close to — omitting it makes a Modal swallow both silently.
@@ -69,7 +72,7 @@ export function AppModal({
             {...a11yHidden()}
           />
         )}
-        <WindowZoom>{children}</WindowZoom>
+        <WindowZoom page={page}>{children}</WindowZoom>
       </OrientationProvider>
     </Modal>
   );

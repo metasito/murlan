@@ -37,7 +37,7 @@ describe('home', () => {
 describe('a page with one large thing beside its slab', () => {
   const page = () => render(
     <SafeAreaProvider initialMetrics={METRICS}>
-      <MenuLayout header={<ScreenHeader title="Title" />} aside={<Text>the thing</Text>} scrollTestID="page"><Text>the rest</Text></MenuLayout>
+      <MenuLayout header={<ScreenHeader title="Title" />} aside={() => <Text>the thing</Text>} scrollTestID="page"><Text>the rest</Text></MenuLayout>
     </SafeAreaProvider>
   );
   const has = (words: string) => {

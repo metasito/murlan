@@ -3,8 +3,6 @@ import { View, Text, Pressable, StyleSheet } from "react-native";
 import { CardView } from "@/components/CardView";
 import type { Card } from "@/lib/game/gameEngine";
 import { MenuCard } from "@/components/MenuCard";
-import { NARROW_FROM } from "@/components/pageFrame";
-import { useOrientedWindow } from "@/lib/device/orientation";
 import { CLOTH_OF_MODE } from "@/components/table/cloth";
 import { MiniTable } from "@/components/table/miniTable";
 import { useSettings } from "@/context/SettingsContext";
@@ -34,7 +32,7 @@ const ON_FELT_SCALE = 0.8;
 const FELT_H = 64;
 const TILE_MAX_W = 112;
 /** Three to a row, under each other. */
-const FELT_BASIS = "30%";
+const THIRD = "30%";
 const EVERY_MODES = Object.values(CLOTH_OF_MODE);
 
 /** Face-down previews never draw a face; `CardView` still needs a card. */
@@ -43,24 +41,21 @@ const STAND_IN: Card = { id: "preview", rank: "3", suit: "spades", isJoker: fals
 function Option({
   label,
   selected,
-  wraps = false,
   onPress,
   children,
 }: {
   label: string;
   selected: boolean;
-  wraps?: boolean;
   onPress: () => void;
   children: React.ReactNode;
 }) {
-  const narrow = useOrientedWindow().width < NARROW_FROM;
   return (
     <Pressable
       onPress={() => {
         uiFeedback("selection");
         onPress();
       }}
-      style={pressDim(wraps ? [styles.option, styles.wrapped] : styles.option)}
+      style={pressDim(styles.option)}
       {...a11yState({ role: "radio", selected })}
       {...a11yRoving(selected)}
       accessibilityLabel={label}
@@ -69,8 +64,8 @@ function Option({
         {children}
       </View>
       <Text
-        style={[styles.optionLabel, narrow && styles.optionLabelNarrow, selected && styles.optionLabelSelected]}
-        numberOfLines={wraps ? 2 : 1}
+        style={[styles.optionLabel, selected && styles.optionLabelSelected]}
+        numberOfLines={2}
         adjustsFontSizeToFit
         {...a11yHidden()}
       >
@@ -85,14 +80,14 @@ function Option({
  * text beside it: read as its own node it says "Card back" and stops, which
  * tells a screen reader nothing about the controls after it.
  */
-function OptionGroup({ label, wraps = false, children }: { label: string; wraps?: boolean; children: React.ReactNode }) {
+function OptionGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <View>
       <Text style={styles.groupLabel} {...a11yHidden()}>
         {label}
       </Text>
       <MenuCard padding="sm">
-        <View style={[styles.row, wraps && styles.rows]} accessibilityRole="radiogroup" accessibilityLabel={label}>
+        <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={label}>
           {children}
         </View>
       </MenuCard>
@@ -127,14 +122,14 @@ export function LookPicker() {
         ))}
       </OptionGroup>
 
-      <OptionGroup label={t("profile.lookTableFelt")} wraps>
-        <Option label={t("cosmetics.felt.byMode")} selected={cloth === null} wraps onPress={() => setCloth(null)}>
+      <OptionGroup label={t("profile.lookTableFelt")}>
+        <Option label={t("cosmetics.felt.byMode")} selected={cloth === null} onPress={() => setCloth(null)}>
           <MiniTable cloth={EVERY_MODES} style={styles.felt}>
             <CardView card={STAND_IN} faceDown backId={cardBack} scale={ON_FELT_SCALE} decorative />
           </MiniTable>
         </Option>
         {TABLE_FELT_IDS.map((id: TableFeltId) => (
-          <Option key={id} label={t(tableFeltNameKey(id))} selected={id === cloth} wraps onPress={() => setCloth(id)}>
+          <Option key={id} label={t(tableFeltNameKey(id))} selected={id === cloth} onPress={() => setCloth(id)}>
             <MiniTable cloth={id} style={styles.felt}>
               <CardView card={STAND_IN} faceDown backId={cardBack} scale={ON_FELT_SCALE} decorative />
             </MiniTable>
@@ -154,17 +149,16 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
     paddingLeft: Spacing.xs,
   },
-  row: { flexDirection: "row", justifyContent: "center", gap: Spacing.xs },
-  rows: { flexWrap: "wrap", rowGap: Spacing.sm },
+  row: { flexDirection: "row", justifyContent: "center", flexWrap: "wrap", columnGap: Spacing.xs, rowGap: Spacing.sm },
   option: {
-    flex: 1,
+    flexBasis: THIRD,
+    flexShrink: 1,
     minWidth: TOUCH_TARGET_MIN,
     minHeight: TOUCH_TARGET_MIN,
     maxWidth: TILE_MAX_W,
     alignItems: "stretch",
     gap: Spacing.slim,
   },
-  wrapped: { flexBasis: FELT_BASIS },
   frame: {
     borderRadius: Radius.md,
     ...Surface.sunk,
@@ -183,6 +177,5 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: "center",
   },
-  optionLabelNarrow: { fontSize: FontSize.xs },
   optionLabelSelected: { color: Colors.chosen },
 });

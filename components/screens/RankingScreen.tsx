@@ -9,11 +9,11 @@ import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAuth } from "@/context/AuthContext";
 import { MenuLayout } from "@/components/MenuLayout";
-import { useAside } from "@/components/pageFrame";
-import { useOrientedWindow } from "@/lib/device/orientation";
+import { usePage } from "@/components/pageFrame";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Panel } from "@/components/Panel";
 import { FRAME_TALL } from "@/components/parts/Frame";
+import { nameFit, nameFits } from "@/components/nameFit";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { Avatar } from "@/components/Avatar";
 import { Portrait } from "@/components/parts/Portrait";
@@ -31,15 +31,19 @@ import type { LeaderboardEntryDto } from "@/shared/http";
 import { ladderBoards, queryKey, useApi } from "@/lib/queries";
 
 const RANK_W = 30;
-/** A window lying down narrower than this is the smallest phone's. */
-const SMALL = 620;
 const RATING_MIN_W = 48;
 
 const PODIUM = 3;
 /** The widest a place stands, on a window held upright. */
 const PODIUM_W = 104;
-/** Narrower than this, the name has the whole width under its frame. */
-const NAMED_FROM = 80;
+/** Narrower than this, three do not stand beside each other. */
+const STANDS_FROM = 60;
+/** What a name has beside its rating at the least. */
+const NAME_BESIDE = 88;
+/** The sign that a frame opens a menu, where the name leaves it the room. */
+const DOTS_W = IconSize.s + Spacing.xs;
+/** Of a row, what is not its name's: the place, the portrait and the key. */
+const ROW_TAKES = 178;
 const PODIUM_GAP = Spacing.sm;
 /** Each place on the podium: how many places it stands from where it is read, how large, and how much lower, both in frame widths. */
 const STEPS = [
@@ -56,7 +60,7 @@ const spoken = (entry: Entry, self: boolean, t: TFn) =>
   t(self ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", { rank: entry.rank, name: entry.username, rating: entry.rating });
 
 /** The first three, framed: first in the middle and highest, second to its left, third to its right and lowest. */
-function Podium({ entries, selfId, w, nameLines }: { entries: Entry[]; selfId?: string; w: number; nameLines: number }) {
+function Podium({ entries, selfId, w }: { entries: Entry[]; selfId?: string; w: number }) {
   const { t } = useTranslation();
   return (
     <View style={styles.podium}>
@@ -64,6 +68,7 @@ function Podium({ entries, selfId, w, nameLines }: { entries: Entry[]; selfId?: 
         const self = entry.userId === selfId;
         const metal = podiumMetal(entry.rank);
         const wide = w * STEPS[i].size;
+        const dots = !self && nameFits(entry.username, w - DOTS_W);
         const portrait = (
           <View style={styles.framed}>
             <View>
@@ -75,8 +80,8 @@ function Podium({ entries, selfId, w, nameLines }: { entries: Entry[]; selfId?: 
               )}
             </View>
             <View style={styles.podiumName}>
-              <Text style={styles.nameUnder} numberOfLines={nameLines} adjustsFontSizeToFit {...a11yHidden()}>{entry.username}</Text>
-              {!self && w >= NAMED_FROM && <Ionicons name="ellipsis-horizontal-outline" size={IconSize.s} color={Colors.textMuted} {...a11yHidden()} />}
+              <Text style={[styles.nameUnder, { fontSize: nameFit(entry.username, dots ? w - DOTS_W : w, FontSize.md) }]} numberOfLines={1} {...a11yHidden()}>{entry.username}</Text>
+              {dots && <Ionicons name="ellipsis-horizontal-outline" size={IconSize.s} color={Colors.textMuted} {...a11yHidden()} />}
             </View>
           </View>
         );
@@ -103,12 +108,20 @@ export function RankingScreen() {
   const board = boardQuery.data ?? [];
   const me = meQuery.data;
   const friendsAlone = boardQuery.isSuccess && scope === "friends" && board.length <= 1;
-  const { lying, w: asideW } = useAside();
-  const { width: windowW } = useOrientedWindow();
-  const small = lying && windowW < SMALL;
+  const { w, slab } = usePage();
   const large = useLargeRow();
-  const podium = board.slice(0, PODIUM);
-  const rest = board.slice(PODIUM);
+  // Where three names have no room beside each other the first is on the podium, and the others in their rows.
+  const stands = Math.min(PODIUM_W, (w - (PODIUM - 1) * PODIUM_GAP) / PODIUM);
+  const small = stands < STANDS_FROM;
+  const places = small ? 1 : PODIUM;
+  const podium = board.slice(0, places);
+  const rest = board.slice(places);
+
+  const mine = me && (
+    <Panel style={styles.self}>
+      <RatingSummary rating={me} style={styles.selfRating} />
+    </Panel>
+  );
 
   return (
     <MenuLayout
@@ -125,10 +138,10 @@ export function RankingScreen() {
           onChange={setScope}
         />
       }
-      aside={
+      aside={() => (
         <View style={styles.aside}>
           <View testID={`ladder-rows-${scope}`}>
-            {podium.length > 0 && <Podium entries={podium} selfId={user?.id} nameLines={small ? 1 : 2} w={Math.min(PODIUM_W, (asideW - (PODIUM - 1) * PODIUM_GAP) / PODIUM)} />}
+            {podium.length > 0 && <Podium entries={podium} selfId={user?.id} w={small ? Math.min(PODIUM_W, w) : stands} />}
           </View>
           {meQuery.isLoading && <LoadingBlock label={t("ladder.meLoadingA11yLabel")} />}
           {meQuery.isError && (
@@ -138,14 +151,11 @@ export function RankingScreen() {
               retry={{ label: t("common.retry"), a11yLabel: t("ladder.meRetryA11yLabel"), onPress: () => meQuery.refetch() }}
             />
           )}
-          {me && (
-            <Panel style={[styles.self, small && styles.selfSmall]}>
-              <RatingSummary rating={me} inLine style={styles.selfRating} />
-            </Panel>
-          )}
+          {!small && mine}
         </View>
-      }
+      )}
     >
+          {small && mine}
           <View testID="ladder-board">
             {boardQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
 
@@ -171,12 +181,12 @@ export function RankingScreen() {
                 <View key={entry.userId} style={[styles.row, self && styles.rowSelf]}>
                   <View style={[styles.rowText, large?.row]} {...a11yGroup(spoken(entry, self, t))}>
                     <Text style={[styles.rank, self && styles.onIvory]} {...a11yHidden()}>{entry.rank}</Text>
-                    <Avatar name={entry.username} size={small ? "md" : "lg"} />
-                    <View style={small ? styles.stacked : styles.inLine}>
-                    <Text style={[small ? styles.nameOver : styles.name, large?.words, self && styles.onIvory]} numberOfLines={2} {...a11yHidden()}>
+                    <Avatar name={entry.username} size="lg" />
+                    <View style={styles.words}>
+                    <Text style={[styles.name, { fontSize: nameFit(entry.username, slab - ROW_TAKES, FontSize.md) }, large?.words, self && styles.onIvory]} numberOfLines={1} {...a11yHidden()}>
                       {entry.username}
                     </Text>
-                    <Text style={[styles.rating, small && styles.ratingUnder, self && styles.onIvory]} numberOfLines={1} {...a11yHidden()}>{entry.rating}</Text>
+                    <Text style={[styles.rating, self && styles.onIvory]} numberOfLines={1} {...a11yHidden()}>{entry.rating}</Text>
                     </View>
                   </View>
                   {/* The menu's own width held open on the viewer's row, so every rating shares one edge. */}
@@ -207,7 +217,6 @@ const styles = StyleSheet.create({
   podiumName: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, marginTop: Spacing.xs, maxWidth: "100%" },
   podiumPlace: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.slim },
   self: { flexDirection: "row", paddingHorizontal: Spacing.wide, paddingVertical: Spacing.snug },
-  selfSmall: { paddingHorizontal: Spacing.sm },
   selfRating: { flex: 1 },
   row: {
     flexDirection: "row",
@@ -219,11 +228,8 @@ const styles = StyleSheet.create({
   rowSelf: Surface.ivory,
   onIvory: { color: Enamel.ivory.ink },
   rowText: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.snug },
-  inLine: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: Spacing.snug },
-  /** On the smallest phone lying down a name has no room beside its rating. */
-  stacked: { flex: 1, minWidth: 0, paddingVertical: Spacing.xs },
-  nameOver: { ...Type.bodyStrong, fontSize: FontSize.md },
-  ratingUnder: { textAlign: "left", fontSize: FontSize.lg },
+  /** The rating goes under a name it has no room beside. */
+  words: { flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: Spacing.snug },
   rank: {
     fontFamily: Font.title,
     fontSize: FontSize.lg,
@@ -232,7 +238,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontVariant: ["tabular-nums"],
   },
-  name: { ...Type.bodyStrong, fontSize: FontSize.md, flex: 1, minWidth: 0 },
+  name: { ...Type.bodyStrong, fontSize: FontSize.md, flexGrow: 1, flexShrink: 1, flexBasis: NAME_BESIDE },
   nameUnder: { ...Type.bodyStrong, fontSize: FontSize.md, flexShrink: 1, minWidth: 0, textAlign: "center" },
   nameSelf: { color: Colors.accentTextBright },
   rating: {

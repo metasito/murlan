@@ -39,6 +39,8 @@ const ACROSS = { h: 0.2, y: 0.02, count: 5, step: 0.5, lean: 7, sag: 0.012 };
 const OWN = { w: 0.125, step: 0.8, shown: 0.62 };
 const PERSPECTIVE = 700;
 const EDGE = 5;
+/** The table's picture covers no more than this of its width. */
+const TALLEST = 1.2;
 
 function Cloths({ cloth, w, h }: { cloth: Look["cloth"]; w: number; h: number }) {
   const rim = { x: w * RIM.x, y: h * RIM.y, w: w * (1 - 2 * RIM.x), h };
@@ -106,7 +108,8 @@ function Becoming({ look, was, w, h }: { look: Look; was: Look | null; w: number
 }
 
 /** A small table laid with the cloth and the card back chosen. */
-export function LookTable({ w, h }: { w: number; h: number }) {
+export function LookTable({ w, h: room }: { w: number; h: number }) {
+  const h = Math.min(room, w * TALLEST);
   const { cardBack: back, cloth } = useSettings();
   const [shown, setShown] = useState<{ look: Look; was: Look | null; turns: number }>({ look: { back, cloth }, was: null, turns: 0 });
   if (shown.look.back !== back || shown.look.cloth !== cloth) setShown({ look: { back, cloth }, was: shown.look, turns: shown.turns + 1 });

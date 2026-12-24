@@ -5,6 +5,9 @@ import { LinearGradient } from "expo-linear-gradient";
 
 /** Everything here in frame widths, from the frame's top left corner. */
 export const FRAME_TALL = 1.4;
+const LARGE = 184;
+/** How wide a large frame is where there is this room, and `under` it something this tall. */
+export const frameWidth = ({ w, h }: { w: number; h: number }, under = 0) => Math.min(LARGE, w, (h - under) / FRAME_TALL);
 const METAL = { x: -0.04, y: -0.04, w: 1.08, h: 1.48 };
 const SHADE = { x: -0.212, y: -0.2268, w: 1.484, h: 1.9936 };
 const CORNER = 0.092;

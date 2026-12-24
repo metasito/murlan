@@ -129,7 +129,6 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.usernameLabel": "Emri i përdoruesit",
   "auth.usernameA11yHint": "Shkruaj emrin e përdoruesit për të hyrë ose për të krijuar llogari",
   "auth.emailLabel": "Email",
-  "auth.emailPlaceholder": "ti@shembull.com",
   "auth.emailA11yHint": "Shkruaj email-in për të krijuar llogari",
   "auth.passwordLabel": "Fjalëkalimi",
   "auth.passwordA11yHint": "Shkruaj fjalëkalimin për të hyrë",

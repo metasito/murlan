@@ -32,7 +32,7 @@ const KEY_SIDE = 3;
 /** The longest word decides how much more than an equal share an option gets: this much of the difference. */
 const BY_WORDS = 0.62;
 /** A letter's share of its size: in one long word, in a line of several, in the quieter line. */
-const LETTER = { word: 0.56, line: 0.45, detail: 0.46 };
+const LETTER = { word: 0.56, line: 0.48, detail: 0.46 };
 const SIZE = { word: 18, lineFloor: 12.5, overDetail: 16.5, wrapped: 15, digit: 24, digitFloor: 20, detail: 13.5, detailFloor: 12 };
 const LEADING = 1.2;
 const NEARLY = 0.9;
@@ -53,7 +53,7 @@ function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly numb
   const detailed = options.some((option) => option.detail);
   const label = options.map(({ label, detail }, i) => {
     if (label.length < DIGITS) return Math.max(SIZE.digitFloor, SIZE.digit * k) * text;
-    const line = (widths[i] - 10 * k) / (label.length * LETTER.line);
+    const line = (widths[i] - 16 * k) / (label.length * LETTER.line);
     if (line >= (detailed ? SIZE.overDetail : SIZE.lineFloor) * large) return Math.min(SIZE.word * large, line);
     const overTwo = (2 * TWO_LINES_FULL * (widths[i] - 6 * k)) / (label.length * LETTER.line);
     return Math.min(SIZE.word * large, (widths[i] - 6 * k) / (longestWord(label) * LETTER.word), overTwo, detail ? Infinity : inside / (2 * LEADING));

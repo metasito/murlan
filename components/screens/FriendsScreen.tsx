@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TextInput,
-  ActivityIndicator,
   AppState,
 } from "react-native";
 import { useLargeRow } from "@/components/textRoom";
@@ -23,8 +22,9 @@ import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { Colors, FigureAway, Font, IconSize, Spacing, FontSize, Radius, Reading, Surface, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { MenuLayout } from "@/components/MenuLayout";
-import { useAside } from "@/components/pageFrame";
+import { usePage } from "@/components/pageFrame";
 import { ModeObject } from "@/components/ModeObject";
+import { WaitNotice } from "@/components/WaitNotice";
 import { MenuCard } from "@/components/MenuCard";
 import { FormField, fieldStyles } from "@/components/FormField";
 import { MenuButton } from "@/components/MenuButton";
@@ -274,10 +274,9 @@ export function FriendsScreen() {
   }, []);
 
   const searchEmpty = !searchQuery.trim();
-  const { lying, w: asideW, h: asideH } = useAside();
+  const page = usePage();
+  const framed = !page.lying || page.h >= FRAMED_FROM;
 
-  /** With nobody here yet, the first thing on the screen is how to add somebody. */
-  const alone = !friendsLoading && !friendsErrored && friends.length === 0;
   const faces = (
     <View>
       <SectionHeader
@@ -301,23 +300,23 @@ export function FriendsScreen() {
           </View>
         </MenuCard>
       ) : null}
-      <View style={styles.faces}>
+      <View style={framed && styles.faces}>
         {friends.map((item) => {
           const isOnline = onlineIds.has(item.id);
           const statusText = isOnline ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(item.lastSeen, t, tn) });
           const look = figureOf(item.username);
           return (
-            <View key={item.id} style={styles.friend}>
+            <View key={item.id} style={framed && styles.friend}>
               <PlayerMenu
                 player={item}
                 onRemoveFriend={() => removeMutation.mutate(item.id)}
-                menuStyle={styles.friendMenu}
+                menuStyle={framed ? styles.friendMenu : styles.rowMenu}
                 friendRow={{
                   a11yLabel: t("friendRecord.openA11yLabel", { username: item.username, status: statusText }),
                   face: (
-                    <>
-                      <Portrait name={item.username} look={isOnline ? look : { ...look, medal: FigureAway }} w={FACE_W} />
-                      <View style={styles.friendWords}>
+                    <View style={!framed && styles.friendRow}>
+                      {framed ? <Portrait name={item.username} look={isOnline ? look : { ...look, medal: FigureAway }} w={FACE_W} /> : <Avatar name={item.username} size="lg" />}
+                      <View style={framed ? styles.friendWords : styles.rowInfo}>
                         <Text style={styles.rowName} numberOfLines={1}>{item.username}</Text>
                         <View style={styles.rowStatus}>
                           {isOnline && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
@@ -326,7 +325,7 @@ export function FriendsScreen() {
                           </Text>
                         </View>
                       </View>
-                    </>
+                    </View>
                   ),
                 }}
               />
@@ -341,21 +340,15 @@ export function FriendsScreen() {
     <MenuLayout
       room="friends"
       header={<ScreenHeader title={t("friends.title")} />}
-      aside={lying ? <View style={styles.object}><ModeObject mode="friends" size={Math.min(asideW, asideH) * OBJECT} /></View> : undefined}
+      aside={({ lying, w, h }) => lying && <View style={styles.object}><ModeObject mode="friends" size={Math.min(w, h) * OBJECT} /></View>}
     >
       {acceptedInvite !== null && (
-        <View style={styles.joiningBanner}>
-          <A11yStatus label={t("onlineLobby.joiningInvite")} role="alert" live="polite" />
-          <ActivityIndicator size="small" color={Colors.accentText} {...a11yHidden()} />
-          <Text style={styles.joiningBannerText} numberOfLines={1} {...a11yHidden()}>
-            {t("onlineLobby.joiningInvite")}
-          </Text>
+        <View style={styles.joining}>
+          <WaitNotice>{t("onlineLobby.joiningInvite")}</WaitNotice>
         </View>
       )}
 
       <View>
-        {!alone && faces}
-
         <View>
           {gameInvites.length > 0 && (
             <>
@@ -459,7 +452,7 @@ export function FriendsScreen() {
             </View>
           </MenuCard>
 
-          {alone && faces}
+          {faces}
 
           {/* Always rendered, in both directions: a request that only has a home
               once it exists is a place nobody can find before they need it.
@@ -584,26 +577,14 @@ export function FriendsScreen() {
 const OBJECT = 0.92;
 const ONLINE_DOT = 8;
 const FACE_W = 90;
+/** Lying down, the height that shows the first friends' frames whole under the search; on less they stand in rows. */
+const FRAMED_FROM = 290;
 /** A friend's place: the frame, and the key to their menu beside the name under it. */
 const FRIEND_W = 124;
 const COUNT_MIN_W = 22;
 
 const styles = StyleSheet.create({
-  joiningBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    ...Surface.key,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    marginBottom: Spacing.sm,
-  },
-  joiningBannerText: {
-    ...Type.body,
-    color: Colors.accentText,
-    flex: 1,
-  },
+  joining: { marginBottom: Spacing.sm },
   object: { alignItems: "center" },
   section: { marginBottom: Spacing.md },
   band: { paddingHorizontal: Spacing.xs },
@@ -646,6 +627,8 @@ const styles = StyleSheet.create({
   friend: { width: FRIEND_W },
   friendWords: { gap: Spacing.xxs, marginTop: Spacing.sm, paddingRight: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
   friendMenu: { position: "absolute", right: 0, bottom: 0 },
+  friendRow: { flexDirection: "row", alignItems: "center", minHeight: LIST_ROW_MIN_H, gap: Spacing.cosy, paddingRight: TOUCH_TARGET_MIN },
+  rowMenu: { position: "absolute", right: 0, top: (LIST_ROW_MIN_H - TOUCH_TARGET_MIN) / 2 },
   rowInfo: { flex: 1, gap: Spacing.xxs },
   rowName: { ...Type.bodyStrong, fontSize: FontSize.md },
   rowStatus: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },

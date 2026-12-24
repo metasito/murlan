@@ -1,4 +1,4 @@
-import React, { ReactNode, useState } from "react";
+import React, { isValidElement, ReactNode, useState } from "react";
 import { View, Text, StyleSheet, Platform } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { InlineError } from "@/components/InlineError";
@@ -57,16 +57,21 @@ export function FormRow({ children }: { children: ReactNode }) {
   const isLandscape = useIsLandscape();
   return (
     <View style={isLandscape ? styles.across : styles.down}>
-      {React.Children.map(children, (field) => field && <View style={isLandscape && styles.share}>{field}</View>)}
+      {React.Children.map(children, (field) => field && <View style={isLandscape && [styles.share, keyIn(field)]}>{field}</View>)}
     </View>
   );
 }
 
-/** The form's button in the place of a last field, level with the box of the one beside it. */
-export function FormKey({ children }: { children: ReactNode }) {
-  const isLandscape = useIsLandscape();
-  return <View style={isLandscape && styles.key}>{children}</View>;
+interface FormKeyProps {
+  children: ReactNode;
+  /** Half a narrow line would break its words, so there it has one of its own. */
+  long?: boolean;
 }
+
+/** A button of the form in the place of a field, level with the one beside it. */
+export const FormKey = ({ children }: FormKeyProps) => children;
+
+const keyIn = (field: ReactNode) => isValidElement<FormKeyProps>(field) && field.type === FormKey && [styles.key, field.props.long && styles.keyLong];
 
 /** Why the server refused the field above it. */
 export function FieldError({ text, testID = "field-error" }: { text: string; testID?: string }) {
@@ -110,6 +115,7 @@ export function FormLink({
   disabled = false,
   busyLabel,
   size = "sm",
+  wide = false,
 }: {
   label: string;
   onPress: () => void;
@@ -117,9 +123,11 @@ export function FormLink({
   /** Shown instead of the label while the action runs; the spoken name stays `label`. */
   busyLabel?: string;
   size?: "xs" | "sm";
+  /** As wide as its place, for a label a narrower key would break. */
+  wide?: boolean;
 }) {
   return (
-    <View style={styles.link}>
+    <View style={!wide && styles.link}>
       <MenuButton
         label={busyLabel ?? label}
         accessibilityLabel={label}
@@ -128,8 +136,8 @@ export function FormLink({
         busy={!!busyLabel}
         variant="ghost"
         size={size}
-        fullWidth={false}
-        style={size === "sm" ? styles.linkKey : undefined}
+        fullWidth={wide}
+        style={size === "sm" && !wide ? styles.linkKey : undefined}
       />
     </View>
   );
@@ -137,6 +145,7 @@ export function FormLink({
 
 /** Less than half, for the gap between two; one left over takes the whole line. */
 const TWO_ACROSS = "42%";
+const LONG_KEY_W = 170;
 /** One step above the touch floor: a form row is typed into, not just tapped. */
 const FIELD_H = 52;
 const TEXT_INSET = Spacing.wide + IconSize.m + Spacing.snug;
@@ -161,7 +170,8 @@ const styles = StyleSheet.create({
   field: { gap: Spacing.slim },
   across: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: Spacing.cosy },
   down: { gap: Spacing.md },
-  key: { paddingTop: LABEL_H + Spacing.slim },
+  key: { alignSelf: "flex-end" },
+  keyLong: { minWidth: LONG_KEY_W },
   share: { flexGrow: 1, flexBasis: TWO_ACROSS },
   label: { fontFamily: Font.small, fontSize: FontSize.sm, lineHeight: LABEL_H, color: Enamel.slab.ink, paddingLeft: Spacing.xxs },
   row: {
