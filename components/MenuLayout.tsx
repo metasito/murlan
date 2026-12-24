@@ -15,6 +15,7 @@ import { keyboardBehavior } from '@/lib/device/keyboard';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { BackdropFade } from '@/components/BackdropFade';
 import { CONTENT_H_PAD, MENU_MAX_W, useAside, WIDE_FOOT, WIDE_MARGIN, WIDE_TOP } from '@/components/pageFrame';
+import { useDeviceOffline } from '@/components/OfflineBanner';
 import { OnSlab, Panel } from '@/components/Panel';
 import type { HomeMode } from '@/components/homeMenuModel';
 import { RoomBackdrop } from '@/components/RoomBackdrop';
@@ -24,6 +25,7 @@ import { useTextRoom } from '@/components/textRoom';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
 const MORE_BELOW_H = 24;
+const PILL_LINE_H = 44;
 /** Gone before the slab's edge, so nothing is cut by it. */
 const MORE_BELOW_STOPS = [0, 0.85] as const;
 
@@ -79,6 +81,7 @@ export function MenuFrame({ children, header, aside, head, scrollable = true, ce
   // Text past what a slab beside or under its thing can hold: the whole page scrolls, as tall as it is.
   const tall = useTextRoom() > 1 && !!header && scrollable;
   const beside = lying && !!aside;
+  const offline = useDeviceOffline();
 
   const paddingTop    = Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD);
   const paddingBottom = Math.max(insets.bottom, header && lying ? WIDE_FOOT : CONTENT_H_PAD);
@@ -146,6 +149,7 @@ export function MenuFrame({ children, header, aside, head, scrollable = true, ce
       {/* `padTopStyle` last: no caller's style reaches it, by its type. */}
       <Animated.View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingBottom, paddingLeft, paddingRight }, padTopStyle]}>
         {header}
+        {offline && !lying && <View style={styles.underPill} />}
         {header && scrollable ? (
           <>
             {tall ? scrolls(styles.fill, undefined, parts) : parts}
@@ -190,7 +194,8 @@ export { takesSlack };
 
 const styles = StyleSheet.create({
   asideBeside: { justifyContent: "center" },
-  root:     { flex: 1, backgroundColor: Colors.bg },
+  /** Clipped, or a field that takes focus scrolls the browser's page by what a shadow reaches past the window. */
+  root:     { flex: 1, backgroundColor: Colors.bg, overflow: 'hidden' },
   fill:     { flex: 1 },
   scroll:   { flexGrow: 1 },
   page:     { flex: 1, width: '100%', maxWidth: MENU_MAX_W, alignSelf: 'center' },
@@ -201,6 +206,8 @@ const styles = StyleSheet.create({
   // ScrollView take the overflow.
   bounded:  { width: '100%', alignSelf: 'center', flexGrow: 1, flexShrink: 1 },
   centered: { justifyContent: 'center', alignItems: 'center' },
+  /** The offline pill's own line: on an upright window it stands under the title row (components/OfflineBanner.tsx). */
+  underPill: { height: PILL_LINE_H },
   parts:    { flex: 1, minHeight: 0, gap: Spacing.md },
   /** Room for the hats, which rise out of their frames and which a scroller cuts off. */
   partsTall: { paddingTop: Spacing.lg, gap: Spacing.md },

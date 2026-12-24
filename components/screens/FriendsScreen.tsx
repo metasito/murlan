@@ -276,6 +276,67 @@ export function FriendsScreen() {
   const searchEmpty = !searchQuery.trim();
   const { lying, w: asideW, h: asideH } = useAside();
 
+  /** With nobody here yet, the first thing on the screen is how to add somebody. */
+  const alone = !friendsLoading && !friendsErrored && friends.length === 0;
+  const faces = (
+    <View>
+      <SectionHeader
+        title={t("friends.sectionFriends")}
+        count={friends.length > 0 ? friends.length : undefined}
+      />
+      {friends.length === 0 || friendsErrored ? (
+        <MenuCard padding="sm" style={styles.section}>
+          <View style={styles.band}>
+            {friendsLoading && <LoadingBlock label={t("common.loading")} />}
+            {!friendsLoading && friendsErrored && (
+              <ErrorBlock
+                stale={friendsData !== undefined}
+                title={t("friends.loadErrorTitle")}
+                retry={{ label: t("common.retry"), a11yLabel: t("friends.loadRetryA11yLabel"), onPress: () => refetchFriends() }}
+              />
+            )}
+            {!friendsLoading && !friendsErrored && friends.length === 0 && (
+              <EmptyBlock title={t("friends.emptyFriendsTitle")} body={t("friends.emptyFriendsBody")} />
+            )}
+          </View>
+        </MenuCard>
+      ) : null}
+      <View style={styles.faces}>
+        {friends.map((item) => {
+          const isOnline = onlineIds.has(item.id);
+          const statusText = isOnline ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(item.lastSeen, t, tn) });
+          const look = figureOf(item.username);
+          return (
+            <View key={item.id} style={styles.friend}>
+              <PlayerMenu
+                player={item}
+                onRemoveFriend={() => removeMutation.mutate(item.id)}
+                menuStyle={styles.friendMenu}
+                friendRow={{
+                  a11yLabel: t("friendRecord.openA11yLabel", { username: item.username, status: statusText }),
+                  face: (
+                    <>
+                      <Portrait name={item.username} look={isOnline ? look : { ...look, medal: FigureAway }} w={FACE_W} />
+                      <View style={styles.friendWords}>
+                        <Text style={styles.rowName} numberOfLines={1}>{item.username}</Text>
+                        <View style={styles.rowStatus}>
+                          {isOnline && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
+                          <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={2}>
+                            {isOnline ? statusText : relativeTimeLine(item.lastSeen, t, tn)}
+                          </Text>
+                        </View>
+                      </View>
+                    </>
+                  ),
+                }}
+              />
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+
   return (
     <MenuLayout
       room="friends"
@@ -293,62 +354,7 @@ export function FriendsScreen() {
       )}
 
       <View>
-        <View>
-          <SectionHeader
-            title={t("friends.sectionFriends")}
-            count={friends.length > 0 ? friends.length : undefined}
-          />
-          {friends.length === 0 || friendsErrored ? (
-            <MenuCard padding="sm" style={styles.section}>
-              <View style={styles.band}>
-                {friendsLoading && <LoadingBlock label={t("common.loading")} />}
-                {!friendsLoading && friendsErrored && (
-                  <ErrorBlock
-                    stale={friendsData !== undefined}
-                    title={t("friends.loadErrorTitle")}
-                    retry={{ label: t("common.retry"), a11yLabel: t("friends.loadRetryA11yLabel"), onPress: () => refetchFriends() }}
-                  />
-                )}
-                {!friendsLoading && !friendsErrored && friends.length === 0 && (
-                  <EmptyBlock title={t("friends.emptyFriendsTitle")} body={t("friends.emptyFriendsBody")} />
-                )}
-              </View>
-            </MenuCard>
-          ) : null}
-          <View style={styles.faces}>
-            {friends.map((item) => {
-              const isOnline = onlineIds.has(item.id);
-              const statusText = isOnline ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(item.lastSeen, t, tn) });
-              const look = figureOf(item.username);
-              return (
-                <View key={item.id} style={styles.friend}>
-                  <PlayerMenu
-                    player={item}
-                    onRemoveFriend={() => removeMutation.mutate(item.id)}
-                    menuStyle={styles.friendMenu}
-                    friendRow={{
-                      a11yLabel: t("friendRecord.openA11yLabel", { username: item.username, status: statusText }),
-                      face: (
-                        <>
-                          <Portrait name={item.username} look={isOnline ? look : { ...look, medal: FigureAway }} w={FACE_W} />
-                          <View style={styles.friendWords}>
-                            <Text style={styles.rowName} numberOfLines={1}>{item.username}</Text>
-                            <View style={styles.rowStatus}>
-                              {isOnline && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
-                              <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={2}>
-                                {isOnline ? statusText : relativeTimeLine(item.lastSeen, t, tn)}
-                              </Text>
-                            </View>
-                          </View>
-                        </>
-                      ),
-                    }}
-                  />
-                </View>
-              );
-            })}
-          </View>
-        </View>
+        {!alone && faces}
 
         <View>
           {gameInvites.length > 0 && (
@@ -452,6 +458,8 @@ export function FriendsScreen() {
               )}
             </View>
           </MenuCard>
+
+          {alone && faces}
 
           {/* Always rendered, in both directions: a request that only has a home
               once it exists is a place nobody can find before they need it.

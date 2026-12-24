@@ -269,10 +269,10 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
   }
 
   return (
-    <AppModal visible={visible} onRequestClose={onClose} accessibilityLabel={t("settings.title")}>
+    <AppModal visible={visible} onRequestClose={onClose} onBackdropPress={onClose} accessibilityLabel={t("settings.title")}>
       {/* A Modal renders in its own native window, outside the root view the
           gesture handler attaches to, so the volume sliders need their own. */}
-      <GestureHandlerRootView style={styles.page}>
+      <GestureHandlerRootView style={styles.page} pointerEvents="box-none">
         <RoomModeProvider mode={room}>
           <RoomBackdrop />
           <MenuFrame

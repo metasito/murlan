@@ -152,7 +152,7 @@ export function RulesScreen() {
   const { width: windowW } = useOrientedWindow();
   const inLine = lying && windowW >= NARROW_FROM;
   const itemW = lying && !inLine ? STRENGTH_FIFTH : STRENGTH_ITEM_W;
-  const strengthScale = inLine ? STRENGTH_LYING : STRENGTH_SCALE;
+  const strengthScale = lying ? STRENGTH_LYING : STRENGTH_SCALE;
 
   const strength: { card: Card; label: string }[] = [
     { card: card("joker_colored", null), label: t("rules.strengthJokerColored") },
@@ -180,7 +180,6 @@ export function RulesScreen() {
       header={<ScreenHeader title={t("rules.headerTitle")} />}
       aside={
         <View style={styles.aside}>
-          {lying && <CardFan cards={STRONGEST_CARDS} scale={fanScale(asideW, asideH - CTA_H)} />}
           <MenuButton
             label={t("rules.startTutorial")}
             onPress={() => router.push("/tutorial")}
@@ -188,6 +187,7 @@ export function RulesScreen() {
             icon={<Ionicons name="school" size={IconSize.m} color={Colors.actionInk} />}
           />
           <Text style={styles.ctaNote}>{t("rules.startTutorialSubtitle")}</Text>
+          {lying && <CardFan cards={STRONGEST_CARDS} scale={fanScale(asideW, asideH - CTA_H)} />}
         </View>
       }
     >

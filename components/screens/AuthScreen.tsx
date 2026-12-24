@@ -15,7 +15,7 @@ import { Colors, Hold, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN, Type } fro
 import { FormField, FormKey, FormLink, FormNotice, FormRow, fieldStyles } from "@/components/FormField";
 import { Track } from "@/components/parts/Track";
 import { MenuLayout } from "@/components/MenuLayout";
-import { useAside } from "@/components/pageFrame";
+import { NARROW_FROM, useAside } from "@/components/pageFrame";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { MenuButton } from "@/components/MenuButton";
@@ -138,8 +138,9 @@ export function AuthScreen() {
       onChange={(next: Tab) => { setTab(next); errors.dismiss(); setNotice(null); setRule(null); }}
     />
   );
-  const submit = (
-    <FormKey>
+  /** Half a narrow slab does not hold this key's words on one line. */
+  const ownRow = tab === "register" && vw < NARROW_FROM;
+  const submitKey = (
       <MenuButton
         label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
         onPress={handleSubmit}
@@ -147,8 +148,8 @@ export function AuthScreen() {
         loading={loading}
         accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
       />
-    </FormKey>
   );
+  const submit = ownRow ? submitKey : <FormKey>{submitKey}</FormKey>;
 
   return (
     <MenuLayout
@@ -285,8 +286,9 @@ export function AuthScreen() {
                 <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
               </FormKey>
             ) : null}
-            {submit}
+            {!ownRow && submit}
           </FormRow>
+          {ownRow && submit}
 
           {rule && !errors.fields[rule] && <Text style={styles.rule}>{t(rule === "username" ? "auth.usernameRule" : "auth.passwordRule", { min: rule === "username" ? USERNAME_MIN : PASSWORD_MIN, max: USERNAME_MAX })}</Text>}
           {errors.form && <FormNotice tone="error" text={errors.form} />}
