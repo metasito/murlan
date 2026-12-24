@@ -31,7 +31,7 @@ import { PILE_MIN_H, type Seating, type TableLayout } from "@/components/tableLa
 import { clearTrick, NO_TRICK, playOnto, roleOf, sweepEnded, sweepTrick, topPlay, type PlayRole, type Trick, type TrickPlay } from "./trick";
 import { flightPose, pileSlots, type CardFrom } from "@/components/flightPose";
 import { TrickWinnerMark } from "./notices/pileNotices";
-import { noticeTiming } from "./noticeModel";
+import { noticeTiming, pileNoteBelowPile } from "./noticeModel";
 import { a11yHidden } from "@/lib/a11y";
 import { landingPulsesFor } from "@/lib/device/moments";
 import { AT_REST, flightSpec, inBackground, useFlightClock, type FlightClock, type FlightSpec, type LandingPayload, type LandingSignal } from "./useFlightClock";
@@ -408,7 +408,7 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
       {trickWinner && !hidden ? (
         <Animated.View
           exiting={FadeOut.duration(noticeTiming("chip", reduceMotion).exit).reduceMotion(ReduceMotion.Never)}
-          style={pileStyles.winnerAt}
+          style={[pileStyles.winnerAt, { marginTop: pileNoteBelowPile(scale) }]}
         >
           <TrickWinnerMark name={trickWinner} scale={scale} />
         </Animated.View>
@@ -773,7 +773,7 @@ const pileStyles = StyleSheet.create({
     ...Shadow.litCard,
   },
   caughtCard: { zIndex: Layer.table },
-  winnerAt: { position: "absolute", top: -28, zIndex: Layer.rail },
+  winnerAt: { position: "absolute", top: "50%", height: 0, justifyContent: "center", zIndex: Layer.rail },
   pileStack: {
     alignItems: "center",
     justifyContent: "center",

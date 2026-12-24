@@ -1278,7 +1278,7 @@ export function GameTable({
                   onFlightClock={onFlightClock}
                   onSweepEnd={endSweep}
                   trickWinner={
-                    trickWinnerTag === null || gameState.roundOver
+                    trickWinnerTag === null || gameState.roundOver || float?.kind === "note"
                       ? null
                       : playerLabel(viewerOwnsSeat(trickWinnerTag.seat, viewerSeat, spectating), players[trickWinnerTag.seat]?.name ?? "", t)
                   }
