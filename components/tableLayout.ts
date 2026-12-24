@@ -9,7 +9,7 @@ import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, type HandCardSiz
 import { pileReachBelow, type CardFrom } from "./flightPose.ts";
 import { actionBtnSize, HAT_RISE, handVisibleH, HAND_ZONE_ALIGN, HAND_ZONE_H, KEY_ASPECT, keyFoot, keyScale, SEAT_LINE, SEAT_RING, seatDisc, SIDE_SEAT_IN, TOP_ROW_H, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { aligned } from "./flexAlign.ts";
-import { drawnFanBounds, FAN } from "./fanGeometry.ts";
+import { drawnFanBounds } from "./fanGeometry.ts";
 import { phraseRoomH } from "./phrasePlaces.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { pillAnchorFor, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
@@ -189,10 +189,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const btnY = aligned(HAND_ZONE_ALIGN, handZone.y, handZone.h - keyFoot(frame.bottomPad, scale), btn);
   const { sideReach, sideH, topW } = drawnFanBounds(scale);
   const seatFoot = (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
-  const sideAim = Math.max(rim.y + frame.pad + sideH / 2, Math.min(pileY - SIDES_ABOVE_PILE * u, btnY - phraseRoomH(scale) - seatFoot));
-  // The middle back of a full side hand lies square to the screen, and a renderer snaps a square edge to its own pixels.
-  const halfBack = (FAN.cardW * u) / 2;
-  const sideY = Math.floor(sideAim + halfBack) - halfBack;
+  const sideY = Math.max(rim.y + frame.pad + sideH / 2, Math.min(pileY - SIDES_ABOVE_PILE * u, btnY - phraseRoomH(scale) - seatFoot));
   const sideColumn = SIDE_SEAT_IN * u + sideReach;
   const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };
