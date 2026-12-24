@@ -925,7 +925,7 @@ export function GameTable({
   const keyFade = { rise: KEY_RISE * layout.furniture, ms: Motion.duration.tap };
   const passaFade = useReachFade(keys.passa, keyFade);
   const giocaFade = useReachFade(keys.gioca, keyFade);
-  const handFade = useReachFade(keys.hand, { level: handUp ? 1 : HAND_UNLIT });
+  const handFade = useReachFade(keys.hand, { level: handUp || wentOut ? 1 : HAND_UNLIT });
   const handVeil = a11yVeiled(!keys.hand);
 
   const startCardDue = gameState.openingCard !== null;
