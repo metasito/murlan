@@ -8,6 +8,7 @@ import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import type { TableFeltId } from "@/lib/cosmetics";
 import { useOwnedValue } from "@/lib/motion";
+import { usePicture } from "@/lib/pictures";
 import { webDeps } from "@/lib/platform";
 import { Motion, motionMs, Scrim, TablePlain } from "@/lib/theme";
 import { useCloth } from "./cloth";
@@ -32,12 +33,16 @@ export function TablePicture({ rim, rise, cloth: shown, children }: { rim: Rect;
   const unit = rim.w / ART.rimW;
   const corner = ART.corner * unit;
   const { room, cloth } = TablePlain[id];
+  const picture = CLOTH_ART[id].table();
+  const { asked, onError } = usePicture(picture);
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: room }, rise]}>
       <View testID="table-cloth" style={[styles.at, { left: rim.x, top: rim.y, width: rim.w, height: rim.h, borderTopLeftRadius: corner, borderTopRightRadius: corner, backgroundColor: cloth }]} />
       <Image
+        key={asked}
         testID="table-picture"
-        source={CLOTH_ART[id].table()}
+        source={picture}
+        onError={onError}
         resizeMode="stretch"
         style={[styles.at, { left: rim.x - ART.rimX * unit, top: rim.y - ART.rimY * unit, width: ART.w * unit, height: ART.h * unit }]}
         {...a11yHidden()}
@@ -54,7 +59,10 @@ const GLIDE = Easing.inOut(Easing.quad);
 /** The light that says whose turn it is: one glides to the seat `on` the move, and gives way to a warmer one under the viewer's hand. */
 export function TurnLight({ places, on }: { places: TableLayout["turnLight"]; on: FlyDirection | null }) {
   const reduceMotion = usePrefersReducedMotion();
-  const light = CLOTH_ART[useCloth()];
+  const art = CLOTH_ART[useCloth()];
+  const light = { seat: art.seat(), hand: art.hand() };
+  const seatLight = usePicture(light.seat);
+  const handLight = usePicture(light.hand);
   const [lastOn, setLastOn] = useState(on ?? "bottom");
   if (on !== null && on !== lastOn) setLastOn(on);
   const home = places.top;
@@ -74,8 +82,8 @@ export function TurnLight({ places, on }: { places: TableLayout["turnLight"]; on
   const handStyle = useAnimatedStyle(() => ({ opacity: hand.value }));
   return (
     <>
-      <Animated.Image testID="turn-light" source={light.seat()} resizeMode="stretch" style={[styles.at, boxOf(home), seatStyle]} {...a11yHidden()} />
-      <Animated.Image testID="hand-light" source={light.hand()} resizeMode="stretch" style={[styles.at, boxOf(places.bottom), handStyle]} {...a11yHidden()} />
+      <Animated.Image key={`seat${seatLight.asked}`} onError={seatLight.onError} testID="turn-light" source={light.seat} resizeMode="stretch" style={[styles.at, boxOf(home), seatStyle]} {...a11yHidden()} />
+      <Animated.Image key={`hand${handLight.asked}`} onError={handLight.onError} testID="hand-light" source={light.hand} resizeMode="stretch" style={[styles.at, boxOf(places.bottom), handStyle]} {...a11yHidden()} />
     </>
   );
 }
