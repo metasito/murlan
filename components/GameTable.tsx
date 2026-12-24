@@ -67,7 +67,7 @@ import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/
 import { useRoomMode } from "@/components/roomMode";
 import { LeavingRoom, useArrival, useHung, useStanding, useTableRise, useTableSinking, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
-import { RoundPodium, seatOutOf, usePodium, warmPodium } from "@/components/table/roundPodium";
+import { RoundPodium, seatOutOf, useMakesWay, usePodium, warmPodium } from "@/components/table/roundPodium";
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { roundRowScale } from "@/components/table/noticeWidth";
@@ -1020,9 +1020,9 @@ export function GameTable({
   const keyFade = { rise: KEY_RISE * layout.furniture, ms: Motion.duration.tap };
   const passaFade = useReachFade(keys.passa, keyFade);
   const giocaFade = useReachFade(keys.gioca, keyFade);
-  const handHeld = keys.hand && !podiumUp;
-  const handFade = useReachFade(handHeld);
-  const handVeil = a11yVeiled(!handHeld);
+  const handFade = useReachFade(keys.hand);
+  const handAway = useMakesWay(podiumUp, roundEnding.clock, layout.handZoneH + layout.handRaise);
+  const handVeil = a11yVeiled(!keys.hand || podiumUp);
 
   const startCardDue = gameState.openingCard !== null;
   const whoStarts: StartReason | undefined =
@@ -1483,9 +1483,9 @@ export function GameTable({
 
               <Animated.View
                 testID="hand-slot"
-                pointerEvents={handFade.pointerEvents}
+                pointerEvents={podiumUp ? "none" : handFade.pointerEvents}
                 {...handVeil}
-                style={[styles.handSlot, layout.placed.handWindow, handFade.style]}
+                style={[styles.handSlot, layout.placed.handWindow, handFade.style, handAway]}
               >
               <A11yVeil veil={handVeil}>
               {wentOut ? (

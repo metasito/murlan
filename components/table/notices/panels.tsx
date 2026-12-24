@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useAnimatedReaction, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -39,9 +39,11 @@ export function RoundResultNote({
 }) {
   const { t, tn } = useTranslation();
   const spent = useRef(false);
+  const [read, setRead] = useState(false);
   useAnimatedReaction(
     () => roundNoteShown(ending.value) >= 1,
     (shown, was) => {
+      if (shown !== was) scheduleOnRN(setRead, shown);
       if (shown && !was) scheduleOnRN(restoreFocus, FOCUS_SHOWN);
     }
   );
@@ -62,7 +64,7 @@ export function RoundResultNote({
   );
   return (
     <>
-      <A11yStatus label={spoken} />
+      <A11yStatus label={read ? spoken : ""} />
       {onContinue ? (
         <Pressable
           testID={CONTINUE}

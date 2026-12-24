@@ -13,9 +13,13 @@ const ANDROID = Platform.OS === "android";
 
 const black = (alpha: number) => `rgba(0,0,0,${alpha.toFixed(3)})`;
 
+/** The shade over a back whose seat is out of the trick. Over each back, never a filter on the hand: iOS draws brightness as a layer of the filtered view's own size, and the hand's has none. */
+const DOWN = 0.3;
+
 /** A back's light, top first, over its art. Plain gradients: React Native has no blend mode for one. */
-function layers({ light: { head, foot, dark } }: HeldBack): string {
+function layers({ light: { head, foot, dark } }: HeldBack, down: boolean): string {
   return [
+    ...(down ? [`linear-gradient(${black(DOWN)}, ${black(DOWN)})`] : []),
     `linear-gradient(to top, ${black(foot)}, ${black(0.3 * foot)} 30%, rgba(0,0,0,0) 60%)`,
     `linear-gradient(to bottom, rgba(255,255,255,${head.toFixed(3)}), rgba(255,255,255,0) 55%)`,
     `linear-gradient(${black(dark)}, ${black(dark)})`,
@@ -38,7 +42,7 @@ function placed(back: HeldBack): ViewStyle {
 const drawnBy = (matrix: number[]) => (ANDROID ? matrix : flattened(matrix));
 
 /** One back in a seat's hand; `zIndex` is its place in the hand's own paint order. Web stacks its art and its light in one element's backgrounds; React Native's gradients take no image layer, so there the art lies under one overlay carrying the light. */
-export const SeatBack = memo(function SeatBack({ id, back, left, closed, backId, zIndex }: {
+export const SeatBack = memo(function SeatBack({ id, back, left, closed, backId, zIndex, down }: {
   id: string;
   back: HeldBack;
   /** Where it stood in the hand before cards left it, and how far it has closed up from there. */
@@ -46,9 +50,11 @@ export const SeatBack = memo(function SeatBack({ id, back, left, closed, backId,
   closed: SharedValue<number>;
   backId: CardBackId;
   zIndex: number;
+  /** Its seat has passed: a shade darker. */
+  down: boolean;
 }) {
   const art = BACK_ART[backId]();
-  const light = layers(back);
+  const light = layers(back, down);
   const painted = WEB && { backgroundImage: `${light}, url("${Asset.fromModule(art).uri}")`, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" };
   const to = useMemo(() => drawnBy(back.matrix), [back]);
   const from = useMemo(() => (left ? drawnBy(left.matrix) : null), [left]);

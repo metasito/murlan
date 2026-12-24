@@ -162,7 +162,7 @@ export function ParticleLayer({ ref, cloth, scale, dust, landing, layer }: Effec
     <Canvas style={[StyleSheet.absoluteFill, { zIndex: layer }]} pointerEvents="none" testID="particles">
       <Group clip={rrect(rect(cloth.x, cloth.y, cloth.w, cloth.h + cloth.corner), cloth.corner, cloth.corner)}>
         {initial.rings.map((_, i) => RingLook.map((line, n) => (
-          <RingLine key={`${i}:${line.off}`} scene={scene} i={i} off={line.off * scale} width={line.width * scale} col={line.col} />
+          <RingLine key={`${i}:${n}`} scene={scene} i={i} off={line.off * scale} width={line.width * scale} col={line.col} />
         )))}
       </Group>
       <Atlas image={sheet} sprites={sprites} transforms={transforms} colors={colors} colorBlendMode="modulate" />

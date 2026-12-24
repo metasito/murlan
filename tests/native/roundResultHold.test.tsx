@@ -10,7 +10,7 @@ import { touch } from './harness/touch';
 import { GameTable } from '@/components/GameTable';
 import { setMotionPreference } from '@/lib/accessibility';
 import { SettingsProvider } from '@/context/SettingsContext';
-import { podiumGone } from '@/components/table/roundPodiumModel';
+import { podiumGone, PODIUM_FROM } from '@/components/table/roundPodiumModel';
 import { roundEndingOnsets } from '@/lib/timeline/roundEnding';
 import type { GameState, Player } from '@/lib/game/gameEngine';
 import { aThreePlayed } from '../support/game';
@@ -107,6 +107,22 @@ describe('the round result, held offline', () => {
     expect(screen.getAllByTestId('podium-total', HIDDEN).map((one) => one.props.children)).toEqual(['4', '2', '1']);
     expect(screen.getAllByTestId('podium-gain', HIDDEN).map((one) => one.props.children)).toEqual(['+2', '+1']);
     expect(screen.getByTestId('podium-mine', HIDDEN)).toBeTruthy();
+    await view.unmount();
+  });
+
+  it("leaves the loser's last cards lying while the last play is read, then slides them away as the first portrait comes", async () => {
+    const caught = ended(LAST);
+    caught.players[0] = { ...caught.players[0], hand: [{ id: '4_clubs', rank: '4', suit: 'clubs', isJoker: false }] };
+    const lies = () => {
+      const { opacity, transform } = getAnimatedStyle(screen.getByTestId('hand-slot', HIDDEN)) as { opacity?: number; transform?: { translateY: number }[] };
+      return [Number(opacity ?? 1), transform?.[0].translateY ?? 0];
+    };
+    const view = await render(table(jest.fn(), LAST, { gameState: caught }));
+    await advance(PODIUM_FROM - 40);
+    expect(screen.getByTestId('hand-card-4_clubs', HIDDEN)).toBeTruthy();
+    expect(lies()).toEqual([1, 0]);
+    await advance(close);
+    expect(lies()[1]).toBeGreaterThan(90);
     await view.unmount();
   });
 

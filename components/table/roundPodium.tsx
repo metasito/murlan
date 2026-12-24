@@ -23,7 +23,7 @@ import { Colors, Enamel, Font, Layer, TableLook, TeamColor, type Team } from "@/
 import { vacatedOf } from "@/shared/protocol";
 import { medalPicture, medalPictures } from "./medal";
 import { ReconnectingMark, VacatedMark } from "./notices/seatMarks";
-import { PODIUM, podiumAt, podiumGone, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
+import { PODIUM, podiumAt, podiumClears, podiumGone, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
 import { TableText } from "./TableText";
 
 /** What a podium of `seats` is drawn from, fetched while the last cards are still being played. */
@@ -137,6 +137,11 @@ export function usePodium(finished: Finished | null, clock: SharedValue<number>,
     webDeps([clock, gone])
   );
   return { now, shown: up && !elsewhere ? (now ?? last) : null };
+}
+
+/** What stands where the podium comes, sliding `down` out of its way; at rest while there is no `podium`. */
+export function useMakesWay(podium: boolean, clock: SharedValue<number>, down: number) {
+  return useAnimatedStyle(() => ({ transform: [{ translateY: podium ? podiumClears(clock.value) * down : 0 }] }));
 }
 
 export interface SeatOut {

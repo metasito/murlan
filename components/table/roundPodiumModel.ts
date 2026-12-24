@@ -134,6 +134,12 @@ export function podiumStamp(e: number, order: number, still: boolean): number {
   return Math.max(0, e - gain - order * gainStep - PRINT);
 }
 
+/** How much of the hand the round left the viewer with has slid away: it lies there while the last play is read, and makes way as the first portrait is dealt. */
+export function podiumClears(e: number): number {
+  "worklet";
+  return eased(clamp01((e - PODIUM_FROM) / LEAVES.takes), "in");
+}
+
 /** A name and its points: in as the portrait lands, gone as it leaves. */
 export function podiumWords(e: number, order: number, still: boolean): number {
   "worklet";

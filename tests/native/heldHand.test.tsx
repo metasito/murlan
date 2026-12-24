@@ -43,6 +43,22 @@ function backCorners(back: TestInstance): [number, number][] {
 }
 
 describe("an opponent's hand on native", () => {
+  it('darkens every back of a seat that has passed, on the back itself and through no filter', async () => {
+    const seat = (passed: boolean) => (
+      <Table>
+        <OpponentSeat place="left" player={player} isActive={false} cardCount={5} passed={passed} />
+      </Table>
+    );
+    const shades = () =>
+      screen.getAllByTestId('seat-back', opts).map((back) => back.queryAll((c) => typeof StyleSheet.flatten(c.props.style)?.backgroundImage === 'string').map((c) => String(StyleSheet.flatten(c.props.style).backgroundImage).match(/rgba\(0,0,0,0\.300\)/g)?.length ?? 0));
+    const view = await render(seat(false));
+    const before = shades();
+    await view.rerender(seat(true));
+    expect(shades()).toEqual(before.map(([n]) => [n + 2]));
+    expect(StyleSheet.flatten(screen.getByTestId('seat-hand', opts).props.style).filter).toBeUndefined();
+    await view.unmount();
+  });
+
   it.each(['top', 'left', 'right'] as const)('draws all of its %s backs where the fan stands them, and none through a mask or a blend', async (side) => {
     for (const count of [1, 13, 18]) {
       const view = await render(
