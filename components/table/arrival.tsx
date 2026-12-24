@@ -6,13 +6,14 @@ import { FRAME_TALL } from "@/components/parts/Frame";
 import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { Room } from "@/components/parts/Room";
-import { ARRIVAL_FOR, hung, roomPose, seatPose, tablePose, takeArrival, type PortraitPlace, type TableArrival } from "@/components/table/arrivalModel";
+import { ARRIVAL_FOR, hung, lookedDown, roomPose, seatPose, tablePose, takeArrival, type PortraitPlace, type TableArrival } from "@/components/table/arrivalModel";
 import type { Rect } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useDuring, useOwnedValue } from "@/lib/motion";
 import { webDeps } from "@/lib/platform";
 import { Layer } from "@/lib/theme";
+import { matchRoom } from "@/lib/timeline/matchEnding";
 
 export interface Arrival extends TableArrival {
   clock: SharedValue<number>;
@@ -54,14 +55,24 @@ export function useArrival(): Arrival | null {
 
 const centre = ({ x, y, w }: PortraitPlace) => ({ x: x + w / 2, y: y + (w * FRAME_TALL) / 2, w });
 
+function leaning(k: number, height: number) {
+  "worklet";
+  const { y, scale, lean } = tablePose(k, height);
+  return { transform: [{ perspective: PERSPECTIVE }, { translateY: y }, { rotateX: `${lean}deg` }, { scale }] };
+}
+
 /** The table coming up from under the room, leaning away until the camera is above it. */
 export function useTableRise(arrival: Arrival | null, height: number) {
   const clock = arrival?.clock;
   return useAnimatedStyle(() => {
     if (!clock) return {};
-    const { y, scale, lean } = tablePose(clock.value, height);
-    return { transform: [{ perspective: PERSPECTIVE }, { translateY: y }, { rotateX: `${lean}deg` }, { scale }] };
+    return leaning(lookedDown(clock.value), height);
   });
+}
+
+/** The table going back down as the camera looks up from it into the room its match ends in; `ending` is `matchRoom`'s clock. */
+export function useTableSinking(ending: SharedValue<number>, height: number) {
+  return useAnimatedStyle(() => leaning(1 - matchRoom(ending.value), height));
 }
 
 /** What hangs from the top edge, let down once the table stands. */
@@ -142,7 +153,7 @@ function Gone({ clock, children }: { clock: SharedValue<number>; children: React
 export function LeavingRoom({ arrival, height, portraits }: { arrival: Arrival; height: number; portraits: readonly Leaving[] }) {
   const { clock, mode } = arrival;
   const room = useAnimatedStyle(() => {
-    const { y, scale } = roomPose(clock.value, height);
+    const { y, scale } = roomPose(lookedDown(clock.value), height);
     return { transform: [{ translateY: y }, { scale }] };
   });
   return (

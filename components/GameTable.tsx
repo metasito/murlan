@@ -64,7 +64,7 @@ import { pillSays, ScorePill, standingsSpoken } from "@/components/table/scorePi
 import { BOARD } from "@/components/table/matchBoardModel";
 import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
 import { useRoomMode } from "@/components/roomMode";
-import { LeavingRoom, useArrival, useHung, useStanding, useTableRise, type Leaving } from "@/components/table/arrival";
+import { LeavingRoom, useArrival, useHung, useStanding, useTableRise, useTableSinking, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { roundRowScale } from "@/components/table/noticeWidth";
@@ -796,12 +796,13 @@ export function GameTable({
   useEffect(() => {
     if (nearlyOver) warmMatchBoard(mode, locale, { width: W, height: H });
   }, [nearlyOver, mode, locale, W, H]);
+  const clothSinking = useTableSinking(matchEnding.clock, H);
+  const tableSinking = useTableSinking(matchEnding.clock, H);
   const effects = useRef<ParticleEmitter>(null);
   const wonMatch = matchOnTable && matchOutcome === "won";
   const rainPieces = () => {
     const { box, unit } = layout.matchBoard;
-    const half = (BOARD.frame[0] * unit) / 2;
-    effects.current?.emit(matchPieces({ x: box.x + (BOARD.column * unit) / 2, y: box.y + half * BOARD.frameTall }, layout.window.width, scale, tableRng()));
+    effects.current?.emit(matchPieces({ x: box.x + (BOARD.column * unit) / 2, y: box.y + box.h / 2 }, layout.window.width, scale, tableRng()));
   };
   useAnimatedReaction(
     () => matchEnding.clock.value >= FRAME_LANDED,
@@ -1067,7 +1068,7 @@ export function GameTable({
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
-          <TablePicture rim={layout.rim} rise={arrival ? rise : undefined}>
+          <TablePicture rim={layout.rim} rise={matchOnTable ? clothSinking : arrival ? rise : undefined}>
             <TurnLight places={layout.turnLight} on={lightOn} />
           </TablePicture>
           <ClothDark dark={clothDark} />
@@ -1148,7 +1149,7 @@ export function GameTable({
               away={matchOnTable}
             />
             )}
-            {matchOnTable && <MatchRoom mode={mode} ending={matchEnding.clock} />}
+            {matchOnTable && <MatchRoom mode={mode} height={H} ending={matchEnding.clock} />}
           </Animated.View>
         )}
 
@@ -1337,6 +1338,7 @@ export function GameTable({
             TABLE_Z,
             layout.tableBox,
             greyStyle,
+            matchOnTable && [{ transformOrigin: `${W / 2 - layout.tableBox.left}px ${H / 2 - layout.tableBox.top}px` }, tableSinking],
           ]}
         >
           <A11yVeil veil={behindVeil}>

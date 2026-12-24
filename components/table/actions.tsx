@@ -81,7 +81,7 @@ export function GiocaButton({
   // selected is answered by the reject shake and the hint, so it has to feel
   // like a press first.
   const { sunk, sink } = useSink(KEY_TRAVEL * scale);
-  const tone = ready ? "gold" : "goldOff";
+  const tone = ready ? "gold" : "off";
   const pose = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }, { scale: 1 + SWELL * swell.value }] }));
   const { shown: ring, opacity: ringFade } = useClockFade(clock, () => "mine");
 
@@ -132,7 +132,7 @@ export function RetryKey({ onPress, label, size, scale }: KeySize & { onPress: (
         accessibilityLabel={label}
         {...a11yState({ role: "button" })}
       >
-        <KeyFace tone="goldOff" k={scale} sunk={sunk} style={keyFill({ size, scale })}>
+        <KeyFace tone="off" k={scale} sunk={sunk} style={keyFill({ size, scale })}>
           <OnKey {...a11yHidden()} scale={scale}>
             <TableText style={[styles.label, styles.offLabel, styles.retryLabel, { fontSize: tableFontSize(RETRY_LABEL_FS, scale) }]}>{label}</TableText>
           </OnKey>
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   words: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center", gap: Spacing.xxs, zIndex: Layer.table },
   label: { fontFamily: Font.display },
   goldLabel: { color: Enamel.gold.ink },
-  offLabel: { color: Enamel.goldOff.ink },
+  offLabel: { color: Enamel.off.ink },
   redLabel: { color: Enamel.red.ink },
   redOffLabel: { color: Enamel.redOff.ink },
   // Sits behind the label, never over it: a wash on top of text would eat the
@@ -219,5 +219,5 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     paddingHorizontal: KEY_BORDER,
   },
-  retryLabel: { textAlign: "center", paddingHorizontal: Spacing.xs },
+  retryLabel: { color: Enamel.slab.ink, textAlign: "center", paddingHorizontal: Spacing.xs },
 });

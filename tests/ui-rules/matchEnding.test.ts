@@ -19,6 +19,13 @@ test("the last play is read for half a second before the room closes, and the ke
   }
 });
 
+test("the camera has looked up into the room before anything in it is written or dealt in full", () => {
+  assert.equal(matchRoom(MatchEnding.room + MatchEnding.roomFor), 1);
+  assert.ok(matchEndingOnsets(4).landed >= MatchEnding.room + MatchEnding.roomFor - 16);
+  assert.ok(MatchEnding.stamp >= matchEndingOnsets(4).landed);
+  assert.ok(matchRoom(MatchEnding.row) > 0.6, "the first row is dealt onto the bare table");
+});
+
 test("the winner's frame drops for 450 ms, goes a little past its place and settles on it", () => {
   assert.equal(matchFrame(MatchEnding.frame), 0);
   const { landed } = matchEndingOnsets(4);
