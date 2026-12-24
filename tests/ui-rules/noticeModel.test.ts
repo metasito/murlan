@@ -1,5 +1,5 @@
-// The mockup's numbers are written here as literals, read off
-// tests/e2e/fixtures/lantern-table/index.html by selector, never back from the module.
+// The numbers are written here as literals, never read back from the module: the boxes as
+// tests/e2e/fixtures/lantern-table/index.html draws them by selector, the words a size larger.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { contrastRatio } from "../../lib/contrast.ts";
@@ -14,7 +14,7 @@ const near = (actual: number, expected: number, what: string) =>
 
 test("the bar and a seat's mark are set in the furniture's own points, with nothing tracked", () => {
   for (const s of SCALES) {
-    for (const [kind, px] of [["turn", { height: 36, padX: 12, gap: 7, radius: 12, font: 15, strong: 16 }], ["passed", { height: 16, padX: 7, gap: 0, radius: 5, font: 12, strong: 12 }]] as const) {
+    for (const [kind, px] of [["turn", { height: 36, padX: 12, gap: 7, radius: 12, font: 15, strong: 16 }], ["passed", { height: 16, padX: 7, gap: 0, radius: 5, font: 13, strong: 13 }]] as const) {
       const box = noticeBox(kind, s);
       near(box.height ?? NaN, px.height * s, `${kind} height at ${s}`);
       near(box.padX, px.padX * s, `${kind} padding at ${s}`);
@@ -41,11 +41,11 @@ test("the table's sentence and a seat's marks are light words on black", () => {
   for (const kind of ["passed", "reconnecting", "vacated"] as const) assert.deepEqual([NOTICES[kind].shape, NOTICES[kind].tones], ["bar", ["quiet"]], kind);
 });
 
-test("every selector's box is the mockup's", () => {
+test("every selector's box is the mockup's, its words a size larger", () => {
   const MOCKUP = {
-    ".chip": { height: 23.7, padX: 12, gap: 6, font: 11, tracking: 0.2, bold: false },
-    ".floatchip": { height: 23.7, padX: 12, gap: 6, font: 11, tracking: 0.2, bold: false },
-    ".cchip": { height: 17, padX: 9, gap: 3, font: 13, tracking: 0, bold: true },
+    ".chip": { height: 23.7, padX: 12, gap: 6, font: 13, tracking: 0.2, bold: false },
+    ".floatchip": { height: 23.7, padX: 12, gap: 6, font: 13, tracking: 0.2, bold: false },
+    ".cchip": { height: 20, padX: 10, gap: 3, font: 15, tracking: 0, bold: true },
     "#score": { padX: 10, gap: 6, font: 9.5, tracking: 2, radius: 12, bold: true },
   } as const;
   for (const s of SCALES) {
@@ -68,7 +68,7 @@ test("every selector's box is the mockup's", () => {
 test("a panel's lines keep the table's floor", () => {
   for (const s of SCALES) {
     assert.equal(noticeBox("leftTable", s).height, undefined, "the panel grows with its words");
-    for (const [line, px] of [["main", 15], ["sub", 11], ["hint", 13]] as const) {
+    for (const [line, px] of [["main", 17], ["sub", 13], ["hint", 14]] as const) {
       near(panelLine(line, s).fontSize, Math.max(at(px, s), 10), `${line} type at ${s}`);
     }
   }
@@ -93,7 +93,7 @@ test("the offline pill is G2's #n-offline: a .chip with a 7 px gap, solid red wi
     near(box.height ?? NaN, at(23.7, s), `height at ${s}`);
     near(box.padX, at(12, s), `padding at ${s}`);
     near(box.gap, at(7, s), `gap at ${s}`);
-    near(box.fontSize, Math.max(at(11, s), 10), `type at ${s}`);
+    near(box.fontSize, Math.max(at(13, s), 10), `type at ${s}`);
   }
   assert.deepEqual([...NOTICES.offline.tones], ["solid"]);
   const solid = NoticePalette.pill.solid;

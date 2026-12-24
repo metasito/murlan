@@ -144,16 +144,16 @@ test("nothing on the table stands on anything else: every two things drawn are c
         for (const online of [true, false]) {
           const at = { width, height, insets, locale, playOnLeft: online, reactions: online };
           const score = scoreWords(locale, at, LONGEST_SCORE);
-          const played = [{ turn: [] }, voteScene(), ...LINK_SCENES];
+          const played = [{ turn: [] }, { turn: [], refused: true }, voteScene(), ...LINK_SCENES];
           const asked = exchangeScenes(LONGEST_USERNAME, undefined, locale).filter((s) => !s.name.startsWith("oneWay"));
           for (const who of SEATED)
             for (const [pile, pileFrom] of [[0, "bottom"], [5, "left"], [13, "right"]] as const)
-              for (const { turn, note } of (pile === 0 ? [...played, ...asked] : played) as { turn: NoticeContent; note?: NoticeContent | null }[]) {
+              for (const { turn, note, refused } of (pile === 0 ? [...played, ...asked] : played) as { turn: NoticeContent; note?: NoticeContent | null; refused?: boolean }[]) {
                 looked++;
-                const table = tableRects({ ...at, state: { seats: { top: who, left: who, right: who }, hand: { cards: 13, onTurn: true, faceDown: false }, pile, pileFrom, chips: { turn, note: note ?? undefined, score } } });
+                const table = tableRects({ ...at, state: { seats: { top: who, left: who, right: who }, hand: { cards: 13, onTurn: true, faceDown: false }, pile, pileFrom, refused, chips: { turn, note: note ?? undefined, score } } });
                 for (const name of DRAWN_NAMES) if (table.drawn[name]) seen.add(name);
                 for (const what of crowded(table)) {
-                  const said = `${width}x${height} ${inset} ${locale}${online ? "" : " offline"}, ${who.badge?.kind ?? "seated"} ${who.cards}, pile ${pile} from ${pileFrom}, turn ${tagOf(turn)}: ${what}`;
+                  const said = `${width}x${height} ${inset} ${locale}${online ? "" : " offline"}, ${who.badge?.kind ?? "seated"} ${who.cards}, pile ${pile} from ${pileFrom}, turn ${refused ? "refused" : tagOf(turn)}: ${what}`;
                   if (NEARER.test(said)) kept++;
                   else near.push(said);
                 }

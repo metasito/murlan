@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { Layer, Motion } from "@/lib/theme";
@@ -7,7 +7,7 @@ import { A11yStatus, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
 import { NoticeDot, NoticeText, TableNotice } from "../TableNotice";
 import { NoticeIcon } from "../noticeIcon";
 import { ClothWord } from "../clothWord";
-import type { WordPlace } from "@/components/tableLayout";
+import type { Rect, WordPlace } from "@/components/tableLayout";
 import { mockupPx, tableNoteKind } from "../noticeModel";
 import { notificationGlyph } from "@/components/notificationGlyph";
 import type { Float, FloatNote } from "../floatModel";
@@ -17,15 +17,10 @@ export type { Float };
 
 /** Any width past the widest float, G2's toast: the slot only centres it. */
 const FLOAT_SLOT = 440;
-/** G2: the reject float's foot over GIOCA's top. */
-const ABOVE_GIOCA = 8;
 /** How long a pass that closed the trick is read, before the winner is named in its place. */
 const CLOSING_HOLD = 700;
 const PULSE_SCALE = 1.08;
 const PULSE_DIM = 0.45;
-
-/** GIOCA's top edge, up from the window's foot, and the table's edges it sits against. */
-export type BesideGioca = { giocaTopFromBottom: number; left: number; right: number; mirrored: boolean };
 
 export function PassFloat({ text, scale, closes = false, onGone }: { text: string; scale: number; closes?: boolean; onGone?: () => void }) {
   return (
@@ -35,12 +30,25 @@ export function PassFloat({ text, scale, closes = false, onGone }: { text: strin
   );
 }
 
-export function RejectFloat({ text, scale, mirrored = false }: { text: string; scale: number; mirrored?: boolean }) {
+export function RejectFloat({ text, scale, room, onGone }: { text: string; scale: number; room: number; onGone?: () => void }) {
   return (
-    <TableNotice kind="rejectFloat" tone="bad" scale={scale}>
+    <TableNotice kind="rejectFloat" tone="bad" scale={scale} room={room} onGone={onGone}>
       <NoticeDot />
-      <NoticeText align={mirrored ? "left" : "right"}>{text}</NoticeText>
+      <NoticeText>{text}</NoticeText>
     </TableNotice>
+  );
+}
+
+/** Where a refusal's words stand (`TableLayout.refusal`): in the middle of its room, or from the room's top at its outer edge. */
+export type RefusalPlace = { room: Rect; centred: boolean };
+
+/** It ends where it began: the play that corrects it may fill the pile while it still stands. */
+function Refusal({ text, scale, place, onGone }: { text: string; scale: number; place: RefusalPlace; onGone?: () => void }) {
+  const [{ room, centred }] = useState(place);
+  return (
+    <View pointerEvents="none" {...a11yHidden()} style={[styles.refusal, centred && styles.centred, { left: room.x, top: room.y, width: room.w, height: room.h }]}>
+      <RejectFloat text={text} scale={scale} room={room.w} onGone={onGone} />
+    </View>
   );
 }
 
@@ -124,53 +132,50 @@ export function TableNoteFloat({
 }
 
 /**
- * The table's one float: the pass and the error toast `at` its centre x and top edge, a refused play
- * `beside` GIOCA. A new `id` replaces the float standing and starts its own life, which ends on the UI
+ * The table's one float: the pass and the error toast `at` its centre x and top edge, a refused move
+ * in the `refusal`'s place. A new `id` replaces the float standing and starts its own life, which ends on the UI
  * thread; the live region outlives every float, so each arrives as a change of text rather than as a node.
  */
 export function FloatSlot({
   float,
   at,
-  beside,
+  refusal,
   between,
   onNoteGone,
-  onPassGone,
+  onSaid,
   scale,
   veiled,
 }: {
   float: Float | null;
   at: { x: number; y: number };
-  beside: BesideGioca;
+  refusal: RefusalPlace;
   /** The room a note centres in: `TableLayout.noteRoom`. */
   between: { x: number; y: number; w: number; h: number };
   /** The note has faded out, so the notification it says is done with. */
   onNoteGone?: () => void;
-  /** The pass that closed the trick has faded out. */
-  onPassGone?: () => void;
+  /** The refusal, or the pass that closed the trick, has faded out. */
+  onSaid?: () => void;
   scale: number;
   veiled: boolean;
 }) {
   const slot = mockupPx(FLOAT_SLOT, scale);
   const place =
-    float?.kind === "reject"
-      ? [styles.beside, { bottom: beside.giocaTopFromBottom +mockupPx(ABOVE_GIOCA, scale), left: beside.left, right: beside.right }, beside.mirrored && styles.mirrored]
-      : float?.kind === "note"
-        ? [styles.between, { left: between.x, width: between.w, top: between.y, height: between.h }]
-        : [styles.slot, float?.kind === "toast" && styles.overBoard, { width: slot, left: at.x - slot / 2, top: at.y }];
+    float?.kind === "note"
+      ? [styles.between, { left: between.x, width: between.w, top: between.y, height: between.h }]
+      : [styles.slot, float?.kind === "toast" && styles.overBoard, { width: slot, left: at.x - slot / 2, top: at.y }];
   const spoken = float?.note ? `${float.note.title}. ${float.text}` : (float?.text ?? "");
   return (
     <>
       <A11yStatus testID="float-status" label={float?.live ? spoken : ""} veiled={veiled} nonce={float?.id} />
-      {float && (
+      {float?.kind === "reject" && <Refusal key={float.id} text={float.text} scale={scale} place={refusal} onGone={onSaid} />}
+      {float && float.kind !== "reject" && (
         <View pointerEvents="none" {...a11yHidden()} style={place}>
-          {float.kind === "reject" ? (
-            <RejectFloat key={float.id} text={float.text} scale={scale} mirrored={beside.mirrored} />
-          ) : float.kind === "toast" ? (
+          {float.kind === "toast" ? (
             <ErrorToast key={float.id} text={float.text} scale={scale} />
           ) : float.note ? (
             <TableNoteFloat key={float.id} note={float.note} text={float.text} scale={scale} strip={between} onGone={onNoteGone} />
           ) : (
-            <PassFloat key={float.id} text={float.text} scale={scale} closes={float.closes} onGone={float.closes ? onPassGone : undefined} />
+            <PassFloat key={float.id} text={float.text} scale={scale} closes={float.closes} onGone={float.closes ? onSaid : undefined} />
           )}
         </View>
       )}
@@ -185,6 +190,6 @@ const styles = StyleSheet.create({
   lines: { flexShrink: 1 },
   /** Over the hand, which a note taller than the strip reaches into. */
   between: { position: "absolute", alignItems: "center", justifyContent: "center", zIndex: Layer.hint },
-  beside: { position: "absolute", alignItems: "flex-end", zIndex: Layer.hint },
-  mirrored: { alignItems: "flex-start" },
+  refusal: { position: "absolute", alignItems: "flex-end", zIndex: Layer.hint },
+  centred: { alignItems: "center", justifyContent: "center" },
 });

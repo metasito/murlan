@@ -15,10 +15,13 @@ import type { OfflineSave } from "../../lib/offlineSave";
 import { openOnlineTable } from "./helpers/onlineTable";
 import { OTHERS_PLAY, YOUR_TURN_PREFIX } from "./helpers/labels";
 import { playAnyLegal } from "./helpers/bot.ts";
+import { seenRects } from "./helpers/drawnRects";
 import { TAP_MS } from "./helpers/press";
 import { HAND_CARDS, TABLE_SCREEN, TABLE_STATE } from "./helpers/selectors.ts";
 import { atRest } from "./helpers/settle";
 import { installVirtualClock, step, stepUntil } from "./helpers/virtualClock";
+import { tableLayout } from "../../components/tableLayout";
+import { crowded } from "../../components/tableRects";
 
 const TOP_NAME = '[data-testid="top-seat"] [data-testid="seat-name"]';
 
@@ -360,6 +363,17 @@ test.describe("the turn called over chosen cards", () => {
     ["4_spades", "8_spades", "9_hearts", "Q_spades"],
   ];
   const CHOSEN = ["J_hearts", "2_hearts", "2_spades"];
+  const REFUSED = "notice-rejectFloat";
+
+  const tapped = async (page: Page, id: string) => {
+    const box = (await page.getByTestId(id).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 4, box.y + box.height / 3);
+    await page.mouse.down();
+    await step(page, TAP_MS);
+    await page.mouse.up();
+    await step(page);
+  };
+  const opacityOf = (page: Page, id: string) => page.evaluate((of) => Number(getComputedStyle(document.querySelector(`[data-testid="${of}"]`) ?? document.head).opacity) * (document.querySelector(`[data-testid="${of}"]`) ? 1 : 0), id);
 
   /** How much of the words is drawn, and the hand cards they touch. */
   const called = (page: Page) =>
@@ -385,14 +399,8 @@ test.describe("the turn called over chosen cards", () => {
         await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 2, holding: HOLDING, pile }));
         await stepUntil(page, async () => (await page.getByTestId("your-turn").count()) > 0 && (await called(page)).shown > 0.9, "the turn's words");
         expect((await called(page)).under, "with no card chosen").toEqual([]);
-        for (const id of CHOSEN) {
-          const box = (await page.getByTestId(`hand-card-${id}`).boundingBox())!;
-          await page.mouse.move(box.x + box.width / 4, box.y + box.height / 3);
-          await page.mouse.down();
-          await step(page, TAP_MS);
-          await page.mouse.up();
-          await step(page);
-        }
+        const chosen = pile ? CHOSEN.slice(1) : CHOSEN;
+        for (const id of chosen) await tapped(page, `hand-card-${id}`);
         let seen = 0;
         for (let ms = 0; ms < 2000; ms += 16) {
           await step(page);
@@ -401,8 +409,17 @@ test.describe("the turn called over chosen cards", () => {
           seen++;
           expect(under, `${ms} ms after the last was chosen`).toEqual([]);
         }
-        await expect(page.locator(`${HAND_CARDS}[aria-pressed="true"]`)).toHaveCount(CHOSEN.length);
+        await expect(page.locator(`${HAND_CARDS}[aria-pressed="true"]`)).toHaveCount(chosen.length);
         if (!pile) expect(seen, "the words were gone before the cards stood").toBeGreaterThan(10);
+        await tapped(page, "btn-gioca");
+        await stepUntil(page, async () => (await opacityOf(page, REFUSED)) > 0.9, "why the play was refused");
+        const { rim } = tableLayout({ ...vp, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
+        const near = () => seenRects(page).then((drawn) => crowded({ drawn, rim, safe: { x: 0, y: 0, w: vp.width, h: vp.height } }).filter((what) => what.includes("refusal")));
+        for (let ms = 0; ms < 600; ms += 100) {
+          await step(page, 100);
+          expect((await called(page)).shown, `the turn is called behind the refusal, ${ms} ms in`).toBeLessThan(0.5);
+          expect(await near(), `${ms} ms in`).toEqual([]);
+        }
       });
     }
   }

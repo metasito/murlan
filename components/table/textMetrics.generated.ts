@@ -1429,8 +1429,8 @@ export const TEXT_METRICS = {
         "upper": false,
         "tabular": false,
         "bound": {
-          "maxWidth": 252.2388059701493,
-          "lines": 2,
+          "maxWidth": 291.044776119403,
+          "lines": 5,
           "on": "plate"
         }
       }
@@ -1441,7 +1441,7 @@ export const TEXT_METRICS = {
         "upper": false,
         "tabular": false,
         "bound": {
-          "maxWidth": 407.4626865671642,
+          "maxWidth": 465.6716417910448,
           "lines": 1,
           "on": "plate"
         }
@@ -1453,7 +1453,7 @@ export const TEXT_METRICS = {
         "upper": false,
         "tabular": false,
         "bound": {
-          "maxWidth": 407.4626865671642,
+          "maxWidth": 465.6716417910448,
           "lines": 2,
           "on": "plate"
         }
@@ -1463,7 +1463,7 @@ export const TEXT_METRICS = {
         "upper": false,
         "tabular": true,
         "bound": {
-          "maxWidth": 407.4626865671642,
+          "maxWidth": 465.6716417910448,
           "lines": 2,
           "on": "plate"
         }
@@ -1475,7 +1475,7 @@ export const TEXT_METRICS = {
         "upper": false,
         "tabular": false,
         "bound": {
-          "maxWidth": 814.9253731343284,
+          "maxWidth": 931.3432835820896,
           "lines": 1,
           "on": "plate"
         }
@@ -1485,7 +1485,7 @@ export const TEXT_METRICS = {
         "upper": false,
         "tabular": true,
         "bound": {
-          "maxWidth": 814.9253731343284,
+          "maxWidth": 931.3432835820896,
           "lines": 1,
           "on": "plate"
         }

@@ -95,7 +95,7 @@ describe.each(SCREENS)('on $name', (screenSize) => {
 
     await fireEvent.press(screen.getByLabelText(t('gameTable.settingsA11yLabel')));
     const sheet = styleOf(byTestId('settings-sheet'));
-    expect([sheet.top, sheet.bottom]).toEqual([frame.topPad + frame.surplus + CLEAR.edge, layout.floatBeside.giocaTopFromBottom + CLEAR.apart]);
+    expect([sheet.top, sheet.bottom]).toEqual([frame.topPad + frame.surplus + CLEAR.edge, layout.keysTop + CLEAR.apart]);
   });
 
   it('sizes the menu key, PASSA, GIOCA and the sheet exit by the touch-target model', async () => {

@@ -53,6 +53,8 @@ export interface TableState {
   /** Cards in the combination on top of the pile, 0 on an empty table; and the side it came from, toward which it lies turned. */
   pile: number;
   pileFrom?: FlyDirection;
+  /** Why a move was refused is being said, in all the room it has. */
+  refused?: boolean;
   chips: { /** The table's sentence, empty while it has none. */ turn: NoticeContent; /** The exchange's note under the pile, while it has one. */ note?: NoticeContent; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
 }
 
@@ -61,7 +63,7 @@ export type Card = readonly (readonly [number, number])[];
 
 /** What the eye sees of the table: its keys without the room a finger has round them, but with the side they stand on, and every seat's figure, clock and prize. */
 export const DRAWN_NAMES = [
-  "menuKey", "reactionsKey", "score", "sentence", "note", "passaKey", "giocaKey", "giocaCount", "handCards", "pileCards",
+  "menuKey", "reactionsKey", "score", "sentence", "note", "refusal", "passaKey", "giocaKey", "giocaCount", "handCards", "pileCards",
   "figureTop", "figureLeft", "figureRight", "ringTop", "ringLeft", "ringRight", "secondsTop", "secondsLeft", "secondsRight",
   "heldTop", "heldLeft", "heldRight", "callTop", "callLeft", "callRight", "markTop", "markLeft", "markRight",
 ] as const;
@@ -252,8 +254,9 @@ export function tableRects(input: {
       menuKey: key(corners.menu),
       reactionsKey: key(corners.reactions),
       score: box(pill.x, pill.y, pill.w, pill.h + SLAB_SIDE * u),
-      sentence: heard,
+      sentence: state.refused && state.pile > 0 ? null : heard,
       note: noted,
+      refusal: state.refused ? layout.refusal[state.pile > 0 ? "under" : "open"] : null,
       passaKey: { ...buttons.passa, h: buttons.passa.h + KEY_SIDE * u },
       giocaKey: box(buttons.gioca.x - KEY_RING_REACH * u, buttons.gioca.y - KEY_RING_REACH * u, buttons.gioca.w + 2 * KEY_RING_REACH * u, buttons.gioca.h + KEY_SIDE * u + 2 * KEY_RING_REACH * u),
       giocaCount: box(buttons.gioca.x + (buttons.gioca.w - SEAT_SECONDS.w * u) / 2, buttons.gioca.y - ringOut - (SEAT_SECONDS.h * u) / 2, SEAT_SECONDS.w * u, SEAT_SECONDS.h * u),
