@@ -79,6 +79,18 @@ function Suit({ seat, side, seeking }: { seat: number; side: number; seeking: bo
   );
 }
 
+/** A place nobody has, by itself. */
+export function FreePlace({ w, seat }: { w: number; seat: number }) {
+  return (
+    <View style={[styles.face, { width: w, height: w * CARD_TALL }]} {...a11yHidden()}>
+      <View style={[StyleSheet.absoluteFill, styles.hollow]}>
+        <Sunk corner={w * CORNER} />
+      </View>
+      <Suit seat={seat} side={w * SUIT} seeking={false} />
+    </View>
+  );
+}
+
 function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, flight, from }: { view: PlaceView; seat: number; slot: number; count: number; pairs: boolean; layout: RowLayout; seeking: boolean; seated: boolean; flight: Flight | null; from: PlacesFrom | null }) {
   const reduceMotion = usePrefersReducedMotion();
   const { w, gap, nameY, nameSize, keyY, keyH } = layout.places;
@@ -262,6 +274,7 @@ function Link({ at, x, layout: { places: { y, w, gap } }, there }: { at: number;
 const styles = StyleSheet.create({
   place: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   face: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, alignItems: "center", justifyContent: "center" },
+  hollow: { opacity: HOLLOW },
   whole: { flex: 1 },
   key: { flex: 1, alignItems: "center", justifyContent: "center" },
   overall: { position: "absolute", left: 0, top: 0, minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },

@@ -20,6 +20,7 @@ import { Portrait } from "@/components/parts/Portrait";
 import { PlaceMedal } from "@/components/PlaceMedal";
 import { podiumMetal } from "@/lib/placement";
 import { Track } from "@/components/parts/Track";
+import { FreePlace } from "@/components/rooms/Places";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
 import { LIST_ROW_MIN_H } from "@/components/HistoryRow";
 import { Colors, Enamel, Font, FontSize, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
@@ -59,12 +60,23 @@ type Entry = LeaderboardEntryDto;
 const spoken = (entry: Entry, self: boolean, t: TFn) =>
   t(self ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", { rank: entry.rank, name: entry.username, rating: entry.rating });
 
-/** The first three, framed: first in the middle and highest, second to its left, third to its right and lowest. */
-function Podium({ entries, selfId, w, face }: { entries: Entry[]; selfId?: string; /** A place's own width. */ w: number; /** The first one's frame. */ face: number }) {
+/**
+ * The first three, framed: first in the middle and highest, second to its left, third to its right and lowest.
+ * A place nobody has yet is let into the wall with its suit, as at every table.
+ */
+function Podium({ places, entries, selfId, w, face }: { places: number; entries: Entry[]; selfId?: string; /** A place's own width. */ w: number; /** The first one's frame. */ face: number }) {
   const { t } = useTranslation();
+  const at = (i: number) => ({ width: w, left: places > 1 ? STEPS[i].aside * (w + PODIUM_GAP) : 0, marginTop: face * STEPS[i].down });
   return (
     <View style={styles.podium}>
-      {entries.map((entry, i) => {
+      {Array.from({ length: places }, (_, i) => {
+        const entry = entries[i];
+        if (!entry)
+          return (
+            <View key={i} style={[styles.framed, at(i)]}>
+              <FreePlace w={face * STEPS[i].size} seat={i} />
+            </View>
+          );
         const self = entry.userId === selfId;
         const metal = podiumMetal(entry.rank);
         const wide = face * STEPS[i].size;
@@ -86,7 +98,7 @@ function Podium({ entries, selfId, w, face }: { entries: Entry[]; selfId?: strin
           </View>
         );
         return (
-          <View key={entry.userId} style={{ width: w, left: entries.length > 1 ? STEPS[i].aside * (w + PODIUM_GAP) : 0, marginTop: face * STEPS[i].down }}>
+          <View key={entry.userId} style={at(i)}>
             {self ? portrait : <PlayerMenu player={{ id: entry.userId, username: entry.username }} opener={portrait} />}
             <View style={styles.podiumPlace} {...a11yGroup(spoken(entry, self, t))}>
               <Text style={[styles.podiumRating, self && styles.nameSelf]} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>{entry.rating}</Text>
@@ -107,7 +119,10 @@ export function RankingScreen() {
 
   const board = boardQuery.data ?? [];
   const me = meQuery.data;
+  const nobody = boardQuery.isSuccess && scope === "global" && board.length === 0;
   const friendsAlone = boardQuery.isSuccess && scope === "friends" && board.length <= 1;
+  // What there is to do about it comes before the player's own rating.
+  const alone = nobody || friendsAlone;
   const { w, slab } = usePage();
   const large = useLargeRow();
   // Where three names have no room beside each other the first is on the podium, and the others in their rows.
@@ -141,7 +156,7 @@ export function RankingScreen() {
       aside={() => (
         <View style={styles.aside}>
           <View testID={`ladder-rows-${scope}`}>
-            {podium.length > 0 && <Podium entries={podium} selfId={user?.id} w={places === 1 ? w : stands} face={places === 1 ? Math.min(PODIUM_W, w) : stands} />}
+            <Podium places={places} entries={podium} selfId={user?.id} w={places === 1 ? w : stands} face={places === 1 ? Math.min(PODIUM_W, w) : stands} />
           </View>
           {meQuery.isLoading && <LoadingBlock label={t("ladder.meLoadingA11yLabel")} />}
           {meQuery.isError && (
@@ -155,7 +170,7 @@ export function RankingScreen() {
         </View>
       )}
     >
-          {small && mine}
+          {small && !alone && mine}
           <View testID="ladder-board">
             {boardQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
 
@@ -167,7 +182,7 @@ export function RankingScreen() {
               />
             )}
 
-            {boardQuery.isSuccess && scope === "global" && board.length === 0 && (
+            {nobody && (
               <EmptyBlock
                 title={t("ladder.emptyTitle")}
                 body={t("ladder.emptyBody", { n: PROVISIONAL_ROUNDS, playOnline: t("quickmatch.title") })}
@@ -204,6 +219,7 @@ export function RankingScreen() {
               />
             )}
           </View>
+          {small && alone && mine}
           <Text style={styles.note}>
             {t("ladder.rankedOnlyNote", { playOnline: t("quickmatch.title"), mode2v2: t("quickmatch.mode2v2Label") })}
           </Text>
