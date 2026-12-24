@@ -184,7 +184,7 @@ async function clippedGlyphs(page: Page, scale: number): Promise<Clipped[]> {
   }, scale);
 }
 
-test("no rank glyph clips at the table's font-scale cap", async ({ page, baseURL }) => {
+test("no word on the table clips at its font-scale cap", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await openApp(page, baseURL!);
   await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all" });
@@ -213,6 +213,9 @@ ${JSON.stringify(atCap, null, 2)}`
   ).toBeGreaterThan(0);
 });
 
+/** On top of the cap: the label at this size is wider than its key. */
+const PASSA_TOO_LARGE = 3;
+
 /** A straight to the Jack on the pile and a hand with nothing to beat it, so PASSA is the only move and wears its ring. */
 const passOnlySave = () =>
   offlineSave({
@@ -235,10 +238,10 @@ test("PASSA's label fits at the font-scale cap when it is the only move", async 
   const atCap = await clippedGlyphs(page, TABLE_FONT_SCALE_MAX);
   expect(atCap, `clipped at the declared cap of ${TABLE_FONT_SCALE_MAX}x:\n${JSON.stringify(atCap, null, 2)}`).toEqual([]);
 
-  const uncapped = await clippedGlyphs(page, IOS_MAX_TEXT_SCALE / TABLE_FONT_SCALE_MAX);
+  const tooLarge = await clippedGlyphs(page, PASSA_TOO_LARGE);
   expect(
-    uncapped.map((c) => c.text),
-    "the measurement reaches PASSA's label, which clips uncapped"
+    tooLarge.map((c) => c.text),
+    "the measurement reaches PASSA's label, which clips where its key cannot hold it"
   ).toContain(PASSA);
 });
 
