@@ -15,9 +15,11 @@
 // these two tests are the two answers it has to keep giving.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { DEAL_SIZE, openSeededGame } from "./helpers/offlineSeed";
+import { DEAL_SIZE, offlineSave, openSeededGame, resumeSaved, type SaveOptions } from "./helpers/offlineSeed";
 import { PAST_HOLD_MS } from "./helpers/press";
 import { HAND_CARDS, HAND_SELECTED, TABLE } from "./helpers/selectors";
+import { atRest } from "./helpers/settle";
+import { SETTINGS_KEY } from "../../lib/storageKeys";
 
 /** iPhone SE landscape — the smallest real phone, and the worst case. */
 const VIEWPORT = { width: 568, height: 320 };
@@ -25,6 +27,13 @@ const VIEWPORT = { width: 568, height: 320 };
 const MAX_HAND = DEAL_SIZE[3] + 1;
 /** Hidden past this, `reach` stays a few points above zero, so a row that never moved cannot pass. */
 const MIN_HIDDEN = 10;
+/** A pair at the second and third place of the viewer's hand, and no two of spades anywhere. */
+const PAIR_HAND = [
+  ["4_hearts", "5_spades", "5_hearts", "7_clubs", "9_diamonds", "J_spades", "K_hearts"],
+  ["6_spades", "8_clubs"],
+  ["6_hearts", "8_spades"],
+  ["6_clubs", "8_hearts"],
+];
 
 interface HandCard {
   label: string;
@@ -74,14 +83,23 @@ async function handWindow(page: Page): Promise<{ left: number; right: number; hi
  */
 async function finger(
   page: Page,
-  { from, to, y, holdMs }: { from: number; to: number; y: number; holdMs: number }
+  { from, to, y, holdMs, toY = y, end = "touchEnd", beforeEnd }: {
+    from: number;
+    to: number;
+    y: number;
+    holdMs: number;
+    toY?: number;
+    end?: "touchEnd" | "touchCancel";
+    /** Run with the finger still down at the end of its way. */
+    beforeEnd?: () => Promise<void>;
+  }
 ): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
-  const send = (type: "touchStart" | "touchEnd" | "touchMove", x: number) =>
+  const send = (type: "touchStart" | "touchEnd" | "touchMove" | "touchCancel", x: number, atY = y) =>
     cdp.send("Input.dispatchTouchEvent", {
       type,
       // A stable id, or Chromium reads each move as a new finger arriving.
-      touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1, radiusX: 6, radiusY: 6, force: 1 }],
+      touchPoints: type === "touchEnd" || type === "touchCancel" ? [] : [{ x, y: atY, id: 1, radiusX: 6, radiusY: 6, force: 1 }],
     });
 
   await send("touchStart", from);
@@ -91,11 +109,12 @@ async function finger(
   // Paced: Chromium coalesces synthetic touch moves sent back to back, and a
   // drag that arrives as two samples measures two samples.
   for (let i = 1; i <= 16; i++) {
-    await send("touchMove", from + ((to - from) * i) / 16);
+    await send("touchMove", from + ((to - from) * i) / 16, y + ((toY - y) * i) / 16);
     await page.waitForTimeout(16);
   }
   await page.waitForTimeout(100);
-  await send("touchEnd", to);
+  await beforeEnd?.();
+  await send(end, to);
   await page.waitForTimeout(400);
 }
 
@@ -200,3 +219,114 @@ test.describe("a hand the phone holds whole", () => {
     expect((await handRow(page)).map((c) => c.label), "a slide rearranged the hand").toEqual(before.map((c) => c.label));
   });
 });
+
+// Where a finger lets go is where the card is drawn, so only a laid-out page can say that it flew from there.
+const PHONES = [
+  { name: "844x390", viewport: { width: 844, height: 390 }, playOnLeft: false },
+  { name: "667x375, left-handed", viewport: { width: 667, height: 375 }, playOnLeft: true },
+];
+
+for (const { name, viewport, playOnLeft } of PHONES) {
+  test.describe(`cards dragged out of the hand, ${name}`, () => {
+    const HELD = '[data-testid="held-shadow"]';
+    const FLYING = '[data-testid="flying-card"]';
+    /** Over the cloth, clear of the hand. */
+    const CLOTH = { x: viewport.width / 2 + 30, y: viewport.height * 0.42 };
+
+    async function openHand(page: Page, baseURL: string, o: Partial<SaveOptions> = {}): Promise<HandCard[]> {
+      await page.setViewportSize(viewport);
+      await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify({ playOnLeft })] as const);
+      await resumeSaved(page, baseURL, offlineSave({ seats: 4, hand: 13, ...o }), { holdTurn: true });
+      await atRest(page, HAND_CARDS);
+      return handRow(page);
+    }
+    const names = async (page: Page) => (await handRow(page)).map((c) => c.label);
+    /** Every card is in the row, where and as it was. */
+    async function expectBack(page: Page, before: HandCard[]): Promise<void> {
+      await expect(page.locator(HELD), "a card is still out of the hand").toHaveCount(0);
+      const after = await handRow(page);
+      expect(after.map((c) => c.label)).toEqual(before.map((c) => c.label));
+      after.forEach((c, i) => {
+        expect(Math.abs(c.x - before[i].x), `${c.label} is not back in its slot`).toBeLessThanOrEqual(1);
+        expect(Math.abs(c.y - before[i].y), `${c.label} is not back in its slot`).toBeLessThanOrEqual(1);
+      });
+    }
+    const up = (card: HandCard) => ({ from: card.x + 10, y: card.y, to: CLOTH.x, toY: CLOTH.y, holdMs: 0 });
+
+    test("one is played where the finger lets go of it, with no hold", async ({ page, baseURL }) => {
+      test.setTimeout(120_000);
+      const before = await openHand(page, baseURL!);
+      const card = before[5];
+      let held = { x: 0, y: 0 };
+      await finger(page, {
+        ...up(card),
+        beforeEnd: async () => {
+          await expect(page.locator(HELD)).toHaveCount(1);
+          await expect(page.locator('[data-testid="held-armed"]'), "nothing says that letting go plays").toHaveCSS("opacity", "1");
+          held = await page.locator(HELD).evaluate((el) => {
+            const box = el.parentElement!.getBoundingClientRect();
+            return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+          });
+          await page.evaluate((flying) => {
+            const w = window as unknown as { firstFlight?: { x: number; y: number } };
+            const look = () => {
+              const box = document.querySelector(flying)?.getBoundingClientRect();
+              if (box) w.firstFlight = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+              else requestAnimationFrame(look);
+            };
+            look();
+          }, FLYING);
+        },
+      });
+      await expect.poll(() => names(page)).toEqual(before.map((c) => c.label).filter((l) => l !== card.label));
+      const first = await page.evaluate(() => (window as unknown as { firstFlight?: { x: number; y: number } }).firstFlight);
+      expect(first, "the card never flew").toBeDefined();
+      expect(Math.hypot(first!.x - held.x, first!.y - held.y), "it flew from somewhere else than the finger").toBeLessThanOrEqual(12);
+    });
+
+    test("one goes home when it is let go low, taken away, or cannot be played", async ({ page, baseURL }) => {
+      test.setTimeout(120_000);
+      const before = await openHand(page, baseURL!, { holding: PAIR_HAND, pile: { cards: ["2_spades"], by: 3 } });
+      const card = before[4];
+      await finger(page, { ...up(card), to: card.x + 14, toY: card.y - 40 });
+      await expectBack(page, before);
+      await finger(page, { ...up(card), end: "touchCancel" });
+      await expectBack(page, before);
+      await expect(page.getByTestId("notice-rejectFloat")).toHaveCount(0);
+
+      await finger(page, {
+        ...up(card),
+        beforeEnd: () => expect(page.locator('[data-testid="held-armed"]'), "a play the table refuses looks ready").toHaveCSS("opacity", "0"),
+      });
+      await expect(page.getByTestId("notice-rejectFloat"), "nothing said why").toBeVisible();
+      await expectBack(page, before);
+    });
+
+    test("one is never played off turn", async ({ page, baseURL }) => {
+      test.setTimeout(120_000);
+      const before = await openHand(page, baseURL!, { turn: 1 });
+      await finger(page, up(before[4]));
+      await expect(page.getByTestId("notice-rejectFloat")).toBeVisible();
+      await expectBack(page, before);
+    });
+
+    test("the picked ones come along: to the table together, and to one slot in their own order", async ({ page, baseURL }) => {
+      test.setTimeout(120_000);
+      const before = await openHand(page, baseURL!, { holding: PAIR_HAND });
+      const labels = before.map((c) => c.label);
+      for (const i of [1, 2]) await page.touchscreen.tap(before[i].x + 10, before[i].y);
+      await expect(page.locator(HAND_SELECTED)).toHaveCount(2);
+      const [picked, others] = [labels.slice(1, 3), labels.filter((_, i) => i !== 1 && i !== 2)];
+
+      const grabbed = (await handRow(page))[2];
+      await finger(page, { from: grabbed.x + 10, y: grabbed.y, to: before.at(-1)!.x + 40, holdMs: PAST_HOLD_MS });
+      await expect(page.locator(HELD)).toHaveCount(0);
+      await expect.poll(() => names(page)).toEqual([...others, ...picked]);
+
+      await atRest(page, HAND_CARDS);
+      const last = (await handRow(page)).at(-1)!;
+      await finger(page, { ...up(last), beforeEnd: () => expect(page.locator(HELD)).toHaveCount(2) });
+      await expect.poll(() => names(page)).toEqual(others);
+    });
+  });
+}

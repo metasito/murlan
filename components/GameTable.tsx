@@ -488,6 +488,8 @@ export function GameTable({
   });
   const ringFlash = useSharedValue<RingFlash>({ seq: 0, seat: -1 });
   const lifted = useSharedValue<string[]>([]);
+  /** Whether the cards a finger holds over the cloth would be played if it let go now. */
+  const dropArmed = useSharedValue(false);
   const selectionMode: SelectionMode = exchangeIsMine ? "exchange" : "play";
   // Nothing here subscribes to the selection: a tap renders only the leaves that show it.
   const [selection] = useState(() => createSelectionStore());
@@ -1389,6 +1391,7 @@ export function GameTable({
                     onClear: clearSelection,
                     onRefused: refuseGive,
                   }}
+                  drop={connectionNote?.state === "lost" && connectionNote.action ? undefined : { facts: giocaFacts, onPlay, onRefuse: showRefusal, rejectPlay, armed: dropArmed }}
                 />
               )}
               </A11yVeil>

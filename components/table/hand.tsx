@@ -1,19 +1,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Platform, View, StyleSheet } from "react-native";
-import {
-  GestureDetector,
-  GestureStateManager,
-  PointerType,
-  usePanGesture,
-  useSimultaneousGestures,
-  useTapGesture,
-} from "react-native-gesture-handler";
+import { GestureDetector } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
 import { EmptyHandLine } from "./notices/tableLines";
 import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
-  useDerivedValue,
   useSharedValue,
   withSpring,
   withTiming,
@@ -25,21 +17,13 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
-import { Colors, Layer, LONG_PRESS_MS, Motion, motionMs, Scrim, Spacing, TableLook } from "@/lib/theme";
+import { Colors, Layer, Motion, motionMs, Scrim, Shadow, Spacing, TableLook } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { useTranslation } from "@/lib/i18n";
 import type { Card } from "@/lib/game/gameEngine";
-import {
-  HELD_SCALE,
-  selectTilt,
-  cardUnder,
-  entryOffset,
-  layoutHandRow,
-  restingOrigin,
-  type CardPlace,
-} from "@/components/handLayout";
-import { dropIndex, lendBack } from "@/components/handOrder";
+import { selectTilt, entryOffset, layoutHandRow, restingOrigin, slotPlace, type CardPlace } from "@/components/handLayout";
+import { lendBack } from "@/components/handOrder";
 import { byId, propsEqualExcept, shallowEqual } from "@/lib/memo";
 import type { HandSelection } from "./useSelection";
 import type { SettledSelection } from "./selectionLeaves";
@@ -58,6 +42,8 @@ import { useSameCards } from "@/components/useSameCards";
 import type { ExchangeAnnounceData } from "@/lib/game/sharedGameFlow";
 import { designRect, handCard, panShown, type Felt, type HandPlace, type TableMotion } from "./cardRects";
 import { useCardRect, useCardTable, type CardTable } from "./useCardRects";
+import { carriedPose, carriedShadow, homeOf, NO_OFFSET, playLine, type CardPose } from "./handCarry";
+import { useCarries, useHandDrag, type Carry, type HandPlay, type Held } from "./useHandDrag";
 
 /**
  * The viewer's hand as the table draws it while a exchanged card is on its way in or out.
@@ -134,20 +120,7 @@ const UNGIVEABLE_FILTER = { filter: "grayscale(1)" } as const;
 // ─── Reordering (#531) ────────────────────────────────────────────────────────
 //
 // A press already selects and a press on the confirm already plays, so the hold
-// is the one gesture left that neither can be mistaken for.
-/**
- * How far the finger travels before the hold becomes a drag. The gate the tap
- * needs: below it the press belongs to the card it is on, so selecting one to
- * play cannot be spent on a rearrangement nobody asked for. It is
- * react-native-gesture-handler's own default pan distance, a hand's width above
- * the wobble a thumb has while it decides.
- */
-const DRAG_SLOP = 10;
-/** A one-off off the scale: no duration at all, since a press however long is still a press. `setTimeout` fires at once past it. */
-const ANY_PRESS_MS = 2 ** 31 - 1;
-// Off the fan rather than up in the air: the card stays where it came from and
-// reads as one being picked out of a hand still being held.
-const HELD_RISE = 8;
+// is the one gesture left that neither can be mistaken for: `useHandDrag`.
 /** The gap opens by a whole card — unmissable, and the hand's centre holds still. */
 const GAP_CARDS = 1;
 const MOVE_LEFT = "moveCardLeft";
@@ -165,8 +138,10 @@ const CHOSEN_EDGE = 2.5;
  * Past every card's own `zIndex`, which is its index in a hand of at most 18.
  */
 const HELD_Z = Layer.held;
-
-const NO_OFFSET = { dx: 0, dy: 0 };
+/** How far under itself a card at its full height throws its shadow, of its own height: the box that casts it is that much shorter, since a `boxShadow` leaves its own box unpainted. */
+const SHADOW_FALL = 0.12;
+/** Two places a view cannot be told apart at, in points: a card put down is where its slot is but for rounding. */
+const SAME_PLACE = 0.01;
 
 interface CardItemProps {
   card: Card;
@@ -186,6 +161,12 @@ interface CardItemProps {
   shown: DerivedValue<string[]>;
   /** The card under a finger that has not yet lifted. */
   pressed: SharedValue<string | null>;
+  /** `pressSide` of that finger. */
+  pressAt: SharedValue<number>;
+  /** What a drag does to this card. */
+  carry: Carry;
+  /** Out of the hand, and drawn over it in this order. */
+  held: HeldCard | null;
   disabled: boolean;
   zIndex: number;
   /** Draw the back — the hand belongs to someone else. */
@@ -209,7 +190,7 @@ interface CardItemProps {
   a11yActions?: { name: string; label?: string }[];
   /** Bound to this card's own id, the way `onPress` is. */
   onMove?: (id: string, action: string) => void;
-  /** Hands the hand this card's drawn lift, tilt and shift, for a throw that leaves mid-lift. */
+  /** Hands the hand this card's drawn lift, tilt, shift and part in a drag, for a throw that leaves mid-lift. */
   onDrawn?: (id: string, drawn: DrawnCard) => void;
   /** Just received in an exchange: it glows for `Motion.exchange.highlight`. */
   received?: boolean;
@@ -230,7 +211,15 @@ interface CardItemProps {
   tabStop: boolean | undefined;
 }
 
-interface DrawnCard { liftY: SharedValue<number>; tilt: SharedValue<number>; shift: SharedValue<number> }
+interface HeldCard {
+  order: number;
+  /** Out of the row, which has closed behind it: not one of the hand's cards until it is put down. */
+  out: boolean;
+  /** Whether letting go now would play it; absent where nothing can be played. */
+  armed: SharedValue<boolean> | undefined;
+}
+
+interface DrawnCard { liftY: SharedValue<number>; tilt: SharedValue<number>; shift: SharedValue<number>; homeAt: SharedValue<{ dx: number; dy: number }>; carry: Carry }
 
 type Delta = { dx: number; dy: number };
 
@@ -244,7 +233,7 @@ type CardEntry =
   | { kind: "descend"; from: Delta };
 
 /** What a card's pose reads on the UI thread, each value handed in by the worklet that follows it. */
-interface PoseInputs { descent: number; arc: number; tilt: number; press: number; shift: number; lift: number; gone: boolean }
+interface PoseInputs { descent: number; arc: number; tilt: number; press: number; tip: number; shift: number; lift: number; gone: boolean }
 
 /** The deal under way, on its own clock: `pile` is where it flies from, off the hand zone's centre. */
 export interface HandDeal { offsetMs: number; clock: SharedValue<number>; pile: { dx: number; dy: number }; onDealt: (x: number, y: number) => void }
@@ -264,6 +253,9 @@ function CardItemBase({
   onActivate,
   shown,
   pressed,
+  pressAt,
+  carry,
+  held,
   disabled,
   zIndex,
   isStartCard,
@@ -338,6 +330,7 @@ function CardItemBase({
   }, [dealing]);
 
   const press = useOwnedValue(0);
+  const tip = useSharedValue(0);
   const posed = useSharedValue("");
   const pressPosed = useSharedValue("");
   const cardId = card.id;
@@ -371,6 +364,7 @@ function CardItemBase({
       const first = pressPosed.value === "";
       pressPosed.value = key;
       if (first && !on) return;
+      if (on) tip.set(pressAt.value);
       if (reduceMotion) press.set(on ? 1 : 0);
       else press.set(withSpring(on ? 1 : 0, on ? Motion.spring.pickup : Motion.spring.land));
     },
@@ -386,9 +380,15 @@ function CardItemBase({
     );
   }, [exchangeTarget, reduceMotion, exchangeState]);
 
+  const { dx: homeX, dy: homeY } = homeOf(place, cardH);
+  const homeAt = useSharedValue({ dx: homeX, dy: homeY });
+  useLayoutEffect(() => {
+    homeAt.set({ dx: homeX, dy: homeY });
+  }, [homeAt, homeX, homeY]);
+
   useEffect(() => {
-    onDrawn?.(card.id, { liftY, tilt, shift });
-  }, [onDrawn, card.id, liftY, tilt, shift]);
+    onDrawn?.(card.id, { liftY, tilt, shift, homeAt, carry });
+  }, [onDrawn, card.id, liftY, tilt, shift, homeAt, carry]);
 
   // A shared value set in the commit, not a captured prop: a restyled worklet reaches the view only after
   // paint, so a re-arced card would draw its old turn for a frame beside its new place.
@@ -398,21 +398,36 @@ function CardItemBase({
   }, [arcTilt, arcRot]);
   const resizeFrom = useSharedValue({ dx: 0, dy: 0, s: 1 });
   const resizing = useOwnedValue(0);
+  const { by, hold, lean, land } = carry;
+  // A card the hand has held before mounts in its place, not where the last drag left it.
+  // Reanimated keeps driving a value past unmount, and one that arrived would still commit its drop.
+  useLayoutEffect(() => {
+    by.set(0);
+    land.set(NO_OFFSET);
+    return () => {
+      cancelAnimation(by);
+      cancelAnimation(lean);
+    };
+  }, [by, lean, land]);
+  const isHeld = held !== null;
   const restRef = useRef({ x: restX, y: restY, w: cardW });
   useLayoutEffect(() => {
-    const was = restRef.current;
+    const placed = restRef.current;
     restRef.current = { x: restX, y: restY, w: cardW };
-    if (was.w === cardW && was.x === restX && was.y === restY) return;
+    const put = isHeld ? NO_OFFSET : land.get();
+    if (put.dx !== 0 || put.dy !== 0 || put.rot !== 0) land.set(NO_OFFSET);
+    const was = { x: placed.x + put.dx, y: placed.y + put.dy, w: placed.w };
+    if (was.w === cardW && Math.abs(was.x - restX) < SAME_PLACE && Math.abs(was.y - restY) < SAME_PLACE) return;
     const [from, k] = [resizeFrom.get(), resizing.get()];
     resizeFrom.set({ dx: was.x + from.dx * k - restX, dy: was.y + from.dy * k - restY, s: ((1 + (from.s - 1) * k) * was.w) / cardW });
     resizing.set(1);
     const resized = was.w !== cardW;
     resizing.set(withTiming(0, { duration: motionMs(resized ? "handResize" : "refan", reduceMotion), easing: resized ? RESIZE_EASING : REFAN_EASING, reduceMotion: ReduceMotion.Never }));
-  }, [restX, restY, cardW, reduceMotion, resizeFrom, resizing]);
+  }, [restX, restY, cardW, isHeld, land, reduceMotion, resizeFrom, resizing]);
   // Handed the values rather than reading them: a worklet follows only the shared values it reads itself, never those a helper it calls reads.
   const poseOf = (e: typeof arrival, s: PoseInputs, now: number) => {
     "worklet";
-    const restRot = s.arc + s.tilt + s.press * PRESS_TILT;
+    const restRot = s.arc + s.tilt - s.press * s.tip * PRESS_TILT;
     const ty = s.lift + s.press * PRESS_RISE;
     if (e.leaveMs >= 0) {
       const t = dealEase(Math.min(1, Math.max(0, (now - e.leaveMs) / DEAL_FLIGHT_MS)));
@@ -432,31 +447,31 @@ function CardItemBase({
     return { ...p, tx: p.tx + from.dx * k, ty: p.ty + from.dy * k, scale: p.scale * (1 + (from.s - 1) * k) };
   };
   const aStyle = useAnimatedStyle(() => {
-    const posed = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, shift: shift.value, lift: liftY.value, gone: !!hidden?.value.includes(cardId) }, dealClock ? dealClock.value : 0);
-    const p = resized(posed, resizeFrom.value, resizing.value);
+    const posed = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, tip: tip.value, shift: shift.value, lift: liftY.value, gone: !!hidden?.value.includes(cardId) }, dealClock ? dealClock.value : 0);
+    const p = carriedPose(resized(posed, resizeFrom.value, resizing.value), homeAt.value, { by: by.value, hold: hold.value, lean: lean.value, land: land.value });
     return {
-      opacity: p.opacity,
+      opacity: posed.opacity,
       transform: [{ translateX: p.tx + nudgeX.value }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, { scale: p.scale }],
     };
   });
   const registryPlace = rects?.place;
-  const rectOf = (p: ReturnType<typeof poseOf>, liftNow: number, glowNow: number, panNow: number, motionNow: TableMotion) => {
+  const rectOf = (p: CardPose, liftNow: number, glowNow: number, panNow: number, motionNow: TableMotion) => {
     "worklet";
     if (!registryPlace) return null;
-    const card = { left, bottom, w: cardW, h: cardH, tx: p.tx, ty: p.ty, rot: p.rot, scale: p.scale, back: faceDown, lift: liftNow / selectLift, glow: glowNow };
+    const card = { left, bottom, w: cardW, h: cardH, tx: p.tx, ty: p.ty, rot: p.rot, scale: p.scale, back: faceDown, lift: liftNow, glow: glowNow };
     return designRect(handCard(registryPlace, card, panShown(panNow, registryPlace.panLimit)), registryPlace.felt, motionNow);
   };
   useCardRect(
     rects?.table ?? null,
     `hand:${cardId}`,
     true,
-    [dealing, arcTilt, tilt, press, shift, liftY, hidden, dealClock, resizeFrom, resizing, glow, registryPlace],
+    [dealing, arcTilt, tilt, press, shift, liftY, hidden, dealClock, resizeFrom, resizing, glow, registryPlace, tip, homeAt, by, hold, lean, land],
     () => {
       "worklet";
-      const posed = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, shift: shift.value, lift: liftY.value, gone: !!hidden?.value.includes(cardId) }, dealClock ? dealClock.value : 0);
-      const p = resized(posed, resizeFrom.value, resizing.value);
-      if (!registryPlace || p.opacity <= 0) return null;
-      return rectOf(p, liftY.value, glow.value, registryPlace.pan.value, registryPlace.motion.value);
+      const posed = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, tip: tip.value, shift: shift.value, lift: liftY.value, gone: !!hidden?.value.includes(cardId) }, dealClock ? dealClock.value : 0);
+      if (!registryPlace || posed.opacity <= 0) return null;
+      const p = carriedPose(resized(posed, resizeFrom.value, resizing.value), homeAt.value, { by: by.value, hold: hold.value, lean: lean.value, land: land.value });
+      return rectOf(p, Math.max(liftY.value / selectLift, by.value), glow.value, registryPlace.pan.value, registryPlace.motion.value);
     }
   );
   useAnimatedReaction(
@@ -464,8 +479,8 @@ function CardItemBase({
     (now, prev) => {
       const landAt = arrival.leaveMs + DEAL_FLIGHT_MS;
       if (!onDealt || !registryPlace || prev === null || prev >= landAt || now < landAt) return;
-      const p = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, shift: shift.value, lift: liftY.value, gone: false }, now);
-      const r = rectOf(p, liftY.value, glow.value, registryPlace.pan.value, registryPlace.motion.value);
+      const p = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, tip: tip.value, shift: shift.value, lift: liftY.value, gone: false }, now);
+      const r = rectOf(p, liftY.value / selectLift, glow.value, registryPlace.pan.value, registryPlace.motion.value);
       if (r) scheduleOnRN(onDealt, r.x, r.y);
     }
   );
@@ -486,18 +501,20 @@ function CardItemBase({
 
   return (
     <Animated.View
-      testID={`hand-card-${cardId}`}
+      testID={held?.out ? `hand-held-${cardId}` : `hand-card-${cardId}`}
+      nativeID={held?.out ? `card-hand:${cardId}` : undefined}
       style={[
         handStyles.handCardWrap,
         // The card's own box, stated rather than taken from the child: the
         // child is only as wide as this card's tap strip, and a wrapper that
         // narrowed with it would rotate the card about a point left of its
         // centre and bend the fan.
-        { left, bottom, zIndex, width: cardW, height: cardH },
+        { left, bottom, zIndex: held ? HELD_Z + held.order : zIndex, width: cardW, height: cardH },
         aStyle,
         giveable === false && UNGIVEABLE_FILTER,
       ]}
     >
+      {held && <HeldMarks carry={carry} homeAt={homeAt} armed={held.armed} cardW={cardW} cardH={cardH} />}
       <Animated.View
         testID="hand-chosen-edge"
         pointerEvents="none"
@@ -535,6 +552,7 @@ function CardItemBase({
         a11yActions={a11yActions}
         onA11yAction={onMove ? handleMove : undefined}
         tabStop={tabStop}
+        decorative={held?.out}
         style={handStyles.cardLayer}
       />
       {marked && (
@@ -560,11 +578,37 @@ export const cardItemPropsEqual = propsEqualExcept<CardItemProps>({
   card: byId,
   place: shallowEqual,
   size: shallowEqual,
+  held: shallowEqual,
   entry: "ignore",
 });
 
 const CardItem = React.memo(CardItemBase, cardItemPropsEqual);
 CardItem.displayName = "CardItem";
+
+/** What a held card shows of the table under it: a shadow that lengthens as it goes up, and a light round it while letting go would play it. */
+function HeldMarks({ carry, homeAt, armed, cardW, cardH }: { carry: Carry; homeAt: SharedValue<{ dx: number; dy: number }>; armed: SharedValue<boolean> | undefined; cardW: number; cardH: number }) {
+  const { by, hold } = carry;
+  const reduceMotion = usePrefersReducedMotion();
+  const lit = useOwnedValue(0);
+  useAnimatedReaction(
+    () => armed?.value ?? false,
+    (on, was) => {
+      if (on !== (was ?? false)) lit.set(withTiming(on ? 1 : 0, { duration: reduceMotion ? 0 : Motion.duration.tap }));
+    }
+  );
+  const shadeStyle = useAnimatedStyle(() => {
+    const dark = carriedShadow(by.value, hold.value.y + hold.value.dy - homeAt.value.dy, cardH);
+    return { opacity: dark, transform: [{ translateY: dark * SHADOW_FALL * cardH }] };
+  });
+  const litStyle = useAnimatedStyle(() => ({ opacity: lit.value }));
+  const box = { borderRadius: cardRadius(cardW) };
+  return (
+    <>
+      <Animated.View testID="held-shadow" pointerEvents="none" style={[handStyles.heldMark, Shadow.overlay, box, { bottom: SHADOW_FALL * cardH }, shadeStyle]} />
+      <Animated.View testID="held-armed" pointerEvents="none" style={[handStyles.heldMark, Shadow.litCard, box, litStyle]} />
+    </>
+  );
+}
 
 // ─── The two sizes ────────────────────────────────────────────────────────────
 //
@@ -586,18 +630,20 @@ CardItem.displayName = "CardItem";
  * its lift is going. Built outside the component because the React Compiler skips a component
  * holding a getter.
  */
-function liveFrom(x: () => number, y: () => number, rot: () => number, scale: number): CardFrom {
+function liveFrom(drawn: () => CardPose & { x: number; y: number }, scale: number): CardFrom {
   return {
     get x() {
-      return x();
+      return drawn().x;
     },
     get y() {
-      return y();
+      return drawn().y;
     },
     get rot() {
-      return rot();
+      return drawn().rot;
     },
-    scale,
+    get scale() {
+      return drawn().scale * scale;
+    },
   };
 }
 
@@ -618,6 +664,7 @@ export const StraightHand = React.memo(function StraightHand({
   giveHint,
   refuseHint,
   onReorder,
+  play,
   arrivingIndex,
   descendingId,
   receivedId,
@@ -661,11 +708,13 @@ export const StraightHand = React.memo(function StraightHand({
   /** …and why an ungiveable one refuses. */
   refuseHint?: string;
   /**
-   * Puts the card at `id` in slot `to` of the hand without it — the same index
+   * Puts `moved`, one card or several, in slot `to` of the hand without it — the same index
    * space the drag's own gap opens at. Omitted for any hand but the viewer's:
    * an opponent's fan and a spectated one are not arrangeable.
    */
-  onReorder?: (id: string, to: number) => void;
+  onReorder?: (moved: string | readonly string[], to: number) => void;
+  /** Absent where a drag plays nothing. */
+  play?: HandPlay;
   /**
    * The slot a card still in flight is coming to. The row steps for the hand
    * *including* it and holds that slot empty, so the card lands in a space
@@ -709,7 +758,7 @@ export const StraightHand = React.memo(function StraightHand({
   // Declared here rather than in the reordering section below: the row parts
   // for an arriving card only when nothing is held, and the layout is solved
   // above that section.
-  const [heldId, setHeldId] = useState<string | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
   const onTurn = isMyTurn === true;
   const [nudge, setNudge] = useState<{ id: string; n: number } | null>(null);
   const refuse = useCallback(
@@ -745,11 +794,16 @@ export const StraightHand = React.memo(function StraightHand({
   // a gesture already in progress keeps its held card for at least one render past that.
   // Solved above the empty-hand return so the scroll effect below it can be a hook.
   const ids = useMemo(() => cards.map((c) => c.id), [cards]);
+  const gapAt = held?.gapAt ?? null;
+  const heldIds = held?.ids;
+  const outIds = gapAt === null ? undefined : heldIds;
   const row = useMemo(
-    () => layoutHandRow({ ids, arriving: arrivingIndex, held: heldId, size, roomW, availW, ceiling, raise }),
-    [ids, arrivingIndex, heldId, size, roomW, availW, ceiling, raise]
+    () => layoutHandRow({ ids, arriving: arrivingIndex, held: outIds, size, roomW, availW, ceiling, raise }),
+    [ids, arrivingIndex, outIds, size, roomW, availW, ceiling, raise]
   );
-  const { totalW, scrollable, crop, visibleH, arcRise, tiltOverhang, topClearance, heldCeiling, strips } = row;
+  const { totalW, scrollable, crop, visibleH, arcRise, tiltOverhang } = row;
+  // A held card goes up over the cloth, past everything a row at rest can reach.
+  const topClearance = held === null || !Number.isFinite(ceiling) ? row.topClearance : Math.max(row.topClearance, ceiling + cardH);
 
   // A row wider than its window is moved by this offset rather than by a
   // ScrollView. The gesture below already has to arbitrate between scrolling
@@ -763,7 +817,6 @@ export const StraightHand = React.memo(function StraightHand({
   // opens and no effect has to put it there. Playing a card narrows the
   // overhang, and the clamp below carries the row in with it.
   const pan = useSharedValue(0);
-  const panFrom = useSharedValue(0);
   const panLimit = row.panLimit;
   const rowShiftStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: -panShown(pan.value, panLimit) }],
@@ -792,53 +845,6 @@ export const StraightHand = React.memo(function StraightHand({
   const canReorder = onReorder !== undefined && !disabled && !faceDown;
   // An exchange picks one card, which a slide across several would only keep moving.
   const canSlide = !disabled && !faceDown && giveableIds === undefined;
-  const [gapAt, setGapAt] = useState<number | null>(null);
-  // What the gesture is holding, beside the state the render draws from: the
-  // last `onUpdate` and the `onEnd` that follows it can land in the same frame,
-  // and a drop that read the slot back out of state would use the one from
-  // before the move. Shared values rather than refs — a ref touched outside an
-  // effect is a React Compiler bailout for the whole file
-  // (`tests/ui-rules/reactCompiler.test.ts`).
-  const held = useSharedValue<string | null>(null);
-  const gap = useSharedValue<number | null>(null);
-  const fingerX = useSharedValue(0);
-  const fingerY = useSharedValue(0);
-  // The hold, and what the finger is doing until it fires. A row wider than the
-  // window has to stay scrollable by touch, and on web that is a straight
-  // contest this gesture cannot both enter and lose: any handler attached to a
-  // view sets `touch-action: none` on it (react-native-gesture-handler's
-  // `GestureHandlerWebDelegate`), which stops the browser scrolling it, and
-  // `pan-x` — the obvious remedy — hands the browser the finger and the drag
-  // never reorders anything. Both were measured (`tests/e2e/handScroll.spec.ts`).
-  // So the gesture arbitrates instead of the browser: it activates by hand, and
-  // until the hold fires a moving finger scrolls the row itself.
-  const holding = useSharedValue(false);
-  const holdTimer = useSharedValue(0);
-  /** Whether a hold clock may be running, so a move hops to JS once to stop it rather than every frame. */
-  const armed = useSharedValue(false);
-  /** Set on the UI thread the frame the pick is scheduled, so it is scheduled once. */
-  const picking = useSharedValue(false);
-  const grabX = useSharedValue(0);
-  const grabY = useSharedValue(0);
-  /** Where inside the card the finger landed, so it comes up under that point. */
-  const grabOffset = useSharedValue(0);
-  // Slide to pick: an unheld drag along a row that does not scroll sets every card it crosses to
-  // the opposite of what the first one was, each card once, so a strip too narrow to aim at is
-  // still picked by passing over it.
-  const sliding = useSharedValue(false);
-  const slideOn = useSharedValue(true);
-  const slid = useSharedValue<string[]>([]);
-  const slideAt = useSharedValue<number | null>(null);
-  // 0 under the finger, 1 arrived in its slot. The flight it drives is the
-  // *only* thing waiting on it: the reorder itself lands on a timer of the same
-  // length, so a spring that never reaches rest — which `Motion.spring.pickup`
-  // does not, from 0 to 1 — cannot take the card out of the hand.
-  const settle = useOwnedValue(0);
-  const settleX = useSharedValue(0);
-  const settleY = useSharedValue(0);
-  const settleRot = useSharedValue(0);
-  /** Held for the length of the flight, so the gesture ending cannot cut it short. */
-  const landing = useSharedValue(false);
   // WCAG 2.5.7: reordering is a convenience rather than something the game
   // needs, so the drag has to have a single-pointer equivalent. It is two
   // discrete actions on the card itself, which costs no pixels and shows to
@@ -873,63 +879,23 @@ export const StraightHand = React.memo(function StraightHand({
   );
   useTableKeys({ enabled: !disabled && !faceDown, onTurn: onTurn || giveableIds !== undefined, store, onClear, onArrange: arrangeAt });
 
-  // The held card is the only thing on this table that leaves the arc and
-  // follows a finger in free two dimensions, which is what makes "held" legible
-  // beside "selected" without a legend — selection has already spent lift,
-  // rotation and a border.
-  const heldAt = useDerivedValue(() => {
-    const p = settle.value;
-    // The wrapper sits at the row's own origin, so a card at `left: L` and
-    // `bottom: B` is this same box translated by (L, −B).
-    const fromX = fingerX.value - grabOffset.value;
-    const fromY = Math.max(heldCeiling, fingerY.value - HELD_RISE - (visibleH - cardH / 2));
-    return {
-      p,
-      tx: fromX + (settleX.value - fromX) * p,
-      ty: fromY + (settleY.value - fromY) * p,
-      rot: settleRot.value * p,
-      scale: HELD_SCALE + (1 - HELD_SCALE) * p,
-    };
-  });
-  const heldStyle = useAnimatedStyle(() => {
-    const h = heldAt.value;
-    return {
-      transform: [{ translateX: h.tx }, { translateY: h.ty }, { rotate: `${h.rot}deg` }, { scale: h.scale }],
-    };
-  });
-
-  // The cards still in the fan. A held one is laid out by the finger instead,
-  // and the rest are arced as a hand of n−1 inside the row's own unchanged box
+  // The cards still in the fan. Held ones are laid out by the finger instead,
+  // and the rest are arced as a hand without them inside the row's own unchanged box
   // — which is the whole of "the fan closes behind the card that left".
-  const heldCard = heldId === null ? null : (cards.find((c) => c.id === heldId) ?? null);
-  const heldSelected = useSyncExternalStore(store.subscribe, () => heldId !== null && store.get().ids.includes(heldId));
-  const rest = useMemo(
-    () => (heldCard === null ? cards : cards.filter((c) => c.id !== heldCard.id)),
-    [cards, heldCard]
-  );
+  const rest = useMemo(() => (outIds === undefined ? cards : cards.filter((c) => !outIds.includes(c.id))), [cards, outIds]);
 
   // Split either side of the slot, so the hand's centre holds still while the
   // gap opens and nothing shifts out from under the thumb.
-  const gapW = heldCard === null ? 0 : cardW * GAP_CARDS;
+  const gapW = outIds === undefined ? 0 : cardW * GAP_CARDS + (outIds.length - 1) * row.step;
   const gapShift = (i: number) => (gapAt === null ? 0 : i >= gapAt ? gapW / 2 : -gapW / 2);
   const places = row.cards.map((p, i) => (gapShift(i) === 0 ? p : { ...p, shift: p.shift + gapShift(i) }));
-  // The drop index is measured against the strips, which carry no gap: the gap
-  // is a consequence of the slot, so measuring the slot against a row the gap
-  // has already moved makes the two chase each other.
-  const lefts = strips.lefts;
+  const placeOf = new Map(rest.map((c, i) => [c.id, places[i]]));
   // A card that has gone leaves the stop with whichever now stands in its place.
   const cursorAt = rest.findIndex((c) => c.id === cursor.id);
   const stopAt = cursorAt === -1 ? Math.min(cursor.index, rest.length - 1) : cursorAt;
-  const refused = useMemo(() => rest.map((c) => giveableSet?.has(c.id) === false), [rest, giveableSet]);
-  const shownIds = selection.shown;
   const liftH = row.lift;
   const tilt = selectTilt(reduceMotion);
-  const fingerOn = (x: number, y: number): number | null => {
-    'worklet';
-    return cardUnder(strips, x, y, size, { raised: shownIds.value, gone: lifted?.value ?? [], lift: liftH, tilt });
-  };
-  const slots = row.slots;
-
+  const refused = useMemo(() => rest.map((c) => giveableSet?.has(c.id) === false), [rest, giveableSet]);
   const fieldW = CARD_W(scale * FIELD_SCALE);
   const cardTable = useCardTable();
   const rowBase = row.base;
@@ -939,26 +905,12 @@ export const StraightHand = React.memo(function StraightHand({
     const { felt, hand, handWindow, motion } = cardTable;
     return { table: cardTable, place: { felt, x: hand.x + rowLeft, y: hand.y + rowBase, clip: scrollable ? handWindow : null, pan, panLimit, motion } };
   }, [cardTable, rowLeft, rowBase, scrollable, pan, panLimit]);
-  const heldPlace = handRow?.place;
-  useCardRect(
-    cardTable,
-    `hand:${heldId ?? ""}`,
-    heldId !== null,
-    [heldAt, heldPlace],
-    () => {
-      "worklet";
-      if (!heldPlace || heldId === null) return null;
-      const h = heldAt.value;
-      const card = { left: 0, bottom: 0, w: cardW, h: cardH, tx: h.tx, ty: h.ty, rot: h.rot, scale: h.scale, back: faceDown, lift: 1 - h.p, glow: heldSelected ? 1 : 0 };
-      return designRect(handCard(heldPlace, card, panShown(heldPlace.pan.value, panLimit)), heldPlace.felt, heldPlace.motion.value);
-    }
-  );
   useEffect(() => {
     if (!onOrigins) return;
     const panNow = () => panShown(pan.get(), panLimit);
     const origins = new Map<string, CardFrom>();
-    rest.forEach((card, i) => {
-      const place = places[i];
+    cards.forEach((card, i) => {
+      const place = placeOf.get(card.id) ?? slotPlace(row, i);
       const selected = () => store.get().ids.includes(card.id);
       const d = drawnRef.current.get(card.id);
       const drawn = restingOrigin(
@@ -967,247 +919,40 @@ export const StraightHand = React.memo(function StraightHand({
           ? { shift: () => d.shift.get(), lift: () => d.liftY.get(), tilt: () => d.tilt.get() }
           : { shift: () => place.shift, lift: () => (selected() ? -liftH : 0), tilt: () => (selected() ? tilt : 0) }
       );
-      origins.set(
-        card.id,
-        liveFrom(() => drawn.x - panNow(), () => drawn.y, () => drawn.rot, cardW / fieldW)
-      );
+      const now = () => {
+        const at = { tx: drawn.x - place.restX, ty: drawn.y - place.restY, rot: drawn.rot, scale: 1 };
+        const pose = d
+          ? carriedPose(at, d.homeAt.get(), { by: d.carry.by.get(), hold: d.carry.hold.get(), lean: d.carry.lean.get(), land: d.carry.land.get() })
+          : at;
+        return { ...pose, x: place.restX + pose.tx - panNow(), y: place.restY + pose.ty };
+      };
+      origins.set(card.id, liveFrom(now, cardW / fieldW));
     });
     onOrigins(origins);
   });
 
-  const releaseHeld = () => {
-    landing.value = false;
-    holding.value = false;
-    picking.value = false;
-    settle.set(0);
-    held.value = null;
-    gap.value = null;
-    setHeldId(null);
-    setGapAt(null);
-    // A held card is out of the fan, so it re-mounts when it comes back — the
-    // one way a card mounts without the hand's count changing, and the only
-    // thing left that could still be holding the stagger armed from the mount.
-    setDealArmed(false);
-  };
-
-  const grab = (x: number, y: number) => {
-    if (held.value !== null) return;
-    const i = fingerOn(x, y);
-    if (i === null) return;
-    // The card comes up under the part of it the finger is actually on. Every
-    // card but the last shows only a `step`-wide strip, so a finger almost
-    // always lands near a left edge, and centring the card on it instead threw
-    // it half a card sideways at the moment of pickup.
-    grabOffset.value = x - lefts[i];
-    held.value = strips.ids[i];
-    gap.value = i;
-    setHeldId(strips.ids[i]);
-    setGapAt(i);
-  };
-
-  /** The hold's own clock. It survives a finger that never moves, which is the point. */
-  const armHold = () => {
-    clearTimeout(holdTimer.value);
-    holdTimer.value = setTimeout(() => {
-      holding.value = true;
-    }, LONG_PRESS_MS) as unknown as number;
-  };
-  const disarmHold = () => {
-    clearTimeout(holdTimer.value);
-    holdTimer.value = 0;
-  };
-
-  // Takes the slot, not the finger: `onUpdate` has already decided on the UI
-  // thread that this is a new one, so the crossing happens once per slot rather
-  // than once per frame of the drag.
-  const trackGap = (at: number) => {
-    setGapAt(at);
-  };
-
-  // The card settles into the slot the gap has been holding open, and the fan
-  // takes it back at the moment it arrives, so the handover happens at one
-  // position rather than as a jump between two. The clock is what hands it
-  // over, never the animation finishing: `Motion.spring.pickup` run from 0 to 1
-  // rings for over a second without ever reaching reanimated's rest thresholds,
-  // and a card whose return waits on that is a card taken out of the hand.
-  const drop = () => {
-    const id = held.value;
-    const at = gap.value;
-    if (id === null || at === null) {
-      releaseHeld();
-      return;
-    }
-    const commit = () => {
-      releaseHeld();
-      onReorder?.(id, at);
-    };
-    const ms = motionMs("shift", reduceMotion);
-    const target = slots[at] ?? slots[slots.length - 1];
-    if (target === undefined || ms === 0) {
-      commit();
-      return;
-    }
-    landing.value = true;
-    settleX.value = target.x;
-    settleY.value = target.y;
-    settleRot.value = target.rot;
-    // The same step the gap closes on, so the card arrives as the fan closes
-    // around it rather than into a hand still moving.
-    settle.set(
-      withTiming(1, { duration: ms, reduceMotion: ReduceMotion.Never }, (finished) => {
-        if (finished) scheduleOnRN(commit);
-      })
-    );
-  };
-
-  const tapSelection = selection.tap;
-  const slideOver = (i: number | null) => {
-    'worklet';
-    if (i === null || refused[i]) return;
-    const id = strips.ids[i];
-    if (slid.value.includes(id)) return;
-    slid.value = [...slid.value, id];
-    if (shownIds.value.includes(id) !== slideOn.value) tapSelection(id);
-  };
-  // A move sample can land strips past the last one on a fast flick; every card between was crossed.
-  const slideTo = (i: number | null) => {
-    'worklet';
-    if (i === null) return;
-    const from = slideAt.value ?? i;
-    const dir = i >= from ? 1 : -1;
-    for (let k = from; k !== i + dir; k += dir) slideOver(k);
-    slideAt.value = i;
-  };
-
-  const drag = usePanGesture({
-    // One finger owns the drag. A second one anywhere would otherwise rewrite
-    // where the held card is going, and the first is left holding a card the
-    // pointer that picked it up can no longer put down.
-    maxPointers: 1,
-    enabled: canReorder || canSlide,
-    // Activated by hand rather than by `activateAfterLongPress`, which is a hard
-    // gate this needs to be a soft one: it fails the whole gesture the moment
-    // the finger travels 15px before the hold lands, so a thumb that rolls gets
-    // nothing at all — and worse, it leaves the browser no way to scroll a row
-    // wider than the window. Until the hold fires, a moving finger scrolls.
-    manualActivation: true,
-    onTouchesDown: (e) => {
-      const touch = e.allTouches[0];
-      if (touch === undefined) return;
-      fingerX.value = touch.x;
-      fingerY.value = touch.y;
-      grabX.value = touch.x;
-      grabY.value = touch.y;
-      panFrom.value = pan.value;
-      sliding.value = false;
-      slid.value = [];
-      slideAt.value = null;
-      if (!canReorder) return;
-      armed.value = true;
-      scheduleOnRN(armHold);
-    },
-    onTouchesMove: (e) => {
-      const touch = e.allTouches[0];
-      if (touch === undefined) return;
-      fingerX.value = touch.x;
-      fingerY.value = touch.y;
-      const dx = touch.x - grabX.value;
-      const dy = touch.y - grabY.value;
-      if (sliding.value) {
-        slideTo(fingerOn(touch.x, touch.y));
-        return;
-      }
-      if (holding.value) {
-        // The hold arms the drag; travel is what spends it. Picking a card to
-        // play is the whole game, and a thumb rests on one for longer than a
-        // mouse does — so a press that never travels stays a press, however
-        // long it lasts, and the card is never taken out from under it.
-        if (Math.abs(dx) < DRAG_SLOP && Math.abs(dy) < DRAG_SLOP) return;
-        GestureStateManager.activate(e.handlerTag);
-        if (!picking.value) {
-          picking.value = true;
-          // From where the finger landed, not where it is now: that is the card
-          // it chose, and the offset that brings it up under the same point.
-          scheduleOnRN(grab, grabX.value, grabY.value);
-        }
-        return;
-      }
-      // Not held: the finger is reading the hand, so it moves the row rather
-      // than a card. Anything but a horizontal drag is somebody else's gesture.
-      if (Math.abs(dx) > Math.abs(dy)) {
-        if (armed.value) {
-          armed.value = false;
-          scheduleOnRN(disarmHold);
-        }
-        if (panLimit > 0) pan.set(panFrom.value - dx);
-        else if (canSlide && Math.abs(dx) > DRAG_SLOP) {
-          sliding.value = true;
-          const first = fingerOn(grabX.value, grabY.value) ?? fingerOn(touch.x, touch.y);
-          slideOn.value = first === null || !shownIds.value.includes(strips.ids[first]);
-          slideTo(first);
-          slideTo(fingerOn(touch.x, touch.y));
-        }
-      }
-    },
-    onUpdate: (e) => {
-      fingerX.value = e.x;
-      fingerY.value = e.y;
-      // Advances a gap `grab` has already opened; never opens one. `grab` runs
-      // on the other runtime, where each write is a separately queued UI job, so
-      // between its `held` landing and its `gap` landing there is a frame where
-      // opening one here would be overwritten by the pickup slot arriving after
-      // it — leaving the shared value and the rendered gap on different slots,
-      // and the card returning to where it was picked up.
-      if (held.value === null || gap.value === null) return;
-      const at = dropIndex(lefts, cardW, e.x);
-      if (at === gap.value) return;
-      gap.value = at;
-      scheduleOnRN(trackGap, at);
-    },
-    onDeactivate: () => {
-      // Claimed here rather than in `drop`: `onFinalize` runs on this thread the
-      // moment this returns, while `drop` is still queued on the other one, so a
-      // flag `drop` set would be read as false and the flight cancelled before
-      // it began.
-      landing.value = true;
-      scheduleOnRN(drop);
-    },
-    // A gesture the system takes away — an incoming call, a swipe from the
-    // edge — never reaches onDeactivate, and the card it lifted would float
-    // there for the rest of the hand.
-    onFinalize: () => {
-      armed.value = false;
-      scheduleOnRN(disarmHold);
-      if (landing.value) return;
-      scheduleOnRN(releaseHeld);
-    },
+  const hand = ids.join(" ");
+  const carries = useCarries(ids);
+  const { gestures, pressed, pressAt } = useHandDrag({
+    row,
+    ids,
+    hand,
+    held,
+    setHeld,
+    carries,
+    selection,
+    pan,
+    canReorder,
+    canSlide,
+    canTap: !disabled && !faceDown,
+    onTurn,
+    play: disabled || faceDown ? undefined : play,
+    line: playLine({ visibleH, cardH, ceiling }),
+    refused,
+    lifted,
+    onReorder,
+    onRefused: refuse,
   });
-
-  const pressed = useSharedValue<string | null>(null);
-  const refusedPress = useSharedValue<string | null>(null);
-  const tap = useTapGesture({
-    enabled: !disabled && !faceDown,
-    maxDistance: DRAG_SLOP,
-    maxDuration: ANY_PRESS_MS,
-    onBegin: (e) => {
-      // The web handler turns Enter and Space into a touch at the centre of whatever holds focus, in
-      // that element's own coordinates; the card's `onActivate` already answers both.
-      if (e.pointerType === PointerType.KEY) return;
-      const i = fingerOn(e.x, e.y);
-      pressed.value = i === null || refused[i] ? null : strips.ids[i];
-      refusedPress.value = i !== null && refused[i] ? strips.ids[i] : null;
-    },
-    onActivate: () => {
-      const id = pressed.value;
-      if (id !== null && !picking.value) tapSelection(id);
-      else if (refusedPress.value !== null) scheduleOnRN(refuse, refusedPress.value);
-    },
-    onFinalize: () => {
-      pressed.value = null;
-      refusedPress.value = null;
-    },
-  });
-  const gestures = useSimultaneousGestures(drag, tap);
 
   if (n === 0) {
     return (
@@ -1227,10 +972,12 @@ export const StraightHand = React.memo(function StraightHand({
         { width: row.width, height: visibleH },
       ]}
     >
-      {rest.map((card, i) => {
+      {cards.map((card, slot) => {
+        const order = heldIds?.indexOf(card.id) ?? -1;
+        const i = rest.indexOf(card);
         const descending = card.id === descendingId;
         const giveable = giveableSet?.has(card.id);
-        const place = places[i];
+        const place = placeOf.get(card.id) ?? slotPlace(row, slot);
         // A card the exchange has ruled out is a control reporting itself
         // unavailable; offering it two working actions anyway says the opposite
         // in the same breath.
@@ -1255,6 +1002,9 @@ export const StraightHand = React.memo(function StraightHand({
           onActivate={onActivate}
           shown={selection.shown}
           pressed={pressed}
+          pressAt={pressAt}
+          carry={carries[card.id]}
+          held={order === -1 ? null : { order, out: gapAt !== null, armed: play?.armed }}
           a11yActions={arrangeable ? moveActions : undefined}
           onMove={arrangeable ? moveByAction : undefined}
           onDrawn={onDrawn}
@@ -1264,39 +1014,20 @@ export const StraightHand = React.memo(function StraightHand({
           hidden={lifted}
           rects={handRow}
           lift={row.lift}
-          tail={deal || descending ? 0 : row.tail}
-          unlit={!lit}
-          tabStop={disabled ? undefined : i === stopAt}
+          tail={deal || descending || order !== -1 ? 0 : row.tail}
+          unlit={!lit && order === -1}
+          tabStop={disabled ? undefined : i !== -1 && i === stopAt}
           // An ungiveable card during an exchange is a button that reports
           // itself unavailable, rather than one that silently does nothing.
           disabled={disabled || giveable === false}
           giveable={giveable}
           hint={giveable === undefined ? undefined : giveable ? giveHint : refuseHint}
           faceDown={faceDown}
-          zIndex={i}
+          zIndex={slot}
           isStartCard={card.id === startCardId}
         />
         );
       })}
-      {heldCard !== null && (
-        <Animated.View
-          nativeID={`card-hand:${heldCard.id}`}
-          pointerEvents="none"
-          style={[
-            handStyles.handCardWrap,
-            { left: 0, bottom: 0, zIndex: HELD_Z, width: cardW, height: cardH },
-            heldStyle,
-          ]}
-        >
-          <CardView
-            card={heldCard}
-            selected={heldSelected}
-            faceDown={faceDown}
-            scale={size.scale}
-            decorative
-          />
-        </Animated.View>
-      )}
     </View>
     </GestureDetector>
   );
@@ -1394,6 +1125,7 @@ const handStyles = StyleSheet.create({
   // bordered card survives it — a run of them joins into one hard line with a
   // square cap at either end, a frame the cards are trapped in rather than a
   // mark on each. A fill has no edge to join.
+  heldMark: { ...StyleSheet.absoluteFill, zIndex: Layer.felt },
   receivedEdge: {
     ...StyleSheet.absoluteFill,
     borderWidth: RECEIVED_EDGE_W,

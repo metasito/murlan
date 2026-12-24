@@ -31,6 +31,7 @@ const RANDOM = "a parameter: on native, the worklets that call this pass the UI 
 const EXCUSED: Record<string, string> = {
   "react-native-reanimated: defineAnimation": LIBRARY,
   "react-native-reanimated: withDelay": LIBRARY,
+  "react-native-reanimated: withSequence": LIBRARY,
   "react-native-reanimated: withSpring": LIBRARY,
   "react-native-reanimated: withTiming": LIBRARY,
   "react-native-worklets: isRNRuntime": LIBRARY,
@@ -43,7 +44,7 @@ const EXCUSED: Record<string, string> = {
   "components/table/ember.ts: rng": RANDOM,
   "components/table/particles.ts: rng": RANDOM,
   "components/table/feltCanvas.tsx: now": "a prop: the rig's `now`, a worklet in `steppedLamp`; `createLampHold`'s plain one is made on web only",
-  "components/table/hand.tsx: tapSelection": "`useSelection`'s `tap`, a worklet",
+  "components/table/useHandDrag.ts: tapSelection": "`useSelection`'s `tap`, a worklet",
   "components/table/noticeClock.ts: inner": "a Reanimated animation, whose factory is a worklet",
   "components/table/particleLayer.tsx: wake": "the worklet `useDuring` returns",
   "components/table/useBombBeat.ts: react": CALLERS,

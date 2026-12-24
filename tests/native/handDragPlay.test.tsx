@@ -1,0 +1,262 @@
+// tests/native/handDragPlay.test.tsx — cards dragged up out of the hand: played, refused, or put back.
+import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
+import React from 'react';
+import { StyleSheet } from 'react-native';
+import { act, render, screen } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { getAnimatedStyle } from './harness/animatedStyle';
+import type { Card, GameState, Player } from '@/lib/game/gameEngine';
+import { gesturesOf } from './tapHelpers';
+import { aThreePlayed } from '../support/game';
+
+const mockRow: { gesture: Parameters<typeof gesturesOf>[0] | null } = { gesture: null };
+jest.mock('react-native-gesture-handler', () => {
+  const actual = jest.requireActual('react-native-gesture-handler') as Record<string, unknown>;
+  return {
+    ...actual,
+    GestureStateManager: { activate: () => {} },
+    GestureDetector: ({ gesture, children }: { gesture: { gestures?: { type: string }[] }; children: React.ReactNode }) => {
+      if (gesture.gestures?.some((g) => g.type === 'TapGestureHandler')) mockRow.gesture = gesture as never;
+      return children;
+    },
+  };
+});
+
+const { GameTable } = require('@/components/GameTable') as typeof import('@/components/GameTable');
+
+const METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
+const card = (rank: Card['rank'], suit: Card['suit']): Card => ({ id: `${rank}_${suit}`, rank, suit, isJoker: false });
+const HAND = [card('4', 'hearts'), card('4', 'spades'), card('7', 'hearts'), card('9', 'clubs')];
+const [FOUR, OTHER_FOUR, SEVEN, NINE] = HAND;
+const seat = (id: string, hand: Card[]): Player => ({ id, name: id, hand, type: 'human' });
+const state = (over: Partial<GameState> = {}): GameState => ({
+  players: [seat('player_0', HAND), seat('player_1', [card('K', 'spades')])],
+  currentTurnIndex: 0,
+  lastPlayedCombination: null,
+  lastPlayedBy: -1,
+  passCount: 0,
+  gameMode: 'free_for_all',
+  roundOver: false,
+  finishingOrder: [],
+  openingCard: null,
+  playedRanks: aThreePlayed(),
+  lastMove: { seq: 0, kind: 'deal' },
+  ...over,
+});
+
+const noop = () => {};
+const step = async (ms: number) => {
+  for (let at = 0; at < ms; at += 16) await act(async () => jest.advanceTimersByTime(16));
+};
+const wrapper = (c: Card) => screen.getByTestId(`hand-card-${c.id}`);
+const row = () => StyleSheet.flatten(screen.getByTestId('hand-row').props.style) as { height: number };
+const strip = (c: Card) => {
+  const b = StyleSheet.flatten(wrapper(c).props.style) as { left: number; bottom: number; height: number };
+  return { x: b.left + 6, y: row().height - b.bottom - b.height * 0.6 };
+};
+const pose = (c: Card) => {
+  const { transform } = getAnimatedStyle(screen.queryByTestId(`hand-held-${c.id}`) ?? wrapper(c)) as unknown as { transform: Record<string, number>[] };
+  return { x: transform[0].translateX, y: transform[1].translateY };
+};
+const order = () => screen.getAllByTestId(/^hand-card-/).map((n) => String(n.props.testID).slice('hand-card-'.length));
+const gesture = () => gesturesOf(mockRow.gesture!);
+const send = (name: string, e: unknown) => act(async () => (gesture().pan.config[name] as (e: unknown) => void)(e));
+const touch = (at: { x: number; y: number }) => ({ handlerTag: 1, allTouches: [at] });
+
+type Point = { x: number; y: number };
+async function goTo(at: Point) {
+  await send('onTouchesMove', touch(at));
+  await step(32);
+  await send('onUpdate', { ...at, velocityX: 0 });
+  await step(32);
+}
+async function letGo(canceled = false) {
+  await send('onDeactivate', { canceled });
+  await send('onFinalize', { canceled });
+  await step(16);
+}
+async function tap(c: Card) {
+  const at = strip(c);
+  const { config } = gesture().tap;
+  await act(async () => (config.onBegin as (e: unknown) => void)(at));
+  await act(async () => {
+    (config.onActivate as (e: unknown) => void)(at);
+    (config.onFinalize as (e: unknown) => void)(at);
+  });
+  await step(600);
+}
+/** Past the line, and well short of it. */
+const CLOTH = -150;
+const LOW = -20;
+async function lift(c: Card, by: number, holdMs = 0) {
+  const from = strip(c);
+  await send('onTouchesDown', touch(from));
+  await step(holdMs);
+  await goTo({ x: from.x, y: from.y + Math.min(by, -20) });
+  await goTo({ x: from.x, y: from.y + by });
+}
+
+const onPlay = jest.fn((_: string[]) => {});
+const table = (s: GameState) => (
+  <SafeAreaProvider initialMetrics={METRICS}>
+    <GameTable gameState={s} viewerSeat={0} spectating={false} onPlay={onPlay} onPass={noop} onQuit={noop} onExchangeGive={noop} />
+  </SafeAreaProvider>
+);
+async function mount(s = state()) {
+  const view = await render(table(s));
+  await step(3000);
+  return view;
+}
+/** Nothing out of the hand, and every card where the row put it. */
+function expectWholeHand(cards = HAND) {
+  expect(order().sort()).toEqual(cards.map((c) => c.id).sort());
+  expect(screen.queryByTestId(/^hand-held-/)).toBeNull();
+  expect(screen.queryAllByTestId('held-shadow')).toHaveLength(0);
+  for (const c of cards) expect(Math.abs(pose(c).x)).toBeLessThan(0.5);
+}
+const NOT_YOUR_TURN = /turno|turn/i;
+
+describe('a card dragged up out of the hand', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    onPlay.mockClear();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('is played past the line, without the long press, and waits where it was let go', async () => {
+    const view = await mount();
+    await lift(SEVEN, CLOTH);
+    const at = pose(SEVEN);
+    expect(at.y).toBeLessThan(-100);
+    await letGo();
+    expect(onPlay.mock.calls).toEqual([[[SEVEN.id]]]);
+    await step(300);
+    expect(pose(SEVEN).y).toBeCloseTo(at.y, 0);
+
+    const left = HAND.filter((c) => c !== SEVEN);
+    await view.rerender(
+      table(
+        state({
+          players: [seat('player_0', left), seat('player_1', [card('K', 'spades')])],
+          currentTurnIndex: 1,
+          lastPlayedBy: 0,
+          lastPlayedCombination: { type: 'single', cards: [SEVEN], rank: 7 } as never,
+          lastMove: { seq: 1, kind: 'play', seat: 0 } as never,
+        })
+      )
+    );
+    await step(2500);
+    expectWholeHand(left);
+    expect(onPlay).toHaveBeenCalledTimes(1);
+  });
+
+  it('comes back when nobody takes it', async () => {
+    await mount();
+    await lift(SEVEN, CLOTH);
+    await letGo();
+    await step(4000);
+    expectWholeHand();
+  });
+
+  it('returns to its place short of the line', async () => {
+    await mount();
+    await lift(SEVEN, LOW);
+    await letGo();
+    await step(2000);
+    expect(onPlay).not.toHaveBeenCalled();
+    expect(order()).toEqual(HAND.map((c) => c.id));
+    expectWholeHand();
+  });
+
+  it('returns when the system takes the gesture away', async () => {
+    await mount();
+    await lift(SEVEN, CLOTH);
+    await letGo(true);
+    await step(2000);
+    expect(onPlay).not.toHaveBeenCalled();
+    expectWholeHand();
+  });
+
+  it('takes the picked group with it, and leaves the group when it is not picked', async () => {
+    await mount();
+    await tap(FOUR);
+    await tap(OTHER_FOUR);
+    await lift(OTHER_FOUR, CLOTH);
+    expect(screen.getAllByTestId('held-shadow')).toHaveLength(2);
+    await letGo();
+    expect(onPlay.mock.calls).toEqual([[[FOUR.id, OTHER_FOUR.id]]]);
+    await step(4000);
+    await lift(NINE, CLOTH);
+    await letGo();
+    expect(onPlay.mock.calls[1]).toEqual([[NINE.id]]);
+  });
+
+  it('is refused off turn and comes back', async () => {
+    await mount(state({ currentTurnIndex: 1 }));
+    await lift(SEVEN, CLOTH);
+    await letGo();
+    await step(100);
+    expect(onPlay).not.toHaveBeenCalled();
+    expect(screen.queryAllByText(NOT_YOUR_TURN).length).toBeGreaterThan(0);
+    await step(2500);
+    expectWholeHand();
+  });
+
+  it('is refused when it does not beat the table', async () => {
+    const TEN = card('10', 'clubs');
+    await mount(
+      state({
+        lastPlayedBy: 1,
+        lastPlayedCombination: { type: 'single', cards: [TEN], rank: 10 } as never,
+        lastMove: { seq: 1, kind: 'play', seat: 1 } as never,
+      })
+    );
+    await lift(SEVEN, CLOTH);
+    await letGo();
+    await step(2500);
+    expect(onPlay).not.toHaveBeenCalled();
+    expectWholeHand();
+  });
+
+  it('is not played when the turn has ended under it', async () => {
+    const view = await mount();
+    await lift(SEVEN, CLOTH);
+    await view.rerender(table(state({ currentTurnIndex: 1 })));
+    await step(500);
+    await letGo();
+    await step(2500);
+    expect(onPlay).not.toHaveBeenCalled();
+    expectWholeHand();
+  });
+
+  it('leaves a whole hand when the hand changes under it, and the finger still down picks nothing else up', async () => {
+    const view = await mount();
+    await lift(SEVEN, CLOTH);
+    const left = HAND.filter((c) => c !== NINE);
+    await view.rerender(table(state({ players: [seat('player_0', left), seat('player_1', [card('K', 'spades')])] })));
+    await step(300);
+    await goTo({ x: 40, y: CLOTH });
+    await letGo();
+    await step(2500);
+    expect(onPlay).not.toHaveBeenCalled();
+    expectWholeHand(left);
+  });
+
+  it('held first, the picked group moves to one slot with its order kept', async () => {
+    await mount(state({ currentTurnIndex: 1 }));
+    await tap(FOUR);
+    await tap(SEVEN);
+    const from = strip(FOUR);
+    await send('onTouchesDown', touch(from));
+    await step(600);
+    await goTo({ x: from.x + 40, y: from.y });
+    await goTo({ x: from.x + 700, y: from.y });
+    await letGo();
+    await step(2500);
+    expect(order()).toEqual([OTHER_FOUR, NINE, FOUR, SEVEN].map((c) => c.id));
+    expectWholeHand();
+    expect(onPlay).not.toHaveBeenCalled();
+  });
+});
