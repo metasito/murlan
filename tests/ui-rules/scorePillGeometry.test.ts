@@ -50,6 +50,12 @@ test("the words are priced as the table's text grows them: with the OS setting u
   assert.deepEqual(Object.keys(pricedWords(1, "en", t, null)), ["title"]);
 });
 
+test("the score's digits are priced at the one width they are drawn at, so a point won never moves the pill", () => {
+  const t = (key: TranslationKey) => translate("en", key);
+  const total = (score: number) => pricedWords(1, "en", t, { total: score, target: 21, place: "2nd" }).total!;
+  close({ total: total(11) }, { total: total(20) });
+});
+
 test("the press target is 44 pt tall around the pill at rest, and the panel itself when open", () => {
   close(scorePillHitBox(0, 0, MOCKUP, 44), { x: 722.2, y: 3.25, w: 124, h: 44 });
   close(scorePillHitBox(1, 0, MOCKUP, 44), { x: 610.2, y: 3.25, w: 236, h: 138.15 });
