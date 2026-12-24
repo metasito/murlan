@@ -1,5 +1,6 @@
 // tests/e2e/firstPaint.spec.ts — a slow phone sees the game's name before the JS bundle has
 // run, where the opening then picks it up.
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
 import { tapPoint } from "./helpers/press";
@@ -48,6 +49,13 @@ test("once the app mounts the placeholder is gone", async ({ page, baseURL }) =>
   await expect(page.locator("#first-paint")).toBeHidden();
 });
 
+/** The opening gives way to home when its pictures are late (components/Opening.tsx), so what it draws is read with them in the cache. */
+async function withPicturesIn(page: Page, baseURL: string) {
+  await page.goto(`${baseURL}/?warm`);
+  await page.getByTestId("home-hero").waitFor();
+  await page.waitForLoadState("networkidle");
+}
+
 for (const viewport of [PORTRAIT, { width: 844, height: 390 }, { width: 1440, height: 900 }]) {
   test(`the opening picks the name up where the page drew it, without a gap, at ${viewport.width}x${viewport.height}`, async ({ page, baseURL }) => {
     await page.setViewportSize(viewport);
@@ -70,6 +78,7 @@ for (const viewport of [PORTRAIT, { width: 844, height: 390 }, { width: 1440, he
       };
       requestAnimationFrame(look);
     }, E2E_OPENING_KEY);
+    await withPicturesIn(page, baseURL!);
     await openApp(page, baseURL!);
     const kept = () => page.evaluate(() => (window as unknown as { kept: { who: string; box: number[] }[] }).kept);
     await expect.poll(async () => (await kept()).at(-1)?.who).toBe("film");
@@ -90,6 +99,7 @@ test("the opening leaves the logo where home draws it, a tap ends it at once, an
   const opening = page.getByTestId("opening");
   const logo = page.locator('[data-testid="home-brand"] [role=img]').first();
 
+  await withPicturesIn(page, baseURL!);
   await openApp(page, baseURL!);
   await film.waitFor({ state: "attached" });
   const flown = page.locator('[data-testid="opening-film"] [role=img]').last();
