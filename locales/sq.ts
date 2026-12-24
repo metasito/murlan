@@ -702,7 +702,6 @@ export const sq: Record<keyof typeof en, string> = {
 
   // ------------------------------------------------------------------ rules.*
   "rules.headerTitle": "Si luhet",
-  "rules.heroSubtitle": "Udhëzuesi i lojës",
   "rules.startTutorial": "Fillo tutorialin",
   "rules.startTutorialSubtitle": "Mëso duke luajtur një raund të udhëzuar.",
   "rules.startTutorialA11yLabel": "Fillo tutorialin, një raund të udhëzuar",
@@ -1074,8 +1073,7 @@ export const sq: Record<keyof typeof en, string> = {
   // ------------------------------------------------------------- profile.*
   "profile.lookCardBack": "Kurrizi i letrave",
   "profile.lookTableFelt": "Pëlhura e tavolinës",
-  "profile.signedOutBody": "Luan offline pa llogari. Hyr për të ruajtur statistikat, vlerësimin dhe replay-t, dhe për të luajtur me miqtë.",
-  "profile.signedOutAction": "Hyr",
+  "profile.signedOutAction": "Hyr dhe ruaj përparimin",
   "profile.title": "Profili",
   "profile.loggedInAs": "Ke hyrë si {{username}}",
   "profile.turnCardA11yLabel": "Kthe kartën tënde",
@@ -1131,7 +1129,6 @@ export const sq: Record<keyof typeof en, string> = {
   "profile.formTitle": "Ecja",
   "profile.formSampleNote_one": "Nga raundi yt i fundit.",
   "profile.formSampleNote_other": "Nga {{count}} raundet e tua të fundit.",
-  "profile.formRecentLabel": "Rezultatet e fundit",
   "profile.formRecentA11yLabel": "Rezultatet e fundit, nga më i fundit: {{results}}",
   "profile.formDistributionLabel": "Ku mbaron",
   "profile.formPlacementRowA11yLabel_one": "{{position}}: {{n}} nga 1 ndeshje",

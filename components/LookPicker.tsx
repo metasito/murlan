@@ -1,9 +1,10 @@
 import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { CardView } from "@/components/CardView";
 import type { Card } from "@/lib/game/gameEngine";
 import { MenuCard } from "@/components/MenuCard";
+import { NARROW_FROM } from "@/components/pageFrame";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import { CLOTH_OF_MODE } from "@/components/table/cloth";
 import { MiniTable } from "@/components/table/miniTable";
 import { useSettings } from "@/context/SettingsContext";
@@ -18,7 +19,7 @@ import {
   type CardBackId,
   type TableFeltId,
 } from "@/lib/cosmetics";
-import { Colors, Enamel, Font, FontSize, IconSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Enamel, Font, FontSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /**
  * The card back is drawn by `CardView` itself rather than by a swatch that
@@ -27,7 +28,7 @@ import { Colors, Enamel, Font, FontSize, IconSize, pressDim, Radius, Spacing, Su
  * apart. `backId` exists on `CardView` for exactly this — a picker cannot show
  * five copies of the currently chosen back.
  */
-const PREVIEW_SCALE = 1.5;
+const PREVIEW_SCALE = 1.2;
 /** The chosen back, lying on each felt: a felt is judged by what sits on it. */
 const ON_FELT_SCALE = 0.8;
 const FELT_H = 64;
@@ -52,6 +53,7 @@ function Option({
   onPress: () => void;
   children: React.ReactNode;
 }) {
+  const narrow = useOrientedWindow().width < NARROW_FROM;
   return (
     <Pressable
       onPress={() => {
@@ -65,15 +67,10 @@ function Option({
     >
       <View style={[styles.frame, selected && styles.frameSelected]} {...a11yHidden()}>
         {children}
-        {selected && (
-          <View style={styles.check}>
-            <Ionicons name="checkmark-circle-outline" size={IconSize.m} color={Colors.accentTextBright} {...a11yHidden()} />
-          </View>
-        )}
       </View>
       <Text
-        style={[styles.optionLabel, selected && styles.optionLabelSelected]}
-        numberOfLines={1}
+        style={[styles.optionLabel, narrow && styles.optionLabelNarrow, selected && styles.optionLabelSelected]}
+        numberOfLines={wraps ? 2 : 1}
         {...a11yHidden()}
       >
         {label}
@@ -174,13 +171,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   frameSelected: Surface.ivory,
-  check: {
-    position: "absolute",
-    top: Spacing.xxs,
-    right: Spacing.xxs,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.bg,
-  },
   backStage: { alignItems: "center", paddingVertical: Spacing.xs },
   felt: {
     height: FELT_H,
@@ -192,5 +182,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: "center",
   },
+  optionLabelNarrow: { fontSize: FontSize.xs },
   optionLabelSelected: { color: Colors.chosen },
 });

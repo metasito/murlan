@@ -695,7 +695,6 @@ export const it: Record<keyof typeof en, string> = {
 
   // ------------------------------------------------------------------ rules.*
   "rules.headerTitle": "Come si gioca",
-  "rules.heroSubtitle": "Guida al gioco",
   "rules.startTutorial": "Inizia il tutorial",
   "rules.startTutorialSubtitle": "Impara giocando una smazzata guidata.",
   "rules.startTutorialA11yLabel": "Inizia il tutorial, una smazzata guidata",
@@ -1068,8 +1067,7 @@ export const it: Record<keyof typeof en, string> = {
   // ------------------------------------------------------------- profile.*
   "profile.lookCardBack": "Dorso delle carte",
   "profile.lookTableFelt": "Panno del tavolo",
-  "profile.signedOutBody": "Giochi offline senza account. Accedi per conservare statistiche, punteggio e replay, e per giocare con gli amici.",
-  "profile.signedOutAction": "Accedi",
+  "profile.signedOutAction": "Accedi e salva i progressi",
   "profile.title": "Profilo",
   "profile.loggedInAs": "Accesso come {{username}}",
   "profile.turnCardA11yLabel": "Gira la tua carta",
@@ -1125,7 +1123,6 @@ export const it: Record<keyof typeof en, string> = {
   "profile.formTitle": "Andamento",
   "profile.formSampleNote_one": "Dalla tua ultima smazzata.",
   "profile.formSampleNote_other": "Dalle tue ultime {{count}} smazzate.",
-  "profile.formRecentLabel": "Risultati recenti",
   "profile.formRecentA11yLabel": "Risultati recenti, dal più recente: {{results}}",
   "profile.formDistributionLabel": "Dove arrivi",
   "profile.formPlacementRowA11yLabel_one": "{{position}}: {{n}} su 1 partita",

@@ -5,15 +5,6 @@ import { useTranslation } from "@/lib/i18n";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { formatSeason, provisionalLeft } from "@/lib/game/rating";
 import type { RatingDto } from "@/shared/http";
-import { useOrientedWindow } from "@/lib/device/orientation";
-
-const NARROW_WINDOW = 750;
-
-/** Whether a screen that shows a rating beside a list lies down, and whether it is too narrow for both at full size. */
-export function useStandingFit(): { isLandscape: boolean; narrow: boolean } {
-  const { width, height } = useOrientedWindow();
-  return { isLandscape: width > height, narrow: width < NARROW_WINDOW };
-}
 
 export function RatingSummary({ rating, inLine = false, style }: { rating: RatingDto; /** The number and its words beside each other, one row high. */ inLine?: boolean; style?: StyleProp<ViewStyle> }) {
   const { t, tn } = useTranslation();

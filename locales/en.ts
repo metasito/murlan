@@ -702,7 +702,6 @@ export const en = {
 
   // ------------------------------------------------------------------ rules.*
   "rules.headerTitle": "How to play",
-  "rules.heroSubtitle": "Game guide",
   "rules.startTutorial": "Start the tutorial",
   "rules.startTutorialSubtitle": "Learn by playing a guided round.",
   "rules.startTutorialA11yLabel": "Start the tutorial, a guided round",
@@ -1074,8 +1073,7 @@ export const en = {
   // ------------------------------------------------------------- profile.*
   "profile.lookCardBack": "Card back",
   "profile.lookTableFelt": "Table felt",
-  "profile.signedOutBody": "Play offline without an account. Sign in to keep your stats, your rating and your replays, and to play with friends.",
-  "profile.signedOutAction": "Sign in",
+  "profile.signedOutAction": "Sign in to save progress",
   "profile.title": "Profile",
   "profile.loggedInAs": "Signed in as {{username}}",
   "profile.turnCardA11yLabel": "Turn your card over",
@@ -1131,7 +1129,6 @@ export const en = {
   "profile.formTitle": "Form",
   "profile.formSampleNote_one": "From your last round.",
   "profile.formSampleNote_other": "From your last {{count}} rounds.",
-  "profile.formRecentLabel": "Recent results",
   "profile.formRecentA11yLabel": "Recent results, newest first: {{results}}",
   "profile.formDistributionLabel": "Where you finish",
   "profile.formPlacementRowA11yLabel_one": "{{position}}: {{n}} of 1 match",

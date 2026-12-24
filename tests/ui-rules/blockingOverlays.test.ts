@@ -51,6 +51,7 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["app/index.tsx", 3, "home itself over its room: the logo, the words, the button and the links in a box-none layer that takes no touch, the one inside it that arrives after the opening, and the links' own, which drops out of sight with them"],
   ["components/HomeBackdrop.tsx", 2, "the picture behind home and the layer that brings it nearer, inside one that takes no touch and is drawn under everything else"],
   ["components/RoomBackdrop.tsx", 1, "the picture of the room behind a screen's own content, drawn under everything else"],
+  ["components/LookTable.tsx", 2, "the new cloth over the old one and a share of a cloth, each absolute within the preview's own box"],
   ["components/parts/OwnCard.tsx", 4, "a card's two sides and what is on its back, each absolute within that card's own box"],
   ["components/parts/Portrait.tsx", 1, "a portrait's frame, absolute within that portrait's own box"],
   ["components/rooms/FlyingRoom.tsx", 1, "the room home draws while the camera flies into it: hidden and out of reach before and after, and for those 640 ms the screen itself, home's own parts having flown out of sight"],

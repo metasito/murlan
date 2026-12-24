@@ -4,12 +4,12 @@ import React from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, Font, FontSize, Highlight, IconOversized, Radius, Spacing, Surface, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Highlight, IconOversized, Radius, Spacing, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
-import { PlaceMedal } from "@/components/PlaceMedal";
-import { placementMetal, positionLabel } from "@/lib/placement";
+import { Placing } from "@/components/PlaceMedal";
+import { positionLabel } from "@/lib/placement";
 import { modeLabel } from "@/lib/modeLabel";
 import type { RoundHistoryDto } from "@/shared/http";
 
@@ -47,18 +47,11 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   ]
     .filter(Boolean)
     .join(", ");
-  const metal = placementMetal(hand.placement, hand.playerCount);
   const pointsTone = hand.points > 0 ? styles.pointsUp : hand.points < 0 ? styles.pointsDown : undefined;
 
   const body = (
     <>
-      {metal ? (
-        <PlaceMedal metal={metal} size={LIST_ROW_LEAD}>{posText}</PlaceMedal>
-      ) : (
-        <View style={styles.posBadge} {...a11yHidden()}>
-          <Text style={styles.posBadgeText}>{posText}</Text>
-        </View>
-      )}
+      <Placing placement={hand.placement} seats={hand.playerCount} size={LIST_ROW_LEAD} />
       <View style={styles.rowInfo} {...a11yHidden()}>
         <Text testID="history-mode" style={styles.rowName}>{modeText}</Text>
         <Text style={styles.rowSub} numberOfLines={1}>
@@ -109,15 +102,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
   },
   rowPressed: { backgroundColor: Highlight.soft },
-  posBadge: {
-    width: LIST_ROW_LEAD,
-    height: LIST_ROW_LEAD,
-    borderRadius: Radius.full,
-    ...Surface.sunk,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  posBadgeText: { fontFamily: Font.title, fontSize: FontSize.md, color: Colors.textSecondary },
   rowInfo: { flex: 1, gap: Spacing.xxs },
   rowName: { ...Type.bodyStrong, fontSize: FontSize.md },
   rowSub: { ...Type.caption },
