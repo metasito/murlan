@@ -124,6 +124,7 @@ import { PileLayer, usePileFlight } from "@/components/table/pile";
 import { topPlay } from "@/components/table/trick";
 import { warmCardArt } from "@/components/CardView";
 import { BombBurst, BombFlash, burstField, FeltScrim } from "@/components/table/moments";
+import { TableRelief } from "@/components/table/tableRelief";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
 import { seatView, type SeatTable } from "@/components/table/seatView";
 import { CardCastContext, useCardCast, useFeltReady } from "@/components/table/feltReady";
@@ -1055,6 +1056,7 @@ export function GameTable({
         {...a11yHidden()}
       >
         <Felt rig={rig} stops={felt} pool={lampAim} ready={feltReady} onReady={onFeltReady} cards={cardTable} grey={grey} />
+        <TableRelief level={rig.shadeLevel} />
         <FeltScrim dim={feltDim} />
       </Animated.View>
 

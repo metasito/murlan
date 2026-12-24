@@ -15,7 +15,10 @@ do more work later."
    dark at its edges. It fills the window, whatever its shape: no rim, no weave, no room round it.
 2. The turn still reads from the pool of light over the seat on move, and from that seat's ring
    and name.
-3. One shader body, `FELT_BODY` in `components/table/feltShader.ts`, draws it on Skia and on the
+3. A suit is carved into it: one still picture, `assets/images/table_relief.webp`, holding shade and
+   light alone in its alpha, laid over the felt so it takes whichever colour the player chose.
+   It dims with the lamp and never moves.
+4. One shader body, `FELT_BODY` in `components/table/feltShader.ts`, draws it on Skia and on the
    web fallback. A later look replaces that body; the lamp and its bakes stay as they are.
 
 ## Consequences
