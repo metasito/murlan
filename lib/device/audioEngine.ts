@@ -274,7 +274,7 @@ export function play(id: SoundId, o: PlayOptions = {}): void {
   }
   const now = g.ctx.currentTime;
   sweep(now);
-  const { rate, level } = voiced(spec, o.gain);
+  const { rate, level } = voiced(spec, o.gain, o.rate);
   const { delay, offset } = cueStart(effect, rate, o.at === undefined ? null : contextTime(g.ctx, o.at) - now);
   const t = now + delay;
   const source = g.ctx.createBufferSource();

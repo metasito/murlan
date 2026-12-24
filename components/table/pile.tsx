@@ -30,7 +30,7 @@ import { moveSince } from "@/lib/game/moves";
 import { fanCard, readThrownPlay } from "@/components/table/throws";
 import { PILE_MIN_H, type Seating, type TableLayout } from "@/components/tableLayout";
 import { clearTrick, NO_TRICK, playOnto, roleOf, sweepEnded, sweepTrick, topPlay, type PlayRole, type Trick, type TrickPlay } from "./trick";
-import { beatenPose, cardLandsMs, flightAir, fieldSlots, flightPose, type CardFrom } from "@/components/flightPose";
+import { beatenPose, cardLandsMs, flightAir, fieldSlots, flightPose, throwStaggerMs, type CardFrom } from "@/components/flightPose";
 import { TrickWinnerMark } from "./notices/pileNotices";
 import { noticeTiming, pileNoteBelowPile } from "./noticeModel";
 import { a11yHidden } from "@/lib/a11y";
@@ -743,7 +743,8 @@ export function usePileFlight({
       goingOut: thrown.emptiedHand,
       closesRound: roundOver,
     };
-    moment({ kind: "landing", ...landed });
+    const climbs = combo.type === "straight" && !spec.catchUp && !reduceMotion;
+    moment({ kind: "landing", ...landed, ...(climbs && { stepMs: throwStaggerMs(false, spec.native) }) });
 
     const landing: LandingPayload = {
       tier: landingTier({ force, roundOver: roundOver, ...closureRef.current }),

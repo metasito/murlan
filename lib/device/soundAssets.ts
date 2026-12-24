@@ -38,6 +38,8 @@ const SPECS = {
   goingOut: { file: "room_full", gain: 0.8, rate: 1.12 },
   /** The going-out's own card, heard landing under `goingOut`. */
   goingOutCard: { file: "play", gain: 0.55 },
+  /** A straight's cards touching down one by one, on the way up to its landing. */
+  climb: { file: "play", gain: 0.35 },
   pass: { file: "pass", gain: 1, vary: true },
   deal: { file: "deal", gain: 1, vary: true },
   reject: { file: "reject", gain: 0.45, vary: true },
