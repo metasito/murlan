@@ -93,7 +93,7 @@ function OptionGroup({ label, wraps = false, children }: { label: string; wraps?
       <Text style={styles.groupLabel} {...a11yHidden()}>
         {label}
       </Text>
-      <MenuCard>
+      <MenuCard padding="sm">
         <View style={[styles.row, wraps && styles.rows]} accessibilityRole="radiogroup" accessibilityLabel={label}>
           {children}
         </View>

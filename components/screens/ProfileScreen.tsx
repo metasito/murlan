@@ -12,10 +12,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
-import { Colors, Font, IconSize, Menu, Spacing, Radius, FontSize, Type, Motion, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, IconSize, Spacing, Radius, FontSize, Type, Motion, pressDim, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
-import { Avatar } from "@/components/Avatar";
+import { JESTER } from "@/components/parts/figureModel";
+import { OwnCard } from "@/components/parts/OwnCard";
+import { useSettings } from "@/context/SettingsContext";
 import { MenuCard } from "@/components/MenuCard";
 import { AppModal } from "@/components/AppModal";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
@@ -63,6 +65,13 @@ const MODAL_INPUT_H = 52;
 const STATS_PER_ROW = 2;
 const STATS_PER_ROW_WIDE = 4;
 const STATS_WIDE_MIN_W = 800;
+/** The player's own card and the column it stands in, on a window lying down. */
+const ASIDE_W = 324;
+const ASIDE_NARROW = 252;
+const SIGN_IN_W = 280;
+const SIGN_IN_NARROW = 208;
+const OWN_CARD_W = 140;
+const OWN_CARD_NARROW = 108;
 
 function inRows<T>(items: T[], perRow: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, (r + 1) * perRow));
@@ -78,31 +87,24 @@ function StatTile({ value, label }: { value: string; label: string }) {
 }
 
 /** The signed-in player, and the one control that changes who they are. */
-function UserCard({ user }: { user: { username: string } }) {
+function UserCard({ user, editing, onDone }: { user: { username: string }; editing: boolean; onDone: () => void }) {
   const { t } = useTranslation();
   const { rename } = useAuth();
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(user.username);
   const [error, setError] = useState<string | null>(null);
-
-  const open = () => {
-    setDraft(user.username);
-    setError(null);
-    setEditing(true);
-  };
 
   const { busy: saving, submit: save, field: saveField } = useGuardedSubmit(async () => {
     const name = draft.trim();
     if (name === user.username) {
-      setEditing(false);
+      onDone();
       return;
     }
     setError(null);
     try {
       await rename(name);
       markStale(queryClient, stale.afterRename);
-      setEditing(false);
+      onDone();
     } catch (e: unknown) {
       setError(serverErrorMessage(e, t("profile.renameFailed")));
     }
@@ -110,22 +112,10 @@ function UserCard({ user }: { user: { username: string } }) {
 
   if (!editing) {
     return (
-      <View style={styles.userCard}>
-        <View
-          style={styles.userIdentity}
-          {...a11yGroup(t("profile.loggedInAs", { username: user.username }))}
-        >
-          <Text style={styles.username} numberOfLines={1} {...a11yHidden()}>
-            {user.username}
-          </Text>
-        </View>
-        <IconButton
-          name="pencil-outline"
-          label={t("profile.renameA11yLabel")}
-          onPress={open}
-          size="m"
-          testID="btn-rename"
-        />
+      <View {...a11yGroup(t("profile.loggedInAs", { username: user.username }))}>
+        <Text style={styles.username} numberOfLines={2} {...a11yHidden()}>
+          {user.username}
+        </Text>
       </View>
     );
   }
@@ -154,18 +144,16 @@ function UserCard({ user }: { user: { username: string } }) {
         />
       </FormField>
 
-      {/* `MenuButton` fills the width it is given, so two of them side by side
-          need a half each to fill — sharing the row is the parent's job. */}
       <View style={styles.renameActions}>
-        <View style={styles.renameAction}>
+        <View>
           <MenuButton
             label={t("common.cancel")}
             variant="ghost"
-            onPress={() => setEditing(false)}
+            onPress={() => onDone()}
             disabled={saving}
           />
         </View>
-        <View style={styles.renameAction}>
+        <View>
           <MenuButton
             label={saving ? t("profile.renameSaving") : t("common.save")}
             onPress={save}
@@ -486,7 +474,11 @@ export function ProfileScreen() {
 
   const stats = statsQuery.data;
   const { width: windowWidth } = useOrientedWindow();
-  const { isLandscape, asideW, figure } = useStandingFit();
+  const { isLandscape, narrow } = useStandingFit();
+  const { cardBack } = useSettings();
+  const [renaming, setRenaming] = useState(false);
+  const asideW = narrow ? ASIDE_NARROW : ASIDE_W;
+  const cardW = isLandscape && narrow ? OWN_CARD_NARROW : OWN_CARD_W;
   const history = historyQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
   const rating = ratingQuery.data;
@@ -516,11 +508,11 @@ export function ProfileScreen() {
       <View style={isLandscape && styles.columns}>
         {user && (
           <View style={isLandscape && { width: asideW }}>
-            <MenuCard contentStyle={styles.hero}>
-              <UserCard user={user} />
+            <View style={styles.hero}>
               <View style={styles.standing}>
-                <Avatar name={user.username} size={figure} ring />
+                <OwnCard name={user.username} back={cardBack} w={cardW} label={t("profile.turnCardA11yLabel")} />
                 <View style={styles.rating}>
+                  <UserCard key={String(renaming)} user={user} editing={renaming} onDone={() => setRenaming(false)} />
                   {ratingQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
                   {rating && <RatingSummary rating={rating} />}
                 </View>
@@ -532,15 +524,20 @@ export function ProfileScreen() {
                   retry={{ label: t("common.retry"), a11yLabel: t("ladder.errorRetry"), onPress: () => ratingQuery.refetch() }}
                 />
               )}
-              <MenuButton
-                label={t("ladder.open")}
-                onPress={() => router.push("/(online)/leaderboard")}
-                variant="secondary"
-                size="sm"
-                accessibilityLabel={t("ladder.open")}
-                icon={<Ionicons name="trophy-outline" size={IconSize.m} color={Colors.controlInk} />}
-              />
-            </MenuCard>
+              <View style={styles.ownActions}>
+                <View style={styles.modalAction}>
+                  <MenuButton
+                    label={t("ladder.open")}
+                    onPress={() => router.push("/(online)/leaderboard")}
+                    variant="secondary"
+                    size="sm"
+                    accessibilityLabel={t("ladder.open")}
+                    icon={<Ionicons name="trophy-outline" size={IconSize.m} color={Colors.controlInk} />}
+                  />
+                </View>
+                <IconButton name="pencil-outline" label={t("profile.renameA11yLabel")} onPress={() => setRenaming(true)} disabled={renaming} testID="btn-rename" />
+              </View>
+            </View>
             {isLandscape && account}
           </View>
         )}
@@ -767,7 +764,8 @@ export function ProfileScreen() {
         </View>
 
         {signedOut && (
-          <View style={isLandscape && { width: asideW }}>
+          <View style={[styles.own, isLandscape && { width: narrow ? SIGN_IN_NARROW : SIGN_IN_W }]}>
+            <OwnCard name={JESTER} back={cardBack} w={cardW} label={t("profile.turnCardA11yLabel")} backFirst />
             <SignInCard />
           </View>
         )}
@@ -787,32 +785,23 @@ const styles = StyleSheet.create({
   signedOutBody: { ...Type.body, fontSize: FontSize.md, lineHeight: FontSize.md * 1.5 },
   columns: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.lg },
   main: { flex: 1 },
-  hero: { gap: Spacing.cosy },
+  hero: { gap: Spacing.cosy, marginBottom: Spacing.md },
+  own: { alignItems: "center", gap: Spacing.md },
 
-  userCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    marginVertical: -Spacing.xs,
-    marginRight: -Spacing.sm,
-  },
-  userIdentity: { flex: 1 },
+  ownActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   standing: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
-  rating: { flex: 1 },
+  rating: { flex: 1, gap: Spacing.cosy },
   renameCard: { gap: Spacing.sm },
-  renameActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
-  renameAction: { flex: 1 },
+  renameActions: { flexDirection: "column-reverse", gap: Spacing.xs },
   stackedActions: { gap: Spacing.sm },
-  username: { ...Type.heading, flexShrink: 1 },
+  username: Type.heading,
 
   modalBackdrop: dialogBackdrop,
   modalInput: {
     minHeight: MODAL_INPUT_H,
     paddingHorizontal: Spacing.wide,
-    borderWidth: 1,
-    borderColor: Menu.wellEdge,
     borderRadius: Radius.md,
-    backgroundColor: Menu.well,
+    ...Surface.sunk,
     fontFamily: Font.text,
     fontSize: FontSize.md,
     color: Colors.text,
@@ -828,7 +817,7 @@ const styles = StyleSheet.create({
   statTile: {
     flex: 1,
     minHeight: READABLE_ROW_H,
-    backgroundColor: Menu.well,
+    ...Surface.sunk,
     borderRadius: Radius.md,
     padding: Spacing.sm,
     alignItems: "center",
@@ -872,7 +861,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: Spacing.sm,
     borderRadius: Radius.sm,
-    backgroundColor: Menu.well,
+    ...Surface.sunk,
   },
   formBarFill: {
     height: Spacing.sm,
@@ -912,9 +901,7 @@ const styles = StyleSheet.create({
   achievementRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: Menu.well,
-    borderRadius: Radius.md,
-    padding: Spacing.sm,
+    paddingVertical: Spacing.xs,
     gap: Spacing.sm,
     minHeight: READABLE_ROW_H,
   },
@@ -923,7 +910,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: Radius.full,
-    backgroundColor: Menu.outlineSoft,
+    ...Surface.sunk,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -14,7 +14,7 @@ import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
 import { HistoryRow } from "@/components/HistoryRow";
-import { Colors, Menu, Spacing, Type } from "@/lib/theme";
+import { Colors, Spacing, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 
 /** Rows per page. Chosen to fill a phone in portrait without spilling. */
@@ -43,7 +43,7 @@ export function HistoryScreen() {
     <MenuLayout scrollable centered={false} scrollRef={scrollRef}>
       <ScreenHeader title={t("history.title")} />
 
-      <MenuCard>
+      <MenuCard padding="sm">
         <View>
           {historyQuery.isLoading && <LoadingBlock label={t("history.loadingA11yLabel")} />}
 
@@ -65,10 +65,8 @@ export function HistoryScreen() {
 
           {rows.length > 0 && (
             <View>
-              {rows.map((h, i) => (
-                <React.Fragment key={h.id}>
-                  <HistoryRow hand={h} />
-                </React.Fragment>
+              {rows.map((h) => (
+                <HistoryRow key={h.id} hand={h} />
               ))}
             </View>
           )}
@@ -112,9 +110,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: Spacing.sm,
     marginTop: Spacing.sm,
-    paddingTop: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Menu.wellEdge,
   },
   pageText: { ...Type.label, color: Colors.textSecondary, fontVariant: ["tabular-nums"] },
 });
