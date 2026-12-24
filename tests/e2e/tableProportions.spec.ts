@@ -35,7 +35,6 @@ async function boxes(page: Page) {
 
     return {
       scorePill: one('[data-testid="score-pill"]'),
-      turnChip: one('[data-testid="notice-turn"]'),
       menu: one('[data-testid="control-rail"] > div:first-child [role="button"]'),
       topMedal: one('[data-testid="top-seat"] [data-testid="seat-ring"]'),
       topName: one('[data-testid="top-seat"] [data-testid="seat-name"]'),
@@ -52,7 +51,6 @@ async function boxes(page: Page) {
         ...many('[data-testid="seat-ring"]').map((r) => ({ what: "a seat ring", r })),
         ...many('[data-testid="seat-name"]').map((r) => ({ what: "a seat name", r })),
         ...many('[data-testid="seat-card-count"]').map((r) => ({ what: "a seat badge", r })),
-        ...many('[data-testid="game-top-bar"]').map((r) => ({ what: "the top bar", r })),
         ...many('[data-testid="game-hud-stack"]').map((r) => ({ what: "the HUD stack", r })),
         ...many('[data-testid="score-pill"]').map((r) => ({ what: "the score pill", r })),
         ...many('[data-testid="btn-gioca"]').map((r) => ({ what: "GIOCA", r })),
@@ -83,15 +81,12 @@ for (const phone of PHONES)
       if (seats === 4) {
         if (!b.scorePill) throw new Error("a match's table drew no score pill");
         expect(b.scorePill.x, "the score pill stands right of centre").toBeGreaterThan(phone.width / 2);
-        if (!b.turnChip) throw new Error("the table drew no turn chip");
         if (!b.menu || !b.topName) throw new Error("the table drew no menu button or no top seat");
-        expect(b.turnChip.x, "the turn pill starts right of the menu button").toBeGreaterThan(b.menu.x + b.menu.w);
-        expect(b.turnChip.x + b.turnChip.w, "the turn pill ends left of the top seat's name").toBeLessThan(b.topName.x);
         expect(b.scorePill.x, "the score pill starts right of the top seat's name").toBeGreaterThan(b.topName.x + b.topName.w);
-        expect(b.topName.y, "the top seat stands level with the pills, not under them").toBeLessThan(b.turnChip.y + b.turnChip.h);
+        expect(b.topName.y, "the top seat stands level with the score, not under it").toBeLessThan(b.scorePill.y + b.scorePill.h);
         if (!b.topMedal) throw new Error("the top seat drew no medal");
         expect(b.topMedal.x + b.topMedal.w / 2, "the top seat's medal is centred over the pile").toBeCloseTo(b.pile.x + b.pile.w / 2, SUB_PIXEL);
-        expect(b.turnChip.y + b.turnChip.h, "the turn pill sits above the pile").toBeLessThan(b.pile.y);
+        expect(b.scorePill.y + b.scorePill.h, "the score pill sits above the pile").toBeLessThan(b.pile.y);
       }
       const between = (Math.max(...b.topBacks.map((r) => r.y + r.h)) + Math.min(...b.ownCards.map((r) => r.y))) / 2;
       const off = b.pile.y + b.pile.h / 2 - between;

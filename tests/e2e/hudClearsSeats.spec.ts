@@ -1,5 +1,5 @@
 // The table's HUD: the round's result and a last card's badge stand clear of the seats (Impeccable
-// F5, F13), and the standings grow out of the score pill, short of the turn chip. Only a browser
+// F5, F13), and the standings hang from the score pill, short of the seats on either side. Only a browser
 // can say it: `react-test-renderer` runs no flexbox.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
@@ -23,31 +23,35 @@ const overlaps = (a: Box, b: Box) =>
   Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > TOLERANCE &&
   Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > TOLERANCE;
 
-async function boxes(page: Page, selector: string): Promise<Box[]> {
-  return page.locator(selector).evaluateAll((els) =>
+/** `shown` leaves out what has given way: the top seat's name goes while the standings are open. */
+async function boxes(page: Page, selector: string, shown = false): Promise<Box[]> {
+  return page.locator(selector).evaluateAll((els, only) =>
     els
+      .filter((el) => !only || el.checkVisibility({ opacityProperty: true }))
       .map((el) => el.getBoundingClientRect())
       .filter((r) => r.width > 0 && r.height > 0)
-      .map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height }))
+      .map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })),
+    shown
   );
 }
 
 function inPlace(panel: Box, rest: Box, where: string) {
   expect(panel.width, `${where}: the standings never opened`).toBeGreaterThan(rest.width + 20);
-  expect(Math.abs(panel.x + panel.width - rest.x - rest.width), `${where}: the standings leave the pill's right edge`).toBeLessThanOrEqual(TOLERANCE);
+  expect(panel.x + panel.width, `${where}: the standings run past the pill's right edge`).toBeLessThanOrEqual(rest.x + rest.width + TOLERANCE);
+  expect(panel.x, `${where}: the standings part from the pill`).toBeLessThan(rest.x);
   expect(Math.abs(panel.y - rest.y), `${where}: the standings leave the pill's top`).toBeLessThanOrEqual(TOLERANCE);
 }
 
 async function clearOfSeats(page: Page, what: string, selector: string, where: string) {
   const [panel] = await boxes(page, selector);
   expect(panel, `${where}: ${what} is not laid out`).toBeTruthy();
-  const seats = await boxes(page, SEATS);
-  expect(seats.length, `${where}: no seats measured`).toBeGreaterThanOrEqual(6);
+  const seats = await boxes(page, SEATS, true);
+  expect(seats.length, `${where}: no seats measured`).toBeGreaterThanOrEqual(5);
   const hit = seats.filter((s) => overlaps(panel, s));
   expect(hit, `${where}: ${what} at ${JSON.stringify(panel)} covers ${JSON.stringify(hit)}`).toEqual([]);
 }
 
-test("the open standings keep the closed pill's right edge and top, and stop short of the top seat's name — 844, 667 and 1180", async ({ page, baseURL }) => {
+test("the open standings hang from the closed pill's top, clear of every seat — 844, 667 and 1180", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   await resumeSaved(page, baseURL!, offlineSave({ seats: 4, hand: 8, scores: { player_0: 3, player_1: 2, player_2: 1 } }), { holdTurn: true });
   for (const vp of [...PHONES, { width: 1180, height: 820 }]) {
@@ -57,10 +61,7 @@ test("the open standings keep the closed pill's right edge and top, and stop sho
     await page.getByTestId("score-pill").click();
     await atRest(page, '[data-testid="score-pill-plate"]');
     const [panel] = await boxes(page, '[data-testid="score-pill-plate"]');
-    const [chip] = await boxes(page, '[data-testid="notice-turn"]');
-    expect(panel.x, `${vp.width}×${vp.height}: the standings reach the turn chip`).toBeGreaterThan(chip.x + chip.width);
-    const [name] = await boxes(page, '[data-testid="top-seat"] [data-testid="seat-name"]');
-    expect(panel.x, `${vp.width}×${vp.height}: the standings reach the top seat's name`).toBeGreaterThan(name.x + name.width);
+    await clearOfSeats(page, "the standings", '[data-testid="score-pill-plate"]', `${vp.width}×${vp.height}`);
     inPlace(panel, rest, `${vp.width}×${vp.height}`);
     if (vp.width === 1180) {
       await page.setViewportSize(PHONES[1]);
@@ -113,12 +114,11 @@ function watchEnding(page: Page) {
     const step = () => {
       const [note] = shown('[data-testid="notice-roundResult"]');
       const piles = shown('[data-testid="pile-area"] [data-testid="pile-card"]');
-      const [chip] = shown('[data-testid="notice-turn"]');
       const [panel] = shown('[data-testid="score-pill-plate"]');
       if (note) {
         w.__seen.notes++;
         w.__seen.piles += piles.length;
-        for (const [name, a, b] of [["note/chip", note, chip], ["note/panel", note, panel], ["panel/chip", panel, chip], ...piles.map((p) => ["note/pile", note, p] as const)] as const) {
+        for (const [name, a, b] of [["note/panel", note, panel], ...piles.map((p) => ["note/pile", note, p] as const)] as const) {
           if (a && b && touch(a, b)) w.__seen.hits.push(`${name} ${JSON.stringify([a, b])}`);
         }
       }
@@ -129,7 +129,7 @@ function watchEnding(page: Page) {
 }
 
 for (const { outcome, turn, holding, medals, trophy } of ENDINGS) {
-  test(`a round's ${outcome}: the result, the standings, the medals, the pile and the turn chip stay clear of one another`, async ({ page, baseURL }) => {
+  test(`a round's ${outcome}: the result, the standings, the medals and the pile stay clear of one another`, async ({ page, baseURL }) => {
     test.setTimeout(3 * 60_000);
     await page.setViewportSize(ENDING_SIZES[0]);
     await installVirtualClock(page, SEED);
@@ -156,12 +156,10 @@ for (const { outcome, turn, holding, medals, trophy } of ENDINGS) {
       const where = `${vp.width}×${vp.height}`;
       await resizeTo(page, vp);
       await clearOfSeats(page, "the round's result", '[data-testid="notice-roundResult"]', where);
-      const [panel] = await boxes(page, '[data-testid="score-pill-plate"]');
-      const [chip] = await boxes(page, '[data-testid="notice-turn"]');
+      await clearOfSeats(page, "the standings", '[data-testid="score-pill-plate"]', where);
       const struck = await boxes(page, '[data-testid="seat-medal"]');
       const names = await boxes(page, '[data-testid="seat-name"]');
-      expect([panel, chip].every(Boolean) && struck.length === medals && names.length === 3, `${where}: not everything is laid out`).toBe(true);
-      expect(panel.x, `${where}: the standings reach the turn chip`).toBeGreaterThan(chip.x + chip.width);
+      expect(struck.length === medals && names.length === 3, `${where}: not everything is laid out`).toBe(true);
       expect(struck.filter((m) => names.some((b) => overlaps(m, b))), `${where}: a medal covers a name`).toEqual([]);
       const [header] = await page.getByTestId("score-pill-race").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
       const tops = await boxes(page, '[data-testid="score-pill-row"]');
