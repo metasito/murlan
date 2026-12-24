@@ -284,6 +284,12 @@ export const en = {
   "home.lockedFriends": "Sign in to play with friends",
   "home.inviteWaiting": "{{name}} is waiting",
   "home.inviteJoin": "Join",
+  "home.modeOnlineLine": "Real players, points and a ranking.",
+  "home.modeFriends": "With friends",
+  "home.modeFriendsLine": "Open a table and invite who you like.",
+  "home.modeBots": "Bots",
+  "home.modeBotsLine": "Practise at your own pace, even offline.",
+  "home.modePassAndPlayLine": "One phone for everyone.",
 
   // ---------------------------------------------------------- notFound.*
   "notFound.screenTitle": "Page not found",

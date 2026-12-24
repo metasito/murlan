@@ -1,0 +1,219 @@
+import React, { type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { Avatar } from "@/components/Avatar";
+import type { HomeLayout } from "@/components/homeCardField";
+import { a11yHidden, a11yState } from "@/lib/a11y";
+import { uiFeedback } from "@/lib/device/feedback";
+import { useTranslation } from "@/lib/i18n";
+import { Colors, Font, FontSize, Menu, Opacity, pressDim, Radius, Spacing, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+
+const GLYPH_BOX = "0 0 24 24";
+const GLYPH_STROKE = 2;
+const GLYPHS: Record<"customize" | "signIn" | "friends" | "ranking" | "settings", ReactNode> = {
+  customize: (
+    <>
+      <Rect x={5} y={3} width={14} height={18} rx={3} />
+      <Path d="M12 8.2l2.8 3.8-2.8 3.8-2.8-3.8z" />
+    </>
+  ),
+  signIn: <Path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14M4 12h10.5M10.5 8l4 4-4 4" />,
+  friends: (
+    <>
+      <Rect x={2.6} y={3.4} width={10.4} height={14} rx={3} transform="rotate(-9 8 10)" />
+      <Path d="M14.6 7.2l3.2.5a2.6 2.6 0 0 1 2.2 3l-1.3 8a2.6 2.6 0 0 1-3 2.2l-4.3-.7a2.6 2.6 0 0 1-2.1-1.9" />
+    </>
+  ),
+  ranking: (
+    <>
+      <Rect x={9} y={3.5} width={6} height={17} rx={1.8} />
+      <Path d="M9 10.5H4.8A1.8 1.8 0 0 0 3 12.3v6.4a1.8 1.8 0 0 0 1.8 1.8H9M15 13.5h4.2a1.8 1.8 0 0 1 1.8 1.8v3.4a1.8 1.8 0 0 1-1.8 1.8H15" />
+    </>
+  ),
+  settings: (
+    <>
+      <Path d="M3 7.5h8.5M17.5 7.5H21M3 16.5h3.5M12.5 16.5H21" />
+      <Circle cx={14.5} cy={7.5} r={3} />
+      <Circle cx={9.5} cy={16.5} r={3} />
+    </>
+  ),
+};
+
+const GAP = 28;
+const GLYPH_GAP = 7;
+const NAME_MAX = 96;
+const BADGE = 18;
+const BADGE_MAX = 9;
+const TEXT_MIN = 14;
+const TEXT = 15;
+const GLYPH_MIN = 18;
+const GLYPH = 20;
+/** Upright, every link is a glyph over its word. */
+const UPRIGHT_TEXT = 12;
+const UPRIGHT_GLYPH = 20;
+
+interface LinkProps {
+  text: string;
+  label?: string;
+  testID?: string;
+  glyph?: keyof typeof GLYPHS;
+  /** Stands where the glyph would. */
+  face?: ReactNode;
+  badge?: number;
+  /** Why it is off, when it is. */
+  offReason?: string;
+  strong?: boolean;
+  onPress: () => void;
+}
+
+function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReason, strong = false, onPress, layout }: LinkProps & { layout: HomeLayout }) {
+  const { landscape, k } = layout;
+  const off = offReason !== undefined;
+  const size = landscape ? Math.max(GLYPH_MIN, GLYPH * k) : UPRIGHT_GLYPH;
+  return (
+    <Pressable
+      testID={testID}
+      onPress={() => {
+        uiFeedback("light");
+        onPress();
+      }}
+      disabled={off}
+      accessibilityLabel={off ? `${label}. ${offReason}` : label}
+      {...a11yState({ role: "button", disabled: off })}
+      style={pressDim(landscape ? [styles.link, { gap: GLYPH_GAP * k }] : styles.uprightLink, off && styles.off)}
+    >
+      <View {...a11yHidden()}>
+        {face ?? (
+          <Svg width={size} height={size} viewBox={GLYPH_BOX} preserveAspectRatio="xMidYMid meet" fill="none" stroke={Menu.words} strokeWidth={GLYPH_STROKE} strokeLinecap="round" strokeLinejoin="round">
+            {glyph ? GLYPHS[glyph] : null}
+          </Svg>
+        )}
+        {badge > 0 ? (
+          <View style={styles.badge}>
+            <Text allowFontScaling={false} style={styles.badgeText}>
+              {badge > BADGE_MAX ? `${BADGE_MAX}+` : String(badge)}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      <Text
+        {...a11yHidden()}
+        numberOfLines={1}
+        maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX}
+        style={[styles.text, strong && styles.strong, { fontSize: landscape ? Math.max(TEXT_MIN, TEXT * k) : UPRIGHT_TEXT }, strong && landscape && { maxWidth: NAME_MAX * k }]}
+      >
+        {text}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Everything on home that is not a way to play, in one quiet row along the bottom. */
+export function HomeLinks({
+  layout,
+  username,
+  unknown,
+  friendRequests,
+  offline,
+  onProfile,
+  onSignIn,
+  onFriends,
+  onRanking,
+  onSettings,
+}: {
+  layout: HomeLayout;
+  /** Absent with nobody signed in. */
+  username?: string;
+  /** The server has not said yet who is playing, so nobody is asked to sign in. */
+  unknown: boolean;
+  friendRequests: number;
+  offline: boolean;
+  onProfile: () => void;
+  onSignIn: () => void;
+  onFriends: () => void;
+  onRanking: () => void;
+  onSettings: () => void;
+}) {
+  const { t, tn } = useTranslation();
+  const { landscape, k, links } = layout;
+  const offReason = offline ? t("offlineBanner.text") : undefined;
+  const signedIn = username !== undefined;
+  const link = (props: LinkProps) => <HomeLink {...props} layout={layout} />;
+
+  const profile = signedIn
+    ? link({
+        text: username,
+        label: `${username}, ${t("profile.title")}`,
+        testID: landscape ? "home-account-avatar" : "home-account-profile",
+        face: <Avatar name={username} size={landscape ? "md" : "sm"} ring />,
+        strong: true,
+        onPress: onProfile,
+      })
+    : link({ text: t("home.customize"), testID: "home-account-profile", glyph: "customize", onPress: onProfile });
+  const signIn = signedIn || unknown ? null : link({ text: t("auth.tabLogin"), glyph: "signIn", onPress: onSignIn });
+  const friends = signedIn
+    ? link({
+        text: t("home.friendsLabel"),
+        testID: "home-friends",
+        label: friendRequests > 0 ? tn("home.friendsA11yLabel", friendRequests) : undefined,
+        glyph: "friends",
+        badge: friendRequests,
+        offReason,
+        onPress: onFriends,
+      })
+    : null;
+  const ranking = signedIn ? link({ text: t("ladder.title"), testID: "home-ranking", glyph: "ranking", offReason, onPress: onRanking }) : null;
+  const settings = link({ text: t("home.settingsA11yLabel"), testID: "home-account-settings", glyph: "settings", onPress: onSettings });
+
+  const place = { left: links.x, top: links.y, width: links.w, height: links.h };
+  if (landscape) {
+    const gap = { gap: GAP * k };
+    return (
+      <View style={[styles.row, place]}>
+        <View style={[styles.group, gap]}>
+          {profile}
+          {signIn}
+          {friends}
+        </View>
+        <View style={[styles.group, gap]}>
+          {ranking}
+          {settings}
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.row, place]}>
+      {/* Settings keeps its place whoever is playing, so the four are columns and not a spread. */}
+      {[profile, signIn ?? friends, ranking, settings].map((item, i) => (
+        <View key={i} style={styles.column}>
+          {item}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { position: "absolute", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  group: { flexDirection: "row", alignItems: "center" },
+  link: { flexDirection: "row", alignItems: "center", minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN },
+  column: { flex: 1 },
+  uprightLink: { alignItems: "center", justifyContent: "center", gap: Spacing.xs, minHeight: TOUCH_TARGET_MIN },
+  off: { opacity: Opacity.disabled },
+  text: { fontFamily: Font.textStrong, color: Menu.words },
+  strong: { fontFamily: Font.small },
+  badge: {
+    position: "absolute",
+    top: -BADGE / 2,
+    right: -BADGE / 2,
+    minWidth: BADGE,
+    height: BADGE,
+    borderRadius: Radius.full,
+    backgroundColor: Menu.mark,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: Spacing.xs,
+  },
+  badgeText: { fontFamily: Font.small, fontSize: FontSize.xs, color: Colors.textPrimary },
+});

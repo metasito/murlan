@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 import { NO_SUCH_SCREEN, test, expect } from "./fixtures";
 import { SCREEN_HEADER_H } from "../../lib/tokens.ts";
-import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { openApp, openWay, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { it as copy } from "../../locales/it";
 
 const PHONE = { width: 390, height: 844 };
@@ -30,7 +30,7 @@ test("every menu screen's header is SCREEN_HEADER_H tall at a phone's width", as
 
   await page.goto(baseURL!);
   await registerNewAccount(page, uniqueUsername("hdr"));
-  await page.getByRole("button", { name: copy["onlineLobby.title"], exact: true }).first().click();
+  await openWay(page, copy["onlineLobby.title"]);
   heights["online lobby"] = await headerHeight(page, "the online lobby");
   await page.goto(`${baseURL}/leaderboard`);
   heights["/leaderboard"] = await headerHeight(page, "/leaderboard");

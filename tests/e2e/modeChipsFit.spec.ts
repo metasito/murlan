@@ -5,7 +5,7 @@
 
 import { test, expect } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
-import { chipName, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { chipName, openApp, openWay, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { PHONES } from "./helpers/phones";
 import { resized } from "./helpers/resized";
 import { settled } from "./helpers/settle";
@@ -138,13 +138,13 @@ test("every lobby's mode and format chips show their whole word, in it and sq, p
     await page.setViewportSize(ORIENTATIONS.portrait);
     await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
     await page.goto(baseURL!);
-    await page.getByRole("button", { name: L["lobby.titleVsBot"], exact: true }).click();
+    await openWay(page, L["lobby.titleVsBot"]);
     await expectWholeWords(page, modes, `${name} /lobby modes`);
     await expectWholeWords(page, formats, `${name} /lobby formats`);
 
     await page.setViewportSize(ORIENTATIONS.portrait);
     await page.goto(baseURL!);
-    await page.getByRole("button", { name: L["onlineLobby.title"] }).click();
+    await openWay(page, L["onlineLobby.title"]);
     await expectWholeWords(page, modes, `${name} /(online)`);
   }
 
@@ -221,7 +221,7 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
         opened = orientation;
         await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
         await page.goto(baseURL!);
-        await page.getByRole("button", { name: L["lobby.titleVsBot"], exact: true }).click();
+        await openWay(page, L["lobby.titleVsBot"]);
       }
       for (const word of words) await page.getByRole("radio", { name: chipName(word) }).waitFor();
       // Nothing is scrolled to. A 320 pt-high landscape window cannot hold the config, the player list and the start bar at
@@ -482,7 +482,7 @@ test("the offline lobby's format chips stand level and equal on a phone on its s
     await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
     await page.setViewportSize({ width: 667, height: 375 });
     await openApp(page, baseURL!);
-    await page.getByRole("button", { name: L["lobby.titleVsBot"], exact: true }).click();
+    await openWay(page, L["lobby.titleVsBot"]);
     const formats = MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]);
     await expect(async () => {
       const boxes = await Promise.all(formats.map((word) => page.getByRole("radio", { name: chipName(word) }).boundingBox()));

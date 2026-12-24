@@ -1,0 +1,106 @@
+// tests/native/opening.test.tsx — the opening never keeps home from a player: it steps aside for a
+// tap, for a film that does not arrive, and for a player who asked for less motion.
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import React from 'react';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Text } from 'react-native';
+import { openingChunk } from '@/components/openingChunk';
+import { renderApp } from './harness/renderApp';
+import { setStoredMotion } from './harness/env';
+
+jest.mock('expo-router', () => ({ usePathname: () => '/', router: { push: jest.fn() } }));
+jest.mock('@/components/openingChunk', () => ({ openingChunk: jest.fn() }));
+
+type Chunk = Awaited<ReturnType<typeof openingChunk>>;
+const load = jest.mocked(openingChunk);
+let film: Parameters<Chunk['OpeningFilm']>[0] | undefined;
+const chunk = {
+  OpeningFilm: (props: Parameters<Chunk['OpeningFilm']>[0]) => {
+    film = props;
+    return <Text>film</Text>;
+  },
+} as Chunk;
+
+function Stage() {
+  const { useOpening } = jest.requireActual<typeof import('@/components/openingStage')>('@/components/openingStage');
+  return <Text testID="stage">{useOpening().stage}</Text>;
+}
+
+async function open() {
+  const { Opening } = jest.requireActual<typeof import('@/components/Opening')>('@/components/Opening');
+  const { setOpeningStage } = jest.requireActual<typeof import('@/components/openingStage')>('@/components/openingStage');
+  setOpeningStage('covered');
+  return renderApp(
+    <>
+      <Stage />
+      <Opening />
+    </>
+  );
+}
+
+const stage = () => screen.getByTestId('stage').props.children;
+const film_ = () => screen.queryByText('film', { includeHiddenElements: true });
+const wait = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  film = undefined;
+  load.mockResolvedValue(chunk);
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+describe('the opening', () => {
+  it('plays, hands home over, and is gone once the logo has landed', async () => {
+    const r = await open();
+    await wait(100);
+    expect(film_()).toBeTruthy();
+    await act(async () => film!.onStart());
+    await wait(2000);
+    expect(stage()).toBe('covered');
+    await act(async () => film!.onReveal());
+    expect(stage()).toBe('reveal');
+    await act(async () => film!.onEnd());
+    expect(stage()).toBe('done');
+    expect(screen.queryByTestId('opening', { includeHiddenElements: true })).toBeNull();
+    await r.unmount();
+  });
+
+  it('is ended by a tap', async () => {
+    const r = await open();
+    await wait(100);
+    await act(async () => {
+      fireEvent(screen.getByTestId('opening', { includeHiddenElements: true }), 'responderRelease');
+    });
+    expect(stage()).toBe('done');
+    await r.unmount();
+  });
+
+  it('gives home up to the player when the film does not arrive', async () => {
+    load.mockReturnValue(new Promise(() => {}));
+    const r = await open();
+    await wait(700);
+    expect(stage()).toBe('covered');
+    await wait(200);
+    expect(stage()).toBe('done');
+    await r.unmount();
+  });
+
+  it('gives home up when the film never has its pictures', async () => {
+    const r = await open();
+    await wait(900);
+    expect(stage()).toBe('done');
+    await r.unmount();
+  });
+
+  it('only fades for a player who asked for less motion', async () => {
+    await setStoredMotion('on');
+    const r = await open();
+    await wait(100);
+    expect(stage()).toBe('done');
+    await wait(400);
+    expect(film_()).toBeNull();
+    await r.unmount();
+  });
+});

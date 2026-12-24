@@ -172,7 +172,7 @@ test("Colors.dangerInk on Colors.danger clears body text contrast (button labels
 test("the keys' labels clear body text contrast on their faces", () => {
   for (const [what, ink, face] of [
     ["Gioca", TableLook.ink, TableLook.gold],
-    ["Passa", Colors.white, TableLook.alarm],
+    ["Passa", Colors.white, Colors.danger],
     ["a key with nothing to play", over(TableLook.off.face, TableLook.gold, 0.72), TableLook.off.face],
   ] as const) {
     const ratio = contrastRatio(ink, face);

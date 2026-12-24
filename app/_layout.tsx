@@ -1,12 +1,14 @@
 import { Stack, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { useBanner } from "@/context/NotificationContext";
 import { AppProviders } from "@/context/AppProviders";
 import NotificationBanner from "@/components/NotificationBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { Opening } from "@/components/Opening";
+import { beginOpening } from "@/components/openingStage";
 import { isTableRoute } from "@/components/tableFrame";
 import { zoomedScreen } from "@/lib/device/orientation";
 import { followInviteTaps } from "@/lib/device/inviteTaps";
@@ -47,6 +49,7 @@ export function RootLayoutNav() {
   const { notification, dismissNotification, reportBannerBottom } = useBanner();
   const pathname = usePathname();
   const reduceMotion = usePrefersReducedMotion();
+  const [opens] = useState(() => beginOpening(pathname));
 
   // The reporter is a plain module, so the route reaches it by being pushed
   // rather than read — a crash in a timer has no hook to call.
@@ -93,6 +96,7 @@ export function RootLayoutNav() {
           <Stack.Screen name="bench" />
         </Stack.Protected>
       </Stack>
+      {opens && <Opening />}
       <NotificationBanner
         notification={notification}
         onDismiss={dismissNotification}

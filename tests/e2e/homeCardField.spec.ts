@@ -1,61 +1,65 @@
-// tests/e2e/homeCardField.spec.ts — the home screen's drifting cards, as they
-// actually draw. tests/ui-rules/homeCardField.test.ts pins the composition's numbers;
-// what only a rendered page settles is whether the component uses them — how
-// many boxes exist at each orientation, what shape they came out, and whether
-// the field is really out of the accessibility tree.
+// tests/e2e/homeCardField.spec.ts — home's hand of cards, as it is really turned.
+// tests/ui-rules/homeCardField.test.ts pins the composition's numbers; what only a rendered page
+// settles is whether a finger, a key and a press each bring the right card to the front, and whether
+// the hand then stands still.
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
-import { CARD_H, CARD_W } from "../../components/cardFaceModel";
+import { settled } from "./helpers/settle";
+import { it as copy } from "../../locales/it";
 
-const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
-const CARDS = '[data-testid="floating-card"]';
+const HERO = '[data-testid="home-hero"]';
+const TILE = '[data-testid="home-mode-tile"]';
+const FRONT = '[data-testid="home-front-card"]';
+const SETTLE_MS = 5_000;
 
-/** Untransformed box: a tilted card's client rect is its own bounds rotated. */
-async function boxes(page: import("@playwright/test").Page) {
-  return page.locator(CARDS).evaluateAll((els) =>
-    els.map((el) => {
-      const s = getComputedStyle(el);
-      return { w: parseFloat(s.width), h: parseFloat(s.height), left: el.getBoundingClientRect().left };
-    })
-  );
+const front = (page: Page, name: string) => expect(page.locator(HERO)).toHaveAttribute("aria-label", new RegExp(`^${name}`));
+
+async function drag(page: Page, cards: number) {
+  const box = (await page.locator(FRONT).boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const travel = -cards * box.width * 0.85;
+  const STEPS = 12;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= STEPS; i++) await page.mouse.move(x + (travel * i) / STEPS, y);
+  await page.mouse.up();
 }
 
-test("the card field draws six cards in portrait, at the face's own proportions", async ({
-  page,
-  baseURL,
-}) => {
-  test.setTimeout(60_000);
-  await page.setViewportSize(PORTRAIT);
-  await openApp(page, baseURL!);
-
-  const drawn = await boxes(page);
-  expect(drawn.length, "portrait does not draw six cards").toBe(6);
-
-  const face = CARD_H(1) / CARD_W(1);
-  for (const { w, h } of drawn) {
-    expect(h / w, `a ${w}x${h} card is not card-shaped`).toBeCloseTo(face, 2);
-  }
-
-  // Three depth bands, so three sizes — one band drawn at another's size is a
-  // field that reads flat however many opacities it uses.
-  expect(new Set(drawn.map((b) => Math.round(b.w))).size, "the field draws fewer than three sizes").toBe(3);
-
-  // Decoration: it must be in neither the accessibility tree nor the tab order.
-  await expect(page.locator('[data-testid="card-field"]')).toHaveAttribute("aria-hidden", "true");
-});
-
-test("landscape drops to four cards, all of them clear of the menu column", async ({
-  page,
-  baseURL,
-}) => {
+test("a press, a drag and the arrow keys each bring their card to the front, and a drag plays nothing", async ({ page, baseURL }) => {
   test.setTimeout(60_000);
   await page.setViewportSize(LANDSCAPE);
   await openApp(page, baseURL!);
+  await front(page, copy["quickmatch.title"]);
 
-  const drawn = await boxes(page);
-  expect(drawn.length, "landscape does not draw four cards").toBe(4);
-  for (const { left, w } of drawn) {
-    expect(left + w, "a card drifts into the half the menu occupies").toBeLessThan(LANDSCAPE.width / 2);
-  }
+  await page.locator(TILE).nth(1).click();
+  await front(page, copy["lobby.titleVsBot"]);
+  await page.keyboard.press("ArrowRight");
+  await front(page, copy["lobby.titlePassPlay"]);
+  await page.keyboard.press("ArrowRight");
+  await front(page, copy["quickmatch.title"]);
+  await page.keyboard.press("ArrowLeft");
+  await front(page, copy["lobby.titlePassPlay"]);
+  await settled(page, SETTLE_MS);
+
+  await drag(page, 1);
+  await front(page, copy["quickmatch.title"]);
+  await settled(page, SETTLE_MS);
+  await drag(page, -1);
+  await front(page, copy["lobby.titlePassPlay"]);
+  expect(new URL(page.url()).pathname, "a drag opened something").toBe("/");
+
+  await settled(page, SETTLE_MS);
+  await page.locator(FRONT).click();
+  await page.waitForURL(/\/lobby\?mode=local/);
+});
+
+test("the pictures are out of the accessibility tree and each waiting card is one named button", async ({ page, baseURL }) => {
+  await page.setViewportSize(LANDSCAPE);
+  await openApp(page, baseURL!);
+  await expect(page.locator(TILE)).toHaveCount(3);
+  for (const name of await page.locator(TILE).evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))) expect(name).toBeTruthy();
+  const exposed = await page.locator('[data-testid="home-play"] img').evaluateAll((els) => els.filter((el) => !el.closest('[aria-hidden="true"]')).length);
+  expect(exposed, "pictures a reader can land on").toBe(0);
 });

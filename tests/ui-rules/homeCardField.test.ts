@@ -1,95 +1,122 @@
-// tests/ui-rules/homeCardField.test.ts — the home screen's drifting cards are a fixed
-// composition, so it is one a test can read. What this pins is the shape of
-// that composition: card proportions taken from the face rather than guessed,
-// depth carried by every channel at once, and periods that never bring the
-// field back to a pose the eye can recognise.
+// tests/ui-rules/homeCardField.test.ts — home's composition, in numbers: nothing laid over anything
+// else, every target big enough, and a card's way round the hand without a jump.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEPTH_BANDS,
-  LANDSCAPE_CARDS,
-  PORTRAIT_CARDS,
-  cardBox,
-  restingPose,
-  type Depth,
-  type FloatingCardSpec,
+  CARD_TALL,
+  cardPose,
+  frontAt,
+  homeLayout,
+  nameSize,
+  placesBehind,
+  TITLE_LEADING,
+  turnsTo,
+  type Box,
 } from "../../components/homeCardField.ts";
-import { CARD_H, CARD_W } from "../../components/cardFaceModel.ts";
+import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 
-const DEPTHS: Depth[] = ["far", "mid", "near"];
-const ALL = [...PORTRAIT_CARDS, ...LANDSCAPE_CARDS];
+const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
+const LYING = [[568, 320], [667, 375], [844, 390], [874, 402], [932, 430], [1180, 820], [1152, 720]] as const;
+const UPRIGHT = [[320, 568], [375, 667], [390, 844], [430, 932], [820, 1180]] as const;
+const WINDOWS = [
+  ...[...LYING, ...UPRIGHT].map(([width, height]) => ({ width, height, insets: NONE })),
+  { width: 844, height: 390, insets: { top: 0, bottom: 21, left: 47, right: 47 } },
+  { width: 390, height: 844, insets: { top: 47, bottom: 34, left: 0, right: 0 } },
+];
+const named = WINDOWS.map((window) => ({ name: `${window.width}x${window.height}${window.insets === NONE ? "" : " notched"}`, window, layout: homeLayout(window, window.insets) }));
 
-test("every card is drawn at the face's own proportions", () => {
-  const face = CARD_H(1) / CARD_W(1);
-  for (const depth of DEPTHS) {
-    const { width, height } = cardBox(depth);
-    assert.equal(height / width, face, `${depth} is not card-shaped`);
+const cross = (a: Box, b: Box) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
+
+test("the logo, the words, the button, the links and the cards stand clear of each other and inside the window", () => {
+  for (const { name, window, layout } of named) {
+    const { logo, words, action, links, cards } = layout;
+    const parts: Record<string, Box> = { logo, words, action, front: cards.front };
+    cards.strips.forEach((strip, i) => (parts[`waiting card ${i + 1}`] = strip));
+    for (const [part, box] of Object.entries({ ...parts, links })) {
+      assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.w <= window.width + 0.5 && box.y + box.h <= window.height + 0.5, `${name}: the ${part} leaves the window`);
+    }
+    const list = Object.entries(parts);
+    list.forEach(([a, boxA], i) => {
+      for (const [b, boxB] of list.slice(i + 1)) assert.ok(!cross(boxA, boxB), `${name}: the ${a} lies over the ${b}`);
+    });
+    for (const part of ["logo", "words", "action"]) assert.ok(!cross(parts[part], links), `${name}: the links lie over the ${part}`);
   }
 });
 
-test("depth is carried by every channel, not just opacity", () => {
-  const channels = ["scale", "opacity", "rise", "sway", "tilt", "driftMs", "tiltMs"] as const;
-  const [far, mid, near] = DEPTHS.map((d) => DEPTH_BANDS[d]);
-  for (const channel of channels) {
-    const values = [far[channel], mid[channel], near[channel]];
-    assert.equal(new Set(values).size, 3, `${channel} does not separate the three bands`);
-  }
-  // Nearer is bigger, denser, travels and turns further — and gets there sooner.
-  for (const rising of ["scale", "opacity", "rise", "sway", "tilt"] as const) {
-    assert.ok(far[rising] < mid[rising] && mid[rising] < near[rising], `${rising} is not ordered by depth`);
-  }
-  for (const falling of ["driftMs", "tiltMs"] as const) {
-    assert.ok(far[falling] > mid[falling] && mid[falling] > near[falling], `${falling} is not ordered by depth`);
-  }
-  for (const layer of ["offsetY", "opacity", "radius", "elevation"] as const) {
-    const cast = DEPTHS.map((d) => DEPTH_BANDS[d].shadow[layer]);
-    assert.equal(new Set(cast).size, 3, `shadow ${layer} does not separate the three bands`);
-    assert.ok(cast[0]! < cast[1]! && cast[1]! < cast[2]!, `shadow ${layer} is not ordered by depth`);
+test("everything that is pressed is at least a finger wide and tall", () => {
+  for (const { name, layout } of named) {
+    for (const box of [layout.action, layout.cards.front, ...layout.cards.strips]) {
+      assert.ok(box.w >= TOUCH_TARGET_MIN && box.h >= TOUCH_TARGET_MIN, `${name}: ${JSON.stringify(box)}`);
+    }
+    assert.ok(layout.links.h >= TOUCH_TARGET_MIN, `${name}: the links`);
   }
 });
 
-test("no period divides into another, so the field never returns to one pose", () => {
-  const periods = DEPTHS.flatMap((d) => [DEPTH_BANDS[d].driftMs, DEPTH_BANDS[d].tiltMs]);
-  assert.equal(new Set(periods).size, periods.length, "two periods are the same length");
-  for (const a of periods) {
-    for (const b of periods) {
-      if (a >= b) continue;
-      assert.ok(b % a !== 0, `${b}ms is a whole multiple of ${a}ms`);
+test("lying down, the waiting cards step evenly to the same margin the words keep", () => {
+  for (const { name, window, layout } of named.filter((n) => n.layout.landscape)) {
+    const { strips, front } = layout.cards;
+    const last = strips[strips.length - 1];
+    assert.ok(Math.abs(last.x + last.w - (window.width - layout.words.x)) < 0.01, `${name}: the last card's edge`);
+    assert.ok(Math.abs(strips[0].x - (front.x + front.w)) < 0.01, `${name}: the first waiting card starts at the front one's edge`);
+    assert.equal(new Set(strips.map((strip) => strip.w.toFixed(3))).size, 1, `${name}: the steps differ`);
+  }
+});
+
+test("on the design's own window the front card is 239 by 335 and centred at 427, 188", () => {
+  const { front } = homeLayout({ width: 844, height: 390 }, NONE).cards;
+  const drawn = [front.w, front.h, front.x + front.w / 2, front.y + front.h / 2];
+  [239, 335, 427, 188].forEach((design, i) => assert.ok(Math.abs(drawn[i] - design) <= 1, `${drawn[i]} for ${design}`));
+});
+
+test("a card turned all the way round stands in the last place, and no step of the way jumps", () => {
+  for (const { name, layout } of named) {
+    const { places, arc, w } = layout.cards;
+    const at = (u: number) => cardPose({ places, arc }, u);
+    const { depth: _back, ...home } = at(3);
+    const { depth: _round, ...round } = at(-1);
+    for (const key of Object.keys(home) as (keyof typeof home)[]) assert.ok(Math.abs(home[key] - round[key]) < 1e-6, `${name}: ${key} jumps from ${round[key]} to ${home[key]}`);
+    const STEP = 0.01;
+    for (let u = -1; u < 3; u += STEP) {
+      const [a, b] = [at(u), at(u + STEP)];
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < w * 0.08, `${name}: the card jumps at ${u.toFixed(2)}`);
     }
   }
 });
 
-test("six cards in portrait and four in landscape, spread across the bands", () => {
-  assert.equal(PORTRAIT_CARDS.length, 6);
-  assert.equal(LANDSCAPE_CARDS.length, 4);
-  for (const [name, field] of [
-    ["portrait", PORTRAIT_CARDS],
-    ["landscape", LANDSCAPE_CARDS],
-  ] as [string, FloatingCardSpec[]][]) {
-    const used = new Set(field.map((c) => c.depth));
-    assert.deepEqual([...used].sort(), [...DEPTHS].sort(), `${name} leaves a depth band empty`);
-  }
+test("only the front card is undimmed and unnamed, and each card behind it paints lower", () => {
+  const { places, arc } = homeLayout({ width: 844, height: 390 }, NONE).cards;
+  const poses = [0, 1, 2, 3].map((u) => cardPose({ places, arc }, u));
+  assert.deepEqual([poses[0].dim, poses[0].name, poses[0].waiting], [0, 0, 0]);
+  for (const pose of poses.slice(1)) assert.deepEqual([pose.dim > 0, pose.name, pose.waiting], [true, 1, 1]);
+  assert.deepEqual(poses.map((pose) => -pose.depth), [0, 1, 2, 3]);
 });
 
-test("every card starts mid-flight, and no two from the same pose", () => {
-  for (const card of ALL) {
-    for (const phase of [card.driftPhase, card.tiltPhase]) {
-      assert.ok(phase > 0 && phase < 1, `a phase of ${phase} is not mid-flight`);
+test("the hand turns without end either way, by the nearer way round", () => {
+  for (let turn = -9; turn <= 9; turn++) {
+    assert.equal(placesBehind(frontAt(turn), turn), 0, `turn ${turn}`);
+    for (let index = 0; index < 4; index++) {
+      const by = turnsTo(index, turn);
+      assert.ok(Math.abs(by) <= 2, `turn ${turn} to card ${index} goes ${by}`);
+      assert.equal(frontAt(turn + by), index);
     }
   }
-  for (const field of [PORTRAIT_CARDS, LANDSCAPE_CARDS]) {
-    const poses = field.map((c) => `${c.driftPhase}|${c.tiltPhase}`);
-    assert.equal(new Set(poses).size, field.length, "two cards share a starting pose");
+});
+
+test("a control under the title keeps its distance from the title and from the button below", () => {
+  for (const { name, layout } of named) {
+    const { words, action } = layout;
+    assert.ok(words.under >= 10, `${name}: ${words.under} under the title`);
+    const foot = words.y + words.title * TITLE_LEADING + words.under + TOUCH_TARGET_MIN;
+    assert.ok(action.y - foot >= 11.99, `${name}: ${action.y - foot} above the button`);
   }
 });
 
-test("a parked card rests off upright, and inside its own travel", () => {
-  const angles = PORTRAIT_CARDS.map((c) => restingPose(c).swing);
-  assert.equal(new Set(angles).size, angles.length, "two parked cards rest at the same angle");
-  for (const card of ALL) {
-    const { rise, swing } = restingPose(card);
-    assert.notEqual(swing, 0, "a parked card rests upright, so the field reads as a grid");
-    assert.ok(Math.abs(swing) < 1, "a parked card rests at the far end of its own tilt");
-    assert.ok(rise > 0 && rise < 1, "a parked card rests at the far end of its own rise");
-  }
+test("a name of a longer word is set smaller, and never larger than the design's size", () => {
+  const { name } = homeLayout({ width: 844, height: 390 }, NONE).cards;
+  assert.equal(nameSize(["Bot"], name), name.size);
+  assert.ok(nameSize(["Con", "moltissimi"], name) < name.size);
+});
+
+test("a card keeps the proportions its pictures were drawn at", () => {
+  for (const { name, layout } of named) assert.ok(Math.abs(layout.cards.front.h / layout.cards.front.w - CARD_TALL) < 1e-9, name);
 });

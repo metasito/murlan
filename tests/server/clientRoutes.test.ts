@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 import express from "express";
 import { __testables } from "../../server/app.ts";
 import { CLIENT_ROUTES } from "../../server/http/clientRoutes.ts";
-import { Colors } from "../../lib/tokens.ts";
+import { Menu } from "../../lib/tokens.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const publicDir = path.join(repoRoot, "public");
@@ -102,9 +102,9 @@ test("robots.txt, the manifest and every picture the page names are real files",
   const manifest = await get("/manifest.webmanifest");
   assert.match(manifest.type, /manifest\+json/);
   const { icons, theme_color } = JSON.parse(manifest.body.toString()) as { icons: { src: string; sizes: string }[]; theme_color: string };
-  assert.equal(theme_color, Colors.bg);
+  assert.equal(theme_color, Menu.night);
   const page = (await get("/")).body.toString();
-  assert.ok(page.includes(`<meta name="theme-color" content="${Colors.bg}" />`));
+  assert.ok(page.includes(`<meta name="theme-color" content="${Menu.night}" />`));
 
   const named = [
     ...icons.map(({ src, sizes }) => [src, ...sizes.split("x").map(Number)] as const),

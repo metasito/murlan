@@ -769,7 +769,7 @@ const pileStyles = StyleSheet.create({
     position: "absolute",
     top: -RoundMoment.litRingPt, left: -RoundMoment.litRingPt, right: -RoundMoment.litRingPt, bottom: -RoundMoment.litRingPt,
     zIndex: Layer.felt,
-    backgroundColor: Colors.goldLit,
+    backgroundColor: Colors.accentText,
     ...Shadow.litCard,
   },
   caughtCard: { zIndex: Layer.table },

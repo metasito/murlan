@@ -2,7 +2,7 @@
 // colour arithmetic. Plain .ts so node --test and jest both load it (docs/agents/checks.md,
 // "Node's TypeScript loader").
 import ts from "typescript";
-import { Colors, Garnet, Gradient, LastCard, Scrim } from "../../lib/tokens.ts";
+import { Colors, Gradient, LastCard, Scrim } from "../../lib/tokens.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { minimatch } from "minimatch";
@@ -10,7 +10,7 @@ import { minimatch } from "minimatch";
 export const BODY_MIN = 4.5;
 export const LARGE_MIN = 3.0;
 
-export const PALETTES: Record<string, Record<string, string>> = { Colors, Scrim, Garnet, LastCard };
+export const PALETTES: Record<string, Record<string, string>> = { Colors, Scrim, LastCard };
 
 export function hexToRgb(hex: string): [number, number, number] {
   const h = hex.replace("#", "");

@@ -229,8 +229,9 @@ test("a menu and its dialog are drawn larger on a desktop, and a drag still foll
   await page.setViewportSize(HD);
   await settled(page, SETTLE_CEILING_MS);
   const large = (await play.boundingBox())!;
-  expect(large.height / small.height).toBeCloseTo(HD.height / DESIGNED.height, 1);
-  expect(large.width / small.width).toBeCloseTo(HD.height / DESIGNED.height, 1);
+  // Home's hand is as wide as its window allows, at either size.
+  expect(large.height / small.height).toBeCloseTo(HD.width / DESIGNED.width, 1);
+  expect(large.width / small.width).toBeCloseTo(HD.width / DESIGNED.width, 1);
   const reach = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
   expect(reach, "the enlarged menu reaches past its window").toEqual([HD.width, HD.height]);
 

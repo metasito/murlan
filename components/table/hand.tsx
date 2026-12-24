@@ -1390,12 +1390,12 @@ const handStyles = StyleSheet.create({
   receivedEdge: {
     ...StyleSheet.absoluteFill,
     borderWidth: RECEIVED_EDGE_W,
-    borderColor: Colors.goldLit,
+    borderColor: Colors.accentText,
   },
   giveableHalo: {
     position: "absolute",
     top: -2, left: -2, right: -2, bottom: -2,
     zIndex: GIVEABLE_HALO_Z,
-    backgroundColor: Colors.gold,
+    backgroundColor: Colors.action,
   },
 });

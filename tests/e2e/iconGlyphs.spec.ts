@@ -11,7 +11,7 @@
 // static check passed, because nothing ever pressed play. A screen visited
 // once, at rest, proves nothing about an icon that only exists after a tap.
 import { test, expect } from "./fixtures";
-import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { openApp, openWay, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
 import { assertAllGlyphsRender } from "./helpers/glyphCoverage";
@@ -25,9 +25,8 @@ test("menu screens render every icon glyph, across the states reachable with no 
   test.setTimeout(60_000);
 
   await openApp(page, baseURL!);
-  await assertAllGlyphsRender(page, "home", 9);
-
-  await page.getByRole("button", { name: "Gioca contro i bot" }).click();
+  // Home draws its own marks as paths, so it has no icon font to check.
+  await openWay(page, copy["lobby.titleVsBot"]);
   // Four players is what reveals the game-mode row (app/lobby.tsx) — both its
   // options render at once, so both the "person" and "people" mode icons and
   // all four avatar icons are already on screen with no further click. #904
@@ -81,7 +80,7 @@ test("online screens render every icon glyph, across the states reachable once s
   await assertAllGlyphsRender(page, "online lobby — room creator", 5);
   await page.goBack();
 
-  await page.getByRole("button", { name: "Gioca online" }).click();
+  await openWay(page, copy["quickmatch.title"]);
   await page.waitForLoadState("networkidle");
   // All four MODES render at once (mode.icon), but the "selected mode" chip
   // (selectedMode.icon) only exists after a card is tapped.

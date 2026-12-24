@@ -6,7 +6,7 @@
 import type { ExchangeHold } from "./game/sharedGameFlow.ts";
 import type { MatchRating } from "./game/scorePill.ts";
 import type { AwaySummary } from "../shared/protocol.ts";
-import { E2E_AWAY_SUMMARY_KEY, E2E_MATCH_RATING_KEY, E2E_REAL_EXCHANGE_KEY, E2E_SUSPEND_BOT_KEY } from "./storageKeys.ts";
+import { E2E_AWAY_SUMMARY_KEY, E2E_MATCH_RATING_KEY, E2E_OPENING_KEY, E2E_REAL_EXCHANGE_KEY, E2E_SUSPEND_BOT_KEY } from "./storageKeys.ts";
 
 export const E2E_FAST = process.env.EXPO_PUBLIC_E2E_FAST === "1";
 
@@ -51,6 +51,8 @@ export const e2e = {
   matchRating: storedJson<MatchRating>(E2E_MATCH_RATING_KEY),
   /** What the offline table raises as it opens, as a seat reclaimed from a bot online hears it: no offline seat is reclaimed. */
   awaySummary: storedJson<AwaySummary>(E2E_AWAY_SUMMARY_KEY),
+  /** The opening plays only for the spec that asks: it takes the first tap, and every other spec's is meant for home. */
+  opening: storedFlag(E2E_OPENING_KEY),
 };
 
 /**

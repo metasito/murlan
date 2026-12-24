@@ -5,10 +5,11 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { MatchBoardButtons, MatchWinnerBox, matchWinnerSpoken, type MatchWinner } from '@/components/table/matchBoard';
-import { PressedFace } from '@/lib/theme';
+import { Colors, PressedFace } from '@/lib/theme';
 import { t } from '@/lib/i18n';
 
 const HIDDEN = { includeHiddenElements: true };
+const faceFill = () => StyleSheet.flatten(screen.getAllByTestId('board-key-face', HIDDEN).at(-1)!.props.style).backgroundColor;
 const lost = (place: number, of: number): MatchWinner => ({ name: 'Luan', mine: false, draw: false, total: 21, finish: { place, of } });
 
 describe('the match board, lost', () => {
@@ -80,7 +81,7 @@ describe('the match board, once the viewer has voted for the rematch', () => {
     await render(<MatchBoardButtons actions={again(voted)} unit={1} live />);
     expect(screen.getByTestId('board-vote-check', HIDDEN)).toBeTruthy();
     expect(screen.getByTestId('btn-rivincita', HIDDEN).props.accessibilityState).toMatchObject({ selected: true, disabled: false });
-    expect(screen.queryByTestId('board-key-fill', HIDDEN)).toBeNull();
+    expect(faceFill()).not.toBe(Colors.action);
     expect(screen.getByText(t('roundOverOverlay.nextRoundWaiting', { count: 1, total: 2 }), HIDDEN)).toBeTruthy();
   });
 
@@ -96,7 +97,7 @@ describe('the match board, once the viewer has voted for the rematch', () => {
   it('keeps the fill and no check before the vote', async () => {
     await render(<MatchBoardButtons actions={again({ ...voted, voted: false, votes: 0 })} unit={1} live />);
     expect(screen.queryByTestId('board-vote-check', HIDDEN)).toBeNull();
-    expect(screen.getByTestId('board-key-fill', HIDDEN)).toBeTruthy();
+    expect(faceFill()).toBe(Colors.action);
     expect(screen.getByTestId('btn-rivincita', HIDDEN).props.accessibilityHint).toBeUndefined();
   });
 });

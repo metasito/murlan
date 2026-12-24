@@ -95,11 +95,11 @@ describe('the hand row arranges only a hand it draws whole', () => {
 
 describe('the card the exchange handed over', () => {
   const hidden = { includeHiddenElements: true };
-  it('is edged in goldLit on that card alone, until the first own play', async () => {
+  it('is edged in gold on that card alone, until the first own play', async () => {
     const r = await render(view({ shown: ANNOUNCED, stages: stages('landed') }));
     const edges = screen.getAllByTestId('hand-received-edge', hidden);
     expect(edges).toHaveLength(1);
-    expect(StyleSheet.flatten(edges[0].props.style)).toMatchObject({ borderColor: Colors.goldLit });
+    expect(StyleSheet.flatten(edges[0].props.style)).toMatchObject({ borderColor: Colors.accentText });
     expect(within(screen.getByTestId(`hand-card-${RECEIVED.id}`, hidden)).getByTestId('hand-received-edge', hidden)).toBeTruthy();
 
     await r.rerender(view({ shown: null, stages: stages('landed') }, jest.fn(), { seq: 1, ownPlay: false }));

@@ -10,7 +10,7 @@
 // player's interrupted match does. Every save a spec seeds is built here and
 // encoded by `encodeOfflineSave`, so a change to the stored shape fails `tsc` in
 // this one file rather than in a hand-written copy per spec.
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { openApp } from "./navigation.ts";
 import { stepUntil, takeOver } from "./virtualClock.ts";
 import {
@@ -272,8 +272,12 @@ export async function resumeSaved(page: Page, baseURL: string, save: OfflineSave
   // home screen is still mounting. #152 is the record of it: every failure has
   // been a click on this screen, before this helper existed and after.
   const resume = page.getByRole("button", { name: "Riprendi partita" });
-  await resume.waitFor({ state: "visible", timeout: 60_000 });
-  await resume.click();
+  // An online table held for the player comes first, and the saved match is then one card away.
+  const bots = page.locator('[data-testid="home-mode-tile"] >> visible=true').and(page.getByRole("button", { name: "Gioca contro i bot" }));
+  await expect(async () => {
+    if (!(await resume.isVisible())) await bots.click({ timeout: 2_000 });
+    await resume.click({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
   await page.locator('[data-testid="game-table"]').waitFor({ timeout: 30_000 });
 }
 

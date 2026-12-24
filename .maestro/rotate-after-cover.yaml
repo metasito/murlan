@@ -22,6 +22,8 @@ appId: "${MAESTRO_APP_ID}"
           timeout: 30000
 - assertVisible: "Gioca contro i bot"
 - tapOn: "Gioca contro i bot"
+- tapOn:
+    id: "home-hero"
 - assertVisible: "Smazzata singola.*"
 - tapOn: "Smazzata singola.*"
 - assertVisible: "Inizia partita"

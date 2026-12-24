@@ -14,7 +14,7 @@ import { sq } from "../../locales/sq";
 import { LOCALE_KEY } from "../../lib/storageKeys";
 
 const PORTRAIT = { width: 390, height: 844 };
-// Narrower than the phones the other home specs use: the brand column most
+// Narrower than the phones the other home specs use: the row of links most
 // at risk of crowding "Friends"/"Ranking" is the one with the least room.
 const LANDSCAPE_TIGHT = { width: 667, height: 375 };
 
@@ -28,7 +28,7 @@ async function setLocale(page: Page, key: string): Promise<void> {
   await page.evaluate(([k, l]) => window.localStorage.setItem(k, l), [LOCALE_KEY, key] as const);
   await page.reload();
   await page
-    .locator('[data-testid="home-account-pair"]:visible')
+    .locator('[data-testid="home-friends"]:visible')
     .waitFor({ state: "visible" });
 }
 
@@ -46,14 +46,14 @@ async function lineCount(page: Page, text: string): Promise<number> {
   });
 }
 
-test("the portrait composition never carries a landscape-only pair", async ({ page, baseURL }) => {
+test("the portrait composition never carries the landscape one's profile link", async ({ page, baseURL }) => {
   await page.setViewportSize(PORTRAIT);
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("orient"));
 
-  await expect(page.locator('[data-testid="home-account-pair"]')).toHaveCount(0);
   await expect(page.locator('[data-testid="home-account-avatar"]')).toHaveCount(0);
-  await expect(page.locator('[data-testid="home-people-pair"]:visible')).toHaveCount(1);
+  await expect(page.locator('[data-testid="home-account-profile"]:visible')).toHaveCount(1);
+  await expect(page.locator('[data-testid="home-friends"]:visible')).toHaveCount(1);
 });
 
 test("Friends and Ranking read as one word each, in every locale, at a tight landscape width", async ({

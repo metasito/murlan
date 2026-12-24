@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
     <meta name="description" content="The Albanian card game. Play offline against bots or online with friends." />
-    <meta name="theme-color" content="#031008" />
+    <meta name="theme-color" content="#070B24" />
+    <link rel="preload" as="image" href="/logo.webp" fetchpriority="low" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:title" content="%WEB_TITLE%" />
@@ -62,8 +63,8 @@
         document.fonts.load('1em "' + family + '"');
       });
     </script>
-    <!-- What a slow phone sees while the bundle loads: the home screen's backdrop
-         (app/index.tsx) and its logo, in markup and CSS alone. It is a sibling of
+    <!-- What a slow phone sees while the bundle loads: the opening's first
+         moment (components/Opening.tsx), in markup and CSS alone. It is a sibling of
          #root, so React never hydrates over it, and the last rules below hide it
          once React has drawn a screen: the first commit is one empty wrapper, while
          the stored language is read. A browser without :has() hides it at that
@@ -73,27 +74,30 @@
       #first-paint {
         position: fixed;
         inset: 0;
-        background: linear-gradient(180deg, #031008 0%, #0A1F18 50%, #082B1A 100%);
+        background: #070B24;
+        --vh: 1vh;
+        --u: min(calc(82vw / 2093), calc(60 * var(--vh) / 1363));
       }
-      #first-paint img {
-        position: absolute;
-        left: 50%;
-        top: calc(50% - 235px);
-        width: min(330px, calc(100vw - 64px));
-        height: auto;
-        transform: translateX(-50%);
-      }
-      @media (orientation: landscape) {
-        #first-paint img {
-          left: 19%;
-          top: calc(41% - 3px);
-          width: 200px;
-          transform: translate(-50%, -50%);
+      @supports (height: 1dvh) {
+        #first-paint {
+          --vh: 1dvh;
         }
       }
-      @media (orientation: landscape) and (min-width: 961px) {
+      /* The word's place is `wordBox`'s (components/openingPlace.ts), and
+         tests/e2e/firstPaint.spec.ts holds the two together. */
+      #first-paint img {
+        position: absolute;
+        left: calc(50vw - 876 * var(--u));
+        top: calc(48 * var(--vh) - 463 * var(--u));
+        width: calc(1752 * var(--u));
+        height: calc(926 * var(--u));
+      }
+      @media (orientation: landscape) {
+        #first-paint {
+          --u: min(calc(57vw / 2093), calc(76 * var(--vh) / 1363));
+        }
         #first-paint img {
-          left: calc(50% - 297.6px);
+          top: calc(55.5 * var(--vh) - 463 * var(--u));
         }
       }
       noscript {
@@ -103,7 +107,7 @@
         right: 16px;
         bottom: 24px;
         text-align: center;
-        color: #C9A84C;
+        color: #FFD21E;
       }
       #root:not(:empty) ~ #first-paint {
         display: none;
@@ -123,6 +127,6 @@
     </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
-    <div id="first-paint" aria-hidden="true"><img src="/logo.webp" alt="" width="900" height="507" /></div>
+    <div id="first-paint" aria-hidden="true"><img src="/word.webp" alt="" width="1000" height="529" /></div>
   </body>
 </html>

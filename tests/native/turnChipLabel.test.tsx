@@ -13,7 +13,7 @@ import { TurnChip } from '@/components/table/notices/hud';
 import { bootFeedback, ctxAt, effects, haptics, soundOf } from './helpers/feedback';
 import { CLOCK_RUNNING_OUT_SECONDS } from '@/components/turnTimerUi';
 import { tn } from '@/lib/i18n';
-import { TableLook } from '@/lib/theme';
+import { Colors } from '@/lib/theme';
 
 const CLOCK_SECONDS = 30;
 /** What `gameTable.a11yYourTurn` and `gameShared.yourTurn` are to this chip. */
@@ -107,7 +107,7 @@ describe('the turn chip', () => {
     [true, true],
     [false, false],
   ])('turns red at CLOCK_RUNNING_OUT_SECONDS left when lit (%s), with the sound', async (lit, red) => {
-    const isRed = () => StyleSheet.flatten(screen.getByTestId('notice-turn', { includeHiddenElements: true }).props.style).backgroundColor === TableLook.alarm;
+    const isRed = () => StyleSheet.flatten(screen.getByTestId('notice-turn', { includeHiddenElements: true }).props.style).backgroundColor === Colors.danger;
     const r = await render(chip(true, lit));
     for (let i = 0; i < CLOCK_SECONDS - CLOCK_RUNNING_OUT_SECONDS - 1; i++) {
       await act(async () => {

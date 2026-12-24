@@ -45,6 +45,8 @@ import { modalSurface } from "./modalSurface";
 interface Props {
   visible: boolean;
   onClose: () => void;
+  /** Given, a row leads to how the game is played: home's, which has no other way there. */
+  onRules?: () => void;
 }
 
 /** Room for a couple of sentences without the send button leaving the screen. */
@@ -74,6 +76,7 @@ function ActionRow({
   icon,
   label,
   hint,
+  testID,
   onPress,
   leaves = false,
   busy = false,
@@ -81,7 +84,8 @@ function ActionRow({
 }: {
   icon: React.ComponentProps<typeof Ionicons>["name"];
   label: string;
-  hint: string;
+  hint?: string;
+  testID?: string;
   onPress: () => void;
   /** Opens outside the app, so the trailing glyph says so. */
   leaves?: boolean;
@@ -91,6 +95,7 @@ function ActionRow({
   const a11yHint = useA11yHint(hint);
   return (
     <Pressable
+      testID={testID}
       onPress={onPress}
       disabled={busy}
       accessibilityLabel={label}
@@ -119,7 +124,7 @@ const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
 };
 
 
-export function SettingsModal({ visible, onClose }: Props) {
+export function SettingsModal({ visible, onClose, onRules }: Props) {
   const {
     soundVolume,
     musicVolume,
@@ -369,6 +374,7 @@ export function SettingsModal({ visible, onClose }: Props) {
             </Group>
 
             <Group>
+              {onRules ? <ActionRow testID="home-how-to-play" icon="book-outline" label={t("home.howToPlay")} onPress={onRules} /> : null}
               {/* Opened in place rather than in a Modal of its own: this screen
                   is already a Modal, and a second one over it is unreliable on
                   iOS. One tap either way. */}

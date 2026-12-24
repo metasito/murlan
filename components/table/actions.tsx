@@ -27,7 +27,7 @@ const SIDE_SHADE = { y: 5, blur: 9 };
 /** `off` is a key whose tap is answered with a refusal. */
 const LOOKS = {
   gold: { face: TableLook.gold, side: TableLook.goldSide },
-  red: { face: TableLook.alarm, side: TableLook.redSide },
+  red: { face: Colors.danger, side: TableLook.redSide },
   off: { face: TableLook.off.face, side: TableLook.off.side },
 } as const;
 

@@ -1,9 +1,9 @@
 /**
  * What the home screen offers, given what the player has.
  *
- * Here rather than inline in the screen because "exactly one hero, and the
- * hero is never also a tile" is a rule about a set, and a screen that derives
- * it in JSX can only be checked by looking at it.
+ * Here rather than inline in the screen because "one card in front, the other three waiting, and one
+ * thing the button does" is a rule about a set, and a screen that derives it in JSX can only be
+ * checked by looking at it.
  */
 export type HomeAction =
   | "returnToTable"
@@ -13,57 +13,60 @@ export type HomeAction =
   | "online"
   | "passAndPlay";
 
-/** The four ways to play, in the order they are offered. */
-const WAYS_TO_PLAY: HomeAction[] = ["offline", "friends", "online", "passAndPlay"];
+export type HomeMode = Extract<HomeAction, "online" | "friends" | "offline" | "passAndPlay">;
 
-export interface HomeTile {
-  action: HomeAction;
-  /** Offered, but behind an account — it renders with a lock and routes to sign-in. */
+/** The four ways to play, in the order they are offered. */
+export const WAYS_TO_PLAY: readonly HomeMode[] = ["online", "friends", "offline", "passAndPlay"];
+
+export interface HomeCard {
+  mode: HomeMode;
+  /** Offered, but behind an account: its button leads to sign-in. */
   locked: boolean;
-  /** Needs the network and the device has none: it shows why and does nothing. */
+  /** Needs the network and the device has none: it says so and cannot be brought to the front. */
   unreachable: boolean;
 }
 
 export interface HomeMenu {
-  hero: HomeAction;
-  /** The hero leads to signing in rather than to play, and says so. */
-  heroNeedsAccount: boolean;
-  tiles: HomeTile[];
+  /** The card in front. */
+  front: HomeMode;
+  /** What the one button does. */
+  action: HomeAction;
+  /** The button leads to signing in rather than to play, and says so. */
+  actionNeedsAccount: boolean;
+  /** The button resumes a saved match, so starting another is offered beside it. */
+  offersNewMatch: boolean;
+  /** Every way to play, in `WAYS_TO_PLAY`'s order, the front one among them. */
+  cards: HomeCard[];
 }
 
 /** The two ways to play that are nothing without an account. */
-const NEEDS_ACCOUNT: HomeAction[] = ["friends", "online"];
+const NEEDS_ACCOUNT: readonly HomeMode[] = ["friends", "online"];
 
 export function homeMenu(has: {
   savedGame: boolean;
   account: boolean;
   activeRoom?: boolean;
   offline?: boolean;
+  /** The card the player brought to the front, until then none. */
+  chosen?: HomeMode | null;
 }): HomeMenu {
-  // A save is the offline game, so it is resumable with no account at all.
-  // Without one the hero is `online` itself, which is why the tile list below
-  // is a filter and not a subtraction of some separate hero action: promoting
-  // a way to play must take it out of the grid, or it is offered twice.
-  // A table still holding a seat outranks both: it is the only one of the
-  // three where waiting does anything to the other players.
-  const hero: HomeAction = has.activeRoom
-    ? "returnToTable"
-    : has.savedGame
-      ? "resume"
-      : has.offline
-        ? "offline"
-        : "online";
+  // The way back to a held table stays open with no network, as it is the table that reconnects.
+  const cards = WAYS_TO_PLAY.map((mode) => ({
+    mode,
+    locked: !has.account && NEEDS_ACCOUNT.includes(mode),
+    unreachable: !!has.offline && NEEDS_ACCOUNT.includes(mode) && !(mode === "online" && has.activeRoom),
+  }));
+  // A table still holding a seat outranks a save: it is the only one of the two where waiting does
+  // anything to the other players.
+  const first: HomeMode = has.activeRoom ? "online" : has.savedGame || has.offline ? "offline" : "online";
+  const front = cards.find((card) => card.mode === has.chosen && !card.unreachable)?.mode ?? first;
+  const action: HomeAction =
+    front === "online" && has.activeRoom ? "returnToTable" : front === "offline" && has.savedGame ? "resume" : front;
   return {
-    hero,
-    heroNeedsAccount: hero === "online" && !has.account,
-    // `resume` is offered nowhere else, so promoting anything over it has to
-    // put it back in the grid rather than drop it.
-    tiles: [...(has.savedGame ? (["resume"] as HomeAction[]) : []), ...WAYS_TO_PLAY]
-      .filter((a) => a !== hero)
-      .map((action) => ({
-        action,
-        locked: !has.account && NEEDS_ACCOUNT.includes(action),
-        unreachable: !!has.offline && NEEDS_ACCOUNT.includes(action),
-      })),
+    front,
+    action,
+    actionNeedsAccount: action === front && cards.some((card) => card.mode === front && card.locked),
+    offersNewMatch: action === "resume",
+    cards,
   };
 }

@@ -249,7 +249,7 @@ describe('the transport on a narrow dock', () => {
     expect(view.queryByLabelText(t('replay.restartA11yLabel'))).toBeNull();
     expect(view.queryByLabelText(t('replay.jumpA11yLabel'))).toBeNull();
     expect(view.queryByLabelText(t('replay.prevA11yLabel'))).not.toBeNull();
-    expect(StyleSheet.flatten(view.getByTestId('transport').props.style).paddingHorizontal).toBe(Spacing.md);
+    expect(StyleSheet.flatten(view.getByTestId('transport').props.style).paddingHorizontal).toBe(Spacing.sm);
   });
 });
 

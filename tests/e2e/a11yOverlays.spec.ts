@@ -10,7 +10,7 @@
 // other question no renderer can answer: it needs real font metrics.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
+import { openApp, openWay, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
 import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
 import { atRest } from "./helpers/settle";
@@ -266,7 +266,7 @@ test("every menu dialog has a name, takes focus onto something a reader can see,
     ["/profile", copy["profile.changePasswordModalTitle"], () => press(copy["profile.changePasswordAction"])],
     ["/leaderboard", "Ana", () => press(copy["playerMenu.openA11yLabel"].replace("{{username}}", "Ana"))],
     ["/", copy["onlineLobby.joinModalTitle"], async () => {
-      await press(copy["onlineLobby.title"]);
+      await openWay(page, copy["onlineLobby.title"]);
       await press("Inserisci codice stanza");
     }],
   ];

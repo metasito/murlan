@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { Colors, Garnet, Gradient } from "../../lib/tokens.ts";
+import { Colors, Gradient, LastCard } from "../../lib/tokens.ts";
 import { sourceArrays } from "../helpers/contrastColours.ts";
 
 function arraysIn(files: Record<string, string>): (name: string) => string[] {
@@ -23,9 +23,9 @@ function arraysIn(files: Record<string, string>): (name: string) => string[] {
 
 test("a stop is a token, a literal or a spread gradient, whatever follows it on the line", () => {
   const stops = arraysIn({
-    "components/a.tsx": 'const PRESSED = [Colors.gold, "#6B5220", ...Gradient.playButton, Garnet.base] as const; // [not a stop]\n',
+    "components/a.tsx": 'const PRESSED = [Colors.gold, "#6B5220", ...Gradient.menuButton, LastCard.fill] as const; // [not a stop]\n',
   });
-  assert.deepEqual(stops("PRESSED"), [Colors.gold, "#6B5220", ...Gradient.playButton, Garnet.base]);
+  assert.deepEqual(stops("PRESSED"), [Colors.gold, "#6B5220", ...Gradient.menuButton, LastCard.fill]);
 });
 
 test("a stop it cannot resolve is refused, not dropped", () => {

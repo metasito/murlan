@@ -15,7 +15,7 @@
 
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
-import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { openApp, openWay, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
@@ -53,7 +53,7 @@ const SCREENS: Screen[] = [
     name: "/lobby",
     pinned: "Inizia partita",
     open: async (page) => {
-      await page.getByRole("button", { name: "Gioca contro i bot" }).click();
+      await openWay(page, "Gioca contro i bot");
       await page.getByRole("button", { name: "Inizia partita" }).waitFor();
     },
   },

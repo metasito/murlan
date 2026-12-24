@@ -83,12 +83,12 @@ import {
 const OPEN_EASING = Easing.out(Easing.back(1.70158));
 const CLOSE_EASING = Easing.out(Easing.cubic);
 const SHADOW = withAlpha(Colors.shadow, PILL_SHADOW.alpha);
-const GLOW = withAlpha(Colors.goldLit, 0.55);
+const GLOW = withAlpha(Colors.accentText, 0.55);
 const GLOW_BLUR = 18;
 const GAIN_FROM_SCALE = 0.5;
 /** No window's centre line: the open panel has seen its window change. */
 const MOVED = -1;
-const DISC_GLOW = withAlpha(Colors.goldLit, 0.6);
+const DISC_GLOW = withAlpha(Colors.accentText, 0.6);
 
 // The mockup's px, multiplied by `anchor.unit`.
 const PX = {
@@ -331,7 +331,7 @@ export function ScorePill({
               {!boarding && <Chevron up unit={u} />}
             </View>
             <Animated.View testID="score-pill-rule" style={[styles.headRule, { bottom: -PX.headRule.open * u }, ruleStyle]}>
-              <LinearGradient colors={[Colors.goldBorder, Colors.goldGhost]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+              <LinearGradient colors={[Colors.edge, Colors.edgeFaint]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
             </Animated.View>
           </Animated.View>
           {standings.rows.map((row, pos) => (
@@ -461,7 +461,7 @@ function StandingRowView({
       <View style={[styles.bar, { width: PX.bar * u, height: PX.barH * u, borderRadius: (PX.barH * u) / 2 }]}>
         <Animated.View style={[styles.barFill, { borderRadius: (PX.barH * u) / 2 }, fillStyle]}>
           <LinearGradient
-            colors={[Colors.goldDark, Colors.gold]}
+            colors={[Colors.actionSide, Colors.action]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={StyleSheet.absoluteFill}
@@ -522,21 +522,21 @@ const styles = StyleSheet.create({
   headRule: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth },
   row: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center" },
   rowClipped: { overflow: "hidden" },
-  rowMine: { backgroundColor: Colors.goldMuted },
-  rowMineBar: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: Colors.gold },
+  rowMine: { backgroundColor: Colors.fillStrong },
+  rowMineBar: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: Colors.action },
   place: { fontFamily: Font.tableBold, color: Colors.textSecondary, textAlign: "center", fontVariant: ["tabular-nums"] },
-  placeWon: { color: Colors.goldLit },
-  disc: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: Colors.goldBorder },
-  discWon: { borderColor: Colors.goldLit },
+  placeWon: { color: Colors.accentText },
+  disc: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: Colors.edge },
+  discWon: { borderColor: Colors.accentText },
   actions: { position: "absolute", left: 0, top: 0 },
   discText: { fontFamily: Font.tableBold, color: Colors.text },
   name: { flex: 1, fontFamily: Font.tableSmall, color: Colors.textSecondary },
-  nameMine: { color: Colors.goldLit },
+  nameMine: { color: Colors.accentText },
   bar: { backgroundColor: Colors.track, overflow: "hidden" },
   barFill: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, overflow: "hidden" },
-  glow: { borderWidth: 1, borderColor: Colors.goldLit },
-  tick: { position: "absolute", right: -1, width: 1, backgroundColor: Colors.goldStrong },
-  gain: { fontFamily: Font.tableBold, color: Colors.goldLit, textAlign: "right", fontVariant: ["tabular-nums"] },
+  glow: { borderWidth: 1, borderColor: Colors.accentText },
+  tick: { position: "absolute", right: -1, width: 1, backgroundColor: Colors.edgeStrong },
+  gain: { fontFamily: Font.tableBold, color: Colors.accentText, textAlign: "right", fontVariant: ["tabular-nums"] },
   gainNone: { color: Colors.textSecondary },
   rowTotal: { fontFamily: Font.tableBold, color: Colors.text, textAlign: "right", fontVariant: ["tabular-nums"] },
 });

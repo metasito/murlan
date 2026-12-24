@@ -293,6 +293,12 @@ export const sq: Record<keyof typeof en, string> = {
   "home.lockedFriends": "Hyr për të luajtur me miq",
   "home.inviteWaiting": "{{name}} po pret",
   "home.inviteJoin": "Bashkohu",
+  "home.modeOnlineLine": "Lojtarë të vërtetë, pikë dhe renditje.",
+  "home.modeFriends": "Me miq",
+  "home.modeFriendsLine": "Hap një tavolinë dhe fto kë të duash.",
+  "home.modeBots": "Bot-ë",
+  "home.modeBotsLine": "Ushtrohu me qetësi, edhe pa internet.",
+  "home.modePassAndPlayLine": "Një telefon për të gjithë.",
 
   // ---------------------------------------------------------- notFound.*
   "notFound.screenTitle": "Faqja nuk u gjet",

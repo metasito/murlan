@@ -279,7 +279,7 @@ export default function AuthScreen() {
   );
 }
 
-const WORDMARK_W = 200;
+const WORDMARK_W = 173;
 const CONTENT_MAX_W = 440;
 const WIDE_MAX_W = 860;
 const CAPTION_LINE_H = 17;

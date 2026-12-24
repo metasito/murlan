@@ -13,7 +13,7 @@ import path from "node:path";
 import { describe, jest, test } from "@jest/globals";
 import { minimatch } from "minimatch";
 import { Platform, StyleSheet } from "react-native";
-import { CardFaceGradient, Colors, FeltGradients, Gradient, TableLook } from "../../lib/tokens.ts";
+import { CardFaceGradient, Colors, FeltGradients, TableLook } from "../../lib/tokens.ts";
 import { FOUR_COLOUR_SUIT_COLORS, SUIT_COLORS } from "../../components/CardView";
 import { contrastRatio } from "../../lib/contrast.ts";
 import { NOTICE_FACES } from "../../components/table/noticeModel.ts";
@@ -492,7 +492,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/ReactionLayer.tsx:styles.phraseWords": { plate: "styles.phrase" },
   "components/ReactionLayer.tsx:styles.phraseBtnText": { plate: ["styles.panel", "styles.phraseBtn", "styles.emojiBtnPressed"] },
   "components/table/actions.tsx:styles.goldLabel": { gradient: [TableLook.gold, TableLook.gold] },
-  "components/table/actions.tsx:styles.redLabel": { gradient: [TableLook.alarm, TableLook.alarm] },
+  "components/table/actions.tsx:styles.redLabel": { gradient: [Colors.danger, Colors.danger] },
   "components/table/actions.tsx:styles.offLabel": { gradient: OFF_KEY },
   "components/table/actions.tsx:styles.sub": { gradient: [TableLook.gold, TableLook.gold] },
   "components/table/scorePill.tsx:styles.title": SCORE_PILL,
@@ -501,7 +501,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/seats.tsx:seatStyles.countTextLast": { plate: "seatStyles.countLast" },
   "components/table/scorePill.tsx:styles.total": SCORE_PILL,
   "components/table/scorePill.tsx:styles.of": SCORE_PILL,
-  "components/table/scorePill.tsx:styles.badgeText": { gradient: Gradient.playButton },
+  "components/table/scorePill.tsx:styles.badgeText": { gradient: [TableLook.ivory, TableLook.ivory] },
   "components/table/scorePill.tsx:styles.head": SCORE_PILL,
   "components/table/scorePill.tsx:styles.sub": SCORE_PILL,
   "components/table/scorePill.tsx:styles.place": SCORE_ROW,
@@ -520,7 +520,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/matchBoard.tsx:styles.ratingGain": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.ratingLoss": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.btnText": { plate: "styles.btn" },
-  "components/table/matchBoard.tsx:styles.btnTextPrimary": { gradient: Gradient.playButton },
+  "components/table/matchBoard.tsx:styles.btnTextPrimary": { gradient: [Colors.action, Colors.action] },
   "components/table/matchBoard.tsx:styles.btnTextVoted": { plate: "styles.btn" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.title": { plate: "portraitOverlayStyles.overlay" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.sub": { plate: "portraitOverlayStyles.overlay" },

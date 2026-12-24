@@ -403,7 +403,7 @@ export function NoticeDisc({ children, initial }: { children?: ReactNode; initia
       style={[
         styles.disc,
         { width: part.disc, height: part.disc, borderRadius: part.disc / 2 },
-        makeShadow(Colors.goldLit, 0, 0, 0.3, mockupPx(DISC_GLOW, scale), 0),
+        makeShadow(Colors.accentText, 0, 0, 0.3, mockupPx(DISC_GLOW, scale), 0),
       ]}
     >
       <TableText style={[NOTICE_FACES[run.face], { color: paint.ink, fontSize: part.discFont }]}>
@@ -465,7 +465,7 @@ export function NoticeKey({ testID, children }: { testID?: string; children: Rea
         run.upper && styles.keyCase,
         {
           color: Colors.badgeInk,
-          backgroundColor: Colors.gold,
+          backgroundColor: Colors.action,
           fontSize: box.fontSize,
           lineHeight: box.lineHeight,
           letterSpacing: mockupPx(NOTICE_KEY.tracking, scale),
@@ -535,12 +535,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: Colors.goldLitDisc,
+    borderColor: Colors.accentText,
   },
   text: {
     ...NOTICE_FACES.regular,
     flexShrink: 1,
   },
   strong: { fontVariant: ["tabular-nums"] },
-  badge: { backgroundColor: Colors.gold },
+  badge: { backgroundColor: Colors.action },
 });

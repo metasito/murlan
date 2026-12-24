@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     padding: PHONE.bezel,
     borderRadius: Radius.lg,
     borderWidth: 2,
-    borderColor: Colors.gold,
+    borderColor: Colors.action,
     backgroundColor: Colors.bg,
   },
   felt: { flex: 1, borderRadius: Radius.md, overflow: "hidden", alignItems: "center", justifyContent: "center" },

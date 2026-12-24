@@ -1,0 +1,362 @@
+import React, { useEffect, useRef } from "react";
+import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { GestureDetector, usePanGesture, useTapGesture } from "react-native-gesture-handler";
+import Animated, { useAnimatedStyle, useDerivedValue, withSpring, type SharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import { CARD_TALL, cardPose, frontAt, nameSize, placesBehind, turnsTo, undealt, type Box, type CardField } from "@/components/homeCardField";
+import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
+import { a11yHidden, a11yState } from "@/lib/a11y";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { uiFeedback } from "@/lib/device/feedback";
+import { useZoom } from "@/lib/device/orientation";
+import { useOwnedValue } from "@/lib/motion";
+import { Colors, Font, Layer, Menu, Motion, withAlpha } from "@/lib/theme";
+
+type Picture = () => ImageSourcePropType;
+
+/** A picture of the thing a card stands for, and where it sits: all in card widths, from the card's top left corner. */
+interface HomeObject {
+  picture: Picture;
+  box: readonly [x: number, y: number, w: number, h: number];
+}
+
+interface HomeCardArt {
+  front: Picture;
+  waiting: Picture;
+  object: HomeObject;
+  /** The same thing cut short, for a waiting card that has no room for all of it. */
+  short?: HomeObject;
+  /** The object's size on the front card, and the share of its own panel it fills on a waiting one. */
+  size: number;
+  fits: number;
+}
+
+const ART: Record<HomeMode, HomeCardArt> = {
+  online: {
+    front: () => require("../assets/images/home/front_online.webp") as number,
+    waiting: () => require("../assets/images/home/wait_online.webp") as number,
+    object: { picture: () => require("../assets/images/home/object_online.webp") as number, box: [-0.0114, 0.1743, 1.0343, 0.95] },
+    size: 0.82,
+    fits: 0.93,
+  },
+  friends: {
+    front: () => require("../assets/images/home/front_friends.webp") as number,
+    waiting: () => require("../assets/images/home/wait_friends.webp") as number,
+    object: { picture: () => require("../assets/images/home/object_friends.webp") as number, box: [-0.0986, 0.02, 1.1971, 1.2971] },
+    size: 0.69,
+    fits: 0.95,
+  },
+  offline: {
+    front: () => require("../assets/images/home/front_bots.webp") as number,
+    waiting: () => require("../assets/images/home/wait_bots.webp") as number,
+    object: { picture: () => require("../assets/images/home/object_bots.webp") as number, box: [-0.0843, -0.1071, 1.1829, 1.6214] },
+    short: { picture: () => require("../assets/images/home/object_bots_head.webp") as number, box: [-0.0843, -0.1071, 1.1829, 1.3171] },
+    size: 0.725,
+    fits: 1.06,
+  },
+  passAndPlay: {
+    front: () => require("../assets/images/home/front_passAndPlay.webp") as number,
+    waiting: () => require("../assets/images/home/wait_passAndPlay.webp") as number,
+    object: { picture: () => require("../assets/images/home/object_passAndPlay.webp") as number, box: [0.0243, 0.1314, 0.9286, 1.0914] },
+    size: 0.82,
+    fits: 0.86,
+  },
+};
+
+const SHADOW = () => require("../assets/images/home/shadow.webp") as number;
+
+/** The pictures' own margins and corners, in card widths. */
+const FACE = { x: -0.04, y: -0.04, w: 1.08, h: 1.48 };
+const SHADE = { x: -0.212, y: -0.2268, w: 1.484, h: 1.9936 };
+const CORNER = 0.092;
+const WINDOW = 0.045;
+const WINDOW_CORNER = 0.052;
+const PANEL = { inset: 0.16, w: 0.34, corner: 0.055 };
+const DEPTH_STEP = 20;
+const PERSPECTIVE = 7;
+const NAME_SHADE_TOP = "38%";
+const NAME_SHADE_FOOT = "70%";
+const NAME_LEADING = 1.06;
+const REASON_SIZE = 0.62;
+/** The reason's face is wider than the name's. */
+const REASON_W = 0.8;
+const UNREACHABLE_DIM = 0.3;
+const SHADE_OPACITY = 0.8;
+/** The bright panel comes in once a card is this far back, and the short object takes over there. */
+const PANEL_FROM = 0.45;
+const SHORT_FROM = 0.5;
+
+/** How far a finger goes before it is turning the hand and not pressing. */
+const DRAG_SLOP = 7;
+/** A finger's travel that turns the hand by one card, in card widths. */
+const DRAG_PER_CARD = 0.85;
+/** How far ahead a flick is read, in seconds, and how many cards it may pass. */
+const FLICK_S = 0.16;
+const FLICK_MAX = 1.2;
+const DRAG_MAX = 2;
+/** Where a card is dealt from after the opening, in card widths from its place, and how it is turned there. */
+const DEAL_FROM = { x: 3.4, y: 0.5, turn: 24 };
+const SPEED_MAX = 9;
+
+const place = ({ x, y, w, h }: Box, unit = 1) => ({ position: "absolute" as const, left: x * unit, top: y * unit, width: w * unit, height: h * unit });
+const clamp = (v: number, lo: number, hi: number) => {
+  "worklet";
+  return Math.min(hi, Math.max(lo, v));
+};
+
+function CardObject({ object, w }: { object: HomeObject; w: number }) {
+  const [x, y, width, height] = object.box;
+  return <Image source={object.picture()} resizeMode="stretch" fadeDuration={0} style={place({ x, y, w: width, h: height }, w)} />;
+}
+
+export interface HomeCardFace {
+  mode: HomeMode;
+  /** The name as a waiting card shows it, one entry a line. */
+  name: readonly string[];
+  /** Said under the name of a card that cannot be reached now. */
+  unreachable?: string;
+}
+
+function HomeCardView({ face, index, turn, deal, field }: { face: HomeCardFace; index: number; turn: SharedValue<number>; deal: SharedValue<number>; field: CardField }) {
+  const { w, places, arc, name } = field;
+  const art = ART[face.mode];
+  const panel = Menu.panel[face.mode];
+  const bust = art.short !== undefined;
+  const blocked = face.unreachable !== undefined;
+  const pose = useDerivedValue(() => cardPose({ places, arc }, placesBehind(index, turn.get())));
+
+  const paint = useAnimatedStyle(() => ({ zIndex: Math.round(Layer.held + pose.get().depth * DEPTH_STEP) }));
+  const body = useAnimatedStyle(() => {
+    const { x, y, rx, ry, rz, scale } = pose.get();
+    const coming = undealt(placesBehind(index, turn.get()), deal.get());
+    return {
+      transform: [
+        { translateX: x - w / 2 + coming * w * DEAL_FROM.x },
+        { translateY: y - (w * CARD_TALL) / 2 + coming * w * DEAL_FROM.y },
+        { perspective: w * PERSPECTIVE },
+        { rotateZ: `${rz + coming * DEAL_FROM.turn}deg` },
+        { rotateY: `${ry}deg` },
+        { rotateX: `${rx}deg` },
+        { scale },
+      ],
+    };
+  });
+  const waiting = useAnimatedStyle(() => ({ opacity: clamp((pose.get().waiting - PANEL_FROM) * 2.2, 0, 1) }));
+  const strip = useAnimatedStyle(() => {
+    const shown = 0.92 - 2 * Math.max(0.19, pose.get().side);
+    const width = shown - 0.12;
+    return { transform: [{ translateX: (WINDOW + 1 - shown + 0.004 + width / 2 - PANEL.w / 2) * w }, { scaleX: width / PANEL.w }] };
+  });
+  const object = useAnimatedStyle(() => {
+    const { ry, side, waiting: back } = pose.get();
+    const shown = 0.92 - 2 * Math.max(0.19, side);
+    const size = art.size + ((shown - 0.135) / art.fits - art.size) * back;
+    const lean = Math.tan((clamp(ry, -62, 62) * Math.PI) / 180);
+    const drop = bust ? (1 - size) * 0.52 * (1 - back) + back * 0.02 : -back * 0.05;
+    return { transform: [{ translateX: (side - lean * 0.06 - back * 0.006) * w }, { translateY: drop * w }, { scale: size }] };
+  });
+  const whole = useAnimatedStyle(() => ({ opacity: bust && pose.get().waiting > SHORT_FROM ? 0 : 1 }));
+  const short = useAnimatedStyle(() => ({ opacity: pose.get().waiting > SHORT_FROM ? 1 : 0 }));
+  const dim = useAnimatedStyle(() => ({ opacity: pose.get().dim + (blocked ? UNREACHABLE_DIM * pose.get().waiting : 0) }));
+  const named = useAnimatedStyle(() => ({ opacity: pose.get().name }));
+
+  const size = nameSize(face.name, name);
+  const reasonSize = nameSize(face.unreachable?.split(" ") ?? face.name, { w: name.w * REASON_W, size: size * REASON_SIZE });
+  const inner = w * (1 - 2 * WINDOW);
+  const upright = name.top !== undefined;
+  return (
+    <Animated.View style={[styles.layer, paint]}>
+      <Animated.View style={[{ width: w, height: w * CARD_TALL }, body]}>
+        <Image source={SHADOW()} resizeMode="stretch" fadeDuration={0} style={[place(SHADE, w), styles.shade]} />
+        <View style={[styles.bleed, { borderRadius: w * CORNER, backgroundColor: panel.back }]} />
+        <Image source={art.front()} resizeMode="stretch" fadeDuration={0} style={place(FACE, w)} />
+        <Animated.View style={[place(FACE, w), waiting]}>
+          <Image source={art.waiting()} resizeMode="stretch" fadeDuration={0} style={styles.whole} />
+        </Animated.View>
+        <View
+          style={[
+            styles.window,
+            { left: w * WINDOW, top: w * WINDOW, width: inner, height: w * (CARD_TALL - 2 * WINDOW), borderRadius: w * WINDOW_CORNER },
+          ]}
+        >
+          <View style={{ position: "absolute", left: -w * WINDOW, top: -w * WINDOW, width: w, height: w * CARD_TALL }}>
+            <Animated.View
+              style={[
+                styles.panel,
+                { top: w * PANEL.inset, bottom: w * PANEL.inset, width: w * PANEL.w, borderRadius: w * PANEL.corner },
+                waiting,
+                strip,
+              ]}
+            >
+              <LinearGradient colors={panel.lit} style={styles.bleed} />
+            </Animated.View>
+            <Animated.View style={[styles.bleed, object]}>
+              <Animated.View style={[styles.bleed, whole]}>
+                <CardObject object={art.object} w={w} />
+              </Animated.View>
+              {art.short ? (
+                <Animated.View style={[styles.bleed, short]}>
+                  <CardObject object={art.short} w={w} />
+                </Animated.View>
+              ) : null}
+            </Animated.View>
+          </View>
+        </View>
+        <Animated.View style={[styles.bleed, styles.dim, { borderRadius: w * CORNER }, dim]} />
+        <Animated.View style={[styles.bleed, named]}>
+          <LinearGradient
+            colors={upright ? NAME_SHADE_UPRIGHT : NAME_SHADE}
+            style={[styles.nameShade, upright ? { top: 0, bottom: NAME_SHADE_FOOT } : { top: NAME_SHADE_TOP, bottom: 0 }, { borderRadius: w * CORNER }]}
+          />
+          <View style={[styles.name, { left: name.x, width: name.w, top: name.top, bottom: name.bottom }]}>
+            <Text allowFontScaling={false} style={[styles.nameText, { fontSize: size, lineHeight: size * NAME_LEADING }]}>
+              {face.name.join("\n")}
+            </Text>
+            {face.unreachable ? (
+              <Text
+                allowFontScaling={false}
+                style={[styles.reason, { fontSize: reasonSize, lineHeight: reasonSize * NAME_LEADING }]}
+              >
+                {face.unreachable}
+              </Text>
+            ) : null}
+          </View>
+        </Animated.View>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+const NAME_SHADE = [withAlpha(Colors.shadow, 0), withAlpha(Colors.shadow, 0.72), withAlpha(Colors.shadow, 0.8)] as const;
+const NAME_SHADE_UPRIGHT = [NAME_SHADE[1], withAlpha(Colors.shadow, 0.55), NAME_SHADE[0]] as const;
+
+export interface HomeCardChoice extends HomeCardFace {
+  /** The whole of what the card is called, with why it is not open to this player if it is not. */
+  label: string;
+}
+
+/**
+ * The four ways to play as one hand of cards. The front one is played by a tap; the rest are buttons
+ * that bring theirs to the front, and a drag turns the hand past any card that cannot be reached.
+ */
+export function HomeCards({
+  cards,
+  front,
+  chosen,
+  turn,
+  deal,
+  field,
+  onChoose,
+  onPlay,
+}: {
+  cards: readonly HomeCardChoice[];
+  /** The front card's place in `cards`. */
+  front: number;
+  /** The player brought it there, so the hand is seen to turn; otherwise it is simply there. */
+  chosen: boolean;
+  /** How many cards the hand is turned by, for whatever else moves with it. */
+  turn: SharedValue<number>;
+  /** How much of the hand has been dealt: 1 but for the opening. */
+  deal: SharedValue<number>;
+  field: CardField;
+  onChoose: (mode: HomeMode) => void;
+  onPlay: () => void;
+}) {
+  const reduceMotion = usePrefersReducedMotion();
+  const zoom = useZoom();
+  const aim = useOwnedValue(front);
+  const from = useOwnedValue(0);
+  const start = useOwnedValue(0);
+  const dragged = useRef(false);
+  const perCard = field.w * DRAG_PER_CARD * zoom;
+  const blocked = cards.map((card) => card.unreachable !== undefined);
+
+  useEffect(() => {
+    if (frontAt(aim.get()) === front) return;
+    const to = aim.get() + turnsTo(front, aim.get());
+    aim.set(to);
+    turn.set(reduceMotion || !chosen ? to : withSpring(to, Motion.spring.turn));
+  }, [aim, chosen, front, reduceMotion, turn]);
+
+  const chose = (index: number) => {
+    uiFeedback("light");
+    onChoose(WAYS_TO_PLAY[index]);
+  };
+  const setDragged = (value: boolean) => {
+    dragged.current = value;
+  };
+
+  const pan = usePanGesture({
+    activeOffsetX: [-DRAG_SLOP, DRAG_SLOP],
+    onActivate: (e) => {
+      from.set(turn.get());
+      start.set(e.translationX);
+      scheduleOnRN(setDragged, true);
+    },
+    onUpdate: (e) => {
+      const travelled = (start.get() - e.translationX) / perCard;
+      turn.set(from.get() + clamp(travelled, -DRAG_MAX, DRAG_MAX));
+    },
+    onDeactivate: (e) => {
+      const speed = clamp(-e.velocityX / perCard, -SPEED_MAX, SPEED_MAX);
+      const base = aim.get();
+      let to = clamp(Math.round(turn.get() + clamp(speed * FLICK_S, -FLICK_MAX, FLICK_MAX)), base - DRAG_MAX, base + DRAG_MAX);
+      const onward = to < base ? -1 : 1;
+      while (blocked[frontAt(to)]) to += onward;
+      const changed = frontAt(to) !== frontAt(base);
+      aim.set(to);
+      turn.set(reduceMotion ? to : withSpring(to, { ...Motion.spring.turn, velocity: speed }));
+      if (changed) scheduleOnRN(chose, frontAt(to));
+    },
+  });
+  const tap = useTapGesture({ maxDistance: DRAG_SLOP, onActivate: () => scheduleOnRN(onPlay) });
+
+  const waiting = [1, 2, 3].map((slot) => (front + slot) % cards.length);
+  return (
+    <View testID="home-play" style={styles.layer}>
+      <View style={styles.layer} pointerEvents="none" {...a11yHidden()}>
+        {cards.map((card, index) => (
+          <HomeCardView key={card.mode} face={card} index={index} turn={turn} deal={deal} field={field} />
+        ))}
+      </View>
+      <GestureDetector gesture={pan}>
+        <View style={[styles.layer, styles.hand]}>
+          <GestureDetector gesture={tap}>
+            <View testID="home-front-card" style={[place(field.front), styles.frontTap]} />
+          </GestureDetector>
+          {waiting.map((index, slot) => (
+            <Pressable
+              key={slot}
+              testID="home-mode-tile"
+              onPressIn={() => setDragged(false)}
+              onPress={() => {
+                if (!dragged.current) chose(index);
+              }}
+              disabled={blocked[index]}
+              accessibilityLabel={cards[index].label}
+              {...a11yState({ role: "button", disabled: blocked[index] })}
+              style={place(field.strips[slot])}
+            />
+          ))}
+        </View>
+      </GestureDetector>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  layer: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, pointerEvents: "box-none" },
+  hand: { zIndex: Layer.overlay },
+  frontTap: Platform.OS === "web" ? { cursor: "pointer" } : {},
+  bleed: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
+  whole: { width: "100%", height: "100%" },
+  shade: { opacity: SHADE_OPACITY },
+  window: { position: "absolute", overflow: "hidden" },
+  panel: { position: "absolute", left: 0, overflow: "hidden" },
+  dim: { backgroundColor: Colors.shadow },
+  nameShade: { position: "absolute", left: 0, right: 0 },
+  name: { position: "absolute" },
+  nameText: { fontFamily: Font.title, color: Menu.words },
+  reason: { fontFamily: Font.small, color: Menu.words },
+});

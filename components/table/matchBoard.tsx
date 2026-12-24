@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { LinearGradient } from "expo-linear-gradient";
 import { TableText } from "./TableText";
-import { Colors, Font, FontSize, Gradient, IconSize, PressedFace, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, Type, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, PressedFace, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, Type, withAlpha } from "@/lib/theme";
 import type { MatchRating } from "@/lib/game/scorePill";
 import { tn, useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
@@ -162,7 +161,7 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
           },
         ]}
       >
-        <Ionicons name="trophy-outline" size={IconSize.m * u} color={Colors.gold} {...a11yHidden()} />
+        <Ionicons name="trophy-outline" size={IconSize.m * u} color={Colors.accentText} {...a11yHidden()} />
       </View>
       {foldsName(winner) ? (
         <WinnerLine name={winner.name} unit={u} />
@@ -281,11 +280,8 @@ export function BoardButton({
       <View style={[styles.btnSeat, { borderRadius: Radius.key * u }]}>
         <View
           testID="board-key-face"
-          style={[styles.btn, primary && styles.btnPrimary, voted && styles.btnVoted, pressed && (lit ? PressedFace.primary : PressedFace.secondary), { borderWidth: PX.btnBorder, height: h, borderRadius: Radius.key * u, paddingHorizontal: PX.btnPadH * u, gap: voted ? PX.voteMarkGap * u : 0 }]}
+          style={[styles.btn, lit && styles.btnPrimary, voted && styles.btnVoted, pressed && (lit ? PressedFace.primary : PressedFace.secondary), { borderWidth: PX.btnBorder, height: h, borderRadius: Radius.key * u, paddingHorizontal: PX.btnPadH * u, gap: voted ? PX.voteMarkGap * u : 0 }]}
         >
-          {primary && !voted && (
-            <LinearGradient testID="board-key-fill" colors={pressed ? Gradient.menuButtonPressed : Gradient.playButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-          )}
           <View pointerEvents="none" style={TopEdgeLight} />
           {voted && (
             <VoteCheck testID="board-vote-check" scale={u} {...a11yHidden()} />
@@ -318,18 +314,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: Colors.goldMuted,
+    borderRightColor: Colors.fillStrong,
   },
-  ring: { alignItems: "center", justifyContent: "center", borderColor: Colors.goldStrong, backgroundColor: Colors.goldMuted },
+  ring: { alignItems: "center", justifyContent: "center", borderColor: Colors.edgeStrong, backgroundColor: Colors.fillStrong },
   label: { fontFamily: Font.tableSmall, color: Colors.textMuted, textAlign: "center" },
   winnerLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", maxWidth: "100%" },
   winnerName: { flexShrink: 1 },
   winsWord: { flexShrink: 0 },
   name: { fontFamily: Font.tableBold, color: Colors.text, textAlign: "center" },
-  nameMine: { color: Colors.goldLit, textShadowColor: withAlpha(Colors.goldLit, 0.5) },
-  rating: { alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.goldSoft },
+  nameMine: { color: Colors.accentText, textShadowColor: withAlpha(Colors.accentText, 0.5) },
+  rating: { alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.edgeSoft },
   ratingLine: { fontFamily: Font.tableBold, color: Colors.text, textAlign: "center", fontVariant: ["tabular-nums"] },
-  ratingGain: { color: Colors.goldLit },
+  ratingGain: { color: Colors.accentText },
   ratingLoss: { color: Colors.copper },
   finish: { color: Colors.text },
   actions: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
@@ -338,12 +334,12 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.edge,
     backgroundColor: Colors.bgSurface,
   },
-  btnPrimary: { borderColor: Colors.goldLit },
+  btnPrimary: { borderColor: Colors.action, backgroundColor: Colors.action },
   btnVoted: { flexDirection: "row" },
   btnTextVoted: { color: VOTED_INK },
-  btnText: { ...Type.key, color: Colors.gold },
-  btnTextPrimary: { color: Colors.bg },
+  btnText: { ...Type.key, color: Colors.controlInk },
+  btnTextPrimary: { color: Colors.actionInk },
 });
