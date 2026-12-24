@@ -3,7 +3,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { drawnShortEdge } from "./cardFaceModel.ts";
-import { FIELD_WIDTH_SHARE, HAND_WIDTH_SHARE, HAND_ZONE_GAP, KEY_ASPECT, RIM_IN, SIDE_SEAT_IN, actionBtnSize, keyScale, topRowApart, topRowH, topRowTouch } from "./seatLayout.ts";
+import { FIELD_WIDTH_SHARE, HAND_WIDTH_SHARE, HAND_ZONE_GAP, KEY_ASPECT, CLEAR, KEY_RING_REACH, SIDE_SEAT_IN, actionBtnSize, figureReach, keyScale, topRowApart, topRowH, topRowTouch } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import type { TableLayout } from "./tableLayout.ts";
 
@@ -18,6 +18,11 @@ const PAD_INNER = 10;
  * whose hand and top row need the width. Both sides take the same, so the table stands on the window's centre line.
  */
 const MARGIN = { full: 47, least: 14, narrowest: 750 };
+
+/** How far a turned card at the end of the widest pile reaches past the pile's own width. */
+const PILE_TURN_OUT = 1;
+/** The same of the hand past the window it is drawn in, in points of the furniture. */
+const HAND_TURN_OUT = 6.5;
 
 // ─── Table frame ──────────────────────────────────────────────────────────────
 
@@ -49,10 +54,12 @@ export interface ScreenPads {
   rightPad: number;
 }
 
-export function sideMargin(width: number, insets: EdgeInsets, scale: number): number {
+function wantedMargin(width: number, scale: number): number {
   const u = keyScale(scale);
-  const wanted = Math.min(MARGIN.full, Math.max(MARGIN.least, (width / u - MARGIN.narrowest) / 2));
-  return Math.max(wanted * u, insets.left, insets.right);
+  return Math.min(MARGIN.full, Math.max(MARGIN.least, (width / u - MARGIN.narrowest) / 2)) * u;
+}
+export function sideMargin(width: number, insets: EdgeInsets, scale: number): number {
+  return Math.max(wantedMargin(width, scale), insets.left + CLEAR.edge, insets.right + CLEAR.edge);
 }
 
 export interface TableFrame extends ScreenPads {
@@ -72,6 +79,10 @@ export interface TableFrame extends ScreenPads {
    * device's own edge and so cannot use that as its floor.
    */
   surplus: number;
+  /** From either edge to PASSA or GIOCA, the ring round it included in what stands clear of a notch. */
+  keyIn: number;
+  /** How wide PASSA and GIOCA stand: narrower beside a notch, which is not the hand's to pay for. */
+  keyW: number;
   /** Width available to the hand row between the PASSA and GIOCA buttons. */
   handAvailW: number;
   /** …and the share of it the hand aims at — see HAND_WIDTH_SHARE. */
@@ -80,9 +91,9 @@ export interface TableFrame extends ScreenPads {
   fieldRoomW: number;
 }
 
-/** What a side seat takes from its table edge: its medal and the hand held before it. */
-function sideColumnW(scale: number): number {
-  return SIDE_SEAT_IN * keyScale(scale) + drawnFanBounds(scale).sideReach;
+/** What a side seat takes from its table edge: its medal, and the hand held before it or its hat. */
+export function sideColumnW(scale: number): number {
+  return SIDE_SEAT_IN * keyScale(scale) + Math.max(drawnFanBounds(scale).sideReach, figureReach(scale, "left").half);
 }
 
 /**
@@ -115,7 +126,12 @@ export function computeTableFrame(opts: {
   const tableTop = Math.max(PAD_TOP * u, topPad) + surplus;
   const tableBottom = Math.max(PAD_BOTTOM * u, bottomPad) + surplus;
   const tableW = opts.width - tableLeft - tableRight;
-  const handAvailW = tableW - (actionBtnSize(opts.scale) * KEY_ASPECT + HAND_ZONE_GAP * u) * 2;
+  // What the keys give up to stand clear of a notch is no card's.
+  const ring = KEY_RING_REACH * u;
+  const keyIn = Math.max(tableLeft, leftPad + CLEAR.edge + ring, rightPad + CLEAR.edge + ring);
+  const handIn = Math.max(wantedMargin(opts.width, opts.scale), leftPad, rightPad) + HAND_ZONE_GAP * u + actionBtnSize(opts.scale) * KEY_ASPECT;
+  const handAvailW = opts.width - 2 * handIn;
+  const keyW = Math.min(actionBtnSize(opts.scale) * KEY_ASPECT, handIn - HAND_TURN_OUT * u - CLEAR.apart - ring - keyIn);
 
   return {
     topPad,
@@ -129,9 +145,11 @@ export function computeTableFrame(opts: {
     tableRight,
     tableBottom,
     surplus,
+    keyIn,
+    keyW,
     handAvailW,
     handRoomW: Math.min(handAvailW, opts.width * HAND_WIDTH_SHARE),
-    fieldRoomW: Math.min(tableW - sideColumnW(opts.scale) * 2, opts.width * FIELD_WIDTH_SHARE),
+    fieldRoomW: Math.min(tableW - (sideColumnW(opts.scale) + CLEAR.apart + PILE_TURN_OUT) * 2, opts.width * FIELD_WIDTH_SHARE),
   };
 }
 
@@ -153,23 +171,23 @@ export function bannerTop(layout: Pick<TableLayout, "chipsBottom"> | null, topPa
 // Sized for the drawn cap's hands (`drawnFanBounds`), never for a count: a seat's place, and the pile's
 // between them, must not move as a hand shrinks or a seat goes out.
 
-/** From the table's top line: the top seat's middle and the rim's upper edge, in points of the furniture. */
+/** In points of the furniture: the top seat's middle from the table's top line, or lower where its hat needs it, and the rim's upper edge from there. */
 const TOP_SEAT_AT = 27;
-const RIM_AT = 54;
+const RIM_UNDER = 27;
 
-export function topSeatY(frame: Pick<TableFrame, "tableTop">, scale: number): number {
-  return frame.tableTop + TOP_SEAT_AT * keyScale(scale);
+export function topSeatY(frame: Pick<TableFrame, "tableTop" | "topPad" | "surplus">, scale: number): number {
+  return Math.max(frame.tableTop + TOP_SEAT_AT * keyScale(scale), frame.topPad + frame.surplus + CLEAR.edge + figureReach(scale, "top").over);
 }
 
 /** The rounded table the cloth covers, its rim included, in window points; it runs off the window's foot. */
-export function rimOf(frame: Pick<TableFrame, "tableLeft" | "tableTop">, width: number, height: number, scale: number): { x: number; y: number; w: number; h: number } {
+export function rimOf(frame: Pick<TableFrame, "tableLeft" | "tableTop" | "topPad" | "surplus">, width: number, height: number, scale: number): { x: number; y: number; w: number; h: number } {
   const u = keyScale(scale);
-  const x = frame.tableLeft + RIM_IN * u;
-  const y = frame.tableTop + RIM_AT * u;
+  const x = frame.tableLeft + sideColumnW(scale) + CLEAR.apart;
+  const y = topSeatY(frame, scale) + RIM_UNDER * u;
   return { x, y, w: width - 2 * x, h: height - y };
 }
 
 /** The top seat's column: its medal, and its hand reaching past it toward the pile. */
-export function topBandHeight(scale: number): number {
-  return TOP_SEAT_AT * keyScale(scale) + drawnFanBounds(scale).topReach;
+export function topBandHeight(frame: Pick<TableFrame, "tableTop" | "topPad" | "surplus">, scale: number): number {
+  return topSeatY(frame, scale) - frame.tableTop + drawnFanBounds(scale).topReach;
 }

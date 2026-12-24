@@ -1,5 +1,6 @@
 // tests/e2e/backColour.spec.ts — an opponent's cards are the colour of the back its player chose. The table draws
-// that back's art as it is: each drawn back is measured in OKLCH, laid flat, against its own art alone.
+// that back's art under the light of the hand it stands in: each drawn back is measured in OKLCH, laid flat, against
+// its own art alone. The light may take a little of the brightness and nothing of the colour.
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { test, expect } from "./fixtures";
@@ -11,8 +12,9 @@ test.use({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3 });
 
 /** Points in from a back's edges, past the hairline of light along them. */
 const INSET = 3;
-const LIGHTNESS = 0.02;
-const CHROMA = 0.003;
+/** The least of its art's lightness a back keeps in the hand's light, and how far its chroma may stand from its art's at that same light. */
+const LIT = 0.86;
+const CHROMA = 0.007;
 const HUE = 4;
 /** Below this chroma a colour is a grey, and its hue is noise. */
 const GREY = 0.02;
@@ -50,7 +52,7 @@ async function flatBacks(page: Page): Promise<Record<"art" | "front" | "last", O
       return { x: left, y: 20, width: parseFloat(width), height: parseFloat(height) };
     };
     const art = document.createElement("img");
-    art.src = backs.at(-1)!.querySelector("img")!.src;
+    art.src = getComputedStyle(backs.at(-1)!).backgroundImage.match(/url\("([^"]+)"\)/)![1]!;
     const boxes = { art: lay(art, 20), front: lay(backs.at(-1)!.cloneNode(true) as HTMLElement, 80), last: lay(backs[0]!.cloneNode(true) as HTMLElement, 140) };
     return art.decode().then(() => boxes);
   });
@@ -67,13 +69,15 @@ for (const id of CARD_BACK_IDS)
   test(`an opponent's ${id} backs keep their art's colour`, async ({ page, baseURL }) => {
     await page.addInitScript(([key, cardBack]) => localStorage.setItem(key!, JSON.stringify({ cardBack })), [SETTINGS_KEY, id]);
     await openSeededGame(page, baseURL!, 4, 13, 0, true);
-    await expect(page.locator(`[data-testid="top-seat"] [data-testid="seat-back"]:has(img[src*="back_${id}"])`)).toHaveCount(13);
+    await expect(page.locator(`[data-testid="top-seat"] [data-testid="seat-back"][style*="back_${id}"]`)).toHaveCount(13);
     const { art, front, last } = await flatBacks(page);
     const told = `${id}: ${JSON.stringify({ art, front, last }, (_, v) => (typeof v === "number" ? Number(v.toFixed(3)) : v))}`;
     console.log(told);
     for (const back of [front, last]) {
-      expect(Math.abs(back.L - art.L), `lightness, ${told}`).toBeLessThanOrEqual(LIGHTNESS);
-      expect(Math.abs(back.C - art.C), `chroma, ${told}`).toBeLessThanOrEqual(CHROMA);
+      const lit = back.L / art.L;
+      expect(lit, `lightness, ${told}`).toBeGreaterThanOrEqual(LIT);
+      expect(lit, `lightness, ${told}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(back.C - art.C * lit), `chroma, ${told}`).toBeLessThanOrEqual(CHROMA);
       if (art.C >= GREY) expect(Math.abs(((back.h - art.h + 540) % 360) - 180), `hue, ${told}`).toBeLessThanOrEqual(HUE);
     }
   });

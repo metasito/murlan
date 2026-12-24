@@ -52,12 +52,19 @@ export function roomBeside(line: SeatLine, name: string, mark: SeatMarkState | n
   return { ...line, right: line.left + Math.max(room - need, room / 2) };
 }
 
-/** A seat's name, with the count of its `cards` beside it, or alone on null. A name longer than its room is cut; the count never is. */
-export function seatNameRow(line: SeatLine, name: string, cards: number | null, scale: number, locale: NoticeLocale, osFontScale = 1, pricing: Pricing = "snapped"): Priced {
+/** The least share of its size a name is set at before it is cut, and its least size. */
+const NAME_LEAST = { share: 0.8, size: 10 };
+
+/** A seat's name and the `size` it is set at, with the count of its `cards` beside it, or alone on null. A name longer than its room is set smaller, then cut; the count never is. */
+export function seatNameRow(line: SeatLine, name: string, cards: number | null, scale: number, locale: NoticeLocale, osFontScale = 1, pricing: Pricing = "snapped"): Priced & { size: number } {
   const u = keyScale(scale);
   const { face, ...set } = seatNameSet(scale);
-  const words = faceWordsWidth(face, { ...set, size: set.size * Math.min(osFontScale, TABLE_FONT_SCALE_MAX) }, locale, name, pricing);
-  return placed(line, words + (cards === null ? 0 : (SEAT_COUNT.gap + seatCountBox(cards === 1).w) * u), SEAT_LINE.nameH * u);
+  const grown = Math.min(osFontScale, TABLE_FONT_SCALE_MAX);
+  const count = cards === null ? 0 : (SEAT_COUNT.gap + seatCountBox(cards === 1).w) * u;
+  const at = (size: number, price: Pricing) => faceWordsWidth(face, { ...set, size: size * grown }, locale, name, price);
+  const least = Math.min(set.size, Math.max(NAME_LEAST.size, NAME_LEAST.share * set.size));
+  const size = Math.max(least, Math.min(1, (line.right - line.left - count) / at(set.size, "snapped")) * set.size);
+  return { ...placed(line, at(size, pricing) + count, SEAT_LINE.nameH * u), size };
 }
 
 /** The mark of the seat whose name is drawn at `named`: beside it at the top seat, centred under it at a side one, for as long as its own words keep to the room. What its price leaves blank may pass the edge. */

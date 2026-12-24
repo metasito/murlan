@@ -4,7 +4,7 @@ import { TableText } from "./TableText";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./notices/seatMarks";
 import { NOTICE_FACES } from "./noticeModel";
 import { roomBeside, seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
-import { keyScale, SEAT_AWAY, SEAT_COUNT, SEAT_RING, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
+import { keyScale, SEAT_AWAY, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
 import type { Rect } from "@/components/tableLayout";
 import { HeldHand } from "./heldHand";
 import { passedSeats } from "@/components/passes";
@@ -265,8 +265,6 @@ const TEAM_RING_WIDTH = 3;
 /** The light behind the figure on move, and how far it stands up, in points of the furniture. */
 const GLOW = { blur: 20, spread: 5, light: withAlpha(TableLook.lamp, 0.5) };
 const RISE = 3;
-/** How far past the medal's side the last seconds stand. */
-const SECONDS_OUT = { top: 22, side: 14 };
 
 function SeatRing({
   name,
@@ -400,7 +398,7 @@ function SeatSeconds({ clock, scale, side }: { clock: SeatCountdown; scale: numb
   const urgent = urgentThresholdSeconds(clock.seconds);
   const left = useSecondsLeft(clock, clock.counting, urgent + 1);
   if (left <= 0 || left > urgent) return null;
-  const out = -SECONDS_OUT[side === "top" ? "top" : "side"] * scale;
+  const out = -SEAT_SECONDS.out[side === "top" ? "top" : "side"] * scale;
   return (
     <View pointerEvents="none" {...a11yHidden()} style={[seatStyles.seconds, side === "right" ? { right: out } : { left: out }]}>
       <ClockBead seconds={left} scale={scale} testID="seat-seconds" />
@@ -526,7 +524,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   const nameSet = seatNameSet(scale);
   // The clock ticks inside the mark, whose room is priced at the grace's widest seconds.
   const says: SeatMarkState | null = reconnecting ? { kind: "reconnecting", seconds: reconnecting.seconds } : passed ? { kind: "passed" } : vacated ? { kind: "vacated" } : null;
-  const row = seatNameRow(roomBeside(nameLine, player.name, says, scale, locale, osFontScale), player.name, counts ? held : null, scale, locale, osFontScale).rect;
+  const { rect: row, size: nameSize } = seatNameRow(roomBeside(nameLine, player.name, says, scale, locale, osFontScale), player.name, counts ? held : null, scale, locale, osFontScale);
   const under = says && seatMarkRow(markLine, row, player.name, says, scale, locale, osFontScale).rect;
   const markRoom = markLine.right - (place === "top" && under ? under.x : markLine.left);
   const words = { justifyContent: place === "top" ? "flex-start" : "center" } as const;
@@ -558,7 +556,7 @@ export const OpponentSeat = memo(function OpponentSeat({
           <TableText
             testID="seat-name"
             {...({ dataSet: { lit: String(lit) } } as TextProps)}
-            style={[seatStyles.name, NOTICE_FACES[nameSet.face], { fontSize: nameSet.size }]}
+            style={[seatStyles.name, NOTICE_FACES[nameSet.face], { fontSize: nameSize }]}
             numberOfLines={1}
           >
             {player.name}

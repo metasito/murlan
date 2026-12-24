@@ -244,14 +244,14 @@ export interface FanBounds {
   sideFoot: number;
 }
 const known = new Map<number, FanBounds>();
-/** From `FULL` cards on a hand only draws more points of one curve, which this many backs sample to within a hundredth of a point; every smaller hand but the last card alone stands inside it. */
-const CURVE = 133;
+/** The most cards a seat holds: the widest deal, with the exchange's two on top of it. */
+const MOST = 20;
 
 /** The most any count's hand takes in any pose it rests in or passes through, from its seat's own middle: how far down the top hand reaches and how wide it is, how far a side hand reaches inboard and down. */
 export function drawnFanBounds(scale: number): FanBounds {
   const cached = known.get(scale);
   if (cached) return cached;
-  const counts = [1, CURVE];
+  const counts = [1, MOST];
   const shifts = [REST, { lift: 1, low: 0 }, { lift: 0, low: 1 }].map((pose) => handShift(pose, keyScale(scale)));
   const at = (side: OpponentSide) =>
     counts.flatMap((n) => {

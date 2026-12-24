@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { PixelRatio, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   Easing,
   ReduceMotion,
@@ -45,13 +45,16 @@ import { useTraceSource } from "@/lib/e2eTrace";
 import { positionLabel } from "@/lib/placement";
 import { pillRace, pillRowName, type PillRow, type PillStandings } from "@/lib/game/scorePill";
 import { tableFontSize } from "@/components/cardFaceModel";
-import { topRowTouch } from "@/components/seatLayout";
+import { SLAB_SIDE, topRowTouch } from "@/components/seatLayout";
 import {
   PILL_BORDER,
   PILL_FACE,
   PILL_HEADER,
   PILL_ROW,
   PILL_ROW_SET,
+  rowNameNeed,
+  rowNameRoom,
+  rowNameSize,
   PILL_SHADOW,
   scorePillBox,
   scorePillFades,
@@ -76,7 +79,6 @@ const MOVED = -1;
 /** The closed pill's words are laid out in this much, past the pill's own edge: in its width, which follows them, new words would wrap until it had grown. */
 const WORDS_ROOM = 400;
 /** The solid side a slab shows under it. */
-const SLAB_SIDE = 3;
 
 // The open panel's own px, multiplied by `anchor.unit`.
 const PX = { ...PILL_ROW_SET, chevH: 5, rowRadius: 7 };
@@ -86,6 +88,20 @@ export function pillSays(mine: { place: number; total: number; target: number } 
   if (!mine) return t("scorePill.standings");
   const position = positionLabel(mine.place, t);
   return { place: brief ? position : t("scorePill.place", { position }), total: mine.total, of: brief ? `/${mine.target}` : t("scorePill.of", { target: mine.target }) };
+}
+
+/** Whether some row was paid points, for which the panel keeps a column. */
+const pillGains = (standings: PillStandings) => standings.rows.some((row) => row.gain > 0);
+
+/** What the open panel is grown for (`pillOpen`). */
+export function usePillNeeds(standings: PillStandings | undefined) {
+  const { t, locale } = useTranslation();
+  if (!standings) return null;
+  return {
+    name: Math.max(...standings.rows.map((row) => rowNameNeed(pillRowName(row, standings.teams, t), locale, PixelRatio.getFontScale()))),
+    figures: standings.teams ? 2 : 1,
+    gains: pillGains(standings),
+  };
 }
 
 type Translate = ReturnType<typeof useTranslation>;
@@ -155,6 +171,7 @@ export function ScorePill({
   const touch = topRowTouch(anchor.scale);
   const mineRow = standings.rows.find((r) => r.mine);
   const glows = (mineRow?.gain ?? 0) > 0;
+  const gains = pillGains(standings);
 
   const counts = standings.rows.map(({ key, before, total, order, beforePlace, place }) => ({ key, before, total, order, beforePlace, place }));
   const [countedJson, setCountedJson] = useState("[]");
@@ -264,7 +281,7 @@ export function ScorePill({
           )}
         </Animated.View>
         <Animated.View testID="score-pill-panel" {...(open ? a11yGroup(spokenStandings) : a11yHidden())} style={[StyleSheet.absoluteFill, panelStyle]}>
-          <Animated.View {...a11yHidden()} style={[styles.header, { width: PILL_HEADER.w * u, gap: PILL_HEADER.between * u }, headerStyle]}>
+          <Animated.View {...a11yHidden()} style={[styles.header, { width: (anchor.openW - 2 * PILL_HEADER.x) * u, gap: PILL_HEADER.between * u }, headerStyle]}>
             <TableText testID="score-pill-race" style={[styles.race, { fontSize: small }]}>
               {pillRace({ target }, t)}
             </TableText>
@@ -277,6 +294,8 @@ export function ScorePill({
               shown={shownOf(row)}
               name={nameOf(row)}
               seated={figures[row.key] ?? []}
+              openW={anchor.openW}
+              gains={gains}
               pos={pos}
               ending={clock}
               fit={fit}
@@ -295,6 +314,8 @@ function StandingRowView({
   row,
   name,
   seated,
+  openW,
+  gains,
   pos,
   ending,
   team,
@@ -305,6 +326,9 @@ function StandingRowView({
   row: PillRow;
   name: string;
   seated: RowFigures[string];
+  openW: number;
+  /** Some row of the panel was paid points, which every row then leaves a column to. */
+  gains: boolean;
   pos: number;
   ending: SharedValue<number>;
   /** In teams mode, the team the row stands for: its medals are ringed in the team's colour. */
@@ -314,6 +338,7 @@ function StandingRowView({
   shown: { total: number; place: number };
 }) {
   const { order, beforePos } = row;
+  const { locale } = useTranslation();
   const placed = useAnimatedStyle(() => {
     const at = scorePillRow(beforePos + (pos - beforePos) * roundRerank(ending.value, ROUND_STEPS), u, fit.value);
     return { transformOrigin: "top left", transform: [{ translateX: at.x }, { translateY: at.y }, { scale: fit.value }] };
@@ -329,7 +354,7 @@ function StandingRowView({
     <Animated.View
       {...a11yHidden()}
       testID="score-pill-row"
-      style={[styles.row, { width: PILL_ROW.w * u, height: PILL_ROW.h * u, paddingLeft: PX.padL * u, paddingRight: PX.padR * u, gap: PX.between * u }, placed]}
+      style={[styles.row, { width: (openW - 2 * PILL_ROW.x) * u, height: PILL_ROW.h * u, paddingLeft: PX.padL * u, paddingRight: PX.padR * u, gap: PX.between * u }, placed]}
     >
       {row.mine && <LinearGradient colors={[Enamel.ivory.lit, Enamel.ivory.foot]} style={[StyleSheet.absoluteFill, { borderRadius: PX.rowRadius * u }]} />}
       <TableText style={[styles.place, ink, { width: PX.place * u, fontSize: tableFontSize(PX.small, u) }]}>{place}</TableText>
@@ -338,12 +363,14 @@ function StandingRowView({
           {team && <View style={[StyleSheet.absoluteFill, { borderRadius: face / 2, borderWidth: TEAM_RING * u, borderColor: TeamColor[team] }]} />}
         </Figure>
       ))}
-      <TableText numberOfLines={1} style={[styles.name, ink, { fontSize: tableFontSize(PX.text, u) }]}>
+      <TableText numberOfLines={1} style={[styles.name, ink, { fontSize: tableFontSize(rowNameSize(rowNameNeed(name, locale, PixelRatio.getFontScale()), rowNameRoom(seated.length, gains, openW)), u) }]}>
         {name}
       </TableText>
-      <Animated.View style={popStyle}>
-        <TableText style={[styles.points, row.mine ? styles.mineGain : styles.gain, { width: PX.gain * u, fontSize: points }]}>{row.gain > 0 ? `+${row.gain}` : ""}</TableText>
-      </Animated.View>
+      {gains && (
+        <Animated.View style={popStyle}>
+          <TableText style={[styles.points, row.mine ? styles.mineGain : styles.gain, { width: PX.gain * u, fontSize: points }]}>{row.gain > 0 ? `+${row.gain}` : ""}</TableText>
+        </Animated.View>
+      )}
       <TableText style={[styles.points, ink, { width: PX.total * u, fontSize: points }]}>{total}</TableText>
     </Animated.View>
   );

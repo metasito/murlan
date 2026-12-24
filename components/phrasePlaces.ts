@@ -7,7 +7,7 @@
 import { CARD_H, FIELD_SCALE } from "./cardFaceModel.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
-import { keyScale, pastPhone, SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
+import { figureReach, keyScale, pastPhone, SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
 import { PODIUM } from "./table/roundPodiumModel.ts";
 import { clothOf } from "./table/clothRect.ts";
 import type { Rect, TableLayout, TableStage } from "./tableLayout.ts";
@@ -21,8 +21,9 @@ export interface PhrasePlace {
   named: "over" | null;
   /** The side of the bubble its tail leaves for the speaker; `room` leaves the tail its place. */
   tail: "left" | "right" | null;
-  /** The bubble's own padding across, and what the OS text size may add to its words. */
+  /** The bubble's own padding across and down, and what the OS text size may add to its words. */
   padX: number;
+  padY: number;
   grows: number;
 }
 
@@ -31,8 +32,6 @@ const PHRASE_FS = { at: 14.5, least: 13, under: 0.95 };
 /** What the OS text size may add to a phrase, which starts larger than the table's other words. */
 export const PHRASE_GROWS = 1.1;
 const LINE = 1.15;
-/** How far a side seat's figure, its hat the widest, reaches inboard of its medal's middle, in shares of the medal. */
-const FIGURE_IN = 0.76;
 /** How far a tilted card of the pile reaches over the pile's own height, at scale 1. */
 const PILE_TILT_OUT = 4;
 /** How far a bubble's tail stands out of it. */
@@ -48,7 +47,7 @@ export function phraseSet(scale: number): { fontSize: number; lineHeight: number
 const BOARD_ORDER: readonly FlyDirection[] = ["bottom", "left", "top", "right"];
 
 /** How far in from a side seat's middle its figure and its hand reach over the cloth. */
-const sideIn = ({ scale, seats }: Pick<TableLayout, "scale" | "seats">) => Math.max(drawnFanBounds(scale).sideReach, FIGURE_IN * seats.left.w) + Spacing.xs;
+const sideIn = ({ scale }: Pick<TableLayout, "scale">) => Math.max(drawnFanBounds(scale).sideReach, figureReach(scale, "left").half) + Spacing.xs;
 /** How far the pile reaches from its middle, up and down. */
 const pileHalf = (scale: number) => CARD_H(scale * FIELD_SCALE) / 2 + PILE_TILT_OUT * scale;
 const topHalf = (scale: number) => drawnFanBounds(scale).topW / 2 + Spacing.xs;
@@ -69,7 +68,8 @@ function ownRoom(layout: TableLayout, watching: boolean): Rect {
 export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: TableStage, watching: boolean): PhrasePlace {
   const { scale, window, frame, anchors, furniture: u } = layout;
   const gap = Spacing.xs;
-  const set = { padX: Spacing.sm, grows: PHRASE_GROWS };
+  const { lineHeight, padY, name } = phraseSet(scale);
+  const set = { padX: Spacing.sm, padY, grows: PHRASE_GROWS };
 
   if (stage === "board") {
     const board = layout.matchBoard.box;
@@ -81,7 +81,6 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
 
   // Everybody stands on the cloth: beside it, two on either side of the table, each on their own.
   if (stage === "result") {
-    const { lineHeight, padY, name } = phraseSet(scale);
     const h = (2 * lineHeight + name.lineHeight) * PHRASE_GROWS + 2 * padY;
     const cloth = clothOf(layout.rim);
     const kept = PODIUM.edge.x * u - gap;
@@ -91,7 +90,6 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
     return { room: { x: x0, y: dir === "left" || dir === "top" ? y : y + h, w: x1 - x0, h }, across: "center", down: "center", named: "over", tail: null, ...set };
   }
 
-  const { lineHeight, padY } = phraseSet(scale);
   // The cloth over the pile. Its lowest line is the side seats', up to the table's middle under the top seat's hand; the top seat's phrase has what is over that, beside its hand.
   if (dir !== "bottom") {
     const lineH = lineHeight * PHRASE_GROWS + 2 * padY;
@@ -109,7 +107,10 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
       : { room: { x: anchors.right.x - inboard - w, y: sidesY, w, h: lineH }, across: "flex-end", down: "center", named: null, tail: "right", ...set };
   }
 
-  return { room: ownRoom(layout, watching), across: handSide(layout) === "right" ? "flex-end" : "flex-start", down: "flex-end", named: watching ? "over" : null, tail: null, padX: Spacing.xs, grows: 1 };
+  // Two lines stand in a low corner by the air round them.
+  const room = ownRoom(layout, watching);
+  const air = Math.max(0, Math.min(padY, (room.h - 2 * lineHeight) / 2));
+  return { room, across: handSide(layout) === "right" ? "flex-end" : "flex-start", down: "flex-end", named: watching ? "over" : null, tail: null, padX: Spacing.xs, padY: air, grows: 1 };
 }
 
 export interface ReactionPlace {
@@ -151,8 +152,9 @@ export function reactionPlace(layout: TableLayout, dir: FlyDirection, stage: Tab
   }
   if (dir === "bottom") {
     const room = ownRoom(layout, watching);
-    const fits = Math.min(size, room.h - (watching ? REACTION.name : 0));
-    return { x: handSide(layout) === "right" ? room.x + room.w - fits : room.x, y: room.y + (watching ? 0 : room.h - fits), size: fits, named: watching ? "under" : null, from: FROM.bottom };
+    // In a low corner it reaches over the edge of PASSA, which takes no less of a tap for it.
+    const fits = Math.max(REACTION.least, Math.min(size, room.h - (watching ? REACTION.name : 0)));
+    return { x: handSide(layout) === "right" ? room.x + room.w - fits : room.x, y: room.y + (watching ? 0 : Math.max(0, room.h - fits)), size: fits, named: watching ? "under" : null, from: FROM.bottom };
   }
   const level = beside ? anchors.left.y - size / 2 : Math.min(anchors.left.y - size / 2, anchors.pile.y - pileHalf(scale) - size);
   // The right seat's stands under the table's sentence, and is smaller where that leaves it less over the pile.
