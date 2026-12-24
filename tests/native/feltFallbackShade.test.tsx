@@ -16,7 +16,7 @@ jest.mock('@/components/table/feltSkiaBoundary', () => {
 
 import { Felt } from '@/components/table/feltSkia.web';
 import { TABLE_CENTRE, restingLamp } from '@/components/table/lampRig';
-import { SHADE_MAX } from '@/components/table/rail';
+import { SHADE_MAX } from '@/components/table/feltShader';
 import type { LampRig } from '@/components/table/useLampRig';
 import type { CardTable } from '@/components/table/useCardRects';
 import { FeltGradients } from '@/lib/tokens';

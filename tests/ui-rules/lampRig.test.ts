@@ -127,7 +127,9 @@ describe("the lamp rig", () => {
   });
 
   test("his page reproduces: your light 7 points inside the hand, at [437, 380] and reach 1", () => {
-    const pools = lampPools(phoneTable(874, 402, INSETS["62/21/62"]).anchors, 874, 402);
+    const { anchors, scale } = phoneTable(874, 402, INSETS["62/21/62"]);
+    // On his page the turn pill stood over the top seat, which sat that much lower.
+    const pools = lampPools({ ...anchors, top: { ...anchors.top, y: anchors.top.y + CHIP_H(scale) } }, 874, 402);
     const [x, y, reach] = pools.bottom;
     assert.deepEqual([Math.round(x), Math.round(y)], [437, 380], `the hand's pool at ${x}, ${y}`);
     assert.ok(Math.abs(reach - 1) < 1e-3, `the hand's reach ${reach}`);

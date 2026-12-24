@@ -1,6 +1,6 @@
-// tests/e2e/feltNap.spec.ts — the cloth is louder under the lamp than away from it.
+// tests/e2e/feltNap.spec.ts — the felt is brighter, and its light falls off faster, under the lamp than away from it.
 //
-// Amplitude over a bare patch, which only a browser compositing the weave and the light can measure;
+// Amplitude over a bare patch, which only a browser compositing the felt and the light can measure;
 // `docs/agents/device-runs.md` has why "looks darker" is not a measurement.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
@@ -74,7 +74,7 @@ async function appCloth(page: Page, baseURL: string, id: string): Promise<Cloth>
   return sample(page, await page.screenshot({ type: "png", style: UNLIT_AIR }), VIEWPORT.width);
 }
 
-test("the weave is brighter and louder under the lamp than across the table from it", async ({ page, baseURL }) => {
+test("the felt is brighter and its light steeper under the lamp than across the table from it", async ({ page, baseURL }) => {
   test.setTimeout(180_000);
   // `PATCH` sits on the left third, so the lamp is over it in `lamp-left` and across the table
   // in `lamp-right`. Same pixels, same felt, same seating — only the light moves.

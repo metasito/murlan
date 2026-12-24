@@ -8,7 +8,7 @@ import { drawsOnGpu } from "./drawsOnGpu";
 import { FeltFallback } from "./feltFallback";
 import { canvasKitStatus, onCanvasKitStatus, setCanvasKitStatus } from "./canvasKitState";
 import type { FeltProps } from "./feltReady";
-import { levelShade } from "./rail";
+import { levelShade } from "./feltShader";
 
 const NoSkia = () => null;
 
@@ -37,7 +37,7 @@ export class SkiaLoadFailed extends Component<{ children: ReactNode; onFail?: ()
 }
 
 export function Felt({ rig, stops, pool, ready, onReady, cards }: FeltProps) {
-  // CanvasKit already loaded at mount: Skia mounts at once over a flat cloth in the felt's middle stop (the pool's centre is its brightest), and no fallback context is made unless a load later fails.
+  // CanvasKit already loaded at mount: Skia mounts at once over a flat field in the felt's middle stop (the pool's centre is its brightest), and no fallback context is made unless a load later fails.
   const status = useSyncExternalStore(onCanvasKitStatus, canvasKitStatus);
   const [warm] = useState(() => status === "loaded" && drawsOnGpu());
   const bare = warm && status !== "failed";

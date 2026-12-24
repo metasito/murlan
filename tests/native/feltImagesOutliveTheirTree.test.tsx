@@ -7,7 +7,6 @@ import { makeMutable } from 'react-native-reanimated';
 
 import { TABLE_AT_REST } from '@/components/table/cardRects';
 import { FeltCanvas } from '@/components/table/feltCanvas';
-import { WEAVE_PLANES } from '@/components/table/feltShader';
 import { TABLE_CENTRE, restingLamp, stepLamp, steppedLamp } from '@/components/table/lampRig';
 import type { CardTable } from '@/components/table/useCardRects';
 import { setMotionPreference } from '@/lib/accessibility';
@@ -72,7 +71,8 @@ const sway = () =>
     return s;
   }, true);
 const drawnNow = () => [...mock.drawn].filter(([, n]) => n > 0).map(([image]) => image);
-const RAIL_AND_REST = 1 + WEAVE_PLANES + 2;
+/** The two ends of the settled lamp's sway, each under both the cross and the hand-over. */
+const ENDS = 2;
 
 beforeEach(() => {
   setMotionPreference('off');
@@ -89,7 +89,7 @@ describe('an image the felt has baked', () => {
     const view = await render(felt(1));
     await frames(320, sway);
     const first = drawnNow();
-    expect(first).toHaveLength(RAIL_AND_REST);
+    expect(first).toHaveLength(ENDS);
 
     mock.late = true;
     await view.rerender(felt(1.1));
@@ -102,7 +102,7 @@ describe('an image the felt has baked', () => {
     await act(async () => mock.commit());
     await frames(64);
     const now = drawnNow();
-    expect(now).toHaveLength(RAIL_AND_REST);
+    expect(now).toHaveLength(ENDS);
     expect(mock.made.filter((image) => image.freed !== (now.includes(image) ? 0 : 1))).toEqual([]);
     expect(mock.freedWhileDrawn).toBe(0);
     await view.unmount();
@@ -116,7 +116,7 @@ describe('an image the felt has baked', () => {
     await frames(1000, sway);
     await view.unmount();
     await frames(64);
-    expect(mock.made.length).toBeGreaterThan(RAIL_AND_REST);
+    expect(mock.made.length).toBeGreaterThan(ENDS);
     expect(mock.made.filter((image) => image.freed !== 1)).toEqual([]);
   });
 });

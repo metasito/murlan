@@ -8,7 +8,7 @@ import type { CardBackId } from "@/lib/cosmetics";
 import { cardRadius } from "@/components/cardFaceModel";
 import { bandBox, cardGloss, glossSpot } from "./cardGloss";
 import { scopeOf, type CardScope } from "./cardRects";
-import { levelShade } from "./rail";
+import { levelShade } from "./feltShader";
 import { useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
 
 export const GLOSS_SPOT_ART = () => require("../../assets/images/cards/gloss_spot.webp") as number;

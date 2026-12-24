@@ -4,9 +4,8 @@
 
 import type { Pixels, Ring } from "../../lib/diagnostics/lampLegibility.ts";
 import { tableScale } from "../cardFaceModel.ts";
-import { drawnDisc, pastPhone } from "../seatLayout.ts";
+import { drawnDisc } from "../seatLayout.ts";
 import { designScale } from "./lampRig.ts";
-import { RAIL_BAND, ringRect } from "./rail.ts";
 
 /** The research model's outer edge, `zoneMean(…, 17, 45)` in murlan-plans/2026-09-28-1259-lantern-review/scripts/lamp3.mjs. */
 export const ANNULUS_OUTER = 45;
@@ -32,39 +31,8 @@ export function pixelsPerPt(pixels: Pixels, viewport: Viewport): number {
   return perPt;
 }
 
-/**
- * A shot of the whole `viewport` with everything outside the cloth, the rail and the room, made
- * transparent: the sampler counts only felt.
- */
+/** What of a shot of the whole `viewport` is felt: all of it, the surface filling the window; a shot of anything else throws. */
 export function feltOnly(pixels: Pixels, viewport: Viewport): Pixels {
-  const { width, height } = pixels;
-  const perPt = pixelsPerPt(pixels, viewport);
-  const { sx, sy } = designScale(viewport.width, viewport.height);
-  const { x, y, w, h, r } = ringRect(RAIL_BAND);
-  const data = Uint8ClampedArray.from(pixels.data);
-  for (let j = 0; j < height; j++) {
-    const py = (j + 0.5) / perPt / sy;
-    const dy = Math.max(y + r - py, 0, py - (y + h - r));
-    for (let i = 0; i < width; i++) {
-      const px = (i + 0.5) / perPt / sx;
-      const dx = Math.max(x + r - px, 0, px - (x + w - r));
-      if (dx * dx + dy * dy > r * r) data[(j * width + i) * 4 + 3] = 0;
-    }
-  }
-  return { width, height, data };
-}
-
-/** Clear air between a side seat's name and the rail's lit line, in a phone's points. */
-const NAME_CLEAR = 3;
-
-/**
- * How far a side seat's name slides inboard of its disc's outer edge so the whole name stands on the
- * felt: the felt is stretched to the window while the frame is not, so on a wide window the rail's
- * lit line crosses the name (seatNameContrast).
- */
-export function sideNameInset(side: "left" | "right", discCentreX: number, disc: number, windowWidth: number, scale: number): number {
-  const clear = NAME_CLEAR * pastPhone(scale);
-  const { x, w } = ringRect(RAIL_BAND);
-  const { sx } = designScale(windowWidth, 1);
-  return Math.max(0, side === "left" ? x * sx + clear - (discCentreX - disc / 2) : discCentreX + disc / 2 - ((x + w) * sx - clear));
+  pixelsPerPt(pixels, viewport);
+  return pixels;
 }

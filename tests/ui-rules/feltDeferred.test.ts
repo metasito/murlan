@@ -1,47 +1,31 @@
-// tests/ui-rules/feltDeferred.test.ts — the felt bakes the cloth's lamp-free terms once per size
-// and lights them each frame. Lit from 8-bit planes on CanvasKit's CPU raster, the cloth must
-// match the one-pass shader to under one 8-bit level, wherever the lamp is.
+// tests/ui-rules/feltDeferred.test.ts — a settled lamp's felt is two bakes crossed, handed over to and
+// from the felt lit live. On CanvasKit's CPU raster the hand-over has to land on either exactly.
 import { test, describe, before } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { CLOTH_SKSL, FELT_K_CAP, FLARE_SEEN, HAND_CLOTH_SKSL, HAND_LIT_SKSL, LIT_SKSL, REST_SKSL, WEAVE_PLANES, WEAVE_SKSL, clothUniforms, flareShare, settledDraws, weaveUniforms, type ClothUniforms } from "../../components/table/feltShader.ts";
+import { FELT_SKSL, FLARE_SEEN, HAND_SKSL, REST_SKSL, feltUniforms, flareShare, settledDraws, type FeltUniforms } from "../../components/table/feltShader.ts";
 import { LIGHT_ABOVE, SWAY, TABLE_CENTRE, lampControls, lightUniforms, restingLamp, stepLamp } from "../../components/table/lampRig.ts";
 import { FeltGradients } from "../../lib/tokens.ts";
 
 const require = createRequire(import.meta.url);
 
-/** Device pixels per design point on each axis: DPR 1, a DPR 2 phone, between, the weave's cap, past it, and a window wider than the table. The cloth's `uK` is the lesser. */
+/** Device pixels per design point on each axis: DPR 1, a DPR 2 phone, between, past it, and a window wider than the table. The felt's `uK` is the lesser. */
 type Density = readonly [gx: number, gy: number];
-const DENSITIES: Density[] = [[1, 1], [2, 2], [2.2, 2.2], [FELT_K_CAP, FELT_K_CAP], [3, 3], [FELT_K_CAP, 2.2]];
+const DENSITIES: Density[] = [[1, 1], [2, 2], [2.2, 2.2], [2.5, 2.5], [3, 3], [2.5, 2.2]];
 const kOf = ([gx, gy]: Density) => Math.min(gx, gy);
-const LAMPS: [x: number, y: number][] = [
-  [437, 362],
-  [784, 201],
-  [437, 80],
-  [90, 201],
-  [610, 290],
-];
-const LIGHTS = [
-  { uFlare: 0, reach: 1 },
-  { uFlare: 1, reach: 1 },
-  { uFlare: 0.4, reach: 0.8 },
-];
+const TARGET = [610, 290] as const;
 const TILE = 32;
-/** Design points: the felt's rounded corner, and round each lamp. */
-const EDGE = [106, 46] as const;
-const tiles = (lamp: [number, number]) => [EDGE, [lamp[0] - TILE / 2, lamp[1] - TILE / 2]] as const;
+/** Design points: the felt's dark corner, and round the lamp. */
+const TILES = [[0, 0], [TARGET[0] - TILE / 2, TARGET[1] - TILE / 2]] as const;
 const FELTS = ["verde", "blu", "bordeaux", "notte"] as const;
 
 const LEVEL = 1 / 255;
 
 type CK = any;
 let ck: CK;
-let cloth: CK;
-let weave: CK;
-let lit: CK;
+let live: CK;
 let rest: CK;
-let handLit: CK;
-let handCloth: CK;
+let hand: CK;
 
 before(async () => {
   const init = require("canvaskit-wasm/bin/full/canvaskit.js");
@@ -52,15 +36,12 @@ before(async () => {
     assert.ok(effect, `${name} does not compile as SkSL: ${errors.join("\n")}`);
     return effect;
   };
-  cloth = make(CLOTH_SKSL, "the cloth");
-  weave = make(WEAVE_SKSL, "the weave");
-  lit = make(LIT_SKSL, "the lit cloth");
+  live = make(FELT_SKSL, "the felt");
   rest = make(REST_SKSL, "the settled felt");
-  handLit = make(HAND_LIT_SKSL, "the hand-over over the planes");
-  handCloth = make(HAND_CLOTH_SKSL, "the hand-over over the cloth");
+  hand = make(HAND_SKSL, "the hand-over");
 });
 
-function flat(effect: CK, values: ClothUniforms): Float32Array {
+function flat(effect: CK, values: FeltUniforms): Float32Array {
   const out = new Float32Array(effect.getUniformFloatCount());
   for (let i = 0; i < effect.getUniformCount(); i++) {
     const name = effect.getUniformName(i);
@@ -118,150 +99,46 @@ function baked(g: Density, origin: readonly [number, number], shader: CK): CK {
   return child;
 }
 
-const weaves = new Map<string, CK[]>();
-
-/** The weave's planes for one tile, baked once: no felt colour and no light reaches them. Never deleted by a caller. */
-function planes(g: Density, origin: readonly [number, number]): CK[] {
-  const key = `${g} ${origin}`;
-  const kept = weaves.get(key);
-  if (kept) return kept;
-  const made = Array.from({ length: WEAVE_PLANES }, (_, plane) => {
-    const shader = weave.makeShader(flat(weave, weaveUniforms(kOf(g), plane)));
-    const child = baked(g, origin, shader);
-    shader.delete();
-    return child;
-  });
-  weaves.set(key, made);
-  return made;
-}
-
-interface Gap {
-  worst: number;
-  where: string;
-  inside: number;
-}
-
-function gap(stops: readonly string[], g: Density, lamp: [number, number], light: (typeof LIGHTS)[number], origin: readonly [number, number]): Gap {
-  const values: ClothUniforms = { ...clothUniforms(stops as never, kOf(g)), ...lightUniforms(light.reach), uLamp: lamp, uFlare: light.uFlare };
-  const one = cloth.makeShader(flat(cloth, values));
-  const children = planes(g, origin);
-  const two = lit.makeShaderWithChildren(flat(lit, values), children);
-  const want = floats(g, origin, one);
-  const got = floats(g, origin, two);
-  [one, two].forEach((s) => s.delete());
-  let worst = 0;
-  let at = 0;
-  let inside = 0;
-  for (let i = 0; i < want.length; i++) {
-    if (i % 4 === 3 && want[i] > 0) inside++;
-    const d = Math.abs(want[i] - got[i]);
-    if (d > worst) [worst, at] = [d, i];
-  }
-  const px = Math.floor(at / 4);
-  const side = sides(g)[0];
-  const where = `g ${g}, lamp (${lamp}), flare ${light.uFlare}, reach ${light.reach}, tile (${origin}) px (${px % side}, ${Math.floor(px / side)}) channel ${at % 4}: ${want[at]} want, ${got[at]} got`;
-  return { worst, where, inside };
-}
-
-/** `vec4 cloth(...)` through the brace that closes it. */
-function clothOf(sksl: string): string {
-  const at = sksl.indexOf("vec4 cloth(");
-  assert.ok(at >= 0, "no vec4 cloth( in the shader");
-  let depth = 0;
-  for (let i = sksl.indexOf("{", at); i >= 0 && i < sksl.length; i++) {
-    if (sksl[i] === "{") depth++;
-    if (sksl[i] === "}" && --depth === 0) return sksl.slice(at, i + 1);
-  }
-  assert.fail("vec4 cloth( never closes");
-}
-
-const TARGET = LAMPS[4];
-const RAIL = [0.31, 0.17, 0.09, 1] as const;
-
-/** A settled felt's tile: its ends baked as the canvas bakes them, the live cloth with the lamp `lean` of the way across its sway, and the shaders that lay them. */
-function settledTile(stops: readonly string[], g: Density, lean: number, origin: readonly [number, number], over: boolean, flare = 0.4) {
+/** A settled felt's tile: its ends baked as the canvas bakes them, the live felt with the lamp `lean` of the way across its sway, and the shaders that lay them. */
+function settledTile(stops: readonly string[], g: Density, lean: number, origin: readonly [number, number], flare = 0.4) {
   const [tx, ty] = TARGET;
-  const base = { ...clothUniforms(stops as never, kOf(g)), ...lightUniforms(1) };
-  const weave = over ? planes(g, origin) : [];
-  const own = (dx: number, flare: number) => {
-    const values: ClothUniforms = { ...base, uLamp: [tx + dx, ty - LIGHT_ABOVE], uFlare: flare };
-    return over ? lit.makeShaderWithChildren(flat(lit, values), weave) : cloth.makeShader(flat(cloth, values));
-  };
+  const base = { ...feltUniforms(stops as never, kOf(g)), ...lightUniforms(1) };
+  const own = (dx: number, flare: number) => live.makeShader(flat(live, { ...base, uLamp: [tx + dx, ty - LIGHT_ABOVE], uFlare: flare }));
   const ends = [-SWAY, SWAY].map((dx) => {
     const shader = own(dx, 0);
     const child = baked(g, origin, shader);
     shader.delete();
     return child;
   });
-  const live = own((2 * lean - 1) * SWAY, flare);
-  const values: ClothUniforms = { ...base, uLamp: [tx + (2 * lean - 1) * SWAY, ty - LIGHT_ABOVE], uFlare: flare, uLean: lean };
+  const lit = own((2 * lean - 1) * SWAY, flare);
+  const values: FeltUniforms = { ...base, uLamp: [tx + (2 * lean - 1) * SWAY, ty - LIGHT_ABOVE], uFlare: flare, uLean: lean };
   const settled = rest.makeShaderWithChildren(flat(rest, { uLean: lean }), ends);
-  const hand = (w: number) => (over ? handLit : handCloth).makeShaderWithChildren(flat(over ? handLit : handCloth, { ...values, uW: w }), [...weave, ...ends]);
-  const rail = ck.Shader.MakeColor(ck.Color4f(...RAIL), ck.ColorSpace.SRGB);
-  const free = () => [live, settled, rail, ...ends].forEach((s) => s.delete());
-  return { ends, live, settled, hand, rail, free };
+  const handed = (w: number) => hand.makeShaderWithChildren(flat(hand, { ...values, uW: w }), ends);
+  const free = () => [lit, settled, ...ends].forEach((s) => s.delete());
+  return { ends, lit, settled, handed, free };
 }
 
-/** The felt over its rail at `w`, through the draws `settledDraws` picks. */
+/** The felt at `w`, through the draws `settledDraws` picks. */
 function felt(g: Density, origin: readonly [number, number], tile: ReturnType<typeof settledTile>, w: number): Float32Array {
   const d = settledDraws(w);
-  const hand = tile.hand(w);
+  const handed = tile.handed(w);
   const out = floats(g, origin, [
-    [tile.rail, 1],
     [tile.settled, d.cross],
-    [hand, d.hand],
+    [handed, d.hand],
   ]);
-  hand.delete();
+  handed.delete();
   return out;
 }
 
 const worstApart = (a: Float32Array, b: Float32Array) => a.reduce((m, v, i) => Math.max(m, Math.abs(v - b[i])), 0);
 
-describe("the felt lit from its baked weave is the cloth", () => {
-  test("the lit pass reads the weave from its planes, not from the cloth's own noise", () => {
-    assert.ok(LIT_SKSL.includes("uG0.eval(p)") && LIT_SKSL.includes(`uG${WEAVE_PLANES - 1}.eval(p)`), "the lit cloth reads no plane");
-    assert.ok(CLOTH_SKSL.includes("vn(vec2(tid*1.7") && CLOTH_SKSL.includes("h21(floor(p*uK))"), "the cloth no longer draws the slub and fuzz this test looks for");
-    assert.ok(!LIT_SKSL.includes("vn(vec2(tid*1.7"), "the lit cloth still draws the slub");
-    assert.ok(!LIT_SKSL.includes("h21(floor(p*uK))"), "the lit cloth still draws the fuzz");
-  });
-
-  test("the lit pass: every term the lamp does not move is baked, so a lit pixel costs two reads and the lamp's own terms", () => {
-    assert.equal(WEAVE_PLANES, 2);
-    const body = clothOf(LIT_SKSL);
-    assert.ok(body.includes("uG0.eval(p)") && body.includes("uG1.eval(p)"), `the lit cloth reads no plane: ${body}`);
-    for (const term of ["prof", "tv", "mott", "vis", "uDepth", "uCover", "uFuzz", "uSheen", "uMott", "uTwo"]) {
-      assert.ok(!new RegExp(`\\b${term}\\b`).test(body), `the lit cloth still computes ${term} per pixel`);
-    }
-  });
-
-  test("a settled felt at rest is one shader of its two ends' reads, so a masked rasteriser never runs the cloth", () => {
+describe("a settled lamp's felt", () => {
+  test("a settled felt at rest is one shader of its two ends' reads, so a masked rasteriser never runs the live felt", () => {
     assert.equal(REST_SKSL.match(/\.eval\(/g)?.length, 2);
-    for (const term of ["cloth(", "uG0", "uW", "if("]) assert.ok(!REST_SKSL.includes(term), `the settled felt carries ${term}`);
+    for (const term of ["felt(", "uW", "if("]) assert.ok(!REST_SKSL.includes(term), `the settled felt carries ${term}`);
     for (const w of [0, 0.01, 0.5, 1]) assert.ok(settledDraws(w).cross + settledDraws(w).hand === 1, `w ${w} draws the felt ${settledDraws(w).cross + settledDraws(w).hand} times`);
     assert.deepEqual(settledDraws(0), { cross: 1, hand: 0 });
   });
-
-  for (const name of FELTS) {
-    const stops = FeltGradients[name];
-    test(`${name}: under one 8-bit level from the one-pass cloth, at every density and lamp`, () => {
-      let worst: Gap = { worst: 0, where: "nowhere", inside: 0 };
-      let inside = 0;
-      for (const g of DENSITIES) {
-        for (const lamp of LAMPS) {
-          for (const light of LIGHTS) {
-            for (const origin of tiles(lamp)) {
-              const one = gap(stops, g, lamp, light, origin);
-              inside += one.inside;
-              if (one.worst > worst.worst) worst = one;
-            }
-          }
-        }
-      }
-      assert.ok(inside > 0, "no tile drew any felt");
-      assert.ok(worst.worst < LEVEL, `${(worst.worst / LEVEL).toFixed(3)} levels apart at ${worst.where}`);
-      console.log(`${name}: worst ${(worst.worst / LEVEL).toFixed(3)} levels at ${worst.where}`);
-    });
-  }
 
   test("a fading flare hands a settled felt back to its cross a twentieth at a time, from all of it to none", () => {
     const lamp = restingLamp(TABLE_CENTRE);
@@ -279,43 +156,32 @@ describe("the felt lit from its baked weave is the cloth", () => {
     assert.ok(Math.max(...steps) < 1 / 20, `a frame hands back ${Math.max(...steps)} of the felt`);
   });
 
-  for (const over of [true, false]) {
-    test(`over the rail, the settled felt ${over ? "over the planes" : "over the cloth"} is main's two crossed ends at 0, the live cloth at 1, and the line between them, edge included`, () => {
-      const lean = 0.3;
-      for (const g of DENSITIES) {
-        for (const origin of tiles(TARGET)) {
-          const tile = settledTile(FeltGradients.verde, g, lean, origin, over);
-          const main = floats(g, origin, [
-            [tile.rail, 1],
-            [tile.ends[0], 1],
-            [tile.ends[1], lean],
-          ]);
-          const live = floats(g, origin, [
-            [tile.rail, 1],
-            [tile.live, 1],
-          ]);
-          if (origin === EDGE) {
-            const edge = floats(g, origin, tile.ends[0]).filter((a, i) => i % 4 === 3 && a > 0 && a < 1).length;
-            assert.ok(edge > 0, `g ${g}: the corner tile has no edge pixel`);
-          }
-          const at = (w: number) => felt(g, origin, tile, w);
-          for (const w of [0, 0.01, 0.5, 0.99, 1]) {
-            const got = at(w);
-            const off = got.reduce((m, v, i) => Math.max(m, Math.abs((1 - w) * main[i] + w * live[i] - v)), 0);
-            assert.ok(off < 1e-5, `w ${w}, g ${g}, tile (${origin}): ${(off / LEVEL).toFixed(3)} levels off`);
-          }
-          const span = worstApart(main, live);
-          for (const [a, b] of [[1, 1 - 1 / 60], [1 / 60, 0]]) {
-            const step = worstApart(at(a), at(b));
-            assert.ok(step <= span / 60 + 1e-5, `g ${g}, tile (${origin}): w ${a} to ${b} steps ${(step / LEVEL).toFixed(3)} levels, ${(span / 60 / LEVEL).toFixed(3)} at most`);
-          }
-          tile.free();
+  test("the settled felt is its two ends crossed at 0, the live felt at 1, and the line between them", () => {
+    const lean = 0.3;
+    for (const g of DENSITIES) {
+      for (const origin of TILES) {
+        const tile = settledTile(FeltGradients.verde, g, lean, origin);
+        const main = floats(g, origin, [
+          [tile.ends[0], 1],
+          [tile.ends[1], lean],
+        ]);
+        const lit = floats(g, origin, tile.lit);
+        const at = (w: number) => felt(g, origin, tile, w);
+        for (const w of [0, 0.01, 0.5, 0.99, 1]) {
+          const off = at(w).reduce((m, v, i) => Math.max(m, Math.abs((1 - w) * main[i] + w * lit[i] - v)), 0);
+          assert.ok(off < 1e-5, `w ${w}, g ${g}, tile (${origin}): ${(off / LEVEL).toFixed(3)} levels off`);
         }
+        const span = worstApart(main, lit);
+        for (const [a, b] of [[1, 1 - 1 / 60], [1 / 60, 0]]) {
+          const step = worstApart(at(a), at(b));
+          assert.ok(step <= span / 60 + 1e-5, `g ${g}, tile (${origin}): w ${a} to ${b} steps ${(step / LEVEL).toFixed(3)} levels, ${(span / 60 / LEVEL).toFixed(3)} at most`);
+        }
+        tile.free();
       }
-    });
-  }
+    }
+  });
 
-  test("a settled felt's crossed ends stay as close to the lit cloth at its lean as they are, and never drift further", () => {
+  test("a settled felt's crossed ends stay as close to the live felt at its lean as they are, and never drift further", () => {
     const MEAN_CEILING = 0.76;
     const WORST_CEILING = 2.73;
     let sum = 0;
@@ -324,13 +190,13 @@ describe("the felt lit from its baked weave is the cloth", () => {
     for (const name of FELTS) {
       for (const g of DENSITIES) {
         for (const lean of [0.25, 0.5, 0.75]) {
-          const origin = tiles(TARGET)[1];
-          const tile = settledTile(FeltGradients[name], g, lean, origin, true, 0);
+          const origin = TILES[1];
+          const tile = settledTile(FeltGradients[name], g, lean, origin, 0);
           const cross = floats(g, origin, tile.settled);
-          const live = floats(g, origin, tile.hand(1));
+          const lit = floats(g, origin, tile.handed(1));
           for (let i = 0; i < cross.length; i++) {
             if (i % 4 === 3) continue;
-            const d = Math.abs(cross[i] - live[i]) / LEVEL;
+            const d = Math.abs(cross[i] - lit[i]) / LEVEL;
             sum += d;
             n++;
             worst = Math.max(worst, d);
@@ -339,7 +205,7 @@ describe("the felt lit from its baked weave is the cloth", () => {
         }
       }
     }
-    console.log(`crossed ends from the lit cloth: mean ${(sum / n).toFixed(3)}, worst ${worst.toFixed(3)} levels`);
+    console.log(`crossed ends from the live felt: mean ${(sum / n).toFixed(3)}, worst ${worst.toFixed(3)} levels`);
     assert.ok(sum / n <= MEAN_CEILING, `mean ${(sum / n).toFixed(3)} levels, ceiling ${MEAN_CEILING}`);
     assert.ok(worst <= WORST_CEILING, `worst ${worst.toFixed(3)} levels, ceiling ${WORST_CEILING}`);
   });

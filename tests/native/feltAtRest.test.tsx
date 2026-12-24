@@ -1,4 +1,4 @@
-// tests/native/feltAtRest.test.tsx — the felt bakes its weave once per size, lights it while the lamp moves,
+// tests/native/feltAtRest.test.tsx — the felt is lit live while the lamp moves,
 // and a settled lamp's sway costs it no lighting (#1962, rule 51).
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React from 'react';
@@ -8,22 +8,18 @@ import { makeMutable } from 'react-native-reanimated';
 
 import { TABLE_AT_REST } from '@/components/table/cardRects';
 import { FeltCanvas } from '@/components/table/feltCanvas';
-import { WEAVE_PLANES } from '@/components/table/feltShader';
 import { DESIGN, LAMP_TARGETS, TABLE_CENTRE, lampControls, restingLamp, stepLamp, steppedLamp, type Lamp } from '@/components/table/lampRig';
 import type { CardTable } from '@/components/table/useCardRects';
 import { setMotionPreference } from '@/lib/accessibility';
 import { FeltGradient, Motion } from '@/lib/tokens';
 import { frames } from './helpers/exchangeLegs';
 
-type Kind = 'weave' | 'lit' | 'cloth' | '';
-type Layer = { kind: 'rest' | 'hand' | 'lit' | 'live'; planes: boolean; opacity?: { value: number }; uniforms?: { value: { uW?: number } } };
+type Layer = { kind: 'rest' | 'hand' | 'live'; opacity?: { value: number }; uniforms?: { value: { uW?: number } } };
 const mock = {
-  bakes: [] as { size: [number, number]; kind: Kind }[],
-  drawing: '' as Kind,
+  bakes: [] as [number, number][],
   layers: new Set<Layer>(),
-  images: [] as { dispose: jest.Mock; texture: boolean; dead: boolean; baked: boolean; kind: Kind }[],
+  images: [] as { dispose: jest.Mock; texture: boolean; dead: boolean; baked: boolean }[],
   centre: [20, 120, 60, 255] as number[] | null,
-  blank: '' as Kind,
 };
 
 jest.mock('@shopify/react-native-skia', () => {
@@ -31,21 +27,19 @@ jest.mock('@shopify/react-native-skia', () => {
   const { View } = require('react-native') as typeof import('react-native');
   const call: object = new Proxy(function () {}, { get: (_, key) => (key === 'then' ? undefined : call), apply: () => call });
   const element = ({ children }: { children?: React.ReactNode }) => R.createElement(R.Fragment, null, children);
-  const surface = (gpu: boolean, bake?: { kind: Kind }) => {
+  const surface = (gpu: boolean) => {
     const owned: { dead: boolean }[] = [];
     const make = (texture: boolean) => {
-      if (bake && texture) bake.kind = mock.drawing;
       const image = {
         texture,
         baked: gpu,
-        kind: gpu ? mock.drawing : ('' as Kind),
         dead: false,
         dispose: jest.fn(),
         makeNonTextureImage: () => make(false),
         makeShaderOptions: () => call,
         width: () => 874,
         height: () => 402,
-        readPixels: () => (mock.centre ? new Uint8Array(image.dead || (mock.blank && image.kind === mock.blank) ? [0, 0, 0, 0] : mock.centre) : null),
+        readPixels: () => (mock.centre ? new Uint8Array(image.dead ? [0, 0, 0, 0] : mock.centre) : null),
       };
       mock.images.push(image);
       if (texture) owned.push(image);
@@ -57,16 +51,14 @@ jest.mock('@shopify/react-native-skia', () => {
     get: (_, key) =>
       key === 'Surface'
         ? { Make: () => surface(false), MakeOffscreen: (w: number, h: number) => {
-              const bake = { size: [w, h] as [number, number], kind: '' as Kind };
-              mock.bakes.push(bake);
-              return surface(true, bake);
+              mock.bakes.push([w, h]);
+              return surface(true);
             } }
         : key === 'RuntimeEffect'
           ? {
               Make: (sksl: string) => ({
                 sksl,
-                makeShader: () => ((mock.drawing = sksl.includes('uPlane') ? 'weave' : 'cloth'), call),
-                makeShaderWithChildren: () => ((mock.drawing = sksl.includes('uG0') ? 'lit' : ''), call),
+                makeShader: () => call,
               }),
             }
           : call,
@@ -78,8 +70,8 @@ jest.mock('@shopify/react-native-skia', () => {
     const uniforms = shader?.uniforms;
     R.useEffect(() => {
       if (!sksl) return;
-      const kind = sksl.includes('uW') ? 'hand' : sksl.includes('uLean') ? 'rest' : sksl.includes('uG0') ? 'lit' : 'live';
-      const layer: Layer = { kind, planes: sksl.includes('uG0'), opacity, uniforms };
+      const kind = sksl.includes('uW') ? 'hand' : sksl.includes('uLean') ? 'rest' : 'live';
+      const layer: Layer = { kind, opacity, uniforms };
       mock.layers.add(layer);
       return () => void mock.layers.delete(layer);
     }, [sksl, opacity, uniforms]);
@@ -110,18 +102,14 @@ const sway = (lamp: ReturnType<typeof makeMutable<Lamp>>) => () =>
 type Node = { props: { style?: unknown }; parent: Node | null };
 const scaled = (node: Node | null): unknown[] =>
   node ? [...[node.props.style].flat(4).flatMap((s) => (s as { transform?: unknown[] } | undefined)?.transform ?? []), ...scaled(node.parent)] : [];
-const held = (kind: Kind) => mock.images.filter((i) => i.baked && i.kind === kind && !i.texture && i.dispose.mock.calls.length === 0);
-const planesHeld = () => held('weave');
-const bakes = (kind: Kind) => mock.bakes.filter((b) => b.kind === kind).map((b) => b.size);
+const held = () => mock.images.filter((i) => i.baked && !i.texture && i.dispose.mock.calls.length === 0);
 const layers = () => [...mock.layers];
 const drawn = () => {
-  const out = { rest: 0, hand: 0, lit: 0, live: 0 };
+  const out = { rest: 0, hand: 0, live: 0 };
   for (const l of layers()) if (!l.opacity || l.opacity.value > 0) out[l.kind]++;
   return out;
 };
-const over = () => layers().find((l) => l.kind !== 'rest');
 const crossed = () => layers().some((l) => l.kind === 'rest');
-const overKind = () => (over()?.planes ? 'lit' : over() ? 'cloth' : '');
 // How much of the settled felt is the lit cloth: the hand-over's own weight while it draws, none while the cross alone does.
 const weight = () => {
   const hand = layers().find((l) => l.kind === 'hand' && l.opacity && l.opacity.value > 0);
@@ -162,11 +150,9 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.spyOn(PixelRatio, 'get').mockReturnValue(2);
   mock.bakes.length = 0;
-  mock.drawing = '';
   mock.layers.clear();
   mock.images.length = 0;
   mock.centre = [20, 120, 60, 255];
-  mock.blank = '';
 });
 afterEach(() => {
   setMotionPreference('system');
@@ -175,18 +161,16 @@ afterEach(() => {
 });
 
 describe('the felt cloth', () => {
-  it('bakes its weave once, and a settled lamp lights two cloths once and only crosses them while it sways', async () => {
+  it('lights a settled lamp two cloths once and only crosses them while it sways', async () => {
     const lamp = makeMutable(restingLamp(TABLE_CENTRE));
     const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
     await frames(160, sway(lamp));
-    expect(bakes('weave')).toEqual([[DESIGN.width * 2, DESIGN.height * 2]]);
-    expect(planesHeld()).toHaveLength(WEAVE_PLANES);
-    expect(bakes('lit')).toEqual(Array(LIT_PER_TARGET).fill([DESIGN.width * 2, DESIGN.height * 2]));
-    expect(held('lit')).toHaveLength(LIT_PER_TARGET);
-    expect(drawn()).toEqual({ rest: 0, hand: 1, lit: 0, live: 0 });
+    expect(mock.bakes).toEqual(Array(LIT_PER_TARGET).fill([DESIGN.width * 2, DESIGN.height * 2]));
+    expect(held()).toHaveLength(LIT_PER_TARGET);
+    expect(drawn()).toEqual({ rest: 0, hand: 1, live: 0 });
     await frames(1600, sway(lamp));
-    expect(mock.bakes).toHaveLength(1 + LIT_PER_TARGET);
-    expect(drawn()).toEqual({ rest: 1, hand: 0, lit: 0, live: 0 });
+    expect(mock.bakes).toHaveLength(LIT_PER_TARGET);
+    expect(drawn()).toEqual({ rest: 1, hand: 0, live: 0 });
     await view.unmount();
   });
 
@@ -227,8 +211,8 @@ describe('the felt cloth', () => {
     await frames(3200, each);
     expect(seen.at(-1)).toBe(0);
     expect(Math.max(...steps(seen))).toBeLessThan(0.05);
-    expect(drawn()).toEqual({ rest: 1, hand: 0, lit: 0, live: 0 });
-    expect(mock.bakes).toHaveLength(1 + LIT_PER_TARGET);
+    expect(drawn()).toEqual({ rest: 1, hand: 0, live: 0 });
+    expect(mock.bakes).toHaveLength(LIT_PER_TARGET);
     await view.unmount();
   });
 
@@ -243,45 +227,44 @@ describe('the felt cloth', () => {
     await view.unmount();
   });
 
-  it('lights the planes while the lamp glides, lights two cloths once it settles, and keeps those it lit before', async () => {
+  it('lights the felt live while the lamp glides, lights two cloths once it settles, and keeps those it lit before', async () => {
     const lamp = makeMutable(restingLamp(TABLE_CENTRE));
     const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
     await frames(160, sway(lamp));
     settle(lamp, [TABLE_CENTRE[0] + 200, TABLE_CENTRE[1] - 60, TABLE_CENTRE[2]]);
     await frames(160, sway(lamp));
-    expect(drawn()).toEqual({ rest: 0, hand: 0, lit: 1, live: 0 });
+    expect(drawn()).toEqual({ rest: 0, hand: 0, live: 1 });
     await frames(6000, sway(lamp));
-    expect(drawn()).toEqual({ rest: 1, hand: 0, lit: 0, live: 0 });
-    expect(bakes('weave')).toHaveLength(1);
-    expect(bakes('lit')).toHaveLength(2 * LIT_PER_TARGET);
+    expect(drawn()).toEqual({ rest: 1, hand: 0, live: 0 });
+    expect(mock.bakes).toHaveLength(2 * LIT_PER_TARGET);
     settle(lamp, TABLE_CENTRE);
     await frames(6000, sway(lamp));
-    expect(drawn()).toEqual({ rest: 1, hand: 0, lit: 0, live: 0 });
-    expect(bakes('lit')).toHaveLength(2 * LIT_PER_TARGET);
+    expect(drawn()).toEqual({ rest: 1, hand: 0, live: 0 });
+    expect(mock.bakes).toHaveLength(2 * LIT_PER_TARGET);
     await view.unmount();
   });
 
-  it('bakes again once a new size holds still, drawing the live cloth meanwhile, and frees the old planes', async () => {
+  it('bakes again once a new size holds still, drawing the live cloth meanwhile, and frees the old cloths', async () => {
     const lamp = makeMutable(restingLamp(TABLE_CENTRE));
     const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
     await frames(160, sway(lamp));
-    const first = planesHeld();
-    expect(first).toHaveLength(WEAVE_PLANES);
+    const first = held();
+    expect(first).toHaveLength(LIT_PER_TARGET);
     await view.rerender(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1.05} sy={1.05} stops={FeltGradient} cards={table} />);
     await frames(96, sway(lamp));
     await view.rerender(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1.1} sy={1.1} stops={FeltGradient} cards={table} />);
     await frames(96, sway(lamp));
-    expect(bakes('weave')).toHaveLength(1);
-    expect(drawn()).toEqual({ rest: 0, hand: 0, lit: 0, live: 1 });
+    expect(mock.bakes).toHaveLength(LIT_PER_TARGET);
+    expect(drawn()).toEqual({ rest: 0, hand: 0, live: 1 });
     await frames(400, sway(lamp));
-    expect(bakes('weave')).toEqual([
-      [DESIGN.width * 2, DESIGN.height * 2],
-      [Math.round(DESIGN.width * 2.2), Math.round(DESIGN.height * 2.2)],
+    expect(mock.bakes).toEqual([
+      ...Array(LIT_PER_TARGET).fill([DESIGN.width * 2, DESIGN.height * 2]),
+      ...Array(LIT_PER_TARGET).fill([Math.round(DESIGN.width * 2.2), Math.round(DESIGN.height * 2.2)]),
     ]);
     expect(first.every((i) => i.dispose.mock.calls.length > 0)).toBe(true);
-    expect(planesHeld()).toHaveLength(WEAVE_PLANES);
+    expect(held()).toHaveLength(LIT_PER_TARGET);
     await frames(HANDED_OVER_MS, sway(lamp));
-    expect(drawn()).toEqual({ rest: 1, hand: 0, lit: 0, live: 0 });
+    expect(drawn()).toEqual({ rest: 1, hand: 0, live: 0 });
     await view.unmount();
   });
 
@@ -295,26 +278,10 @@ describe('the felt cloth', () => {
     const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={s} sy={s} stops={FeltGradient} cards={table} />);
     await frames(160, sway(lamp));
     const device = [Math.round(DESIGN.width * dpr * s), Math.round(DESIGN.height * dpr * s)];
-    expect(bakes('weave')).toEqual([device]);
-    expect(bakes('lit')).toEqual(Array(LIT_PER_TARGET).fill(device));
+    expect(mock.bakes).toEqual(Array(LIT_PER_TARGET).fill(device));
     const canvas = view.getByTestId('felt-skia');
     expect(canvas.props.style).toBe(StyleSheet.absoluteFill);
     expect(scaled(canvas as unknown as Node)).toEqual([]);
-    await view.unmount();
-  });
-
-  it('crosses two cloths lit in one pass when a plane comes out blank, and frees the planes', async () => {
-    mock.blank = 'weave';
-    const lamp = makeMutable(restingLamp(TABLE_CENTRE));
-    const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
-    await frames(160, sway(lamp));
-    expect(bakes('weave')).toHaveLength(1);
-    expect(planesHeld()).toEqual([]);
-    expect(bakes('cloth')).toHaveLength(LIT_PER_TARGET);
-    expect(held('cloth')).toHaveLength(LIT_PER_TARGET);
-    await frames(HANDED_OVER_MS, sway(lamp));
-    expect(drawn()).toEqual({ rest: 1, hand: 0, lit: 0, live: 0 });
-    expect(overKind()).toBe('cloth');
     await view.unmount();
   });
 
@@ -324,7 +291,7 @@ describe('the felt cloth', () => {
     const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
     await frames(160, sway(lamp));
     expect(mock.images.length).toBeGreaterThan(0);
-    expect(drawn()).toEqual({ rest: 0, hand: 0, lit: 0, live: 1 });
+    expect(drawn()).toEqual({ rest: 0, hand: 0, live: 1 });
     expect(unfreed()).toEqual([]);
     await view.unmount();
   });
@@ -333,14 +300,14 @@ describe('the felt cloth', () => {
     const lamp = makeMutable(restingLamp(TABLE_CENTRE));
     const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
     await frames(160, sway(lamp));
-    expect(bakes('lit')).toHaveLength(LIT_PER_TARGET);
+    expect(mock.bakes).toHaveLength(LIT_PER_TARGET);
     const pools = [-200, 200, 100, -100, 0];
     expect(pools).toHaveLength(LAMP_TARGETS.length);
     for (const dx of [...pools, ...pools]) {
       settle(lamp, [TABLE_CENTRE[0] + dx, TABLE_CENTRE[1], TABLE_CENTRE[2]]);
       await frames(6000, sway(lamp));
     }
-    expect(bakes('lit')).toHaveLength(LAMP_TARGETS.length * LIT_PER_TARGET);
+    expect(mock.bakes).toHaveLength(LAMP_TARGETS.length * LIT_PER_TARGET);
     await view.unmount();
   });
 
@@ -348,13 +315,13 @@ describe('the felt cloth', () => {
     const lamp = makeMutable(restingLamp(TABLE_CENTRE));
     const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
     await frames(160, sway(lamp));
-    const before = bakes('lit').length;
+    const before = mock.bakes.length;
     const aim = TABLE_CENTRE[0] + 200;
     settle(lamp, [aim, TABLE_CENTRE[1] - 60, TABLE_CENTRE[2]]);
     for (let waited = 0; lamp.value.tx !== aim && waited < 200; waited++) await frames(16, sway(lamp));
     expect(lamp.value.tx).toBe(aim);
     await frames(160, sway(lamp));
-    expect(bakes('lit')).toHaveLength(before + LIT_PER_TARGET);
+    expect(mock.bakes).toHaveLength(before + LIT_PER_TARGET);
     expect(drawn().rest).toBe(0);
     await view.unmount();
   });
@@ -363,28 +330,27 @@ describe('the felt cloth', () => {
     const lamp = makeMutable(restingLamp(TABLE_CENTRE));
     const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
     await frames(160, sway(lamp));
-    expect(overKind()).toBe('lit');
-    const first = held('lit');
+    const first = held();
     expect(first).toHaveLength(LIT_PER_TARGET);
     for (const [i] of LAMP_TARGETS.entries()) {
       settle(lamp, [TABLE_CENTRE[0] + (i + 1) * 60 * (i % 2 ? -1 : 1), TABLE_CENTRE[1] - 60, TABLE_CENTRE[2]]);
       await frames(6000, sway(lamp));
     }
-    expect(bakes('lit')).toHaveLength((LAMP_TARGETS.length + 1) * LIT_PER_TARGET);
+    expect(mock.bakes).toHaveLength((LAMP_TARGETS.length + 1) * LIT_PER_TARGET);
     expect(first.every((i) => i.dispose.mock.calls.length === 1)).toBe(true);
-    expect(held('lit')).toHaveLength(LAMP_TARGETS.length * LIT_PER_TARGET);
+    expect(held()).toHaveLength(LAMP_TARGETS.length * LIT_PER_TARGET);
     expect(unfreed().length).toBeGreaterThan(0);
     await view.unmount();
     await frames(64);
     expect(unfreed()).toEqual([]);
   });
 
-  it('holds no texture of a disposed surface as a plane or a lit cloth', async () => {
+  it('holds no texture of a disposed surface as a lit cloth', async () => {
     const lamp = makeMutable(restingLamp(TABLE_CENTRE));
     const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
     await frames(160, sway(lamp));
     const kept = mock.images.filter((i) => i.baked && i.dispose.mock.calls.length === 0);
-    expect(kept).toHaveLength(WEAVE_PLANES + LIT_PER_TARGET);
+    expect(kept).toHaveLength(LIT_PER_TARGET);
     expect(kept.filter((i) => i.dead)).toEqual([]);
     expect(kept.filter((i) => i.texture)).toEqual([]);
     await view.unmount();
@@ -396,7 +362,7 @@ describe('the felt cloth', () => {
     const view = await render(<FeltCanvas lamp={lamp} now={steppedLamp(lamp).now} sx={1} sy={1} stops={FeltGradient} cards={table} />);
     await frames(160, sway(lamp));
     await frames(HANDED_OVER_MS, sway(lamp));
-    expect(drawn()).toEqual({ rest: 1, hand: 0, lit: 0, live: 0 });
+    expect(drawn()).toEqual({ rest: 1, hand: 0, live: 0 });
     await view.unmount();
   });
 });

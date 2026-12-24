@@ -8,7 +8,7 @@ import { getAnimatedStyle } from './harness/animatedStyle';
 import { CardView } from '@/components/CardView';
 import { TABLE_AT_REST, type CardRect, type CardRects } from '@/components/table/cardRects';
 import type { GlossLight } from '@/components/table/cardGloss';
-import { levelShade } from '@/components/table/rail';
+import { levelShade } from '@/components/table/feltShader';
 import { OpponentSeat } from '@/components/table/seats';
 import { CardTableProvider, useCardTableValue, type OwnedRects } from '@/components/table/useCardRects';
 import { TABLE_CENTRE } from '@/components/table/lampRig';
@@ -19,8 +19,8 @@ import { Reconnect } from '@/lib/tokens';
 import { flightOf, pileOf } from './helpers/landing';
 
 const shadeReads = { n: 0 };
-jest.mock('@/components/table/rail', () => {
-  const actual = jest.requireActual<typeof import('@/components/table/rail')>('@/components/table/rail');
+jest.mock('@/components/table/feltShader', () => {
+  const actual = jest.requireActual<typeof import('@/components/table/feltShader')>('@/components/table/feltShader');
   return {
     ...actual,
     levelShade: (level: number) => {

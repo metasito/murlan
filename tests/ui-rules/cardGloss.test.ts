@@ -3,7 +3,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { lampControls, restingLamp, stepLamp } from "../../components/table/lampRig.ts";
-import { levelShade } from "../../components/table/rail.ts";
+import { levelShade } from "../../components/table/feltShader.ts";
 import { cardGloss, nextGlossLight, nextShadeLevel, nextStillLight } from "../../components/table/cardGloss.ts";
 import { CardGloss } from "../../lib/tokens.ts";
 import { fixtureLine, runFixture } from "../helpers/lanternFixture.ts";

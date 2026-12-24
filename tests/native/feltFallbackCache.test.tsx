@@ -50,16 +50,16 @@ describe('the fallback felt bake cache', () => {
   it('bakes a lamp target once, caps the backing store at DPR 2, and draws a revisit from the cache', async () => {
     const stops = FeltGradients.verde;
     const view = await render(<FeltFallback stops={stops} pool={at(100)} sx={1} sy={1} />);
-    expect(fills).toHaveLength(2);
-    expect(canvases[1].width).toBe(Math.round(DESIGN.width * 2));
+    expect(fills).toHaveLength(1);
+    expect(Math.max(...canvases.map((cv) => cv.width))).toBe(Math.round(DESIGN.width * 2));
 
     await view.rerender(<FeltFallback stops={stops} pool={at(200)} sx={1} sy={1} />);
-    expect(fills).toHaveLength(4);
+    expect(fills).toHaveLength(2);
     await view.rerender(<FeltFallback stops={stops} pool={at(100)} sx={1} sy={1} />);
-    expect(fills).toHaveLength(4);
+    expect(fills).toHaveLength(2);
 
     await view.rerender(<FeltFallback stops={stops} pool={at(100)} sx={2} sy={2} />);
-    expect(fills).toHaveLength(6);
+    expect(fills).toHaveLength(3);
     await view.unmount();
   });
 });

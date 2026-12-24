@@ -16,7 +16,6 @@ import type { FlyDirection } from "../../components/seatLayout.ts";
 import { designScale } from "../../components/table/lampRig.ts";
 import { ANNULUS_OUTER, feltOnly, legibilityRing } from "../../components/table/legibilityRing.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
-import { RAIL_BAND, ringRect } from "../../components/table/rail.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { phoneTable } from "../helpers/phoneTable.ts";
 
@@ -177,17 +176,10 @@ describe("annulusLuminance", () => {
     assert.throws(() => read(paint(RIGHT, ring(WHITE, BLACK, WHITE)), RIGHT), /black/);
   });
 
-  test("feltOnly keeps the rail and the room out of every ring", () => {
-    const { x: feltLeft } = ringRect(RAIL_BAND);
+  test("the felt is the whole window, so feltOnly keeps a shot of it whole and refuses a shot of anything else", () => {
     const win = { width: 874, height: 402 };
-    const data = new Uint8ClampedArray(win.width * win.height * 4);
-    for (let i = 0; i < win.width * win.height; i++) data.set(i % win.width < feltLeft ? WHITE : GREY, i * 4);
-    const whole = { ...win, data };
-    const rim = { x: feltLeft + 7, y: win.height / 2 };
-    const r = legibilityRing(win);
-    assert.ok(read(whole, rim, 1, r) > GREY_LINEAR + 0.1, "the fixture's rail does not reach the ring");
-    near(read(feltOnly(whole, win), rim, 1, r), GREY_LINEAR, 0.001);
-    assert.throws(() => read(feltOnly(whole, win), { x: feltLeft - 20, y: win.height / 2 }, 1, r), /is felt/);
+    const whole = { ...win, data: new Uint8ClampedArray(win.width * win.height * 4).fill(255) };
+    assert.deepEqual(feltOnly(whole, win), whole);
     assert.throws(() => feltOnly(whole, { width: win.width, height: win.height + 2 }), /is not of a/);
   });
 });

@@ -174,7 +174,7 @@ export function tableRects(input: {
     overcount[as] = w - Math.min(priced("linear"), labelW);
     capped[as] = priced("snapped") > labelW + EPS;
     const bottom = anchors[dir].y - ring / 2 - seatNameRise(dir, scale, seatBadgeH(who.badge?.kind, scale), rise(dir));
-    const labelLeft = anchors[dir].x - ring / 2 + seatLabelLeft(anchor, scale, layout.nameInset[dir]);
+    const labelLeft = anchors[dir].x - ring / 2 + seatLabelLeft(anchor, scale);
     return box(aligned(SEAT_LABEL_ALIGN[anchor], labelLeft, labelW, w), bottom - SEAT_NAME_LINE * scale, w, SEAT_NAME_LINE * scale);
   };
   const badged = (dir: OpponentSide, as: RectName): Rect | null => {
@@ -182,7 +182,7 @@ export function tableRects(input: {
     if (!who?.badge) return null;
     const { kind } = who.badge;
     const h = seatBadgeH(kind, scale);
-    const slot = seatBadgeSlot(dir, scale, layout.nameInset[dir], h, rise(dir), layout.badgeRoom[dir]);
+    const slot = seatBadgeSlot(dir, scale, h, rise(dir), layout.badgeRoom[dir]);
     const counted = (words: string): NoticeContent =>
       kind === "vacated"
         ? [{ runs: [{ run: "text:game.seatLeft", slots: [vacatedName(who.name, locale, scale, slot.width)] }] }]
@@ -260,9 +260,9 @@ export function tableRects(input: {
       nameTop: SEAT_LABEL_ALIGN[seatAnchor("top")],
       nameLeft: SEAT_LABEL_ALIGN[seatAnchor("left")],
       nameRight: SEAT_LABEL_ALIGN[seatAnchor("right")],
-      badgeTop: seatBadgeSlot("top", scale, layout.nameInset.top, 0, 0, Infinity).align,
-      badgeLeft: seatBadgeSlot("left", scale, layout.nameInset.left, 0, 0, Infinity).align,
-      badgeRight: seatBadgeSlot("right", scale, layout.nameInset.right, 0, 0, Infinity).align,
+      badgeTop: seatBadgeSlot("top", scale, 0, 0, Infinity).align,
+      badgeLeft: seatBadgeSlot("left", scale, 0, 0, Infinity).align,
+      badgeRight: seatBadgeSlot("right", scale, 0, 0, Infinity).align,
     },
     overcount,
     capped,

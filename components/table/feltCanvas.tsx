@@ -1,5 +1,4 @@
-// The felt, the rail and the lamp on them (#1252 § The felt, § The rail): one Skia canvas for the
-// whole table. On web it is only ever reached through `feltSkia.web.tsx`'s lazy boundary, once
+// The felt and the lamp on it: one Skia canvas for the whole table. On web it is only ever reached through `feltSkia.web.tsx`'s lazy boundary, once
 // CanvasKit has loaded — `Skia` is bound to it when this module is evaluated.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ComponentType, type RefObject } from "react";
 import { PixelRatio, Platform, StyleSheet, View } from "react-native";
@@ -13,15 +12,11 @@ import {
   FilterMode,
   useCanvasRef,
   Group,
-  Image,
   ImageShader,
   MipmapMode,
-  PaintStyle,
   Picture,
   processUniforms,
-  RadialGradient,
   Rect,
-  RoundedRect,
   Shader,
   Skia,
   type SkCanvas,
@@ -30,10 +25,8 @@ import {
   type SkMaskFilter,
   type SkPaint,
   type SkPicture,
-  type SkRRect,
   type SkShader,
   type SkSurface,
-  TileMode,
 } from "@shopify/react-native-skia";
 import { ReduceMotion, useAnimatedReaction, useDerivedValue, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
@@ -49,8 +42,7 @@ import { DESIGN, LAMP_TARGETS, LIGHT_ABOVE, lightUniforms, SWAY, type Lamp, type
 import { isRested, NOT_SHOWN, nextShown, type Shown } from "./restEnds";
 import type { GlossTracks } from "./glossTrackStore";
 import { useGreyLayer } from "./greyLayer";
-import { CLOTH_SKSL, clothUniforms, flareShare, HAND_CLOTH_SKSL, HAND_LIT_SKSL, LIT_SKSL, opaquePlane, REST_SKSL, settledDraws, WEAVE_PLANES, WEAVE_SKSL, weaveUniforms, type ClothUniforms } from "./feltShader";
-import { levelShade, paintRail, RAIL_BAND, RAIL_LIGHT, ringRect, ROOM } from "./rail";
+import { FELT_SKSL, feltUniforms, flareShare, HAND_SKSL, levelShade, REST_SKSL, settledDraws, type FeltUniforms } from "./feltShader";
 import { cardOutline, glowOutlines, glowShape, inFlight, inPath, shadowCardId, shadowFall, shadowKind, shadowRect, shadowShape, shadowPaint, shadowTransform, type ShadowPath } from "./cardShadows";
 import { cellSize, EMPTY_SHELF, pack, placeSprite, spriteDensity, type Cell, type CellSize, type Placed, type Shelf } from "./shadowSprites";
 import type { CardRects } from "./cardRects";
@@ -93,25 +85,13 @@ export interface EndsProps {
   canvas: RefObject<CanvasRef | null>;
 }
 
-const CLOTH = Skia.RuntimeEffect.Make(CLOTH_SKSL);
-const WEAVE = Skia.RuntimeEffect.Make(WEAVE_SKSL);
-const LIT = Skia.RuntimeEffect.Make(LIT_SKSL);
+const LIVE = Skia.RuntimeEffect.Make(FELT_SKSL);
 const REST = Skia.RuntimeEffect.Make(REST_SKSL);
-const HAND_LIT = Skia.RuntimeEffect.Make(HAND_LIT_SKSL);
-const HAND_CLOTH = Skia.RuntimeEffect.Make(HAND_CLOTH_SKSL);
+const HAND = Skia.RuntimeEffect.Make(HAND_SKSL);
 const NEAREST = { filter: FilterMode.Nearest, mipmap: MipmapMode.None };
 
 // On Android `opaque` swaps the canvas for a SurfaceView; on iOS it needs the Skia patch.
 const IOS = Platform.OS === "ios";
-
-function ring(d: number): SkRRect {
-  const r = ringRect(d);
-  return { rect: { x: r.x, y: r.y, width: r.w, height: r.h }, rx: r.r, ry: r.r };
-}
-
-const OUTER = ring(0);
-const FELT_EDGE = ring(RAIL_BAND);
-const COAT = ring(RAIL_LIGHT.coatInset);
 
 function countBuild(counter: "murlanShadowBuilds" | "murlanGlowBuilds") {
   "worklet";
@@ -422,26 +402,6 @@ const fill = (shader: SkShader) => (canvas: SkCanvas) => {
   paint.dispose();
 };
 
-function bakeRail(k: number): SkImage | null {
-  const paint = Skia.Paint();
-  paint.setAntiAlias(true);
-  paint.setStyle(PaintStyle.Stroke);
-  const rail = (canvas: SkCanvas) =>
-    paintRail({
-      ring(d, width, colour, dash) {
-        const dashes = dash ? Skia.PathEffect.MakeDash(dash.intervals, dash.phase) : null;
-        paint.setStrokeWidth(width);
-        paint.setColor(Skia.Color(colour));
-        paint.setPathEffect(dashes);
-        canvas.drawRRect(ring(d), paint);
-        dashes?.dispose();
-      },
-    });
-  const [image] = bake(Skia.Surface.Make(Math.round(DESIGN.width * k), Math.round(DESIGN.height * k)), k, k, [rail]) ?? [null];
-  paint.dispose();
-  return image;
-}
-
 /** False only when the readback proves `image` blank at the felt's centre; a build that cannot read pixels back keeps its bake. */
 function drewAtCentre(image: SkImage, gx: number, gy: number, drew: (rgba: Uint8Array) => boolean): boolean {
   const x = Math.min(image.width() - 1, Math.round((DESIGN.width / 2) * gx));
@@ -450,19 +410,7 @@ function drewAtCentre(image: SkImage, gx: number, gy: number, drew: (rgba: Uint8
   return !(px instanceof Uint8Array) || drew(px);
 }
 
-const litCloth = (px: Uint8Array) => px[3] > 0 && px[0] + px[1] + px[2] > 24;
-
-/** The weave's planes at `gx` × `gy` device pixels a point, the ones the canvas fills; `null` where no offscreen surface can be made or a plane came out blank. */
-function bakeWeave(k: number, gx: number, gy: number): SkImage[] | null {
-  if (!WEAVE || !LIT) return null;
-  const shaders = Array.from({ length: WEAVE_PLANES }, (_, plane) => WEAVE.makeShader(processUniforms(WEAVE, weaveUniforms(k, plane))));
-  const images = bake(offscreen(gx, gy), gx, gy, shaders.map(fill)) ?? [];
-  shaders.forEach((shader) => shader.dispose());
-  const planes = images.filter((image) => image !== null);
-  if (planes.length === WEAVE_PLANES && planes.every((plane) => drewAtCentre(plane, gx, gy, opaquePlane))) return planes;
-  planes.forEach((plane) => plane.dispose());
-  return null;
-}
+const litFelt = (px: Uint8Array) => px[3] > 0 && px[0] + px[1] + px[2] > 24;
 
 /** Where the lamp has come to rest, as a key: its glide spent, whatever its sway or flare. `""` while it still moves. */
 function settledAim(s: Lamp): string {
@@ -471,45 +419,43 @@ function settledAim(s: Lamp): string {
   return near ? `${s.tx},${s.ty},${s.tr}` : "";
 }
 
-const CLOTH_ENDS = [-SWAY, SWAY] as const;
+const FELT_ENDS = [-SWAY, SWAY] as const;
 const CACHED_TARGETS = LAMP_TARGETS.length;
-const CACHED_CLOTHS = CACHED_TARGETS * CLOTH_ENDS.length;
+const CACHED_FELTS = CACHED_TARGETS * FELT_ENDS.length;
 
-/** The cloth with the lamp `lean` points off its target, unflared, on the canvas's own device pixels: lit from the planes, or in one pass where there are none. */
-function bakeSettled(aim: Pool, base: ClothUniforms, planes: SkImage[] | null, gx: number, gy: number, lean: number): SkImage | null {
-  const effect = planes ? LIT : CLOTH;
-  if (!effect) return null;
-  const [tx, ty, reach] = aim;
-  const uniforms = processUniforms(effect, { ...base, uLamp: [tx + lean, ty - LIGHT_ABOVE], uFlare: 0, ...lightUniforms(reach) });
-  const texel = Skia.Matrix();
-  texel.scale(1 / gx, 1 / gy);
-  const children = (planes ?? []).map((plane) => plane.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Nearest, MipmapMode.None, texel));
-  const shader = planes ? effect.makeShaderWithChildren(uniforms, children) : effect.makeShader(uniforms);
+/** The felt with the lamp `lean` points off its target, unflared, on the canvas's own device pixels. */
+function bakeSettled([tx, ty, reach]: Pool, base: FeltUniforms, gx: number, gy: number, lean: number): SkImage | null {
+  if (!LIVE) return null;
+  const shader = LIVE.makeShader(processUniforms(LIVE, { ...base, uLamp: [tx + lean, ty - LIGHT_ABOVE], uFlare: 0, ...lightUniforms(reach) }));
   const [image] = bake(offscreen(gx, gy), gx, gy, [fill(shader)]) ?? [null];
   shader.dispose();
-  children.forEach((child) => child.dispose());
-  texel.dispose();
-  if (!image || drewAtCentre(image, gx, gy, litCloth)) return image;
+  if (!image || drewAtCentre(image, gx, gy, litFelt)) return image;
   image.dispose();
   return null;
 }
 
-/** The most recently used cloths, so a lamp that returns to a target it has lit already redraws nothing. */
-class ClothCache {
+/** The most recently used bakes for one size of window, so a lamp that returns to a target it has lit already redraws nothing. */
+class FeltCache {
   private images = new Map<string, SkImage>();
+  private readonly gx: number;
+  private readonly gy: number;
   private readonly free: (image: SkImage) => void;
 
-  constructor(free: (image: SkImage) => void) {
+  constructor(gx: number, gy: number, free: (image: SkImage) => void) {
+    this.gx = gx;
+    this.gy = gy;
     this.free = free;
   }
 
-  get(key: string, bake: () => SkImage | null): SkImage | null {
-    const hit = this.images.get(key) ?? bake();
+  /** The felt lit with the lamp `lean` points off the target `aim` names. */
+  end(aim: string, stops: FeltStops, base: FeltUniforms, lean: number): SkImage | null {
+    const key = `${aim}|${stops.join()}|${lean}`;
+    const hit = this.images.get(key) ?? bakeSettled(aim.split(",").map(Number) as unknown as Pool, base, this.gx, this.gy, lean);
     this.images.delete(key);
     if (!hit) return null;
     this.images.set(key, hit);
     for (const [oldest, image] of this.images) {
-      if (this.images.size <= CACHED_CLOTHS) break;
+      if (this.images.size <= CACHED_FELTS) break;
       this.images.delete(oldest);
       this.free(image);
     }
@@ -523,17 +469,7 @@ class ClothCache {
   }
 }
 
-/** What the felt bakes for one size of window: the weave, and the cloths lit from it. */
-interface Weave {
-  planes: SkImage[] | null;
-  cloths: ClothCache;
-}
-
-/** The cloth lit with the lamp `lean` points off the target `aim` names, from the weave's cache or baked into it. */
-function endCloth(weave: Weave, aim: string, stops: FeltStops, base: ClothUniforms, gx: number, gy: number, lean: number): SkImage | null {
-  const target = aim.split(",").map(Number) as unknown as Pool;
-  return weave.cloths.get(`${aim}|${stops.join()}|${lean}`, () => bakeSettled(target, base, weave.planes, gx, gy, lean));
-}
+const dropFelts = (felts: FeltCache) => felts.dispose();
 
 /** How long a window has to hold one size before the felt bakes for it. A one-off: a debounce on the bake, not a motion the player sees. */
 const SIZE_SETTLES_MS = 200;
@@ -600,24 +536,14 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
   const gy = dpr * sy;
   const images = useDrawnImages();
   const { free } = images;
-  const rail = useMemo(() => bakeRail(k), [k]);
-  useEffect(() => () => void (rail && free(rail)), [rail, free]);
-  const makeWeave = useCallback((): Weave => ({ planes: bakeWeave(k, gx, gy), cloths: new ClothCache(free) }), [k, gx, gy, free]);
-  const freeWeave = useCallback(
-    ({ planes, cloths }: Weave) => {
-      planes?.forEach(free);
-      cloths.dispose();
-    },
-    [free]
-  );
-  const owned = useOwned(makeWeave, freeWeave);
-  const weave = owned.current ? owned.held : null;
-  const planes = weave?.planes ?? null;
+  const makeFelts = useCallback(() => new FeltCache(gx, gy, free), [gx, gy, free]);
+  const owned = useOwned(makeFelts, dropFelts);
+  const felts = owned.current ? owned.held : null;
   const texel = useMemo(() => [{ scaleX: 1 / gx }, { scaleY: 1 / gy }], [gx, gy]);
-  const base = useMemo(() => clothUniforms(stops, k), [stops, k]);
+  const base = useMemo(() => feltUniforms(stops, k), [stops, k]);
 
   const [aim, setAim] = useState("");
-  // 1 is the lit cloth, 0 a settled lamp's cross; the reaction lights the felt the frame the lamp moves on, before React drops the cross.
+  // 1 is the live felt, 0 a settled lamp's cross; the reaction lights the felt the frame the lamp moves on, before React drops the cross.
   const settle = useSharedValue(1);
   useAnimatedReaction(
     () => settledAim(lamp.value),
@@ -635,17 +561,17 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
     }
   );
   const rest = useMemo(() => {
-    if (!aim || !weave) return null;
-    const [left, right] = CLOTH_ENDS.map((lean) => endCloth(weave, aim, stops, base, gx, gy, lean));
+    if (!aim || !felts) return null;
+    const [left, right] = FELT_ENDS.map((lean) => felts.end(aim, stops, base, lean));
     return left && right ? { aim, left, right } : null;
-  }, [weave, aim, gx, gy, stops, base]);
+  }, [felts, aim, stops, base]);
   // The ends of the lamp's next target, one a frame while it glides there, so settling bakes nothing.
   useEffect(() => {
-    if (!weave || !target) return;
-    const cancels = CLOTH_ENDS.map((lean, i) => afterFrames(i + 1, () => endCloth(weave, target, stops, base, gx, gy, lean)));
+    if (!felts || !target) return;
+    const cancels = FELT_ENDS.map((lean, i) => afterFrames(i + 1, () => felts.end(target, stops, base, lean)));
     return () => cancels.forEach((cancel) => cancel());
-  }, [weave, target, gx, gy, stops, base]);
-  const tree = useMemo(() => [rail, ...(planes ?? []), rest?.left, rest?.right].filter((image) => !!image), [rail, planes, rest]);
+  }, [felts, target, stops, base]);
+  const tree = useMemo(() => [rest?.left, rest?.right].filter((image) => !!image), [rest]);
   const committed = useTree(images, tree);
   const reduceMotion = usePrefersReducedMotion();
   useEffect(() => {
@@ -690,9 +616,6 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
   const cross = useDerivedValue(() => draws.value.cross);
   const hand = useDerivedValue(() => draws.value.hand);
   const handing = useDerivedValue(() => ({ ...uniforms.value, ...lean.value, uW: weight.value }));
-  const light = useDerivedValue(() => ({ x: view.value.lx, y: view.value.ly }));
-  const soft = useDerivedValue(() => RAIL_LIGHT.soft(view.value.f));
-  const coat = useDerivedValue(() => RAIL_LIGHT.coat(view.value.f));
   const shade = useDerivedValue(() => levelShade(view.value.level));
 
   const { rects, felt } = cards;
@@ -725,7 +648,7 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
   );
   useEffect(() => {
     content.set(content.get() + 1);
-  }, [content, rail, rest, shadows, glows, stops, sx, sy, pile.x, pile.y]);
+  }, [content, rest, shadows, glows, stops, sx, sy, pile.x, pile.y]);
 
   useEffect(() => {
     if (!onReady) return;
@@ -735,23 +658,12 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
     return () => cancelAnimationFrame(id);
   }, [onReady]);
 
-  useCanvasDraws([uniforms, lean, cross, hand, handing, light, soft, coat, shade, fall, glow, cast, contacts]);
+  useCanvasDraws([uniforms, lean, cross, hand, handing, shade, fall, glow, cast, contacts]);
   const { width, height } = DESIGN;
   const drawn = (
     <Canvas ref={canvas} opaque={opaque} style={StyleSheet.absoluteFill} testID="felt-skia" pointerEvents="none">
       <Group transform={[{ scaleX: sx }, { scaleY: sy }]} layer={greyLayer}>
-        <Rect x={0} y={0} width={width} height={height} color={ROOM} />
-        {rail && <Image image={rail} fit="fill" x={0} y={0} width={width} height={height} />}
-        <Group clip={OUTER}>
-          <Group clip={FELT_EDGE} invertClip>
-            <Rect x={0} y={0} width={width} height={height} blendMode="softLight">
-              <RadialGradient c={light} r={RAIL_LIGHT.softRadius} colors={soft} positions={RAIL_LIGHT.softStops} />
-            </Rect>
-          </Group>
-        </Group>
-        <RoundedRect rect={COAT} style="stroke" strokeWidth={RAIL_LIGHT.coatWidth}>
-          <RadialGradient c={light} r={RAIL_LIGHT.coatRadius} colors={coat} />
-        </RoundedRect>
+        <Rect x={0} y={0} width={width} height={height} color={stops[4]} />
         {rest && REST && (
           <Rect x={0} y={0} width={width} height={height} opacity={cross}>
             <Shader source={REST} uniforms={lean}>
@@ -761,34 +673,18 @@ export function FeltCanvas({ lamp, now, sx, sy, stops, onReady, cards, grey, tra
             </Shader>
           </Rect>
         )}
-        {rest && planes && HAND_LIT ? (
+        {rest && HAND ? (
           <Rect x={0} y={0} width={width} height={height} opacity={hand}>
-            <Shader source={HAND_LIT} uniforms={handing}>
-              {[...planes, rest.left, rest.right].map((image, i) => (
-                <ImageShader key={i} image={image} fit="none" tx="clamp" ty="clamp" sampling={NEAREST} transform={texel} />
-              ))}
-            </Shader>
-          </Rect>
-        ) : rest && HAND_CLOTH ? (
-          <Rect x={0} y={0} width={width} height={height} opacity={hand}>
-            <Shader source={HAND_CLOTH} uniforms={handing}>
+            <Shader source={HAND} uniforms={handing}>
               {[rest.left, rest.right].map((image, i) => (
                 <ImageShader key={i} image={image} fit="none" tx="clamp" ty="clamp" sampling={NEAREST} transform={texel} />
               ))}
             </Shader>
           </Rect>
-        ) : planes && LIT ? (
-          <Rect x={0} y={0} width={width} height={height}>
-            <Shader source={LIT} uniforms={uniforms}>
-              {planes.map((plane, i) => (
-                <ImageShader key={i} image={plane} fit="none" tx="clamp" ty="clamp" sampling={NEAREST} transform={texel} />
-              ))}
-            </Shader>
-          </Rect>
         ) : (
-          CLOTH && (
+          LIVE && (
             <Rect x={0} y={0} width={width} height={height}>
-              <Shader source={CLOTH} uniforms={uniforms} />
+              <Shader source={LIVE} uniforms={uniforms} />
             </Rect>
           )
         )}

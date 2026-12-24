@@ -513,7 +513,6 @@ export const OpponentSeat = memo(function OpponentSeat({
   countdown,
   focusMode = false,
   dealArrivals,
-  nameInset = 0,
   badgeRoom = Infinity,
   ending,
   seats = SEATS_MAX,
@@ -541,8 +540,6 @@ export const OpponentSeat = memo(function OpponentSeat({
   focusMode?: boolean;
   /** While a deal runs, when each of this seat's cards lands — see useArrivedCount. */
   dealArrivals?: DealArrivals;
-  /** A side seat's name slides this far inboard of the disc's outer edge (`sideNameInset`). */
-  nameInset?: number;
   /** How wide the seat's badge may run (`layout.badgeRoom`). */
   badgeRoom?: number;
 }) {
@@ -575,7 +572,6 @@ export const OpponentSeat = memo(function OpponentSeat({
         scale={scale}
         countdown={countdown}
         place={place}
-        nameInset={nameInset}
         badgeRoom={badgeRoom}
         focusMode={focusMode}
         mark={mark}
@@ -609,7 +605,6 @@ function SeatWho({
   scale,
   countdown,
   place,
-  nameInset = 0,
   badgeRoom = Infinity,
   focusMode = false,
   mark,
@@ -637,7 +632,6 @@ function SeatWho({
   countdown?: SeatCountdown;
   /** Which seat this is. Its label's edge pins to the disc by `seatAnchor`: the top seat centres, a side seat sits flush against its own column. */
   place: OpponentSide;
-  nameInset?: number;
   /** How wide the seat's badge may run (`layout.badgeRoom`). */
   badgeRoom?: number;
   focusMode?: boolean;
@@ -646,12 +640,12 @@ function SeatWho({
   const disc = drawnDisc(scale);
   const lit = seatLit(isActive, mark);
   const labelW = seatLabelW(anchor, scale);
-  const labelLeft = seatLabelLeft(anchor, scale, nameInset);
+  const labelLeft = seatLabelLeft(anchor, scale);
   const nameSet = seatNameSet(scale);
   const badge: SeatBadge | undefined = reconnecting ? "reconnecting" : vacated ? "vacated" : undefined;
   const badgeH = seatBadgeH(badge, scale);
   const rise = seatLabelRise(place, scale);
-  const slot = seatBadgeSlot(place, scale, nameInset, badgeH, rise, badgeRoom);
+  const slot = seatBadgeSlot(place, scale, badgeH, rise, badgeRoom);
   return (
     <View style={seatStyles.who}>
       {hand > 0 && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}

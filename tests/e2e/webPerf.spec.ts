@@ -32,7 +32,6 @@ import type { TraceFrame } from "../../lib/e2eTrace";
 import { actingSeat, applyMove, dealCards, type GameState } from "../../lib/game/gameEngine.ts";
 import { offlineBotMove } from "../../lib/game/autoMove.ts";
 import { mulberry32, rng } from "../../lib/game/simulate.ts";
-import { FELT_K_CAP } from "../../components/table/feltShader.ts";
 const TABLE = '[data-testid="game-table"]';
 
 /** The Skia felt on this software rasteriser, which only an e2e build honours (`drawsOnGpu`, drawsOnGpu.ts). */
@@ -757,13 +756,12 @@ test.describe("web frame performance", () => {
       await expectSeededGame(page, seeded);
     });
 
-    // The owner's 3x, where the felt's own k passes FELT_K_CAP and the weave's
-    // visibility is capped. SwiftShader rasterises it on the CPU: its figures compare runs of this
+    // The owner's 3x, the most pixels the felt draws on a phone. SwiftShader rasterises it on the CPU: its figures compare runs of this
     // case with each other, never with a phone's GPU.
     test.describe("at the owner's pixel ratio", () => {
       test.use({ deviceScaleFactor: 3 });
 
-      test("records the Skia felt past its cap", async ({ page, baseURL }) => {
+      test("records the Skia felt at 3x", async ({ page, baseURL }) => {
         test.skip(!SKIA, "the Skia felt draws only under PERF_SKIA; without it every case already runs at 3x");
         test.setTimeout(3 * 60_000);
 
@@ -776,7 +774,7 @@ test.describe("web frame performance", () => {
         perfLine("idle-dpr3", idle);
         const ks = idle.feltKs ?? [];
         expect(ks.length, `the felt reported no single k through the window: ${ks.join(", ")}`).toBe(1);
-        expect(ks[0], "the felt's own k does not pass its cap, so the cap is not what this records").toBeGreaterThan(FELT_K_CAP);
+        expect(ks[0], "the felt does not draw past 2x, so this records no more pixels than the other cases").toBeGreaterThan(2);
         expectSkia(idle, "the settled table at 3x");
         expect(idle.frames, "no frames were observed on the table at 3x").toBeGreaterThan(5);
         expect(idle.domNodes, "the table never rendered").toBeGreaterThan(100);
@@ -785,7 +783,7 @@ test.describe("web frame performance", () => {
         const turn = await record(page, 2_500);
         perfLine("turn-dpr3", turn);
         expectSkia(turn, "the turn at 3x");
-        expect(turn.feltFps, "the felt never drew through the turn, so nothing past its cap was measured").toBeGreaterThan(0);
+        expect(turn.feltFps, "the felt never drew through the turn, so nothing at 3x was measured").toBeGreaterThan(0);
 
         await expectSeededGame(page, seeded);
       });

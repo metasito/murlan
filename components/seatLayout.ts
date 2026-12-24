@@ -277,12 +277,12 @@ export function seatNameRise(place: OpponentSide, scale: number, height: number,
  * where in the strip it holds. `width` is the most the table leaves it inboard (`badgeRoom`), at most the strip. A side seat's runs inward from the disc under its name; the top
  * seat's stands to the disc's right, past its count badge, centred on its height.
  */
-export function seatBadgeSlot(place: OpponentSide, scale: number, inset: number, height: number, rise: number, width: number): { left: number; top: number; width: number; align: Align } {
+export function seatBadgeSlot(place: OpponentSide, scale: number, height: number, rise: number, width: number): { left: number; top: number; width: number; align: Align } {
   const disc = drawnDisc(scale);
   const strip = Math.min(SEAT_BADGE_SLOT_W * scale, width);
   if (place === "top") return { left: disc + (SEAT_COUNT / 2) * scale + seatGap(scale), top: (disc - height) / 2, width: strip, align: "flex-start" };
   const anchor = seatAnchor(place);
-  return { left: stripLeft(anchor, scale, inset, strip), top: -(SEAT_LABEL_PAD * scale + rise + height), width: strip, align: SEAT_LABEL_ALIGN[anchor] };
+  return { left: stripLeft(anchor, scale, strip), top: -(SEAT_LABEL_PAD * scale + rise + height), width: strip, align: SEAT_LABEL_ALIGN[anchor] };
 }
 
 /** Wider than the widest badge in any locale at scale 1: `tests/ui-rules/tableRects.test.ts` holds each inside it. */
@@ -327,14 +327,14 @@ export function seatLabelW(anchor: SeatAnchor, scale: number): number {
   return anchor === "centre" ? OPP_LABEL_MAX_W * scale : SIDE_LABEL_MAX_W * pastPhone(scale);
 }
 
-/** The label's left edge from its disc's: centred on the disc, or flush with the edge `anchor` names and `inset` in from it. */
-export function seatLabelLeft(anchor: SeatAnchor, scale: number, inset: number): number {
-  return stripLeft(anchor, scale, inset, seatLabelW(anchor, scale));
+/** The label's left edge from its disc's: centred on the disc, or flush with the edge `anchor` names. */
+export function seatLabelLeft(anchor: SeatAnchor, scale: number): number {
+  return stripLeft(anchor, scale, seatLabelW(anchor, scale));
 }
 
-function stripLeft(anchor: SeatAnchor, scale: number, inset: number, labelW: number): number {
+function stripLeft(anchor: SeatAnchor, scale: number, labelW: number): number {
   const disc = drawnDisc(scale);
-  return anchor === "centre" ? (disc - labelW) / 2 : anchor === "left" ? inset : disc - labelW - inset;
+  return anchor === "centre" ? (disc - labelW) / 2 : anchor === "left" ? 0 : disc - labelW;
 }
 
 /**

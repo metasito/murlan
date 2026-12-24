@@ -12,7 +12,6 @@ import type { FlyDirection, OpponentArrangement, OpponentSide } from "./seatLayo
 import { aligned, type Align } from "./flexAlign.ts";
 import { fanRoom } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
-import { sideNameInset } from "./table/legibilityRing.ts";
 import { pillAnchorFor, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
 import { CAPTION_GAP, floatAboveFoot, noticeBox, pileNoteBelowPile, seatBadgeH, tableNoteRowH, TOP_MARK_REACH, turnPill, type TurnPillSays } from "./table/noticeModel.ts";
 import { computeTableFrame, sideSeatGap, sideSlotHeight, topBandHeight, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
@@ -125,8 +124,6 @@ export interface TableLayout {
   placed: Record<PlacedBox, Placed & PlacedY>;
   /** PASSA and GIOCA, in the hand zone at its designed place: GIOCA on the right, or on the left under `playOnLeft`. */
   buttons: { passa: Rect; gioca: Rect };
-  /** How far each seat's name slides inboard of its disc's outer edge. */
-  nameInset: Record<OpponentSide, number>;
   /** How wide a badge may run from each seat: a side seat's stops a gap short of the top fan, which its row meets on a wide table. */
   badgeRoom: Record<OpponentSide, number>;
   /**
@@ -207,11 +204,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const pile = { x: pileBand.x, y: pileY - PILE_MIN_H / 2, w: pileBand.w, h: PILE_MIN_H };
   const pileFoot = pileY + pileHalfH + handGap;
   const note = pileNote(x, anchors.pile.y, scale, frame.fieldRoomW);
-  const nameInset = {
-    top: 0,
-    left: sideNameInset("left", anchors.left.x, ring, width, scale),
-    right: sideNameInset("right", anchors.right.x, ring, width, scale),
-  };
   const { sideReach, sideH, topW } = fanRoom(scale);
   const pill = pillAnchorFor(frame, width, chips);
   const topName = { left: anchors.top.x - seatLabelW("centre", scale) / 2, w: seatLabelW("centre", scale) };
@@ -232,8 +224,8 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const [fanLeft, fanRight] = [anchors.top.x - topW / 2, anchors.top.x + topW / 2];
   const badgeRoom = {
     top: Infinity,
-    left: fanLeft - seatGap(scale) - (anchors.left.x - ring / 2 + nameInset.left),
-    right: anchors.right.x + ring / 2 - nameInset.right - (fanRight + seatGap(scale)),
+    left: fanLeft - seatGap(scale) - (anchors.left.x - ring / 2),
+    right: anchors.right.x + ring / 2 - (fanRight + seatGap(scale)),
   };
   return {
     scale,
@@ -291,7 +283,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
       gioca: placeIn(handZone, gioca, giocaSide, "end"),
     },
     buttons: { passa, gioca },
-    nameInset,
     badgeRoom,
     tableBox,
     pill,

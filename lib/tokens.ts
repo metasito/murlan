@@ -490,11 +490,9 @@ export const PressedFace = {
 } as const;
 
 
-// Table felts, from the cloth directly under the lamp out to the cloth at the
-// edge of its reach. Order is the falloff order, and it is a falloff rather
-// than a wash: the cloth shader (components/table/feltShader.ts) lays these
-// along the lamp's falloff, so the first stop is the cloth lit and the last is
-// the cloth barely lit.
+// Table colours, from the surface directly under the lamp out to the edge of its reach. Order is
+// the falloff order: the felt shader (components/table/feltShader.ts) lays these along the lamp's
+// falloff, so the first stop is the surface lit and the last is the surface barely lit.
 //
 // Every alternate is at or below the green's luminance at every stop, so the
 // contrast ratios tests/ui-rules/contrast.test.ts pins against `Colors.felt` are a

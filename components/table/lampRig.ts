@@ -23,8 +23,8 @@ type Point = { readonly x: number; readonly y: number };
 /** The middle of the window; the start announcement's light takes its x from the table the words centre on. */
 export const TABLE_CENTRE: Pool = [DESIGN.width / 2, DESIGN.height / 2, 1];
 
-/** The hand-to-top distance at which the light is the size he tuned, in design points: reach 1. */
-const REACH_ONE = 292.7;
+/** The hand-to-top distance on the page he tuned, in design points: reach 1. */
+const REACH_ONE = 269;
 const INWARD = 7;
 const INTO_TABLE: Record<FlyDirection, readonly [number, number]> = {
   bottom: [0, -1],
