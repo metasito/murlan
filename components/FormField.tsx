@@ -9,6 +9,7 @@ import { Colors, Enamel, Font, FontSize, IconSize, Radius, Spacing, Surface, Typ
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
+const LABEL_H = 18;
 const BODY_LINE_H = FontSize.sm * 1.4;
 
 /**
@@ -59,6 +60,12 @@ export function FormRow({ children }: { children: ReactNode }) {
       {React.Children.map(children, (field) => field && <View style={isLandscape && styles.share}>{field}</View>)}
     </View>
   );
+}
+
+/** The form's button in the place of a last field, level with the box of the one beside it. */
+export function FormKey({ children }: { children: ReactNode }) {
+  const isLandscape = useIsLandscape();
+  return <View style={isLandscape && styles.key}>{children}</View>;
 }
 
 /** Why the server refused the field above it. */
@@ -118,7 +125,9 @@ export function FormLink({
         disabled={disabled}
         busy={!!busyLabel}
         variant="ghost"
+        size="sm"
         fullWidth={false}
+        style={styles.linkKey}
       />
     </View>
   );
@@ -150,8 +159,9 @@ const styles = StyleSheet.create({
   field: { gap: Spacing.slim },
   across: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: Spacing.cosy },
   down: { gap: Spacing.md },
+  key: { paddingTop: LABEL_H + Spacing.slim },
   share: { flexGrow: 1, flexBasis: TWO_ACROSS },
-  label: { fontFamily: Font.small, fontSize: FontSize.sm, color: Enamel.slab.ink, paddingLeft: Spacing.xxs },
+  label: { fontFamily: Font.small, fontSize: FontSize.sm, lineHeight: LABEL_H, color: Enamel.slab.ink, paddingLeft: Spacing.xxs },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -165,6 +175,7 @@ const styles = StyleSheet.create({
   error: { ...Type.caption, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
   glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },
   link: { alignSelf: "center" },
+  linkKey: { paddingHorizontal: Spacing.wide },
   notice: {
     flexDirection: "row",
     alignItems: "center",

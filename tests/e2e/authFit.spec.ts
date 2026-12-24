@@ -68,7 +68,9 @@ for (const locale of ["en", "it", "sq"] as const satisfies readonly Locale[]) {
 
       await page.getByRole("tab", { name: t("auth.tabRegister") }).click();
       await onEach(async (size) => {
+        await page.getByLabel(t("auth.usernameLabel"), { exact: true }).focus();
         await noteFits(page, t("auth.usernameRule", { min: USERNAME_MIN, max: USERNAME_MAX }), `${size}: the username rule`);
+        await page.getByLabel(t("auth.passwordLabel"), { exact: true }).focus();
         await noteFits(page, t("auth.passwordRule", { min: PASSWORD_MIN }), `${size}: the password rule`);
         await submitFits(page, t("auth.submitRegister"), `${size}: the sign-up button`);
       });

@@ -12,10 +12,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
 import { Colors, Hold, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
-import { FormField, FormLink, FormNotice, FormRow, fieldStyles } from "@/components/FormField";
+import { FormField, FormKey, FormLink, FormNotice, FormRow, fieldStyles } from "@/components/FormField";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { MenuLayout } from "@/components/MenuLayout";
-import { MenuCard } from "@/components/MenuCard";
+import { useAside } from "@/components/pageFrame";
+import { FRAME_TALL } from "@/components/parts/Frame";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import { MenuButton } from "@/components/MenuButton";
 import { useTranslation } from "@/lib/i18n";
 import { useFormErrors } from "@/lib/useFormErrors";
@@ -26,7 +28,6 @@ import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
 import { JESTER } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
-import { useStandingFit } from "@/components/RatingSummary";
 import { PASSWORD_MIN } from "@/shared/passwordLength";
 import { USERNAME_MAX, USERNAME_MIN } from "@/shared/username";
 
@@ -49,7 +50,8 @@ interface CheckEmailState {
 
 export function AuthScreen() {
   const { t } = useTranslation();
-  const { isLandscape, narrow } = useStandingFit();
+  const { lying, h: asideH } = useAside();
+  const { width: vw } = useOrientedWindow();
   const usernameHint = useA11yHint(t("auth.usernameA11yHint"));
   const emailHint = useA11yHint(t("auth.emailA11yHint"));
   const { login, register, user } = useAuth();
@@ -73,6 +75,9 @@ export function AuthScreen() {
     params.notice === "passwordReset" ? t("auth.passwordResetNotice") : null
   );
   const [checkEmail, setCheckEmail] = useState<CheckEmailState | null>(null);
+  /** The rule of the field last typed in: under the fields, so nothing over it moves as it comes. */
+  const [rule, setRule] = useState<"username" | "password" | null>(null);
+  const says = (field: typeof rule) => setRule(tab === "register" ? field : null);
   const emailRef = useRef<TextInputInstance>(null);
   const pwdRef = useRef<TextInputInstance>(null);
   const usernameReturn = useReturnFocuses(tab === "register" ? emailRef : pwdRef);
@@ -122,14 +127,42 @@ export function AuthScreen() {
     setTab("login");
   }
 
-  return (
-    <MenuLayout scrollable centered={false}>
-      <ScreenHeader title={t(tab === "login" ? "auth.tabLogin" : "auth.tabRegister")} />
+  const tabs = checkEmail ? null : (
+    <SegmentedControl
+      segments={[
+        { key: "login", label: t("auth.tabLogin") },
+        { key: "register", label: t("auth.tabRegister") },
+      ]}
+      selected={tab}
+      onSelect={(next: Tab) => { setTab(next); errors.dismiss(); setNotice(null); setRule(null); }}
+    />
+  );
+  const submit = (
+    <FormKey>
+      <MenuButton
+        label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
+        onPress={handleSubmit}
+        variant="primary"
+        style={styles.submit}
+        loading={loading}
+        accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
+      />
+    </FormKey>
+  );
 
-      <View style={[styles.contentWrapper, isLandscape && styles.contentWrapperWide]}>
-        <View style={[styles.header, isLandscape && styles.headerWide]}>
-          <NewFace name={username.trim()} w={isLandscape ? (narrow ? FACE_NARROW : FACE_W) : FACE_UPRIGHT} />
-          <Text style={styles.subtitle}>
+  return (
+    <MenuLayout
+      header={
+        <ScreenHeader
+          title={t(tab === "login" ? "auth.tabLogin" : "auth.tabRegister")}
+          right={lying && tabs ? <View style={{ width: Math.min(TABS_W, vw * TABS_SHARE) }}>{tabs}</View> : null}
+        />
+      }
+      head={lying ? null : tabs}
+      aside={
+        <View style={[styles.aside, lying && styles.asideWide]}>
+          <NewFace name={username.trim()} w={lying ? Math.min(FACE_W, (asideH - WORDS_H) / FRAME_TALL) : FACE_UPRIGHT} />
+          <Text style={[styles.subtitle, !lying && styles.subtitleBeside]}>
             {reason
               ? reason.key === "auth.joinCodeKept"
                 ? t(reason.key, reason.params)
@@ -137,49 +170,39 @@ export function AuthScreen() {
               : t(tab === "login" ? "auth.subtitle" : "auth.subtitleRegister")}
           </Text>
         </View>
-
-        <MenuCard style={isLandscape ? styles.cardWide : styles.card} >
-          {checkEmail ? (
-            <View style={styles.checkEmail}>
-              {/* Read from the account rather than from what was true when
-                  this state was set: returning here after verifying must not
-                  still ask for something already done. */}
-              <EmptyBlock
-                title={t(user?.emailVerified ? "auth.checkEmailVerifiedTitle" : "auth.checkEmailTitle")}
-                body={t(user?.emailVerified ? "auth.checkEmailVerifiedBody" : "auth.checkEmailBody")}
-              />
-              <MenuButton
-                label={checkEmail.signedIn ? t("auth.checkEmailContinue") : t("auth.checkEmailBackToSignIn")}
-                onPress={continueFromCheckEmail}
-                variant="primary"
-                accessibilityLabel={
-                  checkEmail.signedIn ? t("auth.checkEmailContinue") : t("auth.checkEmailBackToSignIn")
-                }
-              />
-              {!user?.emailVerified && (
-                <FormLink
-                  label={t("auth.checkEmailVerifyNow")}
-                  onPress={() => router.push({ pathname: "/verify-email", params: { email } })}
-                />
-              )}
-            </View>
-          ) : (
-          <View style={[styles.form, isLandscape && styles.formCompact]}>
-            <SegmentedControl
-              segments={[
-                { key: "login", label: t("auth.tabLogin") },
-                { key: "register", label: t("auth.tabRegister") },
-              ]}
-              selected={tab}
-              onSelect={(next: Tab) => { setTab(next); errors.dismiss(); setNotice(null); }}
+      }
+    >
+      {checkEmail ? (
+        <View style={styles.checkEmail}>
+          {/* Read from the account rather than from what was true when
+              this state was set: returning here after verifying must not
+              still ask for something already done. */}
+          <EmptyBlock
+            title={t(user?.emailVerified ? "auth.checkEmailVerifiedTitle" : "auth.checkEmailTitle")}
+            body={t(user?.emailVerified ? "auth.checkEmailVerifiedBody" : "auth.checkEmailBody")}
+          />
+          <MenuButton
+            label={checkEmail.signedIn ? t("auth.checkEmailContinue") : t("auth.checkEmailBackToSignIn")}
+            onPress={continueFromCheckEmail}
+            variant="primary"
+            accessibilityLabel={
+              checkEmail.signedIn ? t("auth.checkEmailContinue") : t("auth.checkEmailBackToSignIn")
+            }
+          />
+          {!user?.emailVerified && (
+            <FormLink
+              label={t("auth.checkEmailVerifyNow")}
+              onPress={() => router.push({ pathname: "/verify-email", params: { email } })}
             />
-
-            {notice && <FormNotice tone="success" text={notice} />}
-            <FormRow>
+          )}
+        </View>
+      ) : (
+        <View style={styles.form}>
+          {notice && <FormNotice tone="success" text={notice} />}
+          <FormRow>
               <FormField
                 label={t("auth.usernameLabel")}
                 icon="person-outline"
-                hint={tab === "register" ? t("auth.usernameRule", { min: USERNAME_MIN, max: USERNAME_MAX }) : undefined}
                 error={errors.fields.username}
               >
                   <TextInput
@@ -191,6 +214,7 @@ export function AuthScreen() {
                     autoComplete="username"
                     textContentType="username"
                     {...usernameReturn}
+                    onFocus={() => says("username")}
                     accessibilityLabel={t("auth.usernameLabel")}
                     {...usernameHint.props}
                     {...a11yInvalid(!!errors.fields.username)}
@@ -212,6 +236,7 @@ export function AuthScreen() {
                       autoComplete="email"
                       textContentType="emailAddress"
                       {...emailReturn}
+                      onFocus={() => says(null)}
                       accessibilityLabel={t("auth.emailLabel")}
                       {...emailHint.props}
                       {...a11yInvalid(!!errors.fields.email)}
@@ -222,7 +247,6 @@ export function AuthScreen() {
               <FormField
                 label={t("auth.passwordLabel")}
                 icon="lock-closed-outline"
-                hint={tab === "register" ? t("auth.passwordRule", { min: PASSWORD_MIN }) : undefined}
                 error={errors.fields.password}
               >
                   <TextInput
@@ -239,6 +263,7 @@ export function AuthScreen() {
                     {...passwordHint.props}
                     {...a11yInvalid(!!errors.fields.password)}
                     {...submitField}
+                    onFocus={() => says("password")}
                   />
                   {passwordHint.node}
                   <Pressable
@@ -255,45 +280,40 @@ export function AuthScreen() {
                     />
                   </Pressable>
               </FormField>
-            </FormRow>
-
-            {errors.form && <FormNotice tone="error" text={errors.form} />}
-
-            <View style={styles.actions}>
-              <MenuButton
-                label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
-                onPress={handleSubmit}
-                variant="primary"
-                loading={loading}
-                accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
-              />
-              {tab === "login" ? (
+            {lying && tab === "login" ? (
+              <FormKey>
                 <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
-              ) : null}
-            </View>
+              </FormKey>
+            ) : null}
+            {submit}
+          </FormRow>
 
-            {tab === "login" ? null : (
-              <View style={styles.legal}>
-                <Text style={styles.legalBody}>{t("legal.agreeOnRegister")}</Text>
-                <View style={styles.legalLinks}>
-                  <FormLink label={t("legal.terms")} onPress={() => void openLegalPage("terms")} />
-                  <FormLink label={t("legal.privacyPolicy")} onPress={() => void openLegalPage("privacy")} />
-                </View>
+          {rule && !errors.fields[rule] && <Text style={styles.rule}>{t(rule === "username" ? "auth.usernameRule" : "auth.passwordRule", { min: rule === "username" ? USERNAME_MIN : PASSWORD_MIN, max: USERNAME_MAX })}</Text>}
+          {errors.form && <FormNotice tone="error" text={errors.form} />}
+
+          {tab === "login" ? (
+            lying ? null : <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
+          ) : (
+            <View style={styles.legal}>
+              <Text style={styles.legalBody}>{t("legal.agreeOnRegister")}</Text>
+              <View style={styles.legalLinks}>
+                <FormLink label={t("legal.terms")} onPress={() => void openLegalPage("terms")} />
+                <FormLink label={t("legal.privacyPolicy")} onPress={() => void openLegalPage("privacy")} />
               </View>
-            )}
-          </View>
+            </View>
           )}
-        </MenuCard>
-      </View>
+        </View>
+      )}
     </MenuLayout>
   );
 }
 
-const FACE_W = 132;
-const FACE_NARROW = 104;
+const FACE_W = 184;
 const FACE_UPRIGHT = 84;
-const CONTENT_MAX_W = 440;
-const WIDE_MAX_W = 860;
+/** Under the portrait: two lines and the gap over them. */
+const WORDS_H = 52;
+const TABS_W = 320;
+const TABS_SHARE = 0.4;
 const CAPTION_LINE_H = 17;
 
 const styles = StyleSheet.create({
@@ -302,20 +322,12 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     alignItems: "center",
   },
-  contentWrapper: {
-    width: "100%",
-    maxWidth: CONTENT_MAX_W,
-    alignSelf: "center",
-    gap: Spacing.md,
-  },
-  contentWrapperWide: { maxWidth: WIDE_MAX_W, flexDirection: "row", alignItems: "flex-start", gap: Spacing.xl },
-  card: { marginBottom: 0 },
-  cardWide: { flex: 3, marginBottom: 0 },
-  header: { alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.sm, marginTop: Spacing.xs },
-  headerWide: { flex: 1, gap: Spacing.md, marginBottom: 0, marginTop: Spacing.md },
+  aside: { flexDirection: "row", alignItems: "center", gap: Spacing.md, paddingTop: Spacing.sm },
+  asideWide: { flexDirection: "column", gap: Spacing.cosy },
   subtitle: { ...Type.body, textAlign: "center" },
-  form: { gap: Spacing.md },
-  formCompact: { gap: Spacing.sm },
+  subtitleBeside: { flex: 1, textAlign: "left" },
+  form: { gap: Spacing.sm },
+  rule: { ...Type.caption, lineHeight: CAPTION_LINE_H, paddingHorizontal: Spacing.xxs },
   // Overlaps the input's right padding (components/FormField.tsx), so the glyph sits where the row's edge would put it.
   eyeBtn: {
     width: TOUCH_TARGET_MIN,
@@ -326,8 +338,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  actions: { gap: Spacing.cosy },
-  legal: { alignItems: "center" },
+  submit: { paddingHorizontal: Spacing.sm },
+  legal: { gap: Spacing.xs },
   legalBody: { ...Type.caption, lineHeight: CAPTION_LINE_H, textAlign: "center" },
   legalLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: Spacing.sm },
 });
