@@ -274,11 +274,14 @@ export async function resumeSaved(page: Page, baseURL: string, save: OfflineSave
   const resume = page.getByRole("button", { name: "Riprendi partita" });
   // An online table held for the player comes first, and the saved match is then one card away.
   const bots = page.locator('[data-testid="home-mode-tile"] >> visible=true').and(page.getByRole("button", { name: "Gioca contro i bot" }));
+  const table = page.locator('[data-testid="game-table"]');
   await expect(async () => {
+    // A press can land and still outlast its cap: opening the table holds a slow page's thread.
+    if (await table.isVisible()) return;
     if (!(await resume.isVisible())) await bots.click({ timeout: 2_000 });
     await resume.click({ timeout: 2_000 });
   }).toPass({ timeout: 60_000 });
-  await page.locator('[data-testid="game-table"]').waitFor({ timeout: 30_000 });
+  await table.waitFor({ timeout: 30_000 });
 }
 
 /**
