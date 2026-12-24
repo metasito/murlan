@@ -6,7 +6,7 @@ import type { HomeMode } from "@/components/homeMenuModel";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { fetchPictures } from "@/lib/pictures";
-import { RoomGround } from "@/lib/theme";
+import { Menu, RoomGround, withAlpha } from "@/lib/theme";
 
 type Shape = "wide" | "mid" | "tall";
 /** Each picture's own width over its height: the one nearest a window is stretched to it. */
@@ -53,10 +53,18 @@ export function Room({ mode }: { mode: HomeMode }) {
     <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
       <LinearGradient colors={RoomGround[mode]} style={StyleSheet.absoluteFill} />
       <Picture testID={`room-${mode}`} source={INSIDE[mode][shape]()} style={styles.inside} />
+      <LinearGradient colors={CALM[mode]} locations={CALM_STOPS} style={styles.calm} />
     </View>
   );
 }
 
+/** The steps of the room are quiet behind the title row, as if the wall's own shade fell over them. */
+const CALM = Object.fromEntries(
+  (Object.keys(Menu.foot) as HomeMode[]).map((mode) => [mode, [Menu.foot[mode], withAlpha(Menu.foot[mode], 0.86), withAlpha(Menu.foot[mode], 0)]])
+) as unknown as Record<HomeMode, readonly [string, string, string]>;
+const CALM_STOPS = [0, 0.6, 1] as const;
+
 const styles = StyleSheet.create({
+  calm: { position: "absolute", left: 0, right: 0, top: 0, height: "22%" },
   inside: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
 });

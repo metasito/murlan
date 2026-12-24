@@ -115,7 +115,7 @@ export function GoldText({ text, size, lines = 1, color = Enamel.gold.ink }: { t
     <Text
       numberOfLines={lines}
       adjustsFontSizeToFit
-      style={[styles.text, lines === 1 && styles.word, { fontSize: size, lineHeight: size * LEADING, color }]}
+      style={[styles.text, { fontSize: size, lineHeight: size * LEADING, color }]}
     >
       {text}
     </Text>
@@ -127,6 +127,5 @@ const styles = StyleSheet.create({
   words: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center" },
   key: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
   face: { position: "absolute", left: 0, right: 0, top: 0, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  text: { fontFamily: Font.title, textAlign: "center" },
-  word: { fontFamily: Font.display },
+  text: { fontFamily: Font.display, textAlign: "center" },
 });
