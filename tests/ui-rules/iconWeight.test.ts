@@ -27,7 +27,6 @@ const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
   "components/ErrorFallback.tsx refresh": [1, GOLD_CTA],
   "components/ReplayControls.tsx pause": [1, GOLD_CTA],
   "components/ReplayControls.tsx play": [1, GOLD_CTA],
-  "components/SettingLabel.tsx lock-closed": [1, SMALL_MARK],
   "components/ChoiceChips.tsx lock-closed": [1, SMALL_MARK],
   "components/ReplayControls.tsx flame": [2, SMALL_MARK],
   "components/ReplayControls.tsx star": [1, SMALL_MARK],

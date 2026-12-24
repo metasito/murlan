@@ -16,7 +16,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient, useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Motion, pressDim, TABLE_FONT_SCALE_MAX, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Enamel, Font, Motion, pressDim, Spacing, TABLE_FONT_SCALE_MAX, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 
 const PERSPECTIVE = 7;
 const LEADING = 1.2;
@@ -258,5 +258,5 @@ const styles = StyleSheet.create({
   letters: { textAlign: "center", fontFamily: Font.title, color: Enamel.slab.ink },
   waits: { fontFamily: Font.text, color: Enamel.track.ink },
   link: { position: "absolute" },
-  foot: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  foot: { position: "absolute", gap: Spacing.slim, flexDirection: "row", alignItems: "center", justifyContent: "center" },
 });

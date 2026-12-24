@@ -67,11 +67,8 @@ test("personalities are distinguishable, not just named", () => {
   assert.equal(new Set(traits).size, traits.length);
 });
 
-// Both the difficulty-ladder label (difficultyLabelKey, keyed by tier) and the
-// ladder glyph's bar count (DifficultyLadder, indexed into BOT_PERSONALITIES)
-// assume exactly one personality per tier, in easy/medium/hard order. A
-// second personality on one tier would read as two "Normal" segments; a
-// reordered array would give the wrong bar count to the wrong label.
+// The level's label (difficultyLabelKey, keyed by tier) assumes exactly one personality per tier, in
+// easy/medium/hard order: a second one on a tier would read as two "Normal" levels.
 test("exactly one personality per tier, in easy/medium/hard order", () => {
   assert.deepEqual(
     BOT_PERSONALITIES.map((p) => p.difficulty),
