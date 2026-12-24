@@ -1,20 +1,14 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { SlabKey } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { ModeObject } from "@/components/ModeObject";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { Enamel, Font, FontSize, IconSize, Menu, SCREEN_HEADER_H, Spacing, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { leaveScreen } from "@/lib/goHome";
 import { useTranslation } from "@/lib/i18n";
-
-/** A typed URL or an opened link can start the stack here, with nothing under it. */
-export function leaveScreen() {
-  if (router.canGoBack()) router.back();
-  else router.replace("/");
-}
 
 const OBJECT = 36;
 

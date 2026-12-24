@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler } from "react-native";
-import { router } from "expo-router";
-import { leaveScreen } from "@/components/ScreenHeader";
+import { goHome, leaveScreen } from "@/lib/goHome";
 import { flyBack, takeQuickLanding } from "@/components/rooms/flightPlan";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { QuickRoom } from "@/components/rooms/QuickRoom";
@@ -40,7 +39,7 @@ export function QuickmatchScreen() {
     setSearching(false);
   }, [leaveRoom]);
   const leave = useCallback(() => {
-    const away = landing ? () => router.dismissTo("/") : leaveScreen;
+    const away = landing ? goHome : leaveScreen;
     if (reduceMotion || !landing || !flyBack({ mode: "online", quick: mode }, away)) away();
   }, [landing, mode, reduceMotion]);
   const back = useCallback(() => {

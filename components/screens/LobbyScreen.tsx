@@ -6,7 +6,7 @@ import { flyBack, takeLanding, toTable } from "@/components/rooms/flightPlan";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
 import { TableRoom } from "@/components/rooms/TableRoom";
 import { useTableSetup, type LocalMode } from "@/components/rooms/useTableSetup";
-import { leaveScreen } from "@/components/ScreenHeader";
+import { leaveScreen } from "@/lib/goHome";
 import { useLocalSession } from "@/context/gameHooks";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
