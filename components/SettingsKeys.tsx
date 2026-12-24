@@ -1,9 +1,16 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { nameFit } from "@/components/nameFit";
+import { ASIDE_GAP, type Page } from "@/components/pageFrame";
+import { JESTER } from "@/components/parts/figureModel";
+import { frameWidth } from "@/components/parts/Frame";
+import { Portrait } from "@/components/parts/Portrait";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
-import { a11yHidden } from "@/lib/a11y";
+import { Sunk } from "@/components/parts/Track";
 import { useTextRoom } from "@/components/textRoom";
-import { Colors, Spacing } from "@/lib/theme";
+import { a11yGroup, a11yHidden } from "@/lib/a11y";
+import { useTranslation } from "@/lib/i18n";
+import { Colors, Font, FontSize, Menu, Radius, Spacing, Type } from "@/lib/theme";
 
 export interface SettingsAction {
   icon: React.ReactElement;
@@ -14,61 +21,99 @@ export interface SettingsAction {
   hint?: string;
   onPress: () => void;
   busy?: boolean;
-  /** Not to be undone: it stands apart from the others, in red. */
-  final?: boolean;
+  /** `asked`: what players come here for, before and larger than the rest. `final`: not to be undone, apart from the others, in red. */
+  rank?: "asked" | "final";
   testID?: string;
 }
 
 const KEY_H = 46;
-const GRID_H = { least: 62, most: 96 };
-const WORDS = 15;
+const ASKED_H = 60;
+const WORDS = { asked: 17, rest: 15 };
 const FINAL_W = 190;
-/** Over the key that stands apart. */
-const LAST_GAP = { least: 16, most: 40 };
+const COLUMNS = 2;
+/** From here on the lesser keys stand in one row. */
+const ONE_ROW_FROM = 480;
+const PLATE_H = 58;
+const PORTRAIT_UPRIGHT = 92;
 
-function ActionKey({ action, style }: { action: SettingsAction; style: object }) {
-  const { icon, word, label = word, hint, onPress, busy, final, testID } = action;
+function ActionKey({ action, large, style }: { action: SettingsAction; large: boolean; style: object }) {
+  const { icon, word, label = word, hint, onPress, busy, rank, testID } = action;
+  const text = useTextRoom();
   return (
-    <SlabKey testID={testID} label={label} hint={hint} onPress={onPress} feedback="selection" disabled={busy} busy={busy} style={style}>
-      <View style={[styles.words, final && styles.beside]}>
-        <View {...a11yHidden()}>{icon}</View>
-        <SlabText size={WORDS} lines={2} color={final ? Colors.dangerDim : Colors.text}>{word}</SlabText>
+    <SlabKey testID={testID} label={label} hint={hint} onPress={onPress} feedback="selection" disabled={busy} busy={busy} style={[{ height: (large ? ASKED_H : KEY_H) * text }, style]}>
+      <View {...a11yHidden()}>{icon}</View>
+      <View style={styles.word}>
+        <SlabText size={large ? WORDS.asked : WORDS.rest} lines={2} color={rank === "final" ? Colors.dangerDim : Colors.text}>{word}</SlabText>
       </View>
     </SlabKey>
   );
 }
 
-/** What is not a setting: `columns` of keys, and under them on its own the one that is final. */
-export function SettingsKeys({ actions, columns, h, foot }: { actions: readonly SettingsAction[]; columns: number; /** The room for all of them. */ h: number; /** Beside the last key, where that has a row to itself. */ foot?: React.ReactNode }) {
+/** Whose account this is: their figure, their name, and whether they are signed in. */
+function Whose({ name, page }: { name: string | null; page: Page }) {
+  const { t } = useTranslation();
+  const { lying } = page;
   const text = useTextRoom();
-  const common = actions.filter(({ final }) => !final);
-  const last = actions.find(({ final }) => final);
-  const keyH = Math.max(GRID_H.least, Math.min(GRID_H.most, (h - KEY_H - LAST_GAP.least) / Math.ceil(common.length / columns) - Spacing.sm));
-  const rows = Array.from({ length: Math.ceil(common.length / columns) }, (_, i) => common.slice(i * columns, (i + 1) * columns));
-  const together = rows.length * (keyH * text + Spacing.sm) + LAST_GAP.most + KEY_H * text;
+  const w = lying ? frameWidth(page, PLATE_H * text + Spacing.wide) : PORTRAIT_UPRIGHT;
+  const plate = lying ? page.w : page.across - w - Spacing.wide;
+  const who = name ?? t("settings.guest");
+  const state = t(name === null ? "settings.noAccount" : "settings.signedIn");
   return (
-    <View style={[styles.grid, { maxHeight: together }]}>
-      {rows.map((row) => (
-        <View key={row[0].word} style={styles.gridRow}>
-          {row.map((action) => (
-            <ActionKey key={action.word} action={action} style={[styles.cell, { height: keyH * text }]} />
-          ))}
+    <View testID="settings-whose" style={[styles.whose, !lying && styles.beside]} {...a11yGroup(`${who}, ${state}`)}>
+      <Portrait name={name ?? JESTER} w={w} />
+      <View style={[styles.plate, { width: plate, minHeight: PLATE_H * text }]} {...a11yHidden()}>
+        <Sunk corner={Radius.md} />
+        <Text numberOfLines={1} style={[styles.name, { fontSize: nameFit(who, plate - 2 * Spacing.cosy, FontSize.lg) }]}>{who}</Text>
+        <Text numberOfLines={1} style={styles.state}>{state}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** What is not a setting: whose account it is, and beside them the keys, the one that is final on its own under the others. */
+export function SettingsKeys({ actions, name, page, foot }: { actions: readonly SettingsAction[]; /** The player's, signed in. */ name: string | null; page: Page; /** Beside the last key, where that has a row to itself. */ foot?: React.ReactNode }) {
+  const { lying, h } = page;
+  const asked = actions.filter(({ rank }) => rank === "asked");
+  const rest = actions.filter(({ rank }) => rank === undefined);
+  const last = actions.find(({ rank }) => rank === "final");
+  const w = lying ? page.slab : page.across;
+  // A guest has as few of the one as of the other, and none of them weighs more.
+  const even = rest.length <= COLUMNS;
+  const columns = !even && w >= ONE_ROW_FROM ? rest.length : COLUMNS;
+  const widthOf = (n: number) => (w - (n - 1) * Spacing.sm) / n;
+  return (
+    <View style={[styles.page, lying ? [styles.lying, { minHeight: h }] : styles.upright]}>
+      <Whose name={name} page={page} />
+      <View style={[styles.keys, { width: w }, !lying && styles.fills]}>
+        <View style={styles.row}>
+          {asked.map((action) => <ActionKey key={action.word} action={action} large style={{ width: widthOf(COLUMNS) }} />)}
         </View>
-      ))}
-      <View style={styles.last}>
-        <View style={styles.foot}>{foot}</View>
-        {last && <ActionKey action={last} style={{ width: FINAL_W, minHeight: KEY_H * text }} />}
+        <View style={styles.row}>
+          {rest.map((action) => <ActionKey key={action.word} action={action} large={even} style={{ width: widthOf(columns) }} />)}
+        </View>
+        <View style={[styles.last, !lying && styles.atFoot]}>
+          <View style={styles.foot}>{foot}</View>
+          {last && <ActionKey action={last} large={false} style={{ width: FINAL_W }} />}
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  words: { flex: 1, alignItems: "center", justifyContent: "center", gap: Spacing.xs, paddingHorizontal: Spacing.xs },
-  beside: { flexDirection: "row", gap: Spacing.sm },
-  grid: { flexGrow: 1, gap: Spacing.sm, marginVertical: "auto" },
-  gridRow: { flexDirection: "row", gap: Spacing.sm },
-  cell: { flex: 1 },
-  last: { flexDirection: "row", alignItems: "center", marginTop: "auto", paddingTop: Spacing.sm },
+  word: { flexShrink: 1, marginLeft: Spacing.sm },
+  page: { flexGrow: 1 },
+  lying: { flexDirection: "row", alignItems: "center", gap: ASIDE_GAP },
+  upright: { gap: Spacing.lg },
+  whose: { alignItems: "center", gap: Spacing.wide },
+  beside: { flexDirection: "row" },
+  plate: { justifyContent: "center", paddingHorizontal: Spacing.cosy, paddingVertical: Spacing.sm },
+  name: { fontFamily: Font.title, color: Menu.words, textAlign: "center" },
+  state: { ...Type.caption, color: Colors.text, textAlign: "center" },
+  keys: { gap: Spacing.sm },
+  fills: { flexGrow: 1 },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
+  last: { flexDirection: "row", alignItems: "center", paddingTop: Spacing.md },
+  atFoot: { marginTop: "auto" },
   foot: { flex: 1 },
 });
