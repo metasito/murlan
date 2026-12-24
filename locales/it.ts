@@ -905,7 +905,7 @@ export const it: Record<keyof typeof en, string> = {
   "room.leaveConfirmConfirm": "Lascia",
   "room.shareMessage": "Entra nella mia stanza di Murlan Royale. Codice: {{code}} {{link}}",
   "room.fillWithBotsLabel": "Riempi con bot",
-  "room.botsComingIn": "Bot in arrivo tra {{seconds}}s",
+  "room.botsComingIn": "Puoi aggiungere i bot tra {{seconds}}s",
   "room.botsUnrecordedNote": "Troppi bot: il risultato non verrà registrato.",
   "room.fillWithBotsA11yLabel": "Riempi i posti liberi con bot",
   "room.fillWithBotsA11yHint": "Attiva per far occupare ai bot i posti liberi quando la partita inizia",

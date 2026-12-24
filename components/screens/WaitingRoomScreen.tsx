@@ -268,6 +268,8 @@ export function WaitingRoomScreen() {
   // Nothing to press under the places, so what is waited for stands there, large.
   const alone = !action && !!waitingFor && !hostIsWaiting;
   const { k, top, code, share, bots } = layout;
+  // Until somebody or a bot sits down there is no other way on.
+  const botsNext = !fillWithBots && !canStart;
   const narrow = bots.w < NARROW;
   const botsSize = narrow ? WORDS_FLOOR : WORDS * Math.max(1, k);
   const botsGap = (narrow ? BOTS_GAP.over : BOTS_GAP.beside) * k;
@@ -333,11 +335,12 @@ export function WaitingRoomScreen() {
               label={t("room.fillWithBotsA11yLabel")}
               hint={t("room.fillWithBotsA11yHint")}
               feedback="selection"
+              gold={botsNext}
               onPress={() => setFillWithBots(!fillWithBots)}
               style={at(bots)}
             >
               <View style={[styles.botsWords, narrow && styles.botsOver, { gap: botsGap }]}>
-                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.botsText, { fontSize: botsSize }]} {...a11yHidden()}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.botsText, { fontSize: botsSize, color: Enamel[botsNext ? "gold" : "slab"].ink }]} {...a11yHidden()}>
                   {t("room.fillWithBotsLabel")}
                 </Text>
                 <SwitchVisual on={fillWithBots} scale={narrow ? SWITCH_SMALL : SWITCH * Math.max(1, k)} />
@@ -380,5 +383,5 @@ const styles = StyleSheet.create({
   copied: { alignItems: "center", justifyContent: "center" },
   botsWords: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center" },
   botsOver: { flexDirection: "column" },
-  botsText: { flexShrink: 1, fontFamily: Font.title, color: Enamel.slab.ink },
+  botsText: { flexShrink: 1, fontFamily: Font.title },
 });

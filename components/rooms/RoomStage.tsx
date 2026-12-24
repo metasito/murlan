@@ -35,7 +35,7 @@ export interface StageAction {
   /** Spoken instead of the text, which is part of it. */
   label?: string;
   hint?: string;
-  tone?: "gold" | "red";
+  tone?: "gold" | "quiet" | "red";
   disabled?: boolean;
   feedback?: UiFeedbackKind;
   testID?: string;
