@@ -155,6 +155,7 @@ import {
 import { useTableChoices } from "@/context/SettingsContext";
 import { A11yStatus, A11yVeil, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
 import { useBenchHandle, useTurnLag } from "@/lib/diagnostics";
+import { boxStyle } from "@/components/boxStyle";
 
 /** The banner band sits over the felt. */
 const BANNER_BAND_Z = Layer.band;
@@ -1130,7 +1131,7 @@ export function GameTable({
           {...a11yGroup(topBarA11yLabel)}
           pointerEvents="none"
           {...behindVeil}
-          style={[styles.pileSaid, { left: layout.pile.x, top: layout.pile.y, width: layout.pile.w, height: layout.pile.h }, focusFadeStyle, greyStyle]}
+          style={[styles.pileSaid, boxStyle(layout.pile), focusFadeStyle, greyStyle]}
         />
 
         {pillNote && (
@@ -1238,7 +1239,7 @@ export function GameTable({
             style={[
               styles.voteSpot,
               styles.seatLostSpot,
-              { left: layout.seatLost.x, top: layout.seatLost.y, width: layout.seatLost.w, height: layout.seatLost.h },
+              boxStyle(layout.seatLost),
               roundVoteStyle,
             ]}
           >
@@ -1257,7 +1258,7 @@ export function GameTable({
             style={[
               styles.voteSpot,
               styles.resultSpot,
-              { left: resultLine.x, top: resultLine.y, width: resultLine.w, height: resultLine.h, gap: panelParts(rowScale).rowGap },
+              { ...boxStyle(resultLine), gap: panelParts(rowScale).rowGap },
             ]}
           >
             <A11yVeil veil={behindVeil}>
@@ -1359,7 +1360,7 @@ export function GameTable({
           <View
             testID="dock"
             {...behindVeil}
-            style={[styles.dock, { left: layout.dock.x, top: layout.dock.y, width: layout.dock.w, height: layout.dock.h }]}
+            style={[styles.dock, boxStyle(layout.dock)]}
           >
             <A11yVeil veil={behindVeil}>{dock}</A11yVeil>
           </View>

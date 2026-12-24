@@ -30,6 +30,7 @@ import { stampedWord } from "@/components/impact";
 import { useVoteTallyCues } from "./useVoteTallyCues";
 import { VOTED_INK, VoteCheck } from "./voteLook";
 import { BOARD, winnerFrame, type MatchBoardPlace } from "./matchBoardModel";
+import { boxStyle } from "@/components/boxStyle";
 
 /** Somebody at the table as they are drawn there. */
 export interface Seated {
@@ -363,7 +364,7 @@ export function MatchBoard({
     </Animated.View>
   );
   return (
-    <View testID="match-board" pointerEvents="box-none" style={[styles.board, { left: box.x, top: box.y, width: box.w, height: box.h, gap: BOARD.apart * u }]}>
+    <View testID="match-board" pointerEvents="box-none" style={[styles.board, { ...boxStyle(box), gap: BOARD.apart * u }]}>
       <View {...a11yGroup([matchWinnerSpoken(winner, t), spoken].join(" "))} testID="match-said" pointerEvents="none" style={StyleSheet.absoluteFill} />
       {winners.length > 0 && (
         <View {...a11yHidden()} pointerEvents="none">

@@ -63,6 +63,7 @@ import {
   type PillAnchor,
   type PillWords,
 } from "./scorePillModel";
+import { boxStyle } from "@/components/boxStyle";
 
 // ─── Score pill ───────────────────────────────────────────────────────────────
 //
@@ -206,7 +207,7 @@ export function ScorePill({
 
   const hitStyle = useAnimatedStyle(() => {
     const hit = scorePillHitBox(shownOpen.value, held.value, touch);
-    return { left: hit.x, top: hit.y, width: hit.w, height: hit.h };
+    return boxStyle(hit);
   });
   const pillStyle = useAnimatedStyle(() => {
     const box = scorePillBox(shownOpen.value, held.value);

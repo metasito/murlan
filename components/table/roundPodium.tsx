@@ -26,6 +26,7 @@ import { turnStyle } from "./arrivalModel";
 import { PODIUM, podiumAt, podiumClears, podiumGone, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
 import { fetchPictures } from "@/lib/pictures";
 import { TableText } from "./TableText";
+import { boxStyle } from "@/components/boxStyle";
 
 /** What a podium of `seats` is drawn from, fetched while the last cards are still being played. */
 export function warmPodium(seats: number): void {
@@ -233,7 +234,7 @@ function Plate({ group, unit: u, clock }: { group: Together; unit: number; clock
   const shown = useAnimatedStyle(() => ({ opacity: podiumWords(clock.value, order, still) }));
   const { plate } = PODIUM;
   return (
-    <Animated.View testID={mine ? "podium-mine" : "podium-plate"} style={[styles.at, { left: at.x, top: at.y, width: at.w, height: at.h, paddingVertical: plate.padY * u, paddingHorizontal: (plate.wide / 3) * u }, shown]}>
+    <Animated.View testID={mine ? "podium-mine" : "podium-plate"} style={[styles.at, { ...boxStyle(at), paddingVertical: plate.padY * u, paddingHorizontal: (plate.wide / 3) * u }, shown]}>
       {mine && <LinearGradient colors={[Enamel.ivory.lit, Enamel.ivory.foot]} style={[StyleSheet.absoluteFill, { borderRadius: plate.radius * u, boxShadow: `0px ${SIDE * u}px 0px ${Enamel.ivory.side}` }]} />}
       <View {...a11yGroup(spoken)}>
         <View {...a11yHidden()}>

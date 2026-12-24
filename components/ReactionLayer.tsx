@@ -43,6 +43,7 @@ import { useEscapeToClose } from "@/components/table/useDismissKeys";
 import { useBackToClose } from "@/lib/useBackGuard";
 import { HAND_STOP } from "@/components/table/useTableKeys";
 import { KnobGlyph } from "@/components/table/knobGlyph";
+import { boxStyle } from "@/components/boxStyle";
 
 // The spoken word travels with the glyph: a label built from the glyph alone leaves
 // the announcement to the OS's emoji pronunciation.
@@ -197,7 +198,7 @@ function FloatingPhrase({ said, direction, layout, stage, watching }: { said: Ta
       <Animated.View
         pointerEvents="none"
         {...a11yHidden()}
-        style={[styles.phraseRoom, { left: room.x, top: room.y, width: room.w, height: room.h, alignItems: across, justifyContent: down }, aStyle]}
+        style={[styles.phraseRoom, { ...boxStyle(room), alignItems: across, justifyContent: down }, aStyle]}
       >
         <Slab of="ivory" testID={`phrase-from-${said.fromSeat}`} corner={Radius.md} style={[styles.phrase, { paddingHorizontal: padX, paddingVertical: padY }]}>
           {tail && <View style={[styles.tail, TAIL_AT[tail]]} />}

@@ -27,6 +27,7 @@ import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { Colors, Enamel, Font, IconSize, Motion, Spacing, Type } from "@/lib/theme";
 import { clamp01 } from "@/lib/timeline/easing";
+import { boxStyle } from "@/components/boxStyle";
 
 const DEA: Player = { id: "dea", name: "Dea", hand: [], type: "bot" };
 const DEA_LOOK = figureOf(DEA.name);
@@ -73,7 +74,6 @@ interface StageHand {
   onPress: (card: Card) => void;
 }
 
-const boxOf = ({ x, y, w, h }: Rect) => ({ left: x, top: y, width: w, height: h });
 
 /** A card on its way to where it now lies, from one hand or, once the step has come in, the other. One that is `taken` is gone when it gets there. */
 function Thrown({ from, waits = 0, taken = false, style, children }: { from: { dx: number; dy: number; scale: number }; waits?: number; taken?: boolean; style: object; children: ReactNode }) {
@@ -142,7 +142,7 @@ function Words({ said, layout: { words, k } }: { said: Said; layout: StageLayout
 function StageButton({ box, k, action, children }: { box: Rect; k: number; action: StageKey; children?: ReactNode }) {
   const size = Math.max(KEY_WORD_LEAST, Math.min(KEY_WORD * k, (box.w - KEY_PAD * k) / (action.text.length * LETTER)));
   return (
-    <View style={[styles.at, boxOf(box)]}>
+    <View style={[styles.at, boxStyle(box)]}>
       {children}
       <GoldButton text={action.text} label={action.label} size={size} k={k} disabled={action.disabled} feedback={action.silent ? null : "light"} onPress={action.onPress} style={styles.fill} />
     </View>
@@ -169,7 +169,7 @@ function PassKey({ box, k, action }: { box: Rect; k: number; action: StageKey })
   const still = useSharedValue(0);
   const alive = !action.disabled;
   return (
-    <View style={[styles.at, boxOf(box)]}>
+    <View style={[styles.at, boxStyle(box)]}>
       <PassaButton canPass={alive} onlyMove={alive} turn={alive} rejectX={still} flashStyle={UNLIT} onPress={action.onPress} a11yLabel={action.label} size={box.h} width={box.w} scale={k} />
     </View>
   );
@@ -232,7 +232,7 @@ export function TutorialStage({
         <RoomBackdrop />
       )}
       <View style={[styles.at, { left: head.x, top: head.y, width: head.w }]}>{header}</View>
-      <View pointerEvents="none" style={[styles.at, boxOf(seat.at)]}>
+      <View pointerEvents="none" style={[styles.at, boxStyle(seat.at)]}>
         <OpponentSeat place={SIDE} at={seat.at} nameLine={seat.nameLine} markLine={seat.markLine} player={DEA} look={DEA_LOOK} isActive={false} cardCount={held} passed={passed} scale={k} />
       </View>
       <Animated.View key={step} entering={reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel)} pointerEvents="box-none" style={StyleSheet.absoluteFill}>

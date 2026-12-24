@@ -17,6 +17,7 @@ import { Colors, Enamel, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import type { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 import { clamp01 } from "@/lib/timeline/easing";
+import { boxStyle } from "@/components/boxStyle";
 
 export const LINKS = {
   white: () => require("../../assets/images/room/link_white.webp") as number,
@@ -111,7 +112,7 @@ export function CodeTiles({ box, k, value, onChange, field, open = true, label, 
   const h = box.h - 2 * PAD * k;
   const next = Math.min(value.length, ROOM_CODE_LENGTH - 1);
   return (
-    <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} keyboardVerticalOffset={KEYBOARD_GAP} style={[styles.typed, { left: box.x, top: box.y, width: box.w, height: box.h }]}>
+    <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} keyboardVerticalOffset={KEYBOARD_GAP} style={[styles.typed, boxStyle(box)]}>
       <CodeBoard box={box} k={k}>
         <View style={[styles.row, { padding: PAD * k, gap: GAP * k }]} {...a11yHidden()}>
           {Array.from({ length: ROOM_CODE_LENGTH }, (_, i) => (

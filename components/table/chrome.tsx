@@ -21,6 +21,7 @@ import { keyScale, TOP_ROW_RADIUS, topRowH } from "@/components/seatLayout";
 import type { Rect } from "@/components/tableLayout";
 import type { Channel } from "@/lib/harnessChannels";
 import { scheduleOnRN } from "react-native-worklets";
+import { boxStyle } from "@/components/boxStyle";
 
 /**
  * A sentence for the browser harness, on a channel lib/harnessChannels.ts registers. Not a
@@ -53,7 +54,7 @@ export function ControlRail({
    */
   veiled?: AccessibilityProps;
 }) {
-  const slot = ({ x, y, w, h }: Rect) => [railStyles.slot, { left: x, top: y, width: w, height: h }];
+  const slot = (at: Rect) => [railStyles.slot, boxStyle(at)];
   return (
     <View testID={RAIL_TESTID} style={railStyles.rail} {...veiled}>
       <View style={slot(corners.menu)}>{menu}</View>

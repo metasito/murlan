@@ -2,6 +2,7 @@ import React, { type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { LinearGradient } from "expo-linear-gradient";
+import { absoluteBox } from "@/components/boxStyle";
 
 /** Everything here in frame widths, from the frame's top left corner. */
 export const FRAME_TALL = 1.4;
@@ -16,8 +17,6 @@ export const FRAME_WINDOW = { inset: 0.045, corner: 0.052 };
 const SHADE_OPACITY = 0.8;
 /** Of the openings behind one another, so that the colour they are drawn over stays a colour. */
 const DEPTH_OPACITY = 0.72;
-
-const box = (w: number, { x, y, w: wide, h }: typeof METAL) => ({ position: "absolute" as const, left: x * w, top: y * w, width: wide * w, height: h * w });
 
 const METAL_PICTURE = () => require("../../assets/images/room/frame.webp") as number;
 const DEPTH_PICTURE = () => require("../../assets/images/room/depth.webp") as number;
@@ -34,7 +33,7 @@ export function Frame({ w, lit, children }: { w: number; lit: readonly [string, 
   const inner = w * (1 - 2 * FRAME_WINDOW.inset);
   return (
     <View style={{ width: w, height: w * FRAME_TALL }}>
-      <Picture source={SHADE_PICTURE()} style={[box(w, SHADE), styles.shade]} />
+      <Picture source={SHADE_PICTURE()} style={[absoluteBox(SHADE, w), styles.shade]} />
       <LinearGradient
         colors={lit}
         style={{
@@ -47,7 +46,7 @@ export function Frame({ w, lit, children }: { w: number; lit: readonly [string, 
         }}
       />
       <Picture source={DEPTH_PICTURE()} style={[styles.depth, { borderRadius: w * CORNER, width: w, height: w * FRAME_TALL }]} />
-      <Picture source={METAL_PICTURE()} style={box(w, METAL)} />
+      <Picture source={METAL_PICTURE()} style={absoluteBox(METAL, w)} />
       {children}
     </View>
   );

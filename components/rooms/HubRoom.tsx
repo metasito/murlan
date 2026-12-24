@@ -2,7 +2,7 @@ import React, { type ComponentProps, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CARD_TALL, homeLayout, type Box } from "@/components/homeCardField";
+import { CARD_TALL, homeLayout } from "@/components/homeCardField";
 import { HOME_MODES } from "@/components/homeModes";
 import type { Flight } from "@/components/parts/camera";
 import { figureOf, TEAM_SLOTS } from "@/components/parts/figureModel";
@@ -27,10 +27,10 @@ import { teamForSeat } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { Motion } from "@/lib/theme";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
+import { boxStyle } from "@/components/boxStyle";
 
 const WORDS = 20;
 const WATCH = 16;
-const boxOf = ({ x, y, w, h }: Box) => ({ left: x, top: y, width: w, height: h });
 const LEAST_GAP = 10;
 const MOST_GAP = 18;
 
@@ -119,12 +119,12 @@ export function HubRoom({
       <CodeTiles box={join.code} k={k} value={code} onChange={onCode} field={field} open={!flight} label={t("onlineLobby.roomCodeA11yLabel")} hint={why} />
       {typed ? (
         <>
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(Motion.duration.shift)} style={[styles.at, boxOf(join.watch)]}>
+          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(Motion.duration.shift)} style={[styles.at, boxStyle(join.watch)]}>
             <SlabKey k={k} label={t("onlineLobby.watch")} hint={t("onlineLobby.watchA11yHint")} feedback="medium" onPress={onWatch} style={styles.fill}>
               <SlabText size={WATCH * k}>{t("onlineLobby.watch")}</SlabText>
             </SlabKey>
           </Animated.View>
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(Motion.duration.shift)} style={[styles.at, boxOf(join.enter)]}>
+          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(Motion.duration.shift)} style={[styles.at, boxStyle(join.enter)]}>
             <GoldButton text={t("onlineLobby.enter")} size={WORDS * k} k={k} feedback="medium" onPress={onJoin} style={styles.fill} />
           </Animated.View>
         </>

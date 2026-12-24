@@ -27,6 +27,7 @@ import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { Enamel, Font, IconSize, Motion, pressDim, TeamColor, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { clamp01, mix } from "@/lib/timeline/easing";
+import { absoluteBox } from "@/components/boxStyle";
 
 const LEADING = 1.25;
 const PERSPECTIVE = 7;
@@ -250,7 +251,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
           ? {
               picture: (
                 <Animated.View style={[StyleSheet.absoluteFill, big]}>
-                  <Picture source={MODE_OBJECT.offline()} style={{ position: "absolute", left: HERO_BOX.x * w, top: HERO_BOX.y * w, width: HERO_BOX.w * w, height: HERO_BOX.h * w }} />
+                  <Picture source={MODE_OBJECT.offline()} style={absoluteBox(HERO_BOX, w)} />
                 </Animated.View>
               ),
             }

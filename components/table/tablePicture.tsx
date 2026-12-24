@@ -16,6 +16,7 @@ import { useCloth } from "./cloth";
 import { CLOTH_ART } from "./tableArt";
 import type { LandingSignal } from "./useFlightClock";
 import { useLandingClock } from "./useLandingReaction";
+import { boxStyle } from "@/components/boxStyle";
 
 /** The picture's size, and in it the rim, its left and top edges, and the carved suit's middle and size, all in the picture's own units. */
 const ART = { ...RIM_ART, w: 1000, h: 880, rimX: 212, rimY: 128, suitY: 136, suitW: 185, suitH: 199 };
@@ -31,7 +32,7 @@ export function TablePicture({ rim, rise, cloth: shown, children }: { rim: Rect;
   const { asked, onError } = usePicture(picture);
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: room }, rise]}>
-      <View testID="table-cloth" style={[styles.at, { left: rim.x, top: rim.y, width: rim.w, height: rim.h, borderTopLeftRadius: corner, borderTopRightRadius: corner, backgroundColor: cloth }]} />
+      <View testID="table-cloth" style={[styles.at, { ...boxStyle(rim), borderTopLeftRadius: corner, borderTopRightRadius: corner, backgroundColor: cloth }]} />
       <Image
         key={asked}
         testID="table-picture"
@@ -76,8 +77,8 @@ export function TurnLight({ places, on }: { places: TableLayout["turnLight"]; on
   const handStyle = useAnimatedStyle(() => ({ opacity: hand.value }));
   return (
     <>
-      <Animated.Image key={`seat${seatLight.asked}`} onError={seatLight.onError} testID="turn-light" source={light.seat} resizeMode="stretch" style={[styles.at, boxOf(home), seatStyle]} {...a11yHidden()} />
-      <Animated.Image key={`hand${handLight.asked}`} onError={handLight.onError} testID="hand-light" source={light.hand} resizeMode="stretch" style={[styles.at, boxOf(places.bottom), handStyle]} {...a11yHidden()} />
+      <Animated.Image key={`seat${seatLight.asked}`} onError={seatLight.onError} testID="turn-light" source={light.seat} resizeMode="stretch" style={[styles.at, boxStyle(home), seatStyle]} {...a11yHidden()} />
+      <Animated.Image key={`hand${handLight.asked}`} onError={handLight.onError} testID="hand-light" source={light.hand} resizeMode="stretch" style={[styles.at, boxStyle(places.bottom), handStyle]} {...a11yHidden()} />
     </>
   );
 }
@@ -121,7 +122,7 @@ export function ClothLight({ rim, landing, armed, deal }: { rim: Rect; landing: 
   return (
     <View
       testID="suit-light-cloth"
-      style={[styles.at, styles.clip, { ...boxOf(cloth), borderTopLeftRadius: cloth.corner, borderTopRightRadius: cloth.corner }]}
+      style={[styles.at, styles.clip, { ...boxStyle(cloth), borderTopLeftRadius: cloth.corner, borderTopRightRadius: cloth.corner }]}
     >
       <Animated.Image
         testID="suit-light"
@@ -138,6 +139,5 @@ export function ClothLight({ rim, landing, armed, deal }: { rim: Rect; landing: 
   );
 }
 
-const boxOf = ({ x, y, w, h }: Rect) => ({ left: x, top: y, width: w, height: h });
 
 const styles = StyleSheet.create({ at: { position: "absolute" }, clip: { overflow: "hidden" }, dark: { backgroundColor: Scrim.solid } });

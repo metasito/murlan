@@ -5,7 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { GestureDetector, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import Animated, { clamp, useAnimatedStyle, useDerivedValue, withSpring, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CARD_TALL, cardPose, frontAt, nameSize, placesBehind, turnsTo, undealt, type Box, type CardField } from "@/components/homeCardField";
+import { CARD_TALL, cardPose, frontAt, nameSize, placesBehind, turnsTo, undealt, type CardField } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { MODE_OBJECT, OBJECT_ON_CARD } from "@/components/ModeObject";
 import { away, beatAt, CAMERA_MS, type Flight } from "@/components/parts/camera";
@@ -15,6 +15,7 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow, useZoom, useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { Colors, Font, Layer, Menu, Motion, RoomGround, withAlpha } from "@/lib/theme";
+import { absoluteBox } from "@/components/boxStyle";
 
 /** A picture of the thing a card stands for, and where it sits: all in card widths, from the card's top left corner. */
 interface HomeObject {
@@ -104,11 +105,10 @@ const DRAG_MAX = 2;
 const DEAL_FROM = { x: 3.4, y: 0.5, turn: 24 };
 const SPEED_MAX = 9;
 
-const place = ({ x, y, w, h }: Box, unit = 1) => ({ position: "absolute" as const, left: x * unit, top: y * unit, width: w * unit, height: h * unit });
 
 function CardObject({ object, w }: { object: HomeObject; w: number }) {
   const [x, y, width, height] = object.box;
-  return <Picture source={object.picture()} style={place({ x, y, w: width, h: height }, w)} />;
+  return <Picture source={object.picture()} style={absoluteBox({ x, y, w: width, h: height }, w)} />;
 }
 
 export interface HomeCardFace {
@@ -200,15 +200,15 @@ function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { f
   return (
     <Animated.View style={[styles.layer, paint]}>
       <Animated.View style={[{ width: w, height: w * CARD_TALL }, body]}>
-        <Picture source={SHADOW()} style={[place(SHADE, w), styles.shade]} />
+        <Picture source={SHADOW()} style={[absoluteBox(SHADE, w), styles.shade]} />
         <View style={[styles.bleed, { borderRadius: w * CORNER, backgroundColor: panel.back }]} />
         <Picture
           testID={`home-card-face-${face.mode}`}
           source={art.front()}
-          instead={<LinearGradient testID={`home-card-plain-${face.mode}`} colors={RoomGround[face.mode]} style={[place(FACE, w), { borderRadius: w * CORNER }]} />}
-          style={place(FACE, w)}
+          instead={<LinearGradient testID={`home-card-plain-${face.mode}`} colors={RoomGround[face.mode]} style={[absoluteBox(FACE, w), { borderRadius: w * CORNER }]} />}
+          style={absoluteBox(FACE, w)}
         />
-        <Animated.View style={[place(FACE, w), waiting]}>
+        <Animated.View style={[absoluteBox(FACE, w), waiting]}>
           <Picture source={art.waiting()} style={styles.whole} />
         </Animated.View>
         <View
@@ -366,7 +366,7 @@ export function HomeCards({
       <GestureDetector gesture={pan}>
         <View style={[styles.layer, styles.hand]}>
           <GestureDetector gesture={tap}>
-            <View testID="home-front-card" style={[place(field.front), styles.frontTap]} />
+            <View testID="home-front-card" style={[absoluteBox(field.front), styles.frontTap]} />
           </GestureDetector>
           {waiting.map((index, slot) => (
             <Pressable
@@ -379,7 +379,7 @@ export function HomeCards({
               disabled={blocked[index]}
               accessibilityLabel={cards[index].label}
               {...a11yState({ role: "button", disabled: blocked[index] })}
-              style={place(field.strips[slot])}
+              style={absoluteBox(field.strips[slot])}
             />
           ))}
         </View>
