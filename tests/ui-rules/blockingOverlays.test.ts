@@ -55,6 +55,7 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/parts/Portrait.tsx", 1, "a portrait's frame, absolute within that portrait's own box"],
   ["components/rooms/FlyingRoom.tsx", 1, "the room home draws while the camera flies into it: hidden and out of reach before and after, and for those 640 ms the screen itself, home's own parts having flown out of sight"],
   ["components/rooms/Seats.tsx", 5, "a seat's words, its figure's double and an empty place's hollow, each absolute within that seat's own box; and the box-none layer the label and the empty places stand in"],
+  ["components/rooms/leaving.tsx", 1, "the box-none layer that takes a room's keys away before its table opens"],
   ["components/rooms/TableRoom.tsx", 1, "the box-none layer its three tracks stand in"],
   ["components/rooms/RoomStage.tsx", 3, "the room itself, a screen rather than a layer over one; and the title's and the button's earlier words, each absolute within its own box"],
   ["components/rooms/Places.tsx", 2, "a place's hollow and the portrait in it, each absolute within that place's own box"],

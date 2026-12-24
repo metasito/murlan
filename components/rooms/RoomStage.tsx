@@ -11,6 +11,7 @@ import { Room } from "@/components/parts/Room";
 import { SlabKey } from "@/components/parts/Slab";
 import { RoomModeProvider } from "@/components/roomMode";
 import { Arriving, FlightProvider } from "@/components/rooms/Arriving";
+import { LeavingProvider, useLeft } from "@/components/rooms/leaving";
 import { ROOM_TITLE_LEADING } from "@/components/rooms/roomLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
@@ -59,9 +60,10 @@ const between = (v: number, from: number, to: number) => {
 function Title({ text, was, under, flight, room }: { text: string; was: string; under?: string; flight: Flight | null; room: StageLayout }) {
   const { title } = room;
   const words = homeLayout(useOrientedWindow(), useSafeAreaInsets()).words;
+  const gone = useLeft();
   const moving = useAnimatedStyle(() => {
     const e = flight ? beatAt("title", flight.clock.get(), flight.heading.get()) : 1;
-    return { transform: [{ translateX: mix(words.x - title.x, 0, e) }, { translateY: mix(words.y - title.y, 0, e) }, { scale: mix(words.title / title.size, 1, e) }] };
+    return { opacity: gone ? 1 - gone.get() : 1, transform: [{ translateX: mix(words.x - title.x, 0, e) }, { translateY: mix(words.y - title.y, 0, e) }, { scale: mix(words.title / title.size, 1, e) }] };
   });
   const same = was === text;
   const now = useAnimatedStyle(() => ({ opacity: !flight || same ? 1 : between(beatAt("title", flight.clock.get(), flight.heading.get()), 0.12, 0.3) }));
@@ -103,9 +105,11 @@ function Action({ action, was, flight, room }: { action: StageAction; was: Actio
   const arc = 16 * k;
   const long = text.length * ACTION_SIZE * k * LETTER > to.w;
   const size = ACTION_SIZE * k * (long ? TWO_LINES : 1);
+  const gone = useLeft();
   const box = useAnimatedStyle(() => {
     const e = flight ? beatAt("action", flight.clock.get(), flight.heading.get()) : 1;
     return {
+      opacity: gone ? 1 - gone.get() : 1,
       width: mix(from.w, to.w, e),
       height: mix(from.h, to.h, e),
       transform: [{ translateX: mix(from.x, to.x, e) }, { translateY: mix(from.y, to.y, e) + Math.sin(Math.PI * e) * arc }],
@@ -176,6 +180,7 @@ export function RoomStage({
   return (
     <RoomModeProvider mode={mode}>
       <FlightProvider value={flight}>
+        <LeavingProvider mode={mode} stands={!flight}>
         <View style={styles.wholeRoom}>
           <Inside mode={mode} flight={flight} />
           <Arriving beat="back" x={back.x} y={back.y} door style={{ width: back.w, height: back.h }}>
@@ -187,6 +192,7 @@ export function RoomStage({
           <Title text={title} was={titleWas} under={under} flight={flight} room={layout} />
           {action && <Action action={action} was={was} flight={flight} room={layout} />}
         </View>
+        </LeavingProvider>
       </FlightProvider>
     </RoomModeProvider>
   );

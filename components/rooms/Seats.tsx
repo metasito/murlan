@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { useAnimatedStyle, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
 import { MODE_OBJECT } from "@/components/ModeObject";
@@ -11,6 +11,7 @@ import { figuresAt, TEAM_SLOTS, type Figure } from "@/components/parts/figureMod
 import { useSink } from "@/components/parts/press";
 import { Slab } from "@/components/parts/Slab";
 import { Sunk, TrackLabel } from "@/components/parts/Track";
+import { useLeft, useStandsHere } from "@/components/rooms/leaving";
 import { useFlight } from "@/components/rooms/Arriving";
 import type { TableDraft } from "@/components/rooms/useTableSetup";
 import { SEATS, seatX, type SeatsBox } from "@/components/rooms/roomLayout";
@@ -200,9 +201,10 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
       transform: [{ translateX: cx - w / 2 }, { translateY: cy - (w * CARD_TALL) / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }],
     };
   });
+  const gone = useLeft();
   // A name under a portrait that is still turning lies across its neighbours and the button.
   const words = useAnimatedStyle(() => {
-    if (!flight) return { opacity: here.get() };
+    if (!flight) return { opacity: here.get() * (gone ? 1 - gone.get() : 1) };
     const clock = flight.clock.get();
     const heading = flight.heading.get();
     return { opacity: beatAt("words", clock, heading) * Math.max(0, Math.min(1, (beatAt(beat, clock, heading) - 0.9) / 0.1)) };
@@ -335,6 +337,7 @@ export function Seats({
   const xOf = (seat: number) => seatX(box, slotOf(seat), teams);
   const looksOf = (at: readonly PlayerSetupConfig[]) => figuresAt(at.map(({ name }) => name), 0, teams);
   const looks = [...looksOf(players), ...looksOf(cast).slice(count)];
+  useStandsHere(players.map((_, seat) => ({ x: xOf(seat) - box.w / 2, y: box.y, w: box.w })));
   const hero = home?.hero ? heroSeat(looks) : -1;
   const words = wordsIn(box, k, BOT_PERSONALITIES.map(({ difficulty }) => t(difficultyLabelKey(difficulty))));
   return (
@@ -408,8 +411,8 @@ function EmptyPlace({ x, box: { w, y }, label, onPress }: { x: number; box: Seat
 }
 
 function SeatsLabel({ flight, children }: { flight: Flight | null; children: React.ReactNode }) {
-  const still: SharedValue<number> = useOwnedValue(1);
-  const words = useAnimatedStyle(() => ({ opacity: flight ? beatAt("words", flight.clock.get(), flight.heading.get()) : still.get() }));
+  const gone = useLeft();
+  const words = useAnimatedStyle(() => ({ opacity: flight ? beatAt("words", flight.clock.get(), flight.heading.get()) : gone ? 1 - gone.get() : 1 }));
   return (
     <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, words]}>
       {children}

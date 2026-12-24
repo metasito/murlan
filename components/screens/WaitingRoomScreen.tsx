@@ -16,6 +16,7 @@ import { InviteSheet } from "@/components/rooms/InviteSheet";
 import { waitingLayout } from "@/components/rooms/placesLayout";
 import { RoomLine, RoomWords } from "@/components/rooms/RoomLine";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
+import { Leaves } from "@/components/rooms/leaving";
 import { RoomStage, type StageAction } from "@/components/rooms/RoomStage";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { WaitNotice } from "@/components/WaitNotice";
@@ -265,11 +266,12 @@ export function WaitingRoomScreen() {
             hostUserId={room.hostUserId}
             myUserId={user?.id}
             seatHolds={room.seatHolds}
-            bots={showBotFillControls && fillWithBots ? { personality: botPersonality, onChange: setBotPersonality } : null}
+            bots={isHost && hasEmptySeats && botsOffered && fillWithBots ? { personality: botPersonality, onChange: setBotPersonality } : null}
             onInvite={showInvitePanel ? () => setInviting(true) : undefined}
             seeking={dealsItself && hasEmptySeats && !underway}
             linked={!dealsItself}
           />
+          <Leaves>
           {!connected ? (
             <View style={[at(top), styles.middle]}>
               <WaitNotice>{t("onlineLobby.connecting")}</WaitNotice>
@@ -330,6 +332,7 @@ export function WaitingRoomScreen() {
               <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={k} />
             </View>
           ) : null}
+          </Leaves>
         </View>
       </RoomStage>
       <InviteSheet

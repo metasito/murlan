@@ -11,6 +11,9 @@ export type OnlinePath = LobbyPath | "/(online)/room" | "/(online)/game";
 /** Named for the `router` method that carries it: `dismissTo` goes back to `to`, or puts it in the table's place where the stack holds none. */
 export type Navigation = { kind: "push" | "replace"; to: OnlinePath } | { kind: "dismissTo"; to: LobbyPath } | null;
 
+/** Whether a navigation goes to a table being played, which opens out of the room it was set in. */
+export const opensTable = (navigation: Navigation): boolean => navigation?.to === "/(online)/game";
+
 export const NO_TABLE: OnlineFacts = { roomId: null, hasGame: false, isSpectator: false, rejoinFailed: false };
 
 /** `useSegments()` inside the `(online)` group, as the place the router decides from. */

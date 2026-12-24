@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { router, useSegments } from "expo-router";
 import { useInvites } from "./SocketContext";
 import { useOnlineConnection, useOnlineRoom } from "./onlineGameHooks";
-import { NO_TABLE, inviteNavigation, navigationFor, onlineRouteOf, type OnlineFacts, type OnlineRoute } from "./onlineRouting";
+import { toTable } from "@/components/rooms/flightPlan";
+import { NO_TABLE, opensTable, inviteNavigation, navigationFor, onlineRouteOf, type OnlineFacts, type OnlineRoute } from "./onlineRouting";
 
 /** Mounted once, inside `OnlineGameProvider`, in `app/(online)/_layout.tsx`: screens only render. */
 export function useOnlineRouting(): void {
@@ -34,7 +35,9 @@ export function useOnlineRouting(): void {
 
     const navigation = navigationFor(prev, next, here, entrySource);
     seen.current = { facts: next, here, left: navigation ? here : null };
-    if (navigation) router[navigation.kind](navigation.to);
+    const go = () => navigation && router[navigation.kind](navigation.to);
+    if (opensTable(navigation)) toTable(go);
+    else go();
     if (next.rejoinFailed) clearRejoinFailed();
   }, [roomId, hasGame, isSpectator, rejoinFailed, here, entrySource, clearRejoinFailed]);
 

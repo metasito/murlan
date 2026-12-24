@@ -7,6 +7,7 @@ import type { Figure } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { Sunk } from "@/components/parts/Track";
 import { useFlight } from "@/components/rooms/Arriving";
+import { useLeft, useStandsHere } from "@/components/rooms/leaving";
 import { LINKS } from "@/components/rooms/CodeTiles";
 import { placeAt, type RowLayout } from "@/components/rooms/placesLayout";
 import { suitOf } from "@/components/rooms/suits";
@@ -128,9 +129,10 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
     }
     return { opacity, transform: [{ translateX: cx - w / 2 }, { translateY: cy - h / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }] };
   });
-  const landing = useDerivedValue(() => (flight ? Math.max(0, Math.min(1, (beatAt(beat, flight.clock.get(), flight.heading.get()) - 0.85) / 0.15)) : 1));
+  const gone = useLeft();
+  const landing = useDerivedValue(() => (gone ? 1 - gone.get() : 1) * (flight ? Math.max(0, Math.min(1, (beatAt(beat, flight.clock.get(), flight.heading.get()) - 0.85) / 0.15)) : 1));
   const landed = useAnimatedStyle(() => ({ opacity: landing.get() }));
-  const opened = useAnimatedStyle(() => ({ opacity: HOLLOW * (player ? 1 : landing.get()) }));
+  const opened = useAnimatedStyle(() => ({ opacity: HOLLOW * (player ? (gone ? 1 - gone.get() : 1) : landing.get()) }));
   const portrait = useAnimatedStyle(() => ({
     opacity: here.get() > 0.001 ? 1 : 0,
     transform: [{ perspective: w * PERSPECTIVE }, { translateY: (1 - here.get()) * h * FROM_BELOW }, { rotateY: `${(1 - here.get()) * EDGE_ON}deg` }],
@@ -150,9 +152,9 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
           <Portrait name={player.name} look={player.look} difficulty={player.difficulty} w={w} />
         </Animated.View>
       ) : (
-        <View {...a11yHidden()}>
+        <Animated.View style={landed} {...a11yHidden()}>
           <Suit seat={seat} side={w * SUIT * (held ? 0.7 : 1)} seeking={seeking} />
-        </View>
+        </Animated.View>
       )}
     </>
   );
@@ -200,6 +202,14 @@ export function Places({ layout, places, slots, pairs = false, seeking = false, 
   const taken = new Set(places.flatMap(({ player }, seat) => (player ? [slotOf(seat)] : [])));
   const links = places.flatMap((_, slot) => (taken.has(slot) && taken.has(slot + 1) ? [slot] : []));
   const xOf = (slot: number) => placeAt(layout, slot, places.length, pairs).x;
+  useStandsHere(
+    places.map(({ player }, seat) => {
+      if (!player) return null;
+      const { w } = layout.places;
+      const at = placeAt(layout, slotOf(seat), places.length, pairs);
+      return { x: at.x - w / 2, y: at.y, w };
+    })
+  );
   const [first] = React.useState(() => new Set([...places.flatMap(({ id, player }) => (player ? [id] : [])), ...links.map((at) => `link${at}`)]));
   return (
     <>
@@ -231,7 +241,8 @@ function Link({ at, x, layout: { places: { y, w, gap } }, there }: { at: number;
     if (!there && !reduceMotion) closed.set(withSpring(1, Motion.spring.dealt));
   }, [closed, reduceMotion, there]);
   const wide = gap * LINK.wide;
-  const closing = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, closed.get() * 3)), transform: [{ rotateZ: `${(1 - closed.get()) * 120}deg` }, { scale: 0.4 + 0.6 * closed.get() }] }));
+  const gone = useLeft();
+  const closing = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, closed.get() * 3)) * (gone ? 1 - gone.get() : 1), transform: [{ rotateZ: `${(1 - closed.get()) * 120}deg` }, { scale: 0.4 + 0.6 * closed.get() }] }));
   return (
     <Animated.View pointerEvents="none" style={[styles.link, { left: x - wide / 2, top: y + (w * CARD_TALL - wide * LINK.tall) / 2 }, closing]} {...a11yHidden()}>
       <Image source={at % 2 ? LINKS.white() : LINKS.pink()} resizeMode="stretch" fadeDuration={0} style={{ width: wide, height: wide * LINK.tall }} />

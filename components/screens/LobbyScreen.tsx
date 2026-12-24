@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
-import { flyBack, takeLanding } from "@/components/rooms/flightPlan";
+import { flyBack, takeLanding, toTable } from "@/components/rooms/flightPlan";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
 import { TableRoom } from "@/components/rooms/TableRoom";
 import { useTableSetup, type LocalMode } from "@/components/rooms/useTableSetup";
@@ -22,8 +22,10 @@ export function LobbyScreen() {
   const reduceMotion = usePrefersReducedMotion();
 
   const startGame = () => {
-    setupGame(setup.players, setup.gameMode, setup.matchLength);
-    router.replace("/game");
+    toTable(() => {
+      setupGame(setup.players, setup.gameMode, setup.matchLength);
+      router.replace("/game");
+    });
   };
 
   const start = () => {
