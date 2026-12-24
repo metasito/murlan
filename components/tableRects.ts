@@ -12,7 +12,7 @@ import { CLEAR, figureReach, KEY_RING, KEY_RING_REACH, KEY_SIDE, OVER_INSET, SEA
 import type { Align } from "./flexAlign.ts";
 import { noticeWidth, sentencePlate, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
 import { noticeBox } from "./table/noticeModel.ts";
-import { roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
+import { besidePartner, roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
 import { pillAround, scorePillBox, type PillWords } from "./table/scorePillModel.ts";
 import type { EdgeInsets } from "./tableFrame.ts";
 import { seatLines, tableLayout, type Rect, type TableLayout } from "./tableLayout.ts";
@@ -48,7 +48,7 @@ export type RectName = (typeof RECT_NAMES)[number];
 
 export interface TableState {
   /** Who sits each side and the cards they hold, 0 once they have gone out; null for a side no one sits. */
-  seats: Record<OpponentSide, { name: string; cards: number; badge?: SeatMarkState } | null>;
+  seats: Record<OpponentSide, { name: string; cards: number; badge?: SeatMarkState; partner?: boolean } | null>;
   hand: { cards: number; onTurn: boolean; faceDown: boolean };
   /** Cards in the combination on top of the pile, 0 on an empty table; and the side it came from, toward which it lies turned. */
   pile: number;
@@ -169,7 +169,7 @@ export function tableRects(input: {
   const named = (dir: OpponentSide, as: RectName): Rect | null => {
     const who = state.seats[dir];
     if (!who) return null;
-    const line = roomBeside(seatLines(layout, dir).name, who.name, who.badge ?? null, scale, locale);
+    const line = roomBeside(besidePartner(seatLines(layout, dir).name, who.partner === true, scale), who.name, who.badge ?? null, scale, locale);
     const { rect, need } = seatNameRow(line, who.name, who.cards || null, scale, locale);
     overcount[as] = rect.w - Math.min(seatNameRow(line, who.name, who.cards || null, scale, locale, 1, "linear").need, rect.w);
     capped[as] = need > rect.w + EPS;
@@ -235,11 +235,13 @@ export function tableRects(input: {
   const badges = { top: badged("top", "badgeTop", names.top), left: badged("left", "badgeLeft", names.left), right: badged("right", "badgeRight", names.right) };
   const heard = plate && box(sentence.x + sentence.w - plate.w, sentence.y, plate.w, plate.h);
   const noted = note ? box(layout.pileNote.centreX - noteW / 2, layout.pileNote.top, noteW, layout.pileNote.h) : null;
-  /** A name's line as tall as the count on it: a last card's is the larger. */
+  /** A name's line from its partner's mark on, as tall as the count on it: a last card's is the larger. */
   const call = (dir: OpponentSide) => {
     const r = names[dir];
     const over = state.seats[dir]?.cards === 1 ? ((SEAT_COUNT.last.h - SEAT_COUNT.h) / 2) * u : 0;
-    return r && box(r.x, r.y - over, r.w, r.h + 2 * over);
+    if (!r) return null;
+    const from = dir === "top" && state.seats.top?.partner ? seatLines(layout, dir).name.left : r.x;
+    return box(from, r.y - over, r.x + r.w - from, r.h + 2 * over);
   };
   const held = { top: span(fans.top.map(cover)), left: span(fans.left.map(cover)), right: span(fans.right.map(cover)) };
   const pile = span(pileCards.map(cover));

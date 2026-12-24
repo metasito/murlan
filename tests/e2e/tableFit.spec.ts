@@ -10,13 +10,15 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, startOfflineGame } from "./helpers/navigation";
-import { openSeededGame, offlineSave, resumeSaved, DEAL_SIZE } from "./helpers/offlineSeed";
+import { openSeededGame, offlineSave, resumeOnVirtualClock, resumeSaved, DEAL_SIZE } from "./helpers/offlineSeed";
 import type { OfflineSave } from "../../lib/offlineSave";
 import { openOnlineTable } from "./helpers/onlineTable";
 import { OTHERS_PLAY, YOUR_TURN_PREFIX } from "./helpers/labels";
 import { playAnyLegal } from "./helpers/bot.ts";
-import { TABLE_SCREEN, TABLE_STATE } from "./helpers/selectors.ts";
+import { TAP_MS } from "./helpers/press";
+import { HAND_CARDS, TABLE_SCREEN, TABLE_STATE } from "./helpers/selectors.ts";
 import { atRest } from "./helpers/settle";
+import { installVirtualClock, step, stepUntil } from "./helpers/virtualClock";
 
 const TOP_NAME = '[data-testid="top-seat"] [data-testid="seat-name"]';
 
@@ -97,7 +99,7 @@ test.describe("the top seat's name", () => {
   // Both well past any reasonable cap, and of deliberately different lengths —
   // a line that is actually capped renders both at the same width; one that
   // merely grows to fit its content renders the longer of the two wider.
-  const LONG_NAME_A = "Konstantinopolitanosovicka Maximilliana Alexandreea";
+  const LONG_NAME_A = "Konstantinopolitanosovicka Maximilliana Alexandreea Konstantinopolitanosovicka";
   const LONG_NAME_B = LONG_NAME_A + " " + LONG_NAME_A;
 
   /** A 2-seat offline save with `name` on the move. */
@@ -351,6 +353,60 @@ async function settledBox(page: Page, selector: string): Promise<Box> {
     .toBe(true);
   return box!;
 }
+
+test.describe("the turn called over chosen cards", () => {
+  const HOLDING = [
+    ["5_clubs", "6_diamonds", "J_hearts", "2_hearts", "2_spades"],
+    ["4_spades", "8_spades", "9_hearts", "Q_spades"],
+  ];
+  const CHOSEN = ["J_hearts", "2_hearts", "2_spades"];
+
+  /** How much of the words is drawn, and the hand cards they touch. */
+  const called = (page: Page) =>
+    page.evaluate(() => {
+      const strip = document.querySelector('[data-testid="your-turn"]')!;
+      const text = [...strip.querySelectorAll("*")].filter((el) => el.children.length === 0 && el.textContent !== "").at(-1)!;
+      let shown = 1;
+      for (let el: Element | null = text; el; el = el.parentElement) shown *= Number(getComputedStyle(el).opacity);
+      const w = text.getBoundingClientRect();
+      const under = [...document.querySelectorAll('[data-testid^="hand-card-"]')].filter((card) => {
+        const c = card.querySelector('[data-testid="card-box"]')!.getBoundingClientRect();
+        return c.left < w.right && c.right > w.left && c.top < w.bottom && c.bottom > w.top;
+      });
+      return { shown, under: under.map((card) => card.getAttribute("data-testid")) };
+    });
+
+  for (const vp of [{ width: 568, height: 320 }, ...VIEWPORTS]) {
+    for (const pile of [undefined, { cards: ["3_clubs"], by: 1 }]) {
+      test(`${vp.width}x${vp.height}, ${pile ? "under a play they make way" : "with the pile open they stand over them"}`, async ({ page, baseURL }) => {
+        test.setTimeout(90_000);
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await installVirtualClock(page, 7);
+        await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 2, holding: HOLDING, pile }));
+        await stepUntil(page, async () => (await page.getByTestId("your-turn").count()) > 0 && (await called(page)).shown > 0.9, "the turn's words");
+        expect((await called(page)).under, "with no card chosen").toEqual([]);
+        for (const id of CHOSEN) {
+          const box = (await page.getByTestId(`hand-card-${id}`).boundingBox())!;
+          await page.mouse.move(box.x + box.width / 4, box.y + box.height / 3);
+          await page.mouse.down();
+          await step(page, TAP_MS);
+          await page.mouse.up();
+          await step(page);
+        }
+        let seen = 0;
+        for (let ms = 0; ms < 2000; ms += 16) {
+          await step(page);
+          const { shown, under } = await called(page);
+          if (shown < 0.5) continue;
+          seen++;
+          expect(under, `${ms} ms after the last was chosen`).toEqual([]);
+        }
+        await expect(page.locator(`${HAND_CARDS}[aria-pressed="true"]`)).toHaveCount(CHOSEN.length);
+        if (!pile) expect(seen, "the words were gone before the cards stood").toBeGreaterThan(10);
+      });
+    }
+  }
+});
 
 test.describe("another seat's AFK pass over a live table", () => {
   test("is said under the pile, clear of the top bar and the seat across, with no banner", async ({ browser, baseURL }) => {

@@ -3,7 +3,7 @@ import { PixelRatio, View, StyleSheet, type TextProps, type ViewProps } from "re
 import { TableText } from "./TableText";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./notices/seatMarks";
 import { NOTICE_FACES } from "./noticeModel";
-import { roomBeside, seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
+import { besidePartner, roomBeside, seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
 import { keyScale, SEAT_AWAY, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
 import type { Rect } from "@/components/tableLayout";
 import { HeldHand } from "./heldHand";
@@ -30,12 +30,13 @@ import { useSecondsLeft, type CountdownClock } from "./countdown";
 import { ClockBead } from "./keyClock";
 import type { RingFlash } from "./ExchangeLegs";
 import Svg, { Path } from "react-native-svg";
+import { Ionicons } from "@expo/vector-icons";
 import { Figure } from "@/components/parts/Figure";
 import type { Figure as FigureOf } from "@/components/parts/figureModel";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { Enamel, Font, LastCard, Motion, motionMs, TableLook, TeamColor, withAlpha, type Team } from "@/lib/theme";
+import { Enamel, Font, IconSize, LastCard, Motion, motionMs, TableLook, withAlpha } from "@/lib/theme";
 import { placementMetal, positionLabel } from "@/lib/placement";
 import { SEATS_MAX } from "@/shared/seats";
 import { SEAT_MEDAL, SeatMedal } from "@/components/table/medal";
@@ -261,7 +262,6 @@ function OpenRing({ box, stroke, colour, from = RING_FROM, to = RING_HALF }: { b
   );
 }
 
-const TEAM_RING_WIDTH = 3;
 /** The light behind the figure on move, and how far it stands up, in points of the furniture. */
 const GLOW = { blur: 20, spread: 5, light: withAlpha(TableLook.lamp, 0.5) };
 const RISE = 3;
@@ -276,7 +276,6 @@ function SeatRing({
   mark,
   side,
   look,
-  team,
   ending,
   seats,
 }: {
@@ -287,8 +286,6 @@ function SeatRing({
   isActive: boolean;
   passed: boolean;
   side: OpponentSide;
-  /** In teams mode, the seat's team: a ring round the medal's face in its colour. */
-  team?: Team;
   finishPos?: number;
   scale: number;
   /** The turn window, on the seat that is on move. Absent on every other seat. */
@@ -355,13 +352,6 @@ function SeatRing({
       <Animated.View testID="seat-figure" style={[StyleSheet.absoluteFill, risen]}>
         {lit && <View testID="seat-glow" pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: size / 2, boxShadow: `0px 0px ${GLOW.blur * u}px ${GLOW.spread * u}px ${GLOW.light}` }]} />}
         <Figure name={name} look={look} size={size} stature={SEAT_STATURE[side]} unit={u} out={passed} testID="seat-disc">
-          {team && (
-            <View
-              testID="seat-team-ring"
-              pointerEvents="none"
-              style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: TEAM_RING_WIDTH * u, borderColor: TeamColor[team] }]}
-            />
-          )}
           {/* Shown and hidden, never built: an SVG made anew on every bot's turn is what the move would wait for. */}
           <View testID="seat-turn-ring" pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * u, left: -SEAT_RING * u, opacity: lit && !clock.shown ? 1 : 0 }]}>
             <OpenRing box={ringBox} stroke={RING_STROKE * u} colour={TableLook.gold} />
@@ -460,6 +450,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   markLine,
   player,
   look,
+  partner = false,
   isActive,
   cardCount,
   passed = false,
@@ -487,6 +478,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   player: Player;
   /** Who they are at this table (`figuresAt`). */
   look: FigureOf;
+  /** Plays on the viewer's side. */
+  partner?: boolean;
   isActive: boolean;
   cardCount?: number;
   /** This seat has passed in the round on the table. */
@@ -508,7 +501,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   /** Where its player stands while the round's podium is up. */
   out?: SeatOut;
 }) {
-  const { locale } = useTranslation();
+  const { t, locale } = useTranslation();
   const arrived = useArrivedCount(dealArrivals);
   const held = cardCount ?? player.hand.length;
   const cards = Math.min(held, arrived);
@@ -524,7 +517,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   const nameSet = seatNameSet(scale);
   // The clock ticks inside the mark, whose room is priced at the grace's widest seconds.
   const says: SeatMarkState | null = reconnecting ? { kind: "reconnecting", seconds: reconnecting.seconds } : passed ? { kind: "passed" } : vacated ? { kind: "vacated" } : null;
-  const { rect: row, size: nameSize } = seatNameRow(roomBeside(nameLine, player.name, says, scale, locale, osFontScale), player.name, counts ? held : null, scale, locale, osFontScale);
+  const { rect: row, size: nameSize } = seatNameRow(roomBeside(besidePartner(nameLine, partner, scale), player.name, says, scale, locale, osFontScale), player.name, counts ? held : null, scale, locale, osFontScale);
   const under = says && seatMarkRow(markLine, row, player.name, says, scale, locale, osFontScale).rect;
   const markRoom = markLine.right - (place === "top" && under ? under.x : markLine.left);
   const words = { justifyContent: place === "top" ? "flex-start" : "center" } as const;
@@ -543,10 +536,19 @@ export const OpponentSeat = memo(function OpponentSeat({
         mark={mark}
         side={place}
         look={look}
-        team={player.team}
         ending={ending}
         seats={seats}
       />
+      {!focusMode && partner && (
+        <View
+          testID="seat-partner"
+          pointerEvents="none"
+          {...a11yGroup(t("seat.partnerA11yLabel", { name: player.name }))}
+          style={[seatStyles.words, { left: nameLine.left - at.x, top: row.y - at.y, height: row.h }]}
+        >
+          <Ionicons name="people-outline" size={tableFontSize(IconSize.m, u)} color={TableLook.ivory} {...a11yHidden()} />
+        </View>
+      )}
       {!focusMode && (
         <View
           testID="seat-line"

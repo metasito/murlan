@@ -55,6 +55,12 @@ function placeIn(outer: Rect, inner: Rect, x: Span, y: Span): Placed & PlacedY {
 /** What stands on the table: a round being played, a round's result, or the match board, which takes the keys away and covers the seats. */
 export type TableStage = "play" | "result" | "board";
 
+export interface WordPlace {
+  centreX: number;
+  y: number;
+  h: number;
+}
+
 export interface TableLayout {
   scale: number;
   window: { width: number; height: number };
@@ -94,7 +100,9 @@ export interface TableLayout {
   /** Where the turn's light lies: between the seat on the move and its hand, or under the viewer's. */
   turnLight: Record<FlyDirection, Rect>;
   /** The bomb's word, between the pile and the hand at its highest rest. */
-  bombWord: { centreX: number; y: number; h: number };
+  bombWord: WordPlace;
+  /** Where the turn is called: with nothing on the pile, in its place, over every chosen card; else `under` it, where a chosen card reaches, so the words make way for one. */
+  turnWord: { open: WordPlace; under: WordPlace };
   /** The row the menu key, the score and the reactions key are drawn in, margin to margin. */
   topRow: Rect;
   /** Where the table's sentences stand, against its right edge: under the top seat's words, between its hand and the right seat's hat, which the reactions key stands outside of. */
@@ -252,6 +260,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
   const wordRoom = { y: pileY + pileHalfH, h: handFloor - handReach - pileY - pileHalfH };
   const wordH = Math.min(BOMB_WORD_H * u, wordRoom.h);
+  const bombWord = { centreX: x, y: wordRoom.y + (wordRoom.h - wordH) / 2, h: wordH };
   const menuKey = { x: frame.tableLeft - (touch - row) / 2, y: cornerY, w: touch, h: touch };
   return {
     scale,
@@ -280,7 +289,8 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
       top: lit(anchors.top, 0, SEAT_LIGHT.toHand, SEAT_LIGHT),
       bottom: lit({ x, y: handFloor }, 0, -HAND_LIGHT.up, HAND_LIGHT),
     },
-    bombWord: { centreX: x, y: wordRoom.y + (wordRoom.h - wordH) / 2, h: wordH },
+    bombWord,
+    turnWord: { open: { centreX: x, y: pileY - wordH / 2, h: wordH }, under: bombWord },
     topRow,
     sentence,
     pileNote: note,

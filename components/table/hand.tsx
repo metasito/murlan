@@ -970,15 +970,15 @@ export const StraightHand = React.memo(function StraightHand({
     );
   }
 
-  const rowView = (
-    <GestureDetector gesture={gestures}>
+  const cardRow = (
     <View
       testID="hand-row"
       pointerEvents={GRAB_WIDE ? "box-none" : "auto"}
       {...(faceDown ? null : { ...a11yToolbar(t("tutorial.yourHand")), ...a11yShortcuts(KEY_SHORTCUTS.hand) })}
       style={[
         handStyles.handRow,
-        { width: row.width + 2 * grab.x, height: visibleH + grab.y, marginTop: -grab.y, marginHorizontal: -grab.x, borderLeftWidth: grab.x },
+        { width: row.width, height: visibleH },
+        GRAB_WIDE && { position: "absolute", left: grab.x, bottom: 0 },
       ]}
     >
       {cards.map((card, slot) => {
@@ -1038,6 +1038,16 @@ export const StraightHand = React.memo(function StraightHand({
         );
       })}
     </View>
+  );
+  const rowView = (
+    <GestureDetector gesture={gestures}>
+      {GRAB_WIDE ? (
+        <View pointerEvents="box-none" style={{ width: row.width + 2 * grab.x, height: visibleH + grab.y, marginTop: -grab.y, marginHorizontal: -grab.x }}>
+          {cardRow}
+        </View>
+      ) : (
+        cardRow
+      )}
     </GestureDetector>
   );
 
@@ -1111,7 +1121,6 @@ const handStyles = StyleSheet.create({
   handRow: {
     position: "relative",
     alignSelf: "center",
-    borderColor: "transparent",
   },
   handCardWrap: { position: "absolute" },
   // Its corner comes from the card's own width at the call site, never from a
