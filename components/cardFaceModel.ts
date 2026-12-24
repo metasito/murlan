@@ -79,7 +79,7 @@ export const CARD_BACK_W = (s: number) => BACK_W * s;
 export const CARD_BACK_H = (s: number) => BACK_H * s;
 
 /** Multipliers on the table's own scale, by where the card is drawn. */
-export const FIELD_SCALE = 1.0;
+export const FIELD_SCALE = 1.08;
 export const HAND_SCALE = 1.08;
 /** …and while the turn is the viewer's own, when the hand is held up to be read. */
 export const HAND_SCALE_ON_TURN = 1.2;

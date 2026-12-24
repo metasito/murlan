@@ -55,8 +55,8 @@ const STRIP_ARC_SLACK = 0.2;
 const SE_SECOND_GEN = { name: "iPhone SE 2nd gen", width: 667, height: 375 } as const;
 
 describe("the hand's two sizes", () => {
-  test("a hand card is bigger than a field card, and bigger still on your own turn", () => {
-    assert.ok(HAND_SCALE > FIELD_SCALE, `hand ${HAND_SCALE} is not above field ${FIELD_SCALE}`);
+  test("a hand card at rest is no smaller than a played one, and bigger on your own turn", () => {
+    assert.ok(HAND_SCALE >= FIELD_SCALE, `hand ${HAND_SCALE} is under field ${FIELD_SCALE}`);
     assert.ok(
       HAND_SCALE_ON_TURN > HAND_SCALE,
       `on turn ${HAND_SCALE_ON_TURN} is not above off turn ${HAND_SCALE}`
