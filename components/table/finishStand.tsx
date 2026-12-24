@@ -20,6 +20,12 @@ const UNDER = { text: 14, h: 18 };
 const BETWEEN = 16;
 const RISE = 14;
 
+/** Says that the viewer is out, and in what place. Mounted for as long as the table is: a region that comes with its words in it is not read out. */
+export function FinishStatus({ place }: { place: number | null }) {
+  const { t } = useTranslation();
+  return <A11yArriving testID="finish-status" label={place === null ? "" : `${t("scorePill.place", { position: positionLabel(place, t) })}. ${t("gameTable.waitingOthers")}`} />;
+}
+
 /** Where the viewer's hand was, once they are out: their own figure, its medal and their place, until the round ends. */
 export function FinishStand({ place, seats, name, look, height, foot, scale: u, arrives, over }: {
   place: number;
@@ -50,29 +56,25 @@ export function FinishStand({ place, seats, name, look, height, foot, scale: u, 
   const size = Math.min(FIGURE * u, height / (1 + FIGURE_OVER_MEDAL));
   const medalOut = (-SEAT_MEDAL * u) / 3;
   const title = t("scorePill.place", { position: positionLabel(place, t) });
-  const waiting = t("gameTable.waitingOthers");
   return (
-    <>
-      <A11yArriving label={over ? "" : `${title}. ${waiting}`} />
-      <Animated.View testID="finish-stand" pointerEvents="none" {...a11yHidden()} style={[styles.stand, { gap: BETWEEN * u, paddingTop: size * FIGURE_OVER_MEDAL, marginBottom: foot - medalOut }, standing]}>
-        <View>
-          <Figure name={name} look={look} size={size} />
-          {metal && (
-            <View style={[styles.medal, { right: medalOut, bottom: medalOut }]}>
-              <SeatMedal place={place} seats={seats} scale={u} arrives={arrives} />
-            </View>
-          )}
-        </View>
-        <View style={styles.words}>
-          <ClothWord mine numberOfLines={1} scale={u} height={WORD_H * u}>
-            {place === 1 ? `${title}!` : title}
-          </ClothWord>
-          <TableText numberOfLines={1} style={[styles.under, { fontSize: tableFontSize(UNDER.text, u), lineHeight: UNDER.h * u }]}>
-            {waiting}
-          </TableText>
-        </View>
-      </Animated.View>
-    </>
+    <Animated.View testID="finish-stand" pointerEvents="none" {...a11yHidden()} style={[styles.stand, { gap: BETWEEN * u, paddingTop: size * FIGURE_OVER_MEDAL, marginBottom: foot - medalOut }, standing]}>
+      <View>
+        <Figure name={name} look={look} size={size} />
+        {metal && (
+          <View style={[styles.medal, { right: medalOut, bottom: medalOut }]}>
+            <SeatMedal place={place} seats={seats} scale={u} arrives={arrives} />
+          </View>
+        )}
+      </View>
+      <View style={styles.words}>
+        <ClothWord mine numberOfLines={1} scale={u} height={WORD_H * u}>
+          {place === 1 ? `${title}!` : title}
+        </ClothWord>
+        <TableText numberOfLines={1} style={[styles.under, { fontSize: tableFontSize(UNDER.text, u), lineHeight: UNDER.h * u }]}>
+          {t("gameTable.waitingOthers")}
+        </TableText>
+      </View>
+    </Animated.View>
   );
 }
 

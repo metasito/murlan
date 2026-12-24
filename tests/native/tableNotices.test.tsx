@@ -431,6 +431,26 @@ describe("the table's refusals and lines", () => {
     await r.unmount();
   });
 
+  it('going out is read out by a region that was there before it, and no longer once the round is over', async () => {
+    const r = await render(at(STATE));
+    const region = () => screen.getByTestId('finish-status', hidden);
+    const spoken = async () => {
+      await act(async () => {
+        await new Promise((done) => setTimeout(done, 20));
+      });
+      return region().props.accessibilityLabel;
+    };
+    const before = region();
+    expect(await spoken()).toBe('');
+    const out = withAna({ hand: [], finishPosition: 1 });
+    await r.rerender(at(out));
+    expect(await spoken()).toBe(`${t('scorePill.place', { position: t('result.position1') })}. ${t('gameTable.waitingOthers')}`);
+    expect(region()).toBe(before);
+    await r.rerender(at({ ...out, roundOver: true }));
+    expect(await spoken()).toBe('');
+    await r.unmount();
+  });
+
   it('a seat the round placed last keeps its hand and is not told it finished', async () => {
     const r = await render(at(withAna({ finishPosition: 4 })));
     expect(screen.queryByTestId('finish-stand', hidden)).toBeNull();

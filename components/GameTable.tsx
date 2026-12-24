@@ -58,7 +58,7 @@ import {
   type LeftTableNote,
   type RoundVoteNote,
 } from "@/components/table/notices/netNotes";
-import { FinishStand } from "@/components/table/finishStand";
+import { FinishStand, FinishStatus } from "@/components/table/finishStand";
 import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
 import { keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
@@ -1498,6 +1498,7 @@ export function GameTable({
                 style={[styles.handSlot, layout.placed.handWindow, handFade.style, handAway]}
               >
               <A11yVeil veil={handVeil}>
+              <FinishStatus place={wentOut && !gameState.roundOver ? viewer.finishPosition! : null} />
               {wentOut ? (
                 <View style={[styles.finishedRow, { height: dock ? layout.handZone.y + layout.handZone.h - layout.dock.y - layout.dock.h : handVisibleH(handCardH) }]}>
                   <FinishStand place={viewer.finishPosition!} seats={players.length} name={viewer.name} look={looks[viewerSeat]} height={handVisibleH(handCardH)} foot={keyFoot(frame.bottomPad, scale) - layout.handRaise} scale={scale} arrives={!resumedOut} over={gameState.roundOver} />
