@@ -30,11 +30,10 @@ describe('the portrait cover', () => {
     }
   });
 
-  it('still draws both lines', async () => {
+  it('draws the one sentence that says what to do', async () => {
     const view = await render(<RotateOverlay up />);
-    for (const line of [locale['gameTable.rotateTitle'], locale['gameTable.rotateBody']]) {
-      expect(view.queryAllByText(line, { includeHiddenElements: true }).length).toBeGreaterThan(0);
-    }
+    expect(view.queryAllByText(locale['gameTable.rotateTitle'], { includeHiddenElements: true })).toHaveLength(1);
+    expect(view.queryAllByText(locale['gameTable.rotateBody'], { includeHiddenElements: true })).toHaveLength(0);
   });
 });
 

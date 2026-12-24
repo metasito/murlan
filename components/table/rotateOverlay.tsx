@@ -9,6 +9,7 @@ import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, withTiming, type CSSA
 import { scheduleOnRN } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
 import { MenuButton } from "@/components/MenuButton";
+import { Wordmark } from "@/components/Wordmark";
 import { tableScale } from "@/components/cardFaceModel";
 import { keyScale } from "@/components/seatLayout";
 import { useCloth } from "./cloth";
@@ -26,6 +27,10 @@ import { FontSize, Motion, motionMs, Radius, Spacing, TableLook } from "@/lib/th
 
 const BODY_LEADING = 1.45;
 const PHONE = { w: 184, h: 92, bezel: 5 };
+/** Of the window's width, for the device turning and for the logo over it, and their most in points. */
+const DEVICE = { share: 0.72, most: 420 };
+const LOGO = { share: 0.5, most: 300 };
+const TITLE = 26;
 const CARD_SCALE = 0.44;
 const HAND: Card[] = [
   { id: "9_spades", rank: "9", suit: "spades", isJoker: false },
@@ -106,7 +111,8 @@ function RotatePrompt({ up }: { up: boolean }) {
   const { width, height } = useOrientedWindow();
   const reduceMotion = usePrefersReducedMotion();
   const [help, setHelp] = useState(landscapeHelp);
-  const unit = Math.max(1, keyScale(tableScale({ width, height })));
+  const k = Math.max(1, keyScale(tableScale({ width, height })));
+  const unit = Math.min(DEVICE.most, width * DEVICE.share) / PHONE.w;
   const title = t(WORDS[help].title);
   const body = t(WORDS[help].body);
 
@@ -114,24 +120,27 @@ function RotatePrompt({ up }: { up: boolean }) {
     // The native apps turn themselves: the words wait out that turn, so entering a table shows a beat of felt and no order to do it.
     <Animated.View
       entering={FadeIn.duration(motionMs("shift", reduceMotion)).delay(help === "wait" ? Motion.duration.reveal : 0).reduceMotion(ReduceMotion.Never)}
-      style={[portraitOverlayStyles.card, { gap: Spacing.xl * unit }]}
+      style={[portraitOverlayStyles.card, { gap: Spacing.xl * k }]}
     >
-      <View style={{ alignItems: "center", gap: Spacing.sm * unit }} {...(up ? a11yGroup(`${title}. ${body}`) : a11yHidden())}>
-        <View style={{ marginBottom: Spacing.lg * unit }} {...a11yHidden()}>
+      <View style={{ alignItems: "center", gap: Spacing.sm * k }} {...(up ? a11yGroup(`${title}. ${body}`) : a11yHidden())}>
+        <View style={{ alignItems: "center", gap: Spacing.lg * k, marginBottom: Spacing.lg * k }} {...a11yHidden()}>
+          <Wordmark width={Math.min(LOGO.most, width * LOGO.share)} />
           <TurningTable turns={help !== "widen"} unit={unit} />
         </View>
-        <TableText style={[portraitOverlayStyles.title, { fontSize: FontSize.xl * unit }]} {...a11yHidden()}>
+        <TableText style={[portraitOverlayStyles.title, { fontSize: TITLE * k }]} {...a11yHidden()}>
           {title}
         </TableText>
-        <TableText style={[portraitOverlayStyles.sub, { fontSize: FontSize.md * unit, lineHeight: FontSize.md * unit * BODY_LEADING }]} {...a11yHidden()}>
-          {body}
-        </TableText>
+        {help === "unlock" && (
+          <TableText style={[portraitOverlayStyles.sub, { fontSize: FontSize.md * k, lineHeight: FontSize.md * k * BODY_LEADING }]} {...a11yHidden()}>
+            {body}
+          </TableText>
+        )}
       </View>
       {help === "turn" && (
         <MenuButton
           testID="turn-screen"
           label={t("gameTable.turnScreen")}
-          size={unit > 1.2 ? "lg" : "md"}
+          size={k > 1.2 ? "lg" : "md"}
           fullWidth={false}
           onPress={() => {
             void turnToLandscape().then((turnedIt) => {
