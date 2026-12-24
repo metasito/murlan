@@ -1,10 +1,11 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Platform, View, StyleSheet, useWindowDimensions, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import * as ScreenOrientation from "expo-screen-orientation";
-import type { NativeStackNavigationProp } from "expo-router";
+import { useIsFocused, type NativeStackNavigationProp } from "expo-router";
 import { NavigationContext, type ParamListBase } from "expo-router/react-navigation";
 import nativeOrientation from "@/modules/murlan-orientation";
 import { useOrientationRows } from "@/lib/diagnostics";
+import { leaveHidden } from "@/lib/focus";
 
 const RELOCK_MS = 1000;
 
@@ -204,9 +205,18 @@ const OWN_SIZE = new Set(["(online)", "game", "replay", "capture", "bench"]);
 /** The screens of one slab (components/MenuLayout.tsx). */
 const PAGES = new Set(["auth", "recover", "verify-email", "profile", "rules", "tutorial", "+not-found", "friends", "history", "leaderboard"]);
 
+/** The navigator hides a page laid behind another from a screen reader, and leaves the key that led on focused in it. */
+function LaidBehind({ children }: { children: ReactNode }) {
+  const inFront = useIsFocused();
+  useLayoutEffect(() => {
+    if (!inFront) leaveHidden();
+  }, [inFront]);
+  return children;
+}
+
 /** A navigator's `screenLayout`: every menu through `WindowZoom`. */
 export function zoomedScreen({ route, children }: { route: { name: string }; children: ReactNode }) {
-  return OWN_SIZE.has(route.name) ? <>{children}</> : <WindowZoom page={PAGES.has(route.name)}>{children}</WindowZoom>;
+  return <LaidBehind>{OWN_SIZE.has(route.name) ? children : <WindowZoom page={PAGES.has(route.name)}>{children}</WindowZoom>}</LaidBehind>;
 }
 
 /**

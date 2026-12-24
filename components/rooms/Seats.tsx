@@ -5,7 +5,7 @@ import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CARD_TALL, ownFace, type HomeLayout } from "@/components/homeCardField";
-import { nameFit } from "@/components/nameFit";
+import { nameFit, nameFits } from "@/components/nameFit";
 import { MODE_OBJECT } from "@/components/ModeObject";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import { FIGURE_AT, Portrait } from "@/components/parts/Portrait";
@@ -224,7 +224,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
   const under = (
     <Animated.View style={[StyleSheet.absoluteFill, words]} {...a11yHidden(!!bot)}>
       <View style={{ position: "absolute", top: box.nameY - box.nameSize * 0.07, left: (w - nameRoom(box)) / 2, width: nameRoom(box) }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: nameFit(player.name, nameRoom(box), box.nameSize), lineHeight: box.nameSize * LEADING }]}>
+        <Text numberOfLines={nameFits(player.name, nameRoom(box)) ? 1 : player.name.split(" ").length} adjustsFontSizeToFit style={[styles.name, { fontSize: nameFit(player.name, nameRoom(box), box.nameSize), lineHeight: box.nameSize * LEADING }]}>
           {player.name}
         </Text>
       </View>

@@ -1,6 +1,6 @@
-// tests/ui-rules/focusLeft.test.ts — a layer hears focus leave it for another control or for no page at
-// all, and hears nothing when focus moves within it, when the window loses it, or when a pointer pressed the
-// layer or the knob that opened it, whose own click decides.
+// tests/ui-rules/focusLeft.test.ts — a page laid behind another keeps no focus; a layer hears focus leave it
+// for another control or for no page at all, and hears nothing when focus moves within it, when the window
+// loses it, or when a pointer pressed the layer or the knob that opened it, whose own click decides.
 import { after, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -15,7 +15,7 @@ const { window } = new JSDOM(
 const { document } = window;
 const real = Object.getOwnPropertyDescriptor(globalThis, "document");
 Object.defineProperty(globalThis, "document", { value: document, configurable: true });
-const { byTestId, onFocusLeft } = await import("../../lib/focus.ts");
+const { byTestId, leaveHidden, onFocusLeft } = await import("../../lib/focus.ts");
 
 after(() => {
   if (real) Object.defineProperty(globalThis, "document", real);
@@ -77,4 +77,13 @@ describe("focus leaving a layer", () => {
     at("card").focus();
     assert.equal(left, 0);
   });
+});
+
+test("a control keeps its focus until what holds it is hidden from a screen reader", () => {
+  stop();
+  leaveHidden();
+  assert.equal(document.activeElement, at("one"));
+  at("one").parentElement!.setAttribute("aria-hidden", "true");
+  leaveHidden();
+  assert.equal(document.activeElement, document.body);
 });

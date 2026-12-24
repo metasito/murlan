@@ -2,9 +2,11 @@
 // JSX-free — docs/agents/checks.md, "Node's TypeScript loader".
 
 /** A letter's share of its size, over a whole name. */
-const LETTER = 0.52;
+const LETTER = 0.56;
 const LEAST = 12;
 
-export const nameFits = (name: string, room: number): boolean => name.length * LETTER * LEAST <= room;
+export const nameWidth = (name: string, size: number): number => name.length * LETTER * size;
 
-export const nameFit = (name: string, room: number, size: number): number => Math.max(LEAST, Math.min(size, room / (Math.max(1, name.length) * LETTER)));
+export const nameFits = (name: string, room: number): boolean => nameWidth(name, LEAST) <= room;
+
+export const nameFit = (name: string, room: number, size: number): number => Math.max(LEAST, Math.min(size, room / nameWidth(name || " ", 1)));
