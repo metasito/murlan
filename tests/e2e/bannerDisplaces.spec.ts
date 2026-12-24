@@ -84,48 +84,6 @@ async function raiseBanner(page: Page, target: string): Promise<void> {
   });
 }
 
-test("a banner covers no control on the page that raised it", async ({
-  browser,
-  baseURL,
-  request,
-}) => {
-  test.setTimeout(4 * 60_000);
-
-  const context = await browser.newContext({ locale: "it-IT" });
-  const page = await context.newPage();
-
-  try {
-    // A recipient per viewport: a second request to the same one is refused with a 409.
-    const targets = VIEWPORTS.map(() => uniqueUsername("e2ebandst"));
-    for (const username of targets) {
-      const registered = await request.post(`${baseURL}/api/auth/register`, {
-        data: { username, email: `${username}@example.test`, password: "e2e-test-pw" },
-      });
-      expect(registered.status(), `registering ${username}`).toBe(202);
-    }
-
-    await page.setViewportSize({ width: VIEWPORTS[0].width, height: VIEWPORTS[0].height });
-    await openApp(page, baseURL!);
-    await registerNewAccount(page, uniqueUsername("e2ebandsa"));
-
-    for (const [i, viewport] of VIEWPORTS.entries()) {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await page.getByRole("button", { name: FRIENDS_BUTTON }).first().click();
-      await page.waitForURL(/\/friends/);
-      await settled(page, 2_000);
-
-      await raiseBanner(page, targets[i]);
-      expect(await coveredControls(page), `at ${viewport.name}`).toEqual([]);
-
-      // Back to a screen that can reach /friends again for the next viewport.
-      await page.goBack();
-      await settled(page, 2_000);
-    }
-  } finally {
-    await context.close();
-  }
-});
-
 /** What a landed banner lies over. */
 async function coveredControls(page: Page): Promise<string[]> {
   await settled(page, STILL_MS, BANNER);
@@ -177,18 +135,21 @@ test("a banner that comes to home, a room or a page covers no control and moves 
       // The friends key takes the number of what waits into its name.
       const place = (box: string) => box.slice(box.lastIndexOf(" "));
       if (before.map(place).join() !== after.map(place).join()) failures.push(`${where}: moved ${before.filter((b, i) => place(b) !== place(after[i] ?? "")).join("; ")}`);
+      // The next one waits for this one to go.
+      await page.locator(BANNER).getByRole("button", { name: copy["notificationBanner.closeA11yLabel"] }).click();
+      await expect(page.locator(BANNER)).toHaveCSS("opacity", "0");
     }
   }
   expect(failures).toEqual([]);
 });
 
-test("a banner closes at a click and at a touch, on its words and on its cross, and takes no press outside its card", async ({
+test("a banner covers no control on the page that raised it, closes at a click and at a touch, on its words and on its cross, and takes no press outside its card", async ({
   browser,
   baseURL,
   request,
 }) => {
-  test.setTimeout(2 * 60_000);
-  const context = await browser.newContext({ locale: "it-IT", hasTouch: true, viewport: VIEWPORTS[2] });
+  test.setTimeout(4 * 60_000);
+  const context = await browser.newContext({ locale: "it-IT", hasTouch: true, viewport: VIEWPORTS[0] });
   const page = await context.newPage();
   const banner = page.locator(BANNER);
   const words = banner.getByRole("button", { name: copy["friends.requestSentTitle"] });
@@ -205,6 +166,7 @@ test("a banner closes at a click and at a touch, on its words and on its cross, 
   ];
 
   try {
+    // A recipient per banner: a second request to the same one is refused with a 409.
     const targets = ways.map(() => uniqueUsername("e2ebantap"));
     for (const username of targets) {
       const registered = await request.post(`${baseURL}/api/auth/register`, {
@@ -218,8 +180,11 @@ test("a banner closes at a click and at a touch, on its words and on its cross, 
     await page.waitForURL(/\/friends/);
 
     for (const [i, way] of ways.entries()) {
+      const viewport = VIEWPORTS[i % VIEWPORTS.length];
+      await page.setViewportSize(viewport);
+      await settled(page, 2_000);
       await raiseBanner(page, targets[i]);
-      await settled(page, STILL_MS, BANNER);
+      expect(await coveredControls(page), `at ${viewport.name}`).toEqual([]);
       const swallowed = await banner.evaluate((el) => {
         const card = el.getBoundingClientRect();
         const outside = [[card.left - 4, card.top + card.height / 2], [card.left + card.width / 2, card.bottom + 4]];

@@ -17,7 +17,7 @@ import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { openApp, openWay, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { goToOnlineLobby, createRoom } from "./helpers/online";
-import { settled } from "./helpers/settle";
+import { atRest, settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
 import { drawnOverlaps } from "./helpers/drawnOverlaps";
 import { LOCALE_KEY, TUTORIAL_PROGRESS_KEY } from "../../lib/storageKeys.ts";
@@ -463,6 +463,7 @@ const PLACES: [string, (page: Page, say: (key: keyof typeof en) => string) => Pr
 async function bring(page: Page, waiting: number): Promise<void> {
   await page.goto("/");
   await page.locator('[data-testid="home-mode-tile"] >> visible=true').nth(waiting).click();
+  await atRest(page, '[data-testid="home-play"]');
 }
 
 async function overlapsOf(page: Page, places: typeof PLACES, locale: keyof typeof WORDS): Promise<string[]> {

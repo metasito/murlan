@@ -68,12 +68,20 @@ describe("the design's table, on its own window", () => {
     for (const y of [l.topRow.y, l.pill.top]) near(y, 8, "row top");
   });
 
-  test("the keys are 78 by 64, on the margin and 15 over the foot", () => {
+  test("the keys are 64 tall, as wide as the design's 78 but for the clock round them, which stands on the margin, and 15 over the foot", () => {
     const { passa, gioca } = l.buttons;
-    assert.deepEqual([passa, gioca].map((k) => [k.w, k.h]), [[78, 64], [78, 64]]);
-    near(passa.x, 48, "Passa");
-    near(gioca.x + gioca.w, 844 - 48, "Gioca");
+    for (const key of [passa, gioca]) {
+      near(key.w, 77, "a key's width");
+      assert.equal(key.h, 64);
+    }
+    near(passa.x - KEY_RING_REACH, 48, "Passa");
+    near(gioca.x + gioca.w + KEY_RING_REACH, 844 - 48, "Gioca");
     near(390 - passa.y - passa.h, 15, "foot");
+  });
+
+  test("a 44 pt notch moves nothing", () => {
+    const at = (left: number) => tableLayout({ width: 844, height: 390, insets: { top: 0, bottom: 21, left, right: 21 } });
+    for (const part of ["buttons", "handWindow", "corners", "pill", "rim", "seats"] as const) assert.deepEqual(at(44)[part], at(0)[part], part);
   });
 });
 
@@ -383,7 +391,7 @@ describe("the middle band, the hand zone and the hand window", () => {
       const { handWindow: w, buttons } = l;
       const gap = w.x - (buttons.passa.x + buttons.passa.w);
       near(gap, buttons.gioca.x - (w.x + w.w), `${what} the two gaps`);
-      if (l.frame.leftPad + l.frame.rightPad === 0) near(gap, HAND_ZONE_GAP * l.furniture, `${what} gap`);
+      if (l.frame.leftPad + l.frame.rightPad === 0 && l.frame.keyIn === l.frame.tableLeft) near(gap, HAND_ZONE_GAP * l.furniture, `${what} gap`);
       assert.ok(gap >= KEY_RING_REACH * l.furniture + CLEAR.apart && gap <= HAND_ZONE_GAP * l.furniture + 1e-9, `${what}: ${gap} between a key and the hand`);
       near(w.y, l.handZone.y, `${what} top`);
       near(w.h, l.handZone.h, `${what} height`);

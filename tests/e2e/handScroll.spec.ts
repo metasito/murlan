@@ -27,7 +27,7 @@ const VIEWPORT = { width: 568, height: 320 };
 const MAX_HAND = DEAL_SIZE[3] + 1;
 /** Hidden past this, `reach` stays a few points above zero, so a row that never moved cannot pass. */
 const MIN_HIDDEN = 10;
-/** A pair at the second and third place of the viewer's hand, and no two of spades anywhere. */
+/** A pair at the second and third place of the viewer's hand, and no three anywhere. */
 const PAIR_HAND = [
   ["4_hearts", "5_spades", "5_hearts", "7_clubs", "9_diamonds", "J_spades", "K_hearts"],
   ["6_spades", "8_clubs"],
@@ -131,7 +131,7 @@ async function openBigHand(page: Page, baseURL: string, seats: 2 | 3 | 4 = 2, ca
 test.use({ hasTouch: true });
 
 test.describe("a hand wider than the phone", () => {
-  test("moves under a finger that has not held anything", async ({ page, baseURL }) => {
+  test("moves under a finger that has not held anything, and reorders under one that held first", async ({ page, baseURL }) => {
     test.setTimeout(120_000);
     const before = await openBigHand(page, baseURL!);
     const win = await handWindow(page);
@@ -163,16 +163,10 @@ test.describe("a hand wider than the phone", () => {
       `the row did not move under the finger (first card ${before[0].x} → ${after[0].x}), so the ` +
         `${Math.round(win.hidden)}px of hand outside the window cannot be reached`
     ).toBeGreaterThan(reach);
-  });
-
-  test("still reorders under a finger that held first", async ({ page, baseURL }) => {
-    test.setTimeout(120_000);
-    const before = await openBigHand(page, baseURL!);
-    const win = await handWindow(page);
 
     // The leftmost card the window actually shows, dragged to the right-hand
     // end of what is on screen.
-    const held = before.find((c) => c.x > win.left + 8);
+    const held = after.find((c) => c.x > win.left + 8);
     expect(held, "no card is inside the hand's own window").toBeDefined();
     await finger(page, {
       from: held!.x + 4,
@@ -181,13 +175,12 @@ test.describe("a hand wider than the phone", () => {
       holdMs: PAST_HOLD_MS,
     });
 
-    const after = await handRow(page);
-    const labels = after.map((c) => c.label);
+    const labels = (await handRow(page)).map((c) => c.label);
     expect(labels, "a card was lost or duplicated by the drag").toHaveLength(before.length);
     expect(
       labels.indexOf(held!.label),
       `a finger held ${held!.label} and dragged it right, and the hand reads ${labels.join(", ")}`
-    ).toBeGreaterThan(before.map((c) => c.label).indexOf(held!.label));
+    ).toBeGreaterThan(after.map((c) => c.label).indexOf(held!.label));
   });
 });
 
@@ -253,7 +246,7 @@ for (const { name, viewport, playOnLeft } of PHONES) {
     }
     const up = (card: HandCard) => ({ from: card.x + 10, y: card.y, to: CLOTH.x, toY: CLOTH.y, holdMs: 0 });
 
-    test("one is played where the finger lets go of it, with no hold", async ({ page, baseURL }) => {
+    test("one is played where the finger lets go of it, with no hold, and none once the turn has gone", async ({ page, baseURL }) => {
       test.setTimeout(120_000);
       const before = await openHand(page, baseURL!);
       const card = before[5];
@@ -282,11 +275,18 @@ for (const { name, viewport, playOnLeft } of PHONES) {
       const first = await page.evaluate(() => (window as unknown as { firstFlight?: { x: number; y: number } }).firstFlight);
       expect(first, "the card never flew").toBeDefined();
       expect(Math.hypot(first!.x - held.x, first!.y - held.y), "it flew from somewhere else than the finger").toBeLessThanOrEqual(12);
+
+      await expect(page.locator(FLYING)).toHaveCount(0);
+      await atRest(page, HAND_CARDS);
+      const left = await handRow(page);
+      await finger(page, up(left[4]));
+      await expect(page.getByTestId("notice-rejectFloat")).toBeVisible();
+      await expectBack(page, left);
     });
 
-    test("one goes home when it is let go low, taken away, or cannot be played", async ({ page, baseURL }) => {
+    test("one goes home when it is let go low, taken away, or cannot be played, and the picked ones come along: to one slot in their own order, and to the table together", async ({ page, baseURL }) => {
       test.setTimeout(120_000);
-      const before = await openHand(page, baseURL!, { holding: PAIR_HAND, pile: { cards: ["2_spades"], by: 3 } });
+      const before = await openHand(page, baseURL!, { holding: PAIR_HAND, pile: { cards: ["3_clubs", "3_hearts"], by: 3 } });
       const card = before[4];
       await finger(page, { ...up(card), to: card.x + 14, toY: card.y - 40 });
       await expectBack(page, before);
@@ -300,19 +300,7 @@ for (const { name, viewport, playOnLeft } of PHONES) {
       });
       await expect(page.getByTestId("notice-rejectFloat"), "nothing said why").toBeVisible();
       await expectBack(page, before);
-    });
 
-    test("one is never played off turn", async ({ page, baseURL }) => {
-      test.setTimeout(120_000);
-      const before = await openHand(page, baseURL!, { turn: 1 });
-      await finger(page, up(before[4]));
-      await expect(page.getByTestId("notice-rejectFloat")).toBeVisible();
-      await expectBack(page, before);
-    });
-
-    test("the picked ones come along: to the table together, and to one slot in their own order", async ({ page, baseURL }) => {
-      test.setTimeout(120_000);
-      const before = await openHand(page, baseURL!, { holding: PAIR_HAND });
       const labels = before.map((c) => c.label);
       for (const i of [1, 2]) await page.touchscreen.tap(before[i].x + 10, before[i].y);
       await expect(page.locator(HAND_SELECTED)).toHaveCount(2);

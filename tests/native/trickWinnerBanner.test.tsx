@@ -18,6 +18,7 @@ import { getAnimatedStyle } from './harness/animatedStyle';
 import { bootFeedback, startsOf } from './helpers/feedback';
 import { GameTable } from '@/components/GameTable';
 import type { Card, Combination, GameState, Player } from '@/lib/game/gameEngine';
+import { noticeTiming } from '@/components/table/noticeModel';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t } from '@/lib/i18n';
 import { setMotion } from './harness/env';
@@ -122,18 +123,21 @@ describe('the trick-winner tag', () => {
     jest.useRealTimers();
   });
 
-  it('calls the turn once the tag has left the place they share', async () => {
+  it('calls the turn once the tag has faded from the place they share', async () => {
     const led = { ...leading(3), currentTurnIndex: 0 };
     const r = await render(table({ ...closed(2), currentTurnIndex: 1 }));
     await act(async () => r.rerender(table(led)));
     let called = false;
+    let gone = 0;
     for (let ms = 0; ms < 3500; ms += 16) {
       await act(async () => {
         jest.advanceTimersByTime(16);
       });
+      if (tagGone()) gone += 16;
+      else gone = 0;
       if (turnWord() === 0) continue;
       called = true;
-      expect(tagGone()).toBe(true);
+      expect(gone).toBeGreaterThanOrEqual(noticeTiming('chip', false).exit);
     }
     expect(called).toBe(true);
     await r.unmount();

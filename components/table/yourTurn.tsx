@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useDerivedValue, withDelay, withTiming, type DerivedValue } from "react-native-reanimated";
+import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useDerivedValue, withTiming, type DerivedValue } from "react-native-reanimated";
 import type { WordPlace } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -9,20 +9,24 @@ import { useOwnedValue } from "@/lib/motion";
 import { motionMs } from "@/lib/theme";
 import { ClothWord } from "./clothWord";
 import type { CountdownClock } from "./countdown";
+import { noticeTiming } from "./noticeModel";
 import { reminderMs, TURN_WORD_MS, turnWordPose } from "./turnWord";
 
 const RISE = 12;
-const SAID = () => withTiming(TURN_WORD_MS, { duration: TURN_WORD_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never });
+/** The words' own time from `wait` before they begin, on one clock. */
+const SAID = (wait = 0) => withTiming(TURN_WORD_MS, { duration: wait + TURN_WORD_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never });
 
 /**
  * "Your turn" on the cloth between the pile and the hand as the turn comes, gone after a second, and
  * once more where half the clock passes untouched. It lies under every card, and is gone while a chosen one would cover it.
  */
-export function YourTurn({ at, scale, turn, afterMs, clock, timed, touched, chosen, refused }: {
+export function YourTurn({ at, scale, turn, taken, afterMs, clock, timed, touched, chosen, refused }: {
   at: WordPlace;
   scale: number;
   /** Names the viewer's turn, null while it is not theirs to play. */
   turn: string | null;
+  /** A label stands in the place now: the words wait until it has faded out. */
+  taken: boolean;
   /** What else has the place first. */
   afterMs: number;
   clock: CountdownClock;
@@ -41,27 +45,37 @@ export function YourTurn({ at, scale, turn, afterMs, clock, timed, touched, chos
   useEffect(() => {
     first.current = afterMs;
   }, [afterMs]);
+  const calls = taken ? null : turn;
+  const leaves = noticeTiming("chip", reduceMotion).exit;
+  const freeAt = useRef(0);
   useEffect(() => {
-    if (turn === null) return;
-    elapsed.set(0);
-    elapsed.set(withDelay(first.current, SAID(), ReduceMotion.Never));
+    if (!taken) return;
+    return () => {
+      freeAt.current = performance.now() + leaves;
+    };
+  }, [taken, leaves]);
+  useEffect(() => {
+    if (calls === null) return;
+    const wait = Math.max(first.current, freeAt.current - performance.now());
+    elapsed.set(-wait);
+    elapsed.set(SAID(wait));
     return () => {
       cancelAnimation(elapsed);
       elapsed.set(0);
     };
-  }, [turn, elapsed]);
+  }, [calls, elapsed]);
   const { seconds, counting, elapsedMs } = clock;
   useEffect(() => {
-    if (turn === null || !timed || !counting) return;
+    if (calls === null || !timed || !counting) return;
     const wait = reminderMs({ seconds, ranMs: elapsedMs() });
     if (wait === null) return;
     const id = setTimeout(() => {
-      if (touched.current === turn) return;
+      if (touched.current === calls) return;
       elapsed.set(0);
       elapsed.set(SAID());
     }, wait);
     return () => clearTimeout(id);
-  }, [turn, timed, counting, seconds, elapsedMs, touched, elapsed]);
+  }, [calls, timed, counting, seconds, elapsedMs, touched, elapsed]);
   const makesWay = motionMs("tap", reduceMotion);
   const shown = useDerivedValue(() => {
     const covered = refused || (chosen !== null && chosen.value.length > 0);

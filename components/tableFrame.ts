@@ -13,11 +13,13 @@ const PAD_TOP = 14;
 const PAD_BOTTOM = 20;
 /** Between two things drawn on the table's top row, and from a banner to its band's edge. */
 const PAD_INNER = 10;
+/** The notch of most phones lying down, which the design's margin already clears: it moves nothing. */
+const NOTCH = 44;
 /**
  * The side margin, in points of the furniture: the design's on a window as wide as its own, less on a narrower one,
  * whose hand and top row need the width. Both sides take the same, so the table stands on the window's centre line.
  */
-const MARGIN = { full: 48, least: 14, narrowest: 748 };
+const MARGIN = { full: NOTCH + CLEAR.edge, least: 14, narrowest: 748 };
 
 /** How far a turned card at the end of the widest pile reaches past the pile's own width. */
 const PILE_TURN_OUT = 1;
@@ -126,9 +128,10 @@ export function computeTableFrame(opts: {
   const tableTop = Math.max(PAD_TOP * u, topPad) + surplus;
   const tableBottom = Math.max(PAD_BOTTOM * u, bottomPad) + surplus;
   const tableW = opts.width - tableLeft - tableRight;
-  // What the keys give up to stand clear of a notch is no card's.
+  // What the keys give up to have the clock round them clear of a notch is no card's.
   const ring = KEY_RING_REACH * u;
-  const keyIn = Math.max(tableLeft, leftPad + CLEAR.edge + ring, rightPad + CLEAR.edge + ring);
+  const notch = Math.max(leftPad, rightPad, tableLeft >= MARGIN.full ? NOTCH : 0);
+  const keyIn = Math.max(tableLeft, notch + CLEAR.edge + ring);
   const handIn = Math.max(wantedMargin(opts.width, opts.scale), leftPad, rightPad) + HAND_ZONE_GAP * u + actionBtnSize(opts.scale) * KEY_ASPECT;
   const handAvailW = opts.width - 2 * handIn;
   const keyW = Math.min(actionBtnSize(opts.scale) * KEY_ASPECT, handIn - HAND_TURN_OUT * u - CLEAR.apart - ring - keyIn);

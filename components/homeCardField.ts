@@ -96,8 +96,8 @@ const CONTROL_CLEAR = 12;
 /** How tall a link's glyph or word is drawn, lying down, in the middle of the box a finger has. */
 export const linkTall = (k: number) => Math.max(18, 20 * k);
 
-/** What the words keep off the front card, whose frame stands a little out of its place. */
-const FRONT_CLEAR = 14;
+/** What the words keep off the front card, whose frame stands a little out of its place: no less on a window smaller than the design's. */
+const frontClear = (k: number) => Math.max(14, 14 * k);
 
 function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   const k = Math.min(vw / LYING.w, vh / LYING.h);
@@ -119,14 +119,14 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   const logoH = 106 * k;
   const col = slackY * 0.42;
   const actionY = col + 268 * k;
-  const title = Math.min(35.5 * k, (wordsW - FRONT_CLEAR * k) / TITLE_EMS);
+  const title = Math.min(35.5 * k, (wordsW - frontClear(k)) / TITLE_EMS);
   const under = underTitle(k);
   const wordsY = Math.min(col + 146 * k, actionY - CONTROL_CLEAR - TOUCH_TARGET_MIN - under - title * TITLE_LEADING);
   return {
     landscape: true,
     k,
     logo: { x: safe - LOGO_LETTERS_X * logoH, y: slackY * 0.22 + 15 * k, w: logoH * LOGO_ASPECT, h: logoH },
-    words: { x: safe, y: wordsY, w: wordsW, h: actionY - wordsY, title, under, line: Math.max(13.5, 15 * k), lineW: Math.min(250 * k, wordsW - FRONT_CLEAR * k) },
+    words: { x: safe, y: wordsY, w: wordsW, h: actionY - wordsY, title, under, line: Math.max(13.5, 15 * k), lineW: Math.min(250 * k, wordsW - frontClear(k)) },
     action: { x: safe, y: actionY, w: 196 * k, h: Math.max(48, 56 * k) },
     links: { x: safe, y: linksY, w: vw - 2 * safe, h: linksH },
     cards: {

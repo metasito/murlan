@@ -186,7 +186,6 @@ const NOT_A_RUN: Record<string, string> = {
   "roundOverOverlay.waitingA11yLabel": "spoken to a screen reader, never drawn",
   "seat.partnerA11yLabel": "spoken to a screen reader, never drawn",
   "seat.finishedA11yLabel": "spoken to a screen reader, never drawn",
-  "seat.partnerA11yLabel": "spoken to a screen reader, never drawn",
 };
 /** A `t(...)` whose key the source cannot show, and the owner's export the spec takes it from. */
 const KEY_FROM_OWNER: Record<string, { owner: string; calls: string[] }> = {

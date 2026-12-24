@@ -12,6 +12,7 @@ import { a11yHidden } from '@/lib/a11y';
 import { Colors, Enamel, Motion, Radius, Spacing, withAlpha } from '@/lib/theme';
 import { comesFromARoom } from '@/components/HomeBackdrop';
 import { keyboardBehavior } from '@/lib/device/keyboard';
+import { clipOverflow } from '@/lib/platform';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { BackdropFade } from '@/components/BackdropFade';
 import { ASIDE_GAP, CONTENT_H_PAD, MENU_MAX_W, usePage, WIDE_FOOT, WIDE_TOP, type Page } from '@/components/pageFrame';
@@ -166,7 +167,7 @@ export function PageRoom({ mode, children }: { mode: HomeMode; children: React.R
 
 export function MenuLayout({ room = NEUTRAL_ROOM, ...frame }: MenuLayoutProps) {
   return (
-    <View style={styles.root} role="main">
+    <View style={[styles.root, clipOverflow]} role="main">
       <PageRoom mode={room}>
         <MenuFrame {...frame} />
       </PageRoom>
@@ -188,7 +189,6 @@ export { takesSlack };
 
 const styles = StyleSheet.create({
   asideBeside: { justifyContent: "center" },
-  /** Clipped, or a field that takes focus scrolls the browser's page by what a shadow reaches past the window. */
   root:     { flex: 1, backgroundColor: Colors.bg, overflow: 'hidden' },
   fill:     { flex: 1 },
   scroll:   { flexGrow: 1 },
