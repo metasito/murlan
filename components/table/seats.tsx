@@ -39,6 +39,7 @@ import { Enamel, Font, LastCard, Motion, motionMs, TableLook, TeamColor, withAlp
 import { placementMetal, positionLabel } from "@/lib/placement";
 import { SEATS_MAX } from "@/shared/seats";
 import { SEAT_MEDAL, SeatMedal } from "@/components/table/medal";
+import { useSeatOut, type SeatOut } from "@/components/table/roundPodium";
 import { pulseRepeats, RING_PULSE_MS, urgentThresholdSeconds } from "@/components/turnTimerUi";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { repeatTimes, useOwnedValue } from "@/lib/motion";
@@ -377,7 +378,7 @@ function SeatRing({
           {...a11yGroup(t("seat.finishedA11yLabel", { position: positionLabel(finishPos, t) }))}
           style={[seatStyles.medal, { bottom: medalReach }, side === "left" ? { left: medalReach } : { right: medalReach }]}
         >
-          <SeatMedal place={finishPos} metal={metal} scale={u} arrives={!restored} ending={ending} />
+          <SeatMedal place={finishPos} seats={seats} scale={u} arrives={!restored} ending={ending} />
         </View>
       )}
       {countdown && <SeatSeconds clock={countdown} scale={u} side={side} />}
@@ -475,6 +476,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   ending,
   seats = SEATS_MAX,
   coming,
+  out,
   ...marking
 }: SlotMark & {
   /** The round's ending clock, which a finished seat's medal shines on. */
@@ -509,6 +511,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   dealArrivals?: DealArrivals;
   /** Where the seat comes from, at a table that opens out of a room. */
   coming?: SeatComing;
+  /** Where its player stands while the round's podium is up. */
+  out?: SeatOut;
 }) {
   const { locale } = useTranslation();
   const arrived = useArrivedCount(dealArrivals);
@@ -530,8 +534,9 @@ export const OpponentSeat = memo(function OpponentSeat({
   const under = says && seatMarkRow(markLine, row, player.name, says, scale, locale, osFontScale).rect;
   const words = { justifyContent: place === "top" ? "flex-start" : "center" } as const;
   const come = useSeatComing(coming, at);
+  const away = useSeatOut(out, at);
   return (
-    <Animated.View testID={place === "top" ? "top-seat" : `side-seat-${place}`} style={[!!reconnecting && seatStyles.seatDim, coming && come]}>
+    <Animated.View testID={place === "top" ? "top-seat" : `side-seat-${place}`} style={[!!reconnecting && seatStyles.seatDim, coming && come, out && away]}>
       {hand > 0 && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
       <SeatRing
         name={player.name}

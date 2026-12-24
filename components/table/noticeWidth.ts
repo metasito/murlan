@@ -3,7 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, NOTICES, panelLine, panelParts, RESULT_MEDAL, VOTE_GLYPH, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
+import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, NOTICES, panelLine, panelParts, VOTE_GLYPH, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
 import { IconSize } from "../../lib/tokens.ts";
 import { TEXT_METRICS } from "./textMetrics.generated.ts";
 import { tableFontSize } from "../cardFaceModel.ts";
@@ -164,11 +164,9 @@ export const PLATE_BORDER = 1;
 function resultWidth(locale: NoticeLocale, scale: number, continues: boolean, pricing: Pricing): number {
   const box = noticeBox("roundResult", scale);
   const run = (id: string) => runWidth("roundResult", locale, box, id, [], scale, pricing);
-  const points = runtimeWidth("roundResult", locale, box, "strong", scale, undefined, pricing);
   const headline = run("main:gameTable.roundFinished") + Math.max(...[1, 2, 3, 4].map((n) => run(`main:result.position${n}`)));
-  const words = continues ? Math.max(headline, run("hint:gameShared.startReasonDismiss")) : headline;
-  const cells = ["hint:gameTable.roundPoints", "hint:gameTable.roundTotal"].reduce((sum, id) => sum + Math.max(points, run(id)), 0);
-  return 2 * (box.padX + PLATE_BORDER) + mockupPx(RESULT_MEDAL, scale) + words + cells + 2 * PLATE_BORDER + 5 * box.gap;
+  const words = continues ? headline + box.gap + run("hint:gameShared.startReasonDismiss") : headline;
+  return 2 * box.padX + words;
 }
 
 /** The widest the next round's vote may be drawn, cast or not. */
@@ -181,7 +179,7 @@ function voteWidth(locale: NoticeLocale, scale: number, pricing: Pricing): numbe
   return 2 * (box.padX + PLATE_BORDER) + mockupPx(IconSize[VOTE_GLYPH], scale) + box.gap + Math.max(cast, open);
 }
 
-/** What a round's ending lays out between the pile and the hand: the result, then online the vote beside it. */
+/** What a round's ending lays out under its podium: the result, then online the vote beside it. */
 export function roundRowWidth(locale: NoticeLocale, scale: number, vote: boolean, pricing: Pricing = "snapped"): number {
   const result = resultWidth(locale, scale, !vote, pricing);
   return vote ? result + panelParts(scale).rowGap + voteWidth(locale, scale, pricing) : result;

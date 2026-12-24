@@ -59,7 +59,7 @@ export function FinishStand({ place, seats, name, look, height, foot, scale: u, 
           <Figure name={name} look={look} size={size} />
           {metal && (
             <View style={[styles.medal, { right: medalOut, bottom: medalOut }]}>
-              <SeatMedal place={place} metal={metal} scale={u} arrives={arrives} />
+              <SeatMedal place={place} seats={seats} scale={u} arrives={arrives} />
             </View>
           )}
         </View>

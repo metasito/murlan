@@ -30,6 +30,7 @@ export function useRoundEnding({
   landed,
   hold = false,
   match = false,
+  clearsAt,
   pileEmpty,
   onLanded,
 }: {
@@ -40,6 +41,8 @@ export function useRoundEnding({
   hold?: boolean;
   /** Runs `lib/timeline/matchEnding.ts` instead: it settles on the board, which stays until `ended` goes false. */
   match?: boolean;
+  /** When the pile gives way to what stands in its place, on the ending's clock; with the next deal, unless told. */
+  clearsAt?: number;
   pileEmpty: boolean;
   onLanded?: (landsAt: number) => void;
 }): RoundEndingClock {
@@ -89,13 +92,13 @@ export function useRoundEnding({
     runFrom(reduceMotion ? Math.max(now - t0, Math.min(settled, end)) : now - t0, end);
     if (!match) pileOpacity.set(
       withDelay(
-        Math.max(0, t0 + pileFadeAt - now),
+        Math.max(0, t0 + (clearsAt === undefined ? pileFadeAt : reduceMotion ? 0 : clearsAt) - now),
         withTiming(0, { duration: RoundEnding.pileFadeFor, reduceMotion: ReduceMotion.Never }),
         ReduceMotion.Never
       )
     );
     land(t0);
-  }, [ended, end, settled, match, landed, reduceMotion, clock, pileOpacity, runFrom]);
+  }, [ended, end, settled, match, clearsAt, landed, reduceMotion, clock, pileOpacity, runFrom]);
 
   useEffect(() => {
     if (ended || !pileEmpty) return;

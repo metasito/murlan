@@ -458,8 +458,6 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.a11yTurnOf": "Turno di {{name}}.",
   "gameTable.a11yRoundOver": "Smazzata finita.",
   "gameTable.roundFinished": "Hai chiuso {{position}}",
-  "gameTable.roundPoints": "Punti",
-  "gameTable.roundTotal": "Totale",
   "gameTable.roundPointsA11yLabel_one": "{{count}} punto in questa smazzata, {{total}} in totale",
   "gameTable.roundPointsA11yLabel_other": "{{count}} punti in questa smazzata, {{total}} in totale",
   "gameTable.a11yMatchOver": "Partita finita.",

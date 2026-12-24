@@ -3,12 +3,14 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { touch } from './harness/touch';
 import { GameTable } from '@/components/GameTable';
 import { setMotionPreference } from '@/lib/accessibility';
 import { SettingsProvider } from '@/context/SettingsContext';
+import { podiumGone } from '@/components/table/roundPodiumModel';
 import { roundEndingOnsets } from '@/lib/timeline/roundEnding';
 import type { GameState, Player } from '@/lib/game/gameEngine';
 import { aThreePlayed } from '../support/game';
@@ -59,6 +61,8 @@ function table(onContinue: (() => void) | null, order = FIRST, extra: Partial<Re
   );
 }
 const panelOpen = () => Number(getAnimatedStyle(screen.getByTestId('score-pill-panel', HIDDEN)).opacity);
+/** How many players have come to stand on the podium. */
+const standing = () => screen.queryAllByTestId('podium-portrait', HIDDEN).filter((one) => Number(getAnimatedStyle(one).opacity) === 1).length;
 const tapTable = () => touch(screen.getByTestId('pile-area', HIDDEN));
 
 beforeEach(() => {
@@ -70,11 +74,12 @@ afterEach(() => {
 });
 
 describe('the round result, held offline', () => {
-  it('stays open on the standings, headed by where the viewer finished, with no tap', async () => {
+  it('stays up with everybody on the podium, the standings closed, over where the viewer finished, with no tap', async () => {
     const onContinue = jest.fn();
     const view = await render(table(onContinue));
     await advance(LONG_AFTER);
-    expect(panelOpen()).toBe(1);
+    expect(standing()).toBe(4);
+    expect(panelOpen()).toBe(0);
     expect(screen.getAllByText('You finished 1st', HIDDEN).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Tap to continue', HIDDEN).length).toBeGreaterThan(0);
     expect(onContinue).not.toHaveBeenCalled();
@@ -89,6 +94,33 @@ describe('the round result, held offline', () => {
     await advance(close);
     expect([cell('round-result-gain'), cell('round-result-total')]).toEqual(['+3', '10']);
     expect(screen.getByTestId('round-result-trophy', HIDDEN)).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('stands them in finishing order, each with the points before and after, the winner the tallest', async () => {
+    const view = await render(table(jest.fn(), LAST));
+    await advance(16);
+    await advance(close);
+    const widths = screen.getAllByTestId('podium-portrait', HIDDEN).map((one) => Number(StyleSheet.flatten(one.props.style).width));
+    expect(widths[0] / widths[1]).toBeCloseTo(1.3);
+    expect(new Set(widths.slice(1)).size).toBe(1);
+    expect(screen.getAllByTestId('podium-total', HIDDEN).map((one) => one.props.children)).toEqual(['4', '2', '1']);
+    expect(screen.getAllByTestId('podium-gain', HIDDEN).map((one) => one.props.children)).toEqual(['+2', '+1']);
+    expect(screen.getByTestId('podium-mine', HIDDEN)).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('gives the seats back to their players once the next round is dealt', async () => {
+    const view = await render(table(jest.fn()));
+    await advance(16);
+    await advance(close);
+    const seated = () => ['top-seat', 'side-seat-left', 'side-seat-right'].map((id) => Number(getAnimatedStyle(screen.getByTestId(id, HIDDEN)).opacity));
+    expect(seated()).toEqual([0, 0, 0]);
+    const dealt = { ...ended([]), roundOver: false };
+    await act(async () => view.rerender(table(jest.fn(), FIRST, { gameState: dealt, roundResult: undefined })));
+    await advance(podiumGone(4, false) - close + 50);
+    expect(screen.queryByTestId('round-podium', HIDDEN)).toBeNull();
+    expect(['top-seat', 'side-seat-left', 'side-seat-right'].map((id) => getAnimatedStyle(screen.getByTestId(id, HIDDEN)).opacity ?? 1)).toEqual([1, 1, 1]);
     await view.unmount();
   });
 
@@ -107,7 +139,7 @@ describe('the round result, held offline', () => {
     await tapTable();
     await advance(16);
     expect(onContinue).not.toHaveBeenCalled();
-    expect(panelOpen()).toBe(1);
+    expect(standing()).toBe(4);
     await tapTable();
     expect(onContinue).toHaveBeenCalledTimes(1);
     await view.unmount();
@@ -193,7 +225,7 @@ describe('the round result, held offline', () => {
     const onContinue = jest.fn();
     const view = await render(table(onContinue));
     await advance(LONG_AFTER);
-    expect(panelOpen()).toBe(1);
+    expect(standing()).toBe(4);
     expect(onContinue).not.toHaveBeenCalled();
     await tapTable();
     expect(onContinue).toHaveBeenCalledTimes(1);
@@ -205,7 +237,7 @@ describe('the round result, held offline', () => {
       table(null, FIRST, { onRoundLanded: undefined, roundVote: { voted: false, votes: 0, total: 4, onPress: noop } })
     );
     await advance(LONG_AFTER);
-    expect(panelOpen()).toBe(1);
+    expect(standing()).toBe(4);
     expect(screen.getAllByText('You finished 1st', HIDDEN).length).toBeGreaterThan(0);
     expect(screen.queryAllByText('Tap to continue', HIDDEN)).toHaveLength(0);
     expect(screen.queryByTestId('round-result-continue')).toBeNull();

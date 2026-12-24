@@ -67,6 +67,8 @@ import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/
 import { useRoomMode } from "@/components/roomMode";
 import { LeavingRoom, useArrival, useHung, useStanding, useTableRise, useTableSinking, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
+import { RoundPodium, seatOutOf, usePodium, warmPodium } from "@/components/table/roundPodium";
+import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { roundRowScale } from "@/components/table/noticeWidth";
 import { pillAround, pillFit, pricedWords, scorePillBox, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
@@ -176,7 +178,11 @@ const FOCUS_AFTER = [`${byTestId("left-table")} [role="button"]`, `${byTestId("r
 const OPENING_ROOM = 0.92;
 const NO_DISMISS = () => {};
 /** How far below its place the round's result rises from, at scale 1. */
+/** With this many cards left somebody may soon be out, and the medals are fetched. */
+const NEARLY_OUT = 4;
 const NOTE_RISE = 8;
+/** The vote for the next round over the line it stands in: it is what the screen waits for. */
+const VOTE_OVER = 1.25;
 const { landed: FRAME_LANDED } = matchEndingOnsets(0);
 /** The keys rise into place as the turn comes to the viewer. */
 const KEY_RISE = 26;
@@ -585,7 +591,6 @@ export function GameTable({
   const roundPlace = sideId && gameState.roundOver && !matchOver ? gameState.finishingOrder.indexOf(sideId) + 1 : 0;
   const resultOnTable = !leftTable && (roundVote !== null || (roundResult !== undefined && roundPlace > 0));
   const stage: TableStage = matchOnTable ? "board" : resultOnTable ? "result" : "play";
-  const noteRoom = layout.noteRoom[stage];
   const matchBoard =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({
@@ -778,13 +783,34 @@ export function GameTable({
     restored,
   });
   const landed = ending?.landedAt ?? null;
+  const roundEnds = gameState.roundOver && !matchOver && (onRoundLanded !== undefined || roundVote !== null || leftTable !== null);
+  const podiumUp = roundEnds && !leftTable;
   const roundEnding = useRoundEnding({
-    ended: gameState.roundOver && !matchOver && (onRoundLanded !== undefined || roundVote !== null || leftTable !== null),
+    ended: roundEnds,
+    clearsAt: podiumUp ? PODIUM_FROM : undefined,
     landed,
     hold: roundVote !== null || leftTable !== null || roundResult !== undefined,
     pileEmpty: trick.plays.length === 0,
     onLanded: onRoundLanded,
   });
+  const { now: podiumNow, shown: podium } = usePodium(
+    podiumUp
+      ? {
+          players,
+          looks,
+          finishingOrder: gameState.finishingOrder,
+          sides: opponents,
+          viewerId: sideId,
+          teams: isTeamMode,
+          rows: pillStandings?.rows,
+          layout,
+          cloth,
+          noteTo: scorePillBox(0, scoreAtRest).x,
+          you: t("gameShared.you"),
+        }
+      : null,
+    roundEnding.clock
+  );
   const roundShown = useRoundOutcome({ ended: gameState.roundOver && !matchOver, outcome, landed });
   const matchShown = useRoundOutcome({ ended: gameState.roundOver && matchOver, outcome: matchOutcome, landed });
   const shown = matchShown ?? roundShown;
@@ -796,6 +822,10 @@ export function GameTable({
   });
   // The match may end with the round under way once somebody has gone out.
   const nearlyOver = matchActions !== undefined && gameState.finishingOrder.length > 0;
+  const nearlyOut = players.some((p) => handCountOf(p) <= NEARLY_OUT);
+  useEffect(() => {
+    if (nearlyOut) warmPodium(players.length);
+  }, [nearlyOut, players.length]);
   useEffect(() => {
     if (nearlyOver) warmMatchBoard(mode, locale, { width: W, height: H });
   }, [nearlyOver, mode, locale, W, H]);
@@ -817,7 +847,8 @@ export function GameTable({
     const shown = roundVoteShown(roundEnding.clock.value);
     return { opacity: shown, display: shown > 0 ? "flex" : "none" };
   });
-  const rowScale = roundRowScale(locale, scale, layout.result.w, roundVote !== null);
+  const resultLine = podiumNow?.line ?? layout.result;
+  const rowScale = roundRowScale(locale, scale, resultLine.w, roundVote !== null);
   const noteRise = NOTE_RISE * scale;
   const roundNoteStyle = useAnimatedStyle(() => {
     const shown = roundNoteShown(roundEnding.clock.value);
@@ -987,8 +1018,9 @@ export function GameTable({
   const keyFade = { rise: KEY_RISE * layout.furniture, ms: Motion.duration.tap };
   const passaFade = useReachFade(keys.passa, keyFade);
   const giocaFade = useReachFade(keys.gioca, keyFade);
-  const handFade = useReachFade(keys.hand);
-  const handVeil = a11yVeiled(!keys.hand);
+  const handHeld = keys.hand && !podiumUp;
+  const handFade = useReachFade(handHeld);
+  const handVeil = a11yVeiled(!handHeld);
 
   const startCardDue = gameState.openingCard !== null;
   const whoStarts: StartReason | undefined =
@@ -1043,6 +1075,7 @@ export function GameTable({
           ending={roundEnding.clock}
           seats={players.length}
           coming={comings?.[opponent.seat]}
+          out={seatOutOf(podium, place, roundEnding.clock)}
           flash={ringFlash}
         />
       )
@@ -1148,6 +1181,7 @@ export function GameTable({
               liveFit={liveFit}
               fit={panelFit}
               ending={roundEnding.clock}
+              opens={!podiumUp}
               figures={rowFigures}
               away={matchOnTable}
             />
@@ -1209,6 +1243,8 @@ export function GameTable({
           </Animated.View>
         )}
 
+        {podium && <RoundPodium podium={podium} seats={layout.seats} clock={roundEnding.clock} />}
+
         {resultOnTable && (
           <View
             {...behindVeil}
@@ -1216,7 +1252,7 @@ export function GameTable({
             style={[
               styles.voteSpot,
               styles.resultSpot,
-              { left: layout.result.x, top: layout.result.y, width: layout.result.w, height: layout.result.h, gap: panelParts(rowScale).rowGap },
+              { left: resultLine.x, top: resultLine.y, width: resultLine.w, height: resultLine.h, gap: panelParts(rowScale).rowGap },
             ]}
           >
             <A11yVeil veil={behindVeil}>
@@ -1224,9 +1260,8 @@ export function GameTable({
                 <Animated.View testID="round-result" pointerEvents="box-none" style={roundNoteStyle}>
                   <RoundResultNote
                     place={roundPlace}
-                    seats={players.length}
                     scale={rowScale}
-                    room={layout.result.w}
+                    room={resultLine.w}
                     onContinue={roundResult?.onContinue}
                     touchSpent={touchSpent}
                     rows={pillStandings?.rows}
@@ -1236,7 +1271,7 @@ export function GameTable({
               )}
               {roundVote && (
                 <Animated.View testID="round-vote" pointerEvents="box-none" style={roundVoteStyle}>
-                  <RoundVote {...roundVote} scale={rowScale} />
+                  <RoundVote {...roundVote} scale={rowScale * VOTE_OVER} />
                 </Animated.View>
               )}
             </A11yVeil>
@@ -1247,7 +1282,7 @@ export function GameTable({
           float={float}
           at={{ x: anchors.pile.x, y: layout.floatTop }}
           beside={layout.floatBeside}
-          between={noteRoom}
+          between={podiumNow ? podiumNow.note : layout.noteRoom[stage]}
           onNoteGone={noteGone}
           scale={scale}
           veiled={tableWithdrawn}
@@ -1545,7 +1580,7 @@ const styles = StyleSheet.create({
   },
   dock: { position: "absolute", justifyContent: "center", zIndex: BANNER_BAND_Z, pointerEvents: "box-none" },
   voteSpot: { position: "absolute", zIndex: BANNER_BAND_Z },
-  resultSpot: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center" },
+  resultSpot: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   seatLostSpot: { alignItems: "center", justifyContent: "center" },
 
   hudLeft: { position: "absolute", zIndex: Layer.moment },

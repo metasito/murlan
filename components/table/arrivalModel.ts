@@ -89,12 +89,9 @@ export interface SeatPose {
   seated: boolean;
 }
 
-/** One player on the way from a portrait in the room to a medal at the table, `order` of them on. */
-export function seatPose(clock: number, order: number, from: { x: number; y: number; w: number }, to: { x: number; y: number; w: number }): SeatPose {
+/** A portrait at `from` turning over into the medal at `to`: `raw` is the share of the way gone in time, `k` in place. */
+export function between(raw: number, k: number, from: { x: number; y: number; w: number }, to: { x: number; y: number; w: number }): SeatPose {
   "worklet";
-  const start = SEAT.from + order * SEAT.apart;
-  const raw = along(clock, start, start + SEAT.takes);
-  const k = eased(raw, "inOutSoft");
   const w = mix(from.w, to.w, k);
   const seated = raw >= TURNS;
   return {
@@ -105,6 +102,14 @@ export function seatPose(clock: number, order: number, from: { x: number; y: num
     turn: seated ? -EDGE * (1 - (raw - TURNS) / (1 - TURNS)) : EDGE * (raw / TURNS),
     seated,
   };
+}
+
+/** One player on the way from a portrait in the room to a medal at the table, `order` of them on. */
+export function seatPose(clock: number, order: number, from: { x: number; y: number; w: number }, to: { x: number; y: number; w: number }): SeatPose {
+  "worklet";
+  const start = SEAT.from + order * SEAT.apart;
+  const raw = along(clock, start, start + SEAT.takes);
+  return between(raw, eased(raw, "inOutSoft"), from, to);
 }
 
 const DROP = { from: 380, to: 620 };
