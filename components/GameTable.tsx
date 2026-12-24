@@ -1070,6 +1070,7 @@ export function GameTable({
           place={place}
           player={opponent.player}
           look={looks[opponent.seat]}
+          partner={onViewersSide(players, opponent.player.id, sideId, isTeamMode)}
           {...seatView(opponent.seat, opponent.player, seatTable)}
           dealArrivals={deal.arrivalsFor(opponent.seat)}
           at={layout.seats[place]}

@@ -4,10 +4,8 @@
 // asserted it existed before now.
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { StyleSheet } from 'react-native';
 import { act, render, screen, within } from '@testing-library/react-native';
 import { medalPicture } from '@/components/table/medal';
-import { TeamColor } from '@/lib/theme';
 
 import { t } from '@/lib/i18n';
 import { positionLabel } from '@/lib/placement';
@@ -78,14 +76,15 @@ describe('the finished-seat trophy', () => {
     await r.unmount();
   });
 
-  it('rings a team seat in its team colour, inside the disc', async () => {
-    const r = await render(<OpponentSeat place="top" player={{ ...player(undefined), team: 'B' }} isActive={false} cardCount={5} />);
-    const ring = screen.getByTestId('seat-team-ring', { includeHiddenElements: true });
-    expect(StyleSheet.flatten(ring.props.style).borderColor).toBe(TeamColor.B);
+  it('marks the partner with a sign before the name and leaves the ring to the turn', async () => {
+    const mark = () => screen.queryByTestId('seat-partner', { includeHiddenElements: true });
+    const r = await render(<OpponentSeat place="top" player={{ ...player(undefined), team: 'A' }} partner isActive={false} cardCount={5} />);
+    expect(mark()).toBeTruthy();
+    expect(screen.getByLabelText(t('seat.partnerA11yLabel', { name: player(undefined).name }))).toBeTruthy();
     await r.unmount();
-    const solo = await render(<OpponentSeat place="top" player={player(undefined)} isActive={false} cardCount={5} />);
-    expect(screen.queryByTestId('seat-team-ring', { includeHiddenElements: true })).toBeNull();
-    await solo.unmount();
+    const rival = await render(<OpponentSeat place="top" player={{ ...player(undefined), team: 'B' }} isActive={false} cardCount={5} />);
+    expect(mark()).toBeNull();
+    await rival.unmount();
   });
 
   it('shows the card count, not a trophy, while the seat is still playing', async () => {

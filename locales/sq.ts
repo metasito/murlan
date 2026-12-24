@@ -488,6 +488,7 @@ export const sq: Record<keyof typeof en, string> = {
   "scorePill.standings": "Renditja",
   "scorePill.race": "Deri në {{target}} pikë",
   "scorePill.a11yLabel_one": "Ke {{count}} pikë nga {{target}}, vendi {{position}}.",
+  "seat.partnerA11yLabel": "{{name}} luan me ty",
   "seat.finishedA11yLabel": "Përfundoi në vendin {{position}}",
   "scorePill.a11yLabel_other": "Ke {{count}} pikë nga {{target}}, vendi {{position}}.",
   "scorePill.a11yRow_one": "{{position}}: {{name}}, {{count}} pikë.",

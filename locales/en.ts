@@ -488,6 +488,7 @@ export const en = {
   "scorePill.standings": "Standings",
   "scorePill.race": "Match to {{target}} points",
   "scorePill.a11yLabel_one": "Your score: {{count}} point of {{target}}, {{position}} place.",
+  "seat.partnerA11yLabel": "{{name}} plays with you",
   "seat.finishedA11yLabel": "Finished {{position}}",
   "scorePill.a11yLabel_other": "Your score: {{count}} points of {{target}}, {{position}} place.",
   "scorePill.a11yRow_one": "{{position}}: {{name}}, {{count}} point.",

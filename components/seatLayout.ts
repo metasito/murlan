@@ -2,6 +2,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
+import { IconSize } from "../lib/tokens.ts";
 import { tableFontSize } from "./cardFaceModel.ts";
 import type { Align } from "./flexAlign.ts";
 import type { NoticeRun } from "./table/noticeModel.ts";
@@ -273,6 +274,9 @@ export const SEAT_LINE = {
 const SEAT_COUNT_GAP = 6;
 export const SEAT_COUNT = { w: 23, h: 20, gap: SEAT_COUNT_GAP, last: { w: 26, h: 23 } } as const;
 const SEAT_NAME_FS = 15;
+/** The pair of heads before a partner's name: its box, and the air to the name. */
+const PARTNER_GAP = 5;
+export const PARTNER_MARK = { w: IconSize.m, gap: PARTNER_GAP } as const;
 
 /** How a seat's name is set. */
 export function seatNameSet(scale: number): { face: NoticeRun["face"]; size: number; tracking: number; upper: false } {

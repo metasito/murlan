@@ -129,8 +129,8 @@ describe("the table keeps its rules", () => {
 
 /** Every window a table is looked at on, small phone to desktop. */
 const LOOKED_AT = [[568, 320], [640, 360], [667, 375], [740, 360], [844, 390], [932, 430], [1024, 768], [1180, 820], [1440, 900]] as const;
-/** The fullest each seat gets: the longest name with a hand, with a last card, with each mark, and gone out. */
-const SEATED = [undefined, ...BADGES].map((badge) => ({ name: "Massimiliano_Ferr_87", cards: badge ? 1 : 13, badge }));
+/** The fullest each seat gets: the longest name with a hand, with a last card, with each mark, and gone out, a partner too. */
+const SEATED = [undefined, ...BADGES].flatMap((badge) => [false, true].map((partner) => ({ name: "Massimiliano_Ferr_87", cards: badge ? 1 : 13, badge, partner })));
 /** What stands nearer than it should: a phone 320 tall under a status bar, its link lost over a pile of thirteen. The sentence and its key end 3.9 off the cards; more would take the table's height from the hand. */
 const NEARER = /^568x320 24\/48\/0\/48 .* pile 13 .*: sentence is off pileCards by 3\.9$/;
 
