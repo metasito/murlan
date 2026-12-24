@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
@@ -259,7 +260,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
           ? {
               picture: (
                 <Animated.View style={[StyleSheet.absoluteFill, big]}>
-                  <Image source={MODE_OBJECT.offline()} resizeMode="stretch" fadeDuration={0} style={{ position: "absolute", left: HERO_BOX.x * w, top: HERO_BOX.y * w, width: HERO_BOX.w * w, height: HERO_BOX.h * w }} />
+                  <Picture source={MODE_OBJECT.offline()} style={{ position: "absolute", left: HERO_BOX.x * w, top: HERO_BOX.y * w, width: HERO_BOX.w * w, height: HERO_BOX.h * w }} />
                 </Animated.View>
               ),
             }

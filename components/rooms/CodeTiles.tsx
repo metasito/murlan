@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { Picture } from "@/components/parts/Picture";
 import { useFontScale } from "@/lib/device/orientation";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
@@ -74,10 +75,10 @@ export function CodeBoard({ box, k, children }: { box: Box; k: number; children:
   return (
     <View style={{ width: box.w, height: box.h }}>
       <Animated.View style={[styles.link, end, { left: 0 }, left]} {...a11yHidden()}>
-        <Image source={LINKS.white()} resizeMode="stretch" fadeDuration={0} style={styles.fill} />
+        <Picture source={LINKS.white()} style={styles.fill} />
       </Animated.View>
       <Animated.View style={[styles.link, end, { right: 0 }, right]} {...a11yHidden()}>
-        <Image source={LINKS.pink()} resizeMode="stretch" fadeDuration={0} style={styles.fill} />
+        <Picture source={LINKS.pink()} style={styles.fill} />
       </Animated.View>
       <Animated.View style={[{ marginLeft: out }, board, unrolled]}>
         <Sunk corner={CORNER * k} />

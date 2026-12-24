@@ -1,5 +1,6 @@
 import React from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Picture } from "@/components/parts/Picture";
 import { LinearGradient } from "expo-linear-gradient";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { a11yHidden } from "@/lib/a11y";
@@ -51,7 +52,7 @@ export function Room({ mode }: { mode: HomeMode }) {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
       <LinearGradient colors={RoomGround[mode]} style={StyleSheet.absoluteFill} />
-      <Image testID={`room-${mode}`} source={INSIDE[mode][shape]()} resizeMode="stretch" fadeDuration={0} style={styles.inside} />
+      <Picture testID={`room-${mode}`} source={INSIDE[mode][shape]()} style={styles.inside} />
     </View>
   );
 }

@@ -1,5 +1,6 @@
 import React, { type ReactNode } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Picture } from "@/components/parts/Picture";
 import { LinearGradient } from "expo-linear-gradient";
 
 /** Everything here in frame widths, from the frame's top left corner. */
@@ -30,7 +31,7 @@ export function Frame({ w, lit, children }: { w: number; lit: readonly [string, 
   const inner = w * (1 - 2 * FRAME_WINDOW.inset);
   return (
     <View style={{ width: w, height: w * FRAME_TALL }}>
-      <Image source={SHADE_PICTURE()} resizeMode="stretch" fadeDuration={0} style={[box(w, SHADE), styles.shade]} />
+      <Picture source={SHADE_PICTURE()} style={[box(w, SHADE), styles.shade]} />
       <LinearGradient
         colors={lit}
         style={{
@@ -42,8 +43,8 @@ export function Frame({ w, lit, children }: { w: number; lit: readonly [string, 
           borderRadius: w * FRAME_WINDOW.corner,
         }}
       />
-      <Image source={DEPTH_PICTURE()} resizeMode="stretch" fadeDuration={0} style={[styles.depth, { borderRadius: w * CORNER, width: w, height: w * FRAME_TALL }]} />
-      <Image source={METAL_PICTURE()} resizeMode="stretch" fadeDuration={0} style={box(w, METAL)} />
+      <Picture source={DEPTH_PICTURE()} style={[styles.depth, { borderRadius: w * CORNER, width: w, height: w * FRAME_TALL }]} />
+      <Picture source={METAL_PICTURE()} style={box(w, METAL)} />
       {children}
     </View>
   );

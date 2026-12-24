@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Picture } from "@/components/parts/Picture";
 import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Frame, FRAME_TALL, FRAME_WINDOW } from "@/components/parts/Frame";
@@ -146,7 +147,7 @@ export function Portrait({
       {/* The window cuts the figure at its foot and nowhere else: a hat may stand out of the frame. */}
       <View style={[styles.window, { left: -reach, right: -reach, top: -reach, height: foot + reach }]}>
         <Animated.View style={[{ position: "absolute", left: reach, top: reach, width: w, height: w * FRAME_TALL }, { transform: [{ translateY: FIGURE_AT.y * w }, { scale: FIGURE_AT.scale }] }, figureStyle]}>
-          <Image source={PICTURES[who][hat]()} resizeMode="stretch" fadeDuration={0} style={{ position: "absolute", left: PLATE.x * w, top: PLATE.y * w, width: PLATE.w * w, height: PLATE.h * w }} />
+          <Picture source={PICTURES[who][hat]()} style={{ position: "absolute", left: PLATE.x * w, top: PLATE.y * w, width: PLATE.w * w, height: PLATE.h * w }} />
           <Eyes w={w} hat={hat} who={who} look={who === "person" ? "person" : (shown.difficulty ?? "medium")} blink={blink} glance={glance} />
           {double?.picture}
         </Animated.View>

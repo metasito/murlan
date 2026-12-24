@@ -1,10 +1,10 @@
 import React from "react";
-import { Image, type ImageSourcePropType } from "react-native";
+import { Picture } from "@/components/parts/Picture";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { a11yHidden } from "@/lib/a11y";
 
 /** The thing each way to play is known by. */
-export const MODE_OBJECT: Record<HomeMode, () => ImageSourcePropType> = {
+export const MODE_OBJECT: Record<HomeMode, () => number> = {
   online: () => require("../assets/images/home/object_online.webp") as number,
   friends: () => require("../assets/images/home/object_friends.webp") as number,
   offline: () => require("../assets/images/home/object_bots.webp") as number,
@@ -21,5 +21,5 @@ export const OBJECT_ON_CARD: Record<HomeMode, { box: readonly [x: number, y: num
 
 /** That thing, small, beside the title of a screen it leads to. */
 export function ModeObject({ mode, size }: { mode: HomeMode; size: number }) {
-  return <Image source={MODE_OBJECT[mode]()} resizeMode="contain" fadeDuration={0} style={{ width: size, height: size }} {...a11yHidden()} />;
+  return <Picture source={MODE_OBJECT[mode]()} resizeMode="contain" style={{ width: size, height: size }} {...a11yHidden()} />;
 }

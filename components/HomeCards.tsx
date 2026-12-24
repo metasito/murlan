@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Picture } from "@/components/parts/Picture";
 import { LinearGradient } from "expo-linear-gradient";
 import { GestureDetector, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useDerivedValue, withSpring, type SharedValue } from "react-native-reanimated";
@@ -13,19 +14,17 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow, useZoom, useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
-import { Colors, Font, Layer, Menu, Motion, withAlpha } from "@/lib/theme";
-
-type Picture = () => ImageSourcePropType;
+import { Colors, Font, Layer, Menu, Motion, RoomGround, withAlpha } from "@/lib/theme";
 
 /** A picture of the thing a card stands for, and where it sits: all in card widths, from the card's top left corner. */
 interface HomeObject {
-  picture: Picture;
+  picture: () => number;
   box: readonly [x: number, y: number, w: number, h: number];
 }
 
 interface HomeCardArt {
-  front: Picture;
-  waiting: Picture;
+  front: () => number;
+  waiting: () => number;
   object: HomeObject;
   /** The same thing cut short, for a waiting card that has no room for all of it. */
   short?: HomeObject;
@@ -113,7 +112,7 @@ const clamp = (v: number, lo: number, hi: number) => {
 
 function CardObject({ object, w }: { object: HomeObject; w: number }) {
   const [x, y, width, height] = object.box;
-  return <Image source={object.picture()} resizeMode="stretch" fadeDuration={0} style={place({ x, y, w: width, h: height }, w)} />;
+  return <Picture source={object.picture()} style={place({ x, y, w: width, h: height }, w)} />;
 }
 
 export interface HomeCardFace {
@@ -205,11 +204,16 @@ function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { f
   return (
     <Animated.View style={[styles.layer, paint]}>
       <Animated.View style={[{ width: w, height: w * CARD_TALL }, body]}>
-        <Image source={SHADOW()} resizeMode="stretch" fadeDuration={0} style={[place(SHADE, w), styles.shade]} />
+        <Picture source={SHADOW()} style={[place(SHADE, w), styles.shade]} />
         <View style={[styles.bleed, { borderRadius: w * CORNER, backgroundColor: panel.back }]} />
-        <Image source={art.front()} resizeMode="stretch" fadeDuration={0} style={place(FACE, w)} />
+        <Picture
+          testID={`home-card-face-${face.mode}`}
+          source={art.front()}
+          instead={<LinearGradient testID={`home-card-plain-${face.mode}`} colors={RoomGround[face.mode]} style={[place(FACE, w), { borderRadius: w * CORNER }]} />}
+          style={place(FACE, w)}
+        />
         <Animated.View style={[place(FACE, w), waiting]}>
-          <Image source={art.waiting()} resizeMode="stretch" fadeDuration={0} style={styles.whole} />
+          <Picture source={art.waiting()} style={styles.whole} />
         </Animated.View>
         <View
           style={[

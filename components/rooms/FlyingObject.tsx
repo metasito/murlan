@@ -1,5 +1,6 @@
 import React from "react";
-import { Image, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
+import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
 import type { HomeMode } from "@/components/homeMenuModel";
@@ -42,7 +43,7 @@ export function FlyingObject({ mode, home, flight }: { mode: HomeMode; home: Hom
   return (
     <Animated.View pointerEvents="none" style={[styles.object, { width: w, height: h }, coming]}>
       <Animated.View style={{ width: w, height: h, transform: [{ translateX: -lean }, { scale: size }] }}>
-        <Image source={MODE_OBJECT[mode]()} resizeMode="stretch" fadeDuration={0} style={{ position: "absolute", left: box[0] * w, top: box[1] * w, width: box[2] * w, height: box[3] * w }} />
+        <Picture source={MODE_OBJECT[mode]()} style={{ position: "absolute", left: box[0] * w, top: box[1] * w, width: box[2] * w, height: box[3] * w }} />
       </Animated.View>
     </Animated.View>
   );
