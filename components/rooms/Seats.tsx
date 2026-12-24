@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
+import { CARD_TALL, ownFace, type HomeLayout } from "@/components/homeCardField";
+import { nameFit } from "@/components/nameFit";
 import { MODE_OBJECT } from "@/components/ModeObject";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import { FIGURE_AT, Portrait } from "@/components/parts/Portrait";
@@ -44,7 +45,6 @@ export interface SeatsFrom {
 /** The front card's figure in card widths (components/HomeCards.tsx draws it so), as the double lies on it. */
 const HERO_BOX = { x: -0.0843, y: -0.1071, w: 1.1829, h: 1.6214 };
 const HERO_AT = { scale: 0.725, x: 0.0095, y: 0.143 };
-const FACE = { lying: 30, upright: 24 };
 /** The hat of home's figure. */
 const HERO_HAT = "crown";
 /** The rest are dealt out from behind it, smaller than its card and edge-on. */
@@ -69,8 +69,7 @@ interface SeatWords {
   /** Where a key is too narrow for both, the word stays. */
   pips: boolean;
 }
-const LETTER = { name: 0.52, level: 0.41 };
-const NAME_FLOOR = 12;
+const LEVEL_LETTER = 0.41;
 const LEVEL = { size: 13.5, floor: 12 };
 const PIPS_WIDE = 21;
 const KEY_PAD = 8;
@@ -78,10 +77,9 @@ const KEY_PAD = 8;
 /** A name's box: the portrait's width and what is between it and the next. */
 const NAME_APART = 2;
 const nameRoom = ({ w, gap }: SeatsBox) => w + Math.min(gap - NAME_APART, w * 0.2);
-const nameFit = (name: string, box: SeatsBox) => Math.max(NAME_FLOOR, Math.min(box.nameSize, nameRoom(box) / (Math.max(1, name.length) * LETTER.name)));
 
 function wordsIn({ w }: SeatsBox, k: number, levels: readonly string[]): SeatWords {
-  const fits = (room: number) => room / (Math.max(1, ...levels.map((level) => level.length)) * LETTER.level);
+  const fits = (room: number) => room / (Math.max(1, ...levels.map((level) => level.length)) * LEVEL_LETTER);
   const large = Math.max(1, k);
   const beside = fits(w - PIPS_WIDE * large - KEY_PAD);
   const pips = beside >= LEVEL.floor;
@@ -156,11 +154,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
 
   const beat = `seat${seat}` as Beat;
   const front = home?.home.cards;
-  const face = home && {
-    x: home.home.landscape ? home.home.links.x + FACE.lying / 2 : home.home.links.x + home.home.links.w / 8,
-    y: home.home.links.y + (home.home.landscape ? home.home.links.h / 2 : FACE.upright / 2),
-    size: (home.home.landscape ? FACE.lying : FACE.upright) / w,
-  };
+  const face = home && ownFace(home.home);
   const mine = seat === 0 && !!home?.face;
   const place = useAnimatedStyle(() => {
     const on = here.get();
@@ -179,7 +173,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
       if (mine) {
         cx = mix(face.x, cx, e);
         cy = mix(face.y, cy, e) - hop * 34 * k;
-        size = mix(face.size, size, e);
+        size = mix(face.w / w, size, e);
         ry = (1 - e) * -14 + hop * 40;
         rz = (1 - e) * -3 - hop * 12;
         opacity = Math.min(1, Math.max(0, e * 9));
@@ -230,7 +224,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
   const under = (
     <Animated.View style={[StyleSheet.absoluteFill, words]} {...a11yHidden(!!bot)}>
       <View style={{ position: "absolute", top: box.nameY - box.nameSize * 0.07, left: (w - nameRoom(box)) / 2, width: nameRoom(box) }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: nameFit(player.name, box), lineHeight: box.nameSize * LEADING }]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: nameFit(player.name, nameRoom(box), box.nameSize), lineHeight: box.nameSize * LEADING }]}>
           {player.name}
         </Text>
       </View>

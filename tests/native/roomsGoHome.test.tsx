@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent } from '@testing-library/react-native';
-import { BackHandler } from 'react-native';
+import { BackHandler, Platform } from 'react-native';
 import { ExpoRoot, router, Stack, useNavigationContainerRef } from 'expo-router';
 import { inMemoryContext } from 'expo-router/build/testing-library/context-stubs';
 import OnlineLayout from '@/app/(online)/_layout';
@@ -59,6 +59,8 @@ const WAYS = [
 let asked: Parameters<typeof BackHandler.addEventListener>[1][] = [];
 beforeEach(() => {
   asked = [];
+  // Asked for on Android alone: on the web the call itself is an error in the console.
+  jest.replaceProperty(Platform, 'OS', 'android');
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, answer) => {
     asked.push(answer);
     return { remove: () => void (asked = asked.filter((other) => other !== answer)) };

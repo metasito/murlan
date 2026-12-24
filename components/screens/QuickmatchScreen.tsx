@@ -1,17 +1,15 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler } from "react-native";
-import { goHome, leaveScreen } from "@/lib/goHome";
-import { flyBack, takeQuickLanding } from "@/components/rooms/flightPlan";
+import React, { useCallback, useRef, useState } from "react";
+import { takeQuickLanding } from "@/components/rooms/flightPlan";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { QuickRoom } from "@/components/rooms/QuickRoom";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
+import { useKeptStart, useRoomBack } from "@/components/rooms/roomWays";
 import { useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useBackToClose } from "@/lib/useBackGuard";
 
 export function QuickmatchScreen() {
   const { quickmatch, leaveRoom } = useOnlineRoom();
   const error = useServerError("lobby");
-  const reduceMotion = usePrefersReducedMotion();
   const [landing] = useState(() => takeQuickLanding("online"));
   const [mode, setMode] = useState(landing?.quick ?? FIRST_QUICK_MODE);
   const [searching, setSearching] = useState(false);
@@ -26,33 +24,18 @@ export function QuickmatchScreen() {
     });
   }, [mode, quickmatch]);
 
-  // Pressed on home's copy of this room, before the camera had arrived in the real one.
-  const pressed = useRef(landing?.start ?? false);
-  useEffect(() => {
-    if (!pressed.current) return;
-    pressed.current = false;
-    search();
-  }, [search]);
+  useKeptStart(landing?.start ?? false, true, search);
 
   const cancel = useCallback(() => {
     leaveRoom();
     setSearching(false);
   }, [leaveRoom]);
-  const leave = useCallback(() => {
-    const away = landing ? goHome : leaveScreen;
-    if (reduceMotion || !landing || !flyBack({ mode: "online", quick: mode }, away)) away();
-  }, [landing, mode, reduceMotion]);
-  const back = useCallback(() => {
+  const leave = useRoomBack({ mode: "online", quick: mode }, landing !== null);
+  const back = () => {
     if (searching && !error) cancel();
     else leave();
-  }, [cancel, error, leave, searching]);
-  useEffect(() => {
-    const asked = BackHandler.addEventListener("hardwareBackPress", () => {
-      back();
-      return true;
-    });
-    return () => asked.remove();
-  }, [back]);
+  };
+  useBackToClose(back);
 
   return (
     <RoomScreen>
