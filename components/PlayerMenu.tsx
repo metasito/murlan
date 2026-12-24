@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
 import { Avatar } from "@/components/Avatar";
@@ -16,7 +16,7 @@ import { useTranslation } from "@/lib/i18n";
 import { markBlocked, markStale, stale } from "@/lib/queries";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, Font, FontSize, Menu, pressDim, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import {
   PLAYER_REPORT_DETAILS_MAX,
   PLAYER_REPORT_REASONS,
@@ -46,6 +46,8 @@ export function PlayerMenu({
   onBlocked,
   onRemoveFriend,
   friendRow,
+  opener,
+  menuStyle,
 }: {
   player: { id: string; username: string };
   onBlocked?: () => void;
@@ -53,6 +55,10 @@ export function PlayerMenu({
   onRemoveFriend?: () => void;
   /** A friend's row, drawn beside the glyph: pressing it opens the rounds the two played together. */
   friendRow?: { a11yLabel: string; face: React.ReactNode };
+  /** What is pressed instead of the glyph, where the player stands large enough to be pressed themselves. */
+  opener?: React.ReactNode;
+  /** Places the glyph, or `opener`. */
+  menuStyle?: StyleProp<ViewStyle>;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -119,21 +125,34 @@ export function PlayerMenu({
       {friendRow && (
         <Pressable
           onPress={() => setStep("record")}
-          style={pressDim(styles.friendRow)}
+          style={pressDim()}
           accessibilityRole="button"
           accessibilityLabel={friendRow.a11yLabel}
           testID="friend-row"
         >
-          <View style={styles.friendFace} {...a11yHidden()}>{friendRow.face}</View>
+          <View {...a11yHidden()}>{friendRow.face}</View>
         </Pressable>
       )}
-      <IconButton
-        name="ellipsis-horizontal-outline"
-        label={t("playerMenu.openA11yLabel", { username })}
-        onPress={() => setStep("menu")}
-        color={Colors.textMuted}
-        testID="player-menu"
-      />
+      {opener ? (
+        <Pressable
+          onPress={() => setStep("menu")}
+          style={pressDim(styles.opener, menuStyle)}
+          accessibilityRole="button"
+          accessibilityLabel={t("playerMenu.openA11yLabel", { username })}
+          testID="player-menu"
+        >
+          {opener}
+        </Pressable>
+      ) : (
+        <IconButton
+          name="ellipsis-horizontal-outline"
+          label={t("playerMenu.openA11yLabel", { username })}
+          onPress={() => setStep("menu")}
+          color={Colors.textMuted}
+          style={menuStyle}
+          testID="player-menu"
+        />
+      )}
       <AppModal visible={step !== null} onRequestClose={close} onBackdropPress={close} accessibilityLabel={username}>
         <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.backdrop} pointerEvents="box-none">
           {step !== null && (
@@ -260,16 +279,13 @@ export function PlayerMenu({
 }
 
 const styles = StyleSheet.create({
-  friendRow: { flex: 1, alignSelf: "stretch", minHeight: TOUCH_TARGET_MIN, justifyContent: "center" },
-  friendFace: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
+  opener: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
   backdrop: dialogBackdrop,
   reportCard: { maxWidth: REPORT_MAX_W },
   body: { ...Type.body, color: Colors.textSecondary },
   details: {
-    backgroundColor: Menu.well,
+    ...Surface.sunk,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Menu.wellEdge,
     color: Colors.text,
     fontFamily: Font.text,
     fontSize: FontSize.md,
