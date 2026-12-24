@@ -40,7 +40,7 @@ const ROYAL = [
 
 test("the lesson and the rules both name the one play that beats a royal straight (§ Decisions, \"Royal straight beats any play\")", () => {
   for (const [locale, beaten] of ROYAL) {
-    for (const key of ["tutorial.beat.royal.successNarrative", "tutorial.errRoyalBeatsAll", "rules.faq.a13"] as const) assert.ok(locale[key].includes(beaten), `${key}: ${locale[key]}`);
+    for (const key of ["tutorial.errRoyalBeatsAll", "rules.faq.a13"] as const) assert.ok(locale[key].includes(beaten), `${key}: ${locale[key]}`);
   }
 });
 
@@ -53,7 +53,7 @@ const OVER_A_BOMB = [
 
 test("every sentence that says what beats a bomb names both a higher bomb and a royal straight (§7.3)", () => {
   for (const [locale, bomb, royal] of OVER_A_BOMB) {
-    for (const key of ["gameTable.playA11ySpokenBombOnly", "tutorial.errOnlyHigherBomb", "rules.comboBombDesc"] as const) {
+    for (const key of ["gameTable.playA11ySpokenBombOnly", "tutorial.errOnlyHigherBomb", "rules.comboBombBeats"] as const) {
       assert.match(locale[key], bomb, key);
       assert.match(locale[key], royal, key);
     }

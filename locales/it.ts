@@ -701,20 +701,26 @@ export const it: Record<keyof typeof en, string> = {
   "rules.startTutorial": "Inizia il tutorial",
   "rules.startTutorialSubtitle": "Impara giocando una smazzata guidata.",
   "rules.startTutorialA11yLabel": "Inizia il tutorial, una smazzata guidata",
-  "rules.strengthSectionLabel": "Forza delle carte (più forte → più debole)",
+  "rules.viewValues": "Valori",
+  "rules.viewCombos": "Combinazioni",
+  "rules.viewQuestions": "Domande",
+  "rules.weakest": "Più debole",
+  "rules.strongest": "Più forte",
   "rules.strengthJokerColored": "Jolly rosso",
   "rules.strengthJokerBlack": "Jolly nero",
-  "rules.strengthTwo": "Due",
-  "rules.strengthTen": "Dieci",
-  "rules.strengthThree": "Tre",
   "rules.combosSectionLabel": "Combinazioni valide",
   "rules.comboSingleDesc": "1 carta qualsiasi",
+  "rules.comboSingleBeats": "Batte una carta più bassa",
   "rules.comboPairDesc": "2 carte dello stesso valore",
+  "rules.comboPairBeats": "Batte una coppia più bassa",
   "rules.comboTripleDesc": "3 carte dello stesso valore",
-  "rules.comboStraightDesc": "Min. 5 carte consecutive, fino a 13 (es. A-2-3-4-5)",
-  "rules.comboBombDesc": "4 carte dello stesso valore · batte tutto tranne una bomba più alta o una scala reale",
-  "rules.comboRoyalDesc": "Scala di un solo seme · batte anche la bomba",
-  "rules.faqSectionLabel": "Domande frequenti",
+  "rules.comboTripleBeats": "Batte un tris più basso",
+  "rules.comboStraightDesc": "5 o più carte di fila, anche A-2-3-4-5",
+  "rules.comboStraightBeats": "Batte una scala più bassa, lunga uguale",
+  "rules.comboBombDesc": "4 carte dello stesso valore",
+  "rules.comboBombBeats": "Batte tutto, tranne una bomba più alta o una scala reale",
+  "rules.comboRoyalDesc": "Scala di un solo seme",
+  "rules.comboRoyalBeats": "Batte tutto, anche la bomba",
 
   "rules.keyboardTitle": "Tastiera",
   "rules.keyboardBody": "Sinistra e Destra passano da una carta all'altra. Spazio sceglie una carta o la rimette giù. Invio gioca le carte scelte, P passa il turno mentre sei su una carta ed Esc rimette giù tutte le carte. Maiusc con Sinistra o Destra sposta una carta nella mano.",
@@ -801,6 +807,8 @@ export const it: Record<keyof typeof en, string> = {
   "tutorial.playCombination": "Gioca la combinazione",
   "tutorial.giveback": "Restituisci carta",
 
+  "tutorial.pass": "Passa",
+  "tutorial.right": "Giusto!",
 
   "tutorial.beat.open.title": "Vince chi finisce le carte",
   "tutorial.beat.open.instruction": "La prima smazzata a un tavolo nuovo si apre con il 3♠: giocalo.",
@@ -808,6 +816,10 @@ export const it: Record<keyof typeof en, string> = {
   "tutorial.beat.respond.title": "Rispondere",
   "tutorial.beat.respond.instruction": "Dea gioca un 6: battilo col 10 entro il tempo.",
   "tutorial.beat.respond.opponentLabel": "Dea ha giocato: 6♠",
+
+  "tutorial.beat.pass.title": "Passare",
+  "tutorial.beat.pass.instruction": "Un 2 è quasi imbattibile: tieni le carte forti e passa.",
+  "tutorial.beat.pass.opponentLabel": "Dea ha giocato: 2♠",
 
   "tutorial.beat.pair.title": "Coppie",
   "tutorial.beat.pair.instruction": "Dea apre con una coppia di 8: battila con le due Q.",
@@ -819,7 +831,6 @@ export const it: Record<keyof typeof en, string> = {
   "tutorial.beat.straight.title": "Scale",
   "tutorial.beat.straight.instruction": "Ora una scala, 5 carte di fila: dal 5 al 9, senza cuori.",
 
-
   "tutorial.beat.royal.title": "Bomba e scala reale",
   "tutorial.beat.royal.instruction": "Bomba di assi! La batte la scala reale: tutti i cuori.",
   "tutorial.beat.royal.opponentLabel": "Dea ha giocato: bomba di assi",
@@ -829,12 +840,6 @@ export const it: Record<keyof typeof en, string> = {
   "tutorial.beat.exchange.instruction": "Dea ti dà la carta più alta. Rendile una dal 3 al 10.",
   "tutorial.beat.exchange.success": "Fatto! Ora sai tutto: gioca una partita vera.",
   "tutorial.beat.exchange.cta": "Gioca una partita vera",
-  "tutorial.pass": "Passa",
-  "tutorial.right": "Giusto!",
-  "tutorial.beat.pass.title": "Passare",
-  "tutorial.beat.pass.instruction": "Un 2 è quasi imbattibile: tieni le carte forti e passa.",
-  "tutorial.beat.pass.opponentLabel": "Dea ha giocato: 2♠",
-
 
   // ------------------------------------------------------------ onlineLobby.*
   "onlineLobby.title": "Gioca con amici",

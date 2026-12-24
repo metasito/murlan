@@ -44,6 +44,7 @@ test.describe("the aria twins reach the DOM", () => {
     await expect(logout).toHaveAttribute("aria-busy", BOOLEAN);
 
     await page.goto(`${baseURL}/rules`);
+    await page.getByRole("tab", { name: copy["rules.viewQuestions"], exact: true }).click();
     await expect(page.getByRole("button", { name: copy["rules.faq.q1"] })).toHaveAttribute("aria-expanded", BOOLEAN);
   });
 

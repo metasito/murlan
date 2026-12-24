@@ -217,7 +217,10 @@ for (const size of SIZES) {
     await page.goto(`${baseURL!}/rules`);
     await settled(page, 2500);
     await sweepSizes(page, "rules");
-    await page.getByRole("button", { name: copy["rules.faq.q1"] }).scrollIntoViewIfNeeded();
+    await page.getByRole("tab", { name: copy["rules.viewCombos"], exact: true }).click();
+    await settled(page, 1200);
+    await sweepSizes(page, "rules, combinations");
+    await page.getByRole("tab", { name: copy["rules.viewQuestions"], exact: true }).click();
     await settled(page, 1200);
     await sweepSizes(page, "rules, questions", [], [copy["rules.faq.q1"]]);
   });

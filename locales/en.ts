@@ -708,20 +708,26 @@ export const en = {
   "rules.startTutorial": "Start the tutorial",
   "rules.startTutorialSubtitle": "Learn by playing a guided round.",
   "rules.startTutorialA11yLabel": "Start the tutorial, a guided round",
-  "rules.strengthSectionLabel": "Card strength (strongest → weakest)",
+  "rules.viewValues": "Values",
+  "rules.viewCombos": "Combinations",
+  "rules.viewQuestions": "Questions",
+  "rules.weakest": "Weakest",
+  "rules.strongest": "Strongest",
   "rules.strengthJokerColored": "Red Joker",
   "rules.strengthJokerBlack": "Black Joker",
-  "rules.strengthTwo": "Two",
-  "rules.strengthTen": "Ten",
-  "rules.strengthThree": "Three",
   "rules.combosSectionLabel": "Valid combinations",
   "rules.comboSingleDesc": "Any 1 card",
+  "rules.comboSingleBeats": "Beats a lower card",
   "rules.comboPairDesc": "2 cards of the same rank",
+  "rules.comboPairBeats": "Beats a lower pair",
   "rules.comboTripleDesc": "3 cards of the same rank",
-  "rules.comboStraightDesc": "Min. 5 consecutive cards, up to 13 (e.g. A-2-3-4-5)",
-  "rules.comboBombDesc": "4 cards of the same rank · beats everything except a higher bomb or a royal straight",
-  "rules.comboRoyalDesc": "Straight of one suit · beats even a bomb",
-  "rules.faqSectionLabel": "Frequently asked questions",
+  "rules.comboTripleBeats": "Beats a lower triple",
+  "rules.comboStraightDesc": "5 or more cards in a row, A-2-3-4-5 too",
+  "rules.comboStraightBeats": "Beats a lower straight of the same length",
+  "rules.comboBombDesc": "4 cards of the same rank",
+  "rules.comboBombBeats": "Beats everything, except a higher bomb or a royal straight",
+  "rules.comboRoyalDesc": "A straight of one suit",
+  "rules.comboRoyalBeats": "Beats everything, even a bomb",
 
   "rules.keyboardTitle": "Keyboard",
   "rules.keyboardBody": "Left and Right move between your cards. Space picks a card or puts it back. Enter plays the picked cards, P passes while you are on a card, and Escape puts every card back. Shift with Left or Right moves a card within your hand.",
@@ -808,6 +814,8 @@ export const en = {
   "tutorial.playCombination": "Play the combination",
   "tutorial.giveback": "Give back a card",
 
+  "tutorial.pass": "Pass",
+  "tutorial.right": "Right!",
 
   "tutorial.beat.open.title": "First out of cards wins",
   "tutorial.beat.open.instruction": "The first round at a new table opens with the 3♠: play it.",
@@ -815,6 +823,10 @@ export const en = {
   "tutorial.beat.respond.title": "Answering",
   "tutorial.beat.respond.instruction": "Dea plays a 6: beat it with the 10 in time.",
   "tutorial.beat.respond.opponentLabel": "Dea played: 6♠",
+
+  "tutorial.beat.pass.title": "Passing",
+  "tutorial.beat.pass.instruction": "A 2 is hard to beat: keep your strong cards and pass.",
+  "tutorial.beat.pass.opponentLabel": "Dea played: 2♠",
 
   "tutorial.beat.pair.title": "Pairs",
   "tutorial.beat.pair.instruction": "Dea opens with a pair of 8s: beat it with your two Qs.",
@@ -826,7 +838,6 @@ export const en = {
   "tutorial.beat.straight.title": "Straights",
   "tutorial.beat.straight.instruction": "Now a straight, 5 in a row: from 5 to 9, without hearts.",
 
-
   "tutorial.beat.royal.title": "Bomb and royal straight",
   "tutorial.beat.royal.instruction": "Bomb of Aces! The royal straight beats it: all hearts.",
   "tutorial.beat.royal.opponentLabel": "Dea played: Bomb of Aces",
@@ -836,12 +847,6 @@ export const en = {
   "tutorial.beat.exchange.instruction": "Dea gives you her best card. Give one back, 3 to 10.",
   "tutorial.beat.exchange.success": "Done! Now you know it all: play a real match.",
   "tutorial.beat.exchange.cta": "Play a real match",
-  "tutorial.pass": "Pass",
-  "tutorial.right": "Right!",
-  "tutorial.beat.pass.title": "Passing",
-  "tutorial.beat.pass.instruction": "A 2 is hard to beat: keep your strong cards and pass.",
-  "tutorial.beat.pass.opponentLabel": "Dea played: 2♠",
-
 
   // ------------------------------------------------------------ onlineLobby.*
   "onlineLobby.title": "Play with friends",

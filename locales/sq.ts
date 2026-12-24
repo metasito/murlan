@@ -708,20 +708,26 @@ export const sq: Record<keyof typeof en, string> = {
   "rules.startTutorial": "Fillo tutorialin",
   "rules.startTutorialSubtitle": "Mëso duke luajtur një raund të udhëzuar.",
   "rules.startTutorialA11yLabel": "Fillo tutorialin, një raund të udhëzuar",
-  "rules.strengthSectionLabel": "Forca e letrave (më e forta → më e dobëta)",
+  "rules.viewValues": "Vlerat",
+  "rules.viewCombos": "Kombinimet",
+  "rules.viewQuestions": "Pyetjet",
+  "rules.weakest": "Më e dobëta",
+  "rules.strongest": "Më e forta",
   "rules.strengthJokerColored": "Xholi i kuq",
   "rules.strengthJokerBlack": "Xholi i zi",
-  "rules.strengthTwo": "Dyshi",
-  "rules.strengthTen": "Dhjeta",
-  "rules.strengthThree": "Treshi",
   "rules.combosSectionLabel": "Kombinime të vlefshme",
   "rules.comboSingleDesc": "1 letër çfarëdo",
+  "rules.comboSingleBeats": "E mund një letër më të ulët",
   "rules.comboPairDesc": "2 letra të së njëjtës vlerë",
+  "rules.comboPairBeats": "E mund një dyshe më të ulët",
   "rules.comboTripleDesc": "3 letra të së njëjtës vlerë",
-  "rules.comboStraightDesc": "Min. 5 letra të njëpasnjëshme, deri në 13 (p.sh. A-2-3-4-5)",
-  "rules.comboBombDesc": "4 letra të së njëjtës vlerë · i mund të gjitha përveç një katërsheje më të lartë ose një shkalle mbretërore",
-  "rules.comboRoyalDesc": "Shkallë me të njëjtën ngjyrë · e mund edhe katërshen",
-  "rules.faqSectionLabel": "Pyetje të shpeshta",
+  "rules.comboTripleBeats": "E mund një treshe më të ulët",
+  "rules.comboStraightDesc": "5 ose më shumë letra radhazi, edhe A-2-3-4-5",
+  "rules.comboStraightBeats": "E mund një shkallë më të ulët me po aq letra",
+  "rules.comboBombDesc": "4 letra të së njëjtës vlerë",
+  "rules.comboBombBeats": "I mund të gjitha, përveç një katërsheje më të lartë ose një shkalle mbretërore",
+  "rules.comboRoyalDesc": "Shkallë me të njëjtën ngjyrë",
+  "rules.comboRoyalBeats": "I mund të gjitha, edhe katërshen",
 
   "rules.keyboardTitle": "Tastiera",
   "rules.keyboardBody": "Majtas dhe Djathtas kalojnë nga një letër te tjetra. Hapësira zgjedh një letër ose e kthen poshtë. Enter luan letrat e zgjedhura, P kalon radhën kur je te një letër dhe Esc i kthen poshtë të gjitha letrat. Shift me Majtas ose Djathtas e zhvendos letrën në dorë.",
@@ -808,6 +814,8 @@ export const sq: Record<keyof typeof en, string> = {
   "tutorial.playCombination": "Luaj kombinimin",
   "tutorial.giveback": "Kthe letrën",
 
+  "tutorial.pass": "Kalo",
+  "tutorial.right": "Saktë!",
 
   "tutorial.beat.open.title": "Fiton kush mbetet pa letra",
   "tutorial.beat.open.instruction": "Raundi i parë në një tavolinë të re hapet me 3♠: luaje.",
@@ -815,6 +823,10 @@ export const sq: Record<keyof typeof en, string> = {
   "tutorial.beat.respond.title": "Përgjigja",
   "tutorial.beat.respond.instruction": "Dea luan një 6: munde me 10-n brenda kohës.",
   "tutorial.beat.respond.opponentLabel": "Dea luajti: 6♠",
+
+  "tutorial.beat.pass.title": "Të kalosh",
+  "tutorial.beat.pass.instruction": "Një 2 mundet rrallë: mbaji letrat e forta dhe kalo.",
+  "tutorial.beat.pass.opponentLabel": "Dea luajti: 2♠",
 
   "tutorial.beat.pair.title": "Dyshet",
   "tutorial.beat.pair.instruction": "Dea hap me një dyshe me 8: munde me dy Q-të.",
@@ -826,7 +838,6 @@ export const sq: Record<keyof typeof en, string> = {
   "tutorial.beat.straight.title": "Shkallët",
   "tutorial.beat.straight.instruction": "Tani një shkallë, 5 letra radhazi: nga 5 te 9, pa zemra.",
 
-
   "tutorial.beat.royal.title": "Katërshja dhe shkalla mbretërore",
   "tutorial.beat.royal.instruction": "Katërshe me asa! E mund shkalla mbretërore: zemrat.",
   "tutorial.beat.royal.opponentLabel": "Dea luajti: katërshe me asa",
@@ -836,12 +847,6 @@ export const sq: Record<keyof typeof en, string> = {
   "tutorial.beat.exchange.instruction": "Dea të jep letrën më të lartë. Ktheji një nga 3 te 10.",
   "tutorial.beat.exchange.success": "U krye! Tani i di të gjitha: luaj një ndeshje të vërtetë.",
   "tutorial.beat.exchange.cta": "Luaj një ndeshje të vërtetë",
-  "tutorial.pass": "Kalo",
-  "tutorial.right": "Saktë!",
-  "tutorial.beat.pass.title": "Të kalosh",
-  "tutorial.beat.pass.instruction": "Një 2 mundet rrallë: mbaji letrat e forta dhe kalo.",
-  "tutorial.beat.pass.opponentLabel": "Dea luajti: 2♠",
-
 
   // ------------------------------------------------------------ onlineLobby.*
   "onlineLobby.title": "Luaj me miq",

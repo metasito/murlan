@@ -5,11 +5,9 @@ import {
 import Animated, {
   Easing, useAnimatedStyle, withTiming,
 } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOwnedValue } from '@/lib/motion';
-import { a11yHidden } from '@/lib/a11y';
-import { Colors, Enamel, Motion, Radius, Spacing, withAlpha } from '@/lib/theme';
+import { Colors, Motion, Spacing } from '@/lib/theme';
 import { comesFromARoom } from '@/components/HomeBackdrop';
 import { keyboardBehavior } from '@/lib/device/keyboard';
 import { clipOverflow } from '@/lib/platform';
@@ -20,6 +18,7 @@ import { useDeviceOffline } from '@/components/OfflineBanner';
 import { OnSlab, Panel } from '@/components/Panel';
 import type { HomeMode } from '@/components/homeMenuModel';
 import { RoomBackdrop } from '@/components/RoomBackdrop';
+import { SlabFade } from '@/components/ScrollPanel';
 import { NEUTRAL_ROOM, RoomModeProvider } from '@/components/roomMode';
 import { useTextRoom } from '@/components/textRoom';
 import { useMoreBelow } from '@/components/useMoreBelow';
@@ -28,8 +27,6 @@ const MORE_BELOW_H = 24;
 const PILL_LINE_H = 44;
 /** A page this tall lying down holds more than a phone's: what is on its slab no longer hangs from the title row. */
 const ROOMY = 400;
-/** Gone before the slab's edge, so nothing is cut by it. */
-const MORE_BELOW_STOPS = [0, 0.85] as const;
 
 /** The few steps into the room a screen is opened with: the room comes nearer, and what stands in it comes up to meet the player. */
 function useWalkIn() {
@@ -77,7 +74,7 @@ interface MenuLayoutProps extends MenuFrameProps {
 /** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
 export function MenuFrame({ children, header, aside: thing, asideRead = false, open = false, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, scrollRef, scrollTestID }: MenuFrameProps) {
   const insets = useSafeAreaInsets();
-  const { hasMore, scroller } = useMoreBelow(MORE_BELOW_H);
+  const { hasMore, hasPast, scroller } = useMoreBelow(MORE_BELOW_H);
   const page = usePage(asideRead ? "read" : "thing");
   const { lying } = page;
   const aside = thing?.(page);
@@ -113,7 +110,7 @@ export function MenuFrame({ children, header, aside: thing, asideRead = false, o
   // appear once you already scroll, which is the thing being decided against.
   const goesOn = scrollable && hasMore && (
     onSlab && !tall ? (
-      <LinearGradient testID="menu-more-below" pointerEvents="none" colors={[withAlpha(Enamel.ground, 0), Enamel.ground]} locations={MORE_BELOW_STOPS} style={[styles.moreBelow, styles.moreWithin]} {...a11yHidden()} />
+      <SlabFade edge="foot" testID="menu-more-below" />
     ) : (
       <BackdropFade testID="menu-more-below" style={styles.moreBelow} />
     )
@@ -128,6 +125,7 @@ export function MenuFrame({ children, header, aside: thing, asideRead = false, o
             {head ? <View style={styles.head}>{head}</View> : null}
             {scrolling}
           </OnSlab.Provider>
+          {!tall && hasPast && <SlabFade edge="head" />}
           {!tall && goesOn}
         </Panel>
       </View>
@@ -224,5 +222,4 @@ const styles = StyleSheet.create({
   within:   { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   onSlab:   { padding: Spacing.md },
   moreBelow: { position: 'absolute', left: 0, right: 0, bottom: 0, height: MORE_BELOW_H },
-  moreWithin: { borderBottomLeftRadius: Radius.lg, borderBottomRightRadius: Radius.lg },
 });
