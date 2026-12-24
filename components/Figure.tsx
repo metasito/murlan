@@ -1,9 +1,10 @@
 import React, { type ReactNode } from "react";
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { figureOf, type Hat } from "@/components/figureModel";
 import { a11yHidden } from "@/lib/a11y";
-import { TableLook } from "@/lib/theme";
+import { Colors, IconSize, Menu, TableLook } from "@/lib/theme";
 
 const BUST: Record<Hat, () => number> = {
   crown: () => require("../assets/images/table/bust_right.webp") as number,
@@ -74,6 +75,18 @@ export function Figure({
   );
 }
 
+const EMPTY_GLYPH_LARGE_FROM = 60;
+
+/** A medal nobody stands out of yet, in `Figure`'s box. */
+export function EmptyMedal({ size }: { size: number }) {
+  return (
+    <View style={[styles.empty, { width: size, height: size, borderRadius: size / 2 }]} {...a11yHidden()}>
+      <Ionicons name="person-add-outline" size={size < EMPTY_GLYPH_LARGE_FROM ? IconSize.m : IconSize.l} color={Colors.textMuted} {...a11yHidden()} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  empty: { alignItems: "center", justifyContent: "center", backgroundColor: Menu.well, borderWidth: 2, borderColor: Menu.wellEdge },
   bust: { position: "absolute", pointerEvents: "none" },
 });

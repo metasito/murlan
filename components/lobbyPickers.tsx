@@ -2,7 +2,7 @@ import React from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ChoiceChips } from "@/components/ChoiceChips";
 import { Colors, IconSize, type IconStep } from "@/lib/theme";
-import { useTranslation } from "@/lib/i18n";
+import { useTranslation, type TFn } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
 import { modeLabel } from "@/lib/modeLabel";
 import { MATCH_LENGTH_TITLE } from "@/lib/matchLengthLabel";
@@ -98,6 +98,11 @@ export function ModePicker({
   );
 }
 
+/** What a match of that length is played to. */
+export function matchLengthDetail(length: MatchLength, seats: number, t: TFn): string {
+  return length === "single" ? t("lobby.formatSingleSub") : t("lobby.formatMatchSub", { target: firstTargetFor(seats, length) });
+}
+
 export function MatchLengthPicker({
   value,
   onChange,
@@ -109,7 +114,7 @@ export function MatchLengthPicker({
   onChange: (length: MatchLength) => void;
   seats: number;
   twoColumns?: boolean;
-  /** Equal shares of one row, where the row is wide enough for the longest title. */
+  /** Equal shares of one row, titles alone: `matchLengthDetail` of the one chosen is then the caller's to show. */
   oneRow?: boolean;
 }) {
   const { t } = useTranslation();
@@ -117,20 +122,17 @@ export function MatchLengthPicker({
     <ChoiceChips
       choices={MATCH_LENGTHS.map((length) => {
         const title = t(MATCH_LENGTH_TITLE[length]);
-        const detail =
-          length === "single"
-            ? t("lobby.formatSingleSub")
-            : t("lobby.formatMatchSub", { target: firstTargetFor(seats, length) });
+        const detail = matchLengthDetail(length, seats, t);
         return {
           value: length,
           label: title,
-          detail,
+          detail: oneRow ? undefined : detail,
           a11yLabel: t("lobby.formatA11yLabel", { format: title, detail }),
         };
       })}
       value={value}
       onChange={onChange}
-      weight="title"
+      weight={oneRow ? "label" : "title"}
       twoColumns={twoColumns}
       // Sized to their words, wrapping: three equal shares cut "Partita" on the smallest phone.
       fill={oneRow}

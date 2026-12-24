@@ -15,7 +15,8 @@ const BAR_W = 3;
 const BAR_RADIUS = 1;
 const LIT: Record<BotDifficulty, number> = { easy: 1, medium: 2, hard: 3 };
 
-function Marks({ difficulty, active }: { difficulty: BotDifficulty; active: boolean }) {
+/** How strong a bot is, as bars lit out of three. */
+export function DifficultyMarks({ difficulty, active }: { difficulty: BotDifficulty; /** Drawn on the chosen fill. */ active: boolean }) {
   return (
     <View style={styles.marks} {...a11yHidden()}>
       {BAR_HEIGHTS.map((height, i) => (
@@ -53,7 +54,7 @@ export function DifficultyLadder({
           value: p.id,
           label,
           a11yLabel: t("lobby.difficultyA11yLabel", { name: a11yName, difficulty: label }),
-          icon: (active: boolean) => <Marks difficulty={p.difficulty} active={active} />,
+          icon: (active: boolean) => <DifficultyMarks difficulty={p.difficulty} active={active} />,
         };
       })}
       value={getBotPersonality(personality).id}

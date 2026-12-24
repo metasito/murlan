@@ -14,13 +14,14 @@ import { SectionLabel } from "@/components/SectionLabel";
 import { guardsRoomBack } from "@/context/onlineRouting";
 import { useSeatBackGuard } from "@/context/useSeatBackGuard";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
-import { useIsLandscape, useOrientedWindow } from "@/lib/device/orientation";
+import { useIsLandscape } from "@/lib/device/orientation";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Avatar } from "@/components/Avatar";
-import { MatchLengthPicker, ModeIcon } from "@/components/lobbyPickers";
+import { SettingLabel } from "@/components/SettingLabel";
+import { matchLengthDetail, MatchLengthPicker, ModeIcon } from "@/components/lobbyPickers";
 import { modeLabel } from "@/lib/modeLabel";
 import * as Clipboard from "expo-clipboard";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -33,8 +34,7 @@ import {
 import { useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
 import { useInvites, usePresence } from "@/context/SocketContext";
-import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, IconSize, Spacing, Radius, FontSize, Gradient, Highlight, Motion, TOUCH_TARGET_MIN, TopEdgeLight, Tracking, Type } from '@/lib/theme';
+import { Colors, Font, IconSize, Spacing, Radius, FontSize, Highlight, Menu, Motion, PANEL_REACH, TOUCH_TARGET_MIN, Tracking, Type } from '@/lib/theme';
 import { MenuCard } from "@/components/MenuCard";
 import { ListDivider } from "@/components/HistoryRow";
 import { DEFAULT_MATCH_LENGTH, modeFits } from "@/lib/game/gameEngine";
@@ -43,7 +43,9 @@ import { isContestedTable } from "@/lib/game/contestedTable";
 import { DEFAULT_BOT_PERSONALITY, botBlurbKey } from "@/lib/game/botPersonalities";
 import type { BotPersonalityId } from "@/lib/game/botPersonalities";
 import { DifficultyLadder } from "@/components/DifficultyLadder";
-import { MENU_WIDE_MAX_W, MenuLayout } from "@/components/MenuLayout";
+import { MenuLayout } from "@/components/MenuLayout";
+import type { HomeMode } from "@/components/homeMenuModel";
+import { Panel } from "@/components/Panel";
 import { BackdropFade } from "@/components/BackdropFade";
 import { useMoreBelow } from "@/components/useMoreBelow";
 import { MenuButton } from "@/components/MenuButton";
@@ -69,9 +71,8 @@ const COPIED_FOR_MS = 1200;
  */
 export const BOTS_OFFERED_AFTER_MS = 30_000;
 
-const LANDSCAPE_LEFT_W = 240;
+const LANDSCAPE_LEFT_MIN_W = 240;
 const SCROLL_FADE_H = Spacing.lg;
-const LANDSCAPE_LEFT_ROOMY_W = 320;
 
 /** One second, as the countdown's step and as its ms-to-seconds divisor. */
 const COUNTDOWN_TICK_MS = 1_000;
@@ -200,7 +201,7 @@ function MatchLengthControls({
   const { t } = useTranslation();
   return (
     <View style={formatStyles.section}>
-      <SectionLabel>{t("room.formatLabel")}</SectionLabel>
+      <SettingLabel note={oneRow ? matchLengthDetail(value, seats, t) : undefined}>{t("room.formatLabel")}</SettingLabel>
       <MatchLengthPicker value={value} onChange={onChange} seats={seats} twoColumns={!oneRow} oneRow={oneRow} />
     </View>
   );
@@ -319,7 +320,7 @@ function FadingColumn({ style, contentStyle, fadeTestID = "room-more-below", chi
   const { hasMore, scroller } = useMoreBelow(SCROLL_FADE_H);
   return (
     <View style={style}>
-      <ScrollView contentContainerStyle={contentStyle} showsVerticalScrollIndicator={false} {...scroller}>
+      <ScrollView style={styles.columnScroller} contentContainerStyle={[contentStyle, styles.columnContent]} showsVerticalScrollIndicator={false} {...scroller}>
         {children}
       </ScrollView>
       {hasMore && <BackdropFade testID={fadeTestID} style={styles.scrollFade} />}
@@ -350,7 +351,6 @@ export default function RoomScreen() {
 
   const insets = useSafeAreaInsets();
   const isLandscape = useIsLandscape();
-  const roomy = useOrientedWindow().width > MENU_WIDE_MAX_W;
   // Read `finished` between the rounds of a running match too, so only a waiting room is a lobby.
   const underway = room !== null && room.status !== "waiting";
 
@@ -398,13 +398,15 @@ export default function RoomScreen() {
   const showBotFillControls = hostIsWaiting && botsOffered;
   const dealsItself = room.autoStart === true;
   const showMatchmakingToggle = hostIsWaiting && !dealsItself;
-  const mode = modeLabel(room.gameMode, t);
+  const modeName = modeLabel(room.gameMode, t);
+  // A table the matchmaker made belongs to online play; one a player opened, to friends.
+  const mode: HomeMode = dealsItself ? "online" : "friends";
   // The server judges the people seated; only this host's choice of bots has not reached it yet.
   const formatText = !room.rankedFor
-    ? mode
+    ? modeName
     : seatsAtStart === room.players.length && room.rankedFor.includes(user?.id ?? "")
-      ? t("room.rankedFormat", { mode })
-      : t("room.unrankedFormat", { mode });
+      ? t("room.rankedFormat", { mode: modeName })
+      : t("room.unrankedFormat", { mode: modeName });
 
   // The button's face is the only feedback there is: nothing else on the
   // screen changes when the code reaches the clipboard, and the haptic below
@@ -523,17 +525,8 @@ export default function RoomScreen() {
   // both: the two branches differ in where these sit and how tightly they are
   // packed, never in what they are.
   const codeCard = (
-    <Animated.View
-      entering={entering}
-      style={[styles.codeSection, isLandscape && styles.codeSectionCompact]}
-    >
-      <LinearGradient
-        colors={Gradient.menuCard}
-        start={{ x: 0.2, y: 0 }}
-        end={{ x: 0.8, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <View pointerEvents="none" style={styles.codeLight} />
+    <Animated.View entering={entering}>
+    <Panel style={[styles.codeSection, isLandscape && styles.codeSectionCompact]}>
       <Text style={styles.codeLabel}>{t("room.codeLabel")}</Text>
       <Text style={isLandscape ? styles.codeTextCompact : styles.codeText}>{room.code}</Text>
       <View style={[styles.codeActions, isLandscape && styles.codeActionsCompact]}>
@@ -560,6 +553,7 @@ export default function RoomScreen() {
         </Pressable>
       </View>
       <RoomKindNote visibility={room.visibility} />
+    </Panel>
     </Animated.View>
   );
 
@@ -574,41 +568,41 @@ export default function RoomScreen() {
     </View>
   );
 
-  // Carded only in portrait: in landscape a card's padding is height that pushes the
-  // invite panel below the fold.
-  const seats = (
-    <RoomSeatList
-      maxSeats={maxSeats}
-      gameMode={room.gameMode}
-      players={room.players}
-      hostUserId={room.hostUserId}
-      myUserId={user?.id}
-      seatHolds={room.seatHolds}
-      isLandscape={isLandscape}
-    />
-  );
-  const seatList = isLandscape ? seats : (
-    <MenuCard padding="sm" style={styles.panel}>{seats}</MenuCard>
+  const seatList = (
+    <View style={styles.seats}>
+      <SectionLabel style={styles.seatsLabel}>
+        {t("room.playersCount", { current: room.players.length, max: maxSeats })}
+      </SectionLabel>
+      <RoomSeatList
+        maxSeats={maxSeats}
+        gameMode={room.gameMode}
+        players={room.players}
+        hostUserId={room.hostUserId}
+        myUserId={user?.id}
+        seatHolds={room.seatHolds}
+      />
+    </View>
   );
 
   if (isLandscape) {
     return (
-      <MenuLayout scrollable={false} centered={false} maxWidth={MENU_WIDE_MAX_W} style={{ paddingBottom: 0 }}>
+      <MenuLayout scrollable={false} centered={false} style={{ paddingBottom: 0 }} room={mode}>
         <ScreenHeader
+          object={mode}
           title={t("room.title")}
           onBack={handleLeave}
           backLabel={t("room.leaveA11yLabel")}
+          right={connectionStatus}
         />
 
         <View testID="room-body" style={styles.landscapeBody}>
           {/* LEFT: code card, mode pill, start button */}
-          <View style={[styles.landscapeLeft, roomy && styles.landscapeLeftRoomy]}>
+          <View style={styles.landscapeLeft}>
             {/* Scrolls rather than overflows: at phone-landscape heights the
                 code card, mode pill, matchmaking and bot controls together
                 exceed the column, and without this they ran underneath the
                 start button instead of being reachable. */}
             <FadingColumn style={styles.landscapeLeftScroll} contentStyle={styles.landscapeLeftScrollContent}>
-              {connectionStatus}
               {codeCard}
 
               {modePill}
@@ -622,20 +616,13 @@ export default function RoomScreen() {
             </View>
           </View>
 
-          <View style={styles.landscapeDivider} />
-
           {/* RIGHT: who is here, how long the match runs, whom to ask */}
           <FadingColumn
             style={styles.landscapeRight}
             contentStyle={[styles.landscapeRightContent, { paddingBottom: Math.max(insets.bottom, Spacing.sm) }]}
             fadeTestID="room-seats-more-below"
           >
-            <View style={{ gap: Spacing.xs }}>
-              <SectionLabel style={{ marginBottom: Spacing.xxs }}>
-                {t("room.playersCount", { current: room.players.length, max: maxSeats })}
-              </SectionLabel>
-              {seatList}
-            </View>
+            {seatList}
 
             {formatControls}
 
@@ -655,8 +642,9 @@ export default function RoomScreen() {
   }
 
   return (
-    <MenuLayout scrollable={false} centered={false} style={{ paddingBottom: 0 }}>
+    <MenuLayout scrollable={false} centered={false} style={{ paddingBottom: 0 }} room={mode}>
       <ScreenHeader
+        object={mode}
         title={t("room.title")}
         onBack={handleLeave}
         backLabel={t("room.leaveA11yLabel")}
@@ -668,16 +656,11 @@ export default function RoomScreen() {
 
         {modePill}
 
+        {seatList}
+
         {formatControls}
         {matchmakingControls}
         {botFillControls}
-
-        <View style={{ gap: Spacing.slim }}>
-          <SectionLabel style={{ marginBottom: Spacing.xxs }}>
-            {t("room.playersCount", { current: room.players.length, max: maxSeats })}
-          </SectionLabel>
-          {seatList}
-        </View>
 
         {showInvitePanel && (
           <InviteFriendsPanel
@@ -715,8 +698,8 @@ const inviteStyles = StyleSheet.create({
   list: {
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.bgCard,
+    borderColor: Menu.wellEdge,
+    backgroundColor: Menu.well,
   },
   emptyContainer: {
     flexDirection: "row",
@@ -726,8 +709,8 @@ const inviteStyles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.bgCard,
+    borderColor: Menu.wellEdge,
+    backgroundColor: Menu.well,
   },
   emptyText: { ...Type.body, color: Colors.textMuted, flexShrink: 1 },
   row: {
@@ -751,42 +734,21 @@ const inviteStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   panel: { marginBottom: 0 },
   botsComingHint: { ...Type.caption, textAlign: "center", paddingHorizontal: Spacing.cosy },
-  landscapeBody: {
-    flex: 1,
-    flexDirection: "row",
-    paddingTop: Spacing.sm,
-    gap: 0,
-  },
-  landscapeLeft: {
-    width: LANDSCAPE_LEFT_W,
-    flexDirection: "column",
-    paddingLeft: Spacing.cosy,
-    paddingRight: Spacing.cosy,
-  },
-  landscapeLeftRoomy: { width: LANDSCAPE_LEFT_ROOMY_W },
+  landscapeBody: { flex: 1, flexDirection: "row", gap: Spacing.lg },
+  landscapeLeft: { width: "36%", minWidth: LANDSCAPE_LEFT_MIN_W },
   landscapeLeftScroll: { flex: 1 },
   landscapeLeftScrollContent: { gap: Spacing.sm },
-  landscapeDivider: {
-    width: 1,
-    backgroundColor: Colors.border,
-    marginRight: Spacing.cosy,
-  },
   landscapeRight: { flex: 1 },
-  landscapeRightContent: { gap: Spacing.sm, paddingRight: Spacing.sm, paddingTop: Spacing.xs },
+  landscapeRightContent: { gap: Spacing.md },
+  seats: { gap: Spacing.slim },
+  seatsLabel: { textAlign: "center" },
   landscapeFooter: {
     gap: Spacing.slim,
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
   },
 
   codeSection: {
-    backgroundColor: Colors.panel,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.edge,
-    overflow: "hidden",
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.roomy,
     alignItems: "center",
@@ -797,18 +759,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     gap: Spacing.xs,
   },
-  codeLight: { ...TopEdgeLight },
   codeLabel: { ...Type.sectionLabel, color: Colors.textSecondary },
   codeText: {
     fontFamily: Font.title,
     fontSize: FontSize.hero,
-    color: Colors.accentText,
-    letterSpacing: Tracking.codeLarge,
+    color: Colors.text,
+    letterSpacing: Tracking.code,
   },
   codeTextCompact: {
     fontFamily: Font.title,
     fontSize: FontSize.xl,
-    color: Colors.accentText,
+    color: Colors.text,
     letterSpacing: Tracking.code,
   },
   codeActions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: Spacing.sm, marginTop: Spacing.xxs },
@@ -832,19 +793,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     alignSelf: "flex-start",
     gap: Spacing.slim,
-    backgroundColor: Colors.bgCard,
+    backgroundColor: Menu.well,
     borderRadius: Radius.full,
     paddingHorizontal: Spacing.cosy,
     paddingVertical: Spacing.xs,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Menu.wellEdge,
   },
   modePillText: { ...Type.caption, color: Colors.textSecondary, flexShrink: 1 },
 
+  columnScroller: { marginHorizontal: -PANEL_REACH },
+  columnContent: { paddingHorizontal: PANEL_REACH },
   portraitBody: { flex: 1 },
-  portraitScroll: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.md, paddingBottom: Spacing.lg, gap: Spacing.cosy },
+  portraitScroll: { paddingTop: Spacing.md, paddingBottom: Spacing.lg, gap: Spacing.cosy },
   scrollFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: SCROLL_FADE_H },
-  footer: { paddingHorizontal: Spacing.roomy, paddingTop: Spacing.sm, paddingBottom: Spacing.xs, gap: Spacing.xs },
+  footer: { paddingTop: Spacing.sm, paddingBottom: Spacing.xs, gap: Spacing.xs },
   waiting: {
     flexDirection: "row",
     alignItems: "center",

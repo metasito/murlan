@@ -11,23 +11,25 @@ import { useOrientedWindow } from "@/lib/device/orientation";
 import Animated from "react-native-reanimated";
 import { useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
-import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, FontSize, Gradient, IconOversized, IconSize, Motion, Radius, Shadow, Spacing, TopEdgeLight, Type } from '@/lib/theme';
+import { Colors, Font, FontSize, Motion, pressDim, Radius, Spacing, TeamColor, Type } from '@/lib/theme';
+import { Panel } from "@/components/Panel";
+import { ModeObject } from "@/components/ModeObject";
+import { ModeIcon } from "@/components/lobbyPickers";
+import { EmptyMedal, Figure, FIGURE_OVER_MEDAL } from "@/components/Figure";
+import { useAuth } from "@/context/AuthContext";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { MENU_WIDE_MAX_W, MenuLayout, CONTENT_H_PAD } from "@/components/MenuLayout";
+import { CONTENT_H_PAD, MENU_MAX_W, MenuLayout, WIDE_MARGIN } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import type { GameMode } from "@/lib/game/gameEngine";
+import { teamForSeat, type GameMode } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient } from "@/lib/motion";
 
 interface ModeOption {
   maxPlayers: number;
   gameMode: GameMode;
-  icon: keyof typeof Ionicons.glyphMap;
   label: string;
   desc: string;
   playerLabel: string;
@@ -41,7 +43,6 @@ function buildModes(t: ReturnType<typeof useTranslation>["t"]): ModeOption[] {
     {
       maxPlayers: 2,
       gameMode: "free_for_all",
-      icon: "person-outline",
       label: t("quickmatch.mode2Label"),
       desc: t("quickmatch.mode1v1Desc"),
       playerLabel: "2",
@@ -49,7 +50,6 @@ function buildModes(t: ReturnType<typeof useTranslation>["t"]): ModeOption[] {
     {
       maxPlayers: 3,
       gameMode: "free_for_all",
-      icon: "people-outline",
       label: t("quickmatch.modeTrioLabel"),
       desc: t("quickmatch.modeTrioDesc"),
       playerLabel: "3",
@@ -57,7 +57,6 @@ function buildModes(t: ReturnType<typeof useTranslation>["t"]): ModeOption[] {
     {
       maxPlayers: 4,
       gameMode: "free_for_all",
-      icon: "people-circle-outline",
       label: t("quickmatch.mode4FreeLabel"),
       desc: t("quickmatch.mode4FreeDesc"),
       playerLabel: "4",
@@ -65,12 +64,32 @@ function buildModes(t: ReturnType<typeof useTranslation>["t"]): ModeOption[] {
     {
       maxPlayers: 4,
       gameMode: "teams",
-      icon: "shield-outline",
       label: t("quickmatch.mode2v2Label"),
       desc: t("quickmatch.mode2v2Desc"),
       playerLabel: "4",
     },
   ];
+}
+
+/** Who a way to play seats: the player first, then a medal for everyone the match is looking for. */
+function Seats({ mode, me, width }: { mode: ModeOption; me: string; width: number }) {
+  const four = mode.maxPlayers === FOUR_ROUND.length;
+  const abreast = four ? 2 : mode.maxPlayers;
+  const medal = Math.min(MEDAL_MAX[mode.maxPlayers], (width - SEATS_GAP * (abreast - 1)) / abreast);
+  return (
+    <View style={[styles.seats, { paddingTop: medal * FIGURE_OVER_MEDAL, maxWidth: four ? 2 * medal + SEATS_GAP + 1 : undefined }]} {...a11yHidden()}>
+      {(four ? FOUR_ROUND : [0, 1, 2].slice(0, mode.maxPlayers)).map((seat) => {
+        const team = teamForSeat(seat, mode.maxPlayers, mode.gameMode);
+        const ring = team && <View style={[styles.teamRing, { borderColor: TeamColor[team] }]} />;
+        return (
+          <View key={seat}>
+            {seat === 0 ? <Figure name={me} size={medal} /> : <EmptyMedal size={medal} />}
+            {ring}
+          </View>
+        );
+      })}
+    </View>
+  );
 }
 
 const PULSE = thereAndBack({ transform: [{ scale: 1 }] }, { transform: [{ scale: 1.15 }] });
@@ -83,6 +102,7 @@ export default function QuickmatchScreen() {
   const { quickmatch, leaveRoom } = useOnlineRoom();
   const error = useServerError("lobby");
   const navigation = useNavigation();
+  const me = useAuth().user?.username ?? "";
 
   const [phase, setPhase] = useState<"selecting" | "searching">("selecting");
   const [selectedMode, setSelectedMode] = useState<ModeOption | null>(null);
@@ -148,28 +168,25 @@ export default function QuickmatchScreen() {
   const dots = ".".repeat(dotCount) + "\u00A0".repeat(3 - dotCount);
 
   if (phase === "selecting") {
-    const hPad = insets.left + insets.right + 2 * CONTENT_H_PAD;
+    const hPad = isLandscape ? 2 * WIDE_MARGIN : insets.left + insets.right + 2 * CONTENT_H_PAD;
     const availW = W - hPad;
-    const cardW = Math.floor((Math.min(availW, GRID_MAX_W) - Spacing.cosy) / 2);
+    const columns = isLandscape ? MODES.length : 2;
+    const cardW = Math.floor((Math.min(availW, isLandscape ? MENU_MAX_W : GRID_MAX_W) - Spacing.cosy * (columns - 1)) / columns);
 
     return (
-      <MenuLayout scrollable={true} centered={false} maxWidth={isLandscape ? MENU_WIDE_MAX_W : undefined}>
-        <ScreenHeader title={t("quickmatch.title")} onBack={handleCancelHome} />
+      <MenuLayout scrollable={true} centered={false}>
+        <ScreenHeader object="online" title={t("quickmatch.title")} onBack={handleCancelHome} />
 
-        <View style={styles.selectBody}>
+        <View style={[styles.selectBody, isLandscape && styles.selectBodyLandscape]}>
           <Text style={styles.lead}>
             {t("quickmatch.subtitle", { mode2v2: t("quickmatch.mode2v2Label") })}
           </Text>
 
           <View testID="quickmatch-modes" style={[styles.modeCardsRow, isLandscape && styles.modeCardsRowLandscape]}>
             {MODES.map((mode) => (
+              <Panel key={`${mode.maxPlayers}-${mode.gameMode}`} style={isLandscape ? styles.modePanel : { width: cardW }}>
               <Pressable
-                key={`${mode.maxPlayers}-${mode.gameMode}`}
-                style={({ pressed }) => [
-                  styles.modeCard,
-                  isLandscape ? styles.modeCardLandscape : { width: cardW },
-                  pressed && styles.modeCardPressed,
-                ]}
+                style={pressDim(styles.modeCard, isLandscape && styles.modeCardLandscape)}
                 onPress={() => handleSelectMode(mode)}
                 accessibilityLabel={t("quickmatch.modeCardA11yLabel", {
                   mode: mode.label,
@@ -178,24 +195,11 @@ export default function QuickmatchScreen() {
                 })}
                 {...a11yState({ role: "button" })}
               >
-                <LinearGradient
-                  colors={Gradient.menuCard}
-                  start={{ x: 0.2, y: 0 }}
-                  end={{ x: 0.8, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View pointerEvents="none" style={styles.modeCardLight} />
-                <View style={styles.modeIconRow} {...a11yHidden()}>
-                  <View style={[styles.modeIconBg, isLandscape && styles.modeIconBgSmall]}>
-                    <Ionicons name={mode.icon} size={isLandscape ? IconSize.m : IconSize.l} color={Colors.accentText} {...a11yHidden()} />
-                  </View>
-                  <View style={styles.playerBadge}>
-                    <Text style={styles.playerBadgeText}>{mode.playerLabel}</Text>
-                  </View>
-                </View>
+                <Seats mode={mode} me={me} width={cardW - 2 * CARD_PAD} />
                 <Text style={[styles.modeLabel, isLandscape && styles.modeLabelSmall]} {...a11yHidden()}>{mode.label}</Text>
                 <Text style={styles.modeDesc} {...a11yHidden()}>{mode.desc}</Text>
               </Pressable>
+              </Panel>
             ))}
           </View>
         </View>
@@ -207,18 +211,14 @@ export default function QuickmatchScreen() {
     <MenuLayout scrollable={false} centered={true}>
       <View style={[styles.searchContent, isLandscape && styles.searchContentLandscape]}>
         <Animated.View style={[styles.globeWrapper, pulseAnim]}>
-          <View style={[styles.globeHalo, isLandscape && styles.globeHaloSmall]}>
-            <View style={[styles.globeCircle, isLandscape && styles.globeCircleSmall]}>
-              <Ionicons name="earth-outline" size={isLandscape ? IconOversized.globeSmall : IconOversized.globe} color={Colors.accentText} {...a11yHidden()} />
-            </View>
-          </View>
+          <ModeObject mode="online" size={isLandscape ? GLOBE_SMALL : GLOBE} />
         </Animated.View>
 
         <MenuCard style={styles.searchCard}>
           <View style={styles.searchCardBody}>
             {selectedMode && (
               <View style={styles.selectedModeTag}>
-                <Ionicons name={selectedMode.icon} size={IconSize.s} color={Colors.accentText} {...a11yHidden()} />
+                <ModeIcon mode={selectedMode.gameMode} size="s" color={Colors.text} />
                 <Text style={styles.selectedModeText}>{selectedMode.label}</Text>
               </View>
             )}
@@ -255,22 +255,24 @@ export default function QuickmatchScreen() {
 
 /** Two columns read as a grid up to here; wider, the cards would stretch into banners. */
 const GRID_MAX_W = 460;
-const MODE_DISC = 52;
-const MODE_DISC_SMALL = 38;
-const BADGE_SIZE = 22;
-const BADGE_OFFSET = -Spacing.xs;
-const GLOBE = 112;
-const GLOBE_SMALL = 72;
-const GLOBE_HALO = 18;
+/** The seats of a table of four two by two, so that partners stand across from each other. */
+const FOUR_ROUND = [0, 1, 3, 2];
+const MEDAL_MAX: Record<number, number> = { 2: 54, 3: 42, 4: 32 };
+const SEATS_GAP = 14;
+const SEATS_H = 92;
+const GLOBE = 150;
+const GLOBE_SMALL = 130;
+const CARD_PAD = Spacing.snug;
 const SEARCH_CARD_MAX_W = 340;
 const LANDSCAPE_GAP = 28;
 const DESC_LINE_H = 16;
 
 const styles = StyleSheet.create({
   selectBody: {
-    gap: Spacing.md,
+    gap: Spacing.roomy,
     paddingVertical: Spacing.md,
   },
+  selectBodyLandscape: { flexGrow: 1, justifyContent: "center", gap: Spacing.md },
   lead: { ...Type.body, fontSize: FontSize.md, textAlign: "center" },
   modeCardsRow: {
     flexDirection: "row",
@@ -279,55 +281,17 @@ const styles = StyleSheet.create({
     gap: Spacing.cosy,
   },
   modeCardsRowLandscape: { flexWrap: "nowrap" },
+  modePanel: { flex: 1 },
   modeCard: {
-    backgroundColor: Colors.panel,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    overflow: "hidden",
+    flex: 1,
     paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: CARD_PAD,
     alignItems: "center",
     gap: Spacing.sm,
-    ...Shadow.dark,
   },
-  modeCardLandscape: { flex: 1, paddingVertical: Spacing.md, paddingHorizontal: Spacing.snug, gap: Spacing.xs },
-  modeCardPressed: { borderColor: Colors.edgeStrong },
-  modeCardLight: { ...TopEdgeLight },
-  modeIconRow: {
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: Spacing.xs,
-  },
-  modeIconBg: {
-    width: MODE_DISC,
-    height: MODE_DISC,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.fillStrong,
-    borderWidth: 1,
-    borderColor: Colors.edgeSoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modeIconBgSmall: { width: MODE_DISC_SMALL, height: MODE_DISC_SMALL },
-  playerBadge: {
-    position: "absolute",
-    top: BADGE_OFFSET,
-    right: BADGE_OFFSET * 2,
-    backgroundColor: Colors.mark,
-    borderRadius: Radius.full,
-    minWidth: BADGE_SIZE,
-    height: BADGE_SIZE,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.xs,
-  },
-  playerBadgeText: {
-    fontFamily: Font.title,
-    fontSize: FontSize.sm,
-    color: Colors.badgeInk,
-    fontVariant: ["tabular-nums"],
-  },
+  modeCardLandscape: { paddingVertical: Spacing.roomy },
+  seats: { flexDirection: "row", alignItems: "center", alignContent: "center", justifyContent: "center", flexWrap: "wrap", gap: SEATS_GAP, height: SEATS_H },
+  teamRing: { position: "absolute", top: -4, right: -4, bottom: -4, left: -4, borderRadius: Radius.full, borderWidth: 2 },
   modeLabel: { ...Type.heading, fontSize: FontSize.lg, textAlign: "center" },
   modeLabelSmall: { fontSize: FontSize.md },
   modeDesc: { ...Type.caption, textAlign: "center", lineHeight: DESC_LINE_H },
@@ -342,25 +306,6 @@ const styles = StyleSheet.create({
   },
   searchContentLandscape: { flexDirection: "row", gap: LANDSCAPE_GAP },
   globeWrapper: { alignItems: "center", justifyContent: "center" },
-  globeHalo: {
-    padding: GLOBE_HALO / 2,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Colors.edgeSoft,
-    backgroundColor: Colors.fill,
-  },
-  globeHaloSmall: { padding: Spacing.slim },
-  globeCircle: {
-    width: GLOBE,
-    height: GLOBE,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.panel,
-    borderWidth: 2,
-    borderColor: Colors.mark,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  globeCircleSmall: { width: GLOBE_SMALL, height: GLOBE_SMALL },
   searchCard: { width: "100%", maxWidth: SEARCH_CARD_MAX_W, marginBottom: 0 },
   searchCardBody: { alignItems: "center", gap: Spacing.sm, paddingVertical: Spacing.xs },
   selectedModeTag: {

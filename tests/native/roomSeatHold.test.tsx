@@ -27,7 +27,6 @@ function seatList(seatHolds: { seatIndex: number; username: string; expiresInMs:
       hostUserId={HOST.userId}
       myUserId={HOST.userId}
       seatHolds={seatHolds}
-      isLandscape={false}
     />
   );
 }

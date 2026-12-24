@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { IconButton } from "@/components/IconButton";
-import { MENU_WIDE_MAX_W } from "@/components/MenuLayout";
+import { MENU_MAX_W } from "@/components/MenuLayout";
 import { useOrientedWindow, windowZoom, zoomed } from "@/lib/device/orientation";
 import Animated, {
   useSharedValue,
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
   },
   banner: {
     width: "100%",
-    maxWidth: MENU_WIDE_MAX_W,
+    maxWidth: MENU_MAX_W,
     alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",

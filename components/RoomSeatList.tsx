@@ -1,20 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet } from "react-native";
-import Animated from "react-native-reanimated";
-import { Avatar } from "@/components/Avatar";
 import { PlayerMenu } from "@/components/PlayerMenu";
+import { SeatStage, type StageSeat } from "@/components/SeatStage";
 import { teamForSeat } from "@/lib/game/gameEngine";
 import { isBotSeatKey } from "@/lib/game/botSeat";
-import { Colors, Font, Spacing, Radius, FontSize, TeamColor, Type } from "@/lib/theme";
-import { ListDivider } from "@/components/HistoryRow";
 import { useTranslation } from "@/lib/i18n";
 import { uiFeedback } from "@/lib/device/feedback";
-import { useEntrance } from "@/lib/useEntrance";
-
-const TEAM_CHIP = 22;
-
-const SEAT_ROW_H = 48;
-const SEAT_ROW_H_COMPACT = 36;
 
 /**
  * A hold lapses *before* the timer that drops it fires, never on the same
@@ -37,7 +27,6 @@ export interface RoomSeatListProps {
   hostUserId: string | null;
   myUserId?: string;
   seatHolds?: SeatHoldView[];
-  isLandscape: boolean;
 }
 
 /**
@@ -55,7 +44,6 @@ export function RoomSeatList({
   hostUserId,
   myUserId,
   seatHolds,
-  isLandscape,
 }: RoomSeatListProps) {
   const { t } = useTranslation();
   // How far into this list's own lifetime the lapsed ones reach. The server
@@ -103,99 +91,31 @@ export function RoomSeatList({
     if (filled > 0 && seated.size >= maxSeats) uiFeedback("roomFull");
   }, [players, maxSeats]);
 
-  const rowHeight = isLandscape ? SEAT_ROW_H_COMPACT : SEAT_ROW_H;
-  const gap = isLandscape ? Spacing.sm : Spacing.cosy;
-
   return (
-    <View>
-      {Array.from({ length: maxSeats }, (_, seatIndex) => {
+    <SeatStage
+      seats={Array.from({ length: maxSeats }, (_, seatIndex): StageSeat => {
         const player = players.find((p) => p.seatIndex === seatIndex);
-        // The engine's own rule rather than a copy of it: a teams room of
-        // anything but four seats has no 2-v-2 to split into.
-        const team = teamForSeat(seatIndex, maxSeats, gameMode as "teams" | "free_for_all");
         const heldFor = player
           ? undefined
-          : (seatHolds ?? []).find(
-              (hold) => hold.seatIndex === seatIndex && hold.expiresInMs > lapsedMs
-            )?.username;
-        return (
-          <React.Fragment key={`${seatIndex}:${player?.userId ?? ""}`}>
-            {seatIndex > 0 && <ListDivider />}
-            <SeatRow seatIndex={seatIndex} style={[styles.seatRow, { height: rowHeight }]}>
-              <Avatar name={player?.username} size={isLandscape ? "sm" : "md"} bot={!!player && isBotSeatKey(player.userId)} />
-              {player ? (
-                <View style={[styles.slotInfo, { marginLeft: gap }]}>
-                  <Text style={styles.slotName} numberOfLines={1}>
-                    {player.username}
-                    {player.userId === myUserId ? t("room.youSuffix") : ""}
-                  </Text>
-                  {hostUserId === player.userId && (
-                    <Text style={[styles.hostBadge, isLandscape && styles.hostBadgeCompact]}>
-                      {t("room.hostBadge")}
-                    </Text>
-                  )}
-                </View>
-              ) : (
-                <Text
-                  style={[heldFor ? styles.slotHeld : styles.slotWaiting, { marginLeft: gap }]}
-                  numberOfLines={1}
-                >
-                  {heldFor ? t("room.seatHeldFor", { username: heldFor }) : t("room.waitingSeat")}
-                </Text>
-              )}
-              {team && (
-                <View style={[styles.teamChip, { borderColor: TeamColor[team] }]}>
-                  <Text style={[styles.teamBadge, { color: TeamColor[team] }]}>{team}</Text>
-                </View>
-              )}
-              {player && player.userId !== myUserId && !isBotSeatKey(player.userId) && (
-                <PlayerMenu player={{ id: player.userId, username: player.username }} />
-              )}
-            </SeatRow>
-          </React.Fragment>
-        );
+          : (seatHolds ?? []).find((hold) => hold.seatIndex === seatIndex && hold.expiresInMs > lapsedMs)?.username;
+        const seat = {
+          key: `${seatIndex}:${player?.userId ?? ""}`,
+          testID: `room-seat-${seatIndex}`,
+          // The engine's own rule rather than a copy of it: a teams room of
+          // anything but four seats has no 2-v-2 to split into.
+          team: teamForSeat(seatIndex, maxSeats, gameMode as "teams" | "free_for_all"),
+        };
+        if (!player) return { ...seat, words: heldFor ? t("room.seatHeldFor", { username: heldFor }) : t("room.waitingSeat"), lit: !!heldFor };
+        const hosts = hostUserId === player.userId;
+        const mine = player.userId === myUserId;
+        return {
+          ...seat,
+          player: player.username,
+          words: player.username + (mine && !hosts ? t("room.youSuffix") : ""),
+          note: hosts ? t("room.hostBadge") + (mine ? t("room.youSuffix") : "") : undefined,
+          foot: !mine && !isBotSeatKey(player.userId) && <PlayerMenu player={{ id: player.userId, username: player.username }} />,
+        };
       })}
-    </View>
+    />
   );
 }
-
-/** Keyed by its occupant, so a seat that changes hands enters again. */
-function SeatRow({
-  seatIndex,
-  style,
-  children,
-}: {
-  seatIndex: number;
-  style: React.ComponentProps<typeof View>["style"];
-  children: React.ReactNode;
-}) {
-  const entrance = useEntrance(seatIndex);
-  return (
-    <Animated.View testID={`room-seat-${seatIndex}`} style={[StyleSheet.flatten(style), entrance]}>
-      {children}
-    </Animated.View>
-  );
-}
-
-const styles = StyleSheet.create({
-  seatRow: {
-    paddingHorizontal: Spacing.xs,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  slotInfo: { flex: 1, gap: Spacing.xxs },
-  slotName: { ...Type.bodyStrong, fontSize: FontSize.md },
-  hostBadge: { ...Type.caption, color: Colors.accentText },
-  hostBadgeCompact: { fontSize: FontSize.xxs },
-  slotWaiting: { ...Type.body, flex: 1, color: Colors.textMuted },
-  slotHeld: { ...Type.body, flex: 1, color: Colors.accentTextBright },
-  teamChip: {
-    minWidth: TEAM_CHIP,
-    height: TEAM_CHIP,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  teamBadge: { fontFamily: Font.title, fontSize: FontSize.sm },
-});

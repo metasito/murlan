@@ -10,7 +10,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { markTutorialSeen } from "@/lib/tutorialSeen";
 import { useAuth } from "@/context/AuthContext";
-import { MENU_WIDE_MAX_W, MenuLayout } from "@/components/MenuLayout";
+import { MENU_MAX_W, MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { CardView } from "@/components/CardView";
@@ -397,7 +397,7 @@ export function TutorialScreen() {
   const informs = beat.kind === "info" || beat.kind === "complete";
 
   return (
-    <MenuLayout scrollable centered={false} scrollRef={scroller} maxWidth={isLandscape ? MENU_WIDE_MAX_W : undefined}>
+    <MenuLayout scrollable centered={false} scrollRef={scroller}>
       {header}
       <View ref={stepBox} tabIndex={-1} style={isLandscape && styles.midway}>
         <Animated.View
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
   },
   progressText: Type.caption,
   body: { width: "100%", maxWidth: 560, alignSelf: "center", gap: 0 },
-  bodyWide: { maxWidth: MENU_WIDE_MAX_W },
+  bodyWide: { maxWidth: MENU_MAX_W },
   midway: { marginVertical: "auto" },
   columns: { flexDirection: "row", gap: Spacing.cosy },
   saysColumn: { flex: 2 },

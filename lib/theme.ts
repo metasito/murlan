@@ -120,6 +120,12 @@ export function cardContact(kind: "face" | "back", s: number): { boxShadow: stri
 /** A panel's light along its upper edge, and the one shadow everything raised off a room casts. */
 export const PanelEdge = `inset 0px 1px 0px ${withAlpha('#FFFFFF', 0.16)}, 0px 6px 14px ${withAlpha('#000000', 0.35)}`;
 
+/** How far a panel's shadow reaches: the room a scroller leaves at its sides, so it does not cut one off. */
+export const PANEL_REACH = 14;
+
+/** The side a chosen chip shows, as the gold button shows its own. */
+export const ChosenSide = `0px 2px 0px #CFC7B4, 0px 5px 10px ${withAlpha('#000000', 0.3)}`;
+
 export const Shadow = {
   button: makeShadow('#000000', 0, 4, 0.45, 10, 8),
   dark: makeShadow('#000000', 0, 4, 0.5, 8, 8),

@@ -5,7 +5,7 @@ import type { HomeMode } from "@/components/homeMenuModel";
 import { IconButton } from "@/components/IconButton";
 import { ModeObject } from "@/components/ModeObject";
 import { useIsLandscape } from "@/lib/device/orientation";
-import { Colors, FontSize, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, FontSize, IconSize, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 
 /** A typed URL or an opened link can start the stack here, with nothing under it. */
@@ -44,6 +44,7 @@ export function ScreenHeader({
       <IconButton
         name="chevron-back-outline"
         color={Colors.text}
+        style={styles.back}
         label={backLabel ?? t("common.back")}
         onPress={onBack ?? leaveScreen}
       />
@@ -69,6 +70,8 @@ const styles = StyleSheet.create({
     minHeight: SCREEN_HEADER_H,
     marginBottom: Spacing.xs,
   },
+  // The arrow, not the box round it, stands on the screen's margin.
+  back: { marginLeft: (IconSize.l - TOUCH_TARGET_MIN) / 2 },
   titleBlock: { flex: 1 },
   besideObject: { marginLeft: Spacing.sm },
   title: Type.heading,

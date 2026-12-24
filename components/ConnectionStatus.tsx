@@ -4,6 +4,8 @@ import { useTranslation } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
 
 const DOT = 8;
+/** Leaves the header as tall with this line under its title as without. */
+const LINE_H = 16;
 
 /** The online socket's state: a dot by colour, and the words for whoever cannot read the colour. */
 export function ConnectionStatus({
@@ -32,5 +34,5 @@ export function ConnectionStatus({
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   dot: { width: DOT, height: DOT, borderRadius: Radius.full },
-  text: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, color: Colors.textMuted },
+  text: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, lineHeight: LINE_H, color: Colors.textMuted },
 });

@@ -14,7 +14,7 @@ import { useTranslation } from "@/lib/i18n";
 import { markBlocked, markStale, stale } from "@/lib/queries";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, Font, FontSize, pressDim, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Tracking, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, pressDim, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import {
   PLAYER_REPORT_DETAILS_MAX,
   PLAYER_REPORT_REASONS,
@@ -285,7 +285,6 @@ const styles = StyleSheet.create({
   title: {
     ...Type.heading,
     color: Colors.headingText,
-    letterSpacing: Tracking.title,
     marginBottom: Spacing.xs,
   },
   body: { ...Type.body, color: Colors.textSecondary },

@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Colors, pressDim, Radius, Selected, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Menu, Colors, pressDim, Radius, Selected, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 
@@ -51,9 +51,9 @@ const styles = StyleSheet.create({
     gap: Spacing.xxs,
     padding: Spacing.xxs,
     borderRadius: Radius.md,
-    backgroundColor: Colors.control,
+    backgroundColor: Menu.well,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Menu.wellEdge,
   },
   segment: {
     flex: 1,

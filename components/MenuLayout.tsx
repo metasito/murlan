@@ -20,15 +20,14 @@ import { useMoreBelow } from '@/components/useMoreBelow';
 
 const CONTENT_H_PAD = 20;
 /** The side margin home and the table keep, on a window lying down. */
-const WIDE_MARGIN = 46;
+export const WIDE_MARGIN = 46;
 // Tall enough to read as the page continuing rather than as a shadow, short
 // enough not to wash out the last line of content.
 const MORE_BELOW_H = 56;
 // The app is served as a web bundle, so a 1920-wide browser is a real viewport
-// and an uncapped menu row puts its two ends a metre apart.
-const MENU_MAX_W = 800;
-/** The cap for a body laid out in two columns: just past the widest phone lying down, so no phone meets it. */
-export const MENU_WIDE_MAX_W = 960;
+// and an uncapped menu row puts its two ends a metre apart. This is what the
+// widest phone lying down has between its margins.
+export const MENU_MAX_W = 840;
 
 /**
  * A style whose `paddingTop` is `base + target`, reached over `duration` rather
@@ -185,7 +184,7 @@ export function MenuLayout({
  */
 const takesSlack: ViewStyle = { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' };
 
-export { CONTENT_H_PAD, MENU_MAX_W, takesSlack };
+export { CONTENT_H_PAD, takesSlack };
 
 const styles = StyleSheet.create({
   root:     { flex: 1, backgroundColor: Colors.bg },

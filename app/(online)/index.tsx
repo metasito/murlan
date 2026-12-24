@@ -21,6 +21,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useInvites } from "@/context/SocketContext";
 import { Colors, Font, IconSize, Spacing, FontSize, Radius, Shadow, TOUCH_TARGET_MIN, Tracking, Type } from '@/lib/theme';
 import { keyboardBehavior } from "@/lib/device/keyboard";
+import { ModeObject } from "@/components/ModeObject";
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
@@ -105,6 +106,8 @@ export default function OnlineLobbyScreen() {
   // taps, so a room could not be created on a phone in portrait at all.
   const sectionFlex = isLandscape ? styles.sectionFlex : undefined;
 
+  const connectionStatus = <ConnectionStatus connected={connected} username={user?.username ?? ""} />;
+
   const CreateSection = (
     <View style={sectionFlex}>
       <MenuCard title={t("onlineLobby.createRoomTitle")} style={isLandscape ? styles.compactCard : undefined}>
@@ -135,8 +138,11 @@ export default function OnlineLobbyScreen() {
 
   const JoinSection = (
     <View style={sectionFlex}>
-      <MenuCard title={t("onlineLobby.joinRoomTitle")} style={isLandscape ? styles.compactCard : undefined}>
-        <View style={{ paddingVertical: isLandscape ? Spacing.xxs : Spacing.xs }}>
+      <MenuCard grow={isLandscape} title={t("onlineLobby.joinRoomTitle")} style={isLandscape ? styles.compactCard : undefined}>
+        <View style={styles.joinBody}>
+          <View style={styles.joinObject}>
+            <ModeObject mode="friends" size={isLandscape ? JOIN_OBJECT.landscape : JOIN_OBJECT.portrait} />
+          </View>
           <MenuButton
             label={t("onlineLobby.enterRoomCode")}
             onPress={() => setJoinModalVisible(true)}
@@ -151,10 +157,12 @@ export default function OnlineLobbyScreen() {
   );
 
   return (
-    <MenuLayout scrollable={false} centered={false} avoidsKeyboard={false} style={{ paddingBottom: 0 }}>
+    <MenuLayout scrollable={false} centered={false} avoidsKeyboard={false} style={{ paddingBottom: 0 }} room="friends">
       <ScreenHeader
+        object="friends"
         title={t("onlineLobby.title")}
-        subtitle={<ConnectionStatus connected={connected} username={user?.username ?? ""} />}
+        subtitle={isLandscape ? undefined : connectionStatus}
+        right={isLandscape ? connectionStatus : undefined}
       />
 
       {/* Same slot as the error, and mutually exclusive with it: the join either
@@ -208,7 +216,6 @@ export default function OnlineLobbyScreen() {
           <View style={styles.contentWrapperLandscape}>
             <View style={styles.landscapeRow}>
               {CreateSection}
-              <View style={styles.dividerV} />
               {JoinSection}
             </View>
           </View>
@@ -305,6 +312,7 @@ export default function OnlineLobbyScreen() {
   );
 }
 
+const JOIN_OBJECT = { landscape: 120, portrait: 96 };
 const MODAL_MAX_W = 400;
 const MODAL_MAX_W_LANDSCAPE = 520;
 
@@ -347,8 +355,9 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   slack: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
-  landscapeRow: { flexDirection: "row", gap: Spacing.roomy, alignItems: "flex-start" },
-  dividerV: { width: 1, backgroundColor: Colors.border, alignSelf: "stretch", marginHorizontal: Spacing.snug },
+  landscapeRow: { flexDirection: "row", gap: Spacing.roomy, alignItems: "stretch" },
+  joinBody: { flex: 1, gap: Spacing.md },
+  joinObject: { flex: 1, alignItems: "center", justifyContent: "center" },
   compactCard: { marginBottom: Spacing.xs, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm },
   optSection: { gap: Spacing.snug, marginBottom: Spacing.md },
   optSectionLandscape: { gap: Spacing.xs, marginBottom: Spacing.sm },

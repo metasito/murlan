@@ -4,7 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { InlineError } from "@/components/InlineError";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, Font, FontSize, IconSize, Radius, Spacing, Type } from "@/lib/theme";
+import { Colors, Menu, Font, FontSize, IconSize, Radius, Spacing, Type } from "@/lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.bgCard,
+    backgroundColor: Menu.well,
     borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Colors.borderStrong,
