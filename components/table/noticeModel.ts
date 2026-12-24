@@ -231,17 +231,11 @@ export function noticeRun(box: NoticeBox, role: NoticeRole): NoticeRun {
   return { face: PANEL_LINES[role].weight === 700 ? "bold" : "regular", upper: false, tabular: false };
 }
 
-const FLOAT_TOP = 300;
 const PILE_NOTE_BELOW = 60.8;
 
 /** The exchange's label: its centre, down from the pile's, clear of five cards lying there and of a hand raised under it. */
 export function pileNoteBelowPile(scale: number): number {
   return at(PILE_NOTE_BELOW, scale);
-}
-
-/** `.floatchip`'s top edge, up from the foot of the stage. */
-export function floatAboveFoot(scale: number): number {
-  return at(MOCKUP_STAGE_H - FLOAT_TOP, scale);
 }
 
 const PANEL_LINES = {
