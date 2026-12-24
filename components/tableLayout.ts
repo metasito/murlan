@@ -19,10 +19,8 @@ import { computeTableFrame, rimOf, topBandHeight, topSeatY, type EdgeInsets, typ
 export const PILE_MIN_H = 80;
 /** The least air between the pile's foot and a lifted hand card, at scale 1. */
 export const PILE_HAND_GAP = 6;
-/** The carved suit's middle under the rim's top edge, in points of the furniture, and how far over it the side seats' middles stand; the suit counts as no higher than `SUIT_UP` over halfway between the hands. */
-const SUIT_IN = 131;
-const SUIT_UP = 30;
-const SIDES_ABOVE_SUIT = 21;
+/** How far under the table's top line a side seat's middle stands, in points of the furniture. */
+const SIDE_SEAT_AT = 124;
 /** The turn's light, in points of the furniture: its size, and how far its middle stands off the seat's, or over the foot of the hand. */
 const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
 const HAND_LIGHT = { w: 680, h: 236, up: 54 };
@@ -178,18 +176,16 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const backsTop = handFloor - reachOf(handCardSize(scale, false, true));
   const rim = rimOf(frame, width, height, scale);
   const halfway = (midTop + handTop) / 2;
-  const onSuit = Math.min(halfway, Math.max(rim.y + SUIT_IN * u, halfway - SUIT_UP * u));
   const highest = midTop + Math.max(PILE_MIN_H, 2 * pileHalfH) / 2;
   const pileY = Math.max(highest, Math.min(halfway, liftClear));
-  const seatsAbove = Math.max(highest, Math.min(onSuit, liftClear)) - SIDES_ABOVE_SUIT * u;
   const btn = actionBtnSize(scale);
   const btnY = tableFloor - keyFoot(frame.bottomPad, scale) - btn;
-  const { sideReach, sideH, topW } = drawnFanBounds(scale);
+  const { sideReach, topW } = drawnFanBounds(scale);
   const seatFoot = (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
   const resultH = resultRowH(scale);
   const resultY = handTop - handGap - resultH;
   const noteH = Math.ceil(tableNoteRowH(scale));
-  const sideY = Math.max(rim.y + frame.pad + sideH / 2, Math.min(seatsAbove, btnY - phraseRoomH(scale) - seatFoot, resultY - handGap - noteH - sideH / 2));
+  const sideY = Math.min(frame.tableTop + SIDE_SEAT_AT * u, btnY - phraseRoomH(scale) - seatFoot);
   const sideColumn = SIDE_SEAT_IN * u + sideReach;
   const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };
@@ -211,7 +207,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   };
   const pile = { x: pileBand.x, y: pileY - PILE_MIN_H / 2, w: pileBand.w, h: PILE_MIN_H };
   const pileFoot = pileY + pileHalfH + handGap;
-  // The note stands under the side hands, between the marks beneath their seats.
   const note = pileNote(x, anchors.pile.y, scale, 2 * (x - anchors.left.x - SEAT_LINE.side.markIn * u));
   const medal = (dir: OpponentSide): Rect => {
     const d = seatDisc(scale, dir);
@@ -227,15 +222,14 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const pill = pillAnchorFor({ right: pillRight, top: frame.tableTop, centreX: x, room: pillRight - topNameLeft - (TOP_NAME_LEAST + SEAT_LINE.top.toScore) * u }, u);
   const fansApart = Math.min(anchors.pile.x - (anchors.left.x + sideReach), anchors.right.x - sideReach - anchors.pile.x) - frame.pad;
   const lostW = Math.min(noticeBox("leftTable", scale).width ?? Infinity, 2 * fansApart);
-  const sidesFoot = sideY + seatFoot;
   const seatLost = { x: anchors.pile.x - lostW / 2, y: pileBand.y, w: lostW, h: pileBand.h };
+  const onCloth = { x: rim.x + frame.pad, w: rim.w - 2 * frame.pad };
   const strip = { x: frame.tableLeft + frame.pad, w: tableW - 2 * frame.pad };
   const result = { ...strip, y: resultY, h: resultH };
-  const noteTop = Math.max(pileFoot, sidesFoot + noteH);
   const overResult = Math.min(pileFoot, result.y - handGap - noteH);
   const noteRoom = {
-    play: { ...strip, y: noteTop, h: handZone.y - noteTop },
-    result: { ...strip, y: overResult, h: result.y - handGap - overResult },
+    play: { ...onCloth, y: pileFoot, h: handZone.y - pileFoot },
+    result: { ...onCloth, y: overResult, h: result.y - handGap - overResult },
     board: { ...strip, y: gioca.y, h: gioca.h },
   };
   const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
@@ -303,7 +297,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     buttons: { passa, gioca },
     tableBox,
     pill,
-    standingsFoot: anchors.right.y - Math.max(HAT_RISE * seats.right.h, sideH / 2) - frame.pad / 2,
+    standingsFoot: anchors.right.y - HAT_RISE * seats.right.h - frame.pad / 2,
   };
 }
 

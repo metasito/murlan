@@ -96,8 +96,8 @@ describe("annulusLuminance", () => {
   test("the outer edge is 45 design pt, the research model's zoneMean(…, 17, 45) in lamp3.mjs", () => {
     assert.equal(ANNULUS_OUTER, OUTER);
     for (const [phone, inner, outerX, outerY] of [
-      ["iPhone SE", 26.2564, 29.2563, 35.8209],
-      ["iPhone 17 Pro Max", 36.1026, 49.2, 49.2],
+      ["iPhone SE", 27.0769, 29.2563, 35.8209],
+      ["iPhone 17 Pro Max", 37.2308, 49.2, 49.2],
     ] as const) {
       const p = PHONES.find((q) => q.name === phone)!;
       const r = legibilityRing(p);

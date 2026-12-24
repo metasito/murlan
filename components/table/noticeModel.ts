@@ -39,7 +39,7 @@ export type NoticeSelector = keyof typeof MOCKUP;
 /** The bar and the line under a seat's name, in points at scale 1. */
 const LINES = {
   turn: { height: TOP_ROW_H, padX: 12, gapX: 7, radius: TOP_ROW_RADIUS, font: 15, strongFont: 16, bold: true, lines: 2 },
-  seat: { height: SEAT_LINE.markH, padX: 0, gapX: 0, radius: 0, font: 13, strongFont: 13, bold: false, lines: 1 },
+  seat: { height: SEAT_LINE.markH, padX: 7, gapX: 0, radius: 5, font: 12, strongFont: 12, bold: false, lines: 1 },
 } as const;
 
 /** The turn pill's Riprova key, `#turn u` in the mockup's px. */

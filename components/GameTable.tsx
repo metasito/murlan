@@ -6,7 +6,7 @@
 // source onto `GameTableProps` and passes its own extras through the slots.
 // Nothing below knows or cares which mode it is running in.
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   PixelRatio,
   View,
@@ -125,6 +125,7 @@ import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { ClothDark, ClothLight, clothOf, TablePicture, TurnLight } from "@/components/table/tablePicture";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
+import { figuresAt } from "@/components/parts/figureModel";
 import { seatView, type SeatTable } from "@/components/table/seatView";
 import { DealFlights, useDeal } from "@/components/table/deal";
 import { useRoundOutcome } from "@/components/table/useRoundOutcome";
@@ -949,6 +950,8 @@ export function GameTable({
       : undefined;
 
   useBenchHandle("tableAnchors", () => ({ width: W, height: H, anchors }));
+  const seated = players.map((p) => p.name).join("\n");
+  const looks = useMemo(() => figuresAt(seated.split("\n"), viewerSeat), [seated, viewerSeat]);
   const seatTable: SeatTable = {
     onMoveSeat,
     passed,
@@ -965,6 +968,7 @@ export function GameTable({
         <OpponentSeat
           place={place}
           player={opponent.player}
+          look={looks[opponent.seat]}
           {...seatView(opponent.seat, opponent.player, seatTable)}
           dealArrivals={deal.arrivalsFor(opponent.seat)}
           at={layout.seats[place]}

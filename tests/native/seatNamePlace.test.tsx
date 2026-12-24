@@ -11,6 +11,7 @@ import { LAYOUT, OpponentSeat } from './helpers/tableSeat';
 
 const PLAYER: Player = { id: 'player_1', name: 'Besnik', hand: [], type: 'human' };
 const SCALE = LAYOUT.scale;
+const CARDS = 13;
 const MARKS: [string, SeatMarkState, object][] = [
   ['passed', { kind: 'passed' }, { passed: true }],
   ['vacated', { kind: 'vacated' }, { vacated: true }],
@@ -24,8 +25,8 @@ describe("a seat's words sit where tableRects places them", () => {
     const inSeat = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => ({ left: x - at.x, top: y - at.y, width: w, height: h });
 
     it("the name's box and face are the ones the solver reads", async () => {
-      const r = await render(<OpponentSeat place={place} player={PLAYER} isActive={false} cardCount={13} />);
-      expect(StyleSheet.flatten(screen.getByTestId('seat-line').props.style)).toMatchObject(inSeat(seatNameRow(lines.name, PLAYER.name, true, SCALE, 'en', PixelRatio.getFontScale()).rect));
+      const r = await render(<OpponentSeat place={place} player={PLAYER} isActive={false} cardCount={CARDS} />);
+      expect(StyleSheet.flatten(screen.getByTestId('seat-line').props.style)).toMatchObject(inSeat(seatNameRow(lines.name, PLAYER.name, CARDS, SCALE, 'en', PixelRatio.getFontScale()).rect));
       const name = StyleSheet.flatten(screen.getByTestId('seat-name').props.style);
       const set = seatNameSet(SCALE);
       expect([name.fontFamily, name.fontSize, name.textTransform ?? 'none']).toEqual([NOTICE_FACES[set.face].fontFamily, set.size, 'none']);
@@ -33,8 +34,8 @@ describe("a seat's words sit where tableRects places them", () => {
     });
 
     it.each(MARKS)('%s: what became of it stands on the line under the name', async (_, state, props) => {
-      const r = await render(<OpponentSeat place={place} player={PLAYER} isActive={false} cardCount={13} {...props} />);
-      const under = inSeat(seatMarkRow(lines.mark, seatNameRow(lines.name, PLAYER.name, true, SCALE, 'en', PixelRatio.getFontScale()).rect, PLAYER.name, state, SCALE, 'en', PixelRatio.getFontScale()).rect);
+      const r = await render(<OpponentSeat place={place} player={PLAYER} isActive={false} cardCount={CARDS} {...props} />);
+      const under = inSeat(seatMarkRow(lines.mark, seatNameRow(lines.name, PLAYER.name, CARDS, SCALE, 'en', PixelRatio.getFontScale()).rect, PLAYER.name, state, SCALE, 'en', PixelRatio.getFontScale()).rect);
       const boxes = r.container.queryAll((n) => StyleSheet.flatten(n.props.style)?.top === under.top).map((n) => StyleSheet.flatten(n.props.style));
       expect(boxes).toEqual([expect.objectContaining(under)]);
       await r.unmount();

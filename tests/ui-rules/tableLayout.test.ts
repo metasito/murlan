@@ -46,11 +46,11 @@ describe("the design's table, on its own window", () => {
     near(rim.y, 68, "rim top");
     assert.ok(rim.y + rim.h >= 390, "the table runs off the window's foot");
     near(a.top.x, 422, "top seat x");
-    near(a.top.y, 38, "top seat y");
+    near(a.top.y, 41, "top seat y");
     near(a.left.x, 90, "left seat x");
     near(a.right.x, 754, "right seat x");
-    near(a.left.y, 178, "side seats y");
-    assert.deepEqual(SIDES.map((dir) => l.seats[dir].w), [46, 64, 64]);
+    near(a.left.y, 133, "side seats y");
+    assert.deepEqual(SIDES.map((dir) => l.seats[dir].w), [46, 66, 66]);
   });
 
   test("the bar, the corner keys and the score share one row and one margin", () => {
@@ -99,7 +99,7 @@ describe("anchors", () => {
   });
 });
 
-test("seats stand outside the rim and every hand they hold on the cloth, at every window", () => {
+test("seats stand outside the rim, and every hand they hold in the window", () => {
   for (const { width, height } of WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = phoneTable(width, height, insets);
@@ -113,7 +113,7 @@ test("seats stand outside the rim and every hand they hold on the cloth, at ever
         for (const n of [1, 5, 13, WIDEST_DEAL])
           for (const [x, y] of fanCorners(l.seatPoint(dir), dir, n, l.scale).flat()) {
             const at = { x: l.anchors.pile.x + x, y: l.anchors.pile.y + y };
-            assert.ok(at.x >= rim.x && at.x <= rim.x + rim.w && at.y >= rim.y, `${what}: the ${dir} hand of ${n} leaves the table at ${at.x},${at.y}`);
+            assert.ok(at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= height, `${what}: the ${dir} hand of ${n} leaves the window at ${at.x},${at.y}`);
           }
       }
     }

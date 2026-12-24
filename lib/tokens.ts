@@ -400,7 +400,7 @@ export const SuitPieces = {
 
 // A seat down to its last card: the lantern mockup's `.badge.last` (#1259 D4 #4).
 export const LastCard = {
-  fill: '#9E1F26',
+  fill: Colors.danger,
   edge: '#FFB3A0',
   ink:  '#FFFFFF',
   glow: '#FF5A46',
@@ -452,7 +452,7 @@ export const NoticePalette = {
     neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.ivory, strong: TableLook.ivory, warn: TableLook.gold, dot: { color: TableLook.quiet } },
     ok: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: Colors.onlineInk, strong: Colors.onlineInk, dot: { color: Colors.onlineDot } },
     bad: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
-    quiet: { fill: Colors.bgClear, edge: Colors.bgClear, ink: TableLook.quiet, strong: TableLook.quiet },
+    quiet: { fill: 'rgba(12,13,20,0.62)', edge: Colors.bgClear, ink: '#E8ECFF', strong: '#E8ECFF' },
   },
   chip: {
     neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.quiet, strong: TableLook.quiet },

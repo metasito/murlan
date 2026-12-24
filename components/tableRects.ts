@@ -156,8 +156,8 @@ export function tableRects(input: {
     const who = state.seats[dir];
     if (!who) return null;
     const line = seatLines(layout, dir, pill.x).name;
-    const { rect, need } = seatNameRow(line, who.name, who.cards > 0, scale, locale);
-    overcount[as] = rect.w - Math.min(seatNameRow(line, who.name, who.cards > 0, scale, locale, 1, "linear").need, rect.w);
+    const { rect, need } = seatNameRow(line, who.name, who.cards || null, scale, locale);
+    overcount[as] = rect.w - Math.min(seatNameRow(line, who.name, who.cards || null, scale, locale, 1, "linear").need, rect.w);
     capped[as] = need > rect.w + EPS;
     return rect;
   };
