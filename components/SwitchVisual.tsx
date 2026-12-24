@@ -13,6 +13,7 @@ import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { Enamel, Motion } from "@/lib/theme";
+import { clamp01 } from "@/lib/timeline/easing";
 
 /** The menu's size. The table's sheet scales this by its own layout factor. */
 const TRACK = { w: 54, h: 32, corner: 11 };
@@ -29,7 +30,7 @@ export function SwitchVisual({ on, scale = 1 }: { on: boolean; scale?: number })
   }, [at, on, reduceMotion]);
   const travel = (TRACK.w - KEY.w - 2 * PAD) * scale;
   const slides = useAnimatedStyle(() => ({ transform: [{ translateX: at.get() * travel }] }));
-  const lit = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, at.get())) }));
+  const lit = useAnimatedStyle(() => ({ opacity: clamp01(at.get()) }));
   const track = { width: TRACK.w * scale, height: TRACK.h * scale };
   return (
     <View {...a11yHidden()} style={track}>

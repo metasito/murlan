@@ -4,6 +4,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { TOUCH_TARGET_MIN } from "../lib/tokens.ts";
 import { sides, type Insets } from "./rooms/stageChrome.ts";
+import { clamp01, mix, smooth } from "../lib/timeline/easing.ts";
 
 export interface Box {
   x: number;
@@ -207,20 +208,6 @@ export function nameSize(lines: readonly string[], room: { w: number; size: numb
   const longest = Math.max(...lines.map((line) => line.length));
   return Math.min(room.size, room.w / (longest * LETTER_W + WORD_W));
 }
-
-const clamp01 = (v: number) => {
-  "worklet";
-  return Math.min(1, Math.max(0, v));
-};
-const mix = (a: number, b: number, t: number) => {
-  "worklet";
-  return a + (b - a) * t;
-};
-const smooth = (v: number) => {
-  "worklet";
-  const t = clamp01(v);
-  return t * t * (3 - 2 * t);
-};
 
 /** How many places behind the front card `index` stands while the hand is turned to `turn`: above -1, at most 3. */
 export function placesBehind(index: number, turn: number): number {

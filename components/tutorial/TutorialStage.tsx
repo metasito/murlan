@@ -26,6 +26,7 @@ import type { Card, Player } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { Colors, Enamel, Font, IconSize, Motion, Spacing, Type } from "@/lib/theme";
+import { clamp01 } from "@/lib/timeline/easing";
 
 const DEA: Player = { id: "dea", name: "Dea", hand: [], type: "bot" };
 const DEA_LOOK = figureOf(DEA.name);
@@ -83,7 +84,7 @@ function Thrown({ from, waits = 0, taken = false, style, children }: { from: { d
   }, [at, reduceMotion, waits]);
   const flying = useAnimatedStyle(() => {
     const left = 1 - at.get();
-    return { opacity: taken ? Math.min(1, Math.max(0, left / TAKEN_FROM)) : 1, transform: [{ translateX: from.dx * left }, { translateY: from.dy * left }, { scale: 1 + (from.scale - 1) * left }] };
+    return { opacity: taken ? clamp01(left / TAKEN_FROM) : 1, transform: [{ translateX: from.dx * left }, { translateY: from.dy * left }, { scale: 1 + (from.scale - 1) * left }] };
   });
   return <Animated.View style={[styles.at, style, flying]}>{children}</Animated.View>;
 }

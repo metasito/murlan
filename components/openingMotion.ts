@@ -3,6 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { HAT, SEAT } from "./openingArt.ts";
+import { clamp01, smooth } from "../lib/timeline/easing.ts";
 
 const HAT_IN = 0.78;
 export const HAT_LANDS = 1.42;
@@ -25,15 +26,6 @@ const FLIGHT_S = 0.95;
 export const WHOLE: Cut = { from: 0, reveal: 2.75, end: 2.75 + FLIGHT_S };
 export const SHORT: Cut = { from: 0.62, reveal: 1.95, end: 1.95 + FLIGHT_S };
 
-const clamp01 = (v: number) => {
-  "worklet";
-  return Math.min(1, Math.max(0, v));
-};
-const smooth = (v: number) => {
-  "worklet";
-  const t = clamp01(v);
-  return t * t * (3 - 2 * t);
-};
 /** 0 to 1, past it, and back. */
 const spring = (t: number, hz: number, damping: number) => {
   "worklet";

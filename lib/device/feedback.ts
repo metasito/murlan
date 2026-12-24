@@ -10,6 +10,7 @@ import { pulse, setHapticsGate, tap, type TapHaptic } from "./hapticsEngine";
 import { LANDING_PULSES, cueFor, landingPulsesFor, mix, yieldsToSting, type Moment, type Played, type PulseStep } from "./moments";
 import type { SoundId } from "./soundAssets";
 import type { TrackId } from "./musicTracks";
+import { clamp01 } from "@/lib/timeline/easing";
 
 export type { LandingKind, Moment, MomentKind, PulseStep } from "./moments";
 export type { PulseStrength, TapHaptic } from "./hapticsEngine";
@@ -184,14 +185,14 @@ export function backgroundMusic(next: TrackId): void {
 }
 
 export function setSoundVolume(v: number): void {
-  soundVolume = Math.max(0, Math.min(1, v));
+  soundVolume = clamp01(v);
   setBusTrim("sfx", soundVolume);
   setBusTrim("sting", soundVolume);
 }
 
 export function setMusicVolume(v: number): void {
   const was = musicVolume;
-  musicVolume = Math.max(0, Math.min(1, v));
+  musicVolume = clamp01(v);
   trimMusic();
   if (musicVolume === 0) music(null);
   else if (was === 0 && track) music(track);

@@ -26,6 +26,7 @@ import { teamForSeat, type BotDifficulty, type GameMode } from "@/lib/game/gameE
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { Enamel, Font, IconSize, Motion, pressDim, TeamColor, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { clamp01, mix } from "@/lib/timeline/easing";
 
 const LEADING = 1.25;
 const PERSPECTIVE = 7;
@@ -88,11 +89,6 @@ function wordsIn({ w }: SeatsBox, k: number, levels: readonly string[]): SeatWor
     pips,
   };
 }
-
-const mix = (a: number, b: number, t: number) => {
-  "worklet";
-  return a + (b - a) * t;
-};
 
 /** Which seat home's figure flies to and from: the bot in its hat, if there is one. */
 function heroSeat(looks: readonly Figure[]): number {
@@ -163,12 +159,12 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
     let size = mix(0.86, 1, on);
     let ry = 0;
     let rz = (1 - on) * 10;
-    let opacity = Math.min(1, Math.max(0, on * 2.4));
+    let opacity = clamp01(on * 2.4);
     if (flight && front && face) {
       const clock = flight.clock.get();
       const heading = flight.heading.get();
       const e = beatAt(beat, clock, heading);
-      const hop = Math.sin(Math.PI * Math.min(1, Math.max(0, e)));
+      const hop = Math.sin(Math.PI * clamp01(e));
       const start = front.places[0];
       if (mine) {
         cx = mix(face.x, cx, e);
@@ -176,7 +172,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
         size = mix(face.w / w, size, e);
         ry = (1 - e) * -14 + hop * 40;
         rz = (1 - e) * -3 - hop * 12;
-        opacity = Math.min(1, Math.max(0, e * 9));
+        opacity = clamp01(e * 9);
       } else {
         const swell = 1 + 0.22 * Math.sin(Math.PI * Math.min(1, beatAt("dolly", clock, heading) * 1.25));
         cx = mix(start.x, cx, e);
@@ -202,7 +198,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
     if (!flight) return { opacity: here.get() * (gone ? 1 - gone.get() : 1) };
     const clock = flight.clock.get();
     const heading = flight.heading.get();
-    return { opacity: beatAt("words", clock, heading) * Math.max(0, Math.min(1, (beatAt(beat, clock, heading) - 0.9) / 0.1)) };
+    return { opacity: beatAt("words", clock, heading) * clamp01((beatAt(beat, clock, heading) - 0.9) / 0.1) };
   });
   const frame = useAnimatedStyle(() => {
     const e = flight && hero ? beatAt("frames", flight.clock.get(), flight.heading.get()) : 1;
@@ -216,7 +212,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
   });
   const turned = (e: number) => {
     "worklet";
-    return Math.min(1, Math.max(0, (e - 0.55) / 0.15));
+    return clamp01((e - 0.55) / 0.15);
   };
   const big = useAnimatedStyle(() => ({ opacity: flight && hero ? 1 - turned(beatAt(beat, flight.clock.get(), flight.heading.get())) : 0 }));
 

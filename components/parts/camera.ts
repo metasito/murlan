@@ -3,7 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { SharedValue } from "react-native-reanimated";
-import { eased, type Curve } from "../../lib/timeline/easing.ts";
+import { along, eased, type Curve } from "../../lib/timeline/easing.ts";
 
 /** The way in and the way out, how long the front card first draws back, and long enough for what has just been put up to be drawn. */
 export const CAMERA_MS = { in: 640, out: 520, pull: 130, drawn: 17 } as const;
@@ -61,7 +61,7 @@ export interface Flight {
 export function beatAt(beat: Beat, clock: number, heading: 1 | -1): number {
   "worklet";
   const [from, to, curve] = heading > 0 ? IN[beat] : OUT[beat];
-  const t = eased(Math.min(1, Math.max(0, (clock - from) / (to - from))), curve);
+  const t = eased(along(clock, from, to), curve);
   return heading > 0 ? t : 1 - t;
 }
 

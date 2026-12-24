@@ -11,6 +11,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useZoom } from "@/lib/device/orientation";
 import { a11yHidden, a11yState, a11yValue } from "@/lib/a11y";
 import { Enamel, Motion, Radius, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { clamp01 } from "@/lib/timeline/easing";
 
 const TRACK_H = 8;
 // Only what is drawn. The touch target is the whole full-width, 44pt-tall row
@@ -33,11 +34,6 @@ const ACTIVATE_DX = 10;
 /** The drag emits one value per whole percent, which is all the label shows. */
 const EMIT_STEPS = 100;
 const DISABLED_OPACITY = 0.4;
-
-function clamp(v: number): number {
-  "worklet";
-  return Math.min(1, Math.max(0, v));
-}
 
 export function Slider({
   value,
@@ -80,7 +76,7 @@ export function Slider({
   const step = useCallback(
     (delta: number) => {
       if (disabled) return;
-      onValueChange(clamp(value + delta));
+      onValueChange(clamp01(value + delta));
     },
     [disabled, onValueChange, value]
   );
@@ -99,7 +95,7 @@ export function Slider({
     },
     onUpdate: (e) => {
       if (travel.value <= 0) return;
-      const next = clamp(dragStart.value + (e.translationX - dragStartX.value) / zoom / travel.value);
+      const next = clamp01(dragStart.value + (e.translationX - dragStartX.value) / zoom / travel.value);
       dragProgress.value = next;
       // Every settled value is written to storage (context/SettingsContext.tsx),
       // so the drag emits per visible step rather than per frame.

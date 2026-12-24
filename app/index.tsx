@@ -46,6 +46,7 @@ import {
   Spacing,
 } from "@/lib/theme";
 import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
+import { clamp01 } from "@/lib/timeline/easing";
 
 const ACCOUNT_DESTINATION = { friends: "/(online)", online: "/(online)/quickmatch" } as const;
 
@@ -236,7 +237,7 @@ export default function HomeScreen() {
     return () => clearTimeout(later);
   }, [cloth, height, locale, offline, rooms, settled, width]);
   const arriving = useAnimatedStyle(() => {
-    const here = Math.min(1, Math.max(0, (deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER)));
+    const here = clamp01((deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
   });
   const { flight, trip, enter, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1);

@@ -2,6 +2,28 @@
 //
 // JSX-free, runtime imports none — docs/agents/checks.md, "Node's TypeScript loader".
 
+export function clamp01(v: number): number {
+  "worklet";
+  return Math.min(1, Math.max(0, v));
+}
+
+export function mix(a: number, b: number, t: number): number {
+  "worklet";
+  return a + (b - a) * t;
+}
+
+/** How far `v` has come on the way between two values, held to its ends. */
+export function along(v: number, from: number, to: number): number {
+  "worklet";
+  return clamp01((v - from) / (to - from));
+}
+
+export function smooth(v: number): number {
+  "worklet";
+  const t = clamp01(v);
+  return t * t * (3 - 2 * t);
+}
+
 export type Curve = "linear" | "in" | "out" | "outLong" | "inOut" | "inOutSoft" | "back";
 
 const OVERSHOOT = 1.25;

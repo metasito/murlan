@@ -19,7 +19,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Enamel, Font, FontSize, Layer, motionMs, Radius, Reading, Spacing, TableLook, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
-import { eased } from "@/lib/timeline/easing";
+import { clamp01, eased } from "@/lib/timeline/easing";
 import { fetchPictures } from "@/lib/pictures";
 import { Picture } from "@/components/parts/Picture";
 import { useSink } from "@/components/parts/press";
@@ -282,7 +282,7 @@ const DEALT = DEAL.apart * (REACTIONS.length - 1) + DEAL.takes;
 
 function Dealt({ clock, order, children }: { clock: SharedValue<number>; order: number; children: ReactNode }) {
   const style = useAnimatedStyle(() => {
-    const t = Math.min(1, Math.max(0, (clock.value - order * DEAL.apart) / DEAL.takes));
+    const t = clamp01((clock.value - order * DEAL.apart) / DEAL.takes);
     const k = eased(t, "back");
     return { opacity: Math.min(1, t * 3), transform: [{ translateY: (1 - k) * DEAL.below }, { rotate: `${(1 - k) * DEAL.tilt}deg` }, { scale: 0.6 + 0.4 * k }] };
   });

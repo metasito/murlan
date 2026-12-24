@@ -3,7 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { HomeMode } from "@/components/homeMenuModel";
-import { eased } from "../../lib/timeline/easing.ts";
+import { along, eased, mix } from "../../lib/timeline/easing.ts";
 import { CAMERA_MS } from "../parts/camera.ts";
 
 /** A portrait's place in the room, in window points: its frame's top left corner and its width. */
@@ -36,19 +36,6 @@ export function takeArrival(): TableArrival | null {
 }
 
 export const ARRIVAL_FOR = CAMERA_MS.in;
-
-const clamp01 = (v: number) => {
-  "worklet";
-  return Math.min(1, Math.max(0, v));
-};
-const mix = (a: number, b: number, k: number) => {
-  "worklet";
-  return a + (b - a) * k;
-};
-const along = (clock: number, from: number, to: number) => {
-  "worklet";
-  return clamp01((clock - from) / (to - from));
-};
 
 const LOOK_DOWN = { from: 0, to: 520 };
 /** The room leaves upwards by this share of the window and grows, the table comes from below by that one, leaning away. */

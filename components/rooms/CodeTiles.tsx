@@ -16,6 +16,7 @@ import { useOwnedValue } from "@/lib/motion";
 import { Colors, Enamel, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import type { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
+import { clamp01 } from "@/lib/timeline/easing";
 
 export const LINKS = {
   white: () => require("../../assets/images/room/link_white.webp") as number,
@@ -65,11 +66,11 @@ export function CodeBoard({ box, k, children }: { box: Box; k: number; children:
   const end = { width: link, height: link * LINK.tall, top: (box.h - link * LINK.tall) / 2 };
   const left = useAnimatedStyle(() => {
     const e = flight ? beatAt("seat1", flight.clock.get(), flight.heading.get()) : 1;
-    return { opacity: Math.min(1, Math.max(0, e * 5 - 0.6)), transform: [{ translateX: (1 - e) * (box.w / 2 - out) }, { rotateZ: `${(1 - e) * -70}deg` }] };
+    return { opacity: clamp01(e * 5 - 0.6), transform: [{ translateX: (1 - e) * (box.w / 2 - out) }, { rotateZ: `${(1 - e) * -70}deg` }] };
   });
   const right = useAnimatedStyle(() => {
     const e = flight ? beatAt("seat1", flight.clock.get(), flight.heading.get()) : 1;
-    return { opacity: Math.min(1, Math.max(0, e * 5 - 0.6)), transform: [{ translateX: (e - 1) * (box.w / 2 - out) }, { rotateZ: `${(1 - e) * 110}deg` }] };
+    return { opacity: clamp01(e * 5 - 0.6), transform: [{ translateX: (e - 1) * (box.w / 2 - out) }, { rotateZ: `${(1 - e) * 110}deg` }] };
   });
   const unrolled = useAnimatedStyle(() => ({ transform: [{ scaleX: flight ? Math.max(0.001, beatAt("seat1", flight.clock.get(), flight.heading.get())) : 1 }] }));
   return (

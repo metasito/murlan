@@ -2,6 +2,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { DealLeg } from "./dealSlots.ts";
+import { clamp01 } from "../../lib/timeline/easing.ts";
 
 const DEAL_LIFT = 18;
 const DEAL_FROM_DEG = -20;
@@ -31,7 +32,7 @@ export function backDealArc(e: number, restRot: number, held: number) {
 /** Where a leg's back is at `clockMs` on the deal's clock, from the pile; it is drawn only while in the air. */
 export function dealFlight(leg: DealLeg, clockMs: number) {
   "worklet";
-  const k = Math.min(1, Math.max(0, (clockMs - leg.leaveMs) / leg.flightMs));
+  const k = clamp01((clockMs - leg.leaveMs) / leg.flightMs);
   const e = dealEase(k);
   const arc = backDealArc(e, leg.to.rot, leg.to.scale);
   return { inAir: k > 0 && k < 1, dx: leg.to.dx * e, dy: leg.to.dy * e, rot: arc.rot, scale: arc.scale };

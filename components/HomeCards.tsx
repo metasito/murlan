@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { LinearGradient } from "expo-linear-gradient";
 import { GestureDetector, usePanGesture, useTapGesture } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useDerivedValue, withSpring, type SharedValue } from "react-native-reanimated";
+import Animated, { clamp, useAnimatedStyle, useDerivedValue, withSpring, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CARD_TALL, cardPose, frontAt, nameSize, placesBehind, turnsTo, undealt, type Box, type CardField } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
@@ -105,10 +105,6 @@ const DEAL_FROM = { x: 3.4, y: 0.5, turn: 24 };
 const SPEED_MAX = 9;
 
 const place = ({ x, y, w, h }: Box, unit = 1) => ({ position: "absolute" as const, left: x * unit, top: y * unit, width: w * unit, height: h * unit });
-const clamp = (v: number, lo: number, hi: number) => {
-  "worklet";
-  return Math.min(hi, Math.max(lo, v));
-};
 
 function CardObject({ object, w }: { object: HomeObject; w: number }) {
   const [x, y, width, height] = object.box;

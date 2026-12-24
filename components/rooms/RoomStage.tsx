@@ -20,6 +20,7 @@ import { useOrientedWindow } from "@/lib/device/orientation";
 import type { UiFeedbackKind } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { Enamel, Font, IconSize, Menu } from "@/lib/theme";
+import { along, mix } from "@/lib/timeline/easing";
 
 /** Where a room has what every room has. */
 export interface StageLayout {
@@ -56,15 +57,6 @@ const LETTER = 0.64;
 /** How deep the inside stands before the camera is there. */
 const INSIDE_FROM = 0.16;
 
-const mix = (a: number, b: number, t: number) => {
-  "worklet";
-  return a + (b - a) * t;
-};
-const between = (v: number, from: number, to: number) => {
-  "worklet";
-  return Math.min(1, Math.max(0, (v - from) / (to - from)));
-};
-
 function Title({ text, was, under, flight, room }: { text: string; was: string; under?: string; flight: Flight | null; room: StageLayout }) {
   const { title } = room;
   const words = homeLayout(useOrientedWindow(), useSafeAreaInsets()).words;
@@ -74,8 +66,8 @@ function Title({ text, was, under, flight, room }: { text: string; was: string; 
     return { opacity: gone ? 1 - gone.get() : 1, transform: [{ translateX: mix(words.x - title.x, 0, e) }, { translateY: mix(words.y - title.y, 0, e) }, { scale: mix(words.title / title.size, 1, e) }] };
   });
   const same = was === text;
-  const now = useAnimatedStyle(() => ({ opacity: !flight || same ? 1 : between(beatAt("title", flight.clock.get(), flight.heading.get()), 0.12, 0.3) }));
-  const before = useAnimatedStyle(() => ({ opacity: flight && !same ? 1 - between(beatAt("title", flight.clock.get(), flight.heading.get()), 0.04, 0.2) : 0 }));
+  const now = useAnimatedStyle(() => ({ opacity: !flight || same ? 1 : along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.12, 0.3) }));
+  const before = useAnimatedStyle(() => ({ opacity: flight && !same ? 1 - along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.04, 0.2) : 0 }));
   const underSize = Math.max(UNDER.floor, title.size * UNDER.share);
   const letters = [styles.title, { fontSize: title.size, lineHeight: title.size * ROOM_TITLE_LEADING }];
   return (
@@ -123,8 +115,8 @@ function Action({ action, was, flight, room }: { action: StageAction; was: Actio
       transform: [{ translateX: mix(from.x, to.x, e) }, { translateY: mix(from.y, to.y, e) + Math.sin(Math.PI * e) * arc }],
     };
   });
-  const now = useAnimatedStyle(() => ({ opacity: flight ? between(beatAt("action", flight.clock.get(), flight.heading.get()), 0.475, 0.6) : 1 }));
-  const before = useAnimatedStyle(() => ({ opacity: flight ? 1 - between(beatAt("action", flight.clock.get(), flight.heading.get()), 0.325, 0.45) : 0 }));
+  const now = useAnimatedStyle(() => ({ opacity: flight ? along(beatAt("action", flight.clock.get(), flight.heading.get()), 0.475, 0.6) : 1 }));
+  const before = useAnimatedStyle(() => ({ opacity: flight ? 1 - along(beatAt("action", flight.clock.get(), flight.heading.get()), 0.325, 0.45) : 0 }));
   return (
     <Animated.View style={[styles.action, box]}>
       <GoldButton text={text} size={size} k={k} label={label} hint={hint} tone={tone} onPress={onPress} disabled={disabled} feedback={feedback} testID={testID} style={styles.fill}>
