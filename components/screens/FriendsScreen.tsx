@@ -20,9 +20,10 @@ import { useOnlineConnection, useServerError } from "@/context/onlineGameHooks";
 import { ApiError, serverErrorMessage } from "@/lib/apiError";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { useIsLandscape } from "@/lib/device/orientation";
 import { Colors, FigureAway, Font, IconSize, Spacing, FontSize, Radius, Reading, Surface, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
-import { MenuLayout, takesSlack } from "@/components/MenuLayout";
+import { MenuLayout } from "@/components/MenuLayout";
+import { useAside } from "@/components/pageFrame";
+import { ModeObject } from "@/components/ModeObject";
 import { MenuCard } from "@/components/MenuCard";
 import { FormField, fieldStyles } from "@/components/FormField";
 import { MenuButton } from "@/components/MenuButton";
@@ -271,12 +272,14 @@ export function FriendsScreen() {
   }, []);
 
   const searchEmpty = !searchQuery.trim();
-  const isLandscape = useIsLandscape();
+  const { lying, w: asideW, h: asideH } = useAside();
 
   return (
-    <MenuLayout room="friends" scrollable centered={false}>
-      <ScreenHeader title={t("friends.title")} />
-
+    <MenuLayout
+      room="friends"
+      header={<ScreenHeader title={t("friends.title")} />}
+      aside={lying ? <View style={styles.object}><ModeObject mode="friends" size={Math.min(asideW, asideH) * OBJECT} /></View> : undefined}
+    >
       {acceptedInvite !== null && (
         <View style={styles.joiningBanner}>
           <A11yStatus label={t("onlineLobby.joiningInvite")} role="alert" live="polite" />
@@ -287,8 +290,8 @@ export function FriendsScreen() {
         </View>
       )}
 
-      <View style={isLandscape ? styles.columns : styles.contentWrapper}>
-        <View style={isLandscape ? styles.wideColumn : undefined}>
+      <View>
+        <View>
           <SectionHeader
             title={t("friends.sectionFriends")}
             count={friends.length > 0 ? friends.length : undefined}
@@ -345,7 +348,7 @@ export function FriendsScreen() {
           </View>
         </View>
 
-        <View style={isLandscape ? styles.column : undefined}>
+        <View>
           {gameInvites.length > 0 && (
             <>
               <SectionHeader title={t("friends.sectionGameInvites")} count={gameInvites.length} />
@@ -567,10 +570,12 @@ export function FriendsScreen() {
   );
 }
 
+/** Of the room beside the slab. */
+const OBJECT = 0.92;
 const ONLINE_DOT = 8;
-const FACE_W = 96;
+const FACE_W = 90;
 /** A friend's place: the frame, and the key to their menu beside the name under it. */
-const FRIEND_W = 136;
+const FRIEND_W = 124;
 const COUNT_MIN_W = 22;
 
 const styles = StyleSheet.create({
@@ -589,10 +594,7 @@ const styles = StyleSheet.create({
     color: Colors.accentText,
     flex: 1,
   },
-  contentWrapper: takesSlack,
-  columns: { ...takesSlack, flexDirection: "row", gap: Spacing.lg },
-  wideColumn: { flex: 3 },
-  column: { flex: 2 },
+  object: { alignItems: "center" },
   section: { marginBottom: Spacing.md },
   band: { paddingHorizontal: Spacing.xs },
 

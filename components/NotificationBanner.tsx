@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { IconButton } from "@/components/IconButton";
-import { MENU_MAX_W } from "@/components/MenuLayout";
+import { MENU_MAX_W } from "@/components/pageFrame";
 import { useOrientedWindow, windowZoom, zoomed } from "@/lib/device/orientation";
 import Animated, {
   useSharedValue,

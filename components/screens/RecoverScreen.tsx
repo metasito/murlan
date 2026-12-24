@@ -3,7 +3,10 @@ import { View, Text, TextInput, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
-import { MenuCard } from "@/components/MenuCard";
+import { useAside } from "@/components/pageFrame";
+import { FRAME_TALL } from "@/components/parts/Frame";
+import { JESTER } from "@/components/parts/figureModel";
+import { Portrait } from "@/components/parts/Portrait";
 import { MenuButton } from "@/components/MenuButton";
 import { FormField, FormRow, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
 import { getLocale, useTranslation } from "@/lib/i18n";
@@ -24,6 +27,7 @@ type Step = "request" | "reset";
  */
 export function RecoverScreen() {
   const { t } = useTranslation();
+  const { lying, h: asideH } = useAside();
   const [step, setStep] = useState<Step>("request");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -61,11 +65,7 @@ export function RecoverScreen() {
   });
 
   return (
-    <MenuLayout scrollable centered={false}>
-      <ScreenHeader title={t("recover.title")} />
-
-      <View style={styles.contentWrapper}>
-        <MenuCard>
+    <MenuLayout header={<ScreenHeader title={t("recover.title")} />} aside={lying ? <View style={styles.face}><Portrait name={JESTER} w={Math.min(FACE_W, asideH / FRAME_TALL)} /></View> : undefined}>
           {step === "request" ? (
             <View style={styles.form}>
               <Text style={fieldStyles.body}>{t("recover.requestIntro")}</Text>
@@ -164,19 +164,13 @@ export function RecoverScreen() {
               />
             </View>
           )}
-        </MenuCard>
-      </View>
     </MenuLayout>
   );
 }
 
-const CONTENT_MAX_W = 560;
+const FACE_W = 184;
 
 const styles = StyleSheet.create({
-  contentWrapper: {
-    width: "100%",
-    maxWidth: CONTENT_MAX_W,
-    alignSelf: "center",
-  },
+  face: { alignItems: "center", paddingTop: Spacing.sm },
   form: { gap: Spacing.cosy },
 });

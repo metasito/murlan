@@ -2,7 +2,6 @@
 import { createElement, useEffect, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import { reloadAppAsync } from "expo";
 import { innerChunk, rulesChunk, settingsChunk, tutorialChunk } from "@/components/menuChunks";
-import { MenuCard } from "@/components/MenuCard";
 import { MenuLayout } from "@/components/MenuLayout";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import type { SettingsModal } from "@/components/SettingsModal";
@@ -22,9 +21,7 @@ function screenSlot(download: () => Promise<ComponentType>) {
     const { loaded, failed } = useChunk(screen);
     if (loaded) return createElement(loaded);
     return (
-      <MenuLayout>
-        <ScreenHeader title="" backLabel={t("common.back")} />
-        <MenuCard>
+      <MenuLayout header={<ScreenHeader title="" backLabel={t("common.back")} />}>
           {failed ? (
             <ErrorBlock
               title={t("common.unknownError")}
@@ -34,7 +31,6 @@ function screenSlot(download: () => Promise<ComponentType>) {
           ) : (
             <LoadingBlock label={t("common.loading")} />
           )}
-        </MenuCard>
       </MenuLayout>
     );
   };

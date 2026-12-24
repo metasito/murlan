@@ -18,17 +18,17 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, Font, FontSize, IconSize, motionMs, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
+import { NARROW_FROM, useAside } from "@/components/pageFrame";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { CardView } from "@/components/CardView";
 import { CARD_H, CARD_W } from "@/components/cardFaceModel";
 import { hasFinePointer, usePrefersReducedMotion } from "@/lib/accessibility";
-import { useIsLandscape } from "@/lib/device/orientation";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { dealCards, targetsFor, type Card, type CombinationType, type Rank, type Suit } from "@/lib/game/gameEngine";
 import { a11yHidden, a11yState, a11yVeiled } from "@/lib/a11y";
 import { comboName } from "@/lib/comboName";
-import { Wordmark } from "@/components/Wordmark";
 
 interface FAQ {
   question: string;
@@ -48,10 +48,12 @@ const LADDERS = Object.fromEntries(
   )
 );
 
-const WORDMARK_W = 190;
-const WORDMARK_W_LANDSCAPE = 147;
-const CTA_MAX_W = 360;
+/** The three strongest cards beside the slab: how much of its width they take, how far they fan, and how tall that stands against one of them. */
+const STRONGEST = { share: 0.84, step: 0.5, lean: 11, sag: 0.045, tall: 1.14 };
+/** Under them: the way into the tutorial and what it is. */
+const CTA_H = 112;
 const STRENGTH_SCALE = 0.62;
+const STRENGTH_LYING = 0.54;
 const STRENGTH_ITEM_W = 56;
 const COMBO_SCALE = 0.72;
 /** A combination as it is held: how far each card's corner shows, how much it leans, and how much lower the outer ones hang. */
@@ -145,7 +147,10 @@ function FAQItem({ item, index }: { item: FAQ; index: number }) {
 export function RulesScreen() {
   const { t } = useTranslation();
   const faqs = useFaqs();
-  const isLandscape = useIsLandscape();
+  const { lying, w: asideW, h: asideH } = useAside();
+  const { width: windowW } = useOrientedWindow();
+  const inLine = lying && windowW >= NARROW_FROM;
+  const strengthScale = inLine ? STRENGTH_LYING : STRENGTH_SCALE;
 
   const strength: { card: Card; label: string }[] = [
     { card: card("joker_colored", null), label: t("rules.strengthJokerColored") },
@@ -169,42 +174,38 @@ export function RulesScreen() {
   ];
 
   return (
-    <MenuLayout scrollable centered={false}>
-      <ScreenHeader title={t("rules.headerTitle")} />
-
-      <View style={styles.contentWrapper}>
-        <View style={[styles.hero, isLandscape && styles.heroLandscape]}>
-          <View style={styles.heroBrand}>
-            <Wordmark width={isLandscape ? WORDMARK_W_LANDSCAPE : WORDMARK_W} />
-            <Text style={styles.heroSubtitle}>{t("rules.heroSubtitle")}</Text>
-          </View>
-          <View style={[styles.heroCta, isLandscape && styles.heroCtaLandscape]}>
-            <MenuButton
-              label={t("rules.startTutorial")}
-              onPress={() => router.push("/tutorial")}
-              accessibilityLabel={t("rules.startTutorialA11yLabel")}
-              icon={<Ionicons name="school" size={IconSize.m} color={Colors.actionInk} />}
-            />
-            <Text style={styles.heroCtaNote}>{t("rules.startTutorialSubtitle")}</Text>
-          </View>
+    <MenuLayout
+      header={<ScreenHeader title={t("rules.headerTitle")} />}
+      aside={
+        <View style={styles.aside}>
+          {lying && <Strongest scale={Math.min((asideW * STRONGEST.share) / (2 * CARD_W(1)), (asideH - CTA_H) / (CARD_H(1) * STRONGEST.tall))} />}
+          <MenuButton
+            label={t("rules.startTutorial")}
+            onPress={() => router.push("/tutorial")}
+            accessibilityLabel={t("rules.startTutorialA11yLabel")}
+            icon={<Ionicons name="school" size={IconSize.m} color={Colors.actionInk} />}
+          />
+          <Text style={styles.ctaNote}>{t("rules.startTutorialSubtitle")}</Text>
         </View>
-
+      }
+    >
+      <View style={styles.contentWrapper}>
         <MenuCard title={t("rules.strengthSectionLabel")} padding="sm" style={styles.section}>
-          <View style={[styles.strengthRow, isLandscape && styles.strengthLine]}>
+          <View style={[styles.strengthRow, inLine && styles.strengthLine]}>
             {strength.map((item) => (
-              <StrengthCard key={item.card.id} {...item} />
+              <StrengthCard key={item.card.id} {...item} scale={strengthScale} />
             ))}
-            <View style={styles.strengthGap} {...a11yHidden()}>
+            <View style={[styles.strengthGap, { height: CARD_H(strengthScale) }]} {...a11yHidden()}>
               <Ionicons name="ellipsis-horizontal-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
             </View>
-            <StrengthCard {...weakest} />
+            <StrengthCard {...weakest} scale={strengthScale} />
           </View>
         </MenuCard>
 
         <MenuCard title={t("rules.combosSectionLabel")} padding="sm" style={styles.section}>
           <View style={styles.combos}>
             {combos.map((c) => (
-              <View key={c.type} style={[styles.combo, isLandscape && styles.comboHalf]}>
+              <View key={c.type} style={styles.combo}>
                 <ComboFan cards={COMBO_CARDS[c.type]} />
                 <View style={styles.comboCopy}>
                   <Text style={styles.comboName}>{comboName(c.type, t)}</Text>
@@ -238,6 +239,8 @@ function card(rank: Rank, suit: Suit | null): Card {
 const run = (ranks: Rank[], suits: Suit[]): Card[] =>
   ranks.map((rank, i) => card(rank, suits[i % suits.length]));
 
+const STRONGEST_CARDS: Card[] = [card("2", "hearts"), card("joker_bw", null), card("joker_colored", null)];
+
 const COMBO_CARDS: Record<CombinationType, Card[]> = {
   single: run(["K"], ["spades"]),
   pair: run(["9", "9"], ["hearts", "clubs"]),
@@ -247,11 +250,24 @@ const COMBO_CARDS: Record<CombinationType, Card[]> = {
   royal_straight: run(["9", "10", "J", "Q", "K"], ["hearts"]),
 };
 
-function StrengthCard({ card: c, label }: { card: Card; label: string }) {
+function StrengthCard({ card: c, label, scale }: { card: Card; label: string; scale: number }) {
   return (
     <View style={styles.strengthItem}>
-      <CardView card={c} scale={STRENGTH_SCALE} decorative />
+      <CardView card={c} scale={scale} decorative />
       <Text style={styles.strengthLabel} numberOfLines={2}>{label}</Text>
+    </View>
+  );
+}
+
+function Strongest({ scale }: { scale: number }) {
+  const w = CARD_W(scale);
+  return (
+    <View style={{ width: w * (1 + 2 * STRONGEST.step), height: CARD_H(scale) * STRONGEST.tall }} {...a11yHidden()}>
+      {STRONGEST_CARDS.map((c, i) => (
+        <View key={c.id} style={{ position: "absolute", left: i * w * STRONGEST.step, top: CARD_H(scale) * (0.02 + (i - 1) ** 2 * STRONGEST.sag), transform: [{ rotate: `${(i - 1) * STRONGEST.lean}deg` }] }}>
+          <CardView card={c} scale={scale} decorative />
+        </View>
+      ))}
     </View>
   );
 }
@@ -278,17 +294,12 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 800,
     alignSelf: "center",
-    gap: Spacing.xl,
+    gap: Spacing.lg,
   },
   section: { marginBottom: 0 },
 
-  hero: { alignItems: "center", gap: Spacing.roomy, paddingTop: Spacing.sm },
-  heroLandscape: { flexDirection: "row", justifyContent: "center", gap: Spacing.xl, paddingTop: 0 },
-  heroBrand: { alignItems: "center", gap: Spacing.slim },
-  heroSubtitle: Type.sectionLabel,
-  heroCta: { width: "100%", maxWidth: CTA_MAX_W, alignItems: "center", gap: Spacing.xs },
-  heroCtaLandscape: { flex: 1 },
-  heroCtaNote: { ...Type.body, textAlign: "center" },
+  aside: { alignItems: "center", gap: Spacing.sm },
+  ctaNote: { ...Type.body, textAlign: "center" },
 
   strengthRow: {
     flexDirection: "row",
@@ -301,12 +312,11 @@ const styles = StyleSheet.create({
   },
   strengthLine: { flexWrap: "nowrap" },
   strengthItem: { flexShrink: 1, width: STRENGTH_ITEM_W, alignItems: "center", gap: Spacing.slim },
-  strengthGap: { flexShrink: 1, width: STRENGTH_ITEM_W, height: CARD_H(STRENGTH_SCALE), alignItems: "center", justifyContent: "center" },
+  strengthGap: { flexShrink: 1, width: STRENGTH_ITEM_W, alignItems: "center", justifyContent: "center" },
   strengthLabel: { ...Type.caption, color: Colors.textSecondary, textAlign: "center" },
 
   combos: { flexDirection: "row", flexWrap: "wrap", rowGap: Spacing.md, paddingVertical: Spacing.sm },
   combo: { width: "100%", flexDirection: "row", alignItems: "center", gap: Spacing.md, paddingHorizontal: Spacing.sm },
-  comboHalf: { width: "50%" },
   fan: { width: FAN_W, height: CARD_H(COMBO_SCALE) + FAN_DROP * 2 },
   fanned: { position: "absolute", top: FAN_DROP },
   comboCopy: { flex: 1, gap: Spacing.xxs },

@@ -1,6 +1,4 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
-import { MenuCard } from "@/components/MenuCard";
 import { MenuLayout } from "@/components/MenuLayout";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTranslation } from "@/lib/i18n";
@@ -13,15 +11,8 @@ import { useTranslation } from "@/lib/i18n";
 export function ReplayShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   return (
-    <MenuLayout centered={false}>
-      <ScreenHeader title={t("replay.title")} backLabel={t("replay.back")} />
-      <MenuCard grow>
-        <View style={styles.stateBody}>{children}</View>
-      </MenuCard>
+    <MenuLayout header={<ScreenHeader title={t("replay.title")} backLabel={t("replay.back")} />}>
+      {children}
     </MenuLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  stateBody: { flexGrow: 1, justifyContent: "center" },
-});
