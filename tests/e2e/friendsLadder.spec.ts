@@ -43,7 +43,8 @@ test("the Friends view ranks the viewer alone, then beside an accepted friend, o
 
     await page.reload();
     await friendsTab.click();
-    await expect(rows.getByText(friend, { exact: true })).toBeInViewport();
+    // On the podium, or under it where the two names have no room beside each other there.
+    await expect(page.getByText(friend, { exact: true })).toBeInViewport();
     await expect(rows.getByText(username, { exact: true })).toBeInViewport();
     await expect(findFriends).toBeHidden();
   } finally {
