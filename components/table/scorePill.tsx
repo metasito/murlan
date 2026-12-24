@@ -85,11 +85,11 @@ const WORDS_ROOM = 400;
 // The open panel's own px, multiplied by `anchor.unit`.
 const PX = { ...PILL_ROW_SET, chevH: 5, rowRadius: 7 };
 
-/** The closed pill's words: the viewer's place, points and what they race to, or its title where they hold no seat. */
-export function pillSays(mine: { place: number; total: number; target: number } | undefined, brief: boolean, t: ReturnType<typeof useTranslation>["t"]): { place: string; total: number; of: string } | string {
+/** The closed pill's words: the viewer's place once anybody has points, theirs and what they race to, or its title where they hold no seat. */
+export function pillSays(mine: { place: number | null; total: number; target: number } | undefined, brief: boolean, t: ReturnType<typeof useTranslation>["t"]): { place: string | null; total: number; of: string } | string {
   if (!mine) return t("scorePill.standings");
-  const position = positionLabel(mine.place, t);
-  return { place: brief ? position : t("scorePill.place", { position }), total: mine.total, of: brief ? `/${mine.target}` : t("scorePill.of", { target: mine.target }) };
+  const position = mine.place === null ? null : positionLabel(mine.place, t);
+  return { place: position !== null && !brief ? t("scorePill.place", { position }) : position, total: mine.total, of: brief ? `/${mine.target}` : t("scorePill.of", { target: mine.target }) };
 }
 
 /** Whether some row was paid points, for which the panel keeps a column. */
@@ -240,9 +240,10 @@ export function ScorePill({
     : t("scorePill.standings");
   const spokenStandings = standingsSpoken(standings, t, tn);
 
+  const scored = standings.rows.some((row) => shownOf(row).total > 0);
   const small = tableFontSize(PX.small, u);
   const k = anchor.scale;
-  const says = pillSays(mineShown ? { ...mineShown, target } : undefined, anchor.brief, t);
+  const says = pillSays(mineShown ? { ...mineShown, place: scored ? mineShown.place : null, target } : undefined, anchor.brief, t);
 
   return (
     <Animated.View style={[styles.hit, hitStyle]} pointerEvents={away ? "none" : "auto"} {...a11yHidden(away)}>
@@ -262,15 +263,17 @@ export function ScorePill({
         <LinearGradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={StyleSheet.absoluteFill} />
         <Animated.View
           {...a11yHidden()}
-          style={[styles.chip, { width: WORDS_ROOM * k, height: anchor.restH - 2 * PILL_BORDER, paddingLeft: (mineShown ? PILL_FACE.padL : PILL_FACE.padR) * k, gap: PILL_FACE.gap * k }, chipStyle]}
+          style={[styles.chip, { width: WORDS_ROOM * k, height: anchor.restH - 2 * PILL_BORDER, paddingLeft: (mineShown && scored ? PILL_FACE.padL : PILL_FACE.padR) * k, gap: PILL_FACE.gap * k }, chipStyle]}
         >
           {typeof says !== "string" ? (
             <>
-              <View style={[styles.badge, { height: PILL_FACE.chipH * k, paddingHorizontal: PILL_FACE.chipPadH * k, borderRadius: PILL_FACE.chipRadius * k }]}>
-                <TableText onLayout={measured("place")} style={[styles.badgeText, { fontSize: tableFontSize(PILL_FACE.place, k) }]}>
-                  {says.place}
-                </TableText>
-              </View>
+              {says.place !== null && (
+                <View style={[styles.badge, { height: PILL_FACE.chipH * k, paddingHorizontal: PILL_FACE.chipPadH * k, borderRadius: PILL_FACE.chipRadius * k }]}>
+                  <TableText onLayout={measured("place")} style={[styles.badgeText, { fontSize: tableFontSize(PILL_FACE.place, k) }]}>
+                    {says.place}
+                  </TableText>
+                </View>
+              )}
               <TableText testID="score-pill-total" onLayout={measured("total")} style={[styles.total, { fontSize: tableFontSize(PILL_FACE.total, k) }]}>
                 {says.total}
                 <TableText style={[styles.of, { fontSize: tableFontSize(PILL_FACE.of, k) }]}>{says.of}</TableText>
@@ -400,7 +403,7 @@ const styles = StyleSheet.create({
   chip: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center" },
   title: { fontFamily: Font.tableBold, color: TableLook.ivory },
   total: { fontFamily: Font.tableBold, color: TableLook.ivory, fontVariant: ["tabular-nums"] },
-  of: { fontFamily: Font.tableSmall, color: TableLook.quiet },
+  of: { fontFamily: Font.tableSmall, color: withAlpha(TableLook.ivory, 0.7) },
   badge: { justifyContent: "center", backgroundColor: TableLook.ivory },
   badgeText: { fontFamily: Font.tableBold, color: TableLook.onIvory },
   header: { position: "absolute", left: 0, top: 0, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

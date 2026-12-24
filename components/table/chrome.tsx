@@ -4,12 +4,14 @@ import {
   useAnimatedStyle,
   withTiming,
   cancelAnimation,
+  ReduceMotion,
 } from "react-native-reanimated";
 import {
   Colors,
   Font,
   FontSize,
   Motion,
+  motionMs,
   Spacing,
   Layer,
   Tracking,
@@ -161,19 +163,13 @@ export const sharedTableStyles = StyleSheet.create({
   handSection: { position: "absolute" },
 });
 
-/** `rise` is how far up it comes as it fades in. */
-interface Fade {
-  rise?: number;
-  ms?: number;
-}
-
 /**
  * The HUD chips and the reactions trigger fade rather than vanish under focus
  * mode — kept mounted throughout, so a timer or an in-flight animation living
  * inside them (the turn countdown included) is never torn down and restarted
  * by a toggle that is about decluttering the felt, not about the turn itself.
  */
-export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void, { rise = 0, ms = Motion.duration.travel }: Fade = {}) {
+export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void) {
   const fade = useOwnedValue(focusMode ? 0 : 1);
   const reduceMotion = usePrefersReducedMotion();
 
@@ -186,19 +182,33 @@ export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void
       return;
     }
     fade.set(
-      withTiming(target, { duration: ms }, (finished) => {
+      withTiming(target, { duration: Motion.duration.travel }, (finished) => {
         if (finished && !focusMode && onShown) scheduleOnRN(onShown, true);
       })
     );
-  }, [focusMode, ms, reduceMotion, fade, onShown]);
+  }, [focusMode, reduceMotion, fade, onShown]);
 
-  return useAnimatedStyle(() => (rise ? { opacity: fade.value, transform: [{ translateY: (1 - fade.value) * rise }] } : { opacity: fade.value }));
+  return useAnimatedStyle(() => ({ opacity: fade.value }));
 }
 
 /** `useFocusFade` for something tapped: out of reach as soon as it starts to go, and back in reach only once it has faded in. */
-export function useReachFade(shown: boolean, fade?: Fade) {
+export function useReachFade(shown: boolean) {
   const [arrived, setArrived] = useState(shown);
   if (!shown && arrived) setArrived(false);
-  const style = useFocusFade(!shown, setArrived, fade);
+  const style = useFocusFade(!shown, setArrived);
   return { style, pointerEvents: shown && arrived ? undefined : ("none" as const) };
+}
+
+/** How much of a key is left where it only keeps its place. */
+const KEY_RESTS = 0.35;
+
+/** A key's light: whole while it is `asked` for, a shade in its place while it only `stands`, else gone. It answers from the moment it is asked for. */
+export function useKeyLight(asked: boolean, stands: boolean) {
+  const reduceMotion = usePrefersReducedMotion();
+  const to = asked ? 1 : stands ? KEY_RESTS : 0;
+  const light = useOwnedValue(to);
+  useEffect(() => {
+    light.set(withTiming(to, { duration: motionMs("tap", reduceMotion), reduceMotion: ReduceMotion.Never }));
+  }, [to, reduceMotion, light]);
+  return { style: useAnimatedStyle(() => ({ opacity: light.value })), pointerEvents: asked ? undefined : ("none" as const) };
 }

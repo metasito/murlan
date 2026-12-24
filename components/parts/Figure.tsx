@@ -52,6 +52,7 @@ export function Figure({
   unit,
   mood,
   out = false,
+  waits,
   testID,
   style,
   children,
@@ -69,6 +70,8 @@ export function Figure({
   mood?: Mood;
   /** Out of the trick: drawn dark. A tint over the picture and not a `filter`, which iOS lays over the whole box and Android cuts at it. */
   out?: boolean;
+  /** Somebody else is on move: a shade darker. Left out by a figure that never waits, which is then drawn without the shade. */
+  waits?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   /** Rings on the medal, which the figure stands in front of. */
@@ -106,7 +109,7 @@ export function Figure({
       )}
       <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust]} />
       {!missing && <Eyes x={bust.left + tall * eyes.x} y={bust.top + tall * eyes.y} w={tall * EYES_FOR} who={who} gaze={who === "person" ? "person" : (botDifficultyOf(name) ?? "medium")} mood={mood} />}
-      {out && !missing && <Image source={picture} resizeMode="stretch" fadeDuration={0} tintColor={TableLook.out.tint} style={[styles.bust, bust, styles.outBust]} />}
+      {(out || waits !== undefined) && !missing && <Image source={picture} resizeMode="stretch" fadeDuration={0} tintColor={TableLook.out.tint} style={[styles.bust, bust, { opacity: out ? TableLook.out.of : waits ? TableLook.out.waits : 0 }]} />}
     </View>
   );
 }
@@ -129,5 +132,4 @@ const styles = StyleSheet.create({
   bust: { position: "absolute", pointerEvents: "none" },
   rim: { position: "absolute", backgroundColor: TableLook.medal.rim, borderColor: TableLook.medal.edge },
   veil: { position: "absolute", backgroundColor: TableLook.out.tint, opacity: TableLook.out.of },
-  outBust: { opacity: TableLook.out.of },
 });

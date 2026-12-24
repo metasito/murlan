@@ -3,7 +3,7 @@ import type { PulseStrength, TapHaptic } from "./hapticsEngine";
 import type { SoundId } from "./soundAssets";
 
 type Outcome = "won" | "lost" | "neutral" | "draw";
-type Plain = "trickStart" | "select" | "deselect" | "reject" | "give" | "pass" | "exchange" | "turn" | "reconnected" | "seatFill" | "roomFull";
+type Plain = "trickStart" | "select" | "deselect" | "reject" | "give" | "exchange" | "turn" | "reconnected" | "seatFill" | "roomFull";
 
 export type Moment =
   | ({ kind: "landing" } & Landing)
@@ -11,8 +11,10 @@ export type Moment =
   | { kind: "trickWon"; mine: boolean }
   | { kind: "roundOver"; outcome: Outcome }
   | { kind: "matchOver"; outcome: Outcome }
-  /** `endsAt`: when the deal is over, in `performance.now()` ms; the shuffle fades there. */
-  | { kind: "deal"; endsAt?: number }
+  /** `mine`: the viewer passed. */
+  | { kind: "pass"; mine?: boolean }
+  /** `endsAt`: when the deal is over, in `performance.now()` ms; the shuffle fades there. `feltMs`: when a card is felt reaching the viewer's hand, from its start. */
+  | { kind: "deal"; endsAt?: number; feltMs?: readonly number[] }
   /** `leadMs`: how long before the ticks start the warning is felt. */
   | { kind: "clockRunningOut"; leadMs?: number }
   | { [K in Plain]: { kind: K } }[Plain];
@@ -143,9 +145,9 @@ export const MOMENTS = {
         ? { sound: "roundWon", bus: "sting", haptics: tap("success") }
         : m.outcome === "lost"
           ? { sound: "roundLost", bus: "sting", haptics: tap("warn") }
-          : { sound: "roundNeutral", bus: "sting", haptics: [] },
+          : { sound: "roundNeutral", bus: "sting", haptics: tap("light") },
   },
-  trickWon: { priority: 80, cue: (m) => sfx(m.mine ? "trick_win" : "trick_win_theirs") },
+  trickWon: { priority: 80, cue: (m) => (m.mine ? sfx("trick_win", tap("medium")) : sfx("trick_win_theirs")) },
   landing: {
     priority: 70,
     cue: (m) => {
@@ -156,12 +158,12 @@ export const MOMENTS = {
       return kind === "combo" ? { ...hit, gain: comboGain(m.cards) } : hit;
     },
   },
-  pass: { priority: 60, cue: () => sfx("pass") },
-  exchange: { priority: 55, cue: () => sfx("exchange") },
+  pass: { priority: 60, cue: (m) => sfx("pass", m.mine ? tap("light") : []) },
+  exchange: { priority: 55, cue: () => sfx("exchange", tap("light")) },
   reconnected: { priority: 52, cue: () => sfx("reconnected") },
   roomFull: { priority: 48, afterSting: true, cue: () => sfx("room_full") },
   seatFill: { priority: 47, afterSting: true, cue: () => sfx("seat_fill") },
-  deal: { priority: 50, cue: (m) => ({ ...sfx("deal"), ...(m.endsAt !== undefined && { endsAt: m.endsAt }) }) },
+  deal: { priority: 50, cue: (m) => ({ ...sfx("deal", (m.feltMs ?? []).map((atMs) => ({ tap: "light", atMs }))), ...(m.endsAt !== undefined && { endsAt: m.endsAt }) }) },
   trickStart: { priority: 45, cue: () => sfx("trick_start") },
   turn: { priority: 40, cue: () => sfx("turn", tap("light")) },
   clockRunningOut: { priority: 35, cue: (m) => sfx("clockRunningOut", [{ tap: "medium", atMs: 0 - (m.leadMs ?? 0) }]) },

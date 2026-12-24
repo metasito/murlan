@@ -31,6 +31,7 @@ export function HandRow({
   geometry,
   selection,
   moves,
+  rejectX,
   drop,
 }: {
   facts: TableFacts;
@@ -59,6 +60,8 @@ export function HandRow({
   /** The round's latest move, for the mark on the received card. */
   moves: { seq: number; ownPlay: boolean };
   selection: { store: SettledSelection; ui: HandSelection; onActivate: (id: string) => void; onClear: () => void; onRefused?: () => void };
+  /** Shakes the chosen cards as it shakes the key that refused them. */
+  rejectX: SharedValue<number>;
   /** How a drag onto the table plays, and the light it is told by; absent where GIOCA is not there to be pressed. */
   drop?: PlayActions & { facts: TableFacts; armed: SharedValue<boolean> };
 }) {
@@ -137,6 +140,7 @@ export function HandRow({
         onRefused={selection.onRefused}
         markedId={markedId}
         lifted={exchange.lifted}
+        rejectX={rejectX}
         ceiling={geometry.ceiling}
         raise={geometry.raise}
         onOrigins={geometry.onOrigins}

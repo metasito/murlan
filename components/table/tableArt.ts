@@ -48,8 +48,15 @@ export const BOMB_ART: Record<Locale, { art: () => number; aspect: number }> = {
   sq: { art: () => require("../../assets/images/table/bomb_sq.webp") as number, aspect: 384 / 117 },
 };
 
+export const ROYAL_ART: typeof BOMB_ART = {
+  it: { art: () => require("../../assets/images/table/royal_it.webp") as number, aspect: 655 / 156 },
+  en: { art: () => require("../../assets/images/table/royal_en.webp") as number, aspect: 862 / 156 },
+  sq: { art: () => require("../../assets/images/table/royal_sq.webp") as number, aspect: 981 / 156 },
+};
+
 /** What a table on one of these cloths is drawn from, to be fetched before it opens. */
 export const tablePictures = (cloths: readonly TableFeltId[], locale: Locale): number[] => [
   ...cloths.flatMap((id) => Object.values(CLOTH_ART[id]).map((art) => art())),
   BOMB_ART[locale].art(),
+  ROYAL_ART[locale].art(),
 ];

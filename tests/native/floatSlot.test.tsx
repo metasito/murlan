@@ -23,7 +23,7 @@ const AT = { x: 200, y: 100 };
 const { enter, exit } = Motion.mark;
 const hold = Hold.mark;
 
-const REFUSAL = { room: { x: 460, y: 48, w: 236, h: 90 }, centred: false };
+const REFUSAL = { x: 460, y: 48, w: 236, h: 90 };
 const CHOICE = createSelectionStore();
 const BETWEEN = { x: 60, y: 240, w: 700, h: 400 };
 const slot = (float: Float | null) => <FloatSlot float={float} at={AT} refusal={REFUSAL} choice={CHOICE} between={BETWEEN} scale={1} veiled={false} />;
@@ -158,6 +158,14 @@ describe('the float slot', () => {
     await again.rerender(<FloatSlot float={{ id: 1, kind: 'reject', text, live: true, over: true }} at={AT} refusal={REFUSAL} choice={choice} between={BETWEEN} onSaid={said} scale={1} veiled={false} />);
     expect(screen.queryByTestId('notice-rejectFloat', hidden)).toBeNull();
     await again.unmount();
+  });
+
+  it('a refusal with no place on the cloth is heard and not drawn: the key says it', async () => {
+    const r = await render(<FloatSlot float={{ id: 1, kind: 'reject', text: 'Too low', live: true }} at={AT} refusal={null} choice={CHOICE} between={BETWEEN} scale={1} veiled={false} />);
+    await advance(16);
+    expect(liveRegion().props.accessibilityLabel).toBe('Too low');
+    expect(screen.queryByTestId('notice-rejectFloat', hidden)).toBeNull();
+    await r.unmount();
   });
 
   it('a float that is not shown never comes in', async () => {

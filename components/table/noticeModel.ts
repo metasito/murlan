@@ -2,7 +2,6 @@
 import { Font, Hold, type IconStep, Motion, motionMs, Radius, type NoticePalette } from "../../lib/tokens.ts";
 import { cardScale, tableFontSize } from "../cardFaceModel.ts";
 import { CHIP_H, SEAT_LINE, TOP_ROW_RADIUS } from "../seatLayout.ts";
-import { USERNAME_MAX } from "../../shared/username.ts";
 import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
@@ -67,7 +66,6 @@ export const NOTICES = {
   passed: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
   reconnecting: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
   vacated: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
-  trickWinner: { shape: "chip", selector: ".cchip", tones: ["lit"] },
   pileNote: { shape: "chip", selector: ".cchip", tones: ["lit"] },
   passFloat: { shape: "float", selector: ".floatchip", tones: ["neutral"] },
   rejectFloat: { shape: "float", selector: "#n-reject", tones: ["bad"] },
@@ -113,7 +111,6 @@ const TALLY_CHARS = `${SEATS_MAX}/${SEATS_MAX}`.length;
 
 const RUNTIME: { [K in NoticeKind]?: Partial<Record<NoticeRole, RuntimePx>> } = {
   turn: { strong: { chars: CLOCK_CHARS } },
-  trickWinner: { text: { chars: USERNAME_MAX } },
   rejectFloat: { text: "plate" },
   errorToast: { text: "plate" },
   tableNote: { text: "plate", strong: "plate" },

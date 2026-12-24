@@ -224,19 +224,19 @@ describe('the end-of-round sting', () => {
     await r.unmount();
   });
 
-  it('sounds the neutral sting for a 3-3 drawn teams round, with no haptic, even for the seat that placed first', async () => {
+  it('sounds the neutral sting for a 3-3 drawn teams round, felt lightly, even for the seat that placed first', async () => {
     const r = await render(drawnTeamsTable(0));
     await settle();
     expect(sounds().filter((s) => s !== 'deal')).toEqual(['roundNeutral']);
-    expect(haptics()).toEqual([]);
+    expect(haptics()).toEqual(['impactLight']);
     await r.unmount();
   });
 
-  it('sounds the neutral sting for a 3-3 drawn teams round, with no haptic, for the seat that placed last too', async () => {
+  it('sounds the neutral sting for a 3-3 drawn teams round, felt lightly, for the seat that placed last too', async () => {
     const r = await render(drawnTeamsTable(3));
     await settle();
     expect(sounds().filter((s) => s !== 'deal')).toEqual(['roundNeutral']);
-    expect(haptics()).toEqual([]);
+    expect(haptics()).toEqual(['impactLight']);
     await r.unmount();
   });
 

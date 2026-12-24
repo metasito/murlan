@@ -27,10 +27,8 @@ import type { LandingSignal } from "@/components/table/useFlightClock";
 import type { TableTimeline } from "@/components/table/tableTimeline";
 import { TABLE_AT_REST, type TableMotion } from "@/components/table/cardRects";
 
-// The refusal shake on GIOCA: deliberately a third of the bomb's amplitude —
-// it is a "no", not an event. One leg duration for all four legs.
-const BTN_REJECT_TRAVEL = 3;
-const BTN_REJECT_LEG_MS = 40;
+/** The refusal's shake, on the key and on the cards it refused: there and back three times. */
+const REJECT = { travel: 5, turns: 3, legMs: 30 };
 
 interface TableFeedbackState {
   isMyTurn: boolean;
@@ -39,6 +37,7 @@ interface TableFeedbackState {
   lastMove: LastMove;
   /** The play the pile last took (`lastPlayedBy`, which a closing pass leaves naming the trick's winner) is the viewer's side's. */
   pileIsOurs: boolean;
+  viewerSeat: number;
   /** GameTable's `scrubbed`. */
   scrubbed?: boolean;
   roundOver: boolean;
@@ -56,10 +55,10 @@ interface TableFeedbackState {
 
 /**
  * `currentTurnIndex`, held back until `handsOffAt` of the card that handed the turn over — the
- * lamp and the seat rings follow this. Call it after `usePileFlight`, whose effect awaits the throw.
+ * light and the seat rings follow this — and until a taken trick has reached its winner. Call it after `usePileFlight`, whose effect awaits the throw.
  */
-export function useShownTurn(currentTurnIndex: number, timeline: Pick<TableTimeline, "handsOffAt" | "pending">): number {
-  const { handsOffAt, pending } = timeline;
+export function useShownTurn(currentTurnIndex: number, timeline: Pick<TableTimeline, "handsOffAt" | "pending" | "turnHeldUntil">): number {
+  const { handsOffAt, pending, turnHeldUntil } = timeline;
   const [turn, setTurn] = useState({ seat: currentTurnIndex, shown: currentTurnIndex });
   if (turn.seat !== currentTurnIndex) setTurn({ seat: currentTurnIndex, shown: turn.shown });
   useEffect(() => {
@@ -68,11 +67,11 @@ export function useShownTurn(currentTurnIndex: number, timeline: Pick<TableTimel
       traceOnset("moment", "handoff");
       setTurn((t) => ({ ...t, shown: t.seat }));
     };
-    const wait = (handsOffAt ?? 0) - performance.now();
+    const wait = Math.max(handsOffAt ?? 0, turnHeldUntil()) - performance.now();
     if (wait <= 0) return reveal();
     const id = setTimeout(reveal, wait);
     return () => clearTimeout(id);
-  }, [turn, handsOffAt, pending]);
+  }, [turn, handsOffAt, pending, turnHeldUntil]);
   return turn.shown;
 }
 
@@ -126,14 +125,8 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
 
   const reject = (x: SharedValue<number>) => {
     if (reduceMotionRef.current) return;
-    x.set(
-      withSequence(
-        withTiming(BTN_REJECT_TRAVEL, { duration: BTN_REJECT_LEG_MS }),
-        withTiming(-BTN_REJECT_TRAVEL, { duration: BTN_REJECT_LEG_MS }),
-        withTiming(BTN_REJECT_TRAVEL, { duration: BTN_REJECT_LEG_MS }),
-        withTiming(0, { duration: BTN_REJECT_LEG_MS })
-      )
-    );
+    const legs = 2 * REJECT.turns;
+    x.set(withSequence(...Array.from({ length: legs }, (_, i) => withTiming(i === legs - 1 ? 0 : i % 2 ? -REJECT.travel : REJECT.travel, { duration: REJECT.legMs }))));
   };
 
   const tableMotion = useDerivedValue<TableMotion>(() => {
@@ -165,6 +158,7 @@ export function useTableFeedback({
   canPass,
   lastMove,
   pileIsOurs,
+  viewerSeat,
   scrubbed = false,
   roundOver,
   outcome,
@@ -201,9 +195,9 @@ export function useTableFeedback({
     const move = moveSince(seenMoveRef.current, lastMove);
     seenMoveRef.current = lastMove;
     if (scrubbed || move?.kind !== "pass") return;
-    moment({ kind: "pass" });
+    moment({ kind: "pass", mine: move.seat === viewerSeat });
     if (move.closedTrick) moment({ kind: "trickWon", mine: pileIsOurs });
-  }, [lastMove, scrubbed, pileIsOurs, moment]);
+  }, [lastMove, scrubbed, pileIsOurs, viewerSeat, moment]);
 
   useEffect(() => {
     // Reset on the way back down so a rematch — which never unmounts the

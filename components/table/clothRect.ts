@@ -10,3 +10,6 @@ export function clothOf(rim: Rect): Rect & { corner: number } {
   const inset = RIM_ART.rim * unit;
   return { x: rim.x + inset, y: rim.y + inset, w: rim.w - 2 * inset, h: rim.h - inset, corner: (RIM_ART.corner - RIM_ART.rim) * unit };
 }
+
+/** How far past the carved suit its light runs out, in the picture's units. */
+export const SUIT_GLOW = 20;

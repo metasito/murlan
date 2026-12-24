@@ -22,10 +22,11 @@ export function passKeyOf(facts: TurnFacts): PassKey {
   return PASS_KEY[turnAction({ exchangeOpen: facts.exchangeOpen, leading: facts.isNewTrick })];
 }
 
-/** Which of the keys and the hand are on the table: the keys stand there only while the viewer is `asked` for a play or a card to give. */
-export function keysShown(i: { asked: boolean; roundOver: boolean; isFinished: boolean; exchangeOpen: boolean; isNewTrick: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean } {
-  const playing = i.asked && !i.roundOver && !i.isFinished;
-  return { passa: playing && PASS_KEY[turnAction({ exchangeOpen: i.exchangeOpen, leading: i.isNewTrick })] !== "idle", gioca: playing, hand: !i.matchOnTable };
+/** Which of the keys and the hand answer: the keys only while the viewer is `asked` for a play or a card to give. `keysStand` keeps their place, dimmed, for as long as the viewer is in the round. */
+export function keysShown(i: { asked: boolean; roundOver: boolean; isFinished: boolean; exchangeOpen: boolean; isNewTrick: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean; keysStand: boolean } {
+  const keysStand = !i.roundOver && !i.isFinished;
+  const playing = i.asked && keysStand;
+  return { passa: playing && PASS_KEY[turnAction({ exchangeOpen: i.exchangeOpen, leading: i.isNewTrick })] !== "idle", gioca: playing, hand: !i.matchOnTable, keysStand };
 }
 
 /** Seconds left at which the clock-running-out sound starts. */

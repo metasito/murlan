@@ -1210,6 +1210,7 @@ describe("a count is never interpolated into a noun", () => {
     "ladder.roundsLabel": "shown only from PROVISIONAL_ROUNDS (5) rounds",
     "ladder.emptyBody": "the constant PROVISIONAL_ROUNDS (5)",
     "lobby.playerCountOptionA11yLabel": "SEAT_COUNTS is 2, 3, 4",
+    "gameTable.need.length": "a straight is at least 3 cards",
     "gameTable.a11yLastPlayStraight": "a straight is at least 3 cards",
     "gameTable.a11yLastPlayRoyalStraight": "a royal straight is at least 3 cards",
   };

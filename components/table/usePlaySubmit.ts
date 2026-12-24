@@ -1,13 +1,14 @@
 import { useCallback } from "react";
 import { event, uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
-import { playRefusalLabel } from "@/lib/table/playRefusal";
+import { playNeedLabel, playRefusalLabel } from "@/lib/table/playRefusal";
 import { readStagedPlay, type StagedPlay, type TableFacts } from "@/lib/table/stagedPlay";
 
 export interface PlayActions {
   /** Only ever called with a selection that is a legal play. */
   onPlay: (cardIds: string[]) => void;
-  onRefuse: (reason: string) => void;
+  /** `need` is the reason in a key's few words. */
+  onRefuse: (reason: string, need: string) => void;
   rejectPlay: () => void;
 }
 
@@ -23,19 +24,20 @@ export function usePlaySubmit({ facts, onPlay, onRefuse, rejectPlay }: PlayActio
   // The button stays pressable while it is unavailable so a refusal has a
   // channel: a rigid haptic, a shake, and the reason in words.
   const refuse = useCallback(
-    (reason: string) => {
+    (reason: string, need: string) => {
       event([{ kind: "reject" }]);
-      onRefuse(reason);
+      onRefuse(reason, need);
       rejectPlay();
     },
     [onRefuse, rejectPlay]
   );
+  const needOf = useCallback(({ refusal }: StagedPlay) => playNeedLabel(refusal, facts.demand, t), [facts, t]);
   /** Whether the cards were played. */
   const submit = useCallback(
     (cardIds: readonly string[]): boolean => {
       const staged = read(cardIds);
       if (!staged.playable) {
-        refuse(reasonOf(staged));
+        refuse(reasonOf(staged), needOf(staged) ?? t(staged.cards.length > 0 ? "gameTable.need.other" : "gameTable.need.choose"));
         return false;
       }
       // Haptic only: the landing sounds when the card reaches the pile.
@@ -45,7 +47,7 @@ export function usePlaySubmit({ facts, onPlay, onRefuse, rejectPlay }: PlayActio
       onPlay(staged.cards.map((c) => c.id));
       return true;
     },
-    [read, reasonOf, refuse, onPlay]
+    [read, reasonOf, needOf, refuse, onPlay, t]
   );
-  return { read, reasonOf, refuse, submit };
+  return { read, reasonOf, needOf, refuse, submit };
 }
