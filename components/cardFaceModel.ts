@@ -222,10 +222,13 @@ interface ArtBox {
   y1: number;
 }
 
+/** The ranks whose picture is the whole face, enamel to its edge: their index is ivory on it. */
+export const ENAMEL_RANKS = new Set([...COURT_RANKS, "joker_colored", "joker_bw"]);
+
 /** Where each picture stands, as shares of the card: beside the index, in the picture's own proportions. */
-export const COURT_ART_BOX: ArtBox = { x0: 0.312, x1: 0.972, y0: 0.125, y1: 0.892 };
+export const COURT_ART_BOX: ArtBox = { x0: 0.0156, x1: 0.9844, y0: 0.0156, y1: 0.9844 };
 const ACE_ART_BOX: ArtBox = { x0: 0.32, x1: 0.96, y0: 0.27, y1: 0.77 };
-const JOKER_ART_BOX: ArtBox = { x0: 0.312, x1: 0.972, y0: 0.3, y1: 0.729 };
+const JOKER_ART_BOX: ArtBox = COURT_ART_BOX;
 
 const artRect = (box: ArtBox) => (w: number, h: number) => ({
   left: w * box.x0,

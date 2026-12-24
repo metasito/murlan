@@ -18,6 +18,7 @@ import {
   CARD_BACK_W,
   CARD_H,
   CARD_W,
+  ENAMEL_RANKS,
   cardRadius,
   aceArtRect,
   courtArtRect,
@@ -371,7 +372,7 @@ function CardViewBase({
 
   const stockStyle = { borderRadius: cardRadius(w), ...shadow };
 
-  const color = card.isJoker
+  const color = !compact && ENAMEL_RANKS.has(card.rank) ? Colors.cardPaper : card.isJoker
     ? card.rank === "joker_colored" ? Colors.heart : Colors.cardInk
     : card.suit ? suitColors[card.suit] : Colors.spade;
 
