@@ -4,7 +4,7 @@
 // the hand then stands still.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openApp } from "./helpers/navigation";
+import { openApp, openWay } from "./helpers/navigation";
 import { settled } from "./helpers/settle";
 import { it as copy } from "../../locales/it";
 
@@ -62,4 +62,63 @@ test("the pictures are out of the accessibility tree and each waiting card is on
   for (const name of await page.locator(TILE).evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))) expect(name).toBeTruthy();
   const exposed = await page.locator('[data-testid="home-play"] img').evaluateAll((els) => els.filter((el) => !el.closest('[aria-hidden="true"]')).length);
   expect(exposed, "pictures a reader can land on").toBe(0);
+});
+
+test("the bots' room is set, left by the way it was entered, and stands as it was set on the next visit", async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize(LANDSCAPE);
+  await openApp(page, baseURL!);
+  const two = page.getByRole("radio", { name: copy["lobby.playerCountOptionA11yLabel"].replace("{{n}}", "2") });
+
+  await openWay(page, copy["lobby.titleVsBot"]);
+  await page.waitForURL(/\/lobby\?mode=bot/);
+  await two.click();
+  await page.getByRole("button", { name: copy["common.back"] }).click();
+  await expect(page).toHaveURL(`${baseURL}/`);
+  await front(page, copy["lobby.titleVsBot"]);
+  await settled(page, SETTLE_MS);
+
+  await openWay(page, copy["lobby.titleVsBot"]);
+  await page.waitForURL(/\/lobby\?mode=bot/);
+  await expect(two).toBeChecked();
+  await page.goBack();
+  await expect(page).toHaveURL(`${baseURL}/`);
+  await expect(page.locator(HERO)).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("button", { name: copy["lobby.start"] })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: copy["lobby.start"] }).click();
+  await expect(page.getByTestId("game-table")).toBeVisible();
+});
+
+test("a press on the way into the room is not lost: back turns round, start deals", async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize(LANDSCAPE);
+  await openApp(page, baseURL!);
+  await page.locator(TILE).nth(1).click();
+  await front(page, copy["lobby.titleVsBot"]);
+  await settled(page, SETTLE_MS);
+  const enterAnd = async (name: string) => {
+    await page.evaluate(
+      ([hero, label]) => {
+        const press = (el: Element) => (el as HTMLElement).click();
+        press(document.querySelector(hero)!);
+        const look = () => {
+          const key = [...document.querySelectorAll(`[role="button"][aria-label="${label}"], button[aria-label="${label}"]`)].find((el) => el.getClientRects().length > 0);
+          if (key) press(key);
+          else requestAnimationFrame(look);
+        };
+        look();
+      },
+      [HERO, name]
+    );
+  };
+
+  await enterAnd(copy["common.back"]);
+  await settled(page, SETTLE_MS);
+  await expect(page.locator(HERO)).toBeVisible();
+  expect(new URL(page.url()).pathname, "back was lost").toBe("/");
+
+  await enterAnd(copy["lobby.start"]);
+  await expect(page.getByTestId("game-table"), "start was lost").toBeVisible({ timeout: 30_000 });
 });

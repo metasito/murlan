@@ -165,6 +165,7 @@ function SeatBody({ seat, player, box, k, x, slot, from, seated, leaving, onLeft
         size = mix(face.size, size, e);
         ry = (1 - e) * -14 + hop * 40;
         rz = (1 - e) * -3 - hop * 12;
+        opacity = Math.min(1, Math.max(0, e * 9));
       } else {
         const swell = 1 + 0.22 * Math.sin(Math.PI * Math.min(1, beatAt("dolly", clock, heading) * 1.25));
         cx = mix(start.x, cx, e);
