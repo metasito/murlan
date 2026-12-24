@@ -64,10 +64,10 @@ describe("the E2E trace records a dip's moment only when the table dips", () => 
     await unmount();
   });
 
-  it("records an ordinary landing's, which dips too", async () => {
+  it("records a small landing's, which is felt too", async () => {
     const { land, unmount } = await mount();
-    await land("ordinary");
-    expect(momentOnsets()).toEqual([["moment", "ordinary"]]);
+    await land("single");
+    expect(momentOnsets()).toEqual([["moment", "single"]]);
     await unmount();
   });
 });

@@ -157,7 +157,7 @@ describe("the table's box and its chip row", () => {
   }
 });
 
-test("the bar says whose turn it is on its left and the last play on its right, or one sentence over both, clear of the top seat", () => {
+test("the bar is as wide as a turn needs, or a sentence over all of its room, clear of the top seat", () => {
   for (const { width, height } of WINDOWS) {
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = phoneTable(width, height, insets);
@@ -165,8 +165,8 @@ test("the bar says whose turn it is on its left and the last play on its right, 
       const [turn, sentence] = [l.turnPill("turn"), l.turnPill("sentence")];
       assert.deepEqual([turn.x, turn.y, sentence.x, sentence.y], [l.bar.x, l.bar.y, l.bar.x, l.bar.y], what);
       assert.ok(turn.x >= l.corners.menu.x + l.corners.menu.w, `${what}: the bar meets the menu key`);
-      assert.equal(l.lastPlay.x, turn.x + turn.w, `${what}: the halves meet`);
-      for (const box of [sentence, l.lastPlay]) assert.ok(Math.abs(box.x + box.w - (l.bar.x + l.bar.w)) < 1e-6, `${what}: a half ends short of the bar`);
+      assert.ok(turn.w <= sentence.w, `${what}: a turn is wider than a sentence`);
+      assert.ok(Math.abs(sentence.x + sentence.w - (l.bar.x + l.bar.w)) < 1e-6, `${what}: a sentence ends short of the bar`);
       assert.ok(l.bar.x + l.bar.w <= l.seats.top.x - SEAT_RING * l.furniture + 1e-6, `${what}: the bar reaches the top seat's ring`);
     }
   }

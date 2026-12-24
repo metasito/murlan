@@ -1,4 +1,4 @@
-// The impact a landing earns: its tier, the table's dip, the light out of the carved suit, a bomb's word and
+// The impact a landing earns: its tier, the table's shake, the light out of the carved suit, a bomb's rings and word and
 // the landed group's wobble.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
@@ -37,56 +37,134 @@ export function landWobble(k: number): { scale: number; rotate: number } {
 
 // ─── What a landing earns ───────────────────────────────────────────────────
 
-export type ImpactTier = "ordinary" | "straight" | "bomb" | "roundWon" | "matchWon";
+/** A play's own rung: what it is, and a bomb thrown on a bomb one past a bomb. */
+export type PlayForce = Combination["type"] | "bomb_on_bomb";
+export type ImpactTier = PlayForce | "roundWon" | "matchWon";
 
-/** The tier a played combination's own shape lands at, on its own. */
-export function comboImpactTier(comboType: Combination["type"]): ImpactTier {
-  if (comboType === "bomb") return "bomb";
-  if (comboType === "straight" || comboType === "royal_straight") return "straight";
-  return "ordinary";
+interface Impact {
+  /** How far the table drops, is thrown sideways and turns, in points and degrees at scale 1, and how much nearer it jumps. */
+  dip: number;
+  sway: number;
+  turn: number;
+  punch: number;
+  /** How long the table takes to come to rest. */
+  ms: number;
+  /** How much dust, how fast and how far. */
+  dust: number;
+  /** The carved suit's light at contact. */
+  light: number;
+  /** How far the play beneath is knocked past its own place, 1 the whole way. */
+  knock: number;
 }
 
-/**
- * The tier one landing falls at, once whatever it closed is folded in. One landing fires one tier,
- * and a bomb outranks the round or the match it closes: it is the surprise, their end is expected (#101).
- */
+/** One ladder of force: each rung is plainly stronger than the last, and a bomb outranks the round or match it closes, being the surprise (#101). */
+const LADDER: Record<ImpactTier, Impact> = {
+  single: { dip: 1.2, sway: 0, turn: 0, punch: 0, ms: 200, dust: 0.3, light: 0.22, knock: 0 },
+  pair: { dip: 1.9, sway: 0, turn: 0, punch: 0, ms: 200, dust: 0.42, light: 0.32, knock: 0.1 },
+  triple: { dip: 2.7, sway: 0.8, turn: 0, punch: 0, ms: 220, dust: 0.55, light: 0.45, knock: 0.2 },
+  straight: { dip: 3, sway: 1.4, turn: 0, punch: 0, ms: 240, dust: 0.62, light: 0.55, knock: 0.2 },
+  royal_straight: { dip: 4, sway: 3, turn: 0.15, punch: 0.004, ms: 320, dust: 0.8, light: 0.75, knock: 0.45 },
+  roundWon: { dip: 4, sway: 4, turn: 0.2, punch: 0.004, ms: 360, dust: 0.62, light: 0.75, knock: 0.2 },
+  matchWon: { dip: 5, sway: 5.5, turn: 0.3, punch: 0.007, ms: 440, dust: 0.8, light: 0.8, knock: 0.45 },
+  bomb: { dip: 7, sway: 9, turn: 0.5, punch: 0.012, ms: 500, dust: 1, light: 0.95, knock: 1 },
+  bomb_on_bomb: { dip: 9, sway: 13, turn: 0.8, punch: 0.018, ms: 620, dust: 1, light: 1, knock: 1 },
+};
+
+/** How high a play's cards are thrown, 1 the plain throw; past `SLAM_FROM` they come down harder than they went up (`flightPose`). */
+const THROW_HEIGHT: Record<PlayForce, number> = { single: 1, pair: 1.12, triple: 1.25, straight: 1.25, royal_straight: 1.6, bomb: 2.1, bomb_on_bomb: 2.4 };
+
+export function throwHeight(force: PlayForce): number {
+  return THROW_HEIGHT[force];
+}
+
+/** The rung a played combination's own shape lands at, thrown over a bomb or not. */
+export function playForce(comboType: Combination["type"], overBomb = false): PlayForce {
+  return comboType === "bomb" && overBomb ? "bomb_on_bomb" : comboType;
+}
+
+export function isBombTier(tier: ImpactTier): boolean {
+  "worklet";
+  return tier === "bomb" || tier === "bomb_on_bomb";
+}
+
+/** The tier one landing falls at, once whatever it closed is folded in: one landing fires one tier. */
 export function landingTier(input: {
-  comboType: Combination["type"];
+  force: PlayForce;
   roundOver: boolean;
   matchOver: boolean;
   /** The viewer won what this landing closes: the match when `matchOver`, else the round. A pending outcome is not a win. */
   viewerWon: boolean;
 }): ImpactTier {
-  const playTier = comboImpactTier(input.comboType);
-  if (playTier === "bomb" || !input.roundOver || !input.viewerWon) return playTier;
+  if (isBombTier(input.force) || !input.roundOver || !input.viewerWon) return input.force;
   return input.matchOver ? "matchWon" : "roundWon";
 }
 
-const { dip: DIP_FOR, breath: BREATH_FOR, bombLight: BOMB_LIGHT_FOR, word: WORD } = Motion.landing;
-const DIP = 1.2;
-const BOMB_DIP = 4;
+interface TableShake { x: number; y: number; rot: number; scale: number }
+const STILL: TableShake = { x: 0, y: 0, rot: 0, scale: 1 };
 
-/** How far the table drops under a landing at scale 1; nothing when the player asked for less motion or no shake. */
-export function dipDepth(tier: ImpactTier, reduceMotion: boolean, shakeOff: boolean): number {
+/** How long a tier's table takes to rest; none where the player asked for less motion or no shake. */
+export function shakeMs(tier: ImpactTier, reduceMotion: boolean, shakeOff: boolean): number {
   "worklet";
-  return reduceMotion || shakeOff ? 0 : tier === "bomb" ? BOMB_DIP : DIP;
+  return reduceMotion || shakeOff ? 0 : LADDER[tier].ms;
 }
 
-/** The table's drop `elapsedMs` after a landing of `depth`: down at once, and back through a decaying swing. */
-export function tableDip(elapsedMs: number, depth: number): number {
+/** Where the table stands `elapsedMs` after a landing, at scale 1: struck at once, and swinging back to rest. */
+export function tableShake(elapsedMs: number, tier: ImpactTier): TableShake {
   "worklet";
-  if (elapsedMs >= DIP_FOR) return 0;
+  const { dip, sway, turn, punch, ms } = LADDER[tier];
+  if (elapsedMs >= ms) return STILL;
+  const left = Math.pow(1 - elapsedMs / ms, 2);
   const t = elapsedMs / 1000;
-  return depth * Math.exp(-10 * t) * Math.cos(34 * t);
+  return {
+    x: -sway * left * Math.cos(46 * t),
+    y: dip * left * Math.cos(34 * t),
+    rot: turn * left * Math.cos(40 * t),
+    scale: 1 + punch * left,
+  };
 }
 
-/** The carved suit's light `elapsedMs` after a landing: a faint breath, or a bomb's that grows as it fades. */
-export function landingLight(elapsedMs: number, bomb: boolean): { opacity: number; scale: number } {
+const { breath: BREATH_FOR, bombLight: BOMB_LIGHT_FOR, wave: WAVE, word: WORD } = Motion.landing;
+
+/** The carved suit's light `elapsedMs` after a landing: a breath as bright as the play is strong, or a bomb's that grows as it fades. */
+export function landingLight(elapsedMs: number, tier: ImpactTier): { opacity: number; scale: number } {
   "worklet";
+  const bomb = isBombTier(tier);
   const left = 1 - Math.min(1, elapsedMs / (bomb ? BOMB_LIGHT_FOR : BREATH_FOR));
+  const { light } = LADDER[tier];
   if (left === 0) return { opacity: 0, scale: 1 };
-  if (bomb) return { opacity: 0.9 * Math.pow(left, 1.5), scale: 0.8 + 3.2 * (1 - Math.pow(left, 2.2)) };
-  return { opacity: 0.34 * Math.pow(left, 1.6), scale: 1.03 - 0.06 * left };
+  if (bomb) return { opacity: light * Math.pow(left, 2.4), scale: 0.8 + 3.2 * (1 - Math.pow(left, 2.2)) };
+  return { opacity: light * Math.pow(left, 1.6), scale: 1.03 - 0.06 * left };
+}
+
+/** How strongly a landing raises the cloth's dust, 1 the most. */
+export function dustOf(tier: ImpactTier): number {
+  "worklet";
+  return LADDER[tier].dust;
+}
+
+/** A bomb's rings, and how long until the last has gone. */
+export const WAVE_COUNT = 2;
+export const WAVES_MS = WAVE.ms + (WAVE_COUNT - 1) * WAVE.apart;
+
+/** A bomb's ring `i`, `elapsedMs` after its landing: `scale` is the share of its whole way out it stands at. */
+export function shockWave(elapsedMs: number, i: number): { opacity: number; scale: number } {
+  "worklet";
+  const k = (elapsedMs - i * WAVE.apart) / WAVE.ms;
+  if (k <= 0 || k >= 1) return { opacity: 0, scale: 0 };
+  return { opacity: (1 - 0.35 * i) * Math.min(1, k * 12) * Math.pow(1 - k, 1.3), scale: 0.06 + 0.94 * (1 - Math.pow(1 - k, 2.4)) };
+}
+
+/** How dark the cloth is while a bomb falls, and as it lifts again after `contact`. */
+export function bombDark(elapsedMs: number, contact: number): number {
+  "worklet";
+  const { peak, clears } = Motion.landing.dark;
+  if (elapsedMs < contact) return peak * Math.pow(elapsedMs / contact, 2);
+  return peak * (1 - Math.min(1, (elapsedMs - contact) / clears));
+}
+
+export function knockOf(tier: ImpactTier): number {
+  "worklet";
+  return LADDER[tier].knock;
 }
 
 /** The bomb's word `elapsedMs` after its landing: stamped down onto the cloth, held, and gone. `still` leaves only the fades. */
@@ -99,14 +177,4 @@ export function bombWordPose(elapsedMs: number, still: boolean): { opacity: numb
   if (t < WORD.stamp) return { opacity, scale: 1.5 - 0.5 * (t / WORD.stamp) };
   const rung = (t - WORD.stamp) / 1000;
   return { opacity, scale: 1 - 0.05 * Math.exp(-11 * rung) * Math.cos(28 * rung) };
-}
-
-/** What the lamp's own flare does at a tier's landing, if anything. */
-type FlareKind = "none" | "brief" | "settle";
-
-export function flareKindFor(tier: ImpactTier): FlareKind {
-  "worklet";
-  if (tier === "bomb") return "brief";
-  if (tier === "matchWon") return "settle";
-  return "none";
 }

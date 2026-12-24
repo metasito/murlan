@@ -20,7 +20,7 @@ test("the longest lowercase name a vacated seat can have leaves every badge shor
         seats: { top: vacated(LONGEST), left: vacated(LONGEST), right: vacated(LONGEST) },
         hand: { cards: 13, onTurn: false, faceDown: false },
         pile: 0,
-        chips: { combo: [], turn: [] },
+        chips: { turn: [] },
       },
     });
     for (const as of ["badgeTop", "badgeLeft", "badgeRight"] as const) {

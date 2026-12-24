@@ -63,7 +63,7 @@ test("at the peak of every beat a hand keeps the table's rules", () => {
             seats: { top: seat, left: seat, right: seat },
             hand: { cards: 13, onTurn: false, faceDown: false },
             pile,
-            chips: { combo: [], turn: [], note: pile ? undefined : [{ runs: [{ run: "text:exchange.pillNothing" }] }] },
+            chips: { turn: [], note: pile ? undefined : [{ runs: [{ run: "text:exchange.pillNothing" }] }] },
           };
           const table = tableRects({ width, height, insets, locale: "it", state });
           const { layout } = table;

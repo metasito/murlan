@@ -1,4 +1,4 @@
-// What a landing earns: its tier, the table's dip, the carved suit's light, a bomb's word and the wobble.
+// What a landing earns: its rung, the table's shake, the light and rings, a bomb's word and the wobble.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,13 +7,21 @@ import path from "node:path";
 import {
   landWobble,
   LAND_WOBBLE_MS,
-  comboImpactTier,
-  landingTier,
-  dipDepth,
-  tableDip,
-  landingLight,
+  bombDark,
   bombWordPose,
+  dustOf,
+  knockOf,
+  landingLight,
+  landingTier,
+  playForce,
+  shakeMs,
+  shockWave,
+  tableShake,
+  throwHeight,
+  WAVE_COUNT,
+  WAVES_MS,
   type ImpactTier,
+  type PlayForce,
 } from "../../components/impact.ts";
 import { Motion } from "../../lib/tokens.ts";
 import { blankComments, blankCommentsAndStrings } from "../helpers/sourceScan.ts";
@@ -131,15 +139,27 @@ describe("a landed combination wobbles for 400 ms, the mockup's landWobble", () 
 
 
 describe("what a landing earns", () => {
-  const ALL_TIERS: ImpactTier[] = ["ordinary", "straight", "bomb", "roundWon", "matchWon"];
+  /** From the lightest to the heaviest. */
+  const PLAYS: PlayForce[] = ["single", "pair", "triple", "straight", "royal_straight", "bomb", "bomb_on_bomb"];
+  const ALL_TIERS: ImpactTier[] = [...PLAYS, "roundWon", "matchWon"];
 
-  test("a play's tier reads off the combination that just landed", () => {
-    assert.equal(comboImpactTier("bomb"), "bomb");
-    assert.equal(comboImpactTier("straight"), "straight");
-    assert.equal(comboImpactTier("royal_straight"), "straight");
-    assert.equal(comboImpactTier("single"), "ordinary");
-    assert.equal(comboImpactTier("pair"), "ordinary");
-    assert.equal(comboImpactTier("triple"), "ordinary");
+  test("a play's rung is what it is, and a bomb on a bomb stands one over a bomb", () => {
+    for (const type of ["single", "pair", "triple", "straight", "royal_straight", "bomb"] as const) assert.equal(playForce(type), type);
+    assert.equal(playForce("bomb", true), "bomb_on_bomb");
+    assert.equal(playForce("pair", true), "pair");
+  });
+
+  test("each rung falls from no less high, shakes harder, raises more dust and shines brighter than the one under it", () => {
+    const push = (tier: ImpactTier) => Math.max(...Array.from({ length: 700 }, (_, ms) => Math.hypot(tableShake(ms, tier).x, tableShake(ms, tier).y)));
+    for (let i = 1; i < PLAYS.length; i++) {
+      const [under, over] = [PLAYS[i - 1], PLAYS[i]];
+      assert.ok(throwHeight(over) >= throwHeight(under), `${over} is thrown lower`);
+      assert.ok(push(over) > push(under), `${over} shakes no harder than ${under}`);
+      assert.ok(shakeMs(over, false, false) >= shakeMs(under, false, false), `${over} is over sooner`);
+      assert.ok(dustOf(over) >= dustOf(under), `${over} raises less dust`);
+      assert.ok(landingLight(0, over).opacity > landingLight(0, under).opacity, `${over} is no brighter`);
+      assert.ok(knockOf(over) >= knockOf(under), `${over} knocks less`);
+    }
   });
 
   // The round rung is `GameState.roundOver` (processPlay: "the round is
@@ -148,57 +168,62 @@ describe("what a landing earns", () => {
   // same landing (`MatchVerdict.over`), not a second, later event.
   describe("landingTier", () => {
     test("a play that closes nothing lands at its own tier", () => {
-      assert.equal(landingTier({ comboType: "single", roundOver: false, matchOver: false, viewerWon: false }), "ordinary");
-      assert.equal(landingTier({ comboType: "bomb", roundOver: false, matchOver: false, viewerWon: false }), "bomb");
+      assert.equal(landingTier({ force: "single", roundOver: false, matchOver: false, viewerWon: false }), "single");
+      assert.equal(landingTier({ force: "bomb", roundOver: false, matchOver: false, viewerWon: false }), "bomb");
     });
 
     test("the round emptying, with the match still open, is the round rung for the viewer who won it", () => {
-      assert.equal(landingTier({ comboType: "single", roundOver: true, matchOver: false, viewerWon: true }), "roundWon");
+      assert.equal(landingTier({ force: "single", roundOver: true, matchOver: false, viewerWon: true }), "roundWon");
     });
 
     test("a round the viewer did not win lands at the play's own tier: no shake for lost, neutral or draw (#1469)", () => {
-      assert.equal(landingTier({ comboType: "single", roundOver: true, matchOver: false, viewerWon: false }), "ordinary");
-      assert.equal(landingTier({ comboType: "bomb", roundOver: true, matchOver: false, viewerWon: false }), "bomb");
+      assert.equal(landingTier({ force: "single", roundOver: true, matchOver: false, viewerWon: false }), "single");
+      assert.equal(landingTier({ force: "bomb", roundOver: true, matchOver: false, viewerWon: false }), "bomb");
     });
 
     test("the round emptying and the match closing with it is the match rung for the viewer who won the match", () => {
-      assert.equal(landingTier({ comboType: "single", roundOver: true, matchOver: true, viewerWon: true }), "matchWon");
+      assert.equal(landingTier({ force: "single", roundOver: true, matchOver: true, viewerWon: true }), "matchWon");
     });
 
     test("a match the viewer lost lands at the play's own tier: no shake (#1423)", () => {
-      assert.equal(landingTier({ comboType: "single", roundOver: true, matchOver: true, viewerWon: false }), "ordinary");
-      assert.equal(landingTier({ comboType: "bomb", roundOver: true, matchOver: true, viewerWon: false }), "bomb");
+      assert.equal(landingTier({ force: "single", roundOver: true, matchOver: true, viewerWon: false }), "single");
+      assert.equal(landingTier({ force: "bomb", roundOver: true, matchOver: true, viewerWon: false }), "bomb");
     });
 
     test("matchOver with roundOver false never fires the match rung — a match cannot close on a round still in play", () => {
-      assert.equal(landingTier({ comboType: "single", roundOver: false, matchOver: true, viewerWon: true }), "ordinary");
+      assert.equal(landingTier({ force: "single", roundOver: false, matchOver: true, viewerWon: true }), "single");
     });
 
     test("a bomb that also closes the round is only as loud as its loudest rung", () => {
-      assert.equal(landingTier({ comboType: "bomb", roundOver: true, matchOver: false, viewerWon: true }), "bomb");
-      assert.equal(landingTier({ comboType: "bomb", roundOver: true, matchOver: true, viewerWon: true }), "bomb");
+      assert.equal(landingTier({ force: "bomb", roundOver: true, matchOver: false, viewerWon: true }), "bomb");
+      assert.equal(landingTier({ force: "bomb", roundOver: true, matchOver: true, viewerWon: true }), "bomb");
     });
   });
 
-  test("a landing dips the table a little, a bomb over three times as far, and less motion or no shake not at all", () => {
+  test("a small play is felt for a fifth of a second and a bomb for half, and less motion or no shake not at all", () => {
+    assert.equal(shakeMs("single", false, false), 200);
+    assert.equal(shakeMs("bomb", false, false), 500);
     for (const tier of ALL_TIERS) {
-      assert.equal(dipDepth(tier, false, false), tier === "bomb" ? 4 : 1.2, tier);
-      assert.ok(Object.is(dipDepth(tier, true, false), 0), `${tier} under reduced motion`);
-      assert.ok(Object.is(dipDepth(tier, false, true), 0), `${tier} with the shake off`);
+      assert.equal(shakeMs(tier, true, false), 0, `${tier} under reduced motion`);
+      assert.equal(shakeMs(tier, false, true), 0, `${tier} with the shake off`);
     }
   });
 
-  test("the dip is deepest at contact, swings back through rest and is over when it says", () => {
-    assert.equal(tableDip(0, 4), 4);
-    const swing = Array.from({ length: Motion.landing.dip }, (_, ms) => tableDip(ms, 4));
-    assert.ok(Math.min(...swing) < 0 && Math.min(...swing) > -2, `it rises ${Math.min(...swing)}`);
-    assert.ok(Math.abs(swing.at(-1)!) < 0.02, "it stops short of rest");
-    assert.equal(tableDip(Motion.landing.dip, 4), 0);
+  test("the table is struck at contact, swings back through rest and is over when it says", () => {
+    for (const tier of ALL_TIERS) {
+      const over = shakeMs(tier, false, false);
+      const down = Array.from({ length: over }, (_, ms) => tableShake(ms, tier).y);
+      assert.equal(Math.max(...down), down[0], `${tier} is deepest later than at contact`);
+      assert.ok(Math.min(...down) < 0, `${tier} never comes back up`);
+      const last = tableShake(over - 1, tier);
+      assert.ok(Math.hypot(last.x, last.y) < 0.02, `${tier} stops short of rest`);
+      assert.deepEqual(tableShake(over, tier), { x: 0, y: 0, rot: 0, scale: 1 });
+    }
   });
 
-  test("the dip reads the tier off the one landing signal", () => {
+  test("the shake reads the tier off the one landing signal", () => {
     const src = blankComments(readFileSync(path.join(repoRoot, "components", "useTableFeedback.ts"), "utf8"));
-    assert.match(src, /useLandingReaction\(landing, \(l\) => \{[\s\S]*?dipDepth\(l\.tier/);
+    assert.match(src, /useLandingReaction\(landing, \(l\) => \{[\s\S]*?shakeMs\(l\.tier/);
   });
 
   test("no impact the table feels waits on a timer: each starts at the flight's contact", () => {
@@ -234,24 +259,43 @@ describe("what a landing earns", () => {
 });
 
 describe("the light out of the carved suit", () => {
-  test("a landing breathes: faint, all but still, and gone in half a second", () => {
-    assert.deepEqual(landingLight(0, false), { opacity: 0.34, scale: 0.97 });
-    for (let ms = 0; ms < Motion.landing.bombLight; ms++) {
-      const { opacity, scale } = landingLight(ms, false);
-      assert.ok(opacity <= 0.34 && Math.abs(scale - 1) <= 0.031, `${ms} ms: ${opacity}, ${scale}`);
+  test("a landing breathes: all but still, and gone in half a second", () => {
+    for (let ms = 0; ms < 700; ms++) {
+      const { opacity, scale } = landingLight(ms, "pair");
+      assert.ok(opacity <= landingLight(0, "pair").opacity && Math.abs(scale - 1) <= 0.031, `${ms} ms: ${opacity}, ${scale}`);
     }
-    assert.equal(landingLight(500, false).opacity, 0);
+    assert.equal(landingLight(Motion.landing.breath, "pair").opacity, 0);
   });
 
-  test("a bomb's grows as it fades, brighter than any other at every instant it is seen", () => {
-    let before = 0;
+  test("a bomb's grows as it fades", () => {
+    let before = { opacity: 1, scale: 0 };
     for (let ms = 0; ms < Motion.landing.bombLight; ms++) {
-      const { opacity, scale } = landingLight(ms, true);
-      assert.ok(scale > before, `${ms} ms: it shrinks`);
-      assert.ok(opacity > landingLight(ms, false).opacity, `${ms} ms: no brighter than a breath`);
-      before = scale;
+      const now = landingLight(ms, "bomb");
+      assert.ok(now.scale > before.scale, `${ms} ms: it shrinks`);
+      assert.ok(now.opacity <= before.opacity, `${ms} ms: it brightens again`);
+      before = now;
     }
-    assert.equal(landingLight(Motion.landing.bombLight, true).opacity, 0);
+    assert.equal(landingLight(Motion.landing.bombLight, "bomb").opacity, 0);
+  });
+});
+
+describe("a bomb on the cloth", () => {
+  test("its rings run outward one behind the other, and none is left when the last has gone", () => {
+    for (let ms = 1; ms < Motion.landing.wave.ms; ms++) assert.ok(shockWave(ms, 0).scale > shockWave(ms - 1, 0).scale, `${ms} ms: the first ring turned back`);
+    for (let ms = Motion.landing.wave.apart + 1; ms < Motion.landing.wave.ms; ms++) assert.ok(shockWave(ms, 0).scale > shockWave(ms, 1).scale, `${ms} ms: the second overtook the first`);
+    for (let i = 0; i < WAVE_COUNT; i++) {
+      assert.equal(shockWave(0, i).opacity, 0);
+      assert.equal(shockWave(WAVES_MS, i).opacity, 0);
+    }
+  });
+
+  test("the cloth darkens while the bomb falls, is darkest at contact and clears after it", () => {
+    const contact = 420;
+    const dark = Array.from({ length: contact + Motion.landing.dark.clears + 1 }, (_, ms) => bombDark(ms, contact));
+    assert.equal(dark[0], 0);
+    assert.equal(Math.max(...dark), Motion.landing.dark.peak);
+    assert.equal(dark.indexOf(Motion.landing.dark.peak), contact);
+    assert.equal(dark.at(-1), 0);
   });
 });
 

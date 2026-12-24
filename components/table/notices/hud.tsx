@@ -8,12 +8,10 @@ import { clockRunningOut, silence } from "@/lib/device/feedback";
 import type { PillNote } from "../exchangeModel";
 import { chipConnection, type ConnectionNote } from "../connectionNote";
 import { urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
-import { NoticeCards, NoticeDot, NoticeDrain, NoticeKey, NoticePlayName, NoticeText, TableNotice } from "../TableNotice";
+import { NoticeDot, NoticeDrain, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
 import { NoticeIcon } from "../noticeIcon";
 import { noticeBox } from "../noticeModel";
-import type { LastPlayFit } from "../noticeWidth";
 import { useClockDrain } from "../useClockDrain";
-import type { Card } from "@/lib/game/gameEngine";
 import { useClockFade } from "../useClockFade";
 import { useCountdown, useSecondsLeft, wholeSeconds, type CountdownClock } from "../countdown";
 
@@ -25,27 +23,6 @@ export function OfflinePill({ scale, shown = true }: { scale: number; shown?: bo
     <TableNotice kind="offline" tone="solid" scale={scale} shown={shown}>
       <NoticeIcon name="warning" />
       <NoticeText testID="offline-banner-text">{t("offlineBanner.text")}</NoticeText>
-    </TableNotice>
-  );
-}
-
-/** The last play in the bar's right half: its cards, small, and what it is called. */
-export function HudComboPill({
-  scale,
-  room,
-  play,
-  shown = true,
-}: {
-  scale: number;
-  room: number;
-  shown?: boolean;
-  play: { cards: readonly Card[]; fit: LastPlayFit };
-}) {
-  const { cards, fit } = play;
-  return (
-    <TableNotice kind="hudCombo" tone="neutral" scale={scale} room={room} shown={shown} joins="left">
-      {fit.cards !== "none" && <NoticeCards cards={cards} ends={fit.cards === "ends"} />}
-      <NoticePlayName lines={fit.lines} size={fit.size} />
     </TableNotice>
   );
 }
@@ -64,8 +41,6 @@ type TurnChipProps = {
   active: boolean;
   /** False keeps an active clock counting toward its deadline without drawing it: the table has not shown the turn yet. */
   revealed?: boolean;
-  /** The last play stands against its right side. */
-  joined?: boolean;
   /** False lets an active clock run out without the running-out alarm. */
   warns?: boolean;
   scale: number;
@@ -113,7 +88,6 @@ export function WindowTurnChip({
   spokenSeat,
   connection: carried = null,
   revealed = true,
-  joined = false,
   warns = true,
 }: TurnChipProps & { countdown: CountdownClock }) {
   const { tn } = useTranslation();
@@ -171,7 +145,7 @@ export function WindowTurnChip({
   // The plate draws the words the group's name, or the button's, already says.
   const plate = (
     <View {...a11yHidden()}>
-      <TableNotice kind="turn" tone={tone} scale={scale} size={size} joins={joined ? "right" : undefined}>
+      <TableNotice kind="turn" tone={tone} scale={scale} size={size}>
         {connection && <NoticeDot testID="turn-chip-dot" />}
         {action ? (
           <>

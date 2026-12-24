@@ -401,7 +401,6 @@ export const sq: Record<keyof typeof en, string> = {
   "cardView.selectedA11yHint": "E zgjedhur",
 
   // ------------------------------------------------------------- gameShared.*
-  "gameShared.comboMultiplier": " ×{{count}}",
   "gameShared.emptyHand": "Letrat mbaruan",
   "gameShared.startReasonCard": "{{name}} fillon – ka {{rank}}{{suit}}",
   "gameShared.startReasonCardSub": "(3♠ nuk u nda)",

@@ -1,6 +1,5 @@
-// tests/native/lampFlareWiring.test.tsx — the lamp's flare (#765),
-// mounted rather than grepped: the tier a real landing writes onto the one
-// signal the shake and the burst both react to, on its contact frame.
+// tests/native/landingTierWiring.test.tsx — the tier a real landing writes onto the one signal the shake,
+// the light and the effects react to, on its contact frame.
 import { describe, it, expect, jest, beforeEach, afterEach } from "@jest/globals";
 import React from "react";
 import { act, render } from "@testing-library/react-native";
@@ -106,7 +105,7 @@ async function landingOf(state: GameState, matchOver = false) {
   return { seq, tier };
 }
 
-describe("the lamp's flare, wired off the same tier the shake reads (#765)", () => {
+describe("a landing's tier, on the one signal every effect reads", () => {
   beforeEach(() => {
     mockLanding.current = null;
     jest.useFakeTimers();
@@ -117,7 +116,7 @@ describe("the lamp's flare, wired off the same tier the shake reads (#765)", () 
 
   it.each<[string, GameState, boolean, string]>([
     ["a bomb", inPlay(BOMB_PLAY), false, "bomb"],
-    ["a straight or royal straight", inPlay(ROYAL_PLAY), false, "straight"],
+    ["a royal straight", inPlay(ROYAL_PLAY), false, "royal_straight"],
     ["the round rung", ROUND_CLOSED, false, "roundWon"],
     ["the match rung, when the match closed with the hand", ROUND_CLOSED, true, "matchWon"],
   ])("%s lands once, as its own tier", async (_, state, matchOver, tier) => {

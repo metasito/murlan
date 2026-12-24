@@ -84,8 +84,8 @@ function scanned(): [rel: string, code: string][] {
 
 test("no worklet closes over a function the React Compiler hoisted out of it", { timeout: 240_000 }, () => {
   assert.ok(
-    scanned().some(([rel]) => rel === "components/table/feltCanvas.tsx"),
-    "the scan no longer reaches the felt's worklets",
+    scanned().some(([rel]) => rel === "components/table/particleLayer.tsx"),
+    "the scan no longer reaches the effects layer's worklets",
   );
   const found = scanned().flatMap(([rel, code]) => remoteCalls(code).map((hit) => `${rel} ${hit}`));
   assert.deepEqual(found, [], 'give each callback inside these worklets its own "worklet" directive');

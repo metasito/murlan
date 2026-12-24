@@ -115,7 +115,7 @@ test("motionMs answers with the step, or with the reduced form the step states",
 });
 
 test("a beaten play goes out and the turn's light glides in their own times, and at once under reduced motion", () => {
-  for (const [step, ms] of [["beaten", 120], ["turnLight", 280]] as const) {
+  for (const [step, ms] of [["beaten", 220], ["turnLight", 280]] as const) {
     assert.equal(motionMs(step, false), ms);
     assert.equal(motionMs(step, true), 0);
   }

@@ -1,6 +1,7 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View, StyleSheet } from "react-native";
 import Animated, {
+  useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
@@ -22,14 +23,14 @@ import { DIAGNOSTICS, diag } from "@/lib/diagnostics";
 import { readFlightFromDom } from "./flightTrace";
 import type { Card, Combination, LastMove } from "@/lib/game/gameEngine";
 import { CARD_W, CARD_H, FIELD_SCALE, cardRadius } from "@/components/cardFaceModel";
-import { seatDirection } from "@/components/seatLayout";
-import { landingTier, LAND_WOBBLE_MS, landWobble } from "@/components/impact";
+import { seatDirection, type FlyDirection } from "@/components/seatLayout";
+import { bombDark, isBombTier, knockOf, landingTier, LAND_WOBBLE_MS, landWobble, playForce, throwHeight, type PlayForce } from "@/components/impact";
 import { comboKey } from "@/components/passes";
 import { moveSince } from "@/lib/game/moves";
-import { readThrownPlay } from "@/components/table/throws";
+import { fanCard, readThrownPlay } from "@/components/table/throws";
 import { PILE_MIN_H, type Seating, type TableLayout } from "@/components/tableLayout";
 import { clearTrick, NO_TRICK, playOnto, roleOf, sweepEnded, sweepTrick, topPlay, type PlayRole, type Trick, type TrickPlay } from "./trick";
-import { flightPose, pileSlots, type CardFrom } from "@/components/flightPose";
+import { cardLandsMs, flightAir, flightPose, leanTo, pileSlots, type CardFrom } from "@/components/flightPose";
 import { TrickWinnerMark } from "./notices/pileNotices";
 import { noticeTiming, pileNoteBelowPile } from "./noticeModel";
 import { a11yHidden } from "@/lib/a11y";
@@ -46,16 +47,17 @@ import { pileGroupZ } from "./pileOrder";
  * combination mid-throw and the same combination the frame after it lands are
  * one call, so it cannot shift as it arrives.
  */
-function fieldSlots(cards: Card[], cardScale: number, roomW: number) {
+function fieldSlots(n: number, dir: FlyDirection, cardScale: number, roomW: number) {
   const w = CARD_W(cardScale);
   const h = CARD_H(cardScale);
-  const slots = pileSlots(cards.length, w, roomW, h);
-  const span = cards.length > 1 ? slots[cards.length - 1].x - slots[0].x : 0;
+  const slots = leanTo(dir, pileSlots(n, w, roomW, h), w);
+  const span = n > 1 ? slots[n - 1].x - slots[0].x : 0;
   return { slots, w, h, boxW: span + w };
 }
 
 /** A play still in the air: what it lands with, from `usePileFlight`. */
 export interface Flight extends TrickPlay {
+  force: PlayForce;
   landing: LandingPayload;
   roundOver: boolean;
   /** Thrown while no frames were drawn (`inBackground`). */
@@ -75,26 +77,45 @@ interface SweepMotion {
   to: { dx: number; dy: number };
 }
 
-const SWEEP_SCALE = 0.5;
-/** How much of the way to the winner's hand a swept trick goes: it is gone before it is over anything. */
-const SWEEP_SHARE = 0.37;
-/** How much of the sweep the trick is still seen for. */
-const SWEEP_SEEN = 180 / 260;
+/** A taken trick's size as it reaches its winner's hand, and how much of the way it goes at full strength. */
+const SWEEP_SCALE = 0.45;
+const SWEEP_SOLID = 0.55;
 const SWEEP_EASING = Easing.inOut(Easing.quad);
 
-interface GroupMotion { sweep: SweepMotion | null; out: SharedValue<number>; drawn: SharedValue<boolean> }
+/** The beaten play's place behind the one that beat it, in shares of a card from that one's corner, and what a hard landing adds to it. */
+const BEATEN = { x: 0.3, y: 0.15, deg: 4 };
+const KNOCKED = { x: 0.55, y: 0.06, deg: 10 };
+/** How much of that a knocked play keeps once it has come to rest, and how much less of a turn each card more takes. */
+const KNOCK_REST = 0.3;
+const TURN_PER_CARD = 0.2;
+const KNOCK_EASING = Easing.out(Easing.cubic);
+const BEATEN_SHADE = "rgba(0,0,0,0.2)";
+
+/** `under`: 1 lying beaten; `knock`: how far past that it was struck; `gone`: 1 covered by a second play and out of sight. */
+interface GroupMotion {
+  sweep: SweepMotion | null;
+  under: SharedValue<number>;
+  knock: SharedValue<number>;
+  gone: SharedValue<number>;
+  drawn: SharedValue<boolean>;
+  /** `beyond`: how far the play over it reaches past its side, in points. */
+  card: { w: number; h: number; n: number; beyond: number };
+}
 
 function groupPose(g: GroupMotion): GroupPose & { opacity: number } {
   "worklet";
   const t = g.sweep ? g.sweep.travel.value : 0;
   const fade = g.sweep ? g.sweep.fade.value : 0;
+  const { w, h, n, beyond } = g.card;
+  const under = g.under.value * (1 - t);
+  const knock = g.knock.value * (1 - t);
   return {
-    tx: t * SWEEP_SHARE * (g.sweep?.to.dx ?? 0),
-    ty: t * SWEEP_SHARE * (g.sweep?.to.dy ?? 0),
+    tx: t * (g.sweep?.to.dx ?? 0) - under * beyond - (under * BEATEN.x + knock * KNOCKED.x) * w,
+    ty: t * (g.sweep?.to.dy ?? 0) - (under * BEATEN.y + knock * KNOCKED.y) * h,
     scale: 1 - t * (1 - SWEEP_SCALE),
     drop: 0,
-    rot: 0,
-    opacity: (1 - fade) * (1 - g.out.value),
+    rot: -(under * BEATEN.deg + knock * KNOCKED.deg) / (1 + TURN_PER_CARD * (n - 1)),
+    opacity: (1 - fade) * (1 - g.gone.value),
   };
 }
 
@@ -119,25 +140,44 @@ function catchLift(catching: number, cardScale: number): number {
 
 const CATCH_EASING = Easing.out(Easing.cubic);
 
+/** A straight's cards are put down one after another, each pressed to the cloth as it touches. */
+const PRESS = { by: 0.06, ms: 150 };
+
+function pressAt(sinceMs: number): number {
+  "worklet";
+  return sinceMs <= 0 || sinceMs >= PRESS.ms ? 0 : PRESS.by * Math.sin((Math.PI * sinceMs) / PRESS.ms);
+}
+
+/** The shadow a card throws while it is off the cloth, in shares of its height at the top of a plain throw. */
+const CAST = { x: 0.05, y: 0.16, grow: 0.06, opacity: 0.4 };
+const CAST_BLUR = 12;
+const CAST_COLOR = "rgba(0,0,0,0.8)";
+
 // ─── PlayGroup ────────────────────────────────────────────────────────────────
 
 /**
  * One play's cards, from the throw to the sweep: they fly on the play's own
- * clock, rest on the felt, go out under the play that beats them and are swept on these same views.
+ * clock, rest on the felt, are knocked aside by the play that beats them, go out under the one after it and are swept on these same views.
  */
-function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, drawn, lit, signal, report, cardScale, roomW }: {
+function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidden, drawn, dark, lit, signal, report, cardScale, roomW }: {
   play: TrickPlay;
   /** Its top card is lit. */
   lit: boolean;
   /** Non-null while the play is in the air; a group mounted without one never flies. */
   flight: Flight | null;
   role: PlayRole;
+  /** Buried by a play that has yet to land: still seen until it does. */
+  leaving: boolean;
+  /** How far the play thrown over it reaches past its side, in points. */
+  beyond: number;
   sweep: SweepMotion | null;
   sweepTop: boolean;
   /** Out of sight at rest; a play still moving is drawn regardless. */
   hidden: boolean;
   /** The whole pile's opacity: a pile faded out casts nothing on the felt. */
   drawn: SharedValue<boolean>;
+  /** How dark the cloth is: written by a bomb on its way down. */
+  dark: SharedValue<number>;
   signal: SharedValue<LandingSignal>;
   report: Report;
   cardScale: number;
@@ -178,28 +218,57 @@ function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, drawn, lit, si
     return { transform: [{ scale: w.scale }, { rotate: `${w.rot}deg` }] };
   });
 
+  const darkens = armed !== null && isBombTier(armed.force) && !still && !spec.catchUp;
+  const { contact } = spec;
+  useAnimatedReaction(
+    () => (darkens ? bombDark(clock.elapsed.value, contact) : -1),
+    (now, was) => {
+      if (now >= 0 && now !== was) dark.set(now);
+    }
+  );
+  useEffect(() => (darkens ? () => dark.set(0) : undefined), [darkens, dark]);
+
   const beaten = role === "beaten";
-  const gone = useOwnedValue(beaten ? 1 : 0);
+  const buried = role === "buried";
+  const under = useOwnedValue(role === "top" ? 0 : 1);
+  const knock = useOwnedValue(0);
+  const gone = useOwnedValue(buried ? 1 : 0);
   const { key } = play;
-  const fadeMs = motionMs("beaten", reduced);
+  const beatenMs = motionMs("beaten", reduced);
   useLandingReaction(signal, (l) => {
     "worklet";
-    if (beaten && l.key !== key) gone.set(withTiming(1, { duration: fadeMs, reduceMotion: ReduceMotion.Never }));
+    if (l.key === key) return;
+    const timing = { duration: beatenMs, easing: KNOCK_EASING, reduceMotion: ReduceMotion.Never };
+    if (buried) gone.set(withTiming(1, timing));
+    if (!beaten) return;
+    under.set(withTiming(1, timing));
+    const far = beatenMs > 0 ? knockOf(l.tier) : 0;
+    if (far > 0) knock.set(withSequence(withTiming(far, timing), withTiming(far * KNOCK_REST, timing)));
   });
+  // A rewind takes plays off the top with no landing: what they had covered lies as it did.
+  const wasRole = useRef(role);
   useEffect(() => {
-    if (role === "top") gone.set(0);
-  }, [role, gone]);
-  const group = useMemo(() => ({ sweep, out: gone, drawn }), [sweep, gone, drawn]);
+    const was = wasRole.current;
+    wasRole.current = role;
+    if (role === "top") {
+      under.set(0);
+      knock.set(0);
+    }
+    if (role !== "buried" && was === "buried") gone.set(0);
+  }, [role, under, knock, gone]);
+  const { slots, w, h } = fieldSlots(cards.length, play.dir, cardScale, roomW);
+  const n = cards.length;
+  const group = useMemo(() => ({ sweep, under, knock, gone, drawn, card: { w, h, n, beyond } }), [sweep, under, knock, gone, drawn, w, h, n, beyond]);
   // One worklet for the whole pose: React Native replaces a style's `transform` wholesale.
   const pose = useAnimatedStyle(() => {
-    const { tx, ty, scale, opacity } = groupPose(group);
-    return { opacity, transform: sweep ? [{ translateX: tx }, { translateY: ty }, { scale }] : [] };
+    const { tx, ty, scale, rot, opacity } = groupPose(group);
+    return { opacity, transform: [{ translateX: tx }, { translateY: ty }, { rotate: `${rot}deg` }, { scale }] };
   });
 
-  const { slots, w, h } = fieldSlots(cards, cardScale, roomW);
-  const testID = sweep ? (sweepTop ? "sweep-cards" : undefined) : beaten ? "pile-prev-layer" : role === "buried" ? "pile-buried-layer" : undefined;
+  const straight = play.combo.type === "straight" || play.combo.type === "royal_straight";
+  const testID = sweep ? (sweepTop ? "sweep-cards" : undefined) : beaten ? "pile-prev-layer" : buried ? "pile-buried-layer" : undefined;
   const zIndex = pileGroupZ(flying, sweep !== null, role);
-  const out = !flying && (role === "buried" || (hidden && !sweep));
+  const out = !flying && ((buried && !leaving) || (hidden && !sweep));
   return (
     <Animated.View
       testID={testID}
@@ -213,7 +282,7 @@ function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, drawn, lit, si
           return (
             <Fragment key={card.id}>
               {flying && <View testID="flight-slot" pointerEvents="none" style={box} />}
-              <PlayCard card={card} i={i} spec={spec} still={still} elapsed={clock.elapsed} box={box} flying={flying} catching={goingOut ? catching : null} cardScale={cardScale} group={group} out={out} lit={lit && i === cards.length - 1} />
+              <PlayCard card={card} i={i} spec={spec} still={still} elapsed={clock.elapsed} box={box} flying={flying} catching={goingOut ? catching : null} cardScale={cardScale} group={group} out={out} covered={role !== "top"} pressed={straight} lit={lit && i === cards.length - 1} />
             </Fragment>
           );
         })}
@@ -222,9 +291,13 @@ function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, drawn, lit, si
   );
 }
 
-function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardScale, group, out, lit }: {
+function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardScale, group, out, covered, pressed, lit }: {
   card: Card;
   lit: boolean;
+  /** A play lies, or is about to lie, over its own. */
+  covered: boolean;
+  /** It is pressed down as it touches. */
+  pressed: boolean;
   i: number;
   spec: FlightSpec;
   still: boolean;
@@ -239,6 +312,7 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
 }) {
   const from = spec.from[i];
   const to = spec.to[i];
+  const landsAt = cardLandsMs(spec.contact, i, spec.n, spec.catchUp, spec.native);
   const table = useCardTable();
   const slotX = box.left + box.width / 2 - to.x;
   const slotY = box.top + box.height / 2 - to.y;
@@ -257,14 +331,14 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
       if (g.opacity <= 0 || !group.drawn.value) return null;
       const c = catching?.value ?? 0;
       const at = (t: number, held: boolean) => {
-        const p = flightPose(t, i, spec.n, from, to, spec.catchUp, spec.native);
+        const p = flightPose(t, i, spec.n, from, to, spec.catchUp, spec.native, spec.height);
         const drawn = pileCard(pile, g, wobbleAt(elapsed.value, spec.end, held), {
           slotX,
           slotY,
           x: p.x,
           y: p.y,
           rot: p.rot,
-          scale: p.scale,
+          scale: p.scale - (pressed ? pressAt(t - landsAt) : 0),
           liftY: catchLift(c, cardScale),
           w: box.width,
           h: box.height,
@@ -280,23 +354,36 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
     }
   );
   const style = useAnimatedStyle(() => {
-    const p = flightPose(still ? AT_REST : elapsed.value, i, spec.n, from, to, spec.catchUp, spec.native);
+    const t = still ? AT_REST : elapsed.value;
+    const p = flightPose(t, i, spec.n, from, to, spec.catchUp, spec.native, spec.height);
     return {
-      transform: [{ translateX: p.x - to.x }, { translateY: p.y - to.y }, { rotate: `${p.rot}deg` }, { scale: p.scale }],
+      transform: [{ translateX: p.x - to.x }, { translateY: p.y - to.y }, { rotate: `${p.rot}deg` }, { scale: p.scale - (pressed ? pressAt(t - landsAt) : 0) }],
     };
   });
+  const { width: w, height: h } = box;
+  const cast = useAnimatedStyle(() => {
+    const { arc } = flightAir(still ? AT_REST : elapsed.value, i, spec.catchUp, spec.native, spec.height);
+    return {
+      opacity: CAST.opacity * Math.min(1, arc),
+      transform: [{ translateX: CAST.x * w * arc }, { translateY: CAST.y * h * arc }, { scale: 1 + CAST.grow * arc }],
+    };
+  });
+  const shade = useAnimatedStyle(() => ({ opacity: group.under.value }));
+  const radius = cardRadius(CARD_W(cardScale));
   // 0 at rest, 1 at the top of the lift — the table's own scale multiplies it
   // at render, so resizing the table cannot read as a fresh catch.
   const lift = useAnimatedStyle(() => ({ transform: [{ translateY: catchLift(catching?.value ?? 0, cardScale) }] }));
   const glow = useAnimatedStyle(() => ({ opacity: catching?.value ?? 0 }));
   return (
     <Animated.View testID={flying ? "flying-card" : undefined} nativeID={`card-pile:${card.id}`} style={[box, { zIndex: i }, style]}>
+      {flying && <Animated.View testID="flight-shadow" pointerEvents="none" style={[pileStyles.cast, { borderRadius: radius, boxShadow: `0px 0px ${CAST_BLUR * cardScale}px ${CAST_COLOR}` }, cast]} />}
       <Animated.View style={lift}>
-        {catching && <Animated.View pointerEvents="none" style={[pileStyles.catchGlow, { borderRadius: cardRadius(CARD_W(cardScale)) }, glow]} />}
-        {lit && <View testID="pile-card-lit" pointerEvents="none" style={[pileStyles.litRing, { borderRadius: cardRadius(CARD_W(cardScale)) + RoundMoment.litRingPt }]} />}
+        {catching && <Animated.View pointerEvents="none" style={[pileStyles.catchGlow, { borderRadius: radius }, glow]} />}
+        {lit && <View testID="pile-card-lit" pointerEvents="none" style={[pileStyles.litRing, { borderRadius: radius + RoundMoment.litRingPt }]} />}
         <View style={pileStyles.caughtCard}>
           <CardView testID="pile-card" card={card} scale={cardScale} />
         </View>
+        {covered && <Animated.View testID="beaten-shade" pointerEvents="none" style={[pileStyles.shade, { borderRadius: radius }, shade]} />}
       </Animated.View>
     </Animated.View>
   );
@@ -327,6 +414,8 @@ export interface PileLayerProps {
   opacity?: SharedValue<number>;
   /** The viewer won the trick: the top play's top card is lit. */
   lit?: boolean;
+  /** How dark a bomb on its way down makes the cloth. */
+  dark?: SharedValue<number>;
 }
 
 /**
@@ -341,6 +430,8 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   const shown = props.opacity ?? opaque;
   const fadeStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
   const drawn = useDerivedValue(() => shown.value > 0);
+  const ownDark = useSharedValue(0);
+  const dark = props.dark ?? ownDark;
 
   const on = useRef(props);
   useEffect(() => {
@@ -371,14 +462,14 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
       fade.value = 0;
     }
     const travelMs = motionMs("travel", reduceMotion);
-    const seenMs = travelMs * SWEEP_SEEN;
+    const solidMs = travelMs * SWEEP_SOLID;
     if (!reduceMotion) {
       travel.value = withTiming(1, { duration: travelMs, easing: SWEEP_EASING, reduceMotion: ReduceMotion.Never });
     }
     fade.value = withSequence(
       ReduceMotion.Never,
-      withTiming(1, { duration: seenMs, easing: SWEEP_EASING }),
-      withTiming(1, { duration: travelMs - seenMs }, (finished) => {
+      withTiming(0, { duration: solidMs }),
+      withTiming(1, { duration: travelMs - solidMs, easing: Easing.linear }, (finished) => {
         if (finished) scheduleOnRN(sweepEnd);
       })
     );
@@ -392,15 +483,17 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   // One list, so a play keeps its views as it moves from the felt to the sweep.
   const sweeping = swept?.plays ?? [];
   const held = new Set([...sweeping, ...trick.plays].map((p) => p.key));
+  const reach = (play: TrickPlay | undefined) => (play ? fieldSlots(play.combo.cards.length, play.dir, cardScale, roomW).boxW / 2 : 0);
+  const beyondOf = (plays: readonly TrickPlay[], i: number) => Math.max(0, reach(plays[i + 1]) - reach(plays[i]));
   const groups = [
-    ...sweeping.map((play, i) => ({ play, role: roleOf(sweeping, i), sweep, sweepTop: i === sweeping.length - 1 })),
-    ...trick.plays.map((play, i) => ({ play, role: roleOf(trick.plays, i), sweep: null, sweepTop: false })),
-    ...flights.filter((f) => !held.has(f.key)).map((play) => ({ play, role: "top" as const, sweep: null, sweepTop: false })),
+    ...sweeping.map((play, i) => ({ play, role: roleOf(sweeping, i), leaving: false, beyond: beyondOf(sweeping, i), sweep, sweepTop: i === sweeping.length - 1 })),
+    ...trick.plays.map((play, i) => ({ play, role: roleOf(trick.plays, i), leaving: flights.length > 0 && i === trick.plays.length - 3, beyond: beyondOf(trick.plays, i), sweep: null, sweepTop: false })),
+    ...flights.filter((f) => !held.has(f.key)).map((play) => ({ play, role: "top" as const, leaving: false, beyond: 0, sweep: null, sweepTop: false })),
   ];
   const flightOf = new Map(flights.map((f) => [f.key, f]));
 
   const top = topPlay(trick.plays);
-  const stack = top ? fieldSlots(top.combo.cards, cardScale, roomW) : null;
+  const stack = top ? fieldSlots(top.combo.cards.length, top.dir, cardScale, roomW) : null;
 
   // A plain view with no z-index of its own, so each group's `zIndex` reaches the moments beside it.
   return (
@@ -415,17 +508,20 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
       ) : null}
 
       <View style={[pileStyles.pileStack, { width: stack?.boxW ?? 0, height: stack?.h ?? 0 }]}>
-        {groups.map(({ play, role, sweep: motion, sweepTop }) => (
+        {groups.map(({ play, role, leaving, beyond, sweep: motion, sweepTop }) => (
           <PlayGroup
             key={play.key}
             play={play}
             flight={flightOf.get(play.key) ?? null}
             role={role}
+            leaving={leaving}
+            beyond={beyond}
             sweep={motion}
             sweepTop={sweepTop}
             hidden={hidden}
             lit={lit && motion === null && play.key === top?.key}
             drawn={drawn}
+            dark={dark}
             signal={signal}
             report={report}
             cardScale={cardScale}
@@ -463,8 +559,6 @@ export interface PileFlightInput {
   viewerWon: boolean;
   /** The table's one timeline: a throw's landing sound waits there for the flight's reported contact. */
   timeline: Pick<TableTimeline, "awaitFlight" | "moment" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
-  /** Each flight's clock, once, as it starts. */
-  onClock?: (key: string, clock: FlightClock) => void;
   playTrickStart: () => void;
   /** The viewer's hand cards as last drawn (`StraightHand`'s `onOrigins`), from the hand zone's centre. */
   handOrigins: { readonly current: ReadonlyMap<string, CardFrom> };
@@ -498,7 +592,6 @@ export function usePileFlight({
   layout,
   seating,
   timeline,
-  onClock,
   playTrickStart,
   handOrigins,
   handPoses,
@@ -549,6 +642,7 @@ export function usePileFlight({
     null
   );
   const prevComboKeyRef = useRef<string>("");
+  const beatsRef = useRef<Combination | null>(null);
   const atRestRef = useRef(restored);
   const closureRef = useRef({ matchOver, viewerWon });
   const clocks = useRef(new Map<string, FlightClock>());
@@ -558,7 +652,7 @@ export function usePileFlight({
       if (touched.current.has(f.key)) continue;
       clocks.current.get(f.key)?.arm({
         ...f.landing,
-        tier: landingTier({ comboType: f.combo.type, roundOver: f.roundOver, matchOver, viewerWon }),
+        tier: landingTier({ force: f.force, roundOver: f.roundOver, matchOver, viewerWon }),
         pulses: landingPulsesFor({
           cards: f.landing.cards,
           bomb: f.landing.heavy,
@@ -610,8 +704,11 @@ export function usePileFlight({
         return;
       }
       prevComboKeyRef.current = "";
+      beatsRef.current = null;
       if (trickClosedBy !== null) {
-        const origin = layout.seatPoint(seatDirection(trickClosedBy, seating.viewerSeat, seating.players.length));
+        const dir = seatDirection(trickClosedBy, seating.viewerSeat, seating.players.length);
+        const hand = dir === "bottom" ? null : fanCard(dir, trickClosedBy, layout, seating);
+        const origin = hand ? { dx: hand.x, dy: hand.y } : layout.seatPoint(dir);
         const collect = () => {
           trickHoldRef.current = null;
           setTrick((t) => sweepTrick(t, origin));
@@ -634,8 +731,11 @@ export function usePileFlight({
     prevComboKeyRef.current = key;
 
     const thrown = readThrownPlay({ combo, playedBy: lastPlayedBy }, layout, seating, handOrigins.current, handPoses);
-    const to = pileSlots(thrown.cards.length, CARD_W(layout.scale * FIELD_SCALE), roomW, CARD_H(layout.scale * FIELD_SCALE));
-    const play: TrickPlay = { key, combo, playedBy: lastPlayedBy, spec: flightSpec(key, thrown.from, to, catchUp || (playingOut && thrown.dir !== "bottom"), reduceMotion, Platform.OS !== "web") };
+    const force = playForce(combo.type, beatsRef.current?.type === "bomb");
+    beatsRef.current = combo;
+    const { slots, boxW } = fieldSlots(thrown.cards.length, thrown.dir, layout.scale * FIELD_SCALE, roomW);
+    const spec = flightSpec(key, thrown.from, slots, catchUp || (playingOut && thrown.dir !== "bottom"), reduceMotion, Platform.OS !== "web", throwHeight(force));
+    const play: TrickPlay = { key, combo, playedBy: lastPlayedBy, dir: thrown.dir, spec };
     if (atRest) {
       setTrick((t) => playOnto(t, play));
       return;
@@ -655,8 +755,9 @@ export function usePileFlight({
     moment({ kind: "landing", ...landed });
 
     const landing: LandingPayload = {
-      tier: landingTier({ comboType: combo.type, roundOver: roundOver, ...closureRef.current }),
+      tier: landingTier({ force, roundOver: roundOver, ...closureRef.current }),
       cards: thrown.cards.length,
+      span: boxW,
       x: thrown.pile.x,
       y: thrown.pile.y,
       goingOut: thrown.emptiedHand,
@@ -669,7 +770,7 @@ export function usePileFlight({
     unseen.forEach((k) => clocks.current.delete(k));
     touched.current.delete(key);
     started.current.delete(key);
-    setFlights((f) => [...f.filter((x) => !unseen.has(x.key) && x.key !== key), { ...play, landing, roundOver: roundOver, hidden: inBackground() }]);
+    setFlights((f) => [...f.filter((x) => !unseen.has(x.key) && x.key !== key), { ...play, force, landing, roundOver: roundOver, hidden: inBackground() }]);
   }, [
     lastPlayedCombination,
     lastPlayedBy,
@@ -717,13 +818,9 @@ export function usePileFlight({
     clocks.current.delete(key);
     setFlights((f) => f.filter((x) => x.key !== key));
   }, []);
-  const onFlightClock = useCallback(
-    (key: string, clock: FlightClock) => {
-      clocks.current.set(key, clock);
-      onClock?.(key, clock);
-    },
-    [onClock]
-  );
+  const onFlightClock = useCallback((key: string, clock: FlightClock) => {
+    clocks.current.set(key, clock);
+  }, []);
 
   const endSweep = useCallback(() => setTrick(sweepEnded), []);
   const landedAt = endedAt === null || inFlight ? null : Math.max(landsAt ?? 0, endedAt);
@@ -773,6 +870,8 @@ const pileStyles = StyleSheet.create({
     ...Shadow.litCard,
   },
   caughtCard: { zIndex: Layer.table },
+  shade: { ...StyleSheet.absoluteFill, zIndex: Layer.table + 1, backgroundColor: BEATEN_SHADE },
+  cast: { ...StyleSheet.absoluteFill, zIndex: Layer.felt, backgroundColor: CAST_COLOR },
   winnerAt: { position: "absolute", top: "50%", height: 0, justifyContent: "center", zIndex: Layer.rail },
   pileStack: {
     alignItems: "center",

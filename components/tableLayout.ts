@@ -28,8 +28,8 @@ const PILE_RISE = 30;
 const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
 const HAND_LIGHT = { w: 680, h: 236, up: 54 };
 const BOMB_WORD_H = 39;
-/** The bar's left half, which says whose turn it is; the last play has the rest. */
-const TURN_HALF_W = 126;
+/** The bar where it says whose turn it is; a sentence takes all of its room. */
+const TURN_W = 168;
 /** The least of a name the score leaves the top seat; short of it the score says less. */
 const TOP_NAME_LEAST = 100;
 /** The widest hand a table deals, which the pile stands high enough above for a chosen card to rise its whole lift (3 seats: 54 cards split three ways). */
@@ -75,7 +75,7 @@ export interface TableLayout {
   givePromptBottom: number;
   /** The band a refused play's float stands in beside GIOCA: GIOCA's top as a distance from the window's bottom, and the table's side margins. */
   floatBeside: { giocaTopFromBottom: number; left: number; right: number; mirrored: boolean };
-  /** Bottom edge of the pills and the last play's line: the banner band's top, and the notification banner's in landscape. */
+  /** Bottom edge of the top row: the banner band's top, and the notification banner's in landscape. */
   chipsBottom: number;
   /** The banner band's sides, a pad inside the table's, as distances from the window's edges; its top is `chipsBottom`. */
   bannerBand: { left: number; right: number };
@@ -97,12 +97,10 @@ export interface TableLayout {
   turnLight: Record<FlyDirection, Rect>;
   /** The bomb's word, between the pile and the hand at its highest rest. */
   bombWord: { centreX: number; y: number; h: number };
-  /** The bar at the top left, right of the menu key and clear of the top seat's medal. */
+  /** The room the bar has at the top left, right of the menu key and clear of the top seat's medal. */
   bar: Rect;
-  /** What the bar says on its left: whose turn it is in its left half, or a sentence over the whole bar. */
+  /** The bar as it is drawn for what it says. */
   turnPill(says: TurnPillSays): Rect & { lines: number };
-  /** The last play, in the bar's right half. */
-  lastPlay: Rect;
   /** The exchange's note, centred under the pile, which is empty while an exchange runs. */
   pileNote: { centreX: number; top: number; h: number; room: number };
   /** The menu key's box at the top left, and the reactions key's at the top right where the table has one: drawn `TOP_ROW_H` across in the middle of a full touch target. */
@@ -226,7 +224,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const barX = frame.rail;
   const barRight = seats.top.x - SEAT_RING * u - frame.pad;
   const bar = { x: barX, y: frame.tableTop, w: barRight - barX, h: row };
-  const turnW = Math.min(TURN_HALF_W * u, bar.w);
+  const turnW = Math.min(TURN_W * u, bar.w);
   const cornerY = frame.tableTop - (knob - row) / 2;
   const topNameLeft = anchors.top.x + SEAT_LINE.top.x * u;
   const pillRight = width - frame.tableRight - (reactions ? row + frame.pad : 0);
@@ -281,7 +279,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     bombWord: { centreX: x, y: wordRoom.y + (wordRoom.h - wordH) / 2, h: wordH },
     bar,
     turnPill: (says) => (says === "turn" ? { ...bar, w: turnW, lines: 1 } : { ...bar, lines: 2 }),
-    lastPlay: { ...bar, x: bar.x + turnW, w: bar.w - turnW },
     pileNote: note,
     corners: {
       menu: { x: frame.tableLeft - (knob - row) / 2, y: cornerY, w: knob, h: knob },

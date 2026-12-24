@@ -71,7 +71,10 @@ const BACK_W = 35;
 const BACK_H = 49;
 
 export const CARD_W = (s: number) => FACE_W * s;
-export const CARD_H = (s: number) => FACE_H * s;
+export const CARD_H = (s: number) => {
+  "worklet";
+  return FACE_H * s;
+};
 export const CARD_BACK_W = (s: number) => BACK_W * s;
 export const CARD_BACK_H = (s: number) => BACK_H * s;
 
