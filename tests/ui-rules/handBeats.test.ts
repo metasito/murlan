@@ -46,7 +46,7 @@ test("the pinch stays put through every beat, while the cards' tops move", () =>
       const top = (backs.length - 1) / 2;
       const [a, b] = [moved[top]![0]!, rest[top]![0]!];
       assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.5, `${side}, lift ${pose.lift}: its top stands still`);
-      const out = (p: [number, number]) => (side === "top" ? p[1] - grip.y : Math.abs(p[0] - grip.x));
+      const out = (p: [number, number]) => (side === "top" ? grip.y - p[1] : Math.abs(grip.x) - Math.abs(p[0]));
       assert.equal(Math.sign(out(a) - out(b)), Math.sign(pose.lift), `${side}, lift ${pose.lift}: a lift raises its top, a draw back lowers it`);
     }
 });

@@ -10,8 +10,11 @@ import { StraightHand, useHandArrival, type HandDeal } from "./hand";
 import { useReceivedMark } from "./receivedMark";
 import { HandStatus, type SettledSelection } from "./selectionLeaves";
 import { arrangedLabel } from "./spokenLabels";
+import { usePlaySubmit, type PlayActions } from "./usePlaySubmit";
 import type { TableFacts } from "@/lib/table/stagedPlay";
 import type { HandSelection } from "./useSelection";
+
+const NO_DROP: PlayActions = { onPlay: () => {}, onRefuse: () => {}, rejectPlay: () => {} };
 
 /**
  * The viewer's own row: the hand as the exchange leaves it on the table, arranged, and announced.
@@ -28,6 +31,7 @@ export function HandRow({
   geometry,
   selection,
   moves,
+  drop,
 }: {
   facts: TableFacts;
   /** The turn as the table shows it, which waits out the deal. */
@@ -55,6 +59,8 @@ export function HandRow({
   /** The round's latest move, for the mark on the received card. */
   moves: { seq: number; ownPlay: boolean };
   selection: { store: SettledSelection; ui: HandSelection; onActivate: (id: string) => void; onClear: () => void; onRefused?: () => void };
+  /** How a drag onto the table plays, and the light it is told by; absent where GIOCA is not there to be pressed. */
+  drop?: PlayActions & { facts: TableFacts; armed: SharedValue<boolean> };
 }) {
   const { t } = useTranslation();
   const spectating = viewerSeat === null;
@@ -73,9 +79,9 @@ export function HandRow({
   // for whoever asked, so the live region below says where it went.
   const [arranged, setArranged] = useState<{ id: string; to: number } | null>(null);
   const arrange = useCallback(
-    (id: string, to: number) => {
-      moveTo(id, to);
-      setArranged({ id, to });
+    (moved: string | readonly string[], to: number) => {
+      moveTo(moved, to);
+      setArranged({ id: typeof moved === "string" ? moved : moved[0], to });
     },
     [moveTo]
   );
@@ -90,6 +96,14 @@ export function HandRow({
             t
           ),
     [arranged, shownHand, handOnTable.length, t]
+  );
+
+  const { read, submit } = usePlaySubmit({ facts: drop?.facts ?? facts, ...(drop ?? NO_DROP) });
+  const armed = drop?.armed;
+  const settled = deal.hand === undefined && !holding && exchange.giveableIds === undefined;
+  const play = useMemo(
+    () => (settled && armed !== undefined ? { legal: (ids: readonly string[]) => read(ids).playable, submit, armed } : undefined),
+    [armed, settled, read, submit]
   );
 
   return (
@@ -116,6 +130,7 @@ export function HandRow({
         // without the state's hand, but `arrange` moves within it, so
         // a drop would land a slot from where the finger let go.
         onReorder={spectating || holding ? undefined : arrange}
+        play={spectating ? undefined : play}
         arrivingIndex={arrivingIndex}
         descendingId={descendingId}
         receivedId={receivedId}

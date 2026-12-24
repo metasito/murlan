@@ -154,6 +154,14 @@ export interface CardPlace {
   restY: number;
 }
 
+/** Where slot `i` of the whole hand puts a card, held or not. */
+export function slotPlace(row: HandRow, i: number): CardPlace {
+  "worklet";
+  const { x, y, rot } = row.slots[i];
+  const { w, h } = row.size;
+  return { left: x, bottom: -y, rot, shift: 0, hitW: w, restX: x + row.left + w / 2, restY: row.base + y - h / 2 };
+}
+
 /** What a finger is resolved against: each drawn card's strip where it is drawn, and its top edge at rest. */
 export interface HandStrips {
   ids: string[];
@@ -182,8 +190,6 @@ export interface HandRow {
   tiltOverhang: number;
   /** Everything a card can occupy above the row's top edge. */
   topClearance: number;
-  /** The highest a held card may follow the finger, as a translate from the row's origin. */
-  heldCeiling: number;
   /** How far a chosen card's top rises: `chosenLift` of the room under `ceiling`. */
   lift: number;
   /** How much longer than its face a card's stock runs, under the screen's edge: a chosen one shows no foot at that rise. */
@@ -205,14 +211,14 @@ export interface HandRow {
  * The whole hand row, from the hand and the room it is given. The row is stepped for every slot —
  * the cards and the one held open for `arriving` — and each card is placed where it sits in the
  * hand without that slot, its `shift` carrying it to where it is drawn: `left` is a plain style
- * and never animates (#650). A `held` card leaves the fan, whose rest is arced as a hand of one
- * fewer inside the same box, and nothing is held open while it is out.
+ * and never animates (#650). `held` cards leave the fan, whose rest is arced as a hand without them
+ * inside the same box, and nothing is held open while they are out.
  */
 export function layoutHandRow(input: {
-  /** The hand by id, a held card included. */
+  /** The hand by id, held cards included. */
   ids: readonly string[];
   arriving?: number;
-  held?: string | null;
+  held?: string | readonly string[] | null;
   size: HandCardSize;
   roomW: number;
   availW: number;
@@ -224,8 +230,8 @@ export function layoutHandRow(input: {
   const { ids, size, availW } = input;
   const { w, h } = size;
   const n = ids.length;
-  const heldAt = input.held == null ? -1 : ids.indexOf(input.held);
-  const parting = input.held == null ? input.arriving : undefined;
+  const held = input.held == null ? [] : typeof input.held === "string" ? [input.held] : input.held;
+  const parting = held.length === 0 ? input.arriving : undefined;
   const slotCount = parting === undefined ? n : n + 1;
   const { step, totalW, scrollable } = computeHandLayout(slotCount, handRoom(slotCount, input.roomW, size, availW), w, availW, handStepFloor(size));
   const solve = (count: number) =>
@@ -249,15 +255,15 @@ export function layoutHandRow(input: {
   const fanRise = arcRise + lift;
   const width = scrollable ? totalW : Math.min(totalW, availW);
   const mid = width / 2;
-  const rest = heldAt === -1 ? [...ids] : ids.filter((_, j) => j !== heldAt);
-  const arc = heldAt === -1 ? full.cards : solve(rest.length).cards;
+  const rest = ids.filter((id) => !held.includes(id));
+  const arc = rest.length === n ? full.cards : solve(rest.length).cards;
   const closed = parting === undefined ? full : solve(n);
   const arcLefts = arc.map((at) => at.x);
   const strips: HandStrips = { ids: rest, lefts: [], widths: [], tops: [], rots: [] };
-  const cards = rest.map((_, i): CardPlace => {
+  const cards = rest.map((id, i): CardPlace => {
     const slot = slotForCard(i, parting);
     const at = arc[slot] ?? arc[arc.length - 1];
-    const home = closed.cards[heldAt !== -1 && i >= heldAt ? i + 1 : i] ?? at;
+    const home = closed.cards[ids.indexOf(id)] ?? at;
     const hitW = hitWidth(slot, arcLefts, w);
     strips.lefts.push(mid + at.x);
     strips.widths.push(hitW);
@@ -289,9 +295,6 @@ export function layoutHandRow(input: {
     tail,
     reach,
     topClearance: fanRise + tiltOverhang,
-    // Level with the fan's own high point: the card is lifted out of the hand, not thrown into the
-    // air, and a rise the row can state is a rise the window can clear.
-    heldCeiling: crop - fanRise + (h * (HELD_SCALE - 1)) / 2,
     base,
     // The resting face's height, not this hand's: the flight was solved against it whatever the turn.
     arrivalRise: exchangeArrivalRise(size.restH, arcRise / 2),

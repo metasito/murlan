@@ -104,7 +104,7 @@ test("a dealt back and a exchanged card sit on the pile's offsets, a flipped car
 test("the hand clamps its pan in one place: the row's shift, every card's rectangle, the throw's origin and a focused card", () => {
   const src = readFileSync(new URL("../../components/table/hand.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(src, /Math\.(min|max)\(Math\.(min|max)\(pan/);
-  assert.equal(src.match(/panShown\((panNow|pan\.value|heldPlace\.pan\.value|pan\.get\(\))/g)?.length, 5);
+  assert.equal(src.match(/panShown\((panNow|pan\.value|pan\.get\(\))/g)?.length, 4);
 });
 
 test("a held back's rect is the middle of its drawn corners, and the span between its opposite edges' middles", () => {

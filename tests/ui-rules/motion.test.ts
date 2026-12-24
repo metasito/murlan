@@ -2,7 +2,7 @@
 //
 // Reanimated solves a damped harmonic oscillator, so how a spring feels is
 // fixed by its damping ratio: zeta = damping / (2·sqrt(stiffness·mass)), with
-// mass 1 unless it is set. Below 1 the value overshoots its target by
+// mass 4 unless it is set. Below 1 the value overshoots its target by
 // exp(-pi·zeta/sqrt(1-zeta²)) and rings; at 1 it arrives and stops.
 //
 // This exists because two of these read as deliberate numbers while doing the
@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { Motion } from "../../lib/tokens.ts";
 
 const dampingRatio = (s: { damping: number; stiffness: number; mass?: number }) =>
-  s.damping / (2 * Math.sqrt(s.stiffness * (s.mass ?? 1)));
+  s.damping / (2 * Math.sqrt(s.stiffness * (s.mass ?? 4)));
 
 /** Fraction by which a spring passes its target on the first swing. */
 const overshoot = (zeta: number) =>
@@ -27,7 +27,7 @@ test("pickup arrives without wobble", () => {
     zeta >= 0.95,
     `pickup is what a card rides while it follows a finger. At zeta ${zeta.toFixed(2)} it ` +
       `overshoots by ${(overshoot(zeta) * 100).toFixed(0)}% and rings. Critical damping is ` +
-      `damping = 2·sqrt(stiffness).`
+      `damping = 2·sqrt(stiffness·mass).`
   );
 });
 
