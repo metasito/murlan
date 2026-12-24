@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { contrastRatio } from "../../lib/contrast.ts";
 import { Colors, NoticePalette, TableLook } from "../../lib/tokens.ts";
-import { NOTICES, noticeBox, noticeGlow, noticeRise, noticeTiming, panelLine, selectorBox, type NoticeKind } from "../../components/table/noticeModel.ts";
+import { NOTICES, noticeBlink, noticeBox, noticeGlow, noticeRise, noticeTiming, panelLine, selectorBox, type NoticeKind } from "../../components/table/noticeModel.ts";
 
 const STAGE = 402 / 390;
 const at = (px: number, scale: number) => (px / STAGE) * scale;
@@ -101,6 +101,11 @@ test("the lit pill is #turn.lit: its edge, its glow, its count and its dot", () 
   assert.deepEqual(lit.glow, { color: "#FFD21E", opacity: 0.28 });
   assert.equal(lit.strong, "#FFD21E");
   assert.deepEqual(lit.dot, { color: "#FFD21E", glow: 1 });
+});
+
+test("the dot blinks every 0.9 s, and stands still under reduced motion", () => {
+  assert.deepEqual(noticeBlink(false), { half: 450, dim: 0.25 });
+  assert.equal(noticeBlink(true), null);
 });
 
 test("a notice rises 6 mockup px, and not at all under reduced motion", () => {

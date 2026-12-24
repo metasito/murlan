@@ -185,13 +185,8 @@ export function PassaButton({
         // shake and the reason, which the name carries.
         {...a11yState({ role: "button", disabled: !turn })}
       >
-        <KeyFace
-          tone={tone}
-          k={scale}
-          sunk={sunk}
-          testID={canPass ? "btn-passa-surface" : undefined}
-          style={[keyFill({ size, scale }), canPass && { boxShadow: `0px 0px 0px ${line}px ${TableLook.ivory}` }]}
-        >
+        {canPass && <View testID="btn-passa-surface" style={[styles.line, { inset: -line, bottom: -line - SIDE * scale, borderWidth: line, borderRadius: KEY_CORNER * scale + line }]} />}
+        <KeyFace tone={tone} k={scale} sunk={sunk} style={keyFill({ size, scale })}>
           <OnKey {...a11yHidden()} scale={scale} flashStyle={flashStyle}>
             <TableText style={[styles.label, canPass ? styles.redLabel : styles.redOffLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{t("gameTable.passLabel")}</TableText>
           </OnKey>
@@ -203,6 +198,7 @@ export function PassaButton({
 
 const styles = StyleSheet.create({
   target: { flex: 1 },
+  line: { position: "absolute", borderColor: TableLook.ivory },
   words: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center", gap: Spacing.xxs, zIndex: Layer.table },
   label: { fontFamily: Font.display },
   goldLabel: { color: Enamel.gold.ink },

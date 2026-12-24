@@ -104,9 +104,9 @@ export function ClothLight({ rim, landing, armed, deal }: { rim: Rect; landing: 
     },
     webDeps([armed, ready, answer])
   );
-  const { elapsed, tier } = useLandingClock(landing, SUIT_LIGHT_FOR, (l) => {
+  const { elapsed, tier } = useLandingClock(landing, SUIT_LIGHT_FOR, (l, still) => {
     "worklet";
-    return !reduceMotion && !l.catchUp;
+    return !still && !l.catchUp;
   });
   const { clock: dealt, startMs } = deal;
   const style = useAnimatedStyle(() => {

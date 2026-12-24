@@ -244,6 +244,8 @@ export const TableLook = {
   keyLip: 'rgba(255,255,255,0.45)',
   medal: { right: ['#2FB39F', '#0C5C52'], top: ['#F2BE55', '#A8701A'], left: ['#EDE6D8', '#A79C88'], rim: '#15161D', edge: '#6D7184' },
   shade: 'rgba(0,2,20,0.35)',
+  /** What lies over a figure that is out of the trick, and how much of it. */
+  out: { tint: '#24262C', of: 0.6 },
   /** Over the hand while there is nothing to do with it. */
   unlit: 'rgba(0,0,0,0.08)',
   /** What the turn's light is made of, over the cloth's own (scripts/bake-table-light.mjs). */
@@ -841,8 +843,8 @@ export const Motion = {
   nativeThrow: { card: 480, stagger: 60 },
   /** The exchange's legs, giver → pile → receiver, and the holds between them: the owner's "Through the pile" (tests/e2e/fixtures/exchange-legs, PLAN). */
   exchange: { beat: 344, lift: 500, fly: 1000, tuck: 1000, highlight: 1500, giveWait: 420, read: 900, descend: 500 },
-  /** A notice's mark or float fading in and out. */
-  mark: { enter: 100, exit: 100 },
+  /** A notice's mark or float fading in and out, and the lost connection's dot blinking while it is tried again. */
+  mark: { enter: 100, exit: 100, blink: 900 },
   /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
   beaten: 220,
   /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, its rings of light, and its word from its lead to its end. */
