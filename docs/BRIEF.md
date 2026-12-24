@@ -36,7 +36,7 @@ replacement is undecided (#1107) and `deploy/runtime.json` is the contract any h
 
 **Shipped** — do not read any of these as outstanding: interactive tutorial (`app/tutorial.tsx`);
 IT/EN/SQ localization (`locales/`); rejoin-in-progress UX; ranked ladder (`lib/game/rating.ts`);
-a friends-filtered leaderboard (`app/(online)/leaderboard.tsx`); match history and round replay
+a friends-filtered leaderboard (`components/screens/RankingScreen.tsx`); match history and round replay
 (`lib/game/replay.ts`, `app/(online)/replay.tsx`); achievements and daily streaks
 (`lib/achievements.ts`, `lib/streak.ts`); bot personalities (`lib/game/botPersonalities.ts`);
 spectator mode (`isSpectator`, `app/(online)/game.tsx`); free card-back/table-felt cosmetics

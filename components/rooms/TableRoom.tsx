@@ -19,7 +19,7 @@ import { useAuth } from "@/context/AuthContext";
 import { RoomModeProvider } from "@/components/roomMode";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
-import { MATCH_LENGTHS, type GameMode } from "@/lib/game/gameEngine";
+import { firstTargetFor, MATCH_LENGTHS, type GameMode } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { MATCH_LENGTH_TITLE } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
@@ -154,8 +154,10 @@ export function TableRoom({
 
   const formats = MATCH_LENGTHS.map((length) => {
     const label = t(MATCH_LENGTH_TITLE[length]);
-    const detail = matchLengthDetail(length, count, t);
-    return { value: length, label, detail, a11yLabel: t("lobby.formatA11yLabel", { format: label, detail }) };
+    const spoken = matchLengthDetail(length, count, t);
+    // One round is played to nothing, and its name says so.
+    const detail = length === "single" ? undefined : t("lobby.formatTarget", { target: firstTargetFor(count, length) });
+    return { value: length, label, detail, a11yLabel: t("lobby.formatA11yLabel", { format: label, detail: spoken }) };
   });
   const row = (i: 0 | 1 | 2, label: string, track: ReactNode) => (
     <Arriving beat={`row${i}`} x={rows[i].track.x} y={rows[i].labelY}>

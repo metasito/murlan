@@ -1,3 +1,10 @@
 export { RulesScreen as RulesSlot } from "./RulesScreen";
 export { SettingsModal as SettingsSlot } from "./SettingsModal";
 export { TutorialScreen as TutorialSlot } from "./TutorialScreen";
+export { FriendsScreen as FriendsSlot } from "./screens/FriendsScreen";
+export { HistoryScreen as HistorySlot } from "./screens/HistoryScreen";
+export { LobbyScreen as LobbySlot } from "./screens/LobbyScreen";
+export { ProfileScreen as ProfileSlot } from "./screens/ProfileScreen";
+export { RankingScreen as RankingSlot } from "./screens/RankingScreen";
+export { RecoverScreen as RecoverSlot } from "./screens/RecoverScreen";
+export { VerifyEmailScreen as VerifyEmailSlot } from "./screens/VerifyEmailScreen";

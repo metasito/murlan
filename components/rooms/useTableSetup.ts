@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { PlayerSetupConfig } from "@/context/GameContext";
 import { useAuth } from "@/context/AuthContext";
-import { BOT_PERSONALITIES, botSeatNames, getBotPersonality, type BotPersonalityId } from "@/lib/game/botPersonalities";
+import { BOT_PERSONALITIES, botSeatNames, type BotPersonalityId } from "@/lib/game/botPersonalities";
 import { DEFAULT_MATCH_LENGTH, modeFits, TEAMS_PLAYER_COUNT, type GameMode, type MatchLength } from "@/lib/game/gameEngine";
 import { useTranslation, type TFn } from "@/lib/i18n";
 
@@ -17,28 +17,20 @@ export interface TableDraft {
 
 const FIRST_COUNT: Record<LocalMode, number> = { offline: 4, passAndPlay: 2 };
 
-/** A bot seat is called after its personality; a person keeps the name they were given. */
-function withBotNames(configs: PlayerSetupConfig[]): PlayerSetupConfig[] {
-  const botSeats = configs.flatMap((p, i) => (p.type === "bot" ? [i] : []));
-  const names = botSeatNames(botSeats.map((i) => getBotPersonality(configs[i].personality).id));
-  const updated = [...configs];
-  botSeats.forEach((seat, n) => (updated[seat] = { ...updated[seat], name: names[n] }));
-  return updated;
+/** A bot is called after its personality, by the first of those names that nobody else at the table has. */
+function botSeat(personality: BotPersonalityId, others: readonly PlayerSetupConfig[]): PlayerSetupConfig {
+  const names = botSeatNames(Array.from({ length: others.length + 1 }, () => personality));
+  return { name: names.find((name) => others.every((other) => other.name !== name)) ?? names[0], type: "bot", personality };
 }
 
 /** `count` seats, those already set kept as they are: distinct opponents until the player says otherwise. */
 function seated(mode: LocalMode, count: number, me: string, t: TFn, before: readonly PlayerSetupConfig[] = []): PlayerSetupConfig[] {
-  return withBotNames(
-    Array.from({ length: count }, (_, i): PlayerSetupConfig => {
-      if (before[i]) return before[i];
-      const bot = i > 0 && mode === "offline";
-      return {
-        name: i === 0 ? me : t("lobby.playerName", { n: i + 1 }),
-        type: bot ? "bot" : "human",
-        personality: bot ? BOT_PERSONALITIES[(i - 1) % BOT_PERSONALITIES.length].id : undefined,
-      };
-    })
-  );
+  const players = before.slice(0, count);
+  for (let i = players.length; i < count; i++) {
+    if (i > 0 && mode === "offline") players.push(botSeat(BOT_PERSONALITIES[(i - 1) % BOT_PERSONALITIES.length].id, players));
+    else players.push({ name: i === 0 ? me : t("lobby.playerName", { n: i + 1 }), type: "human" });
+  }
+  return players;
 }
 
 export interface TableSetup extends TableDraft {
@@ -64,7 +56,7 @@ export function useTableSetup(mode: LocalMode, carried?: TableDraft): TableSetup
     setDraft((now) => ({ ...now, players: now.players.map((p, i) => (i === 0 ? { ...p, name: me } : p)) }));
   }
 
-  const atCount = (now: TableDraft, count: number) => seated(mode, count, me, t, now.players.slice(0, count));
+  const atCount = (now: TableDraft, count: number) => seated(mode, count, me, t, now.players);
   return {
     ...draft,
     setCount: (count) => setDraft((now) => ({ ...now, players: atCount(now, count), gameMode: modeFits(now.gameMode, count) ? now.gameMode : "free_for_all" })),
@@ -72,6 +64,6 @@ export function useTableSetup(mode: LocalMode, carried?: TableDraft): TableSetup
       setDraft((now) => ({ ...now, gameMode, players: modeFits(gameMode, now.players.length) ? now.players : atCount(now, TEAMS_PLAYER_COUNT) })),
     setMatchLength: (matchLength) => setDraft((now) => ({ ...now, matchLength })),
     setPersonality: (seat, id) =>
-      setDraft((now) => ({ ...now, players: withBotNames(now.players.map((p, i) => (i === seat ? { ...p, personality: id } : p))) })),
+      setDraft((now) => ({ ...now, players: now.players.map((p, i) => (i === seat ? botSeat(id, now.players.filter((other) => other !== p)) : p)) })),
   };
 }

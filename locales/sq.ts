@@ -691,6 +691,7 @@ export const sq: Record<keyof typeof en, string> = {
   "lobby.formatMatch": "Ndeshje",
   "lobby.formatShort": "E shkurtër",
   "lobby.formatMatchSub": "I pari në {{target}} pikë",
+  "lobby.formatTarget": "{{target}} pikë",
   "lobby.formatSingle": "Një raund",
   "lobby.formatSingleSub": "Vetëm një raund",
   "lobby.formatA11yLabel": "{{format}}: {{detail}}",

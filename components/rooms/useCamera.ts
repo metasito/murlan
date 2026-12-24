@@ -19,9 +19,9 @@ type Trip = { mode: LocalMode; way: "in" } | { mode: LocalMode; way: "out"; draf
 /**
  * Home's camera. It goes into the front card, hands over to that room's own screen once nothing moves
  * any more, and comes back out of it the same way. A room opened by its address, or left by the browser's
- * own way back, is simply there or gone.
+ * own way back, is simply there or gone, and so is one whose code is not here yet (`ready`).
  */
-export function useCamera(focused: boolean) {
+export function useCamera(focused: boolean, ready: boolean) {
   const reduceMotion = usePrefersReducedMotion();
   const clock = useOwnedValue(0);
   const heading = useOwnedValue<1 | -1>(1);
@@ -102,7 +102,7 @@ export function useCamera(focused: boolean) {
 
   const enter = (mode: LocalMode) => {
     last.current = mode;
-    if (reduceMotion) {
+    if (reduceMotion || !ready) {
       router.push(ROOM_AT[mode]);
       return;
     }

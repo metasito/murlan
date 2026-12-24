@@ -151,7 +151,7 @@ test("segments name the online place the player is on", () => {
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROUTER = "context/useOnlineRouting.ts";
 const TABLE = "context/onlineRouting.ts";
-const SCREENS = ["index", "quickmatch", "friends", "room", "game"].map((s) => `app/(online)/${s}.tsx`);
+const SCREENS = [...["index", "quickmatch", "room", "game"].map((s) => `app/(online)/${s}.tsx`), "components/screens/FriendsScreen.tsx"];
 const TO_TABLE = /["'`](?:\/\(online\)\/(?:room|game)|\/room)["'`]/g;
 const ROUTES = /\brouter\./;
 
@@ -200,7 +200,7 @@ test("where a table was entered from is spelled once", () => {
 });
 
 test("no online screen routes from an effect", () => {
-  const effects = sourcesUnder(repoRoot, ["app/(online)"]).flatMap(([file, src]) =>
+  const effects = sourcesUnder(repoRoot, ["app/(online)", "components/screens"]).flatMap(([file, src]) =>
     effectBodies(src).map((body) => [file, body] as const)
   );
   assert.ok(effects.length > 0, "the online screens' effects are read");

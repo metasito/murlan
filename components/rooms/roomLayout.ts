@@ -1,5 +1,6 @@
 // Where everything stands inside a way to play's card: the way back and the title, three tracks,
 // the players side by side, and the one button.
+// On a tablet or a laptop the players stand across the whole room, over the tracks.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { Box } from "../homeCardField.ts";
@@ -46,6 +47,8 @@ export interface RoomLayout {
 
 /** The windows the design is drawn for, short side and long side. */
 const DRAWN = { short: 390, long: 844 };
+/** From this height on a window that lies down has the players across all of it, over the three tracks: a tablet, a laptop. */
+const BOARD = { w: 1180, h: 820, from: 600 };
 /** The most players a room seats. */
 export const SEATS = 4;
 const CARD_TALL = 1.4;
@@ -90,6 +93,31 @@ function lying(vw: number, vh: number, insets: Insets): RoomLayout {
   };
 }
 
+function board(vw: number, vh: number, insets: Insets): RoomLayout {
+  const u = Math.min(vw / BOARD.w, vh / BOARD.h);
+  const k = 1.4 * u;
+  const at = (v: number) => (vh - BOARD.h * u) / 2 + v * u;
+  const span = Math.min(vw - 2 * Math.max(insets.left, insets.right, 56 * u), 1068 * u);
+  const x = (vw - span) / 2;
+  const back = Math.max(TOUCH_TARGET_MIN, 62 * u);
+  const title = 40 * u;
+  const w = 216 * u;
+  const between = 26 * u;
+  const row = (from: number, share: number): TrackRow => ({
+    labelY: at(560),
+    track: { x: x + from * (span + between), y: at(588), w: share * (span + between) - between, h: 104 * u },
+  });
+  return {
+    landscape: true,
+    k,
+    back: { x, y: at(34), w: back, h: back },
+    title: { x: x + back + 20 * u, y: at(34) + (back - title * ROOM_TITLE_LEADING) / 2, w: span - back - 20 * u, size: title },
+    rows: [row(0, 0.41), row(0.41, 0.37), row(0.78, 0.22)],
+    seats: { labelY: at(118), x, y: at(148), span, w, gap: gapOf(span, w), nameY: w * CARD_TALL + 14 * u, nameSize: 25 * u, keyY: w * CARD_TALL + 52 * u, keyH: 42 * u },
+    action: { x: x + span * 0.22, y: at(716), w: span * 0.56, h: 74 * u },
+  };
+}
+
 function upright(vw: number, vh: number, insets: Insets): RoomLayout {
   const k = Math.min(vw / DRAWN.short, vh / DRAWN.long);
   const top = Math.max(insets.top, 14 * k);
@@ -116,7 +144,8 @@ function upright(vw: number, vh: number, insets: Insets): RoomLayout {
 }
 
 export function roomLayout({ width, height }: { width: number; height: number }, insets: Insets): RoomLayout {
-  return width > height ? lying(width, height, insets) : upright(width, height, insets);
+  if (width <= height) return upright(width, height, insets);
+  return (height < BOARD.from ? lying : board)(width, height, insets);
 }
 
 /** The middle of place `slot`; `split` leaves a wider gap between the first two and the last two. */

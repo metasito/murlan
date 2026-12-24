@@ -40,10 +40,11 @@ function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly numb
   const large = Math.max(1, k);
   const detail = Math.min(SIZE.detail * large, ...options.map(({ detail }, i) => (detail ? (widths[i] - 4 * k) / (detail.length * LETTER.detail) : Infinity)));
   const twoLines = detail < SIZE.detailFloor;
+  const detailed = options.some((option) => option.detail);
   const label = options.map(({ label, detail }, i) => {
     if (label.length < DIGITS) return Math.max(SIZE.digitFloor, SIZE.digit * k);
     const line = (widths[i] - 10 * k) / (label.length * LETTER.line);
-    if (line >= (detail ? SIZE.overDetail * large : SIZE.lineFloor)) return Math.min(SIZE.word * large, line);
+    if (line >= (detailed ? SIZE.overDetail : SIZE.lineFloor) * large) return Math.min(SIZE.word * large, line);
     return Math.min(SIZE.word * large, (widths[i] - 6 * k) / (longestWord(label) * LETTER.word), detail ? Infinity : inside / (2 * LEADING));
   });
   return { label: Math.min(twoLines ? SIZE.wrapped : Infinity, ...label), detail: twoLines ? SIZE.detailFloor : detail, detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
