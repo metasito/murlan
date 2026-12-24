@@ -252,13 +252,6 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
 const TABLES = ["quickmatch.mode2Label", "quickmatch.modeTrioLabel", "quickmatch.mode4FreeLabel", "quickmatch.mode2v2Label"] as const;
 const DESKTOP = { width: 1440, height: 900 };
 
-/** Its width in the menu's own points, which a wide window draws larger (`windowZoom`), and how far its middle is from the window's. */
-async function placed(target: Locator) {
-  const box = (await target.boundingBox())!;
-  const width = await target.evaluate((el) => (el as HTMLElement).offsetWidth);
-  return { width, offCentre: Math.abs(box.x + box.width / 2 - DESKTOP.width / 2) };
-}
-
 test("quick match's tables and the room's places stand centred on a desktop window, and every table has a key as wide as the next", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   await openApp(page, baseURL!);
@@ -275,7 +268,8 @@ test("quick match's tables and the room's places stand centred on a desktop wind
   const tables = TABLES.map((key) => new RegExp(`^${it[key]}`));
   await page.goto(`${baseURL!}/quickmatch`);
   await even("quick match", tables);
-  expect((await placed(page.getByTestId("quickmatch-modes"))).offCentre, "quick match is off centre").toBeLessThanOrEqual(1);
+  const [modes, find] = await Promise.all([page.getByTestId("quickmatch-modes"), page.getByRole("button", { name: new RegExp(`^${it["quickmatch.start"]}`) })].map(async (el) => (await el.boundingBox())!));
+  expect(Math.abs((modes!.x + find!.x + find!.width) / 2 - DESKTOP.width / 2), "quick match is off centre").toBeLessThanOrEqual(1);
 
   await page.goto(`${baseURL!}/(online)`);
   await even("the hub", tables);

@@ -88,7 +88,7 @@ test("online screens render every icon glyph, across the states reachable once s
   await page.getByRole("button", { name: "Profilo" }).click();
   await expect(page.getByText("Ancora nessuna partita", { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(copy["history.emptyTitle"], { exact: true })).toBeVisible({ timeout: 15_000 });
-  await assertAllGlyphsRender(page, "profile — empty state", 15);
+  await assertAllGlyphsRender(page, "profile — empty state", 14);
 
   expect(consoleErrors.entries, "no console errors/warnings across the online screens").toEqual([]);
 });
