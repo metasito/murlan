@@ -18,6 +18,7 @@ import { APP_FONTS } from "@/lib/device/fonts";
 import { installGlobalErrorHandlers, setCurrentScreen } from "@/lib/errorReporting";
 import { backgroundMusic, startFeedback } from "@/lib/device/feedback";
 import type { TrackId } from "@/lib/device/musicTracks";
+import { hasFlown } from "@/components/rooms/flightPlan";
 import { UpdateRequired } from "@/components/UpdateRequired";
 import { DIAGNOSTICS } from "@/lib/diagnostics";
 import { captureEnabled } from "@/lib/captureRoute";
@@ -72,7 +73,7 @@ export function RootLayoutNav() {
       <ReducedMotionConfig mode={reduceMotion ? ReduceMotion.Always : ReduceMotion.Never} />
       <Stack screenOptions={{ headerShown: false, animation: "fade" }} screenLayout={zoomedScreen}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="lobby" />
+        <Stack.Screen name="lobby" options={() => ({ animation: hasFlown() ? "none" : "fade" })} />
         <Stack.Screen name="rules" />
         <Stack.Screen name="tutorial" />
         <Stack.Screen name="auth" />

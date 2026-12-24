@@ -5,6 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { HomeMode } from "@/components/homeMenuModel";
+import { beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
@@ -69,13 +70,15 @@ export function Room({ mode, first, onShown }: { mode: HomeMode; first: boolean;
 }
 
 /** The room behind the home menu. The one on show stays until the new one has covered it. */
-export function HomeBackdrop({ mode }: { mode: HomeMode }) {
+export function HomeBackdrop({ mode, flight }: { mode: HomeMode; flight?: Flight }) {
+  const nearer = useAnimatedStyle(() => ({ transform: [{ scale: flight ? 1 + beatAt("dolly", flight.clock.get(), flight.heading.get()) * NEARER : 1 }] }));
   const [layers, setLayers] = useState<RoomLayer[]>([{ id: 0, mode }]);
   const top = layers[layers.length - 1];
   if (top.mode !== mode) setLayers([...layers, { id: top.id + 1, mode }]);
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
+      <Animated.View style={[StyleSheet.absoluteFill, nearer]}>
       {layers.map((layer) => (
         <Room
           key={layer.id}
@@ -84,12 +87,15 @@ export function HomeBackdrop({ mode }: { mode: HomeMode }) {
           onShown={() => setLayers((now) => now.filter((other) => other.id >= layer.id))}
         />
       ))}
+      </Animated.View>
       <LinearGradient colors={SIDE_SHADE} locations={SIDE_STOPS} start={LEFT} end={RIGHT} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={FOOT_SHADE} locations={FOOT_STOPS} style={StyleSheet.absoluteFill} />
     </View>
   );
 }
 
+/** How much larger the room behind the cards grows as the camera passes through it. */
+const NEARER = 0.46;
 const LEFT = { x: 0, y: 0 };
 const RIGHT = { x: 1, y: 0 };
 const CORNER = { x: 1, y: 1 };

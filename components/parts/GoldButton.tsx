@@ -1,6 +1,6 @@
 import React, { type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
-import Animated from "react-native-reanimated";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
@@ -9,7 +9,43 @@ import { Enamel, Font, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/them
 const CORNER = 15;
 const SIDE = 5;
 const LIP = 1.5;
-const LEADING = 1.12;
+const LEADING = 1.2;
+
+export type KeyTone = "gold" | "red" | "goldOff" | "redOff" | "off";
+
+/**
+ * The gold key itself, for whatever answers its own press: `sunk` is `useSink`'s style, or none for a
+ * key that only stands there. The words on it take `Enamel[tone].ink`.
+ */
+export function KeyFace({
+  tone,
+  k = 1,
+  sunk,
+  testID,
+  style,
+  children,
+}: {
+  tone: KeyTone;
+  /** How large the design is drawn here. */
+  k?: number;
+  sunk?: AnimatedStyle<ViewStyle>;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+}) {
+  const { face, side, lip } = Enamel[tone];
+  const corner = { borderRadius: CORNER * k };
+  return (
+    <View testID={testID} style={[corner, { backgroundColor: side }, style]}>
+      <Animated.View style={[styles.face, corner, { bottom: SIDE * k, borderTopWidth: LIP * k, paddingHorizontal: SIDE * k, backgroundColor: face, borderTopColor: lip }, sunk]}>
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
+
+/** How far a gold key goes down under the finger, `k` times. */
+export const KEY_TRAVEL = SIDE - 1;
 
 /** The one main action of a screen, and in red the one that gives something up. Its size is the caller's. */
 export function GoldButton({
@@ -45,10 +81,9 @@ export function GoldButton({
   /** In the text's place, while one word turns into another. */
   children?: ReactNode;
 }) {
-  const { sunk, sink } = useSink((SIDE - 1) * k);
+  const { sunk, sink } = useSink(KEY_TRAVEL * k);
   const hinted = useA11yHint(hint);
-  const { face, side, lip, ink } = disabled ? Enamel.off : Enamel[tone];
-  const corner = { borderRadius: CORNER * k };
+  const drawn = disabled ? "off" : tone;
   return (
     <Pressable
       testID={testID}
@@ -62,11 +97,13 @@ export function GoldButton({
       accessibilityLabel={label}
       {...hinted.props}
       {...a11yState({ role: "button", disabled })}
-      style={[styles.key, corner, { backgroundColor: side }, style]}
+      style={[styles.key, style]}
     >
-      <Animated.View style={[styles.face, corner, { bottom: SIDE * k, borderTopWidth: LIP * k, paddingHorizontal: SIDE * k, backgroundColor: face, borderTopColor: lip }, sunk]} {...a11yHidden()}>
-        {children ?? <GoldText text={text} size={size} lines={lines} color={ink} />}
-      </Animated.View>
+      <KeyFace tone={drawn} k={k} sunk={sunk} style={styles.fill}>
+        <View style={styles.words} {...a11yHidden()}>
+          {children ?? <GoldText text={text} size={size} lines={lines} color={Enamel[drawn].ink} />}
+        </View>
+      </KeyFace>
       {hinted.node}
     </Pressable>
   );
@@ -86,6 +123,8 @@ export function GoldText({ text, size, lines = 1, color = Enamel.gold.ink }: { t
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  words: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center" },
   key: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
   face: { position: "absolute", left: 0, right: 0, top: 0, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   text: { fontFamily: Font.title, textAlign: "center" },

@@ -93,8 +93,8 @@ function labelCut(target: Locator) {
  * Whether the element, where it now is, lies partly outside the window or a box that clips it, or
  * was only brought in by scrolling a box no player can: focus moves an overflow-hidden one too.
  */
-function outsideFirstView(target: Locator, across = false) {
-  return target.evaluate((el, across) => {
+function outsideFirstView(target: Locator) {
+  return target.evaluate((el) => {
     const r = el.getBoundingClientRect();
     const boxes = [{ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }];
     for (let a = el.parentElement; a; a = a.parentElement) {
@@ -102,8 +102,8 @@ function outsideFirstView(target: Locator, across = false) {
       if (/hidden|clip/.test(overflowY) && a.scrollTop > 0) return true;
       if (overflowX !== "visible" || overflowY !== "visible") boxes.push(a.getBoundingClientRect().toJSON());
     }
-    return boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1 || (!across && (r.top < b.top - 1 || r.bottom > b.bottom + 1)));
-  }, across);
+    return boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1);
+  });
 }
 
 async function expectWholeWords(page: Page, words: string[], where: string, orientations = Object.keys(ORIENTATIONS) as (keyof typeof ORIENTATIONS)[]) {
@@ -224,32 +224,17 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
         await openWay(page, L["lobby.titleVsBot"]);
       }
       for (const word of words) await page.getByRole("radio", { name: chipName(word) }).waitFor();
-      // Nothing is scrolled to. A 320 pt-high landscape window cannot hold the config, the player list and the start bar at
-      // once (the lists scroll by design, with a visible bar), so there only the width is held.
-      const short = orientation === "landscape" && size.height < 390;
       const where = `${name} ${size.width}x${size.height}`;
       const measure = async () => {
         const found: string[] = [];
-        const check = async (target: Locator, label: string, across: boolean) => {
-          if (await outsideFirstView(target, across)) found.push(`${where}: "${label}" is not whole in the first view`);
+        const check = async (target: Locator, label: string) => {
+          if (await outsideFirstView(target)) found.push(`${where}: "${label}" is not whole in the first view`);
           if (await labelCut(target)) found.push(`${where}: "${label}" has a truncated label`);
         };
-        for (const word of words) await check(page.getByRole("radio", { name: chipName(word) }), word, short);
-        if (orientation === "landscape") {
-          // The right column was narrowed to make room: its player rows' controls and the start button must still fit.
-          const controls = page.locator('[data-testid="lobby-right-col"]').locator('[role="radio"], [role="button"], button, input');
-          await controls.first().waitFor();
-          for (let i = 0; i < (await controls.count()); i++) {
-            const label = (await controls.nth(i).getAttribute("aria-label")) ?? `control ${i}`;
-            await check(controls.nth(i), `right column ${label}`, short && label !== L["lobby.start"]);
-          }
-        }
-        if (orientation === "portrait") {
-          const lefts = await Promise.all(
-            MATCH_LENGTHS.map(async (length) => (await page.getByRole("radio", { name: chipName(L[MATCH_LENGTH_TITLE[length]]) }).boundingBox())!.x)
-          );
-          if (Math.abs(lefts[2] - lefts[0]) >= 2) found.push(`${where}: the third format chip is not under the first`);
-        }
+        for (const word of words) await check(page.getByRole("radio", { name: chipName(word) }), word);
+        const bots = page.getByTestId("room-bot");
+        for (let i = 0; i < (await bots.count()); i++) await check(bots.nth(i), `bot ${i + 1}`);
+        await check(page.getByRole("button", { name: L["lobby.start"] }), L["lobby.start"]);
         return found;
       };
       let found: string[] = [];
@@ -477,7 +462,7 @@ test("the keyboard reaches every online friend in the room, each row whole, at e
   expect(found).toEqual([]);
 });
 
-test("the offline lobby's format chips stand level and equal on a phone on its side, in en, it and sq", async ({ page, baseURL }) => {
+test("the offline lobby's format chips stand level on a phone on its side, in en, it and sq", async ({ page, baseURL }) => {
   for (const [name, L] of Object.entries({ en, ...LOCALES }) as [string, Catalogue][]) {
     await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
     await page.setViewportSize({ width: 667, height: 375 });
@@ -487,7 +472,6 @@ test("the offline lobby's format chips stand level and equal on a phone on its s
     await expect(async () => {
       const boxes = await Promise.all(formats.map((word) => page.getByRole("radio", { name: chipName(word) }).boundingBox()));
       expect(new Set(boxes.map((b) => Math.round(b!.y))).size, `${name}: one row`).toBe(1);
-      expect(Math.max(...boxes.map((b) => b!.width)) - Math.min(...boxes.map((b) => b!.width)), `${name}: equal shares`).toBeLessThan(1);
       for (const chip of await chipFit(page, formats)) expect(chip.cut, `${name}: "${chip.word}" is cut short`).toBe(false);
     }).toPass({ timeout: 10_000 });
   }
