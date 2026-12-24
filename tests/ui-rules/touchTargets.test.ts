@@ -38,7 +38,6 @@ const SIZED_AT_RUNTIME: [string, number, string][] = [
   ["components/table/settingsSheet.tsx", 1, "the exit button's box takes `minHeight: physicalTouchTarget(scale)` inline"],
   ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `PX.btnH * u` pill inside a box grown to the floor"],
   ["components/table/notices/netNotes.tsx", 2,"the end-match and next-round votes paint a pill notice inside a box `reach` grows to the floor"],
-  ["components/HomeAction.tsx", 1, "home's button takes its box from `homeLayout`, held to the floor by tests/ui-rules/homeCardField.test.ts"],
   ["components/HomeCards.tsx", 1, "a waiting card takes its strip from `homeLayout`, held to the floor by tests/ui-rules/homeCardField.test.ts"],
   ["app/(online)/room.tsx", 1, "an invite row takes `{ height: ROW_H }` inline, and ROW_H is the token"],
 ];

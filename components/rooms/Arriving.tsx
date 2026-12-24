@@ -1,0 +1,50 @@
+import React, { createContext, useContext, type ReactNode } from "react";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
+import { useOrientedWindow } from "@/lib/device/orientation";
+
+const FlightContext = createContext<Flight | null>(null);
+
+/** Everything under this is on its way in or out with the camera; under none it is simply there. */
+export const FlightProvider = FlightContext.Provider;
+export const useFlight = (): Flight | null => useContext(FlightContext);
+
+/** How small a thing stands while it is still deep in the room. */
+const DEEP = 0.55;
+
+interface ArrivingProps {
+  beat: Beat;
+  /** Its upper left corner, from which it comes out of the middle of the window. */
+  x: number;
+  y: number;
+  /** Turns round its left edge as a door does, rather than coming out of the depth. */
+  door?: boolean;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}
+
+function Flown({ flight, beat, x, y, door, style, children }: ArrivingProps & { flight: Flight }) {
+  const { width, height } = useOrientedWindow();
+  const moving = useAnimatedStyle(() => {
+    const e = beatAt(beat, flight.clock.get(), flight.heading.get());
+    if (door) return { opacity: e > 0.02 ? 1 : 0, transform: [{ perspective: 400 }, { rotateY: `${(1 - e) * -100}deg` }] };
+    const size = DEEP + (1 - DEEP) * e;
+    return {
+      opacity: Math.min(1, Math.max(0, e * 3 - 0.4)),
+      transform: [{ translateX: (width / 2 - x) * (1 - size) }, { translateY: (height / 2 - y) * (1 - size) }, { scale: size }],
+    };
+  });
+  return <Animated.View style={[styles.corner, { left: x, top: y }, style, moving]}>{children}</Animated.View>;
+}
+
+/** One thing in a room, at `x`, `y`, coming forward out of the depth when the camera goes in. */
+export function Arriving(props: ArrivingProps) {
+  const flight = useFlight();
+  if (flight) return <Flown {...props} flight={flight} />;
+  return <View style={[styles.corner, { left: props.x, top: props.y }, props.style]}>{props.children}</View>;
+}
+
+const styles = StyleSheet.create({
+  corner: { position: "absolute", transformOrigin: "0% 0%" },
+});

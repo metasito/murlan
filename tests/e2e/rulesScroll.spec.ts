@@ -107,7 +107,6 @@ async function marginRows(page: Page, top: number): Promise<number[][]> {
 
 for (const { path, fade } of [
   { path: "/rules", fade: "menu-more-below" },
-  { path: "/lobby?mode=bot", fade: "lobby-start-fade" },
 ]) {
   test(`the fade at the foot of ${path} is the backdrop's own colour, never a darker band across it`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 390, height: 844 });

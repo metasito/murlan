@@ -9,7 +9,7 @@ import { Enamel, Font, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/them
 const CORNER = 15;
 const SIDE = 5;
 const LIP = 1.5;
-const LEADING = 1.12;
+const LEADING = 1.2;
 
 export type KeyTone = "gold" | "red" | "goldOff" | "redOff" | "off";
 

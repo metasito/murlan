@@ -23,7 +23,7 @@ test("every menu screen's header is SCREEN_HEADER_H tall at a phone's width", as
   await openApp(page, baseURL!);
 
   const heights: Record<string, number> = {};
-  for (const path of ["/rules", "/auth", "/lobby?mode=bot", "/tutorial", "/profile", NO_SUCH_SCREEN]) {
+  for (const path of ["/rules", "/auth", "/tutorial", "/profile", NO_SUCH_SCREEN]) {
     await page.goto(`${baseURL}${path}`);
     heights[path] = await headerHeight(page, path);
   }
@@ -35,7 +35,7 @@ test("every menu screen's header is SCREEN_HEADER_H tall at a phone's width", as
   await page.goto(`${baseURL}/leaderboard`);
   heights["/leaderboard"] = await headerHeight(page, "/leaderboard");
 
-  expect(Object.keys(heights)).toHaveLength(8);
+  expect(Object.keys(heights)).toHaveLength(7);
   for (const [where, h] of Object.entries(heights))
     expect(Math.abs(h - SCREEN_HEADER_H), `${where}'s header is ${h} pt, not ${SCREEN_HEADER_H}: ${JSON.stringify(heights)}`).toBeLessThanOrEqual(HALF_PT);
 });

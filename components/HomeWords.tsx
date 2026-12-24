@@ -2,6 +2,7 @@ import React, { type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { placesBehind, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
+import { away, beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
 import { Font, Menu, TABLE_FONT_SCALE_MAX } from "@/lib/theme";
 
@@ -19,7 +20,9 @@ export interface HomeWording {
   under: string | ReactNode;
 }
 
-function Wording({ wording, index, front, turn, layout }: { wording: HomeWording; index: number; front: boolean; turn: SharedValue<number>; layout: HomeLayout }) {
+function Wording({ wording, index, front, turn, layout, flight }: { wording: HomeWording; index: number; front: boolean; turn: SharedValue<number>; layout: HomeLayout; flight: Flight }) {
+  const titled = useAnimatedStyle(() => ({ opacity: away(flight.clock.get(), flight.heading.get()) ? 0 : 1 }));
+  const lined = useAnimatedStyle(() => ({ opacity: 1 - beatAt("home", flight.clock.get(), flight.heading.get()) }));
   const { w, title, under, line, lineW } = layout.words;
   const slide = useAnimatedStyle(() => {
     const u = placesBehind(index, turn.get());
@@ -27,6 +30,7 @@ function Wording({ wording, index, front, turn, layout }: { wording: HomeWording
   });
   return (
     <Animated.View pointerEvents={front ? "box-none" : "none"} style={[styles.wording, { left: BLEED * layout.k }, slide]} {...a11yHidden(!front)}>
+      <Animated.View style={titled}>
       <Text
         accessibilityRole="header"
         numberOfLines={1}
@@ -36,6 +40,8 @@ function Wording({ wording, index, front, turn, layout }: { wording: HomeWording
       >
         {wording.title}
       </Text>
+      </Animated.View>
+      <Animated.View pointerEvents="box-none" style={lined}>
       {typeof wording.under === "string" ? (
         <Text
           maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX}
@@ -46,18 +52,19 @@ function Wording({ wording, index, front, turn, layout }: { wording: HomeWording
       ) : front ? (
         wording.under
       ) : null}
+      </Animated.View>
     </Animated.View>
   );
 }
 
 /** Each way to play's title and what stands under it, riding with the cards. Only the front one's are read out. */
-export function HomeWords({ words, front, turn, layout }: { words: readonly HomeWording[]; front: number; turn: SharedValue<number>; layout: HomeLayout }) {
+export function HomeWords({ words, front, turn, layout, flight }: { words: readonly HomeWording[]; front: number; turn: SharedValue<number>; layout: HomeLayout; flight: Flight }) {
   const { x, y, w, h } = layout.words;
   const bleed = BLEED * layout.k;
   return (
     <View style={[styles.column, { left: x - bleed, top: y, width: w + bleed, height: h }]}>
       {words.map((wording, index) => (
-        <Wording key={index} wording={wording} index={index} front={index === front} turn={turn} layout={layout} />
+        <Wording key={index} wording={wording} index={index} front={index === front} turn={turn} layout={layout} flight={flight} />
       ))}
     </View>
   );

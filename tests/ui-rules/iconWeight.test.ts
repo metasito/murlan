@@ -20,7 +20,6 @@ const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
   "app/(online)/friends.tsx person-add": [1, GOLD_CTA],
   "app/(online)/friends.tsx search": [1, GOLD_CTA],
   "app/(online)/room.tsx play-circle": [1, GOLD_CTA],
-  "app/lobby.tsx play": [1, GOLD_CTA],
   "components/RulesScreen.tsx school": [1, GOLD_CTA],
   "components/TutorialScreen.tsx arrow-forward": [2, GOLD_CTA],
   "components/TutorialScreen.tsx game-controller": [1, GOLD_CTA],
