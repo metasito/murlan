@@ -44,11 +44,13 @@ it('a screen that failed to load offers the page again', async () => {
   await view.unmount();
 });
 
-it('settings that failed to load close again, and open once they can be had', async () => {
+it('settings that failed to load close again and offer the page, and open once they can be had', async () => {
   const onClose = jest.fn();
   const view = await renderApp(<SettingsSlot visible onClose={onClose} />);
   await act(async () => {});
   expect(onClose).toHaveBeenCalledTimes(1);
+  await fireEvent.press(view.getByLabelText(say('common.retry')));
+  expect(mockReload).toHaveBeenCalledTimes(1);
   await view.unmount();
 
   mockArrives = true;
