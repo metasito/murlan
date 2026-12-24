@@ -7,10 +7,11 @@ import { scheduleOnRN } from "react-native-worklets";
 import { CARD_TALL, cardPose, frontAt, nameSize, placesBehind, turnsTo, undealt, type Box, type CardField } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { MODE_OBJECT } from "@/components/ModeObject";
+import { away, beatAt, CAMERA_MS, type Flight } from "@/components/parts/camera";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
-import { useZoom } from "@/lib/device/orientation";
+import { useOrientedWindow, useZoom } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { Colors, Font, Layer, Menu, Motion, withAlpha } from "@/lib/theme";
 
@@ -88,6 +89,10 @@ const SHADE_OPACITY = 0.8;
 const PANEL_FROM = 0.45;
 const SHORT_FROM = 0.5;
 
+/** The front card draws back this much before the camera goes into it, and ends this far past the window. */
+const PULL = 0.035;
+const PAST = 1.14;
+
 /** How far a finger goes before it is turning the hand and not pressing. */
 const DRAG_SLOP = 7;
 /** A finger's travel that turns the hand by one card, in card widths. */
@@ -119,7 +124,10 @@ export interface HomeCardFace {
   unreachable?: string;
 }
 
-function HomeCardView({ face, index, turn, deal, field }: { face: HomeCardFace; index: number; turn: SharedValue<number>; deal: SharedValue<number>; field: CardField }) {
+function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { face: HomeCardFace; index: number; turn: SharedValue<number>; deal: SharedValue<number>; field: CardField; flight: Flight; heroFlies: boolean }) {
+  const window = useOrientedWindow();
+  /** How large the front card is once its metal has passed every edge of the window. */
+  const through = Math.max(window.width / (field.w * 0.9), window.height / (field.w * 1.3)) * PAST;
   const { w, places, arc, name } = field;
   const art = ART[face.mode];
   const panel = Menu.panel[face.mode];
@@ -129,8 +137,32 @@ function HomeCardView({ face, index, turn, deal, field }: { face: HomeCardFace; 
 
   const paint = useAnimatedStyle(() => ({ zIndex: Math.round(Layer.held + pose.get().depth * DEPTH_STEP) }));
   const body = useAnimatedStyle(() => {
-    const { x, y, rx, ry, rz, scale } = pose.get();
-    const coming = undealt(placesBehind(index, turn.get()), deal.get());
+    let { x, y, ry, rz, scale } = pose.get();
+    const { rx } = pose.get();
+    const behind = placesBehind(index, turn.get());
+    const coming = undealt(behind, deal.get());
+    const clock = flight.clock.get();
+    const heading = flight.heading.get();
+    if (away(clock, heading)) {
+      if (Math.abs(behind) < 0.5) {
+        const e = beatAt("dolly", clock, heading);
+        const middle = Math.min(1, e * 1.5);
+        const centred = middle * middle * (3 - 2 * middle);
+        const pull = heading > 0 ? Math.sin(Math.PI * Math.min(1, clock / CAMERA_MS.pull)) * PULL : 0;
+        scale = (scale * (1 - pull)) / (1 - e * (1 - 1 / through));
+        x += (window.width / 2 - x) * centred;
+        y += (window.height / 2 - y) * centred;
+        ry *= 1 - Math.min(1, e * 2);
+        rz *= 1 - Math.min(1, e * 2);
+      } else {
+        const e = beatAt("others", clock, heading);
+        const lying = window.width > window.height;
+        x += window.width * (lying ? 0.62 * (1.25 - ((x - places[0].x) / w) * 0.35) : index % 2 ? 0.5 : -0.5) * e;
+        y -= lying ? 0 : window.height * 0.5 * e;
+        scale *= 1 + 0.55 * e;
+        ry -= 26 * e;
+      }
+    }
     return {
       transform: [
         { translateX: x - w / 2 + coming * w * DEAL_FROM.x },
@@ -157,7 +189,10 @@ function HomeCardView({ face, index, turn, deal, field }: { face: HomeCardFace; 
     const drop = bust ? (1 - size) * 0.52 * (1 - back) + back * 0.02 : -back * 0.05;
     return { transform: [{ translateX: (side - lean * 0.06 - back * 0.006) * w }, { translateY: drop * w }, { scale: size }] };
   });
-  const whole = useAnimatedStyle(() => ({ opacity: bust && pose.get().waiting > SHORT_FROM ? 0 : 1 }));
+  const whole = useAnimatedStyle(() => {
+    const flown = heroFlies && Math.abs(placesBehind(index, turn.get())) < 0.5 && away(flight.clock.get(), flight.heading.get());
+    return { opacity: flown || (bust && pose.get().waiting > SHORT_FROM) ? 0 : 1 };
+  });
   const short = useAnimatedStyle(() => ({ opacity: pose.get().waiting > SHORT_FROM ? 1 : 0 }));
   const dim = useAnimatedStyle(() => ({ opacity: pose.get().dim + (blocked ? UNREACHABLE_DIM * pose.get().waiting : 0) }));
   const named = useAnimatedStyle(() => ({ opacity: pose.get().name }));
@@ -247,6 +282,8 @@ export function HomeCards({
   chosen,
   turn,
   deal,
+  flight,
+  flies,
   field,
   onChoose,
   onPlay,
@@ -260,6 +297,10 @@ export function HomeCards({
   turn: SharedValue<number>;
   /** How much of the hand has been dealt: 1 but for the opening. */
   deal: SharedValue<number>;
+  /** The camera's way into the front card and back. */
+  flight: Flight;
+  /** Which card's object the room draws itself while it flies. */
+  flies: HomeMode | null;
   field: CardField;
   onChoose: (mode: HomeMode) => void;
   onPlay: () => void;
@@ -318,7 +359,7 @@ export function HomeCards({
     <View testID="home-play" style={styles.layer}>
       <View style={styles.layer} pointerEvents="none" {...a11yHidden()}>
         {cards.map((card, index) => (
-          <HomeCardView key={card.mode} face={card} index={index} turn={turn} deal={deal} field={field} />
+          <HomeCardView key={card.mode} face={card} index={index} turn={turn} deal={deal} field={field} flight={flight} heroFlies={flies === card.mode} />
         ))}
       </View>
       <GestureDetector gesture={pan}>

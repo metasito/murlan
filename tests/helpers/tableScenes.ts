@@ -2,7 +2,7 @@
 // table itself calls, with a `t` that returns the key instead of the words, so the content is the
 // catalogue keys the metrics measure and no mapping from state to words is written here.
 import type { CatalogueRun, NoticeContent, NoticePart } from "../../components/table/noticeWidth.ts";
-import { CHIP_KEYS, turnPresentation } from "../../components/turnTimerUi.ts";
+import { turnPresentation } from "../../components/turnTimerUi.ts";
 import { exchangeNotes, type ExchangeView } from "../../components/table/exchangeModel.ts";
 import type { ExchangeAnnounceData } from "../../lib/game/sharedGameFlow.ts";
 import { createDeck, type Card, type GameState } from "../../lib/game/gameEngine.ts";
@@ -50,36 +50,35 @@ const CLOCK: NoticePart = { runtime: "strong" };
 const DOT: NoticePart = { dot: true };
 const ICON: NoticePart = { icon: true };
 
-/** The turn chip for each state the turn can read, with `name` on the move. */
-export function turnScenes(name: string): { name: string; turn: NoticeContent }[] {
-  const say = (i: { roundOver: boolean; matchOver: boolean; dealing: boolean; mine: boolean }) =>
-    turnPresentation({
-      roundOver: i.roundOver,
-      matchOver: i.matchOver,
-      dealing: i.dealing,
-      shownTurnIsMine: i.mine,
-      onMoveName: name,
-      exchange: { chip: null, choiceOpen: false, viewerIsWinner: false, open: false, winnerSeat: null },
-      shownTurnSeat: i.mine ? 0 : 1,
-      isBot: () => false,
-      isMyTurn: i.mine,
-      isFinished: false,
-      isNewTrick: false,
-      holdingForStart: false,
-      held: false,
-      turnToken: "",
-      t: tagged,
-    }).chip.text;
-  const states = [
-    { roundOver: true, matchOver: true, dealing: false, mine: false },
-    { roundOver: true, matchOver: false, dealing: false, mine: false },
-    { roundOver: false, matchOver: false, dealing: true, mine: false },
-    { roundOver: false, matchOver: false, dealing: false, mine: true },
-    { roundOver: false, matchOver: false, dealing: false, mine: false },
-  ];
-  if (new Set(states.map((s) => say(s))).size !== Object.keys(CHIP_KEYS).length) throw new Error("the turn states no longer cover CHIP_KEYS");
-  return states.map((s) => ({ name: say(s), turn: [DOT, runsOf(say(s), "text"), CLOCK] }));
+/** The sentence of a round whose vote is counting, with the clock beside it: the only one of the turn's own states that has words. */
+export function voteScene(): { name: string; turn: NoticeContent } {
+  const { text } = turnPresentation({
+    roundOver: true,
+    matchOver: false,
+    dealing: false,
+    shownTurnIsMine: false,
+    onMoveName: "",
+    exchange: { chip: null, open: false, winnerSeat: null },
+    shownTurnSeat: null,
+    isBot: () => false,
+    vote: { seconds: 30, resetKey: "", voted: false },
+    isMyTurn: false,
+    isFinished: false,
+    isNewTrick: false,
+    holdingForStart: false,
+    held: false,
+    turnToken: "",
+    t: tagged,
+  }).chip;
+  if (text === null) throw new Error("a counting vote says nothing");
+  return { name: "vote", turn: [runsOf(text, "text"), CLOCK] };
 }
+
+/** The viewer's own link as the table says it, a dot before the words; `lost` has its key after them. */
+export const LINK_SCENES: readonly { name: string; turn: NoticeContent }[] = [
+  ...(["offlineBanner.text", "onlineGame.reconnecting", "onlineGame.backOnline"] as const).map((key) => ({ name: key, turn: [DOT, runsOf(`⟦${key}⟧`, "text")] })),
+  { name: "onlineGame.connectionLost", turn: [DOT, runsOf("⟦onlineGame.connectionLost⟧", "text"), { runs: [{ run: "key:common.retry" }] }] },
+];
 
 /** Each chair's view of an open exchange between two players called `name`. */
 const views = (name: string): Record<"winner" | "loser" | "watcher", ExchangeView> => {
@@ -126,7 +125,7 @@ export function exchangeScenes(name: string, cards: { received: Card; given?: Ca
         if (chip === null) continue;
         out.push({
           name: `${shape} as ${seat}, ${label}`,
-          turn: [DOT, runsOf(chip, "text"), CLOCK],
+          turn: [runsOf(chip, "text")],
           note: pillNote ? (pillNote.joker ? [ICON, runsOf(pillNote.text, "text")] : [runsOf(pillNote.text, "text")]) : null,
         });
       }
@@ -199,8 +198,8 @@ export function drawnChips(
 ): { turn: NoticeContent | null; note: NoticeContent | null } {
   const exchange = exchangeName === undefined ? [] : exchangeScenes(exchangeName, exchangeCards, locale);
   const digits = read.turn.match(/\d+$/)?.[0];
-  const turn = [...turnScenes(table.onMove), ...exchange]
-    .map((s) => [...s.turn.slice(0, -1), ...(digits ? [{ runtime: "strong", text: digits } as const] : [])])
+  const turn = read.turn === "" ? [] : [voteScene(), ...LINK_SCENES, ...exchange]
+    .map((s) => [...s.turn.filter((part) => part !== CLOCK), ...(digits ? [{ runtime: "strong", text: digits } as const] : [])])
     .find((c) => wordsOf(c, locale) === read.turn);
   const note = read.note === "" ? [] : exchange.flatMap((s) => (s.note ? [s.note] : [])).filter((n) => wordsOf(n, locale) === read.note);
   return { turn: turn ?? null, note: note[0] ?? null };

@@ -411,10 +411,7 @@ export const sq: Record<keyof typeof en, string> = {
   "gameShared.startReasonDismiss": "Prek për të vazhduar",
   "gameShared.you": "Ti",
   "gameShared.yourTurn": "Radha jote",
-  "gameShared.dealing": "Shpërndarja",
-  "gameShared.turnOf": "{{name}}",
   "gameShared.roundOver": "Raundi mbaroi",
-  "gameShared.matchOver": "Ndeshja mbaroi",
   "gameShared.passedLabel": "Kaloi",
 
   // -------------------------------------------------------------- game.*
@@ -596,9 +593,11 @@ export const sq: Record<keyof typeof en, string> = {
   "cosmetics.back.rubino": "Rubin",
   "cosmetics.back.zaffiro": "Safir",
   "cosmetics.back.inchiostro": "Bojë",
+  "cosmetics.felt.byMode": "Sipas mënyrës",
   "cosmetics.felt.verde": "Jeshile",
-  "cosmetics.felt.blu": "Blu",
+  "cosmetics.felt.blu": "Blu mbretërore",
   "cosmetics.felt.bordeaux": "Bordo",
+  "cosmetics.felt.rosso": "Tullë",
   "cosmetics.felt.notte": "Natë",
 
   // ----------------------------------------------------------------- month.*
@@ -692,6 +691,7 @@ export const sq: Record<keyof typeof en, string> = {
   "lobby.formatMatch": "Ndeshje",
   "lobby.formatShort": "E shkurtër",
   "lobby.formatMatchSub": "I pari në {{target}} pikë",
+  "lobby.formatTarget": "{{target}} pikë",
   "lobby.formatSingle": "Një raund",
   "lobby.formatSingleSub": "Vetëm një raund",
   "lobby.formatA11yLabel": "{{format}}: {{detail}}",
@@ -858,7 +858,7 @@ export const sq: Record<keyof typeof en, string> = {
   "tutorial.beat.pass.opponentLabel": "Dea luajti: 2♠",
   "tutorial.beat.pass.successNarrative": "Kalove. Kur të gjithë të tjerët kalojnë radhazi, kush luajti i fundit pastron tavolinën dhe hap.",
   "tutorial.beat.clock.title": "Ora e radhës",
-  "tutorial.beat.clock.body1": "Kur është radha jote të përgjigjesh, një orë numëron mbrapsht në tavolinë. Sekondat e fundit tingëllojnë.",
+  "tutorial.beat.clock.body1": "Kur është radha jote të përgjigjesh, koha rrjedh rreth butonit Luaj. Sekondat e fundit tingëllojnë.",
   "tutorial.beat.clock.body2": "Nëse mbaron, radha kalohet për ty. Shikoje si ecën më poshtë.",
   "tutorial.beat.clock.cta": "E kuptova",
   "tutorial.beat.stage.title": "Përgatitja e një lëvizjeje",

@@ -52,7 +52,7 @@ export interface TableState {
   hand: { cards: number; onTurn: boolean; faceDown: boolean };
   /** Cards in the combination on top of the pile; 0 on an empty table. */
   pile: number;
-  chips: { turn: NoticeContent; /** The exchange's note under the pile, while it has one. */ note?: NoticeContent; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
+  chips: { /** The table's sentence, empty while it has none. */ turn: NoticeContent; /** The exchange's note under the pile, while it has one. */ note?: NoticeContent; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
 }
 
 /** One card as drawn: its four corners, in order round the card. */
@@ -75,17 +75,16 @@ export interface TableRects {
   cut: Partial<Record<RectName, boolean>>;
 }
 
-/** The turn pill says an exchange goes one way, which is no use cut: a name may be, a sentence of the catalogue may not. */
+/** That an exchange goes one way is no use cut: a name may be, a sentence of the catalogue may not. */
 const cantGiveBack = (turn: NoticeContent) =>
   turn.some((part) => "runs" in part && part.runs.some((r) => r.run.startsWith("text:exchange.chipOneWay")));
 
 /** The share of its lines a sentence can count on once its words have wrapped. */
 const WRAPPED_SHARE = 0.8;
-function sentenceCut(locale: NoticeLocale, scale: number, content: NoticeContent, plate: { w: number; lines: number }): boolean {
+function sentenceCut(locale: NoticeLocale, scale: number, content: NoticeContent, room: number): boolean {
   const words = content.filter((part) => "runs" in part);
-  const box = noticeBox("turn", scale);
-  const textW = noticeWidth("turn", locale, scale, words) - noticeWidth("turn", locale, scale, []);
-  return textW > (plate.w - noticeWidth("turn", locale, scale, [{ dot: true }]) - box.gap) * plate.lines * WRAPPED_SHARE;
+  const bare = noticeWidth("turn", locale, scale, []);
+  return noticeWidth("turn", locale, scale, words) - bare > (room - bare) * noticeBox("turn", scale).lines * WRAPPED_SHARE;
 }
 
 const box = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
@@ -124,10 +123,15 @@ export function tableRects(input: {
   const layout = tableLayout({ width, height, insets, playOnLeft, reactions });
   const { scale, frame, anchors, furniture: u, corners, handZone, buttons } = layout;
 
-  const oneWay = cantGiveBack(state.chips.turn);
-  const turn = layout.turnPill(oneWay ? "sentence" : "turn");
+  const { bar } = layout;
+  const said = state.chips.turn;
+  const saidW = said.length > 0 ? noticeWidth("turn", locale, u, said, "snapped", bar.w) : 0;
   const overcount: TableRects["overcount"] = {};
   const capped: TableRects["capped"] = {};
+  if (said.length > 0) {
+    overcount.hudTurn = saidW - noticeWidth("turn", locale, u, said, "linear", bar.w);
+    capped.hudTurn = noticeWidth("turn", locale, u, said) > bar.w + EPS;
+  }
   const note = state.chips.note;
   const noteRoom = layout.pileNote.room;
   const noteW = note ? noticeWidth("pileNote", locale, scale, note, "snapped", noteRoom) : 0;
@@ -138,7 +142,7 @@ export function tableRects(input: {
   const whole = (content: NoticeContent) => content.every((part) => !("runtime" in part));
   const cut: TableRects["cut"] = {
     pileNote: note !== undefined && whole(note) && capped.pileNote,
-    hudTurn: oneWay && sentenceCut(locale, u, state.chips.turn, turn),
+    hudTurn: cantGiveBack(said) && sentenceCut(locale, u, said, bar.w),
   };
   const pill = scorePillBox(0, 0, pillAround(layout.pill, state.chips.score ?? {}));
 
@@ -152,8 +156,8 @@ export function tableRects(input: {
     const who = state.seats[dir];
     if (!who) return null;
     const line = seatLines(layout, dir, pill.x).name;
-    const { rect, need } = seatNameRow(line, who.name, who.cards > 0, scale, locale);
-    overcount[as] = rect.w - Math.min(seatNameRow(line, who.name, who.cards > 0, scale, locale, 1, "linear").need, rect.w);
+    const { rect, need } = seatNameRow(line, who.name, who.cards || null, scale, locale);
+    overcount[as] = rect.w - Math.min(seatNameRow(line, who.name, who.cards || null, scale, locale, 1, "linear").need, rect.w);
     capped[as] = need > rect.w + EPS;
     return rect;
   };
@@ -201,7 +205,7 @@ export function tableRects(input: {
       window: box(0, 0, width, height),
       menu: corners.menu,
       reactions: corners.reactions,
-      hudTurn: box(turn.x, turn.y, turn.w, turn.h),
+      hudTurn: said.length > 0 ? box(bar.x, bar.y, saidW, bar.h) : null,
       pileNote: note ? box(layout.pileNote.centreX - noteW / 2, layout.pileNote.top, noteW, layout.pileNote.h) : null,
       scorePill: box(pill.x, pill.y, pill.w, pill.h),
       seatTop: state.seats.top && layout.seats.top,
@@ -225,6 +229,7 @@ export function tableRects(input: {
     cards: { fanTop: fans.top, fanLeft: fans.left, fanRight: fans.right, pile: pileCards },
     bleed: { hand: { bottom: row.crop + row.tiltOverhang } },
     aligns: {
+      hudTurn: "flex-start",
       pileNote: "center",
       nameTop: "flex-start",
       nameLeft: "center",

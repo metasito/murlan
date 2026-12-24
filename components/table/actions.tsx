@@ -1,16 +1,19 @@
 // The table's keys: GIOCA, PASSA, and Riprova while the link is lost.
 //
-// One object in three looks: a face standing on its own side, which a press sinks into.
+// Their face and their press are the shared key's; what is the table's is the size, the refusal and the turn round GIOCA.
 import type { ReactNode } from "react";
 import { StyleSheet, Pressable, View, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, withTiming, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
+import { KeyFace, KEY_CORNER, KEY_TRAVEL } from "@/components/parts/GoldButton";
+import { useSink } from "@/components/parts/press";
+import { KeyClock } from "./keyClock";
+import { useClockFade } from "./useClockFade";
+import type { CountdownClock } from "./countdown";
 import { TableText } from "./TableText";
 import { a11yHidden, a11yShortcuts, a11yState } from "@/lib/a11y";
 import { KEY_SHORTCUTS } from "./tableKeys";
 import { useTranslation } from "@/lib/i18n";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useOwnedValue } from "@/lib/motion";
-import { Colors, Font, Highlight, Layer, Motion, Radius, Spacing, TableLook } from "@/lib/theme";
+import { Enamel, Font, Highlight, Layer, Radius, Spacing, TableLook } from "@/lib/theme";
 import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { KEY_ASPECT, KEY_BORDER, KEY_SUB_FS } from "@/components/seatLayout";
@@ -18,19 +21,10 @@ import { KEY_ASPECT, KEY_BORDER, KEY_SUB_FS } from "@/components/seatLayout";
 const LABEL_FS = 19;
 /** Smaller than the one-word keys': the retry's words are the longest a key carries. */
 const RETRY_LABEL_FS = 13;
-/** How much of its side a key shows, and how far a press sinks the face into it. */
-const SIDE = 6;
-const SINK = 5;
-const LIP = 1.5;
-const SIDE_SHADE = { y: 5, blur: 9 };
-
-/** A key whose tap is answered with a refusal is `Off`: its own colour, as an outline. */
-const LOOKS = {
-  gold: { face: TableLook.gold, side: TableLook.goldSide, edge: null },
-  red: { face: Colors.danger, side: Colors.dangerSide, edge: null },
-  goldOff: { face: TableLook.off.face, side: TableLook.off.side, edge: TableLook.off.gold.edge },
-  redOff: { face: TableLook.off.face, side: TableLook.off.side, edge: TableLook.off.red.edge },
-} as const;
+/** How much of its side a key shows under its box, `KeyFace`'s own. */
+const SIDE = 5;
+/** The line round PASSA that holds its shape on a red room, and round it in gold as the only move left. */
+const LINE = { all: 1.25, onlyMove: 2.5 };
 
 interface KeySize {
   /** The key's height, never under a comfortable thumb; it is `KEY_ASPECT` as wide. */
@@ -38,46 +32,16 @@ interface KeySize {
   scale: number;
 }
 
-/** A key's body: its side, and over it the face that a press sinks. `press` is 1 while a finger holds it down. */
-function KeyBody({ look, press, size, scale, testID, edge, children }: KeySize & { look: keyof typeof LOOKS; press: SharedValue<number>; testID?: string; edge?: ViewStyle; children: ReactNode }) {
-  const radius = Radius.key * scale;
-  const { face, side, edge: outline } = LOOKS[look];
-  const sink = useAnimatedStyle(() => ({ transform: [{ translateY: press.value * SINK * scale }] }));
+const keyFill = ({ size, scale }: KeySize): ViewStyle => ({ position: "absolute", left: 0, right: 0, top: 0, height: size + SIDE * scale });
+
+/** Everything a key's face holds: its flash behind, its words over it. */
+function OnKey({ scale, flashStyle, children, ...hidden }: { scale: number; flashStyle?: AnimatedStyle<ViewStyle>; children: ReactNode } & ReturnType<typeof a11yHidden>) {
   return (
     <>
-      <View
-        pointerEvents="none"
-        style={[
-          styles.side,
-          { height: size + SIDE * scale, borderRadius: radius, backgroundColor: side, boxShadow: `0px ${SIDE_SHADE.y * scale}px ${SIDE_SHADE.blur * scale}px ${TableLook.shade}` },
-        ]}
-      />
-      <Animated.View
-        testID={testID}
-        pointerEvents="none"
-        style={[
-          styles.face,
-          { borderRadius: radius, backgroundColor: face },
-          outline ? { borderColor: outline, borderWidth: LIP * scale } : { boxShadow: `inset 0px ${LIP * scale}px 0px ${TableLook.keyLip}` },
-          edge,
-          sink,
-        ]}
-      >
-        {children}
-      </Animated.View>
+      {flashStyle && <Animated.View pointerEvents="none" style={[styles.flash, { borderRadius: Radius.key * scale }, flashStyle]} />}
+      <View {...hidden} style={styles.words}>{children}</View>
     </>
   );
-}
-
-/** A key's press: the value that sinks its face, held down while a finger is on it and `enabled`. */
-function useKeyPress(enabled: boolean) {
-  const reduceMotion = usePrefersReducedMotion();
-  const press = useOwnedValue(0);
-  const setPress = (down: boolean) => {
-    if (!enabled) return;
-    press.set(reduceMotion ? (down ? 1 : 0) : withTiming(down ? 1 : 0, { duration: Motion.duration.tap }));
-  };
-  return { press, setPress };
 }
 
 const keyBox = ({ size }: KeySize) => ({ width: size * KEY_ASPECT, height: size });
@@ -90,10 +54,13 @@ export function GiocaButton({
   a11yLabel,
   label,
   sub,
+  clock,
   size,
   scale,
 }: KeySize & {
   face: GiocaFace;
+  /** The viewer's turn, round the key; null while no move is asked of them. */
+  clock: { countdown: CountdownClock; timed: boolean } | null;
   /** Owned by GameTable — driven by handlePlay's reject shake, not by press. */
   rejectX: SharedValue<number>;
   flashStyle: AnimatedStyle<ViewStyle>;
@@ -108,18 +75,21 @@ export function GiocaButton({
   // Gated on the turn, not on the staged play: a press with nothing legal
   // selected is answered by the reject shake and the hint, so it has to feel
   // like a press first.
-  const { press, setPress } = useKeyPress(face !== "dim");
+  const { sunk, sink } = useSink(KEY_TRAVEL * scale);
+  const tone = ready ? "gold" : "goldOff";
   const shake = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }] }));
+  const { shown: ring, opacity: ringFade } = useClockFade(clock, () => "mine");
 
   return (
     // Named so a device hierarchy can say whether the wrapper or the control
     // inside it is what went missing (#685).
     <Animated.View testID="btn-gioca-box" style={[keyBox({ size, scale }), shake]}>
+      {ring && <KeyClock clock={ring.countdown} timed={ring.timed} fade={ringFade} width={size * KEY_ASPECT} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} />}
       <Pressable
         testID="btn-gioca"
         onPress={onPress}
-        onPressIn={() => setPress(true)}
-        onPressOut={() => setPress(false)}
+        onPressIn={face === "dim" ? undefined : sink.onPressIn}
+        onPressOut={sink.onPressOut}
         style={styles.target}
         accessibilityLabel={a11yLabel}
         {...a11yShortcuts(KEY_SHORTCUTS.play)}
@@ -128,17 +98,16 @@ export function GiocaButton({
         // control is operable and its name is what carries the refusal.
         {...a11yState({ role: "button" })}
       >
-        <KeyBody look={ready ? "gold" : "goldOff"} press={press} size={size} scale={scale} testID={`gioca-face-${face}`}>
-          <Animated.View pointerEvents="none" style={[styles.flash, { borderRadius: Radius.key * scale }, flashStyle]} />
-          <TableText {...a11yHidden()} style={[styles.label, ready ? styles.goldLabel : styles.offLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>
-            {label}
-          </TableText>
-          {ready && sub !== null && (
-            <TableText testID="btn-gioca-sub" {...a11yHidden()} numberOfLines={2} style={[styles.sub, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>
-              {sub}
-            </TableText>
-          )}
-        </KeyBody>
+        <KeyFace tone={tone} k={scale} sunk={sunk} testID={`gioca-face-${face}`} style={keyFill({ size, scale })}>
+          <OnKey {...a11yHidden()} scale={scale} flashStyle={flashStyle}>
+            <TableText style={[styles.label, ready ? styles.goldLabel : styles.offLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{label}</TableText>
+            {ready && sub !== null && (
+              <TableText testID="btn-gioca-sub" numberOfLines={2} style={[styles.sub, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>
+                {sub}
+              </TableText>
+            )}
+          </OnKey>
+        </KeyFace>
       </Pressable>
     </Animated.View>
   );
@@ -146,23 +115,23 @@ export function GiocaButton({
 
 /** The way back while the link is lost: GIOCA's place, its outlined face, since a tap here is a retry and no play. */
 export function RetryKey({ onPress, label, size, scale }: KeySize & { onPress: () => void; label: string }) {
-  const { press, setPress } = useKeyPress(true);
+  const { sunk, sink } = useSink(KEY_TRAVEL * scale);
   return (
     <View testID="btn-retry-box" style={keyBox({ size, scale })}>
       <Pressable
         testID="btn-retry"
         onPress={onPress}
-        onPressIn={() => setPress(true)}
-        onPressOut={() => setPress(false)}
+        onPressIn={sink.onPressIn}
+        onPressOut={sink.onPressOut}
         style={styles.target}
         accessibilityLabel={label}
         {...a11yState({ role: "button" })}
       >
-        <KeyBody look="goldOff" press={press} size={size} scale={scale}>
-          <TableText {...a11yHidden()} style={[styles.label, styles.offLabel, styles.retryLabel, { fontSize: tableFontSize(RETRY_LABEL_FS, scale) }]}>
-            {label}
-          </TableText>
-        </KeyBody>
+        <KeyFace tone="goldOff" k={scale} sunk={sunk} style={keyFill({ size, scale })}>
+          <OnKey {...a11yHidden()} scale={scale}>
+            <TableText style={[styles.label, styles.offLabel, styles.retryLabel, { fontSize: tableFontSize(RETRY_LABEL_FS, scale) }]}>{label}</TableText>
+          </OnKey>
+        </KeyFace>
       </Pressable>
     </View>
   );
@@ -191,7 +160,9 @@ export function PassaButton({
   a11yLabel: string;
 }) {
   const { t } = useTranslation();
-  const { press, setPress } = useKeyPress(turn);
+  const { sunk, sink } = useSink(KEY_TRAVEL * scale);
+  const tone = canPass ? "red" : "redOff";
+  const line = (onlyMove ? LINE.onlyMove : LINE.all) * scale;
   const shake = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }] }));
 
   return (
@@ -199,8 +170,8 @@ export function PassaButton({
       <Pressable
         testID="btn-passa"
         onPress={onPress}
-        onPressIn={() => setPress(true)}
-        onPressOut={() => setPress(false)}
+        onPressIn={sink.onPressIn}
+        onPressOut={sink.onPressOut}
         disabled={!turn}
         style={styles.target}
         accessibilityLabel={a11yLabel}
@@ -209,12 +180,17 @@ export function PassaButton({
         // shake and the reason, which the name carries.
         {...a11yState({ role: "button", disabled: !turn })}
       >
-        <KeyBody look={canPass ? "red" : "redOff"} press={press} size={size} scale={scale} testID={canPass ? "btn-passa-surface" : undefined} edge={onlyMove ? styles.onlyMove : undefined}>
-          <Animated.View pointerEvents="none" style={[styles.flash, { borderRadius: Radius.key * scale }, flashStyle]} />
-          <TableText {...a11yHidden()} style={[styles.label, canPass ? styles.redLabel : styles.redOffLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>
-            {t("gameTable.passLabel")}
-          </TableText>
-        </KeyBody>
+        <KeyFace
+          tone={tone}
+          k={scale}
+          sunk={sunk}
+          testID={canPass ? "btn-passa-surface" : undefined}
+          style={[keyFill({ size, scale }), canPass && { boxShadow: `0px 0px 0px ${line}px ${onlyMove ? TableLook.gold : TableLook.ivory}` }]}
+        >
+          <OnKey {...a11yHidden()} scale={scale} flashStyle={flashStyle}>
+            <TableText style={[styles.label, canPass ? styles.redLabel : styles.redOffLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{t("gameTable.passLabel")}</TableText>
+          </OnKey>
+        </KeyFace>
       </Pressable>
     </Animated.View>
   );
@@ -222,24 +198,16 @@ export function PassaButton({
 
 const styles = StyleSheet.create({
   target: { flex: 1 },
-  side: { position: "absolute", top: 0, left: 0, right: 0 },
-  face: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.xxs,
-  },
-  onlyMove: { borderWidth: 2, borderColor: TableLook.gold },
-  label: { zIndex: Layer.table, fontFamily: Font.title },
-  goldLabel: { color: TableLook.ink },
-  redLabel: { color: Colors.white },
-  offLabel: { color: TableLook.off.gold.ink },
-  redOffLabel: { color: TableLook.off.red.ink },
+  words: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center", gap: Spacing.xxs, zIndex: Layer.table },
+  label: { fontFamily: Font.display },
+  goldLabel: { color: Enamel.gold.ink },
+  offLabel: { color: Enamel.goldOff.ink },
+  redLabel: { color: Enamel.red.ink },
+  redOffLabel: { color: Enamel.redOff.ink },
   // Sits behind the label, never over it: a wash on top of text would eat the
   // very contrast the flash is meant to draw attention to.
   flash: { ...StyleSheet.absoluteFill, zIndex: Layer.felt, backgroundColor: Highlight.clear },
   sub: {
-    zIndex: Layer.table,
     fontFamily: Font.tableSmall,
     color: TableLook.ink,
     textAlign: "center",

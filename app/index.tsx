@@ -1,18 +1,22 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Asset } from "expo-asset";
 import { router, useIsFocused } from "expo-router";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HomeActionButton } from "@/components/HomeAction";
+import { actionSet, HomeActionButton } from "@/components/HomeAction";
 import { HomeBackdrop, warmRooms } from "@/components/HomeBackdrop";
 import { HomeCards } from "@/components/HomeCards";
 import { HomeLinks } from "@/components/HomeLinks";
 import { HomeWords } from "@/components/HomeWords";
 import { homeLayout, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
-import { homeMenu, type HomeAction, type HomeMode } from "@/components/homeMenuModel";
+import { homeMenu, WAYS_TO_PLAY, type HomeAction, type HomeMode } from "@/components/homeMenuModel";
 import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { setOpeningRoom, useOpening } from "@/components/openingStage";
+import { beatAt } from "@/components/parts/camera";
+import { useRooms } from "@/components/rooms/roomsSlot";
+import { useCamera } from "@/components/rooms/useCamera";
 import { SettingsSlot } from "@/components/menuSlots";
 import { Wordmark } from "@/components/Wordmark";
 import { useAuth } from "@/context/AuthContext";
@@ -150,7 +154,8 @@ export default function HomeScreen() {
   const { invites: gameInvites } = useInvites();
   const { t } = useTranslation();
   const offline = useDeviceOffline();
-  const layout = homeLayout(useOrientedWindow(), insets);
+  const { width, height } = useOrientedWindow();
+  const layout = homeLayout({ width, height }, insets);
   const friendRequests = useFriendRequestCount();
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [activeRoom, setActiveRoom] = useState(false);
@@ -213,17 +218,36 @@ export default function HomeScreen() {
     if (stage === "reveal" && !reduceMotion) deal.set(withTiming(1, { duration: DEAL_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
     else if (stage !== "covered") deal.set(1);
   }, [deal, reduceMotion, stage]);
-  // A phone's app holds its pictures.
-  const settled = Platform.OS === "web" && stage === "done" && !offline;
+  const [warm, setWarm] = useState(false);
+  const rooms = useRooms();
+  const settled = stage === "done";
   useEffect(() => {
-    if (!settled) return;
-    const later = setTimeout(warmRooms, WARM_AFTER_MS);
+    if (!settled || !rooms) return;
+    const later = setTimeout(() => {
+      setWarm(true);
+      // A phone's app holds its pictures.
+      if (Platform.OS !== "web" || offline) return;
+      warmRooms();
+      rooms.warmInsides(WAYS_TO_PLAY, { width, height });
+      for (const picture of rooms.roomPictures()) Image.prefetch(Asset.fromModule(picture).uri).catch(() => {});
+    }, WARM_AFTER_MS);
     return () => clearTimeout(later);
-  }, [settled]);
+  }, [height, offline, rooms, settled, width]);
   const arriving = useAnimatedStyle(() => {
     const here = Math.min(1, Math.max(0, (deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER)));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
   });
+  const { flight, trip, enter, whenHome, pressed } = useCamera(homeFocused, rooms !== null);
+  const logoGone = useAnimatedStyle(() => {
+    const e = beatAt("home", flight.clock.get(), flight.heading.get());
+    return {
+      opacity: stage === "done" ? 1 : 0,
+      transform: [{ translateX: -LOGO_OUT.x * width * e }, { translateY: -LOGO_OUT.y * height * e }, { rotate: `${-LOGO_OUT.turn * e}deg` }, { scale: 1 + LOGO_OUT.grow * e }],
+    };
+  });
+  const linksGone = useAnimatedStyle(() => ({
+    transform: [{ translateY: beatAt("home", flight.clock.get(), flight.heading.get()) * (height - layout.links.y + LINKS_CLEAR) }],
+  }));
   const step = (by: 1 | -1) => {
     const count = menu.cards.length;
     let next = front;
@@ -260,10 +284,10 @@ export default function HomeScreen() {
         message: t("offlineGame.resumeUnavailableBody"),
       });
     },
-    offline: () => router.push({ pathname: "/lobby", params: { mode: "bot" } }),
+    offline: () => enter("offline"),
     friends: () => router.push(ACCOUNT_DESTINATION.friends),
     online: () => router.push(ACCOUNT_DESTINATION.online),
-    passAndPlay: () => router.push({ pathname: "/lobby", params: { mode: "local" } }),
+    passAndPlay: () => enter("passAndPlay"),
   };
 
   // Each way to play is called what its destination calls itself, read from the destination's own key.
@@ -314,36 +338,64 @@ export default function HomeScreen() {
     };
   });
 
+  const ready = warm && homeFocused && (menu.front === "offline" || menu.front === "passAndPlay") ? menu.front : null;
+  const behind = trip?.mode ?? ready;
+
   return (
     <View role="main" style={styles.container}>
-      <HomeBackdrop mode={menu.front} />
-      <HomeCards cards={cards} front={front} chosen={chosen === menu.front} turn={turn} deal={deal} field={layout.cards} onChoose={setChosen} onPlay={act} />
+      <HomeBackdrop mode={menu.front} flight={flight} />
+      <HomeCards
+        cards={cards}
+        front={front}
+        chosen={chosen === menu.front}
+        turn={turn}
+        deal={deal}
+        flight={flight}
+        flies={trip?.mode === "offline" && (trip.way === "in" || rooms?.hasJester(trip.draft.players)) ? "offline" : null}
+        field={layout.cards}
+        onChoose={(mode) => whenHome(() => setChosen(mode))}
+        onPlay={() => whenHome(act)}
+      />
       <View testID="home-brand" style={styles.over}>
-        <View style={{ position: "absolute", left: layout.logo.x, top: layout.logo.y, opacity: stage === "done" ? 1 : 0 }}>
+        <Animated.View style={[{ position: "absolute", left: layout.logo.x, top: layout.logo.y }, logoGone]}>
           <Wordmark width={layout.logo.w} />
           {__DEV__ && (
             <View style={styles.devBadge}>
               <Text style={styles.devBadgeText}>DEV</Text>
             </View>
           )}
-        </View>
+        </Animated.View>
         <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, arriving]}>
-          <HomeWords words={words} front={front} turn={turn} layout={layout} />
-          <HomeActionButton text={actionText} sentence={!plain} label={actionLabel} box={layout.action} k={layout.k} onPress={act} />
-          <HomeLinks
-            layout={layout}
-            username={user?.username}
-            unknown={unknown}
-            friendRequests={friendRequests}
-            offline={offline}
-            onProfile={() => router.push("/profile")}
-            onSignIn={() => router.push("/auth")}
-            onFriends={() => router.push("/(online)/friends")}
-            onRanking={() => router.push("/(online)/leaderboard")}
-            onSettings={() => setSettingsVisible(true)}
-          />
+          <HomeWords words={words} front={front} turn={turn} layout={layout} flight={flight} />
+          <HomeActionButton set={actionSet(actionText, !plain, layout.k)} label={actionLabel} box={layout.action} k={layout.k} flight={flight} onPress={() => whenHome(act)} />
+          <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, linksGone]}>
+            <HomeLinks
+              layout={layout}
+              username={user?.username}
+              unknown={unknown}
+              friendRequests={friendRequests}
+              offline={offline}
+              onProfile={() => router.push("/profile")}
+              onSignIn={() => router.push("/auth")}
+              onFriends={() => router.push("/(online)/friends")}
+              onRanking={() => router.push("/(online)/leaderboard")}
+              onSettings={() => setSettingsVisible(true)}
+            />
+          </Animated.View>
         </Animated.View>
       </View>
+      {behind && rooms ? (
+        <rooms.FlyingRoom
+          key={behind}
+          mode={behind}
+          carried={trip?.way === "out" ? trip.draft : undefined}
+          flight={flight}
+          shown={!!trip}
+          leaving={trip?.way === "out"}
+          was={actionSet(actionText, !plain, layout.k)}
+          {...pressed}
+        />
+      ) : null}
       <SettingsSlot
         visible={settingsVisible}
         onClose={() => setSettingsVisible(false)}
@@ -367,6 +419,9 @@ const DEAL_MS = 800;
 const ARRIVE_FROM = 14;
 /** The words wait for this much of the deal: until then the logo is still flying over where they stand. */
 const ARRIVE_AFTER = 0.5;
+/** Where the logo goes as the camera passes it, in windows, how far it turns, and how much larger it grows. */
+const LOGO_OUT = { x: 0.34, y: 0.3, turn: 8, grow: 0.35 };
+const LINKS_CLEAR = 10;
 const LINE_LEADING = 1.35;
 const NOTICE_TEXT = 13;
 const NOTICE_LEADING = 1.25;

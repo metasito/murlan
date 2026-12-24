@@ -411,10 +411,7 @@ export const en = {
   "gameShared.startReasonDismiss": "Tap to continue",
   "gameShared.you": "You",
   "gameShared.yourTurn": "Your turn",
-  "gameShared.dealing": "Dealing",
-  "gameShared.turnOf": "{{name}}",
   "gameShared.roundOver": "Round over",
-  "gameShared.matchOver": "Match over",
   "gameShared.passedLabel": "Passed",
 
   // -------------------------------------------------------------- game.*
@@ -596,9 +593,11 @@ export const en = {
   "cosmetics.back.rubino": "Ruby",
   "cosmetics.back.zaffiro": "Sapphire",
   "cosmetics.back.inchiostro": "Ink",
+  "cosmetics.felt.byMode": "By mode",
   "cosmetics.felt.verde": "Green",
-  "cosmetics.felt.blu": "Blue",
+  "cosmetics.felt.blu": "Royal blue",
   "cosmetics.felt.bordeaux": "Burgundy",
+  "cosmetics.felt.rosso": "Brick",
   "cosmetics.felt.notte": "Night",
 
   // ----------------------------------------------------------------- month.*
@@ -692,6 +691,7 @@ export const en = {
   "lobby.formatMatch": "Match",
   "lobby.formatShort": "Short match",
   "lobby.formatMatchSub": "First to {{target}} points",
+  "lobby.formatTarget": "To {{target}} points",
   "lobby.formatSingle": "Single round",
   "lobby.formatSingleSub": "One round only",
   "lobby.formatA11yLabel": "{{format}}: {{detail}}",
@@ -858,7 +858,7 @@ export const en = {
   "tutorial.beat.pass.opponentLabel": "Dea played: 2♠",
   "tutorial.beat.pass.successNarrative": "You passed. When everyone else passes in a row, whoever played last clears the table and leads.",
   "tutorial.beat.clock.title": "The turn clock",
-  "tutorial.beat.clock.body1": "When it's your turn to answer, a clock counts down on the table. Its last seconds tick out loud.",
+  "tutorial.beat.clock.body1": "When it's your turn to answer, a clock runs round your Play key. Its last seconds tick out loud.",
   "tutorial.beat.clock.body2": "If it runs out, your turn is passed for you. Watch it run below.",
   "tutorial.beat.clock.cta": "Got it",
   "tutorial.beat.stage.title": "Staging a play",

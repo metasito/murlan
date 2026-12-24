@@ -3,8 +3,7 @@
 // Rule: docs/GAME-RULES.md § Decisions, "Short match".
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { FontSize } from '@/lib/theme';
+import { Text } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setWindow } from './harness/env';
@@ -100,6 +99,7 @@ describe('the offline lobby', () => {
   it('deals a short match, at the short first target for its seats, when short is picked', async () => {
     const view = await renderApp(<><LobbyScreen /><Match /></>);
 
+    await fireEvent.press(screen.getByRole('radio', { name: locale['lobby.playerCountOptionA11yLabel'].replace('{{n}}', '2') }));
     await fireEvent.press(screen.getByRole('radio', { name: SHORT }));
     await fireEvent.press(screen.getAllByLabelText(locale['lobby.start'])[0]);
 
@@ -107,10 +107,16 @@ describe('the offline lobby', () => {
     await view.unmount();
   });
 
-  it('writes the locked-mode note at FontSize.sm or larger', async () => {
+  it('seats four when teams is picked, and plays each for themselves again below four', async () => {
     const view = await renderApp(<LobbyScreen />);
-    const note = screen.getByText(locale['room.teamsNeedFour']);
-    expect(StyleSheet.flatten(note.props.style).fontSize).toBeGreaterThanOrEqual(FontSize.sm);
+    const two = screen.getByRole('radio', { name: locale['lobby.playerCountOptionA11yLabel'].replace('{{n}}', '2') });
+    const teams = screen.getByRole('radio', { name: locale['term.mode.teams'] });
+    await fireEvent.press(two);
+    await fireEvent.press(teams);
+    expect(teams).toBeSelected();
+    expect(screen.getByRole('radio', { name: locale['lobby.playerCountOptionA11yLabel'].replace('{{n}}', '4') })).toBeSelected();
+    await fireEvent.press(two);
+    expect(teams).not.toBeSelected();
     await view.unmount();
   });
 });

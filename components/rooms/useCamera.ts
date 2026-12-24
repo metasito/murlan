@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Easing, ReduceMotion, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import { router, type Href } from "expo-router";
+import { CAMERA_MS, type Flight } from "@/components/parts/camera";
+import { awaitReturn, backHome, land } from "@/components/rooms/flightPlan";
+import type { LocalMode, TableDraft } from "@/components/rooms/useTableSetup";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useOwnedValue } from "@/lib/motion";
+
+const ROOM_AT: Record<LocalMode, Href> = {
+  offline: { pathname: "/lobby", params: { mode: "bot" } },
+  passAndPlay: { pathname: "/lobby", params: { mode: "local" } },
+};
+
+/** One way in or back. On the way back, `left` takes the room's own screen from over home. */
+type Trip = { mode: LocalMode; way: "in" } | { mode: LocalMode; way: "out"; draft: TableDraft; left: () => void };
+
+/**
+ * Home's camera. It goes into the front card, hands over to that room's own screen once nothing moves
+ * any more, and comes back out of it the same way. A room opened by its address, or left by the browser's
+ * own way back, is simply there or gone, and so is one whose code is not here yet (`ready`).
+ */
+export function useCamera(focused: boolean, ready: boolean) {
+  const reduceMotion = usePrefersReducedMotion();
+  const clock = useOwnedValue(0);
+  const heading = useOwnedValue<1 | -1>(1);
+  const [flight] = useState<Flight>(() => ({ clock, heading }));
+  const [trip, setTrip] = useState<Trip | null>(null);
+  const last = useRef<LocalMode>("offline");
+  const draft = useRef<TableDraft | null>(null);
+  /** What was pressed in the room before the camera had arrived. */
+  const asked = useRef({ start: false, back: false });
+  const waiting = useRef<(() => void) | null>(null);
+
+  const fly = useCallback(
+    (to: 1 | -1, arrived: () => void) => {
+      heading.set(to);
+      clock.set(0);
+      clock.set(
+        withTiming(to > 0 ? CAMERA_MS.in : CAMERA_MS.out, { duration: to > 0 ? CAMERA_MS.in : CAMERA_MS.out, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
+          "worklet";
+          if (finished) scheduleOnRN(arrived);
+        })
+      );
+    },
+    [clock, heading]
+  );
+  const home = useCallback(() => {
+    setTrip(null);
+    const next = waiting.current;
+    waiting.current = null;
+    next?.();
+  }, []);
+
+  const way = trip?.way;
+  // The room is drawn once over home at rest before anything moves, so its first frame costs the flight nothing.
+  useLayoutEffect(() => {
+    if (way !== "in") return;
+    const drawn = setTimeout(() =>
+      fly(1, () => {
+        if (asked.current.back) {
+          fly(-1, home);
+          return;
+        }
+        if (!draft.current) return;
+        land({ draft: draft.current, start: asked.current.start });
+        router.push(ROOM_AT[last.current]);
+      }), CAMERA_MS.drawn
+    );
+    return () => clearTimeout(drawn);
+  }, [fly, home, way]);
+
+  const left = trip?.way === "out" ? trip.left : undefined;
+  useLayoutEffect(() => {
+    if (!left) return;
+    const drawn = setTimeout(left, CAMERA_MS.drawn);
+    return () => clearTimeout(drawn);
+  }, [left]);
+  useEffect(() => {
+    if (way === "out" && focused) fly(-1, home);
+  }, [fly, focused, home, way]);
+
+  // Covered by the room's own screen: home puts itself back in order out of sight.
+  if (!focused && trip?.way === "in") setTrip(null);
+  useEffect(() => {
+    if (way) return;
+    if (focused) backHome();
+    heading.set(1);
+    clock.set(0);
+  }, [clock, focused, heading, way]);
+
+  useEffect(
+    () =>
+      awaitReturn((carried, ready) => {
+        heading.set(-1);
+        clock.set(0);
+        setTrip({ mode: last.current, way: "out", draft: carried, left: ready });
+      }),
+    [clock, heading]
+  );
+
+  const enter = (mode: LocalMode) => {
+    last.current = mode;
+    if (reduceMotion || !ready) {
+      router.push(ROOM_AT[mode]);
+      return;
+    }
+    asked.current = { start: false, back: false };
+    setTrip({ mode, way: "in" });
+  };
+  /** Runs what a press on home asks for: at once, or when the camera is back if it is still on its way. */
+  const whenHome = (press: () => void) => {
+    if (!trip) press();
+    else if (trip.way === "out") waiting.current = press;
+  };
+  const onDraft = useCallback((set: TableDraft) => {
+    draft.current = set;
+  }, []);
+  const onStart = useCallback(() => {
+    asked.current.start = true;
+  }, []);
+  const onBack = useCallback(() => {
+    asked.current.back = true;
+  }, []);
+  return { flight, trip, enter, whenHome, pressed: { onDraft, onStart, onBack } };
+}

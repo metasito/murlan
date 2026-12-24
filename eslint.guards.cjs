@@ -314,7 +314,6 @@ const GUARDS = [
     },
     files: DRAWN,
     ignores: [
-      { glob: "components/Avatar.tsx", reason: "The glyphs sit inside a circle and take a ratio of its diameter." },
       { glob: "components/table/knobGlyph.tsx", reason: "A rail knob's glyph is a ratio of its touch target, which the table's scale sizes." },
       { glob: "components/table/medal.tsx", reason: "The trophy takes a ratio of the medal's disc." },
       { glob: "components/table/noticeIcon.tsx", reason: "NoticeIcon is a letter of its plate's run and takes the run's font size." },

@@ -399,10 +399,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameShared.startReasonDismiss": "Tocca per continuare",
   "gameShared.you": "Tu",
   "gameShared.yourTurn": "Tocca a te",
-  "gameShared.dealing": "Distribuzione",
-  "gameShared.turnOf": "{{name}}",
   "gameShared.roundOver": "Fine smazzata",
-  "gameShared.matchOver": "Fine partita",
   // Sul posto di un avversario: quel posto ha già risposto al giro in corso.
   // È la dichiarazione del giocatore, non il pulsante ("PASSA") che il
   // giocatore preme, e non concorda con il genere di chi la pronuncia.
@@ -589,9 +586,11 @@ export const it: Record<keyof typeof en, string> = {
   "cosmetics.back.rubino": "Rubino",
   "cosmetics.back.zaffiro": "Zaffiro",
   "cosmetics.back.inchiostro": "Inchiostro",
+  "cosmetics.felt.byMode": "Come la modalità",
   "cosmetics.felt.verde": "Verde",
-  "cosmetics.felt.blu": "Blu",
+  "cosmetics.felt.blu": "Blu reale",
   "cosmetics.felt.bordeaux": "Bordeaux",
+  "cosmetics.felt.rosso": "Mattone",
   "cosmetics.felt.notte": "Notte",
 
   // ----------------------------------------------------------------- month.*
@@ -685,6 +684,7 @@ export const it: Record<keyof typeof en, string> = {
   "lobby.formatMatch": "Partita",
   "lobby.formatShort": "Partita breve",
   "lobby.formatMatchSub": "Primo a {{target}} punti",
+  "lobby.formatTarget": "A {{target}} punti",
   "lobby.formatSingle": "Smazzata singola",
   "lobby.formatSingleSub": "Una sola smazzata",
   "lobby.formatA11yLabel": "{{format}}: {{detail}}",
@@ -851,7 +851,7 @@ export const it: Record<keyof typeof en, string> = {
   "tutorial.beat.pass.opponentLabel": "Dea ha giocato: 2♠",
   "tutorial.beat.pass.successNarrative": "Hai passato. Quando tutti gli altri passano di fila, chi ha giocato per ultimo sgombra il tavolo e apre.",
   "tutorial.beat.clock.title": "L'orologio del turno",
-  "tutorial.beat.clock.body1": "Quando tocca a te rispondere, un orologio conta alla rovescia sul tavolo. Gli ultimi secondi ticchettano ad alta voce.",
+  "tutorial.beat.clock.body1": "Quando tocca a te rispondere, il tempo scorre intorno al tasto Gioca. Gli ultimi secondi ticchettano ad alta voce.",
   "tutorial.beat.clock.body2": "Se arriva a zero, il turno viene passato per te. Guardalo scorrere qui sotto.",
   "tutorial.beat.clock.cta": "Capito",
   "tutorial.beat.stage.title": "Preparare una giocata",

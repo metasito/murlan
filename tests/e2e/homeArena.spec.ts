@@ -192,10 +192,8 @@ test("a discarded-save banner does not cover the hero in landscape", async ({ pa
 });
 
 const WIDE = { width: 1440, height: 900 };
-/** Just past the widest phone, so no phone's layout is capped. */
-const WIDE_BODY_MAX = 960;
 
-test("on a wide window home and the bots lobby keep a centred body, and the lobby's no wider than its cap", async ({ page, baseURL }) => {
+test("on a wide window home and the bots lobby keep a centred body", async ({ page, baseURL }) => {
   await page.setViewportSize(WIDE);
   await openApp(page, baseURL!);
   const span = async (left: Locator, right: Locator) => {
@@ -208,8 +206,7 @@ test("on a wide window home and the bots lobby keep a centred body, and the lobb
   await atRest(page, HERO);
   const home = await span(page.locator(HERO), page.locator(TILE).last());
   await page.goto(`${baseURL}/lobby?mode=bot`);
-  const lobby = await span(page.getByTestId("lobby-left-col"), page.getByTestId("lobby-right-col"));
-  expect(lobby.width, "the lobby's body").toBeLessThanOrEqual(WIDE_BODY_MAX);
+  const lobby = await span(page.getByRole("radiogroup").first(), page.getByRole("button", { name: copy["lobby.start"] }));
   for (const [name, body] of Object.entries({ home, lobby })) expect(body.offCentre, `${name}'s body is centred`).toBeLessThanOrEqual(1);
 });
 

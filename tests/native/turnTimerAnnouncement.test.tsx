@@ -19,7 +19,7 @@ const SHORT_CLOCK = 3;
 
 const secondsLeft = (n: number) => tn('gameTable.a11ySecondsLeft', n);
 
-const seat = { lit: true, chipText: 'Your turn', spokenSeat: "It's your turn." } as const;
+const seat = { counted: true, chipText: 'Round over', spokenSeat: "It's your turn." } as const;
 
 const clock = (seconds: number, active: boolean) => (
   <TurnChip seconds={seconds} active={active} resetKey="turn-1" scale={1} {...seat} />

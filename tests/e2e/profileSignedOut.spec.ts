@@ -34,7 +34,8 @@ async function openProfileFromHome(page: Page): Promise<void> {
 // Read from the token sets rather than imported: this file runs in Playwright's
 // own process, which has no React Native module resolution.
 const CARD_BACKS = 5;
-const FELTS = 4;
+/** Every felt, after the one that follows the mode. */
+const FELTS = 6;
 
 /** The felt the app is currently painting with, from its own settings store. */
 async function storedFelt(page: Page): Promise<string | null> {
@@ -42,7 +43,7 @@ async function storedFelt(page: Page): Promise<string | null> {
     const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     try {
-      return (JSON.parse(raw) as { tableFelt?: string }).tableFelt ?? null;
+      return (JSON.parse(raw) as { cloth?: string | null }).cloth ?? null;
     } catch {
       return null;
     }

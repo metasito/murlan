@@ -160,30 +160,30 @@ describe("pulseRepeats", () => {
  * viewer's, still holding cards; a row with it set while the round is over or dealing is
  * left out, since the chip and the screen reader then read it as false.
  *
- * [roundOver, matchOver, dealing, viewerOnMove, exchangeChip, chip, spoken, lit, a11y]
+ * [roundOver, matchOver, dealing, viewerOnMove, exchangeChip, chip, spoken, a11y]
  */
 type Bit = 0 | 1;
-const TURN_TABLE: [Bit, Bit, Bit, Bit, Bit, string, string, Bit, string][] = [
-  [0, 0, 0, 0, 0, "gameShared.turnOf(Ana)", "gameTable.a11yTurnOf(Ana)", 0, "a11y.turnOf(Ana)"],
-  [0, 0, 0, 0, 1, "CHIP", "CHIP", 1, "a11y.give(L)"],
-  [0, 0, 0, 1, 0, "gameShared.yourTurn", "gameTable.a11yYourTurn", 1, "a11y.yourTurn"],
-  [0, 0, 0, 1, 1, "CHIP", "CHIP", 1, "a11y.give(L)"],
-  [0, 0, 1, 0, 0, "gameShared.dealing", "gameTable.a11yDealing", 0, "a11y.dealing"],
-  [0, 0, 1, 0, 1, "CHIP", "CHIP", 1, "a11y.dealing"],
-  [0, 1, 0, 0, 0, "gameShared.turnOf(Ana)", "gameTable.a11yTurnOf(Ana)", 0, "a11y.turnOf(Ana)"],
-  [0, 1, 0, 0, 1, "CHIP", "CHIP", 1, "a11y.give(L)"],
-  [0, 1, 0, 1, 0, "gameShared.yourTurn", "gameTable.a11yYourTurn", 1, "a11y.yourTurn"],
-  [0, 1, 0, 1, 1, "CHIP", "CHIP", 1, "a11y.give(L)"],
-  [0, 1, 1, 0, 0, "gameShared.dealing", "gameTable.a11yDealing", 0, "a11y.dealing"],
-  [0, 1, 1, 0, 1, "CHIP", "CHIP", 1, "a11y.dealing"],
-  [1, 0, 0, 0, 0, "gameShared.roundOver", "gameTable.a11yRoundOver", 0, "a11y.roundOver"],
-  [1, 0, 0, 0, 1, "CHIP", "CHIP", 1, "a11y.roundOver"],
-  [1, 0, 1, 0, 0, "gameShared.roundOver", "gameTable.a11yRoundOver", 0, "a11y.roundOver"],
-  [1, 0, 1, 0, 1, "CHIP", "CHIP", 1, "a11y.roundOver"],
-  [1, 1, 0, 0, 0, "gameShared.matchOver", "gameTable.a11yMatchOver", 0, "a11y.matchOver"],
-  [1, 1, 0, 0, 1, "CHIP", "CHIP", 1, "a11y.matchOver"],
-  [1, 1, 1, 0, 0, "gameShared.matchOver", "gameTable.a11yMatchOver", 0, "a11y.matchOver"],
-  [1, 1, 1, 0, 1, "CHIP", "CHIP", 1, "a11y.matchOver"],
+const TURN_TABLE: [Bit, Bit, Bit, Bit, Bit, string | null, string, string][] = [
+  [0, 0, 0, 0, 0, null, "gameTable.a11yTurnOf(Ana)", "a11y.turnOf(Ana)"],
+  [0, 0, 0, 0, 1, "CHIP", "CHIP", "a11y.give(L)"],
+  [0, 0, 0, 1, 0, null, "gameTable.a11yYourTurn", "a11y.yourTurn"],
+  [0, 0, 0, 1, 1, "CHIP", "CHIP", "a11y.give(L)"],
+  [0, 0, 1, 0, 0, null, "gameTable.a11yDealing", "a11y.dealing"],
+  [0, 0, 1, 0, 1, "CHIP", "CHIP", "a11y.dealing"],
+  [0, 1, 0, 0, 0, null, "gameTable.a11yTurnOf(Ana)", "a11y.turnOf(Ana)"],
+  [0, 1, 0, 0, 1, "CHIP", "CHIP", "a11y.give(L)"],
+  [0, 1, 0, 1, 0, null, "gameTable.a11yYourTurn", "a11y.yourTurn"],
+  [0, 1, 0, 1, 1, "CHIP", "CHIP", "a11y.give(L)"],
+  [0, 1, 1, 0, 0, null, "gameTable.a11yDealing", "a11y.dealing"],
+  [0, 1, 1, 0, 1, "CHIP", "CHIP", "a11y.dealing"],
+  [1, 0, 0, 0, 0, null, "gameTable.a11yRoundOver", "a11y.roundOver"],
+  [1, 0, 0, 0, 1, "CHIP", "CHIP", "a11y.roundOver"],
+  [1, 0, 1, 0, 0, null, "gameTable.a11yRoundOver", "a11y.roundOver"],
+  [1, 0, 1, 0, 1, "CHIP", "CHIP", "a11y.roundOver"],
+  [1, 1, 0, 0, 0, null, "gameTable.a11yMatchOver", "a11y.matchOver"],
+  [1, 1, 0, 0, 1, "CHIP", "CHIP", "a11y.matchOver"],
+  [1, 1, 1, 0, 0, null, "gameTable.a11yMatchOver", "a11y.matchOver"],
+  [1, 1, 1, 0, 1, "CHIP", "CHIP", "a11y.matchOver"],
 ];
 
 /**
@@ -244,7 +244,7 @@ describe("the turn chip and its clocks", () => {
     assert.equal(new Set(clockRows.map((r) => JSON.stringify(r))).size, 128);
   });
 
-  for (const [roundOver, matchOver, dealing, viewerOnMove, exchange, , , , a11y] of TURN_TABLE) {
+  for (const [roundOver, matchOver, dealing, viewerOnMove, exchange, , , a11y] of TURN_TABLE) {
     test(`a11y for ${[roundOver, matchOver, dealing, viewerOnMove, exchange].join("")}`, () => {
       const said = describeTableForA11y(
         {
@@ -272,7 +272,7 @@ describe("the turn chip and its clocks", () => {
     matchOver: false,
     dealing: false,
     shownTurnIsMine: false,
-    exchange: { chip: null, choiceOpen: false, viewerIsWinner: false, open: false, winnerSeat: null },
+    exchange: { chip: null, open: false, winnerSeat: null },
     isMyTurn: false,
     isFinished: false,
     isNewTrick: false,
@@ -284,7 +284,7 @@ describe("the turn chip and its clocks", () => {
     t: fakeT,
   };
 
-  for (const [roundOver, matchOver, dealing, viewerOnMove, exchange, chip, spoken, lit] of TURN_TABLE) {
+  for (const [roundOver, matchOver, dealing, viewerOnMove, exchange, chip, spoken] of TURN_TABLE) {
     test(`chip for ${[roundOver, matchOver, dealing, viewerOnMove, exchange].join("")}`, () => {
       const shown = turnPresentation({
         ...base,
@@ -292,24 +292,17 @@ describe("the turn chip and its clocks", () => {
         matchOver: matchOver === 1,
         dealing: dealing === 1,
         shownTurnIsMine: viewerOnMove === 1,
-        exchange: exchange ? { chip: "CHIP", choiceOpen: true, viewerIsWinner: true, open: true, winnerSeat: null } : base.exchange,
+        exchange: exchange ? { chip: "CHIP", open: true, winnerSeat: null } : base.exchange,
       }).chip;
-      assert.deepEqual(shown, { text: chip, spoken, lit: lit === 1 });
+      assert.deepEqual(shown, { text: chip, spoken });
     });
   }
 
   test("a viewer gone out keeps the turn until the table hands it on, with no count, and the count is drawn while the deal flies", () => {
     const out = turnPresentation({ ...base, shownTurnIsMine: true, isFinished: true });
-    assert.deepEqual([out.chip.text, out.chip.lit, out.clock.revealed], ["gameShared.yourTurn", true, false]);
+    assert.deepEqual([out.chip.spoken, out.clock.revealed], ["gameTable.a11yYourTurn", false]);
     const dealing = turnPresentation({ ...base, shownTurnIsMine: true, dealing: true });
-    assert.deepEqual([dealing.chip.text, dealing.chip.lit, dealing.clock.revealed], ["gameShared.dealing", false, true]);
-  });
-
-  test("an exchange chip lights only for the winner whose choice is open", () => {
-    for (const [choiceOpen, viewerIsWinner] of [[false, true], [true, false], [false, false]]) {
-      const shown = turnPresentation({ ...base, shownTurnIsMine: true, exchange: { chip: "CHIP", choiceOpen, viewerIsWinner, open: true, winnerSeat: null } });
-      assert.equal(shown.chip.lit, false);
-    }
+    assert.deepEqual([dealing.chip.spoken, dealing.clock.revealed], ["gameTable.a11yDealing", true]);
   });
 
   test("both timer questions", () => {
@@ -399,6 +392,7 @@ describe("the turn chip and its clocks", () => {
       timer: { seconds: 20, table: "offline", onExpire },
       vote: { seconds: 30, resetKey: "v1", voted: false },
     });
+    assert.equal(shown.chip.text, "gameShared.roundOver", "a deadline no seat carries has words beside its count");
     assert.deepEqual(shown.clock, { active: true, revealed: true, warns: true });
     assert.deepEqual(shown.window, { seconds: 30, resetKey: "vote|v1", running: true, held: false });
   });

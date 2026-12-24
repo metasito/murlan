@@ -1,6 +1,6 @@
 // tests/native/clockCrossFade.test.tsx — the turn clocks across a hand-off (#1264): the outgoing
-// fades out over 100 ms, then the incoming in over the next 100 ms, the viewer's count in the
-// turn pill standing in for a seat's ring.
+// fades out over 100 ms, then the incoming in over the next 100 ms, the ring round the viewer's key
+// standing in for a seat's. The viewer's own leaves with the key as they play.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { act, render, within, type RenderResult } from '@testing-library/react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -26,12 +26,12 @@ const SEATS = { 1: 'side-seat-right', 2: 'top-seat', 3: 'side-seat-left' } as Re
 const all = { includeHiddenElements: true };
 const opacity = (el: Parameters<typeof getAnimatedStyle>[0]) => (getAnimatedStyle(el) as { opacity?: number }).opacity ?? 1;
 
-/** Every clock on the table, by seat (0 is the viewer's count in the pill), with its opacity. */
+/** Every clock on the table, by seat (0 is the ring round the viewer's key), with its opacity. */
 const clocks = (view: RenderResult) => [
   ...Object.entries(SEATS).flatMap(([seat, id]) =>
     within(view.getByTestId(id)).queryAllByTestId('seat-turn-clock', all).map((el) => [Number(seat), opacity(el)] as const)
   ),
-  ...view.queryAllByTestId('turn-chip-clock', all).map((el) => [0, opacity(el)] as const),
+  ...view.queryAllByTestId('key-clock', all).map((el) => [0, opacity(el)] as const),
 ];
 
 async function handOff(from: number, to: number) {
@@ -64,11 +64,11 @@ describe('the turn clocks across a hand-off', () => {
     jest.useRealTimers();
   });
 
-  for (const [from, to, what] of [[3, 2, 'seat to seat'], [1, 0, 'a seat to the viewer'], [0, 3, 'the viewer to a seat']] as const) {
-    it(`fades out, then in, from ${what}: never two clocks drawn, never none there`, async () => {
+  for (const [from, to, what, gap] of [[3, 2, 'seat to seat', false], [1, 0, 'a seat to the viewer', false], [0, 3, 'the viewer to a seat', true]] as const) {
+    it(`fades out, then in, from ${what}: never two clocks drawn${gap ? '' : ', never none there'}`, async () => {
       const { view, seen, end } = await handOff(from, to);
       for (const frame of seen) {
-        expect(frame.length).toBeGreaterThan(0);
+        if (!gap) expect(frame.length).toBeGreaterThan(0);
         expect(frame.filter(([, o]) => o > 0).length).toBeLessThanOrEqual(1);
       }
       const of = (seat: number) => seen.flatMap((frame, f) => frame.filter(([s]) => s === seat).map(([, o]) => [f, o] as const));

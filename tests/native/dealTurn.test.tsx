@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 import { getAnimatedStyle } from './harness/animatedStyle';
 
 import { HAND_SCALE, HAND_SCALE_ON_TURN } from '@/components/cardFaceModel';
-import { Motion, TableLook } from '@/lib/theme';
+import { Motion } from '@/lib/theme';
 import { en } from '@/locales/en';
 import { advance, dealing, freshDeal, table } from './helpers/dealTurnTable';
 import { bootFeedback, haptics } from './helpers/feedback';
@@ -14,10 +14,9 @@ import { setMotion, setWindow } from './harness/env';
 const WINDOW = { width: 844, height: 390, scale: 2, fontScale: 1 };
 const HIDDEN_TOO = { includeHiddenElements: true };
 
-const chipReadsYourTurn = () =>
-  within(screen.getByTestId('game-hud-stack')).queryByText(en['gameShared.yourTurn'], HIDDEN_TOO) !== null;
-const chipIsLit = () =>
-  StyleSheet.flatten(screen.getAllByTestId('notice-turn', HIDDEN_TOO)[0].props.style).backgroundColor === TableLook.gold;
+const chipSays = (key: keyof typeof en) => within(screen.getByTestId('game-hud-stack')).queryByLabelText(en[key], HIDDEN_TOO) !== null;
+/** Whether "your turn" is being said on the cloth. */
+const wordShows = () => Number((getAnimatedStyle(within(screen.getByTestId('your-turn', HIDDEN_TOO)).getByText(en['gameShared.yourTurn'], HIDDEN_TOO).parent!) as { opacity?: number }).opacity) > 0;
 const giocaIsGiven = () => screen.queryByTestId('gioca-slot', HIDDEN_TOO)?.props.pointerEvents !== 'none' && screen.queryByTestId('btn-gioca', HIDDEN_TOO) !== null;
 const handCardW = () => {
   const [card] = screen.getAllByTestId(/^hand-card-/, HIDDEN_TOO);
@@ -28,7 +27,6 @@ const handCardScale = () => {
   const { transform = [] } = getAnimatedStyle(card) as { transform?: Record<string, number>[] };
   return transform.find((t) => 'scale' in t)?.scale ?? 1;
 };
-const chipReads = (key: keyof typeof en) => within(screen.getByTestId('game-hud-stack')).queryByText(en[key], HIDDEN_TOO) !== null;
 const tableSays = (key: keyof typeof en) => JSON.stringify(screen.toJSON()).includes(en[key]);
 
 beforeEach(() => setWindow(WINDOW));
@@ -46,10 +44,10 @@ describe("the viewer's turn waits for the deal to land", () => {
     const view = await render(table(freshDeal()));
     await advance(400);
     expect(dealing()).toBe(true);
-    expect(chipReadsYourTurn()).toBe(false);
-    expect(chipIsLit()).toBe(false);
+    expect(chipSays('gameTable.a11yYourTurn')).toBe(false);
+    expect(wordShows()).toBe(false);
     expect(giocaIsGiven()).toBe(false);
-    expect(chipReads('gameShared.dealing')).toBe(true);
+    expect(chipSays('gameTable.a11yDealing')).toBe(true);
     expect(tableSays('gameTable.a11yYourTurn')).toBe(false);
     expect(JSON.stringify(screen.toJSON())).not.toContain(en['gameTable.a11yTurnOf'].replace('{{name}}', 'P0'));
     expect(haptics()).not.toContain('impactLight');
@@ -57,14 +55,14 @@ describe("the viewer's turn waits for the deal to land", () => {
 
     for (let ms = 0; dealing() && ms < 3000; ms += 160) await advance(160);
     expect(dealing()).toBe(false);
-    expect(chipReadsYourTurn()).toBe(true);
-    expect(chipIsLit()).toBe(true);
+    expect(chipSays('gameTable.a11yYourTurn')).toBe(true);
     expect(tableSays('gameTable.a11yYourTurn')).toBe(true);
     await advance(0);
     expect(haptics()).toContain('impactLight');
     expect(handCardW() / dealtW).toBeCloseTo(HAND_SCALE_ON_TURN / HAND_SCALE, 2);
     expect(handCardScale()).toBeLessThan(0.95);
     await advance(Motion.handResize + 32);
+    expect(wordShows()).toBe(true);
     expect(handCardScale()).toBeCloseTo(1, 2);
     expect(giocaIsGiven()).toBe(true);
     await view.unmount();

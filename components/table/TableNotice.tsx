@@ -14,13 +14,14 @@ import { scheduleOnRN } from "react-native-worklets";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg from "react-native-svg";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, IconSize, type IconStep, Layer, makeShadow, NoticePalette, Scrim, TableLook, Type, withAlpha } from "@/lib/theme";
+import { Colors, IconSize, type IconStep, makeShadow, NoticePalette, Type, withAlpha } from "@/lib/theme";
 import { nameInitial } from "@/lib/game/initials";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { DIAGNOSTICS, diag, type DiagRows } from "@/lib/diagnostics";
 import type { Suit } from "@/lib/game/gameEngine";
 import { clocked } from "./noticeClock";
 import { SuitShape, useSuitColors } from "@/components/CardView";
+import { Slab } from "@/components/parts/Slab";
 import { TableText } from "./TableText";
 import {
   NOTICES,
@@ -56,7 +57,6 @@ type Paint = {
   dot?: { color: string; glow?: number };
   quiet?: string;
   hairline?: string;
-  drain?: { track: string; run: string };
 };
 
 const CARD_FACE = [Colors.cardPaper, Colors.cardPaperMid, Colors.cardPaperEdge] as const;
@@ -64,12 +64,9 @@ const CARD_FACE_STOPS = [0, 0.55, 1] as const;
 const DISC_FILL = [Colors.panelLit, Colors.panelFoot] as const;
 const PLATE_SHADOW = withAlpha(Colors.shadow, PILL_SHADOW.alpha);
 const DISC_GLOW = 10;
-const BAR_SHADE = { y: 3, blur: 7 };
-const DRAIN_H = 4;
 const TILE_SHADOW = 3;
 const TILE_CAST = withAlpha(Colors.shadow, 0.5);
 const SUIT_BOX = "-5.2 -5.2 10.4 10.4";
-const DIM_Z = Layer.hint;
 // A one-off: how often diagnostics read the calm dot, not a motion the player sees.
 // `noticeTiming` already answers the app's preference. Left to the root's ReduceMotion.Always, a
 // sequence skips every leg but its last, and a float never shows at all.
@@ -102,7 +99,6 @@ export function TableNotice<K extends NoticeKind>({
   tone,
   scale,
   room,
-  size,
   shown = true,
   still = false,
   hold: readFor,
@@ -114,8 +110,6 @@ export function TableNotice<K extends NoticeKind>({
   scale: number;
   /** The widest the table lets the plate be; its words give way to the clock and the dot. */
   room?: number;
-  /** The plate's own box, whatever it holds. */
-  size?: { w: number; h: number; lines: number };
   shown?: boolean;
   /** Shown on the frame it mounts and gone on the frame it hides: for a notice another clock times. */
   still?: boolean;
@@ -127,11 +121,7 @@ export function TableNotice<K extends NoticeKind>({
 }) {
   const shape: NoticeShape = NOTICES[kind].shape;
   const paint = (NoticePalette[shape] as Record<string, Paint>)[tone];
-  const { w, h, lines } = size ?? {};
-  const box = useMemo(() => {
-    const own = noticeBox(kind, scale, room);
-    return { ...own, width: w ?? own.width, height: h ?? own.height, lines: lines ?? own.lines };
-  }, [kind, scale, room, w, h, lines]);
+  const box = useMemo(() => noticeBox(kind, scale, room), [kind, scale, room]);
   const glow = noticeGlow(kind, tone, scale);
   const reduceMotion = usePrefersReducedMotion();
   const { enter, hold, exit } = noticeTiming(shape, reduceMotion);
@@ -210,15 +200,13 @@ export function TableNotice<K extends NoticeKind>({
           paddingVertical: box.padY,
           gap: box.gap,
           borderRadius: box.radius,
-          backgroundColor: paint.fill,
           borderColor: paint.edge,
         },
+        !plated && { backgroundColor: paint.fill },
         box.minHeight !== undefined && { minHeight: box.minHeight },
         box.maxWidth !== undefined && { maxWidth: box.maxWidth },
         box.width !== undefined && { width: box.width },
         shape === "bar" && styles.bare,
-        plated && styles.clipped,
-        plated && { boxShadow: `inset 0px 0px 0px ${PLATE_BORDER}px ${paint.edge}, 0px ${BAR_SHADE.y * scale}px ${BAR_SHADE.blur * scale}px ${TableLook.shade}` },
         paint.glow && makeShadow(paint.glow.color, 0, 0, paint.glow.opacity, glow.plate, 0),
         panel && {
           boxShadow: `${paint.hairline ? `inset 0px ${unit}px 0px ${paint.hairline}, ` : ""}0px ${offsetY * unit}px ${blur * unit}px ${PILL_SHADOW.spread * unit}px ${PLATE_SHADOW}`,
@@ -226,13 +214,10 @@ export function TableNotice<K extends NoticeKind>({
         motion,
       ]}
     >
+      {plated && <Slab k={scale} corner={box.radius / scale} style={StyleSheet.absoluteFill} />}
       <Ink.Provider value={ink}>{children}</Ink.Provider>
     </Animated.View>
   );
-}
-
-export function NoticeDim() {
-  return <View pointerEvents="none" style={styles.dim} />;
 }
 
 export function useInk(what: string) {
@@ -316,18 +301,6 @@ export function NoticeTile({ rank, suit }: { rank: string; suit: Suit }) {
         <SuitShape suit={suit} color={ink} />
       </Svg>
     </LinearGradient>
-  );
-}
-
-/** The turn's clock along the plate's foot: `left` is the share of it still to run. */
-export function NoticeDrain({ left }: { left: SharedValue<number> }) {
-  const { paint, scale } = useInk("NoticeDrain");
-  const run = useAnimatedStyle(() => ({ transform: [{ scaleX: left.value }] }));
-  const onPlate = paint.drain ?? { track: TableLook.track.dark, run: TableLook.quiet };
-  return (
-    <View testID="turn-chip-drain" style={[styles.drain, { height: DRAIN_H * scale, backgroundColor: onPlate.track }]}>
-      <Animated.View style={[styles.drained, { backgroundColor: onPlate.run }, run]} />
-    </View>
   );
 }
 
@@ -459,10 +432,6 @@ const styles = StyleSheet.create({
   },
   panel: { borderWidth: PLATE_BORDER },
   bare: { borderWidth: 0 },
-  clipped: { overflow: "hidden" },
-  drain: { position: "absolute", left: 0, right: 0, bottom: 0, overflow: "hidden" },
-  drained: { flex: 1, transformOrigin: "left center" },
-  dim: { ...StyleSheet.absoluteFill, backgroundColor: Scrim.medium, zIndex: DIM_Z },
   line: { ...NOTICE_FACES.regular },
   hint: { textAlign: "center" },
   rule: { width: PLATE_BORDER, alignSelf: "stretch" },

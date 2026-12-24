@@ -1,7 +1,7 @@
-// The rules, the tutorial and the settings stay out of the web first load (docs/BUNDLE.md): each is its own chunk.
+// The rules, the tutorial and the settings stay out of the web first load (docs/BUNDLE.md): each is its own chunk, and so are the screens behind home together.
 import { createElement, useEffect, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import { reloadAppAsync } from "expo";
-import { rulesChunk, settingsChunk, tutorialChunk } from "@/components/menuChunks";
+import { innerChunk, rulesChunk, settingsChunk, tutorialChunk } from "@/components/menuChunks";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuLayout } from "@/components/MenuLayout";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -12,6 +12,7 @@ import { chunk, useChunk } from "@/lib/chunk";
 import { useTranslation } from "@/lib/i18n";
 
 const settings = chunk(settingsChunk);
+const inner = chunk(innerChunk);
 
 // Not `lazy`: its boundary would take the screen's own crashes for a failed download.
 function screenSlot(download: () => Promise<ComponentType>) {
@@ -39,6 +40,13 @@ function screenSlot(download: () => Promise<ComponentType>) {
   };
 }
 
+export const FriendsSlot = screenSlot(async () => (await inner.load()).FriendsScreen);
+export const HistorySlot = screenSlot(async () => (await inner.load()).HistoryScreen);
+export const LobbySlot = screenSlot(async () => (await inner.load()).LobbyScreen);
+export const ProfileSlot = screenSlot(async () => (await inner.load()).ProfileScreen);
+export const RankingSlot = screenSlot(async () => (await inner.load()).RankingScreen);
+export const RecoverSlot = screenSlot(async () => (await inner.load()).RecoverScreen);
+export const VerifyEmailSlot = screenSlot(async () => (await inner.load()).VerifyEmailScreen);
 export const RulesSlot = screenSlot(rulesChunk);
 export const TutorialSlot = screenSlot(tutorialChunk);
 

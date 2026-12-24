@@ -253,7 +253,7 @@ const presented = (o: Partial<Parameters<typeof turnPresentation>[0]>) =>
     dealing: false,
     shownTurnIsMine: false,
     onMoveName: 'Besnik',
-    exchange: { chip: null, choiceOpen: false, viewerIsWinner: false, open: false, winnerSeat: null },
+    exchange: { chip: null, open: false, winnerSeat: null },
     shownTurnSeat: 1,
     isBot: () => false,
     isMyTurn: false,
@@ -266,8 +266,8 @@ const presented = (o: Partial<Parameters<typeof turnPresentation>[0]>) =>
     ...o,
   }).chip.text;
 
-const chip = (chipText: string, connection: ConnectionNote | null = null, active = false, seconds = 30) => (
-  <TurnChip scale={1} lit={false} chipText={chipText} spokenSeat="" seconds={seconds} resetKey="r" frozen active={active} connection={connection} />
+const chip = (chipText: string | null, connection: ConnectionNote | null = null, active = false, seconds = 30) => (
+  <TurnChip scale={1} counted chipText={chipText} spokenSeat="" seconds={seconds} resetKey="r" frozen active={active} connection={connection} />
 );
 
 const START: StartReason = { type: 'start_card', card: card('7', 'hearts'), playerIdx: 1 };
@@ -282,23 +282,17 @@ async function renderEverything() {
   for (const [i, notes] of exchanges().entries()) {
     if (notes.pillNote) await collect(`exchange ${i}'s pill note`, <PileNote scale={1} note={notes.pillNote} />);
     if (notes.prompt) await collect(`exchange ${i}'s give prompt`, <GivePrompt scale={1} text={notes.prompt} x={0} bottom={0} veiled={false} />);
-    if (notes.chip) await collect(`exchange ${i}'s chip`, chip(presented({ exchange: { chip: notes.chip, choiceOpen: true, viewerIsWinner: false, open: true, winnerSeat: 1 } })));
+    if (notes.chip) await collect(`exchange ${i}'s chip`, chip(presented({ exchange: { chip: notes.chip, open: true, winnerSeat: 1 } })));
   }
 
-  for (const [name, o] of [
-    ['match over', { roundOver: true, matchOver: true }],
-    ['round over', { roundOver: true }],
-    ['dealing', { dealing: true }],
-    ['your turn', { shownTurnIsMine: true, isMyTurn: true }],
-    ['their turn', {}],
-  ] as const)
-    await collect(`the chip, ${name}`, chip(presented(o)));
+  const vote = { roundOver: true, vote: { seconds: 30, resetKey: 'v', voted: false } };
+  await collect('the chip, a vote counting', chip(presented(vote)));
   for (const [name, ms] of [
     ['the ceiling', CLOCK_CEILING_MS],
     ['an offline turn', TURN_TIMEOUT_MS],
     ["the tutorial's", CLOCK_DEMO_SECONDS * 1000],
   ] as const)
-    await collect(`the clock at ${name}`, chip(presented({ shownTurnIsMine: true }), null, true, Math.ceil(ms / 1000)));
+    await collect(`the clock at ${name}`, chip(presented(vote), null, true, Math.ceil(ms / 1000)));
   const reconnects = RECONNECT_CODES.map((code) => ({ code, params: { username: 'Besnik' } }));
   for (const pill of LINK_PILLS)
     for (const reconnect of reconnects) {

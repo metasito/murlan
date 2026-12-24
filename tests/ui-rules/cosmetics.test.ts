@@ -3,14 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relativeLuminance } from "../../lib/contrast.ts";
-import { CardBacks, Colors, FeltGradient, FeltGradients } from "../../lib/tokens.ts";
+import { CardBacks, Colors, FeltGradient, FeltGradients, TableLook, TablePlain } from "../../lib/tokens.ts";
 import {
   CARD_BACK_IDS,
   DEFAULT_CARD_BACK,
-  DEFAULT_TABLE_FELT,
   TABLE_FELT_IDS,
   getCardBack,
-  getTableFelt,
   isCardBackId,
   isTableFeltId,
 } from "../../lib/cosmetics.ts";
@@ -22,15 +20,15 @@ function luminanceOf(hex: string): number {
 }
 
 // tests/ui-rules/contrast.test.ts pins every text token against Colors.felt. That check
-// is only honest for the other three felts if none of them is lighter, at any
+// is only honest for the other felts if none of them is lighter, at any
 // stop, than the green it was measured on.
-test("no alternate felt is lighter than the default at any stop", () => {
-  const base = FeltGradients[DEFAULT_TABLE_FELT];
+test("no felt is lighter than the green at any stop", () => {
+  const base = FeltGradient;
   for (const id of TABLE_FELT_IDS) {
     FeltGradients[id].forEach((stop, i) => {
       assert.ok(
         luminanceOf(stop) <= luminanceOf(base[i]) + 1e-9,
-        `felt "${id}" stop ${i} (${stop}) is lighter than the default's ${base[i]}`
+        `felt "${id}" stop ${i} (${stop}) is lighter than the green's ${base[i]}`
       );
     });
   }
@@ -42,7 +40,7 @@ test("no alternate felt is lighter than the default at any stop", () => {
 // not fall is a wash, which is what the pool replaced.
 test("every felt falls away from the lamp, stop by stop", () => {
   for (const id of TABLE_FELT_IDS) {
-    const stops = getTableFelt(id);
+    const stops = FeltGradients[id];
     for (let i = 1; i < stops.length; i++) {
       assert.ok(
         luminanceOf(stops[i]) < luminanceOf(stops[i - 1]),
@@ -56,16 +54,12 @@ test("every felt ends dark enough to hand over to the room", () => {
   // Past the falloff the pool paints Colors.bg. A last stop far above it would
   // draw a visible ring where the cloth stops and the room starts.
   for (const id of TABLE_FELT_IDS) {
-    const last = luminanceOf(getTableFelt(id)[4]);
+    const last = luminanceOf(FeltGradients[id][4]);
     assert.ok(
       last < luminanceOf(Colors.felt),
       `felt "${id}" ends at ${last.toFixed(4)}, no darker than Colors.felt`
     );
   }
-});
-
-test("the default felt is the one every unthemed surface already draws", () => {
-  assert.deepEqual([...FeltGradient], [...FeltGradients[DEFAULT_TABLE_FELT]]);
 });
 
 // The owner's picks (#1243, #1245): change them only on the owner's word.
@@ -74,9 +68,11 @@ test("the felts and card backs are the lantern colours the owner kept", () => {
     { ...FeltGradients },
     {
       verde:    ["#2E9F62", "#23854F", "#186B41", "#0F4E31", "#093320"],
-      blu:      ["#1F8A93", "#197279", "#135A60", "#0D4247", "#082C30"],
+      blu:      ["#2F55DE", "#2444C4", "#1B35A2", "#13267A", "#0C1A56"],
       bordeaux: ["#9A3A5E", "#80304E", "#66263F", "#4C1C2F", "#331320"],
+      rosso:    ["#CC4426", "#A93319", "#882611", "#641A0B", "#411006"],
       notte:    ["#566878", "#475765", "#394652", "#2B353F", "#1E252C"],
+      petrolio: ["#219482", "#197A6B", "#125F53", "#0B473E", "#062D28"],
     }
   );
   assert.deepEqual(
@@ -92,7 +88,7 @@ test("the felts and card backs are the lantern colours the owner kept", () => {
 });
 
 test("every felt has the five stops the table's `locations` prop expects", () => {
-  for (const id of TABLE_FELT_IDS) assert.equal(getTableFelt(id).length, 5);
+  for (const id of TABLE_FELT_IDS) assert.equal(FeltGradients[id].length, 5);
 });
 
 test("card backs are visually distinct, not just differently named", () => {
@@ -106,15 +102,26 @@ test("a back's field and ink are hex triplets, which its bake parses", () => {
 test("an unknown or missing choice resolves to the default", () => {
   assert.deepEqual(getCardBack(undefined), CardBacks[DEFAULT_CARD_BACK]);
   assert.deepEqual(getCardBack("not-a-back"), CardBacks[DEFAULT_CARD_BACK]);
-  assert.deepEqual([...getTableFelt(undefined)], [...FeltGradients[DEFAULT_TABLE_FELT]]);
-  assert.deepEqual([...getTableFelt("not-a-felt")], [...FeltGradients[DEFAULT_TABLE_FELT]]);
   assert.equal(isCardBackId("not-a-back"), false);
   assert.equal(isTableFeltId("not-a-felt"), false);
   assert.equal(isCardBackId(DEFAULT_CARD_BACK), true);
-  assert.equal(isTableFeltId(DEFAULT_TABLE_FELT), true);
+  assert.equal(isTableFeltId("rosso"), true);
 });
 
-test("the defaults are the first option in each picker", () => {
+test("the default back is the first option in its picker", () => {
   assert.equal(CARD_BACK_IDS[0], DEFAULT_CARD_BACK);
-  assert.equal(TABLE_FELT_IDS[0], DEFAULT_TABLE_FELT);
+});
+
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminanceOf(a), luminanceOf(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+test("on every cloth and in every room the names read, and a card and the gold stand out", () => {
+  for (const id of TABLE_FELT_IDS) {
+    const { room, cloth } = TablePlain[id];
+    assert.ok(contrast(TableLook.ivory, room) >= 7, `a name in ${id}'s room: ${contrast(TableLook.ivory, room).toFixed(1)}`);
+    assert.ok(contrast(TableLook.ivory, cloth) >= 4.5, `a card on ${id}: ${contrast(TableLook.ivory, cloth).toFixed(1)}`);
+    assert.ok(contrast(Colors.accentTextBright, cloth) >= 3, `gold on ${id}: ${contrast(Colors.accentTextBright, cloth).toFixed(1)}`);
+  }
 });

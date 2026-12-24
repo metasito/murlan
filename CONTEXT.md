@@ -127,7 +127,7 @@ The one module that writes a group of a live table's fields, read-only everywher
   finding and was reviewed separately on 2026-09-10: the blocks rhyme but differ in the busy flag
   they set, the success action they take (`setStep`, `router.replace`, `refreshUser`, a cache
   invalidation, a notification) and the surface the error lands on, so a shared hook would take
-  five callbacks and save nothing. `app/auth.tsx` and `app/recover.tsx` additionally carry #897's
+  five callbacks and save nothing. `app/auth.tsx` and `components/screens/RecoverScreen.tsx` additionally carry #897's
   enumeration-safety behaviour on their success paths, which must survive any change to them.
 
 - **The online table's surface** — the fields a screen reads from `OnlineGameContext`, exposed

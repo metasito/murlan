@@ -81,18 +81,6 @@ function table(gameState: GameState, opts: { viewerSeat?: number; turnTimer?: Tu
   );
 }
 
-/**
- * The stacking this node inherits: its own `zIndex`, or the nearest ancestor's.
- * A leaf carries none of its own, and what decides whether it is covered is the
- * positioned box it sits in.
- */
-const zIndexAbove = (node: { parent: unknown; props: { style?: unknown } } | null): number => {
-  if (!node) return 0;
-  const own = (StyleSheet.flatten(node.props?.style as Parameters<typeof StyleSheet.flatten>[0]) as Record<string, number> | undefined)?.zIndex;
-  if (typeof own === 'number') return own;
-  return zIndexAbove(node.parent as Parameters<typeof zIndexAbove>[0]);
-};
-
 /** True when this node is withdrawn from the accessibility tree on either platform. */
 const withdrawn = (props: Record<string, unknown>) =>
   props.accessibilityElementsHidden === true ||
@@ -232,7 +220,7 @@ describe('the round-opening announcement', () => {
     const view = await render(table(state(OPENER), { viewerSeat: OPENER, turnTimer: serverClock }));
 
     expect(screen.getByTestId('start-reason-gate', { includeHiddenElements: true })).toBeTruthy();
-    const clock = screen.getByText(String(serverClock.seconds), { includeHiddenElements: true });
+    const clock = screen.getByTestId('key-clock', { includeHiddenElements: true });
     // Reachable, not merely rendered: the default query excludes anything an
     // ancestor has withdrawn, which is what the hold does to the rest of the
     // table. The digit is withdrawn by design, so the reader's stop is the name.
@@ -242,14 +230,10 @@ describe('the round-opening announcement', () => {
       )
     ).toBeTruthy();
 
-    const gateZ = Number(
-      (
-        StyleSheet.flatten(
-          screen.getByTestId('start-reason-gate', { includeHiddenElements: true }).props.style
-        ) as Record<string, number>
-      ).zIndex
-    );
-    expect(zIndexAbove(clock)).toBeGreaterThan(gateZ);
+    const gate = screen.getByTestId('start-reason-gate', { includeHiddenElements: true });
+    expect(clock).toBeTruthy();
+    expect(StyleSheet.flatten(gate.props.style).backgroundColor).toBeUndefined();
+    expect(gate.children).toHaveLength(0);
 
     await view.unmount();
   });

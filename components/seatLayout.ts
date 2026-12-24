@@ -223,28 +223,31 @@ export function arrangeOpponents<T>(
 }
 
 /** A side seat's medal, and the top seat's, which shares its row with the bar and the score. */
-const SEAT_DISC = { side: 64, top: 46 };
+const SEAT_DISC = { side: 66, top: 46 };
 /** How far off the medal the ring of a turn's clock stands. */
 export const SEAT_RING = 5;
 export function seatDisc(scale: number, place: OpponentSide): number {
   return SEAT_DISC[place === "top" ? "top" : "side"] * keyScale(scale);
 }
+/** How large a seat's figure stands on its medal. */
+export const SEAT_STATURE: Record<OpponentSide, number> = { left: 1.2, right: 1.2, top: 1 };
 
 /**
  * A seat's two lines in points of the furniture, from its own middle: `name` with the count beside it, `mark` for a pass,
- * a reconnect or a seat left. A side seat's reach `nameIn` and `markIn` inboard, short of its hand and under it.
+ * a reconnect or a seat left. A side seat's stand under the hand it holds, and reach `nameIn` and `markIn` inboard; the
+ * top seat's mark goes on from its name while the two fit, and under it otherwise.
  */
 export const SEAT_LINE = {
-  top: { x: 40, name: 0, mark: 18, toScore: 12 },
-  side: { name: 55, mark: 73, nameIn: 34, markIn: 84, edge: 12 },
+  top: { x: 40, name: -2, mark: 17, toScore: 12 },
+  side: { name: 98, mark: 118, nameIn: 40, markIn: 84, edge: 12 },
   nameH: 20,
   markH: 16,
 } as const;
 /** The count beside a seat's name. */
 const SEAT_COUNT_GAP = 6;
-export const SEAT_COUNT = { w: 23, h: 20, gap: SEAT_COUNT_GAP } as const;
-/** How far a seat's hat reaches over its medal's middle, in shares of the medal. */
-export const HAT_RISE = 48 / 64;
+export const SEAT_COUNT = { w: 23, h: 20, gap: SEAT_COUNT_GAP, last: { w: 26, h: 23 } } as const;
+/** How far a side seat's hat reaches over its medal's middle, in shares of the medal. */
+export const HAT_RISE = 1.07;
 const SEAT_NAME_FS = 15;
 
 /** How a seat's name is set. */

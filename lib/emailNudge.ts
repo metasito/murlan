@@ -2,7 +2,7 @@
  * #863: the non-blocking add-email nudge shown to an account that predates
  * the email requirement — `email IS NULL`
  * (docs/adr/0007-account-recovery-email-verification-and-password-reset.md, Box 1).
- * A pure predicate so app/profile.tsx's card visibility is testable with
+ * A pure predicate so components/screens/ProfileScreen.tsx's card visibility is testable with
  * `node --test`, without rendering React.
  */
 export function shouldShowAddEmailCard(user: { email?: string | null }): boolean {

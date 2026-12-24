@@ -21,6 +21,8 @@ const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
 
 /** The figure's picture in medals: its size, and where the medal's middle falls in it. */
 const BUST_IN_MEDALS = { w: 100 / 64, h: 116 / 64, x: 50 / 64, y: 80 / 64 };
+/** Where on the medal a figure's chest stays however large it stands, in medals from the top. */
+const CHEST = 0.79;
 /** How far the tallest hat stands above the medal, in medals. */
 export const FIGURE_OVER_MEDAL = 0.34;
 /** The medal's dark rim and the light line round it, as spreads off its face, for a medal this wide. */
@@ -33,15 +35,21 @@ const SHADE = { y: 6, blur: 14 };
  */
 export function Figure({
   name,
+  look,
   size,
+  stature = 1,
   unit,
   testID,
   style,
   children,
 }: {
   name: string;
+  /** Who they are at a table with others, where `figuresAt` spreads the hats. */
+  look?: FigureOf;
   /** The medal's diameter. */
   size: number;
+  /** How large it stands on its medal, `FIGURE_OVER_MEDAL` being for 1. */
+  stature?: number;
   /** Points to one of the design's, for the rim and the shadow, where the medal alone does not say. */
   unit?: number;
   testID?: string;
@@ -49,8 +57,9 @@ export function Figure({
   /** Rings on the medal, which the figure stands in front of. */
   children?: ReactNode;
 }) {
-  const { hat, who, medal } = figureOf(name);
+  const { hat, who, medal } = look ?? figureOf(name);
   const u = unit ?? size / MEDAL.size;
+  const tall = size * stature;
   return (
     <View style={[{ width: size, height: size }, style]} {...a11yHidden()}>
       <LinearGradient
@@ -71,10 +80,10 @@ export function Figure({
         style={[
           styles.bust,
           {
-            left: size * (0.5 - BUST_IN_MEDALS.x),
-            top: size * (0.5 - BUST_IN_MEDALS.y),
-            width: size * BUST_IN_MEDALS.w,
-            height: size * BUST_IN_MEDALS.h,
+            left: size / 2 - tall * BUST_IN_MEDALS.x,
+            top: size * CHEST - tall * (BUST_IN_MEDALS.y + CHEST - 0.5),
+            width: tall * BUST_IN_MEDALS.w,
+            height: tall * BUST_IN_MEDALS.h,
           },
         ]}
       />

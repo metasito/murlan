@@ -31,7 +31,7 @@ const BLOCKING_OVERLAYS: [string, string][] = [
   ["components/ErrorFallback.tsx", "styles.modalOverlay"],
   ["components/SessionReplacedNotice.tsx", "<TerminalNotice"],
   ["app/(online)/index.tsx", "onBackdropPress="],
-  ["app/profile.tsx", "onBackdropPress="],
+  ["components/screens/ProfileScreen.tsx", "onBackdropPress="],
 ];
 
 /**
@@ -45,9 +45,14 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/table/scorePill.tsx", 4, "the pill's press target, its open panel, the board's winner box and a standing bar's fill, each absolute within its own box, never the table"],
   ["components/table/chrome.tsx", 1, "the rail is a fixed-width strip down one edge: full-height, never full-screen, and the table is laid out beside it"],
   ["components/table/seats.tsx", 1, "a seat's medal and figure, absolute within that seat's own box: it takes no touch, and the seat is what a tap reaches"],
+  ["components/table/miniTable.tsx", 1, "the two hands over the small table of the cloth picker and the rotate prompt, inside that picture's own box"],
   ["components/table/tablePicture.tsx", 1, "the room and the cloth, under everything on the table: there is nothing beneath it to withdraw"],
-  ["app/index.tsx", 2, "home itself over its room: the logo, the words, the button and the links in a box-none layer that takes no touch, and the one inside it that arrives after the opening"],
-  ["components/HomeBackdrop.tsx", 1, "the picture behind home, inside a layer that takes no touch and is drawn under everything else"],
+  ["app/index.tsx", 3, "home itself over its room: the logo, the words, the button and the links in a box-none layer that takes no touch, the one inside it that arrives after the opening, and the links' own, which drops out of sight with them"],
+  ["components/HomeBackdrop.tsx", 2, "the picture behind home and the layer that brings it nearer, inside one that takes no touch and is drawn under everything else"],
+  ["components/parts/Portrait.tsx", 1, "a portrait's frame, absolute within that portrait's own box"],
+  ["components/rooms/FlyingRoom.tsx", 1, "the room home draws while the camera flies into it: hidden and out of reach before and after, and for those 640 ms the screen itself, home's own parts having flown out of sight"],
+  ["components/rooms/Seats.tsx", 5, "a seat's words, its figure's double and an empty place's hollow, each absolute within that seat's own box; and the box-none layer the label and the empty places stand in"],
+  ["components/rooms/TableRoom.tsx", 4, "the room itself, a screen rather than a layer over one; the box-none layer its three tracks stand in; and the title's and the button's earlier words, each absolute within its own box"],
   ["components/HomeCards.tsx", 7, "home's hand of cards: the hidden, pointer-transparent layer they are drawn in, the box-none one that holds their targets, and a card's own object, dimming and name, each absolute within that card"],
   ["components/table/ExchangeLegs.tsx", 4, "a exchanged card's face and back, each absolute within that card's own box; the pointer-transparent layer the cards and tags ride on; and the overlay's root, which takes no touch except in a device e2e build, where it takes the one tap exchange-phase.yaml releases it with"],
   ["components/table/settingsSheet.tsx", 1, "the sheet's clip, a box-none layer from the rail's edge that takes no touch and holds only the sheet, so its slide never passes over the knob"],

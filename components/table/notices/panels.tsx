@@ -11,7 +11,7 @@ import { placementMetal, positionLabel } from "@/lib/placement";
 import type { PillRow } from "@/lib/game/scorePill";
 import { ROUND_STEPS, roundNoteShown, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnding";
 import { getCardDisplayRank, getSuitSymbol, type StartReason } from "@/lib/game/gameEngine";
-import { NoticeDim, NoticeDisc, NoticeLine, NoticeMedal, NoticeName, NoticeRule, NoticeText, NoticeTile, TableNotice } from "../TableNotice";
+import { NoticeDisc, NoticeLine, NoticeMedal, NoticeName, NoticeRule, NoticeText, NoticeTile, TableNotice } from "../TableNotice";
 import { noticeBox, panelParts } from "../noticeModel";
 
 const GATE_Z = Layer.hint;
@@ -127,9 +127,7 @@ export function WhoStartsPanel({
           style={styles.gate}
           {...a11yHidden()}
           {...a11yTabStop(false)}
-        >
-          <NoticeDim />
-        </Pressable>
+        />
       )}
       <View pointerEvents="none" {...a11yHidden()} style={[styles.layer, { left: tableLeft, right: tableRight }]}>
         <WhoStartsCard gated={gated} scale={scale} {...who} />

@@ -38,8 +38,8 @@ export type NoticeSelector = keyof typeof MOCKUP;
 
 /** The bar and the line under a seat's name, in points at scale 1. */
 const LINES = {
-  turn: { height: TOP_ROW_H, padX: 12, gapX: 7, radius: TOP_ROW_RADIUS, font: 15, strongFont: 16, bold: true },
-  seat: { height: SEAT_LINE.markH, padX: 0, gapX: 0, radius: 0, font: 13, strongFont: 13, bold: false },
+  turn: { height: TOP_ROW_H, padX: 12, gapX: 7, radius: TOP_ROW_RADIUS, font: 15, strongFont: 16, bold: true, lines: 2 },
+  seat: { height: SEAT_LINE.markH, padX: 7, gapX: 0, radius: 5, font: 12, strongFont: 12, bold: false, lines: 1 },
 } as const;
 
 /** The turn pill's Riprova key, `#turn u` in the mockup's px. */
@@ -61,7 +61,7 @@ type Spec<S extends NoticeShape> = {
 export type NoticeSpec = { [S in NoticeShape]: Spec<S> }[NoticeShape];
 
 export const NOTICES = {
-  turn: { shape: "bar", selector: ".chip", tones: ["neutral", "lit", "urgent", "ok", "bad"], line: "turn" },
+  turn: { shape: "bar", selector: ".chip", tones: ["neutral", "ok", "bad"], line: "turn" },
   offline: { shape: "pill", selector: "#n-offline", tones: ["solid"] },
   whoStarts: { shape: "panel", selector: "#panel", tones: ["neutral"] },
   leftTable: { shape: "panel", selector: "#panel", tones: ["neutral"] },
@@ -206,6 +206,7 @@ function asLine(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {
   return {
     ...box,
     height: px.height * scale,
+    lines: px.lines,
     padX: px.padX * scale,
     gap: px.gapX * scale,
     radius: px.radius * scale,
@@ -216,9 +217,6 @@ function asLine(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {
     strongTracking: 0,
   };
 }
-
-/** What the bar says: whose turn it is, or a sentence, which takes all of its room. */
-export type TurnPillSays = "turn" | "sentence";
 
 export const NOTICE_FACES = {
   regular: { fontFamily: Font.tableSmall },
