@@ -26,7 +26,7 @@ import { api } from "@/lib/query-client";
 import { reportablePlatform } from "@/lib/errorReporting";
 import { hapticsAvailable } from "@/lib/platform";
 import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, IconSize, Spacing, Radius, FontSize, Opacity, pressDim, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, IconSize, Menu, Spacing, Radius, FontSize, Opacity, Type } from "@/lib/theme";
 import { SettingsRow, SettingsHairline } from "@/components/SettingsRow";
 import { MenuButton } from "@/components/MenuButton";
 import { keyboardBehavior } from "@/lib/device/keyboard";
@@ -40,7 +40,7 @@ import { TurnClockRow } from "./TurnClockRow";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import Constants from "expo-constants";
 import { AppModal } from "./AppModal";
-import { modalSurface } from "./modalSurface";
+import { DialogCard, dialogBackdrop } from "./DialogCard";
 
 interface Props {
   visible: boolean;
@@ -53,7 +53,6 @@ interface Props {
 const BUG_INPUT_MIN_H = 96;
 const CARD_MAX_W = 400;
 const ROW_H = 52;
-const HEADER_H = 56;
 const ICON_W = 22;
 
 /** Rows that belong together, on one inset surface with a hairline between each. */
@@ -279,22 +278,7 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
       {/* A Modal renders in its own native window, outside the root view the
           gesture handler attaches to, so the volume sliders need their own. */}
       <GestureHandlerRootView style={styles.backdrop} pointerEvents="box-none">
-        <View style={styles.card} accessibilityViewIsModal accessibilityRole="none">
-          <View style={styles.header}>
-            <Text style={styles.title} accessibilityRole="header">
-              {t("settings.title")}
-            </Text>
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel={t("settings.closeA11yLabel")}
-              hitSlop={Spacing.xs}
-              style={pressDim(styles.closeBtn)}
-            >
-              <Ionicons name="close-outline" size={IconSize.l} color={Colors.text} {...a11yHidden()} />
-            </Pressable>
-          </View>
-
+        <DialogCard title={t("settings.title")} close={{ label: t("settings.closeA11yLabel"), onPress: onClose }} style={styles.card}>
           <ScrollView
             testID="settings-scroll"
             style={styles.body}
@@ -494,7 +478,7 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
 
             {appVersion && <Text style={styles.version}>{t("settings.version", { version: appVersion })}</Text>}
           </ScrollView>
-        </View>
+        </DialogCard>
         {/* A Modal is its own stacking context, so the root banners cannot
             paint over it. */}
         <NotificationBanner notification={notification} onDismiss={dismissNotification} onTable={isTableRoute(pathname)} />
@@ -506,44 +490,13 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: Colors.overlay,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: Spacing.md,
-  },
-  card: {
-    ...modalSurface.card,
-    maxWidth: CARD_MAX_W,
-    maxHeight: "92%",
-    paddingHorizontal: 0,
-    paddingTop: Spacing.sm,
-    paddingBottom: 0,
-    gap: Spacing.xs,
-  },
+  backdrop: { ...dialogBackdrop, padding: Spacing.md },
+  card: { maxWidth: CARD_MAX_W, maxHeight: "96%", paddingBottom: 0, gap: Spacing.sm },
   body: { flexShrink: 1 },
-  bodyContent: { gap: Spacing.cosy, paddingHorizontal: Spacing.md, paddingBottom: Spacing.md },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    minHeight: HEADER_H,
-    paddingLeft: Spacing.lg,
-    paddingRight: Spacing.md,
-  },
-  title: modalSurface.title,
-  closeBtn: {
-    width: TOUCH_TARGET_MIN,
-    height: TOUCH_TARGET_MIN,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  bodyContent: { gap: Spacing.cosy, paddingBottom: Spacing.lg },
   group: {
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Menu.well,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
     paddingHorizontal: Spacing.cosy,
     overflow: "hidden",
   },
@@ -570,8 +523,8 @@ const styles = StyleSheet.create({
     padding: Spacing.cosy,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.borderStrong,
-    backgroundColor: Colors.bgCard,
+    borderColor: Menu.wellEdge,
+    backgroundColor: Menu.well,
     textAlignVertical: "top",
   },
   // Leaving is reversible and deleting is not, so only one of the two is

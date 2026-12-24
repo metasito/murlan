@@ -4,11 +4,12 @@ import React from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, Font, FontSize, Highlight, IconOversized, Radius, Spacing, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Highlight, IconOversized, Menu, Radius, Spacing, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
-import { positionLabel } from "@/lib/placement";
+import { PlaceMedal } from "@/components/PlaceMedal";
+import { placementMetal, positionLabel } from "@/lib/placement";
 import { modeLabel } from "@/lib/modeLabel";
 import type { RoundHistoryDto } from "@/shared/http";
 
@@ -50,14 +51,18 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   ]
     .filter(Boolean)
     .join(", ");
-  const won = hand.placement === 1;
+  const metal = placementMetal(hand.placement, hand.playerCount);
   const pointsTone = hand.points > 0 ? styles.pointsUp : hand.points < 0 ? styles.pointsDown : undefined;
 
   const body = (
     <>
-      <View style={[styles.posBadge, won && styles.posBadgeWinner]} {...a11yHidden()}>
-        <Text style={[styles.posBadgeText, won && styles.posBadgeTextWinner]}>{posText}</Text>
-      </View>
+      {metal ? (
+        <PlaceMedal metal={metal} size={LIST_ROW_LEAD}>{posText}</PlaceMedal>
+      ) : (
+        <View style={styles.posBadge} {...a11yHidden()}>
+          <Text style={styles.posBadgeText}>{posText}</Text>
+        </View>
+      )}
       <View style={styles.rowInfo} {...a11yHidden()}>
         <Text testID="history-mode" style={styles.rowName}>{modeText}</Text>
         <Text style={styles.rowSub} numberOfLines={1}>
@@ -99,7 +104,7 @@ const POS_BADGE_BORDER = 1.5;
 const POINTS_MIN_W = 48;
 
 const styles = StyleSheet.create({
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.borderStrong },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: Menu.wellEdge },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -115,13 +120,12 @@ const styles = StyleSheet.create({
     height: LIST_ROW_LEAD,
     borderRadius: Radius.full,
     borderWidth: POS_BADGE_BORDER,
-    borderColor: Colors.borderStrong,
+    borderColor: Menu.wellEdge,
+    backgroundColor: Menu.well,
     alignItems: "center",
     justifyContent: "center",
   },
-  posBadgeWinner: { borderColor: Colors.mark, backgroundColor: Colors.fillStrong },
   posBadgeText: { fontFamily: Font.title, fontSize: FontSize.md, color: Colors.textSecondary },
-  posBadgeTextWinner: { color: Colors.accentText },
   rowInfo: { flex: 1, gap: Spacing.xxs },
   rowName: { ...Type.bodyStrong, fontSize: FontSize.md },
   rowSub: { ...Type.caption },
@@ -132,7 +136,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontVariant: ["tabular-nums"],
   },
-  pointsUp: { color: Colors.accentText },
+  pointsUp: { color: Colors.text },
   pointsDown: { color: Colors.loss },
   trail: { width: IconOversized.replay, alignItems: "center" },
 });

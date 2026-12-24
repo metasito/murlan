@@ -16,6 +16,7 @@ import { useOfflineDriver } from "@/context/offlineDriver";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { GameTable } from "@/components/GameTable";
 import { returnFocusToHand } from "@/components/table/useTableKeys";
+import { RoomModeProvider } from "@/components/roomMode";
 import { TurnClockRow } from "@/components/TurnClockRow";
 import { e2e } from "@/lib/e2eConfig";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -56,7 +57,10 @@ export default function GameScreen() {
   const rounds = match.rounds ?? [];
   const lastPlacementPoints = rounds[rounds.length - 1]?.pointsAwarded ?? {};
 
+  const mode = gameState.players.some((p) => p.type === "bot") ? "offline" : "passAndPlay";
+
   return (
+    <RoomModeProvider mode={mode}>
     <GameTable
       gameState={gameState}
       restored={restored}
@@ -118,5 +122,6 @@ export default function GameScreen() {
         <ConfirmDialog request={confirming ?? handOff} onClose={() => setConfirming(null)} onDismiss={returnFocusToHand} />
       )}
     />
+    </RoomModeProvider>
   );
 }

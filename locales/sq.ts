@@ -643,7 +643,6 @@ export const sq: Record<keyof typeof en, string> = {
 
   // ---------------------------------------------------------------- ladder.*
   "ladder.title": "Renditja",
-  "ladder.cardTitle": "I klasifikuar",
   "ladder.ratingLabel": "Vlerësimi",
   "ladder.seasonOfMonth": "Sezoni: {{month}}",
   "ladder.roundsLabel": "{{n}} raunde të klasifikuara",
@@ -1001,7 +1000,6 @@ export const sq: Record<keyof typeof en, string> = {
   "friends.pendingIncoming": "Presin përgjigjen tënde",
   "friends.pendingOutgoing": "Presin përgjigjen e tyre",
   "friends.emptyPendingTitle": "Asgjë në pritje",
-  "friends.emptyPendingBody": "Kërkesat që merr dhe ato që dërgon shfaqen këtu.",
   "friends.awaitingSince": "Në pritje përgjigjeje · {{time}}",
   "friends.declineRequestA11yLabel": "Refuzo kërkesën e {{username}}",
   "friends.acceptRequestA11yLabel": "Prano kërkesën e {{username}}",

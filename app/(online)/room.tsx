@@ -294,7 +294,7 @@ function InviteFriendsPanel({
                   accessibilityLabel={sent ? t("room.inviteSentA11yLabel", { username: friend.username }) : t("room.inviteA11yLabel", { username: friend.username })}
                   {...a11yState({ role: "button", disabled: sent || sendingIds.has(friend.id) })}
                 >
-                  <Avatar name={friend.username} size={isLandscape ? "sm" : "md"} online />
+                  <Avatar name={friend.username} size={isLandscape ? "sm" : "md"} />
                   <Text style={inviteStyles.friendName} numberOfLines={1} {...a11yHidden()}>
                     {friend.username}
                   </Text>

@@ -7,10 +7,9 @@
 
 import React, { useCallback, useState } from "react";
 import { useSeatBackGuard } from "@/context/useSeatBackGuard";
-import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import { leaveNavigation } from "@/context/onlineRouting";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   useOnlineConnection,
   useOnlineExchange,
@@ -34,7 +33,10 @@ import {
   ReactionTrigger,
 } from "@/components/ReactionLayer";
 import { MenuButton } from "@/components/MenuButton";
-import { Colors, FontSize, Spacing, Type, Layer } from "@/lib/theme";
+import type { HomeMode } from "@/components/homeMenuModel";
+import { RoomModeProvider } from "@/components/roomMode";
+import { RoomWait } from "@/components/RoomWait";
+import { FontSize, Spacing, Type, Layer } from "@/lib/theme";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { useBlockedIds } from "@/lib/queries";
@@ -50,7 +52,6 @@ import { useCatchUp } from "@/lib/useOwnLink";
 const OVERLAY_LAYER_Z = Layer.overlay;
 
 export default function OnlineGameScreen() {
-  const insets = useSafeAreaInsets();
   const { t, translateServerPayload } = useTranslation();
   const { user } = useAuth();
   const {
@@ -144,10 +145,10 @@ export default function OnlineGameScreen() {
   // coming, because the request that would have produced it was refused. The
   // two are indistinguishable from here, so the screen offers what is right
   // either way — a way off it.
+  const mode: HomeMode = room && !room.autoStart ? "friends" : "online";
   if (!gameState) {
     return (
-      <View style={[styles.connecting, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <ActivityIndicator color={Colors.accentText} />
+      <RoomWait room={mode}>
         <Text style={styles.connectingText}>{t("onlineGame.connecting")}</Text>
         <View style={styles.connectingAction}>
           <MenuButton
@@ -160,7 +161,7 @@ export default function OnlineGameScreen() {
             }}
           />
         </View>
-      </View>
+      </RoomWait>
     );
   }
 
@@ -200,6 +201,7 @@ export default function OnlineGameScreen() {
   };
 
   return (
+    <RoomModeProvider mode={mode}>
     <GameTable
       gameState={gameState}
       matchOver={matchState.over}
@@ -338,6 +340,7 @@ export default function OnlineGameScreen() {
         </>
       )}
     />
+    </RoomModeProvider>
   );
 }
 
@@ -346,13 +349,6 @@ export default function OnlineGameScreen() {
 const CONNECTING_ACTION_W = 280;
 
 const styles = StyleSheet.create({
-  connecting: {
-    flex: 1,
-    backgroundColor: Colors.bg,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.lg,
-  },
   connectingText: {
     ...Type.body,
     fontSize: FontSize.md,

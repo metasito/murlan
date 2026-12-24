@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { MenuButton } from "@/components/MenuButton";
-import { modalSurface } from "@/components/modalSurface";
+import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { byTestId, restoreFocus } from "@/lib/focus";
 import { FontSize, Spacing, Type } from "@/lib/theme";
 
@@ -65,10 +65,7 @@ export function ConfirmDialog({
     >
       {request && (
         <View style={styles.backdrop} pointerEvents="box-none">
-          <View style={styles.card} accessibilityViewIsModal accessibilityRole="none">
-            <Text style={styles.title} accessibilityRole="header">
-              {request.title}
-            </Text>
+          <DialogCard title={request.title}>
             <Text style={styles.body}>{request.body}</Text>
             {request.alternative && <View style={styles.apart}>{accept}</View>}
             <View style={[styles.actions, request.alternative ? styles.wrapping : styles.apart]}>
@@ -95,7 +92,7 @@ export function ConfirmDialog({
                 )}
               </View>
             </View>
-          </View>
+          </DialogCard>
         </View>
       )}
     </AppModal>
@@ -105,9 +102,7 @@ export function ConfirmDialog({
 const BODY_LINE_H = FontSize.sm * 1.5;
 
 const styles = StyleSheet.create({
-  backdrop: modalSurface.backdrop,
-  card: modalSurface.card,
-  title: modalSurface.title,
+  backdrop: dialogBackdrop,
   body: { ...Type.body, lineHeight: BODY_LINE_H },
   actions: {
     flexDirection: "row",

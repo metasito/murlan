@@ -16,9 +16,10 @@ import Animated, {
   withSpring,
   Easing,
   ReduceMotion,
-  SlideInRight,
 } from "react-native-reanimated";
-import { Colors, Font, FontSize, Layer, Motion, motionMs, Radius, Reading, Scrim, Spacing, TableLook, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, FontSize, Layer, Menu, Motion, motionMs, PanelEdge, Radius, Reading, Spacing, TableLook, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { useRoomMode } from "@/components/roomMode";
+import { SheetIn } from "@/components/sheetMotion";
 import { seatDirection, type FlyDirection } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { phrasePlace, phraseSet } from "@/components/phrasePlaces";
@@ -65,7 +66,6 @@ const EMOJI_Z = Layer.held + 1;
 /** How long a reaction stays on screen as it rises. */
 const RISE_MS = 1800;
 const RISE_PX = -80;
-const PANEL_RADIUS = Radius.md + 4;
 
 /** Under the picker: someone else's words never cover a choice being made. */
 const PHRASE_Z = Layer.hint;
@@ -89,6 +89,7 @@ export const REACTION_ANCHOR: Record<FlyDirection, { left: DimensionValue; top: 
 
 function FloatingReaction({ reaction, direction }: { reaction: TableEmoji; direction: FlyDirection }) {
   const reduceMotion = usePrefersReducedMotion();
+  const mode = useRoomMode();
   const y = useSharedValue(reduceMotion ? 0 : Spacing.md);
   const opacity = useSharedValue(0);
 
@@ -118,7 +119,7 @@ function FloatingReaction({ reaction, direction }: { reaction: TableEmoji; direc
       style={[styles.floatingEmoji, REACTION_ANCHOR[direction], aStyle]}
     >
       <Text style={styles.floatingEmojiText}>{reaction.emoji}</Text>
-      <Text style={styles.floatingEmojiName}>{reaction.username}</Text>
+      <Text style={[styles.floatingEmojiName, { backgroundColor: Menu.dialog[mode] }]}>{reaction.username}</Text>
     </Animated.View>
   );
 }
@@ -133,6 +134,7 @@ interface PhraseTable {
 function FloatingPhrase({ said, direction, layout, stage, watching }: { said: TablePhrase; direction: FlyDirection } & PhraseTable) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
+  const mode = useRoomMode();
   const y = useSharedValue(reduceMotion ? 0 : PHRASE_RISE);
   const opacity = useSharedValue(0);
   const words = t(PHRASE_KEYS[said.phrase]);
@@ -170,7 +172,7 @@ function FloatingPhrase({ said, direction, layout, stage, watching }: { said: Ta
         {...a11yHidden()}
         style={[styles.phraseRoom, { left: room.x, top: room.y, width: room.w, height: room.h, alignItems: across, justifyContent: down }, aStyle]}
       >
-        <View testID={`phrase-from-${said.fromSeat}`} style={[styles.phrase, SPEAKERS_CORNER[direction], { paddingHorizontal: padX, paddingVertical: padY }]}>
+        <View testID={`phrase-from-${said.fromSeat}`} style={[styles.phrase, SPEAKERS_CORNER[direction], { backgroundColor: Menu.dialog[mode], paddingHorizontal: padX, paddingVertical: padY }]}>
           {named && (
             <TableText numberOfLines={1} style={[styles.phraseName, { fontSize, lineHeight }]}>
               {said.username}
@@ -259,6 +261,7 @@ export function ReactionPanel({
 }) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
+  const mode = useRoomMode();
   const [walked, setWalked] = useState(false);
   const walk = { onFocus: () => setWalked(true), onBlur: () => setWalked(false) };
   useIdleClose(walked, onClose);
@@ -292,8 +295,8 @@ export function ReactionPanel({
   return (
     <Animated.View
       testID={PANEL_TESTID}
-      entering={reduceMotion ? undefined : SlideInRight.duration(Motion.duration.shift)}
-      style={[styles.panel, { right, top }]}
+      entering={reduceMotion ? undefined : SheetIn.above}
+      style={[styles.panel, { right, top, backgroundColor: Menu.dialog[mode] }]}
       {...a11yDialog(t("reactionLayer.triggerA11yLabel"))}
     >
       {emojis}
@@ -325,10 +328,8 @@ export function ReactionPanel({
 const styles = StyleSheet.create({
   panel: {
     position: "absolute",
-    backgroundColor: Colors.bgSurface,
-    borderRadius: PANEL_RADIUS,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    boxShadow: PanelEdge,
     // The emojis come first to a reader and a keyboard, and stand nearest the knob.
     flexDirection: "column",
     padding: Spacing.sm,
@@ -346,10 +347,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.controlWash,
+    borderRadius: Radius.md,
+    backgroundColor: Menu.well,
   },
-  phraseBtnText: { fontFamily: Font.title, fontSize: FontSize.sm, color: Colors.text, textAlign: "center" },
+  phraseBtnText: { fontFamily: Font.name, fontSize: FontSize.sm, color: Colors.text, textAlign: "center" },
   emojiBtn: {
     width: TOUCH_TARGET_MIN,
     height: TOUCH_TARGET_MIN,
@@ -364,10 +365,8 @@ const styles = StyleSheet.create({
   phraseRoom: { position: "absolute", zIndex: PHRASE_Z },
   phrase: {
     maxWidth: "100%",
-    backgroundColor: Colors.bgSurface,
-    borderColor: Colors.edgeSoft,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.md,
+    boxShadow: PanelEdge,
   },
   phraseName: { fontFamily: Font.name, color: Colors.accentText },
   phraseWords: { fontFamily: Font.name, color: Colors.text },
@@ -379,12 +378,11 @@ const styles = StyleSheet.create({
   },
   floatingEmojiText: { fontSize: FontSize.hero },
   floatingEmojiName: {
-    fontFamily: Font.text,
+    fontFamily: Font.name,
     fontSize: FontSize.xs,
-    color: Colors.textMuted,
-    backgroundColor: Scrim.heavy,
-    borderRadius: Radius.sm / 2,
-    paddingHorizontal: Spacing.xs,
+    color: Colors.text,
+    borderRadius: Radius.full,
+    paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xxs,
   },
 });

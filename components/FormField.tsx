@@ -27,7 +27,8 @@ export function FormField({
   error,
   children,
 }: {
-  label: string;
+  /** Omitted where the heading over the field already says it. */
+  label?: string;
   icon: IconName;
   /** The field's rule, stated up front; `error` takes its place. */
   hint?: string;
@@ -37,7 +38,7 @@ export function FormField({
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      {label !== undefined && <Text style={styles.label}>{label}</Text>}
       <View style={[styles.row, !!error && styles.rowRefused, focused && styles.rowFocused]} {...focusWithin(setFocused)}>
         {children}
         <View style={styles.glyph} pointerEvents="none">

@@ -643,7 +643,6 @@ export const en = {
 
   // ---------------------------------------------------------------- ladder.*
   "ladder.title": "Ranking",
-  "ladder.cardTitle": "Ranked",
   "ladder.ratingLabel": "Rating",
   "ladder.seasonOfMonth": "{{month}} season",
   "ladder.roundsLabel": "{{n}} ranked rounds",
@@ -1001,7 +1000,6 @@ export const en = {
   "friends.pendingIncoming": "Waiting for you",
   "friends.pendingOutgoing": "Waiting for them",
   "friends.emptyPendingTitle": "Nothing pending",
-  "friends.emptyPendingBody": "Requests you receive and requests you send both appear here.",
   "friends.awaitingSince": "Awaiting response · {{time}}",
   "friends.declineRequestA11yLabel": "Decline {{username}}'s request",
   "friends.acceptRequestA11yLabel": "Accept {{username}}'s request",

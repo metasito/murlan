@@ -17,7 +17,7 @@ import {
   type CardBackId,
   type TableFeltId,
 } from "@/lib/cosmetics";
-import { Colors, Font, FontSize, IconSize, pressDim, Radius, Selected, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Menu, pressDim, Radius, Selected, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 /**
  * The card back is drawn by `CardView` itself rather than by a swatch that
@@ -155,8 +155,8 @@ const styles = StyleSheet.create({
   frame: {
     borderRadius: Radius.md,
     borderWidth: Selected.borderWidth,
-    borderColor: Colors.border,
-    backgroundColor: Colors.bgCard,
+    borderColor: "transparent",
+    backgroundColor: Menu.well,
     padding: Spacing.xs,
     overflow: "hidden",
   },

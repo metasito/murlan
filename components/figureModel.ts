@@ -10,6 +10,9 @@ export interface Figure {
   medal: readonly [string, string];
 }
 
+/** The name of the jester who keeps every empty place and every dead end. */
+export const JESTER = "Murlan";
+
 const HATS: readonly Hat[] = ["crown", "horns", "nightcap"];
 const BOT_HAT: Record<BotPersonalityId, Hat> = { luan: "crown", besnik: "horns", gent: "nightcap" };
 /** Between two bots' first colours, so the three a table opens with differ in colour as well as in hat. */

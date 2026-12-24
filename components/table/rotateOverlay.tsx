@@ -4,7 +4,7 @@
 
 import { useLayoutEffect, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { RoomBackdrop } from "@/components/RoomBackdrop";
 import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, withTiming, type CSSAnimationKeyframes } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
@@ -22,7 +22,7 @@ import type { Card } from "@/lib/game/gameEngine";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { SINE_EASE, useAmbient, useOwnedValue } from "@/lib/motion";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
-import { Colors, FontSize, Gradient, Motion, motionMs, Radius, Spacing } from "@/lib/theme";
+import { FontSize, Motion, motionMs, Radius, Spacing, TableLook } from "@/lib/theme";
 
 const BODY_LEADING = 1.45;
 const PHONE = { w: 184, h: 92, bezel: 5 };
@@ -163,7 +163,7 @@ export function RotateOverlay({ up }: { up: boolean }) {
   if (!drawn) return null;
   return (
     <Animated.View testID={up ? "rotate-overlay" : undefined} style={[portraitOverlayStyles.overlay, { pointerEvents: up ? "auto" : "none" }, fading]} accessibilityViewIsModal={up}>
-      <LinearGradient colors={Gradient.portraitCover} style={StyleSheet.absoluteFill} />
+      <RoomBackdrop />
       <RotatePrompt up={up} />
     </Animated.View>
   );
@@ -176,8 +176,8 @@ const styles = StyleSheet.create({
     padding: PHONE.bezel,
     borderRadius: Radius.lg,
     borderWidth: 2,
-    borderColor: Colors.action,
-    backgroundColor: Colors.bg,
+    borderColor: TableLook.medal.edge,
+    backgroundColor: TableLook.ink,
   },
   felt: { flex: 1, borderRadius: Radius.md },
   card: { position: "absolute" },

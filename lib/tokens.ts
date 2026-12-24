@@ -141,7 +141,7 @@ const Palette = {
   borderStrong: light(0.22),
   track:        light(0.12), // an empty progress line
   badgeInk:     '#241A06',                // text on a gold badge
-  overlay:      'rgba(4,6,20,0.82)',
+  overlay:      'rgba(4,3,8,0.62)',
   overlayStrong:'rgba(4,6,20,0.9)',
 
   // Bomb and royal-straight emphasis. Deliberately outside the danger family:
@@ -476,7 +476,6 @@ export const NoticePalette = {
 export const Gradient = {
   menuButtonPressed: [Colors.action, Colors.actionSide, Colors.actionDeep],
   menuCard: [Colors.panelLit, Colors.panel, Colors.panelFoot],
-  portraitCover: ['#1A2A86', Colors.bg],
 } as const;
 
 /** A button face while a finger is down, by variant: the menu's flat buttons and the match board's keys. */
@@ -602,6 +601,10 @@ export const Menu = {
     offline:     'rgba(50,15,12,0.88)',
     passAndPlay: 'rgba(12,49,41,0.88)',
   },
+  /** A dialog's own card on each room: a step lighter than a panel, and whole, so nothing it covers is read through it. */
+  dialog: { online: '#111845', friends: '#451024', offline: '#451510', passAndPlay: '#0F4238' },
+  /** `well` over that card, as one colour, for a list to fade into. */
+  dialogWell: { online: '#0C1132', friends: '#320C1A', offline: '#320F0C', passAndPlay: '#0B3028' },
   /** A waiting card's panel, top and foot, and the brighter one set into it. */
   panel: {
     online:      { back: '#07134F', lit: ['#3E74FF', '#1436BE'] },

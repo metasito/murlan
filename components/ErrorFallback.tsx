@@ -82,7 +82,6 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
       ) : null}
 
       <TerminalNotice
-        icon="warning-outline"
         title={t("errorFallback.title")}
         body={t("errorFallback.message")}
         primary={{

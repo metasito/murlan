@@ -1,11 +1,11 @@
 import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import { LinearGradient } from "expo-linear-gradient";
+import { Figure, FIGURE_OVER_MEDAL } from "@/components/Figure";
+import { JESTER } from "@/components/figureModel";
 import { MenuButton } from "@/components/MenuButton";
-import { a11yHidden } from "@/lib/a11y";
-import { Colors, IconSize, Radius, Shadow, Spacing, Type } from "@/lib/theme";
-
-type IconName = React.ComponentProps<typeof Ionicons>["name"];
+import { NEUTRAL_ROOM } from "@/components/roomMode";
+import { Colors, Menu, Spacing, Type, withAlpha } from "@/lib/theme";
 
 type NoticeAction = {
   label: string;
@@ -16,38 +16,37 @@ type NoticeAction = {
   icon?: React.ReactNode;
 };
 
-const DISC = 84;
+const JESTER_MEDAL = 72;
 const CONTENT_MAX_W = 420;
 
 /**
- * The one shape of a screen the player cannot continue past: a gold disc, a
+ * The one shape of a screen the player cannot continue past: the jester, a
  * title, what happened, a full-width way forward and optionally a quieter way
- * out. Opaque, so nothing behind it reads as live.
+ * out. Opaque, so nothing behind it reads as live, and drawn without the room's
+ * picture, as it is also what a crash is shown on.
  */
 export function TerminalNotice({
-  icon,
   title,
   body,
   primary,
   secondary,
 }: {
-  icon: IconName;
   title: string;
   body: string;
   primary?: NoticeAction;
   secondary?: NoticeAction;
 }) {
   return (
+    <View style={styles.root}>
+    <LinearGradient colors={Menu.room[NEUTRAL_ROOM]} style={StyleSheet.absoluteFill} />
+    <View style={[StyleSheet.absoluteFill, styles.quiet]} />
     <ScrollView
-      style={styles.root}
       contentContainerStyle={styles.scroll}
       accessibilityViewIsModal
       accessibilityRole="alert"
     >
       <View style={styles.content}>
-        <View style={styles.disc}>
-          <Ionicons name={icon} size={IconSize.xl} color={Colors.accentText} {...a11yHidden()} />
-        </View>
+        <Figure name={JESTER} size={JESTER_MEDAL} style={styles.jester} />
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.body}>{body}</Text>
         <View style={styles.actions}>
@@ -74,11 +73,14 @@ export function TerminalNotice({
         </View>
       </View>
     </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, width: "100%", backgroundColor: Colors.bg },
+  root: { flex: 1, width: "100%" },
+  quiet: { backgroundColor: withAlpha(Menu.shade, Menu.quiet) },
+  jester: { marginTop: JESTER_MEDAL * FIGURE_OVER_MEDAL, marginBottom: Spacing.xs },
   scroll: {
     flexGrow: 1,
     alignItems: "center",
@@ -90,18 +92,6 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     width: "100%",
     maxWidth: CONTENT_MAX_W,
-  },
-  disc: {
-    width: DISC,
-    height: DISC,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.bgSurface,
-    borderWidth: 1.5,
-    borderColor: Colors.edgeFaint,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: Spacing.xs,
-    ...Shadow.button,
   },
   title: { ...Type.title, color: Colors.headingText, textAlign: "center" },
   body: { ...Type.body, color: Colors.textSecondary, textAlign: "center", lineHeight: 22 },

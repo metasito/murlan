@@ -12,13 +12,13 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
-import { Colors, Font, IconSize, Spacing, Radius, FontSize, Type, Motion, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, IconSize, Menu, Spacing, Radius, FontSize, Type, Motion, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
 import { Avatar } from "@/components/Avatar";
 import { MenuCard } from "@/components/MenuCard";
 import { AppModal } from "@/components/AppModal";
-import { modalSurface } from "@/components/modalSurface";
+import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { markStale, queryKey, stale, useApi } from "@/lib/queries";
 import {
   recentForm,
@@ -35,7 +35,7 @@ import { relativeTime } from "@/lib/relativeTime";
 import type { TranslationKey } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
-import { RatingSummary } from "@/components/RatingSummary";
+import { RatingSummary, useStandingFit } from "@/components/RatingSummary";
 import { a11yGroup, a11yHidden, a11yInvalid } from "@/lib/a11y";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { HistoryRow } from "@/components/HistoryRow";
@@ -48,10 +48,6 @@ import { USERNAME_MAX } from "@/shared/username";
 import { placementColor, positionLabel } from "@/lib/placement";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 
-type IconName = React.ComponentProps<typeof Ionicons>["name"];
-
-
-
 /** How many hands the card lists before the door out to the rest. */
 const HISTORY_ROWS_SHOWN = 5;
 
@@ -60,23 +56,21 @@ const HISTORY_ROWS_SHOWN = 5;
 const READABLE_ROW_H = 44;
 const FORM_KEY_W = 34;
 const FORM_VALUE_W = 28;
-const MODAL_MAX_W = 360;
 const MODAL_INPUT_H = 52;
 
 
 /** The eight stats fill whole rows either way: two across on a phone standing up, four where there is room. */
 const STATS_PER_ROW = 2;
 const STATS_PER_ROW_WIDE = 4;
-const STATS_WIDE_MIN_W = 600;
+const STATS_WIDE_MIN_W = 800;
 
 function inRows<T>(items: T[], perRow: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, (r + 1) * perRow));
 }
 
-function StatTile({ icon, value, label }: { icon: IconName; value: string; label: string }) {
+function StatTile({ value, label }: { value: string; label: string }) {
   return (
     <View style={styles.statTile} {...a11yGroup(`${label}: ${value}`)}>
-      <Ionicons name={icon} size={IconSize.m} color={Colors.accentText} {...a11yHidden()} />
       <Text style={styles.statValue} {...a11yHidden()}>{value}</Text>
       <Text style={styles.statLabel} {...a11yHidden()}>{label}</Text>
     </View>
@@ -121,7 +115,6 @@ function UserCard({ user }: { user: { username: string } }) {
           style={styles.userIdentity}
           {...a11yGroup(t("profile.loggedInAs", { username: user.username }))}
         >
-          <Avatar name={user.username} size="xl" ring />
           <Text style={styles.username} numberOfLines={1} {...a11yHidden()}>
             {user.username}
           </Text>
@@ -236,11 +229,7 @@ function ChangePasswordCard() {
 
       <AppModal visible={open} onRequestClose={close} onBackdropPress={close} accessibilityLabel={t("profile.changePasswordModalTitle")}>
         <View style={styles.modalBackdrop} pointerEvents="box-none">
-          <View style={styles.modalCard} accessibilityViewIsModal accessibilityRole="none">
-            <Text style={styles.modalTitle} accessibilityRole="header">
-              {t("profile.changePasswordModalTitle")}
-            </Text>
-
+          <DialogCard title={t("profile.changePasswordModalTitle")}>
             <TextInput
               style={styles.modalInput}
               value={currentPassword}
@@ -301,7 +290,7 @@ function ChangePasswordCard() {
                 />
               </View>
             </View>
-          </View>
+          </DialogCard>
         </View>
       </AppModal>
     </>
@@ -358,11 +347,7 @@ function AddEmailCard() {
 
       <AppModal visible={open} onRequestClose={close} onBackdropPress={close} accessibilityLabel={t("profile.addEmailModalTitle")}>
         <View style={styles.modalBackdrop} pointerEvents="box-none">
-          <View style={styles.modalCard} accessibilityViewIsModal accessibilityRole="none">
-            <Text style={styles.modalTitle} accessibilityRole="header">
-              {t("profile.addEmailModalTitle")}
-            </Text>
-
+          <DialogCard title={t("profile.addEmailModalTitle")}>
             <TextInput
               style={styles.modalInput}
               value={email}
@@ -398,7 +383,7 @@ function AddEmailCard() {
                 />
               </View>
             </View>
-          </View>
+          </DialogCard>
         </View>
       </AppModal>
     </>
@@ -501,6 +486,7 @@ export default function ProfileScreen() {
 
   const stats = statsQuery.data;
   const { width: windowWidth } = useOrientedWindow();
+  const { isLandscape, asideW, figure } = useStandingFit();
   const history = historyQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
   const rating = ratingQuery.data;
@@ -513,23 +499,32 @@ export default function ProfileScreen() {
 
   const entering = reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel);
 
+  const account = user && (
+    <>
+      <ChangePasswordCard />
+      {shouldShowAddEmailCard(user) && <AddEmailCard />}
+      {shouldShowVerifyEmailCard(user) && <VerifyEmailCard email={user.email!} />}
+    </>
+  );
+
   return (
     <MenuLayout scrollable centered={false}>
       {/* Signed out, home's door here is Customize, so the screen is that: the
           look first, and what an account adds after it. */}
       <ScreenHeader title={signedOut ? t("home.customize") : t("profile.title")} />
 
-      <View style={styles.contentWrapper}>
-        {user && <UserCard user={user} />}
-
-        {/* Play data first, then the account's settings. Classifica leads
-            Statistiche: its control (open the ladder) is useful before a
-            player has any stats to show. */}
+      <View style={isLandscape && styles.columns}>
         {user && (
-        <>
-          <Animated.View entering={entering}>
-            <MenuCard title={t("ladder.cardTitle")}>
-              {ratingQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
+          <View style={isLandscape && { width: asideW }}>
+            <MenuCard contentStyle={styles.hero}>
+              <UserCard user={user} />
+              <View style={styles.standing}>
+                <Avatar name={user.username} size={figure} ring />
+                <View style={styles.rating}>
+                  {ratingQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
+                  {rating && <RatingSummary rating={rating} />}
+                </View>
+              </View>
               {ratingQuery.isError && (
                 <ErrorBlock
                   stale={rating !== undefined}
@@ -537,7 +532,6 @@ export default function ProfileScreen() {
                   retry={{ label: t("common.retry"), a11yLabel: t("ladder.errorRetry"), onPress: () => ratingQuery.refetch() }}
                 />
               )}
-              {rating && <RatingSummary rating={rating} />}
               <MenuButton
                 label={t("ladder.open")}
                 onPress={() => router.push("/(online)/leaderboard")}
@@ -547,9 +541,13 @@ export default function ProfileScreen() {
                 icon={<Ionicons name="trophy-outline" size={IconSize.m} color={Colors.controlInk} />}
               />
             </MenuCard>
-          </Animated.View>
+            {isLandscape && account}
+          </View>
+        )}
 
-        {/* ── Statistiche ── */}
+        <View style={isLandscape && styles.main}>
+          {user && (
+            <>
           <Animated.View entering={entering}>
             <MenuCard title={t("profile.statsTitle")}>
               {statsQuery.isLoading && <LoadingBlock label={t("profile.statsLoadingA11yLabel")} />}
@@ -562,22 +560,22 @@ export default function ProfileScreen() {
               )}
               {stats && stats.roundsPlayed === 0 && (
                 <EmptyBlock
-                  icon="game-controller-outline"
                   title={t("profile.statsEmptyTitle")}
                   body={t("profile.statsEmptyBody")}
+                  action={{ label: t("quickmatch.title"), onPress: () => router.push("/(online)/quickmatch") }}
                 />
               )}
               {stats && stats.roundsPlayed > 0 && (
                 <View testID="profile-stats" style={styles.statsGrid}>
                   {inRows([
-                    <StatTile key="RoundsPlayed" icon="game-controller-outline" value={String(stats.roundsPlayed)} label={t("profile.statRoundsPlayed")} />,
-                    <StatTile key="RoundsWon" icon="trophy-outline" value={String(stats.roundsWon)} label={t("profile.statRoundsWon")} />,
-                    <StatTile key="WinRate" icon="stats-chart-outline" value={`${winRate}%`} label={t("profile.statWinRate")} />,
-                    <StatTile key="MatchesWon" icon="ribbon-outline" value={String(stats.matchesWon)} label={t("profile.statMatchesWon")} />,
-                    <StatTile key="CurrentStreak" icon="flame-outline" value={String(stats.currentStreak)} label={t("profile.statCurrentStreak")} />,
-                    <StatTile key="BestStreak" icon="flash-outline" value={String(stats.bestStreak)} label={t("profile.statBestStreak")} />,
-                    <StatTile key="BombsPlayed" icon="rocket-outline" value={String(stats.bombsPlayed)} label={t("profile.statBombsPlayed")} />,
-                    <StatTile key="DailyStreak" icon="calendar-outline" value={String(stats.dailyStreak)} label={t("profile.statDailyStreak")} />,
+                    <StatTile key="RoundsPlayed" value={String(stats.roundsPlayed)} label={t("profile.statRoundsPlayed")} />,
+                    <StatTile key="RoundsWon" value={String(stats.roundsWon)} label={t("profile.statRoundsWon")} />,
+                    <StatTile key="WinRate" value={`${winRate}%`} label={t("profile.statWinRate")} />,
+                    <StatTile key="MatchesWon" value={String(stats.matchesWon)} label={t("profile.statMatchesWon")} />,
+                    <StatTile key="CurrentStreak" value={String(stats.currentStreak)} label={t("profile.statCurrentStreak")} />,
+                    <StatTile key="BestStreak" value={String(stats.bestStreak)} label={t("profile.statBestStreak")} />,
+                    <StatTile key="BombsPlayed" value={String(stats.bombsPlayed)} label={t("profile.statBombsPlayed")} />,
+                    <StatTile key="DailyStreak" value={String(stats.dailyStreak)} label={t("profile.statDailyStreak")} />,
                   ], windowWidth >= STATS_WIDE_MIN_W ? STATS_PER_ROW_WIDE : STATS_PER_ROW).map((row, i) => (
                     <View key={i} style={styles.statsRow}>{row}</View>
                   ))}
@@ -585,8 +583,6 @@ export default function ProfileScreen() {
               )}
             </MenuCard>
           </Animated.View>
-
-          {/* ── Andamento ── */}
           {history.length > 0 && (
             <Animated.View entering={entering}>
               <MenuCard title={t("profile.formTitle")}>
@@ -669,8 +665,6 @@ export default function ProfileScreen() {
               </MenuCard>
             </Animated.View>
           )}
-
-          {/* ── Matches recenti ── */}
           <Animated.View entering={entering}>
             <MenuCard title={t("history.cardTitle")}>
               {historyQuery.isLoading && <LoadingBlock label={t("history.loadingA11yLabel")} />}
@@ -683,7 +677,6 @@ export default function ProfileScreen() {
               )}
               {historyQuery.isSuccess && history.length === 0 && (
                 <EmptyBlock
-                  icon="time-outline"
                   title={t("history.emptyTitle")}
                   body={t("history.emptyBody")}
                 />
@@ -717,8 +710,6 @@ export default function ProfileScreen() {
               )}
             </MenuCard>
           </Animated.View>
-
-          {/* ── Obiettivi ── */}
           <Animated.View entering={entering}>
             <MenuCard title={achievementsTitle}>
               {achievementsQuery.isLoading && <LoadingBlock label={t("profile.achievementsLoadingA11yLabel")} />}
@@ -769,15 +760,17 @@ export default function ProfileScreen() {
               )}
             </MenuCard>
           </Animated.View>
-        </>
+            </>
+          )}
+          {!isLandscape && account}
+          <LookPicker />
+        </View>
+
+        {signedOut && (
+          <View style={isLandscape && { width: asideW }}>
+            <SignInCard />
+          </View>
         )}
-
-        {user && <ChangePasswordCard />}
-        {user && shouldShowAddEmailCard(user) && <AddEmailCard />}
-        {user && shouldShowVerifyEmailCard(user) && <VerifyEmailCard email={user.email!} />}
-
-        <LookPicker />
-        {signedOut && <SignInCard />}
       </View>
     </MenuLayout>
   );
@@ -792,40 +785,34 @@ const styles = StyleSheet.create({
   verifyEmailResentNotice: { ...Type.caption, color: Colors.success, marginBottom: Spacing.sm },
   signedOut: { gap: Spacing.md },
   signedOutBody: { ...Type.body, fontSize: FontSize.md, lineHeight: FontSize.md * 1.5 },
-  contentWrapper: {
-    gap: Spacing.sm,
-  },
+  columns: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.lg },
+  main: { flex: 1 },
+  hero: { gap: Spacing.cosy },
 
   userCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.xs,
-    marginBottom: Spacing.xs,
+    gap: Spacing.xs,
+    marginVertical: -Spacing.xs,
+    marginRight: -Spacing.sm,
   },
-  userIdentity: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.sm },
-  renameCard: {
-    gap: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.xs,
-    marginBottom: Spacing.xs,
-  },
+  userIdentity: { flex: 1 },
+  standing: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
+  rating: { flex: 1 },
+  renameCard: { gap: Spacing.sm },
   renameActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   renameAction: { flex: 1 },
   stackedActions: { gap: Spacing.sm },
-  username: { ...Type.heading, fontSize: FontSize.lg },
+  username: { ...Type.heading, flexShrink: 1 },
 
-  modalBackdrop: modalSurface.backdrop,
-  modalCard: { ...modalSurface.card, maxWidth: MODAL_MAX_W },
-  modalTitle: modalSurface.title,
+  modalBackdrop: dialogBackdrop,
   modalInput: {
     minHeight: MODAL_INPUT_H,
     paddingHorizontal: Spacing.wide,
     borderWidth: 1,
-    borderColor: Colors.borderStrong,
+    borderColor: Menu.wellEdge,
     borderRadius: Radius.md,
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Menu.well,
     fontFamily: Font.text,
     fontSize: FontSize.md,
     color: Colors.text,
@@ -841,15 +828,14 @@ const styles = StyleSheet.create({
   statTile: {
     flex: 1,
     minHeight: READABLE_ROW_H,
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Menu.well,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingVertical: Spacing.sm,
+    padding: Spacing.sm,
     alignItems: "center",
+    justifyContent: "center",
     gap: Spacing.xxs,
   },
-  statValue: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text },
+  statValue: { fontFamily: Font.title, fontSize: FontSize.xxl, color: Colors.text, fontVariant: ["tabular-nums"] },
   statLabel: { ...Type.caption, textAlign: "center" },
 
   formNote: {
@@ -886,7 +872,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: Spacing.sm,
     borderRadius: Radius.sm,
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Menu.well,
   },
   formBarFill: {
     height: Spacing.sm,
@@ -926,20 +912,18 @@ const styles = StyleSheet.create({
   achievementRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Menu.well,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.edge,
     padding: Spacing.sm,
     gap: Spacing.sm,
     minHeight: READABLE_ROW_H,
   },
-  achievementRowLocked: { borderColor: Colors.border, opacity: 0.7 },
+  achievementRowLocked: { opacity: 0.7 },
   achievementIcon: {
     width: 36,
     height: 36,
     borderRadius: Radius.full,
-    backgroundColor: Colors.bgElevated,
+    backgroundColor: Menu.outlineSoft,
     alignItems: "center",
     justifyContent: "center",
   },
