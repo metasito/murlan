@@ -13,13 +13,11 @@ export interface Figure {
   medal: readonly [string, string];
 }
 
-/** The name of the jester who keeps every empty place and every dead end. */
-export const JESTER = "Murlan";
+/** Nobody's name, which draws the jester who keeps every empty place and every dead end. */
+export const JESTER = "";
 const MASTER: Figure = { hat: "crown", who: "bot", medal: FigureMedals[1] };
 
 const HATS: readonly Hat[] = ["crown", "horns", "nightcap"];
-/** Between two bots' first colours, so the three a table opens with differ in colour as well as in hat. */
-const BOT_MEDAL_STEP = 2;
 
 /** FNV-1a. */
 function hashOf(text: string): number {
@@ -28,22 +26,29 @@ function hashOf(text: string): number {
   return hash;
 }
 
-const BOTS = new Map(
-  BOT_PERSONALITIES.flatMap((bot, tier) => [bot.name, ...bot.aliases].map((name, i): [string, { tier: number; look: Figure }] => [
-    name,
-    { tier, look: { hat: HATS[tier], who: "bot", medal: FigureMedals[(tier * BOT_MEDAL_STEP + i) % FigureMedals.length] } },
-  ]))
-);
+/** Which of the bots' three levels each of their names belongs to. */
+const TIER = new Map(BOT_PERSONALITIES.flatMap((bot, tier) => [bot.name, ...bot.aliases].map((name): [string, number] => [name, tier])));
+const TIER_OF_STRANGER = 1;
+
+/** One at a table as their seat describes them; a bot plays a `vacated` person's hand. */
+export interface AtTable {
+  name: string;
+  type: "human" | "bot";
+  vacated?: boolean;
+  /** One of several on one phone, whose figure is their seat's: none of them has one of their own. */
+  guest?: boolean;
+}
+export const guestAt = (name: string): AtTable => ({ name, type: "human", guest: true });
+/** Where on the ring of colours each guest stands, whose hats go round in the order of `HATS`. */
+const GUESTS = [1, 3, 5, 0] as const;
 
 /**
- * The one figure a player is drawn as wherever they stand alone. It is found by name because a name is all that
- * a seat, an invitation, a replay and a row of the ranking have in common: a table's player ids are its seats.
- * Everyone at one table together is `figuresAt`.
+ * The one figure a person is drawn as wherever they stand alone, found by their name because that is all an
+ * invitation, a friend and a row of the ranking have in common. Never a bot's, whatever the name: a person may
+ * take a bot's. Everyone at one table together is `figuresAt`.
  */
 export function figureOf(name: string): Figure {
   if (name === JESTER) return MASTER;
-  const bot = BOTS.get(name);
-  if (bot) return bot.look;
   const pick = hashOf(name.trim().toLowerCase()) % (HATS.length * FigureMedals.length);
   return { hat: HATS[pick % HATS.length], who: "person", medal: FigureMedals[Math.floor(pick / HATS.length)] };
 }
@@ -60,24 +65,25 @@ const RINGS = [[1, 5, 3], [2, 0, 4]] as const;
 
 /**
  * Everyone at one table, in the order of their seats: the one answer of its room, its table, its podium and its
- * result, whoever looks and however the seats are laid out. A person is always `figureOf`. The bots take the hats
+ * result, whoever looks and however the seats are laid out. A person is always `figureOf`, a guest their seat's, and either once a bot plays for them the same behind a bot's visor. The bots take the hats
  * in turn, those nobody wears first, so no two of them are alike while there are hats enough. A bot's hat comes from its
  * place among the bots and its colour from how well it plays, so one bot changing hands changes no other seat.
  */
-export function figuresAt(names: readonly string[]): Figure[] {
-  const alone = names.map(figureOf);
-  const people = alone.filter(({ who }) => who === "person");
+export function figuresAt(seats: readonly AtTable[]): Figure[] {
+  const alone = seats.map(({ name, guest }, seat): Figure => (guest ? { hat: HATS[seat % HATS.length], who: "person", medal: FigureMedals[GUESTS[seat % GUESTS.length]] } : figureOf(name)));
+  const people = alone.filter((_, seat) => seats[seat].type !== "bot");
   const wearing = (hat: Hat) => people.filter((person) => person.hat === hat);
   const free = [...HATS].sort((one, other) => wearing(one).length - wearing(other).length);
   const from = people.length === 0 ? 0 : FigureMedals.findIndex((medal) => medal === people[0].medal);
   let bots = 0;
   return alone.map((look, seat) => {
-    const bot = BOTS.get(names[seat]);
-    if (!bot) return look;
+    const { name, type, vacated } = seats[seat];
+    if (type !== "bot") return vacated ? { ...look, who: "bot" } : look;
+    const tier = TIER.get(name) ?? TIER_OF_STRANGER;
     const hat = free[bots % HATS.length];
     const ring = RINGS[Math.floor(bots / HATS.length) % RINGS.length];
     bots++;
-    const medals = ring.map((_, step) => FigureMedals[(from + ring[(bot.tier + step) % ring.length]) % FigureMedals.length]);
+    const medals = ring.map((_, step) => FigureMedals[(from + ring[(tier + step) % ring.length]) % FigureMedals.length]);
     return { hat, who: "bot", medal: medals.find((medal) => !wearing(hat).some((person) => person.medal === medal)) ?? medals[0] };
   });
 }

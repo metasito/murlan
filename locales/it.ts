@@ -537,7 +537,7 @@ export const it: Record<keyof typeof en, string> = {
   "onlineGame.connectionLost": "Connessione persa",
   "onlineGame.connecting": "In attesa del tavolo…",
   "onlineGame.playerLeftTitle": "Partita interrotta",
-  "onlineGame.playerLeftBody": "Un giocatore ha abbandonato la partita.",
+  "onlineGame.playerLeftBody": "Non sono rimasti abbastanza giocatori per continuare.",
   "onlineGame.rejoinFailedTitle": "Rientro non riuscito",
   "onlineGame.rejoinStalledTitle": "Tocca per riprovare",
   "onlineGame.rejoinUnanswered": "Il tavolo non risponde.",

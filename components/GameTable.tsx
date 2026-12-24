@@ -139,7 +139,7 @@ import { clothOf } from "@/components/table/clothRect";
 import { ClothDark, ClothLight, TablePicture, TurnLight } from "@/components/table/tablePicture";
 import { refuses } from "@/components/table/floatModel";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
-import { botDifficultyOf, figuresAt } from "@/components/parts/figureModel";
+import { botDifficultyOf, figuresAt, type AtTable } from "@/components/parts/figureModel";
 import { seatView, type SeatTable } from "@/components/table/seatView";
 import { DealFlights, useDeal } from "@/components/table/deal";
 import { useRoundOutcome } from "@/components/table/useRoundOutcome";
@@ -573,8 +573,8 @@ export function GameTable({
 
   const seating = React.useMemo<Seating>(() => ({ viewerSeat, players, opponents }), [viewerSeat, players, opponents]);
   const { frame, handCardH } = layout;
-  const seated = players.map((p) => p.name).join("\n");
-  const looks = useMemo(() => figuresAt(seated.split("\n")), [seated]);
+  const seated = JSON.stringify(players.map((p): AtTable => ({ name: p.name, type: p.type, vacated: vacatedOf(p), guest: mode === "passAndPlay" })));
+  const looks = useMemo(() => figuresAt(JSON.parse(seated) as AtTable[]), [seated]);
   const rowFigures: RowFigures = useMemo(() => {
     const rows: Record<string, Seated[]> = {};
     players.forEach((p, seat) => {

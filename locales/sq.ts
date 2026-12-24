@@ -544,7 +544,7 @@ export const sq: Record<keyof typeof en, string> = {
   "onlineGame.connectionLost": "Lidhja u humb",
   "onlineGame.connecting": "Në pritje të tavolinës…",
   "onlineGame.playerLeftTitle": "Ndeshja u ndërpre",
-  "onlineGame.playerLeftBody": "Një lojtar u largua nga ndeshja.",
+  "onlineGame.playerLeftBody": "Nuk mbetën mjaft lojtarë për të vazhduar.",
   "onlineGame.rejoinFailedTitle": "Rikthimi dështoi",
   "onlineGame.rejoinStalledTitle": "Prek për të provuar sërish",
   "onlineGame.rejoinUnanswered": "Tavolina nuk po përgjigjet.",

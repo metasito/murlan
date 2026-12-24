@@ -544,7 +544,7 @@ export const en = {
   "onlineGame.connectionLost": "Connection lost",
   "onlineGame.connecting": "Waiting for the table…",
   "onlineGame.playerLeftTitle": "Match interrupted",
-  "onlineGame.playerLeftBody": "A player has left the match.",
+  "onlineGame.playerLeftBody": "There are not enough players left to go on.",
   "onlineGame.rejoinFailedTitle": "Could not rejoin",
   "onlineGame.rejoinStalledTitle": "Tap to try again",
   "onlineGame.rejoinUnanswered": "The table is not answering.",
