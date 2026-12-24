@@ -216,7 +216,7 @@ describe("a bare millisecond is refused wherever Reanimated takes one", () => {
     assert.ok(timed("out.push({ x, life: 2, col });"));
     assert.ok(timed("out.push({ x, life: R(0.25, 0.4), col });"));
     assert.ok(!timed("out.push({ x, life: R(...Dust.moteLifeSec), col });"));
-    assert.ok(!timed("out.push({ x, life: Handoff.headLifeSec, col });"));
+    assert.ok(!timed("out.push({ x, life: Handoff.clockInMs, col });"));
     assert.ok(!timed("const P = { x: 0, life: 6 } as const;"));
   });
 });
@@ -245,8 +245,8 @@ describe("a face or a tracking comes from Font and Tracking", () => {
     `const s = { letterSpacing: Tracking.title };`,
     `const s = { letterSpacing: FontSize.sm * Tracking.caps * u };`,
     `const Font = { inter: "SpecialGothic_Text" };`,
-    `const s = { letterSpacing: big ? Tracking.codeLarge : Tracking.code };`,
-    `const s = { letterSpacing: -Tracking.rank };`,
+    `const s = { letterSpacing: big ? Tracking.title : Tracking.caps };`,
+    `const s = { letterSpacing: -Tracking.title };`,
   ]) {
     test(`passes ${code}`, () => assert.ok(!typeFlagged(code)));
   }

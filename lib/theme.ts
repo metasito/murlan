@@ -121,13 +121,8 @@ export const Surface = {
 } as const;
 
 export const Shadow = {
-  button: makeShadow('#000000', 0, 4, 0.45, 10, 8),
-  dark: makeShadow('#000000', 0, 4, 0.5, 8, 8),
   cardGlow: makeShadow(CardGlow.color, 0, 0, CardGlow.alpha, CardGlow.blur, 0),
   litCard: makeShadow(Colors.goldLit, 0, 0, 1, RoundMoment.litGlowPt, 0),
   raised: makeShadow('#000000', 0, 2, 0.4, 8, 10),
   overlay: makeShadow('#000000', 0, 8, 0.5, 32, 20),
-  card: cardShadow("face"),
-  cardLifted: cardShadow("lifted"),
-  cardBack: cardShadow("back"),
 };

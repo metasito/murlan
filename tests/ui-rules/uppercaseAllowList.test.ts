@@ -63,8 +63,8 @@ test("every disc drawing a player's letter asks lib/game/initials.ts for it", as
   }
 });
 
-test("the section label is sentence case and the key is not", () => {
-  assert.equal("textTransform" in Type.sectionLabel, false);
+test("a label is sentence case and the key is not", () => {
+  assert.equal("textTransform" in Type.label, false);
   assert.equal((Type.key as { textTransform?: string }).textTransform, "uppercase");
 });
 

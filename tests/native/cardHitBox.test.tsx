@@ -12,7 +12,7 @@ import { activate } from "./tapHelpers";
 
 import { CardView } from "@/components/CardView";
 import type { Card } from "@/lib/game/gameEngine";
-import { Colors, Shadow } from "@/lib/theme";
+import { cardShadow, Colors } from "@/lib/theme";
 
 const CARD = { id: "3_spades", rank: "3", suit: "spades" } as Card;
 
@@ -62,7 +62,7 @@ describe("a selected card", () => {
 
   it("keeps the lifted shadow off the table", async () => {
     const view = await render(<CardView card={CARD} onActivate={() => {}} selected />);
-    expect(StyleSheet.flatten(view.getByTestId("card-box").props.style).boxShadow).toBe(Shadow.cardLifted.boxShadow);
+    expect(StyleSheet.flatten(view.getByTestId("card-box").props.style).boxShadow).toBe(cardShadow("lifted").boxShadow);
     await view.unmount();
   });
 });

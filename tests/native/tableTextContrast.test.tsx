@@ -472,7 +472,7 @@ const ANY_STOP = [0, 1, 2, 3, 4];
  */
 type Backdrop = { plate?: string | string[]; gradient?: readonly string[]; stops?: number[]; measuredBy?: string };
 const MEASURED = { measuredBy: "tests/e2e/seatNameContrast.spec.ts" };
-const OFF_KEY = [TableLook.off.face, TableLook.off.face];
+const OFF_KEY = [Enamel.off.face, Enamel.redOff.face];
 const SHEET = [Enamel.slab.lit, Enamel.slab.foot];
 const SCORE_PILL = { gradient: [Enamel.slab.lit, Enamel.slab.foot] };
 const IVORY = { gradient: [Enamel.ivory.lit, Enamel.ivory.foot] };
