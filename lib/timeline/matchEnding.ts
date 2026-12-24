@@ -4,7 +4,7 @@
 // Free of runtime `@/` imports, so `node --test` can load it — docs/agents/checks.md,
 // "Node's TypeScript loader".
 import { MatchEnding as P } from "../tokens.ts";
-import { eased } from "../../components/parts/camera.ts";
+import { eased } from "./easing.ts";
 import { clamp01, easeOut, type CountSteps } from "./roundEnding.ts";
 
 export const MATCH_STEPS: CountSteps = P;

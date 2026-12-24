@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Asset } from "expo-asset";
-import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -9,9 +8,10 @@ import { beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
+import { fetchPictures } from "@/lib/pictures";
 import { Menu, motionMs, withAlpha } from "@/lib/theme";
 
-const ROOMS: Record<HomeMode, () => ImageSourcePropType> = {
+const ROOMS: Record<HomeMode, () => number> = {
   online: () => require("../assets/images/home/room_online.webp") as number,
   friends: () => require("../assets/images/home/room_friends.webp") as number,
   offline: () => require("../assets/images/home/room_bots.webp") as number,
@@ -20,7 +20,7 @@ const ROOMS: Record<HomeMode, () => ImageSourcePropType> = {
 
 /** Fetches every room, so one chosen with no connection has its picture. */
 export function warmRooms(): void {
-  for (const room of Object.values(ROOMS)) Image.prefetch(Asset.fromModule(room() as number).uri).catch(() => {});
+  fetchPictures(Object.values(ROOMS).map((room) => room()));
 }
 
 /** The rooms already drawn once: a screen opened in one of them shows its picture at once, so the room seems never to have left. */

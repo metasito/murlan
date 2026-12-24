@@ -107,7 +107,7 @@ const ONE_STRIKE = [{ at: 0, share: 1 }];
 const STRIKE_SHARE = { rigid: 0.5, heavy: 1, light: 0.4, medium: 1 };
 const BOMB_STRIKES = LANDING_PULSES.bomb.map((p) => ({ at: p.offsetMs, share: STRIKE_SHARE[p.strength] }));
 
-export function strikesOf(tier: ImpactTier): readonly { at: number; share: number }[] {
+function strikesOf(tier: ImpactTier): readonly { at: number; share: number }[] {
   "worklet";
   return isBombTier(tier) ? BOMB_STRIKES : ONE_STRIKE;
 }
