@@ -197,13 +197,13 @@ export function useHandDrag(i: {
     return cardUnder(strips, x, y, size, { raised: shownIds.value, gone: lifted?.value ?? [], lift: liftH, tilt });
   };
 
-  const follow = (x: number, y: number, lean: number | null) => {
+  const follow = (x: number, y: number, lean: number) => {
     "worklet";
     for (const id of group.value) {
       const c = carries[id];
       if (!c) continue;
       c.hold.set({ ...c.hold.value, x: x - width / 2, y: y - visibleH });
-      if (lean === null || reduceMotion) continue;
+      if (reduceMotion) continue;
       c.lean.set(withSequence(withTiming(lean, { duration: LEAN_MS.in }), withTiming(0, { duration: LEAN_MS.out })));
     }
     const past = throws && y - visibleH < line;

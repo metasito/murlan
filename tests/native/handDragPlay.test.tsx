@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { gesturesOf } from './tapHelpers';
+import { setMotion } from './harness/env';
 import { aThreePlayed } from '../support/game';
 
 const mockRow: { gesture: Parameters<typeof gesturesOf>[0] | null } = { gesture: null };
@@ -258,5 +259,18 @@ describe('a card dragged up out of the hand', () => {
     expect(order()).toEqual([OTHER_FOUR, NINE, FOUR, SEVEN].map((c) => c.id));
     expectWholeHand();
     expect(onPlay).not.toHaveBeenCalled();
+  });
+
+  it('under reduced motion follows the finger without leaning, and is home at once', async () => {
+    await setMotion('on');
+    await mount();
+    await lift(SEVEN, LOW);
+    await send('onUpdate', { ...strip(SEVEN), y: -100, velocityX: 3000 });
+    await step(100);
+    const { transform } = getAnimatedStyle(wrapper(SEVEN)) as unknown as { transform: Record<string, string>[] };
+    expect(parseFloat(transform[2].rotate)).toBeCloseTo(0, 5);
+    await letGo(true);
+    await step(48);
+    expectWholeHand();
   });
 });
