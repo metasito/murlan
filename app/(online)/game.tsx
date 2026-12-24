@@ -32,6 +32,7 @@ import {
   ReactionPanel,
   ReactionTrigger,
 } from "@/components/ReactionLayer";
+import { trayPlace } from "@/components/trayPlace";
 import { MenuButton } from "@/components/MenuButton";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { RoomModeProvider } from "@/components/roomMode";
@@ -323,8 +324,7 @@ export default function OnlineGameScreen() {
 
             {tray.open && (
               <ReactionPanel
-                right={layout.frame.tableRight}
-                top={layout.chipsBottom}
+                {...trayPlace(layout)}
                 onSelect={(emoji) => {
                   uiFeedback("light");
                   sendReaction(emoji);

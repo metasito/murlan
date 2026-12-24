@@ -39,7 +39,7 @@ describe('a reaction re-renders the emoji layer and nothing above it', () => {
       pushReaction({ emoji: '🔥', username: 'Ana', fromSeat: 1, userId: 'u1' });
     });
 
-    expect(screen.getByText('🔥')).toBeTruthy();
+    expect(screen.getByTestId('picture-fire')).toBeTruthy();
     expect(tableRenders).toBe(afterMount);
   });
 
@@ -49,11 +49,11 @@ describe('a reaction re-renders the emoji layer and nothing above it', () => {
     await act(async () => {
       pushReaction({ emoji: '👏', username: 'Besi', fromSeat: 2, userId: 'u2' });
     });
-    expect(screen.getByText('👏')).toBeTruthy();
+    expect(screen.getByTestId('picture-applause')).toBeTruthy();
     expect(screen.getByText('Besi')).toBeTruthy();
 
     await act(async () => clearReactions());
-    expect(screen.queryByText('👏')).toBeNull();
+    expect(screen.queryByTestId('picture-applause')).toBeNull();
   });
 
   it("rises from the sender's side of the table as this viewer sees it", async () => {

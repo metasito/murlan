@@ -4,6 +4,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { phrasePlace, phraseSet } from "../../components/phrasePlaces.ts";
+import { inTwo, TRAY, trayPlace, trayTall } from "../../components/trayPlace.ts";
 import { aligned } from "../../components/flexAlign.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
@@ -14,7 +15,7 @@ import { tableLayout, type TableStage } from "../../components/tableLayout.ts";
 import { SUPPORTED_LOCALES, translate, type Locale } from "../../shared/i18n.ts";
 import { PHRASES } from "../../shared/reactions.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
-import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
+import { FontSize, Spacing, TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 import { exchangeScenes, scoreWords, TABLETS } from "../helpers/tableScenes.ts";
@@ -28,6 +29,8 @@ interface Case { label: string; width: number; height: number; insets: EdgeInset
 const NARROWEST = 568;
 const TABLET_H = 768;
 const SHOWN = 25;
+/** From here up a window's safe part has room for the tray beside the pile. */
+const ROOMY = { width: 667, height: 360 };
 
 function* cases(): Generator<Case> {
   for (const { width, height } of VIEWPORTS)
@@ -133,6 +136,28 @@ describe("a phrase on the table", () => {
               if (box.h > room.h + 1e-6) broken.push(`${c.label}, ${stage}, ${dir}, ${key}, ${text}: ${lines} lines, ${box.h.toFixed(1)} in ${room.h.toFixed(1)}`);
             }
     assert.ok(looked > 50_000, `only ${looked} bubbles`);
+    assert.deepEqual(broken.slice(0, SHOWN), [], `${broken.length} broken`);
+  });
+
+  test("the tray they are picked from stays on the glass, over no key, and beside the pile wherever the window is tall enough for that", () => {
+    const broken: string[] = [];
+    const across = new Map<number, number>();
+    for (const c of cases()) {
+      const chips = { turn: exchangeScenes(NAME, undefined, c.locale).find((s) => s.name.startsWith("oneWay as watcher"))!.turn, score: scoreWords(c.locale, c, { total: 100, target: 101, place: 2 }) };
+      const { rects, layout } = tableRects({ ...c, state: { seats: { top: null, left: null, right: null }, hand: { cards: 14, onTurn: true, faceDown: false }, pile: 1, chips } });
+      const place = trayPlace(layout);
+      const roomy = c.width - c.insets.left - c.insets.right >= ROOMY.width && c.height - c.insets.top - c.insets.bottom >= ROOMY.height;
+      const wide = (row: readonly string[]) => row.reduce((w, words) => w + Math.max(TRAY.key, 2 * Spacing.xs + Math.max(...words.split("\n").map((line) => faceWordsWidth("regular", { size: place.width < TRAY.width ? FontSize.xs : FontSize.sm, tracking: 0, upper: false }, c.locale, line, "snapped")))), (row.length - 1) * TRAY.gap + 2 * TRAY.pad);
+      const said = PHRASES.map((p) => inTwo(translate(c.locale, `reactionLayer.phrase.${p}`)));
+      const w = Math.max(place.width, wide(said.slice(0, 4)), wide(said.slice(4)));
+      const tray = { x: c.width - place.right - w, y: place.top, w, h: trayTall(place.across) };
+      across.set(place.across, (across.get(place.across) ?? 0) + 1);
+      for (const name of ["passa", "gioca", "menu", "scorePill"] as const) if (rects[name] && intersects(tray, rects[name])) broken.push(`${c.label}: over ${name}`);
+      if (roomy && rects.pile && intersects(tray, rects.pile)) broken.push(`${c.label}: over the pile by ${(rects.pile.x + rects.pile.w - tray.x).toFixed(1)}`);
+      if (tray.x < c.insets.left || tray.x + tray.w > c.width - c.insets.right || tray.y + tray.h > c.height) broken.push(`${c.label}: off the glass`);
+      if (roomy && place.across !== TRAY.across) broken.push(`${c.label}: across the pile`);
+    }
+    assert.equal(across.size, 2, "both trays were seen");
     assert.deepEqual(broken.slice(0, SHOWN), [], `${broken.length} broken`);
   });
 
