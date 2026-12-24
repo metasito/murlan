@@ -165,6 +165,7 @@ export function gameTable(game: GameState): DrawnTable {
       seats,
       hand: { cards: viewer.hand.length, onTurn: game.currentTurnIndex === CAPTURE_VIEWER_SEAT, faceDown: false },
       pile: combo?.cards.length ?? 0,
+      ...(combo && { pileFrom: seatDirection(game.lastPlayedBy, CAPTURE_VIEWER_SEAT, game.players.length) }),
     },
   };
 }

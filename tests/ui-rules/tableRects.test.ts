@@ -25,7 +25,8 @@ const LONGEST_BOT = longest(captured().flatMap((s) => s.game.players.map((p) => 
 const FULL = { top: { name: LONGEST_BOT, cards: 13 }, left: { name: LONGEST_BOT, cards: 13 }, right: { name: LONGEST_BOT, cards: 13 } };
 const EXTREMES: Omit<TableState, "chips">[] = [];
 for (const hand of [0, 1, 13, 18])
-  for (const pile of [0, 1, 5, 12, 13]) EXTREMES.push({ seats: FULL, hand: { cards: hand, onTurn: true, faceDown: false }, pile });
+  for (const pile of [0, 1, 5, 12, 13])
+    for (const pileFrom of pile === 0 ? (["bottom"] as const) : (["bottom", "left", "right"] as const)) EXTREMES.push({ seats: FULL, hand: { cards: hand, onTurn: true, faceDown: false }, pile, pileFrom });
 /** The widest name an account may take, on the move. */
 const LONGEST_USERNAME = "W".repeat(USERNAME_MAX);
 /** A score of three digits, at the place English spells widest. */
@@ -56,7 +57,7 @@ function* cases(): Generator<Case> {
         const reactions = locale !== "en";
         const score = scoreWords(locale, { ...vp, insets, reactions }, LONGEST_SCORE);
         const at = (scene: string, state: TableState): Case => ({
-          label: `${vp.name} (${vp.width}x${vp.height}), ${inset}, ${locale}${reactions ? ", reactions" : ""}, ${scene}, seats ${seatsOf(state.seats)}, hand ${state.hand.cards}, pile ${state.pile}, turn ${tagOf(state.chips.turn)}`,
+          label: `${vp.name} (${vp.width}x${vp.height}), ${inset}, ${locale}${reactions ? ", reactions" : ""}, ${scene}, seats ${seatsOf(state.seats)}, hand ${state.hand.cards}, pile ${state.pile} from ${state.pileFrom}, turn ${tagOf(state.chips.turn)}`,
           ...vp,
           insets,
           reactions,
