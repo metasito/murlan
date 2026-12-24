@@ -1,6 +1,6 @@
-// tests/native/offlineBannerLargeText.test.tsx — the offline pill off the table, as G2 approved it
-// (offline.shape=pill offline.tone=solid): white ink on a red deep enough for body-size text, capped
-// at the table's font scale, one line, at Layer.alert; on the table the turn pill carries it instead.
+// tests/native/offlineBannerLargeText.test.tsx — the offline notice off the table: the slab every notice
+// is, ivory words that grow with the player's letters and wrap rather than being cut, at Layer.alert;
+// on the table the turn pill carries it instead.
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
@@ -8,7 +8,7 @@ import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { OfflineBanner, useConnectionClaim } from '@/components/OfflineBanner';
-import { Colors, Layer, TABLE_FONT_SCALE_MAX } from '@/lib/theme';
+import { Enamel, Layer } from '@/lib/theme';
 import { setConnectivity, setMotion } from './harness/env';
 
 const METRICS = { frame: { x: 0, y: 0, width: 874, height: 402 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
@@ -20,20 +20,20 @@ const Table = () => {
 
 beforeEach(() => setMotion('on'));
 
-describe('the offline pill', () => {
-  it('is white on the offline alert red, capped at the table scale, on one line, at Layer.alert', async () => {
+describe('the offline notice', () => {
+  it('is ivory on the slab every notice is, never held back in size, at Layer.alert', async () => {
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
-        <OfflineBanner />
+        <OfflineBanner over="page" />
       </SafeAreaProvider>,
     );
     await setConnectivity(false);
     const text = screen.getByTestId('offline-banner-text', hidden);
     const ink = StyleSheet.flatten(text.props.style);
-    expect(ink.color).toBe(Colors.white);
-    expect(text.props.maxFontSizeMultiplier).toBe(TABLE_FONT_SCALE_MAX);
-    expect(text.props.numberOfLines).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId('notice-offline', hidden).props.style).backgroundColor).toBe(Colors.danger);
+    expect(ink.color).toBe(Enamel.slab.ink);
+    expect(text.props.maxFontSizeMultiplier).toBeUndefined();
+    expect(text.props.numberOfLines).toBeGreaterThan(1);
+    screen.getByTestId('notice-offline', hidden);
     const banner = screen.getByTestId('offline-banner', hidden);
     expect(StyleSheet.flatten(banner.props.style).zIndex).toBe(Layer.alert);
     expect(banner.props.accessibilityRole).toBe('alert');
@@ -44,7 +44,7 @@ describe('the offline pill', () => {
   it('flags offline only on isConnected === false', async () => {
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
-        <OfflineBanner />
+        <OfflineBanner over="page" />
       </SafeAreaProvider>,
     );
     const live = () => screen.getByTestId('offline-banner', hidden).props.accessibilityLiveRegion;
@@ -59,8 +59,8 @@ describe('the offline pill', () => {
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
         <Table />
-        <OfflineBanner />
-        <OfflineBanner overTable />
+        <OfflineBanner over="page" />
+        <OfflineBanner over="tabbed" overTable />
       </SafeAreaProvider>,
     );
     await setConnectivity(false);

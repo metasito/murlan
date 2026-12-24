@@ -37,7 +37,7 @@ export function BugForm({ text, onText, onSent, onBack }: { text: string; onText
       });
       setSending(false);
       onSent();
-      showNotification({ type: "game_info", title: t("settings.reportBugSentTitle"), message: t("settings.reportBugSentBody") });
+      showNotification({ type: "done", title: t("settings.reportBugSentTitle"), message: t("settings.reportBugSentBody") });
     } catch {
       // Cleared in both branches rather than in a `finally`: the React
       // Compiler cannot lower a try statement with one, and bails the whole

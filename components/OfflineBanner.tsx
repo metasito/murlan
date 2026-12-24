@@ -1,16 +1,19 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text } from "react-native";
+import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import NetInfo from "@react-native-community/netinfo";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Layer, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { useBannerPlace, type BannerOver } from "@/components/bannerPlace";
+import { Mark } from "@/components/parts/Note";
+import { Slab } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
-import { useOrientedWindow } from "@/lib/device/orientation";
-import { tableScale } from "@/components/cardFaceModel";
-import { mockupPx } from "@/components/table/noticeModel";
-import { OfflinePill } from "@/components/table/notices/hud";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { zoomed } from "@/lib/device/orientation";
+import { useTranslation } from "@/lib/i18n";
+import { useOwnedValue } from "@/lib/motion";
+import { Enamel, Font, FontSize, Layer, Motion, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 
-/** G2's `#n-offline`: 13.4 mockup px down, where the turn pill sits on the table. */
-const PILL_TOP = 13.4;
+/** On the narrowest phone at the largest letters. */
+const LINES_MAX = 3;
 
 export function useDeviceOffline(): boolean {
   const [isOffline, setIsOffline] = useState(false);
@@ -54,38 +57,40 @@ export function useConnectionClaim(claim: boolean) {
   }, [claim]);
 }
 
-/** `overTable`: drawn where no claiming screen can carry it, such as the settings sheet opened over one. */
-export function OfflineBanner({ overTable = false }: { overTable?: boolean }) {
+/** The slab every notice is, for as long as it holds. `overTable`: drawn where no claiming screen can carry it, such as the settings sheet opened over one. */
+export function OfflineBanner({ over, overTable = false }: { over: BannerOver; overTable?: boolean }) {
+  const { t } = useTranslation();
   const offline = useDeviceOffline();
   const underTable = useSyncExternalStore(watch, claimed, claimed);
-  const insets = useSafeAreaInsets();
-  const { width, height } = useOrientedWindow();
-  const scale = tableScale({ width, height });
+  const { left, top, width, zoom } = useBannerPlace(over);
+  const reduceMotion = usePrefersReducedMotion();
   const shown = offline && (overTable || !underTable);
-  // G2 drew the pill over a landscape menu only; standing, a menu's corner controls share its row, so it goes under them.
-  const top =
-    width > height ? insets.top + mockupPx(PILL_TOP, scale) : Math.max(insets.top, Spacing.roomy) + TOUCH_TARGET_MIN + Spacing.sm;
+  const seen = useOwnedValue(shown ? 1 : 0);
+  useEffect(() => {
+    seen.set(withTiming(shown ? 1 : 0, { duration: reduceMotion ? 0 : Motion.duration.shift }));
+  }, [reduceMotion, seen, shown]);
+  const drops = useAnimatedStyle(() => ({ opacity: seen.get(), transform: [{ translateY: (seen.get() - 1) * TOUCH_TARGET_MIN }] }));
   return (
-    <View
+    <Animated.View
       testID="offline-banner"
       pointerEvents="none"
-      style={[styles.band, { top }]}
+      style={[styles.band, { left, top, width }, drops]}
       accessibilityRole="alert"
       accessibilityLiveRegion={shown ? "assertive" : "none"}
       {...a11yHidden(!shown)}
     >
-      <OfflinePill scale={scale} shown={shown} />
-    </View>
+      <Slab testID="notice-offline" style={[styles.slab, zoomed(zoom)]}>
+        <Mark of="failed" />
+        <Text testID="offline-banner-text" numberOfLines={LINES_MAX} style={styles.words}>
+          {t("offlineBanner.text")}
+        </Text>
+      </Slab>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  band: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    zIndex: Layer.alert,
-    alignItems: "center",
-    paddingHorizontal: Spacing.md,
-  },
+  band: { position: "absolute", zIndex: Layer.alert, alignItems: "center" },
+  slab: { maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: Spacing.sm, minHeight: TOUCH_TARGET_MIN, paddingHorizontal: Spacing.cosy },
+  words: { flexShrink: 1, fontFamily: Font.name, fontSize: FontSize.sm, color: Enamel.slab.ink },
 });

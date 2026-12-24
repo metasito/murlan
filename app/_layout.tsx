@@ -49,6 +49,7 @@ export function RootLayoutNav() {
   const { notification, dismissNotification } = useBanner();
   const pathname = usePathname();
   const segments = useSegments();
+  const over = bannerOver(pathname, segments);
   const reduceMotion = usePrefersReducedMotion();
   const [opens] = useState(() => beginOpening(pathname));
 
@@ -101,9 +102,9 @@ export function RootLayoutNav() {
       <NotificationBanner
         notification={notification}
         onDismiss={dismissNotification}
-        over={bannerOver(pathname, segments)}
+        over={over}
       />
-      <OfflineBanner />
+      <OfflineBanner over={over} />
       <UpdateRequired />
       <BenchAutostart />
     </View>

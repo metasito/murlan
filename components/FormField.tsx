@@ -1,7 +1,7 @@
 import React, { isValidElement, ReactNode, useState } from "react";
 import { View, Text, StyleSheet, Platform } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { InlineError } from "@/components/InlineError";
+import { Note } from "@/components/parts/Note";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden } from "@/lib/a11y";
 import { useIsLandscape } from "@/lib/device/orientation";
@@ -89,20 +89,10 @@ function focusWithin(set: (focused: boolean) => void) {
   return { onFocus, onBlur: () => set(false) } as object;
 }
 
-/**
- * A sentence about what just happened, announced rather than landed on — so
- * it is a live region and never `accessible`, which would make it a leaf
- * with no label of its own to speak.
- */
-export function FormNotice({ tone, text }: { tone: "error" | "success"; text: string }) {
-  if (tone === "error") return <InlineError message={text} testID="form-error" />;
-  return (
-    <View style={styles.notice} accessibilityLiveRegion="polite">
-      <Ionicons name="checkmark-circle-outline" size={IconSize.s} color={Colors.success} {...a11yHidden()} />
-      <Text style={styles.noticeText}>{text}</Text>
-    </View>
-  );
-}
+/** A sentence about what just happened to the whole form. */
+export const FormNotice = ({ tone, text }: { tone: "error" | "success"; text: string }) => (
+  <Note of={tone === "error" ? "failed" : "done"} testID={tone === "error" ? "form-error" : undefined}>{text}</Note>
+);
 
 /**
  * The quiet way out of a form: a detour (forgot password, already have a
@@ -188,13 +178,4 @@ const styles = StyleSheet.create({
   glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },
   link: { alignSelf: "center", flexShrink: 1 },
   linkKey: { paddingHorizontal: Spacing.wide },
-  notice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    borderRadius: Radius.sm,
-    padding: Spacing.cosy,
-    backgroundColor: Colors.successMuted,
-  },
-  noticeText: { fontFamily: Font.text, fontSize: FontSize.sm, flex: 1, color: Colors.success },
 });

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import { Text, StyleSheet, Pressable } from "react-native";
 import { IconButton } from "@/components/IconButton";
-import { MENU_MAX_W } from "@/components/pageFrame";
+import { Mark } from "@/components/parts/Note";
+import { Slab } from "@/components/parts/Slab";
 import { useBannerPlace, type BannerOver } from "@/components/bannerPlace";
 import { zoomed } from "@/lib/device/orientation";
 import Animated, {
@@ -12,7 +13,7 @@ import Animated, {
   ReduceMotion,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { Colors, IconSize, Spacing, Radius, Type, Enamel, Surface, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Layer, Opacity, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { noticeDuration, type NotificationType, type NotificationData } from "@/context/NotificationContext";
@@ -28,14 +29,11 @@ interface Props {
   over: BannerOver;
 }
 
-const COLOR_MAP: Record<NotificationType, string> = {
-  friend_request: Colors.accentText,
-  friend_accepted: Colors.success,
-  game_invite: Colors.info,
-  game_info: Colors.textSecondary,
-  game_error: Colors.danger,
-  afk: Colors.accentText,
-  connection: Colors.success,
+const MARK: Partial<Record<NotificationType, "done" | "failed">> = {
+  done: "done",
+  friend_accepted: "done",
+  connection: "done",
+  game_error: "failed",
 };
 
 // Pinned by an app invariant (see CLAUDE.md / ExchangeAnnouncement neighbours):
@@ -55,10 +53,10 @@ export const SLIDE_DURATION = 320;
 const FLOOR_GRACE_MS = 1000;
 /** How far over its place it waits, unseen, past the height it hangs at: off the window whatever stands above it. */
 const AWAY = 160;
-/** Long enough that the longest notice (sq's away-summary body, over home's logo on a phone) wraps whole. */
-const MESSAGE_LINES_MAX = 6;
-/** Narrower than this it is all words. */
-const GLYPH_FROM = 300;
+/** Long enough that the longest notice (sq's away-summary body, on the smallest phone) wraps whole. */
+const LINES_MAX = 5;
+const WIDEST = 520;
+const LINE_H = 19;
 
 export default function NotificationBanner({ notification, onDismiss, over }: Props) {
   const { t } = useTranslation();
@@ -130,9 +128,6 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
     opacity: opacity.value,
   }));
 
-  // Always render — animation controls visibility, never unmount
-  const color = notification ? COLOR_MAP[notification.type] : Colors.accentText;
-
   const a11yLabel = notification
     ? `${notification.title}. ${notification.message}`
     : undefined;
@@ -147,7 +142,7 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
       // answers for the pointer alone.
       {...a11yVeiled(!notification)}
     >
-      <View style={[styles.banner, pressed && styles.bannerPressed, zoomed(zoom)]}>
+      <Slab style={[styles.banner, pressed && styles.bannerPressed, zoomed(zoom)]}>
         {/* The body's copy is a button's face and is hidden as one, so the
             region would have nothing left to announce. */}
         <A11yStatus label={a11yLabel ?? ""} veiled={!notification} role="alert" />
@@ -161,21 +156,24 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
           {...dismissHint.props}
         >
           {dismissHint.node}
-          {width / zoom >= GLYPH_FROM && <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.l} color={color} {...a11yHidden()} />}
-          <View style={styles.textGroup} {...a11yHidden()}>
-            <Text style={styles.title} numberOfLines={2}>{notification?.title ?? ""}</Text>
-            <Text style={styles.message} numberOfLines={MESSAGE_LINES_MAX}>{notification?.message ?? ""}</Text>
-          </View>
+          <Mark of={MARK[notification?.type ?? "game_info"] ?? "news"}>
+            <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.s} color={Enamel.slab.ink} {...a11yHidden()} />
+          </Mark>
+          <Text style={styles.words} numberOfLines={LINES_MAX} {...a11yHidden()}>
+            <Text style={styles.title}>{notification?.title ?? ""}</Text>
+            {"  "}
+            <Text>{notification?.message ?? ""}</Text>
+          </Text>
         </Pressable>
         <IconButton
           name="close-outline"
           label={t("notificationBanner.closeA11yLabel")}
           onPress={handlePress}
           size="m"
-          color={Colors.textMuted}
+          color={Enamel.slab.ink}
           style={styles.closeBtn}
         />
-      </View>
+      </Slab>
     </Animated.View>
   );
 }
@@ -185,42 +183,26 @@ const styles = StyleSheet.create({
     position: "absolute",
     zIndex: Layer.banner,
   },
+  /** As wide as what it says, in the middle of the place it has. */
   banner: {
-    width: "100%",
-    maxWidth: MENU_MAX_W,
+    maxWidth: "100%",
     alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    ...Surface.key,
-    borderRadius: Radius.lg,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.wide,
-    gap: Spacing.cosy,
+    paddingLeft: Spacing.cosy,
+    gap: Spacing.xs,
   },
   body: {
-    flex: 1,
+    flexShrink: 1,
+    maxWidth: WIDEST,
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.cosy,
+    gap: Spacing.sm,
     minHeight: TOUCH_TARGET_MIN,
+    paddingVertical: Spacing.xs,
   },
-  bannerPressed: { backgroundColor: Enamel.track.foot },
-  textGroup: {
-    flex: 1,
-    gap: Spacing.xxs,
-  },
-  title: {
-    ...Type.subheading,
-    color: Colors.text,
-  },
-  message: {
-    ...Type.caption,
-    lineHeight: 16,
-  },
-  closeBtn: {
-    marginVertical: -Spacing.sm,
-    marginRight: -Spacing.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  bannerPressed: { opacity: Opacity.pressed },
+  words: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, lineHeight: LINE_H, color: Enamel.slab.ink },
+  title: { fontFamily: Font.name },
+  closeBtn: { alignItems: "center", justifyContent: "center" },
 });

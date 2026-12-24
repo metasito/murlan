@@ -15,6 +15,8 @@ let saved: (readonly [string, boolean, unknown])[];
 let listeners: ((e: Event) => void)[];
 let forward: jest.Mock;
 let guard: Guard;
+let routerGo: (delta: number) => void;
+const go = jest.fn();
 
 function pop(): { stopped: boolean; reachedLater: boolean } {
   let stopped = false;
@@ -39,9 +41,11 @@ beforeAll(() => {
   web.addEventListener = (type: string, fn: (e: Event) => void) => {
     if (type === 'popstate') listeners.push(fn);
   };
+  web.history = { go };
   const os = jest.replaceProperty(Platform, 'OS', 'web');
   guard = require('@/lib/browserBack') as Guard;
   os.restore();
+  routerGo = (web.history as { go: (delta: number) => void }).go;
   listeners.push(jest.fn());
 });
 
@@ -100,6 +104,19 @@ describe("the browser's back under the guard", () => {
     pop();
     pop();
     expect([below, over].map((f) => f.mock.calls.length)).toEqual([1, 1]);
+    await under.unmount();
+  });
+
+  it("lets the router's own step back through to the page below, once", async () => {
+    const onBack = jest.fn();
+    const under = await render(<Screen active onBack={onBack} />);
+    routerGo(-1);
+    expect(go).toHaveBeenCalledWith(-1);
+    expect(pop()).toEqual({ stopped: false, reachedLater: true });
+    expect(onBack).not.toHaveBeenCalled();
+    pop();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    pop();
     await under.unmount();
   });
 });

@@ -13,6 +13,7 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, Font, IconSize, Spacing, Radius, FontSize, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
 import { TerminalNotice } from "@/components/TerminalNotice";
+import { WindowZoom } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
 import { AppModal } from "./AppModal";
@@ -81,7 +82,9 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
         </Pressable>
       ) : null}
 
+      <WindowZoom page>
       <TerminalNotice
+        mood="sour"
         title={t("errorFallback.title")}
         body={t("errorFallback.message")}
         primary={{
@@ -101,6 +104,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
           hint: t("errorFallback.continueA11yHint"),
         }}
       />
+      </WindowZoom>
 
       {__DEV__ ? (
         <AppModal
