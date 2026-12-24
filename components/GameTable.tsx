@@ -776,8 +776,8 @@ export function GameTable({
   // The match may end with the round under way once somebody has gone out.
   const nearlyOver = matchActions !== undefined && gameState.finishingOrder.length > 0;
   useEffect(() => {
-    if (nearlyOver) warmMatchBoard(mode, { width: W, height: H });
-  }, [nearlyOver, mode, W, H]);
+    if (nearlyOver) warmMatchBoard(mode, locale, { width: W, height: H });
+  }, [nearlyOver, mode, locale, W, H]);
   const effects = useRef<ParticleEmitter>(null);
   const wonMatch = matchOnTable && matchOutcome === "won";
   const rainPieces = () => {

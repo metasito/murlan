@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MatchEnding } from "../../lib/tokens.ts";
 import { ROUND_IDLE, roundRowCount, roundRowTotal } from "../../lib/timeline/roundEnding.ts";
-import { MATCH_STEPS, matchActions, matchEndingOnsets, matchFrame, matchRoom, matchRow, matchTitle } from "../../lib/timeline/matchEnding.ts";
+import { MATCH_STEPS, matchActions, matchCheer, matchEndingOnsets, matchFrame, matchRoom, matchRow, matchStamp, matchTitle } from "../../lib/timeline/matchEnding.ts";
 
 const SEATS = [0, 1, 2, 3];
 /** The last play is read for this long before anything covers it, and the keys take a press by this. */
@@ -40,6 +40,13 @@ test("the points count in one player after another, and each stands at its total
   const during = SEATS.map((order) => roundRowCount(MatchEnding.gain + 200, order, MATCH_STEPS));
   assert.ok(during.every((k, i) => i === 0 || k < during[i - 1]));
   for (const order of SEATS) assert.equal(roundRowTotal(settled, { before: 9, total: 12, order }, MATCH_STEPS), 12);
+});
+
+test("the winner hops once, after the frame has landed and the words are down, and stands again when the board settles", () => {
+  const { landed, settled } = matchEndingOnsets(4);
+  assert.ok(matchStamp(landed) <= 0 && matchStamp(MatchEnding.cheer) > 120);
+  assert.equal(matchCheer(MatchEnding.cheer), 0);
+  assert.equal(matchCheer(settled), 1);
 });
 
 test("with no ending running there is no room, no frame, no word and nothing to press", () => {
