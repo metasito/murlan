@@ -4,6 +4,8 @@ import { belowCapsTable, botMove, pairsTable } from "./helpers/seededTables";
 import { legalGioca } from "./helpers/bot.ts";
 import { HAND_CARD_BOXES } from "./helpers/selectors.ts";
 
+/** A hand card's stock runs on under the screen's edge, so its box is held to by its head: the flying card has no such foot. */
+const head = (b: { x: number; y: number; width: number }) => ({ x: b.x + b.width / 2, y: b.y });
 const centre = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 
 test("a thrown card's first frame is where the viewer last saw it", async ({ page, baseURL }) => {
@@ -14,13 +16,13 @@ test("a thrown card's first frame is where the viewer last saw it", async ({ pag
   await hand.nth(0).click({ force: true, position: { x: 16, y: 30 } });
   await hand.nth(1).click({ force: true, position: { x: 16, y: 30 } });
   await step(page);
-  const before = [centre((await hand.nth(0).boundingBox())!), centre((await hand.nth(1).boundingBox())!)];
+  const before = [head((await hand.nth(0).boundingBox())!), head((await hand.nth(1).boundingBox())!)];
   await legalGioca(page).click({ force: true });
   await step(page);
   const flying = page.locator('[data-testid="flying-card"]');
   await expect(flying).toHaveCount(2);
   for (let i = 0; i < 2; i++) {
-    const at = centre((await flying.nth(i).boundingBox())!);
+    const at = head((await flying.nth(i).boundingBox())!);
     expect(Math.hypot(at.x - before[i].x, at.y - before[i].y), `card ${i} starts in its own hand slot`).toBeLessThanOrEqual(2);
   }
 });
