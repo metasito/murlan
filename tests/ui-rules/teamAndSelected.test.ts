@@ -17,7 +17,7 @@ const sources = ["app", "components"].flatMap((dir) =>
 );
 
 test("team A is gold and team B is pewter, never the text colour or the notice blue", () => {
-  assert.equal(TeamColor.A, Colors.gold);
+  assert.equal(TeamColor.A, Colors.mark);
   assert.equal(TeamColor.B, Pewter);
   assert.notEqual(TeamColor.B, Colors.text);
   assert.notEqual(TeamColor.B, Colors.info);

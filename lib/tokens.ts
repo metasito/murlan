@@ -34,22 +34,30 @@ export function over(base: string, top: string, alpha: number): string {
 
 const GOLD = '#C9A84C';
 const PEWTER = '#BFC3C8';
-const SURFACE = '#0E2920';
+const BRIGHT = '#FFD21E';
+const BRIGHT_LIT = '#FFE27A';
+const BRIGHT_SIDE = '#B98600';
+const ON_BRIGHT = '#0C0C10';
+const IVORY = '#F6F2EC';
+const INK = '#12131B';
+const SURFACE = '#1D1F2C';
 const SUCCESS = '#4CAF50';
-const DANGER = '#C62828';
-/** The gold scale's chip step, which the selected state lays over an opaque surface. */
+// White words clear body contrast on this; on the menu's own red (`Menu.mark`) they do not.
+const DANGER = '#D9281F';
+/** What the selected state lays over an opaque surface, and the gold scale's chip step. */
 const GOLD_MUTED_ALPHA = 0.15;
+const light = (alpha: number) => withAlpha('#FFFFFF', alpha);
 
 // The gold, felt and copper names are the table's alone: every other call site takes a role from `Colors`.
 const Palette = {
-  bg:           '#031008',
+  bg:           '#0B1030',
   // `bg` at zero alpha, for the clear end of a fade over it. Spelt out rather
   // than 'transparent': a gradient blends its stops non-premultiplied, so a
   // stop of another hue reads as grey at half strength (see `clear`, below).
-  bgClear:      'rgba(3,16,8,0)',
-  bgCard:       '#0A1F18',
+  bgClear:      'rgba(11,16,48,0)',
+  bgCard:       INK,
   bgSurface:    SURFACE,
-  bgElevated:   '#142E24',
+  bgElevated:   '#2A2D3D',
 
   felt:         '#0B3B25',
   feltDark:     '#082B1A',
@@ -74,10 +82,10 @@ const Palette = {
 
   // WCAG ratios are enforced by tests/ui-rules/contrast.test.ts against bg, bgCard and felt.
   white:        '#FFFFFF',
-  text:         '#F0EAD6',
+  text:         IVORY,
   textPrimary:  '#FFFFFF',
-  textSecondary:'rgba(240,234,214,0.75)',
-  textMuted:    'rgba(240,234,214,0.58)',
+  textSecondary: withAlpha(IVORY, 0.78),
+  textMuted:    withAlpha(IVORY, 0.62),
 
   // The one green: online, success, verified.
   success:      SUCCESS,
@@ -86,7 +94,7 @@ const Palette = {
   info:         '#6b8ef5',
   // Alarm: error state and destructive action. Pick by role, not by eye.
   danger:       DANGER,                       // fills, borders, icons, text at the large-text bar; white on it reads as body text
-  dangerDim:    '#E8857E',                    // the same alarm below that bar
+  dangerDim:    '#FF9089',                    // the same alarm below that bar
   dangerScrim:  withAlpha(DANGER, 0.92),      // the lobby's error banner
   redMuted:     withAlpha(DANGER, 0.15),      // the error box's wash, bordered by dangerDim
   // The lantern mockup's #turn.ok and #turn.bad: the turn pill carrying the connection, and `offline*`
@@ -128,8 +136,8 @@ const Palette = {
   // What a shadow is cast in. `Shadow.*` (lib/theme.ts) is the same colour
   // pre-applied; this is for the shadows whose radius scales with the card.
   shadow:       '#000000',
-  border:       'rgba(240,234,214,0.1)',
-  borderStrong: 'rgba(240,234,214,0.2)',
+  border:       light(0.12),
+  borderStrong: light(0.22),
   // The chips over the felt. The prototype gets away with rgba(3,14,9,.55)
   // because it also carries `backdrop-filter: blur(6px)`, which React Native
   // has no equivalent for on any platform — without the blur behind it the
@@ -139,7 +147,7 @@ const Palette = {
   chipFill:     'rgba(3,14,9,0.72)',
   scorePillTop: 'rgba(18,36,26,0.95)',
   scorePillFoot:'rgba(3,14,9,0.93)',
-  track:        'rgba(240,234,214,0.08)', // an empty progress line
+  track:        light(0.12), // an empty progress line
   badgeInk:     '#241A06',                // text on a gold badge
   // A seat is a chip on the cloth, and its own dark disc rather than a patch of
   // the felt behind it — a seat that took the felt's colour disappeared into it
@@ -149,8 +157,8 @@ const Palette = {
   // The count badge on the disc's foot: darker than any felt, so the digit
   // reads the same wherever the lamp is.
   seatBadge:    '#03110A',
-  overlay:      'rgba(6,20,16,0.85)',
-  overlayStrong:'rgba(3,16,8,0.90)',
+  overlay:      'rgba(4,6,20,0.82)',
+  overlayStrong:'rgba(4,6,20,0.9)',
 
   // Bomb and royal-straight emphasis. Deliberately outside the danger family:
   // these mark a dramatic play, not an error.
@@ -162,75 +170,75 @@ const Palette = {
   podiumBronze: '#CD7F32',
 };
 
-const PANEL_LIT = '#0F4A30';
+const PANEL_LIT = '#1C1E2B';
 
 export const Colors = {
   ...Palette,
 
   // The screen's main action, and what is drawn on it.
-  action:       Palette.gold,
-  actionLit:    Palette.goldLight,
-  actionSide:   Palette.goldDark,
-  actionDeep:   Palette.goldDim,
-  actionInk:    Palette.bg,
-  iconInk:      Palette.bgCard, // two icons drawn a shade off the ink beside them, on the action and on a mark
+  action:       BRIGHT,
+  actionLit:    '#FFF0AE',
+  actionSide:   BRIGHT_SIDE,
+  actionDeep:   '#A37700',
+  actionInk:    ON_BRIGHT,
+  iconInk:      INK, // two icons drawn a shade off the ink beside them, on the action and on a mark
 
   // What is chosen or switched on.
-  chosen:       Palette.gold,
-  chosenInk:    Palette.gold,
-  chosenInkBright: Palette.goldLight,
-  chosenInkFaint: Palette.goldBorder,
+  chosen:       BRIGHT,
+  chosenInk:    BRIGHT,
+  chosenInkBright: BRIGHT_LIT,
+  chosenInkFaint: withAlpha(BRIGHT, 0.35),
   chosenKnob:   Palette.white,
-  knob:         Palette.goldLit,   // a slider's
-  scrubKnob:    Palette.goldLight, // the replay's
+  knob:         IVORY,      // a slider's
+  scrubKnob:    BRIGHT_LIT, // the replay's
 
   // Anything else that is pressed. A secondary button is only an outline.
   control:      SURFACE,
-  controlWash:  Palette.goldGhost,
-  controlTint:  Palette.goldMuted,
+  controlWash:  light(0.05),
+  controlTint:  light(0.12),
   controlTrack: Palette.bgElevated,
-  controlInk:   Palette.gold,
-  controlOutline: Palette.gold,
-  controlOutlinePressed: Palette.goldLight,
-  controlEdge:  Palette.goldBorder,
-  controlEdgeSoft: Palette.goldSoft,
-  controlEdgePressed: Palette.goldStrong,
-  focusRing:    Palette.gold,
+  controlInk:   IVORY,
+  controlOutline: light(0.5),
+  controlOutlinePressed: Palette.white,
+  controlEdge:  light(0.18),
+  controlEdgeSoft: light(0.12),
+  controlEdgePressed: light(0.4),
+  focusRing:    BRIGHT,
 
   // Words, numbers and glyphs on a screen or a panel, never on a control or a chosen fill.
-  accentText:   Palette.gold,
-  accentTextBright: Palette.goldLight,
-  headingText:  Palette.gold,
+  accentText:   BRIGHT,
+  accentTextBright: BRIGHT_LIT,
+  headingText:  IVORY,
   loss:         Palette.copper,
 
   // A solid spot that is neither an action nor a choice: a count, a win, progress.
-  mark:         Palette.gold,
-  markInk:      Palette.bg,
+  mark:         BRIGHT,
+  markInk:      ON_BRIGHT,
 
-  fill:         Palette.goldGhost,
-  fillStrong:   Palette.goldMuted,
-  edgeFaint:    Palette.goldMuted,
-  edgeSoft:     Palette.goldSoft,
-  edge:         Palette.goldBorder,
-  edgeStrong:   Palette.goldStrong,
+  fill:         light(0.05),
+  fillStrong:   light(0.1),
+  edgeFaint:    light(0.08),
+  edgeSoft:     light(0.13),
+  edge:         light(0.18),
+  edgeStrong:   light(0.35),
 
   dangerInk:    Palette.white,
   dangerFill:   Palette.redMuted,
 
   panelLit:     PANEL_LIT,
-  panel:        Palette.felt,
-  panelFoot:    Palette.feltDark,
-  backdropFoot: Palette.feltDark,
-  backdropFootClear: withAlpha(Palette.feltDark, 0),
+  panel:        INK,
+  panelFoot:    '#0D0E15',
+  backdropFoot: '#070B24',
+  backdropFootClear: withAlpha('#070B24', 0),
 
-  avatar:       Palette.felt,
-  avatarInk:    Palette.gold,
+  avatar:       '#22318F',
+  avatarInk:    IVORY,
 
   // A card back where no art is drawn: under the art while it loads, and the home screen's cards.
   cardBackLit:  PANEL_LIT,
-  cardBack:     Palette.felt,
-  cardBackInk:  Palette.gold,
-  cardBackEdge: Palette.goldDark,
+  cardBack:     INK,
+  cardBackInk:  BRIGHT,
+  cardBackEdge: BRIGHT_SIDE,
 };
 
 export const Pewter = PEWTER;
@@ -243,7 +251,7 @@ export const PodiumMetal = {
 } as const;
 
 /** A team's colour, the same on every screen. */
-export const TeamColor = { A: Colors.gold, B: Pewter } as const;
+export const TeamColor = { A: Colors.mark, B: Pewter } as const;
 export type Team = keyof typeof TeamColor;
 /** A team ring's stroke, in the unit of whatever draws it. */
 export const TEAM_RING = 1.5;
@@ -477,7 +485,7 @@ export const Gradient = {
   menuButtonPressed: [Colors.action, Colors.actionSide, Colors.actionDeep],
   playButton: [Colors.goldLit, Colors.gold, Colors.goldDark],
   menuCard: [Colors.panelLit, Colors.panel, Colors.panelFoot],
-  portraitCover: [Colors.feltDark, Colors.bg],
+  portraitCover: ['#1A2A86', Colors.bg],
   garnet: [Garnet.lip, Garnet.face, Garnet.deep, Garnet.base],
 } as const;
 
@@ -573,14 +581,14 @@ export const pressDim =
 
 /** The home menu's and the opening's own colours. */
 export const Menu = {
-  night:      '#070B24',
+  night:      Colors.backdropFoot,
   words:      '#FFFFFF',
   line:       'rgba(255,255,255,0.88)',
   shade:      '#040308',
-  action:     '#FFD21E',
-  actionLit:  '#FFF0AE',
-  actionSide: '#B98600',
-  actionInk:  '#0C0C10',
+  action:     Colors.action,
+  actionLit:  Colors.actionLit,
+  actionSide: Colors.actionSide,
+  actionInk:  Colors.actionInk,
   outline:    'rgba(255,255,255,0.55)',
   outlineSoft:'rgba(255,255,255,0.1)',
   mark:       '#EE2A1F',
