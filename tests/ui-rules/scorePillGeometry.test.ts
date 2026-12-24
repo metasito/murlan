@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PILL_BORDER, PILL_FACE, PILL_HEADER, PILL_ROW, REST_W, pillAround, pillFit, pricedWords, scorePillBox, scorePillFades, scorePillHitBox, scorePillRow } from "../../components/table/scorePillModel.ts";
+import { PILL_BORDER, PILL_FACE, PILL_HEADER, PILL_ROW, PILL_ROW_SET, REST_W, pillAround, pillFit, pricedWords, rowNameRoom, scorePillBox, scorePillFades, scorePillHitBox, scorePillRow } from "../../components/table/scorePillModel.ts";
+import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
 import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
 import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
 
@@ -81,6 +82,21 @@ test("the open panel is as tall as its rows: two teams take half the standings o
     const last = PILL_ROW.y + (rows - 1) * PILL_ROW.step + PILL_ROW.h;
     assert.ok(h > last && h < last + PILL_ROW.x + 2, `${rows} rows end at ${last} in ${h}`);
   }
+});
+
+test("the most a round pays, and three digits of points, stand whole in their columns", () => {
+  const width = (words: string) => faceWordsWidth("bold", { size: PILL_ROW_SET.points, tracking: 0, upper: false, tabular: true }, "en", words, "linear");
+  assert.ok(width("+5") <= PILL_ROW_SET.gain, `+5: ${width("+5")}`);
+  assert.ok(width("101") <= PILL_ROW_SET.total + PILL_ROW_SET.between, `101: ${width("101")}`);
+});
+
+test("a team's name stands whole beside its two players, in every language", () => {
+  for (const locale of SUPPORTED_LOCALES)
+    for (const team of ["A", "B"]) {
+      const name = translate(locale, "lobby.team", { team });
+      const width = faceWordsWidth("bold", { size: PILL_ROW_SET.text, tracking: 0, upper: false }, locale, name);
+      assert.ok(width <= rowNameRoom(2), `${name}: ${width} in ${rowNameRoom(2)}`);
+    }
 });
 
 test("the panel keeps the pill's top at every stage of the opening, and stands at its own right edge from the first frame past it", () => {

@@ -12,7 +12,7 @@ import {
   type Pixels,
 } from "../../lib/diagnostics/lampLegibility.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
-import { designScale } from "../../components/table/lampRig.ts";
+import { designScale } from "../../components/table/designScale.ts";
 import { ANNULUS_OUTER, feltOnly, legibilityRing } from "../../components/table/legibilityRing.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";

@@ -24,6 +24,14 @@ const OPEN_FOOT = 5;
 const OPEN_RADIUS = 12;
 
 export const PILL_ROW = { x: 5, y: 23, step: 26, w: 170, h: 25 };
+/** What stands in a row, in the panel's points; a partner's figure stands `tuck` behind the first. */
+export const PILL_ROW_SET = { padL: 7, padR: 8, between: 5, place: 9, figure: 17, tuck: 9, gain: 18, total: 20, small: 12, text: 13, points: 14 };
+
+/** The room a row leaves the name of one player, or of a team of `figures`. */
+export function rowNameRoom(figures: number): number {
+  const { padL, padR, between, place, figure, tuck, gain, total } = PILL_ROW_SET;
+  return PILL_ROW.w - padL - padR - 4 * between - place - gain - total - figure - (figures - 1) * (figure - tuck);
+}
 /** The header over the rows: from their left edge inward, and as far in from their right. */
 export const PILL_HEADER = { x: 12, y: 6, w: OPEN_W - 24, between: 6, chevW: 7 };
 export const PILL_BORDER = 1;

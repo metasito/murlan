@@ -20,10 +20,10 @@ import { SettingsProvider } from '@/context/SettingsContext';
 import { TurnChip } from '@/components/table/notices/hud';
 import type { ConnectionNote } from '@/components/table/connectionNote';
 import { CLOCK_RUNNING_OUT_SECONDS, urgentThresholdSeconds } from '@/components/turnTimerUi';
-import { Colors, NoticePalette } from '@/lib/theme';
+import { Colors, Motion, NoticePalette } from '@/lib/theme';
 import { RetryKey } from '@/components/table/actions';
 import { buildCombination, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
-import { setConnectivity, setStoredMotion } from './harness/env';
+import { setConnectivity, setMotion, setStoredMotion } from './harness/env';
 import { renderApp } from './harness/renderApp';
 import { wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
@@ -172,6 +172,19 @@ describe('the turn pill', () => {
       await r.unmount();
     });
   }
+
+  it.each<[ConnectionNote['state'], 'off' | 'on', boolean]>([
+    ['reconnecting', 'off', true],
+    ['reconnecting', 'on', false],
+    ['lost', 'off', false],
+  ])('blinks its dot only while it is trying again: %s, reduced motion %s', async (state, motion, blinks) => {
+    await setMotion(motion);
+    const r = await render(connected(state));
+    await act(async () => void jest.advanceTimersByTime(Motion.mark.blink / 2));
+    const dot = getAnimatedStyle(screen.getByTestId('turn-chip-dot', { includeHiddenElements: true })) as { opacity: number };
+    expect(dot.opacity < 0.5).toBe(blinks);
+    await r.unmount();
+  });
 
   it('keeps a muted count while the link is down, and none for a seat that is not on the clock', async () => {
     const hidden = { includeHiddenElements: true };

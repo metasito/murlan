@@ -3,11 +3,11 @@ import { mulberry32 } from "@/lib/game/simulate";
 import { registerBenchScenario, type BenchContext } from "../bench";
 import { isBenchHost } from "../benchLaunch";
 import { botTable, driveBots } from "../benchTable";
-import { diag, FeltDraws } from "../index";
+import { diag } from "../index";
 
-/** Past the lamp's glide to the seat, its breath up from the deal and the felt's cross to its ends. */
+/** Past the deal and the turn's light reaching its seat. */
 const SETTLE_MS = 4000;
-/** A window at rest, about two thirds of the sway's 7.5 s period: long enough for a live sway to cross the felt's redraw step many times. */
+/** A window at rest. */
 const WINDOW_MS = 5000;
 /** The runner acknowledges each screenshot here once taken (`.github/scripts/bench-shots.sh`). */
 const ACK_PORT = 5098;
@@ -15,20 +15,10 @@ const ACK_PORT = 5098;
 const ACK_MS = 60000;
 const ACK_POLL_MS = 500;
 const SHOTS = 2;
-/** A window of bots playing, a card thrown every `PLAY_STEP_MS`: what the felt costs while cards fly over it. */
+/** A window of bots playing, a card thrown every `PLAY_STEP_MS`: what the table costs while cards fly over it. */
 const PLAY_MS = 10000;
 const PLAY_STEP_MS = 900;
 const SEED = 2093;
-
-function drawsSince(): () => { felt: number; frames: number; rested: number } {
-  const counts = FeltDraws!;
-  const from = { felt: counts.felt.get(), frames: counts.frames.get(), rested: counts.rested.get() };
-  return () => ({
-    felt: counts.felt.get() - from.felt,
-    frames: counts.frames.get() - from.frames,
-    rested: counts.rested.get() - from.rested,
-  });
-}
 
 /** Every deal and bot choice from one stream, so two builds' runs show the same games. */
 function seedRandomness(seed: number): () => void {
@@ -64,7 +54,6 @@ async function acknowledged(ctx: BenchContext, id: string): Promise<boolean> {
 }
 
 registerBenchScenario("restCaptures", async (ctx) => {
-  if (!FeltDraws) return;
   const unseed = seedRandomness(SEED);
   try {
     await captures(ctx);
@@ -77,10 +66,9 @@ async function captures(ctx: BenchContext): Promise<void> {
   for (const state of CAPTURE_STATES) {
     await ctx.showTable(captureGameState(state));
     await ctx.sleep(SETTLE_MS);
-    const draws = drawsSince();
     const t0 = performance.now();
     await ctx.sleep(WINDOW_MS);
-    diag({ k: "atRest", t: performance.now(), id: state.id, ms: performance.now() - t0, ...draws() });
+    diag({ k: "atRest", t: performance.now(), id: state.id, ms: performance.now() - t0 });
     for (let i = 0; i < SHOTS; i++) {
       const id = `${state.id}-${i}`;
       diag({ k: "shot", t: performance.now(), id });
@@ -90,13 +78,12 @@ async function captures(ctx: BenchContext): Promise<void> {
   const table = botTable();
   await ctx.showTable(table);
   await ctx.sleep(SETTLE_MS);
-  const draws = drawsSince();
   const t0 = performance.now();
   let plays = 0;
   const count = (s: { lastPlayedCombination?: unknown; passCount: number }) => {
     if (s.lastPlayedCombination && s.passCount === 0) plays++;
   };
   await driveBots(ctx, table, PLAY_STEP_MS, count, () => performance.now() - t0 >= PLAY_MS);
-  diag({ k: "inPlay", t: performance.now(), ms: performance.now() - t0, plays, ...draws() });
+  diag({ k: "inPlay", t: performance.now(), ms: performance.now() - t0, plays });
   await ctx.showTable(null);
 }

@@ -265,7 +265,7 @@ const TEAM_RING_WIDTH = 3;
 const GLOW = { blur: 20, spread: 5, light: withAlpha(TableLook.lamp, 0.5) };
 const RISE = 3;
 /** How far past the medal's side the last seconds stand. */
-const SECONDS_OUT = 14;
+const SECONDS_OUT = { top: 22, side: 14 };
 
 function SeatRing({
   name,
@@ -353,9 +353,9 @@ function SeatRing({
   return (
     <View ref={probe} testID="seat-ring" {...({ dataSet: { seatLit: String(lit) } } as ViewProps)} style={{ width: size, height: size }}>
       <Animated.View testID="seat-ring-ping" pointerEvents="none" style={[seatStyles.goldRing, ringAt, pingStyle]} />
-      <Animated.View testID="seat-figure" style={[StyleSheet.absoluteFill, passed && seatStyles.seatOut, risen]}>
+      <Animated.View testID="seat-figure" style={[StyleSheet.absoluteFill, risen]}>
         {lit && <View testID="seat-glow" pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: size / 2, boxShadow: `0px 0px ${GLOW.blur * u}px ${GLOW.spread * u}px ${GLOW.light}` }]} />}
-        <Figure name={name} look={look} size={size} stature={SEAT_STATURE[side]} unit={u} testID="seat-disc">
+        <Figure name={name} look={look} size={size} stature={SEAT_STATURE[side]} unit={u} out={passed} testID="seat-disc">
           {team && (
             <View
               testID="seat-team-ring"
@@ -400,7 +400,7 @@ function SeatSeconds({ clock, scale, side }: { clock: SeatCountdown; scale: numb
   const urgent = urgentThresholdSeconds(clock.seconds);
   const left = useSecondsLeft(clock, clock.counting, urgent + 1);
   if (left <= 0 || left > urgent) return null;
-  const out = -SECONDS_OUT * scale;
+  const out = -SECONDS_OUT[side === "top" ? "top" : "side"] * scale;
   return (
     <View pointerEvents="none" {...a11yHidden()} style={[seatStyles.seconds, side === "right" ? { right: out } : { left: out }]}>
       <ClockBead seconds={left} scale={scale} testID="seat-seconds" />
@@ -587,8 +587,6 @@ export const OpponentSeat = memo(function OpponentSeat({
 
 /** How far a seat recedes while its player is reconnecting. */
 const SEAT_DIM_OPACITY = 0.62;
-/** …and its figure while it is out of the trick: without colour, and dark. */
-const SEAT_OUT = { filter: "grayscale(0.75) brightness(0.62)" } as const;
 const COUNT_FS = 14;
 const LAST_FS = 16;
 const LAST_EDGE = 1.5;
@@ -600,7 +598,6 @@ const seatStyles = StyleSheet.create({
   // Not far enough to cost the card count its legibility — that is the most
   // important thing on the seat.
   seatDim: { opacity: SEAT_DIM_OPACITY },
-  seatOut: SEAT_OUT,
   hushed: { opacity: 0 },
   words: { position: "absolute", flexDirection: "row", alignItems: "center" },
   name: { color: TableLook.ivory, flexShrink: 1 },

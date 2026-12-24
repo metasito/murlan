@@ -12,6 +12,7 @@
 // on a real table.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { makeMutable } from 'react-native-reanimated';
@@ -187,6 +188,18 @@ describe("a seat's turn clock", () => {
     await view.rerender(ui('up'));
     await advance(1000);
     expect(count()).toBe(24);
+    await view.unmount();
+  });
+
+  it("counts the viewer's last seconds in front of their key, large enough to read", async () => {
+    const all = { includeHiddenElements: true };
+    const view = await render(table(state({ currentTurnIndex: 0, lastPlayedCombination: single(KING), lastPlayedBy: 3 }), OFFLINE_TIMER));
+    await act(async () => void jest.advanceTimersByTime((OFFLINE_TIMER.seconds - 2) * 1000));
+    const count = screen.getByTestId('key-clock-count', all);
+    expect(count).toHaveTextContent('2');
+    expect(StyleSheet.flatten(count.props.style).fontSize).toBeGreaterThanOrEqual(13);
+    const drawn = screen.getByTestId('btn-gioca-box', all).queryAll((n) => ['btn-gioca', 'key-clock'].includes(n.props.testID as string));
+    expect(drawn.map((n) => n.props.testID)).toEqual(['btn-gioca', 'key-clock']);
     await view.unmount();
   });
 

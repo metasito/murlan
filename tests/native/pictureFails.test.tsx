@@ -1,0 +1,52 @@
+// tests/native/pictureFails.test.tsx — a picture that does not come is asked for again, and what it said is said without it.
+import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+import React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { makeMutable } from 'react-native-reanimated';
+import { Figure } from '@/components/parts/Figure';
+import { BombWord } from '@/components/table/bombWord';
+import { NO_LANDING } from '@/components/table/useFlightClock';
+import { getAnimatedStyle } from './harness/animatedStyle';
+import { fireLanding } from './helpers/landing';
+
+const all = { includeHiddenElements: true };
+const fail = (id: string) => act(async () => void fireEvent(screen.getByTestId(id, all), 'error'));
+const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+
+beforeEach(() => void jest.useFakeTimers());
+afterEach(() => void jest.useRealTimers());
+
+it("a player's initial stands on their medal until the figure is there", async () => {
+  await render(<Figure name="besnik" size={64} />);
+  expect(screen.queryByTestId('figure-initial', all)).toBeNull();
+  const first = screen.getByTestId('figure-bust', all);
+  await fail('figure-bust');
+  expect(screen.getByTestId('figure-initial', all)).toHaveTextContent('B');
+  await pass(1500);
+  const again = screen.getByTestId('figure-bust', all);
+  expect(again).not.toBe(first);
+  await act(async () => void fireEvent(again, 'load'));
+  expect(screen.queryByTestId('figure-initial', all)).toBeNull();
+});
+
+it('a picture that never comes is asked for three times and no more', async () => {
+  await render(<Figure name="besnik" size={64} />);
+  const seen = new Set<unknown>();
+  for (let i = 0; i < 5; i++) {
+    seen.add(screen.getByTestId('figure-bust', all));
+    await fail('figure-bust');
+    await pass(60_000);
+  }
+  expect(seen.size).toBe(3);
+  expect(screen.getByTestId('figure-initial', all)).toHaveTextContent('B');
+});
+
+it('a bomb is named in plain letters without its moulded word', async () => {
+  const landing = makeMutable(NO_LANDING);
+  await render(<BombWord at={{ centreX: 400, y: 200, h: 39 }} landing={landing} />);
+  await fail('bomb-word');
+  await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb', key: 'b' }));
+  await pass(320);
+  expect(screen.getByText('Bomb', all)).toBeTruthy();
+  expect(getAnimatedStyle(screen.getByTestId('bomb-word-plain', all)).opacity).toBe(1);
+});

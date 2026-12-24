@@ -1,10 +1,12 @@
 import React, { type ReactNode } from "react";
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { figureOf, type Figure as FigureOf, type Hat } from "@/components/parts/figureModel";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, IconSize, Menu, TableLook } from "@/lib/theme";
+import { nameInitial } from "@/lib/game/initials";
+import { usePicture } from "@/lib/pictures";
+import { Colors, Font, IconSize, Menu, TableLook } from "@/lib/theme";
 
 const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
   bot: {
@@ -25,9 +27,11 @@ const BUST_IN_MEDALS = { w: 100 / 64, h: 116 / 64, x: 50 / 64, y: 80 / 64 };
 const CHEST = 0.79;
 /** How far the tallest hat stands above the medal, in medals. */
 export const FIGURE_OVER_MEDAL = 0.34;
-/** The medal's dark rim and the light line round it, as spreads off its face, for a medal this wide. */
+/** How far the medal's dark rim and the light line round it reach past its face, for a medal this wide. */
 const MEDAL = { size: 64, rim: 2.5, edge: 4 };
 const SHADE = { y: 6, blur: 14 };
+/** The initial that stands for a figure whose picture did not come, in medals. */
+const INITIAL = 0.5;
 
 /**
  * A player, a bot or a person, as `figureOf` gives them standing out of their medal. The box is the medal's face:
@@ -39,6 +43,7 @@ export function Figure({
   size,
   stature = 1,
   unit,
+  out = false,
   testID,
   style,
   children,
@@ -52,6 +57,8 @@ export function Figure({
   stature?: number;
   /** Points to one of the design's, for the rim and the shadow, where the medal alone does not say. */
   unit?: number;
+  /** Out of the trick: drawn dark. A tint over the picture and not a `filter`, which iOS lays over the whole box and Android cuts at it. */
+  out?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   /** Rings on the medal, which the figure stands in front of. */
@@ -59,34 +66,35 @@ export function Figure({
 }) {
   const { hat, who, medal } = look ?? figureOf(name);
   const u = unit ?? size / MEDAL.size;
+  const picture = BUST[who][hat]();
+  const { asked, missing, onError, onLoad } = usePicture(picture);
   const tall = size * stature;
+  const disc = { inset: -MEDAL.edge * u, borderRadius: size / 2 + MEDAL.edge * u };
+  const bust = {
+    left: size / 2 - tall * BUST_IN_MEDALS.x,
+    top: size * CHEST - tall * (BUST_IN_MEDALS.y + CHEST - 0.5),
+    width: tall * BUST_IN_MEDALS.w,
+    height: tall * BUST_IN_MEDALS.h,
+  };
   return (
     <View style={[{ width: size, height: size }, style]} {...a11yHidden()}>
+      <View style={[styles.rim, disc, { borderWidth: (MEDAL.edge - MEDAL.rim) * u, boxShadow: `0px ${SHADE.y * u}px ${SHADE.blur * u}px ${TableLook.shade}` }]} />
       <LinearGradient
         testID={testID}
         colors={medal}
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          boxShadow: `0px 0px 0px ${MEDAL.rim * u}px ${TableLook.medal.rim}, 0px 0px 0px ${MEDAL.edge * u}px ${TableLook.medal.edge}, 0px ${SHADE.y * u}px ${SHADE.blur * u}px ${TableLook.shade}`,
-        }}
+        style={{ width: size, height: size, borderRadius: size / 2 }}
       />
       {children}
-      <Image
-        source={BUST[who][hat]()}
-        resizeMode="stretch"
-        fadeDuration={0}
-        style={[
-          styles.bust,
-          {
-            left: size / 2 - tall * BUST_IN_MEDALS.x,
-            top: size * CHEST - tall * (BUST_IN_MEDALS.y + CHEST - 0.5),
-            width: tall * BUST_IN_MEDALS.w,
-            height: tall * BUST_IN_MEDALS.h,
-          },
-        ]}
-      />
+      {out && <View testID="figure-out" style={[styles.veil, disc]} />}
+      {missing && (
+        <View testID="figure-initial" style={[StyleSheet.absoluteFill, styles.instead]}>
+          <Text allowFontScaling={false} style={[styles.initial, { fontSize: size * INITIAL }]}>
+            {nameInitial(name)}
+          </Text>
+        </View>
+      )}
+      <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust]} />
+      {out && !missing && <Image source={picture} resizeMode="stretch" fadeDuration={0} tintColor={TableLook.out.tint} style={[styles.bust, bust, styles.outBust]} />}
     </View>
   );
 }
@@ -104,5 +112,10 @@ export function EmptyMedal({ size }: { size: number }) {
 
 const styles = StyleSheet.create({
   empty: { alignItems: "center", justifyContent: "center", backgroundColor: Menu.well, borderWidth: 2, borderColor: Menu.wellEdge },
+  instead: { alignItems: "center", justifyContent: "center" },
+  initial: { fontFamily: Font.display, color: TableLook.onIvory },
   bust: { position: "absolute", pointerEvents: "none" },
+  rim: { position: "absolute", backgroundColor: TableLook.medal.rim, borderColor: TableLook.medal.edge },
+  veil: { position: "absolute", backgroundColor: TableLook.out.tint, opacity: TableLook.out.of },
+  outBust: { opacity: TableLook.out.of },
 });

@@ -244,6 +244,8 @@ export const TableLook = {
   keyLip: 'rgba(255,255,255,0.45)',
   medal: { right: ['#2FB39F', '#0C5C52'], top: ['#F2BE55', '#A8701A'], left: ['#EDE6D8', '#A79C88'], rim: '#15161D', edge: '#6D7184' },
   shade: 'rgba(0,2,20,0.35)',
+  /** What lies over a figure that is out of the trick, and how much of it. */
+  out: { tint: '#24262C', of: 0.6 },
   /** Over the hand while there is nothing to do with it. */
   unlit: 'rgba(0,0,0,0.08)',
   /** What the turn's light is made of, over the cloth's own (scripts/bake-table-light.mjs). */
@@ -292,21 +294,6 @@ export const Highlight = {
   soft:  'rgba(255,255,255,0.06)',
   clear: 'rgba(255,255,255,0.12)',
 } as const;
-
-/**
- * One hairline of light along a surface's top edge: the cue that it has a
- * thickness and is facing up. The inset and the tint are the only things a
- * caller varies — a card is inset by a proportion of its own width, a panel by
- * a fixed gutter.
- */
-export const TopEdgeLight: ViewStyle = {
-  position: "absolute",
-  top: 0,
-  left: "12%",
-  right: "12%",
-  height: 1,
-  backgroundColor: Highlight.clear,
-};
 
 // Card face, lit from the top-left corner. Order is the gradient order.
 export const CardFaceGradient = [
@@ -409,7 +396,7 @@ export const CardShadow = {
   cast: { blur: 3.5, alpha: 0.5 },
   contact: { y: 0.5, blur: 1 },
   alpha: { face: 0.3, back: 0.35, fan: 0.35 },
-  fall: { x: 78, y: 90, drop: 1 },
+  fall: { drop: 1 },
   lifted: { y: 4, blur: 8, alpha: 0.3 },
   held: { x: -3, y: 1, blur: 7, alpha: 0.34 },
 } as const;
@@ -472,14 +459,6 @@ export const Gradient = {
   menuCard: [Colors.panelLit, Colors.panel, Colors.panelFoot],
 } as const;
 
-/** A button face while a finger is down, by variant: the menu's flat buttons and the match board's keys. */
-export const PressedFace = {
-  primary: { backgroundColor: Colors.actionSide },
-  secondary: { backgroundColor: Colors.controlTint, borderColor: Colors.controlOutlinePressed },
-  ghost: { backgroundColor: Colors.fill },
-} as const;
-
-
 // Table colours, from the surface directly under the lamp out to the edge of its reach. Order is
 // the falloff order: the first stop is the surface lit and the last is the surface barely lit.
 //
@@ -504,9 +483,6 @@ export const TablePlain = {
   notte:    { room: '#212940', cloth: '#37455B', dust: '#CCD6E8' },
   petrolio: { room: '#1B453C', cloth: '#106C58', dust: '#BFE9DF' },
 } as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string; dust: string }>;
-
-/** The default felt. Anything not themed by the player's choice uses this. */
-export const FeltGradient = FeltGradients.verde;
 
 /** Card backs: one drawing, near black, each in its own tint from the middle to the edge, with its line in its ink. */
 export const CardBacks = {
@@ -841,8 +817,8 @@ export const Motion = {
   nativeThrow: { card: 480, stagger: 60 },
   /** The exchange's legs, giver → pile → receiver, and the holds between them: the owner's "Through the pile" (tests/e2e/fixtures/exchange-legs, PLAN). */
   exchange: { beat: 344, lift: 500, fly: 1000, tuck: 1000, highlight: 1500, giveWait: 420, read: 900, descend: 500 },
-  /** A notice's mark or float fading in and out. */
-  mark: { enter: 100, exit: 100 },
+  /** A notice's mark or float fading in and out, and the lost connection's dot blinking while it is tried again. */
+  mark: { enter: 100, exit: 100, blink: 900 },
   /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
   beaten: 220,
   /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, its rings of light, and its word from its lead to its end. */

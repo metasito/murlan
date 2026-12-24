@@ -48,7 +48,4 @@ export function roleOf(plays: readonly TrickPlay[], i: number): PlayRole {
   return fromTop === 0 ? "top" : fromTop === 1 ? "beaten" : "buried";
 }
 
-const withRole = (plays: readonly TrickPlay[], role: PlayRole) => plays.find((_, i) => roleOf(plays, i) === role) ?? null;
-
-export const topPlay = (plays: readonly TrickPlay[]) => withRole(plays, "top");
-export const beatenPlay = (plays: readonly TrickPlay[]) => withRole(plays, "beaten");
+export const topPlay = (plays: readonly TrickPlay[]) => plays.at(-1) ?? null;

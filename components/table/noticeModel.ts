@@ -278,6 +278,12 @@ export function noticeRise(scale: number, reduceMotion: boolean): number {
   return reduceMotion ? 0 : at(RISE, scale);
 }
 
+const BLINK_DIM = 0.25;
+
+export function noticeBlink(reduceMotion: boolean): { half: number; dim: number } | null {
+  return reduceMotion ? null : { half: Motion.mark.blink / 2, dim: BLINK_DIM };
+}
+
 export function noticeTiming(
   shape: NoticeShape,
   reduceMotion: boolean,

@@ -1,5 +1,6 @@
 // tests/e2e/tableMoments.spec.ts — #1102's table moments, sampled live: the
-// viewer's cards land one by one, an opponent's hand ramps in as it lands, and a
+// viewer's cards land one by one, an opponent's hand ramps in as it lands, who
+// starts is said whole, a viewer who went out stands where their hand was, and a
 // won match closes its room over the table.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
@@ -10,7 +11,7 @@ import { expectSelectionLegal } from "./helpers/bot.ts";
 import { TABLE, HAND_ZONE } from "./helpers/selectors";
 import { tap } from "./helpers/press";
 import { settled } from "./helpers/settle";
-import { Motion } from "../../lib/tokens";
+import { Motion, TABLE_FONT_SCALE_MAX } from "../../lib/tokens";
 import { playerLabel } from "../../lib/game/playerLabel";
 import { it as copy } from "../../locales/it";
 import { paintedFrames, type EachPaint, STEP_MS } from "./helpers/virtualClock";
@@ -142,5 +143,63 @@ test.describe("a match won on the felt", () => {
       body: await page.screenshot(),
       contentType: "image/png",
     });
+  });
+});
+
+// ─── What the cloth says ────────────────────────────────────────────────────
+
+test.describe("on the cloth", () => {
+  test("who starts stands whole on the cloth and clear of the hand, its words at the font-scale cap", async ({ page, baseURL }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize(VIEWPORT);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const three: Card = { id: "3_clubs", rank: "3", suit: "clubs", isJoker: false };
+    await resumeSaved(
+      page,
+      baseURL!,
+      offlineSave({
+        seats: 2,
+        holding: [["3_clubs", "5_hearts", "K_spades"], ["J_hearts", "Q_diamonds"]],
+        fresh: true,
+        state: { openingCard: three, startReason: { type: "start_card", card: three, playerIdx: 0 } },
+      })
+    );
+    await expect(page.getByTestId("who-starts")).toBeVisible({ timeout: 15_000 });
+
+    const said = await page.evaluate((factor) => {
+      const words = document.querySelector('[data-testid="who-starts"]') as HTMLElement;
+      const texts = [...words.querySelectorAll<HTMLElement>("*")].filter((el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()));
+      for (const el of texts) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * factor}px`;
+      const cloth = document.querySelector('[data-testid="table-cloth"]')!.getBoundingClientRect();
+      const hand = Math.min(...[...document.querySelectorAll('[data-testid="card-box"]')].map((el) => el.getBoundingClientRect().top));
+      const drawn = texts.map((el) => ({ text: el.textContent, r: el.getBoundingClientRect(), cut: el.scrollWidth > el.clientWidth + 1 }));
+      return {
+        texts: drawn.length,
+        cut: drawn.filter((d) => d.cut).map((d) => d.text),
+        off: drawn.filter(({ r }) => r.left < cloth.left || r.right > cloth.right || r.top < cloth.top || r.bottom > hand + 1).map((d) => d.text),
+      };
+    }, TABLE_FONT_SCALE_MAX);
+    expect(said.texts, "there are no words to scale").toBeGreaterThan(1);
+    expect(said.cut, "these are cut").toEqual([]);
+    expect(said.off, "these leave the cloth or run into the hand").toEqual([]);
+  });
+
+  test("a viewer who went out stands in the middle of where their hand was, under the pile", async ({ page, baseURL }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize(VIEWPORT);
+    const save = offlineSave({
+      seats: 4,
+      turn: 1,
+      holding: [[], ["J_hearts", "Q_hearts"], ["7_clubs"], ["4_diamonds"]],
+      state: { finishingOrder: ["player_0"] },
+    });
+    save.gameState.players[0].finishPosition = 1;
+    await resumeSaved(page, baseURL!, save, { holdTurn: true });
+    const stand = page.getByTestId("finish-stand");
+    await expect.poll(() => stand.evaluate((el) => Number(getComputedStyle(el).opacity)), { timeout: 30_000 }).toBe(1);
+    const [got, zone, pile] = await Promise.all([stand, page.getByTestId("hand-zone"), page.getByTestId("pile-area")].map(async (l) => (await l.boundingBox())!));
+    expect.soft(Math.abs(got.x + got.width / 2 - (zone.x + zone.width / 2)), "its middle off the row's").toBeLessThanOrEqual(1);
+    expect.soft(got.y + got.height, "its foot over the window's edge").toBeLessThanOrEqual(zone.y + zone.height);
+    expect.soft(got.y - (pile.y + pile.height), "the gap under the pile").toBeGreaterThan(0);
   });
 });

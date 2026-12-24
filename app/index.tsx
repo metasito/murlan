@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Image, Platform, StyleSheet, Text, View } from "react-native";
-import { Asset } from "expo-asset";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { router, useIsFocused } from "expo-router";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -34,6 +33,7 @@ import { useOrientedWindow, useFontScale } from "@/lib/device/orientation";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
+import { fetchPictures } from "@/lib/pictures";
 import { queryKey, useApi } from "@/lib/queries";
 import { holdsLiveTable } from "@/lib/tableHandles";
 import {
@@ -228,11 +228,10 @@ export default function HomeScreen() {
     if (!settled || !rooms) return;
     const later = setTimeout(() => {
       setWarm(true);
-      // A phone's app holds its pictures.
-      if (Platform.OS !== "web" || offline) return;
+      if (offline) return;
       warmRooms();
       rooms.warmInsides(WAYS_TO_PLAY, { width, height });
-      for (const picture of [...rooms.roomPictures(), ...rooms.tableOfRooms(cloth, locale)]) Image.prefetch(Asset.fromModule(picture).uri).catch(() => {});
+      fetchPictures([...rooms.roomPictures(), ...rooms.tableOfRooms(cloth, locale)]);
     }, WARM_AFTER_MS);
     return () => clearTimeout(later);
   }, [cloth, height, locale, offline, rooms, settled, width]);
