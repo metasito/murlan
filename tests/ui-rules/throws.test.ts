@@ -69,7 +69,7 @@ describe("readThrownPlay", () => {
     const from = (lift: number) =>
       readThrownPlay({ combo: PAIR, playedBy: 1 }, layout, { viewerSeat: 0, players, opponents: arrangeOpponents(players, 0) }, undefined, new Map([["right", () => ({ lift, open: 1 })]])).from[0]!;
     assert.deepEqual(from(0), read(players, 1).from[0]);
-    assert.ok(from(1).x < from(0).x - 0.5, "a raised hand's middle stands further from its seat");
+    assert.ok(from(1).x > from(0).x + 0.5, "a raised hand's middle stands further from the pinch");
     assert.ok(Math.abs(from(1).y - from(0).y) < 1e-9);
   });
 

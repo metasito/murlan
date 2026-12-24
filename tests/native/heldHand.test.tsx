@@ -1,9 +1,9 @@
-// tests/native/heldHand.test.tsx — an opponent's hand draws every back it holds, each one flat view turned about the
-// hand's grip, and no back goes through a mask view or a blend (plan Q6). The hand
+// tests/native/heldHand.test.tsx — an opponent's hand draws every back it holds, each one flat view
+// with its whole 3D transform baked into one `matrix`, flat on one plane where iOS would cut tilted views through each other, and no back goes through a mask view or a blend (plan Q6). The hand
 // moves as one, on every platform: each beat ends where it began, and reduced motion plays none.
 import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
 import { useSharedValue } from 'react-native-reanimated';
@@ -29,14 +29,15 @@ function Table({ children }: { children: React.ReactNode }) {
 
 const masked = (n: TestInstance) => n.queryAll((c) => c.props.maskElement !== undefined || (typeof c.type === 'string' && /mask/i.test(c.type)));
 const blended = (n: TestInstance) => n.queryAll((c) => StyleSheet.flatten(c.props.style)?.mixBlendMode !== undefined);
-/** The corners a platform draws of a back: its laid-out box, turned about its own origin. */
+const matrixOf = (back: TestInstance) => (StyleSheet.flatten(back.props.style) as unknown as { transform: [{ matrix: number[] }] }).transform[0].matrix;
+/** The corners a native platform draws of a back: its laid-out box through its own matrix, about its origin. */
 function backCorners(back: TestInstance): [number, number][] {
-  const box = StyleSheet.flatten(back.props.style) as unknown as { left: number; top: number; width: number; height: number; transform: [{ rotate: string }]; transformOrigin: [number, number, number] };
-  const { left, top, width: w, height: h, transformOrigin: [ox, oy] } = box;
-  const turn = (parseFloat(box.transform[0].rotate) * Math.PI) / 180;
-  return [[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]) => {
+  const { left, top, width: w, height: h, transformOrigin: [ox, oy] } = StyleSheet.flatten(back.props.style) as unknown as { left: number; top: number; width: number; height: number; transformOrigin: [number, number, number] };
+  const m = matrixOf(back);
+  return [[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]): [number, number] => {
     const [px, py] = [x - ox, y - oy];
-    return [left + ox + px * Math.cos(turn) - py * Math.sin(turn), top + oy + px * Math.sin(turn) + py * Math.cos(turn)];
+    const d = m[3] * px + m[7] * py + m[15];
+    return [left + ox + (m[0] * px + m[4] * py + m[12]) / d, top + oy + (m[1] * px + m[5] * py + m[13]) / d];
   });
 }
 
@@ -52,6 +53,7 @@ describe("an opponent's hand on native", () => {
       const fan = heldFan(side, count, LAYOUT.scale);
       expect(backs).toHaveLength(count);
       backs.forEach((back, i) => backCorners(back).flat().forEach((v, k) => expect(v).toBeCloseTo(fan.backs[i].corners.flat()[k], 3)));
+      expect(backs.map((b) => [2, 6, 10, 14].map((i) => matrixOf(b)[i]).join() === '0,0,1,0')).toEqual(Array(count).fill(Platform.OS === 'ios'));
       expect([...masked(screen.root as TestInstance), ...blended(screen.root as TestInstance)]).toHaveLength(0);
       await view.unmount();
     }

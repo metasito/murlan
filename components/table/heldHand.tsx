@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withSequence, withTiming } from "react-native-reanimated";
 import { handStretch, heldFan, REST } from "@/components/fanGeometry";
 import { seatDisc, type OpponentSide } from "@/components/seatLayout";
@@ -40,7 +40,7 @@ function useHandBeats({ held, dealing, onTurn, passed }: HandState) {
 export function HeldHand({ count, side, scale, ...state }: HandState & { count: number; side: OpponentSide; scale: number }) {
   const cards = state.dealing ? state.held : count;
   const fan = useMemo(() => heldFan(side, cards, scale), [side, cards, scale]);
-  const { grip } = fan;
+  const { grip, contact } = fan;
   const backs = useMemo(() => fan.backs.slice(0, count), [fan, count]);
   const backId = useCardBackId();
   const table = useCardTable();
@@ -66,6 +66,7 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
       style={[styles.grip, { left: middle + grip.x, top: middle + grip.y }, posed]}
       {...a11yHidden()}
     >
+      <View testID="seat-fan-contact" style={[styles.contact, { left: -contact.w / 2, top: -contact.h / 2, width: contact.w, height: contact.h }]} />
       {backs.map((back, i) => (
         <SeatBack key={i} id={`fan:${side}:${i}`} back={back} backId={backId} zIndex={i} />
       ))}
@@ -75,4 +76,6 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
 
 const styles = StyleSheet.create({
   grip: { position: "absolute", width: 0, height: 0, zIndex: Layer.seatHand },
+  /** The shadow under the pinch. */
+  contact: { position: "absolute", backgroundImage: "radial-gradient(closest-side, rgba(0,0,0,.5), transparent)" } as ViewStyle,
 });
