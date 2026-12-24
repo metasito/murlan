@@ -2,11 +2,10 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { CardGlow, CardShadow, Layer } from "../../lib/tokens.ts";
+import { CardGlow, CardShadow } from "../../lib/tokens.ts";
 import { cardRadius } from "../cardFaceModel.ts";
 import type { CardRect, CardRects, Felt, Point } from "./cardRects.ts";
 import { LIGHT_ABOVE, type Pool } from "./lampRig.ts";
-import type { PlayRole } from "./trick.ts";
 
 export type ShadowKind = "face" | "back" | "fan";
 /** One path each; the cast is every face and back, a seat fan's backs cast nothing (`.bk`). */
@@ -134,14 +133,6 @@ export function shadowShape(rects: CardRects, keys: readonly string[] = Object.k
 export function shadowCardId(path: ShadowPath, rects: CardRects, felt: Pick<Felt, "sx" | "sy" | "s">, midX: number, key: string): string {
   "worklet";
   return `${path}|${felt.sx},${felt.sy},${felt.s},${midX}|${shadowShape(rects, [key])}`;
-}
-
-const ROLE_RANK: Record<PlayRole, number> = { buried: 0, beaten: 1, top: 2 };
-const SWEPT_Z = Layer.sheet;
-
-/** A pile play's `zIndex`: resting by its role, the sweep over the moments, a flight over the sweep. */
-export function pileGroupZ(flying: boolean, sweep: boolean, role: PlayRole): number {
-  return flying ? SWEPT_Z + ROLE_RANK.top + 1 : (sweep ? SWEPT_Z : Layer.table) + ROLE_RANK[role];
 }
 
 /** Every field `glowOutlines` reads, per glowing card; empty where none glows. */

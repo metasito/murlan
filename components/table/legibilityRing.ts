@@ -5,7 +5,7 @@
 import type { Pixels, Ring } from "../../lib/diagnostics/lampLegibility.ts";
 import { tableScale } from "../cardFaceModel.ts";
 import { seatDisc } from "../seatLayout.ts";
-import { designScale } from "./lampRig.ts";
+import { designScale } from "./designScale.ts";
 
 /** The research model's outer edge, `zoneMean(…, 17, 45)` in murlan-plans/2026-09-28-1259-lantern-review/scripts/lamp3.mjs. */
 export const ANNULUS_OUTER = 45;

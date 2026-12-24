@@ -39,7 +39,7 @@ import { useLandingReaction } from "./useLandingReaction";
 import type { TableTimeline } from "./tableTimeline";
 import { designRect, pileCard, type GroupPose, type WobblePose } from "./cardRects";
 import { useCardRect, useCardTable, type HandPoses } from "./useCardRects";
-import { pileGroupZ } from "./cardShadows";
+import { pileGroupZ } from "./pileOrder";
 
 /**
  * Where a combination's cards sit on the felt, the flight's own slots. A

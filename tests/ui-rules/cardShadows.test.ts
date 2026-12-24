@@ -1,10 +1,11 @@
 // tests/ui-rules/cardShadows.test.ts — the felt's card shadows: the Lantern Table's, as the owner's
 // ruling of 2026-11-03 (#1966) thins them (#1259 plan 4, task 12).
+import { pileGroupZ } from "../../components/table/pileOrder.ts";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { cardOutline, castOffset, glowOutlines, glowShape, inFlight, pileGroupZ, restingCast, feltContactPaths, inPath, shadowFall, shadowKind, shadowPaint, shadowRect, shadowShape, shadowCardId, shadowTransform, SHADOW_PATHS, viewContact, contactPose } from "../../components/table/cardShadows.ts";
+import { cardOutline, castOffset, glowOutlines, glowShape, inFlight, restingCast, feltContactPaths, inPath, shadowFall, shadowKind, shadowPaint, shadowRect, shadowShape, shadowCardId, shadowTransform, SHADOW_PATHS, viewContact, contactPose } from "../../components/table/cardShadows.ts";
 import type { CardRect } from "../../components/table/cardRects.ts";
 import { LIGHT_ABOVE } from "../../components/table/lampRig.ts";
 import { CardGlow, CardShadow, Colors } from "../../lib/tokens.ts";
