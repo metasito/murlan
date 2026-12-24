@@ -73,7 +73,15 @@ const SIDE = [0, 0.255, 0.23, 0.205] as const;
 const BEHIND = DIM.length - 1;
 const SIDE_LAST = SIDE[BEHIND];
 /** A waiting name's widest word, in its own font size per letter. */
-const LETTER_W = 0.47;
+const LETTER_W = 0.5;
+/** A waiting name starts this far clear of the card in front of it, and ends here, in card widths. */
+const NAME_CLEAR = 0.0395;
+const NAME_END = 0.955;
+/** The longest title in any language, "Pass and play", in its own font size. */
+const TITLE_EMS = 6.7;
+
+/** The share of the whole deal between one card and the next. */
+const DEAL_GAP = 0.12;
 
 const DEG = Math.PI / 180;
 
@@ -95,6 +103,8 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   const edge = cx + w / 2;
   const step = (vw - safe - edge) / BEHIND;
   const scales = [1, 0.885, 0.785, 0.695];
+  const nameX = w * (1 + NAME_CLEAR) - step / scales[1];
+  const wordsW = edge - w - safe;
   const turns = [-9, -16, -16, -16];
   const logoH = 110 * k;
   const col = slackY * 0.42;
@@ -105,7 +115,7 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
     landscape: true,
     k,
     logo: { x: safe - LOGO_LETTERS_X * logoH, y: slackY * 0.22 + 11 * k, w: logoH * LOGO_ASPECT, h: logoH },
-    words: { x: safe, y: wordsY, w: edge - w - safe, h: actionY - wordsY, title: 35.5 * k, line: Math.max(13.5, 15 * k), lineW: 250 * k },
+    words: { x: safe, y: wordsY, w: wordsW, h: actionY - wordsY, title: Math.min(35.5 * k, (wordsW - 14 * k) / TITLE_EMS), line: Math.max(13.5, 15 * k), lineW: 250 * k },
     action: { x: safe, y: actionY, w: 196 * k, h: Math.max(48, 56 * k) },
     links: { x: safe, y: vh - linksH - 10 * k, w: vw - 2 * safe, h: linksH },
     cards: {
@@ -126,7 +136,7 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
         w: step,
         h: w * CARD_TALL * scale,
       })),
-      name: { x: w * 0.645, w: w * 0.31, size: Math.max(22.8, 21.9 * k), bottom: w * 0.115, lines: 2 },
+      name: { x: nameX, w: w * NAME_END - nameX, size: Math.max(22.8, 21.9 * k), bottom: w * 0.115, lines: 2 },
     },
   };
 }
@@ -214,6 +224,13 @@ export function frontAt(turn: number): number {
   "worklet";
   const count = BEHIND + 1;
   return ((Math.round(turn) % count) + count) % count;
+}
+
+/** How far a card `u` places behind the front one has still to come, 1 to 0, once `deal` of the hand is dealt: the back one first. */
+export function undealt(u: number, deal: number): number {
+  "worklet";
+  const left = 1 - clamp01((deal - (BEHIND - Math.max(0, u)) * DEAL_GAP) / (1 - BEHIND * DEAL_GAP));
+  return left * left * left;
 }
 
 /** How far to turn from `turn` to bring `index` to the front: the nearer way round. */

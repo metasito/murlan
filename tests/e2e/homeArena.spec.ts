@@ -231,7 +231,9 @@ test("no card cuts its name and no word on home is cut in Albanian, on the narro
         .filter((el) => {
           const words = document.createRange();
           words.selectNodeContents(el);
-          const lines = new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+          const tall = parseFloat(getComputedStyle(el).lineHeight) / 2;
+          const tops = [...words.getClientRects()].map((r) => r.top).sort((a, b) => a - b);
+          const lines = 1 + tops.slice(1).filter((top, i) => top - tops[i] > tall * 0.6).length;
           const clamp = getComputedStyle(el).webkitLineClamp;
           const cutShort = clamp !== "none" && el.scrollHeight > el.clientHeight + 1;
           const broken = !!el.closest('[data-testid="home-play"]') && lines > el.textContent!.split("\n").length;

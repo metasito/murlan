@@ -2,6 +2,7 @@
 // has run, and sees them replaced once the app mounts.
 import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
+import { E2E_OPENING_KEY } from "../../lib/storageKeys.ts";
 
 const PORTRAIT = { width: 390, height: 844 };
 
@@ -103,3 +104,35 @@ for (const viewport of [PORTRAIT, { width: 844, height: 390 }]) {
     await context.close();
   });
 }
+
+test("the opening leaves the logo where home draws it, a tap ends it at once, and a page read again has none", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.addInitScript((key) => window.localStorage.setItem(key, "1"), E2E_OPENING_KEY);
+  const film = page.getByTestId("opening-film");
+  const opening = page.getByTestId("opening");
+  const logo = page.locator('[data-testid="home-brand"] [role=img]').first();
+
+  await openApp(page, baseURL!);
+  await film.waitFor({ state: "attached" });
+  const flown = page.locator('[data-testid="opening-film"] [role=img]').last();
+  await page.waitForFunction(() => {
+    const home = document.querySelector('[data-testid="home-brand"] [role=img]')?.getBoundingClientRect();
+    const film = [...document.querySelectorAll('[data-testid="opening-film"] [role=img]')].at(-1)?.getBoundingClientRect();
+    if (home && film) (window as unknown as { gap: number }).gap = Math.hypot(home.x - film.x, home.y - film.y, home.width - film.width);
+    return !film && home;
+  }, undefined, { polling: "raf" });
+  await expect(flown).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { gap: number }).gap), "how far the logo jumps as home takes it over").toBeLessThan(3);
+  await expect(logo).toBeVisible();
+
+  await page.goto(`${baseURL}/?again`);
+  await film.waitFor({ state: "attached" });
+  await page.mouse.click(420, 200);
+  await expect(opening).toHaveCount(0, { timeout: 1_000 });
+  await expect(page.getByTestId("home-hero")).toBeVisible();
+  expect(new URL(page.url()).pathname, "the tap reached home").toBe("/");
+
+  await page.reload();
+  await page.getByTestId("home-hero").waitFor();
+  await expect(opening).toHaveCount(0);
+});

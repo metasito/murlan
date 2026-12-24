@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { GestureDetector, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useDerivedValue, withSpring, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CARD_TALL, cardPose, frontAt, nameSize, placesBehind, turnsTo, type Box, type CardField } from "@/components/homeCardField";
+import { CARD_TALL, cardPose, frontAt, nameSize, placesBehind, turnsTo, undealt, type Box, type CardField } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -95,6 +95,8 @@ const DRAG_PER_CARD = 0.85;
 const FLICK_S = 0.16;
 const FLICK_MAX = 1.2;
 const DRAG_MAX = 2;
+/** Where a card is dealt from after the opening, in card widths from its place, and how it is turned there. */
+const DEAL_FROM = { x: 3.4, y: 0.5, turn: 24 };
 const SPEED_MAX = 9;
 
 const place = ({ x, y, w, h }: Box, unit = 1) => ({ position: "absolute" as const, left: x * unit, top: y * unit, width: w * unit, height: h * unit });
@@ -116,7 +118,7 @@ export interface HomeCardFace {
   unreachable?: string;
 }
 
-function HomeCardView({ face, index, turn, field }: { face: HomeCardFace; index: number; turn: SharedValue<number>; field: CardField }) {
+function HomeCardView({ face, index, turn, deal, field }: { face: HomeCardFace; index: number; turn: SharedValue<number>; deal: SharedValue<number>; field: CardField }) {
   const { w, places, arc, name } = field;
   const art = ART[face.mode];
   const panel = Menu.panel[face.mode];
@@ -127,12 +129,13 @@ function HomeCardView({ face, index, turn, field }: { face: HomeCardFace; index:
   const paint = useAnimatedStyle(() => ({ zIndex: Math.round(Layer.held + pose.get().depth * DEPTH_STEP) }));
   const body = useAnimatedStyle(() => {
     const { x, y, rx, ry, rz, scale } = pose.get();
+    const coming = undealt(placesBehind(index, turn.get()), deal.get());
     return {
       transform: [
-        { translateX: x - w / 2 },
-        { translateY: y - (w * CARD_TALL) / 2 },
+        { translateX: x - w / 2 + coming * w * DEAL_FROM.x },
+        { translateY: y - (w * CARD_TALL) / 2 + coming * w * DEAL_FROM.y },
         { perspective: w * PERSPECTIVE },
-        { rotateZ: `${rz}deg` },
+        { rotateZ: `${rz + coming * DEAL_FROM.turn}deg` },
         { rotateY: `${ry}deg` },
         { rotateX: `${rx}deg` },
         { scale },
@@ -242,6 +245,7 @@ export function HomeCards({
   front,
   chosen,
   turn,
+  deal,
   field,
   onChoose,
   onPlay,
@@ -253,6 +257,8 @@ export function HomeCards({
   chosen: boolean;
   /** How many cards the hand is turned by, for whatever else moves with it. */
   turn: SharedValue<number>;
+  /** How much of the hand has been dealt: 1 but for the opening. */
+  deal: SharedValue<number>;
   field: CardField;
   onChoose: (mode: HomeMode) => void;
   onPlay: () => void;
@@ -311,7 +317,7 @@ export function HomeCards({
     <View testID="home-play" style={styles.layer}>
       <View style={styles.layer} pointerEvents="none" {...a11yHidden()}>
         {cards.map((card, index) => (
-          <HomeCardView key={card.mode} face={card} index={index} turn={turn} field={field} />
+          <HomeCardView key={card.mode} face={card} index={index} turn={turn} deal={deal} field={field} />
         ))}
       </View>
       <GestureDetector gesture={pan}>

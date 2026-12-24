@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useIsFocused } from "expo-router";
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HomeActionButton } from "@/components/HomeAction";
 import { HomeBackdrop } from "@/components/HomeBackdrop";
@@ -11,6 +12,7 @@ import { homeLayout, type HomeLayout } from "@/components/homeCardField";
 import { homeMenu, type HomeAction, type HomeMode } from "@/components/homeMenuModel";
 import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
+import { setOpeningRoom, useOpening } from "@/components/openingStage";
 import { SettingsModal } from "@/components/SettingsModal";
 import { Wordmark } from "@/components/Wordmark";
 import { warmFelt } from "@/components/table/warmFelt";
@@ -19,6 +21,7 @@ import { useLocalSession } from "@/context/gameHooks";
 import { useNotification } from "@/context/NotificationContext";
 import { useInvites } from "@/context/SocketContext";
 import { A11yStatus, a11yHidden, a11yState } from "@/lib/a11y";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { uiFeedback } from "@/lib/device/feedback";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
@@ -196,6 +199,18 @@ export default function HomeScreen() {
   const menu = homeMenu({ savedGame: hasSavedGame, account: !!user || unknown, activeRoom, offline, chosen });
   const front = menu.cards.findIndex((card) => card.mode === menu.front);
   const turn = useOwnedValue(front);
+  const { stage } = useOpening();
+  const reduceMotion = usePrefersReducedMotion();
+  useEffect(() => setOpeningRoom(menu.front), [menu.front]);
+  const deal = useOwnedValue(stage === "done" ? 1 : 0);
+  useEffect(() => {
+    if (stage === "reveal" && !reduceMotion) deal.set(withTiming(1, { duration: DEAL_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+    else if (stage !== "covered") deal.set(1);
+  }, [deal, reduceMotion, stage]);
+  const arriving = useAnimatedStyle(() => {
+    const here = Math.min(1, Math.max(0, (deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER)));
+    return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
+  });
   const step = (by: 1 | -1) => {
     const count = menu.cards.length;
     let next = front;
@@ -287,9 +302,9 @@ export default function HomeScreen() {
   return (
     <View role="main" style={styles.container}>
       <HomeBackdrop mode={menu.front} />
-      <HomeCards cards={cards} front={front} chosen={chosen === menu.front} turn={turn} field={layout.cards} onChoose={setChosen} onPlay={act} />
+      <HomeCards cards={cards} front={front} chosen={chosen === menu.front} turn={turn} deal={deal} field={layout.cards} onChoose={setChosen} onPlay={act} />
       <View testID="home-brand" style={styles.over}>
-        <View style={{ position: "absolute", left: layout.logo.x, top: layout.logo.y }}>
+        <View style={{ position: "absolute", left: layout.logo.x, top: layout.logo.y, opacity: stage === "done" ? 1 : 0 }}>
           <Wordmark width={layout.logo.w} />
           {__DEV__ && (
             <View style={styles.devBadge}>
@@ -297,20 +312,22 @@ export default function HomeScreen() {
             </View>
           )}
         </View>
-        <HomeWords words={words} front={front} turn={turn} layout={layout} />
-        <HomeActionButton text={actionText} sentence={!plain} label={actionLabel} box={layout.action} k={layout.k} onPress={act} />
-        <HomeLinks
-          layout={layout}
-          username={user?.username}
-          unknown={unknown}
-          friendRequests={friendRequests}
-          offline={offline}
-          onProfile={() => router.push("/profile")}
-          onSignIn={() => router.push("/auth")}
-          onFriends={() => router.push("/(online)/friends")}
-          onRanking={() => router.push("/(online)/leaderboard")}
-          onSettings={() => setSettingsVisible(true)}
-        />
+        <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, arriving]}>
+          <HomeWords words={words} front={front} turn={turn} layout={layout} />
+          <HomeActionButton text={actionText} sentence={!plain} label={actionLabel} box={layout.action} k={layout.k} onPress={act} />
+          <HomeLinks
+            layout={layout}
+            username={user?.username}
+            unknown={unknown}
+            friendRequests={friendRequests}
+            offline={offline}
+            onProfile={() => router.push("/profile")}
+            onSignIn={() => router.push("/auth")}
+            onFriends={() => router.push("/(online)/friends")}
+            onRanking={() => router.push("/(online)/leaderboard")}
+            onSettings={() => setSettingsVisible(true)}
+          />
+        </Animated.View>
       </View>
       <SettingsModal
         visible={settingsVisible}
@@ -330,6 +347,11 @@ function nameLines(name: string, lines: 1 | 2): string[] {
   return lines === 1 || gap < 0 ? [name] : [name.slice(0, gap), name.slice(gap + 1)];
 }
 
+/** Shorter than the logo's flight home (components/openingMotion.ts), so nothing is cut off as it lands. */
+const DEAL_MS = 800;
+const ARRIVE_FROM = 14;
+/** The words wait for this much of the deal: until then the logo is still flying over where they stand. */
+const ARRIVE_AFTER = 0.5;
 const LINE_LEADING = 1.35;
 const NOTICE_TEXT = 13;
 const NOTICE_LEADING = 1.25;
