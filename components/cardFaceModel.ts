@@ -5,7 +5,7 @@
 // one set of numbers serves both card sizes.
 
 import type { Rank, Suit } from "@/lib/game/gameEngine";
-import { TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "../lib/tokens.ts";
+import { TOUCH_TARGET_MIN } from "../lib/tokens.ts";
 import { RANK_GLYPHS } from "./rankGlyphs.generated.ts";
 
 // ─── Scale ──────────────────────────────────────────────────────────────────
@@ -53,14 +53,6 @@ const TABLE_TEXT_MIN = 10;
 
 export function tableFontSize(base: number, scale: number): number {
   return Math.max(base * scale, TABLE_TEXT_MIN);
-}
-
-// A key is a fixed box, so at the OS text cap its label gives back a quarter of its tracking to keep a margin.
-const TRACKING_KEPT_AT_FONT_CAP = 0.75;
-
-/** The tracking of a key's label, tightened once the OS text setting has reached the table's cap. */
-export function keyLabelTracking(tracking: number, osFontScale: number): number {
-  return osFontScale >= TABLE_FONT_SCALE_MAX ? tracking * TRACKING_KEPT_AT_FONT_CAP : tracking;
 }
 
 // A card face (lying on the felt or standing in a hand) at scale 1.
@@ -119,34 +111,6 @@ export function handCardSize(tableScale: number, onTurn: boolean, faceDown: bool
 const CARD_RADIUS_RATIO = 0.09;
 export function cardRadius(w: number): number {
   return w * CARD_RADIUS_RATIO;
-}
-
-// ─── Card back stock ────────────────────────────────────────────────────────
-//
-// The back's own corner radius is `cardRadius` above, fed the back's own
-// width — CARD_BACK_W/H is a different aspect ratio than the face, so the
-// ratio has to derive from that width rather than reuse the face's radius.
-
-/**
- * The card back's 45 degree lattice, as one SVG path. A fine line reads as
- * texture at any size where a dot grid reads as blobs, because a line keeps
- * its identity when it falls below a pixel and a dot does not.
- */
-const latticeCache = new Map<string, string>();
-export function getLattice(w: number, h: number, spacing: number): string {
-  const key = `${w}x${h}x${spacing}`;
-  let d = latticeCache.get(key);
-  if (!d) {
-    const span = w + h;
-    const parts: string[] = [];
-    for (let i = -h; i < span; i += spacing) {
-      parts.push(`M${i},0 L${i + h},${h}`);
-      parts.push(`M${i},${h} L${i + h},0`);
-    }
-    d = parts.join(" ");
-    latticeCache.set(key, d);
-  }
-  return d;
 }
 
 /**

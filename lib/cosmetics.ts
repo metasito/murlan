@@ -37,10 +37,6 @@ export function cardBackId(id: string | undefined): CardBackId {
   return isCardBackId(id) ? id : DEFAULT_CARD_BACK;
 }
 
-export function getCardBack(id: string | undefined) {
-  return CardBacks[cardBackId(id)];
-}
-
 export function cardBackNameKey(id: CardBackId): TranslationKey {
   return `cosmetics.back.${id}` as TranslationKey;
 }

@@ -1,5 +1,5 @@
 // Every card on the table as the felt sees it: one rectangle per drawn card, in the lamp's design
-// space (lampRig.ts `DESIGN`), written on the UI thread by whichever view draws the card.
+// space (designScale.ts `DESIGN`), written on the UI thread by whichever view draws the card.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 

@@ -3,7 +3,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { createDeck, type Combination } from "../../lib/game/gameEngine.ts";
 import { comboKey } from "../../components/passes.ts";
-import { beatenPlay, clearTrick, NO_TRICK, playOnto, roleOf, sweepEnded, sweepTrick, topPlay, type Trick, type TrickPlay } from "../../components/table/trick.ts";
+import { clearTrick, NO_TRICK, playOnto, roleOf, sweepEnded, sweepTrick, topPlay, type Trick, type TrickPlay } from "../../components/table/trick.ts";
 import { mulberry32 } from "../support/game.ts";
 
 const combo = (ids: string[]): Combination => ({ type: "single", strength: 1, cards: ids.map((id) => ({ id })) }) as unknown as Combination;
@@ -60,11 +60,8 @@ describe("the felt's roles", () => {
     assert.deepEqual(t.plays.map((_, i) => roleOf(t.plays, i)), ["buried", "buried", "beaten", "top"]);
   });
 
-  test("topPlay and beatenPlay draw those two, and never the same play", () => {
+  test("topPlay is the last play, and nothing on an empty pile", () => {
     assert.equal(topPlay(t.plays)?.combo.cards[0].id, "2_hearts");
-    assert.equal(beatenPlay(t.plays)?.key, c.key);
-    assert.equal(beatenPlay(trickOf(a, b).plays)?.key, a.key);
-    assert.equal(beatenPlay([a]), null);
     assert.equal(topPlay([]), null);
   });
 });

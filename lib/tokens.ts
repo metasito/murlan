@@ -295,21 +295,6 @@ export const Highlight = {
   clear: 'rgba(255,255,255,0.12)',
 } as const;
 
-/**
- * One hairline of light along a surface's top edge: the cue that it has a
- * thickness and is facing up. The inset and the tint are the only things a
- * caller varies — a card is inset by a proportion of its own width, a panel by
- * a fixed gutter.
- */
-export const TopEdgeLight: ViewStyle = {
-  position: "absolute",
-  top: 0,
-  left: "12%",
-  right: "12%",
-  height: 1,
-  backgroundColor: Highlight.clear,
-};
-
 // Card face, lit from the top-left corner. Order is the gradient order.
 export const CardFaceGradient = [
   Colors.cardPaper,
@@ -411,7 +396,7 @@ export const CardShadow = {
   cast: { blur: 3.5, alpha: 0.5 },
   contact: { y: 0.5, blur: 1 },
   alpha: { face: 0.3, back: 0.35, fan: 0.35 },
-  fall: { x: 78, y: 90, drop: 1 },
+  fall: { drop: 1 },
   lifted: { y: 4, blur: 8, alpha: 0.3 },
   held: { x: -3, y: 1, blur: 7, alpha: 0.34 },
 } as const;
@@ -474,14 +459,6 @@ export const Gradient = {
   menuCard: [Colors.panelLit, Colors.panel, Colors.panelFoot],
 } as const;
 
-/** A button face while a finger is down, by variant: the menu's flat buttons and the match board's keys. */
-export const PressedFace = {
-  primary: { backgroundColor: Colors.actionSide },
-  secondary: { backgroundColor: Colors.controlTint, borderColor: Colors.controlOutlinePressed },
-  ghost: { backgroundColor: Colors.fill },
-} as const;
-
-
 // Table colours, from the surface directly under the lamp out to the edge of its reach. Order is
 // the falloff order: the first stop is the surface lit and the last is the surface barely lit.
 //
@@ -506,9 +483,6 @@ export const TablePlain = {
   notte:    { room: '#212940', cloth: '#37455B', dust: '#CCD6E8' },
   petrolio: { room: '#1B453C', cloth: '#106C58', dust: '#BFE9DF' },
 } as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string; dust: string }>;
-
-/** The default felt. Anything not themed by the player's choice uses this. */
-export const FeltGradient = FeltGradients.verde;
 
 /** Card backs: one drawing, near black, each in its own tint from the middle to the edge, with its line in its ink. */
 export const CardBacks = {

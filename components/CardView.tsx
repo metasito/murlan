@@ -27,7 +27,6 @@ import {
   jokerIndex,
   jokerPath,
   rankPath,
-  SUIT_GLYPHS,
   suitMarksPath,
   ART_FILL,
 } from "@/components/cardFaceModel";
@@ -53,18 +52,6 @@ export const FOUR_COLOUR_SUIT_COLORS: Record<Suit, string> = {
 
 export function useSuitColors(): Record<Suit, string> {
   return useTableChoices().fourColourSuits ? FOUR_COLOUR_SUIT_COLORS : SUIT_COLORS;
-}
-
-
-// ─── Suit marks ───────────────────────────────────────────────────────────────
-//
-// Drawn as vector paths rather than as the Unicode ♠♥♦♣ glyphs: the system font
-// that resolves those characters differs on every platform, so a text-based pip
-// is a different shape on iOS, Android and web. These are one shape everywhere.
-// The glyphs are `SUIT_GLYPHS`, in cardFaceModel.ts.
-
-export function SuitShape({ suit, color }: { suit: Suit; color: string }) {
-  return <Path d={SUIT_GLYPHS[suit]} fill={color} />;
 }
 
 // ─── Card face art ────────────────────────────────────────────────────────────

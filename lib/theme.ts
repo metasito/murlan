@@ -48,7 +48,7 @@ export function drawsBoxShadow(): boolean {
   return !(Platform.OS === "android" && Number.isFinite(api) && api < 28);
 }
 
-export function makeLayeredShadow(layers: ShadowLayer[], elevation: number): Record<string, any> {
+export function makeLayeredShadow(layers: readonly ShadowLayer[], elevation: number): Record<string, any> {
   // Where `boxShadow` is not drawn, the single-shadow props carry the cast
   // layer. There Android reads only `elevation`, so it is floored: a caller
   // passing 0 would otherwise get no shadow at all.
@@ -90,24 +90,14 @@ const CARD_LAYERS = {
 } as const;
 const CARD_ELEVATION = { face: 3, lifted: 14, held: 5, back: 5 } as const;
 
-/** The web table's cast, in window points, which `useCardCast` sets on the table's root as these custom properties. */
-export const TABLE_CAST = { x: "--card-cast-x", y: "--card-cast-y" } as const;
-
-/** A card view's own contact+fall pair; on the web table a resting card's fall reads `TABLE_CAST`. */
-export function cardShadow(kind: keyof typeof CARD_LAYERS, cast: "table" | null = null): Record<string, any> {
-  const [contact, fall] = CARD_LAYERS[kind];
-  if (!cast || kind === "lifted") return makeLayeredShadow([contact, fall], CARD_ELEVATION[kind]);
-  const x = `var(${TABLE_CAST.x}, 0px)`;
-  const y = `var(${TABLE_CAST.y}, ${fall.offsetY}px)`;
-  return {
-    boxShadow: `${shadowCss("0px", `${contact.offsetY}px`, contact.radius, contact.color, contact.opacity)}, ${shadowCss(x, y, fall.radius, fall.color, fall.opacity)}`,
-  };
+export function cardShadow(kind: keyof typeof CARD_LAYERS): Record<string, any> {
+  return makeLayeredShadow(CARD_LAYERS[kind], CARD_ELEVATION[kind]);
 }
 
 const contacts: Partial<Record<"face" | "back", { s: number; style: { boxShadow: string } }>> = {};
 
 /**
- * A table card's contact alone, at the table's scale `s`, where the Skia felt draws its cast. Only where
+ * A table card's contact alone, at the table's scale `s`, as the browser harness knows it. Only where
  * `boxShadow` is drawn (`cardContacts`): `elevation`, the only fallback, paints a card over its later siblings.
  */
 export function cardContact(kind: "face" | "back", s: number): { boxShadow: string } {
@@ -119,15 +109,6 @@ export function cardContact(kind: "face" | "back", s: number): { boxShadow: stri
   return style;
 }
 
-// Authored at scale 1, where the table's own shadows are quoted. The art
-// direction measures them at 2x, so every distance here is half the figure on
-// artboard A.
-/** A panel's light along its upper edge, and the one shadow everything raised off a room casts. */
-export const PanelEdge = `inset 0px 1px 0px ${withAlpha('#FFFFFF', 0.16)}, 0px 6px 14px ${withAlpha('#000000', 0.35)}`;
-
-/** How far a panel's shadow reaches: the room a scroller leaves at its sides, so it does not cut one off. */
-export const PANEL_REACH = 14;
-
 /**
  * What the menu's things are made of, for a box that cannot be one of `components/parts`: the wide slab
  * words stand on, the groove something is chosen or typed in, a key to press, and the ivory key that is chosen.
@@ -138,9 +119,6 @@ export const Surface = {
   key:    { backgroundColor: Enamel.slab.lit, boxShadow: `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px 3px 0px ${Enamel.slab.side}` },
   ivory:  { backgroundColor: Enamel.ivory.lit, boxShadow: `0px 3px 0px ${Enamel.ivory.side}, 0px 6px 10px ${withAlpha('#000000', 0.45)}` },
 } as const;
-
-/** The side a chosen chip shows, as the gold button shows its own. */
-export const ChosenSide = `0px 2px 0px #CFC7B4, 0px 5px 10px ${withAlpha('#000000', 0.3)}`;
 
 export const Shadow = {
   button: makeShadow('#000000', 0, 4, 0.45, 10, 8),
