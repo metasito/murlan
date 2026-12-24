@@ -1,0 +1,116 @@
+// The room a table is set in giving way to the table: what the room hands over, and where everything
+// stands on the way down.
+//
+// JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
+import type { HomeMode } from "@/components/homeMenuModel";
+import { CAMERA_MS, eased } from "../parts/camera.ts";
+
+/** A portrait's place in the room, in window points: its frame's top left corner and its width. */
+export interface PortraitPlace {
+  x: number;
+  y: number;
+  w: number;
+}
+
+export interface TableArrival {
+  mode: HomeMode;
+  /** By seat index; null for a seat nobody was seen in. */
+  seats: readonly (PortraitPlace | null)[];
+}
+
+/** A table that opens later than this after its room let go was not opened by it. */
+const FRESH_FOR = 1500;
+let coming: { arrival: TableArrival; at: number } | null = null;
+
+/** The room's side: called right before the table's route opens. */
+export function bringToTable(arrival: TableArrival): void {
+  coming = { arrival, at: performance.now() };
+}
+
+/** The table's side: the room it comes out of, or null for one opened by its address, a resume or a rejoin. */
+export function takeArrival(): TableArrival | null {
+  const from = coming;
+  coming = null;
+  return from !== null && performance.now() - from.at < FRESH_FOR ? from.arrival : null;
+}
+
+export const ARRIVAL_FOR = CAMERA_MS.in;
+
+const clamp01 = (v: number) => {
+  "worklet";
+  return Math.min(1, Math.max(0, v));
+};
+const mix = (a: number, b: number, k: number) => {
+  "worklet";
+  return a + (b - a) * k;
+};
+const along = (clock: number, from: number, to: number) => {
+  "worklet";
+  return clamp01((clock - from) / (to - from));
+};
+
+const LOOK_DOWN = { from: 0, to: 520 };
+/** The room leaves upwards by this share of the window and grows, the table comes from below by that one, leaning away. */
+const ROOM = { up: 1.02, grow: 0.3 };
+const TABLE = { below: 0.86, grow: 0.16, lean: 42 };
+
+/** How far the camera has looked down from the room onto the table. */
+export function lookedDown(clock: number): number {
+  "worklet";
+  return eased(along(clock, LOOK_DOWN.from, LOOK_DOWN.to), "inOutSoft");
+}
+
+export function roomPose(clock: number, height: number): { y: number; scale: number } {
+  "worklet";
+  const k = lookedDown(clock);
+  return { y: -ROOM.up * height * k, scale: 1 + ROOM.grow * k };
+}
+
+export function tablePose(clock: number, height: number): { y: number; scale: number; lean: number } {
+  "worklet";
+  const k = 1 - lookedDown(clock);
+  return { y: TABLE.below * height * k, scale: 1 + TABLE.grow * k, lean: TABLE.lean * k };
+}
+
+const SEAT = { from: 50, apart: 45, takes: 450, hop: 26 };
+const EDGE = 90;
+/** Half way there a portrait has turned to its edge, and what turns on from there is the seat. */
+const TURNS = 0.5;
+
+export interface SeatPose {
+  /** What is still to go to the seat's own middle. */
+  dx: number;
+  dy: number;
+  /** In portrait widths, and in medal widths. */
+  portrait: number;
+  medal: number;
+  turn: number;
+  /** The seat has taken over from the portrait. */
+  seated: boolean;
+}
+
+/** One player on the way from a portrait in the room to a medal at the table, `order` of them on. */
+export function seatPose(clock: number, order: number, from: { x: number; y: number; w: number }, to: { x: number; y: number; w: number }): SeatPose {
+  "worklet";
+  const start = SEAT.from + order * SEAT.apart;
+  const raw = along(clock, start, start + SEAT.takes);
+  const k = eased(raw, "inOutSoft");
+  const w = mix(from.w, to.w, k);
+  const seated = raw >= TURNS;
+  return {
+    dx: (from.x - to.x) * (1 - k),
+    dy: (from.y - to.y) * (1 - k) - SEAT.hop * Math.sin(Math.PI * k),
+    portrait: w / from.w,
+    medal: w / to.w,
+    turn: seated ? -EDGE * (1 - (raw - TURNS) / (1 - TURNS)) : EDGE * (raw / TURNS),
+    seated,
+  };
+}
+
+const DROP = { from: 380, to: 620 };
+
+/** What hangs from the window's top edge comes down into place last, a little past it and back. */
+export function hung(clock: number): number {
+  "worklet";
+  return eased(along(clock, DROP.from, DROP.to), "back");
+}

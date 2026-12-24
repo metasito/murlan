@@ -47,6 +47,7 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/table/seats.tsx", 1, "a seat's medal and figure, absolute within that seat's own box: it takes no touch, and the seat is what a tap reaches"],
   ["components/table/miniTable.tsx", 2, "the two halves of the cloth that follows the mode, and the two hands over the small table of the cloth picker and the rotate prompt, inside that picture's own box"],
   ["components/table/tablePicture.tsx", 1, "the room and the cloth, under everything on the table: there is nothing beneath it to withdraw"],
+  ["components/table/arrival.tsx", 1, "the room a table opened out of, on its way up and out of sight: it takes no touch, and is gone before the first card lands"],
   ["app/index.tsx", 3, "home itself over its room: the logo, the words, the button and the links in a box-none layer that takes no touch, the one inside it that arrives after the opening, and the links' own, which drops out of sight with them"],
   ["components/HomeBackdrop.tsx", 2, "the picture behind home and the layer that brings it nearer, inside one that takes no touch and is drawn under everything else"],
   ["components/parts/Portrait.tsx", 1, "a portrait's frame, absolute within that portrait's own box"],

@@ -14,7 +14,7 @@ const near = (actual: number, expected: number, what: string) =>
 
 test("the bar and a seat's mark are set in the furniture's own points, with nothing tracked", () => {
   for (const s of SCALES) {
-    for (const [kind, px] of [["turn", { height: 40, padX: 12, gap: 7, radius: 10, font: 15, strong: 16 }], ["passed", { height: 16, padX: 7, gap: 0, radius: 5, font: 12, strong: 12 }]] as const) {
+    for (const [kind, px] of [["turn", { height: 40, padX: 12, gap: 7, radius: 12, font: 15, strong: 16 }], ["passed", { height: 16, padX: 7, gap: 0, radius: 5, font: 12, strong: 12 }]] as const) {
       const box = noticeBox(kind, s);
       near(box.height ?? NaN, px.height * s, `${kind} height at ${s}`);
       near(box.padX, px.padX * s, `${kind} padding at ${s}`);

@@ -1,0 +1,143 @@
+import React, { useLayoutEffect, useState, type ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
+import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import { FRAME_TALL } from "@/components/parts/Frame";
+import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
+import { Portrait } from "@/components/parts/Portrait";
+import { Room } from "@/components/parts/Room";
+import { ARRIVAL_FOR, hung, roomPose, seatPose, tablePose, takeArrival, type PortraitPlace, type TableArrival } from "@/components/table/arrivalModel";
+import type { Rect } from "@/components/tableLayout";
+import { a11yHidden } from "@/lib/a11y";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useOwnedValue } from "@/lib/motion";
+import { webDeps } from "@/lib/platform";
+import { Layer } from "@/lib/theme";
+
+export interface Arrival extends TableArrival {
+  clock: SharedValue<number>;
+}
+
+const PERSPECTIVE = 900;
+const TURN_PERSPECTIVE = 7;
+
+/** The way from the room this table was set in, if it opened out of one; the clock runs once, from the first frame drawn. */
+export function useArrival(): Arrival | null {
+  const reduceMotion = usePrefersReducedMotion();
+  const [from] = useState(() => {
+    const taken = takeArrival();
+    return reduceMotion ? null : taken;
+  });
+  const clock = useOwnedValue(from ? 0 : ARRIVAL_FOR);
+  useLayoutEffect(() => {
+    if (from) clock.set(withTiming(ARRIVAL_FOR, { duration: ARRIVAL_FOR, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+  }, [clock, from]);
+  return from && { ...from, clock };
+}
+
+const centre = ({ x, y, w }: PortraitPlace) => ({ x: x + w / 2, y: y + (w * FRAME_TALL) / 2, w });
+
+/** The table coming up from under the room, leaning away until the camera is above it. */
+export function useTableRise(arrival: Arrival | null, height: number) {
+  const clock = arrival?.clock;
+  return useAnimatedStyle(() => {
+    if (!clock) return {};
+    const { y, scale, lean } = tablePose(clock.value, height);
+    return { transform: [{ perspective: PERSPECTIVE }, { translateY: y }, { rotateX: `${lean}deg` }, { scale }] };
+  });
+}
+
+/** What hangs from the top edge, let down once the table stands. */
+export function useHung(arrival: Arrival | null, drop: number) {
+  const clock = arrival?.clock;
+  return useAnimatedStyle(() => (clock ? { transform: [{ translateY: (hung(clock.value) - 1) * drop }] } : {}));
+}
+
+export interface SeatComing {
+  clock: SharedValue<number>;
+  order: number;
+  from: PortraitPlace;
+}
+
+/** A seat at the table, on its way from its portrait in the room. */
+export function useSeatComing(coming: SeatComing | undefined, at: Rect) {
+  const clock = coming?.clock;
+  const order = coming?.order ?? 0;
+  const from = coming && centre(coming.from);
+  const to = { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w };
+  return useAnimatedStyle(() => {
+    if (!clock || !from) return {};
+    const { dx, dy, medal, turn, seated } = seatPose(clock.value, order, from, to);
+    return { opacity: seated ? 1 : 0, transform: [{ translateX: dx }, { translateY: dy }, { perspective: to.w * TURN_PERSPECTIVE }, { rotateY: `${turn}deg` }, { scale: medal }] };
+  });
+}
+
+export interface Leaving {
+  name: string;
+  look: Figure;
+  from: PortraitPlace;
+  /** The middle and width of where they sit. */
+  to: { x: number; y: number; w: number };
+  order: number;
+}
+
+function LeavingPortrait({ name, look, from, to, order, clock }: Leaving & { clock: SharedValue<number> }) {
+  const start = centre(from);
+  const style = useAnimatedStyle(() => {
+    const { dx, dy, portrait, turn, seated } = seatPose(clock.value, order, start, to);
+    return {
+      opacity: seated ? 0 : 1,
+      transform: [
+        { translateX: to.x + dx - start.x },
+        { translateY: to.y + dy - start.y },
+        { perspective: from.w * TURN_PERSPECTIVE },
+        { rotateY: `${turn}deg` },
+        { scale: portrait },
+      ],
+    };
+  });
+  return (
+    <Animated.View style={[styles.portrait, { left: from.x, top: from.y, width: from.w, height: from.w * FRAME_TALL }, style]}>
+      <Portrait name={name} look={look} difficulty={botDifficultyOf(name)} w={from.w} />
+    </Animated.View>
+  );
+}
+
+function Gone({ clock, children }: { clock: SharedValue<number>; children: ReactNode }) {
+  const [gone, setGone] = useState(false);
+  useAnimatedReaction(
+    () => clock.value >= ARRIVAL_FOR,
+    (over) => {
+      if (over) scheduleOnRN(setGone, true);
+    },
+    webDeps([clock])
+  );
+  return gone ? null : children;
+}
+
+/** The room going up out of sight with the portraits that were in it, until each is its own seat at the table. */
+export function LeavingRoom({ arrival, height, portraits }: { arrival: Arrival; height: number; portraits: readonly Leaving[] }) {
+  const { clock, mode } = arrival;
+  const room = useAnimatedStyle(() => {
+    const { y, scale } = roomPose(clock.value, height);
+    return { transform: [{ translateY: y }, { scale }] };
+  });
+  return (
+    <Gone clock={clock}>
+      <View testID="leaving-room" pointerEvents="none" {...a11yHidden()} style={[StyleSheet.absoluteFill, styles.over]}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.room, room]}>
+          <Room mode={mode} />
+        </Animated.View>
+        {portraits.map((one) => (
+          <LeavingPortrait key={one.name} {...one} clock={clock} />
+        ))}
+      </View>
+    </Gone>
+  );
+}
+
+const styles = StyleSheet.create({
+  over: { zIndex: Layer.table, overflow: "hidden" },
+  room: { transformOrigin: "50% 100%" },
+  portrait: { position: "absolute" },
+});

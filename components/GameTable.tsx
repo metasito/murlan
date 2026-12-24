@@ -64,6 +64,7 @@ import { pillSays, ScorePill, standingsSpoken } from "@/components/table/scorePi
 import { BOARD } from "@/components/table/matchBoardModel";
 import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
 import { useRoomMode } from "@/components/roomMode";
+import { LeavingRoom, useArrival, useHung, useTableRise, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { roundRowScale } from "@/components/table/noticeWidth";
@@ -175,6 +176,7 @@ const NOTE_RISE = 8;
 const { landed: FRAME_LANDED } = matchEndingOnsets(0);
 /** The keys rise into place as the turn comes to the viewer. */
 const KEY_RISE = 26;
+const NOBODY: readonly Leaving[] = [];
 const NO_POINTS: Record<string, number> = {};
 const NO_DISCONNECTS: Record<number, { seconds: number; resetKey: string }> = {};
 const trickStart = () => event([{ kind: "trickStart" }]);
@@ -603,6 +605,17 @@ export function GameTable({
   const liveFit = pillFit(scoreAtRest, layout.standings.left, layout.standings.foot, pillRows);
   const pillAnchor = { ...scoreAtRest, rows: pillRows };
 
+  const arrival = useArrival();
+  const rise = useTableRise(arrival, H);
+  const hanging = useHung(arrival, scoreAtRest.top + scoreAtRest.restH * scoreAtRest.scale);
+  const comings = useMemo(() => {
+    if (!arrival) return null;
+    const { clock, seats: places } = arrival;
+    return players.map((_, seat) => {
+      const from = places[seat];
+      return from && seat !== viewerSeat ? { clock, order: seat, from } : undefined;
+    });
+  }, [arrival, players, viewerSeat]);
   const dealFresh = roundUnplayed(gameState);
   const deal = useDeal({
     layout,
@@ -1010,11 +1023,23 @@ export function GameTable({
           focusMode={focusMode}
           ending={roundEnding.clock}
           seats={players.length}
+          coming={comings?.[opponent.seat]}
           flash={ringFlash}
         />
       )
     );
   };
+
+  const leavers = !arrival
+    ? NOBODY
+    : players.flatMap((p, seat): Leaving[] => {
+        const from = arrival.seats[seat];
+        const place = (["top", "left", "right"] as const).find((side) => opponents[side]?.seat === seat);
+        if (!from || (seat !== viewerSeat && !place)) return [];
+        const at = place && layout.seats[place];
+        const to = at ? { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w } : { x: W / 2, y: H + from.w, w: from.w };
+        return [{ name: p.name, look: looks[seat], from, to, order: comings?.[seat]?.order ?? 0 }];
+      });
 
   // A key or a card that held focus is withdrawn by the move it made; the next thing to act on takes it.
   useEffect(() => restoreFocus(FOCUS_AFTER), [gameState, concealed, deal.dealing, tableWithdrawn, leftTableLive]);
@@ -1027,13 +1052,16 @@ export function GameTable({
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
-          <TablePicture rim={layout.rim} />
-          <TurnLight places={layout.turnLight} on={lightOn} />
+          <TablePicture rim={layout.rim} rise={arrival ? rise : undefined}>
+            <TurnLight places={layout.turnLight} on={lightOn} />
+          </TablePicture>
           <ClothDark dark={clothDark} />
           <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} />
           <YourTurn at={layout.bombWord} scale={furniture} turn={turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
         </Animated.View>
       </Animated.View>
+
+      {arrival && <LeavingRoom arrival={arrival} height={H} portraits={leavers} />}
 
       <Animated.View testID="game-layer" style={[styles.game, clipOverflow, TABLE_Z]}>
         <TableAnnouncer news={tableNews} strings={tableA11yStrings} veiled={tableWithdrawn} />
@@ -1088,7 +1116,7 @@ export function GameTable({
         </Animated.View>
 
         {pillStandings && matchScore && (pillDrawn || matchOnTable) && (
-          <Animated.View {...behindVeil} testID="score-pill-layer" pointerEvents="box-none" style={[styles.pillLayer, greyStyle]}>
+          <Animated.View {...behindVeil} testID="score-pill-layer" pointerEvents="box-none" style={[styles.pillLayer, greyStyle, arrival && hanging]}>
             {pillDrawn && (
             <ScorePill
               standings={pillStandings}

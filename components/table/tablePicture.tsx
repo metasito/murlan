@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import type { Rect, TableLayout } from "@/components/tableLayout";
@@ -35,13 +35,13 @@ export function clothOf(rim: Rect): Rect & { corner: number } {
 }
 
 /** The table under the game: its room and cloth in plain colour, and over them the picture once it has loaded. */
-export function TablePicture({ rim }: { rim: Rect }) {
+export function TablePicture({ rim, rise, children }: { rim: Rect; /** While it comes up from under a room. */ rise?: object; children?: ReactNode }) {
   const id = useCloth();
   const unit = rim.w / ART.rimW;
   const corner = ART.corner * unit;
   const { room, cloth } = TablePlain[id];
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: room }]}>
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: room }, rise]}>
       <View testID="table-cloth" style={[styles.at, { left: rim.x, top: rim.y, width: rim.w, height: rim.h, borderTopLeftRadius: corner, borderTopRightRadius: corner, backgroundColor: cloth }]} />
       <Image
         testID="table-picture"
@@ -50,7 +50,8 @@ export function TablePicture({ rim }: { rim: Rect }) {
         style={[styles.at, { left: rim.x - ART.rimX * unit, top: rim.y - ART.rimY * unit, width: ART.w * unit, height: ART.h * unit }]}
         {...a11yHidden()}
       />
-    </View>
+      {children}
+    </Animated.View>
   );
 }
 
