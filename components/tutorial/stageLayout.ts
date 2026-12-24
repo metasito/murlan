@@ -8,6 +8,8 @@ import { seatLines, tableLayout, type Rect, type TableLayout } from "../tableLay
 
 const FOOT = 10;
 const APART = 10;
+/** The key that skips stands a little out of its row, above and below. */
+const HEADER_TOP = 3;
 /** The metal round the cloth, and a little cloth. */
 const RIM = 17;
 /** A chosen card rises into this. */
@@ -75,7 +77,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
     lying,
     table,
     k,
-    header: { x: table.corners.menu.x, y: table.corners.menu.y, w: width - table.corners.menu.x - Math.max(insets.right, table.corners.menu.x) },
+    header: { x: table.corners.menu.x, y: Math.max(HEADER_TOP, table.corners.menu.y), w: width - table.corners.menu.x - Math.max(insets.right, table.corners.menu.x) },
     hand: {
       y: handY,
       drawn,

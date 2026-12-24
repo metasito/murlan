@@ -93,7 +93,11 @@ export function FriendsLobbyScreen() {
 
   return (
     <RoomScreen>
-      <HubRoom table={table} onTable={setTable} code={code} onCode={setCode} notice={notice} onBack={back} onCreate={create} field={field} onJoin={() => void join()} onWatch={watch} />
+      <HubRoom table={table} onTable={setTable} code={code} onCode={setCode} notice={notice} onBack={back} onCreate={() => {
+        if (connected) create();
+        // Kept, and answered by the effect above as soon as there is somebody to ask.
+        else pressed.current = true;
+      }} field={field} onJoin={() => void join()} onWatch={watch} />
     </RoomScreen>
   );
 }

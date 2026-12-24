@@ -481,5 +481,8 @@ test("every menu screen stays capped at 1920 wide", async ({ page, baseURL }) =>
 
   await openApp(page, baseURL!);
   await goToOnlineLobby(page);
-  await assertCapped("online lobby");
+  const [first, last] = await Promise.all([page.getByRole("radiogroup").locator("visible=true").first(), page.getByTestId("code-hollow").locator("visible=true").last()].map(async (el) => ({ box: (await el.boundingBox())!, wide: await el.evaluate((node) => (node as HTMLElement).offsetWidth) })));
+  const width = (last.box.x + last.box.width - first.box.x) / (first.box.width / first.wide);
+  // A room is as wide as its table, which stops growing at 1068 (components/rooms/roomLayout.ts).
+  expect(width, `online lobby: ${width} points wide`).toBeLessThanOrEqual(1068);
 });

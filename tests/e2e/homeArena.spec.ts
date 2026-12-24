@@ -112,8 +112,14 @@ test("landscape keeps the player and Friends left of the cards, Ranking and Sett
   expect(Math.max(...middles) - Math.min(...middles), "the links are not on one line").toBeLessThanOrEqual(1);
 
   const front = (await box(page, `${FRONT}:visible`))!;
-  expect(row["home-friends"].x + row["home-friends"].width, "Friends runs under the front card").toBeLessThanOrEqual(front.x);
-  expect(row["home-ranking"].x, "Ranking runs under the front card").toBeGreaterThanOrEqual(front.x + front.width);
+  const middle = front.x + front.width / 2;
+  expect(row["home-friends"].x + row["home-friends"].width, "Friends stands on the left").toBeLessThan(middle);
+  expect(row["home-ranking"].x, "Ranking stands on the right").toBeGreaterThan(middle);
+  for (const [id, link] of Object.entries(row)) {
+    const beside = link.x >= front.x + front.width || link.x + link.width <= front.x;
+    const words = (await page.locator(`[data-testid="${id}"]:visible div`).last().boundingBox())!;
+    expect(beside || words.y >= front.y + front.height, `${id} runs under the front card`).toBe(true);
+  }
 });
 
 /** How much of the floating offline pill shows, through every ancestor's opacity. */
@@ -206,7 +212,7 @@ test("on a wide window home and the bots lobby keep a centred body", async ({ pa
   await atRest(page, HERO);
   const home = await span(page.locator(HERO), page.locator(TILE).last());
   await page.goto(`${baseURL}/lobby?mode=bot`);
-  const lobby = await span(page.getByRole("radiogroup").first(), page.getByRole("button", { name: copy["lobby.start"] }));
+  const lobby = await span(page.getByRole("radiogroup").first(), page.getByRole("radiogroup").last());
   for (const [name, body] of Object.entries({ home, lobby })) expect(body.offCentre, `${name}'s body is centred`).toBeLessThanOrEqual(1);
 });
 

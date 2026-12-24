@@ -150,7 +150,7 @@ export function PlayerMenu({
         />
       )}
       <AppModal visible={step !== null} onRequestClose={close} onBackdropPress={close} accessibilityLabel={username}>
-        <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.backdrop} pointerEvents="box-none">
+        <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={[styles.backdrop, step === "report" && styles.reportBackdrop]} pointerEvents="box-none">
           {step !== null && (
           <DialogCard
             key={step}
@@ -277,7 +277,9 @@ export function PlayerMenu({
 const styles = StyleSheet.create({
   opener: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
   backdrop: dialogBackdrop,
-  reportCard: { maxWidth: REPORT_MAX_W },
+  reportCard: { maxWidth: REPORT_MAX_W, maxHeight: "100%", padding: Spacing.md, gap: Spacing.sm },
+  /** All of a report on the lowest phone lying down: its words' box gives up what is missing. */
+  reportBackdrop: { paddingVertical: Spacing.xs },
   body: { ...Type.body, color: Colors.textSecondary },
   details: {
     ...Surface.sunk,
@@ -285,7 +287,9 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontFamily: Font.text,
     fontSize: FontSize.md,
-    minHeight: TOUCH_TARGET_MIN * 2,
+    flexBasis: TOUCH_TARGET_MIN * 2,
+    flexShrink: 1,
+    minHeight: TOUCH_TARGET_MIN,
     padding: Spacing.cosy,
     textAlignVertical: "top",
   },

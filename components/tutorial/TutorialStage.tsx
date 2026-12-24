@@ -222,7 +222,7 @@ export function TutorialStage({
   const takenAt = theirs.h / CARD_H(1);
   const over = pile ? { x: layout.pile.x + layout.pile.cardW * LANDS.x, y: layout.pile.y + layout.pile.cardH * LANDS.y } : layout.pile;
   return (
-    <View testID="menu-content" style={StyleSheet.absoluteFill} role="main">
+    <View testID="menu-content" style={[StyleSheet.absoluteFill, styles.stage]} role="main">
       {lying ? (
         <TablePicture rim={table.rim}>
           <TurnLight places={table.turnLight} on={played ? null : "bottom"} />
@@ -297,6 +297,7 @@ function Received({ k, cardW }: { k: number; cardW: number }) {
 }
 
 const styles = StyleSheet.create({
+  stage: { overflow: "hidden" },
   at: { position: "absolute" },
   fill: { flex: 1 },
   words: { alignItems: "center" },

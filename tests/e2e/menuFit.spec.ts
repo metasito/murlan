@@ -19,7 +19,14 @@ import { openApp, openWay, registerNewAccount, uniqueUsername } from "./helpers/
 import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
-import { LOCALE_KEY } from "../../lib/storageKeys.ts";
+import { drawnOverlaps } from "./helpers/drawnOverlaps";
+import { LOCALE_KEY, TUTORIAL_PROGRESS_KEY } from "../../lib/storageKeys.ts";
+import { USERNAME_MAX } from "../../shared/username.ts";
+import { en } from "../../locales/en.ts";
+import { it } from "../../locales/it.ts";
+import { sq } from "../../locales/sq.ts";
+
+const WORDS = { en, it, sq };
 
 /** The smallest handset the layout suite claims, read rather than restated. */
 const SMALLEST = PHONES.reduce((a, b) => (a.width * a.height <= b.width * b.height ? a : b));
@@ -163,7 +170,11 @@ async function survey(page: Page): Promise<Control[]> {
         if (p === document.body || p === document.documentElement) continue;
         const cs = getComputedStyle(p);
         const scrolls = (v: string) => v === "auto" || v === "scroll";
-        if (scrolls(cs.overflowY) || scrolls(cs.overflowX)) continue;
+        if (scrolls(cs.overflowY) || scrolls(cs.overflowX)) {
+          // What clips the scroller from outside clips its window, not what can still be scrolled into it.
+          if (p.scrollHeight > p.clientHeight + 1 && top >= p.getBoundingClientRect().bottom - 1) return { top, bottom, left, right };
+          continue;
+        }
         if (cs.overflow === "visible") continue;
         const clip = p.getBoundingClientRect();
         top = Math.max(top, clip.top);
@@ -320,4 +331,92 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
     if (needed.some((size, i) => size > shown[i]! + 1)) failures.push(`${width}: "${text}" needs ${needed}px and has ${shown}`);
   }
   expect(failures).toEqual([]);
+});
+
+/** Every kind of window: the shortest phone lying down, two larger, a tablet, and a phone upright. */
+const WINDOWS = [{ width: 568, height: 320 }, { width: 667, height: 375 }, { width: 844, height: 390 }, { width: 1180, height: 820 }, { width: 390, height: 844 }];
+const ago = (hours: number) => new Date(Date.UTC(2026, 0, 2) - hours * 3_600_000).toISOString();
+/** As long as a name may be, in wide letters. */
+const LONG = (i: number) => `Wilhelmina_Mammola_${i}`.padEnd(USERNAME_MAX, "mw");
+const FULL: [RegExp, unknown][] = [
+  [/\/api\/friends\/requests/, [{ id: "q1", userId: "u9", username: LONG(9), createdAt: ago(3) }]],
+  [/\/api\/friends\/sent/, [{ id: "q2", userId: "u8", username: LONG(8), createdAt: ago(30) }]],
+  [/\/api\/friends\/invites/, []],
+  [/\/api\/friends(\?|$)/, [1, 2, 3, 4].map((i) => ({ id: `f${i}`, username: LONG(i), lastSeen: ago(i * 5) }))],
+  [/\/api\/blocks/, [{ id: "b1", username: LONG(7) }]],
+  [/\/api\/ratings\/(leaderboard|friends)/, [1, 2, 3, 4, 5, 6].map((i) => ({ rank: i, userId: `f${i}`, username: LONG(i), rating: 1420 - i * 31, rounds: 90 - i * 7 }))],
+  [/\/api\/ratings\/me/, { rating: 1187, rounds: 41, rank: 14, provisional: false, season: "2026-01" }],
+  [/\/api\/stats\/history/, [1, 2, 3].map((i) => ({ ...FINISHED, id: `h${i}`, participants: [1, 2, 3].map((n) => ({ name: LONG(n), bot: false, userId: `f${n}` })), replayId: "r1", ratingDelta: 8 }))],
+  [/\/api\/stats\/me/, { ...STATS, roundsPlayed: 1280, roundsWon: 512, bombsPlayed: 230 }],
+  [/\/api\/stats\/achievements/, ["first_win", "runner_up"].map((id) => ({ id, unlockedAt: ago(90) }))],
+];
+
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
+const PLACES: [string, (page: Page, say: (key: keyof typeof en) => string) => Promise<unknown>][] = [
+  ["home, online", (page) => page.goto("/")],
+  ["home, second card", (page) => bring(page, 0)],
+  ["home, third card", (page) => bring(page, 1)],
+  ["home, fourth card", (page) => bring(page, 2)],
+  ["against bots", (page) => page.goto("/lobby?mode=bot")],
+  ["pass and play", (page) => page.goto("/lobby?mode=local")],
+  ["quick match", (page) => page.goto("/quickmatch")],
+  ["friends", (page) => page.goto("/friends")],
+  ["ranking", (page) => page.goto("/leaderboard")],
+  ["profile", (page) => page.goto("/profile")],
+  ["history", (page) => page.goto("/history")],
+  ["rules", (page) => page.goto("/rules")],
+  ["tutorial, first page", async (page) => { await page.evaluate((key) => window.localStorage.removeItem(key), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
+  ["tutorial, a step", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "stage"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
+  ["tutorial, last page", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "done"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
+  ["settings", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); }],
+  ["hub", (page) => page.goto("/(online)")],
+  ["waiting room", async (page, say) => { await page.goto("/(online)"); await button(page, say("onlineLobby.createRoom")).click(); await page.getByTestId("room-code").waitFor(); }],
+  ["invite sheet", async (page, say) => { await button(page, say("room.invite")).first().click(); }],
+];
+
+async function bring(page: Page, waiting: number): Promise<void> {
+  await page.goto("/");
+  await page.locator('[data-testid="home-mode-tile"] >> visible=true').nth(waiting).click();
+}
+
+async function overlapsOf(page: Page, places: typeof PLACES, locale: keyof typeof WORDS): Promise<string[]> {
+  const met: string[] = [];
+  for (const [place, open] of places) {
+    await page.setViewportSize(WINDOWS[2]);
+    await open(page, (key) => WORDS[locale][key]);
+    for (const size of WINDOWS) {
+      await page.setViewportSize(size);
+      await settled(page, SETTLE_CEILING_MS);
+      for (const pair of await drawnOverlaps(page)) met.push(`${locale} ${place} ${size.width}x${size.height}: ${pair}`);
+    }
+  }
+  return met;
+}
+
+for (const locale of ["it", "en", "sq"] as const) {
+  test(`nothing drawn on a menu screen touches another thing, in ${locale}, with the longest names`, async ({ page, baseURL }) => {
+    test.setTimeout(400_000);
+    await openApp(page, baseURL!);
+    await registerNewAccount(page, uniqueUsername("Wm").padEnd(USERNAME_MAX, "mw"));
+    await page.route(/\/api\//, (route) => {
+      const hit = route.request().method() === "GET" && FULL.find(([url]) => url.test(route.request().url()));
+      return hit ? route.fulfill({ json: hit[1] }) : route.continue();
+    });
+    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
+    const met = await overlapsOf(page, PLACES, locale);
+    expect(met).toEqual([]);
+  });
+}
+
+test("two things that do touch are told", async ({ page, baseURL }) => {
+  await page.setViewportSize(WINDOWS[2]);
+  await openApp(page, baseURL!);
+  await page.goto("/lobby?mode=bot");
+  await button(page, it["lobby.start"]).waitFor();
+  await settled(page, SETTLE_CEILING_MS);
+  expect(await drawnOverlaps(page)).toEqual([]);
+  await page.getByTestId("portrait").nth(1).evaluate((el) => (el.style.transform = "translateX(-24px)"));
+  expect((await drawnOverlaps(page)).join()).toContain("picture");
+  await page.getByTestId("portrait").nth(1).evaluate((el) => (el.style.transform = "translate(-96px, 60px)"));
+  expect((await drawnOverlaps(page)).join(), "a portrait over the name under it").toContain('"');
 });

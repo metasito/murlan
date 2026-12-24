@@ -27,7 +27,7 @@ for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await openApp(page, baseURL!);
     await page.goto(`${baseURL}/rules`);
-    await expect(page.getByText("GUIDA AL GIOCO")).toBeVisible();
+    await expect(page.getByRole("heading", { name: it["rules.headerTitle"], exact: true })).toBeVisible();
 
     // Every element's right edge against the window's. Elements inside a
     // horizontal scroller are exempt by construction — they are meant to be

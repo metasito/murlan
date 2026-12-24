@@ -167,7 +167,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
     </>
   );
   return (
-    <Animated.View testID={view.testID} style={[styles.place, { width: w, height: keyY + keyH }, { transformOrigin: [w / 2, h / 2, 0] }, place]}>
+    <Animated.View testID={view.testID ?? "room-place"} style={[styles.place, { width: w, height: keyY + keyH }, { transformOrigin: [w / 2, h / 2, 0] }, place]}>
       <View style={[styles.face, box]} {...a11yGroup(spoken)}>
         {stands}
       </View>

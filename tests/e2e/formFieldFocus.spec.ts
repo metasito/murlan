@@ -1,5 +1,5 @@
 // A focused form field rings its whole row in gold and the input draws no outline of its own; a
-// failed sign-in lands in the one inline error, white on the danger scrim.
+// failed sign-in lands in the one inline error, on black enamel with the mark of danger.
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { it } from "../../locales/it";
@@ -19,12 +19,12 @@ test("focus rings the row, and a sign-in error is the danger-scrim banner", asyn
     const row = el.parentElement!;
     return {
       inputOutline: getComputedStyle(el).outlineStyle,
-      rowBorder: getComputedStyle(row).borderTopColor,
+      rowRing: { color: getComputedStyle(row).outlineColor, style: getComputedStyle(row).outlineStyle },
       rowRadius: parseFloat(getComputedStyle(row).borderTopLeftRadius),
     };
   });
   expect(look.inputOutline).toBe("none");
-  expect(look.rowBorder).toBe(RING);
+  expect(look.rowRing).toEqual({ color: RING, style: "solid" });
   expect(look.rowRadius).toBeGreaterThan(0);
 
   await input.fill("nobody-here-xyz");
@@ -41,15 +41,15 @@ test("focus rings the row, and a sign-in error is the danger-scrim banner", asyn
   expect(eyeRing.style !== "none" && eyeRing.width > 0 || eyeRing.shadow !== "none").toBe(true);
 
   await eye.click();
-  const rowAfterClick = await password.evaluate((el) => getComputedStyle(el.parentElement!).borderTopColor);
-  expect(rowAfterClick).not.toBe(RING);
+  const rowAfterClick = await password.evaluate((el) => getComputedStyle(el.parentElement!).outlineStyle);
+  expect(rowAfterClick).toBe("none");
 
   await page.getByRole("textbox", { name: "Password" }).fill("wrong-password-1");
   await page.getByRole("button", { name: "Accedi", exact: true }).last().click();
   const banner = page.getByTestId("form-error");
   await expect(banner).toBeVisible();
-  const bg = await banner.evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(bg).toBe(rgb(Colors.danger).replace("rgb", "rgba").replace(")", ", 0.92)"));
+  const marked = await banner.evaluate((el) => [...el.querySelectorAll("div")].map((part) => getComputedStyle(part).color));
+  expect(marked, "nothing on the banner is in the colour of danger").toContain(rgb(Colors.dangerDim));
   const box = await banner.boundingBox();
   expect(box!.width).toBeGreaterThan(200);
 
@@ -68,14 +68,15 @@ test("the username being changed is ringed once, and a form's Cancel sits level 
     const box = (await page.getByRole("button", { name, exact: true }).boundingBox())!;
     return box.y + box.height / 2;
   };
-  const level = async (where: string) =>
-    expect(Math.abs((await middle(it["common.cancel"])) - (await middle(it["common.save"]))), `${where}: Cancel is off its Save`).toBeLessThanOrEqual(1);
+  // Until it holds: a dialog rises as it opens, and the two are read one after the other.
+  const level = (where: string) =>
+    expect.poll(async () => Math.abs((await middle(it["common.cancel"])) - (await middle(it["common.save"]))), { message: `${where}: Cancel is off its Save` }).toBeLessThanOrEqual(1);
 
   await page.getByTestId("btn-rename").click();
   const field = page.getByTestId("input-rename");
   await expect(field).toBeFocused();
-  const look = await field.evaluate((el) => ({ own: getComputedStyle(el).outlineStyle, row: getComputedStyle(el.parentElement!).borderTopColor }));
-  expect(look).toEqual({ own: "none", row: RING });
+  const look = await field.evaluate((el) => ({ own: getComputedStyle(el).outlineStyle, row: getComputedStyle(el.parentElement!).outlineColor, drawn: getComputedStyle(el.parentElement!).outlineStyle }));
+  expect(look).toEqual({ own: "none", row: RING, drawn: "solid" });
   await level("rename");
   await page.getByRole("button", { name: it["common.cancel"], exact: true }).click();
 

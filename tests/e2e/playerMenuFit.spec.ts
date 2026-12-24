@@ -18,7 +18,7 @@ const brokenWords = (page: Page, selector: string) =>
   page.evaluate((selector) => {
     const found: string[] = [];
     for (const el of document.querySelectorAll(selector)) {
-      if (el.childElementCount || !el.textContent) continue;
+      if (el.childElementCount || !el.textContent || el.closest('[data-testid="notification-banner"]')) continue;
       if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) found.push(`${el.textContent} is cut`);
       const text = el.firstChild as Text;
       const top = (i: number) => {

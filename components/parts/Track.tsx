@@ -35,6 +35,9 @@ const BY_WORDS = 0.62;
 const LETTER = { word: 0.56, line: 0.45, detail: 0.46 };
 const SIZE = { word: 18, lineFloor: 12.5, overDetail: 16.5, wrapped: 15, digit: 24, digitFloor: 20, detail: 13.5, detailFloor: 12 };
 const LEADING = 1.2;
+const NEARLY = 0.9;
+/** How much of two lines a label's words can fill, breaking only between them. */
+const TWO_LINES_FULL = 0.8;
 const DETAIL_GAP = 3;
 
 /** Shorter than this is a number, set larger. */
@@ -52,7 +55,8 @@ function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly numb
     if (label.length < DIGITS) return Math.max(SIZE.digitFloor, SIZE.digit * k) * text;
     const line = (widths[i] - 10 * k) / (label.length * LETTER.line);
     if (line >= (detailed ? SIZE.overDetail : SIZE.lineFloor) * large) return Math.min(SIZE.word * large, line);
-    return Math.min(SIZE.word * large, (widths[i] - 6 * k) / (longestWord(label) * LETTER.word), detail ? Infinity : inside / (2 * LEADING));
+    const overTwo = (2 * TWO_LINES_FULL * (widths[i] - 6 * k)) / (label.length * LETTER.line);
+    return Math.min(SIZE.word * large, (widths[i] - 6 * k) / (longestWord(label) * LETTER.word), overTwo, detail ? Infinity : inside / (2 * LEADING));
   });
   // The text setting is laid over these again as they are drawn.
   return { label: Math.min(twoLines ? SIZE.wrapped * text : Infinity, ...label) / text, detail: twoLines ? SIZE.detailFloor / text : detail / text, detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
@@ -115,8 +119,15 @@ export function Track<T extends string | number>({
   const rowH = givenH ?? text * (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k;
   const across = columns ?? options.length;
   const height = rowH * Math.ceil(options.length / across);
-  const cuts = columns ? Array.from({ length: columns + 1 }, (_, i) => i / columns) : cutsOf(options);
   const pad = PAD * k;
+  const keyH = rowH - 2 * pad - KEY_SIDE * k;
+  const sizesAt = (cuts: readonly number[]) => sizesOf(options, options.map((_, i) => (cuts[(i % across) + 1] - cuts[i % across]) * width - 2 * pad), keyH, k, text);
+  const even = Array.from({ length: across + 1 }, (_, i) => i / across);
+  const byWords = columns ? even : cutsOf(options);
+  const [evenly, worded] = [sizesAt(even), sizesAt(byWords)];
+  // Equal keys, unless the words are set plainly larger where the long ones take more.
+  const equal = evenly.label >= worded.label * NEARLY && evenly.detail >= worded.detail * NEARLY;
+  const [cuts, size] = equal ? [even, evenly] : [byWords, worded];
   const chosen = Math.max(0, options.findIndex((option) => option.value === value));
   const boxOf = (i: number) => {
     const column = i % across;
@@ -137,8 +148,6 @@ export function Track<T extends string | number>({
     w.set(slides ? withSpring(to.w, Motion.spring.key) : to.w);
   }, [reduceMotion, to.w, to.x, to.y, value, w, width, x, y]);
   const key = useAnimatedStyle(() => ({ width: w.get(), transform: [{ translateX: x.get() }, { translateY: y.get() }] }));
-  const keyH = rowH - 2 * pad - KEY_SIDE * k;
-  const size = sizesOf(options, options.map((_, i) => boxOf(i).w), keyH, k, text);
 
   return (
     <View testID={testID} style={[{ width: given ?? "100%", height }, style]} onLayout={given === undefined ? (e) => setMeasured(e.nativeEvent.layout.width) : undefined} accessibilityRole={views ? "tablist" : "radiogroup"} accessibilityLabel={a11yLabel}>

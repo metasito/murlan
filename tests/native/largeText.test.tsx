@@ -58,7 +58,7 @@ describe('a page with one large thing beside its slab', () => {
 });
 
 describe('a choice', () => {
-  const LABELS = ['Partita', 'Partita rapida', 'Smazzata singola'];
+  const LABELS = ['Match', 'Quick match', 'Smazzata singola'];
   const drawn = (label: string, fontScale: number) => StyleSheet.flatten(screen.getByText(label, { includeHiddenElements: true }).props.style).fontSize * fontScale;
 
   it('sets its words as large as its options hold them, and no word wider than its option', async () => {

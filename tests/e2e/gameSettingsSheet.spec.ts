@@ -453,7 +453,7 @@ test("the turn clock's chips grow with the sheet's own words from a phone to a d
     const [chip] = await clockChipBoxes(page, clocks);
     const px = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
     const label = await page.getByText(it["settings.turnClock"], { exact: true }).evaluate(px);
-    const caption = await page.getByRole("radio", { name: chipName(clocks[0]) }).locator("> *").last().evaluate(px);
+    const caption = await page.getByRole("radio", { name: chipName(clocks[0]) }).locator("div").last().evaluate(px);
     return { label, chip: chip.height / label, caption: caption / label };
   };
   const phone = await against({ width: 874, height: 402 });

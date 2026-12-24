@@ -73,7 +73,7 @@ export function CodeBoard({ box, k, children }: { box: Box; k: number; children:
   });
   const unrolled = useAnimatedStyle(() => ({ transform: [{ scaleX: flight ? Math.max(0.001, beatAt("seat1", flight.clock.get(), flight.heading.get())) : 1 }] }));
   return (
-    <View style={{ width: box.w, height: box.h }}>
+    <View testID="code-board" style={{ width: box.w, height: box.h }}>
       <Animated.View style={[styles.link, end, { left: 0 }, left]} {...a11yHidden()}>
         <Picture source={LINKS.white()} style={styles.fill} />
       </Animated.View>

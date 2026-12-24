@@ -140,7 +140,7 @@ export function Portrait({
   const reach = w * REACH;
   return (
     // A hat reaches over whatever stands above the frame, a key of its own included.
-    <Animated.View pointerEvents="none" style={[{ width: w, height: w * FRAME_TALL }, turned]} {...a11yHidden()}>
+    <Animated.View testID="portrait" pointerEvents="none" style={[{ width: w, height: w * FRAME_TALL }, turned]} {...a11yHidden()}>
       <Animated.View style={[StyleSheet.absoluteFill, frameStyle]}>
         <Frame w={w} lit={medal} />
       </Animated.View>
