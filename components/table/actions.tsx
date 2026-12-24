@@ -463,7 +463,7 @@ const styles = StyleSheet.create({
   // gold-on-gold pairing.
   playBtnLabel: { color: Colors.bg },
   playBtnSub: {
-    fontFamily: Font.rajdhaniSemiBold,
+    fontFamily: Font.tableSmall,
     color: Colors.bg,
     textTransform: "uppercase",
     textAlign: "center",

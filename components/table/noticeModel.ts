@@ -24,7 +24,7 @@ const MOCKUP = {
   "#turn": { ...CHIP, padX: 13, gapX: 7, strongFont: 12 },
   ".floatchip": CHIP,
   // content-box: 15 px and its two 1 px edges
-  ".passo": { height: 17, padX: 7, gapX: 0, radius: 8, font: 8, weight: 700, tracking: 1.28 },
+  ".passo": { height: 17, padX: 7, gapX: 0, radius: 8, font: 8, weight: 700, tracking: 0.4 },
   ".cchip": { height: 15, padX: 9, gapX: 0, radius: FULL, font: 9, weight: 700, tracking: 1.5 },
   "#score": { padX: 10, gapX: 6, radius: 12, font: 9.5, weight: 700, tracking: 2 },
   "#panel": { padX: 10, padY: 10, gapX: 6, radius: 12, font: 15, weight: 700, tracking: 0.3, width: 280 },
@@ -206,8 +206,8 @@ function onTableChip(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox
 }
 
 export const NOTICE_FACES = {
-  regular: { fontFamily: Font.rajdhaniSemiBold },
-  bold: { fontFamily: Font.rajdhaniBold },
+  regular: { fontFamily: Font.tableSmall },
+  bold: { fontFamily: Font.tableBold },
 } as const;
 
 /** `upper` is a key's alone: every other run is set in the case its words are written in. */

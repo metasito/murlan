@@ -126,13 +126,13 @@ function runWidth(kind: NoticeKind, locale: NoticeLocale, box: NoticeBox, id: st
 }
 
 /**
- * The widest `count` digits a notice's words may read in its own face: Rajdhani sets no tabular
- * digits, so a countdown changes width as it ticks and is priced at its widest.
+ * The widest `count` digits a notice's words may read in its own face, where a run set without
+ * tabular figures changes width as it ticks and is priced at its widest.
  */
 export function widestDigits(kind: NoticeKind, scale: number, count: number): string {
-  const { digits } = glyphs(noticeBox(kind, scale), "text", scale);
-  const widest = Object.entries(digits).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
-  return widest.repeat(count);
+  const { advances, digits, tabular } = glyphs(noticeBox(kind, scale), "text", scale);
+  const drawn = tabular ? digits : advances;
+  return [..."0123456789"].reduce((a, b) => (drawn[b]! > drawn[a]! ? b : a)).repeat(count);
 }
 
 /** The plate's outer width: border, padding, then its children a `gap` apart. */

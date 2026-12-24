@@ -230,9 +230,9 @@ describe("a seat's badge is drawn whole", () => {
     }
   });
 
-  test("a countdown is priced at its widest digits, since the face sets none tabular", () => {
-    const face = TEXT_METRICS.faces.bold;
-    assert.notEqual(new Set(Object.values(face.tabularDigits)).size, 1, "the face now sets tabular digits: price the digit, not the widest");
+  test("a countdown set without tabular figures is priced at its widest digits", () => {
+    const { advances } = TEXT_METRICS.faces.bold;
+    assert.ok(advances["4"] > advances["1"], "the face's default figures are of one width: price the digit, not the widest");
     for (const c of cases.filter((x) => x.badge.kind === "reconnecting")) {
       const at = (seconds: number) => solve(c, seconds);
       for (const digits of [[10, 60], [1, 9]])

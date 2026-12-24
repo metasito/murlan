@@ -160,14 +160,14 @@ export const portraitOverlayStyles = StyleSheet.create({
     paddingHorizontal: Spacing.xxl,
   },
   title: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.tableBold,
     fontSize: FontSize.xl,
     color: Colors.text,
     letterSpacing: Tracking.title,
     textAlign: "center",
   },
   sub: {
-    fontFamily: Font.inter,
+    fontFamily: Font.tableText,
     color: Colors.textSecondary,
     textAlign: "center",
   },

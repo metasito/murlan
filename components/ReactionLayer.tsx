@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
   },
   phraseName: { fontFamily: Font.name, color: Colors.accentText },
-  phraseWords: { fontFamily: Font.title, color: Colors.text },
+  phraseWords: { fontFamily: Font.name, color: Colors.text },
 
   floatingEmoji: {
     position: "absolute",

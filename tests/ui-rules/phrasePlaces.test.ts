@@ -48,7 +48,7 @@ function bubble(c: Case, dir: FlyDirection, stage: TableStage, words: string, te
   const { room, across, down, named } = phrasePlace(layout, dir, stage, false);
   const set = phraseSet(layout.scale);
   const grown = text === "largest" ? TABLE_FONT_SCALE_MAX : 1;
-  const width = (s: string) => faceWordsWidth("bold", { size: set.fontSize * grown, tracking: 0, upper: false }, c.locale, s, text === "largest" ? "linear" : "snapped");
+  const width = (s: string) => faceWordsWidth("regular", { size: set.fontSize * grown, tracking: 0, upper: false }, c.locale, s, text === "largest" ? "linear" : "snapped");
   const inner = room.w - 2 * set.padX;
   const lines = [""];
   for (const word of words.split(" ")) {

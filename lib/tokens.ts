@@ -663,19 +663,20 @@ export const IconOversized = { replay: 28, globe: 56, globeSmall: 34 } as const;
 // Weight comes from fontFamily, never fontWeight: the app bundles static font files,
 // so iOS would otherwise synthesise the weight. Loaded faces are in app/_layout.tsx.
 const Face = {
-  inter:           'Inter_400Regular',
-  rajdhaniSemiBold:'Rajdhani_600SemiBold',
-  rajdhaniBold:    'Rajdhani_700Bold',
+  tableText:  'SpecialGothic_Text',
+  tableSmall: 'SpecialGothic_Small',
+  tableBold:  'SpecialGothic_Name',
 } as const;
 
 /** `Face`'s own names are the table's alone, like the palette's gold. */
 export const Font = {
   ...Face,
-  title:           Face.rajdhaniBold,
-  name:            Face.rajdhaniSemiBold,
-  text:            Face.inter,
-  textStrong:      'Inter_500Medium',
-  small:           'Inter_600SemiBold',
+  display:    'SpecialGothic_Title',
+  title:      Face.tableBold,
+  name:       Face.tableSmall,
+  text:       Face.tableText,
+  textStrong: Face.tableText,
+  small:      Face.tableBold,
 } as const;
 
 /** Letter spacing in points, except `caps`, which is a share of the font size. */
@@ -692,9 +693,9 @@ export const Tracking = {
 } as const;
 
 export const Type = {
-  display:    { fontFamily: Font.title,      fontSize: FontSize.hero, color: Colors.text },
-  title:      { fontFamily: Font.title,      fontSize: FontSize.xxl,  color: Colors.text },
-  heading:    { fontFamily: Font.title,      fontSize: FontSize.xl,   color: Colors.text },
+  display:    { fontFamily: Font.display,      fontSize: FontSize.hero, color: Colors.text },
+  title:      { fontFamily: Font.display,      fontSize: FontSize.xxl,  color: Colors.text },
+  heading:    { fontFamily: Font.display,      fontSize: FontSize.xl,   color: Colors.text },
   subheading: { fontFamily: Font.name,       fontSize: FontSize.md,   color: Colors.textSecondary },
   body:       { fontFamily: Font.text,       fontSize: FontSize.sm,   color: Colors.textSecondary },
   bodyStrong: { fontFamily: Font.textStrong, fontSize: FontSize.sm,   color: Colors.text },

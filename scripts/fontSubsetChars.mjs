@@ -7,19 +7,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-/** The weights app/_layout.tsx loads, pinned by tests/tooling/assetBarrels.test.ts. */
-export const WEB_FONTS = [
-  { pkg: "@expo-google-fonts/rajdhani", weight: "600SemiBold", family: "Rajdhani_600SemiBold" },
-  { pkg: "@expo-google-fonts/rajdhani", weight: "700Bold", family: "Rajdhani_700Bold" },
-  { pkg: "@expo-google-fonts/inter", weight: "400Regular", family: "Inter_400Regular" },
-  { pkg: "@expo-google-fonts/inter", weight: "500Medium", family: "Inter_500Medium" },
-  { pkg: "@expo-google-fonts/inter", weight: "600SemiBold", family: "Inter_600SemiBold" },
-];
-
 /** From google/fonts, ofl/specialgothic; its licence, which reserves no font name, is SpecialGothic.OFL.txt beside it. */
-export const DECK_SOURCE = "assets/fonts/SpecialGothic.variable.ttf";
+export const FONT_SOURCE = "assets/fonts/SpecialGothic.variable.ttf";
 
-export const DECK_FONTS = [
+/** The faces app/_layout.tsx loads, pinned by tests/tooling/assetBarrels.test.ts. */
+export const APP_FACES = [
   { family: "SpecialGothic_Title", axes: { wght: 700, wdth: 108 } },
   { family: "SpecialGothic_Name", axes: { wght: 700, wdth: 95 } },
   { family: "SpecialGothic_Text", axes: { wght: 500, wdth: 100 } },

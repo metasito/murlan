@@ -96,7 +96,7 @@ test("the page is titled Murlan Royale, links back to the app and sets the brand
   assert.match(html, /<html lang="it">/);
   assert.ok(html.includes('<a class="back" href="/">&larr; Torna a Murlan Royale</a>'));
   assert.ok(html.includes("<h2>One</h2>") && html.includes("<ul><li>a</li></ul>"));
-  assert.ok(html.includes('font-family: "Rajdhani_700Bold"') && html.includes("/fonts/Inter_400Regular.woff2"));
+  assert.ok(html.includes('font-family: "SpecialGothic_Name"') && html.includes("/fonts/SpecialGothic_Text.woff2"));
 });
 
 test("app.ts sits at the bundle's depth, so its path to docs/ holds in server_dist/ too", () => {

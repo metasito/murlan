@@ -282,7 +282,7 @@ const sheetStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.borderStrong,
   },
-  header: { fontFamily: Font.rajdhaniBold, color: Colors.text, flexShrink: 0 },
+  header: { fontFamily: Font.tableBold, color: Colors.text, flexShrink: 0 },
   group: {
     flexShrink: 1,
     minHeight: 0,
@@ -305,6 +305,6 @@ const sheetStyles = StyleSheet.create({
     backgroundColor: EXIT_FILL,
   },
   exitPressed: { backgroundColor: Colors.redMuted },
-  exitLabel: { fontFamily: Font.rajdhaniBold, color: Colors.dangerDim, flexShrink: 1 },
-  foot: { fontFamily: Font.inter, color: Colors.textMuted, textAlign: "center", flexShrink: 0 },
+  exitLabel: { fontFamily: Font.tableBold, color: Colors.dangerDim, flexShrink: 1 },
+  foot: { fontFamily: Font.tableText, color: Colors.textMuted, textAlign: "center", flexShrink: 0 },
 });
