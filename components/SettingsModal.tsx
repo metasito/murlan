@@ -11,6 +11,7 @@ import {
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useRouter, usePathname } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useSettings } from "@/context/SettingsContext";
 import { useBanner, useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
@@ -25,9 +26,10 @@ import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { api } from "@/lib/query-client";
 import { reportablePlatform } from "@/lib/errorReporting";
 import { useOrientedWindow } from "@/lib/device/orientation";
+import { useMoreBelow } from "@/components/useMoreBelow";
 import { hapticsAvailable } from "@/lib/platform";
 import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, IconSize, Spacing, Radius, FontSize, Opacity, Surface, Type } from "@/lib/theme";
+import { Colors, Enamel, IconSize, Spacing, Radius, FontSize, Opacity, Surface, Type, withAlpha } from "@/lib/theme";
 import { SettingsRow } from "@/components/SettingsRow";
 import { MenuButton } from "@/components/MenuButton";
 import { keyboardBehavior } from "@/lib/device/keyboard";
@@ -57,6 +59,7 @@ const CARD_MAX_W = 400;
 const CARD_WIDE_W = 720;
 const WIDE_FROM = 640;
 const ROW_H = 52;
+const MORE_BELOW_H = 44;
 const ICON_W = 22;
 
 /** A one-tap action: its label, busy while it runs, and where it leads. */
@@ -129,6 +132,7 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
   } = useSettings();
   const { width: windowW } = useOrientedWindow();
   const wide = windowW >= WIDE_FROM;
+  const { hasMore, scroller } = useMoreBelow(MORE_BELOW_H);
   const { logout, forgetSession, user } = useAuth();
   const [exporting, setExporting] = useState(false);
   const appVersion = Constants.expoConfig?.version;
@@ -274,7 +278,8 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
             testID="settings-scroll"
             style={styles.body}
             contentContainerStyle={styles.bodyContent}
-            showsVerticalScrollIndicator
+            showsVerticalScrollIndicator={false}
+            {...scroller}
           >
             <View style={wide && styles.columns}>
               <View style={wide && styles.column}>
@@ -478,6 +483,7 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
               </View>
             </View>
           </ScrollView>
+          {hasMore && <LinearGradient testID="settings-more-below" pointerEvents="none" colors={[withAlpha(Enamel.ground, 0), Enamel.ground]} style={styles.moreBelow} {...a11yHidden()} />}
         </DialogCard>
         {/* A Modal is its own stacking context, so the root banners cannot
             paint over it. */}
@@ -491,11 +497,12 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
 
 const styles = StyleSheet.create({
   backdrop: { ...dialogBackdrop, padding: Spacing.md },
-  card: { maxWidth: CARD_MAX_W, maxHeight: "96%", paddingBottom: 0, gap: Spacing.sm },
-  cardWide: { maxWidth: CARD_WIDE_W, maxHeight: "96%", paddingBottom: 0, gap: Spacing.sm },
+  card: { maxWidth: CARD_MAX_W, maxHeight: "96%", paddingBottom: Spacing.snug, gap: Spacing.sm },
+  cardWide: { maxWidth: CARD_WIDE_W, maxHeight: "96%", paddingBottom: Spacing.snug, gap: Spacing.sm },
   columns: { flexDirection: "row", gap: Spacing.lg },
   column: { flex: 1 },
   body: { flexShrink: 1 },
+  moreBelow: { position: "absolute", left: Spacing.lg, right: Spacing.lg, bottom: Spacing.snug, height: MORE_BELOW_H },
   bodyContent: { gap: Spacing.cosy, paddingBottom: Spacing.lg },
   group: {
     paddingHorizontal: Spacing.cosy,

@@ -4,7 +4,7 @@
 // knob has to stay tappable to close it, and a full-screen modal would take
 // the tap away from it along with everything else.
 
-import { Fragment, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, type ComponentProps, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -17,7 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Colors, Enamel, Font, FontSize, IconSize, Layer, Radius, Scrim, Spacing, Surface, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
 import { SettingsRow } from "@/components/SettingsRow";
-import { SlabKey } from "@/components/parts/Slab";
+import { useMoreBelow } from "@/components/useMoreBelow";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { Slider } from "@/components/Slider";
 import { volumeText } from "@/lib/audioLevel";
@@ -36,7 +36,6 @@ const SWITCH_SCALE = 34 / 52;
 const SHEET_W = 228;
 const TITLE_LEADING = 1.25;
 const FOOT_LEADING = 1.35;
-const CLOSE_PLATE = 36;
 const EXIT_SIDE = 3;
 const EXIT_SINK = 2;
 /** How much of the row list's own foot fades to nothing, the scroll affordance
@@ -49,7 +48,7 @@ export interface GameSettingsSheetProps {
   topPad: number;
   bottomPad: number;
   scale: number;
-  /** The rail's menu knob closes the sheet too; this is every other way out. */
+  /** The rail's menu knob turns into the cross and closes the sheet; this is every other way out. */
   onClose: () => void;
   onExit: () => void;
   /** A row only this table offers, after the shared ones. */
@@ -91,9 +90,7 @@ export function GameSettingsSheet({
   // and GIOCA all stay in the tab order behind it.
   useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
   const group = Enamel.track.foot;
-  const [rowsH, setRowsH] = useState(0);
-  const [contentH, setContentH] = useState(0);
-  const [scrollY, setScrollY] = useState(0);
+  const { hasMore, scroller } = useMoreBelow(ROWS_FADE_H * scale);
   const titleSize = tableFontSize(FontSize.lg, scale);
   const target = physicalTouchTarget(scale);
   const footSize = tableFontSize(FontSize.xs, scale);
@@ -162,21 +159,9 @@ export function GameSettingsSheet({
           ]}
         >
           <View style={[sheetStyles.sheet, { borderRadius: Radius.lg * scale, paddingHorizontal: Spacing.md * scale, paddingTop: Spacing.xs * scale, paddingBottom: Spacing.cosy * scale, gap: Spacing.sm * scale }]}>
-            <View style={[sheetStyles.titleRow, { minHeight: target }]}>
-              <TableText numberOfLines={1} style={[sheetStyles.title, { fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
-                {t("gameSettingsSheet.title")}
-              </TableText>
-              <SlabKey
-                k={scale}
-                testID="settings-close"
-                label={t("settings.closeA11yLabel")}
-                onPress={onClose}
-                plate={CLOSE_PLATE * scale}
-                style={{ width: target, height: target, marginRight: -Spacing.xs * scale }}
-              >
-                <Ionicons name="close-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.slab.ink} {...a11yHidden()} />
-              </SlabKey>
-            </View>
+            <TableText numberOfLines={1} style={[sheetStyles.title, { marginTop: Spacing.xs * scale, fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
+              {t("gameSettingsSheet.title")}
+            </TableText>
 
             {/* Sized to its rows and free to shrink: the sheet's own height is
                 fixed by `top`/`bottom`, so the list is the one part that gives,
@@ -186,16 +171,13 @@ export function GameSettingsSheet({
                 testID="settings-rows"
                 style={sheetStyles.rows}
                 showsVerticalScrollIndicator={false}
-                onLayout={(e) => setRowsH(e.nativeEvent.layout.height)}
-                onContentSizeChange={(_, h) => setContentH(h)}
-                onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
-                scrollEventThrottle={16}
+                {...scroller}
               >
                 {rows.map((row, i) => (
                   <Fragment key={i}>{row}</Fragment>
                 ))}
               </ScrollView>
-              {contentH > rowsH + 1 && scrollY + rowsH < contentH - 1 && (
+              {hasMore && (
                 <LinearGradient
                   testID="settings-rows-fade"
                   pointerEvents="none"
@@ -259,8 +241,7 @@ const sheetStyles = StyleSheet.create({
   sheetClip: { position: "absolute", top: 0, right: 0, bottom: 0, overflow: "hidden", pointerEvents: "box-none" },
   sheetPos: { position: "absolute", left: 0 },
   sheet: { flex: 1, ...Surface.ground },
-  titleRow: { flexDirection: "row", alignItems: "center", flexShrink: 0 },
-  title: { flex: 1, fontFamily: Font.title, color: Colors.text },
+  title: { flexShrink: 0, fontFamily: Font.title, color: Colors.text },
   group: {
     flexShrink: 1,
     minHeight: 0,

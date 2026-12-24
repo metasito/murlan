@@ -603,8 +603,8 @@ export const Menu = {
 /** What every object on a screen is made of (components/parts), each lit from above. */
 export const Enamel = {
   slab:  { lit: '#24252B', foot: '#141519', lip: '#5A5B66', edge: '#2B2C33', side: '#060608', ink: '#FFFFFF' },
-  /** The wide slab long texts and lists stand on, which lets the room show a little. */
-  ground: 'rgba(17,18,22,0.96)',
+  /** The wide slab long texts and lists stand on. */
+  ground: '#121318',
   track: { lit: '#0B0B0E', foot: '#15161A', under: 'rgba(255,255,255,0.16)', ink: 'rgba(255,255,255,0.78)' },
   ivory: { lit: '#FFFFFF', foot: '#EDE7DF', side: '#A8A199', ink: '#0C0C10' },
   gold:  { face: Colors.action, side: Colors.actionSide, lip: Colors.actionLit, ink: Colors.actionInk },
