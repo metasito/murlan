@@ -121,8 +121,8 @@ export const INDEX_X = 0.165;
 /** The strip of a card, from its left edge, that shows its whole index: 10, the widest rank, and its air. */
 export const INDEX_W = 0.295;
 const RANK = { y: 0.155, size: 0.229 };
-export const INDEX_SUIT_Y = 0.371;
-export const INDEX_SUIT_SIZE = 0.134;
+export const INDEX_SUIT_Y = 0.386;
+export const INDEX_SUIT_SIZE = 0.148;
 
 export interface Box {
   left: number;
@@ -151,8 +151,7 @@ export function indexBox(rank: string, w: number, h: number): Box {
 const PIP_COL = { left: 0.467, centre: 0.64, right: 0.813 } as const;
 const PIP_TOP = 0.168;
 const PIP_BOTTOM = 0.832;
-const PIP_SIZE = 0.1;    // of card height
-const ACE = { y: 0.527, size: 0.343 };
+const PIP_SIZE = 0.118;    // of card height
 
 type PipColumn = keyof typeof PIP_COL;
 export interface PipSpot {
@@ -213,27 +212,34 @@ export const PIP_LAYOUTS: Record<string, PipSpot[]> = {
 };
 
 export const COURT_RANKS = new Set(["J", "Q", "K"]);
+/** The ranks whose middle is a picture (assets/images/cards/README.md): the courts and the ace. */
+export const PICTURE_RANKS = new Set([...COURT_RANKS, "A"]);
 
-/**
- * Where the court figure stands, in its frame, as shares of the card: beside the index. The art is the source card's own
- * frame (`FRAME`, scripts/build-court-art.mjs), whose proportions these are.
- */
-export const COURT_ART_BOX = { x0: 0.333, x1: 0.957, y0: 0.1375, y1: 0.861 } as const;
-
-export function courtArtRect(w: number, h: number) {
-  return {
-    left: w * COURT_ART_BOX.x0,
-    top: h * COURT_ART_BOX.y0,
-    width: w * (COURT_ART_BOX.x1 - COURT_ART_BOX.x0),
-    height: h * (COURT_ART_BOX.y1 - COURT_ART_BOX.y0),
-  };
+interface ArtBox {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
 }
 
+/** Where each picture stands, as shares of the card: beside the index, in the picture's own proportions. */
+export const COURT_ART_BOX: ArtBox = { x0: 0.318, x1: 0.968, y0: 0.04, y1: 0.95 };
+const ACE_ART_BOX: ArtBox = { x0: 0.32, x1: 0.96, y0: 0.27, y1: 0.77 };
+const JOKER_ART_BOX: ArtBox = COURT_ART_BOX;
+
+const artRect = (box: ArtBox) => (w: number, h: number) => ({
+  left: w * box.x0,
+  top: h * box.y0,
+  width: w * (box.x1 - box.x0),
+  height: h * (box.y1 - box.y0),
+});
+export const courtArtRect = artRect(COURT_ART_BOX);
+export const aceArtRect = artRect(ACE_ART_BOX);
+export const jokerArtRect = artRect(JOKER_ART_BOX);
+
 // The Joker's index is its word reading down the column, with the filled or open star below it.
-// Its art is the brand's hat (assets/images/cards/README.md).
 export const JOKER_INDEX = "JOKER";
-const JOKER = { cap: 0.118, top: 0.055, star: 0.08, artW: 0.6, artX: 0.645 };
-const JOKER_ART_ASPECT = 360 / 260;
+const JOKER = { cap: 0.118, top: 0.055, star: 0.08 };
 
 export function jokerIndex(w: number, h: number) {
   const size = h * JOKER.cap;
@@ -241,12 +247,6 @@ export function jokerIndex(w: number, h: number) {
   const starSize = h * JOKER.star;
   const word: PlacedPip = { x: w * INDEX_X, y: h * JOKER.top + reads / 2, size, flipped: false };
   return { word, starSize, starY: h * JOKER.top + reads + starSize };
-}
-
-export function jokerArtRect(w: number, h: number) {
-  const width = w * JOKER.artW;
-  const height = width / JOKER_ART_ASPECT;
-  return { left: w * JOKER.artX - width / 2, top: (h - height) / 2, width, height };
 }
 
 /** Ranks drawn as a pip field. Aces and courts are drawn differently. */
@@ -271,19 +271,11 @@ export function placedPips(rank: Rank | string, w: number, h: number): PlacedPip
   }));
 }
 
-/** The suit marks a court's art leaves room for, in its frame's two corners: drawn, so they take the deck's own colours. */
-const COURT_PIP = { x: 0.11, y: 0.092, size: 0.14 };
-
-/** Every suit mark on a face: the index's, then a compact face's one mark, the ace's, a court's two or the pip field. */
+/** Every suit mark drawn on a face: the index's, then a compact face's one mark or the pip field. A picture carries its own. */
 export function faceMarks(rank: Rank | string, w: number, h: number, compact: boolean): PlacedPip[] {
   const index = { x: w * INDEX_X, y: h * INDEX_SUIT_Y, size: h * INDEX_SUIT_SIZE, flipped: false };
   if (compact) return [index, { x: w * 0.64, y: h * 0.68, size: h * 0.3, flipped: false }];
-  if (COURT_RANKS.has(rank)) {
-    const { x0, x1, y0, y1 } = COURT_ART_BOX;
-    const size = h * COURT_PIP.size;
-    return [index, { x: w * (x0 + COURT_PIP.x), y: h * (y0 + COURT_PIP.y), size, flipped: false }, { x: w * (x1 - COURT_PIP.x), y: h * (y1 - COURT_PIP.y), size, flipped: true }];
-  }
-  if (rank === "A") return [index, { x: w * PIP_COL.centre, y: h * ACE.y, size: h * ACE.size, flipped: false }];
+  if (PICTURE_RANKS.has(rank)) return [index];
   return [index, ...placedPips(rank, w, h)];
 }
 

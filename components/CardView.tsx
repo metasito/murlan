@@ -19,13 +19,14 @@ import {
   CARD_H,
   CARD_W,
   cardRadius,
-  COURT_RANKS,
+  aceArtRect,
   courtArtRect,
   faceMarks,
   INDEX_X,
   jokerArtRect,
   jokerIndex,
   jokerPath,
+  PICTURE_RANKS,
   rankPath,
   suitMarksPath,
   ART_FILL,
@@ -112,30 +113,46 @@ function JokerStar({
   );
 }
 
-// ─── Court art ────────────────────────────────────────────────────────────────
+// ─── Sculpted art ─────────────────────────────────────────────────────────────
 //
-// The twelve court figures are real engraved artwork, not drawing code: a J, Q
-// or K is a specific figure that people recognise, and hand-written paths at
-// this size produced shapes that read as neither. Public domain, from Byron
-// Knoll's vector-playing-cards via hayeah/playing-cards-assets — provenance and
-// regeneration are recorded in assets/images/cards/README.md.
+// One flat picture per court, ace and joker, rendered in the game's own studio
+// (assets/images/cards/README.md). Its enamel is the suit's, so a four-colour
+// deck has its own clubs and diamonds.
 //
 // Each key is a function so Metro can statically resolve the require() calls,
 // the same shape lib/device/soundAssets.ts uses.
-const COURT_ART: Record<string, () => number> = {
-  J_clubs:      () => require("../assets/images/cards/courts/jack_of_clubs.webp") as number,
-  J_diamonds:   () => require("../assets/images/cards/courts/jack_of_diamonds.webp") as number,
-  J_hearts:     () => require("../assets/images/cards/courts/jack_of_hearts.webp") as number,
-  J_spades:     () => require("../assets/images/cards/courts/jack_of_spades.webp") as number,
-  Q_clubs:      () => require("../assets/images/cards/courts/queen_of_clubs.webp") as number,
-  Q_diamonds:   () => require("../assets/images/cards/courts/queen_of_diamonds.webp") as number,
-  Q_hearts:     () => require("../assets/images/cards/courts/queen_of_hearts.webp") as number,
-  Q_spades:     () => require("../assets/images/cards/courts/queen_of_spades.webp") as number,
-  K_clubs:      () => require("../assets/images/cards/courts/king_of_clubs.webp") as number,
-  K_diamonds:   () => require("../assets/images/cards/courts/king_of_diamonds.webp") as number,
-  K_hearts:     () => require("../assets/images/cards/courts/king_of_hearts.webp") as number,
-  K_spades:     () => require("../assets/images/cards/courts/king_of_spades.webp") as number,
+const FACE_PICTURES: Record<string, () => number> = {
+  J_clubs: () => require("../assets/images/cards/courts/jack_of_clubs.webp") as number,
+  J_diamonds: () => require("../assets/images/cards/courts/jack_of_diamonds.webp") as number,
+  J_hearts: () => require("../assets/images/cards/courts/jack_of_hearts.webp") as number,
+  J_spades: () => require("../assets/images/cards/courts/jack_of_spades.webp") as number,
+  Q_clubs: () => require("../assets/images/cards/courts/queen_of_clubs.webp") as number,
+  Q_diamonds: () => require("../assets/images/cards/courts/queen_of_diamonds.webp") as number,
+  Q_hearts: () => require("../assets/images/cards/courts/queen_of_hearts.webp") as number,
+  Q_spades: () => require("../assets/images/cards/courts/queen_of_spades.webp") as number,
+  K_clubs: () => require("../assets/images/cards/courts/king_of_clubs.webp") as number,
+  K_diamonds: () => require("../assets/images/cards/courts/king_of_diamonds.webp") as number,
+  K_hearts: () => require("../assets/images/cards/courts/king_of_hearts.webp") as number,
+  K_spades: () => require("../assets/images/cards/courts/king_of_spades.webp") as number,
+  A_clubs: () => require("../assets/images/cards/courts/ace_of_clubs.webp") as number,
+  A_diamonds: () => require("../assets/images/cards/courts/ace_of_diamonds.webp") as number,
+  A_hearts: () => require("../assets/images/cards/courts/ace_of_hearts.webp") as number,
+  A_spades: () => require("../assets/images/cards/courts/ace_of_spades.webp") as number,
 };
+
+const FOUR_COLOUR_PICTURES: Record<string, () => number> = {
+  ...FACE_PICTURES,
+  J_clubs: () => require("../assets/images/cards/courts/jack_of_clubs_green.webp") as number,
+  J_diamonds: () => require("../assets/images/cards/courts/jack_of_diamonds_blue.webp") as number,
+  Q_clubs: () => require("../assets/images/cards/courts/queen_of_clubs_green.webp") as number,
+  Q_diamonds: () => require("../assets/images/cards/courts/queen_of_diamonds_blue.webp") as number,
+  K_clubs: () => require("../assets/images/cards/courts/king_of_clubs_green.webp") as number,
+  K_diamonds: () => require("../assets/images/cards/courts/king_of_diamonds_blue.webp") as number,
+  A_clubs: () => require("../assets/images/cards/courts/ace_of_clubs_green.webp") as number,
+  A_diamonds: () => require("../assets/images/cards/courts/ace_of_diamonds_blue.webp") as number,
+};
+
+const useDeckPictures = () => (useTableChoices().fourColourSuits ? FOUR_COLOUR_PICTURES : FACE_PICTURES);
 
 let cardArtWarmed: Promise<void> | null = null;
 
@@ -147,7 +164,8 @@ let cardArtWarmed: Promise<void> | null = null;
  */
 export function warmCardArt(): void {
   if (cardArtWarmed) return;
-  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), STOCK_ART, ...HELD_STOCK_ART].map((load) => load());
+  const faces = [...Object.values(FACE_PICTURES), ...Object.values(FOUR_COLOUR_PICTURES), ...Object.values(JOKER_ART)];
+  const art = [...new Set([...faces, ...Object.values(BACK_ART), STOCK_ART, ...HELD_STOCK_ART])].map((load) => load());
   // The web's `Image` draws nothing on its first render for a picture its own loader has not had.
   fetchPictures(art);
   cardArtWarmed = Asset.loadAsync(art)
@@ -167,9 +185,10 @@ function JokerArt({ card, w, h }: { card: Card; w: number; h: number }) {
 }
 
 function CourtArt({ card, w, h }: { card: Card; w: number; h: number }) {
-  const source = card.suit ? COURT_ART[`${card.rank}_${card.suit}`] : undefined;
+  const pictures = useDeckPictures();
+  const source = card.suit ? pictures[`${card.rank}_${card.suit}`] : undefined;
   if (!source) return null;
-  const rect = courtArtRect(w, h);
+  const rect = card.rank === "A" ? aceArtRect(w, h) : courtArtRect(w, h);
   return (
     <Image
       source={source()}
@@ -200,18 +219,18 @@ const HELD_STOCK_ART = [
   () => require("../assets/images/cards/stock_held_end.webp") as number,
 ];
 
-const FACE_ART = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), STOCK_ART];
-
 /**
  * Android decodes a picture off the main thread the first time it is drawn, so an opponent's court card would leave
  * its fan without one. It draws at once a picture another view holds: this one holds every face's.
  */
 export function HeldCardArt() {
+  const pictures = useDeckPictures();
   if (Platform.OS !== "android") return null;
+  const art = [...Object.values(pictures), ...Object.values(JOKER_ART), STOCK_ART];
   return (
     <View pointerEvents="none" style={styles.unseen} {...a11yHidden()}>
-      {FACE_ART.map((art, i) => (
-        <Image key={i} testID="held-art" source={art()} resizeMode="stretch" style={styles.unseen} />
+      {art.map((load, i) => (
+        <Image key={i} testID="held-art" source={load()} resizeMode="stretch" style={styles.unseen} />
       ))}
     </View>
   );
@@ -400,7 +419,7 @@ function CardViewBase({
           ) : (
             <Image source={heldStock(heldTurn)()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
           )}
-          {!compact && COURT_RANKS.has(card.rank) && <CourtArt card={card} w={w} h={h} />}
+          {!compact && PICTURE_RANKS.has(card.rank) && <CourtArt card={card} w={w} h={h} />}
           {card.isJoker && <JokerArt card={card} w={w} h={h} />}
           <CardFaceArt card={card} color={color} w={w} h={h} compact={compact} />
         </View>
