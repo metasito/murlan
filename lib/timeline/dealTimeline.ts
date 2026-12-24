@@ -19,6 +19,10 @@ export function dealArrivalsMs(count: number, offsetMs: number, slot: number | n
   return Array.from({ length: count }, (_, round) => offsetMs + dealLeaveMs(round, slot) + DEAL_FLIGHT_MS);
 }
 
+/** Every fourth of the viewer's `count` cards is felt as it lands, from the first card's start. */
+const FELT_EVERY = 4;
+export const dealFelt = (count: number): number[] => dealArrivalsMs(count, 0, null).filter((_, i) => (i + 1) % FELT_EVERY === 0);
+
 /** Where the server's deal gate starts the deal, after the state that deals it (`turnGates.ts`). */
 export const DEAL_GATE_OFFSET_MS = Motion.duration.reveal;
 

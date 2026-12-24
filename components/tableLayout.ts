@@ -27,7 +27,9 @@ const SIDE_SEAT_AT = 112;
 /** The turn's light, in points of the furniture: its size, and how far its middle stands off the seat's, or over the foot of the hand. */
 const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
 const HAND_LIGHT = { w: 680, h: 236, up: 54 };
-export const BOMB_WORD_H = 39;
+const CLOTH_WORD_H = 39;
+/** A grand play's word, in points of the furniture: as tall as its name's length lets it be. */
+export const PLAY_WORD = { h: 66, w: 300 };
 /** The top row's foot under the table's top line, in points of the furniture. */
 const TOP_ROW_FOOT = 38;
 /** The widest hand a table deals, which the pile stands high enough above for a chosen card to rise its whole lift (3 seats: 54 cards split three ways). */
@@ -77,8 +79,8 @@ export interface TableLayout {
   floatTop: number;
   /** The keys' top as a distance from the window's bottom. */
   keysTop: number;
-  /** Where a refused move says why, clear of the chosen cards it leaves up: with nothing on the pile where the turn is called; over a play in the sentence's place, down to the widest pile, for between the pile and the hand there is no room. */
-  refusal: { open: Rect; under: Rect };
+  /** Where a refused move says why with nothing on the pile: where the turn is called, clear of the chosen cards it leaves up. Over a play there is no room between the pile and the hand, and the key says it. */
+  refusal: Rect;
   /** Bottom edge of the top row: the banner band's top, and the notification banner's in landscape. */
   chipsBottom: number;
   /** The banner band's sides, a pad inside the table's, as distances from the window's edges; its top is `chipsBottom`. */
@@ -99,8 +101,8 @@ export interface TableLayout {
   rim: Rect;
   /** Where the turn's light lies: between the seat on the move and its hand, or under the viewer's. */
   turnLight: Record<FlyDirection, Rect>;
-  /** The bomb's word, between the pile and the hand at its highest rest. */
-  bombWord: WordPlace;
+  /** A grand play's word, stamped over the foot of its cards down to the hand at its highest rest: `h` is the most it takes. */
+  playWord: WordPlace;
   /** Where the viewer is called to act, their turn or the card they give: with nothing on the pile, in its place, over every chosen card; else `under` it, where a chosen card reaches, so the words make way for one. */
   turnWord: { open: WordPlace; under: WordPlace };
   /** The row the menu key, the score and the reactions key are drawn in, margin to margin. */
@@ -185,7 +187,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     layoutHandRow({ ids: Array.from({ length: WIDEST_DEAL }, (_, i) => String(i)), size, roomW: frame.handRoomW, availW: handWindow.w, ceiling: Infinity }).reach;
   const handReach = reachOf(lifted);
   const pileHalfH = CARD_H(scale * FIELD_SCALE) / 2;
-  const pileOver = fieldReachAbove(WIDEST_DEAL, CARD_W(scale * FIELD_SCALE), 2 * pileHalfH, frame.fieldRoomW);
   const handGap = PILE_HAND_GAP * scale;
   const chosenTop = handFloor - handReach - chosenLift(lifted.h, Infinity);
   const liftClear = chosenTop - handGap - pileHalfH;
@@ -262,8 +263,9 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
   const refusedHalf = Math.min(pileY - anchors.top.y - topReach, chosenTop - pileY) - CLEAR.apart;
   const wordRoom = { y: pileY + pileHalfH, h: handFloor - handReach - pileY - pileHalfH };
-  const wordH = Math.min(BOMB_WORD_H * u, wordRoom.h);
-  const bombWord = { centreX: x, y: wordRoom.y + (wordRoom.h - wordH) / 2, h: wordH };
+  const wordH = Math.min(CLOTH_WORD_H * u, wordRoom.h);
+  const underWord = { centreX: x, y: wordRoom.y + (wordRoom.h - wordH) / 2, h: wordH };
+  const playWord = { centreX: x, y: wordRoom.y + wordRoom.h - PLAY_WORD.h * u, h: PLAY_WORD.h * u };
   const menuKey = { x: frame.tableLeft - (touch - row) / 2, y: cornerY, w: touch, h: touch };
   return {
     scale,
@@ -276,10 +278,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     seatPoint: (dir) => ({ dx: anchors[dir].x - anchors.pile.x, dy: anchors[dir].y - anchors.pile.y }),
     floatTop: handFloor - handReach - FLOAT_OVER_HAND * scale - CHIP_H(scale),
     keysTop: height - gioca.y,
-    refusal: {
-      open: { ...onCloth, y: pileY - refusedHalf, h: 2 * refusedHalf },
-      under: { x: sentence.x, y: sentence.y, w: sentence.w, h: pileY - pileOver - CLEAR.apart - sentence.y },
-    },
+    refusal: { ...onCloth, y: pileY - refusedHalf, h: 2 * refusedHalf },
     chipsBottom,
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
     votes: { x: beside.from, y: rowFoot + frame.pad / 2, w: besideW, h: knob },
@@ -295,8 +294,8 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
       top: lit(anchors.top, 0, SEAT_LIGHT.toHand, SEAT_LIGHT),
       bottom: lit({ x, y: handFloor }, 0, -HAND_LIGHT.up, HAND_LIGHT),
     },
-    bombWord,
-    turnWord: { open: { centreX: x, y: pileY - wordH / 2, h: wordH }, under: bombWord },
+    playWord,
+    turnWord: { open: { centreX: x, y: pileY - wordH / 2, h: wordH }, under: underWord },
     topRow,
     sentence,
     pileNote: note,

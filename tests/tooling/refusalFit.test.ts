@@ -28,25 +28,23 @@ test("a refusal's words end inside the room they are said in", () => {
   const over: string[] = [];
   for (const [width, height] of WINDOWS)
     for (const [inset, insets] of Object.entries(INSETS)) {
-      const { scale, refusal } = tableLayout({ width, height, insets });
-      for (const [where, room] of Object.entries(refusal)) {
-        const box = noticeBox("rejectFloat", scale, room.w);
-        const inside = Math.min(room.w, box.maxWidth!) - 2 * (box.padX + PLATE_BORDER) - box.dot - box.gap;
-        for (const locale of SUPPORTED_LOCALES)
-          for (const key of KEYS) {
-            const words = translate(locale, key, { card: translate(locale, "cards.nameFormat", { rank: "10", suit: "♦" }) }).split(" ");
-            const wide = (word: string) => (em(word) * box.fontSize + word.length * box.tracking) * SNAPPED;
-            let [lines, x] = [1, 0];
-            for (const word of words) {
-              const next = x === 0 ? wide(word) : x + SPACE * box.fontSize + wide(word);
-              if (next > inside && x > 0) [lines, x] = [lines + 1, wide(word)];
-              else x = next;
-              assert.ok(wide(word) <= inside, `"${word}" is wider than its line at ${width}x${height} ${inset}`);
-            }
-            const h = Math.max(box.minHeight ?? 0, lines * box.lineHeight! + 2 * (box.padY + PLATE_BORDER));
-            if (lines > box.lines || h > room.h) over.push(`${width}x${height} ${inset} ${locale} ${where}: ${lines} lines, ${h.toFixed(1)} of ${room.h.toFixed(1)}: ${words.join(" ")}`);
+      const { scale, refusal: room } = tableLayout({ width, height, insets });
+      const box = noticeBox("rejectFloat", scale, room.w);
+      const inside = Math.min(room.w, box.maxWidth!) - 2 * (box.padX + PLATE_BORDER) - box.dot - box.gap;
+      for (const locale of SUPPORTED_LOCALES)
+        for (const key of KEYS) {
+          const words = translate(locale, key, { card: translate(locale, "cards.nameFormat", { rank: "10", suit: "♦" }) }).split(" ");
+          const wide = (word: string) => (em(word) * box.fontSize + word.length * box.tracking) * SNAPPED;
+          let [lines, x] = [1, 0];
+          for (const word of words) {
+            const next = x === 0 ? wide(word) : x + SPACE * box.fontSize + wide(word);
+            if (next > inside && x > 0) [lines, x] = [lines + 1, wide(word)];
+            else x = next;
+            assert.ok(wide(word) <= inside, `"${word}" is wider than its line at ${width}x${height} ${inset}`);
           }
-      }
+          const h = Math.max(box.minHeight ?? 0, lines * box.lineHeight! + 2 * (box.padY + PLATE_BORDER));
+          if (lines > box.lines || h > room.h) over.push(`${width}x${height} ${inset} ${locale}: ${lines} lines, ${h.toFixed(1)} of ${room.h.toFixed(1)}: ${words.join(" ")}`);
+        }
     }
   assert.deepEqual(over, []);
 });

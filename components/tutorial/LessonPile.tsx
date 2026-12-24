@@ -79,7 +79,6 @@ export function LessonPile({ table, opponent, held, toBeat, played, origins }: {
         onFlightEnd={onFlightDone}
         onFlightClock={onFlightClock}
         onSweepEnd={endSweep}
-        trickWinner={null}
         roomW={w}
         scale={table.scale}
       />

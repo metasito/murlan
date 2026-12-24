@@ -1,4 +1,4 @@
-import React, { useMemo, useSyncExternalStore, type ComponentProps } from "react";
+import React, { useMemo, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { useTranslation } from "@/lib/i18n";
@@ -60,6 +60,9 @@ export function HandStatus({
   );
 }
 
+/** One refusal: the next is another object, whatever it says. */
+export interface Refused { need: string }
+
 /** GIOCA with what it stages: the play and why it is refused, or the exchange's pick. */
 export function GiocaControl({
   store,
@@ -68,6 +71,7 @@ export function GiocaControl({
   lit,
   rejectX,
   rejectPlay,
+  refused,
   onRefuse,
   onPlay,
   onGive,
@@ -83,7 +87,9 @@ export function GiocaControl({
   lit: boolean;
   rejectX: SharedValue<number>;
   rejectPlay: () => void;
-  onRefuse: (reason: string) => void;
+  /** What the last refused press asked for, while it stands and the same cards are chosen. */
+  refused: Refused | null;
+  onRefuse: (reason: string, need: string) => void;
   onPlay: (cardIds: string[]) => void;
   onGive: (cardId: string) => void;
   clock: ComponentProps<typeof GiocaButton>["clock"];
@@ -96,7 +102,7 @@ export function GiocaControl({
   const giving = giveTo !== null;
   const selectedIds = giving ? NO_IDS : ids;
   const { hand, isMyTurn, isFinished } = facts;
-  const { read, reasonOf, refuse, submit } = usePlaySubmit({ facts, onPlay, onRefuse, rejectPlay });
+  const { read, reasonOf, needOf, refuse, submit } = usePlaySubmit({ facts, onPlay, onRefuse, rejectPlay });
   const staged = useMemo(() => read(selectedIds), [read, selectedIds]);
   const reason = reasonOf(staged);
   const pick = giving ? (ids[0] ?? null) : null;
@@ -106,10 +112,17 @@ export function GiocaControl({
 
   // GIOCA is the exchange's confirm: a second button would be the dialog this replaced (#532).
   const give = () => {
-    if (pick === null) return refuse(t("exchange.confirmA11yWaiting", { name: giveTo ?? "" }));
+    if (pick === null) return refuse(t("exchange.confirmA11yWaiting", { name: giveTo ?? "" }), t("exchange.needCard"));
     event([{ kind: "give" }]);
     onGive(pick);
   };
+
+  const chosen = ids.join();
+  const [answered, setAnswered] = useState({ refused, chosen });
+  if (answered.refused !== refused) setAnswered({ refused, chosen });
+  const asks = refused && answered.chosen === chosen ? refused.need : isMyTurn && !giving ? needOf(staged) : null;
+  const plays = giving ? (picked && cardText(picked, t)) : staged.combo && comboName(staged.combo.type, t);
+  const words = plays ?? asks;
 
   const giveName = giving
     ? picked
@@ -121,7 +134,7 @@ export function GiocaControl({
     <GiocaButton
       face={face}
       label={giving ? t("exchange.confirm") : t("gameTable.playLabelGioca")}
-      sub={giving ? (picked && cardText(picked, t)) : staged.combo && keySub(comboName(staged.combo.type, t), scale, locale, width)}
+      sub={words && keySub(words, scale, locale, width)}
       rejectX={rejectX}
       flashStyle={flashStyle}
       swell={swell}

@@ -42,7 +42,6 @@ export function useTableFloat(i: {
         viewerPassed: moved
           ? move?.kind === "pass" && viewerOwnsSeat(move.seat, viewerSeat, spectating)
           : undefined,
-        closedTrick: move?.kind === "pass" && move.closedTrick,
         error: erred ? error : undefined,
         note:
           noticed && shownNotice

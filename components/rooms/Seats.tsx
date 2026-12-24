@@ -92,7 +92,12 @@ function wordsIn({ w }: SeatsBox, k: number, levels: readonly string[]): SeatWor
 function heroSeat(looks: readonly Figure[]): number {
   return looks.findIndex(({ who, hat }) => who === "bot" && hat === HERO_HAT);
 }
-export const hasJester = ({ players }: TableDraft): boolean => heroSeat(figuresAt(players.map(({ name }) => name))) >= 0;
+/** Several people set up on one phone are its guests. */
+const looksAt = (seats: readonly PlayerSetupConfig[]) => {
+  const guest = seats.filter(({ type }) => type === "human").length > 1;
+  return figuresAt(seats.map(({ name, type }) => ({ name, type, guest: guest && type === "human" })));
+};
+export const hasJester = ({ players }: TableDraft): boolean => heroSeat(looksAt(players)) >= 0;
 
 interface SeatProps {
   seat: number;
@@ -324,8 +329,7 @@ export function Seats({
   const count = players.length;
   const slotOf = (seat: number) => (teams ? TEAM_SLOTS[seat] : seat);
   const xOf = (seat: number) => seatX(box, slotOf(seat), teams);
-  const looksOf = (at: readonly PlayerSetupConfig[]) => figuresAt(at.map(({ name }) => name));
-  const looks = [...looksOf(players), ...looksOf(cast).slice(count)];
+  const looks = [...looksAt(players), ...looksAt(cast).slice(count)];
   useStandsHere(players.map((_, seat) => ({ x: xOf(seat) - box.w / 2, y: box.y, w: box.w })));
   const hero = home?.hero ? heroSeat(looks) : -1;
   const words = wordsIn(box, k, BOT_PERSONALITIES.map(({ difficulty }) => t(difficultyLabelKey(difficulty))));

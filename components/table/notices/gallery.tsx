@@ -7,7 +7,6 @@ import { EmptyHandLine } from "./tableLines";
 import { OfflinePill, PileNote, TurnChip } from "./hud";
 import { EndMatchVote, LeftTable, RoundVote } from "./netNotes";
 import { RoundResultNote } from "./panels";
-import { TrickWinnerMark } from "./pileNotices";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./seatMarks";
 
 /** Room enough for a table note's title over its words. */
@@ -85,7 +84,6 @@ export const NOTICE_GALLERY = {
     { name: "you finished third, online", tone: "neutral", render: (scale) => <SettledResult place={3} scale={scale} /> },
     { name: "you finished last, online", tone: "neutral", render: (scale) => <SettledResult place={4} scale={scale} /> },
   ],
-  trickWinner: [{ name: "a seat took the round", tone: "lit", render: (scale) => <TrickWinnerMark scale={scale} name="Besnik" /> }],
   passed: [{ name: "a seat passed", tone: "quiet", render: (scale) => <PassedMark scale={scale} /> }],
   reconnecting: [
     { name: "a seat reconnecting", tone: "quiet", render: (scale) => <ReconnectingMark seconds={25} resetKey="gallery" scale={scale} /> },

@@ -204,6 +204,7 @@ interface CardItemProps {
   nudge?: number;
   /** Ids drawn by an exchange flier instead, set on the UI thread on the frame it shows. */
   hidden?: SharedValue<string[]>;
+  rejectX?: SharedValue<number>;
   rects?: HandRects;
   /** How far it rises when chosen: the row's `lift`. */
   lift: number;
@@ -273,6 +274,7 @@ function CardItemBase({
   marked = false,
   nudge = 0,
   hidden,
+  rejectX,
   rects,
   lift,
   tail,
@@ -457,7 +459,7 @@ function CardItemBase({
     const p = carriedPose(resized(posed, resizeFrom.value, resizing.value), homeAt.value, { by: by.value, hold: hold.value, lean: lean.value, land: land.value });
     return {
       opacity: posed.opacity,
-      transform: [{ translateX: p.tx + nudgeX.value }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, { scale: p.scale }],
+      transform: [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, { scale: p.scale }],
     };
   });
   const registryPlace = rects?.place;
@@ -678,6 +680,7 @@ export const StraightHand = React.memo(function StraightHand({
   onRefused,
   markedId = null,
   lifted,
+  rejectX,
   startCardId,
   ceiling,
   raise = 0,
@@ -742,6 +745,8 @@ export const StraightHand = React.memo(function StraightHand({
   onRefused?: () => void;
   /** Cards an exchange flier draws instead, from its first frame (`ExchangeLegs`). */
   lifted?: SharedValue<string[]>;
+  /** The refused key's shake, which the chosen cards share. */
+  rejectX?: SharedValue<number>;
   /**
    * The card the opening play must include, when this seat has to open. Only
    * that one card is named, and only while it is still owed: a device flow
@@ -1021,6 +1026,7 @@ export const StraightHand = React.memo(function StraightHand({
           marked={card.id === markedId}
           nudge={nudge?.id === card.id ? nudge.n : 0}
           hidden={lifted}
+          rejectX={rejectX}
           rects={handRow}
           lift={row.lift}
           tail={deal || descending || order !== -1 ? 0 : row.tail}

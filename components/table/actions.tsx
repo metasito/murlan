@@ -13,7 +13,7 @@ import { TableText } from "./TableText";
 import { a11yHidden, a11yShortcuts, a11yState } from "@/lib/a11y";
 import { KEY_SHORTCUTS } from "./tableKeys";
 import { useTranslation } from "@/lib/i18n";
-import { Enamel, Font, Highlight, Layer, Radius, Spacing, TableLook } from "@/lib/theme";
+import { Enamel, Font, Highlight, Layer, Radius, Spacing, TableLook, withAlpha } from "@/lib/theme";
 import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { KEY_BORDER, KEY_SIDE, KEY_SUB_FS } from "@/components/seatLayout";
@@ -24,7 +24,9 @@ const RETRY_LABEL_FS = 13;
 /** How much of its side a key shows under its box, `KeyFace`'s own. */
 const SIDE = KEY_SIDE;
 /** How much larger GIOCA stands for a moment as it comes alive. */
-const SWELL = 0.07;
+const SWELL = 0.04;
+/** The ring round a key that is the viewer's to press but has nothing to play yet. */
+const WAITING = withAlpha(TableLook.ivory, 0.55);
 /** The line round PASSA that holds its shape on a red room, and wider as the only move left; gold is the turn's. */
 const LINE = { all: 1.25, onlyMove: 2.5 };
 
@@ -105,7 +107,7 @@ export function GiocaButton({
   a11yLabel: string;
   /** What the key reads. The exchange borrows this button, so not always PLAY. */
   label: string;
-  /** What the tap would play or give, under the label. */
+  /** What the tap would play or give, or what the move asks for instead, under the label. */
   sub: string | null;
 }) {
   const ready = face === "ready";
@@ -128,11 +130,11 @@ export function GiocaButton({
       size={size}
       width={width}
       scale={scale}
-      over={ring && <KeyClock clock={ring.countdown} timed={ring.timed} fade={ringFade} width={width} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} />}
+      over={ring && <KeyClock clock={ring.countdown} timed={ring.timed} fade={ringFade} width={width} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} colour={ready ? TableLook.gold : WAITING} />}
     >
       <TableText style={[styles.label, ready ? styles.goldLabel : styles.offLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{label}</TableText>
-      {ready && sub !== null && (
-        <TableText testID="btn-gioca-sub" numberOfLines={2} style={[styles.sub, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>
+      {sub !== null && (
+        <TableText testID="btn-gioca-sub" numberOfLines={2} style={[styles.sub, !ready && styles.asks, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>
           {sub}
         </TableText>
       )}
@@ -179,7 +181,7 @@ export function PassaButton({
   return (
     <TableKey
       testID="btn-passa"
-      tone={canPass ? "red" : "redOff"}
+      tone={canPass ? "red" : "off"}
       pose={shake}
       flashStyle={flashStyle}
       behind={canPass && <View testID="btn-passa-surface" style={[styles.line, { inset: -line, bottom: -line - SIDE * scale, borderWidth: line, borderRadius: KEY_CORNER * scale + line }]} />}
@@ -193,7 +195,7 @@ export function PassaButton({
       width={width}
       scale={scale}
     >
-      <TableText style={[styles.label, canPass ? styles.redLabel : styles.redOffLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{t("gameTable.passLabel")}</TableText>
+      <TableText style={[styles.label, canPass ? styles.redLabel : styles.shutLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{t("gameTable.passLabel")}</TableText>
     </TableKey>
   );
 }
@@ -207,7 +209,7 @@ const styles = StyleSheet.create({
   goldLabel: { color: Enamel.gold.ink },
   offLabel: { color: Enamel.off.ink },
   redLabel: { color: Enamel.red.ink },
-  redOffLabel: { color: Enamel.redOff.ink },
+  shutLabel: { color: Enamel.off.shut },
   // Sits behind the label, never over it: a wash on top of text would eat the
   // very contrast the flash is meant to draw attention to.
   flash: { ...StyleSheet.absoluteFill, zIndex: Layer.felt, backgroundColor: Highlight.clear },
@@ -218,5 +220,6 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     paddingHorizontal: KEY_BORDER,
   },
+  asks: { color: Enamel.track.ink },
   retryLabel: { color: Enamel.slab.ink, textAlign: "center", paddingHorizontal: Spacing.xs },
 });

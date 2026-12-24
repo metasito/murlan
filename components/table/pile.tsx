@@ -9,7 +9,6 @@ import Animated, {
   withSequence,
   Easing,
   cancelAnimation,
-  FadeOut,
   ReduceMotion,
   type SharedValue,
 } from "react-native-reanimated";
@@ -24,15 +23,13 @@ import { readFlightFromDom } from "./flightTrace";
 import type { Card, Combination, LastMove } from "@/lib/game/gameEngine";
 import { CARD_W, CARD_H, FIELD_SCALE, cardRadius } from "@/components/cardFaceModel";
 import { seatDirection, type FlyDirection } from "@/components/seatLayout";
-import { bombDark, isBombTier, knockOf, landingTier, LAND_WOBBLE_MS, landWobble, playForce, throwHeight, type PlayForce } from "@/components/impact";
+import { bombDark, isGrandTier, knockOf, landingTier, LAND_WOBBLE_MS, landWobble, playForce, throwHeight, type PlayForce } from "@/components/impact";
 import { comboKey } from "@/components/passes";
 import { moveSince } from "@/lib/game/moves";
 import { fanCard, readThrownPlay } from "@/components/table/throws";
 import { PILE_MIN_H, type Seating, type TableLayout } from "@/components/tableLayout";
-import { clearTrick, NO_TRICK, playOnto, roleOf, sweepEnded, sweepTrick, topPlay, type PlayRole, type Trick, type TrickPlay } from "./trick";
+import { clearTrick, NO_TRICK, playOnto, roleOf, SWEEP_MS, sweepEnded, sweepPose, sweepTrick, topPlay, TRICK_BEAT_MS, type PlayRole, type Trick, type TrickPlay, type TakenBy } from "./trick";
 import { beatenPose, cardLandsMs, flightAir, fieldSlots, flightPose, throwStaggerMs, type CardFrom } from "@/components/flightPose";
-import { TrickWinnerMark } from "./notices/pileNotices";
-import { noticeTiming, pileNoteBelowPile } from "./noticeModel";
 import { a11yHidden } from "@/lib/a11y";
 import { landingPulsesFor } from "@/lib/device/moments";
 import { AT_REST, flightSpec, inBackground, useFlightClock, type FlightClock, type FlightSpec, type LandingPayload, type LandingSignal } from "./useFlightClock";
@@ -65,16 +62,12 @@ interface Report {
   clock: (key: string, clock: FlightClock) => void;
 }
 
+/** `at`: ms into the sweep. Where motion is reduced only `fade` runs. */
 interface SweepMotion {
-  travel: SharedValue<number>;
+  at: SharedValue<number>;
   fade: SharedValue<number>;
   to: { dx: number; dy: number };
 }
-
-/** A taken trick's size as it reaches its winner's hand, and how much of the way it goes at full strength. */
-const SWEEP_SCALE = 0.45;
-const SWEEP_SOLID = 0.55;
-const SWEEP_EASING = Easing.inOut(Easing.quad);
 
 /** How much of a hard landing's knock a beaten play keeps once it has come to rest. */
 const KNOCK_REST = 0.3;
@@ -92,19 +85,27 @@ interface GroupMotion {
   card: { w: number; h: number; n: number; beyond: number };
 }
 
+const NO_WAY = { dx: 0, dy: 0 };
+
 function groupPose(g: GroupMotion): GroupPose & { opacity: number } {
   "worklet";
-  const t = g.sweep ? g.sweep.travel.value : 0;
-  const fade = g.sweep ? g.sweep.fade.value : 0;
-  const beaten = beatenPose(g.under.value * (1 - t), g.knock.value * (1 - t), g.card);
+  const s = sweepPose(g.sweep?.at.value ?? 0, g.sweep?.to ?? NO_WAY);
+  const spread = 1 - s.closed;
+  const beaten = beatenPose(g.under.value * spread, g.knock.value * spread, g.card);
   return {
-    tx: t * (g.sweep?.to.dx ?? 0) + beaten.x,
-    ty: t * (g.sweep?.to.dy ?? 0) + beaten.y,
-    scale: 1 - t * (1 - SWEEP_SCALE),
+    tx: s.x + beaten.x,
+    ty: s.y + beaten.y,
+    scale: s.scale,
     drop: 0,
-    rot: beaten.rot,
-    opacity: (1 - fade) * (1 - g.gone.value),
+    rot: s.rot + beaten.rot,
+    opacity: s.opacity * (1 - (g.sweep?.fade.value ?? 0)) * (1 - g.gone.value),
   };
+}
+
+/** How far a card has closed to the middle of its play, on the way to the stack. */
+function closedOf(g: GroupMotion): number {
+  "worklet";
+  return g.sweep ? sweepPose(g.sweep.at.value, g.sweep.to).closed : 0;
 }
 
 function wobbleAt(elapsed: number, end: number, still: boolean): WobblePose {
@@ -206,7 +207,7 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
     return { transform: [{ scale: w.scale }, { rotate: `${w.rot}deg` }] };
   });
 
-  const darkens = armed !== null && isBombTier(armed.force) && !still && !spec.catchUp;
+  const darkens = armed !== null && isGrandTier(armed.force) && !still && !spec.catchUp;
   const { contact } = spec;
   useAnimatedReaction(
     () => (darkens ? bombDark(clock.elapsed.value, contact) : -1),
@@ -307,6 +308,8 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
   const pile = table?.pile;
   const felt = table?.felt;
   const motion = table?.motion;
+  const homeX = box.left + box.width / 2;
+  const homeY = box.top + box.height / 2;
   useCardRect(
     table,
     `pile:${card.id}`,
@@ -318,14 +321,15 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
       const g = groupPose(group);
       if (g.opacity <= 0 || !group.drawn.value) return null;
       const c = catching?.value ?? 0;
+      const closed = closedOf(group);
       const at = (t: number, held: boolean) => {
         const p = flightPose(t, i, spec.n, from, to, spec.catchUp, spec.native, spec.height);
         const drawn = pileCard(pile, g, wobbleAt(elapsed.value, spec.end, held), {
           slotX,
           slotY,
-          x: p.x,
-          y: p.y,
-          rot: p.rot,
+          x: p.x - homeX * closed,
+          y: p.y - homeY * closed,
+          rot: p.rot * (1 - closed),
           scale: p.scale - (pressed ? pressAt(t - landsAt) : 0),
           liftY: catchLift(c, cardScale),
           w: box.width,
@@ -344,8 +348,9 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
   const style = useAnimatedStyle(() => {
     const t = still ? AT_REST : elapsed.value;
     const p = flightPose(t, i, spec.n, from, to, spec.catchUp, spec.native, spec.height);
+    const closed = closedOf(group);
     return {
-      transform: [{ translateX: p.x - to.x }, { translateY: p.y - to.y }, { rotate: `${p.rot}deg` }, { scale: p.scale - (pressed ? pressAt(t - landsAt) : 0) }],
+      transform: [{ translateX: p.x - to.x - homeX * closed }, { translateY: p.y - to.y - homeY * closed }, { rotate: `${p.rot * (1 - closed)}deg` }, { scale: p.scale - (pressed ? pressAt(t - landsAt) : 0) }],
     };
   });
   const { width: w, height: h } = box;
@@ -391,7 +396,6 @@ export interface PileLayerProps {
   onFlightClock?: (key: string, clock: FlightClock) => void;
   /** The sweep's fade has ended: the swept trick leaves the felt. */
   onSweepEnd: () => void;
-  trickWinner: string | null;
   /** The width share the field's arc may take — see FIELD_WIDTH_SHARE. */
   roomW: number;
   /** The table's own scale — the pile draws its cards at `scale * FIELD_SCALE`. */
@@ -408,10 +412,10 @@ export interface PileLayerProps {
 
 /**
  * Every play of the trick and the swept trick, each one group of views from
- * the throw to the end of its sweep, with the winner tag.
+ * the throw to the end of its sweep.
  */
 export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
-  const { trick, flights, signal, trickWinner, roomW, scale = 1, hidden = false, lit = false } = props;
+  const { trick, flights, signal, roomW, scale = 1, hidden = false, lit = false } = props;
   const cardScale = scale * FIELD_SCALE;
   const reduceMotion = usePrefersReducedMotion();
   const opaque = useSharedValue(1);
@@ -438,7 +442,7 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   const sweepEnd = useCallback(() => on.current.onSweepEnd(), []);
 
   const swept = trick.swept;
-  const travel = useSharedValue(0);
+  const sweptMs = useSharedValue(0);
   const fade = useSharedValue(0);
   const seated = useRef<Trick["swept"]>(null);
   useEffect(() => {
@@ -446,27 +450,19 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
     // A motion preference changing mid-sweep finishes this sweep, never starts it over.
     if (seated.current !== swept) {
       seated.current = swept;
-      travel.value = 0;
+      sweptMs.value = 0;
       fade.value = 0;
     }
-    const travelMs = motionMs("travel", reduceMotion);
-    const solidMs = travelMs * SWEEP_SOLID;
-    if (!reduceMotion) {
-      travel.value = withTiming(1, { duration: travelMs, easing: SWEEP_EASING, reduceMotion: ReduceMotion.Never });
-    }
-    fade.value = withSequence(
-      ReduceMotion.Never,
-      withTiming(0, { duration: solidMs }),
-      withTiming(1, { duration: travelMs - solidMs, easing: Easing.linear }, (finished) => {
-        if (finished) scheduleOnRN(sweepEnd);
-      })
-    );
+    const [run, to, duration] = reduceMotion ? [fade, 1, motionMs("travel", true)] : [sweptMs, SWEEP_MS, SWEEP_MS];
+    run.value = withTiming(to, { duration, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
+      if (finished) scheduleOnRN(sweepEnd);
+    });
     return () => {
-      cancelAnimation(travel);
+      cancelAnimation(sweptMs);
       cancelAnimation(fade);
     };
-  }, [swept, reduceMotion, travel, fade, sweepEnd]);
-  const sweep = useMemo(() => (swept ? { travel, fade, to: swept.to } : null), [swept, travel, fade]);
+  }, [swept, reduceMotion, sweptMs, fade, sweepEnd]);
+  const sweep = useMemo(() => (swept ? { at: sweptMs, fade, to: swept.to } : null), [swept, sweptMs, fade]);
 
   // One list, so a play keeps its views as it moves from the felt to the sweep.
   const sweeping = swept?.plays ?? [];
@@ -486,15 +482,6 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   // A plain view with no z-index of its own, so each group's `zIndex` reaches the moments beside it.
   return (
     <Animated.View style={[pileStyles.pileArea, hidden && pileStyles.aside, fadeStyle]} testID="pile-area">
-      {trickWinner && !hidden ? (
-        <Animated.View
-          exiting={FadeOut.duration(noticeTiming("chip", reduceMotion).exit).reduceMotion(ReduceMotion.Never)}
-          style={[pileStyles.winnerAt, { marginTop: pileNoteBelowPile(scale) }]}
-        >
-          <TrickWinnerMark name={trickWinner} scale={scale} />
-        </Animated.View>
-      ) : null}
-
       <View style={[pileStyles.pileStack, { width: 2 * (stack?.reach ?? 0), height: stack?.h ?? 0 }]}>
         {groups.map(({ play, role, leaving, beyond, sweep: motion, sweepTop }) => (
           <PlayGroup
@@ -523,10 +510,7 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
 
 // ─── usePileFlight ────────────────────────────────────────────────────────────
 
-// How long the trick-winner tag stays over the pile. A domain beat, not a
-// generic UI transition, so it is not a Motion token.
-export const TRICK_WINNER_MS = 1800;
-
+/** The `nth` trick to have reached its winner, and their seat. */
 export interface PileFlightInput {
   layout: TableLayout;
   seating: Seating;
@@ -546,8 +530,9 @@ export interface PileFlightInput {
   matchOver: boolean;
   viewerWon: boolean;
   /** The table's one timeline: a throw's landing sound waits there for the flight's reported contact. */
-  timeline: Pick<TableTimeline, "awaitFlight" | "moment" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
-  playTrickStart: () => void;
+  timeline: Pick<TableTimeline, "awaitFlight" | "moment" | "holdTurn" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
+  /** `at` is a `performance.now()` ms. */
+  playTrickStart: (at?: number) => void;
   /** The viewer's hand cards as last drawn (`StraightHand`'s `onOrigins`), from the hand zone's centre. */
   handOrigins: { readonly current: ReadonlyMap<string, CardFrom> };
   handPoses: HandPoses;
@@ -562,7 +547,7 @@ export interface PileFlightInput {
 }
 
 /**
- * The flying card, the pile under it and the trick-winner tag over it, derived
+ * The flying card, the pile under it and the trick on its way to its winner, derived
  * straight from the game state so a card can never be shown twice or dropped.
  * CLAUDE.md marks this load-bearing.
  *
@@ -589,30 +574,16 @@ export function usePileFlight({
   restored,
 }: PileFlightInput) {
   const reduceMotion = usePrefersReducedMotion();
-  const { awaitFlight, moment, flightStarted, drop, inFlight, landsAt } = timeline;
+  const { awaitFlight, moment, holdTurn, flightStarted, drop, inFlight, landsAt } = timeline;
   useTraceSource("flight", readFlightFromDom);
 
-  // The tag over the pile, raised by every closing pass seen; the pass leaves `lastPlayedBy` naming
-  // the trick's winner. The seat is what is stored, not the name — the name is looked up at render,
-  // so a game update that only changes the player list cannot restart the banner's own timers.
-  // The won cards are held under it unless a replay reached the pass by a rewind or a jump, which
-  // leaves some other play on the felt. While bots play the round out the lead takes the tag down with
-  // them: at that pace it would outlast the next trick's plays.
-  const [watch, setWatch] = useState<{
-    seen: LastMove | null;
-    holds: boolean;
-    tag: { seat: number; closure: number } | null;
-  }>({ seen: null, holds: false, tag: null });
+  // A closing pass leaves `lastPlayedBy` naming the trick's winner. The won cards go to them unless a
+  // replay reached the pass by a rewind or a jump, which leaves some other play on the felt.
+  const [watch, setWatch] = useState<{ seen: LastMove | null; holds: boolean }>({ seen: null, holds: false });
   const fresh = moveSince(watch.seen, lastMove);
-  if (fresh) {
-    const closes = fresh.kind === "pass" && fresh.closedTrick;
-    setWatch({
-      seen: lastMove,
-      holds: closes && !scrubbed,
-      tag: closes ? { seat: lastPlayedBy, closure: fresh.seq } : playingOut && fresh.kind === "play" ? null : watch.tag,
-    });
-  }
-  const trickWinnerTag = watch.tag;
+  if (fresh) setWatch({ seen: lastMove, holds: fresh.kind === "pass" && fresh.closedTrick && !scrubbed });
+  const [taken, setTaken] = useState<TakenBy | null>(null);
+  const takenAs = useRef<TakenBy | null>(null);
   const trickClosedBy = watch.holds ? lastPlayedBy : null;
   const [trick, setTrick] = useState<Trick>(NO_TRICK);
   const [flights, setFlights] = useState<Flight[]>([]);
@@ -623,10 +594,9 @@ export function usePileFlight({
   });
   const touched = useRef(new Set<string>());
   const started = useRef(new Set<string>());
-  // Non-null while the winning combination is being held on the felt under the
-  // trick-winner tag. Its presence is what tells the pile effect the felt is
-  // spoken for.
-  const trickHoldRef = useRef<{ timer: ReturnType<typeof setTimeout>; collect: () => void } | null>(
+  // Non-null while the winning combination is held on the felt for its beat. Its presence is what
+  // tells the pile effect the felt is spoken for.
+  const trickHoldRef = useRef<{ timer: ReturnType<typeof setTimeout>; collect: (soundsAt?: number) => void } | null>(
     null
   );
   const prevComboKeyRef = useRef<string>("");
@@ -678,8 +648,8 @@ export function usePileFlight({
   useLayoutEffect(() => {
     // Clearing the felt and announcing a new trick are one beat, whether it
     // happens now or after the winning cards have been held.
-    const openNewTrick = () => {
-      playTrickStart();
+    const openNewTrick = (at?: number) => {
+      playTrickStart(at);
       setTrick(clearTrick);
     };
 
@@ -687,8 +657,7 @@ export function usePileFlight({
     const atRest = atRestRef.current;
     atRestRef.current = false;
     if (combo === null) {
-      // The winning cards are being held for the tag; nothing may take the
-      // felt out from under them until the hold expires or a new lead arrives.
+      // Nothing may take the felt out from under the winning cards until their beat ends or a new lead arrives.
       if (trickHoldRef.current) return;
       if (prevComboKeyRef.current === "") {
         setTrick(clearTrick);
@@ -700,12 +669,15 @@ export function usePileFlight({
         const dir = seatDirection(trickClosedBy, seating.viewerSeat, seating.players.length);
         const hand = dir === "bottom" ? null : fanCard(dir, trickClosedBy, layout, seating);
         const origin = hand ? { dx: hand.x, dy: hand.y } : layout.seatPoint(dir);
-        const collect = () => {
+        const collect = (soundsAt?: number) => {
           trickHoldRef.current = null;
+          takenAs.current = { seat: trickClosedBy, nth: (takenAs.current?.nth ?? 0) + 1 };
           setTrick((t) => sweepTrick(t, origin));
-          openNewTrick();
+          openNewTrick(soundsAt);
         };
-        trickHoldRef.current = { timer: setTimeout(collect, TRICK_WINNER_MS), collect };
+        const sweepMs = reduceMotion ? 0 : SWEEP_MS;
+        if (!playingOut) holdTurn(performance.now() + TRICK_BEAT_MS + sweepMs);
+        trickHoldRef.current = { timer: setTimeout(() => collect(performance.now() + sweepMs), TRICK_BEAT_MS), collect };
         return;
       }
       openNewTrick();
@@ -743,10 +715,11 @@ export function usePileFlight({
       goingOut: thrown.emptiedHand,
       closesRound: roundOver,
     };
-    const climbs = combo.type === "straight" && !spec.catchUp && !reduceMotion;
+    const climbs = (combo.type === "straight" || combo.type === "royal_straight") && !spec.catchUp && !reduceMotion;
     moment({ kind: "landing", ...landed, ...(climbs && { stepMs: throwStaggerMs(false, spec.native) }) });
 
     const landing: LandingPayload = {
+      by: lastPlayedBy,
       tier: landingTier({ force, roundOver: roundOver, ...closureRef.current }),
       cards: thrown.cards.length,
       span: 2 * reach,
@@ -778,18 +751,10 @@ export function usePileFlight({
     catchUp,
     playingOut,
     awaitFlight,
+    holdTurn,
     moment,
     drop,
   ]);
-
-  // A trick closes on a pass, never on a play, so the trick-win sting is that
-  // closing pass's own event (useTableFeedback) and this tag is only the banner —
-  // the trick-start sting is deferred for as long as it is up.
-  useEffect(() => {
-    if (trickWinnerTag === null) return;
-    const dismiss = setTimeout(() => setWatch((w) => ({ ...w, tag: null })), TRICK_WINNER_MS);
-    return () => clearTimeout(dismiss);
-  }, [trickWinnerTag]);
 
   const onFlightContact = useCallback(
     (key: string) => {
@@ -814,7 +779,10 @@ export function usePileFlight({
     clocks.current.set(key, clock);
   }, []);
 
-  const endSweep = useCallback(() => setTrick(sweepEnded), []);
+  const endSweep = useCallback(() => {
+    setTrick(sweepEnded);
+    setTaken(takenAs.current);
+  }, []);
   const landedAt = endedAt === null || inFlight ? null : Math.max(landsAt ?? 0, endedAt);
   const ending = useMemo(() => (landedAt === null ? null : { landedAt }), [landedAt]);
 
@@ -823,7 +791,7 @@ export function usePileFlight({
     trick,
     endSweep,
     flights,
-    trickWinnerTag,
+    taken,
     onFlightStart,
     onFlightContact,
     onFlightDone,
@@ -864,7 +832,6 @@ const pileStyles = StyleSheet.create({
   caughtCard: { zIndex: Layer.table },
   shade: { ...StyleSheet.absoluteFill, zIndex: Layer.table + 1, backgroundColor: BEATEN_SHADE },
   cast: { ...StyleSheet.absoluteFill, zIndex: Layer.felt, backgroundColor: CAST_COLOR },
-  winnerAt: { position: "absolute", top: "50%", height: 0, justifyContent: "center", zIndex: Layer.rail },
   pileStack: {
     alignItems: "center",
     justifyContent: "center",

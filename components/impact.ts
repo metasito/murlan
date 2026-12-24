@@ -61,7 +61,7 @@ const LADDER: Record<ImpactTier, Impact> = {
   pair: { dip: 1.9, sway: 0, turn: 0, punch: 0, ms: 200, dust: 0.42, light: 0.32, knock: 0.1 },
   triple: { dip: 2.7, sway: 0.8, turn: 0, punch: 0, ms: 220, dust: 0.55, light: 0.45, knock: 0.2 },
   straight: { dip: 3, sway: 1.4, turn: 0, punch: 0, ms: 240, dust: 0.62, light: 0.55, knock: 0.2 },
-  royal_straight: { dip: 4, sway: 3, turn: 0.15, punch: 0.004, ms: 320, dust: 0.8, light: 0.75, knock: 0.45 },
+  royal_straight: { dip: 5, sway: 4, turn: 0.2, punch: 0.007, ms: 420, dust: 0.62, light: 0.9, knock: 0.6 },
   roundWon: { dip: 4, sway: 4, turn: 0.2, punch: 0.004, ms: 360, dust: 0.62, light: 0.75, knock: 0.2 },
   matchWon: { dip: 5, sway: 5.5, turn: 0.3, punch: 0.007, ms: 440, dust: 0.8, light: 0.8, knock: 0.45 },
   bomb: { dip: 7, sway: 9, turn: 0.5, punch: 0.012, ms: 500, dust: 1, light: 0.95, knock: 1 },
@@ -83,6 +83,12 @@ export function playForce(comboType: Combination["type"], overBomb = false): Pla
 export function isBombTier(tier: ImpactTier): boolean {
   "worklet";
   return tier === "bomb" || tier === "bomb_on_bomb";
+}
+
+/** The plays a table stops for: the cloth darkens under their fall and their name is stamped on them. */
+export function isGrandTier(tier: ImpactTier): boolean {
+  "worklet";
+  return isBombTier(tier) || tier === "royal_straight";
 }
 
 /** The tier one landing falls at, once whatever it closed is folded in: one landing fires one tier. */
@@ -139,14 +145,20 @@ export function tableShake(elapsedMs: number, tier: ImpactTier): TableShake {
 
 const { breath: BREATH_FOR, bombLight: BOMB_LIGHT_FOR, wave: WAVE, word: WORD } = Motion.landing;
 
-/** The carved suit's light `elapsedMs` after a landing: a breath as bright as the play is strong, or a bomb's that grows as it fades. */
+/** How much larger than the carved suit a grand play presses it into the cloth, and in how long. */
+const PRESSED = { bomb: 1.35, royal: 1.6, from: 0.25, ms: 120 };
+
+/** The carved suit's light `elapsedMs` after a landing: a swell as bright as the play is strong, or the whole suit pressed large into the cloth. */
 export function landingLight(elapsedMs: number, tier: ImpactTier): { opacity: number; scale: number } {
   "worklet";
-  const bomb = isBombTier(tier);
-  const left = 1 - Math.min(1, elapsedMs / (bomb ? BOMB_LIGHT_FOR : BREATH_FOR));
+  const grand = isGrandTier(tier);
+  const left = 1 - Math.min(1, elapsedMs / (grand ? BOMB_LIGHT_FOR : BREATH_FOR));
   const { light } = LADDER[tier];
   if (left === 0) return { opacity: 0, scale: 1 };
-  if (bomb) return { opacity: light * Math.pow(left, 2.4), scale: 0.8 + 3.2 * (1 - Math.pow(left, 2.2)) };
+  if (grand) {
+    const over = PRESSED.from * Math.pow(1 - Math.min(1, elapsedMs / PRESSED.ms), 2);
+    return { opacity: light * Math.pow(left, 1.4), scale: (isBombTier(tier) ? PRESSED.bomb : PRESSED.royal) * (1 + over) };
+  }
   return { opacity: light * Math.pow(left, 1.6), scale: 1.03 - 0.06 * left };
 }
 
@@ -186,13 +198,13 @@ export function stampedWord(t: number): { opacity: number; scale: number } {
   "worklet";
   if (t <= 0) return { opacity: 0, scale: 1 };
   const opacity = Math.min(1, t / WORD.in);
-  if (t < WORD.stamp) return { opacity, scale: 1.5 - 0.5 * (t / WORD.stamp) };
+  if (t < WORD.stamp) return { opacity, scale: 1.3 - 0.3 * Math.pow(t / WORD.stamp, 2) };
   const rung = (t - WORD.stamp) / 1000;
   return { opacity, scale: 1 - 0.05 * Math.exp(-11 * rung) * Math.cos(28 * rung) };
 }
 
-/** The bomb's word `elapsedMs` after its landing: stamped down onto the cloth, held, and gone. `still` leaves only the fades. */
-export function bombWordPose(elapsedMs: number, still: boolean): { opacity: number; scale: number } {
+/** A grand play's word `elapsedMs` after its landing: stamped down onto the cloth, held, and gone. `still` leaves only the fades. */
+export function playWordPose(elapsedMs: number, still: boolean): { opacity: number; scale: number } {
   "worklet";
   const t = elapsedMs - WORD.lead;
   if (t <= 0 || elapsedMs >= WORD.end) return { opacity: 0, scale: 1 };

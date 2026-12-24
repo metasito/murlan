@@ -8,7 +8,7 @@ import {
   landWobble,
   LAND_WOBBLE_MS,
   bombDark,
-  bombWordPose,
+  playWordPose,
   dustOf,
   knockOf,
   landingLight,
@@ -260,7 +260,7 @@ describe("what a landing earns", () => {
 });
 
 describe("the light out of the carved suit", () => {
-  test("a landing breathes: all but still, and gone in half a second", () => {
+  test("a landing breathes: all but still, and gone in a third of a second", () => {
     for (let ms = 0; ms < 700; ms++) {
       const { opacity, scale } = landingLight(ms, "pair");
       assert.ok(opacity <= landingLight(0, "pair").opacity && Math.abs(scale - 1) <= 0.031, `${ms} ms: ${opacity}, ${scale}`);
@@ -268,15 +268,18 @@ describe("the light out of the carved suit", () => {
     assert.equal(landingLight(Motion.landing.breath, "pair").opacity, 0);
   });
 
-  test("a bomb's grows as it fades", () => {
-    let before = { opacity: 1, scale: 0 };
-    for (let ms = 0; ms < Motion.landing.bombLight; ms++) {
-      const now = landingLight(ms, "bomb");
-      assert.ok(now.scale > before.scale, `${ms} ms: it shrinks`);
-      assert.ok(now.opacity <= before.opacity, `${ms} ms: it brightens again`);
-      before = now;
+  test("a bomb and a royal straight press the whole suit down large, the royal straight larger, and let it fade", () => {
+    for (const tier of ["bomb", "royal_straight"] as const) {
+      let before = { opacity: 1, scale: Infinity };
+      for (let ms = 0; ms < Motion.landing.bombLight; ms++) {
+        const now = landingLight(ms, tier);
+        assert.ok(now.scale <= before.scale && now.scale > 1.3, `${tier}, ${ms} ms: it lifts again`);
+        assert.ok(now.opacity <= before.opacity, `${tier}, ${ms} ms: it brightens again`);
+        before = now;
+      }
+      assert.equal(landingLight(Motion.landing.bombLight, tier).opacity, 0);
     }
-    assert.equal(landingLight(Motion.landing.bombLight, "bomb").opacity, 0);
+    assert.ok(landingLight(300, "royal_straight").scale > landingLight(300, "bomb").scale);
   });
 });
 
@@ -300,18 +303,18 @@ describe("a bomb on the cloth", () => {
   });
 });
 
-describe("the bomb's word", () => {
+describe("a grand play's word", () => {
   test("it is stamped down, held at its size and gone, and is not there before or after", () => {
-    assert.equal(bombWordPose(0, false).opacity, 0);
-    assert.equal(bombWordPose(Motion.landing.word.end, false).opacity, 0);
-    assert.ok(bombWordPose(60, false).scale > 1.3);
-    const held = bombWordPose(800, false);
+    assert.equal(playWordPose(0, false).opacity, 0);
+    assert.equal(playWordPose(Motion.landing.word.end, false).opacity, 0);
+    assert.ok(playWordPose(Motion.landing.word.lead + 10, false).scale > 1.25);
+    const held = playWordPose(800, false);
     assert.equal(held.opacity, 1);
     assert.ok(Math.abs(held.scale - 1) < 0.001);
   });
 
   test("less motion keeps the word and drops the stamp", () => {
-    for (let ms = 0; ms <= Motion.landing.word.end; ms++) assert.equal(bombWordPose(ms, true).scale, 1);
-    assert.equal(bombWordPose(800, true).opacity, 1);
+    for (let ms = 0; ms <= Motion.landing.word.end; ms++) assert.equal(playWordPose(ms, true).scale, 1);
+    assert.equal(playWordPose(800, true).opacity, 1);
   });
 });

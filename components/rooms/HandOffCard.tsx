@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { figuresAt } from "@/components/parts/figureModel";
+import { figuresAt, guestAt } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { Hold } from "@/lib/theme";
 
@@ -10,5 +10,5 @@ export function HandOffCard({ names, from, to, w }: { names: readonly string[]; 
     const seen = setTimeout(() => setSeat(to), Hold.glance);
     return () => clearTimeout(seen);
   }, [to]);
-  return <Portrait name={names[seat]} look={figuresAt(names)[seat]} w={w} />;
+  return <Portrait name={names[seat]} look={figuresAt(names.map(guestAt))[seat]} w={w} />;
 }
