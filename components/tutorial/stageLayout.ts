@@ -63,7 +63,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
   const upright = { x: (width - disc) / 2, y: headerFoot + HAT * u, w: disc, h: disc };
   const middle = upright.y + disc / 2;
   const line = (at: number): SeatLine => ({ left: table.tableBox.left, right: width - table.tableBox.right, centre: width / 2, y: middle + at * u });
-  const lines = seatLines(table, "left", 0);
+  const lines = seatLines(table, "left");
   const seat = lying
     ? { at: table.seats.left, nameLine: lines.name, markLine: lines.mark }
     : { at: upright, nameLine: line(SEAT_LINE.side.name), markLine: line(SEAT_LINE.side.mark) };
