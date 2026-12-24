@@ -173,10 +173,12 @@ export function tableNoteRowH(scale: number): number {
 }
 
 const RESULT_LINE = 1.3;
+/** The smaller of the two lines the band over the hand is kept free for, whatever is said in it. */
+const RESULT_UNDER = 10;
 
-/** The height the round's result is drawn in. */
+/** The height of the band over the hand. */
 export function resultRowH(scale: number): number {
-  return 2 * (noticeBox("roundResult", scale).padY + 1) + (panelLine("main", scale).fontSize + panelLine("hint", scale).fontSize) * RESULT_LINE;
+  return 2 * (noticeBox("roundResult", scale).padY + 1) + (panelLine("main", scale).fontSize + tableFontSize(RESULT_UNDER, scale)) * RESULT_LINE;
 }
 
 /** A count on gold at a plate's end, in the mockup's px; the vote's glyph is one icon step. */
@@ -228,17 +230,11 @@ export function noticeRun(box: NoticeBox, role: NoticeRole): NoticeRun {
   return { face: PANEL_LINES[role].weight === 700 ? "bold" : "regular", upper: false, tabular: false };
 }
 
-const FLOAT_TOP = 300;
 const PILE_NOTE_BELOW = 60.8;
 
 /** The exchange's label: its centre, down from the pile's, clear of five cards lying there and of a hand raised under it. */
 export function pileNoteBelowPile(scale: number): number {
   return at(PILE_NOTE_BELOW, scale);
-}
-
-/** `.floatchip`'s top edge, up from the foot of the stage. */
-export function floatAboveFoot(scale: number): number {
-  return at(MOCKUP_STAGE_H - FLOAT_TOP, scale);
 }
 
 const PANEL_LINES = {
@@ -279,6 +275,12 @@ export function noticeGlow(kind: NoticeKind, tone: NoticeTone, scale: number): G
 
 export function noticeRise(scale: number, reduceMotion: boolean): number {
   return reduceMotion ? 0 : at(RISE, scale);
+}
+
+const BLINK_DIM = 0.25;
+
+export function noticeBlink(reduceMotion: boolean): { half: number; dim: number } | null {
+  return reduceMotion ? null : { half: Motion.mark.blink / 2, dim: BLINK_DIM };
 }
 
 export function noticeTiming(

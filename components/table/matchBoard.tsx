@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Image, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import { Asset } from "expo-asset";
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -24,6 +23,7 @@ import { roundRowTotal } from "@/lib/timeline/roundEnding";
 import { tn, useTranslation, type Locale } from "@/lib/i18n";
 import { a11yGroup, a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { byTestId, restoreFocus } from "@/lib/focus";
+import { fetchPictures } from "@/lib/pictures";
 import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { stampedWord } from "@/components/impact";
@@ -108,10 +108,8 @@ const WON: Record<Locale, { art: () => number; aspect: number }> = {
 
 /** What the end of a match is drawn from, fetched while the last cards are still being played. */
 export function warmMatchBoard(mode: HomeMode, locale: Locale, window: { width: number; height: number }): void {
-  // A phone's app holds its pictures.
-  if (Platform.OS !== "web") return;
   warmInsides([mode], window);
-  for (const picture of [...framePictures(), ...portraitPictures(), WON[locale].art()]) Image.prefetch(Asset.fromModule(picture).uri).catch(() => {});
+  fetchPictures([...framePictures(), ...portraitPictures(), WON[locale].art()]);
 }
 
 /** The room of the way being played, coming down over the table as the camera looks up from it. */

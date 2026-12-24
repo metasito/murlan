@@ -70,7 +70,7 @@ const mount = () =>
  * reanimated's own test store is where the current frame's value lives.
  */
 const padTop = () =>
-  getAnimatedStyle(screen.getByTestId('menu-content')).paddingTop as unknown as number;
+  getAnimatedStyle(screen.getByTestId('menu-page')).paddingTop as unknown as number;
 
 /**
  * The reservation is eased over the banner's own slide, so it is the final

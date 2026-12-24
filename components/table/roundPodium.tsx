@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { Image, Platform, StyleSheet, View } from "react-native";
-import { Asset } from "expo-asset";
+import { Image, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -24,13 +23,12 @@ import { vacatedOf } from "@/shared/protocol";
 import { medalPicture, medalPictures } from "./medal";
 import { ReconnectingMark, VacatedMark } from "./notices/seatMarks";
 import { PODIUM, podiumAt, podiumClears, podiumGone, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
+import { fetchPictures } from "@/lib/pictures";
 import { TableText } from "./TableText";
 
 /** What a podium of `seats` is drawn from, fetched while the last cards are still being played. */
 export function warmPodium(seats: number): void {
-  // A phone's app holds its pictures.
-  if (Platform.OS !== "web") return;
-  for (const picture of [...framePictures(), ...portraitPictures(), ...medalPictures(seats)]) Image.prefetch(Asset.fromModule(picture).uri).catch(() => {});
+  fetchPictures([...framePictures(), ...portraitPictures(), ...medalPictures(seats)]);
 }
 
 type Middle = { x: number; y: number; w: number };

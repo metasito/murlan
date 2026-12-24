@@ -19,7 +19,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { Enamel, Font, FontSize, Layer, motionMs, Radius, Reading, Spacing, TableLook, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
-import { eased } from "@/components/parts/camera";
+import { eased } from "@/lib/timeline/easing";
+import { fetchPictures } from "@/lib/pictures";
 import { useSink } from "@/components/parts/press";
 import { Slab } from "@/components/parts/Slab";
 import { seatDirection, type FlyDirection } from "@/components/seatLayout";
@@ -228,6 +229,8 @@ export function FloatingReactions({
   stands?: Stands;
 } & PhraseTable) {
   const reactions = useTableReactions();
+  // A reaction is gone in two seconds: its picture has to be here before it is.
+  useEffect(() => fetchPictures(Object.values(PICTURES).map((picture) => picture())), []);
   if (!blocked) return null;
   return (
     <>

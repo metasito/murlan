@@ -9,7 +9,7 @@ import { drawnFanBounds } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
 import { keyScale, pastPhone, type FlyDirection } from "./seatLayout.ts";
 import { PODIUM } from "./table/roundPodiumModel.ts";
-import { clothOf } from "./tableFrame.ts";
+import { clothOf } from "./table/clothRect.ts";
 import type { Rect, TableLayout, TableStage } from "./tableLayout.ts";
 import { FontSize, Spacing } from "../lib/tokens.ts";
 

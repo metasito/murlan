@@ -2,7 +2,7 @@
 // platform-aware Shadow.
 import { Platform } from "react-native";
 
-import { CardGlow, CardShadow, Colors, RoundMoment, withAlpha } from "./tokens";
+import { CardGlow, CardShadow, Colors, Enamel, RoundMoment, withAlpha } from "./tokens";
 
 export * from "./tokens";
 
@@ -127,6 +127,17 @@ export const PanelEdge = `inset 0px 1px 0px ${withAlpha('#FFFFFF', 0.16)}, 0px 6
 
 /** How far a panel's shadow reaches: the room a scroller leaves at its sides, so it does not cut one off. */
 export const PANEL_REACH = 14;
+
+/**
+ * What the menu's things are made of, for a box that cannot be one of `components/parts`: the wide slab
+ * words stand on, the groove something is chosen or typed in, a key to press, and the ivory key that is chosen.
+ */
+export const Surface = {
+  ground: { backgroundColor: Enamel.ground, boxShadow: `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px 8px 18px ${withAlpha('#000000', 0.35)}` },
+  sunk:   { backgroundColor: Enamel.track.foot, boxShadow: `inset 0px 2px 5px #000000, 0px 1px 0px ${Enamel.track.under}` },
+  key:    { backgroundColor: Enamel.slab.lit, boxShadow: `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px 3px 0px ${Enamel.slab.side}` },
+  ivory:  { backgroundColor: Enamel.ivory.lit, boxShadow: `0px 3px 0px ${Enamel.ivory.side}, 0px 6px 10px ${withAlpha('#000000', 0.45)}` },
+} as const;
 
 /** The side a chosen chip shows, as the gold button shows its own. */
 export const ChosenSide = `0px 2px 0px #CFC7B4, 0px 5px 10px ${withAlpha('#000000', 0.3)}`;

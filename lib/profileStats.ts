@@ -27,10 +27,10 @@ export interface PlayerCountSlice {
 }
 
 /** How many results the form strip shows, so a long history cannot grow it. */
-export const RECENT_FORM_LIMIT = 12;
+export const RECENT_FORM_LIMIT = 9;
 
 /** Newest first. The server orders these already; this does not depend on it. */
-function newestFirst(history: MatchRecord[]): MatchRecord[] {
+export function newestFirst<T extends MatchRecord>(history: T[]): T[] {
   return [...history].sort(
     (a, b) => new Date(b.finishedAt).getTime() - new Date(a.finishedAt).getTime()
   );

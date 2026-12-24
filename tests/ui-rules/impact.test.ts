@@ -23,6 +23,7 @@ import {
   type ImpactTier,
   type PlayForce,
 } from "../../components/impact.ts";
+import { LANDING_PULSES } from "../../lib/device/moments.ts";
 import { Motion } from "../../lib/tokens.ts";
 import { blankComments, blankCommentsAndStrings } from "../helpers/sourceScan.ts";
 
@@ -202,18 +203,18 @@ describe("what a landing earns", () => {
 
   test("a small play is felt for a fifth of a second and a bomb for half, and less motion or no shake not at all", () => {
     assert.equal(shakeMs("single", false, false), 200);
-    assert.equal(shakeMs("bomb", false, false), 500);
+    assert.equal(shakeMs("bomb", false, false), LANDING_PULSES.bomb[2].offsetMs + 500);
     for (const tier of ALL_TIERS) {
       assert.equal(shakeMs(tier, true, false), 0, `${tier} under reduced motion`);
       assert.equal(shakeMs(tier, false, true), 0, `${tier} with the shake off`);
     }
   });
 
-  test("the table is struck at contact, swings back through rest and is over when it says", () => {
+  test("the table is struck hardest at contact, or by a bomb on its boom, swings back through rest and is over when it says", () => {
     for (const tier of ALL_TIERS) {
       const over = shakeMs(tier, false, false);
       const down = Array.from({ length: over }, (_, ms) => tableShake(ms, tier).y);
-      assert.equal(Math.max(...down), down[0], `${tier} is deepest later than at contact`);
+      assert.equal(Math.max(...down), down[tier.startsWith("bomb") ? LANDING_PULSES.bomb[1].offsetMs : 0], `${tier} is deepest at another moment`);
       assert.ok(Math.min(...down) < 0, `${tier} never comes back up`);
       const last = tableShake(over - 1, tier);
       assert.ok(Math.hypot(last.x, last.y) < 0.02, `${tier} stops short of rest`);

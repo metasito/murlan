@@ -10,7 +10,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameTable } from '@/components/GameTable';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t } from '@/lib/i18n';
-import { TableLook } from '@/lib/theme';
 import * as engine from '@/lib/game/gameEngine';
 import type { Card, Combination, GameState, Player, Rank, Suit } from '@/lib/game/gameEngine';
 
@@ -75,9 +74,10 @@ const tap = async (c: Card) => {
   });
 };
 
-const passaRinged = () => {
+/** The line round PASSA, which the only move wears twice as wide. */
+const passaLine = () => {
   expect(StyleSheet.flatten(screen.getByTestId('btn-passa', { includeHiddenElements: true }).props.style).borderWidth).toBeUndefined();
-  return String(StyleSheet.flatten(screen.getByTestId('btn-passa-surface', { includeHiddenElements: true }).props.style).boxShadow).includes(TableLook.gold);
+  return Number(StyleSheet.flatten(screen.getByTestId('btn-passa-surface', { includeHiddenElements: true }).props.style).borderWidth);
 };
 
 describe('the legal plays of a hand', () => {
@@ -119,23 +119,24 @@ describe('the legal plays of a hand', () => {
 
   it('still mark PASSA as the only move when nothing beats the pile', async () => {
     const r = await render(table(onPile()));
-    expect(passaRinged()).toBe(false);
+    const plain = passaLine();
+    expect(plain).toBeGreaterThan(0);
 
     await r.rerender(table(onPile({ lastPlayedCombination: JACKS })));
 
-    expect(passaRinged()).toBe(true);
+    expect(passaLine()).toBe(2 * plain);
     await r.unmount();
   });
 
   it('follow the start card and whether the opening play is made', async () => {
     const r = await render(table(onPile({ openingCard: SEVEN_H })));
-    expect(passaRinged()).toBe(false);
+    const plain = passaLine();
 
     await r.rerender(table(onPile({ openingCard: THREE_S })));
-    expect(passaRinged()).toBe(true);
+    expect(passaLine()).toBe(2 * plain);
 
     await r.rerender(table(onPile({ openingCard: null })));
-    expect(passaRinged()).toBe(false);
+    expect(passaLine()).toBe(plain);
     await r.unmount();
   });
 });

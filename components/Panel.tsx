@@ -1,14 +1,16 @@
-import React from "react";
+import React, { createContext, useContext } from "react";
 import { StyleSheet, View, type ViewProps } from "react-native";
-import { useRoomMode } from "@/components/roomMode";
-import { Menu, PanelEdge, Radius } from "@/lib/theme";
+import { Radius, Surface } from "@/lib/theme";
 
-/** The one surface words and controls stand on: the room's own hue, dark, lit along its upper edge. */
+/** Whether everything under this already stands on a slab, so that nothing in it is given one of its own. */
+export const OnSlab = createContext(false);
+export const useOnSlab = (): boolean => useContext(OnSlab);
+
+/** The one surface long words and lists stand on: a wide slab of black enamel. */
 export function Panel({ style, ...rest }: ViewProps) {
-  const mode = useRoomMode();
-  return <View {...rest} style={[styles.panel, { backgroundColor: Menu.surface[mode] }, style]} />;
+  return <View {...rest} style={[styles.panel, style]} />;
 }
 
 const styles = StyleSheet.create({
-  panel: { borderRadius: Radius.lg, boxShadow: PanelEdge },
+  panel: { ...Surface.ground, borderRadius: Radius.lg },
 });

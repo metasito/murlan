@@ -54,6 +54,9 @@ async function renderRoom(
   const players = ['host', ...joined].map((userId, seatIndex) => ({ seatIndex, userId, username: userId }));
   await view.socket().deliver('room:state', room({ code: 'ABCDEF', hostUserId: 'host', players }));
   await view.socket().deliver('friend:online_list', { onlineIds });
+  const ask = view.queryAllByRole('button', { name: locale['room.invite'] })[0];
+  if (ask) await fireEvent.press(ask);
+  if (typeof friends !== 'function') await queriesSettled();
   return view;
 }
 

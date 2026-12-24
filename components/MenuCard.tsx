@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle, DimensionValue } from 'react-native';
-import { Spacing } from '@/lib/theme';
-import { Panel } from './Panel';
+import { FontSize, Spacing } from '@/lib/theme';
+import { Panel, useOnSlab } from './Panel';
 import { takesSlack } from './MenuLayout';
 import { SectionLabel } from './SectionLabel';
 
@@ -21,14 +21,19 @@ interface MenuCardProps {
 }
 
 export function MenuCard({ children, title, style, width = '100%', padding = 'md', grow = false, muted = false, contentStyle }: MenuCardProps) {
+  const onSlab = useOnSlab();
   return (
     <View style={[styles.wrapper, grow && takesSlack, { width }, style]}>
       {title && (
-        <SectionLabel style={styles.title}>{title}</SectionLabel>
+        <SectionLabel style={onSlab ? styles.titleOnSlab : styles.title}>{title}</SectionLabel>
       )}
-      <Panel style={[styles.card, muted && styles.cardMuted, paddingStyles[padding], grow && styles.cardGrow, contentStyle]}>
-        {children}
-      </Panel>
+      {onSlab ? (
+        <View style={[grow && styles.cardGrow, contentStyle]}>{children}</View>
+      ) : (
+        <Panel style={[styles.card, muted && styles.cardMuted, paddingStyles[padding], grow && styles.cardGrow, contentStyle]}>
+          {children}
+        </Panel>
+      )}
     </View>
   );
 }
@@ -45,6 +50,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
     paddingLeft: Spacing.xs,
   },
+  titleOnSlab: { fontSize: FontSize.lg, marginBottom: Spacing.sm },
   // The same rule as the wrapper, and not `flex: 1`, whose zero basis shrinks:
   // this card clips what it cannot fit (`overflow: 'hidden'` below), so being
   // squeezed loses the tail of a list rather than scrolling it.

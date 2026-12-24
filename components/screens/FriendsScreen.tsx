@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   TextInput,
   ActivityIndicator,
   AppState,
@@ -21,21 +20,25 @@ import { useOnlineConnection, useServerError } from "@/context/onlineGameHooks";
 import { ApiError, serverErrorMessage } from "@/lib/apiError";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { useIsLandscape } from "@/lib/device/orientation";
-import { Colors, Font, IconSize, Menu, Spacing, FontSize, pressDim, Radius, Reading, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
-import { MenuLayout, takesSlack } from "@/components/MenuLayout";
+import { Colors, FigureAway, Font, IconSize, Spacing, FontSize, Radius, Reading, Surface, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { MenuLayout } from "@/components/MenuLayout";
+import { useAside } from "@/components/pageFrame";
+import { ModeObject } from "@/components/ModeObject";
 import { MenuCard } from "@/components/MenuCard";
 import { FormField, fieldStyles } from "@/components/FormField";
 import { MenuButton } from "@/components/MenuButton";
 import { Avatar } from "@/components/Avatar";
+import { figureOf } from "@/components/parts/figureModel";
+import { Portrait } from "@/components/parts/Portrait";
 import { PresenceDot } from "@/components/PresenceDot";
 import { ErrorBlock, EmptyBlock, LoadingBlock } from "@/components/StateBlock";
-import { ListDivider, LIST_ROW_MIN_H } from "@/components/HistoryRow";
+import { LIST_ROW_MIN_H } from "@/components/HistoryRow";
+import { IconButton } from "@/components/IconButton";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { useTranslation } from "@/lib/i18n";
-import { relativeTime } from "@/lib/relativeTime";
+import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
 import { registerForPush } from "@/lib/device/pushRegistration";
-import { A11yStatus, a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
+import { A11yStatus, a11yHidden, useA11yHint } from "@/lib/a11y";
 
 
 interface SearchResult { id: string; username: string }
@@ -269,12 +272,14 @@ export function FriendsScreen() {
   }, []);
 
   const searchEmpty = !searchQuery.trim();
-  const isLandscape = useIsLandscape();
+  const { lying, w: asideW, h: asideH } = useAside();
 
   return (
-    <MenuLayout scrollable centered={false}>
-      <ScreenHeader title={t("friends.title")} />
-
+    <MenuLayout
+      room="friends"
+      header={<ScreenHeader title={t("friends.title")} />}
+      aside={lying ? <View style={styles.object}><ModeObject mode="friends" size={Math.min(asideW, asideH) * OBJECT} /></View> : undefined}
+    >
       {acceptedInvite !== null && (
         <View style={styles.joiningBanner}>
           <A11yStatus label={t("onlineLobby.joiningInvite")} role="alert" live="polite" />
@@ -285,8 +290,94 @@ export function FriendsScreen() {
         </View>
       )}
 
-      <View style={isLandscape ? styles.columns : styles.contentWrapper}>
-        <View style={isLandscape ? styles.wideColumn : undefined}>
+      <View>
+        <View>
+          <SectionHeader
+            title={t("friends.sectionFriends")}
+            count={friends.length > 0 ? friends.length : undefined}
+          />
+          {friends.length === 0 || friendsErrored ? (
+            <MenuCard padding="sm" style={styles.section}>
+              <View style={styles.band}>
+                {friendsLoading && <LoadingBlock label={t("common.loading")} />}
+                {!friendsLoading && friendsErrored && (
+                  <ErrorBlock
+                    stale={friendsData !== undefined}
+                    title={t("friends.loadErrorTitle")}
+                    retry={{ label: t("common.retry"), a11yLabel: t("friends.loadRetryA11yLabel"), onPress: () => refetchFriends() }}
+                  />
+                )}
+                {!friendsLoading && !friendsErrored && friends.length === 0 && (
+                  <EmptyBlock title={t("friends.emptyFriendsTitle")} body={t("friends.emptyFriendsBody")} />
+                )}
+              </View>
+            </MenuCard>
+          ) : null}
+          <View style={styles.faces}>
+            {friends.map((item) => {
+              const isOnline = onlineIds.has(item.id);
+              const statusText = isOnline ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(item.lastSeen, t, tn) });
+              const look = figureOf(item.username);
+              return (
+                <View key={item.id} style={styles.friend}>
+                  <PlayerMenu
+                    player={item}
+                    onRemoveFriend={() => removeMutation.mutate(item.id)}
+                    menuStyle={styles.friendMenu}
+                    friendRow={{
+                      a11yLabel: t("friendRecord.openA11yLabel", { username: item.username, status: statusText }),
+                      face: (
+                        <>
+                          <Portrait name={item.username} look={isOnline ? look : { ...look, medal: FigureAway }} w={FACE_W} />
+                          <View style={styles.friendWords}>
+                            <Text style={styles.rowName} numberOfLines={1}>{item.username}</Text>
+                            <View style={styles.rowStatus}>
+                              {isOnline && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
+                              <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={2}>
+                                {isOnline ? statusText : relativeTimeLine(item.lastSeen, t, tn)}
+                              </Text>
+                            </View>
+                          </View>
+                        </>
+                      ),
+                    }}
+                  />
+                </View>
+              );
+            })}
+          </View>
+        </View>
+
+        <View>
+          {gameInvites.length > 0 && (
+            <>
+              <SectionHeader title={t("friends.sectionGameInvites")} count={gameInvites.length} />
+              <MenuCard padding="sm" style={styles.section}>
+                <View style={styles.band}>
+                  {gameInvites.map((invite) => (
+                    <View key={invite.roomCode} style={styles.requestRow}>
+                      <View style={styles.row}>
+                        <Avatar name={invite.from} size="lg" />
+                        <View style={styles.rowInfo}>
+                          <Text style={styles.rowName} numberOfLines={1}>{invite.from}</Text>
+                          <Text style={styles.rowSub} numberOfLines={2}>{t("friends.roomLabel", { code: invite.roomCode })}</Text>
+                        </View>
+                        <IconButton name="close-outline" label={t("friends.dismissInviteA11yLabel", { username: invite.from })} onPress={() => dismissGameInvite(invite.roomCode)} />
+                      </View>
+                      <MenuButton
+                        label={t("friends.join")}
+                        onPress={() => acceptInvite(invite.roomCode)}
+                        haptic="medium"
+                        size="sm"
+                        accessibilityLabel={t("friends.joinInviteA11yLabel", { username: invite.from })}
+                      />
+                    </View>
+                  ))}
+                </View>
+              </MenuCard>
+            </>
+          )}
+
           <SectionHeader title={t("friends.sectionAddFriend")} />
           <MenuCard style={styles.section}>
             <View style={styles.searchBody}>
@@ -315,19 +406,13 @@ export function FriendsScreen() {
                   </FormField>
                 </View>
                 {searchHint.node}
-                <Pressable
+                <IconButton
+                  name="search"
+                  label={t("friends.searchButtonA11yLabel")}
                   onPress={handleSearchUsername}
                   disabled={searchLoading || searchEmpty}
-                  style={pressDim(styles.searchBtn, searchEmpty && styles.searchBtnIdle)}
-                  accessibilityLabel={t("friends.searchButtonA11yLabel")}
-                  {...a11yState({ role: "button", disabled: searchLoading || searchEmpty })}
-                >
-                  {searchLoading ? (
-                    <ActivityIndicator color={Colors.actionInk} size="small" />
-                  ) : (
-                    <Ionicons name="search" size={IconSize.m} color={searchEmpty ? Colors.textMuted : Colors.actionInk} {...a11yHidden()} />
-                  )}
-                </Pressable>
+                  gold={!searchEmpty}
+                />
               </View>
 
               <A11yStatus
@@ -347,21 +432,13 @@ export function FriendsScreen() {
                     <Text style={styles.rowName} numberOfLines={1}>{searchResult.username}</Text>
                   </View>
                   <PlayerMenu player={searchResult} onBlocked={clearSearch} />
-                  <Pressable
+                  <IconButton
+                    name="person-add"
+                    label={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
                     onPress={handleSendRequestToFound}
                     disabled={addLoading}
-                    style={pressDim(styles.iconBtn)}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
-                  >
-                    <View style={[styles.disc, styles.discGold]}>
-                      {addLoading ? (
-                        <ActivityIndicator color={Colors.actionInk} size="small" />
-                      ) : (
-                        <Ionicons name="person-add" size={IconSize.m} color={Colors.actionInk} {...a11yHidden()} />
-                      )}
-                    </View>
-                  </Pressable>
+                    gold
+                  />
                 </View>
               )}
 
@@ -373,101 +450,6 @@ export function FriendsScreen() {
               )}
             </View>
           </MenuCard>
-
-          <SectionHeader
-            title={t("friends.sectionFriends")}
-            count={friends.length > 0 ? friends.length : undefined}
-          />
-          <MenuCard padding="sm" style={styles.section}>
-            <View style={styles.band}>
-              {friendsLoading && <LoadingBlock label={t("common.loading")} />}
-              {!friendsLoading && friendsErrored && (
-                <ErrorBlock
-                  stale={friendsData !== undefined}
-                  title={t("friends.loadErrorTitle")}
-                  retry={{ label: t("common.retry"), a11yLabel: t("friends.loadRetryA11yLabel"), onPress: () => refetchFriends() }}
-                />
-              )}
-              {!friendsLoading && !friendsErrored && friends.length === 0 && (
-                <EmptyBlock title={t("friends.emptyFriendsTitle")} body={t("friends.emptyFriendsBody")} />
-              )}
-              {friends.map((item, i) => {
-                const isOnline = onlineIds.has(item.id);
-                const statusText = isOnline ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(item.lastSeen, t, tn) });
-                return (
-                  <React.Fragment key={item.id}>
-                    {i > 0 && <ListDivider />}
-                    <View style={styles.row}>
-                      <PlayerMenu
-                        player={item}
-                        onRemoveFriend={() => removeMutation.mutate(item.id)}
-                        friendRow={{
-                          a11yLabel: t("friendRecord.openA11yLabel", { username: item.username, status: statusText }),
-                          face: (
-                            <>
-                              <Avatar name={item.username} size="lg" />
-                              <View style={styles.rowInfo}>
-                                <Text style={styles.rowName} numberOfLines={1}>{item.username}</Text>
-                                <View style={styles.rowStatus}>
-                                  {isOnline && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
-                                  <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={1}>
-                                    {statusText}
-                                  </Text>
-                                </View>
-                              </View>
-                            </>
-                          ),
-                        }}
-                      />
-                    </View>
-                  </React.Fragment>
-                );
-              })}
-            </View>
-          </MenuCard>
-        </View>
-
-        <View style={isLandscape ? styles.column : undefined}>
-          {gameInvites.length > 0 && (
-            <>
-              <SectionHeader title={t("friends.sectionGameInvites")} count={gameInvites.length} />
-              <MenuCard padding="sm" style={styles.section}>
-                <View style={styles.band}>
-                  {gameInvites.map((invite, i) => (
-                    <React.Fragment key={invite.roomCode}>
-                      {i > 0 && <ListDivider />}
-                      <View style={styles.row}>
-                        <Avatar name={invite.from} size="lg" />
-                        <View style={styles.rowInfo}>
-                          <Text style={styles.rowName} numberOfLines={1}>{invite.from}</Text>
-                          <Text style={styles.rowSub} numberOfLines={1}>{t("friends.roomLabel", { code: invite.roomCode })}</Text>
-                        </View>
-                        <Pressable
-                          onPress={() => dismissGameInvite(invite.roomCode)}
-                          style={pressDim(styles.iconBtn)}
-                          accessibilityRole="button"
-                          accessibilityLabel={t("friends.dismissInviteA11yLabel", { username: invite.from })}
-                        >
-                          <View style={styles.disc}>
-                            <Ionicons name="close-outline" size={IconSize.m} color={Colors.textSecondary} {...a11yHidden()} />
-                          </View>
-                        </Pressable>
-                        <MenuButton
-                          label={t("friends.join")}
-                          onPress={() => acceptInvite(invite.roomCode)}
-                          haptic="medium"
-                          size="sm"
-                          fullWidth={false}
-                          style={styles.rowPill}
-                          accessibilityLabel={t("friends.joinInviteA11yLabel", { username: invite.from })}
-                        />
-                      </View>
-                    </React.Fragment>
-                  ))}
-                </View>
-              </MenuCard>
-            </>
-          )}
 
           {/* Always rendered, in both directions: a request that only has a home
               once it exists is a place nobody can find before they need it.
@@ -500,40 +482,37 @@ export function FriendsScreen() {
               {requests.length > 0 && (
                 <>
                   <GroupLabel text={t("friends.pendingIncoming")} />
-                  {requests.map((r, i) => (
-                    <React.Fragment key={r.id}>
-                      {i > 0 && <ListDivider />}
-                      <View style={styles.requestRow} testID="incoming-request">
-                        <View style={styles.row}>
-                          <Avatar name={r.username} size="lg" />
-                          <View style={styles.rowInfo}>
-                            <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
-                            <Text style={styles.rowSub} numberOfLines={1}>
-                              {t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })}
-                            </Text>
-                          </View>
-                        </View>
-                        <View style={styles.requestActions}>
-                          <MenuButton
-                            label={t("friends.decline")}
-                            onPress={() => handleDecline(r)}
-                            variant="secondary"
-                            size="sm"
-                            fullWidth={false}
-                            style={styles.requestBtn}
-                            accessibilityLabel={t("friends.declineRequestA11yLabel", { username: r.username })}
-                          />
-                          <MenuButton
-                            label={t("friends.accept")}
-                            onPress={() => handleAccept(r.id)}
-                            size="sm"
-                            fullWidth={false}
-                            style={styles.requestBtn}
-                            accessibilityLabel={t("friends.acceptRequestA11yLabel", { username: r.username })}
-                          />
+                  {requests.map((r) => (
+                    <View key={r.id} style={styles.requestRow} testID="incoming-request">
+                      <View style={styles.row}>
+                        <Avatar name={r.username} size="lg" />
+                        <View style={styles.rowInfo}>
+                          <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
+                          <Text style={styles.rowSub} numberOfLines={1}>
+                            {t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })}
+                          </Text>
                         </View>
                       </View>
-                    </React.Fragment>
+                      <View style={styles.requestActions}>
+                        <MenuButton
+                          label={t("friends.decline")}
+                          onPress={() => handleDecline(r)}
+                          variant="secondary"
+                          size="sm"
+                          fullWidth={false}
+                          style={styles.requestBtn}
+                          accessibilityLabel={t("friends.declineRequestA11yLabel", { username: r.username })}
+                        />
+                        <MenuButton
+                          label={t("friends.accept")}
+                          onPress={() => handleAccept(r.id)}
+                          size="sm"
+                          fullWidth={false}
+                          style={styles.requestBtn}
+                          accessibilityLabel={t("friends.acceptRequestA11yLabel", { username: r.username })}
+                        />
+                      </View>
+                    </View>
                   ))}
                 </>
               )}
@@ -541,29 +520,17 @@ export function FriendsScreen() {
               {sentRequests.length > 0 && (
                 <>
                   <GroupLabel text={t("friends.pendingOutgoing")} />
-                  {sentRequests.map((r, i) => (
-                    <React.Fragment key={r.id}>
-                      {i > 0 && <ListDivider />}
-                      <View style={styles.row}>
-                        <Avatar name={r.username} size="lg" />
-                        <View style={styles.rowInfo}>
-                          <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
-                          <Text style={styles.rowSub} numberOfLines={1}>
-                            {t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) })}
-                          </Text>
-                        </View>
-                        <Pressable
-                          onPress={() => cancelMutation.mutate(r.id)}
-                          style={pressDim(styles.iconBtn)}
-                          accessibilityRole="button"
-                          accessibilityLabel={t("friends.cancelRequestA11yLabel", { username: r.username })}
-                        >
-                          <View style={styles.disc}>
-                            <Ionicons name="close-outline" size={IconSize.m} color={Colors.textSecondary} {...a11yHidden()} />
-                          </View>
-                        </Pressable>
+                  {sentRequests.map((r) => (
+                    <View key={r.id} style={styles.row}>
+                      <Avatar name={r.username} size="lg" />
+                      <View style={styles.rowInfo}>
+                        <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
+                        <Text style={styles.rowSub} numberOfLines={2}>
+                          {t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) })}
+                        </Text>
                       </View>
-                    </React.Fragment>
+                      <IconButton name="close-outline" label={t("friends.cancelRequestA11yLabel", { username: r.username })} onPress={() => cancelMutation.mutate(r.id)} />
+                    </View>
                   ))}
                 </>
               )}
@@ -576,25 +543,22 @@ export function FriendsScreen() {
               <SectionHeader title={t("friends.sectionBlocked")} count={blocked.length} />
               <MenuCard padding="sm" style={styles.section}>
                 <View style={styles.band}>
-                  {blocked.map((b, i) => (
-                    <React.Fragment key={b.id}>
-                      {i > 0 && <ListDivider />}
-                      <View style={styles.row}>
-                        <Avatar name={b.username} size="lg" />
-                        <View style={styles.rowInfo}>
-                          <Text style={styles.rowName} numberOfLines={1}>{b.username}</Text>
-                        </View>
-                        <MenuButton
-                          label={t("friends.unblock")}
-                          onPress={() => unblockMutation.mutate(b.id)}
-                          variant="secondary"
-                          size="sm"
-                          fullWidth={false}
-                          style={styles.rowPill}
-                          accessibilityLabel={t("friends.unblockA11yLabel", { username: b.username })}
-                        />
+                  {blocked.map((b) => (
+                    <View key={b.id} style={styles.row}>
+                      <Avatar name={b.username} size="lg" />
+                      <View style={styles.rowInfo}>
+                        <Text style={styles.rowName} numberOfLines={1}>{b.username}</Text>
                       </View>
-                    </React.Fragment>
+                      <MenuButton
+                        label={t("friends.unblock")}
+                        onPress={() => unblockMutation.mutate(b.id)}
+                        variant="secondary"
+                        size="sm"
+                        fullWidth={false}
+                        style={styles.rowPill}
+                        accessibilityLabel={t("friends.unblockA11yLabel", { username: b.username })}
+                      />
+                    </View>
                   ))}
                 </View>
               </MenuCard>
@@ -606,18 +570,20 @@ export function FriendsScreen() {
   );
 }
 
-const ONLINE_DOT = 6;
-/** An action's visible disc, seated inside its 44pt target. */
-const ACTION_DISC = 36;
+/** Of the room beside the slab. */
+const OBJECT = 0.92;
+const ONLINE_DOT = 8;
+const FACE_W = 90;
+/** A friend's place: the frame, and the key to their menu beside the name under it. */
+const FRIEND_W = 124;
 const COUNT_MIN_W = 22;
-const REQUEST_BTN_MIN_W = 112;
 
 const styles = StyleSheet.create({
   joiningBanner: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    backgroundColor: Colors.fill,
+    ...Surface.key,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
@@ -628,10 +594,7 @@ const styles = StyleSheet.create({
     color: Colors.accentText,
     flex: 1,
   },
-  contentWrapper: takesSlack,
-  columns: { ...takesSlack, flexDirection: "row", gap: Spacing.lg },
-  wideColumn: { flex: 6 },
-  column: { flex: 5 },
+  object: { alignItems: "center" },
   section: { marginBottom: Spacing.md },
   band: { paddingHorizontal: Spacing.xs },
 
@@ -669,51 +632,27 @@ const styles = StyleSheet.create({
     minHeight: LIST_ROW_MIN_H,
     gap: Spacing.cosy,
   },
+  faces: { flexDirection: "row", flexWrap: "wrap", columnGap: Spacing.sm, rowGap: Spacing.md, marginBottom: Spacing.md },
+  friend: { width: FRIEND_W },
+  friendWords: { gap: Spacing.xxs, marginTop: Spacing.sm, paddingRight: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
+  friendMenu: { position: "absolute", right: 0, bottom: 0 },
   rowInfo: { flex: 1, gap: Spacing.xxs },
   rowName: { ...Type.bodyStrong, fontSize: FontSize.md },
   rowStatus: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
   nothing: { ...Type.body, color: Colors.textMuted, paddingVertical: Spacing.sm },
   requestRow: { paddingVertical: Spacing.xs, gap: Spacing.xs },
   requestActions: { flexDirection: "row", justifyContent: "flex-end", gap: Spacing.sm },
-  requestBtn: { minWidth: REQUEST_BTN_MIN_W },
+  requestBtn: { flex: 1 },
   rowSub: { ...Type.caption, flexShrink: 1 },
   rowSubOnline: { color: Colors.success },
   rowPill: { paddingHorizontal: Spacing.md },
 
-  iconBtn: { width: TOUCH_TARGET_MIN, height: TOUCH_TARGET_MIN, alignItems: "center", justifyContent: "center" },
-  disc: {
-    width: ACTION_DISC,
-    height: ACTION_DISC,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Menu.wellEdge,
-    backgroundColor: Menu.well,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  discGold: { backgroundColor: Colors.action, borderColor: Colors.action },
-
   searchBody: { gap: Spacing.sm },
   inputRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   inputField: { flex: 1 },
-  searchBtn: {
-    width: TOUCH_TARGET_MIN,
-    height: TOUCH_TARGET_MIN,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.action,
-    borderRadius: Radius.full,
-  },
-  searchBtnIdle: {
-    backgroundColor: Menu.well,
-    borderWidth: 1,
-    borderColor: Menu.wellEdge,
-  },
   searchResult: {
-    backgroundColor: Menu.well,
+    ...Surface.sunk,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Menu.wellEdge,
     paddingLeft: Spacing.sm,
   },
   searchErrorRow: {

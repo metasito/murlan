@@ -32,16 +32,16 @@ const mount = async () => {
 };
 
 const ONE_VS_ONE = new RegExp(`^${en['quickmatch.mode2Label']},`);
-const pickOneVsOne = () =>
-  act(async () => {
-    fireEvent.press(screen.getByLabelText(ONE_VS_ONE));
-  });
+const pickOneVsOne = async () => {
+  await act(async () => void fireEvent.press(screen.getByRole('radio', { name: ONE_VS_ONE })));
+  await act(async () => void fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${en['quickmatch.start']}`) })));
+};
 const giveUp = () =>
   act(async () => {
     await jest.advanceTimersByTimeAsync(INTENT_ACK_TIMEOUT_MS);
   });
 const searching = () => screen.queryByText(en['quickmatch.searching']) !== null;
-const selecting = () => screen.queryByLabelText(ONE_VS_ONE) !== null;
+const selecting = () => screen.queryByRole('radio', { name: ONE_VS_ONE }) !== null;
 
 beforeEach(() => {
   jest.useFakeTimers();

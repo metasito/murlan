@@ -7,6 +7,7 @@ import {
   cardPose,
   frontAt,
   homeLayout,
+  linkTall,
   nameSize,
   placesBehind,
   TITLE_LEADING,
@@ -40,6 +41,9 @@ test("the logo, the words, the button, the links and the cards stand clear of ea
       for (const [b, boxB] of list.slice(i + 1)) assert.ok(!cross(boxA, boxB), `${name}: the ${a} lies over the ${b}`);
     });
     for (const part of ["logo", "words", "action"]) assert.ok(!cross(parts[part], links), `${name}: the links lie over the ${part}`);
+    const tall = layout.landscape ? linkTall(layout.k) : links.h;
+    const drawn = links.y + (links.h - tall) / 2;
+    assert.ok(drawn - (cards.front.y + cards.front.h) >= 7.99, `${name}: the front card ends ${drawn - (cards.front.y + cards.front.h)} above the links`);
   }
 });
 
@@ -62,10 +66,10 @@ test("lying down, the waiting cards step evenly to the same margin the words kee
   }
 });
 
-test("on the design's own window the front card is 239 by 335 and centred at 427, 188", () => {
+test("on the design's own window the front card is 231 by 323 and centred at 427, 179", () => {
   const { front } = homeLayout({ width: 844, height: 390 }, NONE).cards;
   const drawn = [front.w, front.h, front.x + front.w / 2, front.y + front.h / 2];
-  [239, 335, 427, 188].forEach((design, i) => assert.ok(Math.abs(drawn[i] - design) <= 1, `${drawn[i]} for ${design}`));
+  [231, 323, 427, 179].forEach((design, i) => assert.ok(Math.abs(drawn[i] - design) <= 1, `${drawn[i]} for ${design}`));
 });
 
 test("a card turned all the way round stands in the last place, and no step of the way jumps", () => {

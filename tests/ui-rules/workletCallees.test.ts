@@ -43,6 +43,7 @@ const EXCUSED: Record<string, string> = {
   "components/table/noticeClock.ts: inner": "a Reanimated animation, whose factory is a worklet",
   "components/table/particleLayer.tsx: wake": "the worklet `useDuring` returns",
   "components/table/useCardRects.ts: read": CALLERS,
+  "components/table/useLandingReaction.ts: starts": CALLERS,
   "components/table/useLandingReaction.ts: react": CALLERS,
   "lib/motion.ts: plain arm": "called only where `isRNRuntime()`, on the JS thread",
   "lib/motion.ts: step": CALLERS,

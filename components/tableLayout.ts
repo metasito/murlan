@@ -5,24 +5,26 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { Player } from "@/lib/game/gameEngine";
-import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, type HandCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
+import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, type HandCardSize, physicalTouchTarget, tableFontSize, tableScale } from "./cardFaceModel.ts";
 import { pileReachBelow, type CardFrom } from "./flightPose.ts";
-import { actionBtnSize, HAT_REACH, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_ASPECT, keyFoot, keyScale, SEAT_LINE, SEAT_RING, seatDisc, SIDE_SEAT_IN, TOP_ROW_H, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
+import { CHIP_H, actionBtnSize, HAT_REACH, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_ASPECT, keyFoot, keyScale, SEAT_LINE, SEAT_RING, seatDisc, SIDE_SEAT_IN, TOP_ROW_H, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { matchBoardPlace, type MatchBoardPlace } from "./table/matchBoardModel.ts";
 import { pillAnchorFor, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
-import { floatAboveFoot, noticeBox, pileNoteBelowPile, resultRowH, tableNoteRowH } from "./table/noticeModel.ts";
+import { noticeBox, pileNoteBelowPile, resultRowH, tableNoteRowH } from "./table/noticeModel.ts";
 import { computeTableFrame, rimOf, topBandHeight, topSeatY, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
+import { Spacing, TABLE_FONT_SCALE_MAX } from "../lib/tokens.ts";
 
 /** The pile's least height: `pile.tsx` draws its area at least this tall, and `pile` is placed at it. */
 export const PILE_MIN_H = 80;
 
-/** The air between a side seat's marks and the key under them. */
-const OVER_KEY = { at: 33, least: 29, and: 14 };
-const overKeyH = (scale: number) => Math.max(OVER_KEY.at * scale, OVER_KEY.least) + OVER_KEY.and;
+/** The air between a side seat's marks and the key under them: two lines of the table's smallest words. */
+const overKeyH = (scale: number) => 2 * (tableFontSize(11.5, scale) * 1.2 * TABLE_FONT_SCALE_MAX + Spacing.xs) + Spacing.xxs + Spacing.xs;
 /** The least air between the pile's foot and a lifted hand card, at scale 1. */
 export const PILE_HAND_GAP = 6;
+/** The air between the float and the highest card of the hand, at scale 1. */
+const FLOAT_OVER_HAND = 3;
 /** How far under the table's top line a side seat's middle stands, in points of the furniture. */
 const SIDE_SEAT_AT = 124;
 /** The turn's light, in points of the furniture: its size, and how far its middle stands off the seat's, or over the foot of the hand. */
@@ -251,7 +253,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     handRaise: raise,
     anchors,
     seatPoint: (dir) => ({ dx: anchors[dir].x - anchors.pile.x, dy: anchors[dir].y - anchors.pile.y }),
-    floatTop: tableFloor - frame.bottomPad - floatAboveFoot(scale),
+    floatTop: handFloor - handReach - FLOAT_OVER_HAND * scale - CHIP_H(scale),
     givePromptBottom: height - (Math.min(pileFoot, note.top) - handGap),
     floatBeside: { giocaTopFromBottom: height - gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: playOnLeft },
     chipsBottom,

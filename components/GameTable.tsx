@@ -131,7 +131,7 @@ import { WhoStartsGate, WhoStartsWords, type WhoStarts } from "@/components/tabl
 import { YourTurn } from "@/components/table/yourTurn";
 import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
-import { clothOf } from "@/components/tableFrame";
+import { clothOf } from "@/components/table/clothRect";
 import { ClothDark, ClothLight, TablePicture, TurnLight } from "@/components/table/tablePicture";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
 import { botDifficultyOf, figuresAt } from "@/components/parts/figureModel";

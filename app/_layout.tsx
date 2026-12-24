@@ -18,7 +18,7 @@ import { APP_FONTS } from "@/lib/device/fonts";
 import { installGlobalErrorHandlers, setCurrentScreen } from "@/lib/errorReporting";
 import { backgroundMusic, startFeedback } from "@/lib/device/feedback";
 import type { TrackId } from "@/lib/device/musicTracks";
-import { hasFlown } from "@/components/rooms/flightPlan";
+import { comesFromRoom, hasFlown } from "@/components/rooms/flightPlan";
 import { UpdateRequired } from "@/components/UpdateRequired";
 import { DIAGNOSTICS } from "@/lib/diagnostics";
 import { captureEnabled } from "@/lib/captureRoute";
@@ -78,9 +78,9 @@ export function RootLayoutNav() {
         <Stack.Screen name="tutorial" />
         <Stack.Screen name="auth" />
         <Stack.Screen name="profile" />
-        <Stack.Screen name="(online)" />
+        <Stack.Screen name="(online)" options={() => ({ animation: hasFlown() ? "none" : "fade" })} />
         <Stack.Screen name="join/[code]" />
-        <Stack.Screen name="game" />
+        <Stack.Screen name="game" options={() => ({ animation: comesFromRoom() ? "none" : "fade" })} />
         {/* The iOS capture harness (app/capture.tsx). Registered only in a
             development or e2e build: the screen refuses to render in a production one
             either way, and a route a player can reach and be shown nothing on

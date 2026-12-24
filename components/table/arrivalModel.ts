@@ -3,7 +3,8 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { HomeMode } from "@/components/homeMenuModel";
-import { CAMERA_MS, eased } from "../parts/camera.ts";
+import { eased } from "../../lib/timeline/easing.ts";
+import { CAMERA_MS } from "../parts/camera.ts";
 
 /** A portrait's place in the room, in window points: its frame's top left corner and its width. */
 export interface PortraitPlace {

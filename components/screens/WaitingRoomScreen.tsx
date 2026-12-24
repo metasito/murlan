@@ -1,0 +1,382 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Clipboard from "expo-clipboard";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
+import type { HomeMode } from "@/components/homeMenuModel";
+import { matchLengthDetail } from "@/components/lobbyPickers";
+import { SlabKey, SlabText } from "@/components/parts/Slab";
+import { Sunk, Track } from "@/components/parts/Track";
+import { RoomKindNote } from "@/components/RoomKindNote";
+import { RoomSeatList } from "@/components/RoomSeatList";
+import { CodeKeys } from "@/components/rooms/CodeTiles";
+import { InviteSheet } from "@/components/rooms/InviteSheet";
+import { waitingLayout } from "@/components/rooms/placesLayout";
+import { RoomLine, RoomWords } from "@/components/rooms/RoomLine";
+import { RoomScreen } from "@/components/rooms/RoomScreen";
+import { Leaves } from "@/components/rooms/leaving";
+import { RoomStage, type StageAction } from "@/components/rooms/RoomStage";
+import { SwitchVisual } from "@/components/SwitchVisual";
+import { WaitNotice } from "@/components/WaitNotice";
+import { useAuth } from "@/context/AuthContext";
+import { useNotification } from "@/context/NotificationContext";
+import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
+import { guardsRoomBack } from "@/context/onlineRouting";
+import { useSeatBackGuard } from "@/context/useSeatBackGuard";
+import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { joinUrl } from "@/lib/deepLink";
+import { uiFeedback } from "@/lib/device/feedback";
+import { useOrientedWindow } from "@/lib/device/orientation";
+import { botBlurbKey, DEFAULT_BOT_PERSONALITY, type BotPersonalityId } from "@/lib/game/botPersonalities";
+import { isContestedTable } from "@/lib/game/contestedTable";
+import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, modeFits, type MatchLength } from "@/lib/game/gameEngine";
+import { useTranslation } from "@/lib/i18n";
+import { MATCH_LENGTH_TITLE } from "@/lib/matchLengthLabel";
+import { modeLabel } from "@/lib/modeLabel";
+import { getApiUrl } from "@/lib/query-client";
+import { Enamel, Font, Highlight, IconSize, Menu, Motion, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+
+/** Long enough to read as a confirmation rather than as a flicker. */
+const COPIED_FOR_MS = 1200;
+
+/**
+ * How long the host waits before bots are offered at all. Not a `Motion` step
+ * and not a `Reading` one: this is how much patience a lobby is given, and the
+ * offer arriving late is what keeps a bot from ever looking like the default.
+ */
+export const BOTS_OFFERED_AFTER_MS = 30_000;
+
+/** One second, as the countdown's step and as its ms-to-seconds divisor. */
+const COUNTDOWN_TICK_MS = 1_000;
+
+function secondsToBotsFrom(startedAt: number): number {
+  return Math.max(0, Math.ceil((BOTS_OFFERED_AFTER_MS - (Date.now() - startedAt)) / COUNTDOWN_TICK_MS));
+}
+
+/**
+ * The countdown in the room's button, mounted only while the host waits so its tick re-renders this line and not
+ * the room. It counts from the room's own `startedAt`, never from its mount or its ticks: the
+ * table can fill and empty again, and a backgrounded tab throttles the interval.
+ */
+function BotsComingHint({ startedAt, onDue, k, ink }: { startedAt: number; onDue: () => void; k: number; ink: string }) {
+  const { t } = useTranslation();
+  const [secondsToBots, setSecondsToBots] = useState(() => secondsToBotsFrom(startedAt));
+  useEffect(() => {
+    const step = () => {
+      const left = secondsToBotsFrom(startedAt);
+      setSecondsToBots(left);
+      if (left === 0) onDue();
+      return left;
+    };
+    if (step() === 0) return;
+    const timer = setInterval(() => {
+      if (step() === 0) clearInterval(timer);
+    }, COUNTDOWN_TICK_MS);
+    return () => clearInterval(timer);
+  }, [startedAt, onDue]);
+  const size = WORDS_FLOOR * Math.max(1, k);
+  return (
+    <Text
+      numberOfLines={1}
+      maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.coming, { fontSize: size, color: ink }]}>
+      {t("room.botsComingIn", { seconds: secondsToBots })}
+    </Text>
+  );
+}
+
+/** The code on its keys in a sunk board, which is pressed to copy it. */
+function CodeKey({ code, copied, k, box, onPress }: { code: string; copied: boolean; k: number; box: { w: number; h: number }; onPress: () => void }) {
+  const { t } = useTranslation();
+  const reduceMotion = usePrefersReducedMotion();
+  const side = IconSize.m + 2 * COPY_PAD * k;
+  return (
+    <>
+      <View style={[styles.code, { width: box.w, height: box.h }]}>
+        <Sunk corner={CODE_CORNER * k} />
+        <View testID="room-code" style={{ width: box.w - side }} {...a11yGroup(`${t("room.codeLabel")}: ${[...code].join(" ")}`)}>
+          <CodeKeys code={code} box={{ w: box.w - side, h: box.h }} k={k} />
+        </View>
+        <View style={styles.copy} {...a11yHidden()}>
+          <Ionicons name="copy-outline" size={IconSize.m} color={Enamel.track.ink} {...a11yHidden()} />
+        </View>
+        {copied && (
+          <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(Motion.duration.tap)} exiting={reduceMotion ? undefined : FadeOut.duration(Motion.duration.shift)} style={[StyleSheet.absoluteFill, styles.copied]} {...a11yHidden()}>
+            <Sunk corner={CODE_CORNER * k} />
+            <SlabText size={WORDS * Math.max(1, k)}>{t("common.copied")}</SlabText>
+          </Animated.View>
+        )}
+        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t("common.copy")} style={({ pressed }) => [styles.copyKey, { borderRadius: CODE_CORNER * k }, pressed && styles.pressed]} />
+      </View>
+      <A11yStatus label={copied ? t("common.copied") : ""} />
+    </>
+  );
+}
+
+export function WaitingRoomScreen() {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const { room, hasGame, isSpectator, leaveRoom, startGame, setRoomVisibility } = useOnlineRoom();
+  const { connected, rejoinFailed, clearError } = useOnlineConnection();
+  const error = useServerError("room");
+  const { notifyError } = useNotification();
+
+  const [fillWithBots, setFillWithBots] = useState(false);
+  const [botsOffered, setBotsOffered] = useState(false);
+  const showBots = useCallback(() => setBotsOffered(true), []);
+  const [botsClockStartedAt] = useState(() => Date.now());
+  const [botPersonality, setBotPersonality] = useState<BotPersonalityId>(DEFAULT_BOT_PERSONALITY);
+  const [matchLength, setMatchLength] = useState<MatchLength>(DEFAULT_MATCH_LENGTH);
+  const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
+
+  const [inviting, setInviting] = useState(false);
+  const layout = waitingLayout(useOrientedWindow(), useSafeAreaInsets());
+  // Read `finished` between the rounds of a running match too, so only a waiting room is a lobby.
+  const underway = room !== null && room.status !== "waiting";
+  // What this host set stays as it is while the server deals, and leaves with the rest of the room.
+  const [begun, setBegun] = useState(false);
+  const setting = !underway || begun;
+
+  useEffect(() => {
+    if (error) {
+      notifyError(error.text);
+      clearError(error.seq);
+    }
+  }, [error, clearError, notifyError]);
+
+  const handleLeave = useCallback(() => {
+    setConfirming({
+      title: t(underway ? "onlineGame.quitConfirmTitle" : "room.leaveConfirmTitle"),
+      body: t(underway ? "onlineGame.quitConfirmBody" : "room.leaveConfirmBody"),
+      cancelLabel: t("common.cancel"),
+      confirmLabel: t(underway ? "onlineGame.quitConfirmConfirm" : "room.leaveConfirmConfirm"),
+      destructive: true,
+      onConfirm: () => {
+        leaveRoom();
+      },
+    });
+  }, [t, leaveRoom, underway]);
+
+  const guardsBack = guardsRoomBack({ roomId: room?.roomId ?? null, hasGame, isSpectator, rejoinFailed });
+  useSeatBackGuard(guardsBack, handleLeave);
+
+  if (!room) return null;
+
+  const isHost = room.hostUserId === user?.id;
+  const maxSeats = room.maxPlayers;
+  const hasEmptySeats = room.players.length < maxSeats;
+  const showInvitePanel = room.status === "waiting" && hasEmptySeats && !!user;
+  // Bots fill every empty seat, so a single host is enough to start —
+  // otherwise at least 2 seated humans are required.
+  const notEnoughPlayers = !fillWithBots && room.players.length < 2;
+  const seatsAtStart = fillWithBots ? maxSeats : room.players.length;
+  const unrecorded = fillWithBots && !isContestedTable(room.players.length, maxSeats - room.players.length);
+  const teamsNeedFour = !modeFits(room.gameMode, seatsAtStart);
+  const canStart =
+    isHost && connected && !notEnoughPlayers && !teamsNeedFour && room.status === "waiting";
+  // Offered, never assumed: the card is not on screen until the host has
+  // actually been kept waiting, so a bot can only ever be something they
+  // reached for.
+  const hostIsWaiting = isHost && setting && hasEmptySeats;
+  const showBotFillControls = hostIsWaiting && botsOffered;
+  const dealsItself = room.autoStart === true;
+  const showMatchmakingToggle = hostIsWaiting && !dealsItself;
+  const modeName = modeLabel(room.gameMode, t);
+  // A table the matchmaker made belongs to online play; one a player opened, to friends.
+  const mode: HomeMode = dealsItself ? "online" : "friends";
+  // The server judges the people seated; only this host's choice of bots has not reached it yet.
+  const formatText = !room.rankedFor
+    ? modeName
+    : seatsAtStart === room.players.length && room.rankedFor.includes(user?.id ?? "")
+      ? t("room.rankedFormat", { mode: modeName })
+      : t("room.unrankedFormat", { mode: modeName });
+
+  // The button's face is the only feedback there is, and the haptic below is silent on web. Its
+  // accessible name does not follow: renaming a live control to a past-tense status makes it
+  // unreachable by name for as long as it says it. The confirmation reaches a screen reader as a
+  // live region instead.
+  const showShareError = (key: "room.shareFailed" | "room.copyFailed") =>
+    notifyError(t(key));
+
+  function inviteMessage() {
+    return t("room.shareMessage", { code: room!.code, link: joinUrl(getApiUrl(), room!.code) ?? "" });
+  }
+
+  async function copyToClipboard(text: string) {
+    try {
+      await Clipboard.setStringAsync(text);
+    } catch {
+      showShareError("room.copyFailed");
+      return;
+    }
+    uiFeedback("success");
+    setCopied(true);
+    clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS);
+  }
+
+  function handleCopyCode() {
+    return copyToClipboard(room!.code);
+  }
+
+  async function handleShare() {
+    if (Platform.OS === "web" && typeof globalThis.navigator?.share !== "function") {
+      return copyToClipboard(inviteMessage());
+    }
+    try {
+      await Share.share({ message: inviteMessage() });
+    } catch (e) {
+      if ((e as Error)?.name !== "AbortError") showShareError("room.shareFailed");
+    }
+  }
+
+  function handleStart() {
+    if (!canStart) return;
+    setBegun(true);
+    startGame({ fillWithBots, botPersonality, matchLength });
+  }
+
+  const waitingFor = underway
+    ? t("room.toTheTable")
+    : dealsItself
+      ? t(hasEmptySeats ? "room.lookingForPlayers" : "room.tableFull")
+      : isHost
+        ? null
+        : t("room.waitingForHost");
+
+  const coming = (ink: string) => (hostIsWaiting && !botsOffered ? <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={layout.k} ink={ink} /> : undefined);
+  const starts = isHost && setting && (canStart || !dealsItself);
+  const action: StageAction | null = starts
+    ? {
+        text: teamsNeedFour ? t("room.teamsNeedFour") : notEnoughPlayers ? t("room.waitingForPlayers") : t("room.startGame"),
+        hint: notEnoughPlayers ? t("room.startNeedsPlayers") : !connected ? t("onlineLobby.connecting") : undefined,
+        feedback: "medium",
+        disabled: !canStart && !begun,
+        note: coming(Enamel[canStart ? "gold" : "off"].ink),
+        onPress: handleStart,
+      }
+    : null;
+  const said = !connected ? "connecting" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : waitingFor ? "waiting" : "kind";
+  // Nothing to press under the places, so what is waited for stands there, large.
+  const alone = !action && !!waitingFor && !hostIsWaiting;
+  const { k, top, code, share, bots } = layout;
+  const narrow = bots.w < NARROW;
+  const botsSize = narrow ? WORDS_FLOOR : WORDS * Math.max(1, k);
+  const botsGap = (narrow ? BOTS_GAP.over : BOTS_GAP.beside) * k;
+  const at = (box: { x: number; y: number; w: number; h: number }) => ({ position: "absolute" as const, left: box.x, top: box.y, width: box.w, height: box.h });
+
+  return (
+    <RoomScreen>
+      <RoomStage mode={mode} layout={layout} title={t("room.title")} under={formatText} backLabel={t("room.leaveA11yLabel")} action={action} onBack={handleLeave}>
+        <View testID="room-body" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+          <RoomSeatList
+            maxSeats={maxSeats}
+            gameMode={room.gameMode}
+            players={room.players}
+            hostUserId={room.hostUserId}
+            myUserId={user?.id}
+            seatHolds={room.seatHolds}
+            bots={isHost && hasEmptySeats && botsOffered && fillWithBots ? { personality: botPersonality, onChange: setBotPersonality } : null}
+            onInvite={showInvitePanel ? () => setInviting(true) : undefined}
+            seeking={dealsItself && hasEmptySeats && !underway}
+            linked={!dealsItself}
+          />
+          <Leaves>
+          {isHost && setting && !dealsItself ? (
+            <View style={at(top)}>
+              <Track
+                options={MATCH_LENGTHS.map((length) => {
+                  const label = t(MATCH_LENGTH_TITLE[length]);
+                  return { value: length, label, a11yLabel: t("lobby.formatA11yLabel", { format: label, detail: matchLengthDetail(length, maxSeats, t) }) };
+                })}
+                value={matchLength}
+                onChange={setMatchLength}
+                width={top.w}
+                height={top.h}
+                k={k}
+                a11yLabel={t("room.formatLabel")}
+              />
+            </View>
+          ) : null}
+          <RoomLine box={alone ? { ...layout.line, y: layout.action.y, h: layout.action.h } : layout.line}>
+            {said === "connecting" ? (
+              <WaitNotice>{t("onlineLobby.connecting")}</WaitNotice>
+            ) : said === "unrecorded" ? (
+              <RoomWords k={k} testID="bots-unrecorded-note" role="alert">{t("room.botsUnrecordedNote")}</RoomWords>
+            ) : said === "bots" ? (
+              <RoomWords k={k}>{t(botBlurbKey(botPersonality))}</RoomWords>
+            ) : said === "waiting" && waitingFor ? (
+              <RoomWords k={k} large={alone} testID="room-waiting-for">{waitingFor}</RoomWords>
+            ) : (
+              <RoomKindNote visibility={room.visibility} k={k} />
+            )}
+          </RoomLine>
+          <View style={at(code)}>
+            <CodeKey code={room.code} copied={copied} k={k} box={code} onPress={handleCopyCode} />
+          </View>
+          <SlabKey k={k} label={t("room.share")} onPress={handleShare} style={at(share)}>
+            <Ionicons name="share-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
+          </SlabKey>
+          {showBotFillControls ? (
+            <SlabKey
+              k={k}
+              role="switch"
+              checked={fillWithBots}
+              label={t("room.fillWithBotsA11yLabel")}
+              hint={t("room.fillWithBotsA11yHint")}
+              feedback="selection"
+              onPress={() => setFillWithBots(!fillWithBots)}
+              style={at(bots)}
+            >
+              <View style={[styles.botsWords, narrow && styles.botsOver, { gap: botsGap }]}>
+                <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.botsText, { fontSize: botsSize }]} {...a11yHidden()}>
+                  {t("room.fillWithBotsLabel")}
+                </Text>
+                <SwitchVisual on={fillWithBots} scale={narrow ? SWITCH_SMALL : SWITCH * Math.max(1, k)} />
+              </View>
+            </SlabKey>
+          ) : !action && hostIsWaiting ? (
+            <View style={[at(layout.action), styles.middle]}>{coming(Menu.line)}</View>
+          ) : null}
+          </Leaves>
+        </View>
+      </RoomStage>
+      <InviteSheet
+        open={inviting && showInvitePanel}
+        onClose={() => setInviting(false)}
+        roomCode={room.code}
+        playerUserIds={room.players.map((p) => p.userId)}
+        matchmaking={showMatchmakingToggle ? { open: room.visibility === "public", onChange: (open) => setRoomVisibility(open ? "public" : "private"), disabled: !connected } : null}
+      />
+      <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
+    </RoomScreen>
+  );
+}
+
+const WORDS = 15;
+const WORDS_FLOOR = 12.5;
+const COPY_PAD = 6;
+const CODE_CORNER = 13;
+const BOTS_GAP = { over: 3, beside: 10 };
+const SWITCH = 0.72;
+const SWITCH_SMALL = 0.62;
+/** A key this wide has its words over its switch rather than beside it. */
+const NARROW = 172;
+
+const styles = StyleSheet.create({
+  middle: { alignItems: "center", justifyContent: "center" },
+  coming: { fontFamily: Font.textStrong },
+  code: { flexDirection: "row", alignItems: "center" },
+  copy: { flex: 1, alignItems: "center" },
+  copyKey: { ...StyleSheet.absoluteFill, minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
+  pressed: { backgroundColor: Highlight.soft },
+  copied: { alignItems: "center", justifyContent: "center" },
+  botsWords: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  botsOver: { flexDirection: "column" },
+  botsText: { flexShrink: 1, fontFamily: Font.title, color: Enamel.slab.ink },
+});

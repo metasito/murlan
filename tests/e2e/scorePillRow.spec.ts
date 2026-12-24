@@ -1,5 +1,5 @@
 // tests/e2e/scorePillRow.spec.ts — the closed score pill holds its whole row in every
-// language and at every score, and stays clear of the turn chip. Only a browser runs the flexbox that shrinks them.
+// language and at every score, and stays clear of the top seat's name. Only a browser runs the flexbox that shrinks them.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { offlineSave, seedSave } from "./helpers/offlineSeed";
@@ -24,12 +24,12 @@ const row = (page: Page) =>
     const chip = [...plate.children].find((el) => el.querySelector('[data-testid="score-pill-total"]'))!;
     const cells = [...chip.children].map((el) => ({ left: box(el).left, right: box(el).right }));
     const lost = [chip, ...chip.querySelectorAll<HTMLElement>("*")].filter((el) => getComputedStyle(el).display !== "inline").reduce((sum, el) => sum + Math.max(0, el.scrollWidth - el.clientWidth), 0);
-    const turn = box(document.querySelector('[data-testid="notice-turn"]')!);
-    return { left: box(plate).left, right: box(plate).right, turnRight: turn.right, cells, lost, words: chip.textContent };
+    const name = box(document.querySelector('[data-testid="top-seat"] [data-testid="seat-name"]')!);
+    return { left: box(plate).left, right: box(plate).right, nameRight: name.right, cells, lost, words: chip.textContent };
   });
 
 for (const locale of SUPPORTED_LOCALES) {
-  test(`${locale}: the closed pill's place and points are drawn whole inside it, clear of the turn chip`, async ({ page, baseURL }) => {
+  test(`${locale}: the closed pill's place and points are drawn whole inside it, clear of the top seat's name`, async ({ page, baseURL }) => {
     test.setTimeout(2 * 60_000);
     await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
     const failures: string[] = [];
@@ -49,7 +49,7 @@ for (const locale of SUPPORTED_LOCALES) {
         if (at.lost > ROUNDING) failures.push(`${where}: the words lose ${at.lost.toFixed(1)}`);
         if (place.left < at.left + MARGIN || points.right > at.right - MARGIN) failures.push(`${where}: the row runs from ${place.left.toFixed(1)} to ${points.right.toFixed(1)} in a pill from ${at.left.toFixed(1)} to ${at.right.toFixed(1)}`);
         if (points.left < place.right) failures.push(`${where}: the points start on the place`);
-        if (at.left <= at.turnRight) failures.push(`${where}: the pill from ${at.left.toFixed(1)} meets the turn chip's ${at.turnRight.toFixed(1)}`);
+        if (at.left <= at.nameRight) failures.push(`${where}: the pill from ${at.left.toFixed(1)} meets the top seat's name, to ${at.nameRight.toFixed(1)}`);
       }
     }
     expect(failures).toEqual([]);

@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { MenuButton } from "@/components/MenuButton";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
+import { useIsLandscape } from "@/lib/device/orientation";
 import { byTestId, restoreFocus } from "@/lib/focus";
 import { FontSize, Spacing, Type } from "@/lib/theme";
 
@@ -14,6 +15,8 @@ export interface ConfirmRequest {
   cancelLabel?: string;
   destructive?: boolean;
   onConfirm: () => void;
+  /** Whom it is about, standing beside the words where the window lies down and over them where it does not. */
+  face?: ReactNode;
   /** A second way out, beside cancel, with the confirm on a row of its own. It closes nothing itself, so it may ask a question of its own. */
   alternative?: { label: string; onPress: () => void };
 }
@@ -35,6 +38,7 @@ export function ConfirmDialog({
   onClose: () => void;
   onDismiss?: () => void;
 }) {
+  const isLandscape = useIsLandscape();
   // One question taking another's place unmounts the button that held focus.
   useEffect(() => restoreFocus([byTestId("confirm-cancel"), byTestId("confirm-accept")]), [request?.title]);
 
@@ -64,8 +68,9 @@ export function ConfirmDialog({
       onBackdropPress={dismissable ? onClose : undefined}
     >
       {request && (
-        <View style={styles.backdrop} pointerEvents="box-none">
-          <DialogCard title={request.title}>
+        <View style={[styles.backdrop, !!request.face && (isLandscape ? styles.across : styles.under)]} pointerEvents="box-none">
+          {request.face}
+          <DialogCard title={request.title} style={request.face ? styles.beside : undefined}>
             <Text style={styles.body}>{request.body}</Text>
             {request.alternative && <View style={styles.apart}>{accept}</View>}
             <View style={[styles.actions, request.alternative ? styles.wrapping : styles.apart]}>
@@ -75,6 +80,7 @@ export function ConfirmDialog({
                     testID="confirm-cancel"
                     label={request.cancelLabel}
                     variant="ghost"
+                    size="sm"
                     onPress={onClose}
                   />
                 </View>
@@ -85,6 +91,7 @@ export function ConfirmDialog({
                     testID="confirm-alternative"
                     label={request.alternative.label}
                     variant="ghost"
+                    size="sm"
                     onPress={request.alternative.onPress}
                   />
                 ) : (
@@ -103,6 +110,9 @@ const BODY_LINE_H = FontSize.sm * 1.5;
 
 const styles = StyleSheet.create({
   backdrop: dialogBackdrop,
+  across: { flexDirection: "row", gap: Spacing.lg },
+  under: { gap: Spacing.lg },
+  beside: { flexShrink: 1 },
   body: { ...Type.body, lineHeight: BODY_LINE_H },
   actions: {
     flexDirection: "row",

@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, {
   cancelAnimation,
+  Easing,
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
@@ -13,6 +14,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { a11yHidden } from "@/lib/a11y";
 import { Colors, IconSize, type IconStep, makeShadow, NoticePalette, TableLook, Type, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useLoop, useOwnedValue } from "@/lib/motion";
 import { DIAGNOSTICS, diag, type DiagRows } from "@/lib/diagnostics";
 import { clocked } from "./noticeClock";
 import { Slab } from "@/components/parts/Slab";
@@ -20,6 +22,7 @@ import { TableText } from "./TableText";
 import {
   NOTICES,
   BADGE,
+  noticeBlink,
   noticeBox,
   noticeGlow,
   noticeRise,
@@ -211,16 +214,29 @@ export function useInk(what: string) {
   return ink;
 }
 
-export function NoticeDot({ testID }: { testID?: string }) {
+export function NoticeDot({ testID, blink = false }: { testID?: string; blink?: boolean }) {
   const { paint, box, dotGlow } = useInk("NoticeDot");
+  const timing = noticeBlink(usePrefersReducedMotion());
+  const opacity = useOwnedValue(1);
+  const blinking = blink && timing !== null;
+  // `noticeBlink` already answers the app's preference.
+  useLoop(
+    opacity,
+    blinking ? () => ({ cycle: withTiming(timing.dim, { duration: timing.half, easing: Easing.inOut(Easing.ease), reduceMotion: ReduceMotion.Never }), reverse: true, reduceMotion: ReduceMotion.Never }) : null
+  );
+  useEffect(() => {
+    if (!blinking) opacity.set(1);
+  }, [blinking, opacity]);
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
   const dot = paint.dot;
   if (!dot) throw new Error("this notice's tone paints no dot");
   return (
-    <View
+    <Animated.View
       testID={testID}
       style={[
         { width: box.dot, height: box.dot, borderRadius: box.dot / 2, backgroundColor: dot.color },
         dot.glow !== undefined && makeShadow(dot.color, 0, 0, dot.glow, dotGlow, 0),
+        fade,
       ]}
     />
   );

@@ -18,7 +18,10 @@ import { playAnyLegal } from "./helpers/bot.ts";
 import { TABLE_SCREEN, TABLE_STATE } from "./helpers/selectors.ts";
 import { atRest } from "./helpers/settle";
 
-const TURN_CHIP = '[data-testid="notice-turn"]';
+const TOP_NAME = '[data-testid="top-seat"] [data-testid="seat-name"]';
+
+/** The clear air every figure's picture keeps at each side, of its width. */
+const FIGURE_AIR = 0.13;
 
 const VIEWPORTS = [
   { name: "small phone landscape", width: 667, height: 375 },
@@ -46,7 +49,7 @@ test.describe("the table fits the screen", () => {
         // box can be far wider than the ink it paints, and a big hand's card
         // row is deliberately wider than the screen inside a horizontal
         // ScrollView — neither is visible overflow.
-        const escaping = await page.evaluate((viewportWidth) => {
+        const escaping = await page.evaluate(({ viewportWidth, figureAir }) => {
           const table = document.querySelector('[data-testid="game-table"]');
           if (!table) throw new Error("the table never rendered");
           const out: { label: string; left: number; right: number }[] = [];
@@ -60,7 +63,9 @@ test.describe("the table fits the screen", () => {
           for (const el of table.querySelectorAll("div")) {
             const r = el.getBoundingClientRect();
             if (r.width === 0 || r.height === 0) continue;
-            if (r.left >= -0.5 && r.right <= viewportWidth + 0.5) continue;
+            const drawn = [el, el.firstElementChild].some((e) => e && getComputedStyle(e).backgroundImage.includes("url("));
+            const air = drawn && el.closest('[data-testid="seat-figure"]') ? figureAir * r.width : 0;
+            if (r.left + air >= -0.5 && r.right - air <= viewportWidth + 0.5) continue;
             if (isClipped(el)) continue;
             out.push({
               label: el.getAttribute("aria-label") ?? el.className ?? "div",
@@ -69,7 +74,7 @@ test.describe("the table fits the screen", () => {
             });
           }
           return out;
-        }, vp.width);
+        }, { viewportWidth: vp.width, figureAir: FIGURE_AIR });
 
         expect(
           escaping,
@@ -81,17 +86,16 @@ test.describe("the table fits the screen", () => {
   }
 });
 
-// ─── The top-left chip's player name ──────────────────────────────────────────
+// ─── The top seat's name ──────────────────────────────────────────────────────
 //
-// The chip is a fixed-width band by design — anything wider is chrome drawn
-// where a card lands. `numberOfLines={1}` alone truncates nothing unless the
+// The name's line ends before the score — anything wider is drawn under it. `numberOfLines={1}` alone truncates nothing unless the
 // name's own run is width-capped, so an unbounded username either widens the
-// band or overflows it — neither is visible to react-test-renderer, which
-// never runs flexbox. Only a browser sees whether the band held its width and
+// line or overflows it — neither is visible to react-test-renderer, which
+// never runs flexbox. Only a browser sees whether the line held its width and
 // the overrun name actually clips.
-test.describe("the top-left chip's player name", () => {
+test.describe("the top seat's name", () => {
   // Both well past any reasonable cap, and of deliberately different lengths —
-  // a band that is actually capped renders both at the same width; a band that
+  // a line that is actually capped renders both at the same width; one that
   // merely grows to fit its content renders the longer of the two wider.
   const LONG_NAME_A = "Konstantinopolitanosovicka Maximilliana Alexandreea";
   const LONG_NAME_B = LONG_NAME_A + " " + LONG_NAME_A;
@@ -101,40 +105,40 @@ test.describe("the top-left chip's player name", () => {
     return offlineSave({ seats: 2, turn: 1, hand: DEAL_SIZE[2], names: ["Ana", name], personalities: [undefined, "luan"] });
   }
 
-  async function turnChip(page: Page, baseURL: string, name: string) {
+  async function topName(page: Page, baseURL: string, name: string) {
     await resumeSaved(page, baseURL, nameSave(name), { holdTurn: true });
-    await atRest(page, TURN_CHIP);
-    await expect(page.locator(TURN_CHIP), "the chip names who is on the move").toContainText(name);
-    return page.locator(TURN_CHIP);
+    await atRest(page, '[data-testid="top-seat"]');
+    await expect(page.locator(TOP_NAME), "the seat is named").toContainText(name);
+    return page.locator(TOP_NAME);
   }
 
   for (const vp of VIEWPORTS) {
-    test(`a long username truncates within the band, not the band — ${vp.name}`, async ({
+    test(`a long username truncates within its line — ${vp.name}`, async ({
       page,
       baseURL,
     }) => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
-      const boxA = await (await turnChip(page, baseURL!, LONG_NAME_A)).boundingBox();
-      const chipB = await turnChip(page, baseURL!, LONG_NAME_B);
-      const boxB = await chipB.boundingBox();
-      if (!boxA || !boxB) throw new Error("the turn chip never rendered");
+      const boxA = await (await topName(page, baseURL!, LONG_NAME_A)).boundingBox();
+      const nameB = await topName(page, baseURL!, LONG_NAME_B);
+      const boxB = await nameB.boundingBox();
+      if (!boxA || !boxB) throw new Error("the name never rendered");
 
-      // The floor: a chip that laid out as an empty box would satisfy the
+      // The floor: a name laid out as an empty box would satisfy the
       // equality below having drawn nothing on both runs.
-      expect(boxA.width, "the turn chip has no width at all").toBeGreaterThan(0);
+      expect(boxA.width, "the name has no width at all").toBeGreaterThan(0);
       expect(
         boxB.width,
-        `the chip is ${Math.round(boxA.width)}px wide for one long username and ` +
-          `${Math.round(boxB.width)}px for a longer one — the band grew to fit the content ` +
+        `the name is ${Math.round(boxA.width)}px wide for one long username and ` +
+          `${Math.round(boxB.width)}px for a longer one — the line grew to fit the content ` +
           `instead of clipping it`
       ).toBeLessThan(boxA.width + 2);
 
-      // The band held its width; now confirm the name itself is what gave —
-      // an element inside the chip whose content overflows its own box, with
+      // The line held its width; now confirm the name itself is what gave —
+      // an element inside it whose content overflows its own box, with
       // the ellipsis CSS this depends on actually applied.
-      const clipped = await chipB.evaluate((el) => {
+      const clipped = await nameB.evaluate((el) => {
         const search = (node: Element): Element | null => {
           if (node.scrollWidth > node.clientWidth + 1) return node;
           for (const child of Array.from(node.children)) {
@@ -149,7 +153,7 @@ test.describe("the top-left chip's player name", () => {
 
       expect(
         clipped,
-        "nothing inside the chip clips its content — the long name rendered in full"
+        "nothing clips the name — the long name rendered in full"
       ).toBe("ellipsis");
     });
   }

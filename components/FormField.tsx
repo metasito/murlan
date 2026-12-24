@@ -4,10 +4,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { InlineError } from "@/components/InlineError";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, Menu, Font, FontSize, IconSize, Radius, Spacing, Type } from "@/lib/theme";
+import { useIsLandscape } from "@/lib/device/orientation";
+import { Colors, Enamel, Font, FontSize, IconSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
+const LABEL_H = 18;
 const BODY_LINE_H = FontSize.sm * 1.4;
 
 /**
@@ -48,6 +50,22 @@ export function FormField({
       {error ? <FieldError text={error} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
+}
+
+/** Fields that share one line where the window lies down, so the button under them stays in it. */
+export function FormRow({ children }: { children: ReactNode }) {
+  const isLandscape = useIsLandscape();
+  return (
+    <View style={isLandscape ? styles.across : styles.down}>
+      {React.Children.map(children, (field) => field && <View style={isLandscape && styles.share}>{field}</View>)}
+    </View>
+  );
+}
+
+/** The form's button in the place of a last field, level with the box of the one beside it. */
+export function FormKey({ children }: { children: ReactNode }) {
+  const isLandscape = useIsLandscape();
+  return <View style={isLandscape && styles.key}>{children}</View>;
 }
 
 /** Why the server refused the field above it. */
@@ -91,12 +109,14 @@ export function FormLink({
   onPress,
   disabled = false,
   busyLabel,
+  size = "sm",
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   /** Shown instead of the label while the action runs; the spoken name stays `label`. */
   busyLabel?: string;
+  size?: "xs" | "sm";
 }) {
   return (
     <View style={styles.link}>
@@ -107,12 +127,16 @@ export function FormLink({
         disabled={disabled}
         busy={!!busyLabel}
         variant="ghost"
+        size={size}
         fullWidth={false}
+        style={size === "sm" ? styles.linkKey : undefined}
       />
     </View>
   );
 }
 
+/** Less than half, for the gap between two; one left over takes the whole line. */
+const TWO_ACROSS = "42%";
 /** One step above the touch floor: a form row is typed into, not just tapped. */
 const FIELD_H = 52;
 const TEXT_INSET = Spacing.wide + IconSize.m + Spacing.snug;
@@ -135,22 +159,25 @@ export const fieldStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   field: { gap: Spacing.slim },
-  label: { ...Type.label, color: Colors.textSecondary, paddingLeft: Spacing.xxs },
+  across: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: Spacing.cosy },
+  down: { gap: Spacing.md },
+  key: { paddingTop: LABEL_H + Spacing.slim },
+  share: { flexGrow: 1, flexBasis: TWO_ACROSS },
+  label: { fontFamily: Font.small, fontSize: FontSize.sm, lineHeight: LABEL_H, color: Enamel.slab.ink, paddingLeft: Spacing.xxs },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Menu.well,
+    ...Surface.sunk,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.borderStrong,
     minHeight: FIELD_H,
   },
-  rowFocused: { borderColor: Colors.focusRing, outlineColor: Colors.focusRing, outlineWidth: 1, outlineStyle: "solid" },
-  rowRefused: { borderColor: Colors.dangerDim },
+  rowFocused: { outlineColor: Colors.focusRing, outlineWidth: 2, outlineStyle: "solid" },
+  rowRefused: { outlineColor: Colors.dangerDim, outlineWidth: 1, outlineStyle: "solid" },
   hint: { ...Type.caption, paddingHorizontal: Spacing.xxs },
   error: { ...Type.caption, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
   glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },
-  link: { alignSelf: "center" },
+  link: { alignSelf: "center", flexShrink: 1 },
+  linkKey: { paddingHorizontal: Spacing.wide },
   notice: {
     flexDirection: "row",
     alignItems: "center",

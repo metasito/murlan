@@ -6,8 +6,10 @@
 // its move actions exactly when the row passes `onReorder`, which is what is read here.
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { screen, render, fireEvent, within } from '@testing-library/react-native';
-import { makeMutable } from 'react-native-reanimated';
+import { act, screen, render, fireEvent, within } from '@testing-library/react-native';
+import { makeMutable, ReduceMotion, ReducedMotionConfig } from 'react-native-reanimated';
+import { getAnimatedStyle } from './harness/animatedStyle';
+import { setMotion } from './harness/env';
 import { HandRow } from '@/components/table/handRow';
 import type { TableFacts } from '@/lib/table/stagedPlay';
 import type { ExchangeStages } from '@/components/table/exchangeModel';
@@ -107,5 +109,25 @@ describe('the card the exchange handed over', () => {
 
     await r.rerender(view({ shown: null, stages: stages('landed') }, jest.fn(), { seq: 2, ownPlay: true }));
     expect(screen.queryByTestId('hand-received-edge', hidden)).toBeNull();
+  });
+});
+
+describe('the card an exchange handed over', () => {
+  it.each(['off', 'on'] as const)('stays marked while it is being found, reduced motion %s', async (motion) => {
+    jest.useFakeTimers();
+    await setMotion(motion);
+    const row = (receive: ExchangeStages['receive']) => (
+      <>
+        <ReducedMotionConfig mode={motion === 'on' ? ReduceMotion.Always : ReduceMotion.Never} />
+        {view({ shown: ANNOUNCED, stages: stages(receive) })}
+      </>
+    );
+    const r = await render(row('flying'));
+    await r.rerender(row('landed'));
+    await act(async () => void jest.advanceTimersByTime(500));
+    const mark = screen.getByTestId('hand-received-highlight', { includeHiddenElements: true });
+    expect((getAnimatedStyle(mark) as { opacity: number }).opacity).toBe(1);
+    await r.unmount();
+    jest.useRealTimers();
   });
 });

@@ -5,12 +5,11 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { TableText } from "@/components/table/TableText";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
-import { Colors, Font, FontSize, IconSize, Menu, Spacing } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Spacing } from "@/lib/theme";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 
 const ICON_GUTTER = 22;
-const HAIRLINE_INSET = ICON_GUTTER + Spacing.cosy;
 
 export function SettingsRow({
   icon,
@@ -111,11 +110,6 @@ export function SettingsRow({
   );
 }
 
-/** The line between two rows of one group, starting under the labels. */
-export function SettingsHairline({ scale = 1 }: { scale?: number }) {
-  return <View style={[styles.hairline, { marginLeft: HAIRLINE_INSET * scale }]} />;
-}
-
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   stackedMenu: { gap: Spacing.sm },
@@ -124,5 +118,4 @@ const styles = StyleSheet.create({
   labels: { flexShrink: 1 },
   label: { fontFamily: Font.name, color: Colors.text },
   hint: { fontFamily: Font.text, color: Colors.textMuted },
-  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: Menu.wellEdge },
 });

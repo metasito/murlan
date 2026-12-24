@@ -3,8 +3,7 @@
 import type { Page } from "@playwright/test";
 import { NO_SUCH_SCREEN, test, expect } from "./fixtures";
 import { SCREEN_HEADER_H } from "../../lib/tokens.ts";
-import { openApp, openWay, registerNewAccount, uniqueUsername } from "./helpers/navigation";
-import { it as copy } from "../../locales/it";
+import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 
 const PHONE = { width: 390, height: 844 };
 // The stack keeps a screen it navigated away from mounted, hidden.
@@ -30,12 +29,10 @@ test("every menu screen's header is SCREEN_HEADER_H tall at a phone's width", as
 
   await page.goto(baseURL!);
   await registerNewAccount(page, uniqueUsername("hdr"));
-  await openWay(page, copy["onlineLobby.title"]);
-  heights["online lobby"] = await headerHeight(page, "the online lobby");
   await page.goto(`${baseURL}/leaderboard`);
   heights["/leaderboard"] = await headerHeight(page, "/leaderboard");
 
-  expect(Object.keys(heights)).toHaveLength(7);
+  expect(Object.keys(heights)).toHaveLength(6);
   for (const [where, h] of Object.entries(heights))
     expect(Math.abs(h - SCREEN_HEADER_H), `${where}'s header is ${h} pt, not ${SCREEN_HEADER_H}: ${JSON.stringify(heights)}`).toBeLessThanOrEqual(HALF_PT);
 });

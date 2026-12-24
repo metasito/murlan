@@ -7,7 +7,8 @@ import { PHRASE_GROWS, phrasePlace, phraseSet, reactionPlace } from "../../compo
 import { inTwo, TRAY, trayPlace, trayTall } from "../../components/trayPlace.ts";
 import { aligned } from "../../components/flexAlign.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
-import { clothOf, type EdgeInsets } from "../../components/tableFrame.ts";
+import { clothOf } from "../../components/table/clothRect.ts";
+import type { EdgeInsets } from "../../components/tableFrame.ts";
 import { podiumPlace } from "../../components/table/roundPodiumModel.ts";
 import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
 import { intersects, tableRects, type Rect, type RectName, type TableState } from "../../components/tableRects.ts";

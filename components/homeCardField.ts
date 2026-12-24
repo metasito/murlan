@@ -98,15 +98,20 @@ export const TITLE_LEADING = 1.15;
 /** What stands under the title keeps this far from it, and a control there this far from the button below. */
 const underTitle = (k: number) => Math.max(10, 12 * k);
 const CONTROL_CLEAR = 12;
+/** How tall a link's glyph or word is drawn, lying down, in the middle of the box a finger has. */
+export const linkTall = (k: number) => Math.max(18, 20 * k);
 
 function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   const k = Math.min(vw / LYING.w, vh / LYING.h);
   const safe = Math.max(TOUCH_TARGET_MIN, 46 * k, insets.left, insets.right);
   const slackX = (vw - LYING.w * k) / 2;
   const slackY = vh - LYING.h * k;
-  const w = Math.min((vh * 0.859) / CARD_TALL, vw * 0.283);
+  const linksH = Math.max(TOUCH_TARGET_MIN, 42 * k);
+  const linksY = vh - linksH - 8 * k;
+  const foot = linksY + (linksH - linkTall(k)) / 2 - Math.max(8, 10 * k);
+  const w = Math.min((foot - 17 * k) / CARD_TALL, vw * 0.283);
   const cx = 427 * k + slackX;
-  const cy = vh * 0.481;
+  const cy = Math.min(vh * 0.481, foot - (w * CARD_TALL) / 2);
   const edge = cx + w / 2;
   const step = (vw - safe - edge) / BEHIND;
   const scales = [1, 0.885, 0.785, 0.695];
@@ -115,7 +120,6 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   const turns = [-9, -16, -16, -16];
   const logoH = 110 * k;
   const col = slackY * 0.42;
-  const linksH = Math.max(TOUCH_TARGET_MIN, 42 * k);
   const actionY = col + 268 * k;
   const title = Math.min(35.5 * k, (wordsW - 14 * k) / TITLE_EMS);
   const under = underTitle(k);
@@ -126,7 +130,7 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
     logo: { x: safe - LOGO_LETTERS_X * logoH, y: slackY * 0.22 + 11 * k, w: logoH * LOGO_ASPECT, h: logoH },
     words: { x: safe, y: wordsY, w: wordsW, h: actionY - wordsY, title, under, line: Math.max(13.5, 15 * k), lineW: 250 * k },
     action: { x: safe, y: actionY, w: 196 * k, h: Math.max(48, 56 * k) },
-    links: { x: safe, y: vh - linksH - 10 * k, w: vw - 2 * safe, h: linksH },
+    links: { x: safe, y: linksY, w: vw - 2 * safe, h: linksH },
     cards: {
       w,
       places: scales.map((scale, i) => ({

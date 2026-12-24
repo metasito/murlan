@@ -47,6 +47,22 @@ describe('a seat down to its last card', () => {
   });
 });
 
+describe('the last seconds of a seat on move', () => {
+  const at = (elapsed: number) => ({ key: 'turn', seconds: 30, counting: true, elapsedMs: () => elapsed });
+
+  it.each([
+    [15_000, null],
+    [26_000, '4'],
+    [30_000, null],
+  ])('after %i ms of thirty its bead reads %s', async (elapsed, reads) => {
+    const r = await render(<OpponentSeat place="left" player={PLAYER} isActive cardCount={9} countdown={at(elapsed)} />);
+    const bead = screen.queryByTestId('seat-seconds', { includeHiddenElements: true });
+    if (reads === null) expect(bead).toBeNull();
+    else expect(bead).toHaveTextContent(reads);
+    await r.unmount();
+  });
+});
+
 describe('the badge of a seat down to its last card', () => {
   beforeEach(() => {
     jest.useFakeTimers();

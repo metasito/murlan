@@ -146,7 +146,7 @@ export function WindowTurnChip({
   const plate = words === null ? <View style={{ width: room, height }} /> : (
     <View {...a11yHidden()} style={styles.words}>
       <TableNotice kind="turn" tone={tone} scale={scale} room={room}>
-        {connection && <NoticeDot testID="turn-chip-dot" />}
+        {connection && <NoticeDot testID="turn-chip-dot" blink={connection.state === "reconnecting"} />}
         {action ? (
           <>
             <NoticeText>{connection.text}</NoticeText>

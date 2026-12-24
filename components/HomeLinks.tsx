@@ -2,7 +2,7 @@ import React, { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { Avatar } from "@/components/Avatar";
-import type { HomeLayout } from "@/components/homeCardField";
+import { linkTall, type HomeLayout } from "@/components/homeCardField";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
@@ -10,7 +10,7 @@ import { Colors, Font, FontSize, Menu, Opacity, pressDim, Radius, Spacing, TABLE
 
 const GLYPH_BOX = "0 0 24 24";
 const GLYPH_STROKE = 2;
-const GLYPHS: Record<"customize" | "signIn" | "friends" | "ranking" | "settings", ReactNode> = {
+const GLYPHS: Record<"customize" | "signIn" | "friends" | "ranking" | "rules" | "settings", ReactNode> = {
   customize: (
     <>
       <Rect x={5} y={3} width={14} height={18} rx={3} />
@@ -30,6 +30,12 @@ const GLYPHS: Record<"customize" | "signIn" | "friends" | "ranking" | "settings"
       <Path d="M9 10.5H4.8A1.8 1.8 0 0 0 3 12.3v6.4a1.8 1.8 0 0 0 1.8 1.8H9M15 13.5h4.2a1.8 1.8 0 0 1 1.8 1.8v3.4a1.8 1.8 0 0 1-1.8 1.8H15" />
     </>
   ),
+  rules: (
+    <>
+      <Path d="M12 6.4C10.2 4.9 7.6 4.3 4.6 4.5A1.6 1.6 0 0 0 3 6.1v11a1.6 1.6 0 0 0 1.7 1.6c2.9-.2 5.5.4 7.3 1.8 1.8-1.4 4.4-2 7.3-1.8A1.6 1.6 0 0 0 21 17.1v-11a1.6 1.6 0 0 0-1.6-1.6c-3-.2-5.6.4-7.4 1.9z" />
+      <Path d="M12 6.4v14" />
+    </>
+  ),
   settings: (
     <>
       <Path d="M3 7.5h8.5M17.5 7.5H21M3 16.5h3.5M12.5 16.5H21" />
@@ -46,11 +52,11 @@ const BADGE = 18;
 const BADGE_MAX = 9;
 const TEXT_MIN = 14;
 const TEXT = 15;
-const GLYPH_MIN = 18;
-const GLYPH = 20;
 /** Upright, every link is a glyph over its word. */
 const UPRIGHT_TEXT = 12;
 const UPRIGHT_GLYPH = 20;
+/** Narrower than this five words do not stand side by side upright: the rules are then one tap further, in the settings. */
+const FIVE_FROM = 350;
 
 interface LinkProps {
   text: string;
@@ -69,7 +75,7 @@ interface LinkProps {
 function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReason, strong = false, onPress, layout }: LinkProps & { layout: HomeLayout }) {
   const { landscape, k } = layout;
   const off = offReason !== undefined;
-  const size = landscape ? Math.max(GLYPH_MIN, GLYPH * k) : UPRIGHT_GLYPH;
+  const size = landscape ? linkTall(k) : UPRIGHT_GLYPH;
   return (
     <Pressable
       testID={testID}
@@ -119,6 +125,7 @@ export function HomeLinks({
   onSignIn,
   onFriends,
   onRanking,
+  onRules,
   onSettings,
 }: {
   layout: HomeLayout;
@@ -132,6 +139,7 @@ export function HomeLinks({
   onSignIn: () => void;
   onFriends: () => void;
   onRanking: () => void;
+  onRules: () => void;
   onSettings: () => void;
 }) {
   const { t, tn } = useTranslation();
@@ -163,6 +171,7 @@ export function HomeLinks({
       })
     : null;
   const ranking = signedIn ? link({ text: t("ladder.title"), testID: "home-ranking", glyph: "ranking", offReason, onPress: onRanking }) : null;
+  const rules = link({ text: t("home.rulesLabel"), label: t("home.howToPlay"), testID: "home-rules", glyph: "rules", onPress: onRules });
   const settings = link({ text: t("home.settingsA11yLabel"), testID: "home-account-settings", glyph: "settings", onPress: onSettings });
 
   const place = { left: links.x, top: links.y, width: links.w, height: links.h };
@@ -177,6 +186,7 @@ export function HomeLinks({
         </View>
         <View style={[styles.group, gap]}>
           {ranking}
+          {rules}
           {settings}
         </View>
       </View>
@@ -184,8 +194,7 @@ export function HomeLinks({
   }
   return (
     <View style={[styles.row, place]}>
-      {/* Settings keeps its place whoever is playing, so the four are columns and not a spread. */}
-      {[profile, signIn ?? friends, ranking, settings].map((item, i) => (
+      {[profile, signIn ?? friends, ranking, links.w >= FIVE_FROM ? rules : null, settings].filter((item) => item !== null).map((item, i) => (
         <View key={i} style={styles.column}>
           {item}
         </View>

@@ -52,12 +52,18 @@ describe('a refused form', () => {
     }));
   });
 
-  it('states both rules before anything is sent, and only when signing up', async () => {
+  it('states each field\'s rule once it is typed in, before anything is sent, and only when signing up', async () => {
     const view = await app(<AuthScreen />);
     const rules = [en('auth.usernameRule', { min: USERNAME_MIN, max: USERNAME_MAX }), en('auth.passwordRule', { min: PASSWORD_MIN })];
+    const fields = [en('auth.usernameLabel'), en('auth.passwordLabel')];
+    const focus = (label: string) => fireEvent(screen.getByLabelText(label), 'focus');
+    for (const field of fields) await focus(field);
     for (const rule of rules) expect(screen.queryByText(rule)).toBeNull();
     await press('tab', en('auth.tabRegister'));
-    for (const rule of rules) expect(screen.getByText(rule)).toBeTruthy();
+    for (const [i, field] of fields.entries()) {
+      await focus(field);
+      expect(screen.getByText(rules[i])).toBeTruthy();
+    }
     expect(screen.getByLabelText(en('auth.passwordLabel')).props.accessibilityHint).toBe(rules[1]);
     await view.unmount();
   });

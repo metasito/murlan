@@ -1,17 +1,17 @@
 import React from "react";
-import { Asset } from "expo-asset";
-import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
+import { fetchPictures } from "@/lib/pictures";
 import { RoomGround } from "@/lib/theme";
 
 type Shape = "wide" | "mid" | "tall";
 /** Each picture's own width over its height: the one nearest a window is stretched to it. */
 const SHAPES: Record<Shape, number> = { wide: 2.1, mid: 1.45, tall: 0.463 };
 
-const INSIDE: Record<HomeMode, Record<Shape, () => ImageSourcePropType>> = {
+const INSIDE: Record<HomeMode, Record<Shape, () => number>> = {
   online: {
     wide: () => require("../../assets/images/room/online_wide.webp") as number,
     mid: () => require("../../assets/images/room/online_mid.webp") as number,
@@ -42,7 +42,7 @@ function shapeOf({ width, height }: { width: number; height: number }): Shape {
 /** Fetches the inside of these cards for this window, so the camera finds it drawn. */
 export function warmInsides(modes: readonly HomeMode[], window: { width: number; height: number }): void {
   const shape = shapeOf(window);
-  for (const mode of modes) Image.prefetch(Asset.fromModule(INSIDE[mode][shape]() as number).uri).catch(() => {});
+  fetchPictures(modes.map((mode) => INSIDE[mode][shape]()));
 }
 
 /** The inside of a way to play's card, as large as the window: what every screen behind the menu stands in. */
