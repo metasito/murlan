@@ -124,3 +124,14 @@ test("the opening leaves the logo where home draws it, a tap ends it at once, an
   await page.getByTestId("home-hero").waitFor();
   await expect(opening).toHaveCount(0);
 });
+
+test("the finished logo is asked for only once the opening has its own pictures", async ({ page, baseURL }) => {
+  await page.addInitScript((key) => window.localStorage.setItem(key, "1"), E2E_OPENING_KEY);
+  const order: string[] = [];
+  const name = (url: string) => url.split("/").at(-1)!.split(/[?.]/)[0];
+  page.on("request", (request) => void (name(request.url()) === "logo" && order.push("logo asked for")));
+  page.on("requestfinished", (request) => void (name(request.url()) === "opening" && order.push("the opening is in")));
+  await openApp(page, baseURL!);
+  await expect.poll(() => order).toContain("logo asked for");
+  expect(order).toEqual(["the opening is in", "logo asked for"]);
+});

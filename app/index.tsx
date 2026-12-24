@@ -361,7 +361,8 @@ export default function HomeScreen() {
       </Animated.View>
       <Animated.View testID="home-brand" style={[styles.over, clear]}>
         <Animated.View style={[{ position: "absolute", left: layout.logo.x, top: layout.logo.y }, logoGone]}>
-          <Wordmark width={layout.logo.w} />
+          {/* The largest picture of all, and unseen until then: on the web it would keep the opening's own waiting. */}
+          {stage !== "covered" && <Wordmark width={layout.logo.w} />}
           {__DEV__ && (
             <View style={styles.devBadge}>
               <Text style={styles.devBadgeText}>DEV</Text>
