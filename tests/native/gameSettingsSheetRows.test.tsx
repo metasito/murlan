@@ -43,6 +43,7 @@ async function mount() {
           rail={40}
           topPad={0}
           bottomPad={0}
+          room={500}
           scale={1}
           onClose={() => {}}
           onExit={() => {}}

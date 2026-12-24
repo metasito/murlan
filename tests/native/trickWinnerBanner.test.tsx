@@ -89,6 +89,19 @@ const tagShown = async () => {
   within(plate()).getByText(WINNER, { includeHiddenElements: true });
   within(plate()).getByText(STAR, { includeHiddenElements: true });
 };
+/** The viewer's own closing pass is read first, where the winner is then named: never the two at once. */
+const tagShownAfterThePass = async () => {
+  const pass = () => screen.queryByTestId('notice-passFloat', { includeHiddenElements: true });
+  expect(pass()).not.toBeNull();
+  expect(tagGone()).toBe(true);
+  for (let ms = 0; ms < 1200 && tagGone(); ms += 16) {
+    await act(async () => {
+      jest.advanceTimersByTime(16);
+    });
+  }
+  expect((getAnimatedStyle(pass()!) as { opacity?: number }).opacity).toBe(0);
+  await tagShown();
+};
 /** Not present, hidden or otherwise — the tag unmounts on dismissal rather
  *  than fading in place, so a plain absence check is the real claim here. */
 const tagGone = () => pileArea().queryByText(WINNER, { includeHiddenElements: true }) === null;
@@ -123,7 +136,7 @@ describe('the trick-winner tag', () => {
     });
 
     await act(async () => r.rerender(table(closed(4))));
-    await tagShown();
+    await tagShownAfterThePass();
     expect(startsOf('trick_win_theirs')).toHaveLength(1);
 
     await r.unmount();
@@ -147,7 +160,7 @@ describe('the trick-winner tag', () => {
     expect(tagGone()).toBe(true);
 
     await act(async () => r.rerender(table(closed(7))));
-    await tagShown();
+    await tagShownAfterThePass();
     expect(startsOf('trick_win_theirs')).toHaveLength(1);
 
     await r.unmount();
@@ -179,7 +192,7 @@ describe('the trick-winner tag', () => {
       jest.advanceTimersByTime(500);
     });
     await act(async () => r.rerender(table(closed(8))));
-    await tagShown();
+    await tagShownAfterThePass();
 
     await r.unmount();
   });
@@ -227,7 +240,7 @@ describe('the trick-winner tag in a replay', () => {
     });
 
     await act(async () => r.rerender(at(1)));
-    await tagShown();
+    await tagShownAfterThePass();
     expect(startsOf('trick_win_theirs')).toHaveLength(1);
 
     await r.unmount();
@@ -236,7 +249,7 @@ describe('the trick-winner tag in a replay', () => {
   it('shows the winner again when the scrubber steps back onto the closing pass', async () => {
     const r = await render(at(0));
     await act(async () => r.rerender(at(1)));
-    await tagShown();
+    await tagShownAfterThePass();
     await act(async () => {
       jest.advanceTimersByTime(4000);
     });
@@ -244,7 +257,7 @@ describe('the trick-winner tag in a replay', () => {
 
     await act(async () => r.rerender(at(2)));
     await act(async () => r.rerender(at(1, true)));
-    await tagShown();
+    await tagShownAfterThePass();
 
     await r.unmount();
   });

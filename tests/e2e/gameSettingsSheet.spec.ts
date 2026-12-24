@@ -17,7 +17,7 @@ import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { atRest } from "./helpers/settle";
 import { tapPoint } from "./helpers/press";
 import { paintedFrames, type EachPaint } from "./helpers/virtualClock";
-import { Spacing, TOUCH_TARGET_MIN } from "../../lib/tokens";
+import { TOUCH_TARGET_MIN } from "../../lib/tokens";
 
 const VIEWPORT = { width: 844, height: 390 };
 const RAIL = '[data-testid="control-rail"]';
@@ -212,7 +212,7 @@ test.describe("the rail's settings sheet", () => {
     );
   });
 
-  test("the shared rows show unscrolled with only the table's own row past the fold, and the list scrolls cleanly when cramped", async ({
+  test("every row shows unscrolled in a roomy window, and the list scrolls cleanly when cramped", async ({
     page,
     baseURL,
   }) => {
@@ -225,20 +225,8 @@ test.describe("the rail's settings sheet", () => {
     const overflowOf = async () =>
       rows.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
 
-    // The window's surplus height becomes pad, so the list's room is the same in design units at
-    // every size, and it holds all but the last row.
     const roomy = await overflowOf();
-    const listBox = (await rows.boundingBox())!;
-    const musicBox = (await page.getByTestId("settings-row-Musica").boundingBox())!;
-    expect(musicBox.y + musicBox.height, "a shared row is cut by the list unscrolled").toBeLessThanOrEqual(
-      listBox.y + listBox.height + 1
-    );
-    const clockBox = (await page.getByTestId("settings-row-Tempo per turno").boundingBox())!;
-    // The slack is the bottom padding each stacked row above the fold gained: the room is fixed, so
-    // it joins what is past the fold.
-    expect(roomy.scroll - roomy.client, "more than one row is past the fold").toBeLessThanOrEqual(
-      clockBox.height + 2 + 3 * Spacing.sm
-    );
+    expect(roomy.scroll, "a row is past the fold").toBeLessThanOrEqual(roomy.client + 1);
 
     // Exit shrinks the window under it — the row list is the only flexible
     // part of the sheet, so it is the one that gives.
@@ -265,6 +253,27 @@ test.describe("the rail's settings sheet", () => {
     await expect(page.getByRole("switch", { name: "Gioca a sinistra" })).toBeVisible();
     await page.getByRole("button", { name: "Lascia la partita" }).scrollIntoViewIfNeeded();
     await expect(page.getByRole("button", { name: "Lascia la partita" })).toBeVisible();
+  });
+
+  test("every row stands whole without scrolling, clear of both keys, at 844 and wider, in every language", async ({ page, baseURL }) => {
+    test.setTimeout(2 * 60_000);
+    await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
+    const cut: string[] = [];
+    for (const [name, L] of Object.entries({ en, it, sq }) as [string, typeof it][]) {
+      await openSheet(page, baseURL!, name, L, VIEWPORT);
+      for (const [width, height] of [[844, 390], [932, 430], [1180, 820]]) {
+        await page.setViewportSize({ width, height });
+        await atRest(page, SHEET);
+        const list = await page.locator(ROWS).evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+        if (list.scroll > list.client + 1) cut.push(`${name} ${width}: the rows are ${list.scroll} high in ${list.client}`);
+        const sheet = (await page.locator(SHEET).boundingBox())!;
+        for (const key of ["btn-passa-box", "btn-gioca-box"]) {
+          const box = (await page.getByTestId(key).boundingBox())!;
+          if (sheet.y + sheet.height > box.y && box.x < sheet.x + sheet.width) cut.push(`${name} ${width}: the sheet reaches ${key}`);
+        }
+      }
+    }
+    expect(cut).toEqual([]);
   });
 
   // A rendered rect, because nothing else answers this: the exit's box is padding around a
