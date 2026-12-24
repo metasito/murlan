@@ -765,7 +765,7 @@ const seatStyles = StyleSheet.create({
   discActive: { borderColor: Colors.goldLitDisc },
   teamRing: { position: "absolute" },
   discInitials: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.tableBold,
     color: Colors.text,
     letterSpacing: Tracking.title,
   },
@@ -790,7 +790,7 @@ const seatStyles = StyleSheet.create({
     borderColor: Colors.gold,
   },
   countBubbleText: {
-    fontFamily: Font.rajdhaniBold,
+    fontFamily: Font.tableBold,
     color: Colors.gold,
     fontVariant: ["tabular-nums"],
   },

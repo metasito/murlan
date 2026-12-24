@@ -9,13 +9,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import subsetFont from "subset-font";
 import { loadFont, shapeRun } from "../../scripts/build-text-metrics.mjs";
-import { DECK_FONTS, DECK_SOURCE, subsetCharacters, WEB_FONTS } from "../../scripts/fontSubsetChars.mjs";
+import { APP_FACES, FONT_SOURCE, subsetCharacters } from "../../scripts/fontSubsetChars.mjs";
 import { cmapCodepoints } from "../helpers/cmap.ts";
 import { SUIT_GLYPHS } from "../../components/cardFaceModel.ts";
 import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
@@ -23,17 +22,9 @@ import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const fontsDir = path.join(repoRoot, "public", "fonts");
 
-const require = createRequire(import.meta.url);
-const fonts = WEB_FONTS as { pkg: string; weight: string; family: string }[];
-const sourceOf = (font: (typeof fonts)[number]) => readFileSync(require.resolve(`${font.pkg}/${font.weight}/${font.family}.ttf`));
-
-const deckSource = readFileSync(path.join(repoRoot, DECK_SOURCE));
-const deckFiles = DECK_FONTS.flatMap(({ family }) => [`public/fonts/${family}.woff2`, `assets/fonts/${family}.ttf`]);
-
-const shippedFaces = [
-  ...fonts.map((font) => ({ file: `public/fonts/${font.family}.woff2`, source: sourceOf(font) })),
-  ...deckFiles.map((file) => ({ file, source: deckSource })),
-];
+const fontSource = readFileSync(path.join(repoRoot, FONT_SOURCE));
+const families = APP_FACES.map(({ family }) => family);
+const shippedFiles = families.flatMap((family) => [`public/fonts/${family}.woff2`, `assets/fonts/${family}.ttf`]);
 
 const manifest: { characters: string; files: string[] } = JSON.parse(
   readFileSync(path.join(repoRoot, "scripts", "font-subset.json"), "utf8")
@@ -50,8 +41,8 @@ async function tofu(source: Buffer, shipped: Buffer, needed: string): Promise<st
 
 test("each shipped face draws every character the app can render that its source face draws", async () => {
   const needed = subsetCharacters(repoRoot) as string;
-  for (const { file, source } of shippedFaces) {
-    const missing = await tofu(source, readFileSync(path.join(repoRoot, file)), needed);
+  for (const file of shippedFiles) {
+    const missing = await tofu(fontSource, readFileSync(path.join(repoRoot, file)), needed);
     assert.deepEqual(missing, [], `run \`node scripts/build-fonts.mjs\` — ${file} has no glyph for ${JSON.stringify(missing.join(""))}`);
   }
 });
@@ -63,21 +54,21 @@ test("each shipped face draws every catalogue string in the case the app draws i
       for (const cased of [text, text.toLocaleUpperCase(locale), text.toLocaleLowerCase(locale)]) for (const ch of cased) drawn.add(ch);
   assert.ok(drawn.has("Ò"), "no catalogue string upper-cases to Ò any more: the check has stopped seeing runtime case forms");
   const needed = [...drawn].filter((ch) => !/\s/u.test(ch)).join("");
-  for (const { file, source } of shippedFaces) {
-    const missing = await tofu(source, readFileSync(path.join(repoRoot, file)), needed);
+  for (const file of shippedFiles) {
+    const missing = await tofu(fontSource, readFileSync(path.join(repoRoot, file)), needed);
     assert.deepEqual(missing, [], `run \`node scripts/build-fonts.mjs\` — ${file} has no glyph for ${JSON.stringify(missing.join(""))}`);
   }
 });
 
-test("the deck family draws every letter, digit and punctuation mark the app can render", async () => {
-  const drawable = await cmapCodepoints(deckSource);
+test("the source family draws every letter, digit and punctuation mark the app can render", async () => {
+  const drawable = await cmapCodepoints(fontSource);
   const missing = [...subsetCharacters(repoRoot)].filter((ch) => /[\p{L}\p{N}\p{P}]/u.test(ch) && !drawable.has(ch.codePointAt(0)!));
   assert.deepEqual(missing, []);
 });
 
-test("each deck face keeps tabular figures and a PostScript name of its own", async () => {
-  assert.ok(DECK_FONTS.length > 0, "no deck face is listed: the check is not looking");
-  for (const file of deckFiles) {
+test("each shipped face keeps tabular figures and a PostScript name of its own", async () => {
+  assert.ok(APP_FACES.length > 0, "no face is listed: the check is not looking");
+  for (const file of shippedFiles) {
     const { face, font } = await loadFont(readFileSync(path.join(repoRoot, file)));
     const widths = (tabular: boolean) => new Set(shapeRun(font, "0123456789", tabular).map((g) => g.advance)).size;
     assert.ok(widths(false) > 1, `${file}: the default figures are already of one width`);
@@ -88,16 +79,10 @@ test("each deck face keeps tabular figures and a PostScript name of its own", as
 
 const ORDINAL_MARKS = /[°ºª]/gu;
 
-/** Each ordinal mark the catalogue writes that a display face's own source cannot draw: those fall back to another face. */
-async function ordinalsOutsideDisplayFaces(marks: Set<string>): Promise<string[]> {
-  const display = fonts.filter((f) => f.family.startsWith("Rajdhani"));
-  assert.ok(display.length > 0, "no Rajdhani face is shipped: the check is not looking");
-  const missing = new Set<string>();
-  for (const font of display) {
-    const source = await cmapCodepoints(readFileSync(require.resolve(`${font.pkg}/${font.weight}/${font.family}.ttf`)));
-    for (const mark of marks) if (!source.has(mark.codePointAt(0)!)) missing.add(mark);
-  }
-  return [...missing];
+/** Each ordinal mark the catalogue writes that the family cannot draw: those fall back to another face. */
+async function undrawnOrdinals(marks: Set<string>): Promise<string[]> {
+  const drawable = await cmapCodepoints(fontSource);
+  return [...marks].filter((mark) => !drawable.has(mark.codePointAt(0)!));
 }
 
 const catalogueOrdinals = () => {
@@ -107,14 +92,14 @@ const catalogueOrdinals = () => {
   return marks;
 };
 
-test("every ordinal mark the catalogue writes is one the display face draws", async () => {
+test("every ordinal mark the catalogue writes is one the family draws", async () => {
   const marks = catalogueOrdinals();
   assert.ok(marks.size > 0, "no catalogue string carries an ordinal mark: the check is not looking");
-  assert.deepEqual(await ordinalsOutsideDisplayFaces(marks), []);
+  assert.deepEqual(await undrawnOrdinals(marks), []);
 });
 
-test("an ordinal mark the display face lacks is caught", async () => {
-  assert.deepEqual(await ordinalsOutsideDisplayFaces(new Set(["º"])), ["º"]);
+test("a mark the family lacks is caught", async () => {
+  assert.deepEqual(await undrawnOrdinals(new Set(["Ж"])), ["Ж"]);
 });
 
 test("a sentence takes its place's ordinal from positionLabel, never writes the mark after a placeholder", () => {
@@ -132,15 +117,14 @@ test("a sentence takes its place's ordinal from positionLabel, never writes the 
 
 test("a face subset without one needed glyph is caught", async () => {
   const needed = subsetCharacters(repoRoot) as string;
-  const [font] = fonts;
+  const [family] = families;
   const dropped = "ë";
   assert.ok(needed.includes(dropped), `the app no longer renders ${dropped}; plant another character`);
   const dir = mkdtempSync(path.join(tmpdir(), "font-subset-"));
   try {
-    const ttf = sourceOf(font);
-    const planted = path.join(dir, `${font.family}.woff2`);
-    writeFileSync(planted, await subsetFont(ttf, needed.replace(dropped, ""), { targetFormat: "woff2" }));
-    assert.deepEqual(await tofu(ttf, readFileSync(planted), needed), [dropped]);
+    const planted = path.join(dir, `${family}.woff2`);
+    writeFileSync(planted, await subsetFont(fontSource, needed.replace(dropped, ""), { targetFormat: "woff2" }));
+    assert.deepEqual(await tofu(fontSource, readFileSync(planted), needed), [dropped]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -161,10 +145,10 @@ test("every weight the app loads is shipped and declared", () => {
   // Three things have to name the same faces: the styles that draw with
   // them, the files, and the @font-face block. A weight missing from any of
   // them renders in the fallback face with no error anywhere.
-  const families = (WEB_FONTS as { family: string }[]).map((f) => f.family);
   assert.deepEqual(manifest.files, families.map((f) => `${f}.woff2`));
 
   const shell = readFileSync(path.join(repoRoot, "public", "index.html"), "utf8");
+  assert.deepEqual([...shell.matchAll(/font-family: "([^"]+)";\s*src:/g)].map((m) => m[1]), families);
   for (const family of families) {
     const at = path.join(fontsDir, `${family}.woff2`);
     assert.ok(existsSync(at), `${family}.woff2 is declared and not here`);
@@ -182,26 +166,22 @@ test("every weight the app loads is shipped and declared", () => {
 });
 
 test("subsetting is what makes the web build small, not a rounding error", () => {
-  // The number PERF-02 is about: the TTFs run to about 2 MB. A build that
-  // stopped subsetting would pass both tests above and ship all of it.
   const total = manifest.files.reduce((sum, f) => sum + statSync(path.join(fontsDir, f)).size, 0);
   const BUDGET = 300_000;
   assert.ok(total < BUDGET, `${total} B of web fonts, over the ${BUDGET} B budget`);
 });
 
 /**
- * Characters the app writes that neither shipped face draws, so the platform's own symbol face does
+ * Characters the app writes that no shipped face draws, so the platform's own symbol face does
  * (docs/adr/0021-suits-in-text-fall-back-to-the-system-symbol-face.md). The card art never relies on it.
  */
-const SYSTEM_SYMBOLS = "─▸♠♣♦";
+const SYSTEM_SYMBOLS = "─▸♠♣♥♦";
 
 const EMOJI = /[\u{1F000}-\u{1FFFF}️]/u;
 
 /** Each character the app can write that no shipped face draws and is neither emoji nor a recorded system symbol. */
 async function undrawnSymbols(needed: string, recorded: string): Promise<string[]> {
-  const drawn = new Set<number>();
-  for (const font of fonts)
-    for (const cp of await cmapCodepoints(readFileSync(require.resolve(`${font.pkg}/${font.weight}/${font.family}.ttf`)))) drawn.add(cp);
+  const drawn = await cmapCodepoints(fontSource);
   return [...needed].filter((ch) => !drawn.has(ch.codePointAt(0)!) && !EMOJI.test(ch) && !recorded.includes(ch));
 }
 

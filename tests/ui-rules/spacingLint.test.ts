@@ -225,17 +225,17 @@ describe("a face or a tracking comes from Font and Tracking", () => {
   const typeFlagged = (code: string) => violations(code, selectors.TYPE_LITERAL) > 0;
 
   for (const code of [
-    `const s = { fontFamily: "Rajdhani_700Bold" };`,
-    `const s = { fontFamily: 'Inter_400Regular' };`,
+    `const s = { fontFamily: "SpecialGothic_Name" };`,
+    `const s = { fontFamily: 'SpecialGothic_Text' };`,
     `const s = { letterSpacing: 0.5 };`,
     `const s = { letterSpacing: 1 };`,
     `const s = { letterSpacing: -0.2 };`,
-    `const s = { "fontFamily": "Inter_400Regular" };`,
+    `const s = { "fontFamily": "SpecialGothic_Text" };`,
     `const s = { "letterSpacing": 1 };`,
-    "const s = { fontFamily: `Rajdhani_700Bold` };",
+    "const s = { fontFamily: `SpecialGothic_Name` };",
     `const s = { letterSpacing: big ? 1 : Tracking.title };`,
     `const s = { letterSpacing: big ? Tracking.title : -0.2 };`,
-    `const s = { fontFamily: bold ? "Rajdhani_700Bold" : Font.text };`,
+    `const s = { fontFamily: bold ? "SpecialGothic_Name" : Font.text };`,
   ]) {
     test(`flags ${code}`, () => assert.ok(typeFlagged(code)));
   }
@@ -244,7 +244,7 @@ describe("a face or a tracking comes from Font and Tracking", () => {
     `const s = { fontFamily: Font.title };`,
     `const s = { letterSpacing: Tracking.title };`,
     `const s = { letterSpacing: FontSize.sm * Tracking.caps * u };`,
-    `const Font = { inter: "Inter_400Regular" };`,
+    `const Font = { inter: "SpecialGothic_Text" };`,
     `const s = { letterSpacing: big ? Tracking.codeLarge : Tracking.code };`,
     `const s = { letterSpacing: -Tracking.rank };`,
   ]) {

@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fontverter from "fontverter";
 import * as hb from "harfbuzzjs";
-import { subsetCharacters, WEB_FONTS } from "./fontSubsetChars.mjs";
+import { APP_FACES, subsetCharacters } from "./fontSubsetChars.mjs";
 import { isInvokedDirectly } from "./lib/entry.mjs";
 import { SUPPORTED_LOCALES, catalogs, templateParts } from "../shared/i18n.ts";
 import { NOTICES, NOTICE_FACES, noticeBox, noticeRun } from "../components/table/noticeModel.ts";
@@ -130,7 +130,7 @@ export async function textMetrics({
   const loaded = {};
   const faces = {};
   for (const [name, { fontFamily }] of Object.entries(NOTICE_FACES)) {
-    if (!WEB_FONTS.some((f) => f.family === fontFamily)) throw new Error(`${fontFamily} is not one of scripts/fontSubsetChars.mjs's WEB_FONTS`);
+    if (!APP_FACES.some((f) => f.family === fontFamily)) throw new Error(`${fontFamily} is not one of scripts/fontSubsetChars.mjs's APP_FACES`);
     const { face, font } = await loadFont(readFileSync(fontFile(fontFamily)));
     loaded[name] = font;
     const advances = Object.fromEntries(

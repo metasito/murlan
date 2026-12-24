@@ -7,12 +7,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { OUT, TABLE_TEXT, renderTextMetrics, textMetrics } from "../../scripts/build-text-metrics.mjs";
-import { WEB_FONTS } from "../../scripts/fontSubsetChars.mjs";
 import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 import { RECONNECT_CODES } from "../../components/table/connectionNote.ts";
 import { CHIP_KEYS } from "../../components/turnTimerUi.ts";
@@ -420,7 +418,7 @@ test("a glyph the served font lacks is listed by codepoint, not measured as noth
   }
   assert.ok(
     SUPPORTED_LOCALES.some((l) => runsOf(TEXT_METRICS, l).some(([, run]) => run.fallback.length > 0)),
-    "no run lists a fallback glyph, yet the combo names carry emoji Rajdhani has none of"
+    "no run lists a fallback glyph, yet the combo names carry emoji the family has none of"
   );
 });
 
@@ -437,13 +435,7 @@ test("a letter the served font lacks stops the generator rather than being given
 });
 
 test("the served subsets shape like the full fonts wherever they have the glyph", async () => {
-  const require = createRequire(import.meta.url);
-  const full = await textMetrics({
-    fontFile: (family) => {
-      const font = WEB_FONTS.find((f) => f.family === family)!;
-      return require.resolve(`${font.pkg}/${font.weight}/${family}.ttf`);
-    },
-  });
+  const full = await textMetrics({ fontFile: (family) => path.join(repoRoot, "assets", "fonts", `${family}.ttf`) });
   const metrics = await fresh();
   let compared = 0;
   for (const locale of SUPPORTED_LOCALES) {

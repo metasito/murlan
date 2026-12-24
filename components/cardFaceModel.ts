@@ -170,21 +170,21 @@ export const INDEX_SUIT_SIZE = 0.10;
 /** Index text box width, as a fraction of card width. Centred on INDEX_X. */
 export const INDEX_TEXT_W = INDEX_X * 2;
 
-// Rajdhani Bold advances roughly 0.55em per digit. "10" is the only two-glyph
-// rank, and at the single-glyph size it renders wider than the index box and
-// spills into the pip field. It gets its own, narrower ratio so it fits
-// instead. Both ratios are of card height, continuous rather than a fixed
+// "10" is the only two-glyph rank, and at the single-glyph size it renders wider
+// than the index box and spills into the pip field. It gets its own, narrower
+// ratio so it fits instead. Both ratios are of card height, continuous rather than a fixed
 // pair of sizes — there is no longer a discrete "small card" to pin them to.
 const RANK_FONT_RATIO = 15 / FACE_H;
 const RANK_FONT_WIDE_RATIO = 12 / FACE_H;
-// Clearance between the card edge and the rank glyph's own line box. Rajdhani
+// Clearance between the card edge and the rank glyph's own line box. The face
 // draws ink beyond that line box (ascender/descender overshoot), and that
 // overshoot grows with font size — so at a fixed pixel inset, a large enough
 // card scales the glyph past a clearance sized for the base card, and the tip
 // clips against the card's own `overflow: hidden` (tests/e2e/a11yOverlays.spec.ts
 // "no rank glyph clips"). A fraction of card height keeps the two in step.
 const RANK_INSET_RATIO = 4.5 / FACE_H;
-const GLYPH_ADVANCE_EM = 0.55;
+/** Per glyph in `Font.title`: Q is the widest single rank, and "10" sets a narrow 1. */
+const GLYPH_ADVANCE_EM = { single: 0.69, wide: 0.5 };
 export const LETTER_SPACING = Tracking.rank;
 
 export function isWideRank(rank: string): boolean {
@@ -203,7 +203,7 @@ export function rankInset(h: number): number {
 export function rankTextWidth(rank: string, h: number): number {
   const size = rankFontSize(rank, h);
   const glyphs = rank.length;
-  return glyphs * GLYPH_ADVANCE_EM * size + (glyphs - 1) * LETTER_SPACING;
+  return glyphs * GLYPH_ADVANCE_EM[isWideRank(rank) ? "wide" : "single"] * size + (glyphs - 1) * LETTER_SPACING;
 }
 
 export interface Box {

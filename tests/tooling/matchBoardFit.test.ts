@@ -18,8 +18,8 @@ import { pillRace } from "../../lib/game/scorePill.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const fonts = {
-  semi: await loadFont(readFileSync(path.join(repoRoot, "public", "fonts", "Rajdhani_600SemiBold.woff2"))),
-  bold: await loadFont(readFileSync(path.join(repoRoot, "public", "fonts", "Rajdhani_700Bold.woff2"))),
+  semi: await loadFont(readFileSync(path.join(repoRoot, "public", "fonts", "SpecialGothic_Small.woff2"))),
+  bold: await loadFont(readFileSync(path.join(repoRoot, "public", "fonts", "SpecialGothic_Name.woff2"))),
 };
 type Face = keyof typeof fonts;
 const TARGETS = [11, 16, 21, 26, 31, 41, 51];

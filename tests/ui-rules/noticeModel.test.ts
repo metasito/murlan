@@ -30,7 +30,7 @@ test("every selector's box is the mockup's", () => {
     ".chip": { height: 23.7, padX: 12, gap: 6, font: 10, tracking: 1.55, bold: false },
     "#turn": { height: 23.7, padX: 13, gap: 7, font: 10, strongFont: 12, tracking: 1.55, bold: false },
     ".floatchip": { height: 23.7, padX: 12, gap: 6, font: 10, tracking: 1.55, bold: false },
-    ".passo": { height: 17, padX: 7, gap: 0, font: 8, tracking: 1.28, radius: 8, bold: true },
+    ".passo": { height: 17, padX: 7, gap: 0, font: 8, tracking: 0.4, radius: 8, bold: true },
     ".cchip": { height: 15, padX: 9, gap: 0, font: 9, tracking: 1.5, bold: true },
     "#score": { padX: 10, gap: 6, font: 9.5, tracking: 2, radius: 12, bold: true },
   } as const;
