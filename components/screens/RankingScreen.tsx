@@ -123,7 +123,7 @@ export function RankingScreen() {
   const friendsAlone = boardQuery.isSuccess && scope === "friends" && board.length <= 1;
   // What there is to do about it comes before the player's own rating.
   const alone = nobody || friendsAlone;
-  const { w, slab } = usePage();
+  const { w, slab } = usePage("read");
   const large = useLargeRow();
   // Where three names have no room beside each other the first is on the podium, and the others in their rows.
   const stands = Math.min(PODIUM_W, (w - (PODIUM - 1) * PODIUM_GAP) / PODIUM);
@@ -153,6 +153,7 @@ export function RankingScreen() {
           onChange={setScope}
         />
       }
+      asideRead
       aside={() => (
         <View style={styles.aside}>
           <View testID={`ladder-rows-${scope}`}>

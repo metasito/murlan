@@ -30,6 +30,10 @@ interface MenuFrameProps {
   header?: React.ReactNode;
   /** The one large thing a screen is known by, given the room there is: beside the slab lying down, over it upright. It never scrolls, and without it the slab has its room. */
   aside?: (page: Page) => React.ReactNode;
+  /** The thing is itself read, and not only what the screen is known by: it has more of the page. */
+  asideRead?: boolean;
+  /** What is under the title row stands in the room itself, keys and tracks on no slab, and has all of it. */
+  open?: boolean;
   /** What stands at the head of the slab while the rest of it scrolls. */
   head?: React.ReactNode;
   scrollable?: boolean;
@@ -48,25 +52,28 @@ interface MenuFrameProps {
 interface MenuLayoutProps extends MenuFrameProps {
   /** Whose room this screen stands in; without one, that of the screen it was opened from. */
   room?: HomeMode;
+  /** What the screen stands on instead of the room's own floor, from edge to edge. */
+  ground?: React.ReactNode;
 }
 
 /** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
-export function MenuFrame({ children, header, aside: thing, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, scrollRef, scrollTestID }: MenuFrameProps) {
+export function MenuFrame({ children, header, aside: thing, asideRead = false, open = false, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, scrollRef, scrollTestID }: MenuFrameProps) {
   const insets = useSafeAreaInsets();
   const { hasMore, scroller } = useMoreBelow(MORE_BELOW_H);
-  const page = usePage();
+  const page = usePage(asideRead ? "read" : "thing");
   const { lying } = page;
   const aside = thing?.(page);
   const roomy = lying && page.h >= ROOMY;
   // Text past what a slab beside or under its thing can hold: the whole page scrolls, as tall as it is.
-  const tall = useTextRoom() > 1 && !!header && scrollable;
+  const onSlab = !!header && scrollable && !open;
+  const tall = useTextRoom() > 1 && onSlab;
   const beside = lying && !!aside;
   const offline = useDeviceOffline();
 
   const paddingTop    = Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD);
   const paddingBottom = Math.max(insets.bottom, header && lying ? WIDE_FOOT : CONTENT_H_PAD);
 
-  const inner = [centered && styles.centered, header && scrollable ? styles.onSlab : styles.bounded, style];
+  const inner = [centered && styles.centered, onSlab ? styles.onSlab : styles.bounded, style];
   const scrolls = (style: ViewStyle, content: ViewStyle | undefined, of: React.ReactNode) => (
     <ScrollView
       ref={scrollRef}
@@ -82,12 +89,12 @@ export function MenuFrame({ children, header, aside: thing, head, scrollable = t
     </ScrollView>
   );
   const content = <View testID="menu-content" style={inner}>{children}</View>;
-  const scrolling = scrollable && !tall ? scrolls(header ? styles.within : styles.fill, header ? undefined : styles.scroll, content) : content;
+  const scrolling = scrollable && !tall ? scrolls(onSlab ? styles.within : styles.fill, onSlab ? undefined : styles.scroll, content) : content;
   // A list taller than its slab otherwise ends flush at the edge and reads as
   // finished (#587). The platforms' own indicators do not answer it: they
   // appear once you already scroll, which is the thing being decided against.
-  const goesOn = hasMore && (
-    header && !tall ? (
+  const goesOn = scrollable && hasMore && (
+    onSlab && !tall ? (
       <LinearGradient testID="menu-more-below" pointerEvents="none" colors={[withAlpha(Enamel.ground, 0), Enamel.ground]} locations={MORE_BELOW_STOPS} style={[styles.moreBelow, styles.moreWithin]} {...a11yHidden()} />
     ) : (
       <BackdropFade testID="menu-more-below" style={styles.moreBelow} />
@@ -120,7 +127,7 @@ export function MenuFrame({ children, header, aside: thing, head, scrollable = t
       <View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingTop, paddingBottom, paddingLeft: page.left, paddingRight: page.right }]}>
         {header ? <Comes beat="head">{header}</Comes> : null}
         {offline && !lying && <View style={styles.underPill} />}
-        {header && scrollable ? (
+        {onSlab ? (
           <>
             {tall ? scrolls(styles.fill, undefined, parts) : parts}
             {tall && goesOn}
@@ -136,10 +143,10 @@ export function MenuFrame({ children, header, aside: thing, head, scrollable = t
   );
 }
 
-export function MenuLayout({ room, ...frame }: MenuLayoutProps) {
+export function MenuLayout({ room, ground, ...frame }: MenuLayoutProps) {
   return (
     <View style={[styles.root, clipOverflow]} role="main">
-      <PageRoom mode={room}>
+      <PageRoom mode={room} ground={ground}>
         <MenuFrame {...frame} />
       </PageRoom>
     </View>

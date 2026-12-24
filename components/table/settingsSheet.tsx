@@ -85,7 +85,7 @@ export function GameSettingsSheet({
   const rows = (
     <SettingsColumns least={COLUMN_W * scale} gap={Spacing.lg * scale}>
       <>
-        <SwitchRow icon="return-down-back-outline" label={t("gameSettingsSheet.playOnLeft")} hint={t("gameSettingsSheet.playOnLeftHint")} a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")} on={playOnLeft} onChange={setPlayOnLeft} scale={scale} />
+        <SwitchRow icon="hand-left-outline" label={t("gameSettingsSheet.playOnLeft")} hint={t("gameSettingsSheet.playOnLeftHint")} a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")} on={playOnLeft} onChange={setPlayOnLeft} scale={scale} />
         <SoundRows scale={scale} />
       </>
       <>

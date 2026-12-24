@@ -183,6 +183,8 @@ export const it: Record<keyof typeof en, string> = {
 
   // ------------------------------------------------------------ settings.*
   "settings.title": "Impostazioni",
+  "settings.viewGame": "Gioco",
+  "settings.viewHelp": "Aiuto e account",
   "settings.closeA11yLabel": "Chiudi impostazioni",
   "settings.sounds": "Suoni",
   "settings.haptics": "Vibrazione",
@@ -238,6 +240,7 @@ export const it: Record<keyof typeof en, string> = {
   "settings.deletedTitle": "Account eliminato",
   "settings.deletedBody": "Il tuo account e i suoi dati non ci sono più.",
   "settings.exportData": "Scarica i miei dati",
+  "settings.exportDataShort": "I miei dati",
   "settings.exportDataA11yHint": "Salva una copia di tutto ciò che Murlan Royale conserva sul tuo account",
   "settings.exporting": "Preparazione dei dati…",
   "settings.exportFailedTitle": "Download non riuscito",
@@ -247,6 +250,8 @@ export const it: Record<keyof typeof en, string> = {
   // ---------------------------------------------------------------- legal.*
   "legal.privacyPolicy": "Informativa sulla privacy",
   "legal.terms": "Termini d'uso",
+  "legal.privacyShort": "Privacy",
+  "legal.termsShort": "Termini",
   "legal.backToApp": "Torna a Murlan Royale",
   "legal.opensInBrowserA11yHint": "Si apre nel browser",
   "legal.openFailedTitle": "Impossibile aprire la pagina",
@@ -584,7 +589,7 @@ export const it: Record<keyof typeof en, string> = {
   "cosmetics.back.rubino": "Rubino",
   "cosmetics.back.zaffiro": "Zaffiro",
   "cosmetics.back.inchiostro": "Inchiostro",
-  "cosmetics.felt.byMode": "Come la modalità",
+  "cosmetics.felt.byMode": "Automatico",
   "cosmetics.felt.verde": "Verde",
   "cosmetics.felt.blu": "Blu reale",
   "cosmetics.felt.bordeaux": "Bordeaux",

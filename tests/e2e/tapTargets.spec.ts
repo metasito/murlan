@@ -195,6 +195,9 @@ for (const size of SIZES) {
     await expect(page.getByRole("button", { name: "Chiudi impostazioni" })).toBeVisible();
     await settled(page, 1500);
     await sweepSizes(page, "settings", [], [copy["settings.closeA11yLabel"]]);
+    await page.getByRole("tab", { name: copy["settings.viewHelp"] }).click();
+    await settled(page, 1500);
+    await sweepSizes(page, "settings, help and account", [], [copy["settings.closeA11yLabel"]]);
     await page.getByRole("button", { name: "Chiudi impostazioni" }).click();
     await settled(page, 1500);
 
@@ -432,6 +435,7 @@ test("settings scrolls to its last control at a short viewport", async ({ page, 
   await openApp(page, baseURL!);
   await page.getByRole("button", { name: "Impostazioni" }).click();
 
+  await page.getByRole("tab", { name: copy["settings.viewHelp"] }).click();
   const last = page.getByRole("button", { name: "Termini d'uso" });
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
