@@ -176,7 +176,7 @@ export interface Landed {
 }
 
 /** How long each kind lives, in seconds, from and to. */
-const LIFE = { puff: [0.3, 0.5], mote: [0.35, 0.8], run: [0.35, 0.7], speck: [0.3, 0.6], thrown: [1.1, 1.8], falling: [1.5, 2.1] } as const;
+const LIFE = { puff: [0.3, 0.5], mote: [0.35, 0.8], run: [0.35, 0.7], thrown: [1.1, 1.8], falling: [1.5, 2.1] } as const;
 const PUFF_ALPHA = 0.34;
 const MOTE_ALPHA = 0.8;
 
@@ -264,16 +264,6 @@ export function landingSpawns(l: Landed, dust: string, k: number, rng: Rng): Par
   "worklet";
   const own = isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.tier === "straight" || l.tier === "royal_straight" ? runSpawns(l, k, rng) : [];
   return [...own, ...dustSpawns(l, dust, k, rng)];
-}
-
-/** Specks off the cloth where a dealt card lands, `delay` seconds from now. */
-export function dealSpecks(at: { x: number; y: number }, delay: number, dust: string, k: number, rng: Rng): ParticleSpawn[] {
-  const R = (a: number, b: number) => a + rng() * (b - a);
-  return Array.from({ length: 3 }, (_, i) => {
-    const a = R(-0.5, 0.5) + (i % 2 ? Math.PI : 0);
-    const v = R(25, 70) * k;
-    return { x: at.x + R(-8, 8) * k, y: at.y + R(-6, 6) * k, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.92, delay, life: R(...LIFE.speck), size: R(0.6, 1.2) * k, col: dust, alpha: MOTE_ALPHA };
-  });
 }
 
 /** A won match: suit pieces thrown out from `at` as the frame lands there, and more of them coming down over a room `w` wide. */

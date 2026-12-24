@@ -4,13 +4,10 @@ import { appAt, appResumed, type PlatePaint, type Rect, type Stage } from "./hel
 import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { tap } from "./helpers/press";
 import { captureGameState, captureStateById, seatedSituation, type CaptureState } from "../../lib/captureStates";
-import { CARD_H, HAND_SCALE, tableScale } from "../../components/cardFaceModel";
-import { handVisibleH } from "../../components/seatLayout";
 import type { Card } from "../../lib/game/gameEngine";
 import { HAND_CARD_BOXES, HAND_SELECTED } from "./helpers/selectors.ts";
 
 const ONE_PT = 1;
-const HALF_PT = 0.5;
 const TURN = '[data-testid="notice-turn"]';
 const STAGES = [
   { name: "iPhone 16 Pro", width: 874, height: 402 },
@@ -194,7 +191,7 @@ test("who starts: its words stand on the cloth, whole, clear of the hand and of 
 });
 
 const REJECT = '[data-testid="notice-rejectFloat"]';
-const WAITING = '[data-testid="notice-waitingOthers"]';
+const WAITING = '[data-testid="finish-stand"]';
 
 test("reject: a refused GIOCA floats its reason above GIOCA, on its right edge, and it goes", async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
@@ -225,7 +222,7 @@ test("reject: a refused GIOCA floats its reason above GIOCA, on its right edge, 
   expect.soft(gioca.y - (got.y + got.h), "the gap over GIOCA").toBeGreaterThan(0);
 });
 
-test("waiting: a seat gone out waits on a pill over the hand's row, centred on it", async ({ browser, baseURL }) => {
+test("waiting: a seat gone out stands over the hand's row, centred on it", async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
   const save = offlineSave({
     seats: 4,
@@ -235,14 +232,15 @@ test("waiting: a seat gone out waits on a pill over the hand's row, centred on i
   });
   save.gameState.players[0].finishPosition = 1;
   const app = await appResumed(browser, baseURL!, save);
-  await expect.poll(async () => (await app.plate(WAITING))?.opacity, { message: "the line shown", timeout: 30_000 }).toBe(1);
+  await expect.poll(() => app.page.getByTestId("finish-stand").evaluate((el) => Number(getComputedStyle(el).opacity)), { message: "the line shown", timeout: 30_000 }).toBe(1);
   const [got] = await app.boxes(WAITING);
   const [zone] = await app.boxes('[data-testid="hand-zone"]');
+  const [pile] = await app.boxes('[data-testid="pile-area"]');
   await app.close();
 
-  const row = zone.y + zone.h - handVisibleH(CARD_H(tableScale(DESIGN) * HAND_SCALE)) / 2;
-  expect.soft(Math.abs(got.x + got.w / 2 - (zone.x + zone.w / 2)), "the pill's centre off the row's").toBeLessThanOrEqual(ONE_PT);
-  expect.soft(Math.abs(got.y + got.h / 2 - row), "the pill's middle off the row's").toBeLessThanOrEqual(HALF_PT);
+  expect.soft(Math.abs(got.x + got.w / 2 - (zone.x + zone.w / 2)), "its centre off the row's").toBeLessThanOrEqual(ONE_PT);
+  expect.soft(got.y + got.h, "its foot over the window's edge").toBeLessThanOrEqual(zone.y + zone.h);
+  expect.soft(got.y - (pile.y + pile.h), "the gap under the pile").toBeGreaterThan(0);
 });
 
 const LAST_BADGE = '[data-testid="top-seat"] [data-testid="seat-card-count"]';

@@ -142,11 +142,13 @@ export function ClothDark({ dark }: { dark: SharedValue<number> }) {
   return <Animated.View testID="cloth-dark" style={[StyleSheet.absoluteFill, styles.dark, style]} />;
 }
 
+/** As bright as a deal's onset lights the suit. */
+const DEAL_BREATH: ImpactTier = "straight";
 /** The carved suit's light while letting go of the held cards would play them. */
 const READY_LIGHT = 0.6;
 
-/** Light on the cloth as a play lands or stands ready to: out of the carved suit, a breath for most and for a bomb one that swells to the cloth's edge; none of it leaves the cloth. */
-export function ClothLight({ rim, landing, armed }: { rim: Rect; landing: SharedValue<LandingSignal>; armed: SharedValue<boolean> }) {
+/** Light on the cloth as a play lands or stands ready to: out of the carved suit, a breath for most and for a deal, and for a bomb one that swells to the cloth's edge; none of it leaves the cloth. */
+export function ClothLight({ rim, landing, armed, deal }: { rim: Rect; landing: SharedValue<LandingSignal>; armed: SharedValue<boolean>; /** The deal's clock, and when on it the first card leaves. */ deal: { clock: SharedValue<number>; startMs: number } }) {
   const reduceMotion = usePrefersReducedMotion();
   const answer = motionMs("tap", reduceMotion);
   const light = LIGHT[useCloth()];
@@ -159,9 +161,11 @@ export function ClothLight({ rim, landing, armed }: { rim: Rect; landing: Shared
     webDeps([armed, ready, answer])
   );
   const { elapsed, tier } = useLandingClock(landing, SUIT_LIGHT_FOR);
+  const { clock: dealt, startMs } = deal;
   const style = useAnimatedStyle(() => {
     const { opacity, scale } = landingLight(elapsed.value, tier.value);
-    return { opacity: Math.max(opacity, ready.value), transform: [{ scale }] };
+    const breath = dealt.value > startMs ? landingLight(dealt.value - startMs, DEAL_BREATH).opacity : 0;
+    return { opacity: Math.max(opacity, breath, ready.value), transform: [{ scale }] };
   });
   const unit = rim.w / ART.rimW;
   const cloth = clothOf(rim);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ARRIVAL_FOR, bringToTable, hung, roomPose, seatPose, tablePose, takeArrival, type TableArrival } from "../../components/table/arrivalModel.ts";
+import { ARRIVAL_FOR, bringToTable, hung, lookedDown, roomPose, seatPose, tablePose, takeArrival, type TableArrival } from "../../components/table/arrivalModel.ts";
 import { DEAL_FLIGHT_MS, DEAL_GATE_OFFSET_MS, dealLeaveMs } from "../../lib/timeline/dealTimeline.ts";
 
 const TALL = 400;
@@ -21,14 +21,14 @@ test("a table takes the room it came out of once, and only a room that has just 
 });
 
 test("the room starts as it was left and ends out of sight, with the table lying at rest under the camera", () => {
-  assert.equal(Math.abs(roomPose(0, TALL).y), 0);
-  assert.equal(roomPose(0, TALL).scale, 1);
-  assert.ok(roomPose(ARRIVAL_FOR, TALL).y <= -TALL);
-  assert.deepEqual(tablePose(ARRIVAL_FOR, TALL), { y: 0, scale: 1, lean: 0 });
+  assert.equal(Math.abs(roomPose(lookedDown(0), TALL).y), 0);
+  assert.equal(roomPose(lookedDown(0), TALL).scale, 1);
+  assert.ok(roomPose(lookedDown(ARRIVAL_FOR), TALL).y <= -TALL);
+  assert.deepEqual(tablePose(lookedDown(ARRIVAL_FOR), TALL), { y: 0, scale: 1, lean: 0 });
 });
 
 test("the table's upper edge never parts from the room's lower one", () => {
-  for (const at of frames) assert.ok(tablePose(at, TALL).y <= TALL + roomPose(at, TALL).y + 0.2 * TALL, `${at} ms`);
+  for (const at of frames) assert.ok(tablePose(lookedDown(at), TALL).y <= TALL + roomPose(lookedDown(at), TALL).y + 0.2 * TALL, `${at} ms`);
 });
 
 test("everyone starts in their portrait, turns over once half way, and sits at their own place before the first card lands", () => {

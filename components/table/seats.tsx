@@ -11,6 +11,7 @@ import { passedSeats } from "@/components/passes";
 import { handCountOf } from "@/shared/protocol";
 import Animated, {
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
   withDelay,
@@ -415,11 +416,14 @@ function SeatCount({ cards, last, place, scale }: { cards: number; last: boolean
   const u = keyScale(scale);
   const box = seatCountBox(last);
   const text = { fontSize: tableFontSize(last ? LAST_FS : COUNT_FS, u) };
+  const { swell, glow } = useLastSwell(last);
+  const corner = { borderRadius: COUNT_RADIUS * u };
   return (
-    <View
+    <Animated.View
       testID="seat-card-count"
-      style={[seatStyles.count, last && seatStyles.countLast, last && { borderWidth: LAST_EDGE * u }, { minWidth: box.w * u, height: box.h * u, borderRadius: COUNT_RADIUS * u, marginLeft: SEAT_COUNT.gap * u }]}
+      style={[swell, seatStyles.count, last && seatStyles.countLast, last && { borderWidth: LAST_EDGE * u }, { minWidth: box.w * u, height: box.h * u, marginLeft: SEAT_COUNT.gap * u }, corner]}
     >
+      {last && <Animated.View testID="seat-last-glow" pointerEvents="none" style={[StyleSheet.absoluteFill, corner, { boxShadow: `0px 0px ${LAST_SWELL.glow * u}px ${LAST_SWELL.spread * u}px ${LastCard.glow}` }, glow]} />}
       {place !== undefined ? (
         <View {...a11yGroup(t("seat.finishedA11yLabel", { position: positionLabel(place, t) }))}>
           <TableText testID="seat-finish-place" {...a11yHidden()} style={[seatStyles.countText, text]}>
@@ -429,8 +433,26 @@ function SeatCount({ cards, last, place, scale }: { cards: number; last: boolean
       ) : (
         <TableText style={[seatStyles.countText, last && seatStyles.countTextLast, text]}>{cards}</TableText>
       )}
-    </View>
+    </Animated.View>
   );
+}
+
+/** The badge swells once as its seat comes down to one card, never for a seat first drawn holding one. */
+function useLastSwell(last: boolean) {
+  const reduceMotion = usePrefersReducedMotion();
+  const at = useOwnedValue(1);
+  const was = useRef(last);
+  useEffect(() => {
+    const fell = last && !was.current;
+    was.current = last;
+    if (!fell || reduceMotion) return;
+    at.set(0);
+    at.set(withDelay(Motion.duration.shift, withTiming(1, { duration: LAST_SWELL.lasts, easing: Easing.linear, reduceMotion: ReduceMotion.Never }), ReduceMotion.Never));
+  }, [last, reduceMotion, at]);
+  const height = useDerivedValue(() => Math.sin(Math.PI * at.value ** LAST_SWELL.early));
+  const swell = useAnimatedStyle(() => ({ transform: [{ scale: 1 + LAST_SWELL.by * height.value }] }));
+  const glow = useAnimatedStyle(() => ({ opacity: height.value }));
+  return { swell, glow };
 }
 
 export const OpponentSeat = memo(function OpponentSeat({
@@ -570,6 +592,8 @@ const SEAT_OUT = { filter: "grayscale(0.75) brightness(0.62)" } as const;
 const COUNT_FS = 14;
 const LAST_FS = 16;
 const LAST_EDGE = 1.5;
+/** Up fast and down slowly: `early` bends the half wave towards its start. */
+const LAST_SWELL = { lasts: 620, early: 0.55, by: 0.38, glow: 14, spread: 3 };
 const COUNT_RADIUS = 5;
 
 const seatStyles = StyleSheet.create({

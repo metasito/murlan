@@ -409,16 +409,18 @@ describe("the table's refusals and lines", () => {
     await r.unmount();
   });
 
-  it('a seat gone out waits for the others on a gold pill, in its own words', async () => {
+  it('a seat gone out stands with its medal and its place where its hand was, and waits for the others', async () => {
     const r = await render(at(withAna({ hand: [], finishPosition: 1 })));
-    expect(edge('notice-waitingOthers')).toBe(NoticePalette.pill.gold.edge);
-    expect(within(screen.getByTestId('notice-waitingOthers', hidden)).getByText(t('gameTable.waitingOthers'), hidden)).toBeTruthy();
+    const stand = within(screen.getByTestId('finish-stand', hidden));
+    expect(stand.getByText(`${t('scorePill.place', { position: t('result.position1') })}!`, hidden)).toBeTruthy();
+    expect(stand.getByText(t('gameTable.waitingOthers'), hidden)).toBeTruthy();
+    expect(stand.getByTestId('seat-finish-trophy', hidden)).toBeTruthy();
     await r.unmount();
   });
 
   it('a seat the round placed last keeps its hand and is not told it finished', async () => {
     const r = await render(at(withAna({ finishPosition: 4 })));
-    expect(screen.queryByTestId('notice-waitingOthers', hidden)).toBeNull();
+    expect(screen.queryByTestId('finish-stand', hidden)).toBeNull();
     expect(screen.queryByText(t('gameTable.waitingOthers'), hidden)).toBeNull();
     expect(screen.getAllByTestId(/^hand-card-/, hidden).length).toBe(STATE.players[0].hand.length);
     await r.unmount();

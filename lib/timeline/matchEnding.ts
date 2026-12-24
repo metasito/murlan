@@ -1,15 +1,16 @@
-// A match's ending on the table: its room closes over the cloth, the winner's frame drops in, and
+// A match's ending on the table: the camera looks up from it into its room, the winner's frame drops in, and
 // the standings and the keys are dealt beside it, on the round ending's clock.
 //
 // Free of runtime `@/` imports, so `node --test` can load it — docs/agents/checks.md,
 // "Node's TypeScript loader".
 import { MatchEnding as P } from "../tokens.ts";
+import { eased } from "../../components/parts/camera.ts";
 import { clamp01, easeOut, type CountSteps } from "./roundEnding.ts";
 
 export const MATCH_STEPS: CountSteps = P;
 
 export interface MatchOnsets {
-  /** The room starts to close over the table. */
+  /** The camera starts to look up. */
   room: number;
   /** The winner's frame has landed. */
   landed: number;
@@ -33,10 +34,10 @@ const settling = (k: number): number => {
   return k <= 0 ? 0 : 1 + (P.over + 1) * Math.pow(k - 1, 3) + P.over * Math.pow(k - 1, 2);
 };
 
-/** How much of the room stands in front of the table, 0 to 1. */
+/** How far the camera has looked up from the table (0) into the room (1). */
 export function matchRoom(e: number): number {
   "worklet";
-  return clamp01((e - P.room) / P.roomFor);
+  return eased(clamp01((e - P.room) / P.roomFor), "inOutSoft");
 }
 
 /** The winner's frame from above the window (0) to its place (1), a little past it on the way. */

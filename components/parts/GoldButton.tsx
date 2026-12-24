@@ -11,7 +11,7 @@ const SIDE = 5;
 const LIP = 1.5;
 const LEADING = 1.2;
 
-export type KeyTone = "gold" | "red" | "goldOff" | "redOff" | "off";
+export type KeyTone = "gold" | "red" | "redOff" | "off";
 
 /**
  * The gold key itself, for whatever answers its own press: `sunk` is `useSink`'s style, or none for a

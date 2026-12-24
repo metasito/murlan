@@ -93,7 +93,7 @@ test("the board's actions read as a pair inside it, below the rows, at every lan
   await expect(page).toHaveURL(/\/game/);
 });
 
-test("the winner line keeps its words apart, whole and on one line around the longest name", async ({ page, baseURL }) => {
+test("the winner's row keeps the longest name on one line, clear of its points", async ({ page, baseURL }) => {
   test.setTimeout(3 * 60_000);
   await page.setViewportSize({ width: 667, height: 375 });
   const longest = "Wm".repeat(USERNAME_MAX).slice(0, USERNAME_MAX);
@@ -105,26 +105,12 @@ test("the winner line keeps its words apart, whole and on one line around the lo
     await page.getByRole("button", { name: L["home.resumeGame"] }).click();
     await page.getByTestId("btn-home").waitFor();
     await atRest(page, BOARD);
-    const line = await page.getByTestId("match-winner-name").evaluate((el) => {
-      const box = el.closest('[data-testid="match-winner"]')!.getBoundingClientRect();
-      const runs = [...el.children].map((run) => {
-        const words = run.firstChild as Text;
-        const text = words.data;
-        const range = document.createRange();
-        range.setStart(words, text.length - text.trimStart().length);
-        range.setEnd(words, text.trimEnd().length);
-        const [ink, at] = [range.getBoundingClientRect(), run.getBoundingClientRect()];
-        return { height: at.height, mid: at.y + at.height / 2, left: Math.max(ink.left, at.left), right: Math.min(ink.right, at.right) };
-      });
-      return { runs, box: { left: box.left, right: box.right } };
+    const row = await page.getByTestId("match-winner-name").evaluate((el) => {
+      const [name, sum] = [el.getBoundingClientRect(), document.querySelector('[data-testid="match-first-total"]')!.getBoundingClientRect()];
+      return { height: name.height, line: parseFloat(getComputedStyle(el).fontSize), right: name.right, sum: sum.left, words: el.textContent };
     });
-    expect(line.runs.length, `${locale}: the words and the name`).toBeGreaterThan(1);
-    line.runs.forEach((run, i) => {
-      expect(run.height, `${locale}: run ${i} stands on one line`).toBeCloseTo(Math.min(...line.runs.map((r) => r.height)), 0);
-      expect(Math.abs(run.mid - line.runs[0].mid), `${locale}: run ${i} is level`).toBeLessThan(1);
-      if (i > 0) expect(run.left - line.runs[i - 1].right, `${locale}: a space before run ${i}`).toBeGreaterThan(1.5);
-    });
-    expect(line.runs[0].left - line.box.left, `${locale}: clear of the box's left edge`).toBeGreaterThan(2);
-    expect(line.box.right - line.runs.at(-1)!.right, `${locale}: clear of the box's right edge`).toBeGreaterThan(2);
+    expect(row.words, locale).toBe(longest);
+    expect(row.height, `${locale}: the name stands on one line`).toBeLessThan(row.line * 1.6);
+    expect(row.sum, `${locale}: the name ends before its points`).toBeGreaterThanOrEqual(row.right);
   }
 });

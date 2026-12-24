@@ -1,12 +1,13 @@
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
 
 import { OpponentSeat } from './helpers/tableSeat';
-import { LastCard } from '@/lib/theme';
+import { LastCard, Motion } from '@/lib/theme';
 import type { Player } from '@/lib/game/gameEngine';
+import { getAnimatedStyle } from './harness/animatedStyle';
 import { setMotion } from './harness/env';
 
 const PLAYER: Player = { id: 'player_1', name: 'Besi', hand: [], type: 'human' };
@@ -42,6 +43,40 @@ describe('a seat down to its last card', () => {
     expect(screen.getByText('1')).toBeTruthy();
     const bubble = StyleSheet.flatten(screen.getByTestId('seat-card-count').props.style);
     expect(bubble.backgroundColor).not.toBe(LastCard.fill);
+    await r.unmount();
+  });
+});
+
+describe('the badge of a seat down to its last card', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    setMotion('off');
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const size = () => {
+    const { transform } = getAnimatedStyle(screen.getByTestId('seat-card-count')) as { transform: { scale: number }[] };
+    return transform[0].scale;
+  };
+  const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+  const seat = (cardCount: number) => <OpponentSeat place="top" player={PLAYER} isActive={false} cardCount={cardCount} />;
+
+  it('stands still on a seat first drawn there', async () => {
+    const r = await render(seat(1));
+    await wait(400);
+    expect(size()).toBe(1);
+    await r.unmount();
+  });
+
+  it('swells once as the seat comes down to it', async () => {
+    const r = await render(seat(2));
+    await r.rerender(seat(1));
+    await wait(Motion.duration.shift + 200);
+    expect(size()).toBeGreaterThan(1.2);
+    await wait(1000);
+    expect(size()).toBeCloseTo(1);
     await r.unmount();
   });
 });

@@ -238,6 +238,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
   const wordRoom = { y: pileY + pileHalfH, h: handFloor - handReach - pileY - pileHalfH };
   const wordH = Math.min(BOMB_WORD_H * u, wordRoom.h);
+  const menuKey = { x: frame.tableLeft - (knob - row) / 2, y: cornerY, w: knob, h: knob };
   return {
     scale,
     window: { width, height },
@@ -273,7 +274,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     bar,
     pileNote: note,
     corners: {
-      menu: { x: frame.tableLeft - (knob - row) / 2, y: cornerY, w: knob, h: knob },
+      menu: menuKey,
       reactions: reactions ? { x: width - frame.tableRight - row - (knob - row) / 2, y: cornerY, w: knob, h: knob } : null,
     },
     topBand,
@@ -301,7 +302,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     tableBox,
     pill,
     standings: { left: anchors.top.x + Math.max(seats.top.w, topW) / 2 + frame.pad, foot: pileY - pileHalfH - frame.pad },
-    matchBoard: matchBoardPlace({ x: frame.leftPad, y: frame.tableTop, w: width - frame.leftPad - frame.rightPad, h: height - frame.tableTop - frame.bottomPad }, u),
+    matchBoard: matchBoardPlace({ x: frame.leftPad, y: frame.tableTop, w: width - frame.leftPad - frame.rightPad, h: height - frame.tableTop - frame.bottomPad }, menuKey, u),
   };
 }
 

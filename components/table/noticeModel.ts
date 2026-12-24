@@ -29,7 +29,6 @@ const MOCKUP = {
   // The mockup draws no table note: the refusal's two-line plate at the toast's width, or one row as wide as the strip lets it.
   "#n-note": { ...REJECT, maxWidth: TOAST.maxWidth },
   "#n-note-row": { ...REJECT, maxWidth: 2 * TOAST.maxWidth, lines: 1 },
-  "#n-waiting": EXTRA_PILL,
   "#n-empty": EXTRA_PILL,
   "#n-vote": EXTRA_PILL,
 } as const;
@@ -74,7 +73,6 @@ export const NOTICES = {
   errorToast: { shape: "float", selector: "#n-toast", tones: ["bad"] },
   tableNote: { shape: "float", selector: "#n-note", tones: ["neutral", "bad"] },
   tableNoteRow: { shape: "float", selector: "#n-note-row", tones: ["neutral", "bad"] },
-  waitingOthers: { shape: "pill", selector: "#n-waiting", tones: ["gold"] },
   emptyHand: { shape: "pill", selector: "#n-empty", tones: ["gold"] },
   endMatchVote: { shape: "pill", selector: "#n-vote", tones: ["neutral", "lit"] },
   roundVote: { shape: "pill", selector: "#n-vote", tones: ["neutral", "lit"] },

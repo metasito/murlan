@@ -651,17 +651,6 @@ export const TEXT_METRICS = {
           ]
         }
       },
-      "waitingOthers": {
-        "text:gameTable.waitingOthers": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 15008,
-          "chars": 43,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "emptyHand": {
         "text:gameShared.emptyHand": {
           "face": "regular",
@@ -1071,17 +1060,6 @@ export const TEXT_METRICS = {
           ]
         }
       },
-      "waitingOthers": {
-        "text:gameTable.waitingOthers": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 13497,
-          "chars": 35,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "emptyHand": {
         "text:gameShared.emptyHand": {
           "face": "regular",
@@ -1489,17 +1467,6 @@ export const TEXT_METRICS = {
           "slots": [
             "name"
           ]
-        }
-      },
-      "waitingOthers": {
-        "text:gameTable.waitingOthers": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 15445,
-          "chars": 42,
-          "fallback": [],
-          "slots": []
         }
       },
       "emptyHand": {

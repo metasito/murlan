@@ -124,7 +124,11 @@ const pressable = (testID: string) => {
   const button = screen.queryByTestId(testID, HIDDEN);
   return button !== null && button.props.accessibilityState?.disabled !== true;
 };
-const closed = () => getAnimatedStyle(screen.getByTestId('match-room', HIDDEN)).opacity;
+/** How far down over the table the match's room has come, as a share of the window: 0 once it stands. */
+const roomAbove = () => {
+  const { transform } = getAnimatedStyle(screen.getByTestId('match-room', HIDDEN)) as { transform: { translateY?: number }[] };
+  return -transform[0].translateY! / METRICS.frame.height;
+};
 const tap = () => touch(screen.getByTestId('pile-area', HIDDEN));
 
 beforeEach(() => {
@@ -144,16 +148,16 @@ describe.each<[Screen, string]>([
   it('stays on the table and settles on the board with the winner and both actions', async () => {
     const view = await mount(where);
     await advance(closing - 100);
-    expect(closed()).toBe(0);
+    expect(roomAbove()).toBeGreaterThan(1);
     expect(pressable(againID)).toBe(false);
 
     await advance(settled);
     expect(router.replace).not.toHaveBeenCalled();
-    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
+    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent('Luan');
     expect(screen.getByTestId('match-title', HIDDEN)).toHaveTextContent('2nd place');
     const totals = screen.getAllByTestId('match-row', HIDDEN).map((row) => Number(within(row).getAllByText(/^\d+$/, HIDDEN).at(-1)!.props.children));
     expect(totals).toEqual(where === 'online' ? [22, 12, 6, 3] : [23, 12, 8, 3]);
-    expect(closed()).toBe(1);
+    expect(roomAbove()).toBeCloseTo(0);
     expect(screen.getByTestId('score-pill', HIDDEN).props.accessibilityState.disabled).toBe(true);
     expect(pressable('btn-home')).toBe(true);
     expect(pressable(againID)).toBe(true);
@@ -167,7 +171,7 @@ describe.each<[Screen, string]>([
     await tap();
     await advance(16);
     expect(pressable(againID)).toBe(true);
-    expect(closed()).toBe(1);
+    expect(roomAbove()).toBeCloseTo(0);
     await view.unmount();
   });
 
@@ -176,7 +180,7 @@ describe.each<[Screen, string]>([
     const view = await mount(where);
     await advance(16);
     expect(pressable(againID)).toBe(true);
-    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
+    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent('Luan');
     await view.unmount();
   });
 });
@@ -334,7 +338,7 @@ describe('the viewer rating under the winner', () => {
   const settle = async (where: Screen, round?: ReturnType<typeof lastRound>, served?: boolean) => {
     const view = await mount(where, { round, served });
     await advance(settled + 100);
-    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
+    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent('Luan');
     return view;
   };
   const spoken = () => screen.getByTestId('match-said', HIDDEN).props.accessibilityLabel as string;
