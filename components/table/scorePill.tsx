@@ -64,6 +64,7 @@ import {
   type PillWords,
 } from "./scorePillModel";
 import { boxStyle } from "@/components/boxStyle";
+import { Slab } from "@/components/parts/Slab";
 
 // ─── Score pill ───────────────────────────────────────────────────────────────
 //
@@ -357,7 +358,7 @@ function StandingRowView({
       testID="score-pill-row"
       style={[styles.row, { width: (openW - 2 * PILL_ROW.x) * u, height: PILL_ROW.h * u, paddingLeft: PX.padL * u, paddingRight: PX.padR * u, gap: PX.between * u }, placed]}
     >
-      {row.mine && <LinearGradient colors={[Enamel.ivory.lit, Enamel.ivory.foot]} style={[StyleSheet.absoluteFill, { borderRadius: PX.rowRadius * u }]} />}
+      {row.mine && <Slab of="ivory" flat k={u} corner={PX.rowRadius} style={StyleSheet.absoluteFill} />}
       <TableText style={[styles.place, ink, { width: PX.place * u, fontSize: tableFontSize(PX.small, u) }]}>{place}</TableText>
       {seated.map((who, i) => (
         <Figure key={i} name={who.name} look={who.look} size={face} style={{ marginTop: (face * FIGURE_OVER_MEDAL) / 2, marginLeft: i > 0 ? -(PX.tuck + PX.between) * u : 0 }}>

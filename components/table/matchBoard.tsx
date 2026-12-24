@@ -293,7 +293,7 @@ function StandingRow({ row, name, seated, at, unit: u, ending, team, won }: { /*
   const face = px.figure * u;
   return (
     <Animated.View testID="match-row" style={[styles.row, { height: px.row * u, paddingHorizontal: px.padX * u, gap: px.between * u }, dealt]}>
-      {row.mine && <LinearGradient colors={[Enamel.ivory.lit, Enamel.ivory.foot]} style={[StyleSheet.absoluteFill, { borderRadius: px.rowRadius * u }]} />}
+      {row.mine && <Slab of="ivory" flat k={u} corner={px.rowRadius} style={StyleSheet.absoluteFill} />}
       <TableText style={[styles.place, ink, { width: px.place * u }, text]}>{row.place}</TableText>
       <View style={[styles.faces, { gap: (px.between / 2) * u }]}>
         {seated.map((who, i) => (

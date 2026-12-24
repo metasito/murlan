@@ -6,13 +6,13 @@
 // an accessible node here — the control that owns it is already named.
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { Sunk } from "@/components/parts/Track";
+import { Slab } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, Motion } from "@/lib/theme";
+import { Enamel, EnamelEdge, Motion } from "@/lib/theme";
 import { clamp01 } from "@/lib/timeline/easing";
 
 /** The menu's size. The table's sheet scales this by its own layout factor. */
@@ -37,10 +37,7 @@ export function SwitchVisual({ on, scale = 1 }: { on: boolean; scale?: number })
       <Sunk corner={TRACK.corner * scale} />
       <Animated.View style={[StyleSheet.absoluteFill, styles.lit, { borderRadius: TRACK.corner * scale }, lit]} />
       <Animated.View style={[styles.key, { left: PAD * scale, top: PAD * scale }, slides]}>
-        <LinearGradient
-          colors={[Enamel.ivory.lit, Enamel.ivory.foot]}
-          style={{ width: KEY.w * scale, height: KEY.h * scale, borderRadius: KEY.corner * scale, boxShadow: `0px ${KEY.side * scale}px 0px ${Enamel.ivory.side}` }}
-        />
+        <Slab of="ivory" k={scale} corner={KEY.corner} style={{ width: KEY.w * scale, height: KEY.h * scale, boxShadow: EnamelEdge.ivory(scale, KEY.side) }} />
       </Animated.View>
     </View>
   );

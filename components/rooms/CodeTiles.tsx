@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { useFontScale } from "@/lib/device/orientation";
-import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import type { Box } from "@/components/homeCardField";
@@ -13,11 +12,12 @@ import { a11yHidden, useA11yHint } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Colors, Enamel, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Enamel, EnamelEdge, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import type { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 import { clamp01 } from "@/lib/timeline/easing";
 import { boxStyle } from "@/components/boxStyle";
+import { Slab } from "@/components/parts/Slab";
 
 export const LINKS = {
   white: () => require("../../assets/images/room/link_white.webp") as number,
@@ -48,12 +48,14 @@ function Letter({ text, w, h, k, still = false }: { text: string; w: number; h: 
   const size = (Math.min(w, h) * LETTER) / Math.max(1, useFontScale());
   return (
     <Animated.View style={falling}>
-      <LinearGradient
-        colors={[Enamel.ivory.lit, Enamel.ivory.foot]}
-        style={[styles.key, { width: w, height: h, borderRadius: KEY_CORNER * k, boxShadow: `0px ${SIDE * k}px 0px ${Enamel.ivory.side}, 0px ${6 * k}px ${8 * k}px rgba(0,0,0,0.5)` }]}
+      <Slab
+        of="ivory"
+        k={k}
+        corner={KEY_CORNER}
+        style={[styles.key, { width: w, height: h, boxShadow: `${EnamelEdge.ivory(k)}, 0px ${6 * k}px ${8 * k}px rgba(0,0,0,0.5)` }]}
       >
         <Text style={[styles.letter, { fontSize: size, lineHeight: size * LEADING }]}>{text}</Text>
-      </LinearGradient>
+      </Slab>
     </Animated.View>
   );
 }

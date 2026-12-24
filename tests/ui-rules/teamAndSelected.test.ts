@@ -58,5 +58,5 @@ test("info blue is a notice's alone, and no screen keeps its own team or accent 
 
 test("every exclusive picker draws the chosen one as the ivory key", () => {
   assert.match(read("components/LookPicker.tsx"), /\w+:\s*Surface\.ivory\s*[,}]/);
-  assert.match(read("components/parts/Track.tsx"), /colors=\{\[Enamel\.ivory\.lit, Enamel\.ivory\.foot\]\}/);
+  assert.match(read("components/parts/Track.tsx"), /<Slab of="ivory"/);
 });
