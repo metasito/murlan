@@ -3,10 +3,13 @@
  * only: what two downloads share is put into the first load.
  */
 export { FriendsScreen } from "./FriendsScreen";
+export { FriendsLobbyScreen } from "./FriendsLobbyScreen";
 export { HistoryScreen } from "./HistoryScreen";
 export { LobbyScreen } from "./LobbyScreen";
 export { ProfileScreen } from "./ProfileScreen";
+export { QuickmatchScreen } from "./QuickmatchScreen";
 export { RankingScreen } from "./RankingScreen";
 export { RecoverScreen } from "./RecoverScreen";
 export { VerifyEmailScreen } from "./VerifyEmailScreen";
+export { WaitingRoomScreen } from "./WaitingRoomScreen";
 export * as rooms from "../rooms/rooms";

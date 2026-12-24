@@ -127,15 +127,10 @@ test("a grouped container reaches the browser as a named group", async ({ page, 
   expect(namedGenerics(nodes)).toEqual([]);
 });
 
-// #793: a revisited room screen's "Codice stanza" caption reads as two
-// matches under `page.getByText("Codice stanza")` (`createRoom`,
-// helpers/online.ts) — not because the caption is duplicated, but because
-// the default substring match also catches "Inserisci codice stanza", the
-// lobby's join-by-code button. React Navigation's Stack (app/(online)/_layout.tsx)
-// keeps a screen it navigated away from mounted rather than tearing it down,
-// so the lobby the room was pushed from is still in the DOM underneath,
-// `aria-hidden="true"`. Settled here from the browser's own tree, not from
-// reading the component.
+// #793: React Navigation's Stack (app/(online)/_layout.tsx) keeps a screen it navigated away from
+// mounted, so the lobby the room was pushed from is still in the DOM underneath with a field of the
+// same name, `aria-hidden="true"`. Settled here from the browser's own tree, not from reading the
+// component.
 test("a revisited room screen carries the room code on exactly one accessible node", async ({
   page,
   baseURL,
@@ -171,19 +166,15 @@ test("a revisited room screen carries the room code on exactly one accessible no
 
   await reachRoom("onenodeb");
 
-  // Exactly one DOM element carries the caption's own text, matched without
-  // relying on which copy happens to be CSS-visible.
-  expect(await page.getByText("Codice stanza", { exact: true }).count()).toBe(1);
+  // Drawn one letter to a key, the code is one thing to a reader: named once, and said whole.
+  const spoken = "codice stanza: ";
+  const isCode = (n: AxNode) => !n.ignored && Boolean(n.name?.value?.toLowerCase().startsWith(spoken));
+  const nodes = await axTree(page, (all) => all.some(isCode));
+  expect(nodes.filter(isCode)).toHaveLength(1);
+  expect(nodes.find(isCode)!.name!.value!.slice(spoken.length)).toMatch(/^([A-Z0-9] ){5}[A-Z0-9]$/);
 
-  // The lobby's look-alike button is in the DOM (a substring match still
-  // finds two) but is inert: it never appears in the accessibility tree at
-  // all, not merely marked ignored on it.
-  expect(await page.getByText("Codice stanza").count()).toBe(2);
-  // The caption itself is a single reachable node — `StaticText`, Chrome's
-  // own role for one run of text; its `InlineTextBox` child carries the same
-  // name and is that one run's glyphs, not a second copy of it.
-  const isCaption = (n: AxNode) => !n.ignored && n.name?.value?.toLowerCase() === "codice stanza" && n.role?.value === "StaticText";
-  const nodes = await axTree(page, (all) => all.some(isCaption));
-  expect(nodes.filter((n) => n.name?.value === "Inserisci codice stanza")).toEqual([]);
-  expect(nodes.filter(isCaption)).toHaveLength(1);
+  // The hub's field of the same name is in the DOM and inert: it never appears in the
+  // accessibility tree at all, not merely marked ignored on it.
+  expect(await page.getByLabel("Codice stanza", { exact: true }).count()).toBe(1);
+  expect(nodes.filter((n) => n.role?.value === "textbox")).toEqual([]);
 });

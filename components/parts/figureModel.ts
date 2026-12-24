@@ -50,24 +50,34 @@ export function figureOf(name: string): Figure {
 /** What a hat out of place costs, dearest first: an uneven spread, two alike side by side, somebody else out of their own. */
 const COST = { uneven: 100, beside: 30, own: 5, noCrown: 1 };
 
-function hatsCost(hats: readonly Hat[], own: readonly (Hat | null)[], me: number): number {
+/** Where each seat's portrait stands when partners are shown side by side; at the table, and in every other row, seats stand in their own order. */
+export const TEAM_SLOTS = [0, 2, 1, 3] as const;
+
+/** Whose portraits stand next to each other: round a table the last is beside the first, in two teams nobody is. */
+const besideAt = (count: number, teams: boolean): [number, number][] =>
+  teams && count === TEAM_SLOTS.length
+    ? TEAM_SLOTS.slice(1).map((slot, i) => [TEAM_SLOTS[i], slot])
+    : Array.from({ length: count > 1 ? count : 0 }, (_, seat) => [seat, (seat + 1) % count]);
+
+function hatsCost(hats: readonly Hat[], own: readonly (Hat | null)[], me: number, beside: readonly [number, number][]): number {
   let cost = 0;
   for (const hat of HATS) cost += COST.uneven * hats.filter((worn) => worn === hat).length ** 2;
   hats.forEach((hat, seat) => {
     const its = own[seat];
     if (its && its !== hat) cost += seat === me ? Infinity : COST.own;
-    if (hats.length > 1 && hat === hats[(seat + 1) % hats.length]) cost += COST.beside;
   });
+  for (const [one, other] of beside) if (hats[one] === hats[other]) cost += COST.beside;
   if (!hats.some((hat, seat) => hat === "crown" && own[seat] === null)) cost += COST.noCrown;
   return cost;
 }
 
-function hatsAt(own: readonly (Hat | null)[], me: number): Hat[] {
+function hatsAt(own: readonly (Hat | null)[], me: number, teams: boolean): Hat[] {
+  const beside = besideAt(own.length, teams);
   let best: Hat[] = [];
   let least = Infinity;
   for (let n = 0; n < HATS.length ** own.length; n++) {
     const hats = own.map((_, seat) => HATS[Math.floor(n / HATS.length ** (own.length - 1 - seat)) % HATS.length]);
-    const cost = hatsCost(hats, own, me);
+    const cost = hatsCost(hats, own, me, beside);
     if (cost < least) [best, least] = [hats, cost];
   }
   return best;
@@ -78,12 +88,12 @@ const RINGS = [[1, 5, 3], [2, 0, 4]] as const;
 
 /**
  * Everyone at one table, in the order of their seats: the hats spread as evenly as they can be round `me`, who
- * keeps their own look; the other people keep theirs where that allows it, and the bots give way. A bot's hat comes from its seat and its colour from how well it plays,
- * so one bot changing hands changes no other seat.
+ * keeps their own look; the other people keep theirs where that allows it, and the bots give way. A bot's hat comes
+ * from its seat and its colour from how well it plays, so one bot changing hands changes no other seat.
  */
-export function figuresAt(names: readonly string[], me = 0): Figure[] {
+export function figuresAt(names: readonly string[], me = 0, teams = false): Figure[] {
   const alone = names.map(figureOf);
-  const hats = hatsAt(alone.map(({ who, hat }) => (who === "person" ? hat : null)), me);
+  const hats = hatsAt(alone.map(({ who, hat }) => (who === "person" ? hat : null)), me, teams);
   const taken = alone.map(({ who, medal }, seat) => (who === "person" ? { hat: hats[seat], medal } : null));
   taken.forEach((person, seat) => {
     const twin = person && taken.find((other, at) => other && (at < seat || at === me) && at !== seat && other.hat === person.hat && other.medal === person.medal);

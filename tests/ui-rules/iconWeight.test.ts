@@ -19,7 +19,6 @@ const SMALL_MARK = "a state mark of 14 pt or less";
 const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
   "components/screens/FriendsScreen.tsx person-add": [1, GOLD_CTA],
   "components/screens/FriendsScreen.tsx search": [1, GOLD_CTA],
-  "app/(online)/room.tsx play-circle": [1, GOLD_CTA],
   "components/RulesScreen.tsx school": [1, GOLD_CTA],
   "components/TutorialScreen.tsx arrow-forward": [2, GOLD_CTA],
   "components/TutorialScreen.tsx game-controller": [1, GOLD_CTA],

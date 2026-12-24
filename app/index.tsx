@@ -285,8 +285,8 @@ export default function HomeScreen() {
       });
     },
     offline: () => enter("offline"),
-    friends: () => router.push(ACCOUNT_DESTINATION.friends),
-    online: () => router.push(ACCOUNT_DESTINATION.online),
+    friends: () => enter("friends"),
+    online: () => enter("online"),
     passAndPlay: () => enter("passAndPlay"),
   };
 
@@ -338,7 +338,7 @@ export default function HomeScreen() {
     };
   });
 
-  const ready = warm && homeFocused && (menu.front === "offline" || menu.front === "passAndPlay") ? menu.front : null;
+  const ready = warm && homeFocused && menu.action === menu.front && !menu.actionNeedsAccount ? menu.front : null;
   const behind = trip?.mode ?? ready;
 
   return (
@@ -351,7 +351,7 @@ export default function HomeScreen() {
         turn={turn}
         deal={deal}
         flight={flight}
-        flies={trip?.mode === "offline" && (trip.way === "in" || rooms?.hasJester(trip.draft.players)) ? "offline" : null}
+        flies={trip && trip.mode !== "passAndPlay" && (trip.way === "in" || rooms?.bringsObject(trip.draft)) ? trip.mode : null}
         field={layout.cards}
         onChoose={(mode) => whenHome(() => setChosen(mode))}
         onPlay={() => whenHome(act)}

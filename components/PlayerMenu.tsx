@@ -177,7 +177,7 @@ export function PlayerMenu({
                 <Text style={styles.body}>{t("friends.removeConfirmBody", { username })}</Text>
                 <View style={styles.actions}>
                   <View style={styles.action}>
-                    <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} />
+                    <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
                   </View>
                   <View style={styles.action}>
                     <MenuButton
@@ -199,7 +199,7 @@ export function PlayerMenu({
                 <Text style={styles.body}>{t("playerMenu.blockConfirmBody", { username })}</Text>
                 <View style={styles.actions}>
                   <View style={styles.action}>
-                    <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} />
+                    <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
                   </View>
                   <View style={styles.action}>
                     <MenuButton
@@ -238,7 +238,7 @@ export function PlayerMenu({
                 />
                 <View style={styles.actions}>
                   <View style={styles.action}>
-                    <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} />
+                    <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
                   </View>
                   <View style={styles.action}>
                     <MenuButton

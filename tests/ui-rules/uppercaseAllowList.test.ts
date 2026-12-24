@@ -17,7 +17,7 @@ const KEYS: Record<string, number> = {
 
 // Capitals that are not display: a code, a hex, a first letter of a sentence, a width measure.
 const NOT_DISPLAY: Record<string, number> = {
-  "app/(online)/index.tsx": 1, // the join code the player types
+  "components/rooms/CodeTiles.tsx": 1, // the join code the player types
   "lib/deepLink.ts": 1, // the join code read from a link
   "lib/tokens.ts": 1, // a hex colour
   "components/table/floatModel.ts": 1, // capitalises a sentence's first letter

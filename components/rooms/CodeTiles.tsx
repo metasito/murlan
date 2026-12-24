@@ -1,0 +1,158 @@
+import React, { useEffect, useState } from "react";
+import { Image, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
+import { keyboardBehavior } from "@/lib/device/keyboard";
+import type { Box } from "@/components/homeCardField";
+import { beatAt } from "@/components/parts/camera";
+import { Sunk } from "@/components/parts/Track";
+import { useFlight } from "@/components/rooms/Arriving";
+import { a11yHidden, useA11yHint } from "@/lib/a11y";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { uiFeedback } from "@/lib/device/feedback";
+import { useOwnedValue } from "@/lib/motion";
+import { Enamel, Font, Motion, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+import type { useGuardedSubmit } from "@/lib/useGuardedSubmit";
+import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
+
+export const LINKS = {
+  white: () => require("../../assets/images/room/link_white.webp") as number,
+  pink: () => require("../../assets/images/room/link_pink.webp") as number,
+};
+export const linkPictures = (): number[] => Object.values(LINKS).map((picture) => picture());
+const LINK = { w: 60, tall: 158 / 256, under: 0.44 };
+const CORNER = 15;
+const KEY_CORNER = 10;
+const PAD = 5;
+const GAP = 5;
+const KEPT_GAP = 3;
+const SIDE = 3;
+const DROP = 14;
+const KEYBOARD_GAP = 12;
+const LETTER = 0.62;
+const LEADING = 1.1;
+
+/** One letter of a code, an ivory key that falls into the hollow kept for it. */
+function Letter({ text, w, h, k, still = false }: { text: string; w: number; h: number; k: number; still?: boolean }) {
+  const reduceMotion = usePrefersReducedMotion() || still;
+  const down = useOwnedValue(reduceMotion ? 1 : 0);
+  useEffect(() => {
+    if (!reduceMotion) down.set(withSpring(1, Motion.spring.land));
+  }, [down, reduceMotion]);
+  const falling = useAnimatedStyle(() => ({ opacity: Math.min(1, down.get() * 4), transform: [{ translateY: (down.get() - 1) * DROP * k }, { scale: 1.25 - 0.25 * down.get() }] }));
+  const size = Math.min(w, h) * LETTER;
+  return (
+    <Animated.View style={falling}>
+      <LinearGradient
+        colors={[Enamel.ivory.lit, Enamel.ivory.foot]}
+        style={[styles.key, { width: w, height: h, borderRadius: KEY_CORNER * k, boxShadow: `0px ${SIDE * k}px 0px ${Enamel.ivory.side}, 0px ${6 * k}px ${8 * k}px rgba(0,0,0,0.5)` }]}
+      >
+        <Text maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.letter, { fontSize: size, lineHeight: size * LEADING }]}>{text}</Text>
+      </LinearGradient>
+    </Animated.View>
+  );
+}
+
+/** A black board hung between two links of a chain, which the code of a room stands on. */
+export function CodeBoard({ box, k, children }: { box: Box; k: number; children: React.ReactNode }) {
+  const flight = useFlight();
+  const link = LINK.w * k;
+  const out = link * (1 - LINK.under);
+  const board = { width: box.w - 2 * out, height: box.h };
+  const end = { width: link, height: link * LINK.tall, top: (box.h - link * LINK.tall) / 2 };
+  const left = useAnimatedStyle(() => {
+    const e = flight ? beatAt("seat1", flight.clock.get(), flight.heading.get()) : 1;
+    return { opacity: Math.min(1, Math.max(0, e * 5 - 0.6)), transform: [{ translateX: (1 - e) * (box.w / 2 - out) }, { rotateZ: `${(1 - e) * -70}deg` }] };
+  });
+  const right = useAnimatedStyle(() => {
+    const e = flight ? beatAt("seat1", flight.clock.get(), flight.heading.get()) : 1;
+    return { opacity: Math.min(1, Math.max(0, e * 5 - 0.6)), transform: [{ translateX: (e - 1) * (box.w / 2 - out) }, { rotateZ: `${(1 - e) * 110}deg` }] };
+  });
+  const unrolled = useAnimatedStyle(() => ({ transform: [{ scaleX: flight ? Math.max(0.001, beatAt("seat1", flight.clock.get(), flight.heading.get())) : 1 }] }));
+  return (
+    <View style={{ width: box.w, height: box.h }}>
+      <Animated.View style={[styles.link, end, { left: 0 }, left]} {...a11yHidden()}>
+        <Image source={LINKS.white()} resizeMode="stretch" fadeDuration={0} style={styles.fill} />
+      </Animated.View>
+      <Animated.View style={[styles.link, end, { right: 0 }, right]} {...a11yHidden()}>
+        <Image source={LINKS.pink()} resizeMode="stretch" fadeDuration={0} style={styles.fill} />
+      </Animated.View>
+      <Animated.View style={[{ marginLeft: out }, board, unrolled]}>
+        <Sunk corner={CORNER * k} />
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
+
+/** A code on its keys, side by side in a sunk board. */
+export function CodeKeys({ code, box, k }: { code: string; box: { w: number; h: number }; k: number }) {
+  const gap = KEPT_GAP * k;
+  const w = (box.w - 2 * PAD * k - gap * (code.length - 1)) / code.length;
+  return (
+    <View style={[styles.row, { padding: PAD * k, gap }]} {...a11yHidden()}>
+      {[...code].map((letter, i) => (
+        <Letter key={i} text={letter} w={w} h={box.h - (2 * PAD + SIDE) * k} k={k} still />
+      ))}
+    </View>
+  );
+}
+
+/** Where a room's code is typed: a hollow for every letter, and the one it goes into next a little lighter. */
+export function CodeTiles({ box, k, value, onChange, field, label, hint }: { box: Box; k: number; value: string; onChange: (code: string) => void; field?: ReturnType<typeof useGuardedSubmit>["field"]; label: string; hint: string }) {
+  const [focused, setFocused] = useState(false);
+  const spoken = useA11yHint(hint);
+  const inside = box.w - 2 * LINK.w * k * (1 - LINK.under) - 2 * PAD * k;
+  const w = (inside - GAP * k * (ROOM_CODE_LENGTH - 1)) / ROOM_CODE_LENGTH;
+  const h = box.h - 2 * PAD * k;
+  return (
+    <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} keyboardVerticalOffset={KEYBOARD_GAP} style={[styles.typed, { left: box.x, top: box.y, width: box.w, height: box.h }]}>
+      <CodeBoard box={box} k={k}>
+        <View style={[styles.row, { padding: PAD * k, gap: GAP * k }]} {...a11yHidden()}>
+          {Array.from({ length: ROOM_CODE_LENGTH }, (_, i) => (
+            <View key={i} style={[styles.hollow, { width: w, height: h, borderRadius: KEY_CORNER * k }, focused && i === value.length && styles.next]}>
+              {value[i] ? <Letter text={value[i]} w={w} h={h - SIDE * k} k={k} /> : null}
+            </View>
+          ))}
+        </View>
+        <TextInput
+          value={value}
+          onChangeText={(text) => {
+            const next = text.trim().toUpperCase().slice(0, ROOM_CODE_LENGTH);
+            if (next.length > value.length) uiFeedback("selection");
+            onChange(next);
+          }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          {...field}
+          returnKeyType="go"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          caretHidden
+          accessibilityLabel={label}
+          {...spoken.props}
+          style={styles.input}
+        />
+        {spoken.node}
+      </CodeBoard>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { width: "100%", height: "100%" },
+  link: { position: "absolute" },
+  row: { flexDirection: "row", alignItems: "flex-start" },
+  typed: { position: "absolute", justifyContent: "flex-end" },
+  hollow: { backgroundColor: Enamel.slab.lit },
+  next: { backgroundColor: Enamel.off.lip },
+  key: { alignItems: "center", justifyContent: "center" },
+  letter: { fontFamily: Font.display, color: Enamel.ivory.ink },
+  // The letters are the keys' own: the field lies over them unseen, as large as the board.
+  input: {
+    ...StyleSheet.absoluteFill,
+    minHeight: TOUCH_TARGET_MIN,
+    color: "transparent",
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none", caretColor: "transparent" } as object) : null),
+  },
+});

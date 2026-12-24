@@ -7,11 +7,12 @@ import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
 import { MODE_OBJECT } from "@/components/ModeObject";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import { FIGURE_AT, Portrait } from "@/components/parts/Portrait";
-import { figuresAt, type Figure } from "@/components/parts/figureModel";
+import { figuresAt, TEAM_SLOTS, type Figure } from "@/components/parts/figureModel";
 import { useSink } from "@/components/parts/press";
 import { Slab } from "@/components/parts/Slab";
 import { Sunk, TrackLabel } from "@/components/parts/Track";
 import { useFlight } from "@/components/rooms/Arriving";
+import type { TableDraft } from "@/components/rooms/useTableSetup";
 import { SEATS, seatX, type SeatsBox } from "@/components/rooms/roomLayout";
 import type { PlayerSetupConfig } from "@/context/GameContext";
 import { a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
@@ -23,8 +24,6 @@ import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { Enamel, Font, IconSize, Motion, pressDim, TABLE_FONT_SCALE_MAX, TeamColor, TOUCH_TARGET_MIN } from "@/lib/theme";
 
-/** Partners sit side by side: seats one and three, then two and four. */
-const TEAM_SLOTS = [0, 2, 1, 3];
 const LEADING = 1.1;
 const PERSPECTIVE = 7;
 const EMPTY_CORNER = 0.092;
@@ -99,7 +98,7 @@ const mix = (a: number, b: number, t: number) => {
 function heroSeat(looks: readonly Figure[]): number {
   return looks.findIndex(({ who, hat }) => who === "bot" && hat === HERO_HAT);
 }
-export const hasJester = (players: readonly PlayerSetupConfig[]): boolean => heroSeat(figuresAt(players.map(({ name }) => name))) >= 0;
+export const hasJester = ({ players, gameMode }: TableDraft): boolean => heroSeat(figuresAt(players.map(({ name }) => name), 0, gameMode === "teams")) >= 0;
 
 interface SeatProps {
   seat: number;
@@ -334,7 +333,8 @@ export function Seats({
   const count = players.length;
   const slotOf = (seat: number) => (teams ? TEAM_SLOTS[seat] : seat);
   const xOf = (seat: number) => seatX(box, slotOf(seat), teams);
-  const looks = [...figuresAt(players.map((player) => player.name)), ...figuresAt(cast.map((player) => player.name)).slice(count)];
+  const looksOf = (at: readonly PlayerSetupConfig[]) => figuresAt(at.map(({ name }) => name), 0, teams);
+  const looks = [...looksOf(players), ...looksOf(cast).slice(count)];
   const hero = home?.hero ? heroSeat(looks) : -1;
   const words = wordsIn(box, k, BOT_PERSONALITIES.map(({ difficulty }) => t(difficultyLabelKey(difficulty))));
   return (

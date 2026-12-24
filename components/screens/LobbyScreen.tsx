@@ -1,23 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, StyleSheet } from "react-native";
+import { BackHandler } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { flyBack, takeLanding } from "@/components/rooms/flightPlan";
+import { RoomScreen } from "@/components/rooms/RoomScreen";
 import { TableRoom } from "@/components/rooms/TableRoom";
 import { useTableSetup, type LocalMode } from "@/components/rooms/useTableSetup";
 import { leaveScreen } from "@/components/ScreenHeader";
 import { useLocalSession } from "@/context/gameHooks";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
-import { Menu, motionMs } from "@/lib/theme";
 
 export function LobbyScreen() {
   const { t } = useTranslation();
   const { mode: asked } = useLocalSearchParams<{ mode: "bot" | "local" }>();
   const mode: LocalMode = asked === "bot" ? "offline" : "passAndPlay";
   const [landing] = useState(takeLanding);
-  const setup = useTableSetup(mode, landing?.draft);
+  const setup = useTableSetup(mode, landing && "table" in landing.draft ? landing.draft.table : undefined);
   const { setupGame, hasSavedGame, bootSettled } = useLocalSession();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const reduceMotion = usePrefersReducedMotion();
@@ -53,8 +52,8 @@ export function LobbyScreen() {
   const { players, gameMode, matchLength } = setup;
   const flown = landing !== null;
   const back = useCallback(() => {
-    if (reduceMotion || !flown || !flyBack({ players, gameMode, matchLength }, leaveScreen)) leaveScreen();
-  }, [flown, gameMode, matchLength, players, reduceMotion]);
+    if (reduceMotion || !flown || !flyBack({ mode, table: { players, gameMode, matchLength } }, leaveScreen)) leaveScreen();
+  }, [flown, gameMode, matchLength, mode, players, reduceMotion]);
   useEffect(() => {
     const asked = BackHandler.addEventListener("hardwareBackPress", () => {
       back();
@@ -64,13 +63,9 @@ export function LobbyScreen() {
   }, [back]);
 
   return (
-    <Animated.View role="main" style={styles.screen} entering={reduceMotion ? FadeIn.duration(motionMs("reveal", reduceMotion)).reduceMotion(ReduceMotion.Never) : undefined}>
+    <RoomScreen>
       <TableRoom mode={mode} setup={setup} ready={bootSettled} success={!hasSavedGame} onBack={back} onStart={start} />
       <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
-    </Animated.View>
+    </RoomScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Menu.night, overflow: "hidden" },
-});

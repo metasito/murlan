@@ -6,7 +6,7 @@
 import type { Box } from "../homeCardField.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 
-interface Insets {
+export interface Insets {
   top: number;
   bottom: number;
   left: number;

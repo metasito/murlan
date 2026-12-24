@@ -3,18 +3,20 @@ import { Easing, ReduceMotion, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { router, type Href } from "expo-router";
 import { CAMERA_MS, type Flight } from "@/components/parts/camera";
-import { awaitReturn, backHome, land } from "@/components/rooms/flightPlan";
-import type { LocalMode, TableDraft } from "@/components/rooms/useTableSetup";
+import type { HomeMode } from "@/components/homeMenuModel";
+import { awaitReturn, backHome, land, type RoomDraft } from "@/components/rooms/flightPlan";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 
-const ROOM_AT: Record<LocalMode, Href> = {
+const ROOM_AT: Record<HomeMode, Href> = {
   offline: { pathname: "/lobby", params: { mode: "bot" } },
   passAndPlay: { pathname: "/lobby", params: { mode: "local" } },
+  online: "/(online)/quickmatch",
+  friends: "/(online)",
 };
 
 /** One way in or back. On the way back, `left` takes the room's own screen from over home. */
-type Trip = { mode: LocalMode; way: "in" } | { mode: LocalMode; way: "out"; draft: TableDraft; left: () => void };
+type Trip = { mode: HomeMode; way: "in" } | { mode: HomeMode; way: "out"; draft: RoomDraft; left: () => void };
 
 /**
  * Home's camera. It goes into the front card, hands over to that room's own screen once nothing moves
@@ -27,8 +29,8 @@ export function useCamera(focused: boolean, ready: boolean) {
   const heading = useOwnedValue<1 | -1>(1);
   const [flight] = useState<Flight>(() => ({ clock, heading }));
   const [trip, setTrip] = useState<Trip | null>(null);
-  const last = useRef<LocalMode>("offline");
-  const draft = useRef<TableDraft | null>(null);
+  const last = useRef<HomeMode>("offline");
+  const draft = useRef<RoomDraft | null>(null);
   /** What was pressed in the room before the camera had arrived. */
   const asked = useRef({ start: false, back: false });
   const waiting = useRef<(() => void) | null>(null);
@@ -95,12 +97,12 @@ export function useCamera(focused: boolean, ready: boolean) {
       awaitReturn((carried, ready) => {
         heading.set(-1);
         clock.set(0);
-        setTrip({ mode: last.current, way: "out", draft: carried, left: ready });
+        setTrip({ mode: carried.mode, way: "out", draft: carried, left: ready });
       }),
     [clock, heading]
   );
 
-  const enter = (mode: LocalMode) => {
+  const enter = (mode: HomeMode) => {
     last.current = mode;
     if (reduceMotion || !ready) {
       router.push(ROOM_AT[mode]);
@@ -114,7 +116,7 @@ export function useCamera(focused: boolean, ready: boolean) {
     if (!trip) press();
     else if (trip.way === "out") waiting.current = press;
   };
-  const onDraft = useCallback((set: TableDraft) => {
+  const onDraft = useCallback((set: RoomDraft) => {
     draft.current = set;
   }, []);
   const onStart = useCallback(() => {

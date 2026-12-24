@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test";
 import { it } from "../../locales/it.ts";
 import { test, expect, isExpectedNoise } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
-import { createRoom, fillWithBotsAndStart, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
+import { createRoom, fillWithBotsAndStart, goToOnlineLobby, joinRoom, startRoom, codeField } from "./helpers/online";
 import { driveGameToCompletion, driveSeats } from "./helpers/bot";
 
 const LEAVE_BUTTON = { role: "button" as const, name: "Lascia la partita" };
@@ -115,8 +115,7 @@ test("online — watching a room that does not exist keeps the player in the lob
   await registerNewAccount(page, uniqueUsername("e2ewatch"));
   await goToOnlineLobby(page);
 
-  await page.getByRole("button", { name: "Inserisci codice stanza" }).click();
-  await page.getByRole("textbox", { name: "Codice stanza" }).fill("ZZZZZZ");
+  await codeField(page).fill("ZZZZZZ");
   await page.getByRole("button", { name: "Guarda" }).click();
 
   // Announced, not just drawn — and by text, because NotificationBanner and
@@ -128,16 +127,10 @@ test("online — watching a room that does not exist keeps the player in the lob
   expect(page.url()).not.toMatch(/\/game/);
 });
 
-// A phone in portrait, which is how most people hold one, and the narrowest
-// layout the online lobby has.
+// A phone in portrait, which is how most people hold one, and the narrowest the hub gets.
 //
-// The two sections carry `flex: 1` for the landscape row where they sit side by
-// side. Stacked in the portrait ScrollView that made them fight over the
-// container's height instead of sizing to content, and they overlapped: the
-// "oppure" divider came to rest on top of the create button and swallowed its
-// taps. Nothing looked broken — the button was visible, enabled and correctly
-// labelled — it simply could not be pressed, so no room could be created on a
-// phone at all. Only a real click finds that.
+// Its two halves once overlapped there and one swallowed the other's taps: the button was
+// visible, enabled and correctly labelled, and could not be pressed. Only a real click finds that.
 test("online — a room can be created on a phone in portrait", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -148,34 +141,21 @@ test("online — a room can be created on a phone in portrait", async ({ page, b
   const code = await createRoom(page, { playerCount: 4, gameMode: "free_for_all" });
   expect(code).toMatch(/^[A-Z0-9]{6}$/);
 
-  // UI-02: the portrait waiting room is taller than the viewport with all
-  // four seats and the invite panel present — both must be reachable by
-  // scrolling, not just present in the DOM off-screen. The room screen
-  // renders both its landscape and portrait branches at once (shown/hidden
-  // by CSS), so more than one copy of each can match.
-  const lastSeat = page.getByText("In attesa…").locator("visible=true").last();
-  await lastSeat.scrollIntoViewIfNeeded();
-  await expect(lastSeat).toBeInViewport();
+  // Every place and what fills it stand on the one screen, with nothing to scroll to.
+  await expect(page.getByTestId("room-seat-3")).toBeInViewport({ ratio: 1 });
+  const invites = page.getByRole("button", { name: it["room.invite"] });
+  await expect(invites).toHaveCount(3);
+  for (const invite of await invites.all()) await expect(invite).toBeInViewport({ ratio: 1 });
 
-  const invitePanel = page.getByText("Invita amici").locator("visible=true").last();
-  await invitePanel.scrollIntoViewIfNeeded();
-  await expect(invitePanel).toBeInViewport();
-
-  // The start button stays pinned outside the scroll area regardless — still
-  // "waiting for players" with three empty seats, not yet "Inizia partita".
-  // The room screen renders both its landscape and portrait branches at
-  // once (shown/hidden by CSS), so more than one copy can match.
+  // Still "waiting for players" with three empty seats, not yet "Inizia partita".
   await expect(
     page.getByRole("button", { name: "In attesa di giocatori" }).locator("visible=true").last()
   ).toBeInViewport();
 });
 
-// A bare absolutely-positioned sheet covers the lobby's pixels and nothing
-// else — every control behind it stays focusable and announced. Only a real
-// browser can say whether the <Modal> that replaced it carries the three
-// things a Modal is here for, so the source scan in
-// tests/ui-rules/blockingOverlays.test.ts is not enough on its own (#474).
-test("online — the join sheet is a modal dialog with a name, and Escape closes it", async ({
+// Only a real browser can say whether the invite sheet's <Modal> carries the three things a Modal
+// is here for: a name, focus kept inside it, and Escape (#474).
+test("online — the invite sheet is a modal dialog with a name, and Escape closes it", async ({
   page,
   baseURL,
 }) => {
@@ -183,21 +163,17 @@ test("online — the join sheet is a modal dialog with a name, and Escape closes
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("e2ejoin"));
   await goToOnlineLobby(page);
+  await createRoom(page, { playerCount: 2, gameMode: "free_for_all" });
 
-  await page.getByRole("button", { name: "Inserisci codice stanza" }).click();
-  const sheet = page.getByRole("dialog", { name: "Entra in una stanza" });
+  await page.getByRole("button", { name: it["room.invite"] }).click();
+  const sheet = page.getByRole("dialog", { name: it["room.inviteFriendsTitle"] });
   await expect(sheet).toBeVisible();
   // What tells assistive technology to ignore everything outside the dialog.
   await expect(sheet).toHaveAttribute("aria-modal", "true");
 
-  // Closing by any route clears the code, so a half-typed one from a previous
-  // attempt is not waiting in the field the next time the sheet opens.
-  await page.getByRole("textbox", { name: "Codice stanza" }).fill("ABCD12");
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-
-  await page.getByRole("button", { name: "Inserisci codice stanza" }).click();
-  await expect(page.getByRole("textbox", { name: "Codice stanza" })).toHaveValue("");
+  await expect(page).toHaveURL(/\/room/);
 });
 
 // React Navigation hears the browser's back only after the URL has moved, so a

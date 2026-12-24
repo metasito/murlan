@@ -1,4 +1,4 @@
-// The confirmation is a rename of the button itself, so this is the only
+// The confirmation is a word laid over the code itself, so this is the only
 // place the claim is true or false: a source scan can see that
 // `common.copied` is read, not that a player ever sees it, and no unit test
 // renders this screen.
@@ -7,8 +7,8 @@ import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigatio
 import { createRoom, goToOnlineLobby } from "./helpers/online";
 
 // Chromium grants clipboard writes to a focused page on its own, but only
-// sometimes; an ungranted write rejects inside the handler and the button
-// would never rename itself, which is a fixture failure rather than a
+// sometimes; an ungranted write rejects inside the handler and the word
+// would never come, which is a fixture failure rather than a
 // finding.
 test.use({ permissions: ["clipboard-write", "clipboard-read"] });
 
@@ -27,7 +27,8 @@ test("copying the room code says so, and goes back to offering", async ({
   await expect(copy).toBeVisible();
   await copy.click();
 
-  await expect(copy.getByText("Copiato")).toBeVisible();
+  const said = page.getByText("Copiato", { exact: true });
+  await expect(said).toBeVisible();
   await expect(page.getByRole("status", { name: "Copiato" })).toBeAttached();
   // The control keeps its name throughout: it is still a button that copies,
   // and a name that turns into a past-tense status is one nothing can ask for.
@@ -35,7 +36,8 @@ test("copying the room code says so, and goes back to offering", async ({
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
 
   // The offer has to come back, or a second copy has nothing to confirm.
-  await expect(copy.getByText("Copia")).toBeVisible({ timeout: 5_000 });
+  await expect(said).toHaveCount(0, { timeout: 5_000 });
+  await expect(page.getByTestId("room-code")).toBeVisible();
 
   expect(consoleErrors.entries, "no console errors while copying the room code").toEqual([]);
 });

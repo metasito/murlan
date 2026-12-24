@@ -26,7 +26,6 @@ it('the join field keeps a whole code out of a loose paste, and Join waits for o
       </>
     ),
   });
-  await fireEvent.press(screen.getByRole('button', { name: en['onlineLobby.enterRoomCode'] }));
   const field = () => screen.getByLabelText(en['onlineLobby.roomCodeA11yLabel']);
   const join = () => screen.getByRole('button', { name: en['onlineLobby.enter'] });
 

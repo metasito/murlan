@@ -75,6 +75,7 @@ export function ConfirmDialog({
                     testID="confirm-cancel"
                     label={request.cancelLabel}
                     variant="ghost"
+                    size="sm"
                     onPress={onClose}
                   />
                 </View>
@@ -85,6 +86,7 @@ export function ConfirmDialog({
                     testID="confirm-alternative"
                     label={request.alternative.label}
                     variant="ghost"
+                    size="sm"
                     onPress={request.alternative.onPress}
                   />
                 ) : (

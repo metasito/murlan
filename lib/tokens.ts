@@ -617,10 +617,12 @@ export const Menu = {
 /** What every object on a screen is made of (components/parts), each lit from above. */
 export const Enamel = {
   slab:  { lit: '#24252B', foot: '#141519', lip: '#5A5B66', edge: '#2B2C33', side: '#060608', ink: '#FFFFFF' },
+  /** The wide slab long texts and lists stand on, which lets the room show a little. */
+  ground: 'rgba(17,18,22,0.94)',
   track: { lit: '#0B0B0E', foot: '#15161A', under: 'rgba(255,255,255,0.16)', ink: 'rgba(255,255,255,0.78)' },
   ivory: { lit: '#FFFFFF', foot: '#EDE7DF', side: '#A8A199', ink: '#0C0C10' },
   gold:  { face: Colors.action, side: Colors.actionSide, lip: Colors.actionLit, ink: Colors.actionInk },
-  red:   { face: Colors.mark, side: '#8F120B', lip: '#FF9A8F', ink: '#FFFFFF' },
+  red:   { face: Menu.mark, side: '#8F120B', lip: '#FF9A8F', ink: '#FFFFFF' },
   off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)' },
   /** A key that has nothing to do yet and still answers: dark, its words in its own colour. */
   goldOff: { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,210,30,0.78)' },
@@ -699,7 +701,7 @@ export const FontSize = {
 export const IconSize = { s: 14, m: 18, l: 24, xl: 40 } as const;
 export type IconStep = keyof typeof IconSize;
 // Illustrations the owner kept off the scale (#2243); the guard `icon-size-scale` accepts only these and IconSize.
-export const IconOversized = { replay: 28, globe: 56, globeSmall: 34 } as const;
+export const IconOversized = { replay: 28 } as const;
 
 // Weight comes from fontFamily, never fontWeight: the app bundles static font files,
 // so iOS would otherwise synthesise the weight. Loaded faces are in app/_layout.tsx.

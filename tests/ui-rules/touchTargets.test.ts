@@ -39,7 +39,7 @@ const SIZED_AT_RUNTIME: [string, number, string][] = [
   ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `PX.btnH * u` pill inside a box grown to the floor"],
   ["components/table/notices/netNotes.tsx", 2,"the end-match and next-round votes paint a pill notice inside a box `reach` grows to the floor"],
   ["components/HomeCards.tsx", 1, "a waiting card takes its strip from `homeLayout`, held to the floor by tests/ui-rules/homeCardField.test.ts"],
-  ["app/(online)/room.tsx", 1, "an invite row takes `{ height: ROW_H }` inline, and ROW_H is the token"],
+  ["components/rooms/InviteSheet.tsx", 1, "an invite row takes `{ height: ROW_H }` inline, and ROW_H is the token"],
 ];
 
 /**
@@ -57,7 +57,6 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
   ["components/SettingsModal.tsx", 4, "rows filling the modal's width", "settings"],
   ["components/SettingsRow.tsx", 1, "a switch row, the group's full width", "table settings sheet"],
   ["components/table/notices/hud.tsx", 1, "Riprova, the whole lost pill: its words plus the gold key", "turn pill, connection lost"],
-  ["app/(online)/room.tsx", 2, "copy and share, an icon plus a label", "room, waiting for players"],
   ["app/index.tsx", 1, "the invitation's Join and New match, a label plus padding", "home"],
   ["components/screens/ProfileScreen.tsx", 1, "a door row, the card's full width", "profile"],
   ["components/RulesScreen.tsx", 1, "an FAQ question, a labelled row", "rules, questions"],
@@ -71,7 +70,6 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
 const NOT_A_TARGET: [string, number, string][] = [
   ["components/CardView.tsx", 1, "a playing card, sized CARD_W x CARD_H — the hand's geometry, not a control's"],
   ["components/table/settingsSheet.tsx", 2, "the two halves of the veil, which cover the table beside the rail and the strip under it"],
-  ["app/(online)/quickmatch.tsx", 1, "a mode card, laid out at card size rather than control size"],
 ];
 
 /**
@@ -245,7 +243,7 @@ const COVERAGE_FLOOR = 60 + 40;
  * uses are counted on their own, against their own floor.
  */
 const SHARED_CONTROLS: Record<string, string[]> = {
-  MenuButton: ["sizeStyles.sm", "sizeStyles.md", "sizeStyles.lg", "styles.ghostSize"],
+  MenuButton: ["sizeStyles.sm", "sizeStyles.md", "sizeStyles.lg", "styles.shell"],
   IconButton: ["styles.box"],
   Toggle: ["styles.control"],
 };
@@ -462,8 +460,8 @@ test("the votes grow their own box to the floor rather than borrow hitSlop", () 
   assert.match(source, /style=\{pressDim\(reach\("endMatchVote", scale\)\)\}/);
 });
 
-test("an invite row is a touch target in both orientations", () => {
-  const source = read("app/(online)/room.tsx");
+test("an invite row is a touch target", () => {
+  const source = read("components/rooms/InviteSheet.tsx");
   assert.match(source, /const ROW_H = TOUCH_TARGET_MIN;/);
   assert.match(source, /inviteStyles\.row,\s*\{ height: ROW_H \}/);
 });

@@ -78,7 +78,7 @@ export function RootLayoutNav() {
         <Stack.Screen name="tutorial" />
         <Stack.Screen name="auth" />
         <Stack.Screen name="profile" />
-        <Stack.Screen name="(online)" />
+        <Stack.Screen name="(online)" options={() => ({ animation: hasFlown() ? "none" : "fade" })} />
         <Stack.Screen name="join/[code]" />
         <Stack.Screen name="game" />
         {/* The iOS capture harness (app/capture.tsx). Registered only in a

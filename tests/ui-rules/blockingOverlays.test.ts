@@ -30,7 +30,7 @@ const BLOCKING_OVERLAYS: [string, string][] = [
   ["components/SettingsModal.tsx", "onBackdropPress="],
   ["components/ErrorFallback.tsx", "styles.modalOverlay"],
   ["components/SessionReplacedNotice.tsx", "<TerminalNotice"],
-  ["app/(online)/index.tsx", "onBackdropPress="],
+  ["components/rooms/InviteSheet.tsx", "onBackdropPress="],
   ["components/screens/ProfileScreen.tsx", "onBackdropPress="],
 ];
 
@@ -51,7 +51,10 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/parts/Portrait.tsx", 1, "a portrait's frame, absolute within that portrait's own box"],
   ["components/rooms/FlyingRoom.tsx", 1, "the room home draws while the camera flies into it: hidden and out of reach before and after, and for those 640 ms the screen itself, home's own parts having flown out of sight"],
   ["components/rooms/Seats.tsx", 5, "a seat's words, its figure's double and an empty place's hollow, each absolute within that seat's own box; and the box-none layer the label and the empty places stand in"],
-  ["components/rooms/TableRoom.tsx", 4, "the room itself, a screen rather than a layer over one; the box-none layer its three tracks stand in; and the title's and the button's earlier words, each absolute within its own box"],
+  ["components/rooms/TableRoom.tsx", 1, "the box-none layer its three tracks stand in"],
+  ["components/rooms/RoomStage.tsx", 3, "the room itself, a screen rather than a layer over one; and the title's and the button's earlier words, each absolute within its own box"],
+  ["components/rooms/Places.tsx", 2, "a place's hollow and the portrait in it, each absolute within that place's own box"],
+  ["components/screens/WaitingRoomScreen.tsx", 3, "the box-none layer the waiting room's things stand in; and, each absolute within the code's own board, the word that it is copied and the press that copies it"],
   ["components/HomeCards.tsx", 7, "home's hand of cards: the hidden, pointer-transparent layer they are drawn in, the box-none one that holds their targets, and a card's own object, dimming and name, each absolute within that card"],
   ["components/table/ExchangeLegs.tsx", 4, "a exchanged card's face and back, each absolute within that card's own box; the pointer-transparent layer the cards and tags ride on; and the overlay's root, which takes no touch except in a device e2e build, where it takes the one tap exchange-phase.yaml releases it with"],
   ["components/table/settingsSheet.tsx", 1, "the sheet's clip, a box-none layer from the rail's edge that takes no touch and holds only the sheet, so its slide never passes over the knob"],

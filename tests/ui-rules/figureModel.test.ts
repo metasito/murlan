@@ -95,3 +95,15 @@ test("at a table of people whoever looks at it keeps their own look, and the hat
     assert.equal(new Set(figures.map((f) => `${f.hat} ${f.medal[0]}`)).size, 4, names.join(", "));
   }
 });
+
+test("in two teams, shown partner beside partner, no two alike stand next to each other either", () => {
+  for (let i = 0; i < 60; i++) {
+    for (const names of [[`player${i}`, "Luan", "Besnik", "Gent"], [0, 1, 2, 3].map((n) => `guest${i}-${n}`)]) {
+      const figures = figuresAt(names, 0, true);
+      const shown = [0, 2, 1, 3].map((seat) => figures[seat].hat);
+      assert.deepEqual(figures[0], figureOf(names[0]));
+      assert.equal(new Set(shown).size, 3, names.join(", "));
+      shown.slice(1).forEach((hat, at) => assert.notEqual(hat, shown[at], `${names.join(", ")}: ${shown.join(", ")}`));
+    }
+  }
+});

@@ -104,7 +104,7 @@ test("fetch, getApiUrl and requestOf appear only as calls, each one named here",
   const { calls, strays } = scan();
   assert.deepEqual(strays, []);
   assert.deepEqual(calls.sort(), [
-    "app/(online)/room.tsx: getApiUrl()",
+    "components/screens/WaitingRoomScreen.tsx: getApiUrl()",
     "context/AuthContext.tsx: fetch(url)",
     'context/AuthContext.tsx: requestOf("GET auth/me")',
     "lib/device/audioEngine.web.ts: fetch(file as unknown as string)",

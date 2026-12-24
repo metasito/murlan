@@ -16,7 +16,6 @@ const CAPS_KEYS = [
   "gameTable.passLabel",
   "gameTable.playLabelGioca",
   "gameSettingsSheet.playOnLeftA11yHint",
-  "onlineLobby.roomCodePlaceholder",
 ];
 
 const EVERY_LOCALE: Rule[] = [
