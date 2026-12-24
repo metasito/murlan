@@ -117,6 +117,9 @@ export function cardContact(kind: "face" | "back", s: number): { boxShadow: stri
 // Authored at scale 1, where the table's own shadows are quoted. The art
 // direction measures them at 2x, so every distance here is half the figure on
 // artboard A.
+/** A panel's light along its upper edge, and the one shadow everything raised off a room casts. */
+export const PanelEdge = `inset 0px 1px 0px ${withAlpha('#FFFFFF', 0.16)}, 0px 6px 14px ${withAlpha('#000000', 0.35)}`;
+
 export const Shadow = {
   button: makeShadow('#000000', 0, 4, 0.45, 10, 8),
   dark: makeShadow('#000000', 0, 4, 0.5, 8, 8),

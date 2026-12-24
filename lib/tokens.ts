@@ -40,6 +40,8 @@ const BRIGHT_SIDE = '#B98600';
 const ON_BRIGHT = '#0C0C10';
 const IVORY = '#F6F2EC';
 const INK = '#12131B';
+/** The chosen one of several: gold is kept for what to do now. */
+const CHOSEN = '#F8F4EA';
 const SURFACE = '#1D1F2C';
 const SUCCESS = '#4CAF50';
 // White words clear body contrast on this; on the menu's own red (`Menu.mark`) they do not.
@@ -166,11 +168,11 @@ export const Colors = {
   iconInk:      INK, // two icons drawn a shade off the ink beside them, on the action and on a mark
 
   // What is chosen or switched on.
-  chosen:       BRIGHT,
-  chosenInk:    BRIGHT,
-  chosenInkBright: BRIGHT_LIT,
-  chosenInkFaint: withAlpha(BRIGHT, 0.35),
-  chosenKnob:   Palette.white,
+  chosen:       CHOSEN,
+  chosenInk:    ON_BRIGHT,
+  chosenInkQuiet: '#4A4A52',
+  chosenInkFaint: withAlpha(ON_BRIGHT, 0.25),
+  chosenKnob:   INK,
   knob:         IVORY,      // a slider's
   scrubKnob:    BRIGHT_LIT, // the replay's
 
@@ -212,7 +214,6 @@ export const Colors = {
   panel:        INK,
   panelFoot:    '#0D0E15',
   backdropFoot: '#070B24',
-  backdropFootClear: withAlpha('#070B24', 0),
 
   avatar:       '#22318F',
   avatarInk:    IVORY,
@@ -247,6 +248,16 @@ export const TableLook = {
   lamp: '#FFF1D6',
 } as const;
 
+/** The medals a player's figure may stand out of (components/figureModel.ts), each from its lit top to its foot. */
+export const FigureMedals = [
+  TableLook.medal.right,
+  TableLook.medal.top,
+  TableLook.medal.left,
+  ['#A68BF0', '#4C3399'],
+  ['#FF8E72', '#A33A24'],
+  ['#7FBDF5', '#23609C'],
+] as const;
+
 /** A podium medal's metal, struck round its `podium*` colour: the lit edge, the shade, the bezel's foot and the engraved trophy. */
 export const PodiumMetal = {
   gold: { light: '#FFF1BF', mid: Colors.podiumGold, deep: '#8F6A1E', edge: '#6B4C12', ink: '#3A2705' },
@@ -260,14 +271,11 @@ export type Team = keyof typeof TeamColor;
 /** A team ring's stroke, in the unit of whatever draws it. */
 export const TEAM_RING = 1.5;
 
-/**
- * The selected state of a chip, a segment or a picker tile. Opaque, so it reads the same on the
- * bare backdrop and on a card: a translucent gold took on whatever was behind it.
- */
+/** The selected state of a chip, a segment or a picker tile: ivory, with ink on it. */
 export const Selected = {
   borderWidth: 1,
   borderColor: Colors.chosen,
-  backgroundColor: over(Colors.control, Colors.chosen, GOLD_MUTED_ALPHA),
+  backgroundColor: Colors.chosen,
 } as const satisfies ViewStyle;
 
 // Black washes for depth and modal backdrops.
@@ -579,6 +587,17 @@ export const Menu = {
     friends:     ['#9D224C', '#721232'],
     offline:     ['#A62D21', '#771A12'],
     passAndPlay: ['#1F6758', '#0F493C'],
+  },
+  /** How much of `shade` lies over a room behind a screen's words. */
+  quiet: 0.35,
+  /** What a screen's room looks like along its lower edge, for a list to fade into. */
+  foot: { online: '#101B5F', friends: '#551028', offline: '#591611', passAndPlay: '#0E372F' },
+  /** A panel on each room: its hue at an eighth of the light, and a little of the room through it. */
+  surface: {
+    online:      'rgba(12,17,50,0.88)',
+    friends:     'rgba(50,12,24,0.88)',
+    offline:     'rgba(50,15,12,0.88)',
+    passAndPlay: 'rgba(12,49,41,0.88)',
   },
   /** A waiting card's panel, top and foot, and the brighter one set into it. */
   panel: {

@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   labelDisabled: { color: Colors.textMuted },
   labelWrapping: { textAlign: "center", flexShrink: 1 },
   detail: { ...Type.caption, textAlign: "center", width: "100%" },
-  detailActive: { color: Colors.chosenInkBright },
+  detailActive: { color: Colors.chosenInkQuiet },
 });
 
 const weightStyles = StyleSheet.create({

@@ -5,19 +5,22 @@ import {
 import Animated, {
   cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming,
 } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '@/lib/theme';
 import { keyboardBehavior } from '@/lib/device/keyboard';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { useBannerBottom } from '@/context/NotificationContext';
 import { BackdropFade } from '@/components/BackdropFade';
+import type { HomeMode } from '@/components/homeMenuModel';
+import { RoomBackdrop } from '@/components/RoomBackdrop';
+import { NEUTRAL_ROOM, RoomModeProvider } from '@/components/roomMode';
+import { useIsLandscape } from '@/lib/device/orientation';
 import { SLIDE_DURATION, TOP_GAP } from '@/components/NotificationBanner';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
-const BACKDROP = [Colors.bg, Colors.bg, Colors.backdropFoot] as const;
-
 const CONTENT_H_PAD = 20;
+/** The side margin home and the table keep, on a window lying down. */
+const WIDE_MARGIN = 46;
 // Tall enough to read as the page continuing rather than as a shadow, short
 // enough not to wash out the last line of content.
 const MORE_BELOW_H = 56;
@@ -59,6 +62,8 @@ export function useEasedPadTop(base: number, target: number, fullDuration: numbe
 
 interface MenuLayoutProps {
   children: React.ReactNode;
+  /** Whose room this screen stands in. */
+  room?: HomeMode;
   scrollable?: boolean;
   centered?: boolean;
   /**
@@ -82,6 +87,7 @@ interface MenuLayoutProps {
 
 export function MenuLayout({
   children,
+  room = NEUTRAL_ROOM,
   scrollable = true,
   centered = true,
   style,
@@ -97,8 +103,9 @@ export function MenuLayout({
 
   const paddingTop    = Math.max(insets.top, contentPad);
   const paddingBottom = Math.max(insets.bottom, contentPad);
-  const paddingLeft   = insets.left  + contentPad;
-  const paddingRight  = insets.right + contentPad;
+  const margin = useIsLandscape() ? WIDE_MARGIN : contentPad;
+  const paddingLeft   = Math.max(insets.left + contentPad, margin);
+  const paddingRight  = Math.max(insets.right + contentPad, margin);
 
   // A banner floats over the navigator at a z-index above it, so nothing here
   // is told it is there and the screen would otherwise lay itself out under it.
@@ -123,13 +130,9 @@ export function MenuLayout({
   ];
 
   return (
+    <RoomModeProvider mode={room}>
     <View style={styles.root} role="main">
-      <LinearGradient
-        colors={BACKDROP}
-        locations={[0, 0.55, 1]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
+      <RoomBackdrop />
       {/* Only the scrollable branch below carries
           `automaticallyAdjustKeyboardInsets`, so only it can be left to move
           the focused field on its own. */}
@@ -168,6 +171,7 @@ export function MenuLayout({
         )}
       </KeyboardAvoidingView>
     </View>
+    </RoomModeProvider>
   );
 }
 
