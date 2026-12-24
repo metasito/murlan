@@ -226,7 +226,7 @@ function Points({ row, order, mine, unit: u, clock }: { row: PillRow; order: num
     <View style={[styles.points, { height: h, gap: GAP * u }]}>
       <TableText testID={mine ? "round-result-total" : "podium-total"} style={[styles.number, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.total, u), lineHeight: h }]}>{`${total}`}</TableText>
       {after > before && <Animated.View style={pop}>
-        <TableText testID={mine ? "round-result-gain" : "podium-gain"} style={[styles.number, mine ? styles.mineInk : styles.gain, { fontSize: tableFontSize(PODIUM.gain, u), lineHeight: h }]}>{`+${total - before}`}</TableText>
+        <TableText testID={mine ? "round-result-gain" : "podium-gain"} style={[styles.number, mine ? styles.mineInk : styles.gain, { fontSize: tableFontSize(PODIUM.gain, u), lineHeight: h }]}>{`+${Math.max(1, total - before)}`}</TableText>
       </Animated.View>}
     </View>
   );
