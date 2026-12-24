@@ -1,8 +1,15 @@
 // tests/native/tableLanding.test.tsx — what the cloth does under a landing, read off GameTable's own
 // render: it dips and the carved suit breathes under any, and a bomb goes further and stamps its word.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+
+jest.mock('@/components/table/burstScene', () => {
+  const actual = jest.requireActual<typeof import('@/components/table/burstScene')>('@/components/table/burstScene');
+  return { ...actual, landInto: jest.fn(actual.landInto) };
+});
+
 import { act, render, type RenderResult } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
+import { landInto } from '@/components/table/burstScene';
 import { BombFlash } from '@/components/table/bombFlash';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import type { Combination } from '@/lib/game/gameEngine';
@@ -89,6 +96,33 @@ describe('a landing on the cloth', () => {
     const { most } = await reactionTo(BOMB, true);
     expect(most.light).toBe(0);
     expect(most.word).toBe(0);
+  });
+
+  it('throws its dust once, round the cards, as they touch', async () => {
+    const thrown = jest.mocked(landInto);
+    thrown.mockClear();
+    const r = await render(tableAfter({ by: 3, combo: PAIR }));
+    const { frame, drawn } = await frameOfFirst(r, () => thrown.mock.calls.length > 0);
+    expect(drawn[frame]).toBeLessThanOrEqual(1);
+    expect(drawn[frame - 1]).toBeGreaterThan(1);
+    await act(async () => void jest.advanceTimersByTime(1000));
+    expect(thrown).toHaveBeenCalledTimes(1);
+    const { x, cards } = thrown.mock.calls[0][1];
+    expect(cards).toBe(2);
+    expect(x).toBeGreaterThan(300);
+    expect(x).toBeLessThan(560);
+    await r.unmount();
+  });
+
+  it.each<[string, 'on' | 'off', boolean]>([
+    ['a play caught up on', 'off', true],
+    ['reduced motion', 'on', false],
+  ])('throws none for %s', async (_, motion, catchUp) => {
+    const thrown = jest.mocked(landInto);
+    thrown.mockClear();
+    await setMotion(motion);
+    await reactionTo(BOMB, catchUp);
+    expect(thrown).not.toHaveBeenCalled();
   });
 
   it('flashes once for bombs that land within a second of each other, and never under reduced motion', async () => {
