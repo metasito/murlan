@@ -259,8 +259,8 @@ export function useTableFeedback({
   };
 }
 
-/** GIOCA's own cues: the flash as the staging changes. */
-export function useGiocaCues(selectedCount: number, onMove: boolean) {
+/** GIOCA's own cues: the flash as the staging changes, and one soft swell as the key comes alive. */
+export function useGiocaCues(selectedCount: number, onMove: boolean, ready: boolean) {
   const reduceMotion = usePrefersReducedMotion();
   const flash = useOwnedValue(0);
 
@@ -279,6 +279,15 @@ export function useGiocaCues(selectedCount: number, onMove: boolean) {
     prevSelectedLen.current = selectedCount;
   }, [selectedCount, onMove, reduceMotion, flash]);
 
+  const swell = useOwnedValue(0);
+  const wasReady = useRef(ready);
+  useEffect(() => {
+    if (ready && !wasReady.current && !reduceMotion) {
+      swell.set(withSequence(withTiming(1, { duration: Motion.duration.tap, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: Motion.duration.shift, easing: Easing.inOut(Easing.quad) })));
+    }
+    wasReady.current = ready;
+  }, [ready, reduceMotion, swell]);
+
   const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value }));
-  return { flashStyle };
+  return { flashStyle, swell };
 }

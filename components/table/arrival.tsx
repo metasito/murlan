@@ -1,6 +1,6 @@
-import React, { useLayoutEffect, useState, type ReactNode } from "react";
+import React, { useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedReaction, useAnimatedStyle, type FrameInfo, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
@@ -10,7 +10,7 @@ import { ARRIVAL_FOR, hung, roomPose, seatPose, tablePose, takeArrival, type Por
 import type { Rect } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useOwnedValue } from "@/lib/motion";
+import { useDuring, useOwnedValue } from "@/lib/motion";
 import { webDeps } from "@/lib/platform";
 import { Layer } from "@/lib/theme";
 
@@ -21,7 +21,24 @@ export interface Arrival extends TableArrival {
 const PERSPECTIVE = 900;
 const TURN_PERSPECTIVE = 7;
 
-/** The way from the room this table was set in, if it opened out of one; the clock runs once, from the first frame drawn. */
+/** Frames drawn with the room still standing, before the way begins: a table's first mount can take longer than all of it. */
+const STILL_FRAMES = 2;
+/** The most one frame moves the clock on: a slow frame slows the way instead of skipping it. */
+const LONGEST_FRAME = 50;
+
+function arrivalStepper(clock: SharedValue<number>, drawn: SharedValue<number>) {
+  return ({ timeSincePreviousFrame }: FrameInfo) => {
+    "worklet";
+    if (drawn.value < STILL_FRAMES) {
+      drawn.value += 1;
+      return true;
+    }
+    clock.value = Math.min(ARRIVAL_FOR, clock.value + Math.min(LONGEST_FRAME, timeSincePreviousFrame ?? 0));
+    return clock.value < ARRIVAL_FOR;
+  };
+}
+
+/** The way from the room this table was set in, if it opened out of one; the clock runs once, from the first frames drawn. */
 export function useArrival(): Arrival | null {
   const reduceMotion = usePrefersReducedMotion();
   const [from] = useState(() => {
@@ -29,9 +46,9 @@ export function useArrival(): Arrival | null {
     return reduceMotion ? null : taken;
   });
   const clock = useOwnedValue(from ? 0 : ARRIVAL_FOR);
-  useLayoutEffect(() => {
-    if (from) clock.set(withTiming(ARRIVAL_FOR, { duration: ARRIVAL_FOR, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
-  }, [clock, from]);
+  const drawn = useOwnedValue(0);
+  const [step] = useState(() => arrivalStepper(clock, drawn));
+  useDuring(step, from !== null);
   return from && { ...from, clock };
 }
 
@@ -53,7 +70,7 @@ export function useHung(arrival: Arrival | null, drop: number) {
   return useAnimatedStyle(() => (clock ? { transform: [{ translateY: (hung(clock.value) - 1) * drop }] } : {}));
 }
 
-/** What is written on the table, once the table lies still under the camera. */
+/** What is written on the table or stands at its edge, once the table lies still under the camera. */
 export function useStanding(arrival: Arrival | null) {
   const clock = arrival?.clock;
   return useAnimatedStyle(() => (clock ? { opacity: Math.min(1, Math.max(0, hung(clock.value))) } : {}));

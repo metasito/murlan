@@ -612,6 +612,7 @@ export function GameTable({
   const rise = useTableRise(arrival, H);
   const hanging = useHung(arrival, scoreAtRest.top + scoreAtRest.restH * scoreAtRest.scale);
   const standing = useStanding(arrival);
+  const keysStand = useStanding(arrival);
   const comings = useMemo(() => {
     if (!arrival) return null;
     const { clock, seats: places } = arrival;
@@ -1070,7 +1071,7 @@ export function GameTable({
             <TurnLight places={layout.turnLight} on={lightOn} />
           </TablePicture>
           <ClothDark dark={clothDark} />
-          <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} />
+          <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} />
           <WhoStartsWords at={layout.bombWord} room={cloth.w * OPENING_ROOM} scale={furniture} who={opening} arriving={arrival ? standing : undefined} />
           <YourTurn at={layout.bombWord} scale={furniture} turn={opening ? null : turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
         </Animated.View>
@@ -1261,7 +1262,7 @@ export function GameTable({
         {/* Over the whole table: while gated it takes the first tap, which clears it instead of playing a card. */}
         {opening && <WhoStartsGate {...opening} gated={startGated} veiled={veil.sheet} onDone={() => setOpeningSpent(true)} />}
 
-        <Animated.View testID="control-rail-layer" pointerEvents="box-none" style={[StyleSheet.absoluteFill, RAIL_Z, edgeGreyStyle]}>
+        <Animated.View testID="control-rail-layer" pointerEvents="box-none" style={[StyleSheet.absoluteFill, RAIL_Z, edgeGreyStyle, arrival && keysStand]}>
           <ControlRail
             veiled={behindCoverOnly}
             corners={corners}
