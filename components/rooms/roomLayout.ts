@@ -104,17 +104,17 @@ function board(vw: number, vh: number, insets: Insets): RoomLayout {
   const w = 216 * u;
   const between = 26 * u;
   const row = (from: number, share: number): TrackRow => ({
-    labelY: at(570),
-    track: { x: x + from * (span + between), y: at(598), w: share * (span + between) - between, h: 88 * u },
+    labelY: at(560),
+    track: { x: x + from * (span + between), y: at(588), w: share * (span + between) - between, h: 104 * u },
   });
   return {
     landscape: true,
     k,
     back: { x, y: at(34), w: back, h: back },
     title: { x: x + back + 20 * u, y: at(34) + (back - title * ROOM_TITLE_LEADING) / 2, w: span - back - 20 * u, size: title },
-    rows: [row(0, 0.42), row(0.42, 0.34), row(0.76, 0.24)],
+    rows: [row(0, 0.41), row(0.41, 0.37), row(0.78, 0.22)],
     seats: { labelY: at(118), x, y: at(148), span, w, gap: gapOf(span, w), nameY: w * CARD_TALL + 14 * u, nameSize: 25 * u, keyY: w * CARD_TALL + 52 * u, keyH: 42 * u },
-    action: { x: x + span * 0.22, y: at(712), w: span * 0.56, h: 74 * u },
+    action: { x: x + span * 0.22, y: at(716), w: span * 0.56, h: 74 * u },
   };
 }
 

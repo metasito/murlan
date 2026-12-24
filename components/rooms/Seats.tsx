@@ -75,7 +75,7 @@ const PIPS_WIDE = 21;
 const KEY_PAD = 8;
 
 /** A name's box: the portrait's width and what is between it and the next. */
-const NAME_APART = 6;
+const NAME_APART = 2;
 const nameRoom = ({ w, gap }: SeatsBox) => w + Math.min(gap - NAME_APART, w * 0.2);
 const nameFit = (name: string, box: SeatsBox) => Math.max(NAME_FLOOR, Math.min(box.nameSize, nameRoom(box) / (Math.max(1, name.length) * LETTER.name)));
 
