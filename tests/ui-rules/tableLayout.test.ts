@@ -4,9 +4,8 @@ import assert from "node:assert/strict";
 import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize } from "../../components/cardFaceModel.ts";
 import { chosenLift, layoutHandRow } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
-import { drawnFanBounds, fanCorners, fanPoint } from "../../components/fanGeometry.ts";
+import { drawnFanBounds, fanCorners, fanPoint, heldFan } from "../../components/fanGeometry.ts";
 import type { CardFrom } from "../../components/flightPose.ts";
-import { FAN_CARD_SCALE } from "../../components/impact.ts";
 import {
   arrangeOpponents,
   CHIP_H,
@@ -328,7 +327,7 @@ describe("throws and exchange legs start from the layout's seat points", () => {
   const own = new Map<string, CardFrom>([["x", { x: -40, y: -6, rot: 4, scale: 1.1 }]]);
   const fanFrom = (dir: "top" | "left" | "right", seatIdx: number) => ({
     ...fanPoint(POINTS[dir], dir, odd.scale, players[seatIdx].hand.length),
-    scale: FAN_CARD_SCALE,
+    scale: heldFan(dir, 13, odd.scale).backs[0]!.h / CARD_H(odd.scale),
   });
 
   test("a throw", () => {

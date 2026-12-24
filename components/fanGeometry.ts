@@ -72,6 +72,11 @@ export function flattened(matrix: readonly number[]): M4 {
 
 // ─── The hand ─────────────────────────────────────────────────────────────────
 
+/** A card's height in a seat's hand, before the hand's own turn; the last card, held alone, stands larger. */
+export function heldCardH(side: OpponentSide, scale: number): number {
+  return (side === "top" ? FAN.top : FAN.side).card * seatDisc(scale, side);
+}
+
 /** How far a hand of `count` stands open, in degrees from its first card to its last: fewer cards, a flatter arch. */
 export function fanSpread(count: number): number {
   const gaps = Math.min(count, FULL) - 1;
@@ -122,7 +127,7 @@ export function heldFan(side: OpponentSide, count: number, scale: number): HeldF
   const hold = side === "top" ? FAN.top : FAN.side;
   const mirror = side === "right" ? -1 : 1;
   const disc = seatDisc(scale, side);
-  const inHand = hold.card * disc;
+  const inHand = heldCardH(side, scale);
   const h = inHand * (alone ? ALONE.scale : 1);
   const w = h * (CARD_BACK_W(1) / CARD_BACK_H(1));
   const spread = fanSpread(n);

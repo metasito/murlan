@@ -6,9 +6,6 @@
 import type { Combination } from "@/lib/game/gameEngine";
 import { Motion } from "../lib/tokens.ts";
 
-/** A card leaving a fan starts at a fan card's size (`FAN`, fanGeometry.ts), as a share of its size on the cloth. */
-export const FAN_CARD_SCALE = 0.435;
-
 // ─── Flight and impact timing ─────────────────────────────────────────────────
 //
 // A played combination flies from its seat to the pile before it arrives. Sound,

@@ -1,5 +1,6 @@
 import { DEAL_FLIGHT_MS, dealLeaveMs } from "../../lib/timeline/dealTimeline.ts";
-import { fanSlots } from "../fanGeometry.ts";
+import { BACK_SCALE, CARD_BACK_H } from "../cardFaceModel.ts";
+import { fanSlots, heldCardH } from "../fanGeometry.ts";
 import { seatDirection } from "../seatLayout.ts";
 import type { Seating, TableLayout } from "../tableLayout.ts";
 
@@ -9,8 +10,8 @@ export interface DealLeg {
   /** When it leaves the pile, in ms after the deal started. */
   leaveMs: number;
   flightMs: number;
-  /** Its place in the whole hand it is dealt into, from the pile. */
-  to: { dx: number; dy: number; rot: number };
+  /** Its place in the whole hand it is dealt into, from the pile, and its size there as a share of its size leaving it. */
+  to: { dx: number; dy: number; rot: number; scale: number };
 }
 
 const SLOTS = ["top", "left", "right"] as const;
@@ -26,11 +27,12 @@ export function dealLegs(layout: TableLayout, seating: Seating, deal: { key: num
   return SLOTS.flatMap((side, slot) => {
     const o = seating.opponents[side];
     if (!o) return [];
+    const held = heldCardH(side, layout.scale) / CARD_BACK_H(layout.scale * BACK_SCALE);
     return fanSlots(layout.seatPoint(side), side, deal.counts[o.seat], layout.scale).map(({ x, y, rot }, round) => ({
       key: `${deal.key}-${o.seat}-${round}`,
       leaveMs: deal.offsetMs + dealLeaveMs(round, slot),
       flightMs: DEAL_FLIGHT_MS,
-      to: { dx: x, dy: y, rot },
+      to: { dx: x, dy: y, rot, scale: held },
     }));
   });
 }
