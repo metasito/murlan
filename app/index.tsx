@@ -104,7 +104,7 @@ function HomeInvite({ from, roomCode, layout }: { from: string; roomCode: string
   const width = layout.words.w - CARD_CLEAR;
   // Where the sentence would leave no room for a name, the name stands alone beside the button.
   const least = (before.length + after.length + Math.min(from.length, INVITE_NAME_MIN)) * size.fontSize + t("home.inviteJoin").length * FontSize.md;
-  const said = least * INVITE_LETTER + INVITE_GAP + 2 * Spacing.lg <= width;
+  const said = least * INVITE_LETTER + INVITE_GAP + 2 * Spacing.cosy <= width;
   return (
     <View style={[styles.invite, { marginTop: layout.words.under, maxWidth: width }]}>
       <View testID="home-invite" style={styles.inviteBox} {...a11yGroup(t("home.inviteWaiting", { name: from }))}>
@@ -117,7 +117,7 @@ function HomeInvite({ from, roomCode, layout }: { from: string; roomCode: string
       <OutlineButton
         testID="home-invite-join"
         text={t("home.inviteJoin")}
-        snug={!said}
+        snug
         onPress={() => {
           uiFeedback("medium");
           acceptInvite(roomCode);
