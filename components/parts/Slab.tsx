@@ -32,6 +32,8 @@ export function SlabKey({
   onPress,
   feedback = "light",
   disabled = false,
+  expanded,
+  plate,
   testID,
   style,
   children,
@@ -42,6 +44,10 @@ export function SlabKey({
   onPress: () => void;
   feedback?: UiFeedbackKind;
   disabled?: boolean;
+  /** Whether what it opens is open. */
+  expanded?: boolean;
+  /** The side of the slab that shows, where that is less than the target round it. */
+  plate?: number;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
@@ -58,10 +64,10 @@ export function SlabKey({
       }}
       disabled={disabled}
       accessibilityLabel={label}
-      {...a11yState({ role: "button", disabled })}
-      style={[styles.key, style, disabled && styles.off]}
+      {...a11yState({ role: "button", disabled, expanded })}
+      style={[styles.key, plate !== undefined && styles.round, style, disabled && styles.off]}
     >
-      <Animated.View style={[styles.fill, sunk]}>
+      <Animated.View style={[plate === undefined ? styles.fill : { width: plate, height: plate }, sunk]}>
         <Slab k={k} corner={corner} style={styles.middle}>
           <View style={styles.row}>{children}</View>
         </Slab>
@@ -72,6 +78,7 @@ export function SlabKey({
 
 const styles = StyleSheet.create({
   key: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
+  round: { alignItems: "center", justifyContent: "center" },
   fill: { flex: 1 },
   middle: { flex: 1, alignItems: "center", justifyContent: "center" },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "center" },

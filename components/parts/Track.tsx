@@ -27,7 +27,7 @@ const BY_WORDS = 0.62;
 /** A letter's share of its size: in one long word, in a line of several, in the quieter line. */
 const LETTER = { word: 0.56, line: 0.43, detail: 0.46 };
 const SIZE = { word: 18, lineFloor: 12.5, overDetail: 16.5, wrapped: 15, digit: 24, digitFloor: 20, detail: 13.5, detailFloor: 12 };
-const LEADING = 1.08;
+const LEADING = 1.2;
 const DETAIL_GAP = 3;
 
 /** Shorter than this is a number, set larger. */

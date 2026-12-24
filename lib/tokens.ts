@@ -617,6 +617,9 @@ export const Enamel = {
   gold:  { face: Colors.action, side: Colors.actionSide, lip: Colors.actionLit, ink: Colors.actionInk },
   red:   { face: Colors.mark, side: '#8F120B', lip: '#FF9A8F', ink: '#FFFFFF' },
   off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)' },
+  /** A key that has nothing to do yet and still answers: dark, its words in its own colour. */
+  goldOff: { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,210,30,0.78)' },
+  redOff:  { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: '#FF6A5E' },
   /** A figure's eyes: a bot's light through its visor, a person's are ink. */
   eyes:  { bot: '#FFF1D6', person: '#17171C' },
 } as const;
