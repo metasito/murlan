@@ -223,6 +223,7 @@ export const Colors = {
   edgeStrong:   light(0.35),
 
   dangerInk:    Palette.white,
+  dangerSide:   '#8C0F0A',
   dangerFill:   Palette.redMuted,
 
   panelLit:     PANEL_LIT,
@@ -476,12 +477,9 @@ export const Garnet = {
 } as const;
 
 /**
- * The gradients, together, so a drifted copy is visible as one. `menuButton`
- * and `playButton` open on different rungs of the gold scale deliberately: the
- * table's is the brighter of the two because it sits on felt, not on a menu.
+ * The gradients, together, so a drifted copy is visible as one.
  */
 export const Gradient = {
-  menuButton: [Colors.actionLit, Colors.action, Colors.actionSide],
   menuButtonPressed: [Colors.action, Colors.actionSide, Colors.actionDeep],
   playButton: [Colors.goldLit, Colors.gold, Colors.goldDark],
   menuCard: [Colors.panelLit, Colors.panel, Colors.panelFoot],
@@ -489,11 +487,10 @@ export const Gradient = {
   garnet: [Garnet.lip, Garnet.face, Garnet.deep, Garnet.base],
 } as const;
 
-/** A button face while a finger is down, by variant: the menu's buttons and the match board's keys. */
+/** A button face while a finger is down, by variant: the menu's flat buttons and the match board's keys. */
 export const PressedFace = {
   primary: { backgroundColor: Colors.actionSide },
   secondary: { backgroundColor: Colors.controlTint, borderColor: Colors.controlOutlinePressed },
-  danger: { backgroundColor: Colors.dangerDim },
   ghost: { backgroundColor: Colors.fill },
 } as const;
 

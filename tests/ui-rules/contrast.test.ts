@@ -201,10 +201,9 @@ for (const stop of PASSA_GRADIENT_STOPS) {
 }
 
 // components/MenuButton.tsx's own primary label — the reference the two above
-// are held to. Confirms the home screen's gold buttons are not the same
-// regression in disguise.
+// are held to. The menu's button is one flat colour; the rest are the match board's pressed key.
 const MENU_BUTTON_GRADIENT_STOPS = [
-  ...new Set([...Gradient.menuButton, ...Gradient.menuButtonPressed]),
+  ...new Set([Colors.action, ...Gradient.menuButtonPressed]),
 ];
 
 for (const stop of MENU_BUTTON_GRADIENT_STOPS) {
