@@ -2,6 +2,7 @@
  * The screens nobody needs before they ask for one: on web one download of their own (docs/BUNDLE.md), and one
  * only: what two downloads share is put into the first load.
  */
+export { AuthScreen } from "./AuthScreen";
 export { FriendsScreen } from "./FriendsScreen";
 export { FriendsLobbyScreen } from "./FriendsLobbyScreen";
 export { HistoryScreen } from "./HistoryScreen";

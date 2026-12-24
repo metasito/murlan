@@ -1,6 +1,7 @@
 export { RulesScreen as RulesSlot } from "./RulesScreen";
 export { SettingsModal as SettingsSlot } from "./SettingsModal";
 export { TutorialScreen as TutorialSlot } from "./TutorialScreen";
+export { AuthScreen as AuthSlot } from "./screens/AuthScreen";
 export { FriendsScreen as FriendsSlot } from "./screens/FriendsScreen";
 export { FriendsLobbyScreen as FriendsLobbySlot } from "./screens/FriendsLobbyScreen";
 export { HistoryScreen as HistorySlot } from "./screens/HistoryScreen";

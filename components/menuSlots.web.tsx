@@ -40,6 +40,7 @@ function screenSlot(download: () => Promise<ComponentType>) {
   };
 }
 
+export const AuthSlot = screenSlot(async () => (await inner.load()).AuthScreen);
 export const FriendsSlot = screenSlot(async () => (await inner.load()).FriendsScreen);
 export const FriendsLobbySlot = screenSlot(async () => (await inner.load()).FriendsLobbyScreen);
 export const HistorySlot = screenSlot(async () => (await inner.load()).HistoryScreen);

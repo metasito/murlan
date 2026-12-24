@@ -4,6 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { InlineError } from "@/components/InlineError";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden } from "@/lib/a11y";
+import { useIsLandscape } from "@/lib/device/orientation";
 import { Colors, Enamel, Font, FontSize, IconSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -46,6 +47,16 @@ export function FormField({
         </View>
       </View>
       {error ? <FieldError text={error} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+/** Fields that share one line where the window lies down, so the button under them stays in it. */
+export function FormRow({ children }: { children: ReactNode }) {
+  const isLandscape = useIsLandscape();
+  return (
+    <View style={isLandscape ? styles.across : styles.down}>
+      {React.Children.map(children, (field) => field && <View style={isLandscape && styles.share}>{field}</View>)}
     </View>
   );
 }
@@ -113,6 +124,8 @@ export function FormLink({
   );
 }
 
+/** Less than half, for the gap between two; one left over takes the whole line. */
+const TWO_ACROSS = "42%";
 /** One step above the touch floor: a form row is typed into, not just tapped. */
 const FIELD_H = 52;
 const TEXT_INSET = Spacing.wide + IconSize.m + Spacing.snug;
@@ -135,18 +148,19 @@ export const fieldStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   field: { gap: Spacing.slim },
+  across: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: Spacing.cosy },
+  down: { gap: Spacing.md },
+  share: { flexGrow: 1, flexBasis: TWO_ACROSS },
   label: { fontFamily: Font.small, fontSize: FontSize.sm, color: Enamel.slab.ink, paddingLeft: Spacing.xxs },
   row: {
     flexDirection: "row",
     alignItems: "center",
     ...Surface.sunk,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Enamel.slab.edge,
     minHeight: FIELD_H,
   },
-  rowFocused: { borderColor: Colors.focusRing, outlineColor: Colors.focusRing, outlineWidth: 1, outlineStyle: "solid" },
-  rowRefused: { borderColor: Colors.dangerDim },
+  rowFocused: { outlineColor: Colors.focusRing, outlineWidth: 2, outlineStyle: "solid" },
+  rowRefused: { outlineColor: Colors.dangerDim, outlineWidth: 1, outlineStyle: "solid" },
   hint: { ...Type.caption, paddingHorizontal: Spacing.xxs },
   error: { ...Type.caption, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
   glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },

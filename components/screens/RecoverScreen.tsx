@@ -5,7 +5,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
-import { FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
+import { FormField, FormRow, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
 import { a11yInvalid } from "@/lib/a11y";
@@ -65,7 +65,7 @@ export function RecoverScreen() {
       <ScreenHeader title={t("recover.title")} />
 
       <View style={styles.contentWrapper}>
-        <MenuCard padding="lg">
+        <MenuCard>
           {step === "request" ? (
             <View style={styles.form}>
               <Text style={fieldStyles.body}>{t("recover.requestIntro")}</Text>
@@ -108,44 +108,46 @@ export function RecoverScreen() {
             <View style={styles.form}>
               <Text style={fieldStyles.body}>{t("recover.noticeBody")}</Text>
 
-              <FormField label={t("recover.codeLabel")} icon="key-outline">
-                <TextInput
-                  style={fieldStyles.input}
-                  value={code}
-                  onChangeText={(v) => { setCode(v); errors.dismiss(); }}
-                  placeholder={t("recover.codePlaceholder")}
-                  placeholderTextColor={Colors.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="next"
-                  accessibilityLabel={t("recover.codeA11yLabel")}
-                  testID="input-recover-code"
-                />
-              </FormField>
+              <FormRow>
+                <FormField label={t("recover.codeLabel")} icon="key-outline">
+                  <TextInput
+                    style={fieldStyles.input}
+                    value={code}
+                    onChangeText={(v) => { setCode(v); errors.dismiss(); }}
+                    placeholder={t("recover.codePlaceholder")}
+                    placeholderTextColor={Colors.textMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    returnKeyType="next"
+                    accessibilityLabel={t("recover.codeA11yLabel")}
+                    testID="input-recover-code"
+                  />
+                </FormField>
 
-              <FormField
-                label={t("recover.newPasswordLabel")}
-                icon="lock-closed-outline"
-                hint={t("auth.passwordRule", { min: PASSWORD_MIN })}
-                error={errors.fields.newPassword}
-              >
-                <TextInput
-                  style={fieldStyles.input}
-                  value={newPassword}
-                  onChangeText={(v) => { setNewPassword(v); errors.dismiss(); }}
-                  placeholder={t("recover.newPasswordPlaceholder")}
-                  placeholderTextColor={Colors.textMuted}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoComplete="new-password"
-                  textContentType="newPassword"
-                  returnKeyType="done"
-                  {...reset.field}
-                  {...a11yInvalid(!!errors.fields.newPassword)}
-                  accessibilityLabel={t("recover.newPasswordLabel")}
-                  testID="input-recover-new-password"
-                />
-              </FormField>
+                <FormField
+                  label={t("recover.newPasswordLabel")}
+                  icon="lock-closed-outline"
+                  hint={t("auth.passwordRule", { min: PASSWORD_MIN })}
+                  error={errors.fields.newPassword}
+                >
+                  <TextInput
+                    style={fieldStyles.input}
+                    value={newPassword}
+                    onChangeText={(v) => { setNewPassword(v); errors.dismiss(); }}
+                    placeholder={t("recover.newPasswordPlaceholder")}
+                    placeholderTextColor={Colors.textMuted}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoComplete="new-password"
+                    textContentType="newPassword"
+                    returnKeyType="done"
+                    {...reset.field}
+                    {...a11yInvalid(!!errors.fields.newPassword)}
+                    accessibilityLabel={t("recover.newPasswordLabel")}
+                    testID="input-recover-new-password"
+                  />
+                </FormField>
+              </FormRow>
 
               {errors.form && <FormNotice tone="error" text={errors.form} />}
 
@@ -168,15 +170,13 @@ export function RecoverScreen() {
   );
 }
 
-const CONTENT_MAX_W = 440;
+const CONTENT_MAX_W = 560;
 
 const styles = StyleSheet.create({
   contentWrapper: {
     width: "100%",
     maxWidth: CONTENT_MAX_W,
     alignSelf: "center",
-    gap: Spacing.md,
-    paddingTop: Spacing.sm,
   },
-  form: { gap: Spacing.md },
+  form: { gap: Spacing.cosy },
 });
