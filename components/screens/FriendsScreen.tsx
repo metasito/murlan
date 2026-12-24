@@ -336,6 +336,92 @@ export function FriendsScreen() {
     </View>
   );
 
+  // Always rendered, in both directions: a request that only has a home once it exists is a place nobody
+  // can find before they need it. The count is everything in the section, like the friends count; only the
+  // home button's badge is a task counter, and that one reads incoming alone.
+  const pending = (
+    <>
+      <SectionHeader
+        title={t("friends.sectionPending")}
+        count={pendingCount > 0 ? pendingCount : undefined}
+      />
+      <MenuCard padding="sm" style={styles.section}>
+        <View style={styles.band}>
+          {pendingLoading && <LoadingBlock label={t("common.loading")} />}
+          {!pendingLoading && pendingErrored && (
+            <ErrorBlock
+              stale={pendingStale}
+              title={t("friends.pendingLoadErrorTitle")}
+              retry={{
+                label: t("common.retry"),
+                a11yLabel: t("friends.pendingLoadRetryA11yLabel"),
+                onPress: () => { requestsQuery.refetch(); sentQuery.refetch(); },
+              }}
+            />
+          )}
+          {!pendingLoading && !pendingErrored && requests.length === 0 && sentRequests.length === 0 && (
+            <Text style={styles.nothing}>{t("friends.emptyPendingTitle")}</Text>
+          )}
+          {requests.length > 0 && (
+            <>
+              <GroupLabel text={t("friends.pendingIncoming")} />
+              {requests.map((r) => (
+                <View key={r.id} style={styles.requestRow} testID="incoming-request">
+                  <View style={[styles.row, large?.row]}>
+                    <Avatar name={r.username} size="lg" />
+                    <View style={[styles.rowInfo, large?.words]}>
+                      <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
+                      <Text style={styles.rowSub} numberOfLines={1}>
+                        {t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.requestActions}>
+                    <MenuButton
+                      label={t("friends.decline")}
+                      onPress={() => handleDecline(r)}
+                      variant="secondary"
+                      size="sm"
+                      fullWidth={false}
+                      style={styles.requestBtn}
+                      accessibilityLabel={t("friends.declineRequestA11yLabel", { username: r.username })}
+                    />
+                    <MenuButton
+                      label={t("friends.accept")}
+                      onPress={() => handleAccept(r.id)}
+                      size="sm"
+                      fullWidth={false}
+                      style={styles.requestBtn}
+                      accessibilityLabel={t("friends.acceptRequestA11yLabel", { username: r.username })}
+                    />
+                  </View>
+                </View>
+              ))}
+            </>
+          )}
+
+          {sentRequests.length > 0 && (
+            <>
+              <GroupLabel text={t("friends.pendingOutgoing")} />
+              {sentRequests.map((r) => (
+                <View key={r.id} style={[styles.row, large?.row]}>
+                  <Avatar name={r.username} size="lg" />
+                  <View style={[styles.rowInfo, large?.words]}>
+                    <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
+                    <Text style={styles.rowSub} numberOfLines={2}>
+                      {t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) })}
+                    </Text>
+                  </View>
+                  <IconButton name="close-outline" label={t("friends.cancelRequestA11yLabel", { username: r.username })} onPress={() => cancelMutation.mutate(r.id)} />
+                </View>
+              ))}
+            </>
+          )}
+        </View>
+      </MenuCard>
+    </>
+  );
+
   return (
     <MenuLayout
       room="friends"
@@ -378,6 +464,8 @@ export function FriendsScreen() {
               </MenuCard>
             </>
           )}
+
+          {requests.length > 0 && pending}
 
           <SectionHeader title={t("friends.sectionAddFriend")} />
           <MenuCard style={styles.section}>
@@ -454,91 +542,7 @@ export function FriendsScreen() {
 
           {faces}
 
-          {/* Always rendered, in both directions: a request that only has a home
-              once it exists is a place nobody can find before they need it.
-
-              The count is everything in the section, both ways, like the friends
-              count above it. Only the home button's badge is a task counter, and
-              that one reads incoming alone — a request you sent is not a task
-              you owe. */}
-          <SectionHeader
-            title={t("friends.sectionPending")}
-            count={pendingCount > 0 ? pendingCount : undefined}
-          />
-          <MenuCard padding="sm" style={styles.section}>
-            <View style={styles.band}>
-              {pendingLoading && <LoadingBlock label={t("common.loading")} />}
-              {!pendingLoading && pendingErrored && (
-                <ErrorBlock
-                  stale={pendingStale}
-                  title={t("friends.pendingLoadErrorTitle")}
-                  retry={{
-                    label: t("common.retry"),
-                    a11yLabel: t("friends.pendingLoadRetryA11yLabel"),
-                    onPress: () => { requestsQuery.refetch(); sentQuery.refetch(); },
-                  }}
-                />
-              )}
-              {!pendingLoading && !pendingErrored && requests.length === 0 && sentRequests.length === 0 && (
-                <Text style={styles.nothing}>{t("friends.emptyPendingTitle")}</Text>
-              )}
-              {requests.length > 0 && (
-                <>
-                  <GroupLabel text={t("friends.pendingIncoming")} />
-                  {requests.map((r) => (
-                    <View key={r.id} style={styles.requestRow} testID="incoming-request">
-                      <View style={[styles.row, large?.row]}>
-                        <Avatar name={r.username} size="lg" />
-                        <View style={[styles.rowInfo, large?.words]}>
-                          <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
-                          <Text style={styles.rowSub} numberOfLines={1}>
-                            {t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })}
-                          </Text>
-                        </View>
-                      </View>
-                      <View style={styles.requestActions}>
-                        <MenuButton
-                          label={t("friends.decline")}
-                          onPress={() => handleDecline(r)}
-                          variant="secondary"
-                          size="sm"
-                          fullWidth={false}
-                          style={styles.requestBtn}
-                          accessibilityLabel={t("friends.declineRequestA11yLabel", { username: r.username })}
-                        />
-                        <MenuButton
-                          label={t("friends.accept")}
-                          onPress={() => handleAccept(r.id)}
-                          size="sm"
-                          fullWidth={false}
-                          style={styles.requestBtn}
-                          accessibilityLabel={t("friends.acceptRequestA11yLabel", { username: r.username })}
-                        />
-                      </View>
-                    </View>
-                  ))}
-                </>
-              )}
-
-              {sentRequests.length > 0 && (
-                <>
-                  <GroupLabel text={t("friends.pendingOutgoing")} />
-                  {sentRequests.map((r) => (
-                    <View key={r.id} style={[styles.row, large?.row]}>
-                      <Avatar name={r.username} size="lg" />
-                      <View style={[styles.rowInfo, large?.words]}>
-                        <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
-                        <Text style={styles.rowSub} numberOfLines={2}>
-                          {t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) })}
-                        </Text>
-                      </View>
-                      <IconButton name="close-outline" label={t("friends.cancelRequestA11yLabel", { username: r.username })} onPress={() => cancelMutation.mutate(r.id)} />
-                    </View>
-                  ))}
-                </>
-              )}
-            </View>
-          </MenuCard>
+          {requests.length === 0 && pending}
 
           {/* Only once there is someone to unblock. */}
           {blocked.length > 0 && (
