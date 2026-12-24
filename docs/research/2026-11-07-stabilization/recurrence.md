@@ -42,7 +42,7 @@ Chronology (each commit "fixes" redraw-at-rest; each later feature re-adds per-f
 
 Why earlier fixes didn't hold:
 - The pins are **per-feature build counters** (`handShadeRebuild.test.tsx`, since deleted with the hand shade,
-  `shadowClusterBuilds`, `feltRailDispose`, `tests/e2e/landingShadowStill.spec.ts`). Each proves
+  `shadowClusterBuilds`, `feltRailDispose`, `landingShadowStill`). Each proves
   "this canvas doesn't rebuild"; none proves "the table costs X ms/frame". A new layer (gloss,
   foil, hand shade, motes) is not covered by any old pin.
 - Every e2e spec using `consoleErrors` (and the e2e build's `EXPO_PUBLIC_E2E_FAST`) runs with

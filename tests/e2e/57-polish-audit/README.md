@@ -114,7 +114,7 @@ beside it leaves uncovered. It is not `table.txt`'s `card`, which is a card on t
   the empty band, which is finding 3, and not the stretch class wearing its clothes.
 - **Nothing on the online table renders past the screen's own width** at any of the four.
   What does, briefly, is a bomb's flare, which grows to 7× its 150 px
-  (`BombBurst`, `components/table/moments.tsx`).
+  (`BombBurst`, since removed).
 
 ## What was measured and dismissed
 

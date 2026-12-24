@@ -1,0 +1,75 @@
+// tests/native/shadowClusterBuilds.test.tsx — a change of felt scale rebuilds every shadow cluster the felt holds (#1428).
+import { describe, it, expect, jest, beforeAll, beforeEach, afterEach, afterAll } from '@jest/globals';
+import React from 'react';
+import { render } from '@testing-library/react-native';
+import { makeMutable } from 'react-native-reanimated';
+
+import type { CardRect, CardRects } from '@/components/table/cardRects';
+import { TABLE_AT_REST } from '@/components/table/cardRects';
+import { cardContacts } from '@/components/table/feltReady';
+import { FeltCanvas } from '@/components/table/feltCanvas';
+import { TABLE_CENTRE, restingLamp, steppedLamp } from '@/components/table/lampRig';
+import type { CardTable } from '@/components/table/useCardRects';
+import { FeltGradient } from '@/lib/tokens';
+import { frames } from './helpers/exchangeLegs';
+import { bootFeedback } from './helpers/feedback';
+
+jest.mock('@/lib/e2eConfig', () =>
+  (require('./helpers/e2eBuildMock') as typeof import('./helpers/e2eBuildMock')).e2eConfigAsBuilt()
+);
+
+const e2e = globalThis as { murlanCardRects?: () => CardRects; murlanShadowClusterBuilds?: Record<string, number> };
+
+beforeAll(() => {
+  process.env.EXPO_PUBLIC_E2E_FAST = '1';
+});
+afterAll(() => {
+  delete process.env.EXPO_PUBLIC_E2E_FAST;
+});
+beforeEach(async () => {
+  jest.useFakeTimers();
+  await bootFeedback();
+  delete e2e.murlanShadowClusterBuilds;
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+describe('the felt on a resize', () => {
+  const rect = (over: Partial<CardRect> = {}): CardRect => ({ x: 200, y: 200, w: 64, h: 90, rot: 0, back: false, lift: 0, glow: 0, seen: 1, ...over });
+
+  it('rebuilds every cluster, of every kind, when any felt scale or the hand centre changes and no card moves', async () => {
+    const rects = makeMutable<CardRects>({
+      'pile:a': rect(),
+      'pile:b': rect({ x: 600 }),
+      'pile:c': rect({ x: 900, back: true }),
+      'fan:top:0': rect({ x: 400, y: 60, back: true }),
+    });
+    const at = { x: 0, y: 0 };
+    type Scale = { sx: number; sy: number; s: number };
+    const table = (scale: Scale, handX: number) =>
+      ({ rects, felt: { ...scale, kickAt: at, shakeAt: at }, motion: makeMutable(TABLE_AT_REST), pile: at, hand: { x: handX, y: 0 }, seats: {} }) as unknown as CardTable;
+    const lamp = makeMutable(restingLamp(TABLE_CENTRE));
+    const { now } = steppedLamp(lamp);
+    const felt = (scale: Scale, handX: number) => <FeltCanvas lamp={lamp} now={now} sx={1} sy={1} stops={FeltGradient} cards={table(scale, handX)} />;
+    const counts = () => Object.values(e2e.murlanShadowClusterBuilds ?? {});
+    const kinds = () => new Set(Object.keys(e2e.murlanShadowClusterBuilds ?? {}).map((cluster) => cluster.split('|')[0]));
+
+    const view = await render(felt({ sx: 1, sy: 1, s: 1 }, 0));
+    await frames(48);
+    expect([...kinds()].sort()).toEqual(['cast', ...cardContacts().felt].sort());
+    expect(counts()).toEqual(counts().map(() => 1));
+    const steps: [Scale, number][] = [
+      [{ sx: 1.1, sy: 1, s: 1 }, 0],
+      [{ sx: 1.1, sy: 1.1, s: 1 }, 0],
+      [{ sx: 1.1, sy: 1.1, s: 1.1 }, 0],
+      [{ sx: 1.1, sy: 1.1, s: 1.1 }, 30],
+    ];
+    for (const [i, [scale, handX]] of steps.entries()) {
+      await view.rerender(felt(scale, handX));
+      await frames(48);
+      expect(counts()).toEqual(counts().map(() => i + 2));
+    }
+    await view.unmount();
+  });
+});

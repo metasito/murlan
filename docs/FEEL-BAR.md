@@ -434,7 +434,7 @@ moments, each a checkable frame property rather than a claim of quality:
 - **Card landing.** On the flight's contact frame (`contactMs` of `flightPose`, held to the
   landing sound by `tests/e2e/landingContact.spec.ts`) the landed cards' scale departs from 1 by
   under 3.5% (`landWobble`) and is back at exactly 1 by `LAND_WOBBLE_MS`, while the table dips and
-  the played suit lights on the cloth (`components/table/landing.ts`).
+  the played suit lights on the cloth (`components/table/useLandingReaction.ts`).
 - **Turn hand-off.** At the single frame nearest the midpoint of a hand-off, the outgoing
   seat's indicator and the incoming seat's indicator never both measure at full opacity —
   their combined opacity at that frame stays under a named ceiling (e.g. 140%) — so the
