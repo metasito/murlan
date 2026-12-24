@@ -7,6 +7,7 @@ import { hasJester } from "./Seats";
 import { suitPictures } from "./suits";
 
 export { warmInsides } from "@/components/parts/Room";
+export { HandOffCard } from "./HandOffCard";
 export { FlyingRoom } from "./FlyingRoom";
 
 /** Whether the thing on home's front card is among what the camera brings back: bots without the jester leave home's own where it is. */
