@@ -140,6 +140,7 @@ test("the online lobby keeps both its ways on in the shortest window", async ({ 
   await registerNewAccount(page, uniqueUsername("h"));
   await goToOnlineLobby(page);
   await settled(page, SETTLE_CEILING_MS);
+  await page.getByLabel(it["onlineLobby.roomCodeA11yLabel"]).fill("ABC123");
   for (const name of [it["onlineLobby.createRoom"], it["onlineLobby.enter"]]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
   }

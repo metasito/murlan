@@ -12,7 +12,7 @@ export interface PlacesLayout {
   k: number;
   back: Box;
   title: { x: number; y: number; w: number; size: number };
-  /** What can be set about the match, beside the title or in a row of its own. */
+  /** Beside the title or in a row of its own: what can be set about the match, or how the room is doing. */
   top: Box;
   places: {
     x: number;
@@ -170,20 +170,38 @@ export function placeAt({ landscape, places: { x, y, rowH, span, w, gap } }: Row
 }
 
 export interface WaitingLayout extends PlacesLayout {
-  /** The row of what belongs to the room: its code, sending it on, and the bots that can fill it. */
+  /** What belongs to the room: its code, sending it on, and the bots that can fill it. */
   code: Box;
   share: Box;
   bots: Box;
 }
 
-/** The same places, with the row under them shared out for a room that waits: its button is only as wide as its word. */
+/** Of the row beside the button: what the length of the match takes, the bots the rest. */
+const LENGTH_W = 0.64;
+
+/** The same places, with the code beside the title and the row under them shared out: its button is only as wide as its word. */
 export function waitingLayout(window: { width: number; height: number }, insets: Insets): WaitingLayout {
   const layout = placesLayout(window, insets);
   const { landscape, k, left, action } = layout;
   const gap = 10 * k;
   const end = action.x + action.w;
   const button = landscape ? Math.max(150, 216 * k) : action.w;
-  const row = landscape ? { ...left, w: end - button - 2 * gap - left.x } : left;
+  const row = landscape ? { ...left, w: end - button - 1.5 * gap - left.x } : left;
+  if (landscape) {
+    const h = Math.max(TOUCH_TARGET_MIN, row.h);
+    const line = { y: layout.back.y + (layout.back.h - h) / 2, h };
+    const code = 214 * k;
+    const length = (row.w - gap) * LENGTH_W;
+    return {
+      ...layout,
+      title: { ...layout.title, w: end - h - 2 * gap - code - layout.title.x },
+      action: { ...action, x: end - button, w: button },
+      code: { ...line, x: end - h - gap - code, w: code },
+      share: { ...line, x: end - h, w: h },
+      top: { ...row, w: length },
+      bots: { ...row, x: row.x + length + gap, w: row.w - gap - length },
+    };
+  }
   const share = Math.max(TOUCH_TARGET_MIN, row.h);
   const code = Math.min(214 * k, (row.w - share - 2 * gap) * 0.62);
   const next = row.x + code + gap;

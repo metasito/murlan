@@ -9,7 +9,7 @@
 // already chosen (#398).
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { act, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { en } from '@/locales/en';
 import { setWindow } from './harness/env';
 import { renderAppHook } from './harness/renderApp';
@@ -150,12 +150,17 @@ describe('an ordinary visit to the hub', () => {
 });
 
 describe('joining before a code is typed', () => {
-  it('says what it waits for once, under the code, and speaks it on both buttons', async () => {
+  it('says once, under the code, what it waits for, and offers no way on until the code is whole', async () => {
     const r = await mount();
 
     expect(screen.getAllByText(en['onlineLobby.roomCodeA11yHint'], { includeHiddenElements: true })).toHaveLength(1);
     for (const key of ['onlineLobby.enter', 'onlineLobby.watch'] as const) {
-      expect(screen.getByLabelText(en[key]).props.accessibilityHint).toBe(en['onlineLobby.roomCodeA11yHint']);
+      expect(screen.queryByLabelText(en[key])).toBeNull();
+    }
+    await fireEvent.changeText(screen.getByLabelText(en['onlineLobby.roomCodeA11yLabel']), 'ABC123');
+    expect(screen.queryByText(en['onlineLobby.roomCodeA11yHint'], { includeHiddenElements: true })).toBeNull();
+    for (const key of ['onlineLobby.enter', 'onlineLobby.watch'] as const) {
+      expect(screen.getByRole('button', { name: en[key] })).toBeEnabled();
     }
     await r.unmount();
   });

@@ -37,7 +37,7 @@ import { useTranslation } from "@/lib/i18n";
 import { MATCH_LENGTH_TITLE } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
 import { getApiUrl } from "@/lib/query-client";
-import { Enamel, Font, Highlight, IconSize, Motion, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Highlight, IconSize, Menu, Motion, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /** Long enough to read as a confirmation rather than as a flicker. */
 const COPIED_FOR_MS = 1200;
@@ -57,11 +57,11 @@ function secondsToBotsFrom(startedAt: number): number {
 }
 
 /**
- * The countdown line, mounted only while the host waits so its tick re-renders this line and not
+ * The countdown in the room's button, mounted only while the host waits so its tick re-renders this line and not
  * the room. It counts from the room's own `startedAt`, never from its mount or its ticks: the
  * table can fill and empty again, and a backgrounded tab throttles the interval.
  */
-function BotsComingHint({ startedAt, onDue, k }: { startedAt: number; onDue: () => void; k: number }) {
+function BotsComingHint({ startedAt, onDue, k, ink }: { startedAt: number; onDue: () => void; k: number; ink: string }) {
   const { t } = useTranslation();
   const [secondsToBots, setSecondsToBots] = useState(() => secondsToBotsFrom(startedAt));
   useEffect(() => {
@@ -77,7 +77,14 @@ function BotsComingHint({ startedAt, onDue, k }: { startedAt: number; onDue: () 
     }, COUNTDOWN_TICK_MS);
     return () => clearInterval(timer);
   }, [startedAt, onDue]);
-  return <RoomWords k={k}>{t("room.botsComingIn", { seconds: secondsToBots })}</RoomWords>;
+  const size = WORDS_FLOOR * Math.max(1, k);
+  return (
+    <Text
+      numberOfLines={1}
+      maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.coming, { fontSize: size, color: ink }]}>
+      {t("room.botsComingIn", { seconds: secondsToBots })}
+    </Text>
+  );
 }
 
 /** The code on its keys in a sunk board, which is pressed to copy it. */
@@ -242,6 +249,7 @@ export function WaitingRoomScreen() {
         ? null
         : t("room.waitingForHost");
 
+  const coming = (ink: string) => (hostIsWaiting && !botsOffered ? <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={layout.k} ink={ink} /> : undefined);
   const starts = isHost && setting && (canStart || !dealsItself);
   const action: StageAction | null = starts
     ? {
@@ -249,10 +257,13 @@ export function WaitingRoomScreen() {
         hint: notEnoughPlayers ? t("room.startNeedsPlayers") : !connected ? t("onlineLobby.connecting") : undefined,
         feedback: "medium",
         disabled: !canStart && !begun,
+        note: coming(Enamel[canStart ? "gold" : "off"].ink),
         onPress: handleStart,
       }
     : null;
-  const said = unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : waitingFor ? "waiting" : "kind";
+  const said = !connected ? "connecting" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : waitingFor ? "waiting" : "kind";
+  // Nothing to press under the places, so what is waited for stands there, large.
+  const alone = !action && !!waitingFor && !hostIsWaiting;
   const { k, top, code, share, bots } = layout;
   const narrow = bots.w < NARROW;
   const botsSize = narrow ? WORDS_FLOOR : WORDS * Math.max(1, k);
@@ -276,11 +287,7 @@ export function WaitingRoomScreen() {
             linked={!dealsItself}
           />
           <Leaves>
-          {!connected ? (
-            <View style={[at(top), styles.middle]}>
-              <WaitNotice>{t("onlineLobby.connecting")}</WaitNotice>
-            </View>
-          ) : isHost && setting && !dealsItself ? (
+          {isHost && setting && !dealsItself ? (
             <View style={at(top)}>
               <Track
                 options={MATCH_LENGTHS.map((length) => {
@@ -296,13 +303,15 @@ export function WaitingRoomScreen() {
               />
             </View>
           ) : null}
-          <RoomLine box={layout.line}>
-            {said === "unrecorded" ? (
+          <RoomLine box={alone ? { ...layout.line, y: layout.action.y, h: layout.action.h } : layout.line}>
+            {said === "connecting" ? (
+              <WaitNotice>{t("onlineLobby.connecting")}</WaitNotice>
+            ) : said === "unrecorded" ? (
               <RoomWords k={k} testID="bots-unrecorded-note" role="alert">{t("room.botsUnrecordedNote")}</RoomWords>
             ) : said === "bots" ? (
               <RoomWords k={k}>{t(botBlurbKey(botPersonality))}</RoomWords>
             ) : said === "waiting" && waitingFor ? (
-              <RoomWords k={k} testID="room-waiting-for">{waitingFor}</RoomWords>
+              <RoomWords k={k} large={alone} testID="room-waiting-for">{waitingFor}</RoomWords>
             ) : (
               <RoomKindNote visibility={room.visibility} k={k} />
             )}
@@ -331,10 +340,8 @@ export function WaitingRoomScreen() {
                 <SwitchVisual on={fillWithBots} scale={narrow ? SWITCH_SMALL : SWITCH * Math.max(1, k)} />
               </View>
             </SlabKey>
-          ) : hostIsWaiting ? (
-            <View style={[at(bots), styles.middle]}>
-              <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={k} />
-            </View>
+          ) : !action && hostIsWaiting ? (
+            <View style={[at(layout.action), styles.middle]}>{coming(Menu.line)}</View>
           ) : null}
           </Leaves>
         </View>
@@ -359,10 +366,11 @@ const BOTS_GAP = { over: 3, beside: 10 };
 const SWITCH = 0.72;
 const SWITCH_SMALL = 0.62;
 /** A key this wide has its words over its switch rather than beside it. */
-const NARROW = 128;
+const NARROW = 172;
 
 const styles = StyleSheet.create({
-  middle: { justifyContent: "center" },
+  middle: { alignItems: "center", justifyContent: "center" },
+  coming: { fontFamily: Font.textStrong },
   code: { flexDirection: "row", alignItems: "center" },
   copy: { flex: 1, alignItems: "center" },
   copyKey: { ...StyleSheet.absoluteFill, minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },

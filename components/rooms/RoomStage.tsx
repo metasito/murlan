@@ -37,6 +37,8 @@ export interface StageAction {
   disabled?: boolean;
   feedback?: UiFeedbackKind;
   testID?: string;
+  /** A quieter line in the button's lower half, read out on its own. */
+  note?: ReactNode;
   onPress: () => void;
 }
 
@@ -44,6 +46,10 @@ const ACTION_SIZE = 22;
 const UNDER = { share: 0.5, floor: 13 };
 /** What does not fit on one line goes over two, smaller. */
 const TWO_LINES = 0.76;
+/** With a quieter line in its lower half, which is this much of the button and this far up. */
+const NOTED = 0.78;
+const NOTE_H = 0.36;
+const NOTE_UP = 0.16;
 const LETTER = 0.64;
 /** How deep the inside stands before the camera is there. */
 const INSIDE_FROM = 0.16;
@@ -71,7 +77,7 @@ function Title({ text, was, under, flight, room }: { text: string; was: string; 
   const underSize = Math.max(UNDER.floor, title.size * UNDER.share);
   const letters = [styles.title, { fontSize: title.size, lineHeight: title.size * ROOM_TITLE_LEADING }];
   return (
-    <Animated.View style={[styles.titleBox, { left: title.x, top: title.y - (under ? underSize * 0.62 : 0), width: title.w }, moving]}>
+    <Animated.View style={[styles.titleBox, { left: title.x, top: title.y, width: title.w }, moving]}>
       <Animated.View style={now}>
         <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={letters}>
           {text}
@@ -99,12 +105,12 @@ export interface ActionWas {
 }
 
 function Action({ action, was, flight, room }: { action: StageAction; was: ActionWas | null; flight: Flight | null; room: StageLayout }) {
-  const { text, label, hint, tone, disabled = false, feedback, testID, onPress } = action;
+  const { text, label, hint, tone, disabled = false, feedback, testID, note, onPress } = action;
   const from = homeLayout(useOrientedWindow(), useSafeAreaInsets()).action;
   const { action: to, k } = room;
   const arc = 16 * k;
   const long = text.length * ACTION_SIZE * k * LETTER > to.w;
-  const size = ACTION_SIZE * k * (long ? TWO_LINES : 1);
+  const size = ACTION_SIZE * k * (note ? NOTED : long ? TWO_LINES : 1);
   const gone = useLeft();
   const box = useAnimatedStyle(() => {
     const e = flight ? beatAt("action", flight.clock.get(), flight.heading.get()) : 1;
@@ -120,8 +126,8 @@ function Action({ action, was, flight, room }: { action: StageAction; was: Actio
   return (
     <Animated.View style={[styles.action, box]}>
       <GoldButton text={text} size={size} k={k} label={label} hint={hint} tone={tone} onPress={onPress} disabled={disabled} feedback={feedback} testID={testID} style={styles.fill}>
-        <Animated.View style={now}>
-          <GoldText text={text} size={size} lines={long ? 2 : 1} color={Enamel[disabled ? "off" : (tone ?? "gold")].ink} />
+        <Animated.View style={[now, note ? { marginBottom: to.h * NOTE_H } : null]}>
+          <GoldText text={text} size={size} lines={long && !note ? 2 : 1} color={Enamel[disabled ? "off" : (tone ?? "gold")].ink} />
         </Animated.View>
         {flight && was ? (
           <Animated.View style={[StyleSheet.absoluteFill, styles.middle, before]}>
@@ -129,6 +135,7 @@ function Action({ action, was, flight, room }: { action: StageAction; was: Actio
           </Animated.View>
         ) : null}
       </GoldButton>
+      {note ? <View style={[styles.note, { height: to.h * NOTE_H, bottom: to.h * NOTE_UP }]}>{note}</View> : null}
     </Animated.View>
   );
 }
@@ -205,5 +212,6 @@ const styles = StyleSheet.create({
   title: { fontFamily: Font.display, color: Menu.words },
   under: { fontFamily: Font.textStrong, color: Menu.line },
   action: { position: "absolute", left: 0, top: 0 },
+  note: { position: "absolute", left: 0, right: 0, alignItems: "center", justifyContent: "center", pointerEvents: "none" },
   middle: { alignItems: "center", justifyContent: "center" },
 });

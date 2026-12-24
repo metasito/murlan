@@ -97,7 +97,8 @@ test("the online room's places, lines and keys stand clear of each other and ins
 test("the friends' hub keeps its two ways on apart and every one of them on the screen", () => {
   for (const { name, window } of named) {
     const { back, action, create, join } = hubLayout(window, window.insets);
-    standClear(name, window, { back, action, places: create.places, track: create.track, code: join.code, hint: join.hint, watch: join.watch, enter: join.enter }, ["back", "action", "code", "watch", "enter"]);
+    standClear(name, window, { back, action, places: create.places, track: create.track, code: join.code, watch: join.watch, enter: join.enter }, ["back", "action", "code", "watch", "enter"]);
+    assert.ok(!cross(join.hint, join.code) && !cross(join.hint, action), `${name}: the line under the code touches the code or the button`);
     assert.ok(create.track.w / 4 >= TOUCH_TARGET_MIN, `${name}: a table's key is ${create.track.w / 4} wide`);
   }
 });

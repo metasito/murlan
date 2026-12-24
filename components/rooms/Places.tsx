@@ -5,6 +5,8 @@ import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import type { Figure } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
+import { useSink } from "@/components/parts/press";
+import { Slab, SlabText } from "@/components/parts/Slab";
 import { Sunk } from "@/components/parts/Track";
 import { useFlight } from "@/components/rooms/Arriving";
 import { useLeft, useStandsHere } from "@/components/rooms/leaving";
@@ -13,10 +15,10 @@ import { placeAt, type RowLayout } from "@/components/rooms/placesLayout";
 import { suitOf } from "@/components/rooms/suits";
 import { a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { uiFeedback } from "@/lib/device/feedback";
+import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient, useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Motion, pressDim, Spacing, TABLE_FONT_SCALE_MAX, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Enamel, Font, Motion, Spacing, TABLE_FONT_SCALE_MAX, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 
 const PERSPECTIVE = 7;
 const LEADING = 1.2;
@@ -24,6 +26,9 @@ const CORNER = 0.092;
 /** Of a place nobody has, so that the wall behind it keeps its colour, and its suit's side in portrait widths. */
 const HOLLOW = 0.5;
 const SUIT = 0.56;
+/** The key under a place, of the portrait's width. */
+export const KEY_W = 0.84;
+export const KEY_WORDS = { size: 14, floor: 13 };
 const NAME = { apart: 4, floor: 12, letter: 0.52 };
 /** Between two frames, touching neither. */
 const LINK = { wide: 1.02, tall: 158 / 256 };
@@ -48,8 +53,9 @@ export interface PlaceView {
   team?: Team;
   /** What the place says as a whole. */
   a11yLabel?: string;
-  onPress?: () => void;
-  /** Under the words: a key about whoever is here. */
+  /** The one thing to do with this place, said on a key under it and done by a press anywhere on it. */
+  press?: { label: string; words: string; feedback?: UiFeedbackKind; onPress: () => void };
+  /** Under the words, where the place itself is not pressed: a key about whoever is here. */
   foot?: ReactNode;
 }
 
@@ -80,7 +86,8 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const at = placeAt(layout, slot, count, pairs);
   const x = useOwnedValue(at.x);
   const y = useOwnedValue(at.y);
-  const { player, words, held, team, onPress } = view;
+  const { player, words, held, team, press } = view;
+  const { sunk, sink } = useSink(2 * layout.k);
   const still = seated || reduceMotion;
   const here = useOwnedValue(still ? 1 : 0);
   useLayoutEffect(() => {
@@ -160,23 +167,9 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   );
   return (
     <Animated.View testID={view.testID} style={[styles.place, { width: w, height: keyY + keyH }, { transformOrigin: [w / 2, h / 2, 0] }, place]}>
-      {onPress ? (
-        <Pressable
-          onPress={() => {
-            uiFeedback("light");
-            onPress();
-          }}
-          accessibilityLabel={spoken}
-          {...a11yState({ role: "button" })}
-          style={pressDim([styles.face, box])}
-        >
-          {stands}
-        </Pressable>
-      ) : (
-        <View style={[styles.face, box]} {...a11yGroup(spoken)}>
-          {stands}
-        </View>
-      )}
+      <View style={[styles.face, box]} {...a11yGroup(spoken)}>
+        {stands}
+      </View>
       {words ? (
         <Animated.View style={[styles.words, { top: nameY, left: (w - room) / 2, width: room, gap: dot * 0.6 }, landed]} {...a11yHidden()}>
           {team && <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: TeamColor[team] }} />}
@@ -187,6 +180,28 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
           </View>
         </Animated.View>
       ) : null}
+      {press && (
+        <>
+          <Animated.View style={[{ position: "absolute", top: keyY, height: keyH, left: (w - w * KEY_W) / 2, width: w * KEY_W }, landed]} {...a11yHidden()}>
+            <Animated.View style={[styles.whole, sunk]}>
+              <Slab k={layout.k} style={styles.key}>
+                <SlabText size={Math.max(KEY_WORDS.floor, KEY_WORDS.size * layout.k)}>{press.words}</SlabText>
+              </Slab>
+            </Animated.View>
+          </Animated.View>
+          <Pressable
+            onPressIn={sink.onPressIn}
+            onPressOut={sink.onPressOut}
+            onPress={() => {
+              uiFeedback(press.feedback ?? "light");
+              press.onPress();
+            }}
+            accessibilityLabel={press.label}
+            {...a11yState({ role: "button" })}
+            style={[styles.overall, { width: w, height: keyY + keyH }]}
+          />
+        </>
+      )}
       {view.foot ? <Animated.View style={[styles.foot, { top: keyY, height: keyH, left: (w - room) / 2, width: room }, landed]}>{view.foot}</Animated.View> : null}
     </Animated.View>
   );
@@ -253,6 +268,9 @@ function Link({ at, x, layout: { places: { y, w, gap } }, there }: { at: number;
 const styles = StyleSheet.create({
   place: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   face: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, alignItems: "center", justifyContent: "center" },
+  whole: { flex: 1 },
+  key: { flex: 1, alignItems: "center", justifyContent: "center" },
+  overall: { position: "absolute", left: 0, top: 0, minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
   words: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "center" },
   name: { flexShrink: 1 },
   letters: { textAlign: "center", fontFamily: Font.title, color: Enamel.slab.ink },

@@ -25,11 +25,13 @@ const CORNER = 15;
 const KEY_CORNER = 12;
 const PAD = 4;
 const TRACK_H = TOUCH_TARGET_MIN + PAD;
+/** Where an option has a second line. */
+const DETAILED_H = 62;
 const KEY_SIDE = 3;
 /** The longest word decides how much more than an equal share an option gets: this much of the difference. */
 const BY_WORDS = 0.62;
 /** A letter's share of its size: in one long word, in a line of several, in the quieter line. */
-const LETTER = { word: 0.56, line: 0.43, detail: 0.46 };
+const LETTER = { word: 0.56, line: 0.45, detail: 0.46 };
 const SIZE = { word: 18, lineFloor: 12.5, overDetail: 16.5, wrapped: 15, digit: 24, digitFloor: 20, detail: 13.5, detailFloor: 12 };
 const LEADING = 1.2;
 const DETAIL_GAP = 3;
@@ -80,8 +82,8 @@ export function Track<T extends string | number>({
   value,
   onChange,
   width: given,
-  height = TRACK_H,
   k = 1,
+  height = (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k,
   views = false,
   a11yLabel,
   testID,

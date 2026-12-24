@@ -1,7 +1,8 @@
 import React, { type ComponentProps, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CARD_TALL, homeLayout } from "@/components/homeCardField";
+import { CARD_TALL, homeLayout, type Box } from "@/components/homeCardField";
 import { HOME_MODES } from "@/components/homeModes";
 import type { Flight } from "@/components/parts/camera";
 import { figureOf, TEAM_SLOTS } from "@/components/parts/figureModel";
@@ -18,12 +19,16 @@ import { SEATS } from "@/components/rooms/roomLayout";
 import { RoomWords } from "@/components/rooms/RoomLine";
 import { RoomStage, type ActionWas } from "@/components/rooms/RoomStage";
 import { useAuth } from "@/context/AuthContext";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { teamForSeat } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
+import { Motion } from "@/lib/theme";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 
 const WORDS = 20;
+const WATCH = 16;
+const boxOf = ({ x, y, w, h }: Box) => ({ left: x, top: y, width: w, height: h });
 const LEAST_GAP = 10;
 const MOST_GAP = 18;
 
@@ -77,6 +82,7 @@ export function HubRoom({
     seat === 0 ? { id: "me", player: { name: me, look: figureOf(me) }, a11yLabel: me, team: teamForSeat(0, maxPlayers, gameMode) ?? undefined } : { id: String(seat), a11yLabel: t("room.waitingSeat") }
   );
   const typed = code.length === ROOM_CODE_LENGTH;
+  const reduceMotion = usePrefersReducedMotion();
   const why = t("onlineLobby.roomCodeA11yHint");
   return (
     <RoomStage
@@ -109,17 +115,22 @@ export function HubRoom({
         <TrackLabel k={k}>{t("onlineLobby.joinRoomTitle")}</TrackLabel>
       </Arriving>
       <CodeTiles box={join.code} k={k} value={code} onChange={onCode} field={field} open={!flight} label={t("onlineLobby.roomCodeA11yLabel")} hint={why} />
-      <Arriving beat="words" x={join.hint.x} y={join.hint.y} style={{ width: join.hint.w }}>
-        <RoomWords k={k}>{why}</RoomWords>
-      </Arriving>
-      <Arriving beat="row1" x={join.watch.x} y={join.watch.y} style={{ width: join.watch.w, height: join.watch.h }}>
-        <SlabKey k={k} label={t("onlineLobby.watch")} hint={typed ? t("onlineLobby.watchA11yHint") : why} disabled={!typed} feedback="medium" onPress={onWatch} style={styles.fill}>
-          <SlabText size={WORDS * k}>{t("onlineLobby.watch")}</SlabText>
-        </SlabKey>
-      </Arriving>
-      <Arriving beat="row2" x={join.enter.x} y={join.enter.y} style={{ width: join.enter.w, height: join.enter.h }}>
-        <GoldButton text={t("onlineLobby.enter")} size={WORDS * k} k={k} hint={typed ? undefined : why} disabled={!typed} feedback="medium" onPress={onJoin} style={styles.fill} />
-      </Arriving>
+      {typed ? (
+        <>
+          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(Motion.duration.shift)} style={[styles.at, boxOf(join.watch)]}>
+            <SlabKey k={k} label={t("onlineLobby.watch")} hint={t("onlineLobby.watchA11yHint")} feedback="medium" onPress={onWatch} style={styles.fill}>
+              <SlabText size={WATCH * k}>{t("onlineLobby.watch")}</SlabText>
+            </SlabKey>
+          </Animated.View>
+          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(Motion.duration.shift)} style={[styles.at, boxOf(join.enter)]}>
+            <GoldButton text={t("onlineLobby.enter")} size={WORDS * k} k={k} feedback="medium" onPress={onJoin} style={styles.fill} />
+          </Animated.View>
+        </>
+      ) : (
+        <Arriving beat="words" x={join.hint.x} y={join.hint.y} style={{ width: join.hint.w }}>
+          <RoomWords k={k}>{why}</RoomWords>
+        </Arriving>
+      )}
       {notice ? <View style={[styles.at, styles.notice, { left: layout.notice.x, top: layout.notice.y, width: layout.notice.w, minHeight: layout.notice.h }]}>{notice}</View> : null}
     </RoomStage>
   );

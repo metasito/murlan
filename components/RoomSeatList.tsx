@@ -4,14 +4,14 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { figuresAt, TEAM_SLOTS } from "@/components/parts/figureModel";
-import { Slab, SlabKey, SlabText } from "@/components/parts/Slab";
-import { Places, type PlaceView } from "@/components/rooms/Places";
+import { Slab } from "@/components/parts/Slab";
+import { KEY_W, KEY_WORDS, Places, type PlaceView } from "@/components/rooms/Places";
 import { waitingLayout } from "@/components/rooms/placesLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { BOT_PERSONALITIES, botSeatNames, difficultyLabelKey, getBotPersonality, type BotPersonalityId } from "@/lib/game/botPersonalities";
 import { teamForSeat, type GameMode } from "@/lib/game/gameEngine";
-import { Enamel, Font, IconSize, Menu, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, IconSize, Menu, TABLE_FONT_SCALE_MAX } from "@/lib/theme";
 import { isBotSeatKey } from "@/lib/game/botSeat";
 import { useTranslation } from "@/lib/i18n";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -47,11 +47,8 @@ export interface RoomSeatListProps {
   linked?: boolean;
 }
 
-/** Of the portrait it stands under. */
-const KEY_W = 0.84;
 /** The key about a player who has a word beside it. */
 const MORE_ASPECT = 1.5;
-const WORDS = { size: 14, floor: 13 };
 
 const nextPersonality = (id: BotPersonalityId): BotPersonalityId => BOT_PERSONALITIES[(BOT_PERSONALITIES.findIndex((p) => p.id === id) + 1) % BOT_PERSONALITIES.length].id;
 
@@ -131,8 +128,7 @@ export function RoomSeatList({
   const known = names.flatMap((name, seat) => (name ? [{ name, seat }] : []));
   const looks = figuresAt(known.map(({ name }) => name), Math.max(0, known.findIndex(({ seat }) => seated[seat]?.userId === myUserId)), teams);
   const lookAt = (seat: number) => looks[known.findIndex((one) => one.seat === seat)];
-  const key = { width: at.w * KEY_W, height: TOUCH_TARGET_MIN };
-  const size = Math.max(WORDS.floor, WORDS.size * k);
+  const size = Math.max(KEY_WORDS.floor, KEY_WORDS.size * k);
 
   return (
     <Places
@@ -160,11 +156,7 @@ export function RoomSeatList({
             ...seat,
             player: { name, look: lookAt(seatIndex), difficulty },
             words: name,
-            foot: (
-              <SlabKey k={k} label={t("lobby.difficultyA11yLabel", { name, difficulty: level })} feedback="selection" face={at.keyH} onPress={() => bots.onChange(nextPersonality(bots.personality))} style={key}>
-                <SlabText size={size}>{level}</SlabText>
-              </SlabKey>
-            ),
+            press: { label: t("lobby.difficultyA11yLabel", { name, difficulty: level }), words: level, feedback: "selection", onPress: () => bots.onChange(nextPersonality(bots.personality)) },
           };
         }
         if (!player) {
@@ -173,11 +165,7 @@ export function RoomSeatList({
             held: !!heldFor,
             words: heldFor ? t("room.seatHeldFor", { username: heldFor }) : undefined,
             a11yLabel: heldFor ? undefined : t("room.waitingSeat"),
-            foot: onInvite && !heldFor && (
-              <SlabKey k={k} label={t("room.invite")} face={at.keyH} onPress={onInvite} style={key}>
-                <SlabText size={size}>{t("room.invite")}</SlabText>
-              </SlabKey>
-            ),
+            press: onInvite && !heldFor ? { label: t("room.invite"), words: t("room.invite"), onPress: onInvite } : undefined,
           };
         }
         const hosts = hostUserId === player.userId;
@@ -201,7 +189,7 @@ export function RoomSeatList({
                   player={{ id: player.userId, username: player.username }}
                   menuStyle={styles.menu}
                   opener={
-                    <Slab k={k} style={[styles.more, { width: note ? at.keyH * MORE_ASPECT : key.width, height: at.keyH }]}>
+                    <Slab k={k} style={[styles.more, { width: note ? at.keyH * MORE_ASPECT : at.w * KEY_W, height: at.keyH }]}>
                       <Ionicons name="ellipsis-horizontal-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />
                     </Slab>
                   }
