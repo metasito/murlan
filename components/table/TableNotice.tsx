@@ -63,7 +63,7 @@ type Paint = {
 
 const CARD_FACE = [Colors.cardPaper, Colors.cardPaperMid, Colors.cardPaperEdge] as const;
 const CARD_FACE_STOPS = [0, 0.55, 1] as const;
-const DISC_FILL = [Colors.seatDisc, Colors.seatDiscDeep] as const;
+const DISC_FILL = [Colors.panelLit, Colors.panelFoot] as const;
 const PLATE_SHADOW = withAlpha(Colors.shadow, PILL_SHADOW.alpha);
 const DISC_GLOW = 10;
 const BAR_SHADE = { y: 3, blur: 7 };

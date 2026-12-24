@@ -441,7 +441,7 @@ function StandingRowView({
         {place}
       </TableText>
       <LinearGradient
-        colors={[Colors.seatDisc, Colors.seatDiscDeep]}
+        colors={[Colors.panelLit, Colors.panelFoot]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={[
@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
     borderColor: TableLook.inkEdge,
     backgroundColor: TableLook.ink,
   },
-  boardFloor: { backgroundColor: Colors.bg },
+  boardFloor: { backgroundColor: TableLook.ink },
   chip: { position: "absolute", left: 0, top: 0, right: 0, flexDirection: "row", alignItems: "center" },
   title: { fontFamily: Font.tableBold, color: TableLook.ivory },
   total: { fontFamily: Font.tableBold, color: TableLook.ivory, fontVariant: ["tabular-nums"] },

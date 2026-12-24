@@ -17,11 +17,11 @@ const close = <T extends object>(actual: T, expected: Partial<Record<keyof T, nu
 
 test("the box follows renderScore's lerps between the pill, the panel and the board", () => {
   close(scorePillBox(0, 0, MOCKUP), { x: 722.2, y: 13.4, w: 124, h: 23.7, radius: 10 });
-  close(scorePillBox(0.5, 0, MOCKUP), { x: 666.2, y: 13.4, w: 180, h: 75.85, radius: 11 });
-  close(scorePillBox(1, 0, MOCKUP), { x: 610.2, y: 13.4, w: 236, h: 128, radius: 12 });
-  close(scorePillBox(1.1, 0, MOCKUP), { w: 247.2, radius: 12 });
-  close(scorePillBox(1, 0.5, MOCKUP), { x: 423.6, y: 42.7, w: 338, h: 190, radius: 14 });
-  close(scorePillBox(1, 1, MOCKUP), { x: 237, y: 72, w: 440, h: 252, radius: 16 });
+  close(scorePillBox(0.5, 0, MOCKUP), { x: 666.2, y: 13.4, w: 180, h: 66.85, radius: 11 });
+  close(scorePillBox(1, 0, MOCKUP), { x: 610.2, y: 13.4, w: 236, h: 110, radius: 12 });
+  close(scorePillBox(1.1, 0, MOCKUP), { w: 247.2, h: 110, radius: 12 });
+  close(scorePillBox(1, 0.5, MOCKUP), { x: 423.6, y: 47.4, w: 338, h: 177, radius: 14 });
+  close(scorePillBox(1, 1, MOCKUP), { x: 237, y: 81.4, w: 440, h: 244, radius: 16 });
 });
 
 test("the pill is as wide as its words, its padding and its chip, and grows leftward", () => {
@@ -64,7 +64,7 @@ test("the score's digits are priced at the one width they are drawn at, so a poi
 
 test("the press target is 44 pt tall around the pill at rest, and the panel itself when open", () => {
   close(scorePillHitBox(0, 0, MOCKUP, 44), { x: 722.2, y: 3.25, w: 124, h: 44 });
-  close(scorePillHitBox(1, 0, MOCKUP, 44), { x: 610.2, y: 3.25, w: 236, h: 138.15 });
+  close(scorePillHitBox(1, 0, MOCKUP, 44), { x: 610.2, y: 3.25, w: 236, h: 120.15 });
 });
 
 test("the chip fades out in the first third of the open, the panel in from .3 to .8", () => {
@@ -86,10 +86,10 @@ test("the board's buttons start at the board rows' left edge", () => {
 });
 
 test("a row stands at its place, and moves and grows toward the board", () => {
-  close(scorePillRow(2, 0, 1, 1), { x: 8, y: 74, scale: 1 });
-  close(scorePillRow(2, 1, 1, 1), { x: 162, y: 122, scale: 1.2 });
-  close(scorePillRow(1, 0, 2, 1), { x: 16, y: 100, scale: 1 });
-  close(scorePillHeader(0, 1, 1), { x: 12, y: 8 });
+  close(scorePillRow(2, 0, 1, 1), { x: 8, y: 65, scale: 1 });
+  close(scorePillRow(2, 1, 1, 1), { x: 162, y: 118, scale: 1.2 });
+  close(scorePillRow(1, 0, 2, 1), { x: 16, y: 90, scale: 1 });
+  close(scorePillHeader(0, 1, 1), { x: 12, y: 7 });
   close(scorePillHeader(1, 1, 1), { x: 164, y: 18 });
 });
 
@@ -100,9 +100,9 @@ test("the shadow lifts with whichever of open and board is further along", () =>
 });
 
 test("the open panel is as tall as its rows: two teams take half the standings of four seats", () => {
-  close(scorePillBox(1, 0, MOCKUP), { h: 128 });
-  close(scorePillBox(1, 0, { ...MOCKUP, rows: 2 }), { h: 80 });
-  close(scorePillBox(1, 0, { ...MOCKUP, rows: 3 }), { h: 104 });
+  close(scorePillBox(1, 0, MOCKUP), { h: 110 });
+  close(scorePillBox(1, 0, { ...MOCKUP, rows: 2 }), { h: 70 });
+  close(scorePillBox(1, 0, { ...MOCKUP, rows: 3 }), { h: 90 });
 });
 
 test("the panel keeps the pill's right edge and top at every stage of the opening, its overshoot too, at any rows and fit", () => {
@@ -114,17 +114,26 @@ test("the panel keeps the pill's right edge and top at every stage of the openin
   }
 });
 
+const LOW = 390;
+
 test("beside a medal with room to spare the panel is full size, and past it the whole panel is drawn smaller", () => {
-  assert.equal(pillFit(MOCKUP, 534), 1);
-  const fit = pillFit(MOCKUP, 654);
+  assert.equal(pillFit(MOCKUP, 534, LOW, 4), 1);
+  const fit = pillFit(MOCKUP, 654, LOW, 4);
   assert.ok(fit < 1 && scorePillBox(1.1, 0, { ...MOCKUP, fit }).x > 654);
   const wide = { ...MOCKUP, restW: 157 };
-  const overshot = scorePillBox(1.1, 0, { ...wide, fit: pillFit(wide, 654) });
+  const overshot = scorePillBox(1.1, 0, { ...wide, fit: pillFit(wide, 654, LOW, 4) });
   close({ air: overshot.x - 654 }, { air: 6 });
-  close(scorePillBox(1, 0, { ...MOCKUP, fit }), { w: 236 * fit, h: 128 * fit });
-  close(scorePillRow(3, 0, 1, fit), { x: 8 * fit, y: 98 * fit, scale: fit });
-  close(scorePillRow(3, 1, 1, fit), { x: 162, y: 160, scale: 1.2 });
-  close(scorePillHeader(0, 1, fit), { x: 12 * fit, y: 8 * fit, scale: fit });
+  close(scorePillBox(1, 0, { ...MOCKUP, fit }), { w: 236 * fit, h: 110 * fit });
+  close(scorePillRow(3, 0, 1, fit), { x: 8 * fit, y: 85 * fit, scale: fit });
+  close(scorePillRow(3, 1, 1, fit), { x: 162, y: 155, scale: 1.2 });
+  close(scorePillHeader(0, 1, fit), { x: 12 * fit, y: 7 * fit, scale: fit });
+});
+
+test("over a seat the whole panel is drawn small enough to end above it", () => {
+  const foot = MOCKUP.top + 88;
+  const pill = { ...MOCKUP, fit: pillFit(MOCKUP, 534, foot, 4) };
+  const { y, h } = scorePillBox(1, 0, pill);
+  close({ foot: y + h }, { foot });
 });
 
 test("the header's rule ends as far inside the rows' right edge as it starts inside their left, at every stage, fit and unit", () => {

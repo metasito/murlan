@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { intersects, tableRects, type Rect } from "../../components/tableRects.ts";
 import { pileReachBelow } from "../../components/flightPose.ts";
 import { CARD_H, CARD_W, FIELD_SCALE } from "../../components/cardFaceModel.ts";
-import { handVisibleH } from "../../components/seatLayout.ts";
+import { HAT_RISE, handVisibleH } from "../../components/seatLayout.ts";
 import { noticeBox, panelLine } from "../../components/table/noticeModel.ts";
 import { roundRowScale, roundRowWidth, type NoticeLocale } from "../../components/table/noticeWidth.ts";
 import { pillAround, pillFit, scorePillBox } from "../../components/table/scorePillModel.ts";
@@ -41,19 +41,22 @@ const covered = (panel: Rect, rects: ReturnType<typeof table>["rects"]) =>
     return r !== null && intersects(panel, r);
   });
 
-test("the standings, open on four seats, stop short of the top seat's medal and the bar, at the opening's overshoot too", () => {
+test("the standings, open on four seats, stop short of the top seat's medal, the bar and the right seat's hat and hand, at the opening's overshoot too", () => {
   for (const [w, h] of WINDOWS) {
-    const { layout } = table(w, h);
+    const { layout, rects } = table(w, h);
     const scores = [{}, scoreWords("en", { width: w, height: h }, { total: 100, target: 101, place: 2 })];
     const { top } = layout.seats;
     for (const score of scores) {
       const atRest = pillAround(layout.pill, score);
       for (const rows of [2, SEATS_MAX]) {
-        const pill = { ...atRest, rows, fit: pillFit(atRest, top.x + top.w) };
+        const pill = { ...atRest, rows, fit: pillFit(atRest, top.x + top.w, layout.standingsFoot, rows) };
         for (const open of [1, 1.1]) {
           const box = scorePillBox(open, 0, pill);
           assert.ok(box.x > top.x + top.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the top medal's ${top.x + top.w}`);
           assert.ok(box.x > layout.bar.x + layout.bar.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the bar`);
+          const hat = layout.seats.right.y + layout.seats.right.h * (1 / 2 - HAT_RISE);
+          const side = Math.min(hat, rects.fanRight!.y);
+          assert.ok(box.y + box.h <= side, `${w}×${h}, ${rows} rows, open ${open}: the panel ends at ${box.y + box.h}, over the right seat from ${side}`);
         }
       }
     }

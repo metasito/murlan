@@ -7,14 +7,14 @@ export interface PillFacts {
   pill: Rect | null;
   /** The note's text is cut: it needs more width than it has. */
   truncated: boolean;
-  /** Every other piece of the table's chrome the label must clear, by test id. */
+  /** Every other piece of the table's chrome the label must clear, by selector. */
   neighbours: Record<string, Rect>;
 }
 
-const NEIGHBOURS = ["notice-turn", "notice-hudCombo", "score-pill", "control-rail"];
+const NEIGHBOURS = ['[data-testid="notice-turn"]', '[data-testid="notice-hudCombo"]', '[data-testid="score-pill"]', '[data-testid="control-rail"] > :first-child', '[data-testid="control-rail"] > :nth-child(2)'];
 
 /** Runs in the page. */
-export function readPillFacts(neighbourIds: string[]): PillFacts {
+export function readPillFacts(selectors: string[]): PillFacts {
   const rect = (el: Element | null): Rect | null => {
     if (!el) return null;
     const r = el.getBoundingClientRect();
@@ -22,9 +22,9 @@ export function readPillFacts(neighbourIds: string[]): PillFacts {
   };
   const note = document.querySelector('[data-testid="exchange-pill-note"]');
   const neighbours: Record<string, Rect> = {};
-  for (const id of neighbourIds) {
-    const r = rect(document.querySelector(`[data-testid="${id}"]`));
-    if (r && r.width > 0) neighbours[id] = r;
+  for (const at of selectors) {
+    const r = rect(document.querySelector(at));
+    if (r && r.width > 0) neighbours[at] = r;
   }
   return {
     note: rect(note),

@@ -616,7 +616,6 @@ export const StraightHand = React.memo(function StraightHand({
   markedId = null,
   lifted,
   startCardId,
-  handBottomPad = 0,
   ceiling,
   deal,
   onOrigins,
@@ -684,14 +683,6 @@ export const StraightHand = React.memo(function StraightHand({
    * neighbours — enough to sort it behind every one of them (#757).
    */
   startCardId?: string;
-  /**
-   * `TableFrame.bottomPad` — the safe-area inset `HAND_ZONE_H` reserves below
-   * the row. `descendingId`'s own arrival reads it to start its descent from
-   * where the exchange's flying card actually retires (`exchangeArrivalRise`)
-   * rather than from the pile a freshly dealt card flies from.
-   * Unused, so omittable, on any hand that never receives one.
-   */
-  handBottomPad?: number;
   /** `TableLayout.handCeiling`, which a chosen card's lift stays under. */
   ceiling: number;
   /** Absent while the table deals nothing, and the hand appears in place. */
@@ -742,8 +733,8 @@ export const StraightHand = React.memo(function StraightHand({
   // Solved above the empty-hand return so the scroll effect below it can be a hook.
   const ids = useMemo(() => cards.map((c) => c.id), [cards]);
   const row = useMemo(
-    () => layoutHandRow({ ids, arriving: arrivingIndex, held: heldId, size, roomW, availW, bottomPad: handBottomPad, ceiling }),
-    [ids, arrivingIndex, heldId, size, roomW, availW, handBottomPad, ceiling]
+    () => layoutHandRow({ ids, arriving: arrivingIndex, held: heldId, size, roomW, availW, ceiling }),
+    [ids, arrivingIndex, heldId, size, roomW, availW, ceiling]
   );
   const { totalW, scrollable, crop, visibleH, arcRise, tiltOverhang, topClearance, heldCeiling, strips } = row;
 

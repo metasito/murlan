@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { TableText } from "./TableText";
-import { Colors, Font, FontSize, IconSize, PressedFace, Radius, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, Type, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, PressedFace, Radius, Shadow, TableLook, TopEdgeLight, TOUCH_TARGET_MIN, Tracking, withAlpha } from "@/lib/theme";
 import type { MatchRating } from "@/lib/game/scorePill";
 import { tn, useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
@@ -196,6 +196,10 @@ export function MatchWinnerBox({ winner, unit: u, height }: { winner: MatchWinne
   );
 }
 
+/** The lit key's moulding: the light on its upper edge and the side under its face. */
+const LIP = 1.5;
+const SIDE = 4;
+export const KEY_LABEL_FS = 15;
 const HOME = "btn-home";
 
 export function MatchBoardButtons({ actions, unit: u, live }: { actions: MatchBoardActions; unit: number; live: boolean }) {
@@ -280,9 +284,15 @@ export function BoardButton({
       <View style={[styles.btnSeat, { borderRadius: Radius.key * u }]}>
         <View
           testID="board-key-face"
-          style={[styles.btn, lit && styles.btnPrimary, voted && styles.btnVoted, pressed && (lit ? PressedFace.primary : PressedFace.secondary), { borderWidth: PX.btnBorder, height: h, borderRadius: Radius.key * u, paddingHorizontal: PX.btnPadH * u, gap: voted ? PX.voteMarkGap * u : 0 }]}
+          style={[
+            styles.btn,
+            lit ? [styles.btnPrimary, { boxShadow: `inset 0px ${LIP * u}px 0px ${TableLook.keyLip}, inset 0px ${-SIDE * u}px 0px ${TableLook.goldSide}`, paddingBottom: SIDE * u }] : { borderWidth: PX.btnBorder },
+            voted && styles.btnVoted,
+            pressed && (lit ? PressedFace.primary : PressedFace.secondary),
+            { height: h, borderRadius: Radius.key * u, paddingHorizontal: PX.btnPadH * u, gap: voted ? PX.voteMarkGap * u : 0 },
+          ]}
         >
-          <View pointerEvents="none" style={TopEdgeLight} />
+          {!lit && <View pointerEvents="none" style={TopEdgeLight} />}
           {voted && (
             <VoteCheck testID="board-vote-check" scale={u} {...a11yHidden()} />
           )}
@@ -294,7 +304,7 @@ export function BoardButton({
               styles.btnText,
               primary && !voted && styles.btnTextPrimary,
               voted && styles.btnTextVoted,
-              { fontSize: tableFontSize(FontSize.sm, u), letterSpacing: FontSize.sm * Tracking.caps * u },
+              { fontSize: tableFontSize(KEY_LABEL_FS, u) },
             ]}
           >
             {label}
@@ -335,11 +345,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderColor: Colors.edge,
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: TableLook.off.face,
   },
-  btnPrimary: { borderColor: Colors.action, backgroundColor: Colors.action },
+  btnPrimary: { backgroundColor: Colors.action },
   btnVoted: { flexDirection: "row" },
   btnTextVoted: { color: VOTED_INK },
-  btnText: { ...Type.key, color: Colors.controlInk },
+  btnText: { fontFamily: Font.title, color: Colors.controlInk },
   btnTextPrimary: { color: Colors.actionInk },
 });

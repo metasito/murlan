@@ -260,13 +260,13 @@ export function barCard(scale: number) {
 }
 /** Past this many cards a play is drawn as its first and its last with a dash between. */
 export const BAR_CARDS_MOST = 4;
-/** What a play of `count` cards may stand as in the bar, widest first: every card, its two ends around a dash as wide as a card's half, or its name alone. */
+/** What a play of `count` cards may stand as in the bar, widest first: every card, or past `BAR_CARDS_MOST` its two ends around a dash as wide as a card's half; else its name alone. */
 export function barCards(count: number, scale: number): readonly { shown: "all" | "ends" | "none"; w: number }[] {
   const { w, gap } = barCard(scale);
   const all = { shown: "all", w: count * w + (count - 1) * gap } as const;
   const ends = { shown: "ends", w: 2 * w + 2 * gap + w / 2 } as const;
   const none = { shown: "none", w: 0 } as const;
-  return count > BAR_CARDS_MOST ? [ends, none] : all.w > ends.w ? [all, ends, none] : [all, none];
+  return count > BAR_CARDS_MOST ? [ends, none] : [all, none];
 }
 /** The type of the last play's name: on one line, or smaller on up to two where the half has no room for that. */
 export const BAR_NAME = [

@@ -6,7 +6,7 @@
 import { tableFontSize } from "./cardFaceModel.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
-import { SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
+import { HAT_RISE, SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
 import type { Rect, TableLayout, TableStage } from "./tableLayout.ts";
 import { scorePillBox } from "./table/scorePillModel.ts";
 import { Spacing, TABLE_FONT_SCALE_MAX } from "../lib/tokens.ts";
@@ -21,8 +21,6 @@ export interface PhrasePlace {
 
 const PHRASE_FS = 11.5;
 const LINE = 1.2;
-/** How far a side seat's hat reaches over its middle, in shares of its medal. */
-const HAT_RISE = 48 / 64;
 /** How much of the room over a side seat's hand the top seat's phrase has. */
 const OVER_FAN = 26;
 /** How far the hand's tilted end cards reach past its window, at scale 1. */

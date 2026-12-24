@@ -13,7 +13,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { actionBtnSize, HAND_ZONE_H, keyScale, RIM_IN } from "../../components/seatLayout.ts";
 import { computeTableFrame, surplusHeight, topBandHeight } from "../../components/tableFrame.ts";
-import { CARD_H, CARD_W, HAND_SCALE, HAND_SCALE_ON_TURN, INDEX_TEXT_W, tableScale } from "../../components/cardFaceModel.ts";
+import { CARD_H, CARD_W, HAND_SCALE, HAND_SCALE_ON_TURN, INDEX_W, tableScale } from "../../components/cardFaceModel.ts";
 import { TABLETS } from "../helpers/tableScenes.ts";
 
 /** The ticket's own list: two phones, a large phone, and two tablets. */
@@ -37,7 +37,7 @@ function band(width: number, height: number) {
   const scale = tableScale({ width, height });
   const frame = computeTableFrame({ width, height, insets: NO_INSETS, scale });
   const topSectionH = topBandHeight(scale);
-  const handZoneH = HAND_ZONE_H(CARD_H(scale * HAND_SCALE), frame.bottomPad);
+  const handZoneH = HAND_ZONE_H(CARD_H(scale * HAND_SCALE));
   // The same two edges GameTable draws the table between: `frame.tableTop`,
   // and `frame.surplus` up from the window's own bottom. Not `tableBottom` —
   // the hand deliberately runs past that to the device edge, so subtracting it
@@ -140,7 +140,7 @@ describe("the width the table does not use", () => {
       const scale = tableScale({ width, height });
       const { handAvailW } = computeTableFrame({ width, height, insets: NO_INSETS, scale });
       const card = CARD_W(scale * HAND_SCALE_ON_TURN);
-      const need = card * (1 + 13 * INDEX_TEXT_W);
+      const need = card * (1 + 13 * INDEX_W);
       assert.ok(need <= handAvailW, `${width}x${height}: 14 cards need ${need.toFixed(0)}, the row has ${handAvailW.toFixed(0)}`);
     }
   });

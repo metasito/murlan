@@ -21,16 +21,16 @@ const OPEN_W = 236;
 const OPEN_OVERSHOOT = 0.1;
 const OPEN_AIR = 6;
 /** The open panel's foot, under its last row. */
-const OPEN_FOOT = 6;
+const OPEN_FOOT = 5;
 const OPEN_RADIUS = 12;
 const BOARD_W = 440;
-export const BOARD_H = 252;
+export const BOARD_H = 244;
 const BOARD_RADIUS = 16;
-const BOARD_DROP = 58.6;
+const BOARD_DROP = 68;
 const BOARD_ROW_SCALE = 1.2;
 
-export const PILL_ROW = { x: 8, y: 26, step: 24, w: 220, h: 22 };
-const BOARD_ROW = { x: 162, y: 46, step: 38 };
+export const PILL_ROW = { x: 8, y: 25, step: 20, w: 220, h: 19 };
+const BOARD_ROW = { x: 162, y: 44, step: 37 };
 /** The widths the board's and the header's words must fit (`tests/tooling/matchBoardFit.test.ts`), in mockup px. */
 export const BOARD_PX = {
   box: 150, ring: 40, between: 5, ratingSlot: 140, ratingAround: 5, ratingGap: 5,
@@ -43,7 +43,7 @@ export const BOARD_ACTIONS_AT = { x: BOARD_ROW.x, y: BOARD_H - BOARD_PX.btnH - 1
 export const HEADER_PX = { between: 6, chevW: 7, tracking: FontSize.xs * Tracking.caps };
 export const PILL_BORDER = 1;
 
-export const PILL_HEADER = { x: 12, y: 8, boardX: 164, boardY: 18 };
+export const PILL_HEADER = { x: 12, y: 7, boardX: 164, boardY: 18 };
 
 export interface PillAnchor {
   /** The pill's right edge, which it opens leftward from. */
@@ -59,7 +59,7 @@ export interface PillAnchor {
   unit: number;
   /** The standings' rows, which the open panel is as tall as. */
   rows: number;
-  /** The share of its size the open panel is drawn at: below 1 only where the top seat's medal leaves it less room (`pillFit`). */
+  /** The share of its size the open panel is drawn at: below 1 only where the seats beside it leave it less room (`pillFit`). */
   fit: number;
   /** The closed pill says the place and the points without their words. */
   brief: boolean;
@@ -117,10 +117,15 @@ export function pillAround(pill: PillAnchor, drawn: PillWords): PillAnchor {
   return { ...pill, restW: (need + MEASURE_ROUNDING) / pill.unit };
 }
 
-/** The open panel's `fit` in the room it has from `left`, the top seat's medal, to its own right edge. */
-export function pillFit(pill: PillAnchor, left: number): number {
-  const room = (pill.right - left) / pill.unit - OPEN_AIR + OPEN_OVERSHOOT * pill.restW;
-  return Math.min(1, room / ((1 + OPEN_OVERSHOOT) * OPEN_W));
+const openHeight = (rows: number) => {
+  "worklet";
+  return PILL_ROW.y + rows * PILL_ROW.step + OPEN_FOOT;
+};
+
+/** The open panel's `fit` in the room it has from `left`, the top seat's medal, to its own right edge, and from its top to `foot`, with `rows` rows. */
+export function pillFit(pill: PillAnchor, left: number, foot: number, rows: number): number {
+  const across = (pill.right - left) / pill.unit - OPEN_AIR + OPEN_OVERSHOOT * pill.restW;
+  return Math.min(1, across / ((1 + OPEN_OVERSHOOT) * OPEN_W), (foot - pill.top) / pill.unit / openHeight(rows));
 }
 
 /** G2: a vote's top edge, under the pill at rest. */
@@ -148,12 +153,12 @@ function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
-/** `open` may overshoot 1 on its back-out; `board` takes over from the open panel once past 0. Until then the pill's right edge and top hold. */
+/** `open` may overshoot 1 on its back-out, which only its width follows: a seat stands right under it; `board` takes over from the open panel once past 0. Until then the pill's right edge and top hold. */
 export function scorePillBox(open: number, board: number, a: PillAnchor): PillBox {
   "worklet";
   const u = a.unit;
   const openW = OPEN_W * a.fit;
-  const openH = (PILL_ROW.y + a.rows * PILL_ROW.step + OPEN_FOOT) * a.fit;
+  const openH = openHeight(a.rows) * a.fit;
   if (board > 0) {
     return {
       x: lerp(a.right - openW * u, a.centreX - (BOARD_W / 2) * u, board),
@@ -168,7 +173,7 @@ export function scorePillBox(open: number, board: number, a: PillAnchor): PillBo
     x: a.right - w,
     y: a.top,
     w,
-    h: lerp(a.restH, openH * u, open),
+    h: lerp(a.restH, openH * u, clamp01(open)),
     radius: lerp(TOP_ROW_RADIUS * a.scale, OPEN_RADIUS * u, clamp01(open)),
   };
 }

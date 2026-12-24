@@ -13,7 +13,7 @@ import path from "node:path";
 import { describe, jest, test } from "@jest/globals";
 import { minimatch } from "minimatch";
 import { Platform, StyleSheet } from "react-native";
-import { CardFaceGradient, Colors, FeltGradients, TableLook } from "../../lib/tokens.ts";
+import { CardFaceGradient, Colors, FeltGradients, Gradient, TableLook } from "../../lib/tokens.ts";
 import { FOUR_COLOUR_SUIT_COLORS, SUIT_COLORS } from "../../components/CardView";
 import { contrastRatio } from "../../lib/contrast.ts";
 import { NOTICE_FACES } from "../../components/table/noticeModel.ts";
@@ -484,7 +484,7 @@ const ANY_STOP = [0, 1, 2, 3, 4];
 type Backdrop = { plate?: string | string[]; gradient?: readonly string[]; stops?: number[]; measuredBy?: string };
 const MEASURED = { measuredBy: "tests/e2e/seatNameContrast.spec.ts" };
 const OFF_KEY = [TableLook.off.face, TableLook.off.face];
-const SHEET = sourceArray("SHEET_GRADIENT");
+const SHEET = Gradient.menuCard;
 const SCORE_PILL = { gradient: [TableLook.ink, TableLook.ink] };
 const SCORE_ROW = { ...SCORE_PILL, plate: "styles.rowMine" };
 const ON_TABLE: Record<string, Backdrop> = {
@@ -505,7 +505,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/scorePill.tsx:styles.head": SCORE_PILL,
   "components/table/scorePill.tsx:styles.sub": SCORE_PILL,
   "components/table/scorePill.tsx:styles.place": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.discText": { gradient: [Colors.seatDisc, Colors.seatDiscDeep] },
+  "components/table/scorePill.tsx:styles.discText": { gradient: [Colors.avatar, Colors.bg] },
   "components/table/scorePill.tsx:styles.name": SCORE_ROW,
   "components/table/scorePill.tsx:styles.nameMine": SCORE_ROW,
   "components/table/scorePill.tsx:styles.gain": SCORE_ROW,

@@ -3,7 +3,7 @@
 // here — docs/agents/checks.md.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_H, CARD_W, handCardSize, INDEX_TEXT_W, tableScale } from "../../components/cardFaceModel.ts";
+import { CARD_H, CARD_W, handCardSize, INDEX_W, tableScale } from "../../components/cardFaceModel.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
@@ -62,7 +62,7 @@ describe("computeHandLayout", () => {
   test("the step floor is the card's own index column, and never under 16pt", () => {
     assert.equal(MIN_STRIP_PT, 16);
     for (const w of [CARD_W(0.5), CARD_W(0.82), CW, CARD_W(1.85)]) {
-      assert.equal(minReadableStep(w), Math.max(w * INDEX_TEXT_W, MIN_STRIP_PT));
+      assert.equal(minReadableStep(w), Math.max(w * INDEX_W, MIN_STRIP_PT));
     }
     assert.equal(minReadableStep(CARD_W(0.5)), MIN_STRIP_PT, "a small card does not take its strip under 16pt");
     assert.ok(FLOOR < CW);
@@ -81,7 +81,7 @@ describe("handRoom", () => {
   const near = handCardSize(1, true, false);
   const far = handCardSize(1, false, false);
   const row = (n: number, size: typeof near, roomW: number, availW: number) =>
-    layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW, availW, bottomPad: 0, ceiling: Infinity });
+    layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW, availW, ceiling: Infinity });
 
   // A share keeps a hand that already steps a finger's width from spreading; one that does not
   // takes the whole window for it, never more than the finger asks.
@@ -279,7 +279,6 @@ describe("which card a tap belongs to", () => {
             size: handCardSize(scale, onTurn, false),
             roomW: frame.handRoomW,
             availW: frame.handAvailW,
-            bottomPad: frame.bottomPad,
             ceiling: Infinity,
           });
           const { lefts, widths } = row.strips;
@@ -449,10 +448,11 @@ describe("a tap strip left at the previous hand's width", () => {
     // it does not hold. Here the hand is on the floor and the hand it becomes
     // is just off it, and the difference accumulates along the row like any
     // other pair's.
-    assert.equal(computeHandLayout(18, 330, CW).step, FLOOR);
-    assert.ok(computeHandLayout(17, 330, CW).step > FLOOR);
+    const room = CW + 16.95 * FLOOR;
+    assert.equal(computeHandLayout(18, room, CW).step, FLOOR);
+    assert.ok(computeHandLayout(17, room, CW).step > FLOOR);
     assert.notEqual(
-      firstMisrouted(18, 330),
+      firstMisrouted(18, room),
       -1,
       "a step leaving a stop moves like any other, and the strips must move with it"
     );

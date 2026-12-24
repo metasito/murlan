@@ -34,7 +34,7 @@ describe("a seat's words sit where tableRects places them", () => {
 
     it.each(MARKS)('%s: what became of it stands on the line under the name', async (_, state, props) => {
       const r = await render(<OpponentSeat place={place} player={PLAYER} isActive={false} cardCount={13} {...props} />);
-      const under = inSeat(seatMarkRow(lines.mark, PLAYER.name, state, SCALE, 'en', PixelRatio.getFontScale()).rect);
+      const under = inSeat(seatMarkRow(lines.mark, seatNameRow(lines.name, PLAYER.name, true, SCALE, 'en', PixelRatio.getFontScale()).rect, PLAYER.name, state, SCALE, 'en', PixelRatio.getFontScale()).rect);
       const boxes = r.container.queryAll((n) => StyleSheet.flatten(n.props.style)?.top === under.top).map((n) => StyleSheet.flatten(n.props.style));
       expect(boxes).toEqual([expect.objectContaining(under)]);
       await r.unmount();

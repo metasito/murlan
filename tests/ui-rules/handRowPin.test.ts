@@ -61,7 +61,6 @@ function row(c: Case) {
     size: handCardSize(scale, c.onTurn, c.faceDown),
     roomW: frame.handRoomW,
     availW: frame.handAvailW,
-    bottomPad: frame.bottomPad,
     ceiling: Infinity,
   });
   return {

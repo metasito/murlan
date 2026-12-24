@@ -31,7 +31,7 @@ test("on iOS the felt's matrix, then the black scrim at its opacity, is the CSS 
   assert.ok(greyFilter(g).startsWith(filter), "and is the same grayscale the CSS filter starts with");
   const m = greyMatrix(g);
   assert.equal(m.length, 20);
-  for (const input of [[1, 0, 0], [0, 1, 0], [0, 0, 1], hex(Colors.felt), hex(Colors.gold), hex(Colors.seatDisc)] as Rgb[]) {
+  for (const input of [[1, 0, 0], [0, 1, 0], [0, 0, 1], hex(Colors.felt), hex(Colors.gold), hex(Colors.avatar)] as Rgb[]) {
     const greyed = skia(m, input);
     assert.equal(greyed[3], 1, "alpha passes through");
     const out = greyed.slice(0, 3).map((x) => (1 - darken) * x);

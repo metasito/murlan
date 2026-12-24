@@ -575,8 +575,8 @@ export function GameTable({
     const priced = pillDrawn ? pricedWords(layout.pill.scale, locale, says, fontScale) : {};
     return pillAround(layout.pill, { ...priced, ...scoreWidths });
   }, [layout, scoreWidths, pillDrawn, total, target, place, locale, t, fontScale]);
-  const liveFit = pillFit(scoreAtRest, layout.seats.top.x + layout.seats.top.w + frame.pad);
   const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
+  const liveFit = pillFit(scoreAtRest, layout.seats.top.x + layout.seats.top.w + frame.pad, layout.standingsFoot, pillRows);
   const pillAnchor = { ...scoreAtRest, rows: pillRows };
 
   const dealFresh = roundUnplayed(gameState);
@@ -1376,7 +1376,6 @@ export function GameTable({
                   geometry={{
                     availW: layout.handWindow.w,
                     roomW: frame.handRoomW,
-                    bottomPad: frame.bottomPad,
                     ceiling: layout.handCeiling,
                     scale,
                     onOrigins: onHandOrigins,

@@ -5,7 +5,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { CARD_H, CARD_W } from "../../components/cardFaceModel.ts";
+import { CARD_H, CARD_W, INDEX_SUIT_SIZE, INDEX_SUIT_Y } from "../../components/cardFaceModel.ts";
 import {
   actionBtnSize,
   HAND_ZONE_GAP,
@@ -64,26 +64,19 @@ describe("layout constants (pinned here; this test is the authority)", () => {
     // the *same* number: both are `handRowHeadroom` of the card being lifted,
     // so no card size can leave the lift a pixel more than the row reserves.
     for (const h of [CH * 0.7, CH, CH * 1.2]) {
-      assert.equal(HAND_ZONE_H(h, 0), handVisibleH(h) + handRowHeadroom(h));
-      assert.ok(HAND_ZONE_H(h, 0) - handVisibleH(h) >= handRowHeadroom(h));
+      assert.equal(HAND_ZONE_H(h), handVisibleH(h) + handRowHeadroom(h));
+      assert.ok(HAND_ZONE_H(h) - handVisibleH(h) >= handRowHeadroom(h) - 1e-9);
     }
   });
 
   test("the headroom is a share of the card, so a tablet's lift is a tablet's", () => {
     assert.equal(handRowHeadroom(CH * 2), handRowHeadroom(CH) * 2);
-    assert.equal(handRowHeadroom(CARD_H(1)), 16);
+    assert.equal(handRowHeadroom(CARD_H(1)), 30);
   });
 
-  test("the hand zone carries the bottom safe pad itself — it runs to the device edge", () => {
-    // PASSA and GIOCA sit on the safe line inside it and are never cropped;
-    // only the cards run past it.
-    assert.equal(HAND_ZONE_H(CH, 21) - HAND_ZONE_H(CH, 0), 21);
-  });
-
-  test("only the redundant upside-down index is cropped, never the rank corner", () => {
-    // The rank a player reads is at the card's top-left, so a quarter off the
-    // foot costs nothing. Half of it would start eating the pip field.
-    assert.ok(HAND_CROP > 0 && HAND_CROP <= 0.3);
+  test("a card's foot is cropped, never its index", () => {
+    // The end cards stand lower by the arc and the hand steps back off its turn; both come out of what is left.
+    assert.ok(HAND_CROP > 0 && 1 - HAND_CROP > INDEX_SUIT_Y + INDEX_SUIT_SIZE + 0.1);
     assert.equal(handVisibleH(CH), CH * (1 - HAND_CROP));
   });
 

@@ -88,9 +88,9 @@ const NON_MODAL_OVERLAYS: [string, number, string, string, [string, RegExp][]][]
   ],
   [
     "components/table/settingsSheet.tsx",
-    1,
+    2,
     'testID="settings-veil"',
-    "a full-screen modal takes the tap away from the rail knob that opened it, and the knob is the sheet's own close control (#195)",
+    "two halves, over the table and over the strip under the rail knob that opened it, which stays above both: the knob is the sheet's own close control (#195)",
     [
       ["traps focus", /useFocusTrap\(/],
       ["answers Escape", /useEscapeToClose\(/],

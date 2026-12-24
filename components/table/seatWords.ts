@@ -32,10 +32,11 @@ export function seatNameRow(line: SeatLine, name: string, counts: boolean, scale
   return placed(line, words + (counts ? (SEAT_COUNT.gap + SEAT_COUNT.w) * u : 0), SEAT_LINE.nameH * u);
 }
 
-/** What became of a seat, under its name: it passed, its player left, or is reconnecting with `seconds` of grace shown. */
+/** What became of a seat: it passed, its player left, or is reconnecting with `seconds` of grace shown. */
 export type SeatMarkState = { kind: "passed" } | { kind: "vacated" } | { kind: "reconnecting"; seconds: number };
 
-export function seatMarkRow(line: SeatLine, name: string, mark: SeatMarkState, scale: number, locale: NoticeLocale, osFontScale = 1, pricing: Pricing = "snapped"): Priced {
+/** The mark, centred `under` a side seat's name as that is drawn. */
+export function seatMarkRow(line: SeatLine, under: Rect, name: string, mark: SeatMarkState, scale: number, locale: NoticeLocale, osFontScale = 1, pricing: Pricing = "snapped"): Priced {
   const u = keyScale(scale) * Math.min(osFontScale, TABLE_FONT_SCALE_MAX);
   const digits = (n: number) => (pricing === "snapped" ? widestDigits("reconnecting", u, String(n).length) : String(n));
   const content: NoticeContent =
@@ -44,5 +45,6 @@ export function seatMarkRow(line: SeatLine, name: string, mark: SeatMarkState, s
       : mark.kind === "vacated"
         ? [{ runs: [{ run: "text:game.seatLeft", slots: [vacatedName(name, locale, u, line.right - line.left)] }] }]
         : [{ runs: [{ run: "text:gameTable.seatReconnecting", slots: [digits(mark.seconds)] }] }];
-  return placed(line, noticeWidth(mark.kind, locale, u, content, pricing), SEAT_LINE.markH * keyScale(scale));
+  const at = { ...line, centre: line.centre === null ? null : under.x + under.w / 2 };
+  return placed(at, noticeWidth(mark.kind, locale, u, content, pricing), SEAT_LINE.markH * keyScale(scale));
 }

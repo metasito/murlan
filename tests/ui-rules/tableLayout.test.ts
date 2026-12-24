@@ -91,7 +91,7 @@ describe("anchors", () => {
 
   test("the hand zone is taken from the hand card, and each seat's point from the anchors", () => {
     assert.equal(base.handCardH, CARD_H(HAND_SCALE));
-    assert.equal(base.handZoneH, HAND_ZONE_H(base.handCardH, base.frame.bottomPad));
+    assert.equal(base.handZoneH, HAND_ZONE_H(base.handCardH));
     for (const dir of DIRS) {
       const a = base.anchors;
       assert.deepEqual(base.seatPoint(dir), { dx: a[dir].x - a.pile.x, dy: a[dir].y - a.pile.y }, dir);
@@ -210,7 +210,7 @@ test("the give's ask stands clear of a picked card's lift, and on the table belo
       const zoneMid = l.handZone.y + l.handZone.h / 2;
       const liftedTop = Math.min(
         ...([2, 3, 4] as const).flatMap((seats) => dealCards(seats).hands.map((h) => h.length)).map((n) => {
-          const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
+          const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, ceiling: l.handCeiling });
           return Math.min(...row.cards.map((c) => zoneMid + c.restY - size.h / 2)) - row.lift - row.tiltOverhang;
         })
       );
@@ -238,7 +238,7 @@ test("a chosen card rises its whole lift wherever the middle band has room, and 
       const full = chosenLift(size.h, Infinity);
       const atBandTop = l.anchors.pile.y <= l.midBand.y + Math.max(PILE_MIN_H, CARD_H(l.scale * FIELD_SCALE)) / 2 + 1e-6;
       for (const n of [13, WIDEST_DEAL]) {
-        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
+        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, ceiling: l.handCeiling });
         least = Math.min(least, row.lift / full);
         if (!atBandTop) assert.ok(row.lift >= full - REACH_NOISE, `${what}, ${n} cards: the lift is ${row.lift} of ${full} with the pile clear of the band's top`);
         assert.ok(handFloor - row.reach - row.lift >= pileFoot - REACH_NOISE, `${what}, ${n} cards: a lifted card reaches ${pileFoot - (handFloor - row.reach - row.lift)} into the pile`);
@@ -376,7 +376,7 @@ describe("the middle band, the hand zone and the hand window", () => {
       near(w.x - (buttons.passa.x + buttons.passa.w), HAND_ZONE_GAP * l.furniture, `${what} passa`);
       near(buttons.gioca.x - (w.x + w.w), HAND_ZONE_GAP * l.furniture, `${what} gioca`);
       near(w.y, l.handZone.y, `${what} top`);
-      near(w.h, l.handZone.h - l.frame.bottomPad, `${what} height`);
+      near(w.h, l.handZone.h, `${what} height`);
     }
   });
 
@@ -493,7 +493,7 @@ describe("the middle band, the hand zone and the hand window", () => {
     let scrolled = 0;
     for (const { what, l } of tables) {
       for (const n of [5, 27]) {
-        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size: handCardSize(l.scale, false, false), roomW: l.frame.handRoomW, availW: l.handWindow.w, bottomPad: l.frame.bottomPad, ceiling: l.handCeiling });
+        const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size: handCardSize(l.scale, false, false), roomW: l.frame.handRoomW, availW: l.handWindow.w, ceiling: l.handCeiling });
         const rest = l.handWindow.w / 2 + row.left;
         if (row.scrollable) {
           scrolled++;

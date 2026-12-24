@@ -45,17 +45,32 @@ export function TablePicture({ rim }: { rim: Rect }) {
 
 const SUIT_LIGHT_FOR = Motion.landing.bombLight;
 
-const LIGHT = {
-  seat: () => require("../../assets/images/table/light_turn.webp") as number,
-  hand: () => require("../../assets/images/table/light_hand.webp") as number,
-  suit: () => require("../../assets/images/table/light_suit.webp") as number,
+const LIGHT: Record<TableFeltId, { seat: () => number; hand: () => number }> = {
+  verde: {
+    seat: () => require("../../assets/images/table/light_turn_verde.webp") as number,
+    hand: () => require("../../assets/images/table/light_hand_verde.webp") as number,
+  },
+  blu: {
+    seat: () => require("../../assets/images/table/light_turn_blu.webp") as number,
+    hand: () => require("../../assets/images/table/light_hand_blu.webp") as number,
+  },
+  bordeaux: {
+    seat: () => require("../../assets/images/table/light_turn_bordeaux.webp") as number,
+    hand: () => require("../../assets/images/table/light_hand_bordeaux.webp") as number,
+  },
+  notte: {
+    seat: () => require("../../assets/images/table/light_turn_notte.webp") as number,
+    hand: () => require("../../assets/images/table/light_hand_notte.webp") as number,
+  },
 };
+const SUIT_LIGHT = () => require("../../assets/images/table/light_suit.webp") as number;
 
 const GLIDE = Easing.inOut(Easing.quad);
 
 /** The light that says whose turn it is: one glides to the seat `on` the move, and gives way to a warmer one under the viewer's hand. */
 export function TurnLight({ places, on }: { places: TableLayout["turnLight"]; on: FlyDirection | null }) {
   const reduceMotion = usePrefersReducedMotion();
+  const light = LIGHT[useTableFeltId()];
   const [lastOn, setLastOn] = useState(on ?? "bottom");
   if (on !== null && on !== lastOn) setLastOn(on);
   const home = places.top;
@@ -75,8 +90,8 @@ export function TurnLight({ places, on }: { places: TableLayout["turnLight"]; on
   const handStyle = useAnimatedStyle(() => ({ opacity: hand.value }));
   return (
     <>
-      <Animated.Image testID="turn-light" source={LIGHT.seat()} resizeMode="stretch" style={[styles.at, boxOf(home), seatStyle]} {...a11yHidden()} />
-      <Animated.Image testID="hand-light" source={LIGHT.hand()} resizeMode="stretch" style={[styles.at, boxOf(places.bottom), handStyle]} {...a11yHidden()} />
+      <Animated.Image testID="turn-light" source={light.seat()} resizeMode="stretch" style={[styles.at, boxOf(home), seatStyle]} {...a11yHidden()} />
+      <Animated.Image testID="hand-light" source={light.hand()} resizeMode="stretch" style={[styles.at, boxOf(places.bottom), handStyle]} {...a11yHidden()} />
     </>
   );
 }
@@ -107,7 +122,7 @@ export function SuitLight({ rim, landing }: { rim: Rect; landing: SharedValue<La
     >
       <Animated.Image
         testID="suit-light"
-        source={LIGHT.suit()}
+        source={SUIT_LIGHT()}
         resizeMode="stretch"
         style={[
           styles.at,

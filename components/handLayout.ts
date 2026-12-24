@@ -1,7 +1,7 @@
 // Pure layout math for StraightHand's card row (components/table/hand.tsx).
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { HAND_NEAR_RATIO, INDEX_TEXT_W, type HandCardSize } from "./cardFaceModel.ts";
+import { HAND_NEAR_RATIO, INDEX_W, type HandCardSize } from "./cardFaceModel.ts";
 import { stripAt } from "./handOrder.ts";
 import { HAND_CROP, HAND_ZONE_H, exchangeArrivalRise } from "./seatLayout.ts";
 import { HAND_ARC, solveArc } from "./tableArc.ts";
@@ -20,7 +20,7 @@ export const MIN_STRIP_PT = 16;
  * narrow strip, and a drag along the row picks cards without aiming at one (`StraightHand`'s slide).
  */
 export function minReadableStep(cardW: number): number {
-  return Math.max(cardW * INDEX_TEXT_W, MIN_STRIP_PT);
+  return Math.max(cardW * INDEX_W, MIN_STRIP_PT);
 }
 
 /** The width of this hand's card on the viewer's own turn, whichever size `size` is. */
@@ -126,9 +126,11 @@ export function slotForCard(i: number, arrivingIndex: number | undefined): numbe
 export const SELECT_TILT = -3;
 
 /** The most a chosen card rises, as a share of its own height, where the table has room for it. */
-export const LIFT_SHARE = 0.188;
+export const LIFT_SHARE = 0.165;
+/** What of a chosen card stays under the screen's edge: its gold edge and its tilted corner. */
+const FOOT_HIDDEN = 0.05;
 
-/** How far a chosen card rises: `LIFT_SHARE` of its height, cut to the `room` the pile leaves above the row, and never negative. */
+/** How far a chosen card rises: `LIFT_SHARE` of its height, cut to the `room` it has, and never negative. */
 export function chosenLift(cardH: number, room: number): number {
   return Math.min(cardH * LIFT_SHARE, Math.max(0, room));
 }
@@ -182,7 +184,7 @@ export interface HandRow {
   topClearance: number;
   /** The highest a held card may follow the finger, as a translate from the row's origin. */
   heldCeiling: number;
-  /** How far a chosen card rises: `chosenLift` of the room under `ceiling`. */
+  /** How far a chosen card rises: `chosenLift` of the room under `ceiling`, and no further than its foot stays off the screen. */
   lift: number;
   /** The most the row's cards and their tilt occupy above the hand window's floor, at rest. */
   reach: number;
@@ -212,11 +214,10 @@ export function layoutHandRow(input: {
   size: HandCardSize;
   roomW: number;
   availW: number;
-  bottomPad: number;
-  /** `TableLayout.handCeiling`: how high above the hand window's floor a chosen card may reach. `Infinity` lifts it the full `LIFT_SHARE`. */
+  /** `TableLayout.handCeiling`: how high above the hand window's floor a chosen card may reach. `Infinity` leaves it the room above the screen's edge alone. */
   ceiling: number;
 }): HandRow {
-  const { ids, size, availW, bottomPad } = input;
+  const { ids, size, availW } = input;
   const { w, h, drop } = size;
   const n = ids.length;
   const heldAt = input.held == null ? -1 : ids.indexOf(input.held);
@@ -236,9 +237,10 @@ export function layoutHandRow(input: {
   const tiltRad = ((maxRot + Math.abs(SELECT_TILT)) * Math.PI) / 180;
   const tiltOverhang = (w * Math.sin(tiltRad) + h * Math.cos(tiltRad) - h) / 2;
   const baseOverFloor = arcRise / 2;
-  const base = HAND_ZONE_H(size.restH, bottomPad) / 2 - bottomPad - baseOverFloor;
+  const base = HAND_ZONE_H(size.restH) / 2 - baseOverFloor;
   const reach = baseOverFloor + full.cards.reduce((m, at) => Math.max(m, visibleH - at.y), 0) + tiltOverhang - drop;
-  const lift = chosenLift(h, input.ceiling - reach);
+  const foot = crop - baseOverFloor + full.cards.reduce((m, at) => Math.min(m, at.y), Infinity) + drop;
+  const lift = chosenLift(h, Math.min(input.ceiling - reach, foot - h * FOOT_HIDDEN));
   const fanRise = arcRise + lift;
   const width = scrollable ? totalW : Math.min(totalW, availW);
   const mid = width / 2;
@@ -286,7 +288,7 @@ export function layoutHandRow(input: {
     heldCeiling: crop - fanRise + (h * (HELD_SCALE - 1)) / 2,
     base,
     // The resting face's height, not this hand's: the flight was solved against it whatever the turn.
-    arrivalRise: exchangeArrivalRise(size.restH, bottomPad, arcRise / 2),
+    arrivalRise: exchangeArrivalRise(size.restH, arcRise / 2),
     cards,
     strips,
     slots: full.cards.map((at) => ({ x: mid + at.x, y: crop + at.y + drop, rot: at.rot })),

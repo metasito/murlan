@@ -6,8 +6,10 @@
 // whole index, rank over suit, and be a finger tall. The hand also has to leave the table to the
 // table: no seat and no pile card under it, and no card scrolled out of sight that could fit.
 import type { Page } from "@playwright/test";
-import { INDEX_SUIT_SIZE, INDEX_SUIT_Y, rankInset } from "../../../components/cardFaceModel";
+import { CARD_H, CARD_W, INDEX_SUIT_SIZE, INDEX_SUIT_Y, INDEX_W, jokerIndex, rankMark } from "../../../components/cardFaceModel";
+import { RANK_GLYPHS } from "../../../components/rankGlyphs.generated";
 import { MIN_STRIP_PT } from "../../../components/handLayout";
+import { createDeck } from "../../../lib/game/gameEngine";
 import { TOUCH_TARGET_MIN } from "../../../lib/tokens";
 import { test, expect } from "../fixtures";
 import { DEAL_SIZE, exchangeSave, openSeededGame } from "./offlineSeed";
@@ -34,6 +36,19 @@ const SLACK = 1;
 /** The most of the screen's height the hand may take, its arc and crop included. */
 const HAND_HEIGHT_SHARE = 0.3;
 
+/** Where each card's index stands on a card one point wide: its rank's middle and half its width, and its suit's. A Joker's word turns down the column, and has no suit. */
+const INDEXES = Object.fromEntries(
+  createDeck().map((card) => {
+    const [w, h] = [1, CARD_H(1) / CARD_W(1)];
+    if (!card.suit) {
+      const { word } = jokerIndex(w, h);
+      return [card.id, { x: word.x, rankY: word.y, rankHalf: word.size / 2, suitY: word.y, suitHalf: word.size / 2 }];
+    }
+    const { x, y, size } = rankMark(w, h);
+    return [card.id, { x, rankY: y, rankHalf: (RANK_GLYPHS[card.rank].across * size) / 20, suitY: h * INDEX_SUIT_Y, suitHalf: (h * INDEX_SUIT_SIZE) / 2 }];
+  })
+);
+
 interface Measured {
   /** The card's whole hit box is inside the hand's window, not panned out of it. */
   inWindow: boolean;
@@ -43,7 +58,7 @@ interface Measured {
   stripW: number;
   stripH: number;
   indexW: number;
-  /** The index column the layout floors a step at, glyph centred in it. */
+  /** The index column the layout floors a step at. */
   columnW: number;
   /** Points of the index a tap there gives to another card, or to none. */
   lostIndex: string[];
@@ -51,7 +66,7 @@ interface Measured {
 
 async function measure(page: Page): Promise<Measured[]> {
   return page.evaluate(
-    ({ cards, slack, ratios }) => {
+    ({ cards, slack, indexes, column }) => {
       // The pressable, not the card's wrapper: the wrapper is a whole card wide, and the strip the
       // row hit-tests a finger against is the pressable's.
       const owner = (x: number, y: number) =>
@@ -68,51 +83,34 @@ async function measure(page: Page): Promise<Measured[]> {
         const wrap = pressable.closest('[data-testid^="hand-card-"]')!;
         const me = wrap.getAttribute("data-testid")!;
         const box = wrap.querySelector<HTMLElement>('[data-testid="card-box"]')!;
-        const h = box.offsetHeight;
-        // The rank is the topmost drawn text; a screen reader's hint is a 1px box and is not it.
-        const ranks = [...box.querySelectorAll<HTMLElement>("div")].filter(
-          (el) =>
-            el.childElementCount === 0 && (el.textContent ?? "").trim() !== "" && getComputedStyle(el).position === "absolute" && el.offsetWidth > 2
-        );
-        const rankEl = ranks.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
+        const w = box.offsetWidth;
+        const index = indexes[me.replace("hand-card-", "")];
         // The fan tilts every card, and a tilted box's bounding rect overhangs its corners, so the
-        // index is read in the card's own frame and rotated back onto the screen. The rank's own
-        // glyphs, not its column: the column is a fixed share of the card with the glyph centred
-        // in it, so its corners are paper.
+        // index is placed in the card's own frame and rotated onto the screen about its middle.
         let tilt = 0;
-        for (let el: Element | null = rankEl; el && el !== document.body; el = el.parentElement) {
+        for (let el: Element | null = box; el && el !== document.body; el = el.parentElement) {
           const t = getComputedStyle(el).transform;
           if (t !== "none") {
             const m = new DOMMatrix(t);
             tilt += Math.atan2(m.b, m.a);
           }
         }
-        const [cos, sin] = [Math.abs(Math.cos(tilt)), Math.abs(Math.sin(tilt))];
-        const unrotated = (r: DOMRect) => {
-          const d = cos * cos - sin * sin;
-          return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, w: (r.width * cos - r.height * sin) / d, h: (r.height * cos - r.width * sin) / d };
+        const drawn = box.getBoundingClientRect();
+        const at = (x: number, y: number): [number, number] => {
+          const [dx, dy] = [x * w - w / 2, y * w - box.offsetHeight / 2];
+          return [
+            (drawn.left + drawn.right) / 2 + dx * Math.cos(tilt) - dy * Math.sin(tilt),
+            (drawn.top + drawn.bottom) / 2 + dx * Math.sin(tilt) + dy * Math.cos(tilt),
+          ];
         };
-        const range = document.createRange();
-        range.selectNodeContents(rankEl);
-        const glyph = unrotated(range.getBoundingClientRect());
-        const column = unrotated(rankEl.getBoundingClientRect());
-        const at = (c: { x: number; y: number }, dx: number, dy: number): [number, number] => [
-          c.x + dx * Math.cos(tilt) - dy * Math.sin(tilt),
-          c.y + dx * Math.sin(tilt) + dy * Math.cos(tilt),
-        ];
-        // Its two ends, at mid-height: the cards of a row overlap side by side, and a line box's top
-        // and bottom are leading that can overhang the paper.
-        const ix = glyph.w / 2 - slack;
-        const suitDy = -column.h / 2 + (ratios.suitY - ratios.inset) * h;
-        const suitHalf = (ratios.suitSize * h) / 2 - slack;
+        const give = slack / w;
         const points: [string, number, number][] = [
-          ["rank left", ...at(glyph, -ix, 0)],
-          ["rank right", ...at(glyph, ix, 0)],
-          ["suit left", ...at(column, -suitHalf, suitDy)],
-          ["suit right", ...at(column, suitHalf, suitDy)],
+          ["rank left", ...at(index.x - index.rankHalf + give, index.rankY)],
+          ["rank right", ...at(index.x + index.rankHalf - give, index.rankY)],
+          ["suit left", ...at(index.x - index.suitHalf + give, index.suitY)],
+          ["suit right", ...at(index.x + index.suitHalf - give, index.suitY)],
         ];
-        const [midX, midY] = [glyph.x, glyph.y];
-        const w = glyph.w;
+        const [midX, midY] = at(index.x, index.rankY);
         const stripW = run((x) => owner(x, midY), 0, window.innerWidth, midX, me);
         const stripH = run((y) => owner(midX, y), 0, window.innerHeight - 1, midY, me);
         const hit = pressable.getBoundingClientRect();
@@ -122,8 +120,8 @@ async function measure(page: Page): Promise<Measured[]> {
           label: pressable.getAttribute("aria-label") ?? me,
           stripW,
           stripH,
-          indexW: w,
-          columnW: column.w,
+          indexW: 2 * index.rankHalf * w,
+          columnW: column * w,
           lostIndex: points.filter(([, x, y]) => owner(x, y) !== me).map(([what]) => what),
         };
       });
@@ -131,7 +129,8 @@ async function measure(page: Page): Promise<Measured[]> {
     {
       cards: HAND_CARDS,
       slack: SLACK,
-      ratios: { inset: rankInset(1), suitY: INDEX_SUIT_Y, suitSize: INDEX_SUIT_SIZE },
+      indexes: INDEXES,
+      column: INDEX_W,
     }
   );
 }

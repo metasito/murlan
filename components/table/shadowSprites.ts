@@ -17,6 +17,7 @@ const SIZE_STEP = Math.log(1.05);
 const WIDTHS = 256;
 const FLYING_WIDTHS = 32;
 const CORNERS = 256;
+const FLYING_CORNERS = 32;
 
 export function placeSprite(o: Outline, flying: boolean): Placed {
   "worklet";
@@ -25,8 +26,9 @@ export function placeSprite(o: Outline, flying: boolean): Placed {
   const hb = Math.exp(size * SIZE_STEP);
   const n = flying ? FLYING_WIDTHS : WIDTHS;
   const wide = Math.max(1, Math.round(((2 * o.a) / h) * n));
-  const round = Math.round((o.k / h) * CORNERS);
-  return { sprite: { key: `${size}:${wide}/${n}:${round}`, w: (wide / n) * hb, h: hb, k: (round / CORNERS) * hb }, scale: h / hb, t: o.t, x: o.x, y: o.y };
+  const corners = flying ? FLYING_CORNERS : CORNERS;
+  const round = Math.round((o.k / h) * corners);
+  return { sprite: { key: `${size}:${wide}/${n}:${round}/${corners}`, w: (wide / n) * hb, h: hb, k: (round / corners) * hb }, scale: h / hb, t: o.t, x: o.x, y: o.y };
 }
 
 /** Points round a sprite's box that its blur reaches: Skia's kernel stops at three sigma, the point more covers a pixel's rounding. */

@@ -112,9 +112,9 @@ const Palette = {
   emberCount:   '#FFB08A',
 
   // Printed-stock face: warm white in the light, cooling toward the edge.
-  cardPaper:    '#FFFDF7',
-  cardPaperMid: '#F7F4EA',
-  cardPaperEdge:'#E6E1D2',
+  cardPaper:    '#FDFAF4',
+  cardPaperMid: '#FAF7F0',
+  cardPaperEdge:'#EAE6DC',
   // Engraved line work on the face — neutral, so it never fights the suit colour.
   cardInk:      '#26323C',
   cardEdge:     'rgba(90,78,52,0.45)',
@@ -146,14 +146,6 @@ const Palette = {
   chipFill:     'rgba(3,14,9,0.72)',
   track:        light(0.12), // an empty progress line
   badgeInk:     '#241A06',                // text on a gold badge
-  // A seat is a chip on the cloth, and its own dark disc rather than a patch of
-  // the felt behind it — a seat that took the felt's colour disappeared into it
-  // wherever the lamp happened to be standing. Lit corner first.
-  seatDisc:     '#12402A',
-  seatDiscDeep: '#061C12',
-  // The count badge on the disc's foot: darker than any felt, so the digit
-  // reads the same wherever the lamp is.
-  seatBadge:    '#03110A',
   overlay:      'rgba(4,6,20,0.82)',
   overlayStrong:'rgba(4,6,20,0.9)',
 
@@ -254,13 +246,12 @@ export const TableLook = {
   quiet: '#C9D4F5',
   track: { dark: 'rgba(255,255,255,0.14)', gold: 'rgba(12,12,16,0.2)' },
   /** A key with nothing to play, drawn as an outline. */
-  off: { face: '#14151C', side: '#0A0B10', edge: 'rgba(255,210,30,0.55)', ink: 'rgba(255,210,30,0.72)' },
+  off: { face: '#14151C', side: '#0A0B10', gold: { edge: 'rgba(255,210,30,0.55)', ink: 'rgba(255,210,30,0.72)' }, red: { edge: 'rgba(238,42,31,0.7)', ink: '#F2473D' } },
   keyLip: 'rgba(255,255,255,0.45)',
   medal: { right: ['#2FB39F', '#0C5C52'], top: ['#F2BE55', '#A8701A'], left: ['#EDE6D8', '#A79C88'], rim: '#15161D', edge: '#6D7184' },
   shade: 'rgba(0,2,20,0.35)',
-  turnLight: ['rgba(170,203,255,0.7)', 'rgba(118,164,255,0.3)', 'rgba(90,140,255,0)'],
-  handLight: ['rgba(255,243,218,0.95)', 'rgba(236,226,232,0.55)', 'rgba(150,170,255,0)'],
-  suitLight: '#CFE0FF',
+  /** What the turn's light is made of, over the cloth's own (scripts/bake-table-light.mjs). */
+  lamp: '#FFF1D6',
 } as const;
 
 /** A podium medal's metal, struck round its `podium*` colour: the lit edge, the shade, the bezel's foot and the engraved trophy. */

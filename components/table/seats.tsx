@@ -486,7 +486,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   const row = seatNameRow(nameLine, player.name, counts, scale, locale, osFontScale).rect;
   // The clock ticks inside the mark, whose room is priced at the grace's widest seconds.
   const says: SeatMarkState | null = reconnecting ? { kind: "reconnecting", seconds: reconnecting.seconds } : passed ? { kind: "passed" } : vacated ? { kind: "vacated" } : null;
-  const under = says && seatMarkRow(markLine, player.name, says, scale, locale, osFontScale).rect;
+  const under = says && seatMarkRow(markLine, row, player.name, says, scale, locale, osFontScale).rect;
   const words = { justifyContent: place === "top" ? "flex-start" : "center" } as const;
   return (
     <View testID={place === "top" ? "top-seat" : `side-seat-${place}`} style={!!reconnecting && seatStyles.seatDim}>

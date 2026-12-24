@@ -24,11 +24,12 @@ const SINK = 5;
 const LIP = 1.5;
 const SIDE_SHADE = { y: 5, blur: 9 };
 
-/** `off` is a key whose tap is answered with a refusal. */
+/** A key whose tap is answered with a refusal is `Off`: its own colour, as an outline. */
 const LOOKS = {
-  gold: { face: TableLook.gold, side: TableLook.goldSide },
-  red: { face: Colors.danger, side: TableLook.redSide },
-  off: { face: TableLook.off.face, side: TableLook.off.side },
+  gold: { face: TableLook.gold, side: TableLook.goldSide, edge: null },
+  red: { face: Colors.danger, side: TableLook.redSide, edge: null },
+  goldOff: { face: TableLook.off.face, side: TableLook.off.side, edge: TableLook.off.gold.edge },
+  redOff: { face: TableLook.off.face, side: TableLook.off.side, edge: TableLook.off.red.edge },
 } as const;
 
 interface KeySize {
@@ -40,7 +41,7 @@ interface KeySize {
 /** A key's body: its side, and over it the face that a press sinks. `press` is 1 while a finger holds it down. */
 function KeyBody({ look, press, size, scale, testID, edge, children }: KeySize & { look: keyof typeof LOOKS; press: SharedValue<number>; testID?: string; edge?: ViewStyle; children: ReactNode }) {
   const radius = Radius.key * scale;
-  const { face, side } = LOOKS[look];
+  const { face, side, edge: outline } = LOOKS[look];
   const sink = useAnimatedStyle(() => ({ transform: [{ translateY: press.value * SINK * scale }] }));
   return (
     <>
@@ -57,7 +58,7 @@ function KeyBody({ look, press, size, scale, testID, edge, children }: KeySize &
         style={[
           styles.face,
           { borderRadius: radius, backgroundColor: face },
-          look === "off" ? [styles.offFace, { borderWidth: LIP * scale }] : { boxShadow: `inset 0px ${LIP * scale}px 0px ${TableLook.keyLip}` },
+          outline ? { borderColor: outline, borderWidth: LIP * scale } : { boxShadow: `inset 0px ${LIP * scale}px 0px ${TableLook.keyLip}` },
           edge,
           sink,
         ]}
@@ -127,7 +128,7 @@ export function GiocaButton({
         // control is operable and its name is what carries the refusal.
         {...a11yState({ role: "button" })}
       >
-        <KeyBody look={ready ? "gold" : "off"} press={press} size={size} scale={scale} testID={`gioca-face-${face}`}>
+        <KeyBody look={ready ? "gold" : "goldOff"} press={press} size={size} scale={scale} testID={`gioca-face-${face}`}>
           <Animated.View pointerEvents="none" style={[styles.flash, { borderRadius: Radius.key * scale }, flashStyle]} />
           <TableText {...a11yHidden()} style={[styles.label, ready ? styles.goldLabel : styles.offLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>
             {label}
@@ -157,7 +158,7 @@ export function RetryKey({ onPress, label, size, scale }: KeySize & { onPress: (
         accessibilityLabel={label}
         {...a11yState({ role: "button" })}
       >
-        <KeyBody look="off" press={press} size={size} scale={scale}>
+        <KeyBody look="goldOff" press={press} size={size} scale={scale}>
           <TableText {...a11yHidden()} style={[styles.label, styles.offLabel, styles.retryLabel, { fontSize: tableFontSize(RETRY_LABEL_FS, scale) }]}>
             {label}
           </TableText>
@@ -208,9 +209,9 @@ export function PassaButton({
         // shake and the reason, which the name carries.
         {...a11yState({ role: "button", disabled: !turn })}
       >
-        <KeyBody look={canPass ? "red" : "off"} press={press} size={size} scale={scale} testID={canPass ? "btn-passa-surface" : undefined} edge={onlyMove ? styles.onlyMove : undefined}>
+        <KeyBody look={canPass ? "red" : "redOff"} press={press} size={size} scale={scale} testID={canPass ? "btn-passa-surface" : undefined} edge={onlyMove ? styles.onlyMove : undefined}>
           <Animated.View pointerEvents="none" style={[styles.flash, { borderRadius: Radius.key * scale }, flashStyle]} />
-          <TableText {...a11yHidden()} style={[styles.label, canPass ? styles.redLabel : styles.offLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>
+          <TableText {...a11yHidden()} style={[styles.label, canPass ? styles.redLabel : styles.redOffLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>
             {t("gameTable.passLabel")}
           </TableText>
         </KeyBody>
@@ -228,12 +229,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: Spacing.xxs,
   },
-  offFace: { borderColor: TableLook.off.edge },
   onlyMove: { borderWidth: 2, borderColor: TableLook.gold },
   label: { zIndex: Layer.table, fontFamily: Font.title },
   goldLabel: { color: TableLook.ink },
   redLabel: { color: Colors.white },
-  offLabel: { color: TableLook.off.ink },
+  offLabel: { color: TableLook.off.gold.ink },
+  redOffLabel: { color: TableLook.off.red.ink },
   // Sits behind the label, never over it: a wash on top of text would eat the
   // very contrast the flash is meant to draw attention to.
   flash: { ...StyleSheet.absoluteFill, zIndex: Layer.felt, backgroundColor: Highlight.clear },

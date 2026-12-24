@@ -1,13 +1,11 @@
 import React from "react";
 import { View, StyleSheet, Pressable, Image, Platform, type AccessibilityActionEvent, type KeyDownEvent } from "react-native";
-import { TableText } from "@/components/table/TableText";
 import { Asset } from "expo-asset";
 import Svg, { Path, G } from "react-native-svg";
-import { Card, Suit, getCardDisplayRank } from "@/lib/game/gameEngine";
+import { Card, Suit } from "@/lib/game/gameEngine";
 import {
   cardShadow,
   Colors,
-  Font,
   Layer,
   TableLook,
 } from "@/lib/theme";
@@ -24,14 +22,11 @@ import {
   COURT_RANKS,
   courtArtRect,
   faceMarks,
-  INDEX_TEXT_W,
   INDEX_X,
-  JOKER_INDEX,
   jokerArtRect,
   jokerIndex,
-  LETTER_SPACING,
-  rankFontSize,
-  rankInset,
+  jokerPath,
+  rankPath,
   SUIT_GLYPHS,
   suitMarksPath,
   ART_FILL,
@@ -90,16 +85,16 @@ function CardFaceArtBase({
 }) {
   const suit = card.suit;
   const indexX = w * INDEX_X;
-  const { starSize, starY } = jokerIndex(h);
+  const { starSize, starY } = jokerIndex(w, h);
   const filled = card.rank === "joker_colored";
 
   return (
     <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
-      {suit && <Path d={suitMarksPath(suit, faceMarks(card.rank, w, h, compact))} fill={color} />}
+      {suit && <Path testID="card-marks" d={`${rankPath(card.rank, w, h)} ${suitMarksPath(suit, faceMarks(card.rank, w, h, compact))}`} fill={color} />}
       {card.isJoker && (
         <>
+          <Path d={jokerPath(w, h)} fill={color} />
           <JokerStar x={indexX} y={starY} size={starSize} color={color} filled={filled} />
-          <JokerStar x={w - indexX} y={h - starY} size={starSize} color={color} filled={filled} />
         </>
       )}
     </Svg>
@@ -140,18 +135,18 @@ function JokerStar({
 // Each key is a function so Metro can statically resolve the require() calls,
 // the same shape lib/device/soundAssets.ts uses.
 const COURT_ART: Record<string, () => number> = {
-  J_clubs:      () => require("../assets/images/cards/jack_of_clubs.png") as number,
-  J_diamonds:   () => require("../assets/images/cards/jack_of_diamonds.png") as number,
-  J_hearts:     () => require("../assets/images/cards/jack_of_hearts.png") as number,
-  J_spades:     () => require("../assets/images/cards/jack_of_spades.png") as number,
-  Q_clubs:      () => require("../assets/images/cards/queen_of_clubs.png") as number,
-  Q_diamonds:   () => require("../assets/images/cards/queen_of_diamonds.png") as number,
-  Q_hearts:     () => require("../assets/images/cards/queen_of_hearts.png") as number,
-  Q_spades:     () => require("../assets/images/cards/queen_of_spades.png") as number,
-  K_clubs:      () => require("../assets/images/cards/king_of_clubs.png") as number,
-  K_diamonds:   () => require("../assets/images/cards/king_of_diamonds.png") as number,
-  K_hearts:     () => require("../assets/images/cards/king_of_hearts.png") as number,
-  K_spades:     () => require("../assets/images/cards/king_of_spades.png") as number,
+  J_clubs:      () => require("../assets/images/cards/courts/jack_of_clubs.webp") as number,
+  J_diamonds:   () => require("../assets/images/cards/courts/jack_of_diamonds.webp") as number,
+  J_hearts:     () => require("../assets/images/cards/courts/jack_of_hearts.webp") as number,
+  J_spades:     () => require("../assets/images/cards/courts/jack_of_spades.webp") as number,
+  Q_clubs:      () => require("../assets/images/cards/courts/queen_of_clubs.webp") as number,
+  Q_diamonds:   () => require("../assets/images/cards/courts/queen_of_diamonds.webp") as number,
+  Q_hearts:     () => require("../assets/images/cards/courts/queen_of_hearts.webp") as number,
+  Q_spades:     () => require("../assets/images/cards/courts/queen_of_spades.webp") as number,
+  K_clubs:      () => require("../assets/images/cards/courts/king_of_clubs.webp") as number,
+  K_diamonds:   () => require("../assets/images/cards/courts/king_of_diamonds.webp") as number,
+  K_hearts:     () => require("../assets/images/cards/courts/king_of_hearts.webp") as number,
+  K_spades:     () => require("../assets/images/cards/courts/king_of_spades.webp") as number,
 };
 
 let cardArtWarmed: Promise<void> | null = null;
@@ -334,16 +329,6 @@ function CardViewBase({
 
   const stockStyle = { borderRadius: cardRadius(w), ...shadow };
 
-  const rankText = card.isJoker ? JOKER_INDEX.split("").join("\n") : getCardDisplayRank(card.rank);
-  // "10" is the only two-glyph rank. At the single-glyph size it renders wider
-  // than the index column and collides with the left pip column; the wide
-  // ratio in cardFaceModel is the one that fits.
-  const rankFont = rankFontSize(rankText, h);
-  const inset = rankInset(h);
-  const joker = jokerIndex(h);
-  const rankBox = card.isJoker
-    ? { fontSize: joker.fontSize, lineHeight: joker.lineHeight, width: w * INDEX_TEXT_W, top: inset }
-    : { fontSize: rankFont, lineHeight: rankFont, width: w * INDEX_TEXT_W, top: inset };
   const color = card.isJoker
     ? card.rank === "joker_colored" ? Colors.heart : Colors.cardInk
     : card.suit ? suitColors[card.suit] : Colors.spade;
@@ -388,31 +373,9 @@ function CardViewBase({
         >
           {selectedHint.node}
           <Image source={STOCK_ART()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
-          <CardFaceArt card={card} color={color} w={w} h={h} compact={compact} />
           {!compact && COURT_RANKS.has(card.rank) && <CourtArt card={card} w={w} h={h} />}
           {card.isJoker && <JokerArt card={card} w={w} h={h} />}
-          <TableText
-            {...a11yHidden()}
-            style={[
-              styles.rankText,
-              rankBox,
-              styles.rankTextTop,
-              { color },
-            ]}
-          >
-            {rankText}
-          </TableText>
-          <TableText
-            {...a11yHidden()}
-            style={[
-              styles.rankText,
-              rankBox,
-              styles.rankTextBottom,
-              { top: "auto", bottom: inset, color },
-            ]}
-          >
-            {rankText}
-          </TableText>
+          <CardFaceArt card={card} color={color} w={w} h={h} compact={compact} />
         </View>
     </>
   );
@@ -492,22 +455,7 @@ const styles = StyleSheet.create({
   },
   // A solid view under the card rather than a shadow layer: nothing to mask, on the felt or off it.
   stock: { zIndex: Layer.table },
-  // The index characters sit in the drawn index column: the suit mark below
-  // them comes from the SVG layer, so the two must agree on INDEX_X.
   courtArt: {
     position: "absolute",
-  },
-  rankText: {
-    position: "absolute",
-    fontFamily: Font.title,
-    letterSpacing: LETTER_SPACING,
-    textAlign: "center",
-  },
-  // left only here: react-native-web keeps an earlier left: 0 against a later left: undefined,
-  // which pinned the bottom index to the left edge.
-  rankTextTop: { left: 0 },
-  rankTextBottom: {
-    right: 0,
-    transform: [{ rotate: "180deg" }],
   },
 });

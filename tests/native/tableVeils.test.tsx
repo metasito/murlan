@@ -150,6 +150,7 @@ const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
   'the-cover': 'sheetOnly',
   'who-starts-status': 'sheet',
   'settings-veil': 'silent',
+  'settings-veil-edge': 'silent',
   'settings-sheet': 'cover',
   'rotate-overlay': 'cover',
 };

@@ -65,15 +65,11 @@ test.describe("the rail's settings sheet", () => {
     await expect(page.locator(SHEET)).toBeVisible();
     await expect(knob).toHaveAttribute("aria-expanded", "true");
 
-    // The veil is what closes the sheet on an outside tap, and it must start
-    // no further left than the rail's own outer edge — short of that, it
-    // covers the knob it exists beside, and closing the sheet takes two taps
-    // instead of one.
-    const railBox = (await page.locator(RAIL).boundingBox())!;
+    // The veil is what closes the sheet on an outside tap: over the knob,
+    // closing the sheet would take two taps instead of one.
+    const knobBox = (await knob.boundingBox())!;
     const veilBox = (await page.locator(VEIL).boundingBox())!;
-    expect(veilBox.x, "the veil reaches under the rail and covers the knob").toBeGreaterThanOrEqual(
-      railBox.x + railBox.width - 1
-    );
+    expect(veilBox.x, "the veil covers the knob").toBeGreaterThanOrEqual(knobBox.x + knobBox.width - 1);
 
     // The knob itself — not the veil — is what a player taps to close it
     // again, and it has to still be there to tap.
@@ -101,9 +97,8 @@ test.describe("the rail's settings sheet", () => {
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
 
-    const railRight = await page.locator(RAIL).evaluate((el) => el.getBoundingClientRect().right);
     const entrance = page.evaluate(
-      ({ x, y, sheet, railRight }) =>
+      ({ x, y, sheet, veil }) =>
         new Promise<{ covered: string[]; slid: boolean }>((resolve) => {
           const covered: string[] = [];
           let slid = false;
@@ -112,7 +107,7 @@ test.describe("the rail's settings sheet", () => {
             const el = document.querySelector(sheet);
             if (el) {
               since ||= t;
-              if (el.getBoundingClientRect().left < railRight - 1) slid = true;
+              if (el.getBoundingClientRect().left < document.querySelector(veil)!.getBoundingClientRect().left - 1) slid = true;
               const hit = document.elementFromPoint(x, y);
               if (hit?.closest('[role="button"][aria-label="Impostazioni"]') == null) {
                 covered.push(`${Math.round(t - since)}ms: ${hit?.closest("[data-testid]")?.getAttribute("data-testid")}`);
@@ -125,7 +120,7 @@ test.describe("the rail's settings sheet", () => {
           };
           (window as unknown as { murlanEachPaint: EachPaint }).murlanEachPaint(sample);
         }),
-      { x, y, sheet: SHEET, railRight }
+      { x, y, sheet: SHEET, veil: VEIL }
     );
     await knob.click();
     const { covered, slid } = await entrance;
@@ -424,13 +419,13 @@ test("the turn clock's chips sit whole on one line inside the sheet at every pho
     for (const phone of PHONES) {
       await page.setViewportSize({ width: phone.width, height: phone.height });
       const where = `${name} ${phone.name}`;
-      // Read until the sheet's slide-in has settled against the rail.
+      // Read until the sheet's slide-in has settled at its veil's edge.
       await expect(async () => {
         const problems: string[] = [];
-        const rail = (await page.locator(RAIL).boundingBox())!;
+        const veil = (await page.locator(VEIL).boundingBox())!;
         const sheet = (await page.locator(SHEET).boundingBox())!;
-        expect(sheet.x, `${where}: the sheet is still sliding`).toBeGreaterThanOrEqual(rail.x + rail.width - 1);
-        expect(sheet.x, `${where}: the sheet is still sliding`).toBeLessThanOrEqual(rail.x + rail.width + 1);
+        expect(sheet.x, `${where}: the sheet is still sliding`).toBeGreaterThanOrEqual(veil.x - 1);
+        expect(sheet.x, `${where}: the sheet is still sliding`).toBeLessThanOrEqual(veil.x + 1);
         const boxes = await clockChipBoxes(page, clocks);
         const list = (await page.locator(ROWS).boundingBox())!;
         for (const b of boxes) {

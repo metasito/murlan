@@ -34,7 +34,7 @@ const Y = 30;
 
 /** Each card's strip middle, as the row lays it out for `availW`. */
 function middles(availW: number): number[] {
-  const { strips } = layoutHandRow({ ids, size: handCardSize(1, false, false), roomW: ROOM, availW, bottomPad: 0, ceiling: Infinity });
+  const { strips } = layoutHandRow({ ids, size: handCardSize(1, false, false), roomW: ROOM, availW, ceiling: Infinity });
   return strips.lefts.map((l, i) => l + strips.widths[i] / 2);
 }
 

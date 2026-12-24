@@ -1,6 +1,6 @@
 # Court card art
 
-The twelve J/Q/K figures drawn inside the card face by `components/CardView.tsx`.
+The twelve J/Q/K figures in `courts/`, drawn inside the card face by `components/CardView.tsx`.
 
 ## Licence
 
@@ -8,7 +8,7 @@ The twelve J/Q/K figures drawn inside the card face by `components/CardView.tsx`
 (<https://code.google.com/p/vector-playing-cards/>), mirrored at
 [hayeah/playing-cards-assets](https://github.com/hayeah/playing-cards-assets),
 which records the same provenance. No attribution is required and none is
-claimed; the files here are cropped and rasterised renderings of those SVGs.
+claimed; the files here are cropped, recoloured and rasterised renderings of those SVGs.
 
 ## Regenerating
 
@@ -17,18 +17,17 @@ node scripts/build-court-art.mjs
 ```
 
 The script downloads the source SVGs (~7.5 MB, not vendored), renders each in
-Chromium and crops away the source card's own border and index corners, which
-this app draws itself. `CROP` in that script and `COURT_ART_BOX` in
-`components/cardFaceModel.ts` must stay equal — the source deck and this app's
-card share an aspect ratio (0.688 vs 0.690), so placing the art at the fractions
-it was cut from reproduces a real card's proportions.
+Chromium and keeps the figure in its own frame. The card's paper and index go,
+and so do the two large suit marks in the frame's corners: this app draws those
+itself, in the colours of the deck the player chose. The figure is repainted in
+the game's inks. `FRAME` in that script is what `COURT_ART_BOX` in
+`components/cardFaceModel.ts` has the proportions of.
 
 ## Why bitmaps and not the SVGs
 
 The detailed source SVGs are 0.4–1.1 MB each — 7.5 MB for twelve — and each is
 thousands of paths, which `react-native-svg` would re-parse for every card on
-screen. Rendered at 82×241 they are ~35 KB each, 428 KB in total, and draw as a
-single texture.
+screen. Rendered 192 px wide they are ~30 KB each and draw as a single texture.
 
 The repository also has `simple/` variants at ~12 KB. They are not used: they
 carry no figure at all, only the rank letter and a large suit symbol, and are

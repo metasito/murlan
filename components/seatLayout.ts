@@ -77,10 +77,10 @@ export const TOP_ROW_H = 40;
 export const TOP_ROW_RADIUS = 10;
 /**
  * The band the hand zone keeps above its row: what a chosen card rises into before it leaves the
- * zone. It is layout, not the lift: `chosenLift` (`handLayout.ts`) goes past it, into the room
+ * zone, and tall enough for the keys. It is layout, not the lift: `chosenLift` (`handLayout.ts`) goes past it, into the room
  * `tableLayout` leaves under the pile, and sizing the zone to the full lift would move every other band.
  */
-const HEADROOM_SHARE = 16 / 90;
+const HEADROOM_SHARE = 30 / 90;
 export function handRowHeadroom(cardH: number): number {
   return cardH * HEADROOM_SHARE;
 }
@@ -89,17 +89,10 @@ export function handRowHeadroom(cardH: number): number {
 //
 // The hand meets the device's bottom edge and is cropped by it, which buys the
 // table height while making the cards bigger rather than smaller. The crop
-// costs nothing: a card's index is at its top-left, and only the redundant
-// upside-down copy at the foot is lost.
+// costs nothing: a card's index is at its top-left.
 
-/**
- * How much of a hand card falls past the bottom edge. The prototype pushes the
- * hand `26 * s` below the safe line against a `90 * s` card, and that is what
- * takes the upside-down index at the card's foot out of the picture — a
- * shallower crop leaves it legible and the hand reads as floating rather than
- * as held.
- */
-export const HAND_CROP = 26 / 90;
+/** How much of a hand card falls past the bottom edge: enough that the arc's highest card, chosen and lifted, still keeps its foot under it. */
+export const HAND_CROP = 33 / 90;
 
 /**
  * The part of a hand card the player actually sees — which is also how tall
@@ -111,12 +104,12 @@ export function handVisibleH(cardH: number): number {
 }
 
 /**
- * The hand zone's own height. It runs to the device bottom rather than
- * stopping at the felt, so it carries the bottom safe pad itself: the buttons
- * sit above that line and the cards run past it.
+ * The hand zone's own height. It runs to the device bottom, safe pad and all: the buttons
+ * sit above that line (`keyFoot`) and the cards run past the screen's own edge, so no
+ * card shows its foot, a chosen one included.
  */
-export function HAND_ZONE_H(cardH: number, bottomPad: number): number {
-  return handVisibleH(cardH) + bottomPad + handRowHeadroom(cardH);
+export function HAND_ZONE_H(cardH: number): number {
+  return handVisibleH(cardH) + handRowHeadroom(cardH);
 }
 
 /**
@@ -139,10 +132,9 @@ export function HAND_ZONE_H(cardH: number, bottomPad: number): number {
  */
 export function exchangeArrivalRise(
   cardH: number,
-  bottomPad: number,
   rowRise: number
 ): number {
-  return HAND_ZONE_H(cardH, bottomPad) / 2 - bottomPad - rowRise;
+  return HAND_ZONE_H(cardH) / 2 - rowRise;
 }
 
 // ─── Width budgets ────────────────────────────────────────────────────────────
@@ -240,14 +232,16 @@ export function seatDisc(scale: number, place: OpponentSide): number {
  * a reconnect or a seat left. A side seat's reach `nameIn` and `markIn` inboard, short of its hand and under it.
  */
 export const SEAT_LINE = {
-  top: { x: 40, name: 0, mark: 18 },
-  side: { name: 55, mark: 73, nameIn: 40, markIn: 84, edge: 6 },
+  top: { x: 40, name: 0, mark: 18, toScore: 12 },
+  side: { name: 55, mark: 73, nameIn: 34, markIn: 84, edge: 12 },
   nameH: 20,
   markH: 16,
 } as const;
 /** The count beside a seat's name. */
 const SEAT_COUNT_GAP = 6;
 export const SEAT_COUNT = { w: 23, h: 20, gap: SEAT_COUNT_GAP } as const;
+/** How far a seat's hat reaches over its medal's middle, in shares of the medal. */
+export const HAT_RISE = 48 / 64;
 const SEAT_NAME_FS = 15;
 
 /** How a seat's name is set. */

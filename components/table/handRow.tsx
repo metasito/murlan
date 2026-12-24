@@ -44,7 +44,6 @@ export function HandRow({
   geometry: {
     availW: number;
     roomW: number;
-    bottomPad: number;
     ceiling: number;
     scale: number;
     onOrigins: (origins: ReadonlyMap<string, CardFrom>) => void;
@@ -118,7 +117,6 @@ export function HandRow({
         onRefused={selection.onRefused}
         markedId={markedId}
         lifted={exchange.lifted}
-        handBottomPad={geometry.bottomPad}
         ceiling={geometry.ceiling}
         onOrigins={geometry.onOrigins}
         // Only while the opening is still owed. Named rather than

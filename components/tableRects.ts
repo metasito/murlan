@@ -166,12 +166,12 @@ export function tableRects(input: {
     capped[as] = need > rect.w + EPS;
     return rect;
   };
-  const badged = (dir: OpponentSide, as: RectName): Rect | null => {
+  const badged = (dir: OpponentSide, as: RectName, under: Rect | null): Rect | null => {
     const who = state.seats[dir];
-    if (!who?.badge) return null;
+    if (!who?.badge || !under) return null;
     const line = seatLines(layout, dir, pill.x).mark;
-    const { rect, need } = seatMarkRow(line, who.name, who.badge, scale, locale);
-    overcount[as] = rect.w - Math.min(seatMarkRow(line, who.name, who.badge, scale, locale, 1, "linear").need, rect.w);
+    const { rect, need } = seatMarkRow(line, under, who.name, who.badge, scale, locale);
+    overcount[as] = rect.w - Math.min(seatMarkRow(line, under, who.name, who.badge, scale, locale, 1, "linear").need, rect.w);
     capped[as] = need > rect.w + EPS;
     return rect;
   };
@@ -186,7 +186,6 @@ export function tableRects(input: {
     size,
     roomW: frame.handRoomW,
     availW: layout.handWindow.w,
-    bottomPad: frame.bottomPad,
     ceiling: layout.handCeiling,
   });
   const rowLeft = anchors.bottom.x + row.left;
@@ -203,6 +202,7 @@ export function tableRects(input: {
     } else hand = drawn;
   }
 
+  const names = { top: named("top", "nameTop"), left: named("left", "nameLeft"), right: named("right", "nameRight") };
   return {
     layout,
     rects: {
@@ -216,12 +216,12 @@ export function tableRects(input: {
       seatTop: state.seats.top && layout.seats.top,
       seatLeft: state.seats.left && layout.seats.left,
       seatRight: state.seats.right && layout.seats.right,
-      nameTop: named("top", "nameTop"),
-      nameLeft: named("left", "nameLeft"),
-      nameRight: named("right", "nameRight"),
-      badgeTop: badged("top", "badgeTop"),
-      badgeLeft: badged("left", "badgeLeft"),
-      badgeRight: badged("right", "badgeRight"),
+      nameTop: names.top,
+      nameLeft: names.left,
+      nameRight: names.right,
+      badgeTop: badged("top", "badgeTop", names.top),
+      badgeLeft: badged("left", "badgeLeft", names.left),
+      badgeRight: badged("right", "badgeRight", names.right),
       fanTop: span(fans.top.map(cover)),
       fanLeft: span(fans.left.map(cover)),
       fanRight: span(fans.right.map(cover)),

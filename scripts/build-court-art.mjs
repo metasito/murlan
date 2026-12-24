@@ -1,104 +1,89 @@
-// Regenerates assets/images/cards/ — the twelve court figures drawn on J/Q/K.
+// Regenerates assets/images/cards/courts/ — the twelve court figures drawn on J/Q/K.
 //
 //   node scripts/build-court-art.mjs
 //
 // Source: Byron Knoll's "Vector Playing Cards", public domain, mirrored at
 // github.com/hayeah/playing-cards-assets. Downloaded on demand rather than
-// vendored: the SVGs are ~7.5 MB and only the rendered PNGs are shipped.
+// vendored: the SVGs are ~7.5 MB and only the rendered pictures are shipped.
 //
-// The source cards carry their own border and index corners; this app draws
-// those itself, so they are cropped away. The crop is done in pixels after
-// rendering — rewriting the SVG viewBox does not clip reliably, because an SVG
-// root does not hide content outside its viewBox in every renderer.
-//
-// COURT_ART_BOX in components/cardFaceModel.ts must stay equal to CROP below:
-// the source deck and this app's card have the same aspect ratio (0.688 vs
-// 0.690), so placing the art at the fractions it was cut from reproduces a real
-// card's proportions instead of approximating them.
+// The art is the source card's own framed figure. Its paper, its index and the two large suit marks in the
+// frame's corners go: this app draws those itself, the marks in the colours of the deck the player chose.
+// The crop is done in pixels after rendering, because an SVG root does not hide content outside its viewBox
+// in every renderer.
+import { createRequire } from "node:module";
 import { chromium } from "playwright";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, statSync, writeFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Colors } from "../lib/tokens.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const OUT = path.join(ROOT, "assets", "images", "cards");
-const BASE =
-  "https://raw.githubusercontent.com/hayeah/playing-cards-assets/master/svg-cards";
+const OUT = path.join(ROOT, "assets", "images", "cards", "courts");
+const BASE = "https://raw.githubusercontent.com/hayeah/playing-cards-assets/master/svg-cards";
 
-// Keep in step with COURT_ART_BOX in components/cardFaceModel.ts.
-const CROP = { x0: 0.305, x1: 0.695, y0: 0.105, y1: 0.895 };
+/** The frame on the source card, line included; COURT_ART_BOX in components/cardFaceModel.ts keeps its proportions. */
+const FRAME = { x0: 0.1305, x1: 0.8715, y0: 0.0899, y1: 0.9122 };
+/** The frame's width in pixels: 3x on a phone's hand card, 2x on a tablet's. */
+const FRAME_W = 192;
+const QUALITY = 88;
 
-// The card is 58pt wide and the art spans 0.39 of that — about 23pt. Rendering
-// the crop at 82px is roughly 3.6x, so it stays sharp on a 3x screen without
-// shipping detail no one can see.
-const RENDER_W = 210;
+const INKS = { gold: "#C19A3D", navy: "#22376B", mist: "#8C97B5", moss: "#8E7A45", pine: "#3D4250", red: Colors.heart, ink: Colors.cardInk };
 
-const RANKS = { jack: "jack", queen: "queen", king: "king" };
-const SUITS = ["clubs", "diamonds", "hearts", "spades"];
-const NAMES = Object.values(RANKS).flatMap((r) => SUITS.map((s) => `${r}_of_${s}`));
+const NAMES = ["jack", "queen", "king"].flatMap((r) => ["clubs", "diamonds", "hearts", "spades"].map((s) => `${r}_of_${s}`));
 
-const tmp = mkdtempSync(path.join(tmpdir(), "murlan-cards-"));
+const skiaRequire = createRequire(createRequire(import.meta.url).resolve("@shopify/react-native-skia/package.json"));
+const CK = await skiaRequire("canvaskit-wasm/bin/full/canvaskit.js")({ locateFile: (f) => skiaRequire.resolve(`canvaskit-wasm/bin/full/${f}`) });
+
 mkdirSync(OUT, { recursive: true });
-
-try {
-  for (const name of NAMES) {
-    const res = await fetch(`${BASE}/${name}.svg`);
-    if (!res.ok) throw new Error(`${name}.svg: HTTP ${res.status}`);
-    writeFileSync(path.join(tmp, `${name}.svg`), await res.text());
-  }
-
-  const browser = await chromium.launch();
-  const page = await browser.newPage({ deviceScaleFactor: 1 });
-
-  for (const name of NAMES) {
-    const svg = readFileSync(path.join(tmp, `${name}.svg`), "utf8");
-    const [, , vw, vh] = /viewBox="([\d.\-\s]+)"/
-      .exec(svg)[1]
-      .trim()
-      .split(/\s+/)
-      .map(Number);
-    const renderH = Math.round((RENDER_W * vh) / vw);
-
-    await page.setViewportSize({ width: RENDER_W, height: renderH });
-    await page.setContent(
-      `<!doctype html><style>
-         html,body{margin:0;padding:0;background:transparent}
-         #wrap{width:${RENDER_W}px;height:${renderH}px}
-         #wrap svg{display:block;width:${RENDER_W}px;height:${renderH}px}
-       </style><div id="wrap">${svg}</div>`
-    );
-    await page.waitForTimeout(150);
-
-    const buf = await page.screenshot({
-      omitBackground: true,
-      clip: {
-        x: Math.round(RENDER_W * CROP.x0),
-        y: Math.round(renderH * CROP.y0),
-        width: Math.round(RENDER_W * (CROP.x1 - CROP.x0)),
-        height: Math.round(renderH * (CROP.y1 - CROP.y0)),
-      },
-    });
-    writeFileSync(path.join(OUT, `${name}.png`), buf);
-    console.log(`${name}.png  ${(buf.length / 1024).toFixed(1)} KB`);
-  }
-
-  await browser.close();
-
-  // Chromium writes a deflate stream tuned for encoding speed; recompressing
-  // recovers a third of what it emits, so the sizes below are the ones shipped.
-  const { status, error } = spawnSync(
-    process.execPath,
-    [path.join(ROOT, "scripts", "optimize-images.mjs"), OUT],
-    { stdio: "inherit" }
-  );
-  if (status !== 0) {
-    throw new Error(`optimize-images.mjs did not run (${error?.message ?? `exit ${status}`})`);
-  }
-
-  const total = NAMES.reduce((sum, n) => sum + statSync(path.join(OUT, `${n}.png`)).size, 0);
-  console.log(`\n${NAMES.length} files, ${(total / 1024).toFixed(0)} KB total`);
-} finally {
-  rmSync(tmp, { recursive: true, force: true });
+const renderW = Math.round(FRAME_W / (FRAME.x1 - FRAME.x0));
+const browser = await chromium.launch();
+const page = await browser.newPage({ deviceScaleFactor: 1 });
+let total = 0;
+for (const name of NAMES) {
+  const res = await fetch(`${BASE}/${name}.svg`);
+  if (!res.ok) throw new Error(`${name}.svg: HTTP ${res.status}`);
+  const svg = (await res.text()).replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>/g, "");
+  await page.setViewportSize({ width: renderW, height: 2 * renderW });
+  await page.setContent(`<!doctype html><style>html,body{margin:0;background:transparent}svg{display:block;width:${renderW}px;height:auto}</style>${svg}`);
+  const { height, marks } = await page.evaluate((inks) => {
+    const root = document.querySelector("svg");
+    const card = root.getBoundingClientRect();
+    const inkOf = ([r, g, b]) => {
+      if (r > 200 && g > 190) return inks.gold;
+      if (r > 150 && g < 60) return inks.red;
+      if (b > 140) return g > 125 ? inks.mist : inks.navy;
+      if (g > r && g > b) return g > 120 ? inks.moss : inks.pine;
+      return inks.ink;
+    };
+    let marks = 0;
+    for (const el of root.querySelectorAll("path,rect,polygon")) {
+      const box = el.getBoundingClientRect();
+      const [x, y, tall] = [(box.x + box.width / 2) / card.width, (box.y + box.height / 2) / card.height, box.height / card.height];
+      const style = getComputedStyle(el);
+      const rgb = (style.fill.match(/\d+/g) ?? []).map(Number);
+      if (style.stroke !== "none") {
+        el.style.stroke = inks.ink;
+        if (rgb.length > 0) el.remove();
+        continue;
+      }
+      const inCorner = (x > 0.2 && x < 0.32 && y < 0.25) || (x > 0.68 && x < 0.8 && y > 0.75);
+      if (inCorner && tall > 0.14 && tall < 0.22) {
+        el.remove();
+        marks++;
+      } else el.style.fill = inkOf(rgb);
+    }
+    return { height: card.height, marks };
+  }, INKS);
+  if (marks !== 2) throw new Error(`${name}: ${marks} corner marks found, not 2`);
+  const png = await page.screenshot({
+    omitBackground: true,
+    clip: { x: Math.round(renderW * FRAME.x0), y: Math.round(height * FRAME.y0), width: FRAME_W, height: Math.round(height * (FRAME.y1 - FRAME.y0)) },
+  });
+  const image = CK.MakeImageFromEncoded(png);
+  const webp = image.encodeToBytes(CK.ImageFormat.WEBP, QUALITY);
+  image.delete();
+  writeFileSync(path.join(OUT, `${name}.webp`), webp);
+  total += webp.length;
 }
+await browser.close();
+console.log(`${NAMES.length} files, ${(total / 1024).toFixed(0)} KB total`);

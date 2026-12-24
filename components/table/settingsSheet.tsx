@@ -14,7 +14,7 @@ import { pastPhone } from "@/components/seatLayout";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, FontSize, IconSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, Tracking, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, Gradient, IconSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, Tracking, withAlpha } from "@/lib/theme";
 import { SettingsHairline, SettingsRow } from "@/components/SettingsRow";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { Slider } from "@/components/Slider";
@@ -41,10 +41,6 @@ const EXIT_EDGE = 1.5;
  * that stands in for a scrollbar the sheet never shows. */
 const ROWS_FADE_H = 32;
 
-// Deep enough behind the felt's own greens that no card back or table felt
-// reads as part of it, which is the whole reason those pickers stay out of
-// this sheet.
-const SHEET_GRADIENT = ["#04120C", "#010805"] as const;
 const GROUP_FILL = Colors.bgSurface;
 // React Native has no CSS `mask` on either platform, so the fade paints the
 // group's own fill over the rows it covers.
@@ -139,8 +135,8 @@ export function GameSettingsSheet({
 
   return (
     <>
-      {/* Starts at the rail's own outer edge, never under it — the menu knob
-          that opened this has to stay reachable to close it again. */}
+      {/* Two halves: the menu knob that opened this has to stay lit and reachable to close it again. */}
+      <Pressable testID="settings-veil-edge" onPress={onClose} {...a11yHidden()} {...a11yTabStop(false)} style={[sheetStyles.veil, { left: 0, width: rail, zIndex: Layer.rail - 1 }]} />
       <Pressable
         testID="settings-veil"
         onPress={onClose}
@@ -171,7 +167,7 @@ export function GameSettingsSheet({
           ]}
         >
           <LinearGradient
-            colors={SHEET_GRADIENT}
+            colors={Gradient.menuCard}
             style={[
               sheetStyles.sheet,
               { borderRadius: Radius.lg * scale, padding: Spacing.cosy * scale, gap: Spacing.cosy * scale },

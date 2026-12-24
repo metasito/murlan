@@ -79,7 +79,6 @@ function expected(n: number, onTurn: boolean): { left: number; width: number }[]
     size: handCardSize(scale, onTurn, false),
     roomW: frame.handRoomW,
     availW: frame.handAvailW,
-    bottomPad: frame.bottomPad,
     ceiling: Infinity,
   });
   return strips.lefts.map((left, i) => ({ left, width: strips.widths[i] }));
