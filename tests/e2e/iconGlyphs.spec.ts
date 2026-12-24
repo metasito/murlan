@@ -27,10 +27,8 @@ test("menu screens render every icon glyph, across the states reachable with no 
   await openApp(page, baseURL!);
   // Home draws its own marks as paths, so it has no icon font to check.
   await openWay(page, copy["lobby.titleVsBot"]);
-  // Both mode chips render together, so both the "person" and "people" icons are on screen; the seats
-  // are drawn as figures, which are pictures.
   await page.getByRole("radio", { name: "4 giocatori", exact: true }).click();
-  await assertAllGlyphsRender(page, "offline lobby — 4 players", 5);
+  await assertAllGlyphsRender(page, "offline lobby — 4 players", 1);
   await page.goBack();
 
   await page.goto(`${baseURL}/rules`);
@@ -77,7 +75,7 @@ test("online screens render every icon glyph, across the states reachable once s
   await openWay(page, copy["quickmatch.title"]);
   await page.waitForLoadState("networkidle");
   await assertAllGlyphsRender(page, "quickmatch — before looking", 1);
-  await page.getByRole("radio", { name: copy["quickmatch.mode2Label"], exact: true }).click();
+  await page.getByRole("radio", { name: new RegExp(`^${copy["quickmatch.mode2Label"]}`) }).click();
   await page.getByRole("button", { name: new RegExp(`^${copy["quickmatch.start"]}`) }).click();
   await expect(page.getByText("Cerco giocatori")).toBeVisible();
   await assertAllGlyphsRender(page, "quickmatch — looking", 1);

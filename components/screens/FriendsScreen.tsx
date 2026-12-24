@@ -22,7 +22,7 @@ import { ApiError, serverErrorMessage } from "@/lib/apiError";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { useIsLandscape } from "@/lib/device/orientation";
-import { Colors, Font, IconSize, Menu, Spacing, FontSize, pressDim, Radius, Reading, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { Colors, Font, IconSize, Spacing, FontSize, pressDim, Radius, Reading, Surface, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { MenuLayout, takesSlack } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { FormField, fieldStyles } from "@/components/FormField";
@@ -30,7 +30,7 @@ import { MenuButton } from "@/components/MenuButton";
 import { Avatar } from "@/components/Avatar";
 import { PresenceDot } from "@/components/PresenceDot";
 import { ErrorBlock, EmptyBlock, LoadingBlock } from "@/components/StateBlock";
-import { ListDivider, LIST_ROW_MIN_H } from "@/components/HistoryRow";
+import { LIST_ROW_MIN_H } from "@/components/HistoryRow";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { useTranslation } from "@/lib/i18n";
 import { relativeTime } from "@/lib/relativeTime";
@@ -396,7 +396,6 @@ export function FriendsScreen() {
                 const statusText = isOnline ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(item.lastSeen, t, tn) });
                 return (
                   <React.Fragment key={item.id}>
-                    {i > 0 && <ListDivider />}
                     <View style={styles.row}>
                       <PlayerMenu
                         player={item}
@@ -435,7 +434,6 @@ export function FriendsScreen() {
                 <View style={styles.band}>
                   {gameInvites.map((invite, i) => (
                     <React.Fragment key={invite.roomCode}>
-                      {i > 0 && <ListDivider />}
                       <View style={styles.row}>
                         <Avatar name={invite.from} size="lg" />
                         <View style={styles.rowInfo}>
@@ -502,7 +500,6 @@ export function FriendsScreen() {
                   <GroupLabel text={t("friends.pendingIncoming")} />
                   {requests.map((r, i) => (
                     <React.Fragment key={r.id}>
-                      {i > 0 && <ListDivider />}
                       <View style={styles.requestRow} testID="incoming-request">
                         <View style={styles.row}>
                           <Avatar name={r.username} size="lg" />
@@ -543,7 +540,6 @@ export function FriendsScreen() {
                   <GroupLabel text={t("friends.pendingOutgoing")} />
                   {sentRequests.map((r, i) => (
                     <React.Fragment key={r.id}>
-                      {i > 0 && <ListDivider />}
                       <View style={styles.row}>
                         <Avatar name={r.username} size="lg" />
                         <View style={styles.rowInfo}>
@@ -578,7 +574,6 @@ export function FriendsScreen() {
                 <View style={styles.band}>
                   {blocked.map((b, i) => (
                     <React.Fragment key={b.id}>
-                      {i > 0 && <ListDivider />}
                       <View style={styles.row}>
                         <Avatar name={b.username} size="lg" />
                         <View style={styles.rowInfo}>
@@ -617,7 +612,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    backgroundColor: Colors.fill,
+    ...Surface.key,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
@@ -684,14 +679,12 @@ const styles = StyleSheet.create({
   disc: {
     width: ACTION_DISC,
     height: ACTION_DISC,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Menu.wellEdge,
-    backgroundColor: Menu.well,
+    borderRadius: Radius.md,
+    ...Surface.key,
     alignItems: "center",
     justifyContent: "center",
   },
-  discGold: { backgroundColor: Colors.action, borderColor: Colors.action },
+  discGold: { backgroundColor: Colors.action, boxShadow: `0px 3px 0px ${Colors.actionSide}` },
 
   searchBody: { gap: Spacing.sm },
   inputRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
@@ -702,18 +695,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: Colors.action,
-    borderRadius: Radius.full,
-  },
-  searchBtnIdle: {
-    backgroundColor: Menu.well,
-    borderWidth: 1,
-    borderColor: Menu.wellEdge,
-  },
-  searchResult: {
-    backgroundColor: Menu.well,
+    boxShadow: `0px 3px 0px ${Colors.actionSide}`,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Menu.wellEdge,
+  },
+  searchBtnIdle: Surface.key,
+  searchResult: {
+    ...Surface.sunk,
+    borderRadius: Radius.md,
     paddingLeft: Spacing.sm,
   },
   searchErrorRow: {

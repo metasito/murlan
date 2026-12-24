@@ -4,7 +4,7 @@ import React from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, Font, FontSize, Highlight, IconOversized, Menu, Radius, Spacing, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Highlight, IconOversized, Radius, Spacing, Surface, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
@@ -22,10 +22,6 @@ import type { RoundHistoryDto } from "@/shared/http";
 export const LIST_ROW_MIN_H = 56;
 /** The leading mark of a list row — an avatar's or a placing's — so names start on one line. */
 const LIST_ROW_LEAD = 36;
-
-export function ListDivider() {
-  return <View style={styles.divider} {...a11yHidden()} />;
-}
 
 export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   const { t, tn } = useTranslation();
@@ -100,11 +96,9 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   );
 }
 
-const POS_BADGE_BORDER = 1.5;
 const POINTS_MIN_W = 48;
 
 const styles = StyleSheet.create({
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: Menu.wellEdge },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -119,9 +113,7 @@ const styles = StyleSheet.create({
     width: LIST_ROW_LEAD,
     height: LIST_ROW_LEAD,
     borderRadius: Radius.full,
-    borderWidth: POS_BADGE_BORDER,
-    borderColor: Menu.wellEdge,
-    backgroundColor: Menu.well,
+    ...Surface.sunk,
     alignItems: "center",
     justifyContent: "center",
   },

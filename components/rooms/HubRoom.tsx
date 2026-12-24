@@ -108,7 +108,7 @@ export function HubRoom({
       <Arriving beat="words" x={join.x} y={join.labelY}>
         <TrackLabel k={k}>{t("onlineLobby.joinRoomTitle")}</TrackLabel>
       </Arriving>
-      <CodeTiles box={join.code} k={k} value={code} onChange={onCode} field={field} label={t("onlineLobby.roomCodeA11yLabel")} hint={why} />
+      <CodeTiles box={join.code} k={k} value={code} onChange={onCode} field={field} open={!flight} label={t("onlineLobby.roomCodeA11yLabel")} hint={why} />
       <Arriving beat="words" x={join.hint.x} y={join.hint.y} style={{ width: join.hint.w }}>
         <RoomWords k={k}>{why}</RoomWords>
       </Arriving>

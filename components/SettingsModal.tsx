@@ -27,7 +27,7 @@ import { reportablePlatform } from "@/lib/errorReporting";
 import { hapticsAvailable } from "@/lib/platform";
 import { uiFeedback } from "@/lib/device/feedback";
 import { Colors, IconSize, Menu, Spacing, Radius, FontSize, Opacity, Type } from "@/lib/theme";
-import { SettingsRow, SettingsHairline } from "@/components/SettingsRow";
+import { SettingsRow } from "@/components/SettingsRow";
 import { MenuButton } from "@/components/MenuButton";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation, type Locale, type TranslationKey } from "@/lib/i18n";
@@ -62,7 +62,6 @@ function Group({ children }: { children: React.ReactNode }) {
     <View style={styles.group}>
       {rows.map((row, i) => (
         <React.Fragment key={i}>
-          {i > 0 && <SettingsHairline />}
           {row}
         </React.Fragment>
       ))}

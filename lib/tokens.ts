@@ -588,23 +588,12 @@ export const Menu = {
     passAndPlay: ['#1F6758', '#0F493C'],
   },
   /** How much of `shade` lies over a room behind a screen's words. */
-  quiet: 0.35,
+  quiet: 0.25,
   /** What a screen's room looks like along its lower edge, for a list to fade into. */
-  foot: { online: '#101B5F', friends: '#551028', offline: '#561410', passAndPlay: '#0E372F' },
+  foot: { online: '#040E40', friends: '#300217', offline: '#2B0402', passAndPlay: '#02221D' },
   /** What a control not chosen, or a field to write in, sinks into: the room or the panel under it, darker. */
   well: 'rgba(0,0,0,0.28)',
   wellEdge: 'rgba(255,255,255,0.16)',
-  /** A panel on each room: its hue at an eighth of the light, and a little of the room through it. */
-  surface: {
-    online:      'rgba(12,17,50,0.88)',
-    friends:     'rgba(50,12,24,0.88)',
-    offline:     'rgba(50,15,12,0.88)',
-    passAndPlay: 'rgba(12,49,41,0.88)',
-  },
-  /** A dialog's own card on each room: a step lighter than a panel, and whole, so nothing it covers is read through it. */
-  dialog: { online: '#111845', friends: '#451024', offline: '#451510', passAndPlay: '#0F4238' },
-  /** `well` over that card, as one colour, for a list to fade into. */
-  dialogWell: { online: '#0C1132', friends: '#320C1A', offline: '#320F0C', passAndPlay: '#0B3028' },
   /** A waiting card's panel, top and foot, and the brighter one set into it. */
   panel: {
     online:      { back: '#07134F', lit: ['#3E74FF', '#1436BE'] },

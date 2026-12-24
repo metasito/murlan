@@ -13,7 +13,7 @@ import path from "node:path";
 import { describe, jest, test } from "@jest/globals";
 import { minimatch } from "minimatch";
 import { Platform, StyleSheet } from "react-native";
-import { CardFaceGradient, Colors, FeltGradients, Menu, TableLook } from "../../lib/tokens.ts";
+import { CardFaceGradient, Colors, Enamel, FeltGradients, TableLook } from "../../lib/tokens.ts";
 import { FOUR_COLOUR_SUIT_COLORS, SUIT_COLORS } from "../../components/CardView";
 import { contrastRatio } from "../../lib/contrast.ts";
 import { NOTICE_FACES } from "../../components/table/noticeModel.ts";
@@ -473,7 +473,7 @@ const ANY_STOP = [0, 1, 2, 3, 4];
 type Backdrop = { plate?: string | string[]; gradient?: readonly string[]; stops?: number[]; measuredBy?: string };
 const MEASURED = { measuredBy: "tests/e2e/seatNameContrast.spec.ts" };
 const OFF_KEY = [TableLook.off.face, TableLook.off.face];
-const SHEET = Object.values(Menu.dialog);
+const SHEET = [Enamel.slab.lit, Enamel.slab.foot];
 const SCORE_PILL = { gradient: [TableLook.ink, TableLook.ink] };
 const SCORE_ROW = { ...SCORE_PILL, plate: "styles.rowMine" };
 const ON_TABLE: Record<string, Backdrop> = {
@@ -514,8 +514,8 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/matchBoard.tsx:styles.btnTextVoted": { plate: "styles.btn" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.title": { plate: "portraitOverlayStyles.overlay" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.sub": { plate: "portraitOverlayStyles.overlay" },
-  "components/SettingsRow.tsx:styles.label": { gradient: Object.values(Menu.dialogWell) },
-  "components/SettingsRow.tsx:styles.hint": { gradient: Object.values(Menu.dialogWell) },
+  "components/SettingsRow.tsx:styles.label": { gradient: [Enamel.track.foot, Enamel.track.foot] },
+  "components/SettingsRow.tsx:styles.hint": { gradient: [Enamel.track.foot, Enamel.track.foot] },
   "components/table/settingsSheet.tsx:sheetStyles.title": { gradient: SHEET },
   "components/table/settingsSheet.tsx:sheetStyles.foot": { gradient: SHEET },
   "components/table/settingsSheet.tsx:sheetStyles.exitLabel": { gradient: SHEET, plate: "sheetStyles.exit" },

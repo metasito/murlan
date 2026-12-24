@@ -99,7 +99,7 @@ export function CodeKeys({ code, box, k }: { code: string; box: { w: number; h: 
 }
 
 /** Where a room's code is typed: a hollow for every letter, and the one it goes into next a little lighter. */
-export function CodeTiles({ box, k, value, onChange, field, label, hint }: { box: Box; k: number; value: string; onChange: (code: string) => void; field?: ReturnType<typeof useGuardedSubmit>["field"]; label: string; hint: string }) {
+export function CodeTiles({ box, k, value, onChange, field, open = true, label, hint }: { box: Box; k: number; value: string; onChange: (code: string) => void; field?: ReturnType<typeof useGuardedSubmit>["field"]; /** Whether the camera has come to rest: what is typed on the way would be lost. */ open?: boolean; label: string; hint: string }) {
   const [focused, setFocused] = useState(false);
   const spoken = useA11yHint(hint);
   const inside = box.w - 2 * LINK.w * k * (1 - LINK.under) - 2 * PAD * k;
@@ -125,6 +125,7 @@ export function CodeTiles({ box, k, value, onChange, field, label, hint }: { box
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           {...field}
+          editable={open}
           returnKeyType="go"
           autoCapitalize="characters"
           autoCorrect={false}

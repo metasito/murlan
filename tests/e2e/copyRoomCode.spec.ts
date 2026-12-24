@@ -27,7 +27,7 @@ test("copying the room code says so, and goes back to offering", async ({
   await expect(copy).toBeVisible();
   await copy.click();
 
-  const said = page.getByText("Copiato", { exact: true });
+  const said = page.getByText("Copiato", { exact: true }).and(page.locator("[aria-hidden]"));
   await expect(said).toBeVisible();
   await expect(page.getByRole("status", { name: "Copiato" })).toBeAttached();
   // The control keeps its name throughout: it is still a button that copies,

@@ -186,7 +186,10 @@ test("browser back on the waiting room asks, and Cancel keeps the room, its URL 
 }) => {
   test.setTimeout(120_000);
   const LEAVE_TITLE = "Lascia la stanza";
-  const SEATED_TWO = "Giocatori (2/2)";
+  const seatedTwo = async (page: Page) => {
+    await expect(page.getByTestId("room-seat-1")).toBeVisible();
+    await expect(page.getByTestId("room-seat-1").getByRole("group", { name: it["room.waitingSeat"] })).toHaveCount(0);
+  };
   const hostContext = await browser.newContext({ locale: "it-IT" });
   const guestContext = await browser.newContext({ locale: "it-IT" });
   const host = await hostContext.newPage();
@@ -201,7 +204,7 @@ test("browser back on the waiting room asks, and Cancel keeps the room, its URL 
     await registerNewAccount(guest, uniqueUsername("e2ebackg"));
     await goToOnlineLobby(guest);
     await joinRoom(guest, code);
-    await expect(guest.getByText(SEATED_TWO, { exact: true })).toBeVisible();
+    await seatedTwo(guest);
 
     const roomUrl = host.url();
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -211,9 +214,9 @@ test("browser back on the waiting room asks, and Cancel keeps the room, its URL 
       await expect(host.getByText(LEAVE_TITLE, { exact: true })).toHaveCount(0);
 
       await expect(host).toHaveURL(roomUrl);
-      await expect(host.getByText(code, { exact: true })).toBeVisible();
-      await expect(host.getByText(SEATED_TWO, { exact: true })).toBeVisible();
-      await expect(guest.getByText(SEATED_TWO, { exact: true })).toBeVisible();
+      await expect(host.getByTestId("room-code")).toHaveText(code);
+      await seatedTwo(host);
+      await seatedTwo(guest);
     }
   } finally {
     await hostContext.close();

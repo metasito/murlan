@@ -6,7 +6,7 @@ import { SlabKey } from "@/components/parts/Slab";
 import { SheetIn } from "@/components/sheetMotion";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { Colors, Enamel, IconSize, PanelEdge, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 const CARD_MAX_W = 380;
 const CLOSE = 36;
@@ -64,8 +64,7 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: CARD_MAX_W,
     borderRadius: Radius.lg,
-    backgroundColor: Enamel.ground,
-    boxShadow: PanelEdge,
+    ...Surface.ground,
     padding: Spacing.lg,
     gap: Spacing.cosy,
   },

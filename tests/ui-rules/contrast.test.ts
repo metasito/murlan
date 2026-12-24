@@ -8,7 +8,7 @@
 //
 // Imports lib/tokens — the same palette — not lib/theme, whose Shadow helper pulls
 // react-native in; that and the extension — docs/agents/checks.md, "Node's TypeScript loader".
-import { Colors, Gradient, FeltGradients, Menu, NoticePalette, Selected, TableLook, TablePlain, over } from "../../lib/tokens.ts";
+import { Colors, Gradient, FeltGradients, Enamel, Menu, NoticePalette, RoomGround, Selected, TableLook, TablePlain, over } from "../../lib/tokens.ts";
 import { contrastRatio, relativeLuminance } from "../../lib/contrast.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -195,12 +195,12 @@ for (const stop of MENU_BUTTON_GRADIENT_STOPS) {
 
 // --- Words on a room and on the panels that stand in it (components/RoomBackdrop.tsx, components/Panel.tsx) --
 
-const ROOMS = Object.keys(Menu.surface) as (keyof typeof Menu.surface)[];
+const ROOMS = Object.keys(RoomGround) as (keyof typeof RoomGround)[];
 const ROOM_WORDS = { text: Colors.text, textSecondary: Colors.textSecondary, textMuted: Colors.textMuted, accentText: Colors.accentText };
 
 for (const room of ROOMS) {
-  const lit = over(Menu.room[room][0], Menu.shade, Menu.quiet);
-  for (const [on, surface] of Object.entries({ room: lit, foot: Menu.foot[room], panel: resolve(Menu.surface[room], lit) })) {
+  const lit = over(RoomGround[room][0], Menu.shade, Menu.quiet);
+  for (const [on, surface] of Object.entries({ room: lit, foot: Menu.foot[room], panel: resolve(Enamel.ground, lit) })) {
     test(`words clear body contrast on ${room}'s ${on}`, () => {
       for (const [name, ink] of Object.entries(ROOM_WORDS)) {
         const ratio = contrastRatio(resolve(ink, surface), surface);

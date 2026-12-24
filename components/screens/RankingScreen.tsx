@@ -15,7 +15,7 @@ import { PlaceMedal } from "@/components/PlaceMedal";
 import { podiumMetal } from "@/lib/placement";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
-import { ListDivider, LIST_ROW_MIN_H } from "@/components/HistoryRow";
+import { LIST_ROW_MIN_H } from "@/components/HistoryRow";
 import { Colors, Font, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { PROVISIONAL_ROUNDS } from "@/lib/game/rating";
 import { RatingSummary, useStandingFit } from "@/components/RatingSummary";
@@ -107,7 +107,6 @@ export function RankingScreen() {
                   const metal = podiumMetal(entry.rank);
                   return (
                     <React.Fragment key={entry.userId}>
-                      {i > 0 && <ListDivider />}
                       <View style={[styles.row, self && styles.rowSelf]}>
                         <View
                           style={styles.rowText}

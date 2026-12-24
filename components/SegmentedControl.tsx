@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Menu, Colors, pressDim, Radius, Selected, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Enamel, Font, FontSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 
@@ -46,25 +46,16 @@ export function SegmentedControl<K extends string>({ segments, selected, onSelec
 }
 
 const styles = StyleSheet.create({
-  track: {
-    flexDirection: "row",
-    gap: Spacing.xxs,
-    padding: Spacing.xxs,
-    borderRadius: Radius.md,
-    backgroundColor: Menu.well,
-    borderWidth: 1,
-    borderColor: Menu.wellEdge,
-  },
+  track: { ...Surface.sunk, flexDirection: "row", padding: Spacing.xxs, borderRadius: Radius.md },
   segment: {
     flex: 1,
+    minWidth: TOUCH_TARGET_MIN,
     minHeight: TOUCH_TARGET_MIN,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.bgClear,
   },
-  segmentActive: Selected,
-  label: { ...Type.label, color: Colors.textSecondary },
-  labelActive: { color: Colors.chosenInk },
+  segmentActive: Surface.ivory,
+  label: { fontFamily: Font.title, fontSize: FontSize.sm, color: Enamel.track.ink },
+  labelActive: { color: Enamel.ivory.ink },
 });

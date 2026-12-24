@@ -145,7 +145,7 @@ test("every lobby's mode and format chips show their whole word, in it and sq, p
     await page.setViewportSize(ORIENTATIONS.portrait);
     await page.goto(baseURL!);
     await openWay(page, L["onlineLobby.title"]);
-    await expectWholeWords(page, modes, `${name} /(online)`);
+    await expectWholeWords(page, TABLES.map((key) => L[key]), `${name} /(online)`);
   }
 
   // One room, read in each locale: its host is sent back to it from the online lobby until they leave.
@@ -157,7 +157,7 @@ test("every lobby's mode and format chips show their whole word, in it and sq, p
     await page.setViewportSize(ORIENTATIONS.portrait);
     await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
     await page.goto(room);
-    await page.getByRole("heading", { name: L["room.formatLabel"] }).waitFor();
+    await page.getByRole("radiogroup", { name: L["room.formatLabel"] }).waitFor();
     await expectWholeWords(page, MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]), `${name} /(online)/room formats`);
   }
 });
@@ -249,6 +249,7 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
   expect(clips, "every clip across the phones and locales").toEqual([]);
 });
 
+const TABLES = ["quickmatch.mode2Label", "quickmatch.modeTrioLabel", "quickmatch.mode4FreeLabel", "quickmatch.mode2v2Label"] as const;
 const DESKTOP = { width: 1440, height: 900 };
 
 /** Its width in the menu's own points, which a wide window draws larger (`windowZoom`), and how far its middle is from the window's. */
@@ -264,14 +265,14 @@ test("quick match's tables and the room's places stand centred on a desktop wind
   await registerNewAccount(page, uniqueUsername("desk"));
   await page.setViewportSize(DESKTOP);
   const even = async (name: string, labels: (string | RegExp)[]) => {
-    const keys = labels.map((label) => page.getByRole("radio", { name: label, exact: true }).locator("visible=true"));
+    const keys = labels.map((label) => page.getByRole("radio", { name: label }).locator("visible=true"));
     await keys[0]!.waitFor();
     await expect(async () => {
       const widths = await Promise.all(keys.map(async (key) => (await key.boundingBox())!.width));
       expect(Math.max(...widths) - Math.min(...widths), `${name}: the keys differ in width`).toBeLessThanOrEqual(1);
     }).toPass({ timeout: 10_000 });
   };
-  const tables = (["quickmatch.mode2Label", "quickmatch.modeTrioLabel", "quickmatch.mode4FreeLabel", "quickmatch.mode2v2Label"] as const).map((key) => it[key]);
+  const tables = TABLES.map((key) => new RegExp(`^${it[key]}`));
   await page.goto(`${baseURL!}/quickmatch`);
   await even("quick match", tables);
   expect((await placed(page.getByTestId("quickmatch-modes"))).offCentre, "quick match is off centre").toBeLessThanOrEqual(1);
@@ -386,7 +387,8 @@ test("the room has nothing below a fold: every key it offers is whole on the scr
   for (const size of [{ width: 568, height: 320 }, { width: 667, height: 375 }, { width: 1000, height: 360 }, { width: 390, height: 600 }, DESKTOP]) {
     await resized(page, size.width, size.height);
     await settled(page, 3_000, '[data-testid="room-body"]');
-    const keys = page.locator('button, [role="button"], [role="radio"], [role="switch"]').locator("visible=true");
+    // The parked banner stands off the top edge with nothing to say.
+    const keys = page.locator(':is(button, [role="button"], [role="radio"], [role="switch"]):not([data-testid="notification-banner"] *)').locator("visible=true");
     const cut: string[] = [];
     for (const key of await keys.all()) if (await outsideFirstView(key)) cut.push((await key.getAttribute("aria-label")) ?? "unnamed");
     expect(await keys.count(), `${size.width}x${size.height}: the keys were found`).toBeGreaterThan(6);

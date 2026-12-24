@@ -14,10 +14,9 @@ import { pastPhone } from "@/components/seatLayout";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, FontSize, IconSize, Layer, Menu, PanelEdge, pressDim, Radius, Scrim, Spacing, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
-import { useRoomMode } from "@/components/roomMode";
+import { Colors, Enamel, Font, FontSize, IconSize, Layer, PanelEdge, pressDim, Radius, Scrim, Spacing, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
-import { SettingsHairline, SettingsRow } from "@/components/SettingsRow";
+import { SettingsRow } from "@/components/SettingsRow";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { Slider } from "@/components/Slider";
 import { volumeText } from "@/lib/audioLevel";
@@ -93,8 +92,7 @@ export function GameSettingsSheet({
   // The veil covers pixels and nothing else, so without this the hand, PASSA
   // and GIOCA all stay in the tab order behind it.
   useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
-  const mode = useRoomMode();
-  const [surface, group] = [Menu.dialog[mode], Menu.dialogWell[mode]];
+  const [surface, group] = [Enamel.slab.foot, Enamel.track.foot];
   const [rowsH, setRowsH] = useState(0);
   const [contentH, setContentH] = useState(0);
   const [scrollY, setScrollY] = useState(0);
@@ -198,10 +196,7 @@ export function GameSettingsSheet({
                 scrollEventThrottle={16}
               >
                 {rows.map((row, i) => (
-                  <Fragment key={i}>
-                    {i > 0 && <SettingsHairline scale={scale} />}
-                    {row}
-                  </Fragment>
+                  <Fragment key={i}>{row}</Fragment>
                 ))}
               </ScrollView>
               {contentH > rowsH + 1 && scrollY + rowsH < contentH - 1 && (

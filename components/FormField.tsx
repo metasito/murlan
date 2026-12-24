@@ -4,7 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { InlineError } from "@/components/InlineError";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, Menu, Font, FontSize, IconSize, Radius, Spacing, Type } from "@/lib/theme";
+import { Colors, Enamel, Font, FontSize, IconSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -135,14 +135,14 @@ export const fieldStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   field: { gap: Spacing.slim },
-  label: { ...Type.label, color: Colors.textSecondary, paddingLeft: Spacing.xxs },
+  label: { fontFamily: Font.small, fontSize: FontSize.sm, color: Enamel.slab.ink, paddingLeft: Spacing.xxs },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Menu.well,
+    ...Surface.sunk,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.borderStrong,
+    borderColor: Enamel.slab.edge,
     minHeight: FIELD_H,
   },
   rowFocused: { borderColor: Colors.focusRing, outlineColor: Colors.focusRing, outlineWidth: 1, outlineStyle: "solid" },

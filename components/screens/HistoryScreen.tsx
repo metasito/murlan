@@ -13,7 +13,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
-import { HistoryRow, ListDivider } from "@/components/HistoryRow";
+import { HistoryRow } from "@/components/HistoryRow";
 import { Colors, Menu, Spacing, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 
@@ -67,7 +67,6 @@ export function HistoryScreen() {
             <View>
               {rows.map((h, i) => (
                 <React.Fragment key={h.id}>
-                  {i > 0 && <ListDivider />}
                   <HistoryRow hand={h} />
                 </React.Fragment>
               ))}
