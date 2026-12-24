@@ -5,7 +5,7 @@ import Animated from "react-native-reanimated";
 import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
-import { Enamel, Font, Opacity, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Opacity, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 const CORNER = 12;
 /** The solid edge a slab stands on. */
@@ -103,7 +103,7 @@ export function SlabKey({
 /** The words on a slab that is pressed: the key itself says them aloud. */
 export function SlabText({ size, lines = 1, children }: { size: number; lines?: number; children: string }) {
   return (
-    <Text {...a11yHidden()} numberOfLines={lines} adjustsFontSizeToFit maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.words, { fontSize: size, lineHeight: size * LEADING }]}>
+    <Text {...a11yHidden()} numberOfLines={lines} adjustsFontSizeToFit style={[styles.words, { fontSize: size, lineHeight: size * LEADING }]}>
       {children}
     </Text>
   );

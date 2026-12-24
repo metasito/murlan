@@ -2,11 +2,11 @@
 import { createElement, useEffect, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import { reloadAppAsync } from "expo";
 import { innerChunk, rulesChunk, settingsChunk, tutorialChunk } from "@/components/menuChunks";
+import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { MenuLayout } from "@/components/MenuLayout";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import type { SettingsModal } from "@/components/SettingsModal";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
-import { useNotification } from "@/context/NotificationContext";
 import { chunk, useChunk } from "@/lib/chunk";
 import { useTranslation } from "@/lib/i18n";
 
@@ -52,15 +52,22 @@ export const TutorialSlot = screenSlot(tutorialChunk);
 
 export function SettingsSlot(props: ComponentProps<typeof SettingsModal>) {
   const { t } = useTranslation();
-  const { showNotification } = useNotification();
   const { visible, onClose } = props;
   const [loaded, setLoaded] = useState(() => settings.current());
+  const [failing, setFailing] = useState<ConfirmRequest | null>(null);
   const wanted = visible && !loaded;
   const missed = useRef(() => {});
   useEffect(() => {
     missed.current = () => {
       onClose();
-      showNotification({ type: "game_info", title: t("common.error"), message: t("common.inlineError") });
+      setFailing({
+        title: t("common.error"),
+        body: t("common.inlineError"),
+        cancelLabel: t("common.cancel"),
+        confirmLabel: t("common.retry"),
+        // The whole page: after a deploy only a new one names a chunk the server still has.
+        onConfirm: () => void reloadAppAsync(),
+      });
     };
   });
   useEffect(() => {
@@ -74,5 +81,10 @@ export function SettingsSlot(props: ComponentProps<typeof SettingsModal>) {
       live = false;
     };
   }, [wanted]);
-  return <>{loaded && createElement(loaded, props)}</>;
+  return (
+    <>
+      {loaded && createElement(loaded, props)}
+      <ConfirmDialog request={failing} onClose={() => setFailing(null)} />
+    </>
+  );
 }

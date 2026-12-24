@@ -2,7 +2,7 @@ import React, { type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { Box } from "@/components/homeCardField";
 import { Arriving } from "@/components/rooms/Arriving";
-import { Font, Menu, TABLE_FONT_SCALE_MAX } from "@/lib/theme";
+import { Font, Menu } from "@/lib/theme";
 
 const SIZE = { small: 14, large: 22 };
 const LEADING = 1.25;
@@ -15,7 +15,6 @@ export function RoomWords({ children, k = 1, large = false, lines = 2, testID, r
       testID={testID}
       accessibilityRole={role}
       numberOfLines={lines}
-      maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX}
       style={[styles.words, large ? styles.large : styles.small, { fontSize: size, lineHeight: size * LEADING }]}
     >
       {children}

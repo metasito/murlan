@@ -78,9 +78,8 @@ and Riprova handed to the table over a finished match.
 ## A table card's shadow
 
 `tests/native/tableCards.test.tsx` (every card the table draws is in the registry) and
-`tests/e2e/cardRects.spec.ts` (each where the page draws it). The lamp's cast shadows are off the
-table (ADR-0024); `tests/ui-rules/cardShadows.test.ts` and `shadowSprites.test.ts` hold their
-modules alone.
+`tests/e2e/cardRects.spec.ts` (each where the page draws it). Each card draws its own shadow;
+`tests/ui-rules/cardShadows.test.ts` holds how large it may be.
 
 ## Differential: how a round plays
 

@@ -1,9 +1,8 @@
 import React, { useEffect, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { cardRadius } from "@/components/cardFaceModel";
 import { CardView } from "@/components/CardView";
 import { figureOf } from "@/components/parts/figureModel";
 import { GoldButton, KEY_CORNER } from "@/components/parts/GoldButton";
@@ -23,7 +22,7 @@ import { useOrientedWindow } from "@/lib/device/orientation";
 import type { Card } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { Colors, Enamel, Font, IconSize, Motion, Spacing, TABLE_FONT_SCALE_MAX, Type } from "@/lib/theme";
+import { Colors, Enamel, Font, IconSize, Motion, Spacing, Type } from "@/lib/theme";
 
 const DEA = "Dea";
 const WORDS = 16;
@@ -34,7 +33,6 @@ const KEY_WORD = 19;
 const LETTER = 0.66;
 const KEY_PAD = 8;
 const KEY_WORD_LEAST = 12;
-const MARK = 3;
 /** Cards of one play overlap like this on the cloth. */
 const PILE_STEP = 0.46;
 const RECEIVED = { w: 110, up: 20 };
@@ -109,19 +107,19 @@ function Words({ said, layout: { words, k } }: { said: Said; layout: StageLayout
   const note = NOTE * Math.max(1, k);
   const staged = said.tone === "staged" || said.tone === "blocked";
   return (
-    <View pointerEvents="none" style={[styles.at, styles.words, { left: words.x, width: words.w, bottom: words.bottom }]}>
+    <View pointerEvents="box-none" style={[styles.at, styles.words, { left: words.x, width: words.w, bottom: words.bottom }]}>
       <Slab k={k} style={[styles.plate, { gap: Spacing.sm * k, paddingHorizontal: Spacing.md * k, paddingVertical: Spacing.sm * k }]}>
         {answer && <Ionicons name={answer.icon} size={IconSize.l} color={answer.color} {...a11yHidden()} />}
-        <View testID={answers ? "tutorial-answer" : undefined} style={styles.lines} {...(answers || staged ? a11yHidden() : null)}>
-          <Text testID={staged ? "tutorial-staged" : undefined} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.said, { fontSize: size, lineHeight: size * LEADING }, !answers && styles.asks, said.tone === "staged" && styles.ready, said.tone === "blocked" && styles.blocked]}>
+        <ScrollView testID={answers ? "tutorial-answer" : undefined} style={[styles.lines, { maxHeight: words.most }]} contentContainerStyle={styles.lineGap} {...(answers || staged ? a11yHidden() : null)}>
+          <Text testID={staged ? "tutorial-staged" : undefined} style={[styles.said, { fontSize: size, lineHeight: size * LEADING }, !answers && styles.asks, said.tone === "staged" && styles.ready, said.tone === "blocked" && styles.blocked]}>
             {said.text}
           </Text>
           {said.note ? (
-            <Text maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.note, { fontSize: note, lineHeight: note * LEADING }]}>
+            <Text style={[styles.note, { fontSize: note, lineHeight: note * LEADING }]}>
               {said.note}
             </Text>
           ) : null}
-        </View>
+        </ScrollView>
       </Slab>
     </View>
   );
@@ -204,7 +202,7 @@ export function TutorialStage({
       {(pile || hand) && (
         <View style={[styles.at, { left: opponent.x, top: opponent.y, width: opponent.w }]} {...a11yGroup(DEA)}>
           <Portrait name={DEA} look={figureOf(DEA)} w={opponent.w} />
-          <Text numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.name, { fontSize: called }]} {...a11yHidden()}>{DEA}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: called }]} {...a11yHidden()}>{DEA}</Text>
         </View>
       )}
       <Animated.View key={step} entering={reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel)} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -239,7 +237,7 @@ export function TutorialStage({
                     selected={hand.selected.has(card.id)}
                     disabled={hand.locked || received}
                     onPress={received ? undefined : () => hand.onPress(card)}
-                    style={hand.marked?.includes(card.id) ? { borderRadius: cardRadius(layout.hand.cardW), boxShadow: `0px 0px 0px ${MARK}px ${Colors.mark}` } : undefined}
+                    marked={hand.marked?.includes(card.id)}
                   />
                 </Animated.View>
               );
@@ -260,7 +258,7 @@ function Received({ k, cardW }: { k: number; cardW: number }) {
   const size = NOTE * Math.max(1, k);
   return (
     <View style={[styles.at, { width: w, left: (cardW - w) / 2, top: -RECEIVED.up * k }]}>
-      <Text numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.received, { fontSize: size }]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.received, { fontSize: size }]}>
         {t("tutorial.justReceived")}
       </Text>
     </View>
@@ -272,7 +270,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   words: { alignItems: "center" },
   plate: { flexDirection: "row", alignItems: "center", maxWidth: "100%" },
-  lines: { flexShrink: 1, gap: Spacing.xxs },
+  lines: { flexGrow: 0, flexShrink: 1 },
+  lineGap: { gap: Spacing.xxs },
   said: { fontFamily: Font.title, color: Enamel.slab.ink },
   note: { ...Type.body, color: Enamel.track.ink },
   asks: { textAlign: "center" },

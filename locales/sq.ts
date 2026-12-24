@@ -673,8 +673,6 @@ export const sq: Record<keyof typeof en, string> = {
   "bot.difficultyNormal": "Normale",
   "bot.difficultyHard": "Vështirë",
   "lobby.playerCountOptionA11yLabel": "{{n}} lojtarë",
-  "lobby.modeNeedsSeatsA11yLabel": "{{mode}}, duhen {{n}} lojtarë",
-  "lobby.seatsNeedModeA11yLabel": "{{seats}}, {{mode}} kërkon {{n}} lojtarë",
   "lobby.defaultPlayerName1": "Lojtari 1",
   "lobby.playerName": "Lojtari {{n}}",
   "lobby.replaceSavedTitle": "Të zëvendësohet ndeshja e ruajtur?",

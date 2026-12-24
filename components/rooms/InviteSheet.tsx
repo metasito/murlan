@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppModal } from "@/components/AppModal";
+import { ModalBanner } from "@/components/ModalBanner";
 import { Avatar } from "@/components/Avatar";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { Slab } from "@/components/parts/Slab";
@@ -90,7 +91,7 @@ function OnlineFriends({
                   disabled={sent || sendingIds.has(friend.id)}
                   style={({ pressed }) => [
                     inviteStyles.row,
-                    { height: ROW_H },
+                    { minHeight: ROW_H },
                     pressed && { opacity: 0.8 },
                   ]}
                   accessibilityLabel={sent ? t("room.inviteSentA11yLabel", { username: friend.username }) : t("room.inviteA11yLabel", { username: friend.username })}
@@ -160,6 +161,7 @@ export function InviteSheet({
           </DialogCard>
         )}
       </View>
+      <ModalBanner />
     </AppModal>
   );
 }

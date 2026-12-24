@@ -1,184 +1,36 @@
-// tests/ui-rules/cardShadows.test.ts — the felt's card shadows: the Lantern Table's, as the owner's
-// ruling of 2026-11-03 (#1966) thins them (#1259 plan 4, task 12).
-import { pileGroupZ } from "../../components/table/pileOrder.ts";
-import { test, describe } from "node:test";
+// tests/ui-rules/cardShadows.test.ts — a table card's shadow, as the owner's ruling of 2026-11-03 (#1966) thins it,
+// and the kinds the browser harness tells apart by it.
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { cardOutline, castOffset, glowOutlines, glowShape, inFlight, restingCast, feltContactPaths, inPath, shadowFall, shadowKind, shadowPaint, shadowRect, shadowShape, shadowCardId, shadowTransform, SHADOW_PATHS, viewContact, contactPose } from "../../components/table/cardShadows.ts";
-import type { CardRect } from "../../components/table/cardRects.ts";
-import { LIGHT_ABOVE } from "../../components/table/lampRig.ts";
-import { CardGlow, CardShadow, Colors } from "../../lib/tokens.ts";
+import { pileGroupZ } from "../../components/table/pileOrder.ts";
+import { shadowKind } from "../../components/table/cardShadows.ts";
+import { CardShadow } from "../../lib/tokens.ts";
 
-// The owner's ruling of 2026-11-03 (#1966) overrides the mockup's shadow values: cards lie skin to skin.
-describe("the card shadows are the owner's ruling, not the mockup's", () => {
-  test("a card on a card casts only a contact: at most 0.5 pt down, 1 pt of blur, 0.35 of black", () => {
-    assert.ok(CardShadow.contact.y <= 0.5 && CardShadow.contact.blur <= 1);
-    for (const k of ["face", "back", "fan"] as const) assert.ok(CardShadow.alpha[k] <= 0.35, k);
-    const { sigma, alpha } = shadowPaint("fan", 1);
-    assert.ok(alpha <= 0.35 && sigma <= 0.5);
-    assert.deepEqual(shadowFall("fan", { x: 457, y: 222 }, { x: 120, y: 40 }), { x: 0, y: CardShadow.contact.y });
-  });
-
-  test("a face's or back's contact is its own view's, which reads no lamp; no canvas draws a card on a card", () => {
-    const src = (file: string) => fs.readFileSync(fileURLToPath(new URL(`../../${file}`, import.meta.url)), "utf8");
-    const view = src("components/CardView.tsx");
-    assert.doesNotMatch(view, /drawsBoxShadow|viewContact\(|feltContactPaths\(/);
-    assert.match(view, /cardShadow\(/);
-    assert.doesNotMatch(src("lib/theme.ts").match(/export function cardContact[\s\S]*?\n}/)![0], /fall|cast|TABLE_CAST/);
-    assert.deepEqual(fs.readdirSync(fileURLToPath(new URL("../../components/table/", import.meta.url))).filter((f) => /^handShade/.test(f)), []);
-  });
-
-  test("on the felt the cast is a third of the old (fall 26, 30, drop 3, blur 10), a lifted card's shadow larger", () => {
-    assert.ok(CardShadow.fall.x >= 26 * 3 - 1 && CardShadow.fall.y >= 30 * 3 - 3 && CardShadow.fall.drop <= 1);
-    assert.ok(CardShadow.cast.blur <= 10 / 3 + 0.5);
-    assert.ok(CardShadow.lifted.blur > CardShadow.cast.blur && CardShadow.lifted.y > castOffset({ x: 457, y: 222 }, { x: 437, y: 360 }).y);
-  });
-
-  test("every contact and cast is black, and each path paints one of them", () => {
-    assert.deepEqual(shadowPaint("cast", 1), { sigma: CardShadow.cast.blur / 2, alpha: CardShadow.cast.alpha });
-    assert.deepEqual(shadowPaint("fan", 1), { sigma: CardShadow.contact.blur / 2, alpha: CardShadow.alpha.fan });
-    assert.equal(Colors.shadow, "#000000");
-  });
-
+test("a card on a card casts only a contact: at most 0.5 pt down, 1 pt of blur, 0.35 of black", () => {
+  assert.ok(CardShadow.contact.y <= 0.5 && CardShadow.contact.blur <= 1);
+  for (const k of ["face", "back", "fan"] as const) assert.ok(CardShadow.alpha[k] <= 0.35, k);
 });
 
-describe("the shadow paths", () => {
-  const rect = (over: Partial<CardRect> = {}): CardRect => ({ x: 100, y: 50, w: 64, h: 90, rot: 0, back: false, lift: 0, glow: 0, seen: 1, ...over });
-
-  test("a seat fan's backs cast nothing and their contact is the felt's; every other card casts, and draws its own contact where the platform draws a view's boxShadow, else the felt does", () => {
-    const keys = ["fan:top:0", "deal:3", "hand:5_clubs", "pile:a", "leg:x"];
-    const kinds = keys.map((k, i) => shadowKind(k, { back: i === 1 }));
-    assert.deepEqual(kinds, ["fan", "back", "face", "face", "face"]);
-    assert.deepEqual(kinds.map((k) => viewContact(k, true)), [null, "back", "face", "face", "face"]);
-    assert.deepEqual(kinds.map((k) => viewContact(k, false)), [null, null, null, null, null]);
-    assert.deepEqual(feltContactPaths(true), ["fan"]);
-    assert.deepEqual(feltContactPaths(false), ["face", "back", "fan"]);
-    for (const boxShadow of [true, false]) for (const k of kinds) assert.equal(feltContactPaths(boxShadow).filter((p) => inPath(p, k)).length + Number(viewContact(k, boxShadow) !== null), 1, `${k} ${boxShadow}`);
-    assert.deepEqual(kinds.map((k) => inPath("cast", k)), [false, true, true, true, true]);
-    assert.deepEqual(kinds.map((k) => inPath("fan", k)), [true, false, false, false, false]);
-    const cards = { "fan:left:0": rect({ back: true }), "deal:0": rect({ back: true }), "pile:a": rect() };
-    const counted = (path: (typeof SHADOW_PATHS)[number]) => Object.entries(cards).filter(([key, r]) => inPath(path, shadowKind(key, r))).length;
-    assert.deepEqual(SHADOW_PATHS.map(counted), [2, 1, 1, 1]);
-  });
-
-  test("a view's contact lies at its card's rest pose while the landing wobbles the card, and under the card otherwise", () => {
-    const felt = { sx: 1.3, sy: 0.9, s: 1.1 };
-    const viewW = 50;
-    const live = rect({ x: 300, y: 200, w: 70, rot: 12, shadow: { x: 296, y: 207, w: 64, h: 90, rot: -3 } });
-    const window = (r: Pick<CardRect, "x" | "y" | "w" | "rot">, q: { x: number; y: number }) => {
-      const k = (r.w * felt.s) / viewW;
-      const a = (r.rot * Math.PI) / 180;
-      return { x: r.x * felt.sx + k * (q.x * Math.cos(a) - q.y * Math.sin(a)), y: r.y * felt.sy + k * (q.x * Math.sin(a) + q.y * Math.cos(a)) };
-    };
-    const p = contactPose(live, felt, viewW)!;
-    const posed = (q: { x: number; y: number }) => {
-      const a = (p.rot * Math.PI) / 180;
-      return { x: p.x + p.scale * (q.x * Math.cos(a) - q.y * Math.sin(a)), y: p.y + p.scale * (q.x * Math.sin(a) + q.y * Math.cos(a)) };
-    };
-    for (const q of [{ x: -25, y: -35 }, { x: 25, y: -35 }, { x: 25, y: 35 }, { x: 0, y: 0 }]) {
-      const [got, want] = [window(live, posed(q)), window(live.shadow!, q)];
-      assert.ok(Math.abs(got.x - want.x) < 1e-9 && Math.abs(got.y - want.y) < 1e-9, `${q.x},${q.y}: ${JSON.stringify(got)} vs ${JSON.stringify(want)}`);
-    }
-    assert.equal(contactPose(rect(), felt, viewW), null);
-    assert.equal(contactPose(undefined, felt, viewW), null);
-  });
-
-  test("a deal or exchange flight is in flight, and no resting card is", () => {
-    assert.deepEqual(["deal:0", "leg:x", "hand:a", "pile:a", "fan:top:0"].map(inFlight), [true, true, false, false, false]);
-  });
-
-  test("the pile paints by its groups' zIndex, the flight over every resting play", () => {
-    assert.ok(pileGroupZ(false, false, "beaten") < pileGroupZ(false, false, "top"));
-    assert.ok(pileGroupZ(false, false, "top") < pileGroupZ(false, true, "buried"));
-    assert.ok(pileGroupZ(false, true, "top") < pileGroupZ(true, false, "top"));
-  });
-
-  test("are rebuilt for a change of any field they read, and not for a lift or glow alone", () => {
-    const shape = (over: Partial<CardRect>, key = "hand:a") => shadowShape({ [key]: rect(over) });
-    assert.equal(shape({ lift: 1, glow: 0.5 }), shape({}));
-    const moved = [{ x: 101 }, { y: 51 }, { w: 65 }, { h: 91 }, { rot: 1 }, { back: true }, { seen: 0.5 }].map((o) => shape(o));
-    assert.equal(new Set([shape({}), shape({}, "fan:top:0"), ...moved]).size, moved.length + 2);
-  });
-
-  test("a glow is rebuilt for its strength and any field its outline reads, where the card is and not its shadow, and for no card that does not glow", () => {
-    const lit = (over: Partial<CardRect>) => glowShape({ "hand:a": rect({ glow: 1, ...over }), "fan:top:0": rect({ back: true }) });
-    assert.equal(glowShape({ "hand:a": rect(), "fan:top:0": rect({ x: 7 }) }), "");
-    assert.equal(glowShape({ "hand:a": rect({ glow: 1 }), "fan:top:0": rect({ x: 7 }) }), lit({}));
-    assert.equal(lit({ lift: 1, shadow: { x: 1, y: 1, w: 1, h: 1, rot: 1 } }), lit({}));
-    const moved = [{ x: 101 }, { y: 51 }, { w: 65 }, { h: 91 }, { rot: 1 }, { seen: 0.5 }, { glow: 0.5 }].map((o) => lit(o));
-    assert.equal(new Set([lit({}), ...moved]).size, moved.length + 1);
-  });
-
-  test("a card's shadow is placed anew for its own kind, felt or shape, and for no other card's", () => {
-    const felt = { sx: 1, sy: 1, s: 1 };
-    const rects = { "pile:a": rect(), "pile:b": rect({ x: 200 }) };
-    const id = (over: Partial<Record<string, CardRect>> = {}, f = felt, midX = 0) => shadowCardId("fan", { ...rects, ...over } as Record<string, CardRect>, f, midX, "pile:a");
-    assert.equal(id({ "pile:b": rect({ x: 201 }) }), id());
-    assert.equal(id({ "pile:a": rect({ lift: 1, glow: 1 }) }), id());
-    const changed = [id({ "pile:a": rect({ x: 101 }) }), id({}, { ...felt, sx: 2 }), id({}, { ...felt, sy: 2 }), id({}, { ...felt, s: 2 }), id({}, felt, 1), shadowCardId("cast", rects, felt, 0, "pile:a")];
-    assert.equal(new Set([id(), ...changed]).size, changed.length + 1);
-  });
-
-  test("a card's `shadow` pose is where its shadow is shaped and drawn; its glow stays on the card", () => {
-    const felt = { sx: 1, sy: 1, s: 1 };
-    const held = rect({ x: 300, rot: 4, glow: 1, shadow: { x: 100, y: 50, w: 64, h: 90, rot: 0 } });
-    const there = rect({ glow: 1 });
-    assert.equal(shadowShape({ "pile:a": held }), shadowShape({ "pile:a": there }));
-    assert.deepEqual(cardOutline(shadowRect(held), felt, 0), cardOutline(shadowRect(there), felt, 0));
-    assert.notDeepEqual(glowOutlines({ "pile:a": held }, felt, 0), glowOutlines({ "pile:a": there }, felt, 0));
-  });
-
-  function bounds(r: CardRect, felt = { sx: 2, sy: 1.5, s: 1.25 }, midX = 0) {
-    const o = cardOutline(r, felt, midX);
-    if (!o) return null;
-    const [c, s] = [Math.abs(Math.cos(o.t)), Math.abs(Math.sin(o.t))];
-    const [hx, hy] = [o.a * c + o.b * s, o.a * s + o.b * c];
-    return { x0: o.x - hx, x1: o.x + hx, y0: o.y - hy, y1: o.y + hy };
-  }
-  const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
-
-  test("a card's outline is its window box, centre by the felt's axes and size by the card scale", () => {
-    const b = bounds(rect())!;
-    assert.ok(near(b.x0, 200 - 40) && near(b.x1, 200 + 40) && near(b.y0, 75 - 56.25) && near(b.y1, 75 + 56.25), JSON.stringify(b));
-    const turned = bounds(rect({ rot: 90 }))!;
-    assert.ok(near(turned.x0, 200 - 56.25) && near(turned.y1, 75 + 40), JSON.stringify(turned));
-  });
-
-  test("a card its row cuts keeps the part toward the row's middle, and a hidden one none", () => {
-    const b = bounds(rect({ seen: 0.25 }), undefined, 1000)!;
-    assert.ok(near(b.x0, 240 - 20) && near(b.x1, 240), JSON.stringify(b));
-    assert.equal(bounds(rect({ seen: 0 })), null);
-  });
-
-  test("where the felt's axes and card scale all differ, each shadow lands and blurs where the ruling puts it", () => {
-    const felt = { sx: 1180 / 874, sy: 820 / 402, s: 1.6 };
-    const r = rect({ x: 430, y: 200, rot: 12 });
-    const pile = { x: 457, y: 222 };
-    const light = { x: 300, y: 330 };
-    const onScreen = (steps: Record<string, number>[], p: { x: number; y: number }) =>
-      steps.reduceRight((q, t) => ({ x: q.x * (t.scaleX ?? 1) + (t.translateX ?? 0), y: q.y * (t.scaleY ?? 1) + (t.translateY ?? 0) }), p);
-    const b = bounds(r, felt)!;
-    for (const path of SHADOW_PATHS) {
-      const css = path === "cast" ? { x: (pile.x - light.x) / 78, y: 1 + (pile.y - light.y) / 90, blur: CardShadow.cast.blur } : { x: 0, y: CardShadow.contact.y, blur: CardShadow.contact.blur };
-      const got = onScreen([{ scaleX: felt.sx }, { scaleY: felt.sy }, ...shadowTransform(shadowFall(path, pile, light), felt)], { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 });
-      assert.ok(near(got.x, r.x * felt.sx + css.x * felt.s) && near(got.y, r.y * felt.sy + css.y * felt.s), `${path}: ${JSON.stringify(got)}`);
-      assert.ok(near(2 * shadowPaint(path, felt.s).sigma, css.blur * felt.s), path);
-    }
-  });
-
-  test("the web fallback's still cast is the lamp's, from where it is headed", () => {
-    const felt = { sx: 2, sy: 1.5, s: 1.25 };
-    const o = castOffset({ x: 457, y: 222 }, { x: 300, y: 300 - LIGHT_ABOVE });
-    assert.deepEqual(restingCast({ x: 914, y: 333 }, [300, 300, 1], felt), { x: o.x * 1.25, y: o.y * 1.25 });
-  });
+test("on the cloth the cast is a third of the mockup's (drop 3, blur 10), a lifted card's shadow larger", () => {
+  assert.ok(CardShadow.fall.drop <= 1 && CardShadow.cast.blur <= 10 / 3 + 0.5);
+  assert.ok(CardShadow.lifted.blur > CardShadow.cast.blur && CardShadow.lifted.y > CardShadow.fall.drop);
 });
 
-describe("the felt's gold glow", () => {
-  const rect = (over: Partial<CardRect> = {}): CardRect => ({ x: 100, y: 50, w: 64, h: 90, rot: 0, back: false, lift: 0, glow: 0, seen: 1, ...over });
+test("a card's shadow is its own view's", () => {
+  const src = (file: string) => fs.readFileSync(fileURLToPath(new URL(`../../${file}`, import.meta.url)), "utf8");
+  assert.match(src("components/CardView.tsx"), /cardShadow\(/);
+  assert.doesNotMatch(src("lib/theme.ts").match(/export function cardContact[\s\S]*?\n}/)![0], /fall|cast|TABLE_CAST/);
+});
 
-  test("lights each glowing card's own outline once, at its own strength", () => {
-    const rects = { "hand:a": rect({ glow: 1 }), "hand:b": rect(), "pile:c": rect({ glow: 0.5 }), "hand:d": rect({ glow: 1, seen: 0 }) };
-    assert.deepEqual(glowOutlines(rects, { sx: 1, sy: 1, s: 1 }, 0).map(({ key, alpha }) => [key, alpha]), [["hand:a", CardGlow.alpha], ["pile:c", CardGlow.alpha / 2]]);
-  });
+test("a seat's held backs are a kind of their own; every other card is a face or a back", () => {
+  const kinds = ["fan:top:0", "deal:3", "hand:5_clubs", "pile:a", "leg:x"].map((k, i) => shadowKind(k, { back: i === 1 }));
+  assert.deepEqual(kinds, ["fan", "back", "face", "face", "face"]);
+});
+
+test("the pile paints by its groups' zIndex, the flight over every resting play", () => {
+  assert.ok(pileGroupZ(false, false, "beaten") < pileGroupZ(false, false, "top"));
+  assert.ok(pileGroupZ(false, false, "top") < pileGroupZ(false, true, "buried"));
+  assert.ok(pileGroupZ(false, true, "top") < pileGroupZ(true, false, "top"));
 });

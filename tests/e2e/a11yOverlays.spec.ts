@@ -232,7 +232,7 @@ const passOnlySave = () =>
 test("PASSA's label fits at the font-scale cap when it is the only move", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await resumeSaved(page, baseURL!, passOnlySave());
-  await expect(page.getByTestId("btn-passa-surface"), "PASSA wears the only-move ring").toHaveCSS("border-top-width", "2px", { timeout: 15_000 });
+  await expect(page.getByTestId("btn-passa-surface"), "PASSA wears the only-move ring").toHaveCSS("border-top-width", "3px", { timeout: 15_000 });
   await atRest(page, TABLE);
 
   const atCap = await clippedGlyphs(page, TABLE_FONT_SCALE_MAX);
@@ -255,7 +255,7 @@ async function openDialog(page: Page, name: string) {
   }));
 }
 
-test("every menu dialog has a name, takes focus onto something a reader can see, and closes on its backdrop", async ({ page, baseURL }) => {
+test("every menu dialog has a name, takes focus onto something a reader can see, and closes on its backdrop, or on its own way back where it is a whole page", async ({ page, baseURL }) => {
   test.setTimeout(3 * 60_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page, baseURL!);
@@ -276,11 +276,19 @@ test("every menu dialog has a name, takes focus onto something a reader can see,
   ];
   const found: Record<string, unknown> = {};
   const owed: Record<string, unknown> = {};
+  /** A whole page leaves nothing of the screen under it to press. */
+  const pages = new Map([[copy["settings.title"], copy["settings.closeA11yLabel"]]]);
   for (const [path, name, open] of opened) {
     await page.goto(`${baseURL}${path}`);
     await open();
     found[name] = await openDialog(page, name);
     owed[name] = { name, focusHidden: false };
+    const back = pages.get(name);
+    if (back) {
+      await press(back);
+      await expect(page.locator('[role="dialog"][aria-modal="true"]'), `${name} closes on its way back`).toHaveCount(0);
+      continue;
+    }
     await page.mouse.move(4, 4);
     await page.mouse.down();
     // A screen still arriving scrolls the document under the press, on its own time.

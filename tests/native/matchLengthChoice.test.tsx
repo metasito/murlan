@@ -12,7 +12,7 @@ import { room } from './harness/wire';
 import { route } from './mocks/http';
 
 import { useGameTable } from '@/context/GameContext';
-import { DEFAULT_MATCH_LENGTH, firstTargetFor } from '@/lib/game/gameEngine';
+import { DEFAULT_MATCH_LENGTH, firstTargetFor, MATCH_LENGTHS } from '@/lib/game/gameEngine';
 import { en as locale } from '@/locales/en';
 
 jest.mock('expo-router', () => ({
@@ -104,6 +104,18 @@ describe('the offline lobby', () => {
     await fireEvent.press(screen.getAllByLabelText(locale['lobby.start'])[0]);
 
     expect(screen.getByTestId('match').props.children).toBe(`short:${firstTargetFor(2, 'short')}`);
+    await view.unmount();
+  });
+
+  it('names the first target of a short match at every number of players', async () => {
+    const view = await renderApp(<LobbyScreen />);
+    for (const n of [2, 3, 4]) {
+      await fireEvent.press(screen.getByRole('radio', { name: locale['lobby.playerCountOptionA11yLabel'].replace('{{n}}', String(n)) }));
+      expect(screen.getByRole('radio', { name: SHORT }).props.accessibilityLabel).toContain(
+        locale['lobby.formatMatchSub'].replace('{{target}}', String(firstTargetFor(n, 'short')))
+      );
+    }
+    expect(screen.getAllByRole('radio').slice(0, MATCH_LENGTHS.length).filter((option) => option.props.accessibilityState.selected)).toHaveLength(1);
     await view.unmount();
   });
 

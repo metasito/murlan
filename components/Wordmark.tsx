@@ -1,5 +1,6 @@
 import React from "react";
-import { Image, Platform } from "react-native";
+import { Platform } from "react-native";
+import { Picture } from "@/components/parts/Picture";
 import { LOGO_ASPECT } from "@/components/homeCardField";
 import { useTranslation } from "@/lib/i18n";
 
@@ -11,7 +12,7 @@ export function Wordmark({ width, onLoad }: { width: number; onLoad?: () => void
   const { t } = useTranslation();
   // The height is set, not left to `aspectRatio`: on web the image's intrinsic height wins over it.
   return (
-    <Image
+    <Picture
       source={LOGO}
       style={{ width, height: width / LOGO_ASPECT }}
       resizeMode="contain"

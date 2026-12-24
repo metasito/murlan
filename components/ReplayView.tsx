@@ -9,7 +9,7 @@ import { useLocalSearchParams } from "expo-router";
 import { queryKey, useApi } from "@/lib/queries";
 import { GameTable } from "@/components/GameTable";
 import { ReplayShell } from "@/components/ReplayShell";
-import { leaveScreen } from "@/components/ScreenHeader";
+import { leaveScreen } from "@/lib/goHome";
 import { LoadingBlock, ErrorBlock, TerminalErrorBlock } from "@/components/StateBlock";
 import { ApiError } from "@/lib/apiError";
 import {

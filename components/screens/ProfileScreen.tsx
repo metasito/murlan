@@ -78,7 +78,7 @@ const PLACING_NARROW = 27;
 function Figure({ value, label }: { value: string; label: string }) {
   return (
     <View style={styles.figure} {...a11yGroup(`${label}: ${value}`)}>
-      <Text style={styles.figureValue} {...a11yHidden()}>{value}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.figureValue} {...a11yHidden()}>{value}</Text>
       <Text style={styles.figureLabel} {...a11yHidden()}>{label}</Text>
     </View>
   );
@@ -120,7 +120,7 @@ function UserCard({ user, editing, onDone }: { user: { username: string }; editi
   if (!editing) {
     return (
       <View style={styles.name} {...a11yGroup(t("profile.loggedInAs", { username: user.username }))}>
-        <Text style={styles.username} numberOfLines={1} {...a11yHidden()}>
+        <Text style={styles.username} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>
           {user.username}
         </Text>
       </View>

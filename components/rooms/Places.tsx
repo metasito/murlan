@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, type ReactNode } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, useDerivedValue, withSpring } from "react-native-reanimated";
 import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
@@ -18,7 +19,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient, useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Motion, Spacing, TABLE_FONT_SCALE_MAX, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Enamel, Font, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 
 const PERSPECTIVE = 7;
 const LEADING = 1.2;
@@ -74,7 +75,7 @@ function Suit({ seat, side, seeking }: { seat: number; side: number; seeking: bo
   const light = useAmbient(seeking ? { keyframes: SEEK.keyframes, duration: SEEK.duration, delay: seat * SEEK.apart - SEEK.duration } : null);
   return (
     <Animated.View style={light}>
-      <Image source={suitOf(seat)} resizeMode="contain" fadeDuration={0} style={{ width: side, height: side }} />
+      <Picture source={suitOf(seat)} resizeMode="contain" style={{ width: side, height: side }} />
     </Animated.View>
   );
 }
@@ -174,7 +175,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
         <Animated.View style={[styles.words, { top: nameY, left: (w - room) / 2, width: room, gap: dot * 0.6 }, landed]} {...a11yHidden()}>
           {team && <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: TeamColor[team] }} />}
           <View style={styles.name}>
-            <Text numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.letters, !player && !held && styles.waits, { fontSize: fit, lineHeight: nameSize * LEADING }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.letters, !player && !held && styles.waits, { fontSize: fit, lineHeight: nameSize * LEADING }]}>
               {words}
             </Text>
           </View>
@@ -260,7 +261,7 @@ function Link({ at, x, layout: { places: { y, w, gap } }, there }: { at: number;
   const closing = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, closed.get() * 3)) * (gone ? 1 - gone.get() : 1), transform: [{ rotateZ: `${(1 - closed.get()) * 120}deg` }, { scale: 0.4 + 0.6 * closed.get() }] }));
   return (
     <Animated.View pointerEvents="none" style={[styles.link, { left: x - wide / 2, top: y + (w * CARD_TALL - wide * LINK.tall) / 2 }, closing]} {...a11yHidden()}>
-      <Image source={at % 2 ? LINKS.white() : LINKS.pink()} resizeMode="stretch" fadeDuration={0} style={{ width: wide, height: wide * LINK.tall }} />
+      <Picture source={at % 2 ? LINKS.white() : LINKS.pink()} style={{ width: wide, height: wide * LINK.tall }} />
     </Animated.View>
   );
 }

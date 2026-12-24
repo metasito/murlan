@@ -2,9 +2,10 @@ import React, { useState } from "react";
 import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
+import { ModalBanner } from "@/components/ModalBanner";
 import { Avatar } from "@/components/Avatar";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
-import { ChoiceChips, type Choice } from "@/components/ChoiceChips";
+import { Track } from "@/components/parts/Track";
 import { FriendRecord } from "@/components/FriendRecord";
 import { IconButton } from "@/components/IconButton";
 import { MenuButton } from "@/components/MenuButton";
@@ -104,11 +105,6 @@ export function PlayerMenu({
       message: t("playerMenu.reportedBody"),
     });
   });
-
-  const reasons: Choice<PlayerReportReason>[] = PLAYER_REPORT_REASONS.map((value) => ({
-    value,
-    label: t(REASON_LABEL[value]),
-  }));
 
   const titles: Record<Step, string> = {
     menu: username,
@@ -236,12 +232,11 @@ export function PlayerMenu({
             {step === "report" && (
               <>
                 <Text style={styles.body}>{t("playerMenu.reportReasonLabel")}</Text>
-                <ChoiceChips
-                  choices={reasons}
+                <Track
+                  options={PLAYER_REPORT_REASONS.map((value) => ({ value, label: t(REASON_LABEL[value]) }))}
                   value={reason}
                   onChange={setReason}
-                  weight="caption"
-                  fill={false}
+                  columns={2}
                   a11yLabel={t("playerMenu.reportReasonLabel")}
                 />
                 <TextInput
@@ -273,6 +268,7 @@ export function PlayerMenu({
           </DialogCard>
           )}
         </KeyboardAvoidingView>
+        <ModalBanner />
       </AppModal>
     </>
   );

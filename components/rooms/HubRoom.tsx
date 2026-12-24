@@ -8,6 +8,8 @@ import type { Flight } from "@/components/parts/camera";
 import { figureOf, TEAM_SLOTS } from "@/components/parts/figureModel";
 import { GoldButton } from "@/components/parts/GoldButton";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
+import { useTextRoom } from "@/components/textRoom";
+import { tallRoom } from "@/components/textRoomModel";
 import { Track, TrackLabel } from "@/components/parts/Track";
 import { Arriving } from "@/components/rooms/Arriving";
 import { CodeTiles } from "@/components/rooms/CodeTiles";
@@ -66,7 +68,7 @@ export function HubRoom({
   const { t } = useTranslation();
   const window = useOrientedWindow();
   const insets = useSafeAreaInsets();
-  const layout = hubLayout(window, insets);
+  const layout = tallRoom(hubLayout(window, insets), useTextRoom());
   const { k, create, join } = layout;
   const home = flight && homeLayout(window, insets);
   const me = useAuth().user?.username ?? "";

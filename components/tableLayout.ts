@@ -30,7 +30,7 @@ const SIDE_SEAT_AT = 124;
 /** The turn's light, in points of the furniture: its size, and how far its middle stands off the seat's, or over the foot of the hand. */
 const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
 const HAND_LIGHT = { w: 680, h: 236, up: 54 };
-const BOMB_WORD_H = 39;
+export const BOMB_WORD_H = 39;
 /** The least of a name the score leaves the top seat; short of it the score says less. */
 const TOP_NAME_LEAST = 100;
 /** The widest hand a table deals, which the pile stands high enough above for a chosen card to rise its whole lift (3 seats: 54 cards split three ways). */

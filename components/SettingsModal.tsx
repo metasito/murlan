@@ -10,11 +10,11 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useRouter, usePathname } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSettings } from "@/context/SettingsContext";
-import { useBanner, useNotification } from "@/context/NotificationContext";
+import { useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
-import NotificationBanner from "@/components/NotificationBanner";
-import { OfflineBanner } from "@/components/OfflineBanner";
+import { ModalBanner } from "@/components/ModalBanner";
 import { isTableRoute } from "@/components/tableFrame";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { Slider } from "@/components/Slider";
 import { volumeText } from "@/lib/audioLevel";
 import { Toggle } from "@/components/Toggle";
@@ -139,7 +139,6 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
   const appVersion = Constants.expoConfig?.version;
   const { showNotification, notifyError } = useNotification();
   const openLegalPage = useOpenLegalPage();
-  const { notification, dismissNotification } = useBanner();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
@@ -429,9 +428,7 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
             </View>
           </MenuFrame>
         </RoomModeProvider>
-        {/* A Modal is its own stacking context, so the root banners cannot
-            paint over it. */}
-        <NotificationBanner notification={notification} onDismiss={dismissNotification} onTable={isTableRoute(pathname)} />
+        <ModalBanner onTable={isTableRoute(pathname)} />
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
         <OfflineBanner overTable />
       </GestureHandlerRootView>

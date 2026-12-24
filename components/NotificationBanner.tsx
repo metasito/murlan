@@ -14,7 +14,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { bannerTop } from "@/components/tableFrame";
 import { tableLayout } from "@/components/tableLayout";
-import { Colors, IconSize, Spacing, Radius, Type, Enamel, Surface, TOUCH_TARGET_MIN, Layer, withAlpha } from "@/lib/theme";
+import { Colors, IconSize, Spacing, Radius, Type, Enamel, Surface, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { noticeDuration, type NotificationType, type NotificationData } from "@/context/NotificationContext";
@@ -193,9 +193,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
           {...dismissHint.props}
         >
           {dismissHint.node}
-          <View style={[styles.iconCircle, { backgroundColor: withAlpha(color, 0.13) }]} {...a11yHidden()}>
-            <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.m} color={color} {...a11yHidden()} />
-          </View>
+          <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.l} color={color} {...a11yHidden()} />
           <View style={styles.textGroup} {...a11yHidden()}>
             <Text style={styles.title} numberOfLines={1}>{notification?.title ?? ""}</Text>
             <Text style={styles.message} numberOfLines={MESSAGE_LINES_MAX}>{notification?.message ?? ""}</Text>
@@ -241,13 +239,6 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN,
   },
   bannerPressed: { backgroundColor: Enamel.track.foot },
-  iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   textGroup: {
     flex: 1,
     gap: Spacing.xxs,

@@ -9,15 +9,17 @@ import { beatAt, type Flight } from "@/components/parts/camera";
 import { GoldButton, GoldText } from "@/components/parts/GoldButton";
 import { Room } from "@/components/parts/Room";
 import { SlabKey } from "@/components/parts/Slab";
+import { useClearOfBanner } from "@/components/bannerSpace";
 import { RoomModeProvider } from "@/components/roomMode";
 import { Arriving, FlightProvider } from "@/components/rooms/Arriving";
 import { LeavingProvider, useLeft } from "@/components/rooms/leaving";
 import { ROOM_TITLE_LEADING } from "@/components/rooms/roomLayout";
+import { TallRoom, useTextRoom } from "@/components/textRoom";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import type { UiFeedbackKind } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
-import { Enamel, Font, IconSize, Menu, TABLE_FONT_SCALE_MAX } from "@/lib/theme";
+import { Enamel, Font, IconSize, Menu } from "@/lib/theme";
 
 /** Where a room has what every room has. */
 export interface StageLayout {
@@ -79,18 +81,18 @@ function Title({ text, was, under, flight, room }: { text: string; was: string; 
   return (
     <Animated.View style={[styles.titleBox, { left: title.x, top: title.y, width: title.w }, moving]}>
       <Animated.View style={now}>
-        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={letters}>
+        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={letters}>
           {text}
         </Text>
         {under ? (
-          <Text numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.under, { fontSize: underSize, lineHeight: underSize * ROOM_TITLE_LEADING }]}>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.under, { fontSize: underSize, lineHeight: underSize * ROOM_TITLE_LEADING }]}>
             {under}
           </Text>
         ) : null}
       </Animated.View>
       {flight && !same ? (
         <Animated.View style={[StyleSheet.absoluteFill, before]} {...a11yHidden()}>
-          <Text numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={letters}>{was}</Text>
+          <Text numberOfLines={1} style={letters}>{was}</Text>
         </Animated.View>
       ) : null}
     </Animated.View>
@@ -184,12 +186,17 @@ export function RoomStage({
 }) {
   const { t } = useTranslation();
   const { k, back } = layout;
+  const clear = useClearOfBanner(back.y);
+  const { height } = useOrientedWindow();
+  const tall = useTextRoom();
   return (
     <RoomModeProvider mode={mode}>
       <FlightProvider value={flight}>
-        <LeavingProvider mode={mode} stands={!flight}>
+        <LeavingProvider mode={mode} stands={!flight && tall === 1}>
         <View style={styles.wholeRoom}>
           <Inside mode={mode} flight={flight} />
+          <Animated.View testID="room-things" pointerEvents="box-none" style={[StyleSheet.absoluteFill, clear]}>
+          <TallRoom by={tall} height={height * tall}>
           <Arriving beat="back" x={back.x} y={back.y} door style={{ width: back.w, height: back.h }}>
             <SlabKey k={k} label={backLabel ?? t("common.back")} onPress={onBack} style={styles.fill}>
               <Ionicons name="chevron-back-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
@@ -198,6 +205,8 @@ export function RoomStage({
           {children}
           <Title text={title} was={titleWas} under={under} flight={flight} room={layout} />
           {action && <Action action={action} was={was} flight={flight} room={layout} />}
+          </TallRoom>
+          </Animated.View>
         </View>
         </LeavingProvider>
       </FlightProvider>

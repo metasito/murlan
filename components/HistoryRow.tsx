@@ -2,6 +2,7 @@
 // draw it.
 import React from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
+import { useLargeRow } from "@/components/textRoom";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, Font, FontSize, Highlight, IconOversized, Radius, Spacing, Type } from "@/lib/theme";
@@ -25,6 +26,7 @@ const LIST_ROW_LEAD = 36;
 
 export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   const { t, tn } = useTranslation();
+  const large = useLargeRow();
 
   const posText = positionLabel(hand.placement, t);
   const modeText = modeLabel(hand.gameMode, t);
@@ -52,9 +54,9 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   const body = (
     <>
       <Placing placement={hand.placement} seats={hand.playerCount} size={LIST_ROW_LEAD} />
-      <View style={styles.rowInfo} {...a11yHidden()}>
+      <View style={[styles.rowInfo, large?.words]} {...a11yHidden()}>
         <Text testID="history-mode" style={styles.rowName}>{modeText}</Text>
-        <Text style={styles.rowSub} numberOfLines={1}>
+        <Text style={styles.rowSub} numberOfLines={large ? undefined : 1}>
           {withText === "" ? playersText : `${playersText} · ${withText}`}
         </Text>
       </View>
@@ -73,11 +75,11 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   // than as a group: a group holding a control seals that control inside a
   // leaf on iOS.
   if (hand.replayId === null) {
-    return <View style={styles.row} {...a11yGroup(summary)}>{body}</View>;
+    return <View style={[styles.row, large?.row]} {...a11yGroup(summary)}>{body}</View>;
   }
   return (
     <Pressable
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={({ pressed }) => [styles.row, large?.row, pressed && styles.rowPressed]}
       onPress={() =>
         router.push({ pathname: "/(online)/replay", params: { id: hand.replayId! } })
       }

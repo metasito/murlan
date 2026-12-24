@@ -3,12 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relativeLuminance } from "../../lib/contrast.ts";
-import { CardBacks, Colors, FeltGradient, FeltGradients, TableLook, TablePlain } from "../../lib/tokens.ts";
+import { CardBacks, Colors, FeltGradients, TableLook, TablePlain } from "../../lib/tokens.ts";
 import {
   CARD_BACK_IDS,
   DEFAULT_CARD_BACK,
   TABLE_FELT_IDS,
-  getCardBack,
+  cardBackId,
   isCardBackId,
   isTableFeltId,
 } from "../../lib/cosmetics.ts";
@@ -23,7 +23,7 @@ function luminanceOf(hex: string): number {
 // is only honest for the other felts if none of them is lighter, at any
 // stop, than the green it was measured on.
 test("no felt is lighter than the green at any stop", () => {
-  const base = FeltGradient;
+  const base = FeltGradients.verde;
   for (const id of TABLE_FELT_IDS) {
     FeltGradients[id].forEach((stop, i) => {
       assert.ok(
@@ -100,8 +100,8 @@ test("a back's field and ink are hex triplets, which its bake parses", () => {
 });
 
 test("an unknown or missing choice resolves to the default", () => {
-  assert.deepEqual(getCardBack(undefined), CardBacks[DEFAULT_CARD_BACK]);
-  assert.deepEqual(getCardBack("not-a-back"), CardBacks[DEFAULT_CARD_BACK]);
+  assert.deepEqual(cardBackId(undefined), DEFAULT_CARD_BACK);
+  assert.deepEqual(cardBackId("not-a-back"), DEFAULT_CARD_BACK);
   assert.equal(isCardBackId("not-a-back"), false);
   assert.equal(isTableFeltId("not-a-felt"), false);
   assert.equal(isCardBackId(DEFAULT_CARD_BACK), true);

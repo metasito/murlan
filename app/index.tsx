@@ -21,12 +21,15 @@ import { SettingsSlot } from "@/components/menuSlots";
 import { Wordmark } from "@/components/Wordmark";
 import { useAuth } from "@/context/AuthContext";
 import { useLocalSession } from "@/context/gameHooks";
+import { TallRoom, useTextRoom } from "@/components/textRoom";
+import { tallHome } from "@/components/textRoomModel";
+import { useClearOfBanner } from "@/components/bannerSpace";
 import { useNotification } from "@/context/NotificationContext";
 import { useInvites } from "@/context/SocketContext";
 import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useChosenCloth } from "@/lib/cosmetics";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useOrientedWindow } from "@/lib/device/orientation";
+import { useOrientedWindow, useFontScale } from "@/lib/device/orientation";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
@@ -41,7 +44,6 @@ import {
   Menu,
   Radius,
   Spacing,
-  TABLE_FONT_SCALE_MAX,
 } from "@/lib/theme";
 import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
 
@@ -76,11 +78,11 @@ function HomeOfflineNotice({ layout }: { layout: HomeLayout }) {
     <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: layout.words.w }}>
       <A11yStatus label={`${title}. ${body}`} role="alert" />
       {titled && (
-        <Text maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.noticeTitle, size]} {...a11yHidden()}>
+        <Text style={[styles.noticeTitle, size]} {...a11yHidden()}>
           {title}
         </Text>
       )}
-      <Text testID="home-offline-banner-body" maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.noticeText, size]} {...a11yHidden()}>
+      <Text testID="home-offline-banner-body" style={[styles.noticeText, size]} {...a11yHidden()}>
         {body}
       </Text>
     </View>
@@ -101,14 +103,14 @@ function HomeInvite({ from, roomCode, layout }: { from: string; roomCode: string
   const { t } = useTranslation();
   const { accept: acceptInvite } = useInvites();
   const [before, after] = t("home.inviteWaiting", { name: NAME_HERE }).split(NAME_HERE).map((words) => words.trim());
-  const line = { numberOfLines: 1, maxFontSizeMultiplier: TABLE_FONT_SCALE_MAX };
+  const line = { numberOfLines: 1 };
   const size = noticeText(layout);
   const width = layout.words.w - CARD_CLEAR;
   // Where the sentence would leave no room for a name, the name stands alone beside the button.
   const least = (before.length + after.length + Math.min(from.length, INVITE_NAME_MIN)) * size.fontSize + t("home.inviteJoin").length * FontSize.md;
   const said = least * INVITE_LETTER + INVITE_GAP + 2 * Spacing.md <= width;
   return (
-    <View style={[styles.invite, { marginTop: layout.words.under, maxWidth: width }]}>
+    <View style={[styles.invite, useTextRoom() > 1 && styles.inviteWraps, { marginTop: layout.words.under, maxWidth: width }]}>
       <View testID="home-invite" style={styles.inviteBox} {...a11yGroup(t("home.inviteWaiting", { name: from }))}>
         <View style={[styles.inviteLine, { gap: size.fontSize * INVITE_SPACE }]} {...a11yHidden()}>
           {said && !!before && <Text {...line} style={[styles.inviteText, size]}>{before}</Text>}
@@ -132,7 +134,7 @@ function HomeInvite({ from, roomCode, layout }: { from: string; roomCode: string
 /** A small key under the title, beside or in place of its sentence. */
 function WordKey({ text, label = text, testID, feedback, onPress }: { text: string; label?: string; testID: string; feedback?: "medium"; onPress: () => void }) {
   return (
-    <SlabKey testID={testID} label={label} feedback={feedback} onPress={onPress} face={WORD_KEY_H} style={styles.wordKey}>
+    <SlabKey testID={testID} label={label} feedback={feedback} onPress={onPress} face={WORD_KEY_H * Math.max(1, useFontScale())} style={styles.wordKey}>
       <View style={styles.wordKeyText}>
         <SlabText size={FontSize.md}>{text}</SlabText>
       </View>
@@ -153,7 +155,9 @@ export default function HomeScreen() {
   const { t, locale } = useTranslation();
   const offline = useDeviceOffline();
   const { width, height } = useOrientedWindow();
-  const layout = homeLayout({ width, height }, insets);
+  const tall = useTextRoom();
+  const layout = tallHome(homeLayout({ width, height }, insets), tall);
+  const [linksTall, setLinksTall] = useState(0);
   const friendRequests = useFriendRequestCount();
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [activeRoom, setActiveRoom] = useState(false);
@@ -235,7 +239,7 @@ export default function HomeScreen() {
     const here = Math.min(1, Math.max(0, (deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER)));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
   });
-  const { flight, trip, enter, whenHome, pressed } = useCamera(homeFocused, rooms !== null);
+  const { flight, trip, enter, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1);
   const logoGone = useAnimatedStyle(() => {
     const e = beatAt("home", flight.clock.get(), flight.heading.get());
     return {
@@ -243,6 +247,7 @@ export default function HomeScreen() {
       transform: [{ translateX: -LOGO_OUT.x * width * e }, { translateY: -LOGO_OUT.y * height * e }, { rotate: `${-LOGO_OUT.turn * e}deg` }, { scale: 1 + LOGO_OUT.grow * e }],
     };
   });
+  const clear = useClearOfBanner(layout.logo.y);
   const linksGone = useAnimatedStyle(() => ({
     transform: [{ translateY: beatAt("home", flight.clock.get(), flight.heading.get()) * (height - layout.links.y + LINKS_CLEAR) }],
   }));
@@ -342,6 +347,8 @@ export default function HomeScreen() {
   return (
     <View role="main" style={styles.container}>
       <HomeBackdrop mode={menu.front} flight={flight} />
+      <Animated.View testID="home-things" pointerEvents="box-none" style={[StyleSheet.absoluteFill, clear]}>
+      <TallRoom by={tall} height={layout.links.y + linksTall + insets.bottom}>
       <HomeCards
         cards={cards}
         front={front}
@@ -356,7 +363,8 @@ export default function HomeScreen() {
       />
       <View testID="home-brand" style={styles.over}>
         <Animated.View style={[{ position: "absolute", left: layout.logo.x, top: layout.logo.y }, logoGone]}>
-          <Wordmark width={layout.logo.w} />
+          {/* The largest picture of all, and unseen until then: on the web it would keep the opening's own waiting. */}
+          {stage !== "covered" && <Wordmark width={layout.logo.w} />}
           {__DEV__ && (
             <View style={styles.devBadge}>
               <Text style={styles.devBadgeText}>DEV</Text>
@@ -371,6 +379,8 @@ export default function HomeScreen() {
               layout={layout}
               username={user?.username}
               unknown={unknown}
+              tall={tall > 1}
+              onTall={setLinksTall}
               friendRequests={friendRequests}
               offline={offline}
               onProfile={() => router.push("/profile")}
@@ -383,6 +393,8 @@ export default function HomeScreen() {
           </Animated.View>
         </Animated.View>
       </View>
+      </TallRoom>
+      </Animated.View>
       {behind && rooms ? (
         <rooms.FlyingRoom
           key={behind}
@@ -456,6 +468,7 @@ const styles = StyleSheet.create({
   noticeTitle: { fontFamily: Font.small, color: Menu.words },
   noticeText: { fontFamily: Font.textStrong, color: Menu.line },
   invite: { flexDirection: "row", alignItems: "center", gap: INVITE_GAP },
+  inviteWraps: { flexWrap: "wrap" },
   inviteBox: { flexShrink: 1 },
   inviteLine: { flexDirection: "row" },
   inviteName: { flexShrink: 1 },

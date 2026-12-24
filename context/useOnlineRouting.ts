@@ -3,7 +3,7 @@ import { router, useSegments } from "expo-router";
 import { useInvites } from "./SocketContext";
 import { useOnlineConnection, useOnlineRoom } from "./onlineGameHooks";
 import { toTable } from "@/components/rooms/flightPlan";
-import { NO_TABLE, opensTable, inviteNavigation, navigationFor, onlineRouteOf, type OnlineFacts, type OnlineRoute } from "./onlineRouting";
+import { NO_TABLE, opensTable, inviteNavigation, navigationFor, onlineRouteOf, type Navigation, type OnlineFacts, type OnlineRoute } from "./onlineRouting";
 
 /** Mounted once, inside `OnlineGameProvider`, in `app/(online)/_layout.tsx`: screens only render. */
 export function useOnlineRouting(): void {
@@ -22,6 +22,10 @@ export function useOnlineRouting(): void {
     left: null,
   });
 
+  // A table is opened once its room has cleared, and by then its facts may be others or the player elsewhere.
+  const now = useRef<{ facts: OnlineFacts; here: OnlineRoute | null }>({ facts: NO_TABLE, here: null });
+  useEffect(() => () => void (now.current.here = null), []);
+
   useEffect(() => {
     const next: OnlineFacts = {
       roomId,
@@ -29,16 +33,28 @@ export function useOnlineRouting(): void {
       isSpectator: Boolean(isSpectator),
       rejoinFailed: Boolean(rejoinFailed),
     };
+    now.current = { facts: next, here };
     const { facts: prev, here: was, left } = seen.current;
     if (was === here && sameFacts(prev, next)) return;
     if (left === here) return;
 
     const navigation = navigationFor(prev, next, here, entrySource);
     seen.current = { facts: next, here, left: navigation ? here : null };
-    const go = () => navigation && router[navigation.kind](navigation.to);
-    if (opensTable(navigation)) toTable(go);
-    else go();
-    if (next.rejoinFailed) clearRejoinFailed();
+    const go = (facts: OnlineFacts, to: Navigation) => {
+      if (to) router[to.kind](to.to);
+      if (facts.rejoinFailed) clearRejoinFailed();
+    };
+    if (!opensTable(navigation)) {
+      go(next, navigation);
+      return;
+    }
+    toTable(() => {
+      const { facts, here: at } = now.current;
+      if (at !== here) return;
+      const judged = sameFacts(next, facts) ? null : navigationFor(next, facts, here, entrySource);
+      seen.current = { facts, here, left: here };
+      go(facts, judged ?? navigation);
+    });
   }, [roomId, hasGame, isSpectator, rejoinFailed, here, entrySource, clearRejoinFailed]);
 
   useEffect(() => {

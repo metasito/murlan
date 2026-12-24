@@ -1,10 +1,12 @@
 import React, { type ReactNode } from "react";
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { figureOf, type Figure as FigureOf, type Hat } from "@/components/parts/figureModel";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, IconSize, Menu, TableLook } from "@/lib/theme";
+import { nameInitial } from "@/lib/game/initials";
+import { usePicture } from "@/lib/pictures";
+import { Colors, Font, IconSize, Menu, TableLook } from "@/lib/theme";
 
 const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
   bot: {
@@ -28,6 +30,8 @@ export const FIGURE_OVER_MEDAL = 0.34;
 /** How far the medal's dark rim and the light line round it reach past its face, for a medal this wide. */
 const MEDAL = { size: 64, rim: 2.5, edge: 4 };
 const SHADE = { y: 6, blur: 14 };
+/** The initial that stands for a figure whose picture did not come, in medals. */
+const INITIAL = 0.5;
 
 /**
  * A player, a bot or a person, as `figureOf` gives them standing out of their medal. The box is the medal's face:
@@ -62,6 +66,8 @@ export function Figure({
 }) {
   const { hat, who, medal } = look ?? figureOf(name);
   const u = unit ?? size / MEDAL.size;
+  const picture = BUST[who][hat]();
+  const { asked, missing, onError, onLoad } = usePicture(picture);
   const tall = size * stature;
   const disc = { inset: -MEDAL.edge * u, borderRadius: size / 2 + MEDAL.edge * u };
   const bust = {
@@ -80,8 +86,15 @@ export function Figure({
       />
       {children}
       {out && <View testID="figure-out" style={[styles.veil, disc]} />}
-      <Image source={BUST[who][hat]()} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust]} />
-      {out && <Image source={BUST[who][hat]()} resizeMode="stretch" fadeDuration={0} tintColor={TableLook.out.tint} style={[styles.bust, bust, styles.outBust]} />}
+      {missing && (
+        <View testID="figure-initial" style={[StyleSheet.absoluteFill, styles.instead]}>
+          <Text allowFontScaling={false} style={[styles.initial, { fontSize: size * INITIAL }]}>
+            {nameInitial(name)}
+          </Text>
+        </View>
+      )}
+      <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust]} />
+      {out && !missing && <Image source={picture} resizeMode="stretch" fadeDuration={0} tintColor={TableLook.out.tint} style={[styles.bust, bust, styles.outBust]} />}
     </View>
   );
 }
@@ -99,6 +112,8 @@ export function EmptyMedal({ size }: { size: number }) {
 
 const styles = StyleSheet.create({
   empty: { alignItems: "center", justifyContent: "center", backgroundColor: Menu.well, borderWidth: 2, borderColor: Menu.wellEdge },
+  instead: { alignItems: "center", justifyContent: "center" },
+  initial: { fontFamily: Font.display, color: TableLook.onIvory },
   bust: { position: "absolute", pointerEvents: "none" },
   rim: { position: "absolute", backgroundColor: TableLook.medal.rim, borderColor: TableLook.medal.edge },
   veil: { position: "absolute", backgroundColor: TableLook.out.tint, opacity: TableLook.out.of },

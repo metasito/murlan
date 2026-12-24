@@ -7,6 +7,8 @@ import { tableLayout, type Rect, type TableLayout } from "../tableLayout.ts";
 
 const FOOT = 10;
 const APART = 10;
+/** The metal round the cloth, and a little cloth. */
+const RIM = 17;
 /** A chosen card rises into this. */
 const LIFT = 20;
 /** Over the keys, upright, where the hand has a row of its own. */
@@ -14,6 +16,8 @@ const OVER_KEYS = 18;
 /** Three lines on their plate. */
 const WORDS_H = 80;
 const WORDS_W = 540;
+/** Larger text takes this much of what is over the hand. */
+const MOST = 0.62;
 /** Beside the table lying down, over the pile upright. */
 const DEA = { w: 54, beside: 70, tall: 1.4, apart: 34 };
 /** An answer lands this far beside what it beats, of a card. */
@@ -28,7 +32,7 @@ export interface StageLayout {
   header: { x: number; y: number; w: number };
   hand: { y: number; drawn: number; cardW: number; cardH: number; /** The left edge of each of `n` cards. */ lefts(n: number): number[] };
   /** What the lesson says, growing upwards from its foot. */
-  words: { x: number; w: number; bottom: number };
+  words: { x: number; w: number; bottom: number; /** As tall as they may get before they scroll: the pile stays in sight. */ most: number };
   pile: { x: number; y: number; drawn: number; cardW: number; cardH: number };
   opponent: { x: number; y: number; w: number };
   keys: { play: Rect; pass: Rect };
@@ -50,7 +54,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
   const headerFoot = table.corners.menu.y + table.corners.menu.h;
   const bottom = handY - LIFT * k;
   const wordsW = Math.min(span, WORDS_W * k);
-  const roomTop = lying ? table.rim.y + APART * k : headerFoot + APART * k;
+  const roomTop = lying ? table.rim.y + RIM * k : headerFoot + APART * k;
   const room = bottom - (WORDS_H + APART / 2) * Math.max(1, k) - roomTop;
   const deaW = (lying ? DEA.beside : DEA.w) * k;
   // Upright the opponent sits over the pile, lying down beside it.
@@ -74,9 +78,9 @@ export function stageLayout(window: { width: number; height: number }, insets: {
         return Array.from({ length: n }, (_, i) => first + step * i);
       },
     },
-    words: { x: (width - wordsW) / 2, w: wordsW, bottom: height - bottom },
+    words: { x: (width - wordsW) / 2, w: wordsW, bottom: height - bottom, most: Math.max(WORDS_H * Math.max(1, k), (bottom - roomTop) * MOST) },
     pile: { x: width / 2, y: pileY, drawn: pileH / CARD_H(1), cardW: pileW, cardH: pileH },
-    opponent: lying ? { x: pass.x + (pass.w - deaW) / 2, y: roomTop + APART * k, w: deaW } : { x: (width - deaW) / 2, y: roomTop, w: deaW },
+    opponent: lying ? { x: pass.x + (pass.w - deaW) / 2, y: roomTop + (2 * APART - RIM) * k, w: deaW } : { x: (width - deaW) / 2, y: roomTop, w: deaW },
     keys: { play, pass },
   };
 }

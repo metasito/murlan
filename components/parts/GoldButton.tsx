@@ -4,7 +4,7 @@ import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
-import { Enamel, Font, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 export const KEY_CORNER = 15;
 const SIDE = 5;
@@ -115,7 +115,6 @@ export function GoldText({ text, size, lines = 1, color = Enamel.gold.ink }: { t
     <Text
       numberOfLines={lines}
       adjustsFontSizeToFit
-      maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX}
       style={[styles.text, lines === 1 && styles.word, { fontSize: size, lineHeight: size * LEADING, color }]}
     >
       {text}

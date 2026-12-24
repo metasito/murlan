@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { Picture } from "@/components/parts/Picture";
+import { useFontScale } from "@/lib/device/orientation";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { keyboardBehavior } from "@/lib/device/keyboard";
@@ -11,7 +13,7 @@ import { a11yHidden, useA11yHint } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Motion, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Enamel, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import type { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 
@@ -40,14 +42,15 @@ function Letter({ text, w, h, k, still = false }: { text: string; w: number; h: 
     if (!reduceMotion) down.set(withSpring(1, Motion.spring.land));
   }, [down, reduceMotion]);
   const falling = useAnimatedStyle(() => ({ opacity: Math.min(1, down.get() * 4), transform: [{ translateY: (down.get() - 1) * DROP * k }, { scale: 1.25 - 0.25 * down.get() }] }));
-  const size = Math.min(w, h) * LETTER;
+  // As large as its key already.
+  const size = (Math.min(w, h) * LETTER) / Math.max(1, useFontScale());
   return (
     <Animated.View style={falling}>
       <LinearGradient
         colors={[Enamel.ivory.lit, Enamel.ivory.foot]}
         style={[styles.key, { width: w, height: h, borderRadius: KEY_CORNER * k, boxShadow: `0px ${SIDE * k}px 0px ${Enamel.ivory.side}, 0px ${6 * k}px ${8 * k}px rgba(0,0,0,0.5)` }]}
       >
-        <Text maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.letter, { fontSize: size, lineHeight: size * LEADING }]}>{text}</Text>
+        <Text style={[styles.letter, { fontSize: size, lineHeight: size * LEADING }]}>{text}</Text>
       </LinearGradient>
     </Animated.View>
   );
@@ -72,10 +75,10 @@ export function CodeBoard({ box, k, children }: { box: Box; k: number; children:
   return (
     <View style={{ width: box.w, height: box.h }}>
       <Animated.View style={[styles.link, end, { left: 0 }, left]} {...a11yHidden()}>
-        <Image source={LINKS.white()} resizeMode="stretch" fadeDuration={0} style={styles.fill} />
+        <Picture source={LINKS.white()} style={styles.fill} />
       </Animated.View>
       <Animated.View style={[styles.link, end, { right: 0 }, right]} {...a11yHidden()}>
-        <Image source={LINKS.pink()} resizeMode="stretch" fadeDuration={0} style={styles.fill} />
+        <Picture source={LINKS.pink()} style={styles.fill} />
       </Animated.View>
       <Animated.View style={[{ marginLeft: out }, board, unrolled]}>
         <Sunk corner={CORNER * k} />
@@ -105,12 +108,13 @@ export function CodeTiles({ box, k, value, onChange, field, open = true, label, 
   const inside = box.w - 2 * LINK.w * k * (1 - LINK.under) - 2 * PAD * k;
   const w = (inside - GAP * k * (ROOM_CODE_LENGTH - 1)) / ROOM_CODE_LENGTH;
   const h = box.h - 2 * PAD * k;
+  const next = Math.min(value.length, ROOM_CODE_LENGTH - 1);
   return (
     <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} keyboardVerticalOffset={KEYBOARD_GAP} style={[styles.typed, { left: box.x, top: box.y, width: box.w, height: box.h }]}>
       <CodeBoard box={box} k={k}>
         <View style={[styles.row, { padding: PAD * k, gap: GAP * k }]} {...a11yHidden()}>
           {Array.from({ length: ROOM_CODE_LENGTH }, (_, i) => (
-            <View key={i} style={[styles.hollow, { width: w, height: h, borderRadius: KEY_CORNER * k }, focused && i === value.length && styles.next]}>
+            <View key={i} testID="code-hollow" style={[styles.hollow, { width: w, height: h, borderRadius: KEY_CORNER * k }, focused && i === next && styles.next]}>
               {value[i] ? <Letter text={value[i]} w={w} h={h - SIDE * k} k={k} /> : null}
             </View>
           ))}
@@ -146,7 +150,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "flex-start" },
   typed: { position: "absolute", justifyContent: "flex-end" },
   hollow: { backgroundColor: Enamel.slab.lit },
-  next: { backgroundColor: Enamel.off.lip },
+  // Round the hollow, which a letter covers.
+  next: { backgroundColor: Enamel.off.lip, outlineColor: Colors.focusRing, outlineWidth: 2, outlineStyle: "solid" },
   key: { alignItems: "center", justifyContent: "center" },
   letter: { fontFamily: Font.display, color: Enamel.ivory.ink },
   // The letters are the keys' own: the field lies over them unseen, as large as the board.

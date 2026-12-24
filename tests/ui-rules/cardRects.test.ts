@@ -16,7 +16,6 @@ import {
   type CardRect,
   type DrawnCard,
 } from "../../components/table/cardRects.ts";
-import { cardOutline, shadowRect, shadowShape } from "../../components/table/cardShadows.ts";
 
 const FELT = { sx: 2, sy: 0.5, s: 1.25, kickAt: { x: 500, y: 200 }, shakeAt: { x: 480, y: 190 } };
 const PILE = { x: 400, y: 200 };
@@ -128,14 +127,12 @@ test("a held back's rect is the middle of its drawn corners, and the span betwee
   close(r.rot, 0, "rot");
 });
 
-test("a hand in the air is published where it is drawn and touches the felt nowhere, so no frame of its beat redraws a shadow", () => {
+test("a hand in the air is published where it is drawn and touches the felt nowhere, so it throws no shadow", () => {
   const back = { corners: [[-10, -20], [10, -20], [12, 0], [-12, 0]] as [number, number][] };
   const at = (s: number, aloft: boolean) => fanBacks(PILE, [back], { s, dy: 2 }, aloft).map((c) => designRect(c, FELT, TABLE_AT_REST))[0]!;
-  const shape = (r: CardRect) => shadowShape({ "fan:top:0": r });
   assert.notEqual(at(0.9, true).w, at(0.8, true).w);
-  assert.equal(shape(at(0.9, true)), shape(at(0.8, true)));
-  assert.equal(cardOutline(shadowRect(at(0.9, true)), FELT, 0), null);
-  assert.ok(cardOutline(shadowRect(at(1, false)), FELT, 0), "a card on the felt does");
+  for (const s of [0.9, 0.8]) assert.equal(at(s, true).shadow!.w, 0);
+  assert.equal(at(1, false).shadow, undefined, "a card on the felt does");
 });
 
 test("a rect republishes when only its shadow pose moves, comes or goes", () => {

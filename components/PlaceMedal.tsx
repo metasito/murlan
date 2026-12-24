@@ -1,5 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useFontScale } from "@/lib/device/orientation";
 import { LinearGradient } from "expo-linear-gradient";
 import { a11yHidden } from "@/lib/a11y";
 import { placementMetal, positionLabel } from "@/lib/placement";
@@ -31,8 +32,10 @@ export function PlaceMedal({ metal, size, children }: { metal: NonNullable<Retur
 }
 
 /** Where a hand ended: a medal on the podium, a hollow past it. */
-export function Placing({ placement, seats, size }: { placement: number; seats: number; size: number }) {
+export function Placing({ placement, seats, size: drawn }: { placement: number; seats: number; size: number }) {
   const { t } = useTranslation();
+  // The place is cut into its medal, so the two are one size.
+  const size = drawn * Math.max(1, useFontScale());
   const metal = placementMetal(placement, seats);
   const words = positionLabel(placement, t);
   if (metal) return <PlaceMedal metal={metal} size={size}>{words}</PlaceMedal>;

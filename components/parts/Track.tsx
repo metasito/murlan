@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { useFontScale } from "@/lib/device/orientation";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { interpolateColor, useAnimatedStyle, withSpring, type SharedValue } from "react-native-reanimated";
 import { useSink } from "@/components/parts/press";
@@ -7,7 +8,7 @@ import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Motion, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 export interface TrackOption<T> {
   value: T;
@@ -41,19 +42,20 @@ const DIGITS = 3;
 
 const longestWord = (text: string) => Math.max(...text.split(" ").map((word) => word.length));
 
-/** Label and detail as large as all the options can have them; either goes over two lines only where it would be too small on one. */
-function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly number[], inside: number, k: number) {
-  const large = Math.max(1, k);
+/** Label and detail as large as all the options can have them, for text set `text` times as large; either goes over two lines only where it would be too small on one. */
+function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly number[], inside: number, k: number, text: number) {
+  const large = Math.max(1, k) * text;
   const detail = Math.min(SIZE.detail * large, ...options.map(({ detail }, i) => (detail ? (widths[i] - 4 * k) / (detail.length * LETTER.detail) : Infinity)));
   const twoLines = detail < SIZE.detailFloor;
   const detailed = options.some((option) => option.detail);
   const label = options.map(({ label, detail }, i) => {
-    if (label.length < DIGITS) return Math.max(SIZE.digitFloor, SIZE.digit * k);
+    if (label.length < DIGITS) return Math.max(SIZE.digitFloor, SIZE.digit * k) * text;
     const line = (widths[i] - 10 * k) / (label.length * LETTER.line);
     if (line >= (detailed ? SIZE.overDetail : SIZE.lineFloor) * large) return Math.min(SIZE.word * large, line);
     return Math.min(SIZE.word * large, (widths[i] - 6 * k) / (longestWord(label) * LETTER.word), detail ? Infinity : inside / (2 * LEADING));
   });
-  return { label: Math.min(twoLines ? SIZE.wrapped : Infinity, ...label), detail: twoLines ? SIZE.detailFloor : detail, detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
+  // The text setting is laid over these again as they are drawn.
+  return { label: Math.min(twoLines ? SIZE.wrapped * text : Infinity, ...label) / text, detail: twoLines ? SIZE.detailFloor / text : detail / text, detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
 }
 
 /** Where each option starts and ends along the track, in shares of it. */
@@ -64,11 +66,11 @@ function cutsOf(options: readonly TrackOption<unknown>[]): number[] {
   return [0, ...wants.map((want) => (at += (1 - BY_WORDS) / options.length + (BY_WORDS * want) / all))];
 }
 
-function Option({ x, w, at, children }: { x: number; w: number; at: SharedValue<number>; children: (ink: object) => React.ReactNode }) {
+function Option({ box, rowH, x, y, children }: { box: { x: number; y: number; w: number }; rowH: number; x: SharedValue<number>; y: SharedValue<number>; children: (ink: object) => React.ReactNode }) {
   const ink = useAnimatedStyle(() => ({
-    color: interpolateColor(Math.min(1, Math.abs(at.get() - x) / (w * 0.6)), [0, 1], [Enamel.ivory.ink, Enamel.track.ink]),
+    color: interpolateColor(Math.min(1, Math.max(Math.abs(x.get() - box.x) / (box.w * 0.6), Math.abs(y.get() - box.y) / (rowH * 0.6))), [0, 1], [Enamel.ivory.ink, Enamel.track.ink]),
   }));
-  return <View style={[styles.words, { maxWidth: w }]}>{children(ink)}</View>;
+  return <View style={[styles.words, { maxWidth: box.w }]}>{children(ink)}</View>;
 }
 
 /** The hollow itself, as large as what holds it. */
@@ -85,6 +87,7 @@ export function Track<T extends string | number>({
   k = 1,
   height: givenH,
   views = false,
+  columns,
   a11yLabel,
   testID,
   style,
@@ -99,6 +102,8 @@ export function Track<T extends string | number>({
   k?: number;
   /** The options are views of one screen, read out as tabs. */
   views?: boolean;
+  /** In rows of this many, for options too long to stand side by side; `height` is then a row's. */
+  columns?: number;
   a11yLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -106,13 +111,20 @@ export function Track<T extends string | number>({
   const reduceMotion = usePrefersReducedMotion();
   const [measured, setMeasured] = useState(UNMEASURED);
   const width = given ?? measured;
-  const height = givenH ?? (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k;
-  const cuts = cutsOf(options);
+  const text = Math.max(1, useFontScale());
+  const rowH = givenH ?? text * (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k;
+  const across = columns ?? options.length;
+  const height = rowH * Math.ceil(options.length / across);
+  const cuts = columns ? Array.from({ length: columns + 1 }, (_, i) => i / columns) : cutsOf(options);
   const pad = PAD * k;
   const chosen = Math.max(0, options.findIndex((option) => option.value === value));
-  const boxOf = (i: number) => ({ x: cuts[i] * width + pad, w: (cuts[i + 1] - cuts[i]) * width - 2 * pad });
+  const boxOf = (i: number) => {
+    const column = i % across;
+    return { x: cuts[column] * width + pad, y: Math.floor(i / across) * rowH, w: (cuts[column + 1] - cuts[column]) * width - 2 * pad };
+  };
   const to = boxOf(chosen);
   const x = useOwnedValue(to.x);
+  const y = useOwnedValue(to.y);
   const w = useOwnedValue(to.w);
   const { sunk, sink } = useSink(2 * k);
   const seated = useRef({ width, value });
@@ -121,11 +133,12 @@ export function Track<T extends string | number>({
     const slides = seated.current.width === width && seated.current.value !== value && !reduceMotion;
     seated.current = { width, value };
     x.set(slides ? withSpring(to.x, Motion.spring.key) : to.x);
+    y.set(slides ? withSpring(to.y, Motion.spring.key) : to.y);
     w.set(slides ? withSpring(to.w, Motion.spring.key) : to.w);
-  }, [reduceMotion, to.w, to.x, value, w, width, x]);
-  const key = useAnimatedStyle(() => ({ width: w.get(), transform: [{ translateX: x.get() }] }));
-  const keyH = height - 2 * pad - KEY_SIDE * k;
-  const size = sizesOf(options, options.map((_, i) => boxOf(i).w), keyH, k);
+  }, [reduceMotion, to.w, to.x, to.y, value, w, width, x, y]);
+  const key = useAnimatedStyle(() => ({ width: w.get(), transform: [{ translateX: x.get() }, { translateY: y.get() }] }));
+  const keyH = rowH - 2 * pad - KEY_SIDE * k;
+  const size = sizesOf(options, options.map((_, i) => boxOf(i).w), keyH, k, text);
 
   return (
     <View testID={testID} style={[{ width: given ?? "100%", height }, style]} onLayout={given === undefined ? (e) => setMeasured(e.nativeEvent.layout.width) : undefined} accessibilityRole={views ? "tablist" : "radiogroup"} accessibilityLabel={a11yLabel}>
@@ -150,16 +163,16 @@ export function Track<T extends string | number>({
             accessibilityLabel={option.a11yLabel ?? option.label}
             {...a11yState({ role: views ? "tab" : "radio", selected: i === chosen })}
             {...a11yRoving(i === chosen)}
-            style={[styles.option, { left: cuts[i] * width, width: (cuts[i + 1] - cuts[i]) * width, height }]}
+            style={[styles.option, { left: box.x - pad, top: box.y, width: box.w + 2 * pad, height: rowH }]}
           >
-            <Option x={box.x} w={box.w} at={x}>
+            <Option box={box} rowH={rowH} x={x} y={y}>
               {(ink) => (
                 <>
-                  <Animated.Text {...a11yHidden()} numberOfLines={2} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.label, { fontSize: size.label, lineHeight: size.label * LEADING }, ink]}>
+                  <Animated.Text {...a11yHidden()} numberOfLines={2} adjustsFontSizeToFit style={[styles.label, { fontSize: size.label, lineHeight: size.label * LEADING }, ink]}>
                     {option.label}
                   </Animated.Text>
                   {option.detail ? (
-                    <Animated.Text {...a11yHidden()} numberOfLines={size.detailLines} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.detail, { fontSize: size.detail, lineHeight: size.detail * LEADING, marginTop: size.gap * k }, ink]}>
+                    <Animated.Text {...a11yHidden()} numberOfLines={size.detailLines} adjustsFontSizeToFit style={[styles.detail, { fontSize: size.detail, lineHeight: size.detail * LEADING, marginTop: size.gap * k }, ink]}>
                       {option.detail}
                     </Animated.Text>
                   ) : null}
@@ -181,7 +194,7 @@ export function TrackLabel({ k = 1, style, children }: { k?: number; style?: Sty
   const size = Math.max(14, 14 * k);
   return (
     <View style={style}>
-      <Text numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.name, { fontSize: size, lineHeight: size * LEADING }]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: size, lineHeight: size * LEADING }]}>
         {children}
       </Text>
     </View>
@@ -191,7 +204,7 @@ export function TrackLabel({ k = 1, style, children }: { k?: number; style?: Sty
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   key: { position: "absolute", left: 0 },
-  option: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, position: "absolute", top: 0, alignItems: "center", justifyContent: "center" },
+  option: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, position: "absolute", alignItems: "center", justifyContent: "center" },
   words: { alignItems: "center", justifyContent: "center" },
   label: { fontFamily: Font.title, textAlign: "center" },
   detail: { fontFamily: Font.text, textAlign: "center" },

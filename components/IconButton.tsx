@@ -12,7 +12,7 @@ import { a11yHidden } from "@/lib/a11y";
 import type { TapHaptic } from "@/lib/device/feedback";
 
 /** The slab that shows, inside its 44 pt target. */
-const PLATE = 36;
+export const ICON_PLATE = 36;
 
 /**
  * `name` is a prop, and the icon subset resolver follows a prop back to its
@@ -46,7 +46,7 @@ export function IconButton({
   haptic?: TapHaptic;
 }) {
   return (
-    <SlabKey label={label} onPress={onPress} disabled={disabled} feedback={haptic} plate={PLATE} gold={gold} testID={testID} style={style}>
+    <SlabKey label={label} onPress={onPress} disabled={disabled} feedback={haptic} plate={ICON_PLATE} gold={gold} testID={testID} style={style}>
       <Ionicons name={name} size={IconSize[size]} color={color} {...a11yHidden()} />
     </SlabKey>
   );

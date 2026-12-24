@@ -8,7 +8,7 @@ import { beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { fetchPictures } from "@/lib/pictures";
+import { fetchPictures, usePicture } from "@/lib/pictures";
 import { Menu, motionMs, withAlpha } from "@/lib/theme";
 
 const ROOMS: Record<HomeMode, () => number> = {
@@ -44,6 +44,7 @@ export function Room({ mode, first, onShown }: { mode: HomeMode; first: boolean;
   const picture = useOwnedValue(seen.has(mode) ? 1 : 0);
   const covers = useAnimatedStyle(() => ({ opacity: ground.get() }));
   const pictured = useAnimatedStyle(() => ({ opacity: picture.get() }));
+  const { asked, onError, onLoad } = usePicture(ROOMS[mode]());
   const shown = useRef(onShown);
   useEffect(() => {
     if (first) return;
@@ -59,11 +60,14 @@ export function Room({ mode, first, onShown }: { mode: HomeMode; first: boolean;
     <Animated.View style={[StyleSheet.absoluteFill, covers]}>
       <LinearGradient colors={Menu.room[mode]} start={LEFT} end={CORNER} style={StyleSheet.absoluteFill} />
       <Animated.Image
+        key={asked}
         testID={`home-room-${mode}`}
         source={ROOMS[mode]()}
         resizeMode="cover"
         style={[styles.room, pictured]}
+        onError={onError}
         onLoad={() => {
+          onLoad?.();
           if (!seen.has(mode)) picture.set(fadeIn(reduceMotion));
           seen.add(mode);
         }}
