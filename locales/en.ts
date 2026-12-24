@@ -692,6 +692,7 @@ export const en = {
   "lobby.formatMatch": "Match",
   "lobby.formatShort": "Short match",
   "lobby.formatMatchSub": "First to {{target}} points",
+  "lobby.formatTarget": "To {{target}} points",
   "lobby.formatSingle": "Single round",
   "lobby.formatSingleSub": "One round only",
   "lobby.formatA11yLabel": "{{format}}: {{detail}}",

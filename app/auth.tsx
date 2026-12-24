@@ -55,7 +55,7 @@ export default function AuthScreen() {
   const [password, setPassword] = useState("");
   const [showPwd, setShowPwd] = useState(false);
   const errors = useFormErrors(["username", "email", "password"]);
-  // Seeded from the query param app/recover.tsx returns through, once — a
+  // Seeded from the query param components/screens/RecoverScreen.tsx returns through, once — a
   // later re-render (a field edit, a tab switch) must not resurrect it after
   // the handler below clears it.
   const [notice, setNotice] = useState<string | null>(() =>

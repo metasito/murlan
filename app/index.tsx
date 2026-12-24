@@ -15,10 +15,7 @@ import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { setOpeningRoom, useOpening } from "@/components/openingStage";
 import { beatAt } from "@/components/parts/camera";
-import { framePictures } from "@/components/parts/Frame";
-import { portraitPictures } from "@/components/parts/Portrait";
-import { warmInsides } from "@/components/parts/Room";
-import { FlyingRoom } from "@/components/rooms/FlyingRoom";
+import { useRooms } from "@/components/rooms/roomsSlot";
 import { useCamera } from "@/components/rooms/useCamera";
 import { SettingsSlot } from "@/components/menuSlots";
 import { Wordmark } from "@/components/Wordmark";
@@ -222,24 +219,25 @@ export default function HomeScreen() {
     else if (stage !== "covered") deal.set(1);
   }, [deal, reduceMotion, stage]);
   const [warm, setWarm] = useState(false);
+  const rooms = useRooms();
   const settled = stage === "done";
   useEffect(() => {
-    if (!settled) return;
+    if (!settled || !rooms) return;
     const later = setTimeout(() => {
       setWarm(true);
       // A phone's app holds its pictures.
       if (Platform.OS !== "web" || offline) return;
       warmRooms();
-      warmInsides(WAYS_TO_PLAY, { width, height });
-      for (const picture of [...framePictures(), ...portraitPictures()]) Image.prefetch(Asset.fromModule(picture).uri).catch(() => {});
+      rooms.warmInsides(WAYS_TO_PLAY, { width, height });
+      for (const picture of rooms.roomPictures()) Image.prefetch(Asset.fromModule(picture).uri).catch(() => {});
     }, WARM_AFTER_MS);
     return () => clearTimeout(later);
-  }, [height, offline, settled, width]);
+  }, [height, offline, rooms, settled, width]);
   const arriving = useAnimatedStyle(() => {
     const here = Math.min(1, Math.max(0, (deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER)));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
   });
-  const { flight, trip, enter, whenHome, pressed } = useCamera(homeFocused);
+  const { flight, trip, enter, whenHome, pressed } = useCamera(homeFocused, rooms !== null);
   const logoGone = useAnimatedStyle(() => {
     const e = beatAt("home", flight.clock.get(), flight.heading.get());
     return {
@@ -353,7 +351,7 @@ export default function HomeScreen() {
         turn={turn}
         deal={deal}
         flight={flight}
-        flies={trip?.mode === "offline" ? "offline" : null}
+        flies={trip?.mode === "offline" && (trip.way === "in" || rooms?.hasJester(trip.draft.players)) ? "offline" : null}
         field={layout.cards}
         onChoose={(mode) => whenHome(() => setChosen(mode))}
         onPlay={() => whenHome(act)}
@@ -386,8 +384,8 @@ export default function HomeScreen() {
           </Animated.View>
         </Animated.View>
       </View>
-      {behind ? (
-        <FlyingRoom
+      {behind && rooms ? (
+        <rooms.FlyingRoom
           key={behind}
           mode={behind}
           carried={trip?.way === "out" ? trip.draft : undefined}

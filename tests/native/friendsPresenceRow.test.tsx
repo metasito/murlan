@@ -4,7 +4,7 @@
 // ("Online" / "Last seen · X") right beside it — the same non-colour channel
 // tests/native/onlineStatusRow.test.tsx already pins for the online lobby's
 // header. Disproved by the reviewer: setting `rowSub` to `opacity: 0` in
-// app/(online)/friends.tsx left the full native suite green, 202/202 suites,
+// components/screens/FriendsScreen.tsx left the full native suite green, 202/202 suites,
 // because nothing read the row's resolved style.
 import { describe, expect, it, jest } from '@jest/globals';
 import React from 'react';

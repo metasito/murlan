@@ -31,7 +31,7 @@ const BLOCKING_OVERLAYS: [string, string][] = [
   ["components/ErrorFallback.tsx", "styles.modalOverlay"],
   ["components/SessionReplacedNotice.tsx", "<TerminalNotice"],
   ["app/(online)/index.tsx", "onBackdropPress="],
-  ["app/profile.tsx", "onBackdropPress="],
+  ["components/screens/ProfileScreen.tsx", "onBackdropPress="],
 ];
 
 /**
@@ -48,7 +48,7 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/table/tablePicture.tsx", 1, "the room and the cloth, under everything on the table: there is nothing beneath it to withdraw"],
   ["app/index.tsx", 3, "home itself over its room: the logo, the words, the button and the links in a box-none layer that takes no touch, the one inside it that arrives after the opening, and the links' own, which drops out of sight with them"],
   ["components/HomeBackdrop.tsx", 2, "the picture behind home and the layer that brings it nearer, inside one that takes no touch and is drawn under everything else"],
-  ["components/parts/Portrait.tsx", 2, "a portrait's frame and its figure, each absolute within that portrait's own box"],
+  ["components/parts/Portrait.tsx", 1, "a portrait's frame, absolute within that portrait's own box"],
   ["components/rooms/FlyingRoom.tsx", 1, "the room home draws while the camera flies into it: hidden and out of reach before and after, and for those 640 ms the screen itself, home's own parts having flown out of sight"],
   ["components/rooms/Seats.tsx", 5, "a seat's words, its figure's double and an empty place's hollow, each absolute within that seat's own box; and the box-none layer the label and the empty places stand in"],
   ["components/rooms/TableRoom.tsx", 4, "the room itself, a screen rather than a layer over one; the box-none layer its three tracks stand in; and the title's and the button's earlier words, each absolute within its own box"],

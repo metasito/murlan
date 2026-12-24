@@ -191,7 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await api("POST auth/change-password", { body: { currentPassword, newPassword } });
   }, []);
 
-  // Like rename: the card that calls this (app/profile.tsx) hides itself off
+  // Like rename: the card that calls this (components/screens/ProfileScreen.tsx) hides itself off
   // `user.email`, so the state has to update in the same place the request
   // lands, not wait for the next GET auth/me poll.
   const addEmail = useCallback(async (email: string) => {

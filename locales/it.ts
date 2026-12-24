@@ -685,6 +685,7 @@ export const it: Record<keyof typeof en, string> = {
   "lobby.formatMatch": "Partita",
   "lobby.formatShort": "Partita breve",
   "lobby.formatMatchSub": "Primo a {{target}} punti",
+  "lobby.formatTarget": "A {{target}} punti",
   "lobby.formatSingle": "Smazzata singola",
   "lobby.formatSingleSub": "Una sola smazzata",
   "lobby.formatA11yLabel": "{{format}}: {{detail}}",

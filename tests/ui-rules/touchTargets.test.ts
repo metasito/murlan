@@ -59,7 +59,7 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
   ["components/table/notices/hud.tsx", 1, "Riprova, the whole lost pill: its words plus the gold key", "turn pill, connection lost"],
   ["app/(online)/room.tsx", 2, "copy and share, an icon plus a label", "room, waiting for players"],
   ["app/index.tsx", 1, "the invitation's Join and New match, a label plus padding", "home"],
-  ["app/profile.tsx", 1, "a door row, the card's full width", "profile"],
+  ["components/screens/ProfileScreen.tsx", 1, "a door row, the card's full width", "profile"],
   ["components/RulesScreen.tsx", 1, "an FAQ question, a labelled row", "rules, questions"],
 ];
 

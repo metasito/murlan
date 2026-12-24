@@ -69,7 +69,7 @@ Verify against source before changing any.
   one's name.
 - **Paint new or moved notices with `TableNotice`**; `components/table/notices/` lays out only
   (`tests/ui-rules/noticePaintLint.test.ts`).
-- **Menu screens use `MenuLayout` / `MenuCard` / `MenuButton`**, with `app/profile.tsx` as the
+- **Menu screens use `MenuLayout` / `MenuCard` / `MenuButton`**, with `components/screens/ProfileScreen.tsx` as the
   reference. The game tables and `app/index.tsx` are exempt.
 - **Strings are keyed in `en`, `it` and `sq`, per rule 19.** English (`locales/en.ts`) is the
   source of truth; `it.ts` and `sq.ts` are `Record<keyof typeof en, string>`, so a missing key is a

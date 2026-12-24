@@ -75,6 +75,7 @@ function Eyes({ w, hat, look, who, blink, glance }: { w: number; hat: Hat; look:
  */
 export function Portrait({
   name,
+  look,
   w,
   difficulty,
   attention = 0,
@@ -83,6 +84,8 @@ export function Portrait({
   double,
 }: {
   name: string;
+  /** Who they are at a table with others, where `figuresAt` spreads the hats. */
+  look?: Figure;
   /** The frame's width; its height is `FRAME_TALL` times that. */
   w: number;
   /** A bot's, which is how it looks at you. */
@@ -91,31 +94,36 @@ export function Portrait({
   /** While the portrait is on its way to its place: how its figure and its frame differ from how they rest. */
   figureStyle?: object;
   frameStyle?: object;
-  /** What stood in the figure's place on another screen, in the same card's measures, fading as `style` says. */
-  double?: { picture: ReactNode; style: object };
+  /** What stood in the figure's place on another screen, in the same card's measures: laid over the figure, it goes without either ever being seen through. */
+  double?: { picture: ReactNode };
 }) {
   const reduceMotion = usePrefersReducedMotion();
-  const [shown, setShown] = useState({ name, difficulty });
+  const figure = look ?? figureOf(name);
+  const [shown, setShown] = useState({ name, difficulty, figure });
   const turn = useOwnedValue(0);
   const blink = useOwnedValue(0);
   const glance = useOwnedValue(0);
-  const changed = shown.name !== name || shown.difficulty !== difficulty;
-  if (changed && reduceMotion) setShown({ name, difficulty });
+  const changed = shown.name !== name || shown.difficulty !== difficulty || shown.figure.hat !== figure.hat || shown.figure.medal !== figure.medal;
+  if (changed && reduceMotion) setShown({ name, difficulty, figure });
+  const next = useRef(() => {});
+  useEffect(() => {
+    next.current = () => setShown({ name, difficulty, figure });
+  });
 
   useEffect(() => {
     if (!changed || reduceMotion) return;
-    const next = () => setShown({ name, difficulty });
+    const over = () => next.current();
     turn.set(
       withTiming(90, { duration: Motion.duration.tap }, (finished) => {
         "worklet";
         if (!finished) return;
-        scheduleOnRN(next);
+        scheduleOnRN(over);
         turn.set(-90);
         turn.set(withSpring(0, Motion.spring.dealt));
         blink.set(withDelay(Motion.duration.shift, withSequence(withTiming(1, { duration: Motion.duration.flash }), withTiming(0, { duration: Motion.duration.flash })), ReduceMotion.Never));
       })
     );
-  }, [blink, changed, difficulty, name, reduceMotion, turn]);
+  }, [blink, changed, reduceMotion, turn]);
 
   const looked = useRef(attention);
   useEffect(() => {
@@ -126,7 +134,7 @@ export function Portrait({
   }, [attention, glance, reduceMotion]);
 
   const turned = useAnimatedStyle(() => ({ transform: [{ perspective: w * PERSPECTIVE }, { rotateY: `${turn.get()}deg` }] }));
-  const { hat, who, medal } = figureOf(shown.name);
+  const { hat, who, medal } = shown.figure;
   const foot = w * (FRAME_TALL - FRAME_WINDOW.inset);
   const reach = w * REACH;
   return (
@@ -137,10 +145,8 @@ export function Portrait({
       {/* The window cuts the figure at its foot and nowhere else: a hat may stand out of the frame. */}
       <View style={[styles.window, { left: -reach, right: -reach, top: -reach, height: foot + reach }]}>
         <Animated.View style={[{ position: "absolute", left: reach, top: reach, width: w, height: w * FRAME_TALL }, { transform: [{ translateY: FIGURE_AT.y * w }, { scale: FIGURE_AT.scale }] }, figureStyle]}>
-          <Animated.View style={[StyleSheet.absoluteFill, double?.style]}>
-            <Image source={PICTURES[who][hat]()} resizeMode="stretch" fadeDuration={0} style={{ position: "absolute", left: PLATE.x * w, top: PLATE.y * w, width: PLATE.w * w, height: PLATE.h * w }} />
-            <Eyes w={w} hat={hat} who={who} look={who === "person" ? "person" : (shown.difficulty ?? "medium")} blink={blink} glance={glance} />
-          </Animated.View>
+          <Image source={PICTURES[who][hat]()} resizeMode="stretch" fadeDuration={0} style={{ position: "absolute", left: PLATE.x * w, top: PLATE.y * w, width: PLATE.w * w, height: PLATE.h * w }} />
+          <Eyes w={w} hat={hat} who={who} look={who === "person" ? "person" : (shown.difficulty ?? "medium")} blink={blink} glance={glance} />
           {double?.picture}
         </Animated.View>
       </View>

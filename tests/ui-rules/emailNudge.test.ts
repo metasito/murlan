@@ -1,5 +1,5 @@
 // tests/ui-rules/emailNudge.test.ts — the profile-screen add-email card's visibility
-// rule (#863). No React involved: app/profile.tsx renders the card straight
+// rule (#863). No React involved: components/screens/ProfileScreen.tsx renders the card straight
 // off this predicate, so a bug here is a bug there.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";

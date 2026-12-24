@@ -19,7 +19,7 @@ import { renderApp } from './harness/renderApp';
 
 describe('the signed-out home screen with nothing saved', () => {
   it('names one hero, the online one, and says it leads to signing in', async () => {
-    setMotion('on');
+    await setMotion('on');
     const view = await renderApp(<HomeScreen />);
 
     const heroes = await screen.findAllByTestId('home-hero', { includeHiddenElements: true });

@@ -33,6 +33,7 @@ const SHADE = { y: 6, blur: 14 };
  */
 export function Figure({
   name,
+  look,
   size,
   unit,
   testID,
@@ -40,6 +41,8 @@ export function Figure({
   children,
 }: {
   name: string;
+  /** Who they are at a table with others, where `figuresAt` spreads the hats. */
+  look?: FigureOf;
   /** The medal's diameter. */
   size: number;
   /** Points to one of the design's, for the rim and the shadow, where the medal alone does not say. */
@@ -49,7 +52,7 @@ export function Figure({
   /** Rings on the medal, which the figure stands in front of. */
   children?: ReactNode;
 }) {
-  const { hat, who, medal } = figureOf(name);
+  const { hat, who, medal } = look ?? figureOf(name);
   const u = unit ?? size / MEDAL.size;
   return (
     <View style={[{ width: size, height: size }, style]} {...a11yHidden()}>
