@@ -1,7 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
+import { StyleSheet, Text } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayerMenu } from "@/components/PlayerMenu";
-import { SeatStage, type StageSeat } from "@/components/SeatStage";
-import { teamForSeat } from "@/lib/game/gameEngine";
+import { figuresAt, TEAM_SLOTS } from "@/components/parts/figureModel";
+import { Slab } from "@/components/parts/Slab";
+import { KEY_W, KEY_WORDS, Places, type PlaceView } from "@/components/rooms/Places";
+import { waitingLayout } from "@/components/rooms/placesLayout";
+import { a11yHidden } from "@/lib/a11y";
+import { useOrientedWindow } from "@/lib/device/orientation";
+import { BOT_PERSONALITIES, botSeatNames, difficultyLabelKey, getBotPersonality, type BotPersonalityId } from "@/lib/game/botPersonalities";
+import { teamForSeat, type GameMode } from "@/lib/game/gameEngine";
+import { Enamel, Font, IconSize, Menu, TABLE_FONT_SCALE_MAX } from "@/lib/theme";
 import { isBotSeatKey } from "@/lib/game/botSeat";
 import { useTranslation } from "@/lib/i18n";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -27,7 +37,20 @@ export interface RoomSeatListProps {
   hostUserId: string | null;
   myUserId?: string;
   seatHolds?: SeatHoldView[];
+  /** Bots will take what is empty at the start: each one's key makes them all play better or worse. */
+  bots?: { personality: BotPersonalityId; onChange: (id: BotPersonalityId) => void } | null;
+  /** The key under an empty place. */
+  onInvite?: () => void;
+  /** Strangers are being looked for. */
+  seeking?: boolean;
+  /** Friends close a chain between them. */
+  linked?: boolean;
 }
+
+/** The key about a player who has a word beside it. */
+const MORE_ASPECT = 1.5;
+
+const nextPersonality = (id: BotPersonalityId): BotPersonalityId => BOT_PERSONALITIES[(BOT_PERSONALITIES.findIndex((p) => p.id === id) + 1) % BOT_PERSONALITIES.length].id;
 
 /**
  * The room's seats: who is in them, which team they are on, and which of the
@@ -44,6 +67,10 @@ export function RoomSeatList({
   hostUserId,
   myUserId,
   seatHolds,
+  bots = null,
+  onInvite,
+  seeking = false,
+  linked = false,
 }: RoomSeatListProps) {
   const { t } = useTranslation();
   // How far into this list's own lifetime the lapsed ones reach. The server
@@ -91,31 +118,93 @@ export function RoomSeatList({
     if (filled > 0 && seated.size >= maxSeats) uiFeedback("roomFull");
   }, [players, maxSeats]);
 
+  const layout = waitingLayout(useOrientedWindow(), useSafeAreaInsets());
+  const { k, places: at } = layout;
+  const mode = gameMode as GameMode;
+  const teams = mode === "teams" && maxSeats === TEAM_SLOTS.length;
+  const seated = Array.from({ length: maxSeats }, (_, seatIndex) => players.find((p) => p.seatIndex === seatIndex));
+  const filling = bots ? botSeatNames(seated.filter((player) => !player).map(() => bots.personality)) : [];
+  const names = seated.map((player) => player?.username ?? filling.shift());
+  const known = names.flatMap((name, seat) => (name ? [{ name, seat }] : []));
+  const looks = figuresAt(known.map(({ name }) => name), Math.max(0, known.findIndex(({ seat }) => seated[seat]?.userId === myUserId)), teams);
+  const lookAt = (seat: number) => looks[known.findIndex((one) => one.seat === seat)];
+  const size = Math.max(KEY_WORDS.floor, KEY_WORDS.size * k);
+
   return (
-    <SeatStage
-      seats={Array.from({ length: maxSeats }, (_, seatIndex): StageSeat => {
-        const player = players.find((p) => p.seatIndex === seatIndex);
+    <Places
+      layout={layout}
+      slots={teams ? TEAM_SLOTS : undefined}
+      pairs={teams}
+      seeking={seeking}
+      linked={linked}
+      places={seated.map((player, seatIndex): PlaceView => {
         const heldFor = player
           ? undefined
           : (seatHolds ?? []).find((hold) => hold.seatIndex === seatIndex && hold.expiresInMs > lapsedMs)?.username;
+        const name = names[seatIndex];
         const seat = {
-          key: `${seatIndex}:${player?.userId ?? ""}`,
+          id: `${seatIndex}:${player?.userId ?? (bots ? "bot" : "")}`,
           testID: `room-seat-${seatIndex}`,
           // The engine's own rule rather than a copy of it: a teams room of
           // anything but four seats has no 2-v-2 to split into.
-          team: teamForSeat(seatIndex, maxSeats, gameMode as "teams" | "free_for_all"),
+          team: teamForSeat(seatIndex, maxSeats, mode) ?? undefined,
         };
-        if (!player) return { ...seat, words: heldFor ? t("room.seatHeldFor", { username: heldFor }) : t("room.waitingSeat"), lit: !!heldFor };
+        if (!player && bots && name) {
+          const { difficulty } = getBotPersonality(bots.personality);
+          const level = t(difficultyLabelKey(difficulty));
+          return {
+            ...seat,
+            player: { name, look: lookAt(seatIndex), difficulty },
+            words: name,
+            press: { label: t("lobby.difficultyA11yLabel", { name, difficulty: level }), words: level, feedback: "selection", onPress: () => bots.onChange(nextPersonality(bots.personality)) },
+          };
+        }
+        if (!player) {
+          return {
+            ...seat,
+            held: !!heldFor,
+            words: heldFor ? t("room.seatHeldFor", { username: heldFor }) : undefined,
+            a11yLabel: heldFor ? undefined : t("room.waitingSeat"),
+            press: onInvite && !heldFor ? { label: t("room.invite"), words: t("room.invite"), onPress: onInvite } : undefined,
+          };
+        }
         const hosts = hostUserId === player.userId;
         const mine = player.userId === myUserId;
+        const words = player.username + (mine && !hosts ? t("room.youSuffix") : "");
+        const note = hosts ? t("room.hostBadge") + (mine ? t("room.youSuffix") : "") : undefined;
         return {
           ...seat,
-          player: player.username,
-          words: player.username + (mine && !hosts ? t("room.youSuffix") : ""),
-          note: hosts ? t("room.hostBadge") + (mine ? t("room.youSuffix") : "") : undefined,
-          foot: !mine && !isBotSeatKey(player.userId) && <PlayerMenu player={{ id: player.userId, username: player.username }} />,
+          player: { name: player.username, look: lookAt(seatIndex) },
+          words,
+          a11yLabel: note ? `${words}. ${note}` : words,
+          foot: (
+            <>
+              {note && (
+                <Text style={[styles.note, { fontSize: size }]} numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} {...a11yHidden()}>
+                  {note}
+                </Text>
+              )}
+              {!mine && !isBotSeatKey(player.userId) && (
+                <PlayerMenu
+                  player={{ id: player.userId, username: player.username }}
+                  menuStyle={styles.menu}
+                  opener={
+                    <Slab k={k} style={[styles.more, { width: note ? at.keyH * MORE_ASPECT : at.w * KEY_W, height: at.keyH }]}>
+                      <Ionicons name="ellipsis-horizontal-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />
+                    </Slab>
+                  }
+                />
+              )}
+            </>
+          ),
         };
       })}
     />
   );
 }
+
+const styles = StyleSheet.create({
+  menu: { justifyContent: "center" },
+  more: { alignItems: "center", justifyContent: "center" },
+  note: { fontFamily: Font.small, color: Menu.line },
+});

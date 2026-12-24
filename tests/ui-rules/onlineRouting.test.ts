@@ -151,7 +151,7 @@ test("segments name the online place the player is on", () => {
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROUTER = "context/useOnlineRouting.ts";
 const TABLE = "context/onlineRouting.ts";
-const SCREENS = [...["index", "quickmatch", "room", "game"].map((s) => `app/(online)/${s}.tsx`), "components/screens/FriendsScreen.tsx"];
+const SCREENS = ["app/(online)/game.tsx", ...["FriendsLobby", "Quickmatch", "WaitingRoom", "Friends"].map((s) => `components/screens/${s}Screen.tsx`)];
 const TO_TABLE = /["'`](?:\/\(online\)\/(?:room|game)|\/room)["'`]/g;
 const ROUTES = /\brouter\./;
 

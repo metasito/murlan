@@ -139,14 +139,7 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
     keys: ["onlineGame.awayPoints", "onlineGame.awayCards", "onlineGame.awayRounds", "onlineGame.awayTitle"],
     opaque: [],
   },
-  "components/TutorialScreen.tsx": {
-    why: "the tutorial's own card words",
-    keys: [
-      "gameTable.playLabelGioca", "tutorial.progressText", "tutorial.skip", "tutorial.onTable", "tutorial.yourHand", "tutorial.pass",
-      "tutorial.playCombination", "tutorial.continue", "tutorial.yourHandAfterReceiving", "tutorial.justReceived", "tutorial.giveback", "tutorial.rereadRules", "tutorial.backToHome", "tutorial.backA11yLabel", "tutorial.skipA11yLabel", "gameTable.a11yYourTurn",
-    ],
-    opaque: [],
-  },
+  "components/tutorial/TutorialStage.tsx": { why: "the tutorial's own card words", keys: ["gameTable.a11yYourTurn", "tutorial.justReceived"], opaque: [] },
   "lib/i18n.ts": { why: "the translator itself", keys: ["common.unknownError"], opaque: ["tn: t(pluralKey(base, count), { count, ...params })"] },
 };
 

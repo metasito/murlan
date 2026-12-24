@@ -5,29 +5,27 @@ import {
 import Animated, {
   cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming,
 } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors } from '@/lib/theme';
+import { useOwnedValue } from '@/lib/motion';
+import { a11yHidden } from '@/lib/a11y';
+import { Colors, Enamel, Motion, Radius, Spacing, withAlpha } from '@/lib/theme';
+import { comesFromARoom } from '@/components/HomeBackdrop';
 import { keyboardBehavior } from '@/lib/device/keyboard';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { useBannerBottom } from '@/context/NotificationContext';
 import { BackdropFade } from '@/components/BackdropFade';
+import { CONTENT_H_PAD, MENU_MAX_W, useAside, WIDE_FOOT, WIDE_MARGIN, WIDE_TOP } from '@/components/pageFrame';
+import { OnSlab, Panel } from '@/components/Panel';
 import type { HomeMode } from '@/components/homeMenuModel';
 import { RoomBackdrop } from '@/components/RoomBackdrop';
 import { NEUTRAL_ROOM, RoomModeProvider } from '@/components/roomMode';
-import { useIsLandscape } from '@/lib/device/orientation';
 import { SLIDE_DURATION, TOP_GAP } from '@/components/NotificationBanner';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
-const CONTENT_H_PAD = 20;
-/** The side margin home and the table keep, on a window lying down. */
-export const WIDE_MARGIN = 46;
-// Tall enough to read as the page continuing rather than as a shadow, short
-// enough not to wash out the last line of content.
-const MORE_BELOW_H = 56;
-// The app is served as a web bundle, so a 1920-wide browser is a real viewport
-// and an uncapped menu row puts its two ends a metre apart. This is what the
-// widest phone lying down has between its margins.
-export const MENU_MAX_W = 840;
+const MORE_BELOW_H = 24;
+/** Gone before the slab's edge, so nothing is cut by it. */
+const MORE_BELOW_STOPS = [0, 0.85] as const;
 
 /**
  * A style whose `paddingTop` is `base + target`, reached over `duration` rather
@@ -59,10 +57,25 @@ export function useEasedPadTop(base: number, target: number, fullDuration: numbe
   return useAnimatedStyle(() => ({ paddingTop: base + reserved.value }));
 }
 
-interface MenuLayoutProps {
+/** The few steps into the room a screen is opened with: the room comes nearer, and what stands in it comes up to meet the player. */
+function useWalkIn() {
+  const reduceMotion = usePrefersReducedMotion();
+  const walk = useOwnedValue(reduceMotion || !comesFromARoom() ? 1 : 0);
+  React.useEffect(() => walk.set(withTiming(1, { duration: Motion.duration.shake, easing: Easing.out(Easing.cubic) })), [walk]);
+  const arriving = useAnimatedStyle(() => ({ opacity: Math.min(1, walk.get() * 2), transform: [{ scale: FROM + (1 - FROM) * walk.get() }] }));
+  return { walk, arriving };
+}
+
+const FROM = 0.94;
+
+interface MenuFrameProps {
   children: React.ReactNode;
-  /** Whose room this screen stands in. */
-  room?: HomeMode;
+  /** The screen's title row, which stays while the rest scrolls. A screen that has one keeps the rest on one slab. */
+  header?: React.ReactNode;
+  /** The one large thing a screen is known by: beside the slab lying down, over it upright. It never scrolls. */
+  aside?: React.ReactNode;
+  /** What stands at the head of the slab while the rest of it scrolls. */
+  head?: React.ReactNode;
   scrollable?: boolean;
   centered?: boolean;
   /**
@@ -73,38 +86,34 @@ interface MenuLayoutProps {
    * gesture someone copies upward.
    */
   style?: Omit<ViewStyle, 'padding' | 'paddingVertical' | 'paddingTop'>;
-  contentPad?: number;
-  /** `null` opts a screen out — for the landscape bodies that size their own columns. */
-  maxWidth?: number | null;
   /**
    * `false` for a screen whose only text field lives in a `<Modal>`: the modal
    * brings its own avoidance, and this one would move the screen behind it.
    */
   avoidsKeyboard?: boolean;
   scrollRef?: React.Ref<ScrollViewInstance>;
+  /** On the scroller, for a screen whose tests know it by its own name. */
+  scrollTestID?: string;
 }
 
-export function MenuLayout({
-  children,
-  room = NEUTRAL_ROOM,
-  scrollable = true,
-  centered = true,
-  style,
-  contentPad = CONTENT_H_PAD,
-  maxWidth = MENU_MAX_W,
-  avoidsKeyboard = true,
-  scrollRef,
-}: MenuLayoutProps) {
+interface MenuLayoutProps extends MenuFrameProps {
+  /** Whose room this screen stands in. */
+  room?: HomeMode;
+}
+
+/** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
+export function MenuFrame({ children, header, aside, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, scrollRef, scrollTestID }: MenuFrameProps) {
   const insets = useSafeAreaInsets();
   const bannerBottom = useBannerBottom();
-
   const { hasMore, scroller } = useMoreBelow(MORE_BELOW_H);
+  const { lying, w: asideW } = useAside();
+  const beside = lying && !!aside;
 
-  const paddingTop    = Math.max(insets.top, contentPad);
-  const paddingBottom = Math.max(insets.bottom, contentPad);
-  const margin = useIsLandscape() ? WIDE_MARGIN : contentPad;
-  const paddingLeft   = Math.max(insets.left + contentPad, margin);
-  const paddingRight  = Math.max(insets.right + contentPad, margin);
+  const paddingTop    = Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD);
+  const paddingBottom = Math.max(insets.bottom, header && lying ? WIDE_FOOT : CONTENT_H_PAD);
+  const margin = lying ? WIDE_MARGIN : CONTENT_H_PAD;
+  const paddingLeft   = Math.max(insets.left + CONTENT_H_PAD, margin);
+  const paddingRight  = Math.max(insets.right + CONTENT_H_PAD, margin);
 
   // A banner floats over the navigator at a z-index above it, so nothing here
   // is told it is there and the screen would otherwise lay itself out under it.
@@ -116,60 +125,79 @@ export function MenuLayout({
     SLIDE_DURATION
   );
 
-  // `style` is merged after `centered` so callers can override layout — e.g.
-  // justifyContent — without it being clobbered by the centered preset. Its type
-  // has no top pad in it, which is the only reason `padTopStyle` can sit last.
-  const contentStyle = [
-    styles.bounded,
-    { maxWidth: maxWidth ?? undefined },
-    { paddingBottom, paddingLeft, paddingRight },
-    centered && styles.centered,
-    style,
-    padTopStyle,
-  ];
+  const inner = [centered && styles.centered, header && scrollable ? styles.onSlab : styles.bounded, style];
+  const scrolling = scrollable ? (
+    <ScrollView
+      ref={scrollRef}
+      testID={scrollTestID}
+      style={header ? styles.within : styles.fill}
+      contentContainerStyle={header ? undefined : styles.scroll}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      showsVerticalScrollIndicator={false}
+      {...scroller}
+    >
+      <View testID="menu-content" style={inner}>{children}</View>
+    </ScrollView>
+  ) : (
+    <View testID="menu-content" style={inner}>{children}</View>
+  );
+  // A list taller than its slab otherwise ends flush at the edge and reads as
+  // finished (#587). The platforms' own indicators do not answer it: they
+  // appear once you already scroll, which is the thing being decided against.
+  const goesOn = hasMore && (
+    header ? (
+      <LinearGradient testID="menu-more-below" pointerEvents="none" colors={[withAlpha(Enamel.ground, 0), Enamel.ground]} locations={MORE_BELOW_STOPS} style={[styles.moreBelow, styles.moreWithin]} {...a11yHidden()} />
+    ) : (
+      <BackdropFade testID="menu-more-below" style={styles.moreBelow} />
+    )
+  );
 
   return (
-    <RoomModeProvider mode={room}>
-    <View style={styles.root} role="main">
-      <RoomBackdrop />
-      {/* Only the scrollable branch below carries
-          `automaticallyAdjustKeyboardInsets`, so only it can be left to move
-          the focused field on its own. */}
-      <KeyboardAvoidingView
-        style={styles.fill}
-        behavior={
-          avoidsKeyboard ? keyboardBehavior({ contentAdjustsInsets: scrollable }) : undefined
-        }
-      >
-        {scrollable ? (
-          <View style={styles.fill}>
-            <ScrollView
-              ref={scrollRef}
-              style={styles.fill}
-              contentContainerStyle={styles.scroll}
-              keyboardShouldPersistTaps="handled"
-              automaticallyAdjustKeyboardInsets
-              showsVerticalScrollIndicator={false}
-              {...scroller}
-            >
-              <Animated.View testID="menu-content" style={contentStyle}>{children}</Animated.View>
-            </ScrollView>
-            {/* A screen taller than its window otherwise ends flush at the
-                bottom edge and reads as finished — /rules is 240% of a phone
-                (#587). The platforms' own indicators do not answer it: they
-                appear once you already scroll, which is the thing being
-                decided against. */}
-            {hasMore && (
-              <BackdropFade testID="menu-more-below" style={styles.moreBelow} />
-            )}
+    // Only the scrollable branch carries `automaticallyAdjustKeyboardInsets`, so only it can be left to
+    // move the focused field on its own.
+    <KeyboardAvoidingView
+      style={styles.fill}
+      pointerEvents="box-none"
+      behavior={avoidsKeyboard ? keyboardBehavior({ contentAdjustsInsets: scrollable }) : undefined}
+    >
+      {/* `padTopStyle` last: no caller's style reaches it, by its type. */}
+      <Animated.View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingBottom, paddingLeft, paddingRight }, padTopStyle]}>
+        {header}
+        {header && scrollable ? (
+          <View pointerEvents="box-none" style={[styles.parts, beside && styles.beside]}>
+            {aside ? <View pointerEvents="box-none" style={beside ? [styles.asideBeside, { width: asideW }] : undefined}>{aside}</View> : null}
+            <View pointerEvents="box-none" style={styles.slabRoom}>
+              <Panel style={styles.slab}>
+                <OnSlab.Provider value>
+                  {head ? <View style={styles.head}>{head}</View> : null}
+                  {scrolling}
+                </OnSlab.Provider>
+                {goesOn}
+              </Panel>
+            </View>
           </View>
         ) : (
-          <View style={styles.fill}>
-            <Animated.View testID="menu-content" style={contentStyle}>{children}</Animated.View>
-          </View>
+          <>
+            {scrolling}
+            {goesOn}
+          </>
         )}
-      </KeyboardAvoidingView>
-    </View>
+      </Animated.View>
+    </KeyboardAvoidingView>
+  );
+}
+
+export function MenuLayout({ room = NEUTRAL_ROOM, ...frame }: MenuLayoutProps) {
+  const { walk, arriving } = useWalkIn();
+  return (
+    <RoomModeProvider mode={room}>
+      <View style={styles.root} role="main">
+        <RoomBackdrop walk={walk} />
+        <Animated.View style={[styles.fill, arriving]}>
+          <MenuFrame {...frame} />
+        </Animated.View>
+      </View>
     </RoomModeProvider>
   );
 }
@@ -184,19 +212,29 @@ export function MenuLayout({
  */
 const takesSlack: ViewStyle = { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' };
 
-export { CONTENT_H_PAD, takesSlack };
+export { takesSlack };
 
 const styles = StyleSheet.create({
+  asideBeside: { justifyContent: "center" },
   root:     { flex: 1, backgroundColor: Colors.bg },
   fill:     { flex: 1 },
   scroll:   { flexGrow: 1 },
+  page:     { flex: 1, width: '100%', maxWidth: MENU_MAX_W, alignSelf: 'center' },
   // flexShrink defaults to 0 in React Native's flex model (unlike the web's
   // default of 1), so without it this container held its children's full
-  // intrinsic height even when that exceeded the viewport — on a
-  // `scrollable={false}` screen (room.tsx, lobby.tsx, quickmatch.tsx…) that
-  // pushed the fixed footer below the fold instead of letting the screen's
-  // own inner ScrollView take the overflow.
+  // intrinsic height even when that exceeded the viewport, and pushed a fixed
+  // footer below the fold instead of letting the screen's own inner
+  // ScrollView take the overflow.
   bounded:  { width: '100%', alignSelf: 'center', flexGrow: 1, flexShrink: 1 },
   centered: { justifyContent: 'center', alignItems: 'center' },
+  parts:    { flex: 1, minHeight: 0, gap: Spacing.md },
+  beside:   { flexDirection: 'row', gap: Spacing.lg },
+  /** The slab is as tall as what is on it, up to the room there is. */
+  slabRoom: { flex: 1, minHeight: 0 },
+  slab:     { flexShrink: 1, minHeight: 0, overflow: 'hidden' },
+  head:     { padding: Spacing.sm, paddingBottom: Spacing.xs },
+  within:   { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  onSlab:   { padding: Spacing.md },
   moreBelow: { position: 'absolute', left: 0, right: 0, bottom: 0, height: MORE_BELOW_H },
+  moreWithin: { borderBottomLeftRadius: Radius.lg, borderBottomRightRadius: Radius.lg },
 });

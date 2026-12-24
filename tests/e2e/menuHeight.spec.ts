@@ -12,6 +12,7 @@ import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { tapPoint } from "./helpers/press";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
+import { it } from "../../locales/it.ts";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -130,29 +131,19 @@ async function scrolls(page: Page): Promise<boolean> {
   );
 }
 
-// The other half of the same rule, and the one a share-of-the-window check
-// cannot see: making a region take the slack must not cost the screen its
-// scroll. `flexShrink: 0` on a ScrollView is exactly that mistake — the
-// scroller grows to its content instead of scrolling it, and on a short window
-// the last control is below the fold with no way to reach it.
-test("the online lobby still scrolls when its content does not fit", async ({
-  page,
-  baseURL,
-}) => {
+// The hub has nothing to scroll, so on a window shorter than any handset in `phones.ts` its two
+// ways on must still both be whole on the screen.
+test("the online lobby keeps both its ways on in the shortest window", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
-  // Shorter than any handset in `phones.ts`, which is the point: the assertion
-  // is that overflow scrolls, not that this window is one anybody has.
   await page.setViewportSize({ width: 320, height: 480 });
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("h"));
   await goToOnlineLobby(page);
   await settled(page, SETTLE_CEILING_MS);
-
-  expect(await scrolls(page), "nothing on the lobby scrolls at 320x480").toBe(true);
-
-  const join = page.getByRole("button", { name: "Inserisci codice stanza" });
-  await join.scrollIntoViewIfNeeded();
-  await expect(join).toBeVisible();
+  await page.getByLabel(it["onlineLobby.roomCodeA11yLabel"]).fill("ABC123");
+  for (const name of [it["onlineLobby.createRoom"], it["onlineLobby.enter"]]) {
+    await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  }
 });
 
 for (const screen of SCREENS) {

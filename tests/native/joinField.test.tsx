@@ -26,16 +26,15 @@ it('the join field keeps a whole code out of a loose paste, and Join waits for o
       </>
     ),
   });
-  await fireEvent.press(screen.getByRole('button', { name: en['onlineLobby.enterRoomCode'] }));
   const field = () => screen.getByLabelText(en['onlineLobby.roomCodeA11yLabel']);
-  const join = () => screen.getByRole('button', { name: en['onlineLobby.enter'] });
+  const join = () => screen.queryByRole('button', { name: en['onlineLobby.enter'] });
 
   await fireEvent.changeText(field(), 'abc12');
-  expect(join()).toBeDisabled();
+  expect(join()).toBeNull();
   await fireEvent.changeText(field(), '  abc1234');
   expect(field().props.value).toBe('ABC123');
   expect(join()).toBeEnabled();
-  await fireEvent.press(join());
+  await fireEvent.press(join()!);
   expect(view.socket().sentAs('room:join')).toEqual([expect.objectContaining({ code: 'ABC123' })]);
   await view.unmount();
 });

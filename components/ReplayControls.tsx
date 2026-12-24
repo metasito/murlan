@@ -21,7 +21,7 @@ import {
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { cardRankText } from "@/lib/cardNames";
 import type { ReplayDto, ReplayMoment } from "@/lib/game/replay";
-import { Colors, Font, FontSize, IconSize, Layer, Radius, pressDim, Shadow, Spacing, TableLook, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Layer, Radius, pressDim, Shadow, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden, a11yValue } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -32,7 +32,7 @@ import { viewerOwnsSeat } from "@/components/seatLayout";
 import { COUNTER_W, transportPlan } from "@/components/replayDock";
 
 
-const SCRUB_TRACK_H = 4;
+const SCRUB_TRACK_H = 6;
 const SCRUB_THUMB = 16;
 const SCRUB_THUMB_RING = 2;
 const MARKER_W = 2;
@@ -191,8 +191,7 @@ function TransportKey({
       onPress={onPress}
       haptic="selection"
       size="m"
-      color={primary ? Colors.actionInk : Colors.controlInk}
-      style={[styles.button, primary && styles.buttonPrimary]}
+      gold={primary}
     />
   );
 }
@@ -364,8 +363,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.key,
-    backgroundColor: TableLook.ink,
-    boxShadow: `inset 0 0 0 1px ${TableLook.inkEdge}`,
+    ...Surface.ground,
   },
   button: {
     minWidth: TOUCH_TARGET_MIN,
@@ -375,7 +373,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.key,
   },
   transportCompact: { gap: Spacing.xs, paddingHorizontal: Spacing.sm },
-  buttonPrimary: { backgroundColor: Colors.action },
   buttonText: {
     fontFamily: Font.title,
     fontSize: FontSize.sm,
@@ -400,7 +397,7 @@ const styles = StyleSheet.create({
     height: SCRUB_TRACK_H,
     marginHorizontal: SCRUB_THUMB / 2,
     borderRadius: Radius.full,
-    backgroundColor: Colors.track,
+    ...Surface.sunk,
   },
   scrubFill: {
     height: SCRUB_TRACK_H,
@@ -437,11 +434,8 @@ const styles = StyleSheet.create({
     bottom: Spacing.md,
     width: MOVE_PANEL_W,
     borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.edge,
-    backgroundColor: Colors.overlayStrong,
+    ...Surface.ground,
     padding: Spacing.sm,
-    ...Shadow.overlay,
   },
   movePanelHead: {
     flexDirection: "row",
@@ -465,9 +459,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
     borderRadius: Radius.md,
   },
-  moveRowCurrent: {
-    backgroundColor: Colors.fillStrong,
-  },
+  moveRowCurrent: Surface.sunk,
   moveNum: {
     ...Type.caption,
     color: Colors.textMuted,

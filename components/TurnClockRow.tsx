@@ -1,4 +1,5 @@
-import { ChoiceChips } from "@/components/ChoiceChips";
+import { physicalTouchTarget } from "@/components/cardFaceModel";
+import { Track } from "@/components/parts/Track";
 import { SettingsRow } from "@/components/SettingsRow";
 import { useSettings } from "@/context/SettingsContext";
 import { OFFLINE_CLOCKS, offlineTurnSeconds, type OfflineClock } from "@/lib/game/turnSchedule";
@@ -10,9 +11,12 @@ const CLOCK_LABELS: Record<OfflineClock, TranslationKey> = {
   off: "settings.turnClockOff",
 };
 
+/** Round the key inside its track. */
+const SHEET_PAD = 4;
+
 /**
  * The offline turn clock's row, in the settings menu and in an offline table's sheet; `scale` is the
- * sheet's. The sheet is too narrow for a named chip over its seconds, so there a timed chip shows its
+ * sheet's. The sheet is too narrow for a named option over its seconds, so there a timed one shows its
  * seconds alone and still speaks its name.
  */
 export function TurnClockRow({ scale }: { scale?: number }) {
@@ -22,8 +26,8 @@ export function TurnClockRow({ scale }: { scale?: number }) {
   const inSheet = scale !== undefined;
   return (
     <SettingsRow testID={`settings-row-${label}`} icon="timer-outline" label={label} hint={inSheet ? undefined : t("settings.turnClockSubtitle")} scale={scale} stacked flush={inSheet}>
-      <ChoiceChips
-        choices={OFFLINE_CLOCKS.map((v) => {
+      <Track
+        options={OFFLINE_CLOCKS.map((v) => {
           const seconds = offlineTurnSeconds(v);
           const name = t(CLOCK_LABELS[v]);
           if (seconds === null) return { value: v, label: name };
@@ -31,12 +35,10 @@ export function TurnClockRow({ scale }: { scale?: number }) {
           const a11yLabel = `${name}, ${time}`;
           return inSheet ? { value: v, label: time, a11yLabel } : { value: v, label: name, detail: time, a11yLabel };
         })}
-        fill={false}
-        compact={inSheet}
-        scale={scale}
+        k={scale}
+        height={inSheet ? physicalTouchTarget(scale) + SHEET_PAD * scale : undefined}
         value={offlineClock}
         onChange={setOfflineClock}
-        weight="caption"
         a11yLabel={t("settings.turnClockA11yLabel")}
       />
     </SettingsRow>

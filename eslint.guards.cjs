@@ -117,11 +117,9 @@ function answersPress(element, context) {
 }
 
 const SCALERS = /^(tableFontSize|mockupPx)$/;
-// The owner kept these four illustrations off the scale (#2243), each at its own site.
+// The owner kept these two illustrations off the scale (#2243), each at its own site.
 const OVERSIZED_AT = {
   replay: "components/HistoryRow.tsx",
-  globe: "app/(online)/quickmatch.tsx",
-  globeSmall: "app/(online)/quickmatch.tsx",
   rotate: "components/table/rotateOverlay.tsx",
 };
 // A size the icon scale owns: a step, a ternary of steps, a step scaled by a bare identifier (the table's scale).
@@ -355,7 +353,6 @@ const GUARDS = [
       'const k = <Ionicons name="play" size={IconSize.m} style={{ marginRight: 2 }} />;',
     ].map((code) => ({ file: "components/Plant.tsx", code })).concat([
       { file: "components/table/rotateOverlay.tsx", code: 'const a = <Ionicons name="phone-landscape-outline" size={IconOversized.rotate} />;' },
-      { file: "app/(online)/quickmatch.tsx", code: 'const a = <Ionicons name="earth-outline" size={wide ? IconOversized.globeSmall : IconOversized.globe} />;' },
     ]),
   },
   {

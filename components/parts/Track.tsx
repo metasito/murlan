@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { interpolateColor, useAnimatedStyle, withSpring, type SharedValue } from "react-native-reanimated";
@@ -16,16 +16,22 @@ export interface TrackOption<T> {
   detail?: string;
   /** Spoken instead of the label, where the label alone says too little. */
   a11yLabel?: string;
+  testID?: string;
 }
 
+/** Until a track that takes the room there is has been measured. */
+const UNMEASURED = 300;
 const CORNER = 15;
 const KEY_CORNER = 12;
 const PAD = 4;
+const TRACK_H = TOUCH_TARGET_MIN + PAD;
+/** Where an option has a second line. */
+const DETAILED_H = 62;
 const KEY_SIDE = 3;
 /** The longest word decides how much more than an equal share an option gets: this much of the difference. */
 const BY_WORDS = 0.62;
 /** A letter's share of its size: in one long word, in a line of several, in the quieter line. */
-const LETTER = { word: 0.56, line: 0.43, detail: 0.46 };
+const LETTER = { word: 0.56, line: 0.45, detail: 0.46 };
 const SIZE = { word: 18, lineFloor: 12.5, overDetail: 16.5, wrapped: 15, digit: 24, digitFloor: 20, detail: 13.5, detailFloor: 12 };
 const LEADING = 1.2;
 const DETAIL_GAP = 3;
@@ -75,9 +81,10 @@ export function Track<T extends string | number>({
   options,
   value,
   onChange,
-  width,
-  height,
+  width: given,
   k = 1,
+  height: givenH,
+  views = false,
   a11yLabel,
   testID,
   style,
@@ -85,15 +92,21 @@ export function Track<T extends string | number>({
   options: readonly TrackOption<T>[];
   value: T;
   onChange: (value: T) => void;
-  width: number;
-  height: number;
+  /** Omitted: as wide as what holds it. */
+  width?: number;
+  height?: number;
   /** How large the design is drawn here. */
   k?: number;
+  /** The options are views of one screen, read out as tabs. */
+  views?: boolean;
   a11yLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const reduceMotion = usePrefersReducedMotion();
+  const [measured, setMeasured] = useState(UNMEASURED);
+  const width = given ?? measured;
+  const height = givenH ?? (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k;
   const cuts = cutsOf(options);
   const pad = PAD * k;
   const chosen = Math.max(0, options.findIndex((option) => option.value === value));
@@ -115,7 +128,7 @@ export function Track<T extends string | number>({
   const size = sizesOf(options, options.map((_, i) => boxOf(i).w), keyH, k);
 
   return (
-    <View testID={testID} style={[{ width, height }, style]} accessibilityRole="radiogroup" accessibilityLabel={a11yLabel}>
+    <View testID={testID} style={[{ width: given ?? "100%", height }, style]} onLayout={given === undefined ? (e) => setMeasured(e.nativeEvent.layout.width) : undefined} accessibilityRole={views ? "tablist" : "radiogroup"} accessibilityLabel={a11yLabel}>
       <Sunk corner={CORNER * k} />
       <Animated.View pointerEvents="none" style={[styles.key, { top: pad, height: keyH }, key]}>
         <Animated.View style={[styles.fill, sunk]}>
@@ -127,6 +140,7 @@ export function Track<T extends string | number>({
         return (
           <Pressable
             key={String(option.value)}
+            testID={option.testID}
             onPressIn={i === chosen ? sink.onPressIn : undefined}
             onPressOut={i === chosen ? sink.onPressOut : undefined}
             onPress={() => {
@@ -134,7 +148,7 @@ export function Track<T extends string | number>({
               onChange(option.value);
             }}
             accessibilityLabel={option.a11yLabel ?? option.label}
-            {...a11yState({ role: "radio", selected: i === chosen })}
+            {...a11yState({ role: views ? "tab" : "radio", selected: i === chosen })}
             {...a11yRoving(i === chosen)}
             style={[styles.option, { left: cuts[i] * width, width: (cuts[i + 1] - cuts[i]) * width, height }]}
           >

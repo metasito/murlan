@@ -12,10 +12,15 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
-import { Colors, Font, IconSize, Menu, Spacing, Radius, FontSize, Type, Motion, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, IconSize, Spacing, Radius, FontSize, Type, Motion, pressDim, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
-import { Avatar } from "@/components/Avatar";
+import { NARROW_FROM, useAside } from "@/components/pageFrame";
+import { FRAME_TALL } from "@/components/parts/Frame";
+import { LookTable } from "@/components/LookTable";
+import { Placing } from "@/components/PlaceMedal";
+import { OwnCard } from "@/components/parts/OwnCard";
+import { useSettings } from "@/context/SettingsContext";
 import { MenuCard } from "@/components/MenuCard";
 import { AppModal } from "@/components/AppModal";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
@@ -24,6 +29,7 @@ import {
   recentForm,
   placementDistribution,
   byPlayerCount,
+  newestFirst,
   RECENT_FORM_LIMIT,
 } from "@/lib/profileStats";
 import { MenuButton } from "@/components/MenuButton";
@@ -35,7 +41,7 @@ import { relativeTime } from "@/lib/relativeTime";
 import type { TranslationKey } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
-import { RatingSummary, useStandingFit } from "@/components/RatingSummary";
+import { RatingSummary } from "@/components/RatingSummary";
 import { a11yGroup, a11yHidden, a11yInvalid } from "@/lib/a11y";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { HistoryRow } from "@/components/HistoryRow";
@@ -54,55 +60,58 @@ const HISTORY_ROWS_SHOWN = 5;
 
 /** The floor a stat tile and an achievement row read at. Neither takes a press. */
 const READABLE_ROW_H = 44;
+const STAT_ROW_H = 32;
 const FORM_KEY_W = 34;
 const FORM_VALUE_W = 28;
 const MODAL_INPUT_H = 52;
 
 
-/** The eight stats fill whole rows either way: two across on a phone standing up, four where there is room. */
-const STATS_PER_ROW = 2;
-const STATS_PER_ROW_WIDE = 4;
-const STATS_WIDE_MIN_W = 800;
+const OWN_CARD_W = 168;
+const OWN_CARD_UPRIGHT = 84;
+/** Under the player's card: their name and the key beside it. */
+const NAME_H = 56;
+const LOOK_UPRIGHT_H = 176;
+const PLACING = 34;
+const PLACING_NARROW = 27;
 
-function inRows<T>(items: T[], perRow: number): T[][] {
-  return Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, (r + 1) * perRow));
+/** One of the three figures a player is known by. */
+function Figure({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.figure} {...a11yGroup(`${label}: ${value}`)}>
+      <Text style={styles.figureValue} {...a11yHidden()}>{value}</Text>
+      <Text style={styles.figureLabel} {...a11yHidden()}>{label}</Text>
+    </View>
+  );
 }
 
-function StatTile({ value, label }: { value: string; label: string }) {
+function StatRow({ value, label }: { value: number; label: string }) {
   return (
-    <View style={styles.statTile} {...a11yGroup(`${label}: ${value}`)}>
-      <Text style={styles.statValue} {...a11yHidden()}>{value}</Text>
+    <View style={styles.statRow} {...a11yGroup(`${label}: ${value}`)}>
       <Text style={styles.statLabel} {...a11yHidden()}>{label}</Text>
+      <Text style={styles.statValue} {...a11yHidden()}>{value}</Text>
     </View>
   );
 }
 
 /** The signed-in player, and the one control that changes who they are. */
-function UserCard({ user }: { user: { username: string } }) {
+function UserCard({ user, editing, onDone }: { user: { username: string }; editing: boolean; onDone: () => void }) {
   const { t } = useTranslation();
   const { rename } = useAuth();
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(user.username);
   const [error, setError] = useState<string | null>(null);
-
-  const open = () => {
-    setDraft(user.username);
-    setError(null);
-    setEditing(true);
-  };
 
   const { busy: saving, submit: save, field: saveField } = useGuardedSubmit(async () => {
     const name = draft.trim();
     if (name === user.username) {
-      setEditing(false);
+      onDone();
       return;
     }
     setError(null);
     try {
       await rename(name);
       markStale(queryClient, stale.afterRename);
-      setEditing(false);
+      onDone();
     } catch (e: unknown) {
       setError(serverErrorMessage(e, t("profile.renameFailed")));
     }
@@ -110,22 +119,10 @@ function UserCard({ user }: { user: { username: string } }) {
 
   if (!editing) {
     return (
-      <View style={styles.userCard}>
-        <View
-          style={styles.userIdentity}
-          {...a11yGroup(t("profile.loggedInAs", { username: user.username }))}
-        >
-          <Text style={styles.username} numberOfLines={1} {...a11yHidden()}>
-            {user.username}
-          </Text>
-        </View>
-        <IconButton
-          name="pencil-outline"
-          label={t("profile.renameA11yLabel")}
-          onPress={open}
-          size="m"
-          testID="btn-rename"
-        />
+      <View style={styles.name} {...a11yGroup(t("profile.loggedInAs", { username: user.username }))}>
+        <Text style={styles.username} numberOfLines={1} {...a11yHidden()}>
+          {user.username}
+        </Text>
       </View>
     );
   }
@@ -154,20 +151,20 @@ function UserCard({ user }: { user: { username: string } }) {
         />
       </FormField>
 
-      {/* `MenuButton` fills the width it is given, so two of them side by side
-          need a half each to fill — sharing the row is the parent's job. */}
       <View style={styles.renameActions}>
-        <View style={styles.renameAction}>
+        <View style={styles.modalAction}>
           <MenuButton
             label={t("common.cancel")}
             variant="ghost"
-            onPress={() => setEditing(false)}
+            style={styles.renameKey}
+            onPress={() => onDone()}
             disabled={saving}
           />
         </View>
-        <View style={styles.renameAction}>
+        <View style={styles.modalAction}>
           <MenuButton
             label={saving ? t("profile.renameSaving") : t("common.save")}
+            style={styles.renameKey}
             onPress={save}
             disabled={saving}
           />
@@ -445,25 +442,24 @@ function VerifyEmailCard({ email }: { email: string }) {
   );
 }
 
-/**
- * What an account adds, for a player who has not got one.
- *
- * Not a redirect and not a disabled section: this screen exists outside the
- * `(online)` group so the look picker below works with no account, and
- * bouncing a signed-out player away from it would undo that.
- */
-function SignInCard() {
+/** The player themself; once a look has been tried on, the table laid with it. */
+function Own({ user, onTable }: { user: { username: string }; onTable: boolean }) {
   const { t } = useTranslation();
+  const { cardBack } = useSettings();
+  const { lying, w, h } = useAside();
+  const [renaming, setRenaming] = useState(false);
   return (
-    <MenuCard>
-      <View style={styles.signedOut}>
-        <Text style={styles.signedOutBody}>{t("profile.signedOutBody")}</Text>
-        <MenuButton
-          label={t("profile.signedOutAction")}
-          onPress={() => router.push("/auth")}
-        />
+    <View style={[styles.own, !lying && !renaming && styles.ownUpright]}>
+      {renaming ? null : onTable ? (
+        <LookTable w={w} h={lying ? h - NAME_H : LOOK_UPRIGHT_H} />
+      ) : (
+        <OwnCard name={user.username} back={cardBack} w={lying ? Math.min(OWN_CARD_W, (h - NAME_H) / FRAME_TALL) : OWN_CARD_UPRIGHT} label={t("profile.turnCardA11yLabel")} />
+      )}
+      <View style={[styles.named, renaming && styles.renaming]}>
+        <UserCard key={String(renaming)} user={user} editing={renaming} onDone={() => setRenaming(false)} />
+        {!renaming && <IconButton name="pencil-outline" label={t("profile.renameA11yLabel")} onPress={() => setRenaming(true)} testID="btn-rename" />}
       </View>
-    </MenuCard>
+    </View>
   );
 }
 
@@ -485,8 +481,13 @@ export function ProfileScreen() {
   const ratingQuery = useApi(queryKey("ratings/me"), { enabled: signedIn });
 
   const stats = statsQuery.data;
+  const { lying, w: asideW, h: asideH } = useAside();
   const { width: windowWidth } = useOrientedWindow();
-  const { isLandscape, asideW, figure } = useStandingFit();
+  const placing = windowWidth < NARROW_FROM ? PLACING_NARROW : PLACING;
+  const { cardBack, cloth } = useSettings();
+  const [opened] = useState({ cardBack, cloth });
+  const [tried, setTried] = useState(false);
+  if (!tried && (opened.cardBack !== cardBack || opened.cloth !== cloth)) setTried(true);
   const history = historyQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
   const rating = ratingQuery.data;
@@ -508,89 +509,62 @@ export function ProfileScreen() {
   );
 
   return (
-    <MenuLayout scrollable centered={false}>
-      {/* Signed out, home's door here is Customize, so the screen is that: the
-          look first, and what an account adds after it. */}
-      <ScreenHeader title={signedOut ? t("home.customize") : t("profile.title")} />
-
-      <View style={isLandscape && styles.columns}>
-        {user && (
-          <View style={isLandscape && { width: asideW }}>
-            <MenuCard contentStyle={styles.hero}>
-              <UserCard user={user} />
-              <View style={styles.standing}>
-                <Avatar name={user.username} size={figure} ring />
-                <View style={styles.rating}>
-                  {ratingQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
-                  {rating && <RatingSummary rating={rating} />}
-                </View>
-              </View>
-              {ratingQuery.isError && (
-                <ErrorBlock
-                  stale={rating !== undefined}
-                  title={t("ladder.errorTitle")}
-                  retry={{ label: t("common.retry"), a11yLabel: t("ladder.errorRetry"), onPress: () => ratingQuery.refetch() }}
-                />
-              )}
-              <MenuButton
-                label={t("ladder.open")}
-                onPress={() => router.push("/(online)/leaderboard")}
-                variant="secondary"
-                size="sm"
-                accessibilityLabel={t("ladder.open")}
-                icon={<Ionicons name="trophy-outline" size={IconSize.m} color={Colors.controlInk} />}
-              />
-            </MenuCard>
-            {isLandscape && account}
+    <MenuLayout
+      // Signed out, home's door here is Customize, so the screen is that.
+      header={<ScreenHeader title={signedOut ? t("home.customize") : t("profile.title")} />}
+      aside={
+        user ? (
+          <Own user={user} onTable={tried} />
+        ) : signedOut ? (
+          <View style={styles.own}>
+            <LookTable w={asideW} h={lying ? asideH - NAME_H : LOOK_UPRIGHT_H} />
+            <MenuButton label={t("profile.signedOutAction")} onPress={() => router.push("/auth")} variant="secondary" size="sm" style={styles.signIn} />
           </View>
-        )}
-
-        <View style={isLandscape && styles.main}>
-          {user && (
-            <>
-          <Animated.View entering={entering}>
-            <MenuCard title={t("profile.statsTitle")}>
-              {statsQuery.isLoading && <LoadingBlock label={t("profile.statsLoadingA11yLabel")} />}
-              {statsQuery.isError && (
-                <ErrorBlock
-                  stale={statsQuery.data !== undefined}
-                  title={t("profile.statsErrorTitle")}
-                  retry={{ label: t("common.retry"), a11yLabel: t("profile.retryStatsA11yLabel"), onPress: () => statsQuery.refetch() }}
-                />
-              )}
-              {stats && stats.roundsPlayed === 0 && (
-                <EmptyBlock
-                  title={t("profile.statsEmptyTitle")}
-                  body={t("profile.statsEmptyBody")}
-                  action={{ label: t("quickmatch.title"), onPress: () => router.push("/(online)/quickmatch") }}
-                />
-              )}
-              {stats && stats.roundsPlayed > 0 && (
-                <View testID="profile-stats" style={styles.statsGrid}>
-                  {inRows([
-                    <StatTile key="RoundsPlayed" value={String(stats.roundsPlayed)} label={t("profile.statRoundsPlayed")} />,
-                    <StatTile key="RoundsWon" value={String(stats.roundsWon)} label={t("profile.statRoundsWon")} />,
-                    <StatTile key="WinRate" value={`${winRate}%`} label={t("profile.statWinRate")} />,
-                    <StatTile key="MatchesWon" value={String(stats.matchesWon)} label={t("profile.statMatchesWon")} />,
-                    <StatTile key="CurrentStreak" value={String(stats.currentStreak)} label={t("profile.statCurrentStreak")} />,
-                    <StatTile key="BestStreak" value={String(stats.bestStreak)} label={t("profile.statBestStreak")} />,
-                    <StatTile key="BombsPlayed" value={String(stats.bombsPlayed)} label={t("profile.statBombsPlayed")} />,
-                    <StatTile key="DailyStreak" value={String(stats.dailyStreak)} label={t("profile.statDailyStreak")} />,
-                  ], windowWidth >= STATS_WIDE_MIN_W ? STATS_PER_ROW_WIDE : STATS_PER_ROW).map((row, i) => (
-                    <View key={i} style={styles.statsRow}>{row}</View>
-                  ))}
-                </View>
-              )}
-            </MenuCard>
-          </Animated.View>
-          {history.length > 0 && (
-            <Animated.View entering={entering}>
-              <MenuCard title={t("profile.formTitle")}>
-                <Text style={styles.formNote}>
-                  {tn("profile.formSampleNote", Math.min(history.length, RECENT_FORM_LIMIT))}
-                </Text>
-
-                <Text style={styles.formLabel}>{t("profile.formRecentLabel")}</Text>
+        ) : undefined
+      }
+    >
+        {user && (
+          <>
+          <Animated.View entering={entering} style={styles.first}>
+            <View style={styles.standing}>
+              <View style={styles.rating}>
+                {ratingQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
+                {rating && <RatingSummary rating={rating} inLine />}
+                {ratingQuery.isError && (
+                  <ErrorBlock
+                    stale={rating !== undefined}
+                    title={t("ladder.errorTitle")}
+                    retry={{ label: t("common.retry"), a11yLabel: t("ladder.errorRetry"), onPress: () => ratingQuery.refetch() }}
+                  />
+                )}
+              </View>
+              <IconButton name="trophy-outline" label={t("ladder.open")} onPress={() => router.push("/(online)/leaderboard")} />
+            </View>
+            {statsQuery.isLoading && <LoadingBlock label={t("profile.statsLoadingA11yLabel")} />}
+            {statsQuery.isError && (
+              <ErrorBlock
+                stale={statsQuery.data !== undefined}
+                title={t("profile.statsErrorTitle")}
+                retry={{ label: t("common.retry"), a11yLabel: t("profile.retryStatsA11yLabel"), onPress: () => statsQuery.refetch() }}
+              />
+            )}
+            {stats && stats.roundsPlayed === 0 && (
+              <EmptyBlock
+                title={t("profile.statsEmptyTitle")}
+                body={t("profile.statsEmptyBody")}
+                action={{ label: t("quickmatch.title"), onPress: () => router.push("/(online)/quickmatch") }}
+              />
+            )}
+            {stats && stats.roundsPlayed > 0 && (
+              <View style={styles.figures}>
+                <Figure value={`${winRate}%`} label={t("profile.statWinRate")} />
+                <Figure value={String(stats.matchesWon)} label={t("profile.statMatchesWon")} />
+                <Figure value={String(stats.bombsPlayed)} label={t("profile.statBombsPlayed")} />
+              </View>
+            )}
+            {history.length > 0 && (
+              <View style={styles.recent}>
+                <Text style={styles.formNote}>{tn("profile.formSampleNote", Math.min(history.length, RECENT_FORM_LIMIT))}</Text>
                 <View
                   style={styles.formStrip}
                   {...a11yGroup(
@@ -601,14 +575,29 @@ export function ProfileScreen() {
                     })
                   )}
                 >
-                  {recentForm(history).map((placement, i) => (
-                    <View
-                      key={i}
-                      style={[styles.formPip, { backgroundColor: placementColor(placement) }]}
-                    />
+                  {newestFirst(history).slice(0, RECENT_FORM_LIMIT).map((hand, i) => (
+                    <Placing key={i} placement={hand.placement} seats={hand.playerCount} size={placing} />
                   ))}
                 </View>
-
+              </View>
+            )}
+          </Animated.View>
+          {stats && stats.roundsPlayed > 0 && (
+            <Animated.View entering={entering}>
+              <MenuCard title={t("profile.statsTitle")}>
+                <View testID="profile-stats">
+                  <StatRow value={stats.roundsPlayed} label={t("profile.statRoundsPlayed")} />
+                  <StatRow value={stats.roundsWon} label={t("profile.statRoundsWon")} />
+                  <StatRow value={stats.currentStreak} label={t("profile.statCurrentStreak")} />
+                  <StatRow value={stats.bestStreak} label={t("profile.statBestStreak")} />
+                  <StatRow value={stats.dailyStreak} label={t("profile.statDailyStreak")} />
+                </View>
+              </MenuCard>
+            </Animated.View>
+          )}
+          {history.length > 0 && (
+            <Animated.View entering={entering}>
+              <MenuCard title={t("profile.formTitle")}>
                 <Text style={styles.formLabel}>{t("profile.formDistributionLabel")}</Text>
                 {placementDistribution(history).map((slice) => {
                   const posText = positionLabel(slice.placement, t);
@@ -760,18 +749,10 @@ export function ProfileScreen() {
               )}
             </MenuCard>
           </Animated.View>
-            </>
-          )}
-          {!isLandscape && account}
-          <LookPicker />
-        </View>
-
-        {signedOut && (
-          <View style={isLandscape && { width: asideW }}>
-            <SignInCard />
-          </View>
+          {account}
+          </>
         )}
-      </View>
+        <LookPicker />
     </MenuLayout>
   );
 }
@@ -783,36 +764,27 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   verifyEmailResentNotice: { ...Type.caption, color: Colors.success, marginBottom: Spacing.sm },
-  signedOut: { gap: Spacing.md },
-  signedOutBody: { ...Type.body, fontSize: FontSize.md, lineHeight: FontSize.md * 1.5 },
-  columns: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.lg },
-  main: { flex: 1 },
-  hero: { gap: Spacing.cosy },
-
-  userCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    marginVertical: -Spacing.xs,
-    marginRight: -Spacing.sm,
-  },
-  userIdentity: { flex: 1 },
-  standing: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
+  own: { alignItems: "center", gap: Spacing.sm },
+  ownUpright: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.md },
+  named: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, maxWidth: "100%" },
+  renaming: { alignSelf: "stretch" },
+  name: { flexShrink: 1 },
+  signIn: { paddingHorizontal: Spacing.sm },
+  first: { gap: Spacing.wide, marginBottom: Spacing.lg },
+  standing: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   rating: { flex: 1 },
-  renameCard: { gap: Spacing.sm },
-  renameActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
-  renameAction: { flex: 1 },
+  renameCard: { flex: 1, gap: Spacing.sm },
+  renameKey: { paddingHorizontal: Spacing.xs },
+  renameActions: { flexDirection: "row", gap: Spacing.xs },
   stackedActions: { gap: Spacing.sm },
-  username: { ...Type.heading, flexShrink: 1 },
+  username: Type.heading,
 
   modalBackdrop: dialogBackdrop,
   modalInput: {
     minHeight: MODAL_INPUT_H,
     paddingHorizontal: Spacing.wide,
-    borderWidth: 1,
-    borderColor: Menu.wellEdge,
     borderRadius: Radius.md,
-    backgroundColor: Menu.well,
+    ...Surface.sunk,
     fontFamily: Font.text,
     fontSize: FontSize.md,
     color: Colors.text,
@@ -823,20 +795,14 @@ const styles = StyleSheet.create({
   modalAction: { flex: 1 },
 
 
-  statsGrid: { gap: Spacing.sm },
-  statsRow: { flexDirection: "row", gap: Spacing.sm },
-  statTile: {
-    flex: 1,
-    minHeight: READABLE_ROW_H,
-    backgroundColor: Menu.well,
-    borderRadius: Radius.md,
-    padding: Spacing.sm,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.xxs,
-  },
-  statValue: { fontFamily: Font.title, fontSize: FontSize.xxl, color: Colors.text, fontVariant: ["tabular-nums"] },
-  statLabel: { ...Type.caption, textAlign: "center" },
+  figures: { flexDirection: "row", gap: Spacing.sm },
+  figure: { flex: 1, gap: Spacing.xxs },
+  figureValue: { fontFamily: Font.title, fontSize: FontSize.hero, lineHeight: FontSize.hero, color: Colors.text, fontVariant: ["tabular-nums"] },
+  figureLabel: Type.caption,
+  recent: { gap: Spacing.sm },
+  statRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: STAT_ROW_H },
+  statLabel: { ...Type.body, color: Colors.textSecondary },
+  statValue: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text, fontVariant: ["tabular-nums"] },
 
   formNote: {
     ...Type.caption,
@@ -853,11 +819,6 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
     alignItems: "center",
   },
-  formPip: {
-    width: Spacing.sm,
-    height: Spacing.md,
-    borderRadius: Radius.sm,
-  },
   formBarRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -872,7 +833,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: Spacing.sm,
     borderRadius: Radius.sm,
-    backgroundColor: Menu.well,
+    ...Surface.sunk,
   },
   formBarFill: {
     height: Spacing.sm,
@@ -912,9 +873,7 @@ const styles = StyleSheet.create({
   achievementRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: Menu.well,
-    borderRadius: Radius.md,
-    padding: Spacing.sm,
+    paddingVertical: Spacing.xs,
     gap: Spacing.sm,
     minHeight: READABLE_ROW_H,
   },
@@ -923,7 +882,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: Radius.full,
-    backgroundColor: Menu.outlineSoft,
+    ...Surface.sunk,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -85,8 +85,8 @@ const Palette = {
   white:        '#FFFFFF',
   text:         IVORY,
   textPrimary:  '#FFFFFF',
-  textSecondary: withAlpha(IVORY, 0.78),
-  textMuted:    withAlpha(IVORY, 0.62),
+  textSecondary: withAlpha(IVORY, 0.88),
+  textMuted:    withAlpha(IVORY, 0.76),
 
   // The one green: online, success, verified.
   success:      SUCCESS,
@@ -260,6 +260,9 @@ export const FigureMedals = [
   ['#7FBDF5', '#23609C'],
 ] as const;
 
+/** A portrait's light while the player is away. */
+export const FigureAway = ['#4A4C58', '#1A1B21'] as const;
+
 /** A podium medal's metal, struck round its `podium*` colour: the lit edge, the shade, the bezel's foot and the engraved trophy. */
 export const PodiumMetal = {
   gold: { light: '#FFF1BF', mid: Colors.podiumGold, deep: '#8F6A1E', edge: '#6B4C12', ink: '#3A2705' },
@@ -272,13 +275,6 @@ export const TeamColor = { A: Colors.mark, B: Pewter } as const;
 export type Team = keyof typeof TeamColor;
 /** A team ring's stroke, in the unit of whatever draws it. */
 export const TEAM_RING = 1.5;
-
-/** The selected state of a chip, a segment or a picker tile: ivory, with ink on it. */
-export const Selected = {
-  borderWidth: 1,
-  borderColor: Colors.chosen,
-  backgroundColor: Colors.chosen,
-} as const satisfies ViewStyle;
 
 // Black washes for depth and modal backdrops.
 export const Scrim = {
@@ -589,23 +585,12 @@ export const Menu = {
     passAndPlay: ['#1F6758', '#0F493C'],
   },
   /** How much of `shade` lies over a room behind a screen's words. */
-  quiet: 0.35,
+  quiet: 0.3,
   /** What a screen's room looks like along its lower edge, for a list to fade into. */
-  foot: { online: '#101B5F', friends: '#551028', offline: '#561410', passAndPlay: '#0E372F' },
+  foot: { online: '#040E3D', friends: '#2D0216', offline: '#280402', passAndPlay: '#02201C' },
   /** What a control not chosen, or a field to write in, sinks into: the room or the panel under it, darker. */
   well: 'rgba(0,0,0,0.28)',
   wellEdge: 'rgba(255,255,255,0.16)',
-  /** A panel on each room: its hue at an eighth of the light, and a little of the room through it. */
-  surface: {
-    online:      'rgba(12,17,50,0.88)',
-    friends:     'rgba(50,12,24,0.88)',
-    offline:     'rgba(50,15,12,0.88)',
-    passAndPlay: 'rgba(12,49,41,0.88)',
-  },
-  /** A dialog's own card on each room: a step lighter than a panel, and whole, so nothing it covers is read through it. */
-  dialog: { online: '#111845', friends: '#451024', offline: '#451510', passAndPlay: '#0F4238' },
-  /** `well` over that card, as one colour, for a list to fade into. */
-  dialogWell: { online: '#0C1132', friends: '#320C1A', offline: '#320F0C', passAndPlay: '#0B3028' },
   /** A waiting card's panel, top and foot, and the brighter one set into it. */
   panel: {
     online:      { back: '#07134F', lit: ['#3E74FF', '#1436BE'] },
@@ -618,10 +603,12 @@ export const Menu = {
 /** What every object on a screen is made of (components/parts), each lit from above. */
 export const Enamel = {
   slab:  { lit: '#24252B', foot: '#141519', lip: '#5A5B66', edge: '#2B2C33', side: '#060608', ink: '#FFFFFF' },
+  /** The wide slab long texts and lists stand on. */
+  ground: '#121318',
   track: { lit: '#0B0B0E', foot: '#15161A', under: 'rgba(255,255,255,0.16)', ink: 'rgba(255,255,255,0.78)' },
   ivory: { lit: '#FFFFFF', foot: '#EDE7DF', side: '#A8A199', ink: '#0C0C10' },
   gold:  { face: Colors.action, side: Colors.actionSide, lip: Colors.actionLit, ink: Colors.actionInk },
-  red:   { face: Colors.danger, side: '#8F120B', lip: '#FFB9B0', ink: '#FFFFFF' },
+  red:   { face: DANGER, side: '#8F120B', lip: '#FFB9B0', ink: '#FFFFFF' },
   off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)' },
   /** The pass while there is nothing to pass: dark, its word still red. */
   redOff:  { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: '#FF6A5E' },
@@ -702,7 +689,7 @@ export const FontSize = {
 export const IconSize = { s: 14, m: 18, l: 24, xl: 40 } as const;
 export type IconStep = keyof typeof IconSize;
 // Illustrations the owner kept off the scale (#2243); the guard `icon-size-scale` accepts only these and IconSize.
-export const IconOversized = { replay: 28, globe: 56, globeSmall: 34 } as const;
+export const IconOversized = { replay: 28 } as const;
 
 // Weight comes from fontFamily, never fontWeight: the app bundles static font files,
 // so iOS would otherwise synthesise the weight. Loaded faces are in app/_layout.tsx.
@@ -977,6 +964,8 @@ export const Hold = {
   reveal: 1500,
   /** A notice's mark or float, between its fade in and out: the lantern mockup's `passSeat` and `passYou`. */
   mark: 1000,
+  /** Before a portrait turns over: whoever was there is seen, or the last letter of a name is typed. */
+  glance: 420,
 } as const;
 
 /** How late a sound may still start and be heard as on time; later, it is dropped. */

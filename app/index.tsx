@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, StyleSheet, Text, View } from "react-native";
 import { Asset } from "expo-asset";
 import { router, useIsFocused } from "expo-router";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
@@ -15,6 +15,7 @@ import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { setOpeningRoom, useOpening } from "@/components/openingStage";
 import { beatAt } from "@/components/parts/camera";
+import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { useCamera } from "@/components/rooms/useCamera";
 import { SettingsSlot } from "@/components/menuSlots";
@@ -23,11 +24,10 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocalSession } from "@/context/gameHooks";
 import { useNotification } from "@/context/NotificationContext";
 import { useInvites } from "@/context/SocketContext";
-import { A11yStatus, a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
+import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useChosenCloth } from "@/lib/cosmetics";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
-import { uiFeedback } from "@/lib/device/feedback";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
@@ -39,11 +39,9 @@ import {
   FontSize,
   Layer,
   Menu,
-  pressDim,
   Radius,
   Spacing,
   TABLE_FONT_SCALE_MAX,
-  TOUCH_TARGET_MIN,
 } from "@/lib/theme";
 import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
 
@@ -108,7 +106,7 @@ function HomeInvite({ from, roomCode, layout }: { from: string; roomCode: string
   const width = layout.words.w - CARD_CLEAR;
   // Where the sentence would leave no room for a name, the name stands alone beside the button.
   const least = (before.length + after.length + Math.min(from.length, INVITE_NAME_MIN)) * size.fontSize + t("home.inviteJoin").length * FontSize.md;
-  const said = least * INVITE_LETTER + INVITE_GAP + 2 * Spacing.cosy <= width;
+  const said = least * INVITE_LETTER + INVITE_GAP + 2 * Spacing.md <= width;
   return (
     <View style={[styles.invite, { marginTop: layout.words.under, maxWidth: width }]}>
       <View testID="home-invite" style={styles.inviteBox} {...a11yGroup(t("home.inviteWaiting", { name: from }))}>
@@ -118,12 +116,11 @@ function HomeInvite({ from, roomCode, layout }: { from: string; roomCode: string
           {said && !!after && <Text {...line} style={[styles.inviteText, size]}>{after}</Text>}
         </View>
       </View>
-      <OutlineButton
+      <WordKey
         testID="home-invite-join"
         text={t("home.inviteJoin")}
-        snug
+        feedback="medium"
         onPress={() => {
-          uiFeedback("medium");
           acceptInvite(roomCode);
           router.push("/(online)");
         }}
@@ -132,14 +129,14 @@ function HomeInvite({ from, roomCode, layout }: { from: string; roomCode: string
   );
 }
 
-/** A quiet control under the title, beside or in place of its sentence. */
-function OutlineButton({ text, label = text, testID, snug = false, onPress }: { text: string; label?: string; testID: string; snug?: boolean; onPress: () => void }) {
+/** A small key under the title, beside or in place of its sentence. */
+function WordKey({ text, label = text, testID, feedback, onPress }: { text: string; label?: string; testID: string; feedback?: "medium"; onPress: () => void }) {
   return (
-    <Pressable testID={testID} onPress={onPress} accessibilityLabel={label} {...a11yState({ role: "button" })} style={pressDim([styles.outline, snug && styles.outlineSnug])}>
-      <Text {...a11yHidden()} numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={styles.outlineText}>
-        {text}
-      </Text>
-    </Pressable>
+    <SlabKey testID={testID} label={label} feedback={feedback} onPress={onPress} face={WORD_KEY_H} style={styles.wordKey}>
+      <View style={styles.wordKeyText}>
+        <SlabText size={FontSize.md}>{text}</SlabText>
+      </View>
+    </SlabKey>
   );
 }
 
@@ -287,8 +284,8 @@ export default function HomeScreen() {
       });
     },
     offline: () => enter("offline"),
-    friends: () => router.push(ACCOUNT_DESTINATION.friends),
-    online: () => router.push(ACCOUNT_DESTINATION.online),
+    friends: () => enter("friends"),
+    online: () => enter("online"),
     passAndPlay: () => enter("passAndPlay"),
   };
 
@@ -320,7 +317,7 @@ export default function HomeScreen() {
     <HomeInvite from={invite.from} roomCode={invite.roomCode} layout={layout} />
   ) : menu.offersNewMatch ? (
     <View style={{ marginTop: layout.words.under }}>
-      <OutlineButton testID="home-new-match" text={t("result.newMatch")} label={`${t("result.newMatch")}. ${label.offline}`} onPress={go.offline} />
+      <WordKey testID="home-new-match" text={t("result.newMatch")} label={`${t("result.newMatch")}. ${label.offline}`} onPress={go.offline} />
     </View>
   ) : menu.action === "returnToTable" ? (
     t("home.returnToTableSublabel")
@@ -340,7 +337,7 @@ export default function HomeScreen() {
     };
   });
 
-  const ready = warm && homeFocused && (menu.front === "offline" || menu.front === "passAndPlay") ? menu.front : null;
+  const ready = warm && homeFocused && menu.action === menu.front && !menu.actionNeedsAccount ? menu.front : null;
   const behind = trip?.mode ?? ready;
 
   return (
@@ -353,7 +350,7 @@ export default function HomeScreen() {
         turn={turn}
         deal={deal}
         flight={flight}
-        flies={trip?.mode === "offline" && (trip.way === "in" || rooms?.hasJester(trip.draft.players)) ? "offline" : null}
+        flies={trip && trip.mode !== "passAndPlay" && (trip.way === "in" || rooms?.bringsObject(trip.draft)) ? trip.mode : null}
         field={layout.cards}
         onChoose={(mode) => whenHome(() => setChosen(mode))}
         onPlay={() => whenHome(act)}
@@ -381,6 +378,7 @@ export default function HomeScreen() {
               onSignIn={() => router.push("/auth")}
               onFriends={() => router.push("/(online)/friends")}
               onRanking={() => router.push("/(online)/leaderboard")}
+              onRules={() => router.push("/rules")}
               onSettings={() => setSettingsVisible(true)}
             />
           </Animated.View>
@@ -400,6 +398,7 @@ export default function HomeScreen() {
       ) : null}
       <SettingsSlot
         visible={settingsVisible}
+        room={menu.front}
         onClose={() => setSettingsVisible(false)}
         onRules={() => {
           setSettingsVisible(false);
@@ -428,7 +427,7 @@ const LINE_LEADING = 1.35;
 const NOTICE_TEXT = 13;
 const NOTICE_LEADING = 1.25;
 const NOTICE_LINES = 4;
-const HAIRLINE = 1.5;
+const WORD_KEY_H = 38;
 /** The front card stands at the end of the words' column. */
 const CARD_CLEAR = 16;
 const INVITE_GAP = 12;
@@ -462,15 +461,6 @@ const styles = StyleSheet.create({
   inviteLine: { flexDirection: "row" },
   inviteName: { flexShrink: 1 },
   inviteText: { flexShrink: 0, fontFamily: Font.textStrong, color: Menu.words },
-  outline: {
-    alignSelf: "flex-start",
-    minHeight: TOUCH_TARGET_MIN,
-    justifyContent: "center",
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.md,
-    borderWidth: HAIRLINE,
-    borderColor: Menu.outline,
-  },
-  outlineSnug: { paddingHorizontal: Spacing.cosy },
-  outlineText: { fontFamily: Font.small, fontSize: FontSize.md, color: Menu.words },
+  wordKey: { alignSelf: "flex-start" },
+  wordKeyText: { paddingHorizontal: Spacing.md },
 });

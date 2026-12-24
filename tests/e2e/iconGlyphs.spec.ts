@@ -27,10 +27,8 @@ test("menu screens render every icon glyph, across the states reachable with no 
   await openApp(page, baseURL!);
   // Home draws its own marks as paths, so it has no icon font to check.
   await openWay(page, copy["lobby.titleVsBot"]);
-  // Both mode chips render together, so both the "person" and "people" icons are on screen; the seats
-  // are drawn as figures, which are pictures.
   await page.getByRole("radio", { name: "4 giocatori", exact: true }).click();
-  await assertAllGlyphsRender(page, "offline lobby — 4 players", 5);
+  await assertAllGlyphsRender(page, "offline lobby — 4 players", 1);
   await page.goBack();
 
   await page.goto(`${baseURL}/rules`);
@@ -71,24 +69,19 @@ test("online screens render every icon glyph, across the states reachable once s
   await registerNewAccount(page, uniqueUsername("glyphs"));
 
   await goToOnlineLobby(page);
-  // Both mode chips render together, so both branches of `ModeIcon`'s
-  // `mode === "teams" ? "people" : "person"` are already on screen.
-  await assertAllGlyphsRender(page, "online lobby — room creator", 5);
+  await assertAllGlyphsRender(page, "online lobby", 1);
   await page.goBack();
 
   await openWay(page, copy["quickmatch.title"]);
   await page.waitForLoadState("networkidle");
-  // All four MODES render at once (mode.icon), but the "selected mode" chip
-  // (selectedMode.icon) only exists after a card is tapped.
-  await assertAllGlyphsRender(page, "quickmatch — mode list, nothing selected", 5);
-  await page.getByText(copy["quickmatch.mode2Label"], { exact: true }).click();
+  await assertAllGlyphsRender(page, "quickmatch — before looking", 1);
+  await page.getByRole("radio", { name: new RegExp(`^${copy["quickmatch.mode2Label"]}`) }).click();
+  await page.getByRole("button", { name: new RegExp(`^${copy["quickmatch.start"]}`) }).click();
   await expect(page.getByText("Cerco giocatori")).toBeVisible();
-  await assertAllGlyphsRender(page, "quickmatch — mode selected", 2);
+  await assertAllGlyphsRender(page, "quickmatch — looking", 1);
   releaseQuickmatch();
-  // Selecting a mode starts matchmaking immediately (quickmatch.tsx
-  // handleSelectMode) rather than just toggling a display state, so a full
-  // reload is the reliable way back to a known screen — an in-app "cancel"
-  // leaves the outcome dependent on whether a match was already found.
+  // A full reload is the reliable way back to a known screen: an in-app "cancel" leaves the
+  // outcome dependent on whether a match was already found.
   await page.goto(baseURL!);
   await page.waitForLoadState("networkidle");
 

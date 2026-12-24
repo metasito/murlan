@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { IconButton } from "@/components/IconButton";
-import { MENU_MAX_W } from "@/components/MenuLayout";
+import { MENU_MAX_W } from "@/components/pageFrame";
 import { useOrientedWindow, windowZoom, zoomed } from "@/lib/device/orientation";
 import Animated, {
   useSharedValue,
@@ -14,8 +14,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { bannerTop } from "@/components/tableFrame";
 import { tableLayout } from "@/components/tableLayout";
-import { Colors, IconSize, Spacing, Radius, Type, Menu, PanelEdge, TOUCH_TARGET_MIN, Layer, withAlpha } from "@/lib/theme";
-import { NEUTRAL_ROOM } from "@/components/roomMode";
+import { Colors, IconSize, Spacing, Radius, Type, Enamel, Surface, TOUCH_TARGET_MIN, Layer, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { noticeDuration, type NotificationType, type NotificationData } from "@/context/NotificationContext";
@@ -228,12 +227,11 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Menu.dialog[NEUTRAL_ROOM],
+    ...Surface.key,
     borderRadius: Radius.lg,
     paddingVertical: Spacing.cosy,
     paddingHorizontal: Spacing.wide,
     gap: Spacing.cosy,
-    boxShadow: PanelEdge,
   },
   body: {
     flex: 1,
@@ -242,7 +240,7 @@ const styles = StyleSheet.create({
     gap: Spacing.cosy,
     minHeight: TOUCH_TARGET_MIN,
   },
-  bannerPressed: { backgroundColor: Menu.dialogWell[NEUTRAL_ROOM] },
+  bannerPressed: { backgroundColor: Enamel.track.foot },
   iconCircle: {
     width: 38,
     height: 38,

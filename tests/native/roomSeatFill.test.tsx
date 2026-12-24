@@ -3,13 +3,13 @@
 // row entering rather than appearing.
 import { describe, it, expect, beforeEach } from "@jest/globals";
 import React from "react";
-import { render, screen } from "@testing-library/react-native";
+import { screen } from "@testing-library/react-native";
 import { getAnimatedStyle } from "./harness/animatedStyle";
 import { renderApp } from "./harness/renderApp";
 
 import { RoomSeatList } from "@/components/RoomSeatList";
 import { bootFeedback, sounds } from "./helpers/feedback";
-import { setMotion } from "./harness/env";
+import { setStoredMotion } from "./harness/env";
 
 const fills = () => sounds().filter((s) => s === "seat_fill").length;
 const fulls = () => sounds().filter((s) => s === "room_full").length;
@@ -35,7 +35,7 @@ function seatList(players: Seated[]) {
 }
 
 function translateY(testID: string): number | undefined {
-  const style = getAnimatedStyle(screen.getByTestId(testID)) as {
+  const style = getAnimatedStyle(screen.getByTestId(testID, { includeHiddenElements: true })) as {
     transform?: { translateY?: number }[];
   };
   return style.transform?.find((t) => "translateY" in t)?.translateY;
@@ -81,16 +81,17 @@ describe("a seat filling in the room", () => {
     await view.unmount();
   });
 
-  it("brings a filled row in from below, and without travel under reduced motion", async () => {
-    const moving = await render(seatList([ANA]));
-    expect(screen.getByText("Ana", { exact: false })).toBeTruthy();
-    expect(translateY("room-seat-0")).toBeGreaterThan(0);
+  it("brings a new player's portrait up from below, and without travel under reduced motion", async () => {
+    const moving = await renderApp(seatList([ANA]));
+    expect(translateY("room-seat-0-figure")).toBe(0);
+    await moving.rerender(seatList([ANA, BEN]));
+    expect(translateY("room-seat-1-figure")).toBeGreaterThan(0);
     await moving.unmount();
 
-    await setMotion("on");
-    const still = await render(seatList([ANA]));
-    expect(screen.getByText("Ana", { exact: false })).toBeTruthy();
-    expect(translateY("room-seat-0")).toBe(0);
+    await setStoredMotion("on");
+    const still = await renderApp(seatList([ANA]));
+    await still.rerender(seatList([ANA, BEN]));
+    expect(translateY("room-seat-1-figure")).toBe(0);
     await still.unmount();
   });
 });

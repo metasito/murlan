@@ -1,16 +1,22 @@
 // What the camera carries between home and the room it flies into: each is its own route, so what was
 // set in the one is handed to the other through here, once.
-import type { TableDraft } from "@/components/rooms/useTableSetup";
+import { bringToTable, type PortraitPlace } from "@/components/table/arrivalModel";
+import type { HomeMode } from "@/components/homeMenuModel";
+import type { QuickModeId } from "@/components/rooms/quickModes";
+import type { LocalMode, TableDraft } from "@/components/rooms/useTableSetup";
+
+/** How a room was set when the camera left it: each way to play has its own choices. */
+export type RoomDraft = { mode: LocalMode; table: TableDraft } | { mode: "online" | "friends"; quick: QuickModeId };
 
 export interface Landing {
-  draft: TableDraft;
+  draft: RoomDraft;
   /** The start was pressed before the camera had arrived. */
   start: boolean;
 }
 
 let landing: Landing | null = null;
 let flown = false;
-let home: ((draft: TableDraft, ready: () => void) => void) | null = null;
+let home: ((draft: RoomDraft, ready: () => void) => void) | null = null;
 
 /** Home hands over the room it has just flown into. */
 export function land(at: Landing): void {
@@ -30,6 +36,51 @@ export function takeLanding(): Landing | null {
   return at;
 }
 
+/** What home handed over to the room of `mode` among those that look for people. */
+export function takeQuickLanding(mode: "online" | "friends"): { quick: QuickModeId; start: boolean } | null {
+  const at = landing;
+  if (at?.draft.mode !== mode) return null;
+  landing = null;
+  return "quick" in at.draft ? { quick: at.draft.quick, start: at.start } : null;
+}
+
+/** By seat, where its portrait stands; null where nobody does. */
+export type SeatPlaces = readonly (PortraitPlace | null)[];
+
+/** A room as the table that takes its place finds it. */
+export interface Standing {
+  mode: HomeMode;
+  seats: () => SeatPlaces;
+  /** Everything but the players goes, and then `then`. */
+  leave: (then: () => void) => void;
+}
+
+/** The last is the one on the screen: a room opened from another lies over it. */
+const rooms: Standing[] = [];
+
+export function standRoom(room: Standing): () => void {
+  rooms.push(room);
+  return () => {
+    rooms.splice(rooms.indexOf(room), 1);
+  };
+}
+
+/** Whether a table opened now comes out of a room, so the navigator must not move its screen as well. */
+export const comesFromRoom = (): boolean => rooms.length > 0;
+
+/** Opens a table with `open`, out of the room on the screen if there is one. */
+export function toTable(open: () => void): void {
+  const room = rooms[rooms.length - 1];
+  if (!room) {
+    open();
+    return;
+  }
+  room.leave(() => {
+    bringToTable({ mode: room.mode, seats: room.seats() });
+    open();
+  });
+}
+
 /** Whether the camera itself brings a room in and out, so the navigator must not move its screen as well. */
 export const hasFlown = (): boolean => flown;
 
@@ -42,7 +93,7 @@ export function awaitReturn(put: typeof home): () => void {
 }
 
 /** Flies back out if home is there to fly to. `leave` is what takes the room's own screen away. */
-export function flyBack(draft: TableDraft, leave: () => void): boolean {
+export function flyBack(draft: RoomDraft, leave: () => void): boolean {
   if (!home) return false;
   home(draft, leave);
   return true;

@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, Pressable, StyleSheet, type StyleProp, type TextStyle } from "react-native";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
-import { ChosenSide, Colors, Font, IconSize, type IconStep, Spacing, Radius, FontSize, Selected, Menu, TABLE_FONT_SCALE_MAX, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Enamel, Font, IconSize, type IconStep, Spacing, Radius, FontSize, Surface, TABLE_FONT_SCALE_MAX, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -98,7 +98,7 @@ export function ChoiceChips<T extends string | number>({
               fill ? styles.chipFill : twoColumns ? styles.chipHalf : styles.chipHug,
               compact && styles.chipCompact,
               compact && !fill && styles.chipOneLine,
-              active && [styles.chipActive, styles.chipRaised],
+              active && styles.chipActive,
               choice.disabled && styles.chipDisabled,
               pressed && styles.chipPressed,
             ], scale)}
@@ -150,22 +150,19 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
     paddingVertical: Spacing.snug,
     paddingHorizontal: Spacing.sm,
+    ...Surface.key,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Menu.wellEdge,
-    backgroundColor: Menu.well,
   },
   chipFill: { flex: 1 },
   chipHug: { maxWidth: "100%" },
   chipHalf: { flexGrow: 1, flexBasis: "48%", maxWidth: "100%" },
   chipCompact: { paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs },
   chipOneLine: { paddingHorizontal: Spacing.xxs },
-  chipActive: Selected,
-  chipRaised: { boxShadow: ChosenSide },
+  chipActive: Surface.ivory,
   chipPressed: { opacity: 0.8 },
-  chipDisabled: { backgroundColor: Colors.bgClear },
+  chipDisabled: Surface.sunk,
   digitCompact: { fontSize: FontSize.lg },
-  labelActive: { color: Colors.chosenInk },
+  labelActive: { color: Enamel.ivory.ink },
   labelDisabled: { color: Colors.textMuted },
   labelWrapping: { textAlign: "center", flexShrink: 1 },
   detail: { ...Type.caption, textAlign: "center", width: "100%" },

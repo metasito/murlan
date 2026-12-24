@@ -2,7 +2,6 @@
 import { createElement, useEffect, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import { reloadAppAsync } from "expo";
 import { innerChunk, rulesChunk, settingsChunk, tutorialChunk } from "@/components/menuChunks";
-import { MenuCard } from "@/components/MenuCard";
 import { MenuLayout } from "@/components/MenuLayout";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import type { SettingsModal } from "@/components/SettingsModal";
@@ -22,9 +21,7 @@ function screenSlot(download: () => Promise<ComponentType>) {
     const { loaded, failed } = useChunk(screen);
     if (loaded) return createElement(loaded);
     return (
-      <MenuLayout>
-        <ScreenHeader title="" backLabel={t("common.back")} />
-        <MenuCard>
+      <MenuLayout header={<ScreenHeader title="" backLabel={t("common.back")} />}>
           {failed ? (
             <ErrorBlock
               title={t("common.unknownError")}
@@ -34,19 +31,22 @@ function screenSlot(download: () => Promise<ComponentType>) {
           ) : (
             <LoadingBlock label={t("common.loading")} />
           )}
-        </MenuCard>
       </MenuLayout>
     );
   };
 }
 
+export const AuthSlot = screenSlot(async () => (await inner.load()).AuthScreen);
 export const FriendsSlot = screenSlot(async () => (await inner.load()).FriendsScreen);
+export const FriendsLobbySlot = screenSlot(async () => (await inner.load()).FriendsLobbyScreen);
 export const HistorySlot = screenSlot(async () => (await inner.load()).HistoryScreen);
 export const LobbySlot = screenSlot(async () => (await inner.load()).LobbyScreen);
 export const ProfileSlot = screenSlot(async () => (await inner.load()).ProfileScreen);
+export const QuickmatchSlot = screenSlot(async () => (await inner.load()).QuickmatchScreen);
 export const RankingSlot = screenSlot(async () => (await inner.load()).RankingScreen);
 export const RecoverSlot = screenSlot(async () => (await inner.load()).RecoverScreen);
 export const VerifyEmailSlot = screenSlot(async () => (await inner.load()).VerifyEmailScreen);
+export const WaitingRoomSlot = screenSlot(async () => (await inner.load()).WaitingRoomScreen);
 export const RulesSlot = screenSlot(rulesChunk);
 export const TutorialSlot = screenSlot(tutorialChunk);
 

@@ -6,6 +6,7 @@ import type { FlyDirection } from "@/components/seatLayout";
 import { landingLight, type ImpactTier } from "@/components/impact";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import type { TableFeltId } from "@/lib/cosmetics";
 import { useOwnedValue } from "@/lib/motion";
 import { webDeps } from "@/lib/platform";
 import { Motion, motionMs, Scrim, TablePlain } from "@/lib/theme";
@@ -25,8 +26,9 @@ export function clothOf(rim: Rect): Rect & { corner: number } {
 }
 
 /** The table under the game: its room and cloth in plain colour, and over them the picture once it has loaded. */
-export function TablePicture({ rim, rise, children }: { rim: Rect; /** While it comes up from under a room. */ rise?: object; children?: ReactNode }) {
-  const id = useCloth();
+export function TablePicture({ rim, rise, cloth: shown, children }: { rim: Rect; /** While it comes up from under a room. */ rise?: object; /** Shown whatever the player chose. */ cloth?: TableFeltId; children?: ReactNode }) {
+  const chosen = useCloth();
+  const id = shown ?? chosen;
   const unit = rim.w / ART.rimW;
   const corner = ART.corner * unit;
   const { room, cloth } = TablePlain[id];

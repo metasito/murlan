@@ -22,7 +22,7 @@
 import type { Page } from "@playwright/test";
 import { NO_SUCH_SCREEN, test, expect } from "./fixtures";
 import { openApp, openWay, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
-import { createRoom, goToOnlineLobby } from "./helpers/online";
+import { createRoom, goToOnlineLobby, codeField } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
 import { oneCardFromFinishing, resumeSaved } from "./helpers/offlineSeed";
 import { card } from "../support/game.ts";
@@ -274,15 +274,9 @@ for (const size of SIZES) {
     await expectNoBuriedControls(page, "online lobby", 6);
     await sweepSizes(page, "online lobby");
 
-    await page.getByRole("button", { name: "Inserisci codice stanza" }).click();
-    await expect(page.getByRole("button", { name: "Annulla" })).toBeVisible();
+    await codeField(page).fill("ZZZZZZ");
     await settled(page, 1500);
-    await sweepSizes(page, "join-room modal");
-    await page.getByRole("button", { name: "Annulla" }).click();
-    await settled(page, 1500);
-
-    await page.getByRole("button", { name: "Inserisci codice stanza" }).click();
-    await page.getByRole("textbox", { name: "Codice stanza" }).fill("ZZZZZZ");
+    await sweepSizes(page, "online lobby, a code typed");
     await page.getByRole("button", { name: "Guarda" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Stanza non trovata" })).toBeVisible();
     await settled(page, 1500);
@@ -290,13 +284,15 @@ for (const size of SIZES) {
     await page.getByRole("button", { name: copy["common.close"] }).click();
     await settled(page, 1500);
 
-    // The waiting room carries the most controls of any menu screen — format,
-    // bot fill, five personality pills, the code actions and the start button —
-    // and it lays them out differently in each orientation.
+    // The waiting room carries the most controls of any menu screen, and it lays them out
+    // differently in each orientation.
     await createRoom(page, { playerCount: 4, gameMode: "free_for_all" });
     await settled(page, 2500);
     await expectNoBuriedControls(page, "room, waiting for players", 4);
     await sweepSizes(page, "room, waiting for players", [], [copy["common.copy"], copy["room.share"]]);
+    await page.getByRole("button", { name: copy["room.invite"], exact: true }).first().click();
+    await settled(page, 1500);
+    await sweepSizes(page, "room, who may sit");
   });
 
   test(`no control is buried on the profile and ladder — ${size.name}`, async ({ page, baseURL }) => {
@@ -370,6 +366,7 @@ for (const size of SIZES) {
       await openApp(page, baseURL!);
       await goToOnlineLobby(page);
       await createRoom(page, { playerCount: 4, gameMode: "free_for_all" });
+      await page.getByRole("button", { name: copy["room.invite"], exact: true }).first().click();
       await page
         .getByRole("button", { name: copy["room.inviteA11yLabel"].replace("{{username}}", target) })
         .click({ timeout: 15_000 });

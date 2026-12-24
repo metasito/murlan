@@ -5,30 +5,89 @@
 import React, { useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { router } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAuth } from "@/context/AuthContext";
-import { MenuLayout, takesSlack } from "@/components/MenuLayout";
+import { MenuLayout } from "@/components/MenuLayout";
+import { useAside } from "@/components/pageFrame";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { MenuCard } from "@/components/MenuCard";
+import { Panel } from "@/components/Panel";
+import { FRAME_TALL } from "@/components/parts/Frame";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { Avatar } from "@/components/Avatar";
+import { Portrait } from "@/components/parts/Portrait";
 import { PlaceMedal } from "@/components/PlaceMedal";
 import { podiumMetal } from "@/lib/placement";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
-import { ListDivider, LIST_ROW_MIN_H } from "@/components/HistoryRow";
-import { Colors, Font, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { LIST_ROW_MIN_H } from "@/components/HistoryRow";
+import { Colors, Enamel, Font, FontSize, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { PROVISIONAL_ROUNDS } from "@/lib/game/rating";
-import { RatingSummary, useStandingFit } from "@/components/RatingSummary";
-import { useTranslation } from "@/lib/i18n";
+import { RatingSummary } from "@/components/RatingSummary";
+import { useTranslation, type TFn } from "@/lib/i18n";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
+import type { LeaderboardEntryDto } from "@/shared/http";
 import { ladderBoards, queryKey, useApi } from "@/lib/queries";
 
-/** The place's column, and the medal the first three wear in it. */
 const RANK_W = 30;
 const RATING_MIN_W = 48;
-/** The empty edge of the menu's target, and of a figure's box, which its neighbours may use. */
-const MENU_INSET = 10;
-const FIGURE_INSET = 4;
+
+const PODIUM = 3;
+/** The widest a place stands, on a window held upright. */
+const PODIUM_W = 104;
+/** Narrower than this, the name has the whole width under its frame. */
+const NAMED_FROM = 80;
+const PODIUM_GAP = Spacing.sm;
+/** Each place on the podium: how many places it stands from where it is read, how large, and how much lower, both in frame widths. */
+const STEPS = [
+  { aside: 1, size: 1, down: 0 },
+  { aside: -1, size: 0.86, down: 0.2 },
+  { aside: 0, size: 0.76, down: 0.34 },
+];
+/** On its frame's lower corner: how large, in frame widths, and how much of it stands out of the frame. */
+const MEDAL = { w: 0.34, out: 0.26 };
+
+type Entry = LeaderboardEntryDto;
+
+const spoken = (entry: Entry, self: boolean, t: TFn) =>
+  t(self ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", { rank: entry.rank, name: entry.username, rating: entry.rating });
+
+/** The first three, framed: first in the middle and highest, second to its left, third to its right and lowest. */
+function Podium({ entries, selfId, w }: { entries: Entry[]; selfId?: string; w: number }) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.podium}>
+      {entries.map((entry, i) => {
+        const self = entry.userId === selfId;
+        const metal = podiumMetal(entry.rank);
+        const wide = w * STEPS[i].size;
+        const portrait = (
+          <View style={styles.framed}>
+            <View>
+              <Portrait name={entry.username} w={wide} />
+              {metal && (
+                <View style={{ position: "absolute", left: -wide * MEDAL.w * MEDAL.out, top: wide * (FRAME_TALL - MEDAL.w * (1 - MEDAL.out)) }}>
+                  <PlaceMedal metal={metal} size={wide * MEDAL.w}>{String(entry.rank)}</PlaceMedal>
+                </View>
+              )}
+            </View>
+            <View style={styles.podiumName}>
+              <Text style={styles.nameUnder} numberOfLines={1} {...a11yHidden()}>{entry.username}</Text>
+              {!self && w >= NAMED_FROM && <Ionicons name="ellipsis-horizontal-outline" size={IconSize.s} color={Colors.textMuted} {...a11yHidden()} />}
+            </View>
+          </View>
+        );
+        return (
+          <View key={entry.userId} style={{ width: w, left: entries.length > 1 ? STEPS[i].aside * (w + PODIUM_GAP) : 0, marginTop: w * STEPS[i].down }}>
+            {self ? portrait : <PlayerMenu player={{ id: entry.userId, username: entry.username }} opener={portrait} />}
+            <View style={styles.podiumPlace} {...a11yGroup(spoken(entry, self, t))}>
+              <Text style={[styles.podiumRating, self && styles.nameSelf]} numberOfLines={1} {...a11yHidden()}>{entry.rating}</Text>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 export function RankingScreen() {
   const { t } = useTranslation();
@@ -40,26 +99,14 @@ export function RankingScreen() {
   const board = boardQuery.data ?? [];
   const me = meQuery.data;
   const friendsAlone = boardQuery.isSuccess && scope === "friends" && board.length <= 1;
-  const { isLandscape, narrow, asideW, figure } = useStandingFit();
+  const { w: asideW } = useAside();
+  const podium = board.slice(0, PODIUM);
+  const rest = board.slice(PODIUM);
 
-  const standing = (
-    <View style={isLandscape && { width: asideW }}>
-      {meQuery.isLoading && <LoadingBlock label={t("ladder.meLoadingA11yLabel")} />}
-      {meQuery.isError && (
-        <ErrorBlock
-          stale={me !== undefined}
-          title={t("ladder.meErrorTitle")}
-          retry={{ label: t("common.retry"), a11yLabel: t("ladder.meRetryA11yLabel"), onPress: () => meQuery.refetch() }}
-        />
-      )}
-      {me && (
-        <MenuCard contentStyle={styles.self}>
-          <Avatar name={user?.username} size={figure} ring />
-          <RatingSummary rating={me} style={styles.selfRating} />
-        </MenuCard>
-      )}
-
-      <View style={styles.scope}>
+  return (
+    <MenuLayout
+      header={<ScreenHeader title={t("ladder.title")} />}
+      head={
         <SegmentedControl
           testID="ladder-scope"
           segments={[
@@ -69,18 +116,28 @@ export function RankingScreen() {
           selected={scope}
           onSelect={setScope}
         />
-      </View>
-    </View>
-  );
-
-  return (
-    <MenuLayout scrollable centered={false}>
-      <ScreenHeader title={t("ladder.title")} />
-
-      <View style={isLandscape ? styles.bodyLandscape : styles.body}>
-        {standing}
-
-        <MenuCard padding="sm" width={isLandscape ? "auto" : "100%"} style={isLandscape ? styles.boardCardLandscape : styles.boardCard}>
+      }
+      aside={
+        <View style={styles.aside}>
+          <View testID={`ladder-rows-${scope}`}>
+            {podium.length > 0 && <Podium entries={podium} selfId={user?.id} w={Math.min(PODIUM_W, (asideW - (PODIUM - 1) * PODIUM_GAP) / PODIUM)} />}
+          </View>
+          {meQuery.isLoading && <LoadingBlock label={t("ladder.meLoadingA11yLabel")} />}
+          {meQuery.isError && (
+            <ErrorBlock
+              stale={me !== undefined}
+              title={t("ladder.meErrorTitle")}
+              retry={{ label: t("common.retry"), a11yLabel: t("ladder.meRetryA11yLabel"), onPress: () => meQuery.refetch() }}
+            />
+          )}
+          {me && (
+            <Panel style={styles.self}>
+              <RatingSummary rating={me} inLine style={styles.selfRating} />
+            </Panel>
+          )}
+        </View>
+      }
+    >
           <View testID="ladder-board">
             {boardQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
 
@@ -100,50 +157,23 @@ export function RankingScreen() {
               />
             )}
 
-            {board.length > 0 && (
-              <View testID={`ladder-rows-${scope}`}>
-                {board.map((entry, i) => {
-                  const self = entry.userId === user?.id;
-                  const metal = podiumMetal(entry.rank);
-                  return (
-                    <React.Fragment key={entry.userId}>
-                      {i > 0 && <ListDivider />}
-                      <View style={[styles.row, self && styles.rowSelf]}>
-                        <View
-                          style={styles.rowText}
-                          {...a11yGroup(
-                            t(self ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", {
-                              rank: entry.rank,
-                              name: entry.username,
-                              rating: entry.rating,
-                            })
-                          )}
-                        >
-                          {metal ? (
-                            <PlaceMedal metal={metal} size={RANK_W}>{String(entry.rank)}</PlaceMedal>
-                          ) : (
-                            <Text style={styles.rank} {...a11yHidden()}>{entry.rank}</Text>
-                          )}
-                          <Avatar name={entry.username} size="lg" ring={self} style={styles.figure} />
-                          <Text style={[styles.name, narrow && styles.nameNarrow, self && styles.nameSelf]} numberOfLines={1} {...a11yHidden()}>
-                            {entry.username}
-                          </Text>
-                          <Text style={[styles.rating, self && styles.nameSelf]} {...a11yHidden()}>{entry.rating}</Text>
-                        </View>
-                        {/* The menu's own width held open on the viewer's row, so every rating shares one edge. */}
-                        {self ? (
-                          <View style={styles.menuSlot} />
-                        ) : (
-                          <View style={styles.menu}>
-                            <PlayerMenu player={{ id: entry.userId, username: entry.username }} />
-                          </View>
-                        )}
-                      </View>
-                    </React.Fragment>
-                  );
-                })}
-              </View>
-            )}
+            {rest.map((entry) => {
+              const self = entry.userId === user?.id;
+              return (
+                <View key={entry.userId} style={[styles.row, self && styles.rowSelf]}>
+                  <View style={styles.rowText} {...a11yGroup(spoken(entry, self, t))}>
+                    <Text style={[styles.rank, self && styles.onIvory]} {...a11yHidden()}>{entry.rank}</Text>
+                    <Avatar name={entry.username} size="lg" />
+                    <Text style={[styles.name, self && styles.onIvory]} numberOfLines={1} {...a11yHidden()}>
+                      {entry.username}
+                    </Text>
+                    <Text style={[styles.rating, self && styles.onIvory]} {...a11yHidden()}>{entry.rating}</Text>
+                  </View>
+                  {/* The menu's own width held open on the viewer's row, so every rating shares one edge. */}
+                  {self ? <View style={styles.menuSlot} /> : <PlayerMenu player={{ id: entry.userId, username: entry.username }} />}
+                </View>
+              );
+            })}
 
             {friendsAlone && (
               <EmptyBlock
@@ -153,26 +183,21 @@ export function RankingScreen() {
               />
             )}
           </View>
-        </MenuCard>
-      </View>
-
-      <Text style={styles.note}>
-        {t("ladder.rankedOnlyNote", { playOnline: t("quickmatch.title"), mode2v2: t("quickmatch.mode2v2Label") })}
-      </Text>
+          <Text style={styles.note}>
+            {t("ladder.rankedOnlyNote", { playOnline: t("quickmatch.title"), mode2v2: t("quickmatch.mode2v2Label") })}
+          </Text>
     </MenuLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  body: takesSlack,
-  // Side by side on a short window: stacked, the standing alone takes the
-  // first screenful and the board starts below the fold.
-  bodyLandscape: { ...takesSlack, flexDirection: "row", gap: Spacing.lg },
-  self: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
+  aside: { gap: Spacing.sm },
+  podium: { flexDirection: "row", alignItems: "flex-start", justifyContent: "center", gap: PODIUM_GAP, paddingTop: Spacing.sm },
+  framed: { alignItems: "center" },
+  podiumName: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, marginTop: Spacing.xs, maxWidth: "100%" },
+  podiumPlace: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.slim },
+  self: { flexDirection: "row", paddingHorizontal: Spacing.wide, paddingVertical: Spacing.snug },
   selfRating: { flex: 1 },
-  scope: { marginBottom: Spacing.md },
-  boardCard: { marginBottom: Spacing.sm },
-  boardCardLandscape: { ...takesSlack, marginBottom: Spacing.sm, flexShrink: 1 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -180,7 +205,8 @@ const styles = StyleSheet.create({
     paddingLeft: Spacing.xs,
     borderRadius: Radius.md,
   },
-  rowSelf: { backgroundColor: Colors.fillStrong, boxShadow: `inset 0px 0px 0px 1px ${Colors.edge}` },
+  rowSelf: Surface.ivory,
+  onIvory: { color: Enamel.ivory.ink },
   rowText: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.snug },
   rank: {
     fontFamily: Font.title,
@@ -191,7 +217,7 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   name: { ...Type.bodyStrong, fontSize: FontSize.md, flex: 1 },
-  nameNarrow: { fontSize: FontSize.sm },
+  nameUnder: { ...Type.bodyStrong, fontSize: FontSize.md, flexShrink: 1 },
   nameSelf: { color: Colors.accentTextBright },
   rating: {
     fontFamily: Font.title,
@@ -201,8 +227,7 @@ const styles = StyleSheet.create({
     textAlign: "right",
     fontVariant: ["tabular-nums"],
   },
-  menuSlot: { width: TOUCH_TARGET_MIN - MENU_INSET },
-  menu: { marginLeft: -MENU_INSET },
-  figure: { marginHorizontal: -FIGURE_INSET },
-  note: { ...Type.caption, textAlign: "center" },
+  podiumRating: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text, fontVariant: ["tabular-nums"] },
+  menuSlot: { width: TOUCH_TARGET_MIN },
+  note: { ...Type.caption, textAlign: "center", padding: Spacing.sm },
 });

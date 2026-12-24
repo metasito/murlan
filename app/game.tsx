@@ -16,6 +16,7 @@ import { useOfflineDriver } from "@/context/offlineDriver";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { GameTable } from "@/components/GameTable";
 import { returnFocusToHand } from "@/components/table/useTableKeys";
+import { useRooms } from "@/components/rooms/roomsSlot";
 import { RoomModeProvider } from "@/components/roomMode";
 import { TurnClockRow } from "@/components/TurnClockRow";
 import { e2e } from "@/lib/e2eConfig";
@@ -27,6 +28,8 @@ import { awaySummaryNotice } from "@/context/awaySummary";
 
 export const ErrorBoundary = routeErrorBoundary("offline");
 
+const HAND_OFF_W = 132;
+
 export default function GameScreen() {
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
@@ -35,6 +38,7 @@ export default function GameScreen() {
   const { exchangeAnnouncing, exchangeAnnounceData, chooseExchangeCard, acknowledgeExchange } = useLocalExchange();
   const { match, startNewMatch } = useLocalMatch();
   const driver = useOfflineDriver(confirming !== null);
+  const rooms = useRooms();
 
   useEffect(() => {
     if (!gameState) router.replace("/");
@@ -47,12 +51,17 @@ export default function GameScreen() {
 
   if (!gameState) return null;
 
+  const { players } = gameState;
+  const to = driver.handOff?.to ?? 0;
+  // Whoever sits before the next player and holds a device at all.
+  const from = players.map((_, i) => (to + players.length - 1 - i) % players.length).find((seat) => players[seat].type === "human") ?? to;
   const next = driver.handOff && { name: gameState.players[driver.handOff.to].name };
   const handOff: ConfirmRequest | null = driver.handOff && next && {
     title: t("offlineGame.handOffTitle", next),
     body: t("offlineGame.handOffBody", next),
     confirmLabel: t("offlineGame.handOffReveal"),
     onConfirm: driver.handOff.onReveal,
+    face: rooms && <rooms.HandOffCard key={to} names={players.map(({ name }) => name)} from={from} to={to} w={HAND_OFF_W} />,
   };
   const rounds = match.rounds ?? [];
   const lastPlacementPoints = rounds[rounds.length - 1]?.pointsAwarded ?? {};

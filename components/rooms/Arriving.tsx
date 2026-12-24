@@ -1,7 +1,8 @@
 import React, { createContext, useContext, type ReactNode } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
+import { useLeft } from "@/components/rooms/leaving";
 import { useOrientedWindow } from "@/lib/device/orientation";
 
 const FlightContext = createContext<Flight | null>(null);
@@ -38,11 +39,17 @@ function Flown({ flight, beat, x, y, door, style, children }: ArrivingProps & { 
   return <Animated.View style={[styles.corner, { left: x, top: y }, style, moving]}>{children}</Animated.View>;
 }
 
+function Standing({ x, y, style, children }: ArrivingProps) {
+  const gone = useLeft();
+  const leaving = useAnimatedStyle(() => ({ opacity: gone ? 1 - gone.get() : 1 }));
+  return <Animated.View style={[styles.corner, { left: x, top: y }, style, leaving]}>{children}</Animated.View>;
+}
+
 /** One thing in a room, at `x`, `y`, coming forward out of the depth when the camera goes in. */
 export function Arriving(props: ArrivingProps) {
   const flight = useFlight();
   if (flight) return <Flown {...props} flight={flight} />;
-  return <View style={[styles.corner, { left: props.x, top: props.y }, props.style]}>{props.children}</View>;
+  return <Standing {...props} />;
 }
 
 const styles = StyleSheet.create({

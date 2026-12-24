@@ -74,7 +74,8 @@ export function GoldButton({
   label?: string;
   hint?: string;
   onPress: () => void;
-  feedback?: UiFeedbackKind;
+  /** Null where the press answers with its outcome's own. */
+  feedback?: UiFeedbackKind | null;
   disabled?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -90,7 +91,7 @@ export function GoldButton({
       onPressIn={sink.onPressIn}
       onPressOut={sink.onPressOut}
       onPress={() => {
-        uiFeedback(feedback);
+        if (feedback) uiFeedback(feedback);
         onPress();
       }}
       disabled={disabled}

@@ -268,9 +268,10 @@ test("every menu dialog has a name, takes focus onto something a reader can see,
     ["/", copy["settings.title"], () => press(copy["home.settingsA11yLabel"])],
     ["/profile", copy["profile.changePasswordModalTitle"], () => press(copy["profile.changePasswordAction"])],
     ["/leaderboard", "Ana", () => press(copy["playerMenu.openA11yLabel"].replace("{{username}}", "Ana"))],
-    ["/", copy["onlineLobby.joinModalTitle"], async () => {
+    ["/", copy["room.inviteFriendsTitle"], async () => {
       await openWay(page, copy["onlineLobby.title"]);
-      await press("Inserisci codice stanza");
+      await press(copy["onlineLobby.createRoom"]);
+      await press(copy["room.invite"]);
     }],
   ];
   const found: Record<string, unknown> = {};

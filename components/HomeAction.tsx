@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import type { Box } from "@/components/homeCardField";
 import { away, type Flight } from "@/components/parts/camera";
 import { GoldButton } from "@/components/parts/GoldButton";
-import type { ActionWas } from "@/components/rooms/TableRoom";
+import type { ActionWas } from "@/components/rooms/RoomStage";
 
 const WORD = 22;
 /** A sentence in the button is set smaller than its one word, over two lines where it needs them. */

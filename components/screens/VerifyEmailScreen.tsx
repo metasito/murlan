@@ -3,10 +3,13 @@ import { View, Text, TextInput, StyleSheet } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { ScreenHeader, leaveScreen } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
-import { MenuCard } from "@/components/MenuCard";
+import { useAside } from "@/components/pageFrame";
+import { FRAME_TALL } from "@/components/parts/Frame";
+import { JESTER } from "@/components/parts/figureModel";
+import { Portrait } from "@/components/parts/Portrait";
 import { MenuButton } from "@/components/MenuButton";
 import { EmptyBlock } from "@/components/StateBlock";
-import { FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
+import { FormField, FormRow, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
 import { useAuth } from "@/context/AuthContext";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
@@ -25,6 +28,7 @@ import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
  */
 export function VerifyEmailScreen() {
   const { t } = useTranslation();
+  const { lying, h: asideH } = useAside();
   const { user, refreshUser } = useAuth();
   const params = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(params.email || user?.email || "");
@@ -82,11 +86,7 @@ export function VerifyEmailScreen() {
   });
 
   return (
-    <MenuLayout scrollable centered={false}>
-      <ScreenHeader title={t("verifyEmail.title")} />
-
-      <View style={styles.contentWrapper}>
-        <MenuCard padding="lg">
+    <MenuLayout header={<ScreenHeader title={t("verifyEmail.title")} />} aside={lying ? <View style={styles.face}><Portrait name={user?.username ?? JESTER} w={Math.min(FACE_W, asideH / FRAME_TALL)} /></View> : undefined}>
           {verified ? (
             <View style={styles.form}>
               <EmptyBlock
@@ -99,40 +99,42 @@ export function VerifyEmailScreen() {
             <View style={styles.form}>
               <Text style={fieldStyles.body}>{t("verifyEmail.body")}</Text>
 
-              <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email}>
-                <TextInput
-                  style={fieldStyles.input}
-                  value={email}
-                  onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
-                  placeholder={t("auth.emailPlaceholder")}
-                  placeholderTextColor={Colors.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="email-address"
-                  accessibilityLabel={t("auth.emailLabel")}
-                  {...a11yInvalid(!!errors.fields.email)}
-                  testID="input-verify-email-address"
-                />
-              </FormField>
+              <FormRow>
+                <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email}>
+                  <TextInput
+                    style={fieldStyles.input}
+                    value={email}
+                    onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
+                    placeholder={t("auth.emailPlaceholder")}
+                    placeholderTextColor={Colors.textMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="email-address"
+                    accessibilityLabel={t("auth.emailLabel")}
+                    {...a11yInvalid(!!errors.fields.email)}
+                    testID="input-verify-email-address"
+                  />
+                </FormField>
 
-              <FormField label={t("verifyEmail.codeLabel")} icon="key-outline">
-                <TextInput
-                  style={fieldStyles.input}
-                  value={code}
-                  onChangeText={(v) => { setCode(v); errors.dismiss(); }}
-                  placeholder={t("verifyEmail.codePlaceholder")}
-                  placeholderTextColor={Colors.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="number-pad"
-                  maxLength={6}
-                  returnKeyType="done"
-                  {...verify.field}
-                  editable={!verify.busy && !resending}
-                  accessibilityLabel={t("verifyEmail.codeA11yLabel")}
-                  testID="input-verify-email-code"
-                />
-              </FormField>
+                <FormField label={t("verifyEmail.codeLabel")} icon="key-outline">
+                  <TextInput
+                    style={fieldStyles.input}
+                    value={code}
+                    onChangeText={(v) => { setCode(v); errors.dismiss(); }}
+                    placeholder={t("verifyEmail.codePlaceholder")}
+                    placeholderTextColor={Colors.textMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    returnKeyType="done"
+                    {...verify.field}
+                    editable={!verify.busy && !resending}
+                    accessibilityLabel={t("verifyEmail.codeA11yLabel")}
+                    testID="input-verify-email-code"
+                  />
+                </FormField>
+              </FormRow>
 
               {errors.form && <FormNotice tone="error" text={errors.form} />}
               {notice && <FormNotice tone="success" text={notice} />}
@@ -155,21 +157,13 @@ export function VerifyEmailScreen() {
               )}
             </View>
           )}
-        </MenuCard>
-      </View>
     </MenuLayout>
   );
 }
 
-const CONTENT_MAX_W = 440;
+const FACE_W = 184;
 
 const styles = StyleSheet.create({
-  contentWrapper: {
-    width: "100%",
-    maxWidth: CONTENT_MAX_W,
-    alignSelf: "center",
-    gap: Spacing.md,
-    paddingTop: Spacing.sm,
-  },
-  form: { gap: Spacing.md },
+  face: { alignItems: "center", paddingTop: Spacing.sm },
+  form: { gap: Spacing.cosy },
 });

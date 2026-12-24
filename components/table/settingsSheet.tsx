@@ -4,7 +4,7 @@
 // knob has to stay tappable to close it, and a full-screen modal would take
 // the tap away from it along with everything else.
 
-import { Fragment, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, type ComponentProps, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -14,10 +14,10 @@ import { pastPhone } from "@/components/seatLayout";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, FontSize, IconSize, Layer, Menu, PanelEdge, pressDim, Radius, Scrim, Spacing, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
-import { useRoomMode } from "@/components/roomMode";
+import { Colors, Enamel, Font, FontSize, IconSize, Layer, Radius, Scrim, Spacing, Surface, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
-import { SettingsHairline, SettingsRow } from "@/components/SettingsRow";
+import { SettingsRow } from "@/components/SettingsRow";
+import { useMoreBelow } from "@/components/useMoreBelow";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { Slider } from "@/components/Slider";
 import { volumeText } from "@/lib/audioLevel";
@@ -36,15 +36,11 @@ const SWITCH_SCALE = 34 / 52;
 const SHEET_W = 228;
 const TITLE_LEADING = 1.25;
 const FOOT_LEADING = 1.35;
-const EXIT_EDGE = 1.5;
+const EXIT_SIDE = 3;
+const EXIT_SINK = 2;
 /** How much of the row list's own foot fades to nothing, the scroll affordance
  * that stands in for a scrollbar the sheet never shows. */
 const ROWS_FADE_H = 32;
-
-// Leaving is reversible behind its confirmation, so it reads as a warning
-// rather than the solid alarm of a delete.
-const EXIT_EDGE_COLOR = withAlpha(Colors.danger, 0.6);
-const EXIT_FILL = withAlpha(Colors.danger, 0.08);
 
 export interface GameSettingsSheetProps {
   /** The rail's own width — the sheet and its veil both start at its outer edge. */
@@ -52,7 +48,7 @@ export interface GameSettingsSheetProps {
   topPad: number;
   bottomPad: number;
   scale: number;
-  /** The rail's menu knob closes the sheet too; this is every other way out. */
+  /** The rail's menu knob turns into the cross and closes the sheet; this is every other way out. */
   onClose: () => void;
   onExit: () => void;
   /** A row only this table offers, after the shared ones. */
@@ -93,11 +89,8 @@ export function GameSettingsSheet({
   // The veil covers pixels and nothing else, so without this the hand, PASSA
   // and GIOCA all stay in the tab order behind it.
   useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
-  const mode = useRoomMode();
-  const [surface, group] = [Menu.dialog[mode], Menu.dialogWell[mode]];
-  const [rowsH, setRowsH] = useState(0);
-  const [contentH, setContentH] = useState(0);
-  const [scrollY, setScrollY] = useState(0);
+  const group = Enamel.track.foot;
+  const { hasMore, scroller } = useMoreBelow(ROWS_FADE_H * scale);
   const titleSize = tableFontSize(FontSize.lg, scale);
   const target = physicalTouchTarget(scale);
   const footSize = tableFontSize(FontSize.xs, scale);
@@ -165,24 +158,10 @@ export function GameSettingsSheet({
             },
           ]}
         >
-          <View style={[sheetStyles.sheet, { backgroundColor: surface, borderRadius: Radius.lg * scale, paddingHorizontal: Spacing.md * scale, paddingTop: Spacing.xs * scale, paddingBottom: Spacing.cosy * scale, gap: Spacing.sm * scale }]}>
-            <View style={[sheetStyles.titleRow, { minHeight: target }]}>
-              <TableText numberOfLines={1} style={[sheetStyles.title, { fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
-                {t("gameSettingsSheet.title")}
-              </TableText>
-              <Pressable
-                testID="settings-close"
-                onPress={() => {
-                  uiFeedback("light");
-                  onClose();
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={t("common.close")}
-                style={pressDim([sheetStyles.close, { width: target, height: target, marginRight: -Spacing.sm * scale }])}
-              >
-                <Ionicons name="close-outline" size={tableFontSize(IconSize.l, scale)} color={Colors.text} {...a11yHidden()} />
-              </Pressable>
-            </View>
+          <View style={[sheetStyles.sheet, { borderRadius: Radius.lg * scale, paddingHorizontal: Spacing.md * scale, paddingTop: Spacing.xs * scale, paddingBottom: Spacing.cosy * scale, gap: Spacing.sm * scale }]}>
+            <TableText numberOfLines={1} style={[sheetStyles.title, { marginTop: Spacing.xs * scale, fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
+              {t("gameSettingsSheet.title")}
+            </TableText>
 
             {/* Sized to its rows and free to shrink: the sheet's own height is
                 fixed by `top`/`bottom`, so the list is the one part that gives,
@@ -192,19 +171,13 @@ export function GameSettingsSheet({
                 testID="settings-rows"
                 style={sheetStyles.rows}
                 showsVerticalScrollIndicator={false}
-                onLayout={(e) => setRowsH(e.nativeEvent.layout.height)}
-                onContentSizeChange={(_, h) => setContentH(h)}
-                onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
-                scrollEventThrottle={16}
+                {...scroller}
               >
                 {rows.map((row, i) => (
-                  <Fragment key={i}>
-                    {i > 0 && <SettingsHairline scale={scale} />}
-                    {row}
-                  </Fragment>
+                  <Fragment key={i}>{row}</Fragment>
                 ))}
               </ScrollView>
-              {contentH > rowsH + 1 && scrollY + rowsH < contentH - 1 && (
+              {hasMore && (
                 <LinearGradient
                   testID="settings-rows-fade"
                   pointerEvents="none"
@@ -234,7 +207,7 @@ export function GameSettingsSheet({
                 pressed && sheetStyles.exitPressed,
               ]}
             >
-              <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Colors.dangerDim} {...a11yHidden()} />
+              <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.red.ink} {...a11yHidden()} />
               <TableText
                 {...a11yHidden()}
                 numberOfLines={2}
@@ -267,10 +240,8 @@ const sheetStyles = StyleSheet.create({
   },
   sheetClip: { position: "absolute", top: 0, right: 0, bottom: 0, overflow: "hidden", pointerEvents: "box-none" },
   sheetPos: { position: "absolute", left: 0 },
-  sheet: { flex: 1, boxShadow: PanelEdge },
-  titleRow: { flexDirection: "row", alignItems: "center", flexShrink: 0 },
-  title: { flex: 1, fontFamily: Font.title, color: Colors.text },
-  close: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, alignItems: "center", justifyContent: "center" },
+  sheet: { flex: 1, ...Surface.ground },
+  title: { flexShrink: 0, fontFamily: Font.title, color: Colors.text },
   group: {
     flexShrink: 1,
     minHeight: 0,
@@ -285,11 +256,10 @@ const sheetStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: Radius.key,
-    borderWidth: EXIT_EDGE,
-    borderColor: EXIT_EDGE_COLOR,
-    backgroundColor: EXIT_FILL,
+    backgroundColor: Enamel.red.face,
+    boxShadow: `inset 0px 1px 0px ${Enamel.red.lip}, 0px ${EXIT_SIDE}px 0px ${Enamel.red.side}`,
   },
-  exitPressed: { backgroundColor: Colors.redMuted },
-  exitLabel: { fontFamily: Font.tableBold, color: Colors.dangerDim, flexShrink: 1 },
+  exitPressed: { transform: [{ translateY: EXIT_SINK }], boxShadow: `inset 0px 1px 0px ${Enamel.red.lip}, 0px ${EXIT_SIDE - EXIT_SINK}px 0px ${Enamel.red.side}` },
+  exitLabel: { fontFamily: Font.tableBold, color: Enamel.red.ink, flexShrink: 1 },
   foot: { fontFamily: Font.tableText, color: Colors.textMuted, textAlign: "center", flexShrink: 0 },
 });
