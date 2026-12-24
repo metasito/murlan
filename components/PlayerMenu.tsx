@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
+import { ModalBanner } from "@/components/ModalBanner";
 import { Avatar } from "@/components/Avatar";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { ChoiceChips, type Choice } from "@/components/ChoiceChips";
@@ -273,6 +274,7 @@ export function PlayerMenu({
           </DialogCard>
           )}
         </KeyboardAvoidingView>
+        <ModalBanner />
       </AppModal>
     </>
   );

@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
 import { Platform, Share } from 'react-native';
-import { fireEvent, act } from '@testing-library/react-native';
+import { fireEvent, act, within } from '@testing-library/react-native';
 import { queriesSettled, renderApp } from './harness/renderApp';
 import { setWindow } from './harness/env';
 import { bannerLog } from './harness/bannerLog';
@@ -19,6 +19,7 @@ const mockSetString = jest.fn(async (_s: string) => true);
 
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
+  usePathname: () => '/room',
 }));
 
 jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: () => {} }));
@@ -40,13 +41,13 @@ const PORTRAIT = { width: 390, height: 844 };
 /** The host alone in their lobby, with Besi online; `friends` answers the friends list once connected. */
 async function renderRoom(
   friends: HttpReply | typeof unreachable | (() => Promise<HttpReply>) = { body: BESI },
-  { window = PORTRAIT, onlineIds = ['f1'], joined = [] as string[] } = {}
+  { window = PORTRAIT, onlineIds = ['f1'], joined = [] as string[], log = true } = {}
 ) {
   route('GET', '/api/friends', friends);
   await setWindow(window);
   const view = await renderApp(
     <>
-      <BannerLog />
+      {log && <BannerLog />}
       <RoomScreen />
     </>,
     { user: { id: 'host', username: 'Ana' }, online: true, connected: true }
@@ -86,6 +87,15 @@ describe('the invite panel waits for the server', () => {
     await act(async () => inviteAck(view).answer({ ok: false, code: 'NEWER_SERVER_REFUSAL' }));
     expect(view.queryByLabelText(SENT)).toBeNull();
     expect(view.getByLabelText(INVITE)).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('says over the panel why the invite was not sent', async () => {
+    const view = await renderRoom(undefined, { log: false });
+    await fireEvent.press(view.getByLabelText(INVITE));
+    await act(async () => inviteAck(view).answer({ ok: false, code: 'NEWER_SERVER_REFUSAL' }));
+    await view.socket().deliver('friend:error', { code: 'NEWER_SERVER_REFUSAL', message: 'Not now.' });
+    expect(within(view.getByTestId('modal-orientation-root')).getByText('Not now.', { includeHiddenElements: true })).toBeTruthy();
     await view.unmount();
   });
 

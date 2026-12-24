@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppModal } from "@/components/AppModal";
+import { ModalBanner } from "@/components/ModalBanner";
 import { Avatar } from "@/components/Avatar";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { Slab } from "@/components/parts/Slab";
@@ -160,6 +161,7 @@ export function InviteSheet({
           </DialogCard>
         )}
       </View>
+      <ModalBanner />
     </AppModal>
   );
 }
