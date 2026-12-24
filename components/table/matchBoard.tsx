@@ -460,6 +460,7 @@ export function BoardButton({
   disabled?: boolean;
   live: boolean;
   unit: number;
+  /** The room it is given; without any, the key is as wide as its words. */
   style?: StyleProp<ViewStyle>;
 }) {
   const { t } = useTranslation();
@@ -491,7 +492,7 @@ export function BoardButton({
       style={[{ height: h + 2 * slop, marginVertical: -slop, justifyContent: "center" }, style]}
     >
       {gold ? (
-        <KeyFace tone="gold" k={u} sunk={sunk} testID="board-key-face" style={{ height: h }}>
+        <KeyFace tone="gold" k={u} sunk={sunk} hugs={style === undefined} testID="board-key-face" style={{ height: h }}>
           {words}
         </KeyFace>
       ) : (

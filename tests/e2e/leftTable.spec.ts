@@ -51,6 +51,9 @@ test("online — a player vacated by the vote deadline takes the seat back, with
       expect(box!.y).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(PHONE.width);
       expect(box!.y + box!.height).toBeLessThanOrEqual(PHONE.height);
+      const label = button.getByTestId("board-key-label");
+      expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth), "its words are whole").toBe(true);
+      expect((await label.boundingBox())!.width, "inside the key").toBeLessThan(box!.width);
     }
 
     await reclaim(silent).click();

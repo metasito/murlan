@@ -114,6 +114,8 @@ const BUSY = 2;
  */
 export function useHandDrag(i: {
   row: HandRow;
+  /** How far the view that is touched reaches past the row's box, on either side and above. */
+  grab: { x: number; y: number };
   /** The whole hand in the row's order, held cards included. */
   ids: readonly string[];
   hand: string;
@@ -135,7 +137,7 @@ export function useHandDrag(i: {
   onReorder: ((moved: string | readonly string[], to: number) => void) | undefined;
   onRefused: (id: string) => void;
 }) {
-  const { row, ids, hand, held, setHeld, carries, selection, pan, canReorder, canSlide, canTap, onTurn, play, line, refused, lifted, onReorder, onRefused } = i;
+  const { row, grab, ids, hand, held, setHeld, carries, selection, pan, canReorder, canSlide, canTap, onTurn, play, line, refused, lifted, onReorder, onRefused } = i;
   const reduceMotion = usePrefersReducedMotion();
   const { strips, size, panLimit, visibleH, width } = row;
   const { w: cardW, h: cardH } = size;
@@ -189,6 +191,11 @@ export function useHandDrag(i: {
   }, [held, play, legal]);
   useEffect(() => () => lightOf?.set(false), [lightOf]);
 
+  /** Where a touch is on the row's own box. */
+  const onRow = (touch: { x: number; y: number }) => {
+    "worklet";
+    return { x: touch.x - grab.x, y: touch.y - grab.y };
+  };
   const fingerOn = (x: number, y: number): number | null => {
     "worklet";
     return cardUnder(strips, x, y, size, { raised: shownIds.value, gone: lifted?.value ?? [], lift: liftH, tilt });
@@ -353,7 +360,10 @@ export function useHandDrag(i: {
     slideAt.value = at;
   };
 
+  // The arc and a chosen card stand over the row's box, where a phone gives a gesture no touch it is not told to take.
+  const hitSlop = grab.y > 0 ? undefined : { top: row.topClearance, left: row.tiltOverhang, right: row.tiltOverhang };
   const drag = usePanGesture({
+    hitSlop,
     // One finger owns the drag. A second one anywhere would otherwise rewrite
     // where the held card is going, and the first is left holding a card the
     // pointer that picked it up can no longer put down.
@@ -366,8 +376,8 @@ export function useHandDrag(i: {
     // wider than the window. Until the hold fires, a finger moving sideways scrolls.
     manualActivation: true,
     onTouchesDown: (e) => {
-      const touch = e.allTouches[0];
-      if (touch === undefined || phase.value === HOLDING) return;
+      if (e.allTouches[0] === undefined || phase.value === HOLDING) return;
+      const touch = onRow(e.allTouches[0]);
       grabX.value = touch.x;
       grabY.value = touch.y;
       panFrom.value = pan.value;
@@ -381,8 +391,8 @@ export function useHandDrag(i: {
       scheduleOnRN(armHold);
     },
     onTouchesMove: (e) => {
-      const touch = e.allTouches[0];
-      if (touch === undefined || phase.value !== IDLE || spent.value) return;
+      if (e.allTouches[0] === undefined || phase.value !== IDLE || spent.value) return;
+      const touch = onRow(e.allTouches[0]);
       if (sliding.value) {
         slideTo(fingerOn(touch.x, touch.y));
         return;
@@ -416,10 +426,11 @@ export function useHandDrag(i: {
     },
     onUpdate: (e) => {
       if (phase.value !== HOLDING) return;
-      follow(e.x, e.y, leanOf(e.velocityX));
+      const { x, y } = onRow(e);
+      follow(x, y, leanOf(e.velocityX));
       // The strips are the whole hand's until the row has closed behind the held cards.
       if (travel.value !== "arrange" || strips.ids.includes(group.value[0])) return;
-      const at = dropIndex(strips.lefts, cardW, e.x);
+      const at = dropIndex(strips.lefts, cardW, x);
       if (at === gap.value) return;
       gap.value = at;
       scheduleOnRN(trackGap, at);
@@ -449,6 +460,7 @@ export function useHandDrag(i: {
   const pressAt = useSharedValue(0);
   const refusedPress = useSharedValue<string | null>(null);
   const tap = useTapGesture({
+    hitSlop,
     enabled: canTap,
     maxDistance: DRAG_SLOP,
     maxDuration: ANY_PRESS_MS,
@@ -456,8 +468,9 @@ export function useHandDrag(i: {
       // The web handler turns Enter and Space into a touch at the centre of whatever holds focus, in
       // that element's own coordinates; the card's `onActivate` already answers both.
       if (e.pointerType === PointerType.KEY) return;
-      const at = fingerOn(e.x, e.y);
-      if (at !== null) pressAt.value = pressSide(strips, at, e.x);
+      const { x, y } = onRow(e);
+      const at = fingerOn(x, y);
+      if (at !== null) pressAt.value = pressSide(strips, at, x);
       pressed.value = at === null || refused[at] ? null : strips.ids[at];
       refusedPress.value = at !== null && refused[at] ? strips.ids[at] : null;
     },

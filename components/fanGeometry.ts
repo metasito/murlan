@@ -251,9 +251,16 @@ const MOST = 20;
 export function drawnFanBounds(scale: number): FanBounds {
   const cached = known.get(scale);
   if (cached) return cached;
-  const counts = Array.from({ length: MOST }, (_, i) => i + 1);
+  const counts = [1, MOST];
+  const shifts = [REST, { lift: 1, low: 0 }, { lift: 0, low: 1 }].map((pose) => handShift(pose, keyScale(scale)));
   const at = (side: OpponentSide) =>
-    [REST, { lift: 1, low: 0 }, { lift: 0, low: 1 }].flatMap((pose) => counts.flatMap((n) => fanCorners({ dx: 0, dy: 0 }, side, n, scale, pose).flat()));
+    counts.flatMap((n) => {
+      const { backs, grip } = heldFan(side, n, scale);
+      return backs.flatMap((back) => back.corners.flatMap((corner) => shifts.map((shift): [number, number] => {
+        const [x, y] = shifted(corner, shift);
+        return [grip.x + x, grip.y + y];
+      })));
+    });
   const [top, left] = [at("top"), at("left")];
   const out = {
     topReach: Math.max(...top.map(([, y]) => y)),

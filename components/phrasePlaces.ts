@@ -152,8 +152,9 @@ export function reactionPlace(layout: TableLayout, dir: FlyDirection, stage: Tab
   }
   if (dir === "bottom") {
     const room = ownRoom(layout, watching);
-    const fits = Math.min(size, room.h - (watching ? REACTION.name : 0));
-    return { x: handSide(layout) === "right" ? room.x + room.w - fits : room.x, y: room.y + (watching ? 0 : room.h - fits), size: fits, named: watching ? "under" : null, from: FROM.bottom };
+    // In a low corner it reaches over the edge of PASSA, which takes no less of a tap for it.
+    const fits = Math.max(REACTION.least, Math.min(size, room.h - (watching ? REACTION.name : 0)));
+    return { x: handSide(layout) === "right" ? room.x + room.w - fits : room.x, y: room.y + (watching ? 0 : Math.max(0, room.h - fits)), size: fits, named: watching ? "under" : null, from: FROM.bottom };
   }
   const level = beside ? anchors.left.y - size / 2 : Math.min(anchors.left.y - size / 2, anchors.pile.y - pileHalf(scale) - size);
   // The right seat's stands under the table's sentence, and is smaller where that leaves it less over the pile.

@@ -121,8 +121,12 @@ const UNGIVEABLE_FILTER = { filter: "grayscale(1)" } as const;
 //
 // A press already selects and a press on the confirm already plays, so the hold
 // is the one gesture left that neither can be mistaken for: `useHandDrag`.
-/** The gap opens by a whole card — unmissable, and the hand's centre holds still. */
-const GAP_CARDS = 1;
+/**
+ * On the web a touch counts only while it is over the view the gesture is on, up to the move that starts the drag; a
+ * phone follows it anywhere once it is down. So there the view reaches far past the cards, and only they take a press.
+ */
+const GRAB_WIDE = Platform.OS === "web";
+const NO_GRAB = { x: 0, y: 0 };
 const MOVE_LEFT = "moveCardLeft";
 const MOVE_RIGHT = "moveCardRight";
 /** Directly over the card it dims, so it is derived from its band rather than guessed. */
@@ -889,8 +893,7 @@ export const StraightHand = React.memo(function StraightHand({
 
   // Split either side of the slot, so the hand's centre holds still while the
   // gap opens and nothing shifts out from under the thumb.
-  const gapW = outIds === undefined ? 0 : cardW * GAP_CARDS + (outIds.length - 1) * row.step;
-  const gapShift = (i: number) => (gapAt === null ? 0 : i >= gapAt ? gapW / 2 : -gapW / 2);
+  const gapShift = (i: number) => (gapAt === null ? 0 : i >= gapAt ? row.gapW / 2 : -row.gapW / 2);
   const places = row.cards.map((p, i) => (gapShift(i) === 0 ? p : { ...p, shift: p.shift + gapShift(i) }));
   const placeOf = new Map(rest.map((c, i) => [c.id, places[i]]));
   // A card that has gone leaves the stop with whichever now stands in its place.
@@ -936,8 +939,10 @@ export const StraightHand = React.memo(function StraightHand({
 
   const hand = ids.join(" ");
   const carries = useCarries(ids);
+  const grab = GRAB_WIDE ? { x: cardW, y: availW } : NO_GRAB;
   const { gestures, pressed, pressAt } = useHandDrag({
     row,
+    grab,
     ids,
     hand,
     held,
@@ -969,10 +974,11 @@ export const StraightHand = React.memo(function StraightHand({
     <GestureDetector gesture={gestures}>
     <View
       testID="hand-row"
+      pointerEvents={GRAB_WIDE ? "box-none" : "auto"}
       {...(faceDown ? null : { ...a11yToolbar(t("tutorial.yourHand")), ...a11yShortcuts(KEY_SHORTCUTS.hand) })}
       style={[
         handStyles.handRow,
-        { width: row.width, height: visibleH },
+        { width: row.width + 2 * grab.x, height: visibleH + grab.y, marginTop: -grab.y, marginHorizontal: -grab.x, borderLeftWidth: grab.x },
       ]}
     >
       {cards.map((card, slot) => {
@@ -1105,6 +1111,7 @@ const handStyles = StyleSheet.create({
   handRow: {
     position: "relative",
     alignSelf: "center",
+    borderColor: "transparent",
   },
   handCardWrap: { position: "absolute" },
   // Its corner comes from the card's own width at the call site, never from a

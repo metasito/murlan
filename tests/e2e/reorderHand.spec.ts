@@ -12,6 +12,7 @@ import { openSeededGame } from "./helpers/offlineSeed";
 import { HAND_CARDS, HAND_ZONE, TABLE } from "./helpers/selectors";
 import { PAST_HOLD_MS, tapPoint } from "./helpers/press";
 import { atRest } from "./helpers/settle";
+import { SETTINGS_KEY } from "../../lib/storageKeys";
 
 const VIEWPORT = { width: 844, height: 390 };
 const HAND = `${TABLE} ${HAND_ZONE}`;
@@ -283,4 +284,80 @@ test.describe("arranging your own hand", () => {
       expect(labels(await handRow(page)).at(-1), "the hand does not answer a drag any more").toBe(after[0].label);
     });
   }
+
+  // The gesture counted a touch only inside the row's own box, which the arc and a chosen card stand out of.
+  for (const { name, viewport, playOnLeft } of [
+    { name: "568x320", viewport: { width: 568, height: 320 }, playOnLeft: false },
+    { name: "844x390, left-handed", viewport: VIEWPORT, playOnLeft: true },
+    { name: "1180x820", viewport: { width: 1180, height: 820 }, playOnLeft: false },
+  ])
+    test(`a finger lifts a card from any part of it that shows, chosen or not, and the hand stays as wide while one is out (${name})`, async ({ browser, baseURL }) => {
+      test.setTimeout(150_000);
+      const context = await browser.newContext({ viewport, hasTouch: true, locale: "it-IT", reducedMotion: "reduce" });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify({ playOnLeft })] as const);
+        const cdp = await context.newCDPSession(page);
+        const finger = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+          cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+        await openSeededGame(page, baseURL!, 4);
+        await page.locator(TABLE).waitFor({ timeout: 30_000 });
+        await atRest(page, HAND);
+        const held = page.getByTestId("held-shadow");
+        const faces = () =>
+          page.locator('[data-testid="hand-row"] [data-testid^="hand-card-"] [data-testid="card-box"]').evaluateAll((els) =>
+            els.map((el) => el.getBoundingClientRect()).map(({ left, right, top }) => ({ left, right, top })).sort((a, b) => a.left - b.left)
+          );
+        const count = (await handRow(page)).length;
+        const at = [0, Math.floor(count / 2), count - 1];
+        const failed: string[] = [];
+        for (const chosen of [false, true]) {
+          if (chosen) {
+            for (const i of at) await tapPoint(page, (await handRow(page))[i].x, (await handRow(page))[i].y);
+            await rowAtRest(page, count);
+          }
+          for (const i of at) {
+            const card = (await faces())[i];
+            const x = card.left + 14;
+            // Where the card itself begins under the finger: a tilted one leaves its box's corner empty.
+            const edge = await page.evaluate(([x, top]) => {
+              let y = top;
+              while (y < window.innerHeight && !document.elementFromPoint(x, y)?.closest('[data-testid^="hand-card-"]')) y += 1;
+              return y;
+            }, [x, card.top] as const);
+            for (const down of [2, 9, 24]) {
+              const from = { x, y: edge + down };
+              await finger("touchStart", from.x, from.y);
+              for (let k = 1; k <= 3; k++) await finger("touchMove", from.x + 3 * k, from.y - 24 * k);
+              const up = await held.count().then((n) => n > 0 || held.first().waitFor({ timeout: 1_500 }).then(() => true, () => false));
+              if (!up) failed.push(`card ${i}${chosen ? ", chosen" : ""}, ${down} under its top`);
+              await finger("touchMove", from.x, from.y);
+              await finger("touchEnd");
+              await expect(held).toHaveCount(0);
+              await rowAtRest(page, count);
+            }
+          }
+        }
+        expect(failed, "these did not lift").toEqual([]);
+
+        for (const i of at) await tapPoint(page, (await handRow(page))[i].x, (await handRow(page))[i].y);
+        await rowAtRest(page, count);
+        const rest = await faces();
+        const mid = rest[at[1]];
+        await finger("touchStart", mid.left + 14, mid.top + 30);
+        await page.waitForTimeout(PAST_HOLD_MS); // fixed wait on purpose: the hold's length is what the app reads
+        for (const to of [rest[0].left + 10, viewport.width / 2, rest.at(-1)!.right - 10]) {
+          for (let k = 1; k <= 4; k++) await finger("touchMove", mid.left + 14 + ((to - mid.left - 14) * k) / 4, mid.top + 30);
+          await expect(held).toHaveCount(1);
+          await rowAtRest(page, count - 1);
+          const now = await faces();
+          expect(now[0].left, "the hand spreads no further left").toBeGreaterThanOrEqual(rest[0].left - 2);
+          expect(now.at(-1)!.right, "nor right").toBeLessThanOrEqual(rest.at(-1)!.right + 2);
+        }
+        await finger("touchEnd");
+        await rowAtRest(page, count);
+      } finally {
+        await context.close();
+      }
+    });
 });
