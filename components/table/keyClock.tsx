@@ -13,6 +13,8 @@ const RING = { off: 2.5, stroke: 3.5, groove: 5.5 };
 export const KEY_RING_REACH = RING.off + (RING.stroke + RING.groove) / 2;
 const BEAD = { h: 22, minW: 28, padX: 7, edge: 2 };
 const BEAD_FS = 14.5;
+/** The smallest the count is drawn: it is read at a glance, and only when time runs out. */
+const BEAD_FS_MIN = 13;
 
 /** The seconds left, on a black bead with a red rim: at the figure on move, and on the viewer's own key. */
 export function ClockBead({ seconds, scale, testID }: { seconds: number; scale: number; testID: string }) {
@@ -20,7 +22,7 @@ export function ClockBead({ seconds, scale, testID }: { seconds: number; scale: 
     <View
       style={[styles.bead, { height: BEAD.h * scale, minWidth: BEAD.minW * scale, paddingHorizontal: BEAD.padX * scale, borderRadius: BEAD.h * scale, borderWidth: BEAD.edge * scale }]}
     >
-      <TableText testID={testID} style={[styles.count, { fontSize: tableFontSize(BEAD_FS, scale) }]}>
+      <TableText testID={testID} style={[styles.count, { fontSize: Math.max(BEAD_FS_MIN, tableFontSize(BEAD_FS, scale)) }]}>
         {seconds}
       </TableText>
     </View>

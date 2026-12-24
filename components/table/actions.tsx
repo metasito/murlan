@@ -89,7 +89,6 @@ export function GiocaButton({
     // Named so a device hierarchy can say whether the wrapper or the control
     // inside it is what went missing (#685).
     <Animated.View testID="btn-gioca-box" style={[keyBox({ size, scale }), pose]}>
-      {ring && <KeyClock clock={ring.countdown} timed={ring.timed} fade={ringFade} width={size * KEY_ASPECT} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} />}
       <Pressable
         testID="btn-gioca"
         onPress={onPress}
@@ -114,6 +113,7 @@ export function GiocaButton({
           </OnKey>
         </KeyFace>
       </Pressable>
+      {ring && <KeyClock clock={ring.countdown} timed={ring.timed} fade={ringFade} width={size * KEY_ASPECT} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} />}
     </Animated.View>
   );
 }
