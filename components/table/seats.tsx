@@ -121,6 +121,8 @@ const RING_GROOVE = 5;
 /** What the hand would cover of the ring, in degrees. */
 const RING_OPEN = 130;
 const RING_SPAN = 360 - RING_OPEN;
+const RING_HALF = RING_SPAN / 2;
+const RING_FROM = -RING_HALF;
 /** The ring drains from its right end to its left: a half of the circle ending at the left foot, and before it what is left of the span. */
 const RING_LAST = 180;
 const RING_FIRST = RING_SPAN - RING_LAST;
@@ -242,10 +244,10 @@ export function CountdownRing({
 }
 
 /** From where the two clips meet to where the ring's two ends stand level at the foot, mirrored. */
-const RING_SET = { transform: [{ scaleX: -1 }, { rotate: `${RING_SPAN / 2 - RING_LAST}deg` }] };
+const RING_SET = { transform: [{ scaleX: -1 }, { rotate: `${RING_HALF - RING_LAST}deg` }] };
 
 /** An arc of the ring round a medal, clockwise from twelve o'clock; all of what the hand leaves of it, unless told. */
-function OpenRing({ box, stroke, colour, from = -RING_SPAN / 2, to = RING_SPAN / 2 }: { box: number; stroke: number; colour: string; from?: number; to?: number }) {
+function OpenRing({ box, stroke, colour, from = RING_FROM, to = RING_HALF }: { box: number; stroke: number; colour: string; from?: number; to?: number }) {
   const c = box / 2;
   const r = c - RING_GROOVE / 2;
   const at = (deg: number) => `${c + r * Math.sin((deg * Math.PI) / 180)} ${c - r * Math.cos((deg * Math.PI) / 180)}`;
