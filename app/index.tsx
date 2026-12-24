@@ -24,6 +24,7 @@ import { useLocalSession } from "@/context/gameHooks";
 import { useNotification } from "@/context/NotificationContext";
 import { useInvites } from "@/context/SocketContext";
 import { A11yStatus, a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
+import { useChosenCloth } from "@/lib/cosmetics";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -152,7 +153,7 @@ export default function HomeScreen() {
   const { hasSavedGame, resumeGame, resetGame } = useLocalSession();
   const { showNotification } = useNotification();
   const { invites: gameInvites } = useInvites();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const offline = useDeviceOffline();
   const { width, height } = useOrientedWindow();
   const layout = homeLayout({ width, height }, insets);
@@ -221,6 +222,7 @@ export default function HomeScreen() {
   const [warm, setWarm] = useState(false);
   const rooms = useRooms();
   const settled = stage === "done";
+  const cloth = useChosenCloth();
   useEffect(() => {
     if (!settled || !rooms) return;
     const later = setTimeout(() => {
@@ -229,10 +231,10 @@ export default function HomeScreen() {
       if (Platform.OS !== "web" || offline) return;
       warmRooms();
       rooms.warmInsides(WAYS_TO_PLAY, { width, height });
-      for (const picture of rooms.roomPictures()) Image.prefetch(Asset.fromModule(picture).uri).catch(() => {});
+      for (const picture of [...rooms.roomPictures(), ...rooms.tableOfRooms(cloth, locale)]) Image.prefetch(Asset.fromModule(picture).uri).catch(() => {});
     }, WARM_AFTER_MS);
     return () => clearTimeout(later);
-  }, [height, offline, rooms, settled, width]);
+  }, [cloth, height, locale, offline, rooms, settled, width]);
   const arriving = useAnimatedStyle(() => {
     const here = Math.min(1, Math.max(0, (deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER)));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };

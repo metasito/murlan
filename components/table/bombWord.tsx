@@ -4,20 +4,14 @@ import { bombWordPose, isBombTier } from "@/components/impact";
 import type { TableLayout } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useTranslation, type Locale } from "@/lib/i18n";
+import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { Layer, Motion } from "@/lib/theme";
+import { BOMB_ART } from "./tableArt";
 import type { LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
 
 const WORD_FOR = Motion.landing.word.end;
-
-/** `term.combo.bomb` moulded in each language, and its width in shares of its height. */
-const WORD: Record<Locale, { art: () => number; aspect: number }> = {
-  it: { art: () => require("../../assets/images/table/bomb_it.webp") as number, aspect: 300 / 117 },
-  en: { art: () => require("../../assets/images/table/bomb_en.webp") as number, aspect: 244 / 117 },
-  sq: { art: () => require("../../assets/images/table/bomb_sq.webp") as number, aspect: 384 / 117 },
-};
 
 /** The bomb's name, stamped between the pile and the hand as it lands. */
 export function BombWord({ at, landing }: { at: TableLayout["bombWord"]; landing: SharedValue<LandingSignal> }) {
@@ -34,7 +28,7 @@ export function BombWord({ at, landing }: { at: TableLayout["bombWord"]; landing
     const { opacity, scale } = bombWordPose(elapsed.value, reduceMotion);
     return { opacity, transform: [{ scale }] };
   });
-  const { art, aspect } = WORD[locale];
+  const { art, aspect } = BOMB_ART[locale];
   const w = at.h * aspect;
   return (
     <View pointerEvents="none" style={[styles.at, { left: at.centreX - w / 2, top: at.y }]} {...a11yHidden()}>

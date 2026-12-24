@@ -6,23 +6,13 @@ import type { FlyDirection } from "@/components/seatLayout";
 import { landingLight, type ImpactTier } from "@/components/impact";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import type { TableFeltId } from "@/lib/cosmetics";
 import { useOwnedValue } from "@/lib/motion";
 import { webDeps } from "@/lib/platform";
 import { Motion, motionMs, Scrim, TablePlain } from "@/lib/theme";
 import { useCloth } from "./cloth";
+import { CLOTH_ART } from "./tableArt";
 import type { LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
-
-/** The table seen from above in its room, one picture per cloth (docs/adr/0024-the-table-surface.md). */
-const PICTURE: Record<TableFeltId, () => number> = {
-  verde: () => require("../../assets/images/table/cloth_verde.webp") as number,
-  blu: () => require("../../assets/images/table/cloth_blu.webp") as number,
-  bordeaux: () => require("../../assets/images/table/cloth_bordeaux.webp") as number,
-  rosso: () => require("../../assets/images/table/cloth_rosso.webp") as number,
-  notte: () => require("../../assets/images/table/cloth_notte.webp") as number,
-  petrolio: () => require("../../assets/images/table/cloth_petrolio.webp") as number,
-};
 
 /** The picture's size, and in it the rim's left and top edges, width and corner, its cloth's inset, and the carved suit's middle and size, all in the picture's own units. */
 const ART = { w: 1000, h: 880, rimX: 212, rimY: 128, rimW: 576, corner: 102, rim: 14, suitY: 136, suitW: 185, suitH: 199 };
@@ -45,7 +35,7 @@ export function TablePicture({ rim, rise, children }: { rim: Rect; /** While it 
       <View testID="table-cloth" style={[styles.at, { left: rim.x, top: rim.y, width: rim.w, height: rim.h, borderTopLeftRadius: corner, borderTopRightRadius: corner, backgroundColor: cloth }]} />
       <Image
         testID="table-picture"
-        source={PICTURE[id]()}
+        source={CLOTH_ART[id].table()}
         resizeMode="stretch"
         style={[styles.at, { left: rim.x - ART.rimX * unit, top: rim.y - ART.rimY * unit, width: ART.w * unit, height: ART.h * unit }]}
         {...a11yHidden()}
@@ -57,45 +47,12 @@ export function TablePicture({ rim, rise, children }: { rim: Rect; /** While it 
 
 const SUIT_LIGHT_FOR = Motion.landing.bombLight;
 
-const LIGHT: Record<TableFeltId, { seat: () => number; hand: () => number; suit: () => number }> = {
-  verde: {
-    seat: () => require("../../assets/images/table/light_turn_verde.webp") as number,
-    hand: () => require("../../assets/images/table/light_hand_verde.webp") as number,
-    suit: () => require("../../assets/images/table/light_suit_verde.webp") as number,
-  },
-  blu: {
-    seat: () => require("../../assets/images/table/light_turn_blu.webp") as number,
-    hand: () => require("../../assets/images/table/light_hand_blu.webp") as number,
-    suit: () => require("../../assets/images/table/light_suit_blu.webp") as number,
-  },
-  bordeaux: {
-    seat: () => require("../../assets/images/table/light_turn_bordeaux.webp") as number,
-    hand: () => require("../../assets/images/table/light_hand_bordeaux.webp") as number,
-    suit: () => require("../../assets/images/table/light_suit_bordeaux.webp") as number,
-  },
-  rosso: {
-    seat: () => require("../../assets/images/table/light_turn_rosso.webp") as number,
-    hand: () => require("../../assets/images/table/light_hand_rosso.webp") as number,
-    suit: () => require("../../assets/images/table/light_suit_rosso.webp") as number,
-  },
-  notte: {
-    seat: () => require("../../assets/images/table/light_turn_notte.webp") as number,
-    hand: () => require("../../assets/images/table/light_hand_notte.webp") as number,
-    suit: () => require("../../assets/images/table/light_suit_notte.webp") as number,
-  },
-  petrolio: {
-    seat: () => require("../../assets/images/table/light_turn_petrolio.webp") as number,
-    hand: () => require("../../assets/images/table/light_hand_petrolio.webp") as number,
-    suit: () => require("../../assets/images/table/light_suit_petrolio.webp") as number,
-  },
-};
-
 const GLIDE = Easing.inOut(Easing.quad);
 
 /** The light that says whose turn it is: one glides to the seat `on` the move, and gives way to a warmer one under the viewer's hand. */
 export function TurnLight({ places, on }: { places: TableLayout["turnLight"]; on: FlyDirection | null }) {
   const reduceMotion = usePrefersReducedMotion();
-  const light = LIGHT[useCloth()];
+  const light = CLOTH_ART[useCloth()];
   const [lastOn, setLastOn] = useState(on ?? "bottom");
   if (on !== null && on !== lastOn) setLastOn(on);
   const home = places.top;
@@ -151,7 +108,7 @@ const READY_LIGHT = 0.6;
 export function ClothLight({ rim, landing, armed, deal }: { rim: Rect; landing: SharedValue<LandingSignal>; armed: SharedValue<boolean>; /** The deal's clock, and when on it the first card leaves. */ deal: { clock: SharedValue<number>; startMs: number } }) {
   const reduceMotion = usePrefersReducedMotion();
   const answer = motionMs("tap", reduceMotion);
-  const light = LIGHT[useCloth()];
+  const light = CLOTH_ART[useCloth()];
   const ready = useOwnedValue(0);
   useAnimatedReaction(
     () => armed.value,
