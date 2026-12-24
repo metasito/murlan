@@ -21,7 +21,7 @@
 // it is written down: a sweep that scopes them all is making this one worse.
 import type { Page } from "@playwright/test";
 import { NO_SUCH_SCREEN, test, expect } from "./fixtures";
-import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
+import { openApp, openWay, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
 import { createRoom, goToOnlineLobby } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
 import { oneCardFromFinishing, resumeSaved } from "./helpers/offlineSeed";
@@ -198,7 +198,7 @@ for (const size of SIZES) {
     await page.getByRole("button", { name: "Chiudi impostazioni" }).click();
     await settled(page, 1500);
 
-    await page.getByRole("button", { name: copy["lobby.titleVsBot"] }).click();
+    await openWay(page, copy["lobby.titleVsBot"]);
     await settled(page, 1500);
     await expectNoBuriedControls(page, "offline lobby, 2 players", 8);
 

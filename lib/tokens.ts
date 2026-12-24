@@ -571,6 +571,29 @@ export const pressDim =
   (...base: StyleProp<ViewStyle>[]) =>
   ({ pressed }: { pressed: boolean }): StyleProp<ViewStyle> => [...base, pressed && { opacity: Opacity.pressed }];
 
+/** The home menu's and the opening's own colours. */
+export const Menu = {
+  night:      '#070B24',
+  nightLit:   '#0D1547',
+  words:      '#FFFFFF',
+  line:       'rgba(255,255,255,0.88)',
+  shade:      '#040308',
+  action:     '#FFD21E',
+  actionLit:  '#FFF0AE',
+  actionSide: '#B98600',
+  actionInk:  '#0C0C10',
+  outline:    'rgba(255,255,255,0.55)',
+  outlineSoft:'rgba(255,255,255,0.1)',
+  mark:       '#EE2A1F',
+  /** A waiting card's panel, top and foot, and the brighter one set into it. */
+  panel: {
+    online:      { back: '#07134F', lit: ['#3E74FF', '#1436BE'] },
+    friends:     { back: '#3E0524', lit: ['#FF5AA6', '#AF1259'] },
+    offline:     { back: '#470D02', lit: ['#FF9638', '#CC4209'] },
+    passAndPlay: { back: '#022F2B', lit: ['#2AD3BE', '#06796D'] },
+  },
+} as const;
+
 /**
  * Which band a view paints in.
  *
@@ -752,6 +775,8 @@ export const Motion = {
   spring: {
     settle:   { damping: 10, stiffness: 200 },
     gentle:   { damping: 10, stiffness: 180 },
+    /** The home menu's hand, turned from one way to play to the next. */
+    turn:     { damping: 22.6, stiffness: 200 },
     entrance: { damping: 12, stiffness: 200 },
     reveal:   { damping: 8,  stiffness: 150 },
     // Direct manipulation: the object must arrive under the finger with no

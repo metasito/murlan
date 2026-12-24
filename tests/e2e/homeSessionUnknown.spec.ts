@@ -2,7 +2,7 @@
 // anyone to sign in, a press waits for the answer, and nothing moves when the answer lands.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { uniqueUsername } from "./helpers/navigation";
+import { openWay, uniqueUsername } from "./helpers/navigation";
 import { settled } from "./helpers/settle";
 import { it as copy } from "../../locales/it";
 import { Motion } from "../../lib/tokens";
@@ -12,8 +12,8 @@ const SIZES = [[568, 320], [667, 375], [844, 390], [1440, 900], [390, 844], [320
 const SETTLE_MS = 3_000;
 const ME = "**/api/auth/me";
 const byTestId = (id: string) => `[data-testid="${id}"]`;
-const STEADY = [...["home-hero", "home-mode-tile", "home-how-to-play", "home-account-settings"].map(byTestId), 'main img[src$="logo.webp"], [role="main"] img[src$="logo.webp"]'];
-const ARRIVING = ["home-account-avatar", "home-account-pair", "home-people-pair"].map(byTestId);
+const STEADY = [...["home-hero", "home-mode-tile", "home-account-settings"].map(byTestId), 'main img[src$="logo.webp"], [role="main"] img[src$="logo.webp"]'];
+const ARRIVING = ["home-account-avatar", "home-friends", "home-ranking"].map(byTestId);
 
 type Box = { id: string; x: number; y: number; right: number; bottom: number };
 
@@ -77,8 +77,6 @@ for (const signedIn of [true, false]) {
       expect(await boxesOf(page, STEADY), `${where}: home moved when the answer landed`).toEqual(before);
 
       if (!signedIn) continue;
-      // The shortest phone scrolls its play block, and Friends and Ranking end it.
-      await page.locator(ARRIVING.join(", ")).last().scrollIntoViewIfNeeded();
       const arrived = await boxesOf(page, ARRIVING);
       const beside = await boxesOf(page, STEADY);
       expect(arrived.length, `${where}: the player's own controls arrived`).toBeGreaterThan(0);
@@ -102,7 +100,7 @@ test("a press made before the answer goes where it was asked once the answer lan
   await expect(page).toHaveURL(/\/quickmatch$/);
 
   await home.open();
-  await page.getByRole("button", { name: copy["onlineLobby.title"] }).click();
+  await openWay(page, copy["onlineLobby.title"]);
   home.answer();
   await page.getByRole("button", { name: copy["onlineLobby.createRoom"], exact: true }).waitFor();
 });

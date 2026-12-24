@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import { StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { motionMs } from "@/lib/theme";
+import { Menu, motionMs, withAlpha } from "@/lib/theme";
 
 const ROOMS: Record<HomeMode, () => ImageSourcePropType> = {
   online: () => require("../assets/images/home/room_online.webp") as number,
@@ -51,6 +52,7 @@ export function HomeBackdrop({ mode }: { mode: HomeMode }) {
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
+      <LinearGradient colors={GROUND} style={StyleSheet.absoluteFill} />
       {layers.map((layer) => (
         <Room
           key={layer.id}
@@ -58,10 +60,22 @@ export function HomeBackdrop({ mode }: { mode: HomeMode }) {
           onShown={() => setLayers((now) => now.filter((other) => other.id >= layer.id))}
         />
       ))}
+      <LinearGradient colors={SIDE_SHADE} locations={SIDE_STOPS} start={LEFT} end={RIGHT} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={FOOT_SHADE} locations={FOOT_STOPS} style={StyleSheet.absoluteFill} />
     </View>
   );
 }
 
+/** What public/index.html paints before the app has loaded. */
+const GROUND = [Menu.nightLit, Menu.night] as const;
+const LEFT = { x: 0, y: 0 };
+const RIGHT = { x: 1, y: 0 };
+/** The words keep a quiet, darker side of the room, and the links a darker foot, whatever its colour. */
+const SIDE_SHADE = [withAlpha(Menu.shade, 0.34), withAlpha(Menu.shade, 0.2), withAlpha(Menu.shade, 0)] as const;
+const SIDE_STOPS = [0, 0.3, 0.55] as const;
+const FOOT_SHADE = [withAlpha(Menu.shade, 0), withAlpha(Menu.shade, 0.42)] as const;
+const FOOT_STOPS = [0.74, 1] as const;
+
 const styles = StyleSheet.create({
-  room: { ...StyleSheet.absoluteFill, width: "100%", height: "100%" },
+  room: { position: "absolute", left: "-4%", top: "-4%", width: "108%", height: "108%" },
 });

@@ -3,6 +3,7 @@
 
 import type { Page } from "@playwright/test";
 import { it } from "../../../locales/it.ts";
+import { openWay } from "./navigation.ts";
 
 /**
  * From an already-authenticated home screen, opens the online room lobby.
@@ -11,7 +12,7 @@ import { it } from "../../../locales/it.ts";
  * the create-room button is the reliable signal that the screen mounted.
  */
 export async function goToOnlineLobby(page: Page): Promise<void> {
-  await page.getByRole("button", { name: it["onlineLobby.title"] }).click();
+  await openWay(page, it["onlineLobby.title"]);
   await page.getByRole("button", { name: it["onlineLobby.createRoom"] }).waitFor();
 }
 

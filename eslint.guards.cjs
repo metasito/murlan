@@ -722,11 +722,11 @@ const GUARDS = [
   },
   {
     id: "field-not-random",
-    why: "The home screen's drifting cards are a fixed composition (components/homeCardField.ts), so no part of it is drawn at random.",
+    why: "The home screen's cards stand in a fixed composition (components/homeCardField.ts), so no part of it is drawn at random.",
     selector: 'CallExpression[callee.object.name="Math"][callee.property.name="random"]',
     files: ["app/index.tsx", "components/homeCardField.ts"],
     plant: { file: "app/index.tsx", code: "const x = Math.random() * 10;", hits: 1 },
-    spare: ["const x = restingPose(card).rise;", "const random = 1; const y = rng.random();"].map((code) => ({ file: "app/index.tsx", code })),
+    spare: ["const x = cardPose(field, turn).x;", "const random = 1; const y = rng.random();"].map((code) => ({ file: "app/index.tsx", code })),
   },
   {
     id: "seat-identity",

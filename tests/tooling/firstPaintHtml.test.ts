@@ -1,11 +1,11 @@
-// tests/tooling/firstPaintHtml.test.ts — public/index.html paints the felt and the logo before
+// tests/tooling/firstPaintHtml.test.ts — public/index.html paints home's ground and the logo before
 // any script runs, from the app's own colours and the logo already in the repo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Colors } from "../../lib/tokens.ts";
+import { Menu } from "../../lib/tokens.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const html = readFileSync(path.join(root, "public", "index.html"), "utf8");
@@ -17,8 +17,8 @@ test("the page carries a placeholder with its own inline style", () => {
   assert.notEqual(style, "");
 });
 
-test("the felt is the home screen's own backdrop colours", () => {
-  for (const colour of [Colors.bg, Colors.bgCard, Colors.backdropFoot]) {
+test("the ground is the home screen's own backdrop colours", () => {
+  for (const colour of [Menu.nightLit, Menu.night]) {
     assert.ok(style.toLowerCase().includes(colour.toLowerCase()), `${colour} missing`);
   }
 });

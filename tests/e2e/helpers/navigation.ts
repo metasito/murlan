@@ -4,9 +4,7 @@
 
 import type { Page } from "@playwright/test";
 import { TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
-import { en } from "../../../locales/en.ts";
 import { it } from "../../../locales/it.ts";
-import { sq } from "../../../locales/sq.ts";
 import { usernameProblem } from "../../../shared/username.ts";
 import { DEFAULT_MATCH_LENGTH, type MatchLength } from "../../../lib/game/gameEngine.ts";
 import { MATCH_LENGTH_TITLE } from "../../../lib/matchLengthLabel.ts";
@@ -47,14 +45,19 @@ export async function openApp(page: Page, baseURL: string): Promise<void> {
     window.localStorage.setItem(key, "1");
   }, TUTORIAL_SEEN_KEY);
   await page.goto(baseURL);
-  // `networkidle` is the bundle arriving, not the app being interactive. The
-  // offline tile is the one home entry rendered unconditionally — the resume
-  // hero appears only with a saved game. Callers open the app in any locale.
-  const tile = (name: string) => page.getByRole("button", { name, exact: true });
-  await tile(en["lobby.titleVsBot"])
-    .or(tile(it["lobby.titleVsBot"]))
-    .or(tile(sq["lobby.titleVsBot"]))
-    .waitFor({ state: "visible", timeout: HOME_SCREEN_MS });
+  // `networkidle` is the bundle arriving, not the app being interactive. The one button home always has is.
+  await page.getByTestId("home-hero").waitFor({ state: "visible", timeout: HOME_SCREEN_MS });
+}
+
+const VISIBLE = " >> visible=true";
+
+/** From home: brings the way to play called `label` to the front if it waits, and presses the button. */
+export async function openWay(page: Page, label: string): Promise<void> {
+  const waiting = page.locator(`[data-testid="home-mode-tile"]${VISIBLE}`).and(page.getByRole("button", { name: label }));
+  const action = page.locator(`[data-testid="home-hero"]${VISIBLE}`).and(page.getByRole("button", { name: label }));
+  await waiting.or(action).waitFor();
+  if ((await waiting.count()) > 0) await waiting.click();
+  await action.click();
 }
 
 export type LobbyMode = "bot" | "local";
@@ -68,7 +71,7 @@ export interface OfflineSetup {
 
 /** From the home screen: opens the offline lobby, configures it, and starts the game. */
 export async function startOfflineGame(page: Page, setup: OfflineSetup): Promise<void> {
-  await page.getByRole("button", { name: it["lobby.titleVsBot"] }).click();
+  await openWay(page, it["lobby.titleVsBot"]);
   await page.getByRole("radio", { name: `${setup.playerCount} giocatori`, exact: true }).click();
 
   if (setup.playerCount === 4) {

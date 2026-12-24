@@ -80,27 +80,27 @@
       #first-paint {
         position: fixed;
         inset: 0;
-        background: linear-gradient(180deg, #031008 0%, #0A1F18 50%, #082B1A 100%);
+        background: linear-gradient(180deg, #0D1547 0%, #070B24 100%);
       }
+      /* The logo's place is `homeLayout`'s (components/homeCardField.ts), and
+         tests/e2e/firstPaint.spec.ts holds the two together. */
       #first-paint img {
         position: absolute;
         left: 50%;
-        top: calc(50% - 235px);
-        width: min(285px, calc(100vw - 64px));
+        top: max(12px, env(safe-area-inset-top));
+        width: min(56vw, calc((21vh - 40px) * 780 / 508));
         height: auto;
         transform: translateX(-50%);
       }
       @media (orientation: landscape) {
-        #first-paint img {
-          left: 19%;
-          top: calc(41% - 3px);
-          width: 173px;
-          transform: translate(-50%, -50%);
+        #first-paint {
+          --k: min(calc(100vw / 844), calc(100vh / 390));
         }
-      }
-      @media (orientation: landscape) and (min-width: 961px) {
         #first-paint img {
-          left: calc(50% - 297.6px);
+          left: calc(max(44px, 46 * var(--k), env(safe-area-inset-left), env(safe-area-inset-right)) - 27.93 * var(--k));
+          top: calc((100vh - 390 * var(--k)) * 0.22 + 11 * var(--k));
+          width: calc(168.9 * var(--k));
+          transform: none;
         }
       }
       noscript {

@@ -5,6 +5,8 @@ appId: "${MAESTRO_APP_ID}"
 ---
 - assertVisible: "Gioca contro i bot"
 - tapOn: "Gioca contro i bot"
+- tapOn:
+    id: "home-hero"
 - assertVisible: "${FORMAT}"
 - tapOn: "${FORMAT}"
 - assertVisible: "Inizia partita"
