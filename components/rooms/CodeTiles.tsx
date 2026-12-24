@@ -11,7 +11,7 @@ import { a11yHidden, useA11yHint } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Motion, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Enamel, Font, Motion, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
 import type { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 
@@ -105,12 +105,13 @@ export function CodeTiles({ box, k, value, onChange, field, open = true, label, 
   const inside = box.w - 2 * LINK.w * k * (1 - LINK.under) - 2 * PAD * k;
   const w = (inside - GAP * k * (ROOM_CODE_LENGTH - 1)) / ROOM_CODE_LENGTH;
   const h = box.h - 2 * PAD * k;
+  const next = Math.min(value.length, ROOM_CODE_LENGTH - 1);
   return (
     <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} keyboardVerticalOffset={KEYBOARD_GAP} style={[styles.typed, { left: box.x, top: box.y, width: box.w, height: box.h }]}>
       <CodeBoard box={box} k={k}>
         <View style={[styles.row, { padding: PAD * k, gap: GAP * k }]} {...a11yHidden()}>
           {Array.from({ length: ROOM_CODE_LENGTH }, (_, i) => (
-            <View key={i} style={[styles.hollow, { width: w, height: h, borderRadius: KEY_CORNER * k }, focused && i === value.length && styles.next]}>
+            <View key={i} testID="code-hollow" style={[styles.hollow, { width: w, height: h, borderRadius: KEY_CORNER * k }, focused && i === next && styles.next]}>
               {value[i] ? <Letter text={value[i]} w={w} h={h - SIDE * k} k={k} /> : null}
             </View>
           ))}
@@ -146,7 +147,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "flex-start" },
   typed: { position: "absolute", justifyContent: "flex-end" },
   hollow: { backgroundColor: Enamel.slab.lit },
-  next: { backgroundColor: Enamel.off.lip },
+  // Round the hollow, which a letter covers.
+  next: { backgroundColor: Enamel.off.lip, outlineColor: Colors.focusRing, outlineWidth: 2, outlineStyle: "solid" },
   key: { alignItems: "center", justifyContent: "center" },
   letter: { fontFamily: Font.display, color: Enamel.ivory.ink },
   // The letters are the keys' own: the field lies over them unseen, as large as the board.
