@@ -97,6 +97,7 @@ async function over(page: Page, frames: number, stepped = true): Promise<Seen> {
   await page.evaluate(`${TAKE_RENDER_COUNTS}, window.murlanChanges()`);
   const running = stepped ? await stepFrames<string[]>(page, frames, RUNNING) : [];
   if (!stepped) {
+    // fixed wait on purpose: what the browser moves by itself is counted over this much real time
     await page.waitForTimeout(frames * STEP_MS);
     running.push(await page.evaluate<string[]>(RUNNING));
   }
@@ -163,6 +164,7 @@ test("online, on an opponent's timed turn only the ring at their seat moves", as
     const page = table.others[0];
     await page.locator('[data-testid="seat-turn-clock"]').waitFor();
     await startRenderCounts(page);
+    // fixed wait on purpose: an online table runs on the real clock, and rests only once the deal's own moves are over
     await page.waitForTimeout(SETTLE * STEP_MS);
     const seen = await over(page, WINDOW, false);
     cost(info, "an opponent's", seen);
