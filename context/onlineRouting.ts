@@ -44,7 +44,7 @@ export function returnNavigation(held: Pick<OnlineFacts, "roomId" | "hasGame">, 
 }
 
 /**
- * Where an invite's banner goes when pressed: to the lobby, which asks, or null to answer it at the
+ * Where an invite's banner goes when pressed: to the lobby, which says how the join it sends fares, or null to answer it at the
  * table held. Quick match is a lobby too, so the other one takes its place.
  */
 export function inviteNavigation(held: Pick<OnlineFacts, "roomId" | "hasGame">, here: OnlineRoute): Navigation {

@@ -82,8 +82,6 @@ interface ReplacedSession {
 }
 
 type InviteOpener = (roomCode: string) => void;
-const enterOnline: InviteOpener = () => router.push("/(online)");
-
 interface Invites {
   invites: PendingInvite[];
   /** The invite that just arrived, which the online hub prefills and asks about; never a move. */
@@ -293,6 +291,14 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
   );
 
   const inviteOpenerRef = useRef<InviteOpener | null>(null);
+  // Away from the online screens the join waits in the acceptance, and `useOnlineRouting` sends it once they are up.
+  const enterInvited = useCallback(
+    (roomCode: string) => {
+      acceptInvite(roomCode);
+      router.push("/(online)");
+    },
+    [acceptInvite]
+  );
   const openInvitesWith = useCallback((opener: InviteOpener | null) => {
     inviteOpenerRef.current = opener;
   }, []);
@@ -524,7 +530,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         title: t("notifications.gameInviteTitle", { name: from }),
         message: t("notifications.gameInviteBody", { code: roomCode }),
         duration: Reading.invite,
-        onPress: () => (inviteOpenerRef.current ?? enterOnline)(roomCode),
+        onPress: () => (inviteOpenerRef.current ?? enterInvited)(roomCode),
       });
     };
 
@@ -603,7 +609,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       socket.off("friend:error", onFriendError);
       socket.off("socket:error", onSocketError);
     };
-  }, [userId, forgetSession, qc, showNotification, notifyServerError, unhideGameInvite]);
+  }, [userId, forgetSession, qc, showNotification, notifyServerError, unhideGameInvite, enterInvited]);
 
   const refresh = useCallback(() => {
     if (socket) askWhoIsOnline(socket);

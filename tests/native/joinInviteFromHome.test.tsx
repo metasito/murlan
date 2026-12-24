@@ -21,6 +21,7 @@ jest.mock('expo-router', () => ({
 }));
 
 import OnlineLobbyScreen from '@/app/(online)/index';
+import { useBanner } from '@/context/NotificationContext';
 import { useInvites } from '@/context/SocketContext';
 
 let accounts = 0;
@@ -29,7 +30,7 @@ const hub = { shown: true };
 const mount = async ({ connected = true, shown = true }: { connected?: boolean; shown?: boolean } = {}) => {
   hub.shown = shown;
   await setWindow({ width: 390, height: 844 });
-  const view = await renderAppHook(useInvites, {
+  const view = await renderAppHook(() => ({ ...useInvites(), banner: useBanner().notification }), {
     user: { id: `u${++accounts}`, username: 'me' },
     online: true,
     follow: true,
@@ -133,6 +134,19 @@ describe('an invite that merely arrived', () => {
     expect(typed()).toBe('ZZZ999');
     expect(screen.getByRole('button', { name: en['onlineLobby.enter'] })).toBeEnabled();
 
+    await r.unmount();
+  });
+});
+
+describe("the invitation's banner", () => {
+  // Its words say so: "tap to join".
+  it.each([true, false])('sends the join when it is tapped, with the online screens up: %s', async (shown) => {
+    const r = await mount({ shown });
+    await r.socket().deliver('friend:invite', { from: 'ana', roomCode: 'ZZZ999' });
+    await act(async () => r.result.current.banner!.onPress!());
+
+    expect(r.joins()).toEqual(['ZZZ999']);
+    expect(r.result.current.prompt).toBeNull();
     await r.unmount();
   });
 });
