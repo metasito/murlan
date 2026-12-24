@@ -5,8 +5,9 @@ import { scheduleOnRN } from "react-native-worklets";
 import type { HomeLayout } from "@/components/homeCardField";
 import { HomeBackdrop } from "@/components/HomeBackdrop";
 import type { HomeMode } from "@/components/homeMenuModel";
-import { FINISHED, FIRST_UNDER_HAT, GLOW_CUT, HAT, LETTERS, PLATE, SEAT, SHEET, SUIT_CUTS, type Piece, type Quad } from "@/components/openingArt";
+import { FIRST_UNDER_HAT, GLOW_CUT, HAT, LETTERS, PLATE, SEAT, SHEET, SUIT_CUTS, type Piece, type Quad } from "@/components/openingArt";
 import { HAT_LANDS, HAT_ORIGIN, hatAt, letterAt, lightAt, logoAt, plateAt, roomAt, SHORT, suitAt, WHOLE, type Cut, type Flying } from "@/components/openingMotion";
+import { FINISHED, openingPlace } from "@/components/openingPlace";
 import { Wordmark } from "@/components/Wordmark";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
@@ -15,9 +16,6 @@ import { Menu } from "@/lib/theme";
 
 const ART = require("../assets/images/home/opening.webp") as number;
 
-/** The logo's place while it is built: how much of the window it may take, and where its middle stands. */
-const LYING = { ofWidth: 0.57, ofHeight: 0.804, x: 0.48, y: 0.496 };
-const UPRIGHT = { ofWidth: 0.9, ofHeight: 0.6, x: 0.5, y: 0.45 };
 const GLOW = 1024;
 
 /** Angle, reach and size of each suit that flies out: a fixed handful, all above the logo's own line. */
@@ -58,18 +56,20 @@ function Cutting({ cut: [x, y, w, h], width, height, onLoad }: { cut: Quad; widt
 interface Playing {
   t: SharedValue<number>;
   cut: Cut;
+  /** The word stood there before the clock started, so it does not come in. */
+  standing: boolean;
   /** Points to one unit of the logo. */
   u: number;
 }
 
 const at = ([x, y, w, h]: Quad, u: number) => ({ position: "absolute" as const, left: x * u, top: y * u, width: w * u, height: h * u });
 
-function Letter({ piece, i, t, cut, u, children }: Playing & { piece: Piece; i: number; children?: ReactNode }) {
+function Letter({ piece, i, t, cut, standing, u, children }: Playing & { piece: Piece; i: number; children?: ReactNode }) {
   const [, , w, h] = piece.box;
   const built = cut.from > 0;
   const style = useAnimatedStyle(() => {
     const { opacity, scaleX, scaleY, sink, turn } = letterAt(i, t.get(), built);
-    return { opacity: built ? plateAt(t.get(), cut.from).opacity : opacity, transform: [{ translateY: sink * h * u }, { rotate: `${turn}deg` }, { scaleX }, { scaleY }] };
+    return { opacity: standing ? 1 : built ? plateAt(t.get(), cut.from).opacity : opacity, transform: [{ translateY: sink * h * u }, { rotate: `${turn}deg` }, { scaleX }, { scaleY }] };
   });
   return (
     <Animated.View style={[at(piece.box, u), style]}>
@@ -97,14 +97,14 @@ function FirstLetter(props: Playing) {
   );
 }
 
-function Plate({ t, cut, u }: Playing) {
+function Plate({ t, cut, standing, u }: Playing) {
   const built = cut.from > 0;
   const style = useAnimatedStyle(() => {
     const { opacity, rise } = plateAt(t.get(), cut.from);
-    return { opacity, transform: [{ translateY: built ? 0 : rise * u }] };
+    return { opacity: standing ? 1 : opacity, transform: [{ translateY: built ? 0 : rise * u }] };
   });
   return (
-    <Animated.View style={[at(PLATE.box, u), style]}>
+    <Animated.View testID="opening-plate" style={[at(PLATE.box, u), style]}>
       <Cutting cut={PLATE.cut} width={PLATE.box[2] * u} height={PLATE.box[3] * u} />
     </Animated.View>
   );
@@ -155,6 +155,9 @@ function Suit({ flying, i, t, k, x, y }: { flying: Flying; i: number; t: SharedV
  */
 export function OpeningFilm({
   whole,
+  standing,
+  flies,
+  mark,
   room,
   layout,
   onStart,
@@ -163,6 +166,11 @@ export function OpeningFilm({
 }: {
   /** The first launch's full length. */
   whole: boolean;
+  standing: boolean;
+  /** Home is under the opening: otherwise the logo stays where it is, in its room, until it is faded out. */
+  flies: boolean;
+  /** The logo's own opacity. */
+  mark: SharedValue<number>;
   room: HomeMode;
   layout: HomeLayout;
   /** The pictures are in, and the clock has started. */
@@ -175,6 +183,7 @@ export function OpeningFilm({
   const reduceMotion = usePrefersReducedMotion();
   const cut = whole ? WHOLE : SHORT;
   const [begun, setBegun] = useState(false);
+  const [logoIn, setLogoIn] = useState(false);
   const t = useOwnedValue(cut.from);
   const begin = () => {
     if (begun) return;
@@ -193,18 +202,15 @@ export function OpeningFilm({
     }
   );
 
-  const { landscape, k, logo } = layout;
-  const stage = landscape ? LYING : UPRIGHT;
+  const { k, logo } = layout;
   const [fx, fy, fw, fh] = FINISHED;
-  const u = Math.min((vw * stage.ofWidth) / fw, (vh * stage.ofHeight) / fh);
-  const cx = vw * stage.x;
-  const cy = vh * stage.y;
+  const { u, cx, cy } = openingPlace({ width: vw, height: vh });
   const left = cx - (fw * u) / 2;
   const top = cy - (fh * u) / 2;
   const seat = { x: left + (SEAT.x - fx) * u, y: top + (SEAT.y - fy) * u };
-  const play = { t, cut, u };
+  const play = { t, cut, standing, u };
 
-  const appear = useAnimatedStyle(() => ({ opacity: t.get() >= cut.reveal ? 0 : 1 }));
+  const appear = useAnimatedStyle(() => ({ opacity: flies && t.get() >= cut.reveal ? 0 : 1 }));
   const slide = useAnimatedStyle(() => {
     const { off, scale } = roomAt(t.get(), cut.reveal);
     return { transform: [{ translateX: -off * vw }, { scale }] };
@@ -215,9 +221,10 @@ export function OpeningFilm({
     return { opacity: light.flash, transform: [{ scale: light.spread }] };
   });
   const flight = useAnimatedStyle(() => {
-    const { home, turn, dip } = logoAt(t.get(), cut.reveal);
+    const { home, turn, dip } = logoAt(flies ? t.get() : Math.min(t.get(), cut.reveal), cut.reveal);
     const scale = 1 + (logo.w / (fw * u) - 1) * home;
     return {
+      opacity: mark.get(),
       transform: [
         { translateX: (logo.x + logo.w / 2 - cx) * home },
         { translateY: (logo.y + logo.h / 2 - cy) * home + dip },
@@ -226,7 +233,7 @@ export function OpeningFilm({
       ],
     };
   });
-  const pieces = useAnimatedStyle(() => ({ opacity: t.get() >= cut.reveal ? 0 : 1 }));
+  const pieces = useAnimatedStyle(() => ({ opacity: logoIn && t.get() >= cut.reveal ? 0 : 1 }));
   const finished = useAnimatedStyle(() => ({ opacity: logoAt(t.get(), cut.reveal).finished }));
 
   if (reduceMotion) return null;
@@ -259,7 +266,7 @@ export function OpeningFilm({
           <Hat {...play} />
         </Animated.View>
         <Animated.View style={finished}>
-          <Wordmark width={fw * u} />
+          <Wordmark width={fw * u} onLoad={() => setLogoIn(true)} />
         </Animated.View>
       </Animated.View>
     </View>

@@ -1,14 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { Image, Platform, StyleSheet, View } from "react-native";
 import { usePathname } from "expo-router";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { homeLayout } from "@/components/homeCardField";
 import { openingChunk } from "@/components/openingChunk";
+import { wordBox } from "@/components/openingPlace";
 import { setOpeningStage, useOpening } from "@/components/openingStage";
-import { Wordmark } from "@/components/Wordmark";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow, WindowZoom } from "@/lib/device/orientation";
@@ -21,10 +20,13 @@ type Film = Awaited<ReturnType<typeof openingChunk>>["OpeningFilm"];
 
 /** Home is not kept from a player longer than this by a film that has not arrived. */
 const LOAD_MS = 800;
-const GROUND = [Menu.nightLit, Menu.night] as const;
+/** public/index.html shows the still word until the app draws, so on the web the film takes over from there. */
+const STANDING = Platform.OS === "web";
+const WORD = { uri: "/word.webp" };
 
 function OpeningStageView() {
-  const layout = homeLayout(useOrientedWindow(), useSafeAreaInsets());
+  const size = useOrientedWindow();
+  const layout = homeLayout(size, useSafeAreaInsets());
   const home = usePathname() === "/";
   const reduceMotion = usePrefersReducedMotion();
   const { stage, room } = useOpening();
@@ -34,12 +36,20 @@ function OpeningStageView() {
   const [gone, setGone] = useState(false);
   const shown = useOwnedValue(1);
   const fade = useAnimatedStyle(() => ({ opacity: shown.get() }));
+  const mark = useOwnedValue(1);
+  const still = useAnimatedStyle(() => ({ opacity: mark.get() }));
 
   const leave = () => {
     setOpeningStage("done");
-    shown.set(
-      withTiming(0, { duration: Motion.duration.shift, reduceMotion: ReduceMotion.Never }, (finished) => {
-        if (finished) scheduleOnRN(setGone, true);
+    // The logo first, so it is never seen over the screen that comes up.
+    mark.set(
+      withTiming(0, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }, (finished) => {
+        if (!finished) return;
+        shown.set(
+          withTiming(0, { duration: Motion.duration.shift, reduceMotion: ReduceMotion.Never }, (faded) => {
+            if (faded) scheduleOnRN(setGone, true);
+          })
+        );
       })
     );
   };
@@ -58,7 +68,7 @@ function OpeningStageView() {
     deadline.current = setTimeout(giveUp, LOAD_MS);
     Promise.all([openingChunk(), tutorialSeen(null), readStoredSettings()]).then(([{ OpeningFilm }, played]) => {
       if (!live) return;
-      setFilm({ Film: OpeningFilm, whole: !played });
+      setFilm({ Film: OpeningFilm, whole: !STANDING && !played });
       setReady(true);
     }, giveUp);
     return () => {
@@ -89,19 +99,20 @@ function OpeningStageView() {
       {...a11yHidden()}
     >
       {!playing && (
-        <>
-          <LinearGradient colors={GROUND} style={styles.whole} />
-          {/* The page's own placeholder shows the logo here until the app draws. */}
-          {Platform.OS === "web" && (
-            <View style={{ position: "absolute", left: layout.logo.x, top: layout.logo.y }}>
-              <Wordmark width={layout.logo.w} />
-            </View>
+        <View style={[styles.whole, styles.night]}>
+          {STANDING && (
+            <Animated.View style={[{ position: "absolute", ...wordBox(size) }, still]}>
+              <Image testID="opening-word" source={WORD} resizeMode="stretch" style={styles.whole} />
+            </Animated.View>
           )}
-        </>
+        </View>
       )}
       {film && (
         <film.Film
           whole={film.whole}
+          standing={STANDING}
+          flies={home}
+          mark={mark}
           room={room}
           layout={layout}
           onStart={() => {
@@ -131,5 +142,6 @@ export const Opening = () => (
 
 const styles = StyleSheet.create({
   whole: StyleSheet.absoluteFill,
+  night: { backgroundColor: Menu.night },
   over: { zIndex: Layer.clock, pointerEvents: "box-none" },
 });

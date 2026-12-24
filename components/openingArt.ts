@@ -52,6 +52,3 @@ export const SUIT_CUTS: readonly Quad[] = [
   [221, 1100, 46, 46],
 ];
 export const GLOW_CUT: Quad = [481, 742, 160, 160];
-
-/** public/logo.webp, the finished logo with its hat, over the same plate. */
-export const FINISHED: Quad = [-216, -345, 2093, 1363];
