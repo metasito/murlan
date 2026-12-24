@@ -94,7 +94,7 @@ export function HubRoom({
       titleWas={t(HOME_MODES.friends.title)}
       flight={flight}
       was={was}
-      action={{ text: t("onlineLobby.createRoom"), feedback: "medium", onPress: onCreate }}
+      action={{ text: t("onlineLobby.createRoom"), tone: typed ? "quiet" : undefined, feedback: "medium", onPress: onCreate }}
       onBack={onBack}
     >
       {home && flight && <FlyingObject mode="friends" home={home} flight={flight} />}

@@ -61,7 +61,7 @@ export function useOnlineRouting(): void {
     openWith((code) => {
       const navigation = inviteNavigation({ roomId, hasGame }, here);
       if (navigation) router[navigation.kind](navigation.to);
-      else acceptInvite(code);
+      acceptInvite(code);
     });
     return () => openWith(null);
   }, [openWith, acceptInvite, roomId, hasGame, here]);

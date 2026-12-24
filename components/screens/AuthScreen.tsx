@@ -161,29 +161,32 @@ export function AuthScreen() {
       )}
     >
       {checkEmail ? (
-        <View style={styles.checkEmail}>
-          {/* Read from the account rather than from what was true when
-              this state was set: returning here after verifying must not
-              still ask for something already done. */}
-          <EmptyBlock
-            title={t(user?.emailVerified ? "auth.checkEmailVerifiedTitle" : "auth.checkEmailTitle")}
-            body={t(user?.emailVerified ? "auth.checkEmailVerifiedBody" : "auth.checkEmailBody")}
-          />
-          <MenuButton
-            label={checkEmail.signedIn ? t("auth.checkEmailContinue") : t("auth.checkEmailBackToSignIn")}
-            onPress={continueFromCheckEmail}
-            variant="primary"
-            accessibilityLabel={
-              checkEmail.signedIn ? t("auth.checkEmailContinue") : t("auth.checkEmailBackToSignIn")
-            }
-          />
-          {!user?.emailVerified && (
-            <FormLink
-              label={t("auth.checkEmailVerifyNow")}
-              onPress={() => router.push({ pathname: "/verify-email", params: { email } })}
+        // Read from the account rather than from what was true when this state was set: returning
+        // here after verifying must not still ask for something already done.
+        <EmptyBlock
+          title={t(user?.emailVerified ? "auth.checkEmailVerifiedTitle" : "auth.checkEmailTitle")}
+          body={t(user?.emailVerified ? "auth.checkEmailVerifiedBody" : "auth.checkEmailBody")}
+        >
+          <FormRow>
+            <MenuButton
+              label={checkEmail.signedIn ? t("auth.checkEmailContinue") : t("auth.checkEmailBackToSignIn")}
+              onPress={continueFromCheckEmail}
+              variant="primary"
+              accessibilityLabel={
+                checkEmail.signedIn ? t("auth.checkEmailContinue") : t("auth.checkEmailBackToSignIn")
+              }
             />
-          )}
-        </View>
+            {!user?.emailVerified && (
+              <FormKey long>
+                <FormLink
+                  label={t("auth.checkEmailVerifyNow")}
+                  onPress={() => router.push({ pathname: "/verify-email", params: { email } })}
+                  wide
+                />
+              </FormKey>
+            )}
+          </FormRow>
+        </EmptyBlock>
       ) : (
         <View style={styles.form}>
           {notice && <FormNotice tone="success" text={notice} />}
@@ -267,7 +270,7 @@ export function AuthScreen() {
                     />
                   </Pressable>
               </FormField>
-            <FormKey>
+            <FormKey long={tab === "register"}>
               <MenuButton
                 label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
                 onPress={handleSubmit}
@@ -309,11 +312,6 @@ const TABS_SHARE = 0.8;
 const CAPTION_LINE_H = 17;
 
 const styles = StyleSheet.create({
-  checkEmail: {
-    paddingVertical: Spacing.md,
-    gap: Spacing.md,
-    alignItems: "center",
-  },
   aside: { flexDirection: "row", alignItems: "center", gap: Spacing.md, paddingTop: Spacing.sm },
   asideWide: { flexDirection: "column", gap: Spacing.cosy },
   subtitle: { ...Type.body, textAlign: "center" },

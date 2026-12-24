@@ -46,6 +46,13 @@ export function restoreFocus(selectors: readonly string[]): void {
   }
 }
 
+/** Lets go of a control inside something a screen reader is told is not there. */
+export function leaveHidden(): void {
+  if (!inDom) return;
+  const at = document.activeElement as HTMLElement | null;
+  if (at?.closest('[aria-hidden="true"]')) at.blur();
+}
+
 /** Puts focus in the layer a player driving by key has just opened, on `selector`. */
 export function enterFocus(selector: string): void {
   if (inDom && !byPointer) document.querySelector<HTMLElement>(selector)?.focus();

@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { CardView } from "@/components/CardView";
 import { CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W } from "@/components/cardFaceModel";
-import { CLOTH_OF_MODE } from "@/components/table/cloth";
+import { useCloth } from "@/components/table/cloth";
 import { TablePicture } from "@/components/table/tablePicture";
 import { useSettings } from "@/context/SettingsContext";
 import { a11yHidden } from "@/lib/a11y";
@@ -13,10 +13,9 @@ import type { Card } from "@/lib/game/gameEngine";
 import { useOwnedValue } from "@/lib/motion";
 import { Enamel, motionMs, Radius, Shadow } from "@/lib/theme";
 
-/** The cloth is null where every way to play keeps its own. */
 interface Look {
   back: CardBackId;
-  cloth: TableFeltId | null;
+  cloth: TableFeltId;
 }
 
 const STAND_IN: Card = { id: "look", rank: "3", suit: "spades", isJoker: false };
@@ -42,26 +41,12 @@ const EDGE = 5;
 /** The table's picture covers no more than this of its width. */
 const TALLEST = 1.2;
 
-function Cloths({ cloth, w, h }: { cloth: Look["cloth"]; w: number; h: number }) {
-  const rim = { x: w * RIM.x, y: h * RIM.y, w: w * (1 - 2 * RIM.x), h };
-  if (cloth) return <TablePicture rim={rim} cloth={cloth} />;
-  const each = Object.values(CLOTH_OF_MODE);
-  const share = w / each.length;
-  return each.map((id, i) => (
-    <View key={id} style={[styles.slice, { left: i * share, width: share }]}>
-      <View style={{ position: "absolute", left: -i * share, width: w, height: h }}>
-        <TablePicture rim={rim} cloth={id} />
-      </View>
-    </View>
-  ));
-}
-
 function Scene({ look, w, h }: { look: Look; w: number; h: number }) {
   const scale = (h * ACROSS.h) / CARD_BACK_H(1);
   const card = CARD_BACK_W(scale);
   return (
     <>
-      <Cloths cloth={look.cloth} w={w} h={h} />
+      <TablePicture rim={{ x: w * RIM.x, y: h * RIM.y, w: w * (1 - 2 * RIM.x), h }} cloth={look.cloth} />
       {Array.from({ length: ACROSS.count }, (_, i) => {
         const off = i - (ACROSS.count - 1) / 2;
         return (
@@ -110,7 +95,8 @@ function Becoming({ look, was, w, h }: { look: Look; was: Look | null; w: number
 /** A small table laid with the cloth and the card back chosen. */
 export function LookTable({ w, h: room }: { w: number; h: number }) {
   const h = Math.min(room, w * TALLEST);
-  const { cardBack: back, cloth } = useSettings();
+  const { cardBack: back } = useSettings();
+  const cloth = useCloth();
   const [shown, setShown] = useState<{ look: Look; was: Look | null; turns: number }>({ look: { back, cloth }, was: null, turns: 0 });
   if (shown.look.back !== back || shown.look.cloth !== cloth) setShown({ look: { back, cloth }, was: shown.look, turns: shown.turns + 1 });
   const inner = { w: w - 2 * EDGE, h: h - 2 * EDGE };
@@ -133,6 +119,5 @@ export function LookTable({ w, h: room }: { w: number; h: number }) {
 const styles = StyleSheet.create({
   box: { borderRadius: Radius.lg, backgroundColor: Enamel.ground, padding: EDGE, ...Shadow.raised },
   inside: { borderRadius: Radius.lg - EDGE, overflow: "hidden" },
-  slice: { position: "absolute", top: 0, bottom: 0, overflow: "hidden" },
   middle: { position: "absolute" },
 });

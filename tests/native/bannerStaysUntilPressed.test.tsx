@@ -23,7 +23,7 @@ describe('a sticky notification banner', () => {
     const sticky: NotificationData = { type: 'game_error', title: 'Stuck', message: 'Tap', sticky: true, onPress };
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
-        <NotificationBanner notification={sticky} onDismiss={onDismiss} />
+        <NotificationBanner over="table" notification={sticky} onDismiss={onDismiss} />
       </SafeAreaProvider>
     );
 

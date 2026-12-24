@@ -30,7 +30,6 @@ const require = createRequire(import.meta.url);
 /** The one rule left off, and the only files it may be off for. */
 const OFF_FOR_TESTS = "react-hooks/globals";
 const OFF_ONLY_FOR = [
-  "tests/native/bannerMakesRoom.test.tsx",
   "tests/native/gameSettingsSheetRows.test.tsx",
   "tests/native/settingsOverlay.test.tsx",
 ];

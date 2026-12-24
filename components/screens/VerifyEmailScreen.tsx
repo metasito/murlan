@@ -85,13 +85,9 @@ export function VerifyEmailScreen() {
   return (
     <MenuLayout header={<ScreenHeader title={t("verifyEmail.title")} />} aside={(page) => page.spare && <PageFace page={page} name={user?.username} />}>
           {verified ? (
-            <View style={styles.form}>
-              <EmptyBlock
-                title={t("verifyEmail.successTitle")}
-                body={t("verifyEmail.successBody")}
-              />
+            <EmptyBlock title={t("verifyEmail.successTitle")} body={t("verifyEmail.successBody")}>
               <MenuButton label={t("verifyEmail.done")} onPress={leaveScreen} variant="primary" />
-            </View>
+            </EmptyBlock>
           ) : (
             <View style={styles.form}>
               <Text style={fieldStyles.body}>{t("verifyEmail.body")}</Text>

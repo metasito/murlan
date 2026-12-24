@@ -13,13 +13,14 @@ import { usePage } from "@/components/pageFrame";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Panel } from "@/components/Panel";
 import { FRAME_TALL } from "@/components/parts/Frame";
-import { nameFit, nameFits } from "@/components/nameFit";
+import { nameFit, nameFits, nameWidth } from "@/components/nameFit";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { Avatar } from "@/components/Avatar";
 import { Portrait } from "@/components/parts/Portrait";
 import { PlaceMedal } from "@/components/PlaceMedal";
 import { podiumMetal } from "@/lib/placement";
 import { Track } from "@/components/parts/Track";
+import { FreePlace } from "@/components/rooms/Places";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
 import { LIST_ROW_MIN_H } from "@/components/HistoryRow";
 import { Colors, Enamel, Font, FontSize, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
@@ -59,15 +60,26 @@ type Entry = LeaderboardEntryDto;
 const spoken = (entry: Entry, self: boolean, t: TFn) =>
   t(self ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", { rank: entry.rank, name: entry.username, rating: entry.rating });
 
-/** The first three, framed: first in the middle and highest, second to its left, third to its right and lowest. */
-function Podium({ entries, selfId, w }: { entries: Entry[]; selfId?: string; w: number }) {
+/**
+ * The first three, framed: first in the middle and highest, second to its left, third to its right and lowest.
+ * A place nobody has yet is let into the wall with its suit, as at every table.
+ */
+function Podium({ places, entries, selfId, w, face }: { places: number; entries: Entry[]; selfId?: string; /** A place's own width. */ w: number; /** The first one's frame. */ face: number }) {
   const { t } = useTranslation();
+  const at = (i: number) => ({ width: w, left: places > 1 ? STEPS[i].aside * (w + PODIUM_GAP) : 0, marginTop: face * STEPS[i].down });
   return (
     <View style={styles.podium}>
-      {entries.map((entry, i) => {
+      {Array.from({ length: places }, (_, i) => {
+        const entry = entries[i];
+        if (!entry)
+          return (
+            <View key={i} style={[styles.framed, at(i)]}>
+              <FreePlace w={face * STEPS[i].size} seat={i} />
+            </View>
+          );
         const self = entry.userId === selfId;
         const metal = podiumMetal(entry.rank);
-        const wide = w * STEPS[i].size;
+        const wide = face * STEPS[i].size;
         const dots = !self && nameFits(entry.username, w - DOTS_W);
         const portrait = (
           <View style={styles.framed}>
@@ -86,7 +98,7 @@ function Podium({ entries, selfId, w }: { entries: Entry[]; selfId?: string; w: 
           </View>
         );
         return (
-          <View key={entry.userId} style={{ width: w, left: entries.length > 1 ? STEPS[i].aside * (w + PODIUM_GAP) : 0, marginTop: w * STEPS[i].down }}>
+          <View key={entry.userId} style={at(i)}>
             {self ? portrait : <PlayerMenu player={{ id: entry.userId, username: entry.username }} opener={portrait} />}
             <View style={styles.podiumPlace} {...a11yGroup(spoken(entry, self, t))}>
               <Text style={[styles.podiumRating, self && styles.nameSelf]} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>{entry.rating}</Text>
@@ -107,13 +119,16 @@ export function RankingScreen() {
 
   const board = boardQuery.data ?? [];
   const me = meQuery.data;
+  const nobody = boardQuery.isSuccess && scope === "global" && board.length === 0;
   const friendsAlone = boardQuery.isSuccess && scope === "friends" && board.length <= 1;
+  // What there is to do about it comes before the player's own rating.
+  const alone = nobody || friendsAlone;
   const { w, slab } = usePage();
   const large = useLargeRow();
   // Where three names have no room beside each other the first is on the podium, and the others in their rows.
   const stands = Math.min(PODIUM_W, (w - (PODIUM - 1) * PODIUM_GAP) / PODIUM);
   const small = stands < STANDS_FROM;
-  const places = small ? 1 : PODIUM;
+  const places = small || board.slice(0, PODIUM).some((entry) => !nameFits(entry.username, stands)) ? 1 : PODIUM;
   const podium = board.slice(0, places);
   const rest = board.slice(places);
 
@@ -141,7 +156,7 @@ export function RankingScreen() {
       aside={() => (
         <View style={styles.aside}>
           <View testID={`ladder-rows-${scope}`}>
-            {podium.length > 0 && <Podium entries={podium} selfId={user?.id} w={small ? Math.min(PODIUM_W, w) : stands} />}
+            <Podium places={places} entries={podium} selfId={user?.id} w={places === 1 ? w : stands} face={places === 1 ? Math.min(PODIUM_W, w) : stands} />
           </View>
           {meQuery.isLoading && <LoadingBlock label={t("ladder.meLoadingA11yLabel")} />}
           {meQuery.isError && (
@@ -155,7 +170,7 @@ export function RankingScreen() {
         </View>
       )}
     >
-          {small && mine}
+          {small && !alone && mine}
           <View testID="ladder-board">
             {boardQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
 
@@ -167,7 +182,7 @@ export function RankingScreen() {
               />
             )}
 
-            {boardQuery.isSuccess && scope === "global" && board.length === 0 && (
+            {nobody && (
               <EmptyBlock
                 title={t("ladder.emptyTitle")}
                 body={t("ladder.emptyBody", { n: PROVISIONAL_ROUNDS, playOnline: t("quickmatch.title") })}
@@ -177,13 +192,14 @@ export function RankingScreen() {
 
             {rest.map((entry) => {
               const self = entry.userId === user?.id;
+              const fontSize = nameFit(entry.username, slab - ROW_TAKES, FontSize.md);
               return (
                 <View key={entry.userId} style={[styles.row, self && styles.rowSelf]}>
                   <View style={[styles.rowText, large?.row]} {...a11yGroup(spoken(entry, self, t))}>
                     <Text style={[styles.rank, self && styles.onIvory]} {...a11yHidden()}>{entry.rank}</Text>
                     <Avatar name={entry.username} size="lg" />
                     <View style={styles.words}>
-                    <Text style={[styles.name, { fontSize: nameFit(entry.username, slab - ROW_TAKES, FontSize.md) }, large?.words, self && styles.onIvory]} numberOfLines={1} {...a11yHidden()}>
+                    <Text style={[styles.name, { fontSize, flexBasis: Math.max(NAME_BESIDE, nameWidth(entry.username, fontSize)) }, large?.words, self && styles.onIvory]} numberOfLines={1} {...a11yHidden()}>
                       {entry.username}
                     </Text>
                     <Text style={[styles.rating, self && styles.onIvory]} numberOfLines={1} {...a11yHidden()}>{entry.rating}</Text>
@@ -203,6 +219,7 @@ export function RankingScreen() {
               />
             )}
           </View>
+          {small && alone && mine}
           <Text style={styles.note}>
             {t("ladder.rankedOnlyNote", { playOnline: t("quickmatch.title"), mode2v2: t("quickmatch.mode2v2Label") })}
           </Text>
@@ -238,7 +255,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontVariant: ["tabular-nums"],
   },
-  name: { ...Type.bodyStrong, fontSize: FontSize.md, flexGrow: 1, flexShrink: 1, flexBasis: NAME_BESIDE },
+  name: { ...Type.bodyStrong, fontSize: FontSize.md, flexGrow: 1, flexShrink: 1 },
   nameUnder: { ...Type.bodyStrong, fontSize: FontSize.md, flexShrink: 1, minWidth: 0, textAlign: "center" },
   nameSelf: { color: Colors.accentTextBright },
   rating: {

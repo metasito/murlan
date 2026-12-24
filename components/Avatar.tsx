@@ -12,8 +12,8 @@ export type AvatarSize = "sm" | "md" | "lg" | "xl";
 const MEDAL: Record<AvatarSize, number> = { sm: 24, md: 30, lg: 40, xl: 64 };
 /** The hats' reach to either side, in medals. */
 const BOX_W = 1.36;
-/** The medal's own rim, under it. */
-const FOOT = 2;
+/** The medal's own rim, under it, and air to the hat of the next in a list. */
+const FOOT = 4;
 const RING = 2;
 
 export function Avatar({

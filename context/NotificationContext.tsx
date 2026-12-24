@@ -8,7 +8,6 @@ import React, {
   ReactNode,
 } from "react";
 import { t, translateServerPayload, type ServerPayload } from "@/lib/i18n";
-import { useZoom } from "@/lib/device/orientation";
 import { Reading } from "@/lib/theme";
 
 export type NotificationType =
@@ -50,8 +49,6 @@ interface BannerValue {
    * Measured rather than derived: the height is the message's, and a title
    * with two lines under it is not the same banner as one line.
    */
-  bannerBottom: number;
-  reportBannerBottom: (bottom: number) => void;
 }
 
 export const NOTIFICATION_QUEUE_MAX = 3;
@@ -105,19 +102,6 @@ export function useBanner(): BannerValue {
   const ctx = useContext(BannerContext);
   if (!ctx) throw new Error("useBanner must be used within NotificationProvider");
   return ctx;
-}
-
-/**
- * How far down a visible banner reaches in the caller's own points, for a layout that has to make room.
- *
- * Answers 0 rather than throwing when there is no provider: the banner lives
- * inside the provider too, so no provider means no banner, and a shared layout
- * must not be the reason a screen cannot be rendered on its own — the capture
- * harness and every component test do exactly that.
- */
-export function useBannerBottom(): number {
-  const zoom = useZoom();
-  return (useContext(BannerContext)?.bannerBottom ?? 0) / zoom;
 }
 
 type TableValue = {
@@ -209,14 +193,6 @@ export function NotificationProvider({
     if (notification) withdrawNotification(notification);
   }, [notification, withdrawNotification]);
 
-  const [bannerBottom, setBannerBottom] = useState(0);
-  // Ignores a repeat of the same value: the banner measures on every layout
-  // pass, and re-rendering every screen because it measured the same height
-  // again is a re-render per frame of its own slide-in.
-  const reportBannerBottom = useCallback((bottom: number) => {
-    setBannerBottom((prev) => (Math.abs(prev - bottom) < 1 ? prev : bottom));
-  }, []);
-
   const commands = useMemo(
     () => createNotifyCommands(showNotification, withdrawNotification),
     [showNotification, withdrawNotification]
@@ -226,10 +202,8 @@ export function NotificationProvider({
     () => ({
       notification,
       dismissNotification,
-      bannerBottom: notification ? bannerBottom : 0,
-      reportBannerBottom,
     }),
-    [notification, dismissNotification, bannerBottom, reportBannerBottom]
+    [notification, dismissNotification]
   );
 
   const table = useMemo(

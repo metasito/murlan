@@ -30,14 +30,18 @@ export interface Page {
   right: number;
 }
 
+/** What a page keeps free at either side. */
+export function pageSides(lying: boolean, { left, right }: { left: number; right: number }): { left: number; right: number } {
+  const margin = lying ? WIDE_MARGIN : CONTENT_H_PAD;
+  return { left: Math.max(left + CONTENT_H_PAD, margin), right: Math.max(right + CONTENT_H_PAD, margin) };
+}
+
 export function usePage(): Page {
   const lying = useIsLandscape();
   const insets = useSafeAreaInsets();
   const { width, height } = useOrientedWindow();
   const needs = SLAB_NEEDS * useTextRoom();
-  const margin = lying ? WIDE_MARGIN : CONTENT_H_PAD;
-  const left = Math.max(insets.left + CONTENT_H_PAD, margin);
-  const right = Math.max(insets.right + CONTENT_H_PAD, margin);
+  const { left, right } = pageSides(lying, insets);
   const across = Math.min(width, MENU_MAX_W) - left - right;
   const spared = across - ASIDE_GAP - needs;
   const wished = Math.min(ASIDE.w, across * ASIDE.share);

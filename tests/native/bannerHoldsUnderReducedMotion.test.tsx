@@ -34,7 +34,7 @@ describe('the notification banner under the system reduce-motion setting', () =>
     const onDismiss = jest.fn();
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
-        <NotificationBanner notification={NOTICE} onDismiss={onDismiss} />
+        <NotificationBanner over="table" notification={NOTICE} onDismiss={onDismiss} />
       </SafeAreaProvider>
     );
 

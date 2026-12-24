@@ -768,7 +768,7 @@ const styles = StyleSheet.create({
   renaming: { alignSelf: "stretch" },
   name: { flexShrink: 1 },
   signIn: { paddingHorizontal: Spacing.sm },
-  first: { gap: Spacing.wide, marginBottom: Spacing.lg },
+  first: { gap: Spacing.sm, marginBottom: Spacing.lg },
   standing: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   rating: { flex: 1 },
   renameCard: { flex: 1, gap: Spacing.sm },

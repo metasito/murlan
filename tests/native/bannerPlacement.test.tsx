@@ -1,10 +1,7 @@
-// tests/native/bannerPlacement.test.tsx — the notification banner does not sit
-// on top of the game table's HUD.
+// tests/native/bannerPlacement.test.tsx — the notification banner floats, and does not sit on top of
+// the game table's HUD, a room's or a page's way back, or home's cards.
 //
-// The banner is a sibling of the whole navigator at zIndex 9999; the table's
-// HUD chips are at the same origin at zIndex 10. In landscape — the only
-// orientation the table runs in — the banner now starts below them, and
-// portrait, where every menu screen lives, is untouched.
+// It is a sibling of the whole navigator, over every screen, and moves none of them.
 import { describe, it, expect } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
@@ -14,9 +11,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 const LANDSCAPE = { width: 844, height: 390, scale: 2, fontScale: 1 };
 const PORTRAIT = { width: 390, height: 844, scale: 2, fontScale: 1 };
 
+import { bannerOver, type BannerOver } from '@/components/bannerPlace';
+import { homeLayout } from '@/components/homeCardField';
 import NotificationBanner from '@/components/NotificationBanner';
+import { pageSides } from '@/components/pageFrame';
+import { stageChrome } from '@/components/rooms/stageChrome';
 import { CHIP_H } from '@/components/seatLayout';
 import { tableScale } from '@/components/cardFaceModel';
+import { TOUCH_TARGET_MIN } from '@/lib/theme';
 import { setWindow } from './harness/env';
 
 const INSETS = { top: 24, left: 47, right: 34, bottom: 0 };
@@ -30,7 +32,7 @@ const noop = () => {};
 // notification would leave its own 4.5s dwell timer running past the test.
 const banner = (
   <SafeAreaProvider initialMetrics={METRICS}>
-    <NotificationBanner notification={null} onDismiss={noop} />
+    <NotificationBanner over="table" notification={null} onDismiss={noop} />
   </SafeAreaProvider>
 );
 
@@ -60,6 +62,44 @@ describe('the notification banner', () => {
     await r.unmount();
   });
 
+  it.each([
+    [844, 390],
+    [667, 375],
+    [568, 320],
+    [390, 844],
+    [320, 568],
+  ])('leaves the way back and home\'s cards alone at %s by %s, inside the window', async (width, height) => {
+    const window = { width, height };
+    const insets = { top: 0, left: 0, right: 0, bottom: 0 };
+    await setWindow({ ...window, scale: 2, fontScale: 1 });
+    const place = async (over: BannerOver) => {
+      const r = await render(
+        <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, ...window }, insets }}>
+          <NotificationBanner notification={null} onDismiss={noop} over={over} />
+        </SafeAreaProvider>
+      );
+      const { left, width: w } = StyleSheet.flatten(screen.getByTestId('notification-banner', HIDDEN).props.style) as { left: number; width: number };
+      await r.unmount();
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(left + w).toBeLessThanOrEqual(width);
+      return { left, right: left + w };
+    };
+    const { back } = stageChrome(window, insets);
+    expect((await place('room')).left).toBeGreaterThan(back.x + back.w);
+    expect((await place('page')).left).toBeGreaterThan(pageSides(width > height, insets).left + TOUCH_TARGET_MIN);
+    const home = await place('home');
+    if (width > height) expect(home.right).toBeLessThan(homeLayout(window, insets).cards.front.x);
+  });
+
+  it('knows a screen by its route', () => {
+    expect(bannerOver('/', [])).toBe('home');
+    expect(bannerOver('/', ['(online)'])).toBe('room');
+    expect(bannerOver('/room', ['(online)', 'room'])).toBe('room');
+    expect(bannerOver('/lobby', ['lobby'])).toBe('room');
+    expect(bannerOver('/friends', ['friends'])).toBe('page');
+    expect(bannerOver('/game', ['(online)', 'game'])).toBe('table');
+  });
+
   it('is rendered with no notification to show', async () => {
     // CLAUDE.md: always mounted, never returns null — the fix moves it, it does
     // not gate it.
@@ -87,7 +127,7 @@ describe('the notification banner', () => {
     await setWindow(LANDSCAPE);
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
-        <NotificationBanner
+        <NotificationBanner over="table"
           notification={{ type: 'game_info', title: 'Tocca a te', message: 'Gioca una carta' }}
           onDismiss={noop}
         />
