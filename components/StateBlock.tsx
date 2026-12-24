@@ -6,6 +6,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import { JESTER } from "@/components/parts/figureModel";
 import { MenuButton } from "@/components/MenuButton";
+import { usePage } from "@/components/pageFrame";
 import { Colors, FontSize, IconSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
@@ -17,6 +18,8 @@ const BODY_MAX_W = 280;
 const STATE_DISC = 52;
 const JESTER_MEDAL = 56;
 const LOADING_MIN_H = 96;
+/** A page lying down this tall has the figure over the words, and this tall beside them; on less the words and the key have it all. */
+const FIGURE = { over: 400, beside: 250 };
 
 /** The one mark a failure opens with. */
 function AlertDisc() {
@@ -24,6 +27,27 @@ function AlertDisc() {
     <View style={styles.disc} {...a11yHidden()}>
       <Ionicons name="alert-circle-outline" size={IconSize.l} color={Colors.dangerDim} {...a11yHidden()} />
     </View>
+  );
+}
+
+/** How a message stands in the room its page has: `Said` in a box of this style. */
+function useStands() {
+  const { lying, h } = usePage();
+  const over = !lying || h >= FIGURE.over;
+  const beside = !over && h >= FIGURE.beside;
+  return { beside, marked: over || beside, block: [styles.block, !over && styles.low], box: beside ? styles.beside : styles.words };
+}
+
+function Said({ mark, title, body, stands: { beside, marked }, quiet = false }: { mark: React.ReactNode; title: string; body?: string; stands: ReturnType<typeof useStands>; /** The box round it says it all at once. */ quiet?: boolean }) {
+  const hidden = quiet && a11yHidden();
+  return (
+    <>
+      {marked && mark}
+      <View style={[styles.said, beside && styles.saidBeside]}>
+        <Text style={[styles.title, beside && styles.start]} {...hidden}>{title}</Text>
+        {body !== undefined && <Text style={[styles.body, beside && styles.start]} {...hidden}>{body}</Text>}
+      </View>
+    </>
   );
 }
 
@@ -54,6 +78,7 @@ export function ErrorBlock({
   stale?: boolean;
 }) {
   const { t } = useTranslation();
+  const stands = useStands();
   if (stale) {
     return (
       <View style={styles.staleRow}>
@@ -70,10 +95,10 @@ export function ErrorBlock({
     );
   }
   return (
-    <View style={styles.block}>
-      <AlertDisc />
-      <Text style={styles.title}>{title}</Text>
-      {body !== undefined && <Text style={styles.body}>{body}</Text>}
+    <View style={stands.block}>
+      <View style={stands.box}>
+        <Said mark={<AlertDisc />} title={title} body={body} stands={stands} />
+      </View>
       <MenuButton
         label={retry.label}
         onPress={retry.onPress}
@@ -89,50 +114,50 @@ export function ErrorBlock({
 
 /** A failure there is no way out of — a replay that will not parse. */
 export function TerminalErrorBlock({ title, body }: { title: string; body: string }) {
+  const stands = useStands();
   return (
-    <View style={styles.block} {...a11yGroup(`${title}. ${body}`)}>
-      <AlertDisc />
-      <Text style={styles.title} {...a11yHidden()}>
-        {title}
-      </Text>
-      <Text style={styles.body} {...a11yHidden()}>
-        {body}
-      </Text>
+    <View style={stands.block}>
+      <View style={stands.box} {...a11yGroup(`${title}. ${body}`)}>
+        <Said mark={<AlertDisc />} title={title} body={body} stands={stands} quiet />
+      </View>
     </View>
   );
 }
 
-/** Nothing here yet: the jester says so, and says what would fill it. The one thing to do about it stands under it. */
+/** Nothing here yet: the jester says so, and says what would fill it. The one thing to do about it stands under it, whole: the figure is what gives way. */
 export function EmptyBlock({
   title,
   body,
   action,
+  children,
 }: {
   title: string;
   body?: string;
   action?: { label: string; onPress: () => void };
+  /** Keys that are more than the one to do about it. */
+  children?: React.ReactNode;
 }) {
+  const stands = useStands();
   return (
-    <View style={styles.block}>
-      <View style={styles.words} {...a11yGroup(body ? `${title}. ${body}` : title)}>
-        <Figure name={JESTER} size={JESTER_MEDAL} style={styles.jester} />
-        <Text style={styles.title} {...a11yHidden()}>
-          {title}
-        </Text>
-        {body !== undefined && (
-          <Text style={styles.body} {...a11yHidden()}>
-            {body}
-          </Text>
-        )}
+    <View style={stands.block}>
+      <View style={stands.box} {...a11yGroup(body ? `${title}. ${body}` : title)}>
+        <Said mark={<Figure name={JESTER} size={JESTER_MEDAL} style={styles.jester} />} title={title} body={body} stands={stands} quiet />
       </View>
       {action && <MenuButton label={action.label} onPress={action.onPress} variant="secondary" size="sm" fullWidth={false} />}
+      {children && <View style={styles.keys}>{children}</View>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   block: { alignItems: "center", justifyContent: "center", paddingVertical: Spacing.lg, gap: Spacing.sm },
+  low: { paddingVertical: Spacing.xs },
   words: { alignItems: "center", gap: Spacing.sm },
+  beside: { flexDirection: "row", alignItems: "center", gap: Spacing.lg },
+  said: { alignItems: "center", gap: Spacing.xs },
+  saidBeside: { flexShrink: 1, alignItems: "flex-start" },
+  start: { textAlign: "left" },
+  keys: { alignSelf: "stretch" },
   jester: { marginTop: JESTER_MEDAL * FIGURE_OVER_MEDAL, marginBottom: Spacing.xs },
   loading: { minHeight: LOADING_MIN_H },
   staleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.xs },

@@ -333,6 +333,92 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
   expect(failures).toEqual([]);
 });
 
+/** Every one in `whole` that is not wholly in sight as the page opens, and every key an edge cuts, but where a list `goesOn` under its fold. */
+async function cutKeys(page: Page, whole: string[], goesOn: boolean): Promise<string[]> {
+  return page.evaluate(([whole, goesOn]) => {
+    const told: string[] = [];
+    const found = new Set<string>();
+    for (const el of document.querySelectorAll('[role="button"], [role="switch"], [role="tab"], input')) {
+      const box = el.getBoundingClientRect();
+      if (box.width === 0 || getComputedStyle(el).visibility === "hidden" || el.closest('[data-testid="notification-banner"], [aria-hidden="true"]')) continue;
+      let top = Math.max(0, box.top);
+      let bottom = Math.min(innerHeight, box.bottom);
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (getComputedStyle(p).overflowY === "visible") continue;
+        const over = p.getBoundingClientRect();
+        top = Math.max(top, over.top);
+        bottom = Math.min(bottom, over.bottom);
+      }
+      const seen = Math.max(0, bottom - top);
+      const name = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim();
+      if (seen > box.height - 1) found.add(name);
+      else if (seen > 1 && !goesOn) told.push(`"${name}" shows ${Math.round(seen)} of its ${Math.round(box.height)}`);
+    }
+    return [...told, ...whole.filter((name) => !found.has(name)).map((name) => `"${name}" is out of sight`)];
+  }, [whole, goesOn] as const);
+}
+
+/** An account that has done nothing yet, whom one friend waits for. */
+const NOTHING: [RegExp, unknown][] = [
+  [/\/api\/friends\/requests/, [{ id: "q1", userId: "u9", username: "Teuta", createdAt: "2026-01-01T00:00:00.000Z" }]],
+  [/\/api\/ratings\/me/, { rating: 1000, rounds: 0, provisional: true, season: "2026-12" }],
+  [/\/api\/stats\/me/, { ...STATS, roundsPlayed: 0, roundsWon: 0, matchesWon: 0, currentStreak: 0, bestStreak: 0, dailyStreak: 0, bombsPlayed: 0 }],
+  [/\/api\/(friends|blocks|ratings|stats)/, []],
+];
+
+for (const locale of ["it", "en", "sq"] as const) {
+  test(`no key is cut where a screen has nothing yet, or only a message, in ${locale}`, async ({ page, baseURL }) => {
+    test.setTimeout(240_000);
+    const say = (key: keyof typeof en) => WORDS[locale][key];
+    const failures: string[] = [];
+    const look = async (state: string, whole: string[], goesOn = false) => {
+      for (const size of WINDOWS.slice(0, 3)) {
+        await page.setViewportSize(size);
+        await settled(page, SETTLE_CEILING_MS);
+        failures.push(...(await cutKeys(page, whole, goesOn)).map((told) => `${state} ${size.width}x${size.height}: ${told}`));
+      }
+    };
+    await openApp(page, baseURL!);
+    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
+    await page.goto("/auth");
+    await page.getByRole("tab", { name: say("auth.tabRegister") }).click();
+    const name = uniqueUsername("cut");
+    await page.getByLabel(say("auth.usernameLabel"), { exact: true }).fill(name);
+    await page.getByLabel(say("auth.emailLabel"), { exact: true }).fill(`${name}@example.test`);
+    await page.getByLabel(say("auth.passwordLabel"), { exact: true }).fill("e2e-test-pw");
+    await page.getByRole("button", { name: say("auth.tabRegister"), exact: true }).click();
+    await page.waitForURL(/\/verify-email/);
+    await page.route(/\/api\/auth\/verify-email/, (route) => route.fulfill({ json: { ok: true } }));
+    await page.getByLabel(say("verifyEmail.codeA11yLabel"), { exact: true }).fill("123456");
+    await page.getByRole("button", { name: say("verifyEmail.submit"), exact: true }).click();
+    await page.getByRole("button", { name: say("verifyEmail.done"), exact: true }).waitFor();
+    await look("verified", [say("verifyEmail.done")]);
+    await page.goBack();
+    await page.getByRole("button", { name: say("auth.checkEmailContinue"), exact: true }).waitFor();
+    await look("check your email", [say("auth.checkEmailContinue")]);
+
+    await page.route(/\/api\//, (route) => {
+      const hit = route.request().method() === "GET" && NOTHING.find(([url]) => url.test(route.request().url()));
+      return hit ? route.fulfill({ json: hit[1] }) : route.continue();
+    });
+    for (const [path, whole] of [
+      ["/profile", [say("quickmatch.title")]],
+      ["/history", [say("quickmatch.title")]],
+      ["/leaderboard", [say("quickmatch.title")]],
+      ["/friends", (["friends.acceptRequestA11yLabel", "friends.declineRequestA11yLabel"] as const).map((key) => say(key).replace("{{username}}", "Teuta"))],
+    ] as const) {
+      await page.goto(path);
+      await page.getByRole("button", { name: whole[0], exact: true }).first().waitFor();
+      await look(path, [...whole], path === "/friends");
+    }
+    await page.goto("/leaderboard");
+    await page.getByRole("tab", { name: say("ladder.scopeFriends") }).click();
+    await page.getByRole("button", { name: say("ladder.friendsEmptyAction"), exact: true }).waitFor();
+    await look("/leaderboard, friends", [say("ladder.friendsEmptyAction")]);
+    expect(failures).toEqual([]);
+  });
+}
+
 /** Every kind of window: the shortest phone lying down, two larger, a tablet, and a phone upright. */
 const WINDOWS = [{ width: 568, height: 320 }, { width: 667, height: 375 }, { width: 844, height: 390 }, { width: 1180, height: 820 }, { width: 390, height: 844 }];
 const ago = (hours: number) => new Date(Date.UTC(2026, 0, 2) - hours * 3_600_000).toISOString();
