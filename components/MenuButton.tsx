@@ -71,7 +71,7 @@ export function MenuButton({
       style={[styles.shell, fullWidth && styles.fullWidth, loading && styles.loading, style]}
     >
       {hintProps.node}
-      <View style={[styles.body, { backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
+      <View {...a11yHidden()} style={[styles.body, { backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
         <Animated.View style={[styles.face, sizeStyles[size], sunk]}>
           {dark ? (
             <LinearGradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={[StyleSheet.absoluteFill, styles.lip, { borderTopColor: Enamel.slab.lip }]} />

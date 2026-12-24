@@ -9,7 +9,7 @@ export interface Figure {
   /** A bot looks out of a visor, a person has a bare face. */
   who: "bot" | "person";
   /** The medal it stands out of, from its lit top to its foot. */
-  medal: (typeof FigureMedals)[number];
+  medal: readonly [string, string];
 }
 
 /** The name of the jester who keeps every empty place and every dead end. */
@@ -94,12 +94,13 @@ const RINGS = [[1, 5, 3], [2, 0, 4]] as const;
 export function figuresAt(names: readonly string[], me = 0, teams = false): Figure[] {
   const alone = names.map(figureOf);
   const hats = hatsAt(alone.map(({ who, hat }) => (who === "person" ? hat : null)), me, teams);
+  const colour = (medal: Figure["medal"]) => FigureMedals.findIndex((one) => one === medal);
   const taken = alone.map(({ who, medal }, seat) => (who === "person" ? { hat: hats[seat], medal } : null));
   taken.forEach((person, seat) => {
     const twin = person && taken.find((other, at) => other && (at < seat || at === me) && at !== seat && other.hat === person.hat && other.medal === person.medal);
-    if (twin && seat !== me) person.medal = FigureMedals[(FigureMedals.indexOf(twin.medal) + 1) % FigureMedals.length];
+    if (twin && seat !== me) person.medal = FigureMedals[(colour(twin.medal) + 1) % FigureMedals.length];
   });
-  const from = Math.max(0, FigureMedals.indexOf((taken[me] ?? taken.find((one) => one !== null))?.medal ?? FigureMedals[0]));
+  const from = Math.max(0, colour((taken[me] ?? taken.find((one) => one !== null))?.medal ?? FigureMedals[0]));
   return alone.map((look, seat) => {
     const hat = hats[seat];
     const bot = BOTS.get(names[seat]);

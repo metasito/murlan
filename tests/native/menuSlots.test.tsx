@@ -22,6 +22,7 @@ async function mockChunk(name: string) {
   };
 }
 jest.mock('@/components/menuChunks', () => ({
+  innerChunk: () => mockChunk('the rooms'),
   rulesChunk: () => mockChunk('the rules'),
   settingsChunk: () => mockChunk('the settings'),
   tutorialChunk: () => mockChunk('the tutorial'),

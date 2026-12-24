@@ -42,7 +42,7 @@ export function ScreenHeader({
   const { t } = useTranslation();
   const large = useIsLandscape() && !subtitle;
   return (
-    <View style={styles.bar} testID="screen-header">
+    <View style={[styles.bar, large && styles.barWide]} testID="screen-header">
       <SlabKey label={backLabel ?? t("common.back")} onPress={onBack ?? leaveScreen} style={styles.back}>
         <Ionicons name="chevron-back-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
       </SlabKey>
@@ -68,6 +68,8 @@ const styles = StyleSheet.create({
     minHeight: SCREEN_HEADER_H,
     marginBottom: Spacing.xs,
   },
+  /** What stands under it may rise out of its frame. */
+  barWide: { marginBottom: Spacing.cosy },
   back: { width: TOUCH_TARGET_MIN, height: TOUCH_TARGET_MIN },
   titleBlock: { flex: 1, marginLeft: Spacing.cosy },
   title: { fontFamily: Font.display, fontSize: FontSize.xl, color: Menu.words },

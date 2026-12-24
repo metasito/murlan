@@ -6,7 +6,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import { JESTER } from "@/components/parts/figureModel";
 import { MenuButton } from "@/components/MenuButton";
-import { Colors, FontSize, IconSize, Radius, Spacing, Type } from "@/lib/theme";
+import { Colors, FontSize, IconSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 
@@ -140,9 +140,7 @@ const styles = StyleSheet.create({
     width: STATE_DISC,
     height: STATE_DISC,
     borderRadius: Radius.full,
-    backgroundColor: Colors.dangerFill,
-    borderWidth: 1,
-    borderColor: Colors.dangerDim,
+    ...Surface.sunk,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing.xs,

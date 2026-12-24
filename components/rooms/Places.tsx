@@ -146,7 +146,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
         <Sunk corner={w * CORNER} />
       </Animated.View>
       {player ? (
-        <Animated.View style={[StyleSheet.absoluteFill, portrait]} {...a11yHidden()}>
+        <Animated.View testID={view.testID && `${view.testID}-figure`} style={[StyleSheet.absoluteFill, portrait]} {...a11yHidden()}>
           <Portrait name={player.name} look={player.look} difficulty={player.difficulty} w={w} />
         </Animated.View>
       ) : (

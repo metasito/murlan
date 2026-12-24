@@ -260,6 +260,9 @@ export const FigureMedals = [
   ['#7FBDF5', '#23609C'],
 ] as const;
 
+/** A portrait's light while the player is away. */
+export const FigureAway = ['#4A4C58', '#1A1B21'] as const;
+
 /** A podium medal's metal, struck round its `podium*` colour: the lit edge, the shade, the bezel's foot and the engraved trophy. */
 export const PodiumMetal = {
   gold: { light: '#FFF1BF', mid: Colors.podiumGold, deep: '#8F6A1E', edge: '#6B4C12', ink: '#3A2705' },
@@ -600,11 +603,11 @@ export const Menu = {
 export const Enamel = {
   slab:  { lit: '#24252B', foot: '#141519', lip: '#5A5B66', edge: '#2B2C33', side: '#060608', ink: '#FFFFFF' },
   /** The wide slab long texts and lists stand on, which lets the room show a little. */
-  ground: 'rgba(17,18,22,0.94)',
+  ground: 'rgba(17,18,22,0.96)',
   track: { lit: '#0B0B0E', foot: '#15161A', under: 'rgba(255,255,255,0.16)', ink: 'rgba(255,255,255,0.78)' },
   ivory: { lit: '#FFFFFF', foot: '#EDE7DF', side: '#A8A199', ink: '#0C0C10' },
   gold:  { face: Colors.action, side: Colors.actionSide, lip: Colors.actionLit, ink: Colors.actionInk },
-  red:   { face: Menu.mark, side: '#8F120B', lip: '#FFB9B0', ink: '#FFFFFF' },
+  red:   { face: DANGER, side: '#8F120B', lip: '#FFB9B0', ink: '#FFFFFF' },
   off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)' },
   /** A key that has nothing to do yet and still answers: dark, its words in its own colour. */
   goldOff: { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,210,30,0.78)' },
@@ -956,6 +959,8 @@ export const Hold = {
   reveal: 1500,
   /** A notice's mark or float, between its fade in and out: the lantern mockup's `passSeat` and `passYou`. */
   mark: 1000,
+  /** Before a portrait turns over: whoever was there is seen, or the last letter of a name is typed. */
+  glance: 420,
 } as const;
 
 /** How late a sound may still start and be heard as on time; later, it is dropped. */

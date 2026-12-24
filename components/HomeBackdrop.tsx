@@ -26,6 +26,9 @@ export function warmRooms(): void {
 /** The rooms already drawn once: a screen opened in one of them shows its picture at once, so the room seems never to have left. */
 const seen = new Set<HomeMode>();
 
+/** Whether the player comes from a room of this app, and not from a link: only then is there a way in to be shown. */
+export const comesFromARoom = (): boolean => seen.size > 0;
+
 interface RoomLayer {
   id: number;
   mode: HomeMode;

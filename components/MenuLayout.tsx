@@ -6,7 +6,9 @@ import Animated, {
   cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors } from '@/lib/theme';
+import { useOwnedValue } from '@/lib/motion';
+import { Colors, Motion } from '@/lib/theme';
+import { comesFromARoom } from '@/components/HomeBackdrop';
 import { keyboardBehavior } from '@/lib/device/keyboard';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { useBannerBottom } from '@/context/NotificationContext';
@@ -21,6 +23,8 @@ import { useMoreBelow } from '@/components/useMoreBelow';
 const CONTENT_H_PAD = 20;
 /** The side margin home and the table keep, on a window lying down. */
 export const WIDE_MARGIN = 46;
+/** Where the way back stands in every room, on a window lying down. */
+const WIDE_TOP = 16;
 // Tall enough to read as the page continuing rather than as a shadow, short
 // enough not to wash out the last line of content.
 const MORE_BELOW_H = 56;
@@ -58,6 +62,17 @@ export function useEasedPadTop(base: number, target: number, fullDuration: numbe
 
   return useAnimatedStyle(() => ({ paddingTop: base + reserved.value }));
 }
+
+/** The few steps into the room a screen is opened with: the room comes nearer, and what stands in it comes up to meet the player. */
+function useWalkIn() {
+  const reduceMotion = usePrefersReducedMotion();
+  const walk = useOwnedValue(reduceMotion || !comesFromARoom() ? 1 : 0);
+  React.useEffect(() => walk.set(withTiming(1, { duration: Motion.duration.shake, easing: Easing.out(Easing.cubic) })), [walk]);
+  const arriving = useAnimatedStyle(() => ({ opacity: Math.min(1, walk.get() * 2), transform: [{ scale: FROM + (1 - FROM) * walk.get() }] }));
+  return { walk, arriving };
+}
+
+const FROM = 0.94;
 
 interface MenuLayoutProps {
   children: React.ReactNode;
@@ -98,11 +113,13 @@ export function MenuLayout({
   const insets = useSafeAreaInsets();
   const bannerBottom = useBannerBottom();
 
+  const { walk, arriving } = useWalkIn();
   const { hasMore, scroller } = useMoreBelow(MORE_BELOW_H);
 
-  const paddingTop    = Math.max(insets.top, contentPad);
+  const wide = useIsLandscape();
+  const paddingTop    = Math.max(insets.top, wide ? WIDE_TOP : contentPad);
   const paddingBottom = Math.max(insets.bottom, contentPad);
-  const margin = useIsLandscape() ? WIDE_MARGIN : contentPad;
+  const margin = wide ? WIDE_MARGIN : contentPad;
   const paddingLeft   = Math.max(insets.left + contentPad, margin);
   const paddingRight  = Math.max(insets.right + contentPad, margin);
 
@@ -131,10 +148,11 @@ export function MenuLayout({
   return (
     <RoomModeProvider mode={room}>
     <View style={styles.root} role="main">
-      <RoomBackdrop />
+      <RoomBackdrop walk={walk} />
       {/* Only the scrollable branch below carries
           `automaticallyAdjustKeyboardInsets`, so only it can be left to move
           the focused field on its own. */}
+      <Animated.View style={[styles.fill, arriving]}>
       <KeyboardAvoidingView
         style={styles.fill}
         behavior={
@@ -169,6 +187,7 @@ export function MenuLayout({
           </View>
         )}
       </KeyboardAvoidingView>
+      </Animated.View>
     </View>
     </RoomModeProvider>
   );

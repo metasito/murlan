@@ -26,7 +26,8 @@ export function IconButton({
   onPress,
   disabled = false,
   size = "m",
-  color = Enamel.slab.ink,
+  gold = false,
+  color = gold ? Enamel.gold.ink : Enamel.slab.ink,
   style,
   testID,
   haptic = "light",
@@ -37,13 +38,15 @@ export function IconButton({
   onPress: () => void;
   disabled?: boolean;
   size?: IconStep;
+  /** The one key its row is about. */
+  gold?: boolean;
   color?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   haptic?: TapHaptic;
 }) {
   return (
-    <SlabKey label={label} onPress={onPress} disabled={disabled} feedback={haptic} plate={PLATE} testID={testID} style={style}>
+    <SlabKey label={label} onPress={onPress} disabled={disabled} feedback={haptic} plate={PLATE} gold={gold} testID={testID} style={style}>
       <Ionicons name={name} size={IconSize[size]} color={color} {...a11yHidden()} />
     </SlabKey>
   );
