@@ -51,6 +51,7 @@ import {
   PILL_FACE,
   PILL_HEADER,
   PILL_ROW,
+  PILL_ROW_SET,
   PILL_SHADOW,
   scorePillBox,
   scorePillFades,
@@ -77,20 +78,7 @@ const MOVED = -1;
 const SLAB_SIDE = 3;
 
 // The open panel's own px, multiplied by `anchor.unit`.
-const PX = {
-  chevH: 5,
-  between: 6,
-  rowRadius: 7,
-  rowPadL: 7,
-  rowPadR: 8,
-  place: 9,
-  figure: 17,
-  gain: 20,
-  total: 20,
-  small: 12,
-  text: 13,
-  points: 14,
-};
+const PX = { ...PILL_ROW_SET, chevH: 5, rowRadius: 7 };
 
 /** The closed pill's words: the viewer's place, points and what they race to, or its title where they hold no seat. */
 export function pillSays(mine: { place: number; total: number; target: number } | undefined, brief: boolean, t: ReturnType<typeof useTranslation>["t"]): { place: string; total: number; of: string } | string {
@@ -336,12 +324,12 @@ function StandingRowView({
     <Animated.View
       {...a11yHidden()}
       testID="score-pill-row"
-      style={[styles.row, { width: PILL_ROW.w * u, height: PILL_ROW.h * u, paddingLeft: PX.rowPadL * u, paddingRight: PX.rowPadR * u, gap: PX.between * u }, placed]}
+      style={[styles.row, { width: PILL_ROW.w * u, height: PILL_ROW.h * u, paddingLeft: PX.padL * u, paddingRight: PX.padR * u, gap: PX.between * u }, placed]}
     >
       {row.mine && <LinearGradient colors={[Enamel.ivory.lit, Enamel.ivory.foot]} style={[StyleSheet.absoluteFill, { borderRadius: PX.rowRadius * u }]} />}
       <TableText style={[styles.place, ink, { width: PX.place * u, fontSize: tableFontSize(PX.small, u) }]}>{place}</TableText>
       {seated.map((who, i) => (
-        <Figure key={i} name={who.name} look={who.look} size={face} style={{ marginTop: (face * FIGURE_OVER_MEDAL) / 2 }}>
+        <Figure key={i} name={who.name} look={who.look} size={face} style={{ marginTop: (face * FIGURE_OVER_MEDAL) / 2, marginLeft: i > 0 ? -(PX.tuck + PX.between) * u : 0 }}>
           {team && <View style={[StyleSheet.absoluteFill, { borderRadius: face / 2, borderWidth: TEAM_RING * u, borderColor: TeamColor[team] }]} />}
         </Figure>
       ))}
