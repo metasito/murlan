@@ -18,7 +18,7 @@ import {
   type CardBackId,
   type TableFeltId,
 } from "@/lib/cosmetics";
-import { Colors, Font, FontSize, IconSize, Menu, pressDim, Radius, Selected, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Enamel, Font, FontSize, IconSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /**
  * The card back is drawn by `CardView` itself rather than by a swatch that
@@ -149,7 +149,9 @@ export function LookPicker() {
 
 const styles = StyleSheet.create({
   groupLabel: {
-    ...Type.sectionLabel,
+    fontFamily: Font.small,
+    fontSize: FontSize.sm,
+    color: Enamel.slab.ink,
     marginTop: Spacing.sm,
     marginBottom: Spacing.xs,
     paddingLeft: Spacing.xs,
@@ -167,13 +169,11 @@ const styles = StyleSheet.create({
   wrapped: { flexBasis: FELT_BASIS },
   frame: {
     borderRadius: Radius.md,
-    borderWidth: Selected.borderWidth,
-    borderColor: "transparent",
-    backgroundColor: Menu.well,
+    ...Surface.sunk,
     padding: Spacing.xs,
     overflow: "hidden",
   },
-  frameSelected: Selected,
+  frameSelected: Surface.ivory,
   check: {
     position: "absolute",
     top: Spacing.xxs,

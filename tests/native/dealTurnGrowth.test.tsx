@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 import { getAnimatedStyle } from './harness/animatedStyle';
 
 import { HAND_SCALE, HAND_SCALE_ON_TURN } from '@/components/cardFaceModel';
-import { type CardRects } from '@/components/table/cardRects';
+import { type CardRect, type CardRects } from '@/components/table/cardRects';
 import { Motion } from '@/lib/theme';
 import { bootFeedback } from './helpers/feedback';
 import { advance, dealing, freshDeal, table } from './helpers/dealTurnTable';
@@ -14,6 +14,12 @@ import { setWindow } from './harness/env';
 jest.mock('@/lib/e2eConfig', () =>
   (require('./helpers/e2eBuildMock') as typeof import('./helpers/e2eBuildMock')).e2eConfigAsBuilt()
 );
+
+/** The middle of a card's head: a landed card is drawn longer than a dealt one, down past the screen's edge. */
+const head = ({ x, y, h, rot }: CardRect) => {
+  const turn = (rot * Math.PI) / 180;
+  return { x: x + (h / 2) * Math.sin(turn), y: y - (h / 2) * Math.cos(turn) };
+};
 
 describe('the landed cards grow into the turn size', () => {
   beforeEach(async () => {
@@ -45,8 +51,8 @@ describe('the landed cards grow into the turn size', () => {
     const id = Object.keys(last).find((k) => k.startsWith('hand:') && Math.abs(last[k].x - before[k]?.x) < 0.01)!;
     expect(rowPan() < -1).toBe(scrolls);
     const landed = registry()[id];
-    expect(landed.x).toBeCloseTo(last[id].x, 0);
-    expect(landed.y).toBeCloseTo(last[id].y, 0);
+    expect(head(landed).x).toBeCloseTo(head(last[id]).x, 0);
+    expect(head(landed).y).toBeCloseTo(head(last[id]).y, 0);
     expect(landed.w).toBeCloseTo(last[id].w, 0);
     await advance(Motion.handResize + 32);
     expect(registry()[id].w / last[id].w).toBeCloseTo(HAND_SCALE_ON_TURN / HAND_SCALE, 2);

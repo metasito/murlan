@@ -1,10 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Image, PixelRatio, View, StyleSheet, type TextProps, type ViewProps } from "react-native";
+import { PixelRatio, View, StyleSheet, type TextProps, type ViewProps } from "react-native";
 import { TableText } from "./TableText";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./notices/seatMarks";
 import { NOTICE_FACES } from "./noticeModel";
-import { seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
-import { keyScale, SEAT_COUNT, SEAT_RING, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
+import { seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
+import { keyScale, SEAT_COUNT, SEAT_RING, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
 import type { Rect } from "@/components/tableLayout";
 import { HeldHand } from "./heldHand";
 import { passedSeats } from "@/components/passes";
@@ -24,20 +24,22 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import type { DealArrivals } from "./deal";
 import { useClockFade } from "./useClockFade";
-import type { CountdownClock } from "./countdown";
+import { useSecondsLeft, type CountdownClock } from "./countdown";
+import { ClockBead } from "./keyClock";
 import type { RingFlash } from "./ExchangeLegs";
 import Svg, { Path } from "react-native-svg";
-import { LinearGradient } from "expo-linear-gradient";
+import { Figure } from "@/components/parts/Figure";
+import type { Figure as FigureOf } from "@/components/parts/figureModel";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { Font, LastCard, Motion, motionMs, TableLook, TeamColor, type Team } from "@/lib/theme";
+import { Enamel, Font, LastCard, Motion, motionMs, TableLook, TeamColor, withAlpha, type Team } from "@/lib/theme";
 import { placementMetal, positionLabel } from "@/lib/placement";
 import { SEATS_MAX } from "@/shared/seats";
 import { SEAT_MEDAL, SeatMedal } from "@/components/table/medal";
 import { pulseRepeats, RING_PULSE_MS, urgentThresholdSeconds } from "@/components/turnTimerUi";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { repeatTimes } from "@/lib/motion";
+import { repeatTimes, useOwnedValue } from "@/lib/motion";
 import type { Combination, Player } from "@/lib/game/gameEngine";
 import { useRingProbe } from "@/lib/diagnostics";
 import { webDeps } from "@/lib/platform";
@@ -111,10 +113,21 @@ function useArrivedCount(arrivals: DealArrivals | undefined): number {
 
 // ─── SeatRing ─────────────────────────────────────────────────────────────────
 //
-// A seat is a medal off the table's rim, its player's figure standing out of it. While the seat is on
-// move a gold ring stands round the medal and drains with the turn's own clock.
+// A seat is a medal off the table's rim, its player's figure standing out of it, a hand held before its chest. While the
+// seat is on move a gold ring stands round the medal, open at the foot where the hand is, and drains with the turn's clock.
 
 const RING_STROKE = 4;
+const RING_GROOVE = 5;
+/** What the hand would cover of the ring, in degrees. */
+const RING_OPEN = 130;
+const RING_SPAN = 360 - RING_OPEN;
+const RING_HALF = RING_SPAN / 2;
+const RING_FROM = -RING_HALF;
+/** The ring drains from its right end to its left: a half of the circle ending at the left foot, and before it what is left of the span. */
+const RING_LAST = 180;
+const RING_FIRST = RING_SPAN - RING_LAST;
+/** What a stroke's round end adds to its arc: turned out of the clip with it. */
+const RING_CAP = 5;
 const RING_PING_SCALE = 1.25;
 const RING_PULSE_LOW = 0.6;
 
@@ -144,7 +157,6 @@ export function CountdownRing({
 }) {
   const stroke = RING_STROKE * scale;
   const box = size + 2 * SEAT_RING * scale;
-  const r = (box - stroke) / 2;
   const swept = useSharedValue(0);
   const urgent = useSharedValue(0);
   const pulse = useSharedValue(1);
@@ -187,80 +199,71 @@ export function CountdownRing({
     };
   }, [key, seconds, held, reduceMotion, swept, urgent, pulse, elapsedMs]);
 
-  // Each half of the ring turns out of its own clip, clockwise from twelve
-  // o'clock: a transform the compositor runs, where an animated stroke prop
-  // re-rasterises the SVG every frame.
-  const rightTurn = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${Math.min(swept.value, 0.5) * 360}deg` }],
-  }));
-  const leftTurn = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${Math.max(swept.value - 0.5, 0) * 360}deg` }],
-  }));
+  // Each part of the ring turns out of its own clip: a transform the compositor runs, where an animated
+  // stroke prop re-rasterises the SVG every frame. Drawn clockwise and mirrored, so the time gives way to the left.
+  const firstTurn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.min(swept.value * RING_SPAN, RING_FIRST + RING_CAP)}deg` }] }));
+  const lastTurn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.max(swept.value * RING_SPAN - RING_FIRST, 0)}deg` }] }));
   // One style per view: an animated style drives only one of the views it is given.
-  const rightRed = useAnimatedStyle(() => ({ opacity: urgent.value }));
-  const leftRed = useAnimatedStyle(() => ({ opacity: urgent.value }));
-  const rightGold = useAnimatedStyle(() => ({ opacity: 1 - urgent.value }));
-  const leftGold = useAnimatedStyle(() => ({ opacity: 1 - urgent.value }));
+  const lastRed = useAnimatedStyle(() => ({ opacity: urgent.value }));
+  const firstRed = useAnimatedStyle(() => ({ opacity: urgent.value }));
+  const lastGold = useAnimatedStyle(() => ({ opacity: 1 - urgent.value }));
+  const firstGold = useAnimatedStyle(() => ({ opacity: 1 - urgent.value }));
   const pulseStyle = useAnimatedStyle(() => ({ opacity: pulse.value * fade.value }));
-  const c = box / 2;
-  const arc = (d: string, colour: string) => (
-    <Svg width={box} height={box}>
-      <Path d={d} stroke={colour} strokeWidth={stroke} strokeLinecap="round" fill="none" />
-    </Svg>
-  );
   // Two arcs cross-faded rather than one recoloured, for the same reason the
   // sweep is a transform: opacity composites, an animated stroke re-rasterises.
-  const half = (d: string, gold: typeof rightGold, red: typeof rightRed, testID: string) => (
+  const part = (from: number, to: number, gold: typeof lastGold, red: typeof lastRed, testID: string) => (
     <>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, gold]}>{arc(d, TableLook.gold)}</Animated.View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, gold]}>
+        <OpenRing box={box} stroke={stroke} colour={TableLook.gold} from={from} to={to} />
+      </Animated.View>
       <Animated.View testID={testID} pointerEvents="none" style={[StyleSheet.absoluteFill, red]}>
-        {arc(d, TableLook.red)}
+        <OpenRing box={box} stroke={stroke} colour={TableLook.red} from={from} to={to} />
       </Animated.View>
     </>
   );
+  const c = box / 2;
+  const whole = { width: box, height: box };
 
   return (
-    <Animated.View
-      testID="seat-turn-clock"
-      pointerEvents="none"
-      style={[
-        seatStyles.ring,
-        { top: -SEAT_RING * scale, left: -SEAT_RING * scale, width: box, height: box },
-        pulseStyle,
-      ]}
-    >
-      <View style={[seatStyles.ringClip, { left: c, width: c, height: box }]}>
-        <Animated.View
-          testID="seat-turn-clock-right"
-          style={[seatStyles.ring, { left: -c, width: box, height: box }, rightTurn]}
-        >
-          {half(`M ${c} ${c - r} A ${r} ${r} 0 0 1 ${c} ${c + r}`, rightGold, rightRed, "seat-turn-clock-urgent-right")}
-        </Animated.View>
-      </View>
-      <View style={[seatStyles.ringClip, { left: 0, width: c, height: box }]}>
-        <Animated.View
-          testID="seat-turn-clock-left"
-          style={[seatStyles.ring, { left: 0, width: box, height: box }, leftTurn]}
-        >
-          {half(`M ${c} ${c + r} A ${r} ${r} 0 0 1 ${c} ${c - r}`, leftGold, leftRed, "seat-turn-clock-urgent-left")}
-        </Animated.View>
+    <Animated.View testID="seat-turn-clock" pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * scale, left: -SEAT_RING * scale }, whole, pulseStyle]}>
+      <OpenRing box={box} stroke={RING_GROOVE * scale} colour={Enamel.track.lit} />
+      <View style={[seatStyles.ring, whole, RING_SET]}>
+        <View style={[seatStyles.ringClip, { left: 0, width: c, height: box }]}>
+          <Animated.View testID="seat-turn-clock-first" style={[seatStyles.ring, { left: 0 }, whole, firstTurn]}>
+            {part(-RING_FIRST, 0, firstGold, firstRed, "seat-turn-clock-urgent-first")}
+          </Animated.View>
+        </View>
+        <View style={[seatStyles.ringClip, { left: c, width: c, height: box }]}>
+          <Animated.View testID="seat-turn-clock-last" style={[seatStyles.ring, { left: -c }, whole, lastTurn]}>
+            {part(0, RING_LAST, lastGold, lastRed, "seat-turn-clock-urgent-last")}
+          </Animated.View>
+        </View>
       </View>
     </Animated.View>
   );
 }
 
-const BUST: Record<OpponentSide, () => number> = {
-  right: () => require("../../assets/images/table/bust_right.webp") as number,
-  top: () => require("../../assets/images/table/bust_top.webp") as number,
-  left: () => require("../../assets/images/table/bust_left.webp") as number,
-};
-/** The figure's picture in medals: its size, and where the medal's middle falls in it. */
-const BUST_IN_MEDALS = { w: 100 / 64, h: 116 / 64, x: 50 / 64, y: 80 / 64 };
-/** The medal's dark rim and the light line round it, as spreads off its face, in points of the furniture. */
-const MEDAL_RIM = 2.5;
-const MEDAL_EDGE = 4;
-const MEDAL_SHADE = { y: 6, blur: 12 };
+/** From where the two clips meet to where the ring's two ends stand level at the foot, mirrored. */
+const RING_SET = { transform: [{ scaleX: -1 }, { rotate: `${RING_HALF - RING_LAST}deg` }] };
+
+/** An arc of the ring round a medal, clockwise from twelve o'clock; all of what the hand leaves of it, unless told. */
+function OpenRing({ box, stroke, colour, from = RING_FROM, to = RING_HALF }: { box: number; stroke: number; colour: string; from?: number; to?: number }) {
+  const c = box / 2;
+  const r = c - RING_GROOVE / 2;
+  const at = (deg: number) => `${c + r * Math.sin((deg * Math.PI) / 180)} ${c - r * Math.cos((deg * Math.PI) / 180)}`;
+  return (
+    <Svg width={box} height={box}>
+      <Path d={`M ${at(from)} A ${r} ${r} 0 ${to - from > RING_LAST ? 1 : 0} 1 ${at(to)}`} stroke={colour} strokeWidth={stroke} strokeLinecap="round" fill="none" />
+    </Svg>
+  );
+}
+
 const TEAM_RING_WIDTH = 3;
+/** The light behind the figure on move, and how far it stands up, in points of the furniture. */
+const GLOW = { blur: 20, spread: 5, light: withAlpha(TableLook.lamp, 0.5) };
+const RISE = 3;
+/** How far past the medal's side the last seconds stand. */
+const SECONDS_OUT = 14;
 
 function SeatRing({
   name,
@@ -271,10 +274,12 @@ function SeatRing({
   countdown,
   mark,
   side,
+  look,
   team,
   ending,
   seats,
 }: {
+  look: FigureOf;
   ending?: SharedValue<number>;
   seats: number;
   name: string;
@@ -331,6 +336,8 @@ function SeatRing({
     transform: [{ scale: pingScale.value }],
   }));
 
+  const risen = useRise(lit, keyScale(scale));
+
   const { t } = useTranslation();
   const u = keyScale(scale);
   const size = seatDisc(scale, side);
@@ -344,17 +351,9 @@ function SeatRing({
   return (
     <View ref={probe} testID="seat-ring" {...({ dataSet: { seatLit: String(lit) } } as ViewProps)} style={{ width: size, height: size }}>
       <Animated.View testID="seat-ring-ping" pointerEvents="none" style={[seatStyles.goldRing, ringAt, pingStyle]} />
-      <View testID="seat-figure" style={[StyleSheet.absoluteFill, passed && seatStyles.seatOut]}>
-        <LinearGradient
-          colors={TableLook.medal[side]}
-          testID="seat-disc"
-          style={{
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            boxShadow: `0px 0px 0px ${MEDAL_RIM * u}px ${TableLook.medal.rim}, 0px 0px 0px ${MEDAL_EDGE * u}px ${TableLook.medal.edge}, 0px ${MEDAL_SHADE.y * u}px ${MEDAL_SHADE.blur * u}px ${TableLook.shade}`,
-          }}
-        >
+      <Animated.View testID="seat-figure" style={[StyleSheet.absoluteFill, passed && seatStyles.seatOut, risen]}>
+        {lit && <View testID="seat-glow" pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: size / 2, boxShadow: `0px 0px ${GLOW.blur * u}px ${GLOW.spread * u}px ${GLOW.light}` }]} />}
+        <Figure name={name} look={look} size={size} stature={SEAT_STATURE[side]} unit={u} testID="seat-disc">
           {team && (
             <View
               testID="seat-team-ring"
@@ -362,27 +361,14 @@ function SeatRing({
               style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: TEAM_RING_WIDTH * u, borderColor: TeamColor[team] }]}
             />
           )}
-        </LinearGradient>
-        {lit && !clock.shown && <View testID="seat-turn-ring" pointerEvents="none" style={[seatStyles.goldRing, ringAt]} />}
-        {clock.shown && (
-          <CountdownRing
-            size={size}
-            clock={clock.shown}
-            leaving={!countdown}
-            scale={u}
-            fade={clock.opacity}
-          />
-        )}
-        <Image
-          source={BUST[side]()}
-          resizeMode="stretch"
-          style={[
-            seatStyles.bust,
-            { left: size * (0.5 - BUST_IN_MEDALS.x), top: size * (0.5 - BUST_IN_MEDALS.y), width: size * BUST_IN_MEDALS.w, height: size * BUST_IN_MEDALS.h },
-          ]}
-          {...a11yHidden()}
-        />
-      </View>
+          {lit && !clock.shown && (
+            <View testID="seat-turn-ring" pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * u, left: -SEAT_RING * u }]}>
+              <OpenRing box={ringBox} stroke={RING_STROKE * u} colour={TableLook.gold} />
+            </View>
+          )}
+          {clock.shown && <CountdownRing size={size} clock={clock.shown} leaving={!countdown} scale={u} fade={clock.opacity} />}
+        </Figure>
+      </Animated.View>
       {metal && finishPos !== undefined && (
         <View
           testID="seat-medal"
@@ -392,6 +378,29 @@ function SeatRing({
           <SeatMedal place={finishPos} metal={metal} scale={u} arrives={!restored} ending={ending} />
         </View>
       )}
+      {countdown && <SeatSeconds clock={countdown} scale={u} side={side} />}
+    </View>
+  );
+}
+
+/** The figure on move stands a little higher than the rest. */
+function useRise(up: boolean, u: number) {
+  const reduceMotion = usePrefersReducedMotion();
+  const at = useOwnedValue(up ? 1 : 0);
+  useEffect(() => {
+    at.set(withTiming(up ? 1 : 0, { duration: motionMs("shift", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
+  }, [up, reduceMotion, at]);
+  return useAnimatedStyle(() => ({ transform: [{ translateY: -RISE * u * at.value }] }));
+}
+
+/** The last seconds of a seat's turn, on the medal's side away from the table: what stands before the figure is its hand. */
+function SeatSeconds({ clock, scale, side }: { clock: SeatCountdown; scale: number; side: OpponentSide }) {
+  const left = useSecondsLeft(clock, clock.counting);
+  if (left <= 0 || left > urgentThresholdSeconds(clock.seconds)) return null;
+  const out = -SECONDS_OUT * scale;
+  return (
+    <View pointerEvents="none" {...a11yHidden()} style={[seatStyles.seconds, side === "right" ? { right: out } : { left: out }]}>
+      <ClockBead seconds={left} scale={scale} testID="seat-seconds" />
     </View>
   );
 }
@@ -402,11 +411,12 @@ function SeatRing({
 function SeatCount({ cards, last, place, scale }: { cards: number; last: boolean; place?: number; scale: number }) {
   const { t } = useTranslation();
   const u = keyScale(scale);
-  const text = { fontSize: tableFontSize(COUNT_FS, u) };
+  const box = seatCountBox(last ? 1 : cards);
+  const text = { fontSize: tableFontSize(last ? LAST_FS : COUNT_FS, u) };
   return (
     <View
       testID="seat-card-count"
-      style={[seatStyles.count, last && seatStyles.countLast, { minWidth: SEAT_COUNT.w * u, height: SEAT_COUNT.h * u, borderRadius: COUNT_RADIUS * u, marginLeft: SEAT_COUNT.gap * u }]}
+      style={[seatStyles.count, last && seatStyles.countLast, last && { borderWidth: LAST_EDGE * u }, { minWidth: box.w * u, height: box.h * u, borderRadius: COUNT_RADIUS * u, marginLeft: SEAT_COUNT.gap * u }]}
     >
       {place !== undefined ? (
         <View {...a11yGroup(t("seat.finishedA11yLabel", { position: positionLabel(place, t) }))}>
@@ -428,6 +438,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   markLine,
   hushed = false,
   player,
+  look,
   isActive,
   cardCount,
   passed = false,
@@ -453,6 +464,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   /** Its words give way to the standings, open over them and naming the seat themselves. */
   hushed?: boolean;
   player: Player;
+  /** Who they are at this table (`figuresAt`). */
+  look: FigureOf;
   isActive: boolean;
   cardCount?: number;
   /** This seat has passed in the round on the table. */
@@ -483,7 +496,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   const counts = finishPos === undefined ? cards > 0 : placementMetal(finishPos, seats) === null;
   const osFontScale = PixelRatio.getFontScale();
   const nameSet = seatNameSet(scale);
-  const row = seatNameRow(nameLine, player.name, counts, scale, locale, osFontScale).rect;
+  const row = seatNameRow(nameLine, player.name, counts ? held : null, scale, locale, osFontScale).rect;
   // The clock ticks inside the mark, whose room is priced at the grace's widest seconds.
   const says: SeatMarkState | null = reconnecting ? { kind: "reconnecting", seconds: reconnecting.seconds } : passed ? { kind: "passed" } : vacated ? { kind: "vacated" } : null;
   const under = says && seatMarkRow(markLine, row, player.name, says, scale, locale, osFontScale).rect;
@@ -500,6 +513,7 @@ export const OpponentSeat = memo(function OpponentSeat({
         countdown={countdown}
         mark={mark}
         side={place}
+        look={look}
         team={player.team}
         ending={ending}
         seats={seats}
@@ -540,26 +554,28 @@ export const OpponentSeat = memo(function OpponentSeat({
 
 /** How far a seat recedes while its player is reconnecting. */
 const SEAT_DIM_OPACITY = 0.62;
-/** …and its medal while it is out of the trick. */
-const SEAT_OUT_OPACITY = 0.5;
+/** …and its figure while it is out of the trick: without colour, and dark. */
+const SEAT_OUT = { filter: "grayscale(0.75) brightness(0.62)" } as const;
 const COUNT_FS = 14;
+const LAST_FS = 16;
+const LAST_EDGE = 1.5;
 const COUNT_RADIUS = 5;
 
 const seatStyles = StyleSheet.create({
   // Not far enough to cost the card count its legibility — that is the most
   // important thing on the seat.
   seatDim: { opacity: SEAT_DIM_OPACITY },
-  seatOut: { opacity: SEAT_OUT_OPACITY },
+  seatOut: SEAT_OUT,
   hushed: { opacity: 0 },
   words: { position: "absolute", flexDirection: "row", alignItems: "center" },
   name: { color: TableLook.ivory, flexShrink: 1 },
   ring: { position: "absolute", top: 0 },
   ringClip: { position: "absolute", top: 0, overflow: "hidden" },
   goldRing: { position: "absolute", borderColor: TableLook.gold },
-  bust: { position: "absolute" },
   medal: { position: "absolute" },
+  seconds: { position: "absolute", top: 0, bottom: 0, justifyContent: "center" },
   count: { flexShrink: 0, alignItems: "center", justifyContent: "center", backgroundColor: TableLook.ivory },
-  countLast: { backgroundColor: LastCard.fill },
+  countLast: { backgroundColor: LastCard.fill, borderColor: LastCard.edge },
   countText: { fontFamily: Font.tableBold, color: TableLook.onIvory, fontVariant: ["tabular-nums"] },
   countTextLast: { color: LastCard.ink },
 });

@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameTable } from '@/components/GameTable';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t } from '@/lib/i18n';
+import { TableLook } from '@/lib/theme';
 import * as engine from '@/lib/game/gameEngine';
 import type { Card, Combination, GameState, Player, Rank, Suit } from '@/lib/game/gameEngine';
 
@@ -74,9 +75,9 @@ const tap = async (c: Card) => {
   });
 };
 
-const passaBorder = () => {
+const passaRinged = () => {
   expect(StyleSheet.flatten(screen.getByTestId('btn-passa', { includeHiddenElements: true }).props.style).borderWidth).toBeUndefined();
-  return StyleSheet.flatten(screen.getByTestId('btn-passa-surface', { includeHiddenElements: true }).props.style).borderWidth;
+  return String(StyleSheet.flatten(screen.getByTestId('btn-passa-surface', { includeHiddenElements: true }).props.style).boxShadow).includes(TableLook.gold);
 };
 
 describe('the legal plays of a hand', () => {
@@ -118,23 +119,23 @@ describe('the legal plays of a hand', () => {
 
   it('still mark PASSA as the only move when nothing beats the pile', async () => {
     const r = await render(table(onPile()));
-    expect(passaBorder()).toBeUndefined();
+    expect(passaRinged()).toBe(false);
 
     await r.rerender(table(onPile({ lastPlayedCombination: JACKS })));
 
-    expect(passaBorder()).toBe(2);
+    expect(passaRinged()).toBe(true);
     await r.unmount();
   });
 
   it('follow the start card and whether the opening play is made', async () => {
     const r = await render(table(onPile({ openingCard: SEVEN_H })));
-    expect(passaBorder()).toBeUndefined();
+    expect(passaRinged()).toBe(false);
 
     await r.rerender(table(onPile({ openingCard: THREE_S })));
-    expect(passaBorder()).toBe(2);
+    expect(passaRinged()).toBe(true);
 
     await r.rerender(table(onPile({ openingCard: null })));
-    expect(passaBorder()).toBeUndefined();
+    expect(passaRinged()).toBe(false);
     await r.unmount();
   });
 });

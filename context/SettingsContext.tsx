@@ -29,7 +29,7 @@ interface Settings {
   screenShake: boolean;
   motion: MotionPreference;
   cardBack: CardBackId;
-  /** Null follows the mode. Not `tableFelt`: every install wrote its default there, so a value under that name is no sign of a choice. */
+  /** Null follows the mode. */
   cloth: TableFeltId | null;
   /** PASSA and GIOCA swap sides, for a left thumb. */
   playOnLeft: boolean;
@@ -95,6 +95,16 @@ const withMusic = (s: Settings, l: AudioLevel): Settings => ({
 });
 
 /**
+ * Older builds wrote `tableFelt` on every install, chosen or not: their default under that name is
+ * no sign of a choice, any other cloth is one.
+ */
+const UNCHOSEN_TABLE_FELT: TableFeltId = "verde";
+function storedCloth(v: Record<string, unknown>): TableFeltId | null {
+  if ("cloth" in v) return isTableFeltId(v.cloth) ? v.cloth : null;
+  return isTableFeltId(v.tableFelt) && v.tableFelt !== UNCHOSEN_TABLE_FELT ? v.tableFelt : null;
+}
+
+/**
  * A stored value written by an older build can be any shape at all, and a bad
  * one here is silent: a string volume mutes the game, an unknown motion value
  * freezes every animation. Each field is validated rather than spread in.
@@ -105,7 +115,7 @@ function parseStored(v: Record<string, unknown>): Partial<Settings> {
   if (typeof v.screenShake === "boolean") out.screenShake = v.screenShake;
   if (isMotionPreference(v.motion)) out.motion = v.motion;
   if (isCardBackId(v.cardBack)) out.cardBack = v.cardBack;
-  if (isTableFeltId(v.cloth)) out.cloth = v.cloth;
+  out.cloth = storedCloth(v);
   if (typeof v.playOnLeft === "boolean") out.playOnLeft = v.playOnLeft;
   if (typeof v.focusMode === "boolean") out.focusMode = v.focusMode;
   if (isOfflineClock(v.offlineClock)) out.offlineClock = v.offlineClock;

@@ -172,7 +172,7 @@ describe('bots playing a round out', () => {
     await nextMove(view);
     await nextMove(view);
     const from = seqOf(view);
-    const named = () => screen.queryAllByText(t('gameShared.turnOf', { name: 'Luan' }), hidden).length > 0;
+    const named = () => screen.queryAllByLabelText(t('gameTable.a11yTurnOf', { name: 'Luan' }), hidden).length > 0;
     let shown = 0;
     while (seqOf(view) === from) {
       await wait(FRAME);

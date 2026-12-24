@@ -349,15 +349,6 @@ export const TEXT_METRICS = {
         }
       },
       "turn": {
-        "text:gameShared.matchOver": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5020,
-          "chars": 12,
-          "fallback": [],
-          "slots": []
-        },
         "text:gameShared.roundOver": {
           "face": "bold",
           "upper": false,
@@ -366,35 +357,6 @@ export const TEXT_METRICS = {
           "chars": 13,
           "fallback": [],
           "slots": []
-        },
-        "text:gameShared.dealing": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5830,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.yourTurn": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 4307,
-          "chars": 10,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.turnOf": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 0,
-          "chars": 0,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
         },
         "text:exchange.chipTitle": {
           "face": "bold",
@@ -905,15 +867,6 @@ export const TEXT_METRICS = {
         }
       },
       "turn": {
-        "text:gameShared.matchOver": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 4867,
-          "chars": 10,
-          "fallback": [],
-          "slots": []
-        },
         "text:gameShared.roundOver": {
           "face": "bold",
           "upper": false,
@@ -922,35 +875,6 @@ export const TEXT_METRICS = {
           "chars": 10,
           "fallback": [],
           "slots": []
-        },
-        "text:gameShared.dealing": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 3276,
-          "chars": 7,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.yourTurn": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 4014,
-          "chars": 9,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.turnOf": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 0,
-          "chars": 0,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
         },
         "text:exchange.chipTitle": {
           "face": "bold",
@@ -1461,15 +1385,6 @@ export const TEXT_METRICS = {
         }
       },
       "turn": {
-        "text:gameShared.matchOver": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 6744,
-          "chars": 14,
-          "fallback": [],
-          "slots": []
-        },
         "text:gameShared.roundOver": {
           "face": "bold",
           "upper": false,
@@ -1478,35 +1393,6 @@ export const TEXT_METRICS = {
           "chars": 13,
           "fallback": [],
           "slots": []
-        },
-        "text:gameShared.dealing": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5388,
-          "chars": 11,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.yourTurn": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 4601,
-          "chars": 10,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.turnOf": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 0,
-          "chars": 0,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
         },
         "text:exchange.chipTitle": {
           "face": "bold",

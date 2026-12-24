@@ -156,7 +156,7 @@ export function bannerTop(layout: Pick<TableLayout, "chipsBottom"> | null, topPa
 // between them, must not move as a hand shrinks or a seat goes out.
 
 /** From the table's top line: the top seat's middle and the rim's upper edge, in points of the furniture. */
-const TOP_SEAT_AT = 24;
+const TOP_SEAT_AT = 27;
 const RIM_AT = 54;
 
 export function topSeatY(frame: Pick<TableFrame, "tableTop">, scale: number): number {

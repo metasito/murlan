@@ -1,5 +1,5 @@
 // One team colour pair and one selected state, read by every screen that draws them.
-import { Colors, FeltGradients, Pewter, Selected, TeamColor } from "../../lib/tokens.ts";
+import { Colors, FeltGradients, Pewter, TeamColor } from "../../lib/tokens.ts";
 import { contrastRatio } from "../../lib/contrast.ts";
 import { BODY_MIN } from "../helpers/contrastColours.ts";
 import { test } from "node:test";
@@ -56,16 +56,9 @@ test("info blue is a notice's alone, and no screen keeps its own team or accent 
   assert.deepEqual(found, []);
 });
 
-test("the selected state is an opaque surface edged in the chosen colour", () => {
-  assert.equal(Selected.borderColor, Colors.chosen);
-  assert.match(Selected.backgroundColor, /^#[0-9A-F]{6}$/i);
-});
-
-test("every exclusive picker draws the selected state from Selected, at the border width it rests at", () => {
+test("every exclusive picker draws the chosen one as the ivory key", () => {
   for (const file of ["components/ChoiceChips.tsx", "components/SegmentedControl.tsx", "components/LookPicker.tsx"]) {
-    const src = read(file);
-    assert.match(src, /\w+:\s*Selected\s*[,}]/, `${file} uses Selected as a style`);
-    const widths = [...src.matchAll(/borderWidth:\s*([0-9.]+)/g)].map((m) => Number(m[1]));
-    assert.ok(widths.every((w) => w === Selected.borderWidth), `${file} rests at ${widths.join(", ")}`);
+    assert.match(read(file), /\w+:\s*Surface\.ivory\s*[,}]/, file);
   }
+  assert.match(read("components/parts/Track.tsx"), /colors=\{\[Enamel\.ivory\.lit, Enamel\.ivory\.foot\]\}/);
 });

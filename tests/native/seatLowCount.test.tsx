@@ -22,10 +22,11 @@ async function badgeAt(cardCount: number) {
 beforeEach(() => setMotion('on'));
 
 describe('a seat down to its last card', () => {
-  it("paints its count red, in white, at the size every count is", async () => {
+  it("paints its count red, in white and larger than the others", async () => {
     const many = await badgeAt(14);
     const last = await badgeAt(1);
-    expect(last.bubble.height).toBeCloseTo(many.bubble.height as number);
+    expect(last.bubble.height).toBeGreaterThan(many.bubble.height as number);
+    expect(last.digit.fontSize).toBeGreaterThan(many.digit.fontSize as number);
     expect(last.bubble.backgroundColor).toBe(LastCard.fill);
     expect(last.digit.color).toBe(LastCard.ink);
     expect(many.bubble.backgroundColor).not.toBe(LastCard.fill);

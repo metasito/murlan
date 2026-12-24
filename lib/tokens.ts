@@ -85,8 +85,8 @@ const Palette = {
   white:        '#FFFFFF',
   text:         IVORY,
   textPrimary:  '#FFFFFF',
-  textSecondary: withAlpha(IVORY, 0.78),
-  textMuted:    withAlpha(IVORY, 0.62),
+  textSecondary: withAlpha(IVORY, 0.88),
+  textMuted:    withAlpha(IVORY, 0.76),
 
   // The one green: online, success, verified.
   success:      SUCCESS,
@@ -273,13 +273,6 @@ export type Team = keyof typeof TeamColor;
 /** A team ring's stroke, in the unit of whatever draws it. */
 export const TEAM_RING = 1.5;
 
-/** The selected state of a chip, a segment or a picker tile: ivory, with ink on it. */
-export const Selected = {
-  borderWidth: 1,
-  borderColor: Colors.chosen,
-  backgroundColor: Colors.chosen,
-} as const satisfies ViewStyle;
-
 // Black washes for depth and modal backdrops.
 export const Scrim = {
   subtle: 'rgba(0,0,0,0.1)',
@@ -361,8 +354,8 @@ export const Handoff = {
 
 // The bomb's beat after its landing: the mockup's `bombFx` and `flash` (#1263).
 export const BombFx = {
-  /** White at the pile, then the cloth's own light tint, this strong half way and at the table's edge. */
-  flash: { core: 'rgba(255,255,255,0.9)', bloom: 0.42, edge: 0.1 },
+  /** White at the impact, the cloth's light round it, and nothing of it past `reach`: shares of the way to the farthest corner. */
+  flash: { core: 'rgba(255,255,255,0.9)', bloom: 0.36, bloomAt: 0.2, reach: 0.5 },
   flashMs: 280,
   /** The least between two flashes, for a player light can hurt. */
   flashGapMs: 1000,
@@ -400,7 +393,7 @@ export const SuitPieces = {
 
 // A seat down to its last card: the lantern mockup's `.badge.last` (#1259 D4 #4).
 export const LastCard = {
-  fill: '#9E1F26',
+  fill: Colors.danger,
   edge: '#FFB3A0',
   ink:  '#FFFFFF',
   glow: '#FF5A46',
@@ -450,11 +443,9 @@ export const NoticePalette = {
   },
   bar: {
     neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.ivory, strong: TableLook.ivory, warn: TableLook.gold, dot: { color: TableLook.quiet } },
-    lit: { fill: TableLook.gold, edge: TableLook.gold, ink: TableLook.ink, strong: TableLook.ink, warn: TableLook.ink, drain: { track: TableLook.track.gold, run: TableLook.ink } },
-    urgent: { fill: Colors.danger, edge: Colors.danger, ink: Colors.white, strong: Colors.white, warn: Colors.white, drain: { track: TableLook.track.gold, run: Colors.white } },
     ok: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: Colors.onlineInk, strong: Colors.onlineInk, dot: { color: Colors.onlineDot } },
     bad: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
-    quiet: { fill: Colors.bgClear, edge: Colors.bgClear, ink: TableLook.quiet, strong: TableLook.quiet },
+    quiet: { fill: 'rgba(12,13,20,0.62)', edge: Colors.bgClear, ink: '#E8ECFF', strong: '#E8ECFF' },
   },
   chip: {
     neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.quiet, strong: TableLook.quiet },
@@ -495,8 +486,9 @@ export const FeltGradients = {
   verde:    ['#2E9F62', '#23854F', '#186B41', '#0F4E31', '#093320'],
   blu:      ['#2F55DE', '#2444C4', '#1B35A2', '#13267A', '#0C1A56'],
   bordeaux: ['#9A3A5E', '#80304E', '#66263F', '#4C1C2F', '#331320'],
-  rosso:    ['#B4452A', '#96341D', '#762714', '#561A0D', '#381007'],
+  rosso:    ['#CC4426', '#A93319', '#882611', '#641A0B', '#411006'],
   notte:    ['#566878', '#475765', '#394652', '#2B353F', '#1E252C'],
+  petrolio: ['#219482', '#197A6B', '#125F53', '#0B473E', '#062D28'],
 } as const;
 
 /** Per felt: its room and its cloth in the flat, under the table's picture while it loads, and the dust a card raises off it, which is also the tint of its light. */
@@ -504,8 +496,9 @@ export const TablePlain = {
   verde:    { room: '#1C513A', cloth: '#1E6241', dust: '#C4E8CE' },
   blu:      { room: '#1D2779', cloth: '#2038A5', dust: '#C6D4FA' },
   bordeaux: { room: '#5D1E31', cloth: '#81223E', dust: '#F0CCD4' },
-  rosso:    { room: '#5D211C', cloth: '#7E2B20', dust: '#F6D2BE' },
+  rosso:    { room: '#6C1F1B', cloth: '#9A2B1E', dust: '#F6D2BE' },
   notte:    { room: '#212940', cloth: '#37455B', dust: '#CCD6E8' },
+  petrolio: { room: '#1B453C', cloth: '#1E6354', dust: '#BFE9DF' },
 } as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string; dust: string }>;
 
 /** The default felt. Anything not themed by the player's choice uses this. */
@@ -588,9 +581,9 @@ export const Menu = {
     passAndPlay: ['#1F6758', '#0F493C'],
   },
   /** How much of `shade` lies over a room behind a screen's words. */
-  quiet: 0.25,
+  quiet: 0.3,
   /** What a screen's room looks like along its lower edge, for a list to fade into. */
-  foot: { online: '#040E40', friends: '#300217', offline: '#2B0402', passAndPlay: '#02221D' },
+  foot: { online: '#040E3D', friends: '#2D0216', offline: '#280402', passAndPlay: '#02201C' },
   /** What a control not chosen, or a field to write in, sinks into: the room or the panel under it, darker. */
   well: 'rgba(0,0,0,0.28)',
   wellEdge: 'rgba(255,255,255,0.16)',
@@ -611,7 +604,7 @@ export const Enamel = {
   track: { lit: '#0B0B0E', foot: '#15161A', under: 'rgba(255,255,255,0.16)', ink: 'rgba(255,255,255,0.78)' },
   ivory: { lit: '#FFFFFF', foot: '#EDE7DF', side: '#A8A199', ink: '#0C0C10' },
   gold:  { face: Colors.action, side: Colors.actionSide, lip: Colors.actionLit, ink: Colors.actionInk },
-  red:   { face: Menu.mark, side: '#8F120B', lip: '#FF9A8F', ink: '#FFFFFF' },
+  red:   { face: Menu.mark, side: '#8F120B', lip: '#FFB9B0', ink: '#FFFFFF' },
   off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)' },
   /** A key that has nothing to do yet and still answers: dark, its words in its own colour. */
   goldOff: { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,210,30,0.78)' },

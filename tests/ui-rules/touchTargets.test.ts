@@ -53,7 +53,6 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
   ["components/NotificationBanner.tsx", 1, "the banner body, the banner's full width", "notification banner"],
   ["components/PlayerMenu.tsx", 1, "a friend's row, the list's width up to its menu", "friends, a friend"],
   ["components/ReplayControls.tsx", 1, "a move row, the move list's full width", "replay"],
-  ["components/SegmentedControl.tsx", 1, "a segment, `flex: 1` in the track", "leaderboard"],
   ["components/SettingsModal.tsx", 4, "rows filling the modal's width", "settings"],
   ["components/SettingsRow.tsx", 1, "a switch row, the group's full width", "table settings sheet"],
   ["components/table/notices/hud.tsx", 1, "Riprova, the whole lost pill: its words plus the gold key", "turn pill, connection lost"],
@@ -244,9 +243,11 @@ const COVERAGE_FLOOR = 60 + 40;
  */
 const SHARED_CONTROLS: Record<string, string[]> = {
   MenuButton: ["sizeStyles.sm", "sizeStyles.md", "sizeStyles.lg", "styles.shell"],
-  IconButton: ["styles.box"],
+  "parts/Slab": ["styles.key"],
   Toggle: ["styles.control"],
 };
+/** A component goes by its file's name, but for the two a slab can be pressed as. */
+const USED_AS: Record<string, string> = { "parts/Slab": "(?:SlabKey|IconButton)" };
 const SHARED_USE_FLOOR = 40;
 
 /** Every rendered use of a shared control, outside the file that declares it. */
@@ -256,7 +257,7 @@ function sharedPressableUses(files: string[]): { file: string; control: string }
     return Object.keys(SHARED_CONTROLS).flatMap((control) =>
       file === `components/${control}.tsx`
         ? []
-        : [...source.matchAll(new RegExp(String.raw`<${control}\b`, "g"))].map(() => ({ file, control }))
+        : [...source.matchAll(new RegExp(String.raw`<${USED_AS[control] ?? control}\b`, "g"))].map(() => ({ file, control }))
     );
   });
 }

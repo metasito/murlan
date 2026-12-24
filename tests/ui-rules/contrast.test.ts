@@ -8,7 +8,7 @@
 //
 // Imports lib/tokens — the same palette — not lib/theme, whose Shadow helper pulls
 // react-native in; that and the extension — docs/agents/checks.md, "Node's TypeScript loader".
-import { Colors, Gradient, FeltGradients, Enamel, Menu, NoticePalette, RoomGround, Selected, TableLook, TablePlain, over } from "../../lib/tokens.ts";
+import { Colors, Gradient, FeltGradients, Enamel, Menu, NoticePalette, RoomGround, TableLook, TablePlain, over } from "../../lib/tokens.ts";
 import { contrastRatio, relativeLuminance } from "../../lib/contrast.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -148,8 +148,8 @@ test("Colors.textMuted clears body text contrast on felt (the previously-failing
 
 for (const [name, ink, fill] of [
   ["actionInk on action", Colors.actionInk, Colors.action],
-  ["chosenInk on Selected", Colors.chosenInk, Selected.backgroundColor],
-  ["chosenInkQuiet on Selected", Colors.chosenInkQuiet, Selected.backgroundColor],
+  ["the ivory key's words on it", Enamel.ivory.ink, Enamel.ivory.foot],
+  ["chosenInkQuiet on the ivory key", Colors.chosenInkQuiet, Enamel.ivory.foot],
   ["controlInk on control", Colors.controlInk, Colors.control],
   ["markInk on mark", Colors.markInk, Colors.mark],
   ["avatarInk on avatar", Colors.avatarInk, Colors.avatar],

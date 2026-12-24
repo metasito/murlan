@@ -2,6 +2,7 @@
 // tests/e2e/fixtures/lantern-table/index.html by selector, never back from the module.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { contrastRatio } from "../../lib/contrast.ts";
 import { Colors, NoticePalette, TableLook } from "../../lib/tokens.ts";
 import { NOTICES, noticeBox, noticeGlow, noticeRise, noticeTiming, panelLine, selectorBox, type NoticeKind } from "../../components/table/noticeModel.ts";
 
@@ -13,7 +14,7 @@ const near = (actual: number, expected: number, what: string) =>
 
 test("the bar and a seat's mark are set in the furniture's own points, with nothing tracked", () => {
   for (const s of SCALES) {
-    for (const [kind, px] of [["turn", { height: 40, padX: 12, gap: 7, radius: 10, font: 15, strong: 16 }], ["passed", { height: 16, padX: 0, gap: 0, radius: 0, font: 13, strong: 13 }]] as const) {
+    for (const [kind, px] of [["turn", { height: 40, padX: 12, gap: 7, radius: 10, font: 15, strong: 16 }], ["passed", { height: 16, padX: 7, gap: 0, radius: 5, font: 12, strong: 12 }]] as const) {
       const box = noticeBox(kind, s);
       near(box.height ?? NaN, px.height * s, `${kind} height at ${s}`);
       near(box.padX, px.padX * s, `${kind} padding at ${s}`);
@@ -25,14 +26,13 @@ test("the bar and a seat's mark are set in the furniture's own points, with noth
     }
   }
   assert.deepEqual(noticeBox("turn", 1).runtime, { strong: { chars: 2 } });
-  assert.deepEqual([...NOTICES.turn.tones].sort(), ["bad", "lit", "neutral", "ok", "urgent"]);
+  assert.deepEqual([...NOTICES.turn.tones].sort(), ["bad", "neutral", "ok"]);
 });
 
-test("the bar is ink, solid gold on the viewer's move, and a seat's marks have no plate", () => {
-  const { neutral, lit, quiet } = NoticePalette.bar;
+test("the table's sentence and a seat's marks are light words on black", () => {
+  const { neutral, quiet } = NoticePalette.bar;
   assert.deepEqual([neutral.fill, neutral.ink], [TableLook.ink, TableLook.ivory]);
-  assert.deepEqual([lit.fill, lit.ink], ["#FFD21E", "#12131B"]);
-  assert.equal(quiet.fill, Colors.bgClear);
+  assert.ok(contrastRatio(quiet.ink, TableLook.ink) >= 7, quiet.ink);
   for (const kind of ["passed", "reconnecting", "vacated"] as const) assert.deepEqual([NOTICES[kind].shape, NOTICES[kind].tones], ["bar", ["quiet"]], kind);
 });
 

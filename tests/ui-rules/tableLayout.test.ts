@@ -21,7 +21,7 @@ import {
 import { readExchangeLegs } from "../../components/table/exchangeModel.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { topBandHeight } from "../../components/tableFrame.ts";
-import { noticeBox, tableNoteKind, type TurnPillSays } from "../../components/table/noticeModel.ts";
+import { noticeBox, tableNoteKind } from "../../components/table/noticeModel.ts";
 import { noticeWidth, type NoticeContent } from "../../components/table/noticeWidth.ts";
 import { SUPPORTED_LOCALES } from "../../shared/i18n.ts";
 import { transportPlan, MIN_SCRUB_W } from "../../components/replayDock.ts";
@@ -46,11 +46,11 @@ describe("the design's table, on its own window", () => {
     near(rim.y, 68, "rim top");
     assert.ok(rim.y + rim.h >= 390, "the table runs off the window's foot");
     near(a.top.x, 422, "top seat x");
-    near(a.top.y, 38, "top seat y");
+    near(a.top.y, 41, "top seat y");
     near(a.left.x, 90, "left seat x");
     near(a.right.x, 754, "right seat x");
-    near(a.left.y, 178, "side seats y");
-    assert.deepEqual(SIDES.map((dir) => l.seats[dir].w), [46, 64, 64]);
+    near(a.left.y, 133, "side seats y");
+    assert.deepEqual(SIDES.map((dir) => l.seats[dir].w), [46, 66, 66]);
   });
 
   test("the bar, the corner keys and the score share one row and one margin", () => {
@@ -99,7 +99,7 @@ describe("anchors", () => {
   });
 });
 
-test("seats stand outside the rim and every hand they hold on the cloth, at every window", () => {
+test("seats stand outside the rim, and every hand they hold in the window", () => {
   for (const { width, height } of WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = phoneTable(width, height, insets);
@@ -113,7 +113,7 @@ test("seats stand outside the rim and every hand they hold on the cloth, at ever
         for (const n of [1, 5, 13, WIDEST_DEAL])
           for (const [x, y] of fanCorners(l.seatPoint(dir), dir, n, l.scale).flat()) {
             const at = { x: l.anchors.pile.x + x, y: l.anchors.pile.y + y };
-            assert.ok(at.x >= rim.x && at.x <= rim.x + rim.w && at.y >= rim.y, `${what}: the ${dir} hand of ${n} leaves the table at ${at.x},${at.y}`);
+            assert.ok(at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= height, `${what}: the ${dir} hand of ${n} leaves the window at ${at.x},${at.y}`);
           }
       }
     }
@@ -157,16 +157,12 @@ describe("the table's box and its chip row", () => {
   }
 });
 
-test("the bar is as wide as a turn needs, or a sentence over all of its room, clear of the top seat", () => {
+test("the table's sentences stand between the menu key and the top seat", () => {
   for (const { width, height } of WINDOWS) {
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = phoneTable(width, height, insets);
       const what = `${width}×${height} at ${name}`;
-      const [turn, sentence] = [l.turnPill("turn"), l.turnPill("sentence")];
-      assert.deepEqual([turn.x, turn.y, sentence.x, sentence.y], [l.bar.x, l.bar.y, l.bar.x, l.bar.y], what);
-      assert.ok(turn.x >= l.corners.menu.x + l.corners.menu.w, `${what}: the bar meets the menu key`);
-      assert.ok(turn.w <= sentence.w, `${what}: a turn is wider than a sentence`);
-      assert.ok(Math.abs(sentence.x + sentence.w - (l.bar.x + l.bar.w)) < 1e-6, `${what}: a sentence ends short of the bar`);
+      assert.ok(l.bar.x >= l.corners.menu.x + l.corners.menu.w, `${what}: the bar meets the menu key`);
       assert.ok(l.bar.x + l.bar.w <= l.seats.top.x - SEAT_RING * l.furniture + 1e-6, `${what}: the bar reaches the top seat's ring`);
     }
   }
@@ -404,7 +400,7 @@ describe("the middle band, the hand zone and the hand window", () => {
         assert.ok(left.buttons.gioca.x < left.handWindow.x && left.buttons.passa.x > left.handWindow.x + left.handWindow.w, `${what}: GIOCA on the left of the row`);
         assert.deepEqual([right.floatBeside.mirrored, left.floatBeside.mirrored], [false, true], `${what} float`);
         const rest = (l: TableLayout) => {
-          const { buttons: _b, placed: { passa: _p, gioca: _g, ...placed }, floatBeside: { mirrored: _m, ...beside }, seatPoint: _s, turnPill: _t, ...more } = l;
+          const { buttons: _b, placed: { passa: _p, gioca: _g, ...placed }, floatBeside: { mirrored: _m, ...beside }, seatPoint: _s, ...more } = l;
           return { placed, beside, more };
         };
         assert.deepEqual(rest(left), rest(right), `${what}: the rest of the table stays put`);
@@ -527,7 +523,7 @@ test("at every table, a note at the round's result has room for its own height b
   assert.ok(tables > 20);
 });
 
-describe("the turn pill's box holds every state it can carry", () => {
+describe("the table's sentence has room for every state it can carry", () => {
   const SIZES = [[568, 320], [667, 375], [844, 390], [932, 430], [1024, 768], [1440, 900]] as const;
   const said = (run: string) => ({ runs: [{ run }] }) as NoticeContent[number];
   for (const locale of SUPPORTED_LOCALES)
@@ -537,11 +533,11 @@ describe("the turn pill's box holds every state it can carry", () => {
         for (const insets of width < 812 ? [INSETS["0/0"]] : [INSETS["0/0"], INSETS["62/21/62"]]) {
           const layout = tableLayout({ width, height, insets });
           const s = layout.furniture;
-          const room = (says: TurnPillSays) => layout.turnPill(says).w - noticeWidth("turn", locale, s, [{ dot: true }]) - noticeBox("turn", s).gap;
+          const room = layout.bar.w - noticeWidth("turn", locale, s, [{ dot: true }]) - noticeBox("turn", s).gap;
           const words = (run: string) => noticeWidth("turn", locale, s, [said(run)]) - noticeWidth("turn", locale, s, []);
           const where = `${width}x${height} ${insets.left}`;
           for (const run of ["text:offlineBanner.text", "text:onlineGame.reconnecting", "text:onlineGame.backOnline", "text:onlineGame.connectionLost", "key:common.retry"])
-            assert.ok(words(run) <= room("sentence"), `${where}: ${run} is ${words(run)} in ${room("sentence")}`);
+            assert.ok(words(run) <= room, `${where}: ${run} is ${words(run)} in ${room}`);
         }
     });
 });

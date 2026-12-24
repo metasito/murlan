@@ -15,9 +15,12 @@ import type { TranslationKey } from "../shared/i18n.ts";
 export type CardBackId = keyof typeof CardBacks;
 export type TableFeltId = keyof typeof FeltGradients;
 
+/** The cloth of one phone passed round, which only that way to play lays. */
+const MODES_OWN: TableFeltId = "petrolio";
+
 /** Picker order: the default card back first; the felts follow "as the mode", which is no felt of its own. */
 export const CARD_BACK_IDS = Object.keys(CardBacks) as CardBackId[];
-export const TABLE_FELT_IDS = Object.keys(FeltGradients) as TableFeltId[];
+export const TABLE_FELT_IDS = (Object.keys(FeltGradients) as TableFeltId[]).filter((id) => id !== MODES_OWN);
 
 export const DEFAULT_CARD_BACK: CardBackId = "smeraldo";
 

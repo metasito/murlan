@@ -111,8 +111,8 @@ describe('the score pill at the end of a round', () => {
 
   it('names nobody on move while the ending holds the table', async () => {
     const view = await render(table(noop));
-    expect(screen.queryAllByText('Round over', HIDDEN).length).toBeGreaterThan(0);
-    expect(screen.queryAllByText('Your turn', HIDDEN)).toHaveLength(0);
+    expect(screen.queryAllByLabelText('The round is over.', HIDDEN).length).toBeGreaterThan(0);
+    expect(screen.queryAllByLabelText(/It's your turn|'s turn/, HIDDEN)).toHaveLength(0);
     await view.unmount();
   });
 

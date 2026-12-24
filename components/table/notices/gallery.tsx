@@ -24,14 +24,13 @@ function SettledResult({ place, scale, onContinue }: { place: number; scale: num
   return <RoundResultNote place={place} seats={PODIUM_ROWS.length} scale={scale} onContinue={onContinue} rows={[PODIUM_ROWS[place - 1]]} ending={ending} />;
 }
 
-const turn = (scale: number, lit: boolean, seconds: number) => ({
+const turn = (scale: number, chipText: string | null = null) => ({
   scale,
-  lit,
-  seconds,
+  seconds: 30,
   active: true,
   frozen: true,
   resetKey: "gallery",
-  chipText: lit ? "Your turn" : "Turn of Besnik",
+  chipText,
   spokenSeat: "",
 });
 
@@ -48,29 +47,28 @@ export const NOTICE_GALLERY = {
     { name: "an exchange's card resting on the pile", tone: "lit", render: (scale) => <PileNote scale={scale} note={{ text: "Luan dà 2♥ a Ana", testID: "exchange-pill-note" }} /> },
   ],
   turn: [
-    { name: "a bot on move", tone: "neutral", render: (scale) => <TurnChip {...turn(scale, false, 30)} /> },
-    { name: "your turn", tone: "lit", render: (scale) => <TurnChip {...turn(scale, true, 30)} /> },
-    { name: "your last seconds", tone: "urgent", render: (scale) => <TurnChip {...turn(scale, true, 3)} /> },
+    { name: "the exchange", tone: "neutral", render: (scale) => <TurnChip {...turn(scale, "Card exchange")} /> },
+    { name: "a vote's deadline", tone: "neutral", render: (scale) => <TurnChip {...turn(scale, "Round over")} counted /> },
     {
       name: "reconnecting",
       tone: "neutral",
-      render: (scale) => <TurnChip {...turn(scale, true, 30)} connection={{ state: "reconnecting", text: "Reconnecting…" }} />,
+      render: (scale) => <TurnChip {...turn(scale)} connection={{ state: "reconnecting", text: "Reconnecting…" }} />,
     },
     {
       name: "back online",
       tone: "ok",
-      render: (scale) => <TurnChip {...turn(scale, true, 30)} active={false} connection={{ state: "reconnected", text: "Besnik is back" }} />,
+      render: (scale) => <TurnChip {...turn(scale)} active={false} connection={{ state: "reconnected", text: "Besnik is back" }} />,
     },
     {
       name: "offline",
       tone: "bad",
-      render: (scale) => <TurnChip {...turn(scale, true, 30)} connection={{ state: "offline", text: "No internet" }} />,
+      render: (scale) => <TurnChip {...turn(scale)} connection={{ state: "offline", text: "No internet" }} />,
     },
     {
       name: "given up",
       tone: "bad",
       render: (scale) => (
-        <TurnChip {...turn(scale, true, 30)} connection={{ state: "lost", text: "Connection lost", action: { label: "Try again", onPress: () => {} } }} />
+        <TurnChip {...turn(scale)} connection={{ state: "lost", text: "Connection lost", action: { label: "Try again", onPress: () => {} } }} />
       ),
     },
   ],

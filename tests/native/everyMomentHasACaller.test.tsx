@@ -107,7 +107,7 @@ const PROBES: Record<MomentKind, { sounds: string[]; run: () => Promise<string[]
   roomFull: { sounds: ['room_full'], run: () => heard(voteNote(2, false), async (r) => { await r.rerender(voteNote(3, true)); }) },
   clockRunningOut: {
     sounds: ['clockRunningOut'],
-    run: () => heard(<TurnChip seconds={CLOCK_RUNNING_OUT_SECONDS + 3} active resetKey="t" scale={1} lit chipText="" spokenSeat="" />, () => settle(2000)),
+    run: () => heard(<TurnChip seconds={CLOCK_RUNNING_OUT_SECONDS + 3} active resetKey="t" scale={1} chipText={null} spokenSeat="" />, () => settle(2000)),
   },
 };
 
