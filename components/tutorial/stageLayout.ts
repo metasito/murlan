@@ -10,8 +10,6 @@ const FOOT = 10;
 const APART = 10;
 /** The key that skips stands a little out of its row, above and below. */
 const HEADER_TOP = 3;
-/** The metal round the cloth, and a little cloth. */
-const RIM = 17;
 /** A chosen card rises into this. */
 const LIFT = 20;
 /** Over the keys, upright, where the hand has a row of its own. */
@@ -23,20 +21,18 @@ const WORDS_W = 540;
 const MOST = 0.62;
 /** What a seat's hat takes over its medal. */
 const HAT = 42;
-/** An answer lands this far beside what it beats, of a card. */
-export const LANDS = { x: 0.32, y: 0.1 };
-const CARD_TALL = CARD_H(1) / CARD_W(1);
 
 export interface StageLayout {
   /** Upright there is no table to draw: the cards lie on the floor of the room. */
   lying: boolean;
   table: TableLayout;
+  /** The same table with the lesson's seat and pile on it, for the pile's own cards: upright they are drawn as large as there is room. */
+  felt: TableLayout;
   k: number;
   header: { x: number; y: number; w: number };
   hand: { y: number; drawn: number; cardW: number; cardH: number; /** The left edge of each of `n` cards. */ lefts(n: number): number[] };
-  /** What the lesson says, growing upwards from its foot. */
+  /** What the lesson says, growing upwards from its foot: over the pile lying down, and over the hand upright. */
   words: { x: number; w: number; bottom: number; /** As tall as they may get before they scroll: the pile stays in sight. */ most: number };
-  pile: { x: number; y: number; drawn: number; cardW: number; cardH: number };
   /** A side seat of the table's: at its own place lying down, over the pile upright. */
   seat: { at: Rect; nameLine: SeatLine; markLine: SeatLine };
   keys: { play: Rect; pass: Rect };
@@ -58,8 +54,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
   const headerFoot = table.corners.menu.y + table.corners.menu.h;
   const bottom = handY - LIFT * k;
   const wordsW = Math.min(span, WORDS_W * k);
-  const roomTop = lying ? table.rim.y + RIM * k : headerFoot + APART * k;
-  const room = bottom - (WORDS_H + APART / 2) * Math.max(1, k) - roomTop;
+  const room = bottom - (WORDS_H + APART / 2) * Math.max(1, k) - headerFoot - APART * k;
   const u = table.furniture;
   const disc = seatDisc(k, "left");
   const upright = { x: (width - disc) / 2, y: headerFoot + HAT * u, w: disc, h: disc };
@@ -69,13 +64,21 @@ export function stageLayout(window: { width: number; height: number }, insets: {
   const seat = lying
     ? { at: table.seats.left, nameLine: lines.name, markLine: lines.mark }
     : { at: upright, nameLine: line(SEAT_LINE.side.name), markLine: line(SEAT_LINE.side.mark) };
-  const pileTop = lying ? roomTop : seat.markLine.y + (SEAT_LINE.markH / 2 + APART) * u;
-  const pileH = Math.min(CARD_H(k * FIELD_SCALE), (lying ? room : room / 2) / (1 + LANDS.y));
-  const pileW = pileH / CARD_TALL;
-  const pileY = lying ? roomTop + (room - pileH * (1 + LANDS.y)) / 2 : Math.max(pileTop, table.anchors.pile.y - pileH);
+  const cardOnFelt = CARD_H(k * FIELD_SCALE);
+  const pileH = lying ? cardOnFelt : Math.min(cardOnFelt, room / 2);
+  const pile = lying ? table.anchors.pile : { x: width / 2, y: Math.max(seat.markLine.y + (SEAT_LINE.markH / 2 + APART) * u, table.anchors.pile.y - pileH) + pileH / 2 };
+  const said = lying
+    ? { foot: pile.y - pileH / 2 - APART * k, top: headerFoot + APART / 2 }
+    : { foot: bottom, top: bottom - Math.max(WORDS_H * Math.max(1, k), (bottom - headerFoot - APART * k) * MOST) };
   return {
     lying,
     table,
+    felt: {
+      ...table,
+      scale: (k * pileH) / cardOnFelt,
+      anchors: { ...table.anchors, pile },
+      seatPoint: (dir) => (dir === "left" ? { dx: seat.at.x + seat.at.w / 2 - pile.x, dy: seat.at.y + seat.at.h / 2 - pile.y } : { dx: 0, dy: 0 }),
+    },
     k,
     header: { x: table.corners.menu.x, y: Math.max(HEADER_TOP, table.corners.menu.y), w: width - table.corners.menu.x - Math.max(insets.right, table.corners.menu.x) },
     hand: {
@@ -89,8 +92,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
         return Array.from({ length: n }, (_, i) => first + step * i);
       },
     },
-    words: { x: (width - wordsW) / 2, w: wordsW, bottom: height - bottom, most: Math.max(WORDS_H * Math.max(1, k), (bottom - roomTop) * MOST) },
-    pile: { x: width / 2, y: pileY, drawn: pileH / CARD_H(1), cardW: pileW, cardH: pileH },
+    words: { x: (width - wordsW) / 2, w: wordsW, bottom: height - said.foot, most: said.foot - said.top },
     seat,
     keys: { play, pass },
   };

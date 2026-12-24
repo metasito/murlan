@@ -204,7 +204,7 @@ export function TutorialScreen() {
           spoken={{ text: feedback?.text ?? staged ?? "", alert: refused }}
           held={held}
           passed={beatDone && !beat.passes}
-          pile={beat.demand.toBeat ? { cards: beat.demand.toBeat.cards, label: beat.opponentLabel ?? t("tutorial.onTable") } : undefined}
+          pile={beat.demand.toBeat ? { play: beat.demand.toBeat, label: beat.opponentLabel ?? t("tutorial.onTable") } : undefined}
           played={beatDone && chosen.length > 0 ? chosen : undefined}
           hand={{ cards: beat.handCards, selected: selectedIds, label: t("tutorial.yourHand"), marked: beat.highlightIds, locked: beatDone, onPress: (card) => toggleCard(card, false) }}
           play={beatDone ? goOn : { text: t("gameTable.playLabelGioca"), label: t("tutorial.playCombination"), onPress: () => submitPlay(beat), disabled: !canPlay, silent: true }}

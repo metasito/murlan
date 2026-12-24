@@ -79,7 +79,7 @@ export function useHandArrival(input: {
 // own id once. CardView then sees a new `onActivate` only when this card's id or
 // the callback changes — not when some other card's selection does.
 const DESCEND_EASING = Easing.bezier(0.2, 0.85, 0.3, 1);
-const REFAN_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+export const REFAN_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 const RESIZE_EASING = Easing.inOut(Easing.quad);
 // The exchange's two states. Colour cannot be the only channel that carries
 // them, and it is not: the ungiveable card recedes under a veil, which is

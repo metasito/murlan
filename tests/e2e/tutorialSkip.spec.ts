@@ -12,6 +12,7 @@ import { test, expect } from "./fixtures";
 import { settled } from "./helpers/settle";
 import { TUTORIAL_SEEN_KEY as SEEN_KEY } from "../../lib/storageKeys";
 import { it as copy } from "../../locales/it";
+import { tableLayout } from "../../components/tableLayout";
 
 // iPhone 12, the handset the layout suite runs on.
 const VIEWPORT = { width: 390, height: 844 };
@@ -96,6 +97,17 @@ const scrolledBy = (page: Page) =>
     return Math.round(down);
   });
 
+/** Where the game's own table has its pile. */
+const PILE = tableLayout({ width: TIGHT.width, height: TIGHT.height, insets: { top: 0, bottom: 0, left: 0, right: 0 }, reactions: false }).anchors.pile;
+
+const middles = (cards: Locator) =>
+  cards.evaluateAll((all) =>
+    all.map((e) => {
+      const r = e.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2, top: r.y };
+    })
+  );
+
 async function outsideWindow(targets: Locator[], { width, height, side, bottom }: Clear): Promise<string[]> {
   const out: string[] = [];
   for (const target of targets) {
@@ -153,6 +165,17 @@ test("lying down, every step's hand, buttons and answer are on screen, and the k
       next = copy["tutorial.continue"];
       await button(next).waitFor();
       await onScreen(i + 1, "answered", [answer]);
+      if (step.select.length > 0 && step.act === PLAY) {
+        const said = (await answer.boundingBox())!;
+        const pile = await middles(page.locator('[data-testid="pile-area"] [data-testid="pile-card"]:visible'));
+        const top = pile.slice(-step.select.length);
+        const at = { x: (top[0].x + top[top.length - 1].x) / 2, y: top[Math.floor(top.length / 2)].y };
+        if (Math.hypot(at.x - PILE.x, at.y - PILE.y) > 2) failures.push(`step ${i + 1}: the answer lies at ${Math.round(at.x)}, ${Math.round(at.y)}, off the table's own pile`);
+        if (pile.some(({ top }) => top < said.y + said.height)) failures.push(`step ${i + 1}: what is said covers the pile`);
+        const left = await middles(page.locator('[data-testid^="tutorial-card-"]'));
+        const middle = (left[0].x + left[left.length - 1].x) / 2;
+        if (Math.abs(middle - TIGHT.width / 2) > 1) failures.push(`step ${i + 1}: the hand is left open, its middle at ${Math.round(middle)}`);
+      }
     }
     await onScreen(i + 1, "way on", [button(next)]);
     await button(next).focus();
