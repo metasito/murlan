@@ -1,46 +1,56 @@
-// tests/e2e/fanGeometry.spec.ts — the design draws a seat's hand as cards turned about their own middles on a circle;
-// `heldFan` turns each back about the hand's grip. The browser lays out the design's own cards here, and every back's box
-// must stand where `heldFan`'s corners put it.
+// tests/e2e/fanGeometry.spec.ts — `heldFan` bakes a seat's hand into one matrix a back, because React Native has no
+// `preserve-3d`. The browser holds the same hand here as nested 3D elements under one camera, and every back must stand
+// where `heldFan`'s corners put it.
 import { test, expect } from "./fixtures";
-import { heldFan } from "../../components/fanGeometry";
+import { FAN, heldFan } from "../../components/fanGeometry";
+import { keyScale } from "../../components/seatLayout";
 
-/** The seat's middle and the hand's, and the way its heads point, on the design's 844x390 table. */
-const SEATS = {
-  top: { at: { x: 422, y: 38 }, fan: { x: 422, y: 114 }, heads: 180 },
-  left: { at: { x: 90, y: 178 }, fan: { x: 184, y: 178 }, heads: 90 },
-  right: { at: { x: 754, y: 178 }, fan: { x: 660, y: 178 }, heads: -90 },
-} as const;
+const HEADS = { top: 180, left: 90, right: -90 } as const;
+const GRIP = { x: 300, y: 300 };
 
-test("each back of every seat's hand stands where the design's own CSS puts it", async ({ page }) => {
-  await page.setContent(`<div id=t style="position:absolute;left:0;top:0;width:844px;height:390px"></div>`);
+test("each back of every seat's hand stands where one camera over a held fan sees it", async ({ page }) => {
+  await page.setContent(`<div id=t style="position:absolute;left:${GRIP.x}px;top:${GRIP.y}px;width:0;height:0"></div>`);
+  const u = keyScale(1);
   for (const side of ["top", "left", "right"] as const) {
-    for (const n of [1, 4, 13, 18]) {
-      const { at, fan: middle, heads } = SEATS[side];
+    for (const n of [2, 4, 13, 18]) {
+      const { backs } = heldFan(side, n, 1);
       const boxes = await page.evaluate(
-        ({ middle, heads, n }) => {
-          const [w, h, radius] = [28, 39, 54.5];
-          const rad = (d: number) => (d * Math.PI) / 180;
-          const pinch = { x: middle.x - Math.sin(rad(heads)) * radius, y: middle.y + Math.cos(rad(heads)) * radius };
-          const step = Math.min(9, 66 / Math.max(1, n - 1));
+        ({ heads, n, w, h, radius, depth, lean, wrap, step, first }) => {
           const table = document.getElementById("t")!;
           table.innerHTML = "";
+          const node = (parent: HTMLElement, css: string) => {
+            const el = document.createElement("div");
+            el.style.cssText = `position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;${css}`;
+            return parent.appendChild(el);
+          };
+          const turned = node(table, `transform:rotate(${heads}deg)`);
+          const camera = node(turned, `perspective:${depth}px;perspective-origin:0 0`);
+          const hand = node(camera, `transform-style:preserve-3d;transform:rotateX(${-lean}deg)`);
+          const half = ((n - 1) / 2) * step;
           return Array.from({ length: n }, (_, i) => {
-            const turn = heads + (i - (n - 1) / 2) * step;
-            const x = pinch.x + Math.sin(rad(turn)) * radius;
-            const y = pinch.y - Math.cos(rad(turn)) * radius;
-            const card = document.createElement("div");
-            card.style.cssText = `position:absolute;width:${w}px;height:${h}px;left:${-w / 2}px;top:${-h / 2}px;transform:translate(${x}px, ${y}px) rotate(${turn}deg)`;
-            table.appendChild(card);
+            const turn = first * (half - i * step);
+            const pivot = node(hand, `transform-style:preserve-3d;transform:translateY(${radius}px) rotate(${turn}deg) translateY(${-radius}px)`);
+            const card = node(pivot, `width:${w}px;height:${h}px;left:${-w / 2}px;top:${-h / 2}px;transform-origin:50% 50%;transform:rotateY(${(wrap * turn) / Math.max(half, step * 6)}deg)`);
             const r = card.getBoundingClientRect();
             return [r.left, r.top, r.right, r.bottom];
           });
         },
-        { middle, heads, n }
+        {
+          heads: HEADS[side],
+          n,
+          w: backs[0]!.w,
+          h: backs[0]!.h,
+          radius: FAN.radius * u,
+          depth: FAN.perspective * u,
+          lean: FAN.lean,
+          wrap: FAN.wrap,
+          step: Math.min(FAN.step, (side === "top" ? FAN.spread.top : FAN.spread.side) / (n - 1)),
+          first: side === "right" ? -1 : 1,
+        }
       );
-      const fan = heldFan(side, n, 1);
-      fan.backs.forEach((back, i) => {
-        const xs = back.corners.map(([x]) => at.x + fan.grip.x + x);
-        const ys = back.corners.map(([, y]) => at.y + fan.grip.y + y);
+      backs.forEach((back, i) => {
+        const xs = back.corners.map(([x]) => GRIP.x + x);
+        const ys = back.corners.map(([, y]) => GRIP.y + y);
         const got = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
         got.forEach((v, k) => expect(Math.abs(v - boxes[i]![k]!), `${side}, ${n} backs, back ${i}, edge ${k}: ${v} against ${boxes[i]![k]}`).toBeLessThan(0.05));
       });

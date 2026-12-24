@@ -24,7 +24,7 @@ export function beatFor(was: HandState, now: HandState): HandBeat | null {
   const played = was.held - now.held;
   if (played > 0) {
     const force = Math.min(1, played / BIG_PLAY);
-    return { lift: -0.25 - 0.25 * force, open: 0.86 - 0.26 * force, out: "tap", back: "shake" };
+    return { lift: -0.25 - 0.25 * force, open: 0.97 - 0.07 * force, out: "tap", back: "shake" };
   }
   if (now.passed && !was.passed) return { lift: -0.3, open: 0.92, out: "tap", back: "travel" };
   if (now.onTurn && !was.onTurn) return { lift: 1, open: 0.84, out: "shift", back: "shake" };

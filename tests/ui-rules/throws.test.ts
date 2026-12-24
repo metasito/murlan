@@ -5,6 +5,7 @@ import { fanPoint } from "../../components/fanGeometry.ts";
 import { arrangeOpponents } from "../../components/seatLayout.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
+import { handCountOf } from "../../shared/protocol.ts";
 import type { Card, Combination, Player } from "../../lib/game/gameEngine.ts";
 
 describe("readThrownPlay", () => {
@@ -69,7 +70,10 @@ describe("readThrownPlay", () => {
     const from = (lift: number) =>
       readThrownPlay({ combo: PAIR, playedBy: 1 }, layout, { viewerSeat: 0, players, opponents: arrangeOpponents(players, 0) }, undefined, new Map([["right", () => ({ lift, open: 1 })]])).from[0]!;
     assert.deepEqual(from(0), read(players, 1).from[0]);
-    assert.ok(from(1).x > from(0).x + 0.5, "a raised hand's middle stands further from the pinch");
+    const held = handCountOf(players[1]!);
+    const middle = (lift: number) => fanPoint({ dx: 0, dy: 0 }, "right", layout.scale, held, { lift, open: 1 }).x;
+    assert.ok(Math.abs(from(1).x - from(0).x) > 0.05, "a hand held up throws from where it is drawn at rest");
+    assert.ok(Math.abs(from(1).x - from(0).x - (middle(1) - middle(0))) < 1e-9, "a throw leaves from beside the hand held up");
     assert.ok(Math.abs(from(1).y - from(0).y) < 1e-9);
   });
 

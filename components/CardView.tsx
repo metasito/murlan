@@ -159,7 +159,7 @@ let cardArtWarmed: Promise<void> | null = null;
  */
 export function warmCardArt(): void {
   if (cardArtWarmed) return;
-  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), STOCK_ART];
+  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), ...Object.values(HELD_BACK_ART), STOCK_ART, HELD_STOCK_ART];
   cardArtWarmed = Asset.loadAsync(art.map((load) => load()))
     .then(() => undefined)
     .catch(() => undefined);
@@ -202,7 +202,17 @@ export const BACK_ART: Record<CardBackId, () => number> = {
   inchiostro: () => require("../assets/images/cards/back_inchiostro.webp") as number,
 };
 
+/** The same backs as a seat holds them: curled, with the ivory edge and the stock's side in the picture. */
+export const HELD_BACK_ART: Record<CardBackId, () => number> = {
+  smeraldo:   () => require("../assets/images/cards/held_smeraldo.webp") as number,
+  oro:        () => require("../assets/images/cards/held_oro.webp") as number,
+  rubino:     () => require("../assets/images/cards/held_rubino.webp") as number,
+  zaffiro:    () => require("../assets/images/cards/held_zaffiro.webp") as number,
+  inchiostro: () => require("../assets/images/cards/held_inchiostro.webp") as number,
+};
+
 const STOCK_ART = () => require("../assets/images/cards/stock.webp") as number;
+const HELD_STOCK_ART = () => require("../assets/images/cards/stock_held.webp") as number;
 
 // ─── CardView ─────────────────────────────────────────────────────────────────
 

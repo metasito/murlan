@@ -165,6 +165,6 @@ describe("computeTableFrame", () => {
     const noInsets = { top: 0, bottom: 0, left: 0, right: 0 };
     const small = computeTableFrame({ width: 568, height: 320, insets: noInsets, scale: tableScale({ width: 568, height: 320 }) });
     assert.ok(small.fieldRoomW < 568 * 0.55, "the share is meant to be the looser of the two bounds here");
-    assert.equal(Math.round(small.fieldRoomW), 278);
+    assert.equal(Math.round(small.fieldRoomW), 261);
   });
 });

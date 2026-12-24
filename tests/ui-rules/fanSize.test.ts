@@ -8,9 +8,11 @@ import { noticeBox, tableNoteKind } from "../../components/table/noticeModel.ts"
 import { tableLayout } from "../../components/tableLayout.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 
-test("every seat's hand is the same size", () => {
-  const h = (side: "top" | "left" | "right") => heldFan(side, 1, 1).backs[0]!.h;
-  assert.deepEqual([h("top"), h("left"), h("right")], [FAN.cardH, FAN.cardH, FAN.cardH]);
+test("every seat's hand is the same size, and its last card stands out from it", () => {
+  const h = (count: number) => (["top", "left", "right"] as const).map((side) => heldFan(side, count, 1).backs[0]!.h);
+  assert.deepEqual(h(2), [FAN.cardH, FAN.cardH, FAN.cardH]);
+  assert.equal(new Set(h(1)).size, 1);
+  assert.ok(h(1)[0]! > 1.1 * FAN.cardH);
 });
 
 test("the result note fits under the side hands at every window and safe area", () => {

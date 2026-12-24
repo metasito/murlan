@@ -29,10 +29,11 @@ function Table({ children }: { children: React.ReactNode }) {
 
 const masked = (n: TestInstance) => n.queryAll((c) => c.props.maskElement !== undefined || (typeof c.type === 'string' && /mask/i.test(c.type)));
 const blended = (n: TestInstance) => n.queryAll((c) => StyleSheet.flatten(c.props.style)?.mixBlendMode !== undefined);
-const matrixOf = (back: TestInstance) => (StyleSheet.flatten(back.props.style) as unknown as { transform: [{ matrix: number[] }] }).transform[0].matrix;
-/** The corners a native platform draws of a back: its laid-out box through its own matrix, about its origin. */
+const matrixOf = (back: TestInstance) => (getAnimatedStyle(back) as unknown as { transform: [{ matrix: number[] }] }).transform[0].matrix;
+/** The corners a native platform draws of a back: its laid-out box through its own matrix, about its middle. */
 function backCorners(back: TestInstance): [number, number][] {
-  const { left, top, width: w, height: h, transformOrigin: [ox, oy] } = StyleSheet.flatten(back.props.style) as unknown as { left: number; top: number; width: number; height: number; transformOrigin: [number, number, number] };
+  const { left, top, width: w, height: h } = StyleSheet.flatten(back.props.style) as unknown as { left: number; top: number; width: number; height: number };
+  const [ox, oy] = [w / 2, h / 2];
   const m = matrixOf(back);
   return [[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]): [number, number] => {
     const [px, py] = [x - ox, y - oy];

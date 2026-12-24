@@ -22,7 +22,7 @@ export interface PhrasePlace {
 const PHRASE_FS = 11.5;
 const LINE = 1.2;
 /** How much of the room over a side seat's hand the top seat's phrase has. */
-const OVER_FAN = 26;
+const OVER_FAN = 44;
 /** How far the hand's tilted end cards reach past its window, at scale 1. */
 const HAND_TILT_OUT = 5;
 
