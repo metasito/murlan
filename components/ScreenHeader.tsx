@@ -5,8 +5,8 @@ import type { HomeMode } from "@/components/homeMenuModel";
 import { SlabKey } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { ModeObject } from "@/components/ModeObject";
-import { useIsLandscape } from "@/lib/device/orientation";
-import { Enamel, Font, FontSize, IconSize, Menu, SCREEN_HEADER_H, Spacing, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { useIsLandscape, useFontScale } from "@/lib/device/orientation";
+import { Enamel, Font, FontSize, IconSize, Menu, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { leaveScreen } from "@/lib/goHome";
 import { useTranslation } from "@/lib/i18n";
 
@@ -35,6 +35,7 @@ export function ScreenHeader({
 }) {
   const { t } = useTranslation();
   const large = useIsLandscape() && !subtitle;
+  const tall = useFontScale() > 1;
   return (
     <View style={[styles.bar, large && styles.barWide]} testID="screen-header">
       <SlabKey label={backLabel ?? t("common.back")} onPress={onBack ?? leaveScreen} style={styles.back}>
@@ -43,13 +44,13 @@ export function ScreenHeader({
       {object && <ModeObject mode={object} size={OBJECT} />}
       <View style={styles.titleBlock}>
         {title ? (
-          <Text style={[styles.title, large && styles.titleLarge]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} accessibilityRole="header">
+          <Text style={[styles.title, large && styles.titleLarge]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">
             {title}
           </Text>
         ) : null}
         {typeof subtitle === "string" ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle}
       </View>
-      {right ? <View style={styles.rightSlot}>{right}</View> : null}
+      {right ? <View style={[styles.rightSlot, tall && styles.rightTall]}>{right}</View> : null}
     </View>
   );
 }
@@ -71,4 +72,6 @@ const styles = StyleSheet.create({
   subtitle: Type.caption,
   // A control's own margin must not grow the bar past the back target.
   rightSlot: { height: TOUCH_TARGET_MIN, justifyContent: "center" },
+  /** Larger text makes the control taller than the back target, and the bar with it. */
+  rightTall: { height: undefined, minHeight: TOUCH_TARGET_MIN },
 });

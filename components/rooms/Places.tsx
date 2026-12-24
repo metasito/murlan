@@ -18,7 +18,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient, useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Motion, Spacing, TABLE_FONT_SCALE_MAX, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Enamel, Font, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 
 const PERSPECTIVE = 7;
 const LEADING = 1.2;
@@ -174,7 +174,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
         <Animated.View style={[styles.words, { top: nameY, left: (w - room) / 2, width: room, gap: dot * 0.6 }, landed]} {...a11yHidden()}>
           {team && <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: TeamColor[team] }} />}
           <View style={styles.name}>
-            <Text numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.letters, !player && !held && styles.waits, { fontSize: fit, lineHeight: nameSize * LEADING }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.letters, !player && !held && styles.waits, { fontSize: fit, lineHeight: nameSize * LEADING }]}>
               {words}
             </Text>
           </View>

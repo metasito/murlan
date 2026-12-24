@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   AppState,
 } from "react-native";
+import { useLargeRow } from "@/components/textRoom";
 import { useFocusEffect } from "expo-router";
 import { uiFeedback } from "@/lib/device/feedback";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -63,6 +64,7 @@ function GroupLabel({ text }: { text: string }) {
 
 export function FriendsScreen() {
   const { t, tn } = useTranslation();
+  const large = useLargeRow();
   const searchHint = useA11yHint(t("friends.searchA11yHint"));
   const { onlineIds, refresh } = usePresence();
   const {
@@ -356,9 +358,9 @@ export function FriendsScreen() {
                 <View style={styles.band}>
                   {gameInvites.map((invite) => (
                     <View key={invite.roomCode} style={styles.requestRow}>
-                      <View style={styles.row}>
+                      <View style={[styles.row, large?.row]}>
                         <Avatar name={invite.from} size="lg" />
-                        <View style={styles.rowInfo}>
+                        <View style={[styles.rowInfo, large?.words]}>
                           <Text style={styles.rowName} numberOfLines={1}>{invite.from}</Text>
                           <Text style={styles.rowSub} numberOfLines={2}>{t("friends.roomLabel", { code: invite.roomCode })}</Text>
                         </View>
@@ -428,7 +430,7 @@ export function FriendsScreen() {
               {searchDone && searchResult && (
                 <View style={[styles.row, styles.searchResult]}>
                   <Avatar name={searchResult.username} size="lg" />
-                  <View style={styles.rowInfo}>
+                  <View style={[styles.rowInfo, large?.words]}>
                     <Text style={styles.rowName} numberOfLines={1}>{searchResult.username}</Text>
                   </View>
                   <PlayerMenu player={searchResult} onBlocked={clearSearch} />
@@ -484,9 +486,9 @@ export function FriendsScreen() {
                   <GroupLabel text={t("friends.pendingIncoming")} />
                   {requests.map((r) => (
                     <View key={r.id} style={styles.requestRow} testID="incoming-request">
-                      <View style={styles.row}>
+                      <View style={[styles.row, large?.row]}>
                         <Avatar name={r.username} size="lg" />
-                        <View style={styles.rowInfo}>
+                        <View style={[styles.rowInfo, large?.words]}>
                           <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
                           <Text style={styles.rowSub} numberOfLines={1}>
                             {t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })}
@@ -521,9 +523,9 @@ export function FriendsScreen() {
                 <>
                   <GroupLabel text={t("friends.pendingOutgoing")} />
                   {sentRequests.map((r) => (
-                    <View key={r.id} style={styles.row}>
+                    <View key={r.id} style={[styles.row, large?.row]}>
                       <Avatar name={r.username} size="lg" />
-                      <View style={styles.rowInfo}>
+                      <View style={[styles.rowInfo, large?.words]}>
                         <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
                         <Text style={styles.rowSub} numberOfLines={2}>
                           {t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) })}
@@ -544,9 +546,9 @@ export function FriendsScreen() {
               <MenuCard padding="sm" style={styles.section}>
                 <View style={styles.band}>
                   {blocked.map((b) => (
-                    <View key={b.id} style={styles.row}>
+                    <View key={b.id} style={[styles.row, large?.row]}>
                       <Avatar name={b.username} size="lg" />
-                      <View style={styles.rowInfo}>
+                      <View style={[styles.rowInfo, large?.words]}>
                         <Text style={styles.rowName} numberOfLines={1}>{b.username}</Text>
                       </View>
                       <MenuButton

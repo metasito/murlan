@@ -20,6 +20,7 @@ import type { HomeMode } from '@/components/homeMenuModel';
 import { RoomBackdrop } from '@/components/RoomBackdrop';
 import { NEUTRAL_ROOM, RoomModeProvider } from '@/components/roomMode';
 import { useBannerPadTop } from '@/components/bannerSpace';
+import { useTextRoom } from '@/components/textRoom';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
 const MORE_BELOW_H = 24;
@@ -75,6 +76,8 @@ export function MenuFrame({ children, header, aside, head, scrollable = true, ce
   const insets = useSafeAreaInsets();
   const { hasMore, scroller } = useMoreBelow(MORE_BELOW_H);
   const { lying, w: asideW } = useAside();
+  // Text past what a slab beside or under its thing can hold: the whole page scrolls, as tall as it is.
+  const tall = useTextRoom() > 1 && !!header && scrollable;
   const beside = lying && !!aside;
 
   const paddingTop    = Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD);
@@ -90,31 +93,46 @@ export function MenuFrame({ children, header, aside, head, scrollable = true, ce
   const padTopStyle = useBannerPadTop(paddingTop);
 
   const inner = [centered && styles.centered, header && scrollable ? styles.onSlab : styles.bounded, style];
-  const scrolling = scrollable ? (
+  const scrolls = (style: ViewStyle, content: ViewStyle | undefined, of: React.ReactNode) => (
     <ScrollView
       ref={scrollRef}
       testID={scrollTestID}
-      style={header ? styles.within : styles.fill}
-      contentContainerStyle={header ? undefined : styles.scroll}
+      style={style}
+      contentContainerStyle={content}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       showsVerticalScrollIndicator={false}
       {...scroller}
     >
-      <View testID="menu-content" style={inner}>{children}</View>
+      {of}
     </ScrollView>
-  ) : (
-    <View testID="menu-content" style={inner}>{children}</View>
   );
+  const content = <View testID="menu-content" style={inner}>{children}</View>;
+  const scrolling = scrollable && !tall ? scrolls(header ? styles.within : styles.fill, header ? undefined : styles.scroll, content) : content;
   // A list taller than its slab otherwise ends flush at the edge and reads as
   // finished (#587). The platforms' own indicators do not answer it: they
   // appear once you already scroll, which is the thing being decided against.
   const goesOn = hasMore && (
-    header ? (
+    header && !tall ? (
       <LinearGradient testID="menu-more-below" pointerEvents="none" colors={[withAlpha(Enamel.ground, 0), Enamel.ground]} locations={MORE_BELOW_STOPS} style={[styles.moreBelow, styles.moreWithin]} {...a11yHidden()} />
     ) : (
       <BackdropFade testID="menu-more-below" style={styles.moreBelow} />
     )
+  );
+
+  const parts = (
+    <View pointerEvents="box-none" style={[tall ? styles.partsTall : styles.parts, beside && styles.beside]}>
+      {aside ? <View pointerEvents="box-none" style={beside ? [!tall && styles.asideBeside, { width: asideW }] : undefined}>{aside}</View> : null}
+      <View pointerEvents="box-none" style={tall ? styles.slabTall : styles.slabRoom}>
+        <Panel style={!tall && styles.slab}>
+          <OnSlab.Provider value>
+            {head ? <View style={styles.head}>{head}</View> : null}
+            {scrolling}
+          </OnSlab.Provider>
+          {!tall && goesOn}
+        </Panel>
+      </View>
+    </View>
   );
 
   return (
@@ -129,18 +147,10 @@ export function MenuFrame({ children, header, aside, head, scrollable = true, ce
       <Animated.View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingBottom, paddingLeft, paddingRight }, padTopStyle]}>
         {header}
         {header && scrollable ? (
-          <View pointerEvents="box-none" style={[styles.parts, beside && styles.beside]}>
-            {aside ? <View pointerEvents="box-none" style={beside ? [styles.asideBeside, { width: asideW }] : undefined}>{aside}</View> : null}
-            <View pointerEvents="box-none" style={styles.slabRoom}>
-              <Panel style={styles.slab}>
-                <OnSlab.Provider value>
-                  {head ? <View style={styles.head}>{head}</View> : null}
-                  {scrolling}
-                </OnSlab.Provider>
-                {goesOn}
-              </Panel>
-            </View>
-          </View>
+          <>
+            {tall ? scrolls(styles.fill, undefined, parts) : parts}
+            {tall && goesOn}
+          </>
         ) : (
           <>
             {scrolling}
@@ -192,6 +202,9 @@ const styles = StyleSheet.create({
   bounded:  { width: '100%', alignSelf: 'center', flexGrow: 1, flexShrink: 1 },
   centered: { justifyContent: 'center', alignItems: 'center' },
   parts:    { flex: 1, minHeight: 0, gap: Spacing.md },
+  /** Room for the hats, which rise out of their frames and which a scroller cuts off. */
+  partsTall: { paddingTop: Spacing.lg, gap: Spacing.md },
+  slabTall: { flexGrow: 1, flexShrink: 1 },
   beside:   { flexDirection: 'row', gap: Spacing.lg },
   /** The slab is as tall as what is on it, up to the room there is. */
   slabRoom: { flex: 1, minHeight: 0 },

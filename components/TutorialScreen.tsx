@@ -17,7 +17,7 @@ import { useOrientedWindow } from "@/lib/device/orientation";
 import { leaveScreen } from "@/lib/goHome";
 import type { Card } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Font, FontSize, Menu, Spacing, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Menu, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { markTutorialSeen } from "@/lib/tutorialSeen";
 import {
   buildBeats,
@@ -157,7 +157,7 @@ export function TutorialScreen() {
       backLabel={t("tutorial.backA11yLabel")}
       right={
         <View style={styles.right}>
-          <Text style={[styles.progress, !lying && styles.under]} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX}>{progress}</Text>
+          <Text style={[styles.progress, !lying && styles.under]}>{progress}</Text>
           <MenuButton label={t("tutorial.skip")} onPress={handleSkip} accessibilityLabel={t("tutorial.skipA11yLabel")} variant="ghost" size="sm" fullWidth={false} />
         </View>
       }

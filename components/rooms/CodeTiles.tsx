@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { useFontScale } from "@/lib/device/orientation";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { keyboardBehavior } from "@/lib/device/keyboard";
@@ -11,7 +12,7 @@ import { a11yHidden, useA11yHint } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Colors, Enamel, Font, Motion, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Enamel, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import type { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 
@@ -40,14 +41,15 @@ function Letter({ text, w, h, k, still = false }: { text: string; w: number; h: 
     if (!reduceMotion) down.set(withSpring(1, Motion.spring.land));
   }, [down, reduceMotion]);
   const falling = useAnimatedStyle(() => ({ opacity: Math.min(1, down.get() * 4), transform: [{ translateY: (down.get() - 1) * DROP * k }, { scale: 1.25 - 0.25 * down.get() }] }));
-  const size = Math.min(w, h) * LETTER;
+  // As large as its key already.
+  const size = (Math.min(w, h) * LETTER) / Math.max(1, useFontScale());
   return (
     <Animated.View style={falling}>
       <LinearGradient
         colors={[Enamel.ivory.lit, Enamel.ivory.foot]}
         style={[styles.key, { width: w, height: h, borderRadius: KEY_CORNER * k, boxShadow: `0px ${SIDE * k}px 0px ${Enamel.ivory.side}, 0px ${6 * k}px ${8 * k}px rgba(0,0,0,0.5)` }]}
       >
-        <Text maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.letter, { fontSize: size, lineHeight: size * LEADING }]}>{text}</Text>
+        <Text style={[styles.letter, { fontSize: size, lineHeight: size * LEADING }]}>{text}</Text>
       </LinearGradient>
     </Animated.View>
   );

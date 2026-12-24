@@ -11,7 +11,7 @@ import { away, beatAt, CAMERA_MS, type Flight } from "@/components/parts/camera"
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
-import { useOrientedWindow, useZoom } from "@/lib/device/orientation";
+import { useOrientedWindow, useZoom, useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { Colors, Font, Layer, Menu, Motion, withAlpha } from "@/lib/theme";
 
@@ -197,7 +197,8 @@ function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { f
   const dim = useAnimatedStyle(() => ({ opacity: pose.get().dim + (blocked ? UNREACHABLE_DIM * pose.get().waiting : 0) }));
   const named = useAnimatedStyle(() => ({ opacity: pose.get().name }));
 
-  const size = nameSize(face.name, name);
+  const fontScale = useFontScale();
+  const size = nameSize(face.name, { w: name.w, size: name.size * Math.max(1, fontScale) });
   const reasonSize = nameSize(face.unreachable?.split(" ") ?? face.name, { w: name.w * REASON_W, size: size * REASON_SIZE });
   const inner = w * (1 - 2 * WINDOW);
   const upright = name.top !== undefined;

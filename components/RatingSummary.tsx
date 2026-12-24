@@ -1,13 +1,15 @@
 import React from "react";
 import { View, Text, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { Colors, Font, FontSize, Spacing, Type } from "@/lib/theme";
+import { useTextRoom } from "@/components/textRoom";
 import { useTranslation } from "@/lib/i18n";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { formatSeason, provisionalLeft } from "@/lib/game/rating";
 import type { RatingDto } from "@/shared/http";
 
-export function RatingSummary({ rating, inLine = false, style }: { rating: RatingDto; /** The number and its words beside each other, one row high. */ inLine?: boolean; style?: StyleProp<ViewStyle> }) {
+export function RatingSummary({ rating, inLine: asked = false, style }: { rating: RatingDto; /** The number and its words beside each other, one row high. */ inLine?: boolean; style?: StyleProp<ViewStyle> }) {
   const { t, tn } = useTranslation();
+  const inLine = useTextRoom() === 1 && asked;
   const season = t("ladder.seasonOfMonth", { month: formatSeason(rating.season, t) });
   const left = provisionalLeft(rating);
   const rounds =

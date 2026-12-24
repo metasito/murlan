@@ -462,7 +462,7 @@ test("the votes grow their own box to the floor rather than borrow hitSlop", () 
 test("an invite row is a touch target", () => {
   const source = read("components/rooms/InviteSheet.tsx");
   assert.match(source, /const ROW_H = TOUCH_TARGET_MIN;/);
-  assert.match(source, /inviteStyles\.row,\s*\{ height: ROW_H \}/);
+  assert.match(source, /inviteStyles\.row,\s*\{ minHeight: ROW_H \}/);
 });
 
 // The settings sheet's exit, the rail's knobs and PASSA and GIOCA are rendered at their model's

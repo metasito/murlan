@@ -218,6 +218,9 @@ export function useOrientedWindow(): WindowSize {
   return ctx ?? fallback;
 }
 
+/** How large the player has text set, 1 as drawn. React Native Web has it at 1 always: a browser enlarges its whole page. */
+export const useFontScale = (): number => useWindowDimensions().fontScale;
+
 /** Whether the window is wider than it is tall. */
 export function useIsLandscape(): boolean {
   const { width, height } = useOrientedWindow();

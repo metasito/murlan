@@ -6,6 +6,8 @@ import * as Clipboard from "expo-clipboard";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import type { HomeMode } from "@/components/homeMenuModel";
+import { useTextRoom } from "@/components/textRoom";
+import { tallRoom } from "@/components/textRoomModel";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { Sunk, Track } from "@/components/parts/Track";
 import { RoomKindNote } from "@/components/RoomKindNote";
@@ -36,7 +38,7 @@ import { useTranslation } from "@/lib/i18n";
 import { MATCH_LENGTH_TITLE, matchLengthDetail } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
 import { getApiUrl } from "@/lib/query-client";
-import { Enamel, Font, Highlight, IconSize, Menu, Motion, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Highlight, IconSize, Menu, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /** Long enough to read as a confirmation rather than as a flicker. */
 const COPIED_FOR_MS = 1200;
@@ -80,7 +82,8 @@ function BotsComingHint({ startedAt, onDue, k, ink }: { startedAt: number; onDue
   return (
     <Text
       numberOfLines={1}
-      maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.coming, { fontSize: size, color: ink }]}>
+      adjustsFontSizeToFit
+      style={[styles.coming, { fontSize: size, color: ink }]}>
       {t("room.botsComingIn", { seconds: secondsToBots })}
     </Text>
   );
@@ -134,7 +137,7 @@ export function WaitingRoomScreen() {
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
   const [inviting, setInviting] = useState(false);
-  const layout = waitingLayout(useOrientedWindow(), useSafeAreaInsets());
+  const layout = tallRoom(waitingLayout(useOrientedWindow(), useSafeAreaInsets()), useTextRoom());
   // Read `finished` between the rounds of a running match too, so only a waiting room is a lobby.
   const underway = room !== null && room.status !== "waiting";
   // What this host set stays as it is while the server deals, and leaves with the rest of the room.
@@ -333,7 +336,7 @@ export function WaitingRoomScreen() {
               style={at(bots)}
             >
               <View style={[styles.botsWords, narrow && styles.botsOver, { gap: botsGap }]}>
-                <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.botsText, { fontSize: botsSize }]} {...a11yHidden()}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.botsText, { fontSize: botsSize }]} {...a11yHidden()}>
                   {t("room.fillWithBotsLabel")}
                 </Text>
                 <SwitchVisual on={fillWithBots} scale={narrow ? SWITCH_SMALL : SWITCH * Math.max(1, k)} />

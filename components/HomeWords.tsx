@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reani
 import { placesBehind, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
 import { away, beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
-import { Font, Menu, TABLE_FONT_SCALE_MAX } from "@/lib/theme";
+import { Font, Menu } from "@/lib/theme";
 
 const LINE_LEADING = 1.35;
 /** A line of text has this much air of its own above its letters, in its own size. */
@@ -35,7 +35,6 @@ function Wording({ wording, index, front, turn, layout, flight }: { wording: Hom
         accessibilityRole="header"
         numberOfLines={1}
         adjustsFontSizeToFit
-        maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX}
         style={[styles.title, { fontSize: title, lineHeight: title * TITLE_LEADING }]}
       >
         {wording.title}
@@ -44,7 +43,6 @@ function Wording({ wording, index, front, turn, layout, flight }: { wording: Hom
       <Animated.View pointerEvents="box-none" style={lined}>
       {typeof wording.under === "string" ? (
         <Text
-          maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX}
           style={[styles.line, { fontSize: line, lineHeight: line * LINE_LEADING, maxWidth: lineW, marginTop: under - line * LINE_AIR }]}
         >
           {wording.under}

@@ -6,7 +6,7 @@ import { linkTall, type HomeLayout } from "@/components/homeCardField";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Font, FontSize, Menu, Opacity, pressDim, Radius, Spacing, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, FontSize, Menu, Opacity, pressDim, Radius, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 const GLYPH_BOX = "0 0 24 24";
 const GLYPH_STROKE = 2;
@@ -72,10 +72,10 @@ interface LinkProps {
   onPress: () => void;
 }
 
-function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReason, strong = false, onPress, layout }: LinkProps & { layout: HomeLayout }) {
-  const { landscape, k } = layout;
+function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReason, strong = false, onPress, layout, beside }: LinkProps & { layout: HomeLayout; /** Its word beside the glyph, not under it. */ beside: boolean }) {
+  const { k } = layout;
   const off = offReason !== undefined;
-  const size = landscape ? linkTall(k) : UPRIGHT_GLYPH;
+  const size = beside ? linkTall(k) : UPRIGHT_GLYPH;
   return (
     <Pressable
       testID={testID}
@@ -86,7 +86,7 @@ function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReaso
       disabled={off}
       accessibilityLabel={off ? `${label}. ${offReason}` : label}
       {...a11yState({ role: "button", disabled: off })}
-      style={pressDim(landscape ? [styles.link, { gap: GLYPH_GAP * k }] : styles.uprightLink, off && styles.off)}
+      style={pressDim(beside ? [styles.link, { gap: GLYPH_GAP * k }] : styles.uprightLink, off && styles.off)}
     >
       <View {...a11yHidden()}>
         {face ?? (
@@ -96,7 +96,7 @@ function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReaso
         )}
         {badge > 0 ? (
           <View style={styles.badge}>
-            <Text allowFontScaling={false} style={styles.badgeText}>
+            <Text style={styles.badgeText}>
               {badge > BADGE_MAX ? `${BADGE_MAX}+` : String(badge)}
             </Text>
           </View>
@@ -105,8 +105,7 @@ function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReaso
       <Text
         {...a11yHidden()}
         numberOfLines={1}
-        maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX}
-        style={[styles.text, strong && styles.strong, { fontSize: landscape ? Math.max(TEXT_MIN, TEXT * k) : UPRIGHT_TEXT }, strong && landscape && { maxWidth: NAME_MAX * k }]}
+        style={[styles.text, strong && styles.strong, { fontSize: beside ? Math.max(TEXT_MIN, TEXT * k) : UPRIGHT_TEXT }, strong && beside && { maxWidth: NAME_MAX * k }]}
       >
         {text}
       </Text>
@@ -127,6 +126,8 @@ export function HomeLinks({
   onRanking,
   onRules,
   onSettings,
+  tall,
+  onTall,
 }: {
   layout: HomeLayout;
   /** Absent with nobody signed in. */
@@ -141,12 +142,15 @@ export function HomeLinks({
   onRanking: () => void;
   onRules: () => void;
   onSettings: () => void;
+  /** Text is too large for one row: the links go over as many as they need, and say how tall that is. */
+  tall: boolean;
+  onTall: (height: number) => void;
 }) {
   const { t, tn } = useTranslation();
   const { landscape, k, links } = layout;
   const offReason = offline ? t("offlineBanner.text") : undefined;
   const signedIn = username !== undefined;
-  const link = (props: LinkProps) => <HomeLink {...props} layout={layout} />;
+  const link = (props: LinkProps) => <HomeLink {...props} beside={landscape || tall} layout={layout} />;
 
   const profile = signedIn
     ? link({
@@ -174,6 +178,17 @@ export function HomeLinks({
   const rules = link({ text: t("home.rulesLabel"), label: t("home.howToPlay"), testID: "home-rules", glyph: "rules", onPress: onRules });
   const settings = link({ text: t("home.settingsA11yLabel"), testID: "home-account-settings", glyph: "settings", onPress: onSettings });
 
+  if (tall)
+    return (
+      <View testID="home-links-tall" onLayout={(e) => onTall(e.nativeEvent.layout.height)} style={[styles.wrapped, { left: links.x, top: links.y, width: links.w, columnGap: GAP * k }]}>
+        {profile}
+        {signIn}
+        {friends}
+        {ranking}
+        {rules}
+        {settings}
+      </View>
+    );
   const place = { left: links.x, top: links.y, width: links.w, height: links.h };
   if (landscape) {
     const gap = { gap: GAP * k };
@@ -211,6 +226,7 @@ export function HomeLinks({
 
 const styles = StyleSheet.create({
   row: { position: "absolute", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  wrapped: { position: "absolute", flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
   group: { flexDirection: "row", alignItems: "center" },
   link: { flexDirection: "row", alignItems: "center", minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN },
   column: { flex: 1 },
@@ -225,7 +241,7 @@ const styles = StyleSheet.create({
     top: -BADGE / 2,
     right: -BADGE / 2,
     minWidth: BADGE,
-    height: BADGE,
+    minHeight: BADGE,
     borderRadius: Radius.full,
     backgroundColor: Menu.mark,
     alignItems: "center",

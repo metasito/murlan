@@ -23,7 +23,7 @@ import { BOT_PERSONALITIES, difficultyLabelKey, getBotPersonality, type BotPerso
 import { teamForSeat, type BotDifficulty, type GameMode } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, IconSize, Motion, pressDim, TABLE_FONT_SCALE_MAX, TeamColor, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, IconSize, Motion, pressDim, TeamColor, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 const LEADING = 1.1;
 const PERSPECTIVE = 7;
@@ -229,7 +229,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
   const under = (
     <Animated.View style={[StyleSheet.absoluteFill, words]} {...a11yHidden(!!bot)}>
       <View style={{ position: "absolute", top: box.nameY, left: (w - nameRoom(box)) / 2, width: nameRoom(box) }}>
-        <Text numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.name, { fontSize: nameFit(player.name, box), lineHeight: box.nameSize * LEADING }]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: nameFit(player.name, box), lineHeight: box.nameSize * LEADING }]}>
           {player.name}
         </Text>
       </View>
@@ -237,7 +237,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
         <Animated.View style={[{ position: "absolute", left: 0, right: 0, top: box.keyY, height: box.keyH }, sunk]}>
           <Slab k={k} corner={10} style={[styles.key, { gap: 5 * k }]}>
             {set.pips && <Pips difficulty={bot.difficulty} k={Math.max(1, k)} />}
-            <Text numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.level, { fontSize: set.level }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.level, { fontSize: set.level }]}>
               {level}
             </Text>
           </Slab>

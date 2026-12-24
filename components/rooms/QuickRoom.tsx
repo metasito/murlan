@@ -6,6 +6,8 @@ import { homeLayout } from "@/components/homeCardField";
 import { HOME_MODES } from "@/components/homeModes";
 import type { Flight } from "@/components/parts/camera";
 import { figureOf, TEAM_SLOTS } from "@/components/parts/figureModel";
+import { useTextRoom } from "@/components/textRoom";
+import { tallRoom } from "@/components/textRoomModel";
 import { Track } from "@/components/parts/Track";
 import { Arriving } from "@/components/rooms/Arriving";
 import { FlyingObject } from "@/components/rooms/FlyingObject";
@@ -50,7 +52,7 @@ export function QuickRoom({
   const { t } = useTranslation();
   const window = useOrientedWindow();
   const insets = useSafeAreaInsets();
-  const layout = placesLayout(window, insets);
+  const layout = tallRoom(placesLayout(window, insets), useTextRoom());
   const home = flight && homeLayout(window, insets);
   const me = useAuth().user?.username ?? "";
   const reduceMotion = usePrefersReducedMotion();

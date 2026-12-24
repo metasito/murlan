@@ -203,7 +203,7 @@ describe('a menu screen and a banner over it', () => {
 
 // Their things have places of their own, so no padding moves them: all of them step back together.
 describe.each([
-  ['home', () => <HomeScreen />, 'home-brand', homeLayout(METRICS.frame, METRICS.insets).logo.y],
+  ['home', () => <HomeScreen />, 'home-things', homeLayout(METRICS.frame, METRICS.insets).logo.y],
   ['a room', () => <OnlineLobbyScreen />, 'room-things', hubLayout(METRICS.frame, METRICS.insets).back.y],
 ] as const)('%s and a banner over it', (_, Screen, things, top) => {
   /** Where `y` of its layout is drawn. */

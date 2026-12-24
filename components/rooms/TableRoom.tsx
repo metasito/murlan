@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { homeLayout } from "@/components/homeCardField";
 import { HOME_MODES } from "@/components/homeModes";
 import type { Flight } from "@/components/parts/camera";
+import { useTextRoom } from "@/components/textRoom";
+import { tallRoom } from "@/components/textRoomModel";
 import { Track, TrackLabel } from "@/components/parts/Track";
 import { Arriving } from "@/components/rooms/Arriving";
 import { roomLayout } from "@/components/rooms/roomLayout";
@@ -47,7 +49,7 @@ export function TableRoom({
   const { t } = useTranslation();
   const window = useOrientedWindow();
   const insets = useSafeAreaInsets();
-  const room = roomLayout(window, insets);
+  const room = tallRoom(roomLayout(window, insets), useTextRoom());
   const { k, rows } = room;
   const { user } = useAuth();
   const count = setup.players.length;

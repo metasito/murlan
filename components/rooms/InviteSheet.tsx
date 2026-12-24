@@ -91,7 +91,7 @@ function OnlineFriends({
                   disabled={sent || sendingIds.has(friend.id)}
                   style={({ pressed }) => [
                     inviteStyles.row,
-                    { height: ROW_H },
+                    { minHeight: ROW_H },
                     pressed && { opacity: 0.8 },
                   ]}
                   accessibilityLabel={sent ? t("room.inviteSentA11yLabel", { username: friend.username }) : t("room.inviteA11yLabel", { username: friend.username })}
