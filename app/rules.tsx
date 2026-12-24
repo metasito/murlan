@@ -47,8 +47,8 @@ const LADDERS = Object.fromEntries(
   )
 );
 
-const WORDMARK_W = 220;
-const WORDMARK_W_LANDSCAPE = 170;
+const WORDMARK_W = 190;
+const WORDMARK_W_LANDSCAPE = 147;
 const CTA_MAX_W = 360;
 const STRENGTH_SCALE = 0.62;
 const STRENGTH_ITEM_W = 56;

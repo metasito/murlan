@@ -977,9 +977,9 @@ const STEP_HERO = 2;
 const STEP_TILES = 3;
 
 // The logo's width: the one thing on the screen that is not text to read.
-const WORDMARK_W = 330;
-const WORDMARK_W_LANDSCAPE = 200;
-const WORDMARK_W_MIN = 140;
+const WORDMARK_W = 285;
+const WORDMARK_W_LANDSCAPE = 173;
+const WORDMARK_W_MIN = 121;
 const HAIRLINE = 1;
 const BADGE_SIZE = 18;
 const CARD_EDGE = 1.5;
