@@ -75,8 +75,8 @@ const tap = async (c: Card) => {
 };
 
 const passaBorder = () => {
-  expect(StyleSheet.flatten(screen.getByTestId('btn-passa').props.style).borderWidth).toBeUndefined();
-  return StyleSheet.flatten(screen.getByTestId('btn-passa-surface').props.style).borderWidth;
+  expect(StyleSheet.flatten(screen.getByTestId('btn-passa', { includeHiddenElements: true }).props.style).borderWidth).toBeUndefined();
+  return StyleSheet.flatten(screen.getByTestId('btn-passa-surface', { includeHiddenElements: true }).props.style).borderWidth;
 };
 
 describe('the legal plays of a hand', () => {
@@ -101,7 +101,7 @@ describe('the legal plays of a hand', () => {
   it('are not counted at all for a lead, where PASSA is not offered', async () => {
     const r = await render(table(state()));
 
-    expect(screen.getByTestId('btn-passa')).toBeTruthy();
+    expect(screen.getByTestId('btn-passa', { includeHiddenElements: true })).toBeTruthy();
     expect(legalPlays).not.toHaveBeenCalled();
     await r.unmount();
   });

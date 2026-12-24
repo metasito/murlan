@@ -66,7 +66,7 @@ describe('a phrase on the felt', () => {
 describe('the tray', () => {
   const tray = async () => {
     const calls = { select: jest.fn(), say: jest.fn(), close: jest.fn() };
-    await render(<ReactionPanel left={0} bottom={0} onSelect={calls.select} onSay={calls.say} onClose={calls.close} />);
+    await render(<ReactionPanel right={0} top={0} onSelect={calls.select} onSay={calls.say} onClose={calls.close} />);
     return calls;
   };
 

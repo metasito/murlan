@@ -1,36 +1,17 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { render } from '@testing-library/react-native';
 
-jest.mock('@/components/table/lampRig', () => {
-  const actual = jest.requireActual<typeof import('@/components/table/lampRig')>('@/components/table/lampRig');
-  return {
-    ...actual,
-    __esModule: true,
-    restingLamp: jest.fn(actual.restingLamp),
-    lampControls: { ...actual.lampControls, hold: jest.fn(actual.lampControls.hold) },
-  };
-});
-
-jest.mock('@/components/table/particles', () => {
-  const actual = jest.requireActual<typeof import('@/components/table/particles')>('@/components/table/particles');
-  return { ...actual, __esModule: true, dealSpecks: jest.fn(actual.dealSpecks) };
-});
-
 jest.mock('@/components/table/dealPose', () => {
   const actual = jest.requireActual<typeof import('@/components/table/dealPose')>('@/components/table/dealPose');
   return { ...actual, __esModule: true, handDealArc: jest.fn(actual.handDealArc) };
 });
 
 import { handDealArc } from '@/components/table/dealPose';
-import { lampControls, restingLamp } from '@/components/table/lampRig';
-import { dealSpecks } from '@/components/table/particles';
-import { along, breath, frame, handPoses, table } from './helpers/dealTable';
+import { along, frame, handPoses, table } from './helpers/dealTable';
 import { bootFeedback } from './helpers/feedback';
 import { setMotion } from './harness/env';
 
-const breathHolds = () => jest.mocked(lampControls.hold).mock.calls.filter((c) => c[1] === 'breath');
-
-describe("the viewer's hand is dealt with the felt's breath, the lamp's rise and specks", () => {
+describe("how the viewer's hand is dealt", () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     jest.useFakeTimers();
@@ -38,28 +19,6 @@ describe("the viewer's hand is dealt with the felt's breath, the lamp's rise and
   });
   afterEach(() => {
     jest.useRealTimers();
-  });
-
-  it("breathes the felt at the deal's onset, raises the lamp a lead after it, and throws specks as each of the viewer's cards lands", async () => {
-    const r = await render(table());
-    expect(jest.mocked(restingLamp).mock.calls[0][1]).toBe(0.75);
-    const rises: number[] = [];
-    const breaths: number[] = [];
-    const scales = new Set<number>();
-    for (let t = 16; t <= 1700; t += 16) {
-      await frame();
-      if (breathHolds().some((c) => c[2] === null)) rises.push(t);
-      breaths.push(breath());
-      for (const p of handPoses()) if (p.opacity === 1) scales.add(along(p, 'scale'));
-    }
-    expect(rises[0]).toBeGreaterThanOrEqual(600 + 40);
-    expect(rises[0]).toBeLessThan(600 + 40 + 3 * 16);
-    expect(Math.max(...breaths)).toBeGreaterThan(1.004);
-    expect(Math.max(...breaths)).toBeLessThanOrEqual(1.006);
-    expect(breaths.at(-1)).toBe(1);
-    expect(Math.min(...scales)).toBeLessThan(0.9);
-    expect(jest.mocked(dealSpecks).mock.calls).toHaveLength(13);
-    await r.unmount();
   });
 
   it("lifts and turns each of the viewer's dealt cards by its arc", async () => {
@@ -88,32 +47,24 @@ describe("the viewer's hand is dealt with the felt's breath, the lamp's rise and
     }
   });
 
-  it('lays the hand in place and lights the lamp when reduced motion comes on mid-deal', async () => {
+  it('lays the hand in place when reduced motion comes on mid-deal', async () => {
     const r = await render(table());
     for (let t = 0; t < 400; t += 16) await frame();
     expect(handPoses().some((p) => p.opacity !== 1)).toBe(true);
-    const levels = () => breathHolds().map((c) => c[2]);
-    expect(levels()).toEqual([0.75]);
     await setMotion('on');
     await r.rerender(table());
     for (let t = 0; t < 400; t += 16) await frame();
     expect(handPoses().map((p) => [p.opacity, along(p, 'scale')])).toEqual(Array(13).fill([1, 1]));
-    const [lamp, , to] = breathHolds().at(-1)!;
-    expect([to, lamp.lvl]).toEqual([null, 1]);
     await r.unmount();
   });
 
-  it('lays the hand in place under reduced motion, with no breath, lamp rise or specks', async () => {
+  it('lays the hand in place under reduced motion, from the first frame', async () => {
     await setMotion('on');
     const r = await render(table());
-    expect(jest.mocked(restingLamp).mock.calls[0][1]).toBe(1);
     for (let t = 0; t < 1200; t += 16) {
       await frame();
       expect(handPoses().map((p) => [p.opacity, along(p, 'scale')])).toEqual(Array(13).fill([1, 1]));
-      expect(breath()).toBe(1);
     }
-    expect(breathHolds()).toEqual([]);
-    expect(dealSpecks).not.toHaveBeenCalled();
     await r.unmount();
   });
 });

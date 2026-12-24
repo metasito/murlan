@@ -14,7 +14,7 @@ const litSeats = (view: RenderResult) =>
   ).map((seat) => String(within(view.getByTestId(seat)).getByTestId("seat-name").props.children));
 
 const pill = (view: RenderResult) =>
-  within(view.getByTestId("game-hud-stack")).getByText(/'s turn$/, { includeHiddenElements: true }).props.children;
+  within(view.getByTestId("game-hud-stack")).getByText(/^P\d$/, { includeHiddenElements: true }).props.children;
 
 describe("the turn pill", () => {
   beforeEach(async () => {
@@ -39,14 +39,14 @@ describe("the turn pill", () => {
     for (let f = 0; f < 120 && (handOff < 0 || performance.now() < handOff + 250); f++) {
       const [lit] = litSeats(view);
       seen.push(lit);
-      expect([litSeats(view), pill(view)]).toEqual([[lit], `${lit}'s turn`]);
+      expect([litSeats(view), pill(view)]).toEqual([[lit], lit]);
       if (handOff < 0 && lit === "P2") handOff = performance.now();
       await act(async () => {
         jest.advanceTimersByTime(16);
       });
     }
     expect([seen[0], seen.at(-1)]).toEqual(["P1", "P2"]);
-    expect([litSeats(view), pill(view)]).toEqual([["P2"], "P2's turn"]);
+    expect([litSeats(view), pill(view)]).toEqual([["P2"], "P2"]);
     await view.unmount();
   });
 
@@ -57,15 +57,15 @@ describe("the turn pill", () => {
     });
     await act(async () => view.rerender(tableAfter({ by: 0, combo: SINGLE, turn: 1, out: 0 })));
     const chip = () =>
-      within(view.getByTestId("game-hud-stack")).getByText(/turn$/i, { includeHiddenElements: true }).props.children;
+      within(view.getByTestId("game-hud-stack")).getByText(/^(Your turn|P\d)$/, { includeHiddenElements: true }).props.children;
     const said: string[] = [];
-    for (let f = 0; f < 120 && said.at(-1) !== "P1's turn"; f++) {
+    for (let f = 0; f < 120 && said.at(-1) !== "P1"; f++) {
       if (said.at(-1) !== chip()) said.push(chip());
       await act(async () => {
         jest.advanceTimersByTime(16);
       });
     }
-    expect(said).toEqual(["Your turn", "P1's turn"]);
+    expect(said).toEqual(["Your turn", "P1"]);
     await view.unmount();
   });
 
@@ -79,7 +79,7 @@ describe("the turn pill", () => {
     const count = () => view.queryByTestId("turn-chip-count", { includeHiddenElements: true })?.props.children;
     let held = 0;
     for (; held < 120 && litSeats(view).length > 0; held++) {
-      expect([pill(view), count()]).toEqual(["P3's turn", undefined]);
+      expect([pill(view), count()]).toEqual(["P3", undefined]);
       await act(async () => {
         jest.advanceTimersByTime(16);
       });

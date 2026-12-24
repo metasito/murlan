@@ -794,8 +794,8 @@ export const Motion = {
   nativeThrow: { card: 480, stagger: 60 },
   /** The exchange's legs, giver → pile → receiver, and the holds between them: the owner's "Through the pile" (tests/e2e/fixtures/exchange-legs, PLAN). */
   exchange: { beat: 344, lift: 500, fly: 1000, tuck: 1000, highlight: 1500, giveWait: 420, read: 900, descend: 500 },
-  /** A notice's mark or float fading in and out, and the connection dot's blink: the lantern mockup's `passSeat`, `passYou` and `blink` (#1259 Q1). */
-  mark: { enter: 100, exit: 100, blink: 900 },
+  /** A notice's mark or float fading in and out. */
+  mark: { enter: 100, exit: 100 },
   /** The beaten play going out from under the one that beats it, a tap's length; at once under reduced motion. */
   beaten: 120,
   /** What a landing sets off (components/impact.ts): the table's dip, the carved suit's light, and a bomb's word, from its lead to its end. */

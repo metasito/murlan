@@ -35,8 +35,6 @@ export interface DiagRows {
   throw: Record<never, never>;
   half: { name: "frozen" | "swaying" | "on" | "off"; pair: number };
   notice: { kind: string; shape: string; phase: "enter" | "exit" | "still" | "unmounted"; ms: number; dt: number; src?: "gallery" };
-  blink: { kind: string; period: number };
-  dot: { kind: string; opacity: number };
   gallery: { kinds: number; fixtures: number };
   shown: { kind: string; fixture: number; reduced: boolean };
   orientation: { rn: { w: number; h: number }; native: Record<string, unknown> | null; error?: string };

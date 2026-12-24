@@ -9,7 +9,7 @@ import { useGiocaCues } from '@/components/useTableFeedback';
 import { Motion } from '@/lib/theme';
 
 function Probe({ count }: { count: number }) {
-  const { flashStyle } = useGiocaCues(false, count, true);
+  const { flashStyle } = useGiocaCues(count, true);
   return <Animated.View testID="flash" style={flashStyle} />;
 }
 

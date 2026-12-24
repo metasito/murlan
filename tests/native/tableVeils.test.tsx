@@ -130,8 +130,7 @@ const VEILED_UNDER: Record<string, Record<Reason, boolean>> = {
 
 /** Every child the game layer can hold, and the role that veils it; `silent` holds nothing to stop on. */
 const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
-  sweep: 'silent',
-  'table-particles': 'silent',
+  'bomb-word': 'silent',
   'grey-scrim': 'silent',
   'notice-whoStarts': 'silent',
   'start-reason-gate': 'silent',
@@ -202,18 +201,13 @@ describe('every child of the game layer answers to the veil its role names', () 
     }
   }
 
-  it('the root holds exactly the felt and the layer the kick moves, beside the bomb flash', async () => {
+  it("the root holds exactly the cloth's layer and the table's", async () => {
     const view = await mount('table', 'none');
     const root = screen.getByTestId('game-root', { includeHiddenElements: true });
-    expect(hostChildren(root).map(nameOf)).toEqual(['table-felt', 'game-layer', 'bomb-flash']);
-    for (const id of ['table-felt', 'bomb-flash']) {
-      const style = StyleSheet.flatten(screen.getByTestId(id, { includeHiddenElements: true }).props.style);
-      expect(style).toMatchObject({ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 });
-      for (const step of (style.transform ?? []) as Record<string, number>[]) {
-        expect(Object.keys(step)).toEqual(['scale']);
-        expect(step.scale).toBeGreaterThanOrEqual(1);
-      }
-    }
+    expect(hostChildren(root).map(nameOf)).toEqual(['table-felt', 'game-layer']);
+    const style = StyleSheet.flatten(screen.getByTestId('table-felt', { includeHiddenElements: true }).props.style);
+    expect(style).toMatchObject({ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 });
+    expect(style.transform).toBeUndefined();
     await view.unmount();
   });
 });

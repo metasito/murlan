@@ -1,21 +1,16 @@
 // tests/native/tableKeys.test.tsx — PASSA and GIOCA say what a tap will do before it is made: GIOCA's
 // face and the combination it names, the exchange's give naming its card, keys that can do nothing
-// fading out, and the viewer's own deadline running round both keys in its urgent window.
+// fading out.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
 import { act, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { bootFeedback, haptics, settle, sounds } from './helpers/feedback';
+import { bootFeedback } from './helpers/feedback';
 import { activate } from './tapHelpers';
 import { getAnimatedStyle } from './harness/animatedStyle';
-import { PAIR, tableAfter } from './helpers/landing';
 import { GameTable } from '@/components/GameTable';
-import { CLOCK_RUNNING_OUT_SECONDS, urgentThresholdSeconds } from '@/components/turnTimerUi';
 import { setMotionPreference } from '@/lib/accessibility';
-import { Colors } from '@/lib/theme';
-import { offlineTurnSeconds } from '@/lib/game/turnSchedule';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t } from '@/lib/i18n';
 import { comboName } from '@/lib/comboName';
@@ -25,7 +20,6 @@ import type { Card, Combination, GameState, Player, Rank, Suit } from '@/lib/gam
 import { aThreePlayed } from '../support/game';
 import { emptyRankTally, getRankStrength } from '@/lib/game/gameEngine';
 
-const HUMAN_TURN_SECONDS = offlineTurnSeconds('standard')!;
 const METRICS = {
   frame: { x: 0, y: 0, width: 844, height: 390 },
   insets: { top: 0, left: 47, right: 34, bottom: 0 },
@@ -116,10 +110,11 @@ describe('GIOCA before the tap', () => {
     await r.unmount();
   });
 
-  it('is dim off the viewer’s turn, whatever is staged', async () => {
+  it('leaves the table off the viewer’s turn, whatever is staged', async () => {
     const r = await render(table(state({ currentTurnIndex: 1 })));
     await press(SEVEN_H);
-    expect(face()).toEqual(['dim']);
+    await step(400);
+    expect([opacity('gioca-slot'), blocked('gioca-slot')]).toEqual([0, true]);
     await r.unmount();
   });
 });
@@ -234,75 +229,6 @@ describe('keys under a result', () => {
     await act(async () => setMotionPreference('off'));
     expect([blocked('passa-slot'), blocked('gioca-slot')]).toEqual([false, false]);
     setMotionPreference('system');
-    await r.unmount();
-  });
-});
-
-describe('the keys’ countdown', () => {
-  const urgentAt = (HUMAN_TURN_SECONDS - urgentThresholdSeconds(HUMAN_TURN_SECONDS)) * 1000;
-  const emberAt = (HUMAN_TURN_SECONDS - CLOCK_RUNNING_OUT_SECONDS) * 1000;
-  const shown = () => screen.queryAllByTestId('key-clock', all).map((el) => (getAnimatedStyle(el) as { opacity?: number }).opacity ?? 1);
-  const bars = () => screen.getAllByTestId('key-clock-bar', all);
-  const inks = () => [...new Set(bars().map((n) => StyleSheet.flatten(n.props.style).backgroundColor))];
-  const drawn = () => JSON.stringify(bars().map((n) => getAnimatedStyle(n)));
-  const at = async (ms: number, from: number) => act(async () => jest.advanceTimersByTime(ms - from));
-
-  beforeEach(async () => {
-    jest.clearAllMocks();
-    jest.useFakeTimers();
-    await bootFeedback();
-  });
-  afterEach(() => {
-    setMotionPreference('system');
-    jest.useRealTimers();
-  });
-
-  it('runs round both keys in gold from the urgent threshold, and turns ember with the chip', async () => {
-    expect(urgentThresholdSeconds(HUMAN_TURN_SECONDS)).toBe(12);
-    const r = await render(tableAfter({ by: 1, combo: PAIR, turn: 0, turnSeconds: HUMAN_TURN_SECONDS }));
-    await at(urgentAt - 200, 0);
-    expect(shown()).toEqual([0, 0]);
-    await at(urgentAt + 200, urgentAt - 200);
-    expect(shown()).toEqual([1, 1]);
-    expect(inks()).toEqual([Colors.goldLit]);
-    await at(emberAt - 200, urgentAt + 200);
-    expect(inks()).toEqual([Colors.goldLit]);
-    await at(emberAt + 200, emberAt - 200);
-    expect(inks()).toEqual([Colors.ember]);
-    await r.unmount();
-  });
-
-  it('adds no cue of its own: the last seconds are the one moment, its sound and its tap', async () => {
-    const r = await render(tableAfter({ by: 1, combo: PAIR, turn: 0, turnSeconds: HUMAN_TURN_SECONDS }));
-    await at(urgentAt, 0);
-    const before = haptics().length;
-    for (let ms = urgentAt; ms < HUMAN_TURN_SECONDS * 1000 - 100; ms += 1000) await settle(1000);
-    const cues = haptics().slice(before);
-    expect(cues).toEqual(['impactMedium']);
-    expect(sounds().filter((s) => s === 'clockRunningOut')).toHaveLength(1);
-    await r.unmount();
-  });
-
-  it('steps once a second under reduced motion instead of sweeping', async () => {
-    setMotionPreference('on');
-    const r = await render(tableAfter({ by: 1, combo: PAIR, turn: 0, turnSeconds: HUMAN_TURN_SECONDS }));
-    await at(urgentAt + 100, 0);
-    expect(shown()).toEqual([1, 1]);
-    const first = drawn();
-    await at(urgentAt + 600, urgentAt + 100);
-    expect(drawn()).toBe(first);
-    await at(urgentAt + 1100, urgentAt + 600);
-    const second = drawn();
-    expect(second).not.toBe(first);
-    await at(urgentAt + 1600, urgentAt + 1100);
-    expect(drawn()).toBe(second);
-    await r.unmount();
-  });
-
-  it('is not mounted on a seat’s turn', async () => {
-    const r = await render(tableAfter({ by: 0, combo: PAIR, turn: 1, turnSeconds: HUMAN_TURN_SECONDS }));
-    await act(async () => jest.advanceTimersByTime(emberAt + 1000));
-    expect(screen.queryAllByTestId('key-clock', all)).toEqual([]);
     await r.unmount();
   });
 });

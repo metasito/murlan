@@ -96,6 +96,7 @@ describe('pass and play', () => {
   it('hides both hands between two turns, and starts the clock only once the next player looks', async () => {
     const view = await mount(LEADING);
     await reveal();
+    await wait(400);
     await act(async () => {
       await activate(screen.getByLabelText(cardSpokenName(SEAT0_LEAD, t)));
     });
@@ -114,7 +115,7 @@ describe('pass and play', () => {
     await reveal();
     expect(cardShown(SEAT1_CARD)).toBe(true);
     expect(inHand(SEAT0_REST)).toBe(false);
-    expect(screen.getByTestId('btn-passa').props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
+    expect(screen.getByTestId('btn-passa', { includeHiddenElements: true }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
     await wait(100);
     expect(clockAt(HUMAN_TURN_SECONDS)).toBe(true);
     await wait(2000);

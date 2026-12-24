@@ -4,7 +4,6 @@
 import { readFileSync } from "node:fs";
 import { isInvokedDirectly } from "./lib/entry.mjs";
 import { LAMP_FLOOR, LAMP_SIDES, LAMP_SWAY, LAMP_SYMMETRY, evenness } from "../lib/diagnostics/lampLegibility.ts";
-import { noticeBlink } from "../components/table/noticeModel.ts";
 
 function slopePerMinute(points) {
   const n = points.length;
@@ -403,21 +402,15 @@ function feltOpaque(rows) {
   return { pass: outcome !== null, metrics: { outcome, wins, recorded, medianHz: medianHz(rows), on: brief(0), off: brief(1) } };
 }
 
-// D2: a pill or panel enters in 160 ms. Q1: a mark (chip) or float in 100, the net dot blinks every 900.
-const NOTICE_ENTER_MS = { pill: 160, panel: 160, chip: 100, float: 100 };
-const NET_BLINK_MS = 900;
-// A blink period is several legs, and each leg ends on its own first frame past its length.
-const BLINK_LEGS = NET_BLINK_MS / noticeBlink(false).half;
+// D2: a pill or panel enters in 160 ms. Q1: a mark (chip), the bar or a float in 100.
+const NOTICE_ENTER_MS = { pill: 160, panel: 160, chip: 100, bar: 100, float: 100 };
 const GALLERY_ROUNDS = 5;
 // An entrance ends on the first frame at or past its length, so it may overrun by that frame's own interval.
 const ENTER_SLACK_MS = 1;
-// The calm dot is sampled every 100 ms of its 2 s showing (TableNotice's DOT_SAMPLE_MS): half of those is a floor.
-const DOT_SAMPLES_MIN = 10;
 
 function noticeGallery(rows) {
   const plan = rows.find((r) => r.k === "gallery");
   const shows = rows.filter((r) => r.k === "shown").sort((a, b) => a.t - b.t);
-  const calmFrom = shows.find((s) => s.reduced)?.t ?? Infinity;
   const notices = rows.filter((r) => r.k === "notice");
   const unseen = shows.filter((s, i) =>
     !notices.some((n) => n.src === "gallery" && n.kind === s.kind && (n.phase === "enter" || n.phase === "still") && n.t >= s.t && n.t < (shows[i + 1]?.t ?? Infinity))
@@ -430,13 +423,6 @@ function noticeGallery(rows) {
       return [shape, { p90: p90(entrances.map((n) => n.ms)), off: p90(off) }];
     })
   );
-  const periods = rows.filter((r) => r.k === "blink" && r.t < calmFrom).map((r) => r.period);
-  const calmBlinks = rows.filter((r) => r.k === "blink" && r.t >= calmFrom).length;
-  const calmDots = rows.filter((r) => r.k === "dot" && r.t >= calmFrom).map((r) => r.opacity);
-  const dotRuns = shows
-    .map((s, i) => rows.filter((r) => r.k === "dot" && r.t >= s.t && r.t < (shows[i + 1]?.t ?? Infinity)).length)
-    .filter((n, i) => shows[i].reduced && n > 0);
-  const periodOff = Math.abs(median(periods) - NET_BLINK_MS);
   const b = burstStalls(rows);
   const moving = shows.filter((s) => !s.reduced).length;
   const calm = shows.length - moving;
@@ -444,11 +430,10 @@ function noticeGallery(rows) {
     plan !== undefined && plan.fixtures > 0 && moving === GALLERY_ROUNDS * plan.fixtures && calm === plan.fixtures &&
     new Set(shows.map((s) => s.kind)).size === plan.kinds && unseen === 0 &&
     Object.values(enter).every((e) => e.off <= ENTER_SLACK_MS) &&
-    periods.length >= GALLERY_ROUNDS && periodOff <= BLINK_LEGS * frameMs && calmBlinks === 0 && calmDots.length > 0 && calmDots.every((o) => o === 1) && dotRuns.every((n) => n >= DOT_SAMPLES_MIN) &&
     b.frames > 0 && b.jsTicks > 0 && b.stalls === 0;
   return {
     pass,
-    metrics: { shows: shows.length, moving, calm, unseen, frameMs, enter, periods: periods.length, periodMs: median(periods), calmBlinks, calmDots: calmDots.length, stalls: b.stalls, frames: b.frames, jsTicks: b.jsTicks },
+    metrics: { shows: shows.length, moving, calm, unseen, frameMs, enter, stalls: b.stalls, frames: b.frames, jsTicks: b.jsTicks },
   };
 }
 

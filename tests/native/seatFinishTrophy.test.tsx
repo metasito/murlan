@@ -10,7 +10,7 @@ import { PodiumMetal, TeamColor } from '@/lib/theme';
 
 import { t } from '@/lib/i18n';
 import { positionLabel } from '@/lib/placement';
-import { OpponentSeat } from '@/components/table/seats';
+import { OpponentSeat } from './helpers/tableSeat';
 import type { Player } from '@/lib/game/gameEngine';
 import { setMotion } from './harness/env';
 

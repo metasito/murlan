@@ -20,7 +20,7 @@ import { BoardButton } from '@/components/table/matchBoard';
 import { GameTable } from '@/components/GameTable';
 import { linkNote, RECONNECT_CODES, tableConnection, type ConnectionNote } from '@/components/table/connectionNote';
 import { exchangeNotes, type ExchangeView } from '@/components/table/exchangeModel';
-import { comboLabel, playerLabel } from '@/components/table/noticeModel';
+import { comboLabel } from '@/components/table/noticeModel';
 import { floatLabels, nextFloat } from '@/components/table/floatModel';
 import { turnPresentation } from '@/components/turnTimerUi';
 import { LINK_PILLS } from '@/lib/ownLink';
@@ -78,6 +78,8 @@ jest.mock('@/components/table/TableNotice', () => {
     TableNotice: mark('TableNotice', (p) => ({ notice: p.kind })),
     NoticeGlyph: mark('NoticeGlyph', () => ({ icon: true })),
     NoticeMedal: mark('NoticeMedal', () => ({ icon: true })),
+    NoticeCards: mark('NoticeCards', () => ({ icon: true })),
+    NoticePlayName: mark('NoticePlayName', () => ({ noticeRole: 'strong' })),
     NoticeText: mark('NoticeText', (p) => ({ noticeRole: p.strong ? 'strong' : 'text' })),
     NoticeKey: mark('NoticeKey', () => ({ noticeRole: 'key' })),
     NoticeDisc: mark('NoticeDisc', (p) => ({ noticeRole: p.initial === undefined ? 'disc' : 'initial' })),
@@ -282,11 +284,10 @@ async function renderEverything() {
   for (const [kind, fixtures] of Object.entries(NOTICE_GALLERY) as [NoticeKind, NoticeFixture[]][])
     for (const fixture of fixtures) await collect(`gallery ${kind}: ${fixture.name}`, fixture.render(1), !PLACEHOLDER_WORDS.has(kind));
 
-  await collect('an empty table', <HudComboPill scale={1} play={null} />);
   for (const type of Object.keys(COMBO_NAME_KEYS) as CombinationType[])
-    for (const [viewers, cards] of [[true, 1], [false, 3]] as const) {
+    for (const cards of [1, 5]) {
       const combo = comboLabel({ type, cards: Array.from({ length: cards }, () => START_CARD) } as never, t)!;
-      await collect(`a ${type} on the pile`, <HudComboPill scale={1} play={{ name: playerLabel(viewers, 'Besnik', t), combo }} />);
+      await collect(`a ${type} on the pile`, <HudComboPill scale={1} room={161} play={{ cards: [START_CARD], fit: { cards: 'all', lines: [combo], size: 15, w: 0 } }} />);
     }
   for (const [i, notes] of exchanges().entries()) {
     if (notes.pillNote) await collect(`exchange ${i}'s pill note`, <PileNote scale={1} note={notes.pillNote} />);

@@ -34,7 +34,7 @@ describe('a control answers its own press', () => {
     ['a MenuButton whose outcome answers', <MenuButton key="k" label="x" onPress={noop} haptic={null} />, []],
     ['a disabled MenuButton', <MenuButton key="k" label="x" onPress={noop} disabled />, []],
     ['IconButton', <IconButton key="k" name="close-outline" label="x" onPress={noop} />, ['impactLight']],
-    ['RailKnob', <RailKnob key="k" a11yLabel="x" size={44} onPress={noop}><Text>k</Text></RailKnob>, ['impactLight']],
+    ['RailKnob', <RailKnob key="k" a11yLabel="x" size={44} scale={1} onPress={noop}><Text>k</Text></RailKnob>, ['impactLight']],
     ['Toggle', <Toggle key="k" value={false} onValueChange={noop} a11yLabel="x" />, ['selection']],
     ['SettingsRow', <SettingsRow key="k" icon="eye-outline" label="x" onPress={noop} checked />, ['selection']],
     ['SegmentedControl', <SegmentedControl key="k" segments={[{ key: 'a', label: 'x' }]} selected="a" onSelect={noop} />, ['selection']],

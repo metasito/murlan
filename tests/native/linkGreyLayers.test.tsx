@@ -2,35 +2,13 @@
 // its HUD go grey, layer by layer, and come back in colour once it is up (#1268).
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React from 'react';
-import { act, render, screen, within } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { type SharedValue } from 'react-native-reanimated';
 import { getAnimatedStyle } from './harness/animatedStyle';
-import type { TestInstance } from 'test-renderer';
-
-// tests/native/setup.ts's no-op Skia, except that a group draws its layer and a colour matrix shows its values.
-jest.mock('@shopify/react-native-skia', () => {
-  const React = require('react') as typeof import('react');
-  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  const call: object = new Proxy(function () {}, {
-    get: (_, key) => (key === 'then' ? undefined : call),
-    apply: () => call,
-  });
-  const element = ({ children }: { children?: React.ReactNode }) => React.createElement(React.Fragment, null, children);
-  const known: Record<string | symbol, unknown> = {
-    Skia: new Proxy(call, { get: (_, key) => (key === 'Surface' ? { Make: () => call, MakeOffscreen: () => null } : call) }),
-    PaintStyle: {},
-    useCanvasRef: () => React.useRef(null),
-    Canvas: ({ testID, children }: { testID?: string; children?: React.ReactNode }) => React.createElement(View, { testID }, children),
-    Group: ({ layer, children }: { layer?: React.ReactNode; children?: React.ReactNode }) => React.createElement(React.Fragment, null, layer, children),
-    ColorMatrix: ({ matrix }: { matrix: SharedValue<number[]> }) => React.createElement(View, { testID: 'grey-matrix', accessibilityHint: matrix.value.join(',') }),
-  };
-  return new Proxy(known, { get: (k, key) => (key === '__esModule' ? true : key in k ? k[key] : element) });
-});
 
 import { GameTable } from '@/components/GameTable';
-import { greyFilter, greyMatrix, iosGrey } from '@/components/table/linkGrey';
+import { greyFilter, iosGrey } from '@/components/table/linkGrey';
 import { Colors, Layer, Reconnect } from '@/lib/tokens';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import type { OwnLink } from '@/lib/ownLink';
@@ -79,9 +57,9 @@ const table = (ownLink: OwnLink) => (
   </SafeAreaProvider>
 );
 
-const LAYERS = ['table-felt', 'table-particles', 'game-top-bar', 'score-pill-layer', 'control-rail-layer', 'game-table'];
+const LAYERS = ['table-felt', 'game-top-bar', 'score-pill-layer', 'control-rail-layer', 'game-table'];
 // Unfiltered on iOS: the felt and the particles grey in Skia, and SwiftUI would inset the rail off its cutout column.
-const EDGE = ['table-felt', 'table-particles', 'control-rail-layer'];
+const EDGE = ['table-felt', 'control-rail-layer'];
 const filters = () =>
   LAYERS.map((id) => (getAnimatedStyle(screen.getByTestId(id, { includeHiddenElements: true })) as { filter?: string }).filter);
 
@@ -126,47 +104,10 @@ describe("the table while the viewer's own link is down", () => {
     await view.unmount();
   });
 
-  it.each<[OwnLink, boolean]>([
-    ['lost', true],
-    ['up', false],
-  ])('with the link %s, the felt and the particles draw their own grey on iOS alone, from the first render: %s', async (link, held) => {
-    const view = await render(table(link));
-    for (const canvas of ['felt-skia', 'particle-skia']) {
-      const matrix = within(screen.getByTestId(canvas, { includeHiddenElements: true })).queryByTestId('grey-matrix', { includeHiddenElements: true });
-      if (held && Platform.OS === 'ios') expect(matrix?.props.accessibilityHint).toBe(greyMatrix(Reconnect.grey).join(','));
-      else expect(matrix).toBeNull();
-    }
-    await view.unmount();
-  });
-
   it('keeps every greyed layer at the layer it wraps', async () => {
     const view = await render(table('up'));
     const z = (id: string) => StyleSheet.flatten(screen.getByTestId(id, { includeHiddenElements: true }).props.style).zIndex;
-    expect(LAYERS.map(z)).toEqual([Layer.felt, Layer.particles, Layer.moment, Layer.moment, Layer.rail, Layer.table]);
-    await view.unmount();
-  });
-
-  // The mockup's `#fx` canvas sits over `#lit`, which holds the pile, the seats and the hand.
-  it('draws the particles over the table that holds the cards, under its HUD', async () => {
-    const view = await render(table('up'));
-    const node = (id: string) => screen.getByTestId(id, { includeHiddenElements: true });
-    const chain = (n: TestInstance) => {
-      const up: TestInstance[] = [];
-      for (let at: TestInstance | null = n; at; at = at.parent) up.unshift(at);
-      return up;
-    };
-    // Each view's zIndex where its path parts from the other's: the one stacking context they share.
-    const peers = (a: string, b: string) => {
-      const [ca, cb] = [chain(node(a)), chain(node(b))];
-      let i = 0;
-      while (ca[i] === cb[i]) i++;
-      const z = (c: TestInstance[]) => c.slice(i).map((n) => StyleSheet.flatten(n.props.style)?.zIndex).find((v) => v !== undefined) ?? 0;
-      return [z(ca), z(cb)];
-    };
-    const [particles, cards] = peers('particle-skia', 'game-table');
-    expect(particles).toBeGreaterThan(cards);
-    const [under, hud] = peers('particle-skia', 'game-top-bar');
-    expect(under).toBeLessThan(hud);
+    expect(LAYERS.map(z)).toEqual([Layer.felt, Layer.moment, Layer.moment, Layer.rail, Layer.table]);
     await view.unmount();
   });
 });

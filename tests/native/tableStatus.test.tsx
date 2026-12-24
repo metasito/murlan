@@ -4,6 +4,7 @@
 // layout container with no `accessible` and no role is on no platform.
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -12,7 +13,7 @@ import { isLiveRegion } from '../helpers/liveRegions';
 import { GameTable } from '@/components/GameTable';
 import { buildCombination, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { en as locale } from '@/locales/en';
-import { Colors } from '@/lib/theme';
+import { TableLook } from '@/lib/theme';
 import { setMotion } from './harness/env';
 import { aThreePlayed } from '../support/game';
 
@@ -126,23 +127,18 @@ describe('the table description reaches a screen reader', () => {
 // The bottom seat belongs to someone else while spectating, so the seat the
 // table is drawn from is nobody's own — a self form there names a play the
 // watcher did not make.
-describe('the top-left chip names who played', () => {
-  // Painted text, not announced text: the chip is hidden from assistive
-  // technology because the group around it already says these words.
-  const shown = { includeHiddenElements: true };
+describe('the bar over the last play says who made it', () => {
+  const said = () => String(screen.getByTestId('game-top-bar').props.accessibilityLabel);
 
-  it('uses the self form for the viewer', async () => {
+  it('speaks the self form for the viewer', async () => {
     const r = await render(table(led(0)));
-    const chip = within(screen.getByTestId('game-top-bar'));
-    expect(chip.queryByText(locale['gameShared.you'], shown)).not.toBeNull();
+    expect(said()).toMatch(/^You played/);
     await r.unmount();
   });
 
-  it('names the seat rather than the watcher while spectating', async () => {
+  it("speaks the seat's name rather than the watcher's while spectating", async () => {
     const r = await render(table(led(0), true));
-    const chip = within(screen.getByTestId('game-top-bar'));
-    expect(chip.queryByText(locale['gameShared.you'], shown)).toBeNull();
-    expect(chip.queryByText('Ana', shown)).not.toBeNull();
+    expect(said()).toMatch(/^Ana played/);
     await r.unmount();
   });
 });
@@ -160,12 +156,8 @@ const dealt = (turn: number): GameState => ({
   openingCard: START_CARD,
 });
 
-/** `chipDotLit` is the only thing that separates a lit dot from an unlit one. */
-const turnDotIsLit = () => {
-  // The chip's face is withdrawn by design — its name is on the group around it.
-  const style = screen.getByTestId('turn-chip-dot', { includeHiddenElements: true }).props.style;
-  return JSON.stringify(style).includes(Colors.goldLit);
-};
+/** The plate turns gold on the viewer's own turn, and only then. */
+const chipIsLit = () => StyleSheet.flatten(screen.getAllByTestId('notice-turn', HIDDEN_TOO)[0].props.style).backgroundColor === TableLook.gold;
 
 describe('a watcher is never the player on move', () => {
   // Every seat, because `viewerSeat` is the watcher's drawing seat rather than
@@ -175,7 +167,7 @@ describe('a watcher is never the player on move', () => {
     const hud = within(screen.getByTestId('game-hud-stack'));
     expect(hud.queryByText(locale['gameShared.yourTurn'], HIDDEN_TOO)).toBeNull();
     expect(chipNames(new RegExp(YOUR_TURN))).toHaveLength(0);
-    expect(turnDotIsLit()).toBe(false);
+    expect(chipIsLit()).toBe(false);
     await r.unmount();
   });
 
@@ -206,7 +198,7 @@ describe('a seated player is still the player on move', () => {
     const hud = within(screen.getByTestId('game-hud-stack'));
     expect(hud.queryByText(locale['gameShared.yourTurn'], HIDDEN_TOO)).not.toBeNull();
     expect(chipNames(new RegExp(YOUR_TURN))).toHaveLength(1);
-    expect(turnDotIsLit()).toBe(true);
+    expect(chipIsLit()).toBe(true);
     await r.unmount();
   });
 

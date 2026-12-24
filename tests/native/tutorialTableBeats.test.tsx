@@ -50,7 +50,7 @@ describe('tutorial beats on the table the player will meet', () => {
 
   it('runs the turn clock under the text', async () => {
     const r = await openAt('clock', t('tutorial.beat.clock.title'));
-    expect(screen.getByTestId('turn-chip-dot', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('turn-chip-clock', { includeHiddenElements: true })).toBeTruthy();
     await r.unmount();
   });
 

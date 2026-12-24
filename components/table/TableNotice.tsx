@@ -3,7 +3,6 @@ import { StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, {
   cancelAnimation,
-  Easing,
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
@@ -18,7 +17,6 @@ import { a11yHidden } from "@/lib/a11y";
 import { Colors, IconSize, type IconStep, Layer, makeShadow, NoticePalette, Scrim, TableLook, Type, withAlpha } from "@/lib/theme";
 import { nameInitial } from "@/lib/game/initials";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useLoop, useOwnedValue } from "@/lib/motion";
 import { DIAGNOSTICS, diag, type DiagRows } from "@/lib/diagnostics";
 import { getCardDisplayRank, type Card, type Suit } from "@/lib/game/gameEngine";
 import { clocked } from "./noticeClock";
@@ -28,7 +26,6 @@ import {
   barCard,
   BAR_NAME_LINE,
   NOTICES,
-  noticeBlink,
   BADGE,
   RESULT_MEDAL,
   noticeBox,
@@ -78,7 +75,6 @@ const TILE_CAST = withAlpha(Colors.shadow, 0.5);
 const SUIT_BOX = "-5.2 -5.2 10.4 10.4";
 const DIM_Z = Layer.hint;
 // A one-off: how often diagnostics read the calm dot, not a motion the player sees.
-const DOT_SAMPLE_MS = 100;
 // `noticeTiming` already answers the app's preference. Left to the root's ReduceMotion.Always, a
 // sequence skips every leg but its last, and a float never shows at all.
 const ANSWERED = ReduceMotion.Never;
@@ -253,48 +249,16 @@ export function useInk(what: string) {
   return ink;
 }
 
-export function NoticeDot({ testID, blink = false }: { testID?: string; blink?: boolean }) {
-  const { kind, paint, box, dotGlow } = useInk("NoticeDot");
-  const reduceMotion = usePrefersReducedMotion();
-  const timing = blink ? noticeBlink(reduceMotion) : null;
-  const opacity = useOwnedValue(1);
-  const blinking = timing !== null;
-  useLoop(opacity, blinking ? () => {
-    let first: number | null = null;
-    const halfEnded = (ms: number) => {
-      if (first === null) {
-        first = ms;
-        return;
-      }
-      diag({ k: "blink", t: performance.now(), kind, period: first + ms });
-      first = null;
-    };
-    const fade = withTiming(timing.dim, { duration: timing.half, easing: Easing.inOut(Easing.ease) });
-    // `noticeBlink` already answers the app's preference; Reanimated's own reads the system's once, at load.
-    return { cycle: DIAGNOSTICS ? clocked(fade, halfEnded) : fade, reverse: true, reduceMotion: ReduceMotion.Never };
-  } : null, kind);
-  useEffect(() => {
-    if (blinking) return undefined;
-    opacity.set(1);
-    if (!DIAGNOSTICS || !blink) return undefined;
-    const sample = () => diag({ k: "dot", t: performance.now(), kind, opacity: opacity.get() });
-    sample();
-    const every = setInterval(sample, DOT_SAMPLE_MS);
-    return () => {
-      clearInterval(every);
-      sample();
-    };
-  }, [blinking, opacity, blink, kind]);
-  const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
+export function NoticeDot({ testID }: { testID?: string }) {
+  const { paint, box, dotGlow } = useInk("NoticeDot");
   const dot = paint.dot;
   if (!dot) throw new Error("this notice's tone paints no dot");
   return (
-    <Animated.View
+    <View
       testID={testID}
       style={[
         { width: box.dot, height: box.dot, borderRadius: box.dot / 2, backgroundColor: dot.color },
         dot.glow !== undefined && makeShadow(dot.color, 0, 0, dot.glow, dotGlow, 0),
-        fade,
       ]}
     />
   );
@@ -406,7 +370,7 @@ export function NoticePlayName({ lines, size }: { lines: readonly string[]; size
   return (
     <TableText
       numberOfLines={lines.length}
-      style={[styles.text, NOTICE_FACES[noticeRun(box, "strong").face], { color: paint.strong, fontSize: size, lineHeight: lines.length > 1 ? size * BAR_NAME_LINE : undefined }]}
+      style={[styles.text, styles.strong, NOTICE_FACES[noticeRun(box, "strong").face], { color: paint.strong, fontSize: size, lineHeight: lines.length > 1 ? size * BAR_NAME_LINE : undefined }]}
     >
       {lines.join("\n")}
     </TableText>

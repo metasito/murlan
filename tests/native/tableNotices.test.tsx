@@ -12,16 +12,15 @@ import { cardSpokenName } from '@/lib/cardNames';
 import type { ServerError } from '@/context/OnlineGameContext';
 import { useOnlineRoom, useServerError } from '@/context/onlineGameHooks';
 import { NOTICE_GALLERY, type NoticeFixture } from '@/components/table/notices/gallery';
-import { mockupPx, NOTICES, type NoticeKind } from '@/components/table/noticeModel';
+import { NOTICES, type NoticeKind } from '@/components/table/noticeModel';
 import { GameTable } from '@/components/GameTable';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { en } from '@/locales/en';
 import { SettingsProvider } from '@/context/SettingsContext';
 import { TurnChip } from '@/components/table/notices/hud';
 import type { ConnectionNote } from '@/components/table/connectionNote';
-import { CHIP_H } from '@/components/seatLayout';
 import { CLOCK_RUNNING_OUT_SECONDS, urgentThresholdSeconds } from '@/components/turnTimerUi';
-import { Colors, makeShadow, NoticePalette, Radius, TABLE_FONT_SCALE_MAX } from '@/lib/theme';
+import { Colors, NoticePalette, TABLE_FONT_SCALE_MAX } from '@/lib/theme';
 import { RetryKey } from '@/components/table/actions';
 import { buildCombination, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { setConnectivity, setStoredMotion } from './harness/env';
@@ -111,26 +110,13 @@ describe('the HUD combination pill', () => {
     const bar = screen.getByTestId('game-top-bar', { includeHiddenElements: true });
     const plates = within(bar).getAllByTestId('notice-hudCombo', { includeHiddenElements: true });
     expect(plates).toHaveLength(1);
-    expect(StyleSheet.flatten(plates[0].props.style).borderColor).toBe(NoticePalette.pill.neutral.edge);
+    expect(StyleSheet.flatten(plates[0].props.style).borderColor).toBe(NoticePalette.bar.neutral.edge);
     await r.unmount();
   });
 });
 
 describe('the turn pill', () => {
   const S = 1.2;
-  const at = (px: number) => mockupPx(px, S);
-  const TURN = {
-    neutral: { lit: false, edge: Colors.goldBorder, label: Colors.textSecondary, dot: Colors.gold, count: Colors.gold, glow: null, dotGlow: null },
-    lit: {
-      lit: true,
-      edge: 'rgba(243,224,166,0.8)',
-      label: Colors.goldLit,
-      dot: Colors.goldLit,
-      count: Colors.goldLit,
-      glow: makeShadow(Colors.goldLit, 0, 0, 0.28, at(20.6), 0),
-      dotGlow: makeShadow(Colors.goldLit, 0, 0, 1, at(6), 0),
-    },
-  } as const;
   const tick = async (n: number) => {
     for (let i = 0; i < n; i++) {
       await act(async () => {
@@ -144,11 +130,8 @@ describe('the turn pill', () => {
     const style = (text: string) => StyleSheet.flatten(screen.getByText(text, hidden).props.style);
     return {
       plate: StyleSheet.flatten(plate.props.style),
-      dot: StyleSheet.flatten(within(plate).getByTestId('turn-chip-dot', hidden).props.style),
       label: style('Your turn').color,
-      labelSize: style('Your turn').fontSize,
       count: (n: number) => style(String(n)).color,
-      countSize: (n: number) => style(String(n)).fontSize,
     };
   };
   const pill = (lit: boolean) => (
@@ -162,69 +145,58 @@ describe('the turn pill', () => {
     jest.useRealTimers();
   });
 
-  for (const [tone, want] of Object.entries(TURN)) {
-    it(`paints the ${tone} pill as #turn, its count in its ink until the urgent threshold and dim red after`, async () => {
-      const r = await render(pill(want.lit));
+  for (const tone of ['neutral', 'lit'] as const) {
+    it(`paints the ${tone} pill in its tone, its count changing ink at the urgent threshold and the plate not`, async () => {
+      const want = NoticePalette.bar[tone];
+      const r = await render(pill(tone === 'lit'));
       let d = drawn();
-      expect(d.plate).toMatchObject({ height: CHIP_H(S), borderColor: want.edge });
-      expect(d.plate.paddingHorizontal).toBeCloseTo(at(13));
-      expect(d.plate.gap).toBeCloseTo(at(7));
-      expect(d.labelSize).toBeCloseTo(at(10));
-      expect(d.countSize(30)).toBeCloseTo(at(12));
-      const glowKeys = (style: object) => Object.keys(style).filter((k) => /shadow|elevation/i.test(k));
-      if (want.glow) expect(d.plate).toMatchObject(want.glow);
-      else expect(glowKeys(d.plate)).toEqual([]);
-      if (want.dotGlow) expect(d.dot).toMatchObject(want.dotGlow);
-      else expect(glowKeys(d.dot)).toEqual([]);
-      expect(d.dot).toMatchObject({ width: at(6), height: at(6), backgroundColor: want.dot });
-      expect(d.label).toBe(want.label);
-      expect(d.count(30)).toBe(want.count);
+      expect(d.plate.backgroundColor).toBe(want.fill);
+      expect([d.label, d.count(30)]).toEqual([want.ink, want.strong]);
       await tick(30 - urgentThresholdSeconds(30));
       d = drawn();
-      expect(d.count(urgentThresholdSeconds(30))).toBe(Colors.dangerDim);
-      expect(d.plate.borderColor).toBe(want.edge);
+      expect(d.count(urgentThresholdSeconds(30))).toBe(want.warn);
+      expect(d.plate.backgroundColor).toBe(want.fill);
       await r.unmount();
     });
   }
 
-  it("the gallery's clocks stand still, so its last-seconds pill stays ember however long the bench shows it", async () => {
+  it("the gallery's clocks stand still, so its last-seconds pill stays red however long the bench shows it", async () => {
     for (const fixture of fixtures('turn')) {
       const r = await render(fixture.render(S));
       await tick(CLOCK_RUNNING_OUT_SECONDS + 1);
       const [plate] = screen.getAllByTestId('notice-turn', { includeHiddenElements: true });
-      expect([fixture.name, StyleSheet.flatten(plate.props.style).borderColor]).toEqual([fixture.name, edgeOf('turn', fixture.tone)]);
+      expect([fixture.name, StyleSheet.flatten(plate.props.style).backgroundColor]).toEqual([fixture.name, NoticePalette.bar[fixture.tone as keyof typeof NoticePalette.bar].fill]);
       await r.unmount();
     }
   });
 
-  it("turns ember in the lit pill's last CLOCK_RUNNING_OUT_SECONDS, with #1265's colours and glow", async () => {
+  it("turns red in the lit pill's last CLOCK_RUNNING_OUT_SECONDS", async () => {
     const r = await render(pill(true));
     await tick(30 - CLOCK_RUNNING_OUT_SECONDS);
     const d = drawn();
-    expect(d.plate).toMatchObject({ borderColor: Colors.ember, ...makeShadow(Colors.emberGlow, 0, 0, 0.5, 18 * S, 0) });
-    expect(d.dot).toMatchObject({ backgroundColor: Colors.emberDot, ...makeShadow(Colors.emberDot, 0, 0, 1, 9 * S, 0) });
-    expect(d.label).toBe(Colors.emberLabel);
-    expect(d.count(CLOCK_RUNNING_OUT_SECONDS)).toBe(Colors.emberCount);
+    const { fill, ink, strong } = NoticePalette.bar.urgent;
+    expect([d.plate.backgroundColor, d.label, d.count(CLOCK_RUNNING_OUT_SECONDS)]).toEqual([fill, ink, strong]);
     await r.unmount();
   });
 
   const connected = (state: ConnectionNote['state'], active = true) => (
     <TurnChip seconds={30} active={active} resetKey="t" scale={S} lit chipText="Your turn" spokenSeat="" connection={{ state, text: 'Note' }} />
   );
-  for (const [state, edge, ink, dot, active] of [
-    ['offline', Colors.offlineEdge, Colors.offlineInk, Colors.offlineDot, true],
-    ['reconnected', Colors.onlineEdge, Colors.onlineInk, Colors.onlineDot, false],
-    ['reconnecting', Colors.goldBorder, Colors.textSecondary, Colors.gold, true],
-    ['back', Colors.onlineEdge, Colors.onlineInk, Colors.onlineDot, true],
-    ['lost', Colors.offlineEdge, Colors.offlineInk, Colors.offlineDot, true],
+  for (const [state, tone, active] of [
+    ['offline', 'bad', true],
+    ['reconnected', 'ok', false],
+    ['reconnecting', 'neutral', true],
+    ['back', 'ok', true],
+    ['lost', 'bad', true],
   ] as const) {
     it(`carries the connection, ${state}, in place of the seat and its count`, async () => {
       const r = await render(connected(state, active));
       const hidden = { includeHiddenElements: true };
       const [plate] = screen.getAllByTestId('notice-turn', hidden);
       const dotStyle = StyleSheet.flatten(within(plate).getByTestId('turn-chip-dot', hidden).props.style);
-      expect(StyleSheet.flatten(plate.props.style).borderColor).toBe(edge);
-      expect(dotStyle.backgroundColor).toBe(dot);
+      const { fill, ink, dot } = NoticePalette.bar[tone];
+      expect(StyleSheet.flatten(plate.props.style).backgroundColor).toBe(fill);
+      expect(dotStyle.backgroundColor).toBe(dot.color);
       expect(StyleSheet.flatten(within(plate).getByText('Note', hidden).props.style).color).toBe(ink);
       expect(screen.queryByTestId('turn-chip-count', hidden) !== null).toBe(['offline', 'reconnecting', 'lost'].includes(state));
       expect(screen.queryByText('Your turn', hidden)).toBeNull();
@@ -238,7 +210,7 @@ describe('the turn pill', () => {
     for (const state of ['reconnecting', 'lost'] as const) {
       const r = await render(connected(state));
       const count = screen.getByTestId('turn-chip-count', hidden);
-      expect(StyleSheet.flatten(count.props.style).color).not.toBe(Colors.emberCount);
+      expect(StyleSheet.flatten(count.props.style).color).not.toBe(NoticePalette.bar.urgent.strong);
       await r.unmount();
     }
     const idle = await render(connected('reconnecting', false));
@@ -252,13 +224,13 @@ describe('the turn pill', () => {
         <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} connection={connection} />
       </SafeAreaProvider>
     );
-    const edge = () => StyleSheet.flatten(screen.getAllByTestId('notice-turn', { includeHiddenElements: true })[0].props.style).borderColor;
+    const dot = () => StyleSheet.flatten(screen.getAllByTestId('turn-chip-dot', { includeHiddenElements: true })[0].props.style).backgroundColor;
     const r = await render(table({ state: 'reconnected', text: 'Besi is back' }));
-    expect(edge()).toBe(Colors.onlineEdge);
+    expect(dot()).toBe(Colors.onlineDot);
     await setConnectivity(false);
-    expect(edge()).toBe(Colors.offlineEdge);
+    expect(dot()).toBe(Colors.offlineDot);
     await setConnectivity(null);
-    expect(edge()).toBe(Colors.onlineEdge);
+    expect(dot()).toBe(Colors.onlineDot);
     await r.unmount();
   });
 
@@ -268,7 +240,7 @@ describe('the turn pill', () => {
     const hidden = { includeHiddenElements: true };
     expect(screen.getByTestId('turn-chip-count', hidden)).toBeTruthy();
     expect(screen.queryByText('Note', hidden)).toBeNull();
-    expect(StyleSheet.flatten(screen.getAllByTestId('notice-turn', hidden)[0].props.style).borderColor).toBe(Colors.ember);
+    expect(StyleSheet.flatten(screen.getAllByTestId('notice-turn', hidden)[0].props.style).backgroundColor).toBe(NoticePalette.bar.urgent.fill);
     await r.unmount();
   });
 
@@ -422,7 +394,6 @@ describe('the turn pill', () => {
     const stack = screen.getByTestId('game-hud-stack', { includeHiddenElements: true });
     const plates = within(stack).getAllByTestId('notice-turn', { includeHiddenElements: true });
     expect(plates).toHaveLength(1);
-    expect(within(plates[0]).getAllByTestId('turn-chip-dot', { includeHiddenElements: true })).toHaveLength(1);
     await r.unmount();
   });
 });
@@ -644,10 +615,9 @@ describe('the end-match vote', () => {
 });
 
 describe('the Riprova key', () => {
-  it('retries on a press, in the key radius', async () => {
+  it('retries on a press', async () => {
     const retry = jest.fn();
     const r = await render(<RetryKey onPress={retry} label="Riprova" size={64} scale={1} />);
-    expect(StyleSheet.flatten(screen.getByTestId('btn-retry-box').props.style).borderRadius).toBe(Radius.key);
     await fireEvent.press(screen.getByRole('button', { name: 'Riprova' }));
     expect(retry).toHaveBeenCalledTimes(1);
     await r.unmount();

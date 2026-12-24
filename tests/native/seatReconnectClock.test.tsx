@@ -8,7 +8,7 @@ import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import React from 'react';
 import { act, render, screen } from '@testing-library/react-native';
 
-import { OpponentSeat } from '@/components/table/seats';
+import { OpponentSeat } from './helpers/tableSeat';
 import type { Player } from '@/lib/game/gameEngine';
 import { setMotion } from './harness/env';
 

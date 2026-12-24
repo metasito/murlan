@@ -183,7 +183,8 @@ function wrapped(words: string, lines: number, room: number, width: (s: string) 
 /** The last play in a half `room` wide, at the player's text size: its name whole before its cards, both as large as they fit, or null where not even the name does. */
 export function lastPlayFit(play: { cards: number; name: string }, room: number, scale: number, locale: NoticeLocale, osFontScale: number, pricing: Pricing = "snapped"): LastPlayFit | null {
   const box = noticeBox("hudCombo", scale);
-  const face = glyphs(box, "strong", scale);
+  const strong = glyphs(box, "strong", scale);
+  const face = { ...strong, advances: { ...strong.advances, ...strong.digits } };
   const inner = room - 2 * box.padX;
   const sets = BAR_NAME.map((type) => {
     const size = tableFontSize(type.font, scale);

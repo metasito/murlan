@@ -5,7 +5,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { OpponentSeat } from '@/components/table/seats';
+import { OpponentSeat } from './helpers/tableSeat';
 import type { Player } from '@/lib/game/gameEngine';
 import { setMotion } from './harness/env';
 
@@ -13,8 +13,8 @@ const player: Player = { id: 'player_1', name: 'Besi', hand: [], type: 'human' }
 const reconnecting = { seconds: 30, resetKey: 'drop-1' };
 
 const opacityOf = (testId: string) => {
-  const style = StyleSheet.flatten(screen.getByTestId(testId).props.style) as { opacity?: number };
-  return style.opacity ?? 1;
+  const style = StyleSheet.flatten(screen.getByTestId(testId).props.style) as { opacity?: number } | undefined;
+  return style?.opacity ?? 1;
 };
 
 const seats = [

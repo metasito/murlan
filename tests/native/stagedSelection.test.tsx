@@ -21,6 +21,7 @@ import { cardSpokenName } from '@/lib/cardNames';
 import { t, type TranslationKey } from '@/lib/i18n';
 import type { Card, GameState, Player, Rank, Suit } from '@/lib/game/gameEngine';
 import { aThreePlayed } from '../support/game';
+import { setMotion } from './harness/env';
 
 const METRICS = {
   frame: { x: 0, y: 0, width: 844, height: 390 },
@@ -89,7 +90,7 @@ const pressCard = async (c: Card) => {
 const selected = (c: Card) =>
   screen.getByLabelText(cardSpokenName(c, t)).props.accessibilityState?.selected === true;
 
-const gioca = () => screen.getByTestId('btn-gioca').props;
+const gioca = () => screen.getByTestId('btn-gioca', { includeHiddenElements: true }).props;
 /** GIOCA is pressable whatever it says, so its name is where availability lives. */
 const giocaSays = () => gioca().accessibilityLabel;
 const unavailable = (reason: TranslationKey) =>
@@ -99,6 +100,7 @@ describe('selecting a card out of turn', () => {
   const count = (id: string) => sounds().filter((s) => s === id).length;
 
   beforeEach(async () => {
+    await setMotion('on');
     jest.clearAllMocks();
     await bootFeedback();
   });
@@ -142,7 +144,7 @@ describe('selecting a card out of turn', () => {
     expect(giocaSays()).toBe(t('gameTable.playA11yValid'));
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('btn-gioca'));
+      fireEvent.press(screen.getByTestId('btn-gioca', { includeHiddenElements: true }));
     });
     expect(onPlay).toHaveBeenCalledTimes(1);
     expect([...onPlay.mock.calls[0][0]].sort()).toEqual([SEVEN_C.id, SEVEN_H.id]);
@@ -180,7 +182,7 @@ describe('passing', () => {
     await pressCard(SEVEN_H);
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('btn-passa'));
+      fireEvent.press(screen.getByTestId('btn-passa', { includeHiddenElements: true }));
     });
 
     expect(onPass).toHaveBeenCalledTimes(1);

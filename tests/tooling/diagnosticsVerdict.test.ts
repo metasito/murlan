@@ -291,28 +291,22 @@ test("hapticOnset passes 30 shakes 20 ms after their pulses, and fails a missing
   assert.equal(verdict(rows((i) => (i < 5 ? 80 : 20)), "hapticOnset")?.pass, false);
 });
 
-type Gallery = { enterMs?: (shape: string) => number; calmEnterMs?: number; tableCalmMs?: number; periods?: number[]; stallAt?: number; period?: number; calmBlink?: boolean; calmOpacity?: number; skip?: number; tableRowAt?: number; hz?: number; enterDt?: number; dotSamples?: number; rounds?: boolean[]; blinkRounds?: number };
+type Gallery = { enterMs?: (shape: string) => number; calmEnterMs?: number; tableCalmMs?: number; stallAt?: number; skip?: number; tableRowAt?: number; hz?: number; enterDt?: number; rounds?: boolean[] };
 
 function gallery(o: Gallery = {}): object[] {
-  const fixtures = [["turn", "pill"], ["whoStarts", "panel"], ["passed", "chip"], ["passFloat", "float"]] as const;
-  const rows: object[] = [{ k: "gallery", t: 1, kinds: 4, fixtures: 4 }];
+  const fixtures = [["offline", "pill"], ["whoStarts", "panel"], ["pileNote", "chip"], ["passed", "bar"], ["passFloat", "float"]] as const;
+  const rows: object[] = [{ k: "gallery", t: 1, kinds: 5, fixtures: 5 }];
   let t = 100;
   let n = 0;
-  for (const [round, reduced] of (o.rounds ?? [false, false, false, false, false, true]).entries()) {
+  for (const reduced of o.rounds ?? [false, false, false, false, false, true]) {
     for (const [kind, shape] of fixtures) {
       rows.push({ k: "shown", t, kind, fixture: 0, reduced });
       const ms = reduced && o.calmEnterMs !== undefined ? o.calmEnterMs : o.enterMs?.(shape) ?? (shape === "pill" || shape === "panel" ? 163 : 104);
       const entrance = { k: "notice", t: t + 170, kind, shape, phase: "enter", ms, dt: ms === 0 ? 0 : o.enterDt ?? 1000 / (o.hz ?? 120) };
       if (n === o.tableRowAt) rows.push(entrance);
-      if (reduced && o.tableCalmMs !== undefined) rows.push({ ...entrance, t: t + 900, kind: "passed", shape: "chip", ms: o.tableCalmMs, dt: 0 });
+      if (reduced && o.tableCalmMs !== undefined) rows.push({ ...entrance, t: t + 900, kind: "passed", shape: "bar", ms: o.tableCalmMs, dt: 0 });
       if (n++ !== o.skip) rows.push({ ...entrance, src: "gallery" });
       for (let f = t; f < t + 1800; f += 1000 / (o.hz ?? 120)) rows.push({ k: "frame", t: f, dt: 1000 / (o.hz ?? 120) });
-      if (kind === "turn" && !reduced && round < (o.blinkRounds ?? Infinity)) rows.push(...(o.periods?.slice(round * 2, round * 2 + 2) ?? [o.period ?? 906, o.period ?? 906]).map((period, i) => ({ k: "blink", t: t + 1000 + i * 900, kind, period })));
-      if (kind === "turn" && reduced) {
-        const samples = o.dotSamples ?? 19;
-        for (let i = 0; i < samples; i++) rows.push({ k: "dot", t: t + 1850 - i * 100, kind, opacity: i === 9 ? o.calmOpacity ?? 1 : 1 });
-        if (o.calmBlink) rows.push({ k: "blink", t: t + 1000, kind, period: 900 });
-      }
       t += 1900;
     }
   }
@@ -321,37 +315,30 @@ function gallery(o: Gallery = {}): object[] {
   return run("noticeGallery", rows);
 }
 
-test("noticeGallery passes entrances within a frame of 160 and 100 ms, a 906 ms blink, and a still dot under reduced motion", () => {
+test("noticeGallery passes entrances within a frame of 160 and 100 ms", () => {
   const v = verdict(gallery(), "noticeGallery");
   assert.equal(v?.pass, true, JSON.stringify(v?.metrics));
-  assert.equal(v?.metrics.moving, 20);
-  assert.equal(v?.metrics.calm, 4);
+  assert.equal(v?.metrics.moving, 25);
+  assert.equal(v?.metrics.calm, 5);
 });
 
-test("noticeGallery fails a slow entrance, a stall, a slow blink, a blinking or dimmed dot under reduced motion, or a showing that never entered", () => {
+test("noticeGallery fails a slow entrance, a stall, or a showing that never entered", () => {
   assert.equal(verdict(gallery({ enterMs: (s) => (s === "pill" ? 180 : s === "panel" ? 163 : 104) }), "noticeGallery")?.pass, false);
   assert.equal(verdict(gallery({ enterMs: (s) => (s === "float" ? 120 : s === "chip" ? 104 : 163) }), "noticeGallery")?.pass, false);
   assert.equal(verdict(gallery({ enterMs: () => 0 }), "noticeGallery")?.pass, false);
   const stalled = verdict(gallery({ stallAt: 5000 }), "noticeGallery");
   assert.equal(stalled?.metrics.stalls, 1);
   assert.equal(stalled?.pass, false);
-  assert.equal(verdict(gallery({ period: 930 }), "noticeGallery")?.pass, false);
-  assert.equal(verdict(gallery({ calmBlink: true }), "noticeGallery")?.pass, false);
-  assert.equal(verdict(gallery({ calmOpacity: 0.25 }), "noticeGallery")?.pass, false);
-  assert.equal(verdict(gallery({ dotSamples: 1 }), "noticeGallery")?.pass, false);
   const skipped = verdict(gallery({ skip: 6 }), "noticeGallery");
   assert.equal(skipped?.metrics.unseen, 1);
   assert.equal(skipped?.pass, false);
 });
 
-test("noticeGallery fails a wrong number of showings, fewer than five blink periods, or no calm dot sampled", () => {
+test("noticeGallery fails a wrong number of showings", () => {
   const passes = (o: Gallery) => verdict(gallery(o), "noticeGallery")?.pass;
   assert.equal(passes({ rounds: [false, false, false, false, true] }), false);
   assert.equal(passes({ rounds: [false, false, false, false, false, false, true] }), false);
   assert.equal(passes({ rounds: [false, false, false, false, false, true, true] }), false);
-  assert.equal(passes({ blinkRounds: 2 }), false);
-  assert.equal(passes({ blinkRounds: 3 }), true);
-  assert.equal(passes({ dotSamples: 0 }), false);
 });
 
 test("noticeGallery holds an entrance to its finishing frame's own interval, at 60 Hz and on a quiet 60 Hz stretch of a 120 Hz run", () => {
@@ -380,13 +367,6 @@ test("noticeGallery fails the phone's calm round, where every gallery entrance l
   assert.equal(v?.metrics.enter.pill.off, 160);
   assert.equal(v?.metrics.enter.chip.off, 100);
   assert.equal(v?.pass, false);
-});
-
-test("noticeGallery holds a blink to a frame per leg: the phone's ten periods at 74 Hz pass, a 30 ms slow median does not", () => {
-  const phone = [902, 917, 917, 908, 909, 930, 922, 900, 923, 919];
-  const at74 = (periods: number[]) => verdict(gallery({ hz: 1000 / 13.454, periods }), "noticeGallery");
-  assert.equal(at74(phone)?.pass, true, JSON.stringify(at74(phone)?.metrics));
-  assert.equal(at74(phone.map((p) => p + 14))?.pass, false);
 });
 
 test("musicSwitch passes steady music, and fails a 300 ms gap, a 2 s death, or music too quiet to judge", () => {

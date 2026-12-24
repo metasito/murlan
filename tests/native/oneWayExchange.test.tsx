@@ -137,9 +137,9 @@ describe('a one-way exchange on the table', () => {
       await step(wait);
       // Without a ceremony the who-starts gate holds the table first; one tap clears it.
       if (!visible) await act(async () => fireEvent.press(screen.getByTestId('start-reason-gate', { includeHiddenElements: true })));
-      await step(64);
+      await step(visible ? 64 : 200);
       await activate(screen.getAllByLabelText(cardSpokenName(LEAD, t))[0]);
-      await act(async () => fireEvent.press(screen.getByTestId('btn-gioca')));
+      await act(async () => fireEvent.press(screen.getByTestId('btn-gioca', { includeHiddenElements: true })));
       await r.unmount();
       return onPlay;
     };

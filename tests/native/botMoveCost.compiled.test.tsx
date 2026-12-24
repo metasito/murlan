@@ -92,8 +92,9 @@ async function costPerMove(): Promise<Cost[]> {
     const sideSeats = (mockRenders['OpponentSeat:left'] ?? 0) + (mockRenders['OpponentSeat:right'] ?? 0);
     const play = s.lastPlayedCombination;
     const thrown = play && ids(play) !== ids(prev.lastPlayedCombination) ? play.cards.length : 0;
+    // Each thrown card is drawn on the pile and, small, in the bar.
     const resized = (prev.currentTurnIndex === 0) !== (s.currentTurnIndex === 0);
-    const art = thrown + (resized ? Math.max(prev.players[0].hand.length, s.players[0].hand.length) : 0);
+    const art = 2 * thrown + (resized ? Math.max(prev.players[0].hand.length, s.players[0].hand.length) : 0);
     costs.push({ commits, topSeat, sideSeats, PileLayer, StraightHand, Svg, art });
     prev = s;
   }

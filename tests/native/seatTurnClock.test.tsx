@@ -23,7 +23,7 @@ import { WindowTurnChip } from '@/components/table/notices/hud';
 import { CountdownRing } from '@/components/table/seats';
 import type { TurnTimerConfig } from '@/components/turnTimerUi';
 import { urgentThresholdSeconds } from '@/components/turnTimerUi';
-import { Handoff, Reading } from '@/lib/theme';
+import { Reading } from '@/lib/theme';
 import type { Card, Combination, GameState, Player } from '@/lib/game/gameEngine';
 import type { OwnLink } from '@/lib/ownLink';
 import { setMotion } from './harness/env';
@@ -183,31 +183,6 @@ describe("a seat's turn clock", () => {
     await advance(1000);
     expect(count()).toBe(24);
     await view.unmount();
-  });
-
-  it("hands the viewer's last seconds from the chip to the keys' clock: one count on screen at a time", async () => {
-    await setMotion('off');
-    await render(table(state({ currentTurnIndex: 0, lastPlayedCombination: single(KING), lastPlayedBy: 3 }), OFFLINE_TIMER));
-    const opacity = (el: Parameters<typeof getAnimatedStyle>[0]) => (getAnimatedStyle(el) as { opacity: number }).opacity;
-    const chip = () => {
-      const clock = screen.queryByTestId('turn-chip-clock', { includeHiddenElements: true });
-      return clock ? { count: screen.getByTestId('turn-chip-count', { includeHiddenElements: true }).props.children, opacity: opacity(clock) } : null;
-    };
-    const keys = () => screen.getAllByTestId('key-clock', { includeHiddenElements: true }).map(opacity);
-    const urgent = urgentThresholdSeconds(OFFLINE_TIMER.seconds);
-    await act(async () => {
-      jest.advanceTimersByTime((OFFLINE_TIMER.seconds - urgent - 1) * 1000);
-    });
-    expect([chip(), Math.max(...keys())]).toEqual([{ count: urgent + 1, opacity: 1 }, 0]);
-    await act(async () => {
-      jest.advanceTimersByTime(1100 + Handoff.clockOutMs);
-    });
-    // The fade reports its end a hop later, from the UI thread.
-    await act(async () => {
-      jest.advanceTimersByTime(500);
-    });
-    expect([chip(), Math.min(...keys())]).toEqual([null, 1]);
-    await screen.unmount();
   });
 
   it("counts on from a hold to the millisecond the ring holds, not from a whole second", async () => {

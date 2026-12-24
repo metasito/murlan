@@ -5,7 +5,6 @@ import React from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import * as particles from '@/components/table/particles';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setMotionPreference } from '@/lib/accessibility';
 import { SETTINGS_KEY } from '@/lib/storageKeys';
@@ -129,20 +128,20 @@ describe('a round ending online', () => {
       gameMode: 'teams',
       players: [0, 1, 2, 3].map((i) => ({ ...seat(i), team: teamOf(i) })),
       finishingOrder: ['player_0', 'player_3', 'player_1', 'player_2'],
+      lastPlayedCombination: { type: 'single', cards: [{ id: 'K_clubs', rank: 'K', suit: 'clubs', isJoker: false }], strength: 13 },
+      lastPlayedBy: 3,
     };
-    const motes = jest.spyOn(particles, 'roundMotes');
+    const lit = () => screen.queryAllByTestId('pile-card-lit', { includeHiddenElements: true }).length;
     // The last round's points stay with the match while the next round is dealt and played out.
     const view = await mount(screenNow(), { ended: teamsEnded, points: { player_0: 2, player_3: 1, player_1: 2, player_2: 1 } });
     await sends(view, { ...teamsEnded, roundOver: false, finishingOrder: [], openingCard: null });
     await sends(view, teamsEnded);
-    motes.mockClear();
     await advance(close + settled);
-    expect(motes).not.toHaveBeenCalled();
+    expect(lit()).toBe(0);
 
     await scores(view, teamsEnded, { player_0: 3, player_3: 2, player_1: 1, player_2: 0 });
     await advance(close + settled);
-    expect(motes.mock.calls.map(([outcome]) => outcome)).toEqual(['won']);
-    motes.mockRestore();
+    expect(lit()).toBe(1);
     await view.unmount();
   });
 });

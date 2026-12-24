@@ -179,6 +179,7 @@ export const sharedTableStyles = StyleSheet.create({
 interface Fade {
   level?: number;
   rise?: number;
+  ms?: number;
 }
 
 /**
@@ -187,7 +188,7 @@ interface Fade {
  * inside them (the turn countdown included) is never torn down and restarted
  * by a toggle that is about decluttering the felt, not about the turn itself.
  */
-export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void, { level = 1, rise = 0 }: Fade = {}) {
+export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void, { level = 1, rise = 0, ms = Motion.duration.travel }: Fade = {}) {
   const fade = useOwnedValue(focusMode ? 0 : level);
   const reduceMotion = usePrefersReducedMotion();
 
@@ -200,11 +201,11 @@ export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void
       return;
     }
     fade.set(
-      withTiming(target, { duration: Motion.duration.travel }, (finished) => {
+      withTiming(target, { duration: ms }, (finished) => {
         if (finished && !focusMode && onShown) scheduleOnRN(onShown, true);
       })
     );
-  }, [focusMode, level, reduceMotion, fade, onShown]);
+  }, [focusMode, level, ms, reduceMotion, fade, onShown]);
 
   return useAnimatedStyle(() => (rise ? { opacity: fade.value, transform: [{ translateY: (1 - fade.value) * rise }] } : { opacity: fade.value }));
 }

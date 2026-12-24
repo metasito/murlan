@@ -6,13 +6,14 @@
 // second stop for the same sentence.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 
 import { TurnChip } from '@/components/table/notices/hud';
 import { bootFeedback, ctxAt, effects, haptics, soundOf } from './helpers/feedback';
 import { CLOCK_RUNNING_OUT_SECONDS } from '@/components/turnTimerUi';
 import { tn } from '@/lib/i18n';
-import { Colors } from '@/lib/theme';
+import { TableLook } from '@/lib/theme';
 
 const CLOCK_SECONDS = 30;
 /** What `gameTable.a11yYourTurn` and `gameShared.yourTurn` are to this chip. */
@@ -105,23 +106,20 @@ describe('the turn chip', () => {
   it.each([
     [true, true],
     [false, false],
-  ])('turns ember at CLOCK_RUNNING_OUT_SECONDS left when lit (%s), with the sound', async (lit, ember) => {
-    const dotIsEmber = () =>
-      JSON.stringify(screen.getByTestId('turn-chip-dot', { includeHiddenElements: true }).props.style).includes(
-        Colors.emberDot
-      );
+  ])('turns red at CLOCK_RUNNING_OUT_SECONDS left when lit (%s), with the sound', async (lit, red) => {
+    const isRed = () => StyleSheet.flatten(screen.getByTestId('notice-turn', { includeHiddenElements: true }).props.style).backgroundColor === TableLook.alarm;
     const r = await render(chip(true, lit));
     for (let i = 0; i < CLOCK_SECONDS - CLOCK_RUNNING_OUT_SECONDS - 1; i++) {
       await act(async () => {
         jest.advanceTimersByTime(1000);
       });
     }
-    expect(dotIsEmber()).toBe(false);
+    expect(isRed()).toBe(false);
     expect(clockVoices()).toHaveLength(0);
     await act(async () => {
       jest.advanceTimersByTime(1000);
     });
-    expect(dotIsEmber()).toBe(ember);
+    expect(isRed()).toBe(red);
     expect(clockVoices()).toHaveLength(1);
     await r.unmount();
   });

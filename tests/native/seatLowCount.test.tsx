@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
 
-import { OpponentSeat } from '@/components/table/seats';
+import { OpponentSeat } from './helpers/tableSeat';
 import { LastCard } from '@/lib/theme';
 import type { Player } from '@/lib/game/gameEngine';
 import { setMotion } from './harness/env';
@@ -19,22 +19,17 @@ async function badgeAt(cardCount: number) {
   return { bubble, digit };
 }
 
-const glowOf = (style: { boxShadow?: unknown; shadowColor?: unknown }) => String(style.boxShadow ?? style.shadowColor ?? 'none');
-
 beforeEach(() => setMotion('on'));
 
 describe('a seat down to its last card', () => {
-  it("grows its badge by a quarter and paints it the mockup's .badge.last: red, a pale edge, white ink, a red glow", async () => {
+  it("paints its count red, in white, at the size every count is", async () => {
     const many = await badgeAt(14);
     const last = await badgeAt(1);
-    expect(last.bubble.height).toBeCloseTo((many.bubble.height as number) * 1.25);
+    expect(last.bubble.height).toBeCloseTo(many.bubble.height as number);
     expect(last.bubble.backgroundColor).toBe(LastCard.fill);
-    expect(last.bubble.borderColor).toBe(LastCard.edge);
     expect(last.digit.color).toBe(LastCard.ink);
-    expect(glowOf(last.bubble)).toMatch(new RegExp(`${LastCard.glow}|255,90,70`, 'i'));
     expect(many.bubble.backgroundColor).not.toBe(LastCard.fill);
     expect(many.digit.color).not.toBe(LastCard.ink);
-    expect(glowOf(many.bubble)).toBe('none');
   });
 
   it('is not the last card while a deal has landed only one of thirteen', async () => {
@@ -46,7 +41,6 @@ describe('a seat down to its last card', () => {
     expect(screen.getByText('1')).toBeTruthy();
     const bubble = StyleSheet.flatten(screen.getByTestId('seat-card-count').props.style);
     expect(bubble.backgroundColor).not.toBe(LastCard.fill);
-    expect(glowOf(bubble)).toBe('none');
     await r.unmount();
   });
 });

@@ -6,7 +6,6 @@ import { useOwnLink } from '@/lib/useOwnLink';
 import { useLinkHold } from '@/components/table/useLinkHold';
 import type { OwnLink } from '@/lib/ownLink';
 import { Reconnect } from '@/lib/theme';
-import type { LampRig } from '@/components/table/useLampRig';
 import { FRAME_MS } from './helpers/frames';
 import { setMotion } from './harness/env';
 
@@ -144,52 +143,25 @@ describe("the viewer's own link", () => {
 });
 
 describe('the table holding its breath', () => {
-  it('freezes on the drop, dims on give-up, and lets go on the way back', async () => {
-    const rig = { freeze: jest.fn<(amount: number) => void>(), hold: jest.fn<LampRig['hold']>() };
-    const { result, rerender, unmount } = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link, rig), {
+  it('freezes on the drop and lets go on the way back', async () => {
+    const { result, rerender, unmount } = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link), {
       initialProps: { link: 'up' },
     });
     expect(result.current.frozen).toBe(false);
     await rerender({ link: 'dropped' });
-    expect(rig.freeze).toHaveBeenLastCalledWith(1);
     expect(result.current.frozen).toBe(true);
     await rerender({ link: 'lost' });
-    expect(rig.hold).toHaveBeenLastCalledWith('link', Reconnect.lamp, Reconnect.lampRate);
     await rerender({ link: 'back' });
-    expect(rig.freeze).toHaveBeenLastCalledWith(0);
-    expect(rig.hold).toHaveBeenLastCalledWith('link', null, Reconnect.lampRate);
     expect(result.current.frozen).toBe(false);
     await unmount();
   });
 
-  it('dims a table that mounts already given up, and lets it go on the way back', async () => {
-    const rig = { freeze: jest.fn<(amount: number) => void>(), hold: jest.fn<LampRig['hold']>() };
-    const { rerender, unmount } = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link, rig), {
-      initialProps: { link: 'lost' },
-    });
-    expect(rig.hold).toHaveBeenLastCalledWith('link', Reconnect.lamp, Reconnect.lampRate);
-    await rerender({ link: 'back' });
-    expect(rig.hold).toHaveBeenLastCalledWith('link', null, Reconnect.lampRate);
-    expect(rig.hold).toHaveBeenCalledTimes(2);
-    await unmount();
-  });
-
-  it('never holds the lamp level down on a table that mounts with its link up', async () => {
-    const rig = { freeze: jest.fn<(amount: number) => void>(), hold: jest.fn<LampRig['hold']>() };
-    const { unmount } = await renderHook(() => useLinkHold('up', rig));
-    expect(rig.hold).toHaveBeenCalled();
-    expect(rig.hold.mock.calls.every(([, level]) => level === null)).toBe(true);
-    await unmount();
-  });
-
   it('holds the clock on the way back until the missed cards have landed, however late they come', async () => {
-    const rig = { freeze: jest.fn<(amount: number) => void>(), hold: jest.fn<LampRig['hold']>() };
     const { result, rerender, unmount } = await renderHook(
-      ({ link, missed }: { link: OwnLink; missed: boolean }) => useLinkHold(link, rig, missed),
+      ({ link, missed }: { link: OwnLink; missed: boolean }) => useLinkHold(link, missed),
       { initialProps: { link: 'reconnecting', missed: false } }
     );
     await rerender({ link: 'back', missed: true });
-    expect(rig.freeze).toHaveBeenLastCalledWith(0);
     expect(result.current.frozen).toBe(true);
     await rerender({ link: 'back', missed: false });
     expect(result.current.frozen).toBe(false);
@@ -200,8 +172,7 @@ describe('the table holding its breath', () => {
 
   const holdGrey = async (reduced: boolean) => {
     await setMotion(reduced ? 'on' : 'off');
-    const rig = { freeze: jest.fn<(amount: number) => void>(), hold: jest.fn<LampRig['hold']>() };
-    const view = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link, rig), { initialProps: { link: 'up' } });
+    const view = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link), { initialProps: { link: 'up' } });
     const seen: number[] = [];
     await view.rerender({ link: 'dropped' });
     seen.push(mockReaders.grey());
@@ -216,8 +187,7 @@ describe('the table holding its breath', () => {
   });
 
   it('ramps the grey in over 300 ms and out over 400 ms', async () => {
-    const rig = { freeze: jest.fn<(amount: number) => void>(), hold: jest.fn<LampRig['hold']>() };
-    const view = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link, rig), { initialProps: { link: 'up' } });
+    const view = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link), { initialProps: { link: 'up' } });
     const greyAfter = async (ms: number) => (await wait(ms), mockReaders.grey());
     await view.rerender({ link: 'dropped' });
     // The ramp starts on the first frame after the change, and the frame clock may be a frame behind that.
@@ -237,8 +207,7 @@ describe('the table holding its breath', () => {
   });
 
   it('runs the ramp on the frame clock from the first frame after the change, never on time from before it', async () => {
-    const rig = { freeze: jest.fn<(amount: number) => void>(), hold: jest.fn<LampRig['hold']>() };
-    const view = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link, rig), { initialProps: { link: 'up' } });
+    const view = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link), { initialProps: { link: 'up' } });
     const frame = (timestamp: number) => mockSteps.at(-1)!({ timeSincePreviousFrame: 16, timestamp, timeSinceFirstFrame: 0 });
     await view.rerender({ link: 'dropped' });
     frame(33);
@@ -256,8 +225,7 @@ describe('the table holding its breath', () => {
 
   it.each([false, true])('stays greyed until the grey has faded out, not only while the link is held (reduced motion %s)', async (reduced) => {
     await setMotion(reduced ? 'on' : 'off');
-    const rig = { freeze: jest.fn<(amount: number) => void>(), hold: jest.fn<LampRig['hold']>() };
-    const view = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link, rig), { initialProps: { link: 'up' } });
+    const view = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link), { initialProps: { link: 'up' } });
     const seen = [view.result.current.greyed];
     await view.rerender({ link: 'lost' });
     seen.push(view.result.current.greyed);
@@ -273,8 +241,7 @@ describe('the table holding its breath', () => {
   });
 
   it('stops being greyed after a hold that ended before the grey ever moved', async () => {
-    const rig = { freeze: jest.fn<(amount: number) => void>(), hold: jest.fn<LampRig['hold']>() };
-    const view = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link, rig), { initialProps: { link: 'up' } });
+    const view = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link), { initialProps: { link: 'up' } });
     const frame = (ms: number) => mockSteps.at(-1)!({ timeSincePreviousFrame: ms, timestamp: 0, timeSinceFirstFrame: 0 });
     await view.rerender({ link: 'dropped' });
     frame(16);

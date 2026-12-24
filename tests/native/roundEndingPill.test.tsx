@@ -100,12 +100,12 @@ describe('the score pill at the end of a round', () => {
     const target = 101;
     const view = await render(table(noop, PLAYING, { gains: at([0, 0, 0, 0]), scores: at([9, 10, 2, 1]), target }));
     await advance(16);
-    const chip = () => [shownTotal(), screen.getAllByText(/^(1st|2nd)$/, HIDDEN)[0].props.children];
-    expect(chip()).toEqual([9, '2nd']);
+    const chip = () => [shownTotal(), screen.getAllByText(/^(1st|2nd) place$/, HIDDEN)[0].props.children];
+    expect(chip()).toEqual([9, '2nd place']);
     await act(async () => view.rerender(table(noop, ENDED, { gains: at([3, 0, 2, 1]), scores: at([12, 10, 4, 2]), target })));
-    expect(chip()).toEqual([9, '2nd']);
+    expect(chip()).toEqual([9, '2nd place']);
     await advance(settled);
-    expect(chip()).toEqual([12, '1st']);
+    expect(chip()).toEqual([12, '1st place']);
     await view.unmount();
   });
 

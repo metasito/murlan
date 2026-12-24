@@ -9,7 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { GameTable } from '@/components/GameTable';
 import { tableLayout } from '@/components/tableLayout';
-import { actionBtnSize, keyScale } from '@/components/seatLayout';
+import { actionBtnSize, KEY_ASPECT, keyScale } from '@/components/seatLayout';
 import { physicalTouchTarget } from '@/components/cardFaceModel';
 import { TOUCH_TARGET_MIN } from '@/lib/tokens';
 import { t } from '@/lib/i18n';
@@ -83,22 +83,22 @@ it('the screens tell each floored pad, and a surplus, from the raw numbers', () 
 });
 
 describe.each(SCREENS)('on $name', (screenSize) => {
-  it('draws the table bottom edge at the surplus, and the rail and the sheet at the floored pads', async () => {
+  it('draws the table bottom edge at the surplus, the menu key in the corner the layout gives it, and the sheet at the floored pads', async () => {
     const { layout } = await mount(screenSize);
     const { frame } = layout;
 
     expect(styleOf(byTestId('game-table')).bottom).toBe(frame.surplus);
 
-    const [menuSlot, footSlot] = kids(byTestId('control-rail')).map(styleOf);
-    expect(menuSlot.top).toBe(frame.tableTop);
-    expect(footSlot.bottom).toBeCloseTo(frame.tableBottom, 9);
+    const [menuSlot] = kids(byTestId('control-rail')).map(styleOf);
+    const { x, y, w, h } = layout.corners.menu;
+    expect(menuSlot).toMatchObject({ left: x, top: y, width: w, height: h });
 
     await fireEvent.press(screen.getByLabelText(t('gameTable.settingsA11yLabel')));
     const sheet = styleOf(byTestId('settings-sheet'));
     expect([sheet.top, sheet.bottom]).toEqual([frame.tableTop, frame.tableBottom]);
   });
 
-  it('sizes the rail knob, PASSA, GIOCA and the sheet exit by the touch-target model', async () => {
+  it('sizes the menu key, PASSA, GIOCA and the sheet exit by the touch-target model', async () => {
     const { scale } = await mount(screenSize);
 
     const knob = styleOf(screen.getByLabelText(t('gameTable.settingsA11yLabel')));
@@ -106,7 +106,8 @@ describe.each(SCREENS)('on $name', (screenSize) => {
 
     for (const id of ['btn-passa-box', 'btn-gioca-box']) {
       const box = styleOf(byTestId(id));
-      expect([box.width, box.height]).toEqual([actionBtnSize(scale), actionBtnSize(scale)]);
+      expect(box.width).toBeCloseTo(actionBtnSize(scale) * KEY_ASPECT, 9);
+      expect(box.height).toBe(actionBtnSize(scale));
     }
 
     await fireEvent.press(screen.getByLabelText(t('gameTable.settingsA11yLabel')));

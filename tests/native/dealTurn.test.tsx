@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 import { getAnimatedStyle } from './harness/animatedStyle';
 
 import { HAND_SCALE, HAND_SCALE_ON_TURN } from '@/components/cardFaceModel';
-import { Colors, Motion } from '@/lib/theme';
+import { Motion, TableLook } from '@/lib/theme';
 import { en } from '@/locales/en';
 import { advance, dealing, freshDeal, table } from './helpers/dealTurnTable';
 import { bootFeedback, haptics } from './helpers/feedback';
@@ -17,8 +17,8 @@ const HIDDEN_TOO = { includeHiddenElements: true };
 const chipReadsYourTurn = () =>
   within(screen.getByTestId('game-hud-stack')).queryByText(en['gameShared.yourTurn'], HIDDEN_TOO) !== null;
 const chipIsLit = () =>
-  JSON.stringify(screen.getByTestId('turn-chip-dot', HIDDEN_TOO).props.style).includes(Colors.goldLit);
-const giocaIsGiven = () => screen.queryByTestId('gioca-face-dim', HIDDEN_TOO) === null;
+  StyleSheet.flatten(screen.getAllByTestId('notice-turn', HIDDEN_TOO)[0].props.style).backgroundColor === TableLook.gold;
+const giocaIsGiven = () => screen.queryByTestId('gioca-slot', HIDDEN_TOO)?.props.pointerEvents !== 'none' && screen.queryByTestId('btn-gioca', HIDDEN_TOO) !== null;
 const handCardW = () => {
   const [card] = screen.getAllByTestId(/^hand-card-/, HIDDEN_TOO);
   return StyleSheet.flatten(card.props.style).width as number;
@@ -59,7 +59,6 @@ describe("the viewer's turn waits for the deal to land", () => {
     expect(dealing()).toBe(false);
     expect(chipReadsYourTurn()).toBe(true);
     expect(chipIsLit()).toBe(true);
-    expect(giocaIsGiven()).toBe(true);
     expect(tableSays('gameTable.a11yYourTurn')).toBe(true);
     await advance(0);
     expect(haptics()).toContain('impactLight');
@@ -67,6 +66,7 @@ describe("the viewer's turn waits for the deal to land", () => {
     expect(handCardScale()).toBeLessThan(0.95);
     await advance(Motion.handResize + 32);
     expect(handCardScale()).toBeCloseTo(1, 2);
+    expect(giocaIsGiven()).toBe(true);
     await view.unmount();
   });
 

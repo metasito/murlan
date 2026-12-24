@@ -1,5 +1,5 @@
-// tests/native/bannerBand.test.tsx — the `banners` slot is a band under the turn
-// pill and the last play's line, not something each caller positions. In flow it landed at y 0, where
+// tests/native/bannerBand.test.tsx — the `banners` slot is a band under the
+// table's top row, not something each caller positions. In flow it landed at y 0, where
 // the chrome and the felt both painted over it — which is how the replay
 // transport became untappable on a phone.
 import { describe, it, expect } from '@jest/globals';
@@ -9,10 +9,7 @@ import { render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { GameTable } from '@/components/GameTable';
-import { CHIP_H } from '@/components/seatLayout';
-import { CAPTION_GAP, noticeBox } from '@/components/table/noticeModel';
-import { computeTableFrame } from '@/components/tableFrame';
-import { tableScale } from '@/components/cardFaceModel';
+import { tableLayout } from '@/components/tableLayout';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { setMotion, setWindow } from './harness/env';
 import { aThreePlayed } from '../support/game';
@@ -23,11 +20,7 @@ const WIDE = { width: 932, height: 430, scale: 3, fontScale: 1 };
 
 const INSETS = { top: 0, left: 47, right: 34, bottom: 0 };
 const METRICS = { frame: { x: 0, y: 0, width: WINDOW.width, height: WINDOW.height }, insets: INSETS };
-const bandTop = (w: { width: number; height: number }) => {
-  const scale = tableScale(w);
-  const frame = computeTableFrame({ width: w.width, height: w.height, insets: INSETS, scale });
-  return frame.tableTop + CHIP_H(scale) + CAPTION_GAP * scale + noticeBox('hudCombo', scale).height! + frame.pad;
-};
+const bandTop = (w: { width: number; height: number }) => tableLayout({ width: w.width, height: w.height, insets: INSETS }).chipsBottom;
 
 const card = (id: string): Card => ({ id, rank: '3', suit: 'spades', isJoker: false });
 const seat = (i: number): Player => ({
@@ -54,7 +47,7 @@ const gameState: GameState = {
 const noop = () => {};
 
 describe('the banners slot', () => {
-  it('is a band below the turn pill and its caption, over the felt', async () => {
+  it('is a band below the top row, over the felt', async () => {
     await setMotion('on');
     await setWindow(WIDE);
     const r = await render(

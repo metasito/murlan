@@ -131,6 +131,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import {
   Colors,
   Layer,
+  Motion,
   TableLook,
   TOUCH_TARGET_MIN,
 } from "@/lib/theme";
@@ -921,8 +922,9 @@ export function GameTable({
   // Only while the ring sits on the true turn: the shown turn trails a move, and the window it keeps meanwhile is already the next seat's.
   useTurnLag(countdown, turn.clockSeat === gameState.currentTurnIndex ? players[turn.clockSeat]?.name : undefined);
   const keys = keysShown({ asked: handUp, roundOver: gameState.roundOver, isFinished, exchangeOpen: exchange.open, isNewTrick, matchOnTable });
-  const passaFade = useReachFade(keys.passa, { rise: KEY_RISE * layout.furniture });
-  const giocaFade = useReachFade(keys.gioca, { rise: KEY_RISE * layout.furniture });
+  const keyFade = { rise: KEY_RISE * layout.furniture, ms: Motion.duration.tap };
+  const passaFade = useReachFade(keys.passa, keyFade);
+  const giocaFade = useReachFade(keys.gioca, keyFade);
   const handFade = useReachFade(keys.hand, { level: handUp ? 1 : HAND_UNLIT });
   const handVeil = a11yVeiled(!keys.hand);
 
@@ -948,9 +950,9 @@ export function GameTable({
     exchangeShift,
   };
   const scoreLeft = pillDrawn ? scorePillBox(0, 0, scoreAtRest).x : layout.pill.right;
+  const seatWords = { top: seatLines(layout, "top", scoreLeft), left: seatLines(layout, "left", scoreLeft), right: seatLines(layout, "right", scoreLeft) };
   const opponentSeat = (place: OpponentSide) => {
     const opponent = opponents[place];
-    const lines = seatLines(layout, place, scoreLeft);
     return (
       opponent && (
         <OpponentSeat
@@ -959,8 +961,8 @@ export function GameTable({
           {...seatView(opponent.seat, opponent.player, seatTable)}
           dealArrivals={deal.arrivalsFor(opponent.seat)}
           at={layout.seats[place]}
-          nameLine={lines.name}
-          markLine={lines.mark}
+          nameLine={seatWords[place].name}
+          markLine={seatWords[place].mark}
           hushed={place === "top" && pillDrawn && (scoreOpen || gameState.roundOver)}
           scale={scale}
           countdown={turn.clockSeat === opponent.seat ? countdown : undefined}
@@ -1254,7 +1256,7 @@ export function GameTable({
           ]}
         >
           <A11yVeil veil={behindVeil}>
-          <Animated.View style={[sharedTableStyles.tableContent, dipStyle]}>
+          <Animated.View testID="table-content" style={[sharedTableStyles.tableContent, dipStyle]}>
             <View testID="table-top-section" style={[sharedTableStyles.topSection, layout.placed.topBand]}>
               <View style={[sharedTableStyles.seat, layout.placed.seatTop]}>{opponentSeat("top")}</View>
             </View>

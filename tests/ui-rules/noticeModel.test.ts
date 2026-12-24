@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Colors, NoticePalette, TableLook } from "../../lib/tokens.ts";
-import { NOTICES, noticeBlink, noticeBox, noticeGlow, noticeRise, noticeTiming, panelLine, selectorBox, type NoticeKind } from "../../components/table/noticeModel.ts";
+import { NOTICES, noticeBox, noticeGlow, noticeRise, noticeTiming, panelLine, selectorBox, type NoticeKind } from "../../components/table/noticeModel.ts";
 
 const STAGE = 402 / 390;
 const at = (px: number, scale: number) => (px / STAGE) * scale;
@@ -80,12 +80,10 @@ test("a vote still to answer is the one notice that glows", () => {
       assert.equal(noticeGlow(kind, tone, s).plate > 0, NOTICES[kind].selector === "#n-vote" && tone === "lit", `${kind} ${tone}`);
 });
 
-test("the connection tones are #turn.ok and #turn.bad; the dot blinks as .net's 0.9 s, still under reduced motion", () => {
+test("the connection tones are #turn.ok and #turn.bad", () => {
   const { ok, bad } = NoticePalette.pill;
   assert.deepEqual([ok.edge, ok.ink, ok.dot.color], ["rgba(143,191,138,0.7)", "#D4ECCE", "#8FBF8A"]);
   assert.deepEqual([bad.edge, bad.ink, bad.dot.color], ["#D0574B", "#FFCFC6", "#E0806F"]);
-  assert.deepEqual(noticeBlink(false), { half: 450, dim: 0.25 });
-  assert.equal(noticeBlink(true), null);
 });
 
 // G2's approved line: offline.shape=pill offline.tone=solid; the fill deepened from Colors.danger to clear body contrast.

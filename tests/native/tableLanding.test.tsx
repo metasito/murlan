@@ -1,0 +1,85 @@
+// tests/native/tableLanding.test.tsx — what the cloth does under a landing, read off GameTable's own
+// render: it dips and the carved suit breathes under any, and a bomb goes further and stamps its word.
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { act, render, type RenderResult } from '@testing-library/react-native';
+import type { Combination } from '@/lib/game/gameEngine';
+import { setScreenShakeEnabled } from '@/lib/screenShake';
+import { getAnimatedStyle } from './harness/animatedStyle';
+import { setMotion } from './harness/env';
+import { bootFeedback } from './helpers/feedback';
+import { card, frameOfFirst, farthest, PAIR, tableAfter } from './helpers/landing';
+
+const EIGHTS = (['hearts', 'clubs', 'spades', 'diamonds'] as const).map((suit) => card(`8_${suit}`, '8', suit));
+const BOMB: Combination = { type: 'bomb', cards: EIGHTS, strength: 8 };
+
+type Drawn = { opacity?: number; transform?: Record<string, number>[] };
+const styleOf = (r: RenderResult, id: string) => getAnimatedStyle(r.getByTestId(id, { includeHiddenElements: true })) as Drawn;
+const seen = (r: RenderResult, id: string) => styleOf(r, id).opacity ?? 1;
+const dipOf = (r: RenderResult) => (styleOf(r, 'table-content').transform ?? []).find((t) => 'translateY' in t)?.translateY ?? 0;
+
+/** The most each reaches from the contact frame on, over the second after it. */
+async function reactionTo(combo: Combination, catchUp = false) {
+  const r = await render(tableAfter({ by: 3, combo, catchUp }));
+  await frameOfFirst(r, () => farthest(r) <= 1);
+  const most = { dip: 0, light: 0, word: 0 };
+  for (let ms = 0; ms < 1000; ms += 16) {
+    await act(async () => void jest.advanceTimersByTime(16));
+    most.dip = Math.max(most.dip, Math.abs(dipOf(r)));
+    most.light = Math.max(most.light, seen(r, 'suit-light'));
+    most.word = Math.max(most.word, seen(r, 'bomb-word'));
+  }
+  await act(async () => void jest.advanceTimersByTime(2000));
+  const rest = { dip: Math.abs(dipOf(r)), light: seen(r, 'suit-light'), word: seen(r, 'bomb-word') };
+  await r.unmount();
+  return { most, rest };
+}
+
+const STILL = { dip: 0, light: 0, word: 0 };
+
+describe('a landing on the cloth', () => {
+  beforeEach(async () => {
+    jest.useFakeTimers();
+    await setMotion('off');
+    await bootFeedback();
+  });
+  afterEach(async () => {
+    await act(async () => setScreenShakeEnabled(true));
+    jest.useRealTimers();
+  });
+
+  it('dips the table and lets the suit breathe under a pair, with no word, and comes back to rest', async () => {
+    const { most, rest } = await reactionTo(PAIR);
+    expect(most.dip).toBeGreaterThan(0);
+    expect(most.light).toBeGreaterThan(0);
+    expect(most.word).toBe(0);
+    expect(rest).toEqual(STILL);
+  });
+
+  it('goes further under a bomb and stamps its word', async () => {
+    const pair = await reactionTo(PAIR);
+    const bomb = await reactionTo(BOMB);
+    expect(bomb.most.dip).toBeGreaterThan(2 * pair.most.dip);
+    expect(bomb.most.light).toBeGreaterThan(pair.most.light);
+    expect(bomb.most.word).toBe(1);
+    expect(bomb.rest).toEqual(STILL);
+  });
+
+  it('keeps only the word under reduced motion', async () => {
+    await setMotion('on');
+    const { most } = await reactionTo(BOMB);
+    expect(most).toEqual({ dip: 0, light: 0, word: 1 });
+  });
+
+  it('holds the table still with screen shake off, and still lights a bomb', async () => {
+    await act(async () => setScreenShakeEnabled(false));
+    const { most } = await reactionTo(BOMB);
+    expect(most.dip).toBe(0);
+    expect(most.light).toBeGreaterThan(0);
+  });
+
+  it('sets off nothing for a play caught up on after a reconnect', async () => {
+    const { most } = await reactionTo(BOMB, true);
+    expect(most.light).toBe(0);
+    expect(most.word).toBe(0);
+  });
+});

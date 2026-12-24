@@ -48,8 +48,6 @@ export const table = (gameState: GameState = freshDeal) => (
 
 export type Pose = { opacity?: number; transform?: Record<string, number | string>[] };
 export const along = (p: Pose, key: string) => Number(p.transform?.find((t) => key in t)?.[key] ?? 1);
-export const breath = () => along(getAnimatedStyle(screen.getByTestId('table-felt', { includeHiddenElements: true })) as Pose, 'scale');
-
 export const handPoses = () =>
   screen.getAllByTestId('card-box').map((box) => {
     let n = box.parent;

@@ -485,7 +485,7 @@ type Backdrop = { plate?: string | string[]; gradient?: readonly string[]; stops
 const MEASURED = { measuredBy: "tests/e2e/seatNameContrast.spec.ts" };
 const OFF_KEY = [TableLook.off.face, TableLook.off.face];
 const SHEET = sourceArray("SHEET_GRADIENT");
-const SCORE_PILL = { gradient: [Colors.scorePillTop, Colors.scorePillFoot] };
+const SCORE_PILL = { gradient: [TableLook.ink, TableLook.ink] };
 const SCORE_ROW = { ...SCORE_PILL, plate: "styles.rowMine" };
 const ON_TABLE: Record<string, Backdrop> = {
   "components/ReactionLayer.tsx:styles.phraseName": { plate: "styles.phrase" },
@@ -495,7 +495,10 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/actions.tsx:styles.redLabel": { gradient: [TableLook.alarm, TableLook.alarm] },
   "components/table/actions.tsx:styles.offLabel": { gradient: OFF_KEY },
   "components/table/actions.tsx:styles.sub": { gradient: [TableLook.gold, TableLook.gold] },
-  "components/table/scorePill.tsx:styles.you": SCORE_PILL,
+  "components/table/scorePill.tsx:styles.title": SCORE_PILL,
+  "components/table/seats.tsx:seatStyles.name": MEASURED,
+  "components/table/seats.tsx:seatStyles.countText": { plate: "seatStyles.count" },
+  "components/table/seats.tsx:seatStyles.countTextLast": { plate: "seatStyles.countLast" },
   "components/table/scorePill.tsx:styles.total": SCORE_PILL,
   "components/table/scorePill.tsx:styles.of": SCORE_PILL,
   "components/table/scorePill.tsx:styles.badgeText": { gradient: Gradient.playButton },
@@ -521,12 +524,6 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/matchBoard.tsx:styles.btnTextVoted": { plate: "styles.btn" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.title": { plate: "portraitOverlayStyles.overlay" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.sub": { plate: "portraitOverlayStyles.overlay" },
-  // The disc's own gradient is darker than both stand-in stops.
-  "components/table/seats.tsx:seatStyles.discInitials": { stops: [3, 4] },
-  "components/table/seats.tsx:seatStyles.countBubbleText": { plate: "seatStyles.countBubble" },
-  "components/table/seats.tsx:seatStyles.countBubbleTextLast": { plate: "seatStyles.countBubbleLast" },
-  "components/table/seats.tsx:seatStyles.oppName": MEASURED,
-  "components/table/seats.tsx:seatStyles.oppNameActive": MEASURED,
   "components/SettingsRow.tsx:styles.label": { gradient: SHEET, plate: "sheetStyles.group" },
   "components/SettingsRow.tsx:styles.hint": { gradient: SHEET, plate: "sheetStyles.group" },
   "components/table/settingsSheet.tsx:sheetStyles.header": { gradient: SHEET },
@@ -568,9 +565,9 @@ test("every inked <TableText> style says what it is painted over", () => {
   assert.deepEqual(stale, [], "no <TableText> names these any more");
 });
 
-test("only the seat name's two inks are left to the device to measure", () => {
+test("only the seat name's ink is left to the device to measure", () => {
   const measured = Object.keys(ON_TABLE).filter((id) => ON_TABLE[id]!.measuredBy !== undefined);
-  assert.deepEqual(measured, ["components/table/seats.tsx:seatStyles.oppName", "components/table/seats.tsx:seatStyles.oppNameActive"]);
+  assert.deepEqual(measured, ["components/table/seats.tsx:seatStyles.name"]);
 });
 
 test("no <TableText> style paints its own plate: table text sits on the felt or inside a notice", () => {

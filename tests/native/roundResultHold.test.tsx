@@ -95,7 +95,7 @@ describe('the round result, held offline', () => {
   it('draws no play chip once the round is over', async () => {
     const view = await render(table(jest.fn()));
     await advance(close);
-    expect(getAnimatedStyle(screen.getByTestId('notice-hudCombo', HIDDEN)).opacity).toBe(0);
+    expect(screen.queryByTestId('notice-hudCombo', HIDDEN)).toBeNull();
     await view.unmount();
   });
 
