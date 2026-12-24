@@ -98,21 +98,26 @@ function HomeOfflineNotice({ layout }: { layout: HomeLayout }) {
 function HomeInvite({ from, roomCode, layout }: { from: string; roomCode: string; layout: HomeLayout }) {
   const { t } = useTranslation();
   const { accept: acceptInvite } = useInvites();
-  const [before, after] = t("home.inviteWaiting", { name: NAME_HERE }).split(NAME_HERE);
+  const [before, after] = t("home.inviteWaiting", { name: NAME_HERE }).split(NAME_HERE).map((words) => words.trim());
   const line = { numberOfLines: 1, maxFontSizeMultiplier: TABLE_FONT_SCALE_MAX };
   const size = noticeText(layout);
+  const width = layout.words.w - CARD_CLEAR;
+  // Where the sentence would leave no room for a name, the name stands alone beside the button.
+  const least = (before.length + after.length + Math.min(from.length, INVITE_NAME_MIN)) * size.fontSize + t("home.inviteJoin").length * FontSize.md;
+  const said = least * INVITE_LETTER + INVITE_GAP + 2 * Spacing.lg <= width;
   return (
-    <View style={[styles.invite, { marginTop: layout.words.under, maxWidth: layout.words.w - CARD_CLEAR }]}>
+    <View style={[styles.invite, { marginTop: layout.words.under, maxWidth: width }]}>
       <View testID="home-invite" style={styles.inviteBox} {...a11yGroup(t("home.inviteWaiting", { name: from }))}>
-        <View style={styles.inviteLine} {...a11yHidden()}>
-          {!!before && <Text {...line} style={[styles.inviteText, size]}>{before}</Text>}
+        <View style={[styles.inviteLine, { gap: size.fontSize * INVITE_SPACE }]} {...a11yHidden()}>
+          {said && !!before && <Text {...line} style={[styles.inviteText, size]}>{before}</Text>}
           <Text {...line} style={[styles.inviteText, styles.inviteName, size]}>{from}</Text>
-          {!!after && <Text {...line} style={[styles.inviteText, size]}>{after}</Text>}
+          {said && !!after && <Text {...line} style={[styles.inviteText, size]}>{after}</Text>}
         </View>
       </View>
       <OutlineButton
         testID="home-invite-join"
         text={t("home.inviteJoin")}
+        snug={!said}
         onPress={() => {
           uiFeedback("medium");
           acceptInvite(roomCode);
@@ -124,9 +129,9 @@ function HomeInvite({ from, roomCode, layout }: { from: string; roomCode: string
 }
 
 /** A quiet control under the title, beside or in place of its sentence. */
-function OutlineButton({ text, label = text, testID, onPress }: { text: string; label?: string; testID: string; onPress: () => void }) {
+function OutlineButton({ text, label = text, testID, snug = false, onPress }: { text: string; label?: string; testID: string; snug?: boolean; onPress: () => void }) {
   return (
-    <Pressable testID={testID} onPress={onPress} accessibilityLabel={label} {...a11yState({ role: "button" })} style={pressDim(styles.outline)}>
+    <Pressable testID={testID} onPress={onPress} accessibilityLabel={label} {...a11yState({ role: "button" })} style={pressDim([styles.outline, snug && styles.outlineSnug])}>
       <Text {...a11yHidden()} numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={styles.outlineText}>
         {text}
       </Text>
@@ -371,6 +376,10 @@ const HAIRLINE = 1.5;
 /** The front card stands at the end of the words' column. */
 const CARD_CLEAR = 16;
 const INVITE_GAP = 12;
+/** The invitation's letters and its space, in its own font size, and the least of a name worth showing. */
+const INVITE_LETTER = 0.45;
+const INVITE_SPACE = 0.25;
+const INVITE_NAME_MIN = 6;
 /** Stands for the inviter in the sentence, so that a long name gives way and the rest does not. */
 const NAME_HERE = "\u0000";
 /** Home has been still for this long before it fetches what it does not show yet. */
@@ -406,5 +415,6 @@ const styles = StyleSheet.create({
     borderWidth: HAIRLINE,
     borderColor: Menu.outline,
   },
+  outlineSnug: { paddingHorizontal: Spacing.cosy },
   outlineText: { fontFamily: Font.small, fontSize: FontSize.md, color: Menu.words },
 });

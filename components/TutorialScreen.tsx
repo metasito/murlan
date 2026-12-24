@@ -329,7 +329,7 @@ export function TutorialScreen() {
               onPress={() => submitPlay(beat)}
               haptic={null}
               disabled={!canPlay}
-              icon={<Ionicons name="play" size={IconSize.m} color={Colors.actionInk} />}
+              icon={<Ionicons name="play" size={IconSize.m} color={canPlay ? Colors.actionInk : Colors.textMuted} />}
             />
           </View>
         </View>
@@ -373,7 +373,7 @@ export function TutorialScreen() {
           onPress={() => submitExchange(beat)}
           haptic={null}
           disabled={selectedIds.size === 0}
-          icon={<Ionicons name="swap-horizontal" size={IconSize.m} color={Colors.actionInk} />}
+          icon={<Ionicons name="swap-horizontal" size={IconSize.m} color={selectedIds.size > 0 ? Colors.actionInk : Colors.textMuted} />}
         />
       )
     );

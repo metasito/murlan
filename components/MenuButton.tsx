@@ -3,12 +3,11 @@ import {
   Pressable, Text, StyleSheet, View,
   ViewStyle, ActivityIndicator, GestureResponderEvent,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   useAnimatedStyle,
   withTiming,
 } from 'react-native-reanimated';
-import { Colors, Font, Spacing, Radius, FontSize, Gradient, Motion, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Opacity, Type, PressedFace } from '@/lib/theme';
+import { Colors, Font, Spacing, Radius, FontSize, Motion, Shadow, TOUCH_TARGET_MIN, Opacity, Type, PressedFace } from '@/lib/theme';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { useOwnedValue } from '@/lib/motion';
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
@@ -42,6 +41,9 @@ interface MenuButtonProps {
 // rasterises text before transforming it, so a fractional offset resamples the
 // glyphs. 2px down is the smallest offset that still reads as a press.
 const PRESS_TRAVEL = 2;
+/** How much of a solid button's foot shows its side, and the light on its upper edge. */
+const SIDE = 4;
+const LIP = 1.5;
 
 export function MenuButton({
   label, onPress, variant = 'primary', size = 'md',
@@ -89,21 +91,14 @@ export function MenuButton({
           dead && variant !== 'ghost' && styles.dead,
           variant === 'ghost' ? styles.ghostSize : sizeStyles[size],
           fullWidth && styles.fullWidth,
-          pressed && !isDisabled && PressedFace[variant],
+          pressed && !isDisabled && (variant === 'secondary' || variant === 'ghost') && PressedFace[variant],
           style,
         ]}
       >
         {hintProps.node}
-        {variant === 'primary' && !dead && (
-          <LinearGradient
-            colors={pressed ? Gradient.menuButtonPressed : PRIMARY_GRADIENT}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0.35, y: 1 }}
-            style={StyleSheet.absoluteFill}
-            {...a11yHidden()}
-          />
+        {(variant === 'primary' || variant === 'danger') && !dead && (
+          <View pointerEvents="none" style={[styles.moulded, faceStyles[variant]]} {...a11yHidden()} />
         )}
-        {variant !== 'ghost' && !dead && <View pointerEvents="none" style={styles.topHighlight} {...a11yHidden()} />}
         {loading ? (
           <ActivityIndicator color={variant === 'primary' ? Colors.actionInk : Colors.controlInk} />
         ) : (
@@ -131,31 +126,27 @@ export function MenuButton({
   );
 }
 
-// A solid gold pill reads as a flat swatch. Raking the light across it — bright
-// at the top-left corner, dropping to actionSide at the bottom-right — is what
-// makes it read as a struck metal surface instead.
-const PRIMARY_GRADIENT = Gradient.menuButton;
-
 const styles = StyleSheet.create({
   base: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,
-    borderRadius: Radius.full,
+    borderRadius: Radius.key,
     overflow: 'hidden',
   },
   // iOS reads `overflow: hidden` as masksToBounds, and a masked layer casts no shadow.
-  shell: { borderRadius: Radius.full, marginVertical: Spacing.xs },
+  shell: { borderRadius: Radius.key, marginVertical: Spacing.xs },
   fullWidth: { width: '100%' },
   // Two lines and a shrink, because the longest label is not English's: sq's
   // "Shkruaj kodin e dhomës" clips against an icon at iPhone SE landscape.
   label: { flexShrink: 1, textAlign: 'center' },
-  topHighlight: TopEdgeLight,
+  moulded: { ...StyleSheet.absoluteFill, borderRadius: Radius.key, borderTopWidth: LIP },
 
-  primary: { backgroundColor: Colors.action },
+  // The clear border keeps the face, and the label with it, clear of the side painted under them.
+  primary: { backgroundColor: Colors.actionSide, borderBottomWidth: SIDE, borderBottomColor: 'transparent' },
   secondary: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.controlOutline },
-  danger: { backgroundColor: Colors.danger },
+  danger: { backgroundColor: Colors.dangerSide, borderBottomWidth: SIDE, borderBottomColor: 'transparent' },
   ghost: { backgroundColor: 'transparent' },
   ghostSize: { minHeight: TOUCH_TARGET_MIN, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md },
 
@@ -172,6 +163,11 @@ const shellShadows = StyleSheet.create({
   secondary: Shadow.dark,
   danger: Shadow.dark,
   ghost: {},
+});
+
+const faceStyles = StyleSheet.create({
+  primary: { backgroundColor: Colors.action, borderTopColor: Colors.actionLit },
+  danger: { backgroundColor: Colors.danger, borderTopColor: Colors.dangerDim },
 });
 
 const sizeStyles = StyleSheet.create({

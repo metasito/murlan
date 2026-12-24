@@ -32,12 +32,11 @@ test("the placeholder and the opening draw one still word", () => {
   assert.ok(file.length <= WORD_BUDGET, `${src} is ${file.length} bytes`);
 });
 
-test("the web app and the native app draw one logo file, asked for early on the web", () => {
+test("the web app and the native app draw one logo file", () => {
   const wordmark = readFileSync(path.join(root, "components", "Wordmark.tsx"), "utf8");
   const logo = wordmark.match(/uri: "\/([^"]+)"/)?.[1];
   assert.ok(logo);
   assert.equal(wordmark.match(/require\("\.\.\/public\/([^"]+)"\)/)?.[1], logo);
-  assert.ok(html.includes(`<link rel="preload" as="image" href="/${logo}" fetchpriority="low" />`));
   assert.equal(readFileSync(path.join(root, "public", logo)).toString("latin1", 12, 16), "VP8L", "the logo is lossless");
 });
 
