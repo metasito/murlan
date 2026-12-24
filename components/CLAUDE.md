@@ -16,7 +16,7 @@ Verify against source before changing any.
   (`tests/ui-rules/layoutConstantsPinned.test.ts`), since pinning the value cannot find a copy
   holding the same number.
 - **Derive every landing consequence from the flight's contact**: pixels react to the
-  `LandingSignal` on the contact frame, sounds and state read `landsAt` (`tableTimeline.ts`).
+  `LandingSignal` on the contact frame, sounds and state read `landsAt`.
   `tests/ui-rules/oneClock.test.ts` refuses a timer that waits out a motion token.
 - **The table's scale comes from the window** (`tableScale`), never that minus the safe-area
   insets. The safe area is the layout's: its margin absorbs the cutout, the hand zone the home

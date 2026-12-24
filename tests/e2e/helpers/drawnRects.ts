@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { fits, type Box, type Fit } from "../../helpers/drawnFit";
-import type { Rect, RectName, TableRects } from "../../../components/tableRects";
+import type { DrawnName, Rect, RectName, TableRects } from "../../../components/tableRects";
 import type { PillWords } from "../../../components/table/scorePillModel";
 
 /** A seat's name with the count beside it: the solver prices the two as one line. */
@@ -166,3 +166,86 @@ export function misfits(got: Drawn, want: TableRects, rects = DRAWN): string[] {
   return bad;
 }
 
+
+/** What each of the table's things is drawn by: every pixel of it, its side and its hat included. */
+const SEEN: Partial<Record<DrawnName | "cloth", string>> = {
+  cloth: '[data-testid="table-cloth"]',
+  menuKey: '[data-testid="control-rail"] > div:first-child [role="button"] > *',
+  reactionsKey: '[data-testid="reaction-trigger"] > *',
+  score: '[data-testid="score-pill-plate"]',
+  sentence: '[data-testid="notice-turn"]',
+  passaKey: '[data-testid="btn-passa-box"]',
+  giocaKey: ':is([data-testid="btn-gioca-box"], [data-testid="key-clock"])',
+  giocaCount: '[data-testid="key-clock-count"]',
+  handCards: '[data-testid="hand-row"] [data-testid="card-box"]',
+  pileCards: '[data-testid="pile-card"]',
+  ...Object.fromEntries(
+    (["Top", "Left", "Right"] as const).flatMap((side) => {
+      const seat = side === "Top" ? '[data-testid="top-seat"]' : `[data-testid="side-seat-${side.toLowerCase()}"]`;
+      return [
+        [`figure${side}`, `${seat} [data-testid="figure-bust"]`],
+        [`ring${side}`, `${seat} :is([data-testid="seat-disc"], [data-testid="seat-turn-clock"], [data-testid="seat-turn-ring"])`],
+        [`seconds${side}`, `${seat} [data-testid="seat-seconds"]`],
+        [`held${side}`, `${seat} [data-testid="seat-back"]`],
+        [`call${side}`, `${seat} ${NAME_SEL}`],
+        [`mark${side}`, `${seat} ${BADGE_SEL}`],
+      ];
+    })
+  ),
+};
+
+/** The table's things as the browser draws them, a figure by the pixels of its picture down to the eyes, which its hand may come up to. */
+export async function seenRects(page: Page): Promise<Partial<Record<DrawnName | "cloth", Rect>>> {
+  return page.evaluate(async (specs: Record<string, string>) => {
+    const SOLID = 40;
+    // Chromium rounds to 64ths of a point, once for each box a thing stands in.
+    const GRAIN = 4 / 64;
+    const known = new Map<string, { x0: number; y0: number; x1: number; y1: number }>();
+    const inked = async (src: string) => {
+      const at = known.get(src);
+      if (at) return at;
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const [w, h] = [img.naturalWidth, img.naturalHeight];
+      const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+      const pen = canvas.getContext("2d")!;
+      pen.drawImage(img, 0, 0);
+      const { data } = pen.getImageData(0, 0, w, h);
+      const box = { x0: w, y0: h, x1: 0, y1: 0 };
+      for (let i = 0; i < w * h; i++)
+        if (data[4 * i + 3]! > SOLID) {
+          const [x, y] = [i % w, Math.floor(i / w)];
+          [box.x0, box.x1] = [Math.min(box.x0, x), Math.max(box.x1, x + 1)];
+          [box.y0, box.y1] = [Math.min(box.y0, y), Math.max(box.y1, y + 1)];
+        }
+      const share = { x0: box.x0 / w, y0: box.y0 / h, x1: box.x1 / w, y1: box.y1 / h };
+      known.set(src, share);
+      return share;
+    };
+    const out: Record<string, { x: number; y: number; w: number; h: number }> = {};
+    for (const [name, sel] of Object.entries(specs)) {
+      const boxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
+      for (const el of document.querySelectorAll(sel)) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const slot = el.closest('[data-testid="passa-slot"], [data-testid="gioca-slot"]');
+        const moved = slot && getComputedStyle(slot).opacity === "0" && getComputedStyle(slot).transform !== "none" ? new DOMMatrixReadOnly(getComputedStyle(slot).transform).f : 0;
+        const box = { x0: r.left, y0: r.top - moved, x1: r.right, y1: r.bottom - moved };
+        const src = name.startsWith("figure") ? (el instanceof HTMLImageElement ? el : el.querySelector("img"))?.src : undefined;
+        if (src) {
+          const ink = await inked(src);
+          const medal = el.parentElement!.getBoundingClientRect();
+          const eyes = medal.top + medal.height * 0.62;
+          Object.assign(box, { x0: r.left + ink.x0 * r.width, x1: r.left + ink.x1 * r.width, y0: r.top + ink.y0 * r.height, y1: Math.min(eyes, r.top + ink.y1 * r.height) });
+        }
+        boxes.push(box);
+      }
+      if (boxes.length === 0) continue;
+      const [x, y] = [Math.min(...boxes.map((b) => b.x0)), Math.min(...boxes.map((b) => b.y0))];
+      const [w, h] = [Math.max(...boxes.map((b) => b.x1)) - x, Math.max(...boxes.map((b) => b.y1)) - y];
+      out[name] = { x: x + GRAIN, y: y + GRAIN, w: w - 2 * GRAIN, h: h - 2 * GRAIN };
+    }
+    return out;
+  }, SEEN as Record<string, string>);
+}
