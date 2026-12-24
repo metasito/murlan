@@ -1,0 +1,61 @@
+import React from "react";
+import { Asset } from "expo-asset";
+import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import type { HomeMode } from "@/components/homeMenuModel";
+import { a11yHidden } from "@/lib/a11y";
+import { useOrientedWindow } from "@/lib/device/orientation";
+import { RoomGround } from "@/lib/theme";
+
+type Shape = "wide" | "mid" | "tall";
+/** Each picture's own width over its height: the one nearest a window is stretched to it. */
+const SHAPES: Record<Shape, number> = { wide: 2.1, mid: 1.45, tall: 0.463 };
+
+const INSIDE: Record<HomeMode, Record<Shape, () => ImageSourcePropType>> = {
+  online: {
+    wide: () => require("../../assets/images/room/online_wide.webp") as number,
+    mid: () => require("../../assets/images/room/online_mid.webp") as number,
+    tall: () => require("../../assets/images/room/online_tall.webp") as number,
+  },
+  friends: {
+    wide: () => require("../../assets/images/room/friends_wide.webp") as number,
+    mid: () => require("../../assets/images/room/friends_mid.webp") as number,
+    tall: () => require("../../assets/images/room/friends_tall.webp") as number,
+  },
+  offline: {
+    wide: () => require("../../assets/images/room/bots_wide.webp") as number,
+    mid: () => require("../../assets/images/room/bots_mid.webp") as number,
+    tall: () => require("../../assets/images/room/bots_tall.webp") as number,
+  },
+  passAndPlay: {
+    wide: () => require("../../assets/images/room/passAndPlay_wide.webp") as number,
+    mid: () => require("../../assets/images/room/passAndPlay_mid.webp") as number,
+    tall: () => require("../../assets/images/room/passAndPlay_tall.webp") as number,
+  },
+};
+
+function shapeOf({ width, height }: { width: number; height: number }): Shape {
+  const off = (shape: Shape) => Math.abs(Math.log(width / height / SHAPES[shape]));
+  return (Object.keys(SHAPES) as Shape[]).reduce((best, shape) => (off(shape) < off(best) ? shape : best));
+}
+
+/** Fetches the inside of these cards for this window, so the camera finds it drawn. */
+export function warmInsides(modes: readonly HomeMode[], window: { width: number; height: number }): void {
+  const shape = shapeOf(window);
+  for (const mode of modes) Image.prefetch(Asset.fromModule(INSIDE[mode][shape]() as number).uri).catch(() => {});
+}
+
+/** The inside of a way to play's card, as large as the window: what every screen behind the menu stands in. */
+export function Room({ mode }: { mode: HomeMode }) {
+  const shape = shapeOf(useOrientedWindow());
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
+      <LinearGradient colors={RoomGround[mode]} style={StyleSheet.absoluteFill} />
+      <Image testID={`room-${mode}`} source={INSIDE[mode][shape]()} resizeMode="stretch" fadeDuration={0} style={styles.inside} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  inside: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
+});

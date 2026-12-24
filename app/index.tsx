@@ -39,7 +39,6 @@ import {
   Spacing,
   TABLE_FONT_SCALE_MAX,
   TOUCH_TARGET_MIN,
-  Tracking,
 } from "@/lib/theme";
 import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
 
@@ -397,7 +396,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.slim,
     paddingVertical: Spacing.xxs,
   },
-  devBadgeText: { fontFamily: Font.small, fontSize: FontSize.xxs, color: Colors.dangerInk, letterSpacing: Tracking.label },
+  devBadgeText: { fontFamily: Font.small, fontSize: FontSize.xs, color: Colors.dangerInk },
 
   noticeTitle: { fontFamily: Font.small, color: Menu.words },
   noticeText: { fontFamily: Font.textStrong, color: Menu.line },

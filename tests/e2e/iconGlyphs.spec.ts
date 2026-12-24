@@ -27,14 +27,10 @@ test("menu screens render every icon glyph, across the states reachable with no 
   await openApp(page, baseURL!);
   // Home draws its own marks as paths, so it has no icon font to check.
   await openWay(page, copy["lobby.titleVsBot"]);
-  // Four players is what reveals the game-mode row (app/lobby.tsx) — both its
-  // options render at once, so both the "person" and "people" mode icons and
-  // all four avatar icons are already on screen with no further click. #904
-  // replaced the per-seat personality button (an Ionicons chevron-down) with
-  // DifficultyLadder's own bar glyph, which draws Views rather than an icon
-  // font glyph, so the bot seats no longer add to this count.
+  // Both mode chips render together, so both the "person" and "people" icons are on screen; the seats
+  // are drawn as figures, which are pictures.
   await page.getByRole("radio", { name: "4 giocatori", exact: true }).click();
-  await assertAllGlyphsRender(page, "offline lobby — 4 players", 7);
+  await assertAllGlyphsRender(page, "offline lobby — 4 players", 5);
   await page.goBack();
 
   await page.goto(`${baseURL}/rules`);

@@ -134,7 +134,6 @@ export default function AuthScreen() {
                   this state was set: returning here after verifying must not
                   still ask for something already done. */}
               <EmptyBlock
-                icon={user?.emailVerified ? "checkmark-circle-outline" : "mail-outline"}
                 title={t(user?.emailVerified ? "auth.checkEmailVerifiedTitle" : "auth.checkEmailTitle")}
                 body={t(user?.emailVerified ? "auth.checkEmailVerifiedBody" : "auth.checkEmailBody")}
               />

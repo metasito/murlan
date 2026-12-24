@@ -9,26 +9,26 @@ import { useAuth } from "@/context/AuthContext";
 import { MenuLayout, takesSlack } from "@/components/MenuLayout";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuCard } from "@/components/MenuCard";
-import { MenuButton } from "@/components/MenuButton";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { Avatar } from "@/components/Avatar";
+import { PlaceMedal } from "@/components/PlaceMedal";
+import { podiumMetal } from "@/lib/placement";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
 import { ListDivider, LIST_ROW_MIN_H } from "@/components/HistoryRow";
 import { Colors, Font, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { PROVISIONAL_ROUNDS } from "@/lib/game/rating";
-import { RatingSummary } from "@/components/RatingSummary";
+import { RatingSummary, useStandingFit } from "@/components/RatingSummary";
 import { useTranslation } from "@/lib/i18n";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { ladderBoards, queryKey, useApi } from "@/lib/queries";
-import { useIsLandscape } from "@/lib/device/orientation";
 
-/** Gold, silver and bronze for the top three; everyone else takes the plain ink. */
-const RANK_COLORS = [Colors.podiumGold, Colors.podiumSilver, Colors.podiumBronze];
-
-const RANK_W = 22;
-const RATING_MIN_W = 40;
-const ASIDE_W = 260;
+/** The place's column, and the medal the first three wear in it. */
+const RANK_W = 30;
+const RATING_MIN_W = 48;
+/** The empty edge of the menu's target, and of a figure's box, which its neighbours may use. */
+const MENU_INSET = 10;
+const FIGURE_INSET = 4;
 
 export default function LeaderboardScreen() {
   const { t } = useTranslation();
@@ -40,10 +40,10 @@ export default function LeaderboardScreen() {
   const board = boardQuery.data ?? [];
   const me = meQuery.data;
   const friendsAlone = boardQuery.isSuccess && scope === "friends" && board.length <= 1;
-  const isLandscape = useIsLandscape();
+  const { isLandscape, narrow, asideW, figure } = useStandingFit();
 
   const standing = (
-    <View style={isLandscape ? styles.asideLandscape : undefined}>
+    <View style={isLandscape && { width: asideW }}>
       {meQuery.isLoading && <LoadingBlock label={t("ladder.meLoadingA11yLabel")} />}
       {meQuery.isError && (
         <ErrorBlock
@@ -52,7 +52,12 @@ export default function LeaderboardScreen() {
           retry={{ label: t("common.retry"), a11yLabel: t("ladder.meRetryA11yLabel"), onPress: () => meQuery.refetch() }}
         />
       )}
-      {me && <RatingSummary rating={me} style={styles.selfBlock} />}
+      {me && (
+        <MenuCard contentStyle={styles.self}>
+          <Avatar name={user?.username} size={figure} ring />
+          <RatingSummary rating={me} style={styles.selfRating} />
+        </MenuCard>
+      )}
 
       <View style={styles.scope}>
         <SegmentedControl
@@ -89,9 +94,9 @@ export default function LeaderboardScreen() {
 
             {boardQuery.isSuccess && scope === "global" && board.length === 0 && (
               <EmptyBlock
-                icon="trophy-outline"
                 title={t("ladder.emptyTitle")}
                 body={t("ladder.emptyBody", { n: PROVISIONAL_ROUNDS, playOnline: t("quickmatch.title") })}
+                action={{ label: t("quickmatch.title"), onPress: () => router.push("/(online)/quickmatch") }}
               />
             )}
 
@@ -99,6 +104,7 @@ export default function LeaderboardScreen() {
               <View testID={`ladder-rows-${scope}`}>
                 {board.map((entry, i) => {
                   const self = entry.userId === user?.id;
+                  const metal = podiumMetal(entry.rank);
                   return (
                     <React.Fragment key={entry.userId}>
                       {i > 0 && <ListDivider />}
@@ -113,23 +119,24 @@ export default function LeaderboardScreen() {
                             })
                           )}
                         >
-                          <Text
-                            style={[styles.rank, { color: RANK_COLORS[entry.rank - 1] ?? Colors.textMuted }]}
-                            {...a11yHidden()}
-                          >
-                            {entry.rank}
-                          </Text>
-                          <Avatar name={entry.username} ring={entry.rank <= RANK_COLORS.length} />
-                          <Text style={[styles.name, self && styles.nameSelf]} numberOfLines={1} {...a11yHidden()}>
+                          {metal ? (
+                            <PlaceMedal metal={metal} size={RANK_W}>{String(entry.rank)}</PlaceMedal>
+                          ) : (
+                            <Text style={styles.rank} {...a11yHidden()}>{entry.rank}</Text>
+                          )}
+                          <Avatar name={entry.username} size="lg" ring={self} style={styles.figure} />
+                          <Text style={[styles.name, narrow && styles.nameNarrow, self && styles.nameSelf]} numberOfLines={1} {...a11yHidden()}>
                             {entry.username}
                           </Text>
-                          <Text style={styles.rating} {...a11yHidden()}>{entry.rating}</Text>
+                          <Text style={[styles.rating, self && styles.nameSelf]} {...a11yHidden()}>{entry.rating}</Text>
                         </View>
                         {/* The menu's own width held open on the viewer's row, so every rating shares one edge. */}
                         {self ? (
                           <View style={styles.menuSlot} />
                         ) : (
-                          <PlayerMenu player={{ id: entry.userId, username: entry.username }} />
+                          <View style={styles.menu}>
+                            <PlayerMenu player={{ id: entry.userId, username: entry.username }} />
+                          </View>
                         )}
                       </View>
                     </React.Fragment>
@@ -139,21 +146,11 @@ export default function LeaderboardScreen() {
             )}
 
             {friendsAlone && (
-              <>
-                <EmptyBlock
-                  icon="people-outline"
-                  title={t("ladder.friendsEmptyTitle")}
-                  body={t("ladder.friendsEmptyBody")}
-                />
-                <MenuButton
-                  label={t("ladder.friendsEmptyAction")}
-                  variant="secondary"
-                  size="sm"
-                  fullWidth={false}
-                  style={styles.friendsAction}
-                  onPress={() => router.push("/(online)/friends")}
-                />
-              </>
+              <EmptyBlock
+                title={t("ladder.friendsEmptyTitle")}
+                body={t("ladder.friendsEmptyBody")}
+                action={{ label: t("ladder.friendsEmptyAction"), onPress: () => router.push("/(online)/friends") }}
+              />
             )}
           </View>
         </MenuCard>
@@ -171,8 +168,8 @@ const styles = StyleSheet.create({
   // Side by side on a short window: stacked, the standing alone takes the
   // first screenful and the board starts below the fold.
   bodyLandscape: { ...takesSlack, flexDirection: "row", gap: Spacing.lg },
-  asideLandscape: { width: ASIDE_W },
-  selfBlock: { paddingTop: Spacing.md },
+  self: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
+  selfRating: { flex: 1 },
   scope: { marginBottom: Spacing.md },
   boardCard: { marginBottom: Spacing.sm },
   boardCardLandscape: { ...takesSlack, marginBottom: Spacing.sm, flexShrink: 1 },
@@ -183,26 +180,29 @@ const styles = StyleSheet.create({
     paddingLeft: Spacing.xs,
     borderRadius: Radius.md,
   },
-  rowSelf: { backgroundColor: Colors.fillStrong },
-  rowText: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  rowSelf: { backgroundColor: Colors.fillStrong, boxShadow: `inset 0px 0px 0px 1px ${Colors.edge}` },
+  rowText: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.snug },
   rank: {
     fontFamily: Font.title,
     fontSize: FontSize.lg,
+    color: Colors.textMuted,
     width: RANK_W,
     textAlign: "center",
     fontVariant: ["tabular-nums"],
   },
   name: { ...Type.bodyStrong, fontSize: FontSize.md, flex: 1 },
+  nameNarrow: { fontSize: FontSize.sm },
   nameSelf: { color: Colors.accentTextBright },
   rating: {
     fontFamily: Font.title,
-    fontSize: FontSize.lg,
-    color: Colors.accentText,
+    fontSize: FontSize.xl,
+    color: Colors.text,
     minWidth: RATING_MIN_W,
     textAlign: "right",
     fontVariant: ["tabular-nums"],
   },
-  menuSlot: { width: TOUCH_TARGET_MIN },
-  friendsAction: { alignSelf: "center" },
+  menuSlot: { width: TOUCH_TARGET_MIN - MENU_INSET },
+  menu: { marginLeft: -MENU_INSET },
+  figure: { marginHorizontal: -FIGURE_INSET },
   note: { ...Type.caption, textAlign: "center" },
 });

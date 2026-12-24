@@ -6,7 +6,7 @@
 
 import { Fragment, useState, type ComponentProps, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { SlideInLeft } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { RAIL_TESTID } from "./chrome";
 import { useBackToClose, useEscapeToClose } from "./useDismissKeys";
@@ -14,7 +14,9 @@ import { pastPhone } from "@/components/seatLayout";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Font, FontSize, Gradient, IconSize, Layer, makeShadow, Motion, Radius, Scrim, Spacing, Tracking, withAlpha } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Layer, Menu, PanelEdge, pressDim, Radius, Scrim, Spacing, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
+import { useRoomMode } from "@/components/roomMode";
+import { SheetIn } from "@/components/sheetMotion";
 import { SettingsHairline, SettingsRow } from "@/components/SettingsRow";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { Slider } from "@/components/Slider";
@@ -32,8 +34,6 @@ const SHEET_TESTID = "settings-sheet";
 const SWITCH_SCALE = 34 / 52;
 
 const SHEET_W = 228;
-const SHEET_SHADOW = 34;
-const SHEET_SHADOW_Y = 12;
 const TITLE_LEADING = 1.25;
 const FOOT_LEADING = 1.35;
 const EXIT_EDGE = 1.5;
@@ -41,10 +41,6 @@ const EXIT_EDGE = 1.5;
  * that stands in for a scrollbar the sheet never shows. */
 const ROWS_FADE_H = 32;
 
-const GROUP_FILL = Colors.bgSurface;
-// React Native has no CSS `mask` on either platform, so the fade paints the
-// group's own fill over the rows it covers.
-const ROWS_FADE_GRADIENT = [withAlpha(GROUP_FILL, 0), GROUP_FILL] as const;
 // Leaving is reversible behind its confirmation, so it reads as a warning
 // rather than the solid alarm of a delete.
 const EXIT_EDGE_COLOR = withAlpha(Colors.danger, 0.6);
@@ -97,10 +93,13 @@ export function GameSettingsSheet({
   // The veil covers pixels and nothing else, so without this the hand, PASSA
   // and GIOCA all stay in the tab order behind it.
   useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
+  const mode = useRoomMode();
+  const [surface, group] = [Menu.dialog[mode], Menu.dialogWell[mode]];
   const [rowsH, setRowsH] = useState(0);
   const [contentH, setContentH] = useState(0);
   const [scrollY, setScrollY] = useState(0);
   const titleSize = tableFontSize(FontSize.lg, scale);
+  const target = physicalTouchTarget(scale);
   const footSize = tableFontSize(FontSize.xs, scale);
 
   const toggle = (key: string, icon: ComponentProps<typeof SettingsRow>["icon"], label: string, on: boolean, set: (v: boolean) => void, extra: { hint?: string; a11yLabel?: string; a11yHint?: string }) => (
@@ -155,7 +154,7 @@ export function GameSettingsSheet({
           entering={
             reduceMotion
               ? undefined
-              : SlideInLeft.duration(Motion.duration.shift)
+              : SheetIn.left
           }
           style={[
             sheetStyles.sheetPos,
@@ -166,34 +165,29 @@ export function GameSettingsSheet({
             },
           ]}
         >
-          <LinearGradient
-            colors={Gradient.menuCard}
-            style={[
-              sheetStyles.sheet,
-              { borderRadius: Radius.lg * scale, padding: Spacing.cosy * scale, gap: Spacing.cosy * scale },
-              makeShadow(Colors.shadow, 0, SHEET_SHADOW_Y * scale, 0.6, SHEET_SHADOW * scale, 12),
-            ]}
-          >
-            <TableText
-              numberOfLines={1}
-              style={[
-                sheetStyles.header,
-                {
-                  fontSize: titleSize,
-                  lineHeight: titleSize * TITLE_LEADING,
-                  letterSpacing: Tracking.title * scale,
-                  paddingHorizontal: Spacing.xs * scale,
-                  paddingTop: Spacing.xs * scale,
-                },
-              ]}
-            >
-              {t("gameSettingsSheet.title")}
-            </TableText>
+          <View style={[sheetStyles.sheet, { backgroundColor: surface, borderRadius: Radius.lg * scale, paddingHorizontal: Spacing.md * scale, paddingTop: Spacing.xs * scale, paddingBottom: Spacing.cosy * scale, gap: Spacing.sm * scale }]}>
+            <View style={[sheetStyles.titleRow, { minHeight: target }]}>
+              <TableText numberOfLines={1} style={[sheetStyles.title, { fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
+                {t("gameSettingsSheet.title")}
+              </TableText>
+              <Pressable
+                testID="settings-close"
+                onPress={() => {
+                  uiFeedback("light");
+                  onClose();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t("settings.closeA11yLabel")}
+                style={pressDim([sheetStyles.close, { width: target, height: target, marginRight: -Spacing.sm * scale }])}
+              >
+                <Ionicons name="close-outline" size={tableFontSize(IconSize.l, scale)} color={Colors.text} {...a11yHidden()} />
+              </Pressable>
+            </View>
 
             {/* Sized to its rows and free to shrink: the sheet's own height is
                 fixed by `top`/`bottom`, so the list is the one part that gives,
                 and scrolls once it has to. */}
-            <View style={[sheetStyles.group, { borderRadius: Radius.md * scale, paddingHorizontal: Spacing.sm * scale }]}>
+            <View style={[sheetStyles.group, { backgroundColor: group, borderRadius: Radius.md * scale, paddingHorizontal: Spacing.sm * scale }]}>
               <ScrollView
                 testID="settings-rows"
                 style={sheetStyles.rows}
@@ -214,7 +208,7 @@ export function GameSettingsSheet({
                 <LinearGradient
                   testID="settings-rows-fade"
                   pointerEvents="none"
-                  colors={ROWS_FADE_GRADIENT}
+                  colors={[withAlpha(group, 0), group]}
                   style={[sheetStyles.rowsFade, { height: ROWS_FADE_H * scale }]}
                 />
               )}
@@ -235,7 +229,7 @@ export function GameSettingsSheet({
                   paddingHorizontal: Spacing.md * scale,
                   // The floor is physical, never `TOUCH_TARGET_MIN * scale`: a
                   // scaled box shrinks straight through it on a small phone.
-                  minHeight: physicalTouchTarget(scale),
+                  minHeight: target,
                 },
                 pressed && sheetStyles.exitPressed,
               ]}
@@ -255,7 +249,7 @@ export function GameSettingsSheet({
             >
               {t("gameSettingsSheet.footnote")}
             </TableText>
-          </LinearGradient>
+          </View>
         </Animated.View>
       </View>
     </>
@@ -273,18 +267,13 @@ const sheetStyles = StyleSheet.create({
   },
   sheetClip: { position: "absolute", top: 0, right: 0, bottom: 0, overflow: "hidden", pointerEvents: "box-none" },
   sheetPos: { position: "absolute", left: 0 },
-  sheet: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: Colors.borderStrong,
-  },
-  header: { fontFamily: Font.tableBold, color: Colors.text, flexShrink: 0 },
+  sheet: { flex: 1, boxShadow: PanelEdge },
+  titleRow: { flexDirection: "row", alignItems: "center", flexShrink: 0 },
+  title: { flex: 1, fontFamily: Font.title, color: Colors.text },
+  close: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, alignItems: "center", justifyContent: "center" },
   group: {
     flexShrink: 1,
     minHeight: 0,
-    backgroundColor: GROUP_FILL,
-    borderWidth: 1,
-    borderColor: Colors.border,
     overflow: "hidden",
   },
   rows: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
@@ -295,7 +284,7 @@ const sheetStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: Radius.full,
+    borderRadius: Radius.key,
     borderWidth: EXIT_EDGE,
     borderColor: EXIT_EDGE_COLOR,
     backgroundColor: EXIT_FILL,

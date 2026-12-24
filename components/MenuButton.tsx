@@ -7,7 +7,7 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
 } from 'react-native-reanimated';
-import { Colors, Font, Spacing, Radius, FontSize, Motion, Shadow, TOUCH_TARGET_MIN, Opacity, Type, PressedFace } from '@/lib/theme';
+import { Colors, Font, Menu, Spacing, Radius, FontSize, Motion, Shadow, TOUCH_TARGET_MIN, Opacity, Type, PressedFace } from '@/lib/theme';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { useOwnedValue } from '@/lib/motion';
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
 
   loading: { opacity: Opacity.disabled },
   // A flat, hairlined plate with muted ink: dimming the variant's own fill turns gold into olive.
-  dead: { backgroundColor: Colors.control, borderWidth: 1, borderColor: Colors.border },
+  dead: { backgroundColor: Menu.well, borderWidth: 1, borderColor: Menu.wellEdge },
   deadLabel: { color: Colors.textMuted },
   reason: { ...Type.caption, textAlign: 'center', marginTop: Spacing.xxs },
 });

@@ -1,14 +1,22 @@
 import React, { type ReactNode } from "react";
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { figureOf, type Hat } from "@/components/figureModel";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { figureOf, type Figure as FigureOf, type Hat } from "@/components/parts/figureModel";
 import { a11yHidden } from "@/lib/a11y";
-import { TableLook } from "@/lib/theme";
+import { Colors, IconSize, Menu, TableLook } from "@/lib/theme";
 
-const BUST: Record<Hat, () => number> = {
-  crown: () => require("../assets/images/table/bust_right.webp") as number,
-  horns: () => require("../assets/images/table/bust_top.webp") as number,
-  nightcap: () => require("../assets/images/table/bust_left.webp") as number,
+const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
+  bot: {
+    crown: () => require("../../assets/images/table/bust_right.webp") as number,
+    horns: () => require("../../assets/images/table/bust_top.webp") as number,
+    nightcap: () => require("../../assets/images/table/bust_left.webp") as number,
+  },
+  person: {
+    crown: () => require("../../assets/images/table/person_crown.webp") as number,
+    horns: () => require("../../assets/images/table/person_horns.webp") as number,
+    nightcap: () => require("../../assets/images/table/person_nightcap.webp") as number,
+  },
 };
 
 /** The figure's picture in medals: its size, and where the medal's middle falls in it. */
@@ -20,7 +28,7 @@ const MEDAL = { size: 64, rim: 2.5, edge: 4 };
 const SHADE = { y: 6, blur: 14 };
 
 /**
- * A player, as the jester `figureOf` gives them standing out of their medal. The box is the medal's face:
+ * A player, a bot or a person, as `figureOf` gives them standing out of their medal. The box is the medal's face:
  * the hat rises `FIGURE_OVER_MEDAL` above it.
  */
 export function Figure({
@@ -41,7 +49,7 @@ export function Figure({
   /** Rings on the medal, which the figure stands in front of. */
   children?: ReactNode;
 }) {
-  const { hat, medal } = figureOf(name);
+  const { hat, who, medal } = figureOf(name);
   const u = unit ?? size / MEDAL.size;
   return (
     <View style={[{ width: size, height: size }, style]} {...a11yHidden()}>
@@ -57,7 +65,7 @@ export function Figure({
       />
       {children}
       <Image
-        source={BUST[hat]()}
+        source={BUST[who][hat]()}
         resizeMode="stretch"
         fadeDuration={0}
         style={[
@@ -74,6 +82,18 @@ export function Figure({
   );
 }
 
+const EMPTY_GLYPH_LARGE_FROM = 60;
+
+/** A medal nobody stands out of yet, in `Figure`'s box. */
+export function EmptyMedal({ size }: { size: number }) {
+  return (
+    <View style={[styles.empty, { width: size, height: size, borderRadius: size / 2 }]} {...a11yHidden()}>
+      <Ionicons name="person-add-outline" size={size < EMPTY_GLYPH_LARGE_FROM ? IconSize.m : IconSize.l} color={Colors.textMuted} {...a11yHidden()} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  empty: { alignItems: "center", justifyContent: "center", backgroundColor: Menu.well, borderWidth: 2, borderColor: Menu.wellEdge },
   bust: { position: "absolute", pointerEvents: "none" },
 });

@@ -28,7 +28,6 @@ export function FriendRecord({ friend }: { friend: { id: string; username: strin
       <>
         {failed}
         <EmptyBlock
-          icon="people-outline"
           title={t("friendRecord.emptyTitle")}
           body={t("friendRecord.emptyBody", { mode2v2 })}
         />

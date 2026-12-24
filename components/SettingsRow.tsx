@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { TableText } from "@/components/table/TableText";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
-import { Colors, Font, FontSize, IconSize, Spacing } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Menu, Spacing } from "@/lib/theme";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 
@@ -124,5 +124,5 @@ const styles = StyleSheet.create({
   labels: { flexShrink: 1 },
   label: { fontFamily: Font.name, color: Colors.text },
   hint: { fontFamily: Font.text, color: Colors.textMuted },
-  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.borderStrong },
+  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: Menu.wellEdge },
 });

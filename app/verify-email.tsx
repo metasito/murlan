@@ -90,7 +90,6 @@ export default function VerifyEmailScreen() {
           {verified ? (
             <View style={styles.form}>
               <EmptyBlock
-                icon="checkmark-circle-outline"
                 title={t("verifyEmail.successTitle")}
                 body={t("verifyEmail.successBody")}
               />

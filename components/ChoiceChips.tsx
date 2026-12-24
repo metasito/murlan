@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, Pressable, StyleSheet, type StyleProp, type TextStyle } from "react-native";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
-import { Colors, Font, IconSize, type IconStep, Spacing, Radius, FontSize, Selected, TABLE_FONT_SCALE_MAX, Tracking, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { ChosenSide, Colors, Font, IconSize, type IconStep, Spacing, Radius, FontSize, Selected, Menu, TABLE_FONT_SCALE_MAX, Type, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -22,7 +22,7 @@ export interface Choice<T> {
 /** How much the label weighs: a bare count reads bigger than a sentence. */
 type Weight = "caption" | "label" | "title" | "digit";
 
-const LENGTHS = ["gap", "paddingVertical", "paddingHorizontal", "borderRadius", "letterSpacing"] as const;
+const LENGTHS = ["gap", "paddingVertical", "paddingHorizontal", "borderRadius"] as const;
 
 /** `style` as the table's sheet draws it at `scale`; a menu passes none and keeps it as it is. */
 function atScale(style: StyleProp<TextStyle>, scale: number | undefined): StyleProp<TextStyle> {
@@ -98,7 +98,7 @@ export function ChoiceChips<T extends string | number>({
               fill ? styles.chipFill : twoColumns ? styles.chipHalf : styles.chipHug,
               compact && styles.chipCompact,
               compact && !fill && styles.chipOneLine,
-              active && styles.chipActive,
+              active && [styles.chipActive, styles.chipRaised],
               choice.disabled && styles.chipDisabled,
               pressed && styles.chipPressed,
             ], scale)}
@@ -152,8 +152,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.control,
+    borderColor: Menu.wellEdge,
+    backgroundColor: Menu.well,
   },
   chipFill: { flex: 1 },
   chipHug: { maxWidth: "100%" },
@@ -161,6 +161,7 @@ const styles = StyleSheet.create({
   chipCompact: { paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs },
   chipOneLine: { paddingHorizontal: Spacing.xxs },
   chipActive: Selected,
+  chipRaised: { boxShadow: ChosenSide },
   chipPressed: { opacity: 0.8 },
   chipDisabled: { backgroundColor: Colors.bgClear },
   digitCompact: { fontSize: FontSize.lg },
@@ -178,7 +179,6 @@ const weightStyles = StyleSheet.create({
     fontFamily: Font.title,
     fontSize: FontSize.md,
     color: Colors.textSecondary,
-    letterSpacing: Tracking.title,
     width: "100%",
     textAlign: "center",
   },

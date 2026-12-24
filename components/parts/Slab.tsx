@@ -1,0 +1,79 @@
+import React, { type ReactNode } from "react";
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Animated from "react-native-reanimated";
+import { useSink } from "@/components/parts/press";
+import { a11yState } from "@/lib/a11y";
+import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
+import { Enamel, Opacity, TOUCH_TARGET_MIN } from "@/lib/theme";
+
+const CORNER = 12;
+/** The solid edge a slab stands on. */
+const SIDE = 3;
+const SINK = 2;
+
+const edge = (k: number) =>
+  `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px ${SIDE * k}px 0px ${Enamel.slab.side}`;
+
+/** A piece of black enamel: a name's plate, a notice, a bubble, a long list's ground. Its size is the caller's, its look is not. */
+export function Slab({ k = 1, corner = CORNER, style, children }: { k?: number; corner?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  return (
+    <LinearGradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={[{ borderRadius: corner * k, boxShadow: edge(k) }, style]}>
+      {children}
+    </LinearGradient>
+  );
+}
+
+/** A slab to press. `style` places and sizes it; `children` stand in its middle. */
+export function SlabKey({
+  k = 1,
+  corner,
+  label,
+  onPress,
+  feedback = "light",
+  disabled = false,
+  testID,
+  style,
+  children,
+}: {
+  k?: number;
+  corner?: number;
+  label: string;
+  onPress: () => void;
+  feedback?: UiFeedbackKind;
+  disabled?: boolean;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const { sunk, sink } = useSink(SINK * k);
+  return (
+    <Pressable
+      testID={testID}
+      onPressIn={sink.onPressIn}
+      onPressOut={sink.onPressOut}
+      onPress={() => {
+        uiFeedback(feedback);
+        onPress();
+      }}
+      disabled={disabled}
+      accessibilityLabel={label}
+      {...a11yState({ role: "button", disabled })}
+      style={[styles.key, style, disabled && styles.off]}
+    >
+      <Animated.View style={[styles.fill, sunk]}>
+        <Slab k={k} corner={corner} style={styles.middle}>
+          <View style={styles.row}>{children}</View>
+        </Slab>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  key: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
+  fill: { flex: 1 },
+  middle: { flex: 1, alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  off: { opacity: Opacity.disabled },
+});

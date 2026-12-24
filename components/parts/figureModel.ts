@@ -1,14 +1,20 @@
-import { BOT_PERSONALITIES, type BotPersonalityId } from "../lib/game/botPersonalities.ts";
-import { FigureMedals } from "../lib/tokens.ts";
+import { BOT_PERSONALITIES, type BotPersonalityId } from "../../lib/game/botPersonalities.ts";
+import { FigureMedals } from "../../lib/tokens.ts";
 
-/** The three figures there are, called by their hats. */
+/** The three hats there are. */
 export type Hat = "crown" | "horns" | "nightcap";
 
 export interface Figure {
   hat: Hat;
+  /** A bot looks out of a visor, a person has a bare face. */
+  who: "bot" | "person";
   /** The medal it stands out of, from its lit top to its foot. */
   medal: readonly [string, string];
 }
+
+/** The name of the jester who keeps every empty place and every dead end. */
+export const JESTER = "Murlan";
+const MASTER: Figure = { hat: "crown", who: "bot", medal: FigureMedals[1] };
 
 const HATS: readonly Hat[] = ["crown", "horns", "nightcap"];
 const BOT_HAT: Record<BotPersonalityId, Hat> = { luan: "crown", besnik: "horns", gent: "nightcap" };
@@ -26,7 +32,7 @@ const BOTS = new Map<string, Figure>(
   BOT_PERSONALITIES.flatMap((bot, tier) =>
     [bot.name, ...bot.aliases].map((name, i): [string, Figure] => [
       name,
-      { hat: BOT_HAT[bot.id], medal: FigureMedals[(tier * BOT_MEDAL_STEP + i) % FigureMedals.length] },
+      { hat: BOT_HAT[bot.id], who: "bot", medal: FigureMedals[(tier * BOT_MEDAL_STEP + i) % FigureMedals.length] },
     ])
   )
 );
@@ -36,8 +42,9 @@ const BOTS = new Map<string, Figure>(
  * a seat, an invitation, a replay and a row of the ranking have in common: a table's player ids are its seats.
  */
 export function figureOf(name: string): Figure {
+  if (name === JESTER) return MASTER;
   const bot = BOTS.get(name);
   if (bot) return bot;
   const pick = hashOf(name.trim().toLowerCase()) % (HATS.length * FigureMedals.length);
-  return { hat: HATS[pick % HATS.length], medal: FigureMedals[Math.floor(pick / HATS.length)] };
+  return { hat: HATS[pick % HATS.length], who: "person", medal: FigureMedals[Math.floor(pick / HATS.length)] };
 }

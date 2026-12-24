@@ -6,6 +6,7 @@
 // anyway.
 import React, { useRef, useState } from "react";
 import { View, Text, StyleSheet, type ScrollViewInstance } from "react-native";
+import { router } from "expo-router";
 import { queryKey, useApi } from "@/lib/queries";
 import { MenuLayout } from "@/components/MenuLayout";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -13,7 +14,7 @@ import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
 import { HistoryRow, ListDivider } from "@/components/HistoryRow";
-import { Colors, Spacing, Type } from "@/lib/theme";
+import { Colors, Menu, Spacing, Type } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 
 /** Rows per page. Chosen to fill a phone in portrait without spilling. */
@@ -56,9 +57,9 @@ export default function HistoryScreen() {
 
           {historyQuery.isSuccess && history.length === 0 && (
             <EmptyBlock
-              icon="time-outline"
               title={t("history.emptyTitle")}
               body={t("history.emptyBody")}
+              action={{ label: t("quickmatch.title"), onPress: () => router.push("/(online)/quickmatch") }}
             />
           )}
 
@@ -114,7 +115,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     paddingTop: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.borderStrong,
+    borderTopColor: Menu.wellEdge,
   },
   pageText: { ...Type.label, color: Colors.textSecondary, fontVariant: ["tabular-nums"] },
 });

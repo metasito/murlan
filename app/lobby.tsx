@@ -16,71 +16,25 @@ import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { useLocalSession } from "@/context/gameHooks";
 import { useAuth } from "@/context/AuthContext";
 import { DEFAULT_MATCH_LENGTH, GameMode, MatchLength, modeFits, teamForSeat } from "@/lib/game/gameEngine";
-import { BOT_PERSONALITIES, botSeatNames, getBotPersonality } from "@/lib/game/botPersonalities";
-import { DifficultyLadder } from "@/components/DifficultyLadder";
-import { Avatar, DIAMETER } from "@/components/Avatar";
-import { Colors, Font, IconSize, Spacing, FontSize, TeamColor, Tracking, Type } from '@/lib/theme';
-import { MENU_WIDE_MAX_W, MenuLayout } from "@/components/MenuLayout";
+import { BOT_PERSONALITIES, botSeatNames, difficultyLabelKey, getBotPersonality } from "@/lib/game/botPersonalities";
+import { DifficultyLadder, DifficultyMarks } from "@/components/DifficultyLadder";
+import { Panel } from "@/components/Panel";
+import { SeatStage, type StageSeat } from "@/components/SeatStage";
+import { Colors, Font, IconSize, PANEL_REACH, Spacing, FontSize } from "@/lib/theme";
+import { MenuLayout } from "@/components/MenuLayout";
 import { BackdropFade } from "@/components/BackdropFade";
 import { MenuButton } from "@/components/MenuButton";
-import { MatchLengthPicker, ModePicker, SeatCountPicker } from "@/components/lobbyPickers";
+import { SettingLabel } from "@/components/SettingLabel";
+import { matchLengthDetail, MatchLengthPicker, ModePicker, SeatCountPicker } from "@/components/lobbyPickers";
 import { useTranslation } from "@/lib/i18n";
-import { a11yHidden } from "@/lib/a11y";
 
 type LobbyMode = "bot" | "local";
 
-/** Below these the difficulty chips drop under the name rather than squeeze it. */
-const NAME_MIN = 96;
-const LADDER_MIN = 220;
 /** From this landscape width the config column holds the three format chips as equal shares of one row. */
 const FORMAT_ONE_ROW_MIN_W = 640;
 
-interface PlayerRowProps {
-  config: PlayerSetupConfig;
-  team: "A" | "B" | undefined;
-  onChange: (config: PlayerSetupConfig) => void;
-  isYou: boolean;
-  isLast: boolean;
-}
-
-function PlayerRow({ config, team, onChange, isYou, isLast }: PlayerRowProps) {
-  const { t } = useTranslation();
-  const isBot = config.type === "bot";
-
-  return (
-    <View style={[styles.playerRow, !isLast && styles.playerRowDivided]}>
-      <Avatar name={config.name} size="lg" ring={isYou} bot={isBot} />
-      <View style={styles.playerBody}>
-        <View style={styles.playerInfo}>
-          <Text style={styles.playerName} numberOfLines={1}>{config.name}</Text>
-          {team && (
-            <Text style={[styles.teamTag, { color: TeamColor[team] }]}>
-              {t("lobby.team", { team })}
-            </Text>
-          )}
-        </View>
-        {isBot && (
-          <View style={styles.playerLadder}>
-            <DifficultyLadder
-              personality={config.personality}
-              onChange={(id) => onChange({ ...config, personality: id })}
-              a11yName={config.name}
-            />
-          </View>
-        )}
-      </View>
-    </View>
-  );
-}
-
-function LockedNote({ text }: { text: string }) {
-  return (
-    <View style={styles.note}>
-      <Ionicons name="lock-closed" size={IconSize.s} color={Colors.textMuted} {...a11yHidden()} />
-      <Text style={styles.noteText}>{text}</Text>
-    </View>
-  );
-}
+/** Under this height a window lying down holds every setting only at their smallest. */
+const SHORT_WINDOW = 500;
 
 const START_BAR_FALLBACK_H = 150;
 const START_BAR_FADE_END = 0.4;
@@ -94,7 +48,9 @@ export default function LobbyScreen() {
   const bottomInset = Math.max(insets.bottom, Spacing.roomy);
   const { width: windowWidth, height: windowHeight } = useOrientedWindow();
   const isLandscape = windowWidth > windowHeight;
+  const isShort = isLandscape && windowHeight < SHORT_WINDOW;
   const formatOnOneRow = isLandscape && windowWidth >= FORMAT_ONE_ROW_MIN_W;
+  const ladderHasRoom = !isLandscape || formatOnOneRow;
   const { mode } = useLocalSearchParams<{ mode: LobbyMode }>();
   const { setupGame, hasSavedGame, bootSettled } = useLocalSession();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
@@ -102,10 +58,13 @@ export default function LobbyScreen() {
   const myName = user?.username ?? t("lobby.defaultPlayerName1");
 
   const isBot = mode === "bot";
+  const room = isBot ? "offline" : "passAndPlay";
 
   const [playerCount, setPlayerCount] = useState(2);
   const [gameMode, setGameMode] = useState<GameMode>("free_for_all");
   const [matchLength, setMatchLength] = useState<MatchLength>(DEFAULT_MATCH_LENGTH);
+  /** The bot whose strength is being set. */
+  const [askedSeat, setAskedSeat] = useState(1);
   const [startBarH, setStartBarH] = useState(START_BAR_FALLBACK_H);
 
   /** A bot seat is called after its personality; humans keep the name they were given. */
@@ -179,7 +138,7 @@ export default function LobbyScreen() {
       haptic={hasSavedGame ? "light" : "success"}
       disabled={!bootSettled}
       variant="primary"
-      size={isLandscape ? "md" : "lg"}
+      size={isShort ? "sm" : "lg"}
       icon={<Ionicons name="play" size={IconSize.m} color={Colors.actionInk} />}
       accessibilityLabel={t("lobby.start")}
     />
@@ -189,34 +148,26 @@ export default function LobbyScreen() {
 
   const seatCountSection = (
     <View style={styles.section}>
-      <SectionLabel>{t("lobby.playerCountLabel")}</SectionLabel>
-      <SeatCountPicker value={playerCount} onChange={handleCountChange} mode={gameMode} />
-      {gameMode === "teams" && <LockedNote text={t("room.teamsNeedFour")} />}
+      <SettingLabel locked note={gameMode === "teams" ? t("room.teamsNeedFour") : undefined}>{t("lobby.playerCountLabel")}</SettingLabel>
+      <SeatCountPicker value={playerCount} onChange={handleCountChange} mode={gameMode} compact={isShort} />
     </View>
   );
 
   const modeSection = (
     <View style={styles.section}>
-      <SectionLabel>{t("lobby.modeLabel")}</SectionLabel>
-      <ModePicker value={gameMode} onChange={setGameMode} seats={playerCount} />
-      {teamsLocked && <LockedNote text={t("room.teamsNeedFour")} />}
+      <SettingLabel locked note={teamsLocked ? t("room.teamsNeedFour") : undefined}>{t("lobby.modeLabel")}</SettingLabel>
+      <ModePicker value={gameMode} onChange={setGameMode} seats={playerCount} compact={isShort} />
     </View>
   );
 
   const formatSection = (
     <View style={styles.section}>
-      <SectionLabel>{t("lobby.formatLabel")}</SectionLabel>
+      <SettingLabel note={formatOnOneRow ? matchLengthDetail(matchLength, playerCount, t) : undefined}>{t("lobby.formatLabel")}</SettingLabel>
       <MatchLengthPicker value={matchLength} onChange={setMatchLength} seats={playerCount} twoColumns={!formatOnOneRow} oneRow={formatOnOneRow} />
     </View>
   );
 
-  const configSection = isLandscape ? (
-    <>
-      {formatSection}
-      {modeSection}
-      {seatCountSection}
-    </>
-  ) : (
+  const configSection = (
     <>
       {seatCountSection}
       {modeSection}
@@ -224,49 +175,65 @@ export default function LobbyScreen() {
     </>
   );
 
-  const playerListSection = (
+  // Seat one is the player's own, so a table of bots always has one to ask about.
+  const asked = Math.min(askedSeat, players.length - 1);
+  const askedBot = isBot ? players[asked] : undefined;
+  const playersSection = (
     <View style={styles.section}>
-      <SectionLabel>{t("lobby.playersLabel")}</SectionLabel>
-      <View>
-        {players.map((p, i) => (
-          <PlayerRow
-            key={i}
-            config={p}
-            team={teamForSeat(i, players.length, gameMode)}
-            isYou={i === 0}
-            isLast={i === players.length - 1}
-            onChange={(c) => handlePlayerChange(i, c)}
-          />
-        ))}
-      </View>
+      <SectionLabel style={styles.stageLabel}>{t("lobby.playersLabel")}</SectionLabel>
+      <SeatStage
+        seats={players.map((p, i): StageSeat => {
+          const bot = p.type === "bot" ? getBotPersonality(p.personality) : undefined;
+          return {
+            key: `${i}:${bot ? p.name : ""}`,
+            player: p.name,
+            words: p.name,
+            lit: i === asked && !!bot,
+            team: teamForSeat(i, players.length, gameMode),
+            mark: bot && <DifficultyMarks difficulty={bot.difficulty} active={false} />,
+            note: bot && t(difficultyLabelKey(bot.difficulty)),
+            pick: bot && { chosen: i === asked, onPress: () => setAskedSeat(i) },
+          };
+        })}
+      />
+      {askedBot && (
+        <Panel style={styles.asked}>
+          {ladderHasRoom && <Text style={styles.askedName} numberOfLines={1}>{askedBot.name}</Text>}
+          <View style={styles.askedLadder}>
+            <DifficultyLadder
+              personality={askedBot.personality}
+              onChange={(id) => handlePlayerChange(asked, { ...askedBot, personality: id })}
+              a11yName={askedBot.name}
+            />
+          </View>
+        </Panel>
+      )}
     </View>
   );
 
   return (
-    <MenuLayout scrollable={false} centered={false} maxWidth={isLandscape ? MENU_WIDE_MAX_W : undefined} style={{ paddingBottom: 0 }}>
-      <ScreenHeader title={isBot ? t("lobby.titleVsBot") : t("lobby.titlePassPlay")} />
+    <MenuLayout scrollable={false} centered={false} style={{ paddingBottom: 0 }} room={room}>
+      <ScreenHeader object={room} title={isBot ? t("lobby.titleVsBot") : t("lobby.titlePassPlay")} />
 
       {isLandscape ? (
         <View style={styles.landscapeBody}>
           <View style={styles.landscapeLeftCol} testID="lobby-left-col">
-            <ScrollView contentContainerStyle={styles.landscapeLeftScroll}>
+            <ScrollView style={styles.landscapeLeftScroller} contentContainerStyle={styles.landscapeLeftScroll} showsVerticalScrollIndicator={false}>
               {configSection}
             </ScrollView>
+            <View style={{ paddingBottom: bottomInset }}>{startButton}</View>
           </View>
           <View style={styles.landscapeRightCol} testID="lobby-right-col">
-            <ScrollView contentContainerStyle={styles.landscapeRightScroll}>
-              {playerListSection}
+            <ScrollView style={styles.landscapeRightScroller} contentContainerStyle={styles.landscapeRightScroll} showsVerticalScrollIndicator={false}>
+              {playersSection}
             </ScrollView>
-            <View style={[styles.landscapeStartWrap, { paddingBottom: bottomInset + Spacing.sm }]}>
-              {startButton}
-            </View>
           </View>
         </View>
       ) : (
         <>
           <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: startBarH + Spacing.md }]} showsVerticalScrollIndicator={false}>
             {configSection}
-            {playerListSection}
+            {playersSection}
           </ScrollView>
 
           <View
@@ -285,70 +252,23 @@ export default function LobbyScreen() {
 }
 
 const styles = StyleSheet.create({
-  landscapeBody: { flex: 1, flexDirection: "row" },
-  landscapeLeftCol: {
-    width: "58%",
-    borderRightWidth: 1,
-    borderRightColor: Colors.border,
-  },
-  landscapeLeftScroll: { padding: Spacing.sm, gap: Spacing.sm },
-  landscapeRightCol: { flex: 1, flexDirection: "column" },
-  landscapeRightScroll: { padding: Spacing.md, gap: Spacing.md },
-  landscapeStartWrap: {
-    padding: Spacing.md,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
+  landscapeBody: { flex: 1, flexDirection: "row", gap: Spacing.lg },
+  landscapeLeftCol: { width: "48%", justifyContent: "center" },
+  landscapeLeftScroller: { flexGrow: 0, flexShrink: 1 },
+  landscapeRightScroller: { marginHorizontal: -PANEL_REACH },
+  landscapeLeftScroll: { gap: Spacing.snug, paddingBottom: Spacing.sm },
+  landscapeRightCol: { flex: 1 },
+  landscapeRightScroll: { flexGrow: 1, justifyContent: "center", paddingHorizontal: PANEL_REACH, paddingBottom: Spacing.roomy },
 
   scroll: {
     paddingTop: Spacing.xs,
     gap: Spacing.lg,
   },
-  section: { gap: Spacing.sm },
-  note: { flexDirection: "row", alignItems: "center", gap: Spacing.slim },
-  noteText: { ...Type.caption, fontSize: FontSize.sm, flexShrink: 1 },
-  playerRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: Spacing.cosy,
-    paddingVertical: Spacing.cosy,
-  },
-  playerRowDivided: {
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  playerBody: {
-    flex: 1,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: Spacing.cosy,
-    rowGap: Spacing.sm,
-  },
-  playerInfo: {
-    flexGrow: 1,
-    flexBasis: NAME_MIN,
-    minHeight: DIAMETER.lg,
-    justifyContent: "center",
-    gap: Spacing.xxs,
-  },
-  playerLadder: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: LADDER_MIN,
-    maxWidth: "100%",
-  },
-  playerName: {
-    fontFamily: Font.title,
-    fontSize: FontSize.lg,
-    color: Colors.text,
-  },
-  teamTag: {
-    fontFamily: Font.small,
-    fontSize: FontSize.xs,
-    letterSpacing: Tracking.title,
-  },
+  section: { gap: Spacing.slim },
+  stageLabel: { textAlign: "center" },
+  asked: { flexDirection: "row", alignItems: "center", gap: Spacing.md, padding: Spacing.snug, paddingLeft: Spacing.md, marginTop: Spacing.sm },
+  askedName: { fontFamily: Font.title, fontSize: FontSize.md, color: Colors.text },
+  askedLadder: { flex: 1 },
   startContainer: {
     position: "absolute",
     bottom: 0,

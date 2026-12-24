@@ -6,10 +6,9 @@ import { returnPathFor } from "@/lib/authRedirect";
 import { OnlineGameProvider } from "@/context/OnlineGameContext";
 import { useResumeOnline, useSessionReplaced } from "@/context/SocketContext";
 import { useOnlineRouting } from "@/context/useOnlineRouting";
-import { View, ActivityIndicator } from "react-native";
 import { zoomedScreen } from "@/lib/device/orientation";
-import { Colors } from '@/lib/theme';
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
+import { RoomWait } from "@/components/RoomWait";
 import { SeatElsewhereDialog } from "@/components/SeatElsewhereDialog";
 
 export const ErrorBoundary = routeErrorBoundary("online");
@@ -38,13 +37,7 @@ export default function OnlineLayout() {
   const { user, loading } = useAuth();
   const here = returnPathFor(useSegments(), useGlobalSearchParams());
 
-  if (loading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: Colors.bg, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator color={Colors.accentText} />
-      </View>
-    );
-  }
+  if (loading) return <RoomWait />;
 
   if (!user) return <Redirect href={{ pathname: "/auth", params: { next: here } }} />;
 

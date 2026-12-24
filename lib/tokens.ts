@@ -141,7 +141,7 @@ const Palette = {
   borderStrong: light(0.22),
   track:        light(0.12), // an empty progress line
   badgeInk:     '#241A06',                // text on a gold badge
-  overlay:      'rgba(4,6,20,0.82)',
+  overlay:      'rgba(4,3,8,0.62)',
   overlayStrong:'rgba(4,6,20,0.9)',
 
   // Bomb and royal-straight emphasis. Deliberately outside the danger family:
@@ -472,7 +472,6 @@ export const NoticePalette = {
 export const Gradient = {
   menuButtonPressed: [Colors.action, Colors.actionSide, Colors.actionDeep],
   menuCard: [Colors.panelLit, Colors.panel, Colors.panelFoot],
-  portraitCover: ['#1A2A86', Colors.bg],
 } as const;
 
 /** A button face while a finger is down, by variant: the menu's flat buttons and the match board's keys. */
@@ -586,7 +585,10 @@ export const Menu = {
   /** How much of `shade` lies over a room behind a screen's words. */
   quiet: 0.35,
   /** What a screen's room looks like along its lower edge, for a list to fade into. */
-  foot: { online: '#101B5F', friends: '#551028', offline: '#591611', passAndPlay: '#0E372F' },
+  foot: { online: '#101B5F', friends: '#551028', offline: '#561410', passAndPlay: '#0E372F' },
+  /** What a control not chosen, or a field to write in, sinks into: the room or the panel under it, darker. */
+  well: 'rgba(0,0,0,0.28)',
+  wellEdge: 'rgba(255,255,255,0.16)',
   /** A panel on each room: its hue at an eighth of the light, and a little of the room through it. */
   surface: {
     online:      'rgba(12,17,50,0.88)',
@@ -594,6 +596,10 @@ export const Menu = {
     offline:     'rgba(50,15,12,0.88)',
     passAndPlay: 'rgba(12,49,41,0.88)',
   },
+  /** A dialog's own card on each room: a step lighter than a panel, and whole, so nothing it covers is read through it. */
+  dialog: { online: '#111845', friends: '#451024', offline: '#451510', passAndPlay: '#0F4238' },
+  /** `well` over that card, as one colour, for a list to fade into. */
+  dialogWell: { online: '#0C1132', friends: '#320C1A', offline: '#320F0C', passAndPlay: '#0B3028' },
   /** A waiting card's panel, top and foot, and the brighter one set into it. */
   panel: {
     online:      { back: '#07134F', lit: ['#3E74FF', '#1436BE'] },
@@ -601,6 +607,26 @@ export const Menu = {
     offline:     { back: '#470D02', lit: ['#FF9638', '#CC4209'] },
     passAndPlay: { back: '#022F2B', lit: ['#2AD3BE', '#06796D'] },
   },
+} as const;
+
+/** What every object on a screen is made of (components/parts), each lit from above. */
+export const Enamel = {
+  slab:  { lit: '#24252B', foot: '#141519', lip: '#5A5B66', edge: '#2B2C33', side: '#060608', ink: '#FFFFFF' },
+  track: { lit: '#0B0B0E', foot: '#15161A', under: 'rgba(255,255,255,0.16)', ink: 'rgba(255,255,255,0.78)' },
+  ivory: { lit: '#FFFFFF', foot: '#EDE7DF', side: '#A8A199', ink: '#0C0C10' },
+  gold:  { face: Colors.action, side: Colors.actionSide, lip: Colors.actionLit, ink: Colors.actionInk },
+  red:   { face: Colors.mark, side: '#8F120B', lip: '#FF9A8F', ink: '#FFFFFF' },
+  off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)' },
+  /** A figure's eyes: a bot's light through its visor, a person's are ink. */
+  eyes:  { bot: '#FFF1D6', person: '#17171C' },
+} as const;
+
+/** The inside of each way to play's card, from its light to its far corner: what stands under its picture. */
+export const RoomGround = {
+  online:      ['#2350EE', '#08207E'],
+  friends:     ['#D4215F', '#6A0631'],
+  offline:     ['#C62A07', '#5E0B01'],
+  passAndPlay: ['#0E8872', '#05483D'],
 } as const;
 
 /**
@@ -658,7 +684,7 @@ export const Radius = {
 };
 
 export const FontSize = {
-  xxs: 9, xs: 11, sm: 13, md: 15, lg: 18, xl: 22, xxl: 28, hero: 36,
+  xs: 12, sm: 14, md: 15, lg: 18, xl: 22, xxl: 28, hero: 36,
 };
 
 // Ionicons strokes are 1/16 of the glyph, so the four sizes are the four stroke weights (#2243 option A).
@@ -686,15 +712,13 @@ export const Font = {
   small:      Face.tableBold,
 } as const;
 
-/** Letter spacing in points, except `caps`, which is a share of the font size. */
+/** Letter spacing in points. */
 export const Tracking = {
-  /** Caps on the felt: the keys, the board, the score pill. Multiply by the font size. */
-  caps: 0.14,
-  label: 1.5,
-  title: 0.5,
-  /** A room code, and the room's own large one. */
-  code: 6,
-  codeLarge: 10,
+  /** Caps on the felt, as a share of the font size, and a title: every word is set at its face's own spacing. */
+  caps: 0,
+  title: 0,
+  /** A room code, which is read out letter by letter. */
+  code: 3,
   /** A card's rank: two glyphs drawn together read as one number. */
   rank: -0.5,
 } as const;
@@ -708,7 +732,7 @@ export const Type = {
   bodyStrong: { fontFamily: Font.textStrong, fontSize: FontSize.sm,   color: Colors.text },
   label:      { fontFamily: Font.name,       fontSize: FontSize.sm,   color: Colors.textSecondary },
   caption:    { fontFamily: Font.text,       fontSize: FontSize.xs,   color: Colors.textMuted },
-  sectionLabel: { fontFamily: Font.name, fontSize: FontSize.sm, color: Colors.headingText, letterSpacing: Tracking.label },
+  sectionLabel: { fontFamily: Font.name, fontSize: FontSize.sm, color: Colors.headingText },
   /** A felt key and a match-board button. The table sets the size and `Tracking.caps` against its scale. */
   key:        { fontFamily: Font.title,      textTransform: 'uppercase' },
 } as const satisfies Record<string, TextStyle>;
@@ -794,6 +818,12 @@ export const Motion = {
     // damping ratio near 0.65 overshoots about 7% once; the second bounce is
     // half a percent, which is to say invisible.
     land:     { damping: 21, stiffness: 260 },
+    /** The ivory key on its way along its track: no wobble. */
+    key:      { damping: 32, stiffness: 260 },
+    /** A pressed thing coming back up. */
+    release:  { damping: 24, stiffness: 520 },
+    /** A portrait dealt to its place, or making room for another. */
+    dealt:    { damping: 22, stiffness: 210 },
   },
   // Gap between consecutive items in a run that should read as one gesture
   // (a hand being dealt) rather than as simultaneous appearance.

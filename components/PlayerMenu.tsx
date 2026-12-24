@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
+import { Avatar } from "@/components/Avatar";
+import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { ChoiceChips, type Choice } from "@/components/ChoiceChips";
 import { FriendRecord } from "@/components/FriendRecord";
 import { IconButton } from "@/components/IconButton";
@@ -14,7 +16,7 @@ import { useTranslation } from "@/lib/i18n";
 import { markBlocked, markStale, stale } from "@/lib/queries";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, Font, FontSize, pressDim, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Tracking, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Menu, pressDim, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import {
   PLAYER_REPORT_DETAILS_MAX,
   PLAYER_REPORT_REASONS,
@@ -30,7 +32,6 @@ const REASON_LABEL = {
   other: "playerMenu.reasonOther",
 } as const satisfies Record<PlayerReportReason, string>;
 
-const CARD_MAX_W = 340;
 /** Lying down there is width to spare and no height: the reasons take one row and the buttons one line. */
 const REPORT_MAX_W = 480;
 const DETAILS_LINES = 3;
@@ -103,6 +104,16 @@ export function PlayerMenu({
     label: t(REASON_LABEL[value]),
   }));
 
+  const titles: Record<Step, string> = {
+    menu: username,
+    record: t("friendRecord.title", { username }),
+    remove: t("friends.removeConfirmTitle"),
+    block: t("playerMenu.blockConfirmTitle", { username }),
+    report: t("playerMenu.reportTitle", { username }),
+  };
+  /** The steps that ask nothing: they are about the player, and close from the corner. */
+  const named = step === "menu" || step === "record";
+
   return (
     <>
       {friendRow && (
@@ -125,12 +136,17 @@ export function PlayerMenu({
       />
       <AppModal visible={step !== null} onRequestClose={close} onBackdropPress={close} accessibilityLabel={username}>
         <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.backdrop} pointerEvents="box-none">
-          <View style={[styles.card, step === "report" && styles.reportCard]} accessibilityViewIsModal accessibilityRole="none">
+          {step !== null && (
+          <DialogCard
+            key={step}
+            title={titles[step]}
+            titleLines={named ? 1 : undefined}
+            lead={named && <Avatar name={username} size="md" />}
+            close={named ? { label: t("common.close"), onPress: close } : undefined}
+            style={step === "report" && styles.reportCard}
+          >
             {step === "menu" && (
               <>
-                <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
-                  {username}
-                </Text>
                 <MenuButton
                   label={t("playerMenu.report")}
                   accessibilityLabel={t("playerMenu.reportTitle", { username })}
@@ -151,25 +167,13 @@ export function PlayerMenu({
                   variant="danger"
                   onPress={() => setStep("block")}
                 />
-                <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} />
               </>
             )}
 
-            {step === "record" && (
-              <>
-                <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
-                  {t("friendRecord.title", { username })}
-                </Text>
-                <FriendRecord friend={player} />
-                <MenuButton label={t("common.close")} variant="ghost" onPress={close} />
-              </>
-            )}
+            {step === "record" && <FriendRecord friend={player} />}
 
             {step === "remove" && onRemoveFriend && (
               <>
-                <Text style={styles.title} accessibilityRole="header">
-                  {t("friends.removeConfirmTitle")}
-                </Text>
                 <Text style={styles.body}>{t("friends.removeConfirmBody", { username })}</Text>
                 <View style={styles.actions}>
                   <View style={styles.action}>
@@ -192,9 +196,6 @@ export function PlayerMenu({
 
             {step === "block" && (
               <>
-                <Text style={styles.title} accessibilityRole="header">
-                  {t("playerMenu.blockConfirmTitle", { username })}
-                </Text>
                 <Text style={styles.body}>{t("playerMenu.blockConfirmBody", { username })}</Text>
                 <View style={styles.actions}>
                   <View style={styles.action}>
@@ -215,9 +216,6 @@ export function PlayerMenu({
 
             {step === "report" && (
               <>
-                <Text style={styles.title} accessibilityRole="header">
-                  {t("playerMenu.reportTitle", { username })}
-                </Text>
                 <Text style={styles.body}>{t("playerMenu.reportReasonLabel")}</Text>
                 <ChoiceChips
                   choices={reasons}
@@ -253,7 +251,8 @@ export function PlayerMenu({
                 </View>
               </>
             )}
-          </View>
+          </DialogCard>
+          )}
         </KeyboardAvoidingView>
       </AppModal>
     </>
@@ -263,37 +262,14 @@ export function PlayerMenu({
 const styles = StyleSheet.create({
   friendRow: { flex: 1, alignSelf: "stretch", minHeight: TOUCH_TARGET_MIN, justifyContent: "center" },
   friendFace: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
-  backdrop: {
-    flex: 1,
-    backgroundColor: Colors.overlay,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: Spacing.lg,
-  },
-  card: {
-    width: "100%",
-    maxWidth: CARD_MAX_W,
-    backgroundColor: Colors.bgCard,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-    ...Shadow.overlay,
-  },
+  backdrop: dialogBackdrop,
   reportCard: { maxWidth: REPORT_MAX_W },
-  title: {
-    ...Type.heading,
-    color: Colors.headingText,
-    letterSpacing: Tracking.title,
-    marginBottom: Spacing.xs,
-  },
   body: { ...Type.body, color: Colors.textSecondary },
   details: {
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radius.sm,
+    backgroundColor: Menu.well,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Menu.wellEdge,
     color: Colors.text,
     fontFamily: Font.text,
     fontSize: FontSize.md,

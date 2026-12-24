@@ -19,8 +19,9 @@ import {
 } from "@/context/onlineGameHooks";
 import { useAuth } from "@/context/AuthContext";
 import { useInvites } from "@/context/SocketContext";
-import { Colors, Font, IconSize, Spacing, FontSize, Radius, Shadow, TOUCH_TARGET_MIN, Tracking, Type } from '@/lib/theme';
+import { Colors, Font, IconSize, Spacing, FontSize, Radius, Menu, TOUCH_TARGET_MIN, Tracking, Type } from '@/lib/theme';
 import { keyboardBehavior } from "@/lib/device/keyboard";
+import { ModeObject } from "@/components/ModeObject";
 import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
@@ -29,6 +30,7 @@ import { ModePicker, SeatCountPicker } from "@/components/lobbyPickers";
 import type { GameMode } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { A11yStatus, a11yHidden, useA11yHint } from "@/lib/a11y";
+import { DialogCard } from "@/components/DialogCard";
 import { AppModal } from "@/components/AppModal";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { joinCode as roomCodeOf } from "@/lib/deepLink";
@@ -105,6 +107,8 @@ export default function OnlineLobbyScreen() {
   // taps, so a room could not be created on a phone in portrait at all.
   const sectionFlex = isLandscape ? styles.sectionFlex : undefined;
 
+  const connectionStatus = <ConnectionStatus connected={connected} username={user?.username ?? ""} />;
+
   const CreateSection = (
     <View style={sectionFlex}>
       <MenuCard title={t("onlineLobby.createRoomTitle")} style={isLandscape ? styles.compactCard : undefined}>
@@ -135,8 +139,11 @@ export default function OnlineLobbyScreen() {
 
   const JoinSection = (
     <View style={sectionFlex}>
-      <MenuCard title={t("onlineLobby.joinRoomTitle")} style={isLandscape ? styles.compactCard : undefined}>
-        <View style={{ paddingVertical: isLandscape ? Spacing.xxs : Spacing.xs }}>
+      <MenuCard grow={isLandscape} title={t("onlineLobby.joinRoomTitle")} style={isLandscape ? styles.compactCard : undefined}>
+        <View style={styles.joinBody}>
+          <View style={styles.joinObject}>
+            <ModeObject mode="friends" size={isLandscape ? JOIN_OBJECT.landscape : JOIN_OBJECT.portrait} />
+          </View>
           <MenuButton
             label={t("onlineLobby.enterRoomCode")}
             onPress={() => setJoinModalVisible(true)}
@@ -151,10 +158,12 @@ export default function OnlineLobbyScreen() {
   );
 
   return (
-    <MenuLayout scrollable={false} centered={false} avoidsKeyboard={false} style={{ paddingBottom: 0 }}>
+    <MenuLayout scrollable={false} centered={false} avoidsKeyboard={false} style={{ paddingBottom: 0 }} room="friends">
       <ScreenHeader
+        object="friends"
         title={t("onlineLobby.title")}
-        subtitle={<ConnectionStatus connected={connected} username={user?.username ?? ""} />}
+        subtitle={isLandscape ? undefined : connectionStatus}
+        right={isLandscape ? connectionStatus : undefined}
       />
 
       {/* Same slot as the error, and mutually exclusive with it: the join either
@@ -208,7 +217,6 @@ export default function OnlineLobbyScreen() {
           <View style={styles.contentWrapperLandscape}>
             <View style={styles.landscapeRow}>
               {CreateSection}
-              <View style={styles.dividerV} />
               {JoinSection}
             </View>
           </View>
@@ -249,17 +257,7 @@ export default function OnlineLobbyScreen() {
             bounces={false}
             keyboardShouldPersistTaps="handled"
           >
-            <View
-              style={[styles.modalBox, isLandscape && styles.modalBoxLandscape]}
-              accessibilityViewIsModal
-              accessibilityRole="none"
-            >
-              {/* A Modal's own host view is not an accessibility element on iOS,
-                  so the label above it reaches web only; this is what VoiceOver
-                  lands on and what confines it to the sheet. */}
-              <Text style={styles.modalTitle} accessibilityRole="header">
-                {t("onlineLobby.joinModalTitle")}
-              </Text>
+            <DialogCard title={t("onlineLobby.joinModalTitle")} style={isLandscape && styles.modalBoxLandscape}>
               <Text style={styles.codeLabel}>{t("onlineLobby.roomCodeCardTitle")}</Text>
               <TextInput
                 style={[styles.codeInput, isLandscape && styles.codeInputLandscape]}
@@ -297,7 +295,7 @@ export default function OnlineLobbyScreen() {
                   <MenuButton label={t("common.cancel")} onPress={closeJoin} variant="ghost" size="sm" />
                 </View>
               </View>
-            </View>
+            </DialogCard>
           </ScrollView>
         </KeyboardAvoidingView>
       </AppModal>
@@ -305,7 +303,7 @@ export default function OnlineLobbyScreen() {
   );
 }
 
-const MODAL_MAX_W = 400;
+const JOIN_OBJECT = { landscape: 120, portrait: 96 };
 const MODAL_MAX_W_LANDSCAPE = 520;
 
 const styles = StyleSheet.create({
@@ -347,15 +345,16 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   slack: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
-  landscapeRow: { flexDirection: "row", gap: Spacing.roomy, alignItems: "flex-start" },
-  dividerV: { width: 1, backgroundColor: Colors.border, alignSelf: "stretch", marginHorizontal: Spacing.snug },
+  landscapeRow: { flexDirection: "row", gap: Spacing.roomy, alignItems: "stretch" },
+  joinBody: { flex: 1, gap: Spacing.md },
+  joinObject: { flex: 1, alignItems: "center", justifyContent: "center" },
   compactCard: { marginBottom: Spacing.xs, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm },
   optSection: { gap: Spacing.snug, marginBottom: Spacing.md },
   optSectionLandscape: { gap: Spacing.xs, marginBottom: Spacing.sm },
   optLabelSmall: { marginBottom: Spacing.xxs },
   sectionFlex: { flex: 1 },
   divider: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
-  divLine: { flex: 1, height: 1, backgroundColor: Colors.border },
+  divLine: { flex: 1, height: 1, backgroundColor: Menu.wellEdge },
   divText: { fontFamily: Font.text, fontSize: FontSize.xs, color: Colors.textMuted },
   modalOverlay: {
     flex: 1,
@@ -368,29 +367,17 @@ const styles = StyleSheet.create({
     alignItems: 'center', 
     padding: Spacing.roomy 
   },
-  modalBox: {
-    backgroundColor: Colors.bgCard,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-    width: "100%",
-    maxWidth: MODAL_MAX_W,
-    gap: Spacing.sm,
-    ...Shadow.overlay,
-  },
   modalBoxLandscape: {
     maxWidth: MODAL_MAX_W_LANDSCAPE,
     padding: Spacing.md,
     gap: Spacing.xs,
   },
-  modalTitle: { ...Type.heading, textAlign: "center", marginBottom: Spacing.xs },
   codeLabel: { ...Type.caption, color: Colors.textSecondary },
   codeInput: {
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Menu.well,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.edge,
+    borderColor: Menu.wellEdge,
     color: Colors.accentText,
     fontFamily: Font.title,
     fontSize: FontSize.xxl,

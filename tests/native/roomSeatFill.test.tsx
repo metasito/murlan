@@ -30,7 +30,6 @@ function seatList(players: Seated[]) {
       players={players}
       hostUserId={ANA.userId}
       myUserId={ANA.userId}
-      isLandscape={false}
     />
   );
 }

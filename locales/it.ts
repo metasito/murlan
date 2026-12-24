@@ -635,7 +635,6 @@ export const it: Record<keyof typeof en, string> = {
 
   // ---------------------------------------------------------------- ladder.*
   "ladder.title": "Classifica",
-  "ladder.cardTitle": "Classifica",
   "ladder.ratingLabel": "Punteggio",
   "ladder.seasonOfMonth": "Stagione di {{month}}",
   "ladder.roundsLabel": "{{n}} smazzate classificate",
@@ -993,7 +992,6 @@ export const it: Record<keyof typeof en, string> = {
   "friends.pendingIncoming": "Aspettano te",
   "friends.pendingOutgoing": "Aspettano loro",
   "friends.emptyPendingTitle": "Niente in sospeso",
-  "friends.emptyPendingBody": "Le richieste che ricevi e quelle che invii compaiono qui.",
   "friends.awaitingSince": "In attesa di risposta · {{time}}",
   "friends.declineRequestA11yLabel": "Rifiuta la richiesta di {{username}}",
   "friends.acceptRequestA11yLabel": "Accetta la richiesta di {{username}}",
