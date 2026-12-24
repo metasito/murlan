@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { medalPicture } from '@/components/table/medal';
 import { TeamColor } from '@/lib/theme';
 
@@ -55,6 +55,14 @@ describe('the finished-seat trophy', () => {
     const r = await render(<OpponentSeat place="left" player={player(4)} isActive={false} cardCount={0} />);
     expect(screen.queryByTestId('seat-finish-trophy', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId('seat-finish-place', { includeHiddenElements: true }).props.children).toBe(t('result.position4'));
+    await r.unmount();
+  });
+
+  it('writes the place where the medal cannot be fetched', async () => {
+    const r = await render(<OpponentSeat place="left" player={player(2)} isActive={false} cardCount={0} />);
+    const trophy = () => screen.getByTestId('seat-finish-trophy', { includeHiddenElements: true });
+    await act(async () => trophy().props.onError());
+    expect(within(trophy()).getByText('2', { includeHiddenElements: true })).toBeTruthy();
     await r.unmount();
   });
 

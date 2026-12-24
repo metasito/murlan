@@ -494,6 +494,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/actions.tsx:styles.sub": { gradient: [TableLook.gold, TableLook.gold] },
   "components/table/keyClock.tsx:styles.count": { plate: "styles.bead" },
   "components/table/clothWord.tsx:styles.mine": CLOTHS,
+  "components/table/medal.tsx:styles.place": { plate: "styles.plain" },
   "components/table/clothWord.tsx:styles.theirs": CLOTHS,
   "components/table/whoStarts.tsx:styles.under": CLOTHS,
   "components/table/finishStand.tsx:styles.under": CLOTHS,

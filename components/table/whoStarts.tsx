@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -51,20 +51,28 @@ export function whoStartsWords(t: TFunction, { reason, starterName, starterIsVie
 
 /**
  * Who opens the round, for a reader, from the deal until the first play. While `gated` it holds the
- * table, releasing on its own reading budget or on one tap anywhere.
+ * table, releasing on its own reading budget or on one tap anywhere, and at once under a viewer already choosing.
  */
-export function WhoStartsGate({ gated, veiled, onDone, ...who }: WhoStarts & {
+export function WhoStartsGate({ gated, veiled, choosing, onDone, ...who }: WhoStarts & {
   gated: boolean;
   /** Withdraws the sentence once the gate has lifted; the gate itself answers to nothing. */
   veiled: boolean;
+  /** Whether the viewer has chosen cards already, as they can while the exchange is still being told. */
+  choosing: () => boolean;
   /** Told once, when the gate opens — by the clock or by the player. */
   onDone: () => void;
 }) {
   const { t } = useTranslation();
   const doneRef = useRef(onDone);
-  useEffect(() => {
+  const choosingRef = useRef(choosing);
+  useLayoutEffect(() => {
     doneRef.current = onDone;
+    choosingRef.current = choosing;
   });
+  // Before the paint: a gate drawn for one frame already takes the press of a finger that is down on GIOCA.
+  useLayoutEffect(() => {
+    if (gated && choosingRef.current()) doneRef.current();
+  }, [gated]);
   useEffect(() => {
     if (!gated) return;
     const timer = setTimeout(() => doneRef.current(), OPENING_NOTICE_MS);

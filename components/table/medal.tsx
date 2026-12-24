@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Image, StyleSheet } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   cancelAnimation,
@@ -12,7 +12,8 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { Colors, makeShadow, Motion, withAlpha } from "@/lib/theme";
+import { Colors, Font, makeShadow, Motion, TableLook, withAlpha } from "@/lib/theme";
+import { TableText } from "./TableText";
 import { medalEntrance, medalPulse, medalSheen, roundMedalBeat } from "@/lib/timeline/roundEnding";
 
 /** The seat medal's diameter at scale 1. */
@@ -21,6 +22,7 @@ export const SEAT_MEDAL = 27;
 const SHADOW_Y = 0.09;
 const SHADOW_BLUR = 0.2;
 const BAND = 0.36;
+const PLACE = 0.55;
 const SHEEN_TILT = "22deg";
 const SHEEN = [withAlpha(Colors.white, 0), withAlpha(Colors.white, 0.85), withAlpha(Colors.white, 0)] as const;
 
@@ -44,9 +46,23 @@ export function medalPicture(place: number, seats: number): number {
 /** Every medal a table of `seats` gives, to fetch before one is shown. */
 export const medalPictures = (seats: number): number[] => Array.from({ length: seats }, (_, i) => medalPicture(i + 1, seats));
 
+/** The medal of `place` at a table of `seats`; the place alone where its picture cannot be had. */
+export function MedalFace({ place, seats, size, testID }: { place: number; seats: number; size: number; testID: string }) {
+  const [missing, setMissing] = useState(false);
+  if (missing) {
+    return (
+      <View testID={testID} style={[styles.plain, { width: size, height: size, borderRadius: size / 2 }]}>
+        <TableText style={[styles.place, { fontSize: size * PLACE }]}>{`${place}`}</TableText>
+      </View>
+    );
+  }
+  return <Image testID={testID} source={medalPicture(place, seats)} resizeMode="contain" fadeDuration={0} onError={() => setMissing(true)} style={{ width: size, height: size }} />;
+}
+
 /** A medal struck on its place. `beat` is its one-shot shine and pulse, 0 and 1 both at rest. */
-function Medal({ picture, size, testID, entrance, beat }: {
-  picture: number;
+function Medal({ place, seats, size, testID, entrance, beat }: {
+  place: number;
+  seats: number;
   size: number;
   testID: string;
   entrance: SharedValue<number>;
@@ -68,7 +84,7 @@ function Medal({ picture, size, testID, entrance, beat }: {
   const round = { width: size, height: size, borderRadius: size / 2 };
   return (
     <Animated.View style={[round, makeShadow(Colors.shadow, 0, size * SHADOW_Y, 0.7, size * SHADOW_BLUR, 0), pose]}>
-      <Image testID={testID} source={picture} resizeMode="contain" fadeDuration={0} style={{ width: size, height: size }} />
+      <MedalFace testID={testID} place={place} seats={seats} size={size} />
       <Animated.View pointerEvents="none" style={[styles.face, round]}>
         <Animated.View style={[styles.sheen, { width: band, height: size * 2, left: (size - band) / 2, top: -size / 2 }, sheen]}>
           <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={SHEEN} style={StyleSheet.absoluteFill} />
@@ -96,7 +112,7 @@ export function SeatMedal({ place, seats, scale, arrives, ending }: {
     return () => cancelAnimation(entrance);
   }, [struck, entrance]);
   const beat = useMedalBeat(ending, place - 1);
-  return <Medal picture={medalPicture(place, seats)} size={SEAT_MEDAL * scale} testID="seat-finish-trophy" entrance={entrance} beat={beat} />;
+  return <Medal place={place} seats={seats} size={SEAT_MEDAL * scale} testID="seat-finish-trophy" entrance={entrance} beat={beat} />;
 }
 
 function useMedalBeat(ending: SharedValue<number> | undefined, order: number): SharedValue<number> {
@@ -104,6 +120,8 @@ function useMedalBeat(ending: SharedValue<number> | undefined, order: number): S
 }
 
 const styles = StyleSheet.create({
+  plain: { backgroundColor: TableLook.medal.rim, borderWidth: 1, borderColor: TableLook.medal.edge, alignItems: "center", justifyContent: "center" },
+  place: { fontFamily: Font.display, color: TableLook.ivory },
   face: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   sheen: { position: "absolute" },
 });

@@ -82,8 +82,8 @@ export interface Held {
   gapAt: number | null;
   /** The hand they were picked out of. */
   hand: string;
-  /** Played, and waiting for the table to take them. */
-  sent: boolean;
+  /** When they were played, in `Date.now()` ms, while they wait for the table to take them. */
+  sent: number | null;
 }
 
 /** What a drag plays with: GIOCA's own judgement and submission of the cards it is given. */
@@ -185,7 +185,7 @@ export function useHandDrag(i: {
     }
   );
   useEffect(() => {
-    legal.set(held !== null && !held.sent && play !== undefined && play.legal(held.ids));
+    legal.set(held !== null && held.sent === null && play !== undefined && play.legal(held.ids));
   }, [held, play, legal]);
   useEffect(() => () => lightOf?.set(false), [lightOf]);
 
@@ -208,7 +208,7 @@ export function useHandDrag(i: {
   };
 
   const drop = (which: number) => setHeld((now) => (now?.seq === which ? null : now));
-  const closeGap = (which: number) => setHeld((now) => (now?.seq === which ? { ...now, gapAt: null, sent: false } : now));
+  const closeGap = (which: number) => setHeld((now) => (now?.seq === which ? { ...now, gapAt: null, sent: null } : now));
   /** Puts `moved` back where the hand keeps them, still over their neighbours until they are there. */
   const goHome = (moved: string[], which: number) => {
     "worklet";
@@ -243,16 +243,16 @@ export function useHandDrag(i: {
       scheduleOnUI(goHome, held.ids.filter((id) => ids.includes(id)), held.seq);
       return;
     }
-    if (!held.sent) return;
+    if (held.sent === null) return;
     const back = () => scheduleOnUI(goHome, held.ids, held.seq);
     if (!onTurn) return back();
     // Played cards wait where they were let go for the table to take them, no longer than a face is held to be read.
-    const late = setTimeout(back, Hold.reveal);
+    const late = setTimeout(back, held.sent + Hold.reveal - Date.now());
     return () => clearTimeout(late);
   });
 
   const send = (moved: string[], which: number) => {
-    if (play?.submit(moved)) setHeld((now) => (now?.seq === which ? { ...now, sent: true } : now));
+    if (play?.submit(moved)) setHeld((now) => (now?.seq === which ? { ...now, sent: Date.now() } : now));
     else scheduleOnUI(goHome, moved, which);
   };
 
@@ -293,7 +293,7 @@ export function useHandDrag(i: {
     group.set(moved);
     seq.set(which);
     gap.set(opens);
-    scheduleOnRN(setHeld, { seq: which, ids: moved, gapAt: how === "arrange" ? opens : null, hand, sent: false });
+    scheduleOnRN(setHeld, { seq: which, ids: moved, gapAt: how === "arrange" ? opens : null, hand, sent: null });
   };
 
   // Takes the slot, not the finger: `onUpdate` has already decided on the UI

@@ -1302,7 +1302,7 @@ export function GameTable({
         )}
 
         {/* Over the whole table: while gated it takes the first tap, which clears it instead of playing a card. */}
-        {opening && <WhoStartsGate {...opening} gated={startGated} veiled={veil.sheet} onDone={() => setOpeningSpent(true)} />}
+        {opening && <WhoStartsGate {...opening} gated={startGated} veiled={veil.sheet} choosing={() => shownSelection.get().ids.length > 0} onDone={() => setOpeningSpent(true)} />}
 
         <Animated.View testID="control-rail-layer" pointerEvents="box-none" style={[StyleSheet.absoluteFill, RAIL_Z, edgeGreyStyle, arrival && keysStand]}>
           <ControlRail

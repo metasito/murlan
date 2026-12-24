@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -20,7 +20,7 @@ import { webDeps } from "@/lib/platform";
 import { ROUND_STEPS, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnding";
 import { Colors, Enamel, Font, Layer, TableLook, TeamColor, type Team } from "@/lib/theme";
 import { vacatedOf } from "@/shared/protocol";
-import { medalPicture, medalPictures } from "./medal";
+import { MedalFace, medalPictures } from "./medal";
 import { ReconnectingMark, VacatedMark } from "./notices/seatMarks";
 import { PODIUM, podiumAt, podiumClears, podiumGone, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
 import { fetchPictures } from "@/lib/pictures";
@@ -201,7 +201,7 @@ function StandingPortrait({ who, seat, of, clock, window }: { who: Standing; sea
         <Portrait name={who.name} look={who.look} difficulty={botDifficultyOf(who.name)} w={frame.w} />
       </View>
       <Animated.View style={[styles.at, { left: medal.x - frame.x, top: medal.y - frame.y }, stamped]}>
-        <Image testID={who.mine && place < of ? "round-result-trophy" : "podium-medal"} source={medalPicture(place, of)} resizeMode="contain" fadeDuration={0} style={{ width: medal.w, height: medal.h }} />
+        <MedalFace testID={who.mine && place < of ? "round-result-trophy" : "podium-medal"} place={place} seats={of} size={medal.w} />
       </Animated.View>
     </Animated.View>
   );

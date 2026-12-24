@@ -168,6 +168,17 @@ describe('a card dragged up out of the hand', () => {
     expectWholeHand();
   });
 
+  it('comes back just as soon at a table that is drawn again and again meanwhile', async () => {
+    const view = await mount();
+    await lift(SEVEN, CLOTH);
+    await letGo();
+    for (let second = 0; second < 4; second++) {
+      await view.rerender(table(state({ players: [seat('player_0', [...HAND]), { ...seat('player_1', [card('K', 'spades')]), name: `later ${second}` }] })));
+      await step(1000);
+    }
+    expectWholeHand();
+  });
+
   it('returns to its place short of the line', async () => {
     await mount();
     await lift(SEVEN, LOW);
