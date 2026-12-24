@@ -2,7 +2,7 @@
 // viewer finished, until a tap moves on; a tap while it still counts in only settles it.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getAnimatedStyle } from './harness/animatedStyle';
@@ -121,6 +121,44 @@ describe('the round result, held offline', () => {
     await advance(podiumGone(4, false) - close + 50);
     expect(screen.queryByTestId('round-podium', HIDDEN)).toBeNull();
     expect(['top-seat', 'side-seat-left', 'side-seat-right'].map((id) => getAnimatedStyle(screen.getByTestId(id, HIDDEN)).opacity ?? 1)).toEqual([1, 1, 1]);
+    await view.unmount();
+  });
+
+  it('reads each player out with their place, what the round gave and the total, in place of their seat, and nobody behind the settings', async () => {
+    const view = await render(<SettingsProvider>{table(jest.fn(), LAST)}</SettingsProvider>);
+    await advance(16);
+    await advance(close);
+    const read = () => screen.queryAllByLabelText(/^P1\. Finished 1st\. 2 points this round, 4 in all$/);
+    expect(read()).toHaveLength(1);
+    expect(screen.queryAllByLabelText(/^P[23]\. Finished/)).toHaveLength(2);
+    expect(screen.queryByTestId('side-seat-left')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Settings', ...HIDDEN }));
+    expect(read()).toHaveLength(0);
+    await view.unmount();
+  });
+
+  it('says who lost the connection and who left, as their seats do', async () => {
+    const gone = ended(FIRST);
+    gone.players[2] = { ...gone.players[2], vacated: true } as Player;
+    const view = await render(table(jest.fn(), FIRST, { gameState: gone, disconnectedSeats: { 1: { seconds: 30, resetKey: 'a' } } }));
+    await advance(16);
+    await advance(close);
+    const podium = within(screen.getByTestId('round-podium', HIDDEN));
+    expect(podium.getAllByTestId('seat-reconnect-chip', HIDDEN)).toHaveLength(1);
+    expect(podium.getAllByTestId('seat-vacated-chip', HIDDEN)).toHaveLength(1);
+    await view.unmount();
+  });
+
+  it('gives way to the way back when the viewer loses the seat, with everybody in their own', async () => {
+    const view = await render(table(jest.fn()));
+    await advance(16);
+    await advance(close);
+    const leftTable = { reclaiming: false, onReclaim: noop, onLeave: noop };
+    await act(async () => view.rerender(table(null, FIRST, { leftTable })));
+    await advance(16);
+    expect(screen.queryByTestId('round-podium', HIDDEN)).toBeNull();
+    expect(screen.getByTestId('side-seat-left')).toBeTruthy();
+    expect(panelOpen()).toBe(1);
     await view.unmount();
   });
 

@@ -224,6 +224,8 @@ export function arrangeOpponents<T>(
 
 /** A side seat's medal, and the top seat's, which shares its row with the bar and the score. */
 const SEAT_DISC = { side: 66, top: 46 };
+/** How far a player recedes while they are reconnecting. */
+export const SEAT_AWAY = 0.62;
 /** How far off the medal the ring of a turn's clock stands. */
 export const SEAT_RING = 5;
 export function seatDisc(scale: number, place: OpponentSide): number {

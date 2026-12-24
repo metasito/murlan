@@ -807,9 +807,11 @@ export function GameTable({
           cloth,
           noteTo: scorePillBox(0, scoreAtRest).x,
           you: t("gameShared.you"),
+          disconnectedSeats,
         }
       : null,
-    roundEnding.clock
+    roundEnding.clock,
+    leftTable !== null
   );
   const roundShown = useRoundOutcome({ ended: gameState.roundOver && !matchOver, outcome, landed });
   const matchShown = useRoundOutcome({ ended: gameState.roundOver && matchOver, outcome: matchOutcome, landed });
@@ -1068,7 +1070,7 @@ export function GameTable({
           at={layout.seats[place]}
           nameLine={seatWords[place].name}
           markLine={seatWords[place].mark}
-          hushed={place === "top" && pillDrawn && (scoreOpen || gameState.roundOver)}
+          hushed={place === "top" && pillDrawn && (scoreOpen || (gameState.roundOver && !podiumUp))}
           scale={scale}
           countdown={turn.clockSeat === opponent.seat ? countdown : undefined}
           focusMode={focusMode}
@@ -1243,7 +1245,7 @@ export function GameTable({
           </Animated.View>
         )}
 
-        {podium && <RoundPodium podium={podium} seats={layout.seats} clock={roundEnding.clock} />}
+        {podium && <RoundPodium podium={podium} seats={layout.seats} clock={roundEnding.clock} veil={behindVeil} />}
 
         {resultOnTable && (
           <View

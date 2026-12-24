@@ -4,7 +4,7 @@ import { TableText } from "./TableText";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./notices/seatMarks";
 import { NOTICE_FACES } from "./noticeModel";
 import { seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
-import { keyScale, SEAT_COUNT, SEAT_RING, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
+import { keyScale, SEAT_AWAY, SEAT_COUNT, SEAT_RING, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
 import type { Rect } from "@/components/tableLayout";
 import { HeldHand } from "./heldHand";
 import { passedSeats } from "@/components/passes";
@@ -536,7 +536,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   const come = useSeatComing(coming, at);
   const away = useSeatOut(out, at);
   return (
-    <Animated.View testID={place === "top" ? "top-seat" : `side-seat-${place}`} style={[!!reconnecting && seatStyles.seatDim, coming && come, out && away]}>
+    <Animated.View testID={place === "top" ? "top-seat" : `side-seat-${place}`} {...a11yHidden(out !== undefined)} style={[!!reconnecting && seatStyles.seatDim, coming && come, out && away]}>
       {hand > 0 && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
       <SeatRing
         name={player.name}
@@ -590,8 +590,6 @@ export const OpponentSeat = memo(function OpponentSeat({
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-/** How far a seat recedes while its player is reconnecting. */
-const SEAT_DIM_OPACITY = 0.62;
 /** …and its figure while it is out of the trick: without colour, and dark. */
 const SEAT_OUT = { filter: "grayscale(0.75) brightness(0.62)" } as const;
 const COUNT_FS = 14;
@@ -604,7 +602,7 @@ const COUNT_RADIUS = 5;
 const seatStyles = StyleSheet.create({
   // Not far enough to cost the card count its legibility — that is the most
   // important thing on the seat.
-  seatDim: { opacity: SEAT_DIM_OPACITY },
+  seatDim: { opacity: SEAT_AWAY },
   seatOut: SEAT_OUT,
   hushed: { opacity: 0 },
   words: { position: "absolute", flexDirection: "row", alignItems: "center" },

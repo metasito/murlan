@@ -9,16 +9,20 @@ import { stampedWord } from "@/components/impact";
 import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
 import { FRAME_TALL, framePictures } from "@/components/parts/Frame";
 import { Portrait, portraitPictures } from "@/components/parts/Portrait";
-import type { OpponentSide } from "@/components/seatLayout";
+import { SEAT_AWAY, type OpponentSide } from "@/components/seatLayout";
 import type { Rect, TableLayout } from "@/components/tableLayout";
-import { a11yHidden } from "@/lib/a11y";
+import { a11yGroup, a11yHidden, A11yVeil } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import type { Player } from "@/lib/game/gameEngine";
 import type { PillRow } from "@/lib/game/scorePill";
+import { useTranslation } from "@/lib/i18n";
+import { positionLabel } from "@/lib/placement";
 import { webDeps } from "@/lib/platform";
 import { ROUND_STEPS, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnding";
-import { Enamel, Font, Layer, TableLook, TeamColor, type Team } from "@/lib/theme";
+import { Colors, Enamel, Font, Layer, TableLook, TeamColor, type Team } from "@/lib/theme";
+import { vacatedOf } from "@/shared/protocol";
 import { medalPicture, medalPictures } from "./medal";
+import { ReconnectingMark, VacatedMark } from "./notices/seatMarks";
 import { PODIUM, podiumAt, podiumGone, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
 import { TableText } from "./TableText";
 
@@ -39,7 +43,11 @@ interface Standing extends PodiumStand {
   order: number;
   side: OpponentSide | null;
   mine: boolean;
+  reconnecting: boolean;
 }
+
+/** One of a group is not at the table, as their seat would say. */
+type Away = { username: string; clock?: { seconds: number; resetKey: string } };
 
 interface Together {
   key: string;
@@ -47,8 +55,10 @@ interface Together {
   mine: boolean;
   team?: Team;
   row?: PillRow;
-  /** Its points count as the last of its players stands. */
+  /** Where its players finished, 0 for the winner; its points count as the last of them stands. */
+  orders: number[];
   order: number;
+  away?: Away;
   plate: Rect;
 }
 
@@ -74,6 +84,7 @@ interface Finished {
   /** The score pill's left edge, which a note stands short of. */
   noteTo: number;
   you: string;
+  disconnectedSeats: Record<number, Away["clock"]>;
 }
 
 /** Its players as they stand on the table: one by one in finishing order, partners side by side. */
@@ -95,7 +106,7 @@ function podiumOf(i: Finished): Podium {
     note,
     window: layout.window,
     standing: members.flatMap((group, g) =>
-      group.map(({ seat, order }, at) => ({ ...stands[g][at], name: players[seat].name, look: i.looks[seat], order, side: sideOf(seat), mine: mineAt(seat) }))
+      group.map(({ seat, order }, at) => ({ ...stands[g][at], name: players[seat].name, look: i.looks[seat], order, side: sideOf(seat), mine: mineAt(seat), reconnecting: !!i.disconnectedSeats[seat] }))
     ),
     groups: members.map((group, g) => ({
       key: keys[g],
@@ -103,14 +114,16 @@ function podiumOf(i: Finished): Podium {
       mine: group.some(({ seat }) => mineAt(seat)),
       team: i.teams ? players[group[0].seat].team : undefined,
       row: i.rows?.find((r) => r.key === keys[g]),
+      orders: group.map((m) => m.order),
       order: Math.max(...group.map((m) => m.order)),
+      away: group.flatMap(({ seat }) => (i.disconnectedSeats[seat] || vacatedOf(players[seat]) ? [{ username: players[seat].name, clock: i.disconnectedSeats[seat] }] : []))[0],
       plate: plates[g],
     })),
   };
 }
 
-/** The podium of a round that has ended, `finished`, and the one on show: its own, and the last one's until everybody is back in their seat. */
-export function usePodium(finished: Finished | null, clock: SharedValue<number>): { now: Podium | null; shown: Podium | null } {
+/** The podium of a round that has ended, `finished`, and the one on show: its own, and the last one's until everybody is back in their seat; none where the ending is `elsewhere`. */
+export function usePodium(finished: Finished | null, clock: SharedValue<number>, elsewhere: boolean): { now: Podium | null; shown: Podium | null } {
   const now = finished && podiumOf(finished);
   const [last, setLast] = useState(now);
   const [up, setUp] = useState(false);
@@ -123,7 +136,7 @@ export function usePodium(finished: Finished | null, clock: SharedValue<number>)
     },
     webDeps([clock, gone])
   );
-  return { now, shown: up ? (now ?? last) : null };
+  return { now, shown: up && !elsewhere ? (now ?? last) : null };
 }
 
 export interface SeatOut {
@@ -181,7 +194,9 @@ function StandingPortrait({ who, seat, of, clock, window }: { who: Standing; sea
   const place = order + 1;
   return (
     <Animated.View testID="podium-portrait" style={[styles.at, { left: frame.x, top: frame.y, width: frame.w, height: frame.w * FRAME_TALL }, comes]}>
-      <Portrait name={who.name} look={who.look} difficulty={botDifficultyOf(who.name)} w={frame.w} />
+      <View style={who.reconnecting && styles.dim}>
+        <Portrait name={who.name} look={who.look} difficulty={botDifficultyOf(who.name)} w={frame.w} />
+      </View>
       <Animated.View style={[styles.at, { left: medal.x - frame.x, top: medal.y - frame.y }, stamped]}>
         <Image testID={who.mine && place < of ? "round-result-trophy" : "podium-medal"} source={medalPicture(place, of)} resizeMode="contain" fadeDuration={0} style={{ width: medal.w, height: medal.h }} />
       </Animated.View>
@@ -219,19 +234,33 @@ const DOT = 9;
 
 function Plate({ group, unit: u, clock }: { group: Together; unit: number; clock: SharedValue<number> }) {
   const still = usePrefersReducedMotion();
-  const { plate: at, order, mine, team, names, row } = group;
+  const { t, tn } = useTranslation();
+  const { plate: at, order, orders, mine, team, names, row, away } = group;
+  const places = orders.map((o) => positionLabel(o + 1, t)).join(" · ");
+  const spoken = [names, t("seat.finishedA11yLabel", { position: places }), row && tn("gameTable.roundPointsA11yLabel", row.gain, { total: row.total })].filter(Boolean).join(". ");
   const shown = useAnimatedStyle(() => ({ opacity: podiumWords(clock.value, order, still) }));
   const { plate } = PODIUM;
   return (
     <Animated.View testID={mine ? "podium-mine" : "podium-plate"} style={[styles.at, { left: at.x, top: at.y, width: at.w, height: at.h, paddingVertical: plate.padY * u, paddingHorizontal: (plate.wide / 3) * u }, shown]}>
       {mine && <LinearGradient colors={[Enamel.ivory.lit, Enamel.ivory.foot]} style={[StyleSheet.absoluteFill, { borderRadius: plate.radius * u, boxShadow: `0px ${SIDE * u}px 0px ${Enamel.ivory.side}` }]} />}
-      <View style={[styles.names, { height: plate.name * u, gap: GAP * u }]}>
-        {team && <View style={{ width: DOT * u, height: DOT * u, borderRadius: (DOT * u) / 2, backgroundColor: TeamColor[team] }} />}
-        <TableText numberOfLines={1} style={[styles.name, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.name, u) }]}>
-          {names}
-        </TableText>
+      <View {...a11yGroup(spoken)}>
+        <View {...a11yHidden()}>
+          <View style={[styles.names, { height: plate.name * u, gap: GAP * u }]}>
+            {!away && team && <View style={{ width: DOT * u, height: DOT * u, borderRadius: (DOT * u) / 2, backgroundColor: TeamColor[team] }} />}
+            {!away && (
+              <TableText numberOfLines={1} style={[styles.name, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.name, u) }]}>
+                {names}
+              </TableText>
+            )}
+          </View>
+          {row && <Points row={row} order={order} mine={mine} unit={u} clock={clock} />}
+        </View>
       </View>
-      {row && <Points row={row} order={order} mine={mine} unit={u} clock={clock} />}
+      {away && (
+        <View style={[styles.away, { top: plate.padY * u, height: plate.name * u }]}>
+          {away.clock ? <ReconnectingMark {...away.clock} scale={u} room={at.w} /> : <VacatedMark username={away.username} scale={u} room={at.w} />}
+        </View>
+      )}
     </Animated.View>
   );
 }
@@ -239,13 +268,15 @@ function Plate({ group, unit: u, clock }: { group: Together; unit: number; clock
 const SIDE = 3;
 
 /** The end of a round: everybody in the frame of the menu's cards on the table's middle, with the medal of their place and their points. */
-export function RoundPodium({ podium, seats, clock }: { podium: Podium; seats: TableLayout["seats"]; clock: SharedValue<number> }) {
+export function RoundPodium({ podium, seats, clock, veil }: { podium: Podium; seats: TableLayout["seats"]; clock: SharedValue<number>; veil: ReturnType<typeof a11yHidden> }) {
   const { standing, groups, unit, window } = podium;
   return (
-    <View testID="round-podium" pointerEvents="none" {...a11yHidden()} style={[StyleSheet.absoluteFill, styles.podium]}>
-      {groups.map((group) => (
-        <Plate key={group.key} group={group} unit={unit} clock={clock} />
-      ))}
+    <View testID="round-podium" pointerEvents="none" {...veil} style={[StyleSheet.absoluteFill, styles.podium]}>
+      <A11yVeil veil={veil}>
+        {groups.map((group) => (
+          <Plate key={group.key} group={group} unit={unit} clock={clock} />
+        ))}
+      </A11yVeil>
       {standing.map((who) => (
         <StandingPortrait key={who.order} who={who} seat={who.side && seats[who.side]} of={standing.length} clock={clock} window={window} />
       ))}
@@ -264,9 +295,11 @@ const styles = StyleSheet.create({
   at: { position: "absolute" },
   names: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   name: { flexShrink: 1, fontFamily: Font.tableBold, textAlign: "center" },
+  away: { position: "absolute", left: 0, right: 0, alignItems: "center", justifyContent: "center" },
+  dim: { opacity: SEAT_AWAY },
   points: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   number: { fontFamily: Font.tableBold, fontVariant: ["tabular-nums"] },
   ink: { color: TableLook.ivory },
   mineInk: { color: Enamel.ivory.ink },
-  gain: { color: TableLook.gold },
+  gain: { color: Colors.accentTextBright },
 });

@@ -11,7 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, IconSize, type IconStep, makeShadow, NoticePalette, Type, withAlpha } from "@/lib/theme";
+import { Colors, IconSize, type IconStep, makeShadow, NoticePalette, TableLook, Type, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { DIAGNOSTICS, diag, type DiagRows } from "@/lib/diagnostics";
 import { clocked } from "./noticeClock";
@@ -235,8 +235,8 @@ export function NoticeLine({ line, children }: { line: PanelLine; children: Reac
       style={[
         styles.line,
         NOTICE_FACES[run.face],
-        line === "hint" && styles.hint,
         { color: line === "sub" ? (paint.quiet ?? paint.ink) : paint.ink, fontSize: type.fontSize, letterSpacing: type.tracking },
+        line === "hint" && styles.hint,
       ]}
     >
       {children}
@@ -340,7 +340,7 @@ export function NoticeBadge({ children }: { children: ReactNode }) {
 }
 
 /** What the words beside a line's main ones are drawn at. */
-const UNDER = 0.75;
+const UNDER = 0.88;
 
 const styles = StyleSheet.create({
   keyCase: { textTransform: Type.key.textTransform },
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
   panel: { borderWidth: PLATE_BORDER },
   bare: { borderWidth: 0 },
   line: { ...NOTICE_FACES.regular },
-  hint: { opacity: UNDER },
+  hint: { color: withAlpha(TableLook.ivory, UNDER) },
   text: {
     ...NOTICE_FACES.regular,
     flexShrink: 1,
