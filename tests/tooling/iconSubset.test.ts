@@ -50,6 +50,11 @@ test("the subsets exist and are much smaller than the originals", () => {
   }
 });
 
+test("the shipped subset is the heavy one", () => {
+  const font = readFileSync(path.join(repoRoot, "assets", "fonts", "Ionicons.subset.ttf"));
+  assert.ok(font.includes(Buffer.from("Murlan heavy", "utf16le").swap16()), "thin icons — run python3 scripts/embolden-icons.py after the build");
+});
+
 // One resolver, not two. scripts/iconSubsetChars.mjs's `resolveValues` is what
 // both builds the manifest and answers this — the guard asks it "did you
 // resolve this expression", rather than judging the expression's shape on its

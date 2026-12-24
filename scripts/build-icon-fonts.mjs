@@ -2,7 +2,7 @@
  * Rebuilds assets/fonts/Ionicons.subset.ttf and the manifest recording
  * what they were built from.
  *
- *   node scripts/build-icon-fonts.mjs
+ *   node scripts/build-icon-fonts.mjs && python3 scripts/embolden-icons.py
  *
  * @expo/vector-icons ships the face whole — 389,724 B — for the
  * few dozen glyphs this app draws. Committed rather than built on deploy, the
